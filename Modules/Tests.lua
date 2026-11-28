@@ -21889,3 +21889,49 @@ ns:Register("test", "auctions: a thing marked for the auction house is offered t
     t:ok(v.action == "sell" and v.rule == "surplusMaterial", "what's over your professions' need follows the same rule")
     t:ok(pcall(P.List), "the list builds")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.472: under Flow Auctions' bar the Sell and Buy lists have no title bar
+-- of their own.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: docked under Flow Auctions' bar, the Sell and Buy lists drop their own title and close button", function(t)
+    local H, P, T = ns.auctionHub, ns.posting, ns.trader
+    t:eq(H.DockOffset(24), 24, "a docked list is pulled up by its title bar's height: no gap where the title was")
+    local fake = { head = { SetShown = function(self, v) self.on = v end }, closeButton = { SetShown = function(self, v) self.on = v end } }
+    H.Bare(fake, true)
+    t:ok(fake.head.on == false and fake.closeButton.on == false and fake.flowDocked == true, "docked: its title and close button are hidden")
+    H.Bare(fake, false)
+    t:ok(fake.head.on == true and fake.closeButton.on == true and fake.flowDocked == nil, "by itself again: both back")
+    t:ok(pcall(H.Bare, nil, true), "no window yet: nothing happens")
+    if InCombatLockdown() or P.AtHouse() then return end
+    local hf = H._Frame()
+    local hubWas, view = hf and hf:IsShown(), H.view
+    local pWas = P._Frame() and P._Frame():IsShown()
+    local tWas = T._Frame() and T._Frame():IsShown()
+    pcall(H.Show, H, "sell")
+    hf = H._Frame()
+    local pf = P._Frame()
+    if hf and pf then
+        t:ok(pf:IsShown() and not pf.head:IsShown() and not pf.closeButton:IsShown(), "Sell: the list shows without \"Flow Auctions\" over it a second time")
+        t:ok(hf:GetFrameLevel() > pf:GetFrameLevel(), "the bar lies over the strip where the list's title was")
+        t:near(pf:GetWidth(), hf:GetWidth(), 1, "and the list is as wide as the bar")
+    end
+    if ns.db.trader then
+        pcall(H.Show, H, "buy")
+        local tf = T._Frame()
+        if tf then t:ok(tf:IsShown() and not tf.head:IsShown() and not tf.closeButton:IsShown(), "Buy: the same, no \"Flow Trader\" title") end
+        if pf then t:ok(pf.head:IsShown() or not pf:IsShown(), "the list that was put away has its title back") end
+    end
+    pcall(H.Hide, H)
+    pf = P._Frame()
+    if pf then
+        pf:Show()
+        t:ok(pf.head:IsShown() and pf.closeButton:IsShown(), "opened by itself after that, a list is a whole window again")
+        pf:Hide()
+    end
+    H.view = view
+    if hubWas then pcall(H.Show, H, view) end
+    if pWas and P._Frame() then P._Frame():Show() end
+    if tWas and T._Frame() then T._Frame():Show() end
+end)

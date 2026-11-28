@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.472
+
+- **Flow Auctions: one title, not two.** On the Sell and Buy views the list under the bar
+  had its own title bar and close button ("Flow Auctions" a second time, "Flow Trader").
+  Docked under the bar it now has neither: the bar is its title, and it sits right under
+  the Summary / Sell / Buy row, as wide as the bar. Opened by itself (`/flow auctions
+  show`, `/flow trader show`) a list is still a whole window with its own title.
 ## 0.35.471
 
 - **What's marked for the auction house is now offered there.** At the auctioneer Flow

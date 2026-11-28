@@ -134,12 +134,32 @@ local function build()
     return f
 end
 
+-- A list's own title bar and close button, on or off (0.35.471: "it's just
+-- weird that you have the titles underneath it ... those extra headers should
+-- go away"). Docked, the bar above is its title and its close button.
+function H.Bare(f, bare)
+    if not f then return end
+    if f.head then f.head:SetShown(not bare) end
+    if f.closeButton then f.closeButton:SetShown(not bare) end
+    f.flowDocked = bare and true or nil
+end
+-- Pure: how far a docked list is pulled up under the bar: by its title bar's
+-- height, so the strip where its title was is covered and no gap shows.
+function H.DockOffset(titleHeight) return (titleHeight or 0) end
+
 -- One of the two lists under the bar, the other put away.
 local function dock(show, hide)
-    if hide and hide:IsShown() then hide:Hide() end
+    if hide then
+        if hide:IsShown() then hide:Hide() end
+        H.Bare(hide, false)
+    end
     if show then
+        H.Bare(show, true)
         show:ClearAllPoints()
-        show:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
+        show:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, H.DockOffset(ns.theme.TITLE_H))
+        show:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, H.DockOffset(ns.theme.TITLE_H))
+        -- (The bar lies over the strip where the list's title was.)
+        frame:SetFrameLevel((show:GetFrameLevel() or 1) + 20)
     end
 end
 
@@ -201,8 +221,9 @@ function H:Show(view)
 end
 function H:Hide()
     local _, _, pf, tf = parts()
-    if pf then pf:Hide() end
-    if tf then tf:Hide() end
+    -- (Put away with their own titles back on: opened by themselves they're whole windows.)
+    if pf then pf:Hide(); H.Bare(pf, false) end
+    if tf then tf:Hide(); H.Bare(tf, false) end
     if frame then frame:Hide() end
 end
 function H.IsOpen() return frame ~= nil and frame:IsShown() end
@@ -211,7 +232,7 @@ function H:Toggle()
 end
 H._Frame = function() return frame end
 
-ns:On("AUCTION_HOUSE_CLOSED", function() if frame then frame:Hide() end end)
+ns:On("AUCTION_HOUSE_CLOSED", function() if frame then H:Hide() end end)
 -- (What's in your bags changed, or a read came in: the Summary follows.)
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "AUCTION_HOUSE_SHOW" }) do
     ns:On(ev, function() if H.IsOpen() and H.view == "sum" then pcall(H.Fill, H) end end)
