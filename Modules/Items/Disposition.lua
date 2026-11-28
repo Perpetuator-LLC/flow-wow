@@ -108,7 +108,8 @@ end
 -------------------------------------------------------------------------------
 
 local cache = {}
-function D:Invalidate() wipe(cache) end
+local overMemo = {}   -- [itemID] = the bag slots over the amount kept (D.OverSlots)
+function D:Invalidate() wipe(cache); wipe(overMemo) end
 
 function D:Describe(bag, slot, link)
     local quality, minLevel, sellPrice, classID, _, subclassID = itemInfo(link)
@@ -196,7 +197,25 @@ function D:Decide(bag, slot, link)
     if cache[key] then return cache[key] end
     local item = self:Describe(bag, slot, link)
     if not item then return nil end
-    return verdictFor(item, key)
+    local v = verdictFor(item, key)
+    -- A material kept for a profession, and for nothing else, has an amount
+    -- (0.35.457): the slots over it go to the auction house.
+    if v.rule == "professionMaterial" and type(v.keepCount) == "number" and #(v.reasons or {}) <= 1 and D.OverSlots then
+        local ok, over = pcall(D.OverSlots, item.id, v.keepCount)
+        if ok and over[bag .. ":" .. slot] then
+            local unsold
+            local P = ns.posting
+            if P and P.GaveUp then
+                local gave, why = P.GaveUp(item.id)
+                if gave then unsold = why end
+            end
+            local w = D.SurplusVerdict(v.keepCount, v.reason, self:AuctionPrice(link), unsold, ns.auction and ns.auction.Money or nil)
+            w.item = item
+            cache[key] = w
+            return w
+        end
+    end
+    return v
 end
 
 -- Verdict for something you don't have in a bag slot: what's in your bank,
@@ -438,8 +457,17 @@ reg("professionMaterial", 25, function(i)
         found[prof] = what or true
         order[#order + 1] = prof
     end
+    -- (0.35.457: only a use by the profession it's filed under: K.RealUse.)
+    local KA = ns.keepAmount
+    local recorded = ns.db and ns.db.crafting
+    local known = {}
+    for prof, rec in pairs(type(recorded) == "table" and recorded or {}) do
+        if type(rec) == "table" and type(rec.recipes) == "table" then known[prof] = rec.recipes end
+    end
     for prof, recipe in pairs(ns.reagents and ns.reagents:UsedBy(i.id) or {}) do
-        add(prof, type(recipe) == "string" and recipe or nil)
+        if not KA or KA.RealUse(prof, recipe, i.id, known) then
+            add(prof, type(recipe) == "string" and recipe or nil)
+        end
     end
     for prof, g in ns:Each("profGuide") do
         for _, step in ipairs(g.steps or {}) do
@@ -455,8 +483,47 @@ reg("professionMaterial", 25, function(i)
         local what = found[prof]
         parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. (prof == later and " (your profession for later)" or "")
     end
-    return { action = "keep", icon = PROF_ICON[order[1]], reason = table.concat(parts, "; ") }
+    -- How many those professions need, where Flow can tell (0.35.457,
+    -- KeepAmount.lua): what's over it is sold (D:Decide, slot by slot).
+    local cap
+    if KA then
+        cap = 0
+        for _, prof in ipairs(order) do
+            local rank, _, unsure = ns.api.Skill(prof)
+            local n = KA.Need(i.id, rank or 0, unsure, ns:Get("profGuide", prof), known[prof], D.IsMaterial, KA.ODD[prof])
+            if n == nil then cap = nil break end
+            cap = cap + n
+        end
+    end
+    return { action = "keep", icon = PROF_ICON[order[1]], reason = table.concat(parts, "; "), keepCount = cap }
 end)
+
+-- Is an item used in recipes (a bar, a bolt of cloth)? A recipe that makes one
+-- isn't an extra: its materials have no amount.
+local guideMats
+function D.IsMaterial(id)
+    if not id then return false end
+    for prof in pairs(ns.reagents and ns.reagents:UsedBy(id) or {}) do
+        if prof ~= "" then return true end
+    end
+    if not guideMats then
+        guideMats = {}
+        for _, g in ns:Each("profGuide") do
+            for _, step in ipairs(g.steps or {}) do
+                for mid in pairs(step.mats or {}) do guideMats[mid] = true end
+            end
+        end
+    end
+    return guideMats[id] == true
+end
+
+-- Pure: the verdict for what's over the amount your professions need.
+function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money)
+    local v = D.MaterialVerdict(string.format("more than your professions need (%d kept, %s)", keepCount or 0, tostring(keepReason or "")),
+        ahPrice, unsold, money)
+    v.rule = "surplusMaterial"
+    return v
+end
 
 
 -------------------------------------------------------------------------------
@@ -931,6 +998,31 @@ local function stackOf(bag, slot)
     end
     local _, count = GetContainerItemInfo(bag, slot)
     return count or 1
+end
+
+-- The bag slots of an item that are over the amount kept: { ["bag:slot"] =
+-- true }. Your bank holds the kept ones first (materials for later live
+-- there); your bags the rest, the first slots in bag order.
+function D.OverSlots(id, keep)
+    local m = overMemo[id]
+    if m then return m end
+    m = {}
+    local KA, SP = ns.keepAmount, ns.skillPlan
+    local bank = 0
+    if SP and SP.BankCount then
+        local ok, n = pcall(SP.BankCount, id)
+        if ok and type(n) == "number" then bank = n end
+    end
+    local counts, keys = {}, {}
+    D:EachBagItem(function(bag, slot, link)
+        if tonumber(link:match("item:(%d+)")) == id then
+            counts[#counts + 1] = ns.api.Safe(stackOf(bag, slot)) or 1
+            keys[#keys + 1] = bag .. ":" .. slot
+        end
+    end)
+    for idx in pairs(KA.SurplusSlots(counts, KA.KeptInBags(keep, bank))) do m[keys[idx]] = true end
+    overMemo[id] = m
+    return m
 end
 
 -- The bags, read now: rows, slots used, slots in all.

@@ -398,6 +398,13 @@ function B.TakeOutRows(items, decide, rules, quest, route)
             elseif item and (v.action == "sell" or v.action == "ah") and not B.NOT_OUT[item.classID or 0] then
                 out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = count, action = v.action, reason = v.reason, bank = true,
                                   mine = v.rule == "yourChoice" or nil }
+            elseif item and v.action == "keep" and v.rule == "professionMaterial" and type(v.keepCount) == "number"
+                and #(v.reasons or {}) <= 1 and count > v.keepCount and not B.NOT_OUT[item.classID or 0] then
+                -- More than your professions need (0.35.457, KeepAmount.lua): the
+                -- bank keeps that many, the rest comes out to be sold.
+                local over = count - v.keepCount
+                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = over, take = over, action = "ah", bank = true,
+                                  reason = string.format("more than your professions need (%d kept, %s)", v.keepCount, tostring(v.reason)) }
             end
         end
     end
@@ -542,13 +549,21 @@ end
 
 -- Takes what Flow would sell out of the bank, a stack every B.STEP seconds,
 -- as far as your bags have room. The Flow Seller sells it at the next vendor.
+-- The bank slots that come out now: all of a thing, or as many as its row
+-- says (row.take, 0.35.457: what's over the amount your professions need).
+function B.BankSlotsOut()
+    local want = {}
+    for _, r in ipairs(B.TakeOut(true)) do want[r.id] = r.take or true end
+    local SP = ns.skillPlan
+    if not (SP and SP.BankSlotsWith) then return {} end
+    local ok, slots = pcall(SP.BankSlotsWith, want)
+    if not ok or type(slots) ~= "table" then return {} end
+    return ns.keepAmount and ns.keepAmount.TakeSlots(slots, want) or slots
+end
+
 function B:Withdraw()
     if not bankOpen or not useItem or InCombatLockdown() then return 0 end
-    local want = {}
-    for _, r in ipairs(B.TakeOut(true)) do want[r.id] = true end
-    local SP = ns.skillPlan
-    local okS, slots = pcall(SP.BankSlotsWith, want)
-    if not okS or type(slots) ~= "table" then return 0 end
+    local slots = B.BankSlotsOut()
     local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
     local n = B.TakeCount(#slots, free)
     local cont = contNow()
@@ -713,11 +728,11 @@ local function build()
     f.both = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.both:SetSize(112, 22)
     f.both:SetPoint("BOTTOMRIGHT", -10, 8)
-    f.both:SetText("Do both")
+    f.both:SetText("Move items")   -- (0.35.457: it was "Do both")
     f.both:SetScript("OnClick", function() B:Both() end)
     f.both:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Do both", 1, 0.82, 0)
+        GameTooltip:AddLine("Move items", 1, 0.82, 0)
         GameTooltip:AddLine("Moves everything listed here: into the bank and out of it. It starts on the side that has room and goes round again while one made room for the other; with no room on either side it swaps a thing for a thing.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -1388,8 +1403,8 @@ function B.SumNote(put, take, atBank, first)
     put, take = put or 0, take or 0
     if put + take == 0 then return "Nothing to move: what's in your bags you carry or need soon, and nothing in your bank is wanted out." end
     local what = string.format("%d stack(s) into your bank, %d thing(s) out", put, take)
-    if not atBank then return "At a bank, Do both moves all of this: " .. what .. ". Point at one to see why." end
-    return "Do both moves all of this: " .. what .. ". " .. (B.FIRST_WORDS[first or ""] or "") .. " Point at one to see why."
+    if not atBank then return "At a bank, Move items does all of this: " .. what .. ". Point at one to see why." end
+    return "Move items does all of this: " .. what .. ". " .. (B.FIRST_WORDS[first or ""] or "") .. " Point at one to see why."
 end
 
 -- How many sell or keep choices (and buy-backs) you've made.
@@ -1440,11 +1455,7 @@ function B:Swap()
     local pick = (C_Container and C_Container.PickupContainerItem) or _G.PickupContainerItem
     if not bankOpen or not pick or InCombatLockdown() then return 0 end
     local put = putSlots()
-    local want = {}
-    for _, r in ipairs(B.TakeOut(true)) do want[r.id] = true end
-    local SP = ns.skillPlan
-    local okS, take = pcall(SP.BankSlotsWith, want)
-    if not okS or type(take) ~= "table" then return 0 end
+    local take = B.BankSlotsOut()
     local n = math.min(#put, #take)
     local cont = contNow()
     for i = 1, n do
@@ -1474,14 +1485,7 @@ function B.BankFree()
     return free
 end
 -- How many stacks in your bank are to come out.
-function B.TakeStacks()
-    local want = {}
-    for _, r in ipairs(B.TakeOut(true)) do want[r.id] = true end
-    local SP = ns.skillPlan
-    if not (SP and SP.BankSlotsWith) then return 0 end
-    local ok, slots = pcall(SP.BankSlotsWith, want)
-    return ok and type(slots) == "table" and #slots or 0
-end
+function B.TakeStacks() return #B.BankSlotsOut() end
 B.ROUNDS = 3   -- "Do both" goes round this often at most (one side's room is made by the other)
 -- Do both: one way, then the other, and again while that made room for more.
 function B:Both(round)

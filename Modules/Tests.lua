@@ -20779,7 +20779,7 @@ ns:Register("test", "click: Flow Banker's Do both starts on the side that has ro
     local f = B._Frame()
     t:ok(okS and f and f.both, "the window has a Do both button")
     if f and f.both then
-        t:eq(f.both:GetText(), "Do both", "called Do both")
+        t:eq(f.both:GetText(), "Move items", "called Move items (Do both until 0.35.457)")
         t:eq(f.both:IsShown() and true or false, B.AtBank() and true or false, "shown at a bank only")
         if not B.AtBank() then t:ok(pcall(f.both:GetScript("OnClick"), f.both), "its click runs") end
         pcall(B.Show, B, "put")
@@ -21002,7 +21002,7 @@ ns:Register("test", "click: Flow Banker's Summary lists what goes in and what co
     t:ok(tip[1] == "Comes out of your bank." and tip[2]:find("your route", 1, true) ~= nil and tip[2]:find("Mild Spices", 1, true) ~= nil, "out: why: " .. tostring(tip[2]))
     -- The line above.
     t:ok(B.SumNote(0, 0, true, nil):find("Nothing to move", 1, true) ~= nil, "nothing to move: it says so")
-    t:ok(B.SumNote(3, 2, false, "put"):find("At a bank, Do both moves all of this: 3 stack(s) into your bank, 2 thing(s) out", 1, true) ~= nil, "away from a bank: what Do both would do there")
+    t:ok(B.SumNote(3, 2, false, "put"):find("At a bank, Move items does all of this: 3 stack(s) into your bank, 2 thing(s) out", 1, true) ~= nil, "away from a bank: what Do both would do there")
     t:ok(B.SumNote(3, 2, true, "take"):find("takes out first", 1, true) ~= nil, "at a bank: which way it starts")
     t:ok(B.SumNote(3, 2, true, "swap"):find("swaps a thing for a thing", 1, true) ~= nil, "no room either side: it says it swaps")
     -- No room on either side: a swap, not a deposit that can't happen.
@@ -21053,4 +21053,96 @@ ns:Register("test", "click: Flow Banker's Summary lists what goes in and what co
     if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
     B.view, B.offset, B.allRules, B.allSell = view, offset, allRules, allSell
     if f then B:Fill(); if not shown then f:Hide() end end
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.457: how much of a material your professions need; what's over it is
+-- sold. Flow Banker's button on the Summary is "Move items".
+-------------------------------------------------------------------------------
+
+ns:Register("test", "keep amount: a material is kept as far as your professions need it, and the rest is sold", function(t)
+    local K, D, B = ns.keepAmount, ns.disposition, ns.banker
+    -- A levelling guide's steps: the points still ahead, times what a craft takes, and a quarter more.
+    local guide = { steps = {
+        { recipe = "Wool Bandage", mats = { [2592] = 1 }, use = { 80, 115 } },
+        { recipe = "Heavy Wool Bandage", mats = { [2592] = 2 }, use = { 115, 150 } },
+        { recipe = "Two Ranges", mats = { [77] = 3 }, use = { { 10, 20 }, { 40, 50 } } },
+        { recipe = "No Path", mats = { [88] = 1 }, learn = 1, green = 47, grey = 70 },
+    } }
+    t:eq(K.GuideNeed(2592, 141, guide), math.ceil(9 * 2 * 1.25), "First Aid 141: nine points of Heavy Wool Bandage left, two cloth each")
+    t:eq(K.GuideNeed(2592, 80, guide), math.ceil((35 + 70) * 1.25), "at 80: both bandages ahead")
+    t:eq(K.GuideNeed(2592, 150, guide), 0, "past both: none")
+    t:eq(K.GuideNeed(77, 15, guide), math.ceil((5 + 10) * 3 * 1.25), "a step used over two ranges: both count")
+    t:eq(K.GuideNeed(88, 40, guide), math.ceil(7 * 1.25), "a step with no path: until it goes green")
+    t:eq(K.GuideNeed(999, 10, guide), nil, "no step takes it: the guide has no say")
+    -- Recipes you know, off the guide.
+    local chair = { ["Camp Chair"] = { diff = "trivial", item = 279979, reagents = { [2318] = 3, [4470] = 2 } } }
+    local need, used = K.RecipeNeed(2318, chair, {}, function() return false end)
+    t:ok(need == 3 and used, "a grey recipe that makes a thing of its own: one craft's worth")
+    need, used = K.RecipeNeed(2318, { Belt = { diff = "medium", item = 5, reagents = { [2318] = 6 } } }, {}, function() return false end)
+    t:ok(need == nil and used, "a recipe that still gives skill: can't tell")
+    need = K.RecipeNeed(2770, { ["Smelt Copper"] = { diff = "trivial", item = 2840, reagents = { [2770] = 1 } } }, {}, function(id) return id == 2840 end)
+    t:eq(need, nil, "a recipe that makes a material (a bar): can't tell")
+    need, used = K.RecipeNeed(2318, chair, { ["Camp Chair"] = true }, nil)
+    t:ok(need == 0 and not used, "a recipe on the guide is the guide's to count")
+    -- One profession's need.
+    t:eq(K.Need(2318, 155, false, nil, chair, nil, true), 3, "Skinning, Light Leather: the Camp Chair's three")
+    t:eq(K.Need(2319, 155, false, nil, chair, nil, true), K.ODD_KEEP, "Skinning, Medium Leather (a recipe you haven't learned): a stack")
+    t:eq(K.Need(2592, 141, false, guide, {}, nil, false), math.ceil(18 * 1.25), "First Aid, Wool Cloth: the guide's count")
+    t:eq(K.Need(2592, 0, true, guide, {}, nil, false), nil, "a skill the game isn't reporting: no amount (all of it is kept)")
+    t:eq(K.Need(4234, 100, false, guide, {}, nil, false), nil, "kept by kind of material only: no amount")
+    -- A use filed under the wrong profession doesn't count.
+    local recorded = { ["First Aid"] = { ["Heavy Linen Bandage"] = { reagents = { [2589] = 2 } } }, Cooking = { ["Charred Wolf Meat"] = { reagents = { [2672] = 1 } } } }
+    t:ok(not K.RealUse("Cooking", "Heavy Linen Bandage", 2589, recorded), "a bandage filed under Cooking: not Cooking's")
+    t:ok(K.RealUse("First Aid", "Heavy Linen Bandage", 2589, recorded), "under First Aid: its own")
+    t:ok(not K.RealUse("", "Heavy Linen Bandage", 2589, recorded), "under no profession at all: nobody's")
+    t:ok(K.RealUse("Blacksmithing", "Copper Axe", 2589, recorded), "a profession whose window Flow hasn't read: taken at its word")
+    t:ok(K.RealUse("Skinning", "Field Guide", 2319, recorded), "a recipe nobody's record has: taken at its word")
+    -- Where the kept ones are, and which slots are over.
+    t:eq(K.KeptInBags(20, 316), 0, "the bank holds the kept ones: none need stay in your bags")
+    t:eq(K.KeptInBags(20, 5), 15, "the bank holds five: fifteen stay in your bags")
+    t:eq(K.BankOver(20, 316), 296, "and the bank is 296 over")
+    local over = K.SurplusSlots({ 20, 20, 16 }, 0)
+    t:ok(over[1] and over[2] and over[3], "nothing to keep in your bags: every slot is over")
+    over = K.SurplusSlots({ 20, 20, 16 }, 25)
+    t:ok(not over[1] and not over[2] and over[3], "25 to keep: the slot that crosses it stays whole")
+    -- Bank slots to take out: whole slots, never more than asked.
+    local slots = { { 5, 1, 2318, 20 }, { 5, 2, 2318, 20 }, { 5, 3, 2318, 16 }, { 5, 4, 99, 7 }, { 5, 5, 50, 1 } }
+    local take = K.TakeSlots(slots, { [2318] = 36, [99] = true })
+    t:eq(#take, 3, "36 of the leather (20 and 16) and all of the other")
+    t:ok(take[1][2] == 1 and take[2][2] == 3 and take[3][2] == 4, "the 20 that would go over 36 is left; the 16 fits")
+    -- The verdict for what's over.
+    local v = D.SurplusVerdict(3, "for Skinning: Camp Chair", 38, nil, function(c) return c .. "c" end)
+    t:ok(v.action == "ah" and v.rule == "surplusMaterial", "what's over goes the way of a material you don't use: the auction house")
+    t:ok(v.reason:find("more than your professions need (3 kept, for Skinning: Camp Chair)", 1, true) ~= nil, "and says why: " .. tostring(v.reason))
+    -- The bank's take-out list: what's over the amount comes out, the amount stays.
+    local rows = B.TakeOutRows({ [2318] = 316, [2319] = 15, [2592] = 40 }, function(id)
+        local v = { action = "keep", rule = "professionMaterial", reason = "for Skinning", keepCount = 20,
+                    reasons = { "for Skinning" }, item = { name = "Leather " .. id, classID = 7 } }
+        if id == 2592 then v.keepCount = nil end
+        return v
+    end, {}, nil, nil)
+    t:eq(#rows, 1, "one row: the leather over its amount (15 is under 20; the cloth has no amount)")
+    t:ok(rows[1] and rows[1].id == 2318 and rows[1].take == 296 and rows[1].count == 296 and rows[1].action == "ah", "296 of the 316 come out")
+    rows = B.TakeOutRows({ [2318] = 316 }, function()
+        return { action = "keep", rule = "professionMaterial", reason = "a; b", keepCount = 20, reasons = { "a", "b" }, item = { name = "Leather", classID = 7 } }
+    end, {}, nil, nil)
+    t:eq(#rows, 0, "kept for something else as well: it all stays")
+    rows = B.TakeOutRows({ [2318] = 316 }, function()
+        return { action = "keep", rule = "professionMaterial", reason = "a", keepCount = 20, reasons = { "a" }, item = { name = "Leather", classID = 7 } }
+    end, { [2318] = "bank" }, nil, nil)
+    t:eq(#rows, 0, "your own choice to bank it: it all stays")
+    t:ok(pcall(B.BankSlotsOut), "the bank slots to take out can be listed")
+    t:ok(pcall(D.OverSlots, 987654399, 5), "the slots over an amount can be listed")
+    t:ok(D.IsMaterial(nil) == false and type(D.IsMaterial(2589)) == "boolean", "whether a thing is used in recipes can be asked")
+    -- Flow Improvements: what you can craft for skill now.
+    local line = K.CraftNowText("Cooking", 50, { recipe = "Roasted Boar Meat", count = 12, points = 12 }, true)
+    t:ok(line:find("Cooking: you have the materials for about 12 point(s) now (50 to about 62): make 12 x Roasted Boar Meat, some of it from your bank", 1, true) ~= nil, "the line: " .. line)
+    line = K.CraftNowText("Cooking", nil, { recipe = "Roasted Boar Meat", count = 5, points = 3.2 }, false)
+    t:ok(line:find("about 3 point(s) now: make 5 x", 1, true) ~= nil, "skill not known: no numbers for it: " .. line)
+    local adv = ns:Get("advisor", "craftNow")
+    local okA, list = pcall(adv.check)
+    t:ok(okA and type(list) == "table", "the advice builds" .. (okA and "" or (": " .. tostring(list))))
+    -- Flow Banker's button.
+    t:ok(B.SumNote(3, 2, true, "put"):find("Move items", 1, true) ~= nil, "the Summary's words name the button: Move items")
 end)

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.35.457
+
+- **A material is kept only as far as your professions need it; the rest is sold.** Flow
+  kept every one of a material a profession of yours could use: 356 Light Leather "for
+  Skinning: Camp Chair", a recipe that takes 3. Now a material has an amount where Flow can
+  work one out:
+  - a levelling guide's steps: the skill points still ahead of you on each step that takes
+    it, times what a craft takes, and a quarter more (yellow recipes miss);
+  - a recipe you know that gives no skill any more and makes a thing of its own: one
+    craft's worth;
+  - Skinning and Herbalism, which level by gathering: one craft's worth of an extra you
+    know (the Camp Chair), a stack for one you haven't learned (the Field Guide).
+
+  What's over the amount goes to the auction house like any material you don't use. In
+  your bags the slots over it say so ("more than your professions need (3 kept, ...)");
+  in your bank, Flow Banker's Withdraw and Summary list what's over, and the amount stays
+  in the bank. Where Flow can't tell (kept by kind of material only, a recipe that still
+  gives skill and isn't on the guide, a recipe that makes another material such as a bar,
+  a skill the game isn't reporting) all of it is kept, as before.
+- **A material is no longer kept for the wrong profession.** Flow's list of what recipes
+  use had some filed under the wrong profession ("Linen Cloth: for Cooking: Heavy Linen
+  Bandage"). A use only counts for the profession whose window has that recipe.
+- **Flow Improvements: what you can craft for skill now.** When what you've saved (bags
+  and bank) makes at least 3 points of a recipe you know, a line says so: "Cooking: you
+  have the materials for about 12 point(s) now (50 to about 62): make 12 x ...". It goes
+  by the recipes' colours as they were when you last opened that profession's window.
+- **Flow Banker: "Do both" is "Move items".**
 ## 0.35.456
 
 - **Flow Banker opens on a Summary.** A new first view lists everything that will move at

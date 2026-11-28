@@ -231,6 +231,13 @@ bank / finish / stuck (`QG.Plan`, pure). `QG.MarkTurnIn` (called from Goals.lua)
 nearly full bags `goal.keep` (the planner never cuts it as too far) and a low weight. `QG.Waits()` and
 `QG.NeededHere(id)` tell Flow Banker what to put away and what to take back out.
 
+`Modules/Items/KeepAmount.lua` (`ns.keepAmount`, pure): how many of a material your professions need
+(`K.Need`: a guide's remaining points, one craft of a grey extra, a stack for Skinning's and Herbalism's
+extras; nil where it can't tell). The `professionMaterial` rule puts it on its verdict as `keepCount`;
+`D:Decide` turns the bag slots over it (`D.OverSlots`) into a `surplusMaterial` verdict (auction house),
+and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
+the `craftNow` advisor (what you can craft for skill with what you've saved).
+
 `Modules/Quests/QuestBuy.lua` (`ns.questBuy`, navGoal `questbuy`): an optional "buy" step at an
 auctioneer for each item objective in your log that Flow has an auction price for (`qbuy:<quest>:<objective>`,
 with `cost`); the price is the test that the item can be bought. Setting `ns.db.nav.questBuy`.
