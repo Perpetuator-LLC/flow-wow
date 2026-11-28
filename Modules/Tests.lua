@@ -21322,3 +21322,51 @@ ns:Register("test", "banker: a step never takes out what Flow Banker holds for a
     t:eq(#thrash, 0, "right now: nothing is both taken out and put away" .. (thrash[1] and (": item " .. tostring(thrash[1])) or ""))
     t:ok(pcall(B.Lines), "/flow banker builds")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.461: /flow report: a problem report to copy out of the game. Nothing
+-- is sent, and nothing in it says who you are.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: /flow report builds a report to copy, with Flow's checks on itself and no names", function(t)
+    local R = ns.report
+    t:eq(R.Scrub("Sooth of Tao went to the bank; Sooth again", { "Sooth", "Tao" }), "(name) of (name) went to the bank; (name) again", "your name and realm are taken out of a line")
+    t:eq(R.Scrub("a step for An", { "An" }), "a step for An", "a name too short to tell from a word is left (it would eat ordinary text)")
+    t:eq(R.Scrub(nil, { "Sooth" }), "", "nothing: nothing")
+    local checks = {
+        { key = "a", title = "rule one", problems = {} },
+        { key = "b", title = "rule two", problems = { "14395: take Spells of Shadow out, seen by Sooth" } },
+        { key = "c", title = "rule three", problems = {}, error = "attempt to index nil" },
+    }
+    local lines, wrong = R.Lines({ version = "0.35.461", build = "1.60.1 (16001)", class = "DRUID", level = 25, faction = "Horde" }, checks,
+        { passed = 700, failed = 1, out = { "FAIL some test", "    why" } }, { "Sooth", "Tao" })
+    local text = table.concat(lines, "\n")
+    t:eq(wrong, 2, "two of the three checks found something (one wrong, one that couldn't run)")
+    t:ok(text:find("Flow 0.35.461, game build 1.60.1 (16001), DRUID level 25, Horde", 1, true) ~= nil, "it says the version, the build, the class and level")
+    t:ok(text:find("  ok     rule one", 1, true) ~= nil, "a rule that holds: ok")
+    t:ok(text:find("  WRONG  rule two", 1, true) ~= nil and text:find("14395: take Spells of Shadow out", 1, true) ~= nil, "one that doesn't: what's wrong")
+    t:ok(text:find("COULD NOT RUN  rule three", 1, true) ~= nil, "one that broke: said so")
+    t:ok(text:find("700 passed, 1 failed", 1, true) ~= nil and text:find("FAIL some test", 1, true) ~= nil, "the failed self-tests")
+    t:ok(text:find("Sooth", 1, true) == nil, "your name is nowhere in it")
+    t:ok(text:find("What I saw", 1, true) ~= nil, "there's room to say what you saw")
+    t:ok(text:find("Nothing here was sent anywhere", 1, true) ~= nil and text:find(R.ISSUES, 1, true) ~= nil, "it says nothing was sent, and where to paste it")
+    lines = R.Lines({}, {}, nil, {})
+    t:ok(table.concat(lines, "\n"):find("not run this session", 1, true) ~= nil, "no self-tests run yet: it says how to run them")
+    -- The registry, and the checks that are there.
+    t:ok(ns:Get("selfCheck", "banker.parkedFetch") ~= nil and ns:Get("selfCheck", "banker.thrash") ~= nil, "the Banker's two checks are registered")
+    local okC, live = pcall(R.Checks)
+    t:ok(okC and #live >= 2, "every check runs" .. (okC and "" or (": " .. tostring(live))))
+    for _, c in ipairs(okC and live or {}) do
+        t:ok(not c.error, "check " .. c.key .. " ran" .. (c.error and (": " .. c.error) or ""))
+        t:eq(#c.problems, 0, "right now, " .. c.title .. (c.problems[1] and (": " .. c.problems[1]) or ""))
+    end
+    local info = R.Info()
+    t:ok(type(info.version) == "string" and info.class ~= nil, "the report knows Flow's version and your class")
+    -- The command opens the copy window with it.
+    if InCombatLockdown() then return end
+    -- (The command itself prints a line to chat: here its parts are run, quietly.)
+    t:eq(type(ns.commands.report), "function", "/flow report is a command")
+    local okB, box = pcall(ns.copyBox.Show, ns.copyBox, "report", R.Lines(R.Info(), {}, nil, R.Names()))
+    t:ok(okB and box and box:IsShown() and (box.text or ""):find("Flow report", 1, true) ~= nil, "the copy window shows it")
+    if okB and box then box:Hide() end
+end)

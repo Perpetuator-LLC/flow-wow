@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.461
+
+- **`/flow report`: a problem report you can copy out of the game.** It opens the copy
+  window with a short text: Flow's version, the game's build, your class, level and
+  faction, the result of Flow's checks on itself, and the self-tests that failed this
+  session (type `/flow test` first for those). There's a line to write what you saw.
+  **Nothing is sent anywhere**: an add-on can't, and Flow doesn't. If you want it looked
+  at, paste it into a new issue on Flow's GitHub page (the address is at the bottom).
+  Your character's name and realm are never in it; a name that slips into a line is
+  replaced with "(name)".
+- **Flow's checks on itself.** Rules that must always hold for your character as it
+  stands, checked when you ask for a report. The first two: no step takes out of the bank
+  what Flow Banker holds for a quest across the sea, and nothing is both taken out and
+  put away. More will be added as conflicts between two parts of Flow are found.
 ## 0.35.460
 
 - **The route no longer sends you to the bank for what Flow Banker is holding there.** The

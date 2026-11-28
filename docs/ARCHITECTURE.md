@@ -43,6 +43,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | (perf) | `ns.perf.Wrap(name, fn)` | timed function | `/flow perf`, diagnostics snapshot |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
 | `routeObjective` | e.g. `xp`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>` |
+| `selfCheck` | "area.rule" | `{ title = "what must hold", check = fn() -> { "what is wrong", ... } }` | A rule that must hold for the character as it stands (cheap, no side effects). `/flow report` (`Modules/Report.lua`) runs them all and lists them in a report the player can copy out; nothing is sent |
 | `test` | "area: what it checks" | `fn(t)` with `t:ok`, `t:eq`, `t:near` | `/flow test`, diagnostics snapshot |
 | `charData` | a path in `ns.db`: `"trainer"` or `"quests.notOffered"` | `{ adopt = fn(old, ctx) -> value, later = bool }`; register with `ns:PerCharacter(path, def)` | Per-character saved data (`Core.lua`): kept in `FlowCharDB`, at its usual place in `ns.db` while you play. `adopt` sorts data saved before the split (shared by all characters); `later` runs it at login as `adopt(old, ctx, current)`, `false` = try next login |
 | `mount` | race token, e.g. `Human` | `{ trainer, vendor, what }` NPC names | Mount milestone (`Modules/Nav/Mounts.lua`) |
