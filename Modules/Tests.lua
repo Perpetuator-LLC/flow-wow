@@ -21737,3 +21737,42 @@ ns:Register("test", "click: destroying a grey item for room is off unless you tu
     t:ok(V.TabState(true, true, false, false, false, true):find("wasn't made", 1, true) ~= nil, "no bag window found: it says so")
     t:ok(V.TabState(true, true, true, true, false, true):find("isn't the one that's open", 1, true) ~= nil, "another bag window open: it says so")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.469: the auction house is a step on the route when your bags hold
+-- things to list.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "route: bags full of things for the auction house lead to an auction house", function(t)
+    local P, N = ns.posting, ns.nav
+    local rows = {
+        { id = 2318, action = "ah", stacks = 18, count = 348, ah = 33 },
+        { id = 765, action = "ah", stacks = 6, count = 120, ah = 19 },
+        { id = 1, action = "ah", stacks = 1, count = 1, ah = 500, bound = true },
+        { id = 2, action = "ah", stacks = 2, count = 5 },
+        { id = 3, action = "keep", stacks = 4, count = 80 },
+        { id = 4, action = "sell", stacks = 1, count = 1 },
+    }
+    local stacks, value = P.ToList(rows)
+    t:eq(stacks, 26, "the slots of things to list (not what's soulbound, kept or for a vendor)")
+    t:eq(value, 348 * 33 + 120 * 19, "and what they'd bring at the prices Flow has seen")
+    t:eq((P.ToList({})), 0, "nothing: none")
+    t:eq(P.WorthTrip(38, 1), "must", "38 slots to list and one free (the report): a step, detour or not")
+    t:eq(P.WorthTrip(1, 0), "must", "bags full and anything to list: the same")
+    t:eq(P.WorthTrip(6, 20), "worth", "six stacks: worth a trip when one's on your way")
+    t:eq(P.WorthTrip(2, 3), "worth", "a few, and nearly full bags: worth it")
+    t:eq(P.WorthTrip(2, 20), nil, "a few, with room: not yet")
+    t:eq(P.WorthTrip(0, 0), nil, "nothing to list: never, however full")
+    t:eq(P.WorthTrip(6, nil), "worth", "room not known: by the count")
+    local money = function(c) return c .. "c" end
+    t:eq(P.TripText(38, 1200, true, money), "Bags full: Auction house: list 38 stack(s) (about 1200c)", "the step's words, bags full")
+    t:eq(P.TripText(6, 0, false, money), "Auction house: list 6 stack(s)", "and with no price seen")
+    local def = ns:Get("navGoal", "auctionhouse")
+    t:ok(def ~= nil, "the auction house is one of the route's sources of steps")
+    local ok, goals = pcall(def.collect)
+    t:ok(ok and (goals == nil or type(goals) == "table"), "it's worked out without error" .. (ok and "" or (": " .. tostring(goals))))
+    for _, g in ipairs(ok and goals or {}) do
+        t:ok(g.key == "auctionhouse" and #g.points > 0 and g.text:find("Auction house: list", 1, true) ~= nil, "its step has a place and says what to do")
+    end
+    t:eq(N.KindOf({ key = "auctionhouse", provider = "auctionhouse" }, 20), "town", "it's a town errand: its tick is \"Repair, selling, hearthstone\"")
+end)

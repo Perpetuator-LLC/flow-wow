@@ -347,6 +347,81 @@ ns:Register("gameButton", "auctionhouse", {
 })
 
 -------------------------------------------------------------------------------
+-- On the route: the auction house, when your bags hold things to list (0.35.469)
+-------------------------------------------------------------------------------
+-- "It is telling me that I need to go ahead and fly down to Camp Taurajo, but
+-- it still has all those things in my bags from earlier that it was going to
+-- tell me to auction off ... it should either tell me to put all those items
+-- back in my bank or to go to Thunder Bluff and auction them."
+-- 38 of 68 bag slots held things marked for the auction house, one slot was
+-- free, and nothing on the route led to an auction house: Flow had a step for
+-- a vendor when your bags fill, none for an auctioneer. Now there is one:
+--   * with your bags full (one slot free or none) and anything to list, it's
+--     a real step, planned even with a detour, as the vendor's is;
+--   * with P.TRIP_STACKS stacks or more to list, or a few and nearly full
+--     bags, it's on the route when an auction house is roughly on your way.
+-- It goes to an auctioneer that's always there: not one that takes turns
+-- with a banker on the same spot (the Crossroads; Banker.lua B.TakesTurns).
+P.TRIP_STACKS = 6
+-- Pure: bag slots of things to list, and what they'd bring. rows: D.Inventory's.
+function P.ToList(rows)
+    local stacks, value = 0, 0
+    for _, r in ipairs(rows or {}) do
+        if type(r) == "table" and r.action == "ah" and not r.bound then
+            stacks = stacks + (r.stacks or 1)
+            value = value + (type(r.ah) == "number" and r.ah or 0) * (r.count or 1)
+        end
+    end
+    return stacks, math.floor(value)
+end
+-- Pure: is the trip worth it? -> "must" (bags full), "worth", or nil.
+function P.WorthTrip(stacks, free, min)
+    stacks = stacks or 0
+    if stacks <= 0 then return nil end
+    if free ~= nil and free <= 1 then return "must" end
+    if stacks >= (min or P.TRIP_STACKS) then return "worth" end
+    if free ~= nil and free <= 3 then return "worth" end
+    return nil
+end
+-- Pure: the step's words.
+function P.TripText(stacks, value, must, money)
+    return string.format("%sAuction house: list %d stack(s)%s", must and "Bags full: " or "", stacks or 0,
+        (value or 0) > 0 and (" (about " .. (money or ns.Money)(value) .. ")") or "")
+end
+ns:Register("navGoal", "auctionhouse", {
+    collect = function()
+        if ns.db.ah and ns.db.ah.off then return nil end
+        if open then return nil end
+        local D, S, B = ns.disposition, ns.services, ns.banker
+        if not (D and D.Inventory and S and S.All) then return nil end
+        local ok, rows = pcall(D.Inventory, D)
+        if not ok then return nil end
+        local stacks, value = P.ToList(rows)
+        local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
+        local worth = P.WorthTrip(stacks, free)
+        if not worth then return nil end
+        local okA, auctioneers = pcall(S.All, S, "auction", 20)
+        local okB, bankers = pcall(S.All, S, "bank", 20)
+        local points = {}
+        for _, a in ipairs(okA and auctioneers or {}) do
+            if not (B and B.TakesTurns and B.TakesTurns(a, okB and bankers or {})) then
+                points[#points + 1] = { map = a.map, x = a.x, y = a.y }
+            end
+        end
+        if #points == 0 then return nil end
+        local must = worth == "must"
+        return { {
+            key = "auctionhouse", kind = "merchant", optional = not must or nil, weight = must and 0.8 or 1.2, points = points,
+            title = "Flow Auctions",
+            text = P.TripText(stacks, value, must, ns.auction and ns.auction.Money or nil),
+            details = { "Things in your bags Flow would put on the auction house (materials your professions don't need, and what's over what they do need).",
+                        "At the auctioneer, the Flow Auctions tab lists them with the price it would ask: one click posts each.",
+                        must and "Your bags are full: planned even if it's a detour." or "Only planned when an auction house is roughly on your way." },
+        } }
+    end,
+})
+
+-------------------------------------------------------------------------------
 -- /flow auctions
 -------------------------------------------------------------------------------
 function P.Lines()

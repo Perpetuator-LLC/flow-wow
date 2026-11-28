@@ -314,14 +314,14 @@ local function build()
     for i = 1, BATCH do f.propRows[i] = makeRow(f); f.soldRows[i] = makeRow(f) end
 
     f.sellAll = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.sellAll:SetSize(200, 24)   -- (0.35.466: 200, it was 230: room for Overrides beside it)
+    f.sellAll:SetSize(190, 24)   -- (0.35.466: narrower, it was 230: room for Overrides beside it; 190 since 0.35.469)
     f.sellAll:SetPoint("BOTTOMLEFT", 10, 10)
     f.sellAll:SetScript("OnClick", function() V:SellAll() end)
     -- Overrides (0.35.466): "a button to open a dialog that shows all of the
     -- auto-ignored items, or items that Flow will no longer sell, and the user
     -- can control it there." That list is Flow Banker's Withdraw, Overrides.
     f.overrides = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.overrides:SetSize(90, 24)
+    f.overrides:SetSize(84, 24)
     f.overrides:SetPoint("LEFT", f.sellAll, "RIGHT", 6, 0)
     f.overrides:SetText("Overrides")
     f.overrides:SetScript("OnClick", function() if ns.banker and ns.banker.ShowOverrides then ns.banker:ShowOverrides() end end)

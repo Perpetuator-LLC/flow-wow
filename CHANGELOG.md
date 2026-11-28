@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.469
+
+- **The route takes you to an auction house when your bags hold things to list.** With 38
+  of 68 bag slots marked for the auction house and one slot free, the route went on to
+  quests: Flow had a step for a vendor when your bags fill, and none for an auctioneer.
+  Now: with your bags full (one slot free or none) and anything to list, "Bags full:
+  Auction house: list 38 stack(s)" is a real step, planned even with a detour. With six
+  stacks or more, or a few and nearly full bags, it's on the route when an auction house
+  is roughly on your way. It goes to an auctioneer that's always there (not the
+  Crossroads' one, which takes turns with the bank). Its tick is "Repair, selling,
+  hearthstone" under Route includes.
+- Flow Seller's three buttons at the bottom have a little more room between them.
 ## 0.35.468
 
 - **A vendor's shop opens as soon as you talk to them.** Some vendors greet you with a
