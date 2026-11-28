@@ -21526,3 +21526,64 @@ ns:Register("test", "banker: its window follows your bags, your bank and your sk
         if not planShown then t:eq(B.SyncSoon(), false, "nothing showing and no bank open: a change costs nothing") end
     end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.466: Flow Seller has a tab on your bags at a vendor and collapses to
+-- it; tabs carry their view's icon; Flow Seller opens your overrides; a spare
+-- bag goes to the auction house when that pays.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: Flow Seller's tab on your bags, its Overrides button, and icons on the tabs", function(t)
+    local GB, V, B, D = ns.gameButtons, ns.vendor, ns.banker, ns.disposition
+    -- A tab that belongs to a moment.
+    t:ok(GB.ShownNow(true, nil), "a tab with no condition: showing")
+    t:ok(GB.ShownNow(true, function() return true end), "its moment is now: showing")
+    t:ok(not GB.ShownNow(true, function() return false end), "not its moment: hidden")
+    t:ok(not GB.ShownNow(false, function() return true end), "the tabs switched off: hidden")
+    t:ok(not GB.ShownNow(true, function() error("x") end), "a condition that errors: hidden, no error")
+    t:ok(GB.Width(60, true) > GB.Width(60, false), "a tab with an icon is wider by it")
+    t:eq(GB.Width(10, false), 70, "never narrower than 70")
+    -- The tabs have their view's icon.
+    local seller, bags, bank = ns:Get("gameButton", "seller"), ns:Get("gameButton", "bags"), ns:Get("gameButton", "bank")
+    t:ok(seller and seller.label == "Flow Seller", "a Flow Seller tab is registered")
+    t:ok(seller and seller.icon and bags.icon and bank.icon, "Flow Seller's and Flow Banker's tabs have an icon")
+    t:ok(seller and seller.y and seller.y > GB.Y, "Flow Seller's tab stands a row above Flow Banker's")
+    t:eq(seller and seller.frames[1], bags.frames[1], "on your bags, like Flow Banker's")
+    t:eq(seller.when(), V.AtVendor(), "it shows at a vendor only")
+    t:eq(V.NextCollapsed(true), true, "a click with it open: collapsed to the tab")
+    t:eq(V.NextCollapsed(false), false, "a click with it collapsed: the whole thing")
+    if not V.AtVendor() then
+        local ok, did = pcall(V.Toggle, V)
+        t:ok(ok and did == false, "away from a vendor the tab's click does nothing" .. (ok and "" or (": " .. tostring(did))))
+        t:ok(GB.Click("seller"), "and the click itself runs")
+    end
+    local made = GB._Buttons().bags
+    if made then t:ok(made.icon ~= nil and made.icon:GetTexture() ~= nil, "the Flow Banker tab on your bags shows its icon") end
+    t:ok(pcall(GB.Repaint, "seller") and pcall(GB.Repaint, "no-such-button"), "a tab can be repainted (also one that isn't there)")
+    -- A spare bag you can still trade goes by the auction house's price.
+    t:ok(D.SpareBagTrades(false) and D.SpareBagTrades(nil), "a bag that isn't soulbound can be traded")
+    t:ok(not D.SpareBagTrades(true), "a soulbound one can't: the vendor")
+    local v = D.AuctionOrVendor(2000, 700, "spare 8-slot bag", true, function(c) return c .. "c" end)
+    t:eq(v.action, "ah", "20 silver at the auction house against 7 at the vendor: the auction house")
+    v = D.AuctionOrVendor(nil, 700, "spare 8-slot bag", true, function(c) return c .. "c" end)
+    t:eq(v.action, "sell", "no price seen: the vendor, as before")
+    -- Flow Seller's Overrides button opens Flow Banker's list of them.
+    if InCombatLockdown() then return end
+    local f = V:Panel()
+    t:ok(f and f.overrides and f.overrides:GetText() == "Overrides", "Flow Seller has an Overrides button")
+    local bf = B._Frame()
+    local shown = bf and bf:IsShown()
+    local view, offset, allSell, allRules = B.view, B.offset, B.allSell, B.allRules
+    if f and f.overrides then
+        local ok, err = pcall(function() f.overrides:GetScript("OnClick")(f.overrides) end)
+        bf = B._Frame()
+        t:ok(ok and bf and bf:IsShown() and B.view == "sell" and B.allSell == true, "a click opens Flow Banker on your overrides" .. (ok and "" or (": " .. tostring(err))))
+        if bf then t:eq(bf.all:GetText(), "Flow's list", "its left button leads back to Flow's list") end
+        t:ok(pcall(function() f.overrides:GetScript("OnEnter")(f.overrides) end), "pointing at it says what it lists")
+        GameTooltip:Hide()
+        local allRight = 10 + f.sellAll:GetWidth() + 6 + f.overrides:GetWidth()
+        t:ok(allRight + 4 <= f:GetWidth() - 10 - f.close:GetWidth(), "the three buttons at the bottom are clear of each other")
+    end
+    B.view, B.offset, B.allSell, B.allRules = view, offset, allSell, allRules
+    if bf then B:Fill(); if not shown then bf:Hide() end end
+end)

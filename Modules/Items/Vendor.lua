@@ -314,9 +314,24 @@ local function build()
     for i = 1, BATCH do f.propRows[i] = makeRow(f); f.soldRows[i] = makeRow(f) end
 
     f.sellAll = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.sellAll:SetSize(230, 24)
+    f.sellAll:SetSize(200, 24)   -- (0.35.466: 200, it was 230: room for Overrides beside it)
     f.sellAll:SetPoint("BOTTOMLEFT", 10, 10)
     f.sellAll:SetScript("OnClick", function() V:SellAll() end)
+    -- Overrides (0.35.466): "a button to open a dialog that shows all of the
+    -- auto-ignored items, or items that Flow will no longer sell, and the user
+    -- can control it there." That list is Flow Banker's Withdraw, Overrides.
+    f.overrides = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.overrides:SetSize(90, 24)
+    f.overrides:SetPoint("LEFT", f.sellAll, "RIGHT", 6, 0)
+    f.overrides:SetText("Overrides")
+    f.overrides:SetScript("OnClick", function() if ns.banker and ns.banker.ShowOverrides then ns.banker:ShowOverrides() end end)
+    f.overrides:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Overrides", 1, 0.82, 0)
+        GameTooltip:AddLine("Everything you've told Flow to sell or to keep, and what you bought back from a vendor (Flow never sells that again). Click a line there to flip it; right-click to let Flow decide again.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.overrides:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.close:SetSize(80, 24)
     f.close:SetPoint("BOTTOMRIGHT", -10, 10)
@@ -344,16 +359,24 @@ function V:Refresh()
     f.auto:SetChecked(ns.db.sell.autoAll == true)
     f.clean:SetChecked(ns.db.sell.autoCleanup ~= false)
     f.clean:SetEnabled(V.CanCleanup())
-    local parts = { f.junk, f.junkLabel, f.propHeader, f.soldHeader, f.footer, f.sellAll, f.close }
+    local parts = { f.junk, f.junkLabel, f.propHeader, f.soldHeader, f.footer, f.sellAll, f.close, f.overrides }
     for _, r in ipairs(f.propRows) do parts[#parts + 1] = r end
     for _, r in ipairs(f.soldRows) do parts[#parts + 1] = r end
+    if ns.gameButtons then ns.gameButtons:Attach() end   -- (the tab is there at a vendor)
+    if V._tabSoon then V._tabSoon() end                  -- (and shows whether the panel is open)
     if collapsed then
         for _, p in ipairs(parts) do p:Hide() end
-        f:SetHeight(ns.theme.TITLE_H)   -- just the title bar
-        f:Show()
+        -- Collapsed to its tab on your bags (0.35.466), like Flow Banker's. With
+        -- your bags shut there's no tab to click: then the title bar stays.
+        if V.TabShowing() then
+            f:Hide()
+        else
+            f:SetHeight(ns.theme.TITLE_H)   -- just the title bar
+            f:Show()
+        end
         return
     end
-    for _, p in ipairs({ f.junk, f.junkLabel, f.propHeader, f.soldHeader, f.footer, f.sellAll, f.close }) do p:Show() end
+    for _, p in ipairs({ f.junk, f.junkLabel, f.propHeader, f.soldHeader, f.footer, f.sellAll, f.close, f.overrides }) do p:Show() end
     f:Show()
 
     local junkValue = 0
@@ -534,6 +557,55 @@ function V:Panel()
     panel = panel or build()
     return panel
 end
+
+-------------------------------------------------------------------------------
+-- Its tab on your bags (0.35.466)
+-------------------------------------------------------------------------------
+-- "Flow Banker appears above the backpack. Flow Seller should appear up there
+-- too ... when the user clicks it, [it] should open the whole thing. If they
+-- collapse it, then it should collapse to the tab." At a vendor a Flow Seller
+-- tab stands on your bags, over Flow Banker's (a row up: the gear set icons
+-- sit beside that one). Closed, the Seller is just this tab.
+function V.AtVendor() return merchantOpen end
+function V.IsOpen() return panel ~= nil and panel:IsShown() and not panel.collapsed end
+function V.TabShowing()
+    local GB = ns.gameButtons
+    local b = GB and GB._Buttons and GB._Buttons().seller
+    return b ~= nil and b:IsVisible() == true
+end
+-- Pure: after a click on the tab, is it collapsed? (open: it's showing in full now)
+function V.NextCollapsed(open) return open and true or false end
+function V:Toggle()
+    if not merchantOpen then return false end
+    local f = V:Panel()
+    if f:GetNumPoints() == 0 and MerchantFrame then f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 4, 0) end
+    V.visitCollapsed = V.NextCollapsed(V.IsOpen())
+    V:Refresh()
+    return true
+end
+ns:Register("gameButton", "seller", {
+    order = 51,
+    frames = { "ContainerFrameCombinedBags", "ContainerFrame1" },
+    label = "Flow Seller",
+    icon = "Interface\\Icons\\INV_Misc_Coin_01",
+    y = 20,   -- (a row above Flow Banker's tab: GameButtons' own -3, and a tab's 22 and 1)
+    when = function() return V.AtVendor() end,
+    tip = "At a vendor: what Flow sells here, what it sold (buy it back), and your overrides.",
+    isOpen = function() return V.IsOpen() end,
+    click = function() V:Toggle() end,
+})
+-- The tab comes with the vendor and goes with it, and its colour follows the panel.
+local function tabSoon()
+    C_Timer.After(0, function()
+        local GB = ns.gameButtons
+        if not GB then return end
+        GB:Attach()
+        GB.Repaint("seller")
+    end)
+end
+V._tabSoon = tabSoon
+ns:On("MERCHANT_SHOW", tabSoon)
+ns:On("MERCHANT_CLOSED", tabSoon)
 
 -------------------------------------------------------------------------------
 -- Auto-repair

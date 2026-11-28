@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.466
+
+- **Flow Seller has a tab on your bags.** At a vendor a "Flow Seller" tab stands on your
+  bags, a row above Flow Banker's. Click it and the whole Flow Seller opens; click it
+  again, or the title bar, and it collapses back to the tab (it was a title bar beside the
+  vendor's window). With nothing to sell it starts as just the tab. If your bags are shut
+  there is no tab to click, so the title bar stays as before.
+- **Icons on the tabs.** Flow Banker's and Flow Seller's tabs show their icon, the same as
+  on their windows.
+- **Overrides, from Flow Seller.** A new button in Flow Seller opens the list of
+  everything you've told Flow to sell or to keep, and what you bought back from a vendor
+  (Flow never sells that again). Click a line there to flip it; right-click to let Flow
+  decide again. It's Flow Banker's Withdraw, Overrides: one list, now reachable from both.
+- **A spare bag goes to the auction house when that pays.** A bag smaller than every bag
+  you wear was always vendored. One you can still trade now goes by the price Flow has
+  seen at the auction house, like other things: a Red Woolen Bag at 20 silver there
+  against 7 at the vendor is marked for the auction house. With no price seen, or a
+  soulbound bag: the vendor, as before.
 ## 0.35.465
 
 - **Flow Banker keeps up with what you do.** Its lists were drawn when the window opened,

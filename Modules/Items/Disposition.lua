@@ -862,6 +862,9 @@ function D.SpareBag(size, worn)
     end
     return "spare"
 end
+-- Pure: can a spare bag still be traded? (bound: true once it has been worn
+-- and is soulbound; nil: not known, in the bank: taken as tradeable there.)
+function D.SpareBagTrades(bound) return bound ~= true end
 function D.WornBags()
     local out = {}
     for bag = 1, 4 do out[#out + 1] = (numSlots and numSlots(bag)) or 0 end
@@ -875,7 +878,13 @@ reg("spareBag", 28, function(i)
     if what == "wear" then
         return { action = "keep", reason = string.format("a %d-slot bag, bigger than one you wear (or a bag slot is empty): put it on", size) }
     elseif what == "spare" and (i.sellPrice or 0) > 0 then
-        return { action = "sell", reason = string.format("spare %d-slot bag: every bag you wear is as big or bigger", size) }
+        local why = string.format("spare %d-slot bag: every bag you wear is as big or bigger", size)
+        -- (0.35.466: "Flow vendored a Red Woolen Bag of mine ... they're selling on
+        -- the auction house for 20 silver, and the item's price is 7 silver". A
+        -- bag you can still trade goes to the auction house when Flow has seen a
+        -- price that's worth it, like any other thing; else to the vendor.)
+        if D.SpareBagTrades(i.bound) then return auctionOrVendor(i, why) end
+        return { action = "sell", reason = why }
     end
 end)
 

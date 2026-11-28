@@ -37,6 +37,20 @@ ns.gameButtons = GB
 -- it attached to the talent window, and the player asked for a button there.
 -- On top of the window nothing of the window's own can cover it.
 GB.X, GB.Y, GB.HEIGHT = -40, -3, 22
+GB.ICON = 14
+-- Pure: a tab's width for its words, with or without an icon.
+function GB.Width(textWidth, icon)
+    return math.max(70, (textWidth or 70) + 22 + (icon and (GB.ICON + 4) or 0))
+end
+-- Pure: is a button to show? on: the setting; when: its own condition (a
+-- function, or none: always). A tab can belong to a moment (Flow Seller's, on
+-- your bags, only at a vendor).
+function GB.ShownNow(on, when)
+    if not on then return false end
+    if type(when) ~= "function" then return true end
+    local ok, v = pcall(when)
+    return ok and v and true or false
+end
 
 function GB.On() return ns.db.settings.gameButtons ~= false end
 
@@ -145,6 +159,18 @@ local function make(key, def, frame)
     b.text:SetPoint("CENTER", 2, 0)
     b.text:SetText(def.label)
     b:SetWidth(math.max(70, (b.text:GetStringWidth() or 70) + 22))
+    -- Its view's own icon, as on that view's title bar (0.35.466: "they have
+    -- the icon when the window's open, but not when they're just that little tab").
+    if def.icon then
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(GB.ICON, GB.ICON)
+        b.icon:SetPoint("LEFT", 7, 0)
+        b.icon:SetTexture(def.icon)
+        b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        b.text:ClearAllPoints()
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+        b:SetWidth(GB.Width(b.text:GetStringWidth(), true))
+    end
     b.hover = b:CreateTexture(nil, "HIGHLIGHT")
     b.hover:SetAllPoints()
     b.hover:SetColorTexture(1, 1, 1, 0.12)
@@ -200,7 +226,7 @@ function GB:Attach()
                 else ns:Log("buttons", (def.label or key) .. ": " .. tostring(b)) end
             end
         end
-        if buttons[key] then buttons[key]:SetShown(on) end
+        if buttons[key] then buttons[key]:SetShown(GB.ShownNow(on, def.when)) end
     end
 end
 
@@ -210,6 +236,11 @@ function GB:Set(on)
 end
 
 GB._Buttons = function() return buttons end   -- (tests)
+-- Its view opened or closed some other way than by this button: its colour follows.
+function GB.Repaint(key)
+    local def = ns:Get("gameButton", key)
+    if def and buttons[key] then paint(buttons[key], def) end
+end
 
 ns:On("ADDON_LOADED", function() GB:Attach() end)
 ns:On("PLAYER_ENTERING_WORLD", function() GB:Attach() end)

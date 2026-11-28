@@ -1632,6 +1632,13 @@ function B:Show(view)
     B.frame:Show()
 end
 function B:Open() B:Show("put") end
+-- Every sell or keep override of yours, also what you bought back and Flow no
+-- longer sells: Withdraw's Overrides (0.35.466: Flow Seller's button opens it).
+function B:ShowOverrides()
+    B:Show("sell")
+    B.allSell, B.offset = true, 0
+    B:Fill()
+end
 -- The tab on your bags: at a bank, what to put away; anywhere else, what's
 -- in your bank. A second click closes it.
 function B:Toggle()
@@ -1644,6 +1651,7 @@ ns:Register("gameButton", "bags", {
     order = 50,
     frames = { "ContainerFrameCombinedBags", "ContainerFrame1" },
     label = "Flow Banker",
+    icon = "Interface\\Icons\\INV_Misc_Bag_10",
     tip = "What's in your bank (as Flow last saw it), what to put away at the next bank, and the auction prices Flow last saw.",
     isOpen = function() return B.frame and B.frame:IsShown() end,
     click = function() B:Toggle() end,
@@ -1654,6 +1662,7 @@ ns:Register("gameButton", "bank", {
     order = 50,
     frames = { "BankFrame" },
     label = "Flow Banker",
+    icon = "Interface\\Icons\\INV_Misc_Bag_10",
     tip = "What to put away here, what's in your bank, and the auction prices Flow last saw.",
     isOpen = function() return B.frame and B.frame:IsShown() end,
     click = function() B:Toggle() end,
