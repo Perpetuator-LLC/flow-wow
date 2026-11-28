@@ -540,7 +540,10 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     ahOpen = true
     -- Your route sent you here to buy something: the window opens on it.
     C_Timer.After(0.8, function()
-        if ahOpen and T.On() and ns.db.trader and not ns.db.trader.quiet and #T.Needs() > 0 then T:Show() end
+        if ahOpen and T.On() and ns.db.trader and not ns.db.trader.quiet and #T.Needs() > 0 then
+            -- (0.35.470: on the Buy view of the one Flow Auctions window.)
+            if ns.auctionHub then ns.auctionHub:Show("buy") else T:Show() end
+        end
     end)
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
@@ -680,6 +683,10 @@ ns:Register("gameButton", "auctiontrader", {
     frames = { "AuctionHouseFrame", "AuctionFrame" },
     label = "Flow Trader",
     x = -170,
+    -- (0.35.470: its tab is folded into Flow Auctions' one tab (AuctionHub.lua,
+    -- the Buy view), so this one never shows. It stays registered: its click
+    -- still opens the list, for /flow buttons and the tests.)
+    when = function() return false end,
     tip = "Listings under a vendor's price, or at half an item's usual price or less, from Flow's last read of the auction house. A button buys each; every payment is your click.",
     isOpen = function() return T.frame ~= nil and T.frame:IsShown() end,
     click = function() T:Toggle() end,

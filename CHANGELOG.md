@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.470
+
+- **One Flow tab on the auction house.** "Flow Auctions" and "Flow Trader" were two tabs
+  side by side, each with its own window. Now there is one, **Flow Auctions**, with a coin
+  on it. It opens a bar with three views, as Flow Banker has:
+  - **Summary** (it opens here): what there is to sell and what it would bring, what's
+    worth buying, and what your route needs from the auction house. **Post next** lists
+    the next thing from your bags at each click, the dearest first.
+  - **Sell**: the list of what Flow would post, a button for each (it was Flow Auctions).
+  - **Buy**: listings worth buying, a button for each (it was Flow Trader).
+
+  "All in one go" is one button pressed a few times: the game takes a posting only from a
+  click of yours, one auction a click. Nothing on the Summary spends your gold; buying
+  stays a click per purchase on the Buy view.
 ## 0.35.469
 
 - **The route takes you to an auction house when your bags hold things to list.** With 38

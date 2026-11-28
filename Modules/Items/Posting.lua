@@ -329,7 +329,10 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     if ns.db.ah.postOff then return end
     -- (Once the bag lookups have had a moment: the prices decide what's listed.)
     if C_Timer then C_Timer.After(3, function()
-        if open and #P.List() > 0 then P:Open() end
+        -- (0.35.470: on the Summary of the one Flow Auctions window, not straight on the list.)
+        if open and #P.List() > 0 then
+            if ns.auctionHub then ns.auctionHub:Show("sum") else P:Open() end
+        end
     end) end
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
@@ -341,9 +344,16 @@ ns:Register("gameButton", "auctionhouse", {
     order = 60,
     frames = { "AuctionHouseFrame", "AuctionFrame" },
     label = "Flow Auctions",
-    tip = "What in your bags Flow would put on the auction house, with the price it would ask: one click posts each.",
-    isOpen = function() return frame ~= nil and frame:IsShown() end,
-    click = function() P:Toggle() end,
+    icon = "Interface\\Icons\\INV_Misc_Coin_01",
+    -- (0.35.470: one tab for selling and buying: AuctionHub.lua. It opens on a Summary.)
+    tip = "Selling and buying here: a Summary, what in your bags Flow would list (one click posts each), and listings worth buying.",
+    isOpen = function()
+        if ns.auctionHub then return ns.auctionHub.IsOpen() end
+        return frame ~= nil and frame:IsShown()
+    end,
+    click = function()
+        if ns.auctionHub then ns.auctionHub:Toggle() else P:Toggle() end
+    end,
 })
 
 -------------------------------------------------------------------------------

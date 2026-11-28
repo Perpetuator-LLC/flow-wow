@@ -21776,3 +21776,69 @@ ns:Register("test", "route: bags full of things for the auction house lead to an
     end
     t:eq(N.KindOf({ key = "auctionhouse", provider = "auctionhouse" }, 20), "town", "it's a town errand: its tick is \"Repair, selling, hearthstone\"")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.470: one Flow Auctions tab on the auction house: Summary, Sell, Buy.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: the auction house has one Flow tab, with a Summary, Sell and Buy", function(t)
+    local H, P, T, GB = ns.auctionHub, ns.posting, ns.trader, ns.gameButtons
+    local money = function(c) return c .. "c" end
+    local sell = { { name = "Light Leather", count = 348, each = 33 }, { name = "Silverleaf", count = 120, each = 19 } }
+    local deals = { { gain = 300, cost = 500 }, { gain = 50, cost = 100 } }
+    local lines, n, d = H.SumLines(sell, deals, { {}, {} }, true, money)
+    t:ok(n == 2 and d == 2 and #lines == 3, "a line for selling, one for buying, one for your route")
+    t:ok(lines[1]:find("2 thing(s) from your bags, about " .. (348 * 33 + 120 * 19) .. "c in all", 1, true) ~= nil, "to sell: how many and what they'd bring: " .. lines[1])
+    t:ok(lines[1]:find("Post next", 1, true) ~= nil, "and how to list them")
+    t:ok(lines[2]:find("2 listing(s) worth buying", 1, true) ~= nil and lines[2]:find("600c to spend, about +350c", 1, true) ~= nil, "to buy: what it costs and what it may gain: " .. lines[2])
+    t:ok(lines[2]:find("your click", 1, true) ~= nil, "and that every purchase is your own click")
+    t:ok(lines[3]:find("2 thing(s) a step needs", 1, true) ~= nil, "what your route needs from here")
+    lines, n, d = H.SumLines({}, {}, {}, false, money)
+    t:ok(n == 0 and d == 0 and #lines == 2 and lines[1]:find("nothing in your bags", 1, true) ~= nil and lines[2]:find("no listing worth buying", 1, true) ~= nil, "nothing either way: it says so")
+    t:eq(H.NextToPost(sell), sell[1], "Post next takes the first of the list (the dearest)")
+    t:eq(H.NextToPost({}), nil, "nothing to list: nothing")
+    t:eq(H.VIEWS[1].key, "sum", "it opens on the Summary")
+    -- One tab on the auction house: Flow Auctions', with an icon; the Trader's never shows.
+    local def, trader = ns:Get("gameButton", "auctionhouse"), ns:Get("gameButton", "auctiontrader")
+    t:ok(def.icon ~= nil, "the Flow Auctions tab has an icon")
+    t:ok(GB.ShownNow(true, def.when), "it shows")
+    t:ok(not GB.ShownNow(true, trader.when), "the Flow Trader tab doesn't: it's the Buy view now")
+    if InCombatLockdown() or P.AtHouse() then return end   -- (never press Post at a real auction house)
+    local hf = H._Frame()
+    local hubWas = hf and hf:IsShown()
+    local pWas = P._Frame() and P._Frame():IsShown()
+    local tWas = T._Frame() and T._Frame():IsShown()
+    local view = H.view
+    if hubWas then H:Hide() end
+    local ok, err = pcall(def.click)
+    hf = H._Frame()
+    t:ok(ok and hf and hf:IsShown() and H.view == "sum", "a click on the tab opens Flow Auctions on its Summary" .. (ok and "" or (": " .. tostring(err))))
+    t:ok(def.isOpen() == true, "and the tab knows it's open")
+    if hf then
+        t:ok(hf.next:IsShown() and not hf.next:IsEnabled() and hf.next:GetText() == "At an auction house", "away from an auction house Post next is greyed and says why")
+        t:ok((hf.lines[1]:GetText() or ""):find("To sell", 1, true) ~= nil, "the Summary's lines are drawn")
+        local okP, did = pcall(H.PostNext, H)
+        t:ok(okP and did ~= true, "and Post next posts nothing there" .. (okP and "" or (": " .. tostring(did))))
+        for _, v in ipairs(H.VIEWS) do
+            local tb = hf.tabs[v.key]
+            local ok2, err2 = pcall(function() tb:GetScript("OnClick")(tb) end)
+            t:ok(ok2 and H.view == v.key, "the '" .. v.label .. "' word switches to it" .. (ok2 and "" or (": " .. tostring(err2))))
+        end
+        pcall(H.Show, H, "sell")
+        local pf, tf = P._Frame(), T._Frame()
+        t:ok(pf and pf:IsShown(), "Sell: the list of what to post is under the bar")
+        t:ok(not (tf and tf:IsShown()), "and the Buy list is put away")
+        if pf then t:eq(select(2, pf:GetPoint(1)), hf, "docked to the bar") end
+        if ns.db.trader then
+            pcall(H.Show, H, "buy")
+            pf, tf = P._Frame(), T._Frame()
+            t:ok(tf and tf:IsShown() and not (pf and pf:IsShown()), "Buy: the other way round")
+        end
+        pcall(def.click)
+        t:ok(not hf:IsShown() and not (P._Frame() and P._Frame():IsShown()) and not (T._Frame() and T._Frame():IsShown()), "a second click on the tab closes all of it")
+    end
+    H.view = view
+    if hubWas then pcall(H.Show, H, view) end
+    if pWas and P._Frame() then P._Frame():Show() end
+    if tWas and T._Frame() then T._Frame():Show() end
+end)
