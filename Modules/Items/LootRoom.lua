@@ -36,15 +36,43 @@ R.ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 -- Pure: the stack to destroy: the grey item a vendor pays least for (its
 -- whole stack), never a quest item. items: { { bag, slot, id, name, quality,
 -- price (each), count, quest } } -> one of them, or nil.
-function R.Cheapest(items)
+-- Safeguards (0.35.468: "I just want to make sure we've got a lot of
+-- safeguards on that, a lot of testing, and maybe that's even an off by
+-- default"):
+--   * the whole thing is OFF unless you turn it on (R.On);
+--   * only a grey item, never a quest item, never one you told Flow to keep or
+--     once bought back (kept), never a stack a vendor pays more than
+--     R.MAX_WORTH for;
+--   * two clicks: the first names the stack and arms the button for
+--     R.ARM_SECONDS, the second destroys it (R.Armed);
+--   * at the second click the slot is read again: it must still hold that
+--     item, and it must still be grey (R.Destroy).
+R.MAX_WORTH = 2500     -- copper for the whole stack: more than this is never destroyed
+R.ARM_SECONDS = 5
+function R.On() return ns.db ~= nil and ns.db.sell ~= nil and ns.db.sell.makeRoom == true end
+--   kept: { [itemID] = true }; max: copper (R.MAX_WORTH unless given)
+function R.Cheapest(items, kept, max)
+    max = max or R.MAX_WORTH
     local best, worth
     for _, it in ipairs(items or {}) do
-        if it.quality == 0 and not it.quest and it.id then
+        if it.quality == 0 and not it.quest and it.id and not (kept and kept[it.id]) then
             local w = (it.price or 0) * (it.count or 1)
-            if not worth or w < worth then best, worth = it, w end
+            if w <= max and (not worth or w < worth) then best, worth = it, w end
         end
     end
     return best, worth
+end
+-- Pure: is the button armed for this stack? armed: { id, at } from the first click.
+function R.Armed(armed, id, now, window)
+    return type(armed) == "table" and id ~= nil and armed.id == id and ((now or 0) - (armed.at or 0)) <= (window or R.ARM_SECONDS)
+end
+-- What you told Flow to keep, or bought back: never destroyed.
+function R.Kept()
+    local out = {}
+    local s = ns.db and ns.db.sell or {}
+    for id, what in pairs(s.mine or {}) do if what == "keep" then out[id] = true end end
+    for id in pairs(s.never or {}) do out[id] = true end
+    return out
 end
 
 -- Pure: show the button? Bags full, and something still on the corpse.
@@ -166,7 +194,15 @@ local function build()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self)
-        if not self.pick then return end
+        if not self.pick or not R.On() then return end
+        -- The first click arms it and says so; the second, within a few seconds, destroys.
+        local now = GetTime()
+        if not R.Armed(self.armed, self.pick.id, now) then
+            self.armed = { id = self.pick.id, at = now }
+            self.text:SetText(string.format("Click again to destroy %d x %s", self.pick.count or 1, tostring(self.pick.name or "junk")))
+            return
+        end
+        self.armed = nil
         local ok, done, why = pcall(R.Destroy, self.pick)
         if not (ok and done) then
             self.text:SetText("Couldn't destroy it: " .. tostring(ok and why or done))
@@ -180,15 +216,19 @@ end
 -- Shows or hides the button for the loot window as it is now.
 function R.Update()
     local open = (LootFrame and LootFrame:IsShown()) or (ns.api.Safe(GetNumLootItems and GetNumLootItems()) or 0) > 0
-    local want = open and R.Wants(R.Free(), R.Left())
+    local want = R.On() and open and R.Wants(R.Free(), R.Left())
     if not want then
         if button then button:Hide() end
         return false
     end
     button = button or build()
-    local pick, worth = R.Cheapest(R.Scan())
+    local pick, worth = R.Cheapest(R.Scan(), R.Kept())
     button.pick = pick
-    button.text:SetText(R.Text(pick, worth))
+    -- (Armed for this stack: its words stay "Click again ..." until it's used or runs out.)
+    if not (pick and R.Armed(button.armed, pick.id, GetTime())) then
+        button.armed = nil
+        button.text:SetText(R.Text(pick, worth))
+    end
     button:ClearAllPoints()
     if LootFrame and LootFrame:IsShown() then
         button:SetPoint("TOPLEFT", LootFrame, "BOTTOMLEFT", 0, -4)
@@ -207,7 +247,21 @@ for _, ev in ipairs({ "LOOT_OPENED", "LOOT_SLOT_CLEARED", "BAG_UPDATE_DELAYED" }
 end
 ns:On("LOOT_CLOSED", function() if button then button:Hide() end end)
 
-ns.commands.lootroom = function()
-    local pick, worth = R.Cheapest(R.Scan())
-    ns:Print(string.format("bags: %s free slot(s). With full bags at a corpse Flow offers: %s", tostring(R.Free()), R.Text(pick, worth)))
+ns.commands.lootroom = function(arg)
+    arg = (arg or ""):lower()
+    if (arg == "on" or arg == "off") and ns.db and ns.db.sell then ns.db.sell.makeRoom = (arg == "on") end
+    local pick, worth = R.Cheapest(R.Scan(), R.Kept())
+    ns:Print(string.format("make room at a corpse (destroy a grey item, on your two clicks): %s. /flow lootroom on|off. Bags: %s free slot(s). It would offer: %s",
+        R.On() and "on" or "off", tostring(R.Free()), R.Text(pick, worth)))
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "loot",
+        label = "Offer to destroy a grey item when your bags are full at a corpse",
+        note = "(off unless you tick it; two clicks, never more than 25 silver's worth)",
+        tip = "With full bags you can't empty a corpse, so you can't skin it. Ticked: a red button by the loot window names the grey stack in your bags a vendor pays least for. The first click arms it, the second destroys that stack and takes what's on the corpse. Never a quest item, never one you told Flow to keep or bought back, never a stack worth more than 25 silver.",
+        get = function() return R.On() end,
+        set = function(on) ns.db.sell.makeRoom = on and true or false end,
+    })
 end

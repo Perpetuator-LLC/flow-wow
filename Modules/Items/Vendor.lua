@@ -601,7 +601,26 @@ local function tabSoon()
         if not GB then return end
         GB:Attach()
         GB.Repaint("seller")
+        -- (0.35.468: "I don't see the Flow Seller tab showing up at all." What the
+        -- tab did at this vendor, for the diagnostics.)
+        local b = GB._Buttons and GB._Buttons().seller
+        local bags = (ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown()) or (ContainerFrame1 and ContainerFrame1:IsShown())
+        local state = V.TabState(merchantOpen, GB.On(), b ~= nil, b ~= nil and b:IsShown(), b ~= nil and b:IsVisible(), bags and true or false)
+        if state ~= V.lastTabState then
+            V.lastTabState = state
+            ns:Log("buttons", "Flow Seller tab: " .. state)
+        end
     end)
+end
+-- Pure: where the tab stands, in words.
+function V.TabState(atVendor, on, made, shown, visible, bagsOpen)
+    if not atVendor then return "no vendor open: hidden" end
+    if not on then return "at a vendor, but Flow's buttons on the game's windows are off (Flow Settings, On your screen)" end
+    if not made then return "at a vendor, but the tab wasn't made (your bag window wasn't found)" end
+    if visible then return "at a vendor: showing on your bags" end
+    if shown and not bagsOpen then return "at a vendor: ready, but your bags are shut (it stands on them)" end
+    if shown then return "at a vendor: set to show, your bags open, yet not visible (its bag window isn't the one that's open)" end
+    return "at a vendor, but it wasn't shown"
 end
 V._tabSoon = tabSoon
 ns:On("MERCHANT_SHOW", tabSoon)

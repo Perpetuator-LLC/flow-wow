@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.35.468
+
+- **A vendor's shop opens as soon as you talk to them.** Some vendors greet you with a
+  list of things to say, one of them their shop ("I would like to buy from you"). Flow
+  now picks that line, so the shop and the Flow Seller open at once. **Hold Ctrl (or
+  Shift) as you click the vendor and Flow leaves the list alone**, as it does for quests.
+  It also leaves it alone when the vendor has a quest for you, or the list offers
+  something else you may have come for: making the inn your home, a trainer, a flight,
+  the bank, the auction house. Off: "Open a vendor's shop as soon as you talk to them"
+  (Flow Settings, Loot and selling) or `/flow vendortalk off`.
+- **Destroying a grey item for room is now off unless you turn it on**, and guarded
+  further. It was on for everyone since 0.35.429. To have it: tick "Offer to destroy a
+  grey item when your bags are full at a corpse" (Flow Settings, Loot and selling) or
+  type `/flow lootroom on`. When it's on:
+  - two clicks: the first names the stack and arms the button for 5 seconds, the second
+    destroys it;
+  - only a grey item, never a quest item, never one you told Flow to keep or bought back
+    from a vendor, never a stack a vendor pays more than 25 silver for;
+  - at the second click the slot is read again: it must still hold that item, still grey.
+- The Flow Seller tab now writes to the log where it stands at each vendor (showing, your
+  bags shut, its bag window not found...), so a tab that doesn't show can be explained.
 ## 0.35.467
 
 - **Nothing comes out of the bank to be sold without room for it.** With one bag slot free

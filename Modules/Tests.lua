@@ -21641,3 +21641,99 @@ ns:Register("test", "banker: nothing comes out to be sold without room for it, o
     local def = ns:Get("navGoal", "banker")
     t:ok(def and pcall(def.collect), "the bank step is worked out without error")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.468: a vendor's shop opens from their greeting (Ctrl leaves it);
+-- destroying a grey item for room is off unless you turn it on, and guarded;
+-- the Flow Seller tab says where it stands.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "vendor: the shop line of a greeting is picked for you, unless you hold Ctrl or there's more to choose", function(t)
+    local VT = ns.vendorTalk
+    local shop = { id = 1, name = "I would like to buy from you.", icon = 132060 }
+    local chat = { id = 2, name = "Tell me about the Barrens.", icon = 132053 }
+    local inn = { id = 3, name = "Make this inn your home.", icon = 132052 }
+    t:ok(VT.IsShop(shop), "the shop line, by its icon")
+    t:ok(VT.IsShop({ name = "I want to browse your goods." }), "or by its words")
+    t:ok(VT.IsShop({ name = "x", type = "vendor" }), "or by its kind, on older clients")
+    t:ok(not VT.IsShop(chat) and not VT.IsShop(nil), "a line of talk isn't a shop")
+    t:eq(VT.IsOther(inn), "inn", "making the inn your home is something else you may have come for")
+    t:eq(VT.IsOther({ type = "trainer" }), "trainer", "so is a trainer")
+    t:eq(VT.IsOther(chat), nil, "a line of talk isn't")
+    t:eq(VT.Pick({ shop }, 0, false, true), shop, "just the shop: opened")
+    t:eq(VT.Pick({ chat, shop }, 0, false, true), shop, "a line of talk beside it: still opened")
+    local pick, why = VT.Pick({ shop }, 0, true, true)
+    t:ok(pick == nil and why == "Ctrl or Shift held", "Ctrl held: the list is left alone")
+    pick, why = VT.Pick({ shop }, 1, false, true)
+    t:ok(pick == nil and why:find("quest", 1, true) ~= nil, "a quest there: it comes first")
+    pick, why = VT.Pick({ shop, inn }, 0, false, true)
+    t:ok(pick == nil and why:find("inn", 1, true) ~= nil, "an innkeeper who also sells: yours to choose")
+    pick, why = VT.Pick({ shop }, 0, false, false)
+    t:ok(pick == nil and why == "off", "the setting off: nothing")
+    pick = VT.Pick({ chat }, 0, false, true)
+    t:eq(pick, nil, "no shop in the list: nothing")
+    pick = VT.Pick({ shop, { id = 9, name = "Let me browse your goods.", icon = 132060 } }, 0, false, true)
+    t:eq(pick, nil, "two shops: yours to choose")
+    t:eq(VT.Pick(nil, nil, false, true), nil, "no list at all: nothing, and no error")
+    local ok, options, quests = pcall(VT.Read)
+    t:ok(ok and type(options) == "table" and type(quests) == "number", "the greeting can be read (none open: empty)")
+    with(ns.db.sell, "vendorTalk", nil, function() t:eq(VT.On(), true, "on unless you turn it off") end)
+    with(ns.db.sell, "vendorTalk", false, function() t:eq(VT.On(), false, "off when you untick it") end)
+end)
+
+ns:Register("test", "click: destroying a grey item for room is off unless you turn it on, takes two clicks, and never touches what you keep", function(t)
+    local R = ns.lootRoom
+    with(ns.db.sell, "makeRoom", nil, function()
+        t:eq(R.On(), false, "off unless you turn it on")
+        local ok, shown = pcall(R.Update)
+        t:ok(ok and shown == false, "off: the button never shows")
+    end)
+    with(ns.db.sell, "makeRoom", true, function() t:eq(R.On(), true, "on when you tick it") end)
+    local items = {
+        { bag = 0, slot = 1, id = 1, name = "Cracked Bill", quality = 0, price = 4, count = 3 },
+        { bag = 0, slot = 2, id = 2, name = "Shiny Scale", quality = 0, price = 2, count = 1 },
+        { bag = 0, slot = 3, id = 3, name = "Grey Heirloom", quality = 0, price = 3000, count = 1 },
+        { bag = 0, slot = 4, id = 4, name = "Quest Rag", quality = 0, price = 0, count = 1, quest = true },
+        { bag = 0, slot = 5, id = 5, name = "Linen Cloth", quality = 1, price = 1, count = 1 },
+    }
+    local pick = R.Cheapest(items, {})
+    t:eq(pick and pick.id, 2, "the grey stack a vendor pays least for")
+    pick = R.Cheapest(items, { [2] = true })
+    t:eq(pick and pick.id, 1, "never one you told Flow to keep or bought back: the next one")
+    pick = R.Cheapest({ items[3] }, {})
+    t:eq(pick, nil, "never a stack worth more than 25 silver, grey or not")
+    pick = R.Cheapest({ items[4], items[5] }, {})
+    t:eq(pick, nil, "never a quest item, never anything better than grey")
+    t:ok(R.MAX_WORTH <= 2500, "the cap is 25 silver at most")
+    -- Two clicks.
+    t:ok(not R.Armed(nil, 2, 100), "not armed before the first click")
+    t:ok(R.Armed({ id = 2, at = 100 }, 2, 103), "armed for that stack for a few seconds")
+    t:ok(not R.Armed({ id = 2, at = 100 }, 2, 100 + R.ARM_SECONDS + 1), "then it runs out")
+    t:ok(not R.Armed({ id = 2, at = 100 }, 1, 101), "armed for one stack isn't armed for another")
+    t:ok(pcall(R.Kept), "what you keep is listed")
+    -- The click itself: the first one only arms it (nothing is destroyed here: the stack isn't in your bags).
+    local b = R._button()
+    if b then
+        local was, armed, text = b.pick, b.armed, b.text:GetText()
+        with(ns.db.sell, "makeRoom", true, function()
+            b.pick, b.armed = { bag = 0, slot = 1, id = -987654468, name = "Not An Item", count = 2 }, nil
+            t:ok(pcall(b:GetScript("OnClick"), b), "the first click runs")
+            t:ok(b.armed ~= nil and b.armed.id == -987654468, "and arms the button")
+            t:ok((b.text:GetText() or ""):find("Click again to destroy 2 x Not An Item", 1, true) ~= nil, "saying what a second click will do")
+        end)
+        with(ns.db.sell, "makeRoom", nil, function()
+            b.armed = nil
+            t:ok(pcall(b:GetScript("OnClick"), b) and b.armed == nil, "switched off: a click does nothing at all")
+        end)
+        b.pick, b.armed = was, armed
+        b.text:SetText(text or "")
+    end
+    -- The Flow Seller tab says where it stands.
+    local V = ns.vendor
+    t:ok(V.TabState(false, true, true, false, false, true):find("no vendor", 1, true) ~= nil, "no vendor: hidden")
+    t:ok(V.TabState(true, true, true, true, true, true):find("showing on your bags", 1, true) ~= nil, "at a vendor with your bags open: showing")
+    t:ok(V.TabState(true, true, true, true, false, false):find("bags are shut", 1, true) ~= nil, "your bags shut: it says so")
+    t:ok(V.TabState(true, false, true, false, false, true):find("buttons on the game's windows are off", 1, true) ~= nil, "the buttons switched off: it says so")
+    t:ok(V.TabState(true, true, false, false, false, true):find("wasn't made", 1, true) ~= nil, "no bag window found: it says so")
+    t:ok(V.TabState(true, true, true, true, false, true):find("isn't the one that's open", 1, true) ~= nil, "another bag window open: it says so")
+end)
