@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.462
+
+- **Prowling, the key no longer turns auto attack on.** With an enemy targeted and no
+  fight yet, the first press of the key starts your auto attack ("Start attacking: your
+  opener with the next press"). That step didn't know about stealth: prowling up to a mob
+  it showed Attack first and Shred next, and with auto attack on you swing the moment
+  you're in reach, which ends stealth before the opener. While you're stealthed (a
+  prowling druid, a rogue) that step is skipped: the key is your opener from the start.
+- **Cat Form: Faerie Fire after the opener.** The order is now: Shred from stealth, Faerie
+  Fire (its armour down), Rake, Claw to 4 combo points, Ferocious Bite. Faerie Fire is
+  advised in a fight when it isn't on the target and the game will cast it in Cat Form,
+  and it has a press: **Alt + key** in Cat Form (that press held Prowl, which is no use in
+  a fight).
 ## 0.35.461
 
 - **`/flow report`: a problem report you can copy out of the game.** It opens the copy

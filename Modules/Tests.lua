@@ -18845,7 +18845,7 @@ ns:Register("test", "easy key: a bare press takes the next useful spell nothing 
         local cat = forms["Cat Form"]
         local has = {}
         for _, spell in ipairs(cat.alt) do has[spell] = true end
-        t:eq(cat.alt[1], "Tiger's Fury", "Cat Form's Alt still starts with its own spell")
+        t:eq(cat.alt[1], "Faerie Fire (Feral)", "Cat Form's Alt still starts with its own spell (Faerie Fire since 0.35.462)")
         t:ok(has["Nature's Grasp"] and has["Entangling Roots"] and has["Hibernate"], "and goes on to Nature's Grasp, Entangling Roots and Hibernate")
         t:eq(forms.none.ctrl[1], "Moonfire", "caster: Moonfire still has Ctrl first")
         t:ok(#forms["Bear Form"].more > 3, "Bear Form's lists go on too")
@@ -21369,4 +21369,44 @@ ns:Register("test", "click: /flow report builds a report to copy, with Flow's ch
     local okB, box = pcall(ns.copyBox.Show, ns.copyBox, "report", R.Lines(R.Info(), {}, nil, R.Names()))
     t:ok(okB and box and box:IsShown() and (box.text or ""):find("Flow report", 1, true) ~= nil, "the copy window shows it")
     if okB and box then box:Hide() end
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.462: prowling, the key never turns auto attack on (the swing breaks
+-- stealth before the opener); Cat Form's order has Faerie Fire in it.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "rotation: prowling, the first press is the opener, never auto attack; a cat puts Faerie Fire on after the opener", function(t)
+    local E = ns.rotation
+    local base = { on = true, hostile = true, inCombat = false, attacking = false, canStart = true, barred = false }
+    t:eq(E.EngageFirst(base), true, "not stealthed: auto attack first, as before")
+    base.stealthed = true
+    t:eq(E.EngageFirst(base), false, "stealthed: never auto attack (the swing would break stealth before the opener)")
+    t:eq(type(E.Stealthed()), "boolean", "whether you're stealthed can be asked")
+    local druid = ns:Get("rotation", "DRUID")
+    if not druid then return end
+    -- The cat's order: opener, finisher at 4, Faerie Fire, Rake, Claw.
+    local at = {}
+    for i, r in ipairs(druid.priority) do at[r.spell] = at[r.spell] or i end
+    t:ok(at["Shred"] and at["Faerie Fire"] and at["Rake"] and at["Claw"], "Shred, Faerie Fire, Rake and Claw are all in the list")
+    t:ok(at["Shred"] < at["Faerie Fire"], "the opener before Faerie Fire")
+    t:ok(at["Faerie Fire (Feral)"] < at["Faerie Fire"], "the feral one first when you know it")
+    t:ok(at["Faerie Fire"] < at["Rake"] and at["Rake"] < at["Claw"], "then Faerie Fire, Rake, Claw")
+    t:ok(at["Ferocious Bite"] < at["Claw"], "and the bite ahead of another Claw at 4 points")
+    -- Pure: when Faerie Fire is asked for.
+    local F = ns.DruidFaerieFire
+    t:ok(F({ cat = true, inCombat = true, stealthed = false, missing = true, usable = true }), "in a fight as a cat, not on the target, castable: yes")
+    t:ok(not F({ cat = true, inCombat = true, stealthed = true, missing = true, usable = true }), "still prowling: no (the opener first)")
+    t:ok(not F({ cat = true, inCombat = false, stealthed = false, missing = true, usable = true }), "before the fight: no")
+    t:ok(not F({ cat = true, inCombat = true, stealthed = false, missing = false, usable = true }), "already on it: no")
+    t:ok(not F({ cat = true, inCombat = true, stealthed = false, missing = true, usable = false }), "the game won't cast it in this form: never asked for")
+    t:ok(not F({ cat = false, inCombat = true, stealthed = false, missing = true, usable = true }), "not a cat: this rule says nothing")
+    -- It has a press in Cat Form.
+    local forms = druid.formKeys and druid.formKeys(E)
+    if forms and forms["Cat Form"] then
+        local alt = forms["Cat Form"].alt
+        t:ok(alt[1] == "Faerie Fire (Feral)" and alt[2] == "Faerie Fire", "Cat Form's Alt starts with Faerie Fire (it held Prowl, no use in a fight)")
+    end
+    local guide = table.concat(druid.guide and druid.guide({ Knows = function() return true end }) or {}, "\n")
+    t:ok(guide == "" or guide:find("Faerie Fire", 1, true) ~= nil, "the guide's Cat Form lines name it")
 end)

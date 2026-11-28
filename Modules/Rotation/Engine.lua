@@ -839,8 +839,19 @@ function E.AutoAttackOn() return ns.db.rotation.autoAttack ~= false end
 -- Pure: should the pull start with auto attack? s = { on (the setting),
 -- hostile, inCombat, attacking, canStart (the game has Start Attack),
 -- barred (this enemy is on the noAutoAttack list) }.
+-- Not while stealthed (0.35.462): "when I'm in Cat Form and then I go prowl,
+-- [the first thing] is auto attack when I have an enemy targeted ... that
+-- will break it." With auto attack on you swing the moment you're in reach,
+-- which ends stealth before the opener. The opener starts your swings itself.
 function E.EngageFirst(s)
+    if s.stealthed then return false end
     return (s.on and s.hostile and not s.inCombat and not s.attacking and s.canStart and not s.barred) and true or false
+end
+-- Stealthed (a prowling druid, a rogue)? The game may hide the answer: then "no".
+function E.Stealthed()
+    if not IsStealthed then return false end
+    local ok, hidden = pcall(IsStealthed)
+    return ok and A.Safe(hidden) == true
 end
 
 local engage = { unit = nil, presses = 0, gaveUp = false }
@@ -864,6 +875,7 @@ function E:EngageStep(ctx)
         on = E.AutoAttackOn(), hostile = true, inCombat = false, attacking = A.Swinging(),
         canStart = (ns.cast and ns.cast.HasStartAttack and ns.cast.HasStartAttack()) and true or false,
         barred = name ~= nil and ns:Get("noAutoAttack", name) ~= nil,
+        stealthed = E.Stealthed(),
     })
     if not want then return nil end
     if engage.presses >= E.ENGAGE_TRIES then

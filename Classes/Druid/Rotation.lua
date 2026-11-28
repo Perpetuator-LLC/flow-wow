@@ -83,6 +83,18 @@ local melee = {
       when = function(c) return c.hostile and inAnimal() and not stealthed() and not A.IsCurrent("Auto Attack") end },
 }
 
+-- Pure: is Faerie Fire asked for? s = { cat (in Cat Form), inCombat, stealthed,
+-- missing (not on the target), usable (the game will cast it now) }.
+function ns.DruidFaerieFire(s)
+    return (s.cat and s.inCombat and not s.stealthed and s.missing and s.usable) and true or false
+end
+local function faerieFire(c, spell)
+    if not inCat() then return false end
+    local usable = A.Usable(spell)
+    return ns.DruidFaerieFire({ cat = true, inCombat = c.inCombat, stealthed = stealthed(),
+        missing = missingOnTarget("Faerie Fire") and missingOnTarget("Faerie Fire (Feral)"), usable = usable == true })
+end
+
 local cat = {
     -- Prowling: the opener (0.35.326). After it lands you're out of stealth and
     -- the list below takes over; in a fight the key itself is moved on by the
@@ -95,6 +107,14 @@ local cat = {
       when = function(c) return c.hostile and inCat() and stealthed() end },
     { spell = "Ferocious Bite", target = true, reason = "Spend 4+ combo points",
       when = function(c) return c.hostile and inCat() and A.ComboPoints() >= 4 end },
+    -- Faerie Fire right after the opener (0.35.462): "I hit them from behind,
+    -- and then I almost always immediately want Faerie Fire on ... that'll
+    -- lower their armor", then Rake, Claw to 4 points, Ferocious Bite. Only
+    -- when the game will cast it in this form (ns.DruidFaerieFire).
+    { spell = "Faerie Fire (Feral)", target = true, reason = "Faerie Fire: its armour down for every hit that follows",
+      when = function(c) return c.hostile and faerieFire(c, "Faerie Fire (Feral)") end },
+    { spell = "Faerie Fire", target = true, reason = "Faerie Fire: its armour down for every hit that follows",
+      when = function(c) return c.hostile and not c.engine:Knows("Faerie Fire (Feral)") and faerieFire(c, "Faerie Fire") end },
     { spell = "Rip", target = true, reason = "Spend combo points (bleed)",
       when = function(c)
           return c.hostile and inCat() and A.ComboPoints() >= 4 and not c.engine:Knows("Ferocious Bite")
@@ -257,10 +277,12 @@ local function guide(e)
     end
     if k("Cat Form") then
         add("Cat Form (fastest kills, no mana):")
-        if k("Rake") then add("  1. Rake.") end
-        if k("Claw") then add("  2. Claw to build combo points (the cast key stays on Claw).") end
-        if k("Ferocious Bite") then add("  3. Ferocious Bite at 4-5 combo points.")
-        elseif k("Rip") then add("  3. Rip at 4-5 combo points.") end
+        if k("Prowl") and k("Shred") then add("  - Prowl, get behind it, Shred (the key holds it while you prowl; it never turns auto attack on).") end
+        if k("Faerie Fire") then add("  1. Faerie Fire (Alt + key): its armour down.") end
+        if k("Rake") then add("  2. Rake.") end
+        if k("Claw") then add("  3. Claw to build combo points (the cast key stays on Claw).") end
+        if k("Ferocious Bite") then add("  4. Ferocious Bite at 4-5 combo points.")
+        elseif k("Rip") then add("  4. Rip at 4-5 combo points.") end
     end
     add("Healing (caster form):")
     if k("Rejuvenation") then add("  - Rejuvenation after a fight (instant, heals over time).") end
@@ -298,7 +320,7 @@ local function druidForms()
     local bear = { key = "Maul", ctrl = { "Swipe", "Demoralizing Roar" }, shift = { "Bash", "Growl", "Demoralizing Roar" },
                    alt = { "Enrage", "Growl" }, more = { "Demoralizing Roar", "Growl", "Enrage" } }
     local cat = { key = "Claw", ctrl = { "Ferocious Bite", "Rip", "Rake" }, shift = { "Rake", "Rip" },
-                  alt = { "Tiger's Fury", "Dash" }, more = { "Rip", "Prowl" } }
+                  alt = { "Faerie Fire (Feral)", "Faerie Fire", "Tiger's Fury", "Dash" }, more = { "Rip", "Prowl" } }
     -- No empty presses (0.35.396: "notice how many little squares are missing ...
     -- we could have Nature's Grasp or Entangling Roots or sleep: the icons should
     -- always be filled with useful skills"). At level 22 a cat knows Claw and
