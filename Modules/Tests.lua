@@ -16571,7 +16571,7 @@ ns:Register("test", "click: To sell's button drops your sell and keep choices, b
     t:ok(ok and n == 3, "the reset runs and says how many it dropped" .. (ok and "" or (": " .. tostring(n))))
     t:eq(B.ChoiceCount(), 0, "none left: Flow decides what sells")
     t:eq(D.Choice(987654327), nil, "a kept thing is Flow's again")
-    if frame then t:ok(not frame.all:IsEnabled(), "with nothing to reset the button is greyed") end
+    if frame then t:ok(frame.reset ~= nil and not frame.reset:IsEnabled(), "with nothing to reset, Reset all is greyed") end
     t:eq(type(frame and frame.all:GetScript("OnClick")), frame and "function" or "nil", "the real button has its click")
     ns.db.sell.mine, ns.db.sell.never = mine, never
     D:Invalidate()
@@ -21284,4 +21284,41 @@ ns:Register("test", "click: the arrow's text goes above or below by the half of 
     end
     ns.db.nav.textSide = was
     if f then f.stackSig = nil; pcall(N.LayoutLines, f) end
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.460: the route and Flow Banker don't pull opposite ways: no step takes
+-- out of the bank what's parked there for a quest across the sea, and what a
+-- step takes out is never put away.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "banker: a step never takes out what Flow Banker holds for a quest across the sea, and the Banker never puts away what a step takes out", function(t)
+    local B, QG = ns.banker, ns.questBags
+    local parked = { [14395] = { quest = 5725, title = "The Power to Destroy...", cont = 0 } }
+    t:ok(QG.ParkedAway(parked, 14395, 1), "parked for a quest in the Eastern Kingdoms, you in Kalimdor: it waits")
+    t:ok(not QG.ParkedAway(parked, 14395, 0), "you're on that continent: it doesn't")
+    t:ok(QG.ParkedAway(parked, 14395, nil), "where you are isn't known: it stays parked")
+    t:ok(not QG.ParkedAway(parked, 999, 1) and not QG.ParkedAway(nil, 14395, 1), "a thing that isn't parked: no")
+    local goals = { { key = "5725:bank", text = "The Power to Destroy...: take 1 Spells of Shadow out of your bank", fetch = { [14395] = 1 } },
+                    { key = "step:1", text = "Get from your bank: 5 Mild Spices", fetch = { [2678] = 5 } } }
+    local c = B.Conflicts(goals, parked, 1)
+    t:ok(#c == 1 and c[1]:find("14395", 1, true) ~= nil, "such a step is a conflict, and is named")
+    t:eq(#B.Conflicts(goals, parked, 0), 0, "on the quest's continent: none")
+    t:eq(#B.Conflicts(goals, {}, 1), 0, "nothing parked: none")
+    -- What a step takes out stays with you.
+    with(B, "RouteFetch", function() return { [987654360] = "a step" } end, function()
+        local okN, needed = pcall(B.Needed)
+        t:ok(okN and needed[987654360] == true, "what a step takes out of the bank counts as used by the route")
+        local banks, why = B.Banks({ id = 987654360, action = "keep", rule = "unsellable", reason = "quest item" }, needed, {}, { [987654360] = "A Quest" })
+        t:ok(not banks and why == "a step on your route uses it", "so it isn't put away, though its quest goes on across the sea: " .. tostring(why))
+    end)
+    -- As things stand for you right now (this is the check that would have caught it).
+    local okC, live = pcall(B.ConflictsNow)
+    t:ok(okC, "the check runs" .. (okC and "" or (": " .. tostring(live))))
+    t:eq(okC and #live or 0, 0, "right now: no step takes out what's parked" .. ((okC and live[1]) and (": " .. live[1]) or ""))
+    local okT, take = pcall(B.TakeOut, true)
+    local okP, put = pcall(B.List)
+    local thrash = B.Thrash(okT and take or {}, okP and put or {})
+    t:eq(#thrash, 0, "right now: nothing is both taken out and put away" .. (thrash[1] and (": item " .. tostring(thrash[1])) or ""))
+    t:ok(pcall(B.Lines), "/flow banker builds")
 end)

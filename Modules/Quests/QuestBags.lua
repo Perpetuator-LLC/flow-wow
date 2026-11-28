@@ -121,6 +121,14 @@ function QG.Park(parked, quests, states, awayCont, cont)
     return parked
 end
 
+-- Pure: is a thing parked in the bank for a quest that goes on on another
+-- continent than yours? (cont nil: where you are isn't known: it stays parked.)
+function QG.ParkedAway(parked, itemId, cont)
+    local p = type(parked) == "table" and itemId and parked[itemId] or nil
+    if not p then return false end
+    return cont == nil or p.cont ~= cont
+end
+
 -- Is a row of the inventory a quest thing? (The game's Quest kind, or
 -- anything a quest in your log asks for: Earthroot for Gathering the Cure.)
 function QG.IsQuestThing(row, quests)

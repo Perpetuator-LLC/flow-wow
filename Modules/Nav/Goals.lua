@@ -410,6 +410,22 @@ local function questGoals(db, q, goals, opts)
             end
         end
     end
+    -- Not what Flow Banker parked there because the quest goes on across the
+    -- sea (0.35.460). "The arrow is telling me to go here ... take 1 Spells of
+    -- Shadow and 1 Incantations from the Nether out of your bank. And when I go
+    -- to the bank, the Flow Banker is telling me to deposit them." The hand-in
+    -- was in Undercity; Flow Banker held the books for that, and this step
+    -- asked for them back. They come out when you're on that continent.
+    if #inBank > 0 and ns.questBags and ns.questBags.ParkedAway then
+        local parked = ns.db.banker and ns.db.banker.parked
+        local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
+        local cont = (pos and pos.cont) or ns.questBags.lastCont
+        local kept = {}
+        for _, b in ipairs(inBank) do
+            if not ns.questBags.ParkedAway(parked, b.id, cont) then kept[#kept + 1] = b end
+        end
+        inBank = kept
+    end
     if #inBank > 0 and not opts.who then
         local key = prefix .. q.id .. ":bank"
         bankKey = key

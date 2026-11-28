@@ -201,7 +201,39 @@ function B.Needed()
     -- same list that takes a thing out of the bank keeps it out, so nothing
     -- is taken out and put back.
     for id in pairs(ns.questBags and ns.questBags.Needs() or {}) do out[id] = true end
+    -- And what a step on your route has you take out of the bank (0.35.460):
+    -- whatever else Flow thinks of it, it is never put away while a step asks
+    -- for it. The route and the Banker must not pull opposite ways.
+    for id in pairs(B.RouteFetch()) do out[id] = true end
     return out
+end
+
+-- A check on Flow itself (0.35.460): steps on your route that take out of the
+-- bank what Flow Banker holds there for a quest across the sea. Must be none.
+--   goals: steps with .fetch; parked: ns.db.banker.parked; cont: yours
+-- Pure. -> { "itemID: the step's words" }
+function B.Conflicts(goals, parked, cont)
+    local out = {}
+    local QG = ns.questBags
+    for _, g in ipairs(goals or {}) do
+        for id in pairs(type(g.fetch) == "table" and g.fetch or {}) do
+            if QG and QG.ParkedAway and QG.ParkedAway(parked, id, cont) then
+                out[#out + 1] = tostring(id) .. ": " .. tostring(g.text or g.key)
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+function B.ConflictsNow()
+    local N = ns.nav
+    if not (N and N.Goals) then return {} end
+    local all = {}
+    for _, list in ipairs({ N:Goals() or {}, N.blockedGoals or {}, N.hiddenGoals or {} }) do
+        for _, g in ipairs(list) do all[#all + 1] = g end
+    end
+    local pos = N.PlayerPos and N:PlayerPos()
+    return B.Conflicts(all, ns.db.banker and ns.db.banker.parked, (pos and pos.cont) or (ns.questBags and ns.questBags.lastCont))
 end
 
 -- Pure: things Flow would both take out of the bank and put back in (there
@@ -1727,6 +1759,9 @@ function B.Lines()
     out[#out + 1] = "  parked for a quest across the sea: " .. (#parked > 0 and table.concat(parked, ", ") or "none")
     out[#out + 1] = "  moved by Flow this session: " .. (#moved > 0 and table.concat(moved, ", ") or "none")
     out[#out + 1] = "  taken out and put back (must be none): " .. (#thrash > 0 and table.concat(thrash, ", ") or "none")
+    local okC, conflicts = pcall(B.ConflictsNow)
+    out[#out + 1] = "  a step takes out what's parked for a quest across the sea (must be none): "
+        .. ((okC and #conflicts > 0) and table.concat(conflicts, "; ") or "none")
     out[#out + 1] = "  bought back once, never sold (Alt-click one in To bank to undo): " .. (#never > 0 and table.concat(never, ", ") or "none")
     local mine = {}
     for id, what in pairs((ns.db.sell and ns.db.sell.mine) or {}) do mine[#mine + 1] = tostring(id) .. " " .. tostring(what) end

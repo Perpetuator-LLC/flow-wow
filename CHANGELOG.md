@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.460
+
+- **The route no longer sends you to the bank for what Flow Banker is holding there.** The
+  arrow said "The Power to Destroy...: take 1 Spells of Shadow and 1 Incantations from the
+  Nether out of your bank", and at the bank Flow Banker listed the same two books to put
+  away. Both were Flow: the quest is handed in at Undercity, so Flow Banker parks its books
+  until you're on that continent; the route saw the books in the bank and made a step to
+  fetch them. That step is no longer made for a thing parked for a quest across the sea. It
+  appears when you're on the quest's continent.
+- **What a step takes out of the bank is never put away.** Whatever else Flow thinks of a
+  thing, while a step on your route asks for it out of the bank, Flow Banker leaves it with
+  you.
+- **Flow checks itself for this.** `/flow banker` (and the diagnostics) has a line "a step
+  takes out what's parked for a quest across the sea (must be none)", and a self-test fails
+  when the route and the Banker pull opposite ways for your character as it stands.
+- To carry a parked quest item yourself anyway: click it in Flow Banker's Deposit view.
 ## 0.35.459
 
 - **The arrow's text above it: the step's name on top.** With the arrow in the top half of
