@@ -2296,10 +2296,41 @@ function N.StackOrder(lines)
 end
 -- Pure: which side of the arrow? centerY, top: the arrow's middle and top
 -- edge, from the bottom of the screen; need: the stack's height.
-function N.StackSide(centerY, screenH, top, need)
+function N.StackSide(centerY, screenH, top, need, lock)
+    -- (0.35.459: "a toggle somewhere in the settings to lock it up or lock it down".)
+    if lock == "above" or lock == "below" then return lock end
     if centerY < screenH / 2 then return "below" end
     if top + need > screenH then return "below" end
     return "above"
+end
+-- Your choice of side: "above" | "below" | nil (by where the arrow is).
+function N.TextSide()
+    local v = ns.db and ns.db.nav and ns.db.nav.textSide
+    return (v == "above" or v == "below") and v or nil
+end
+function N.SetTextSide(v)
+    if not (ns.db and ns.db.nav) then return end
+    ns.db.nav.textSide = (v == "above" or v == "below") and v or nil
+    if N.arrowFrame then N.arrowFrame.stackSig = nil; pcall(N.LayoutLines, N.arrowFrame) end
+end
+-- Pure: which lines go on the arrow's text side, in the order they leave it,
+-- and which on the other side (0.35.459).
+--   below: all of them, the shortest next to the arrow, as it always was.
+--   above: "Biggest at the top, then the smallest. So the yellow at the very
+--   top, then that white under that. And then there's an extra line of text:
+--   that's okay to appear below the arrow." The distance line sits next to
+--   the arrow, the step's name over it; any other line goes below the arrow.
+-- -> main, other
+function N.StackSplit(lines, side)
+    if side ~= "above" then return N.StackOrder(lines), {} end
+    local main, rest, title = {}, {}, nil
+    for _, l in ipairs(lines or {}) do
+        if l.key == "sub" then main[#main + 1] = l
+        elseif l.key == "title" then title = l
+        else rest[#rest + 1] = l end
+    end
+    if title then main[#main + 1] = title end
+    return main, N.StackOrder(rest)
 end
 -- Pure: how far from the arrow's edge each line starts. -> { [key] = offset }, total
 function N.StackOffsets(ordered, first, gap)
@@ -2340,30 +2371,39 @@ end
 -- Places the arrow's lines. Cheap when nothing changed (called a few times a second).
 function N.LayoutLines(f)
     if not (f and f.text and f.sub and f:IsVisible()) then return false end
-    local lines = N.StackOrder(arrowLines(f))
+    local all = arrowLines(f)
     local h = f:GetHeight() or 56
     local clear = ((f.arrow and f.arrow.overNeedle) or (f.prof and f.prof:IsShown())) and N.NeedleClearance(f) or nil
     local travel = (f.travel and f.travel:IsShown()) and (((N.TRAVEL_ICON or 0) - h) / 2 + 4) or 0
-    local _, need = N.StackOffsets(lines, 0, N.LINE_GAP)
+    -- (Room is asked for the lines that would go above: the name and the distance.)
+    local _, need = N.StackOffsets((N.StackSplit(all, "above")), 0, N.LINE_GAP)
     local _, cy = f:GetCenter()
     local scale = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     local screenH = (UIParent:GetHeight() or 768) / scale
-    local side = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4))
+    local side = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4), N.TextSide())
+    local lines, other = N.StackSplit(all, side)
     local first = math.max(clear or (side == "above" and 4 or 2), travel)
+    local otherFirst = math.max(clear or 2, travel)
     local parts = { side, tostring(math.floor(first + 0.5)) }
     for _, l in ipairs(lines) do parts[#parts + 1] = string.format("%s:%d:%d", l.key, math.floor(l.w + 0.5), math.floor(l.h + 0.5)) end
+    for _, l in ipairs(other) do parts[#parts + 1] = string.format("o:%s:%d:%d", l.key, math.floor(l.w + 0.5), math.floor(l.h + 0.5)) end
     local sig = table.concat(parts, "|")
-    f.stackSide, f.stackFirst, f.stackOrder = side, first, lines
+    f.stackSide, f.stackFirst, f.stackOrder, f.stackOther = side, first, lines, other
     if sig == f.stackSig then return false end
     f.stackSig = sig
-    local offsets, total = N.StackOffsets(lines, first, N.LINE_GAP)
-    for _, l in ipairs(lines) do
-        local r = l.region
-        if r ~= l.fs then r:SetSize(math.max(60, l.w), math.max(16, l.h)) end   -- (a button: as wide as its words)
-        r:ClearAllPoints()
-        if side == "above" then r:SetPoint("BOTTOM", f, "TOP", 0, offsets[l.key])
-        else r:SetPoint("TOP", f, "BOTTOM", 0, -offsets[l.key]) end
+    local function place(list, where, from)
+        local offsets, total = N.StackOffsets(list, from, N.LINE_GAP)
+        for _, l in ipairs(list) do
+            local r = l.region
+            if r ~= l.fs then r:SetSize(math.max(60, l.w), math.max(16, l.h)) end   -- (a button: as wide as its words)
+            r:ClearAllPoints()
+            if where == "above" then r:SetPoint("BOTTOM", f, "TOP", 0, offsets[l.key])
+            else r:SetPoint("TOP", f, "BOTTOM", 0, -offsets[l.key]) end
+        end
+        return total
     end
+    local total = place(lines, side, first)
+    place(other, side == "above" and "below" or "above", otherFirst)
     -- The part of the stack that clicks like the arrow: over the lines, on their side.
     if f.textHit then
         f.textHit:ClearAllPoints()
@@ -2372,6 +2412,18 @@ function N.LayoutLines(f)
         else f.textHit:SetPoint("TOP", f, "BOTTOM", 0, 0) end
     end
     return true
+end
+
+-- Flow Settings, On your screen: the side, when you'd sooner choose it.
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "screen", label = "The arrow's text always above it",
+        tip = "Off (and the one below off): above the arrow when it's in the top half of your screen, below it in the bottom half.",
+        get = function() return N.TextSide() == "above" end,
+        set = function(on) N.SetTextSide(on and "above" or nil) end }
+    ns.settings:AddCheck{ group = "screen", label = "The arrow's text always below it",
+        tip = "Off (and the one above off): above the arrow when it's in the top half of your screen, below it in the bottom half.",
+        get = function() return N.TextSide() == "below" end,
+        set = function(on) N.SetTextSide(on and "below" or nil) end }
 end
 
 -- Travel time: yards to "~1m 20s" at the speed you are moving, or the speed

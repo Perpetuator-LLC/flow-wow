@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.459
+
+- **The arrow's text above it: the step's name on top.** With the arrow in the top half of
+  your screen its text goes above it, as before, but in a fixed order now: the step's name
+  (yellow) at the very top, the distance line (white) under it, next to the arrow. They
+  were sorted by length, so a long distance line could end up on top. Any other line (the
+  profession arrow's, the party and dungeon lines) goes below the arrow. In the bottom
+  half of the screen nothing changes: everything below the arrow.
+- **Lock the side.** Flow Settings, On your screen: "The arrow's text always above it" and
+  "The arrow's text always below it". With both off it goes by where the arrow is.
+- With the arrow right at the top edge there is no room above it, so the text still goes
+  below (it would run off the screen). Drag the arrow down a little, or lock it above.
 ## 0.35.458
 
 - **Flow Crafting Plan.** A new window (the "Crafting plan" button in Flow Professions, or

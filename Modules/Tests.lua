@@ -15117,7 +15117,11 @@ ns:Register("test", "arrow: its lines stack by length, the shortest next to the 
     t:near(f.sub:GetWidth(), N.SUB_WIDTH, 0.5, "a long line is wrapped, not across the screen")
     _, _, _, _, y1 = f.sub:GetPoint(1)
     _, _, _, _, y2 = f.text:GetPoint(1)
-    t:ok(math.abs(y1) > math.abs(y2), "and, being the longest, it's furthest from the arrow")
+    if f.stackSide == "above" then
+        t:ok(math.abs(y1) < math.abs(y2), "above the arrow the distance stays next to it, however long (0.35.459)")
+    else
+        t:ok(math.abs(y1) > math.abs(y2), "and, being the longest, it's furthest from the arrow")
+    end
     if f.textHit then
         local hp = f.textHit:GetPoint(1)
         t:eq(hp, want, "the lines click like the arrow, on their side")
@@ -21216,4 +21220,68 @@ ns:Register("test", "click: Flow Crafting Plan lists each profession's steps aga
     end
     if f and not shown then f:Hide() end
     if pf and not pShown then pf:Hide() end
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.459: the arrow's text: above it in the top half of the screen (the
+-- step's name on top, the distance next to the arrow, anything else below
+-- the arrow), below it in the bottom half; or locked to a side.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: the arrow's text goes above or below by the half of the screen, or where you lock it", function(t)
+    local N = ns.nav
+    t:eq(N.StackSide(900, 1000, 930, 60, nil), "above", "top half: above")
+    t:eq(N.StackSide(300, 1000, 330, 60, nil), "below", "bottom half: below")
+    t:eq(N.StackSide(300, 1000, 330, 60, "above"), "above", "locked above: above, also in the bottom half")
+    t:eq(N.StackSide(900, 1000, 930, 60, "below"), "below", "locked below: below, also in the top half")
+    t:eq(N.StackSide(970, 1000, 995, 60, "above"), "above", "locked above with no room: still above (your choice)")
+    local lines = { { key = "title", w = 150, h = 12 }, { key = "sub", w = 300, h = 10 }, { key = "dungeon", w = 90, h = 16 }, { key = "prof", w = 40, h = 10 } }
+    local main, other = N.StackSplit(lines, "above")
+    t:ok(#main == 2 and main[1].key == "sub" and main[2].key == "title", "above: the distance next to the arrow, the step's name on top, however long each is")
+    t:ok(#other == 2 and other[1].key == "prof" and other[2].key == "dungeon", "and the other lines on the other side, shortest first")
+    main, other = N.StackSplit(lines, "below")
+    t:ok(#main == 4 and #other == 0 and main[1].key == "prof", "below: all of them, the shortest next to the arrow, as it was")
+    main = N.StackSplit({ { key = "sub", w = 10, h = 10 } }, "above")
+    t:eq(#main, 1, "no name showing: just the distance")
+    -- The setting.
+    local was = ns.db.nav.textSide
+    N.SetTextSide("above")
+    t:eq(N.TextSide(), "above", "locked above")
+    N.SetTextSide("sideways")
+    t:eq(N.TextSide(), nil, "anything else: by where the arrow is")
+    local checks = {}
+    for _, def in ipairs(ns.settings.extraChecks or {}) do
+        if type(def.label) == "string" and def.label:find("The arrow's text always", 1, true) then checks[#checks + 1] = def end
+    end
+    t:eq(#checks, 2, "two ticks in Flow Settings: always above, always below")
+    if #checks == 2 then
+        local ok = pcall(checks[1].set, true)
+        t:ok(ok and N.TextSide() == "above" and checks[1].get() and not checks[2].get(), "ticking the first locks it above")
+        pcall(checks[2].set, true)
+        t:ok(N.TextSide() == "below" and checks[2].get() and not checks[1].get(), "ticking the second moves the lock below")
+        pcall(checks[2].set, false)
+        t:eq(N.TextSide(), nil, "unticking it: by where the arrow is again")
+    end
+    -- On the real arrow: locked above, the name sits over the distance.
+    local f = N.arrowFrame
+    if f and f.sub and f.text and f:IsVisible() then
+        local wasTitle, wasSub = f.text:GetText(), f.sub:GetText()
+        f.text:SetText("Enter Wailing Caverns")
+        f.sub:SetText("184 yd, and some more words so that it is the longer of the two")
+        N.SetTextSide("above")
+        t:eq(f.stackSide, "above", "the arrow's lines are above it")
+        local p1, _, _, _, y1 = f.sub:GetPoint(1)
+        local p2, _, _, _, y2 = f.text:GetPoint(1)
+        t:ok(p1 == "BOTTOM" and p2 == "BOTTOM" and y1 < y2, "the distance next to the arrow, the name over it")
+        for _, l in ipairs(f.stackOther or {}) do
+            t:eq((l.region:GetPoint(1)), "TOP", "another line (" .. tostring(l.key) .. ") hangs below the arrow")
+        end
+        N.SetTextSide("below")
+        t:eq(f.stackSide, "below", "locked below: below it")
+        t:eq((f.text:GetPoint(1)), "TOP", "the name hangs under the arrow")
+        f.text:SetText(wasTitle or "")
+        f.sub:SetText(wasSub or "")
+    end
+    ns.db.nav.textSide = was
+    if f then f.stackSig = nil; pcall(N.LayoutLines, f) end
 end)
