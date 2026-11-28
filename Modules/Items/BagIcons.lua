@@ -237,7 +237,25 @@ local function clear(button)
     for _, r in pairs(m.marks) do r:Hide() end
 end
 
-local function paint(button, bag, slot)
+-- Pure: Flow's decision for a thing lying in the bank (0.35.464). The same
+-- rules as in your bags, but what Flow Banker would take out to sell (it's
+-- over what your professions need, or Flow sells it) shows that, not "keep".
+--   v: D:Decide's verdict; out: Flow Banker's take-out action for it ("ah" |
+--   "sell" | "route" | "quest" | nil)
+--   why: the Banker's reason for it
+function B.BankVerdict(v, out, why)
+    if type(v) ~= "table" then return v end
+    if v.action == "keep" and (out == "ah" or out == "sell") then
+        local w = {}
+        for k, val in pairs(v) do w[k] = val end
+        w.action = out
+        w.reason = why or v.reason
+        return w
+    end
+    return v
+end
+
+local function paint(button, bag, slot, inBank)
     local link = bag and slot and (C_Container and C_Container.GetContainerItemLink or GetContainerItemLink)(bag, slot)
     -- The quality's border (BagBorder.lua, 0.35.429): on every item, whether or not Flow's marks are on.
     if ns.bagBorder then pcall(ns.bagBorder.PaintLink, button, link) end
@@ -247,8 +265,10 @@ local function paint(button, bag, slot)
     local m = marks(button)
     local id = tonumber(link:match("item:(%d+)"))
     local focusItem = B.FocusItem()
+    if inBank then v = B.BankVerdict(v, B.bankOut and B.bankOut[id] or nil, B.bankOutWhy and B.bankOutWhy[id] or nil) end
     local ctx = { v = v, id = id, focus = id ~= nil and id == focusItem }
-    ctx.bank = v.action == "keep" and B.ToBank(id, B.bankSet, focusItem)
+    -- (The "goes to the bank" mark is for your bags: a thing in the bank is there already.)
+    ctx.bank = (not inBank) and v.action == "keep" and B.ToBank(id, B.bankSet, focusItem)
     local list = B.MarkList()
     local pick = B.PickMarks(list, ctx)
     for _, e in ipairs(list) do
@@ -292,10 +312,94 @@ local function eachButton(fn)
     end
 end
 
+-------------------------------------------------------------------------------
+-- The bank (0.35.464). "All of the Flow icons for if the item should be
+-- auctioned or is a quest item or if it's for professions and if it should be
+-- vendored are completely missing from all of the items in the bank ... and
+-- the gear improvement for each of the different specs."
+-------------------------------------------------------------------------------
+-- The same marks, borders and spec badges on the bank's own slots. The bank's
+-- window differs from client to client, so its buttons are looked for three
+-- ways (B.bankHow says which one found them; /flow bags prints it):
+--   "panel"   the newer bank (BankFrame.BankPanel): each button knows its tab
+--             and slot;
+--   "classic" BankFrameItem1.. for the main bank (bank bags open as ordinary
+--             bag windows, which the bags' own pass already covers).
+-- Pure: a bank button's container and slot. -> bag, slot (nil: can't tell)
+function B.BankSlotOf(b, mainBank)
+    if type(b) ~= "table" then return nil end
+    local function call(name)
+        if type(b[name]) ~= "function" then return nil end
+        local ok, v = pcall(b[name], b)
+        return ok and type(v) == "number" and v or nil
+    end
+    local bag = call("GetBankTabID") or (type(b.bankTabID) == "number" and b.bankTabID) or call("GetBagID") or mainBank
+    local slot = call("GetContainerSlotID") or (type(b.containerSlotID) == "number" and b.containerSlotID) or call("GetID")
+    if not (bag and slot and slot > 0) then return nil end
+    return bag, slot
+end
+
+function B.BankShown()
+    return BankFrame ~= nil and BankFrame.IsShown ~= nil and BankFrame:IsShown() == true
+end
+
+-- Calls fn(button, bag, slot) for every bank slot button showing. -> how many, and how they were found
+local function eachBankButton(fn)
+    if not B.BankShown() then return 0, "closed" end
+    local n = 0
+    local function one(b, mainBank)
+        if type(b) ~= "table" or not (b.IsShown and b:IsShown()) then return end
+        local bag, slot = B.BankSlotOf(b, mainBank)
+        if bag then n = n + 1; fn(b, bag, slot) end
+    end
+    local panel = BankFrame.BankPanel or _G.BankPanel
+    if panel and panel.IsShown and panel:IsShown() then
+        if panel.EnumerateValidItems then
+            -- (Some clients hand back the button alone, some an index and the button.)
+            for a, b in panel:EnumerateValidItems() do one(type(b) == "table" and b or a) end
+        elseif panel.itemButtonPool and panel.itemButtonPool.EnumerateActive then
+            for b in panel.itemButtonPool:EnumerateActive() do one(b) end
+        end
+        if n > 0 then return n, "panel" end
+    end
+    local main = BANK_CONTAINER or -1
+    for i = 1, 200 do
+        local b = _G["BankFrameItem" .. i]
+        if not b then break end
+        one(b, main)
+    end
+    return n, n > 0 and "classic" or "none found"
+end
+
+-- What Flow Banker would take out of the bank now: { [itemID] = action }.
+local function bankOutSet()
+    local out, why = {}, {}
+    local K = ns.banker
+    if K and K.TakeOut then
+        local ok, rows = pcall(K.TakeOut)
+        for _, r in ipairs(ok and rows or {}) do
+            if r.id then out[r.id], why[r.id] = r.action, r.reason end
+        end
+    end
+    return out, why
+end
+
 local dirty, acc, wasOpen = true, 0, false
+local function refreshBank()
+    B.bankOut, B.bankOutWhy = bankOutSet()
+    local ok, n, how = pcall(eachBankButton, function(b, bag, slot) pcall(paint, b, bag, slot, true) end)
+    if ok and how ~= B.bankHow then
+        B.bankHow, B.bankButtons = how, n
+        if how ~= "closed" then ns:Log("bags", string.format("the bank's slots: %d found (%s)", n or 0, tostring(how))) end
+    elseif ok then
+        B.bankButtons = n
+    end
+end
+B._eachBankButton = eachBankButton   -- (tests)
 local function refresh()
     B.RefreshBankSet()
     eachButton(function(b, bag, slot) pcall(paint, b, bag, slot) end)
+    refreshBank()
 end
 
 ns:OnLoad(function(saved)
@@ -317,12 +421,18 @@ ns:OnLoad(function(saved)
         if dirty or (open and math.random() < 0.1) then
             dirty = false
             refresh()
+        elseif B.BankShown() then
+            -- (The bank's tabs change what its slots hold with no event Flow
+            -- hears: while it's open its slots are gone over every time.
+            -- Decisions are remembered, so this is cheap.)
+            refreshBank()
         end
     end)
 end)
 
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
-                      "EQUIPMENT_SETS_CHANGED", "GET_ITEM_INFO_RECEIVED", "BAG_OPEN" }) do
+                      "EQUIPMENT_SETS_CHANGED", "GET_ITEM_INFO_RECEIVED", "BAG_OPEN",
+                      "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED" }) do
     ns:On(ev, function() dirty = true end)
 end
 
@@ -338,6 +448,8 @@ ns.commands.bags = function(arg)
         ns:Print("/flow bags on|off. Top left, what Flow will do with it: (o) your current step uses it, the bank icon (goes into your bank at your next visit), "
             .. "the gold coin (sell), the auctioneer's mark (auction house), DE (disenchant). Top right, what it is: a quest item's !, a profession's icon. "
             .. "Bottom: spec icons, green arrow up = better, red down = worse, grey dash = same.")
+        print(string.format("  the same marks on the bank's slots: %s", B.bankHow and string.format("%d slot(s) found (%s)", B.bankButtons or 0, B.bankHow)
+            or "the bank hasn't been open this session"))
     end
 end
 
@@ -346,7 +458,20 @@ local ACTION_COLOR = { equip = "66ff66", keep = "ffd200", sell = "ffbf33", ah = 
 ns:Register("itemTip", "disposition", function(tooltip, link)
     if not ns.db.bags.enabled then return end
     local bag, slot, l = D:FindInBags(link)
-    if not bag then return end
+    if not bag then
+        -- Not in your bags, but in your bank (0.35.464): the same line, for what Flow does with it there.
+        local bid = tonumber(tostring(link):match("item:(%d+)"))
+        local items = ns.db.bank and ns.db.bank.items
+        if not (bid and items and (items[bid] or 0) > 0) then return end
+        local okV, bv = pcall(D.DecideId, D, bid)
+        if not (okV and bv) then return end
+        local out, why = B.bankOut, B.bankOutWhy
+        if not out then out, why = bankOutSet() end
+        bv = B.BankVerdict(bv, out[bid], why and why[bid] or nil)
+        tooltip:AddLine(B.TipLine(D.LABEL[bv.action] or bv.action, ACTION_COLOR[bv.action], bv.reason, false), 0.9, 0.9, 0.9, true)
+        tooltip:Show()
+        return
+    end
     local v = D:Decide(bag, slot, l)
     if not v then return end
     local id = tonumber(tostring(l):match("item:(%d+)"))

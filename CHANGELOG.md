@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.464
+
+- **Flow's marks on the items in your bank.** The bank's own slots now carry what your bag
+  slots do: top left what Flow does with the thing (the gold coin for a vendor, the
+  auctioneer's mark, DE), top right what it is (a quest item's !, a profession's icon),
+  the border in the item's quality colour, and at the bottom the spec icons with their
+  arrows (better, worse or the same as each spec's gear). A material that is over what
+  your professions need shows the auction house mark, as Flow Banker would take it out.
+  The "goes to the bank" mark isn't shown there: it's in the bank already.
+- **Flow's line in the tooltip of a thing in your bank.** "Flow: Keep: for Skinning: Field
+  Guide", or "Auction house: more than your professions need". It was only there for
+  things in your bags.
+- The bank's window differs between game versions, so Flow looks for its slots two ways;
+  `/flow bags` says how many it found and how.
 ## 0.35.463
 
 - **A long fight has its own order.** Flow tells a long fight from the target before the

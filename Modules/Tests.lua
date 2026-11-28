@@ -21445,3 +21445,42 @@ ns:Register("test", "rotation: a long fight is told from the target before the p
     t:ok(short["Ferocious Bite"] < short["Rip"], "a normal fight: Ferocious Bite first, as it was")
     t:ok(druid.priorities.tough ~= druid.priority and druid.priorities.normal == nil, "a tough mob has its own list; a normal mob uses the usual one")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.464: Flow's marks (what it does with a thing, what it is, the spec
+-- badges, the quality border) on the bank's own slots, and Flow's tooltip
+-- line for a thing in the bank.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "bag icons: the bank's slots get Flow's marks too, and what comes out to be sold says so", function(t)
+    local B = ns.bagIcons
+    -- Which container and slot a bank button stands for, however this client's buttons say it.
+    local bag, slot = B.BankSlotOf({ GetBankTabID = function() return 6 end, GetContainerSlotID = function() return 17 end }, -1)
+    t:ok(bag == 6 and slot == 17, "the newer bank: the button's own tab and slot")
+    bag, slot = B.BankSlotOf({ bankTabID = 7, containerSlotID = 3 }, -1)
+    t:ok(bag == 7 and slot == 3, "or the same as plain fields")
+    bag, slot = B.BankSlotOf({ GetID = function() return 12 end }, -1)
+    t:ok(bag == -1 and slot == 12, "the older bank: the main bank's container, the button's number")
+    bag, slot = B.BankSlotOf({ GetBagID = function() return 8 end, GetID = function() return 2 end }, -1)
+    t:ok(bag == 8 and slot == 2, "a button that knows its bag: that bag")
+    t:eq((B.BankSlotOf({ GetID = function() return 0 end }, -1)), nil, "no slot number: not a slot")
+    t:eq((B.BankSlotOf({ GetID = function() error("x") end }, -1)), nil, "a button that errors: skipped, no error")
+    t:eq((B.BankSlotOf(nil, -1)), nil, "nothing: nothing")
+    -- What Flow Banker takes out to sell shows as that, not as "keep".
+    local keep = { action = "keep", reason = "for Skinning: Camp Chair", rule = "professionMaterial", item = {} }
+    local v = B.BankVerdict(keep, "ah", "more than your professions need (3 kept)")
+    t:ok(v ~= keep and v.action == "ah" and v.reason == "more than your professions need (3 kept)", "over what your professions need: the auction house mark, and why")
+    t:eq(keep.action, "keep", "the decision itself isn't changed (it's shared)")
+    t:ok(B.BankVerdict(keep, nil) == keep, "nothing to take out: as decided")
+    t:ok(B.BankVerdict(keep, "route") == keep, "taken out for a step: still a thing you keep")
+    local sell = { action = "sell", reason = "junk" }
+    t:ok(B.BankVerdict(sell, "ah") == sell, "already to be sold: as decided")
+    t:eq(B.BankVerdict(nil, "ah"), nil, "no decision yet: none")
+    -- The bank's buttons can be gone over (closed: none, and no error).
+    t:eq(type(B.BankShown()), "boolean", "whether the bank is open can be asked")
+    local n = 0
+    local ok, count, how = pcall(B._eachBankButton, function() n = n + 1 end)
+    t:ok(ok and type(count) == "number" and type(how) == "string", "the bank's slots are looked for without error" .. (ok and (": " .. tostring(count) .. " (" .. tostring(how) .. ")") or (": " .. tostring(count))))
+    if ok and not B.BankShown() then t:ok(count == 0 and how == "closed" and n == 0, "the bank closed: none") end
+    if ok and B.BankShown() then t:ok(count > 0, "the bank open: its slots are found (" .. tostring(how) .. ")") end
+end)
