@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.467
+
+- **Nothing comes out of the bank to be sold without room for it.** With one bag slot free
+  the route said "Bank: take 4 thing(s) out to sell": nearly full bags made any bank step
+  worth it, also one that only takes things out. Now what comes out to be sold leaves two
+  bag slots free, and with no room there is nothing to take out and no step for it. What
+  a step or a quest needs out of the bank still comes first and may fill your bags.
+- **What's for the auction house comes out only where there is one.** Materials over what
+  your professions need are for the auction house. They now leave the bank only at a bank
+  with an auctioneer within 500 yards (Thunder Bluff, Orgrimmar): at any other bank they
+  stay in, aren't listed by Flow Banker and make no step.
+- **A banker and an auctioneer on the same spot take turns.** At the Crossroads the
+  Uninspected Shipment (the bank) and the auctioneer stand in the same place, one at a
+  time. When Flow has met both within 30 yards of each other it counts on neither: a bank
+  step goes to a banker that's always there when you know one on your continent, and that
+  auctioneer doesn't make the bank beside it one "with an auction house". Flow can't see
+  which of the two is there right now.
 ## 0.35.466
 
 - **Flow Seller has a tab on your bags.** At a vendor a "Flow Seller" tab stands on your

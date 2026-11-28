@@ -21587,3 +21587,57 @@ ns:Register("test", "click: Flow Seller's tab on your bags, its Overrides button
     B.view, B.offset, B.allSell, B.allRules = view, offset, allSell, allRules
     if bf then B:Fill(); if not shown then bf:Hide() end end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.467: what comes out of the bank to be sold needs room in your bags and
+-- somewhere to sell it; a banker and an auctioneer that share a spot take turns.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "banker: nothing comes out to be sold without room for it, or for an auction house that isn't near", function(t)
+    local B = ns.banker
+    -- Room.
+    t:eq(B.Room(1), 0, "one slot free: no room for things to sell (two stay free)")
+    t:eq(B.Room(6), 4, "six free: four")
+    t:eq(B.Room(nil), nil, "room not known: no limit")
+    local slots = { { 5, 1, 11 }, { 5, 2, 22 }, { 5, 3, 22 }, { 5, 4, 33 }, { 5, 5, 33 } }
+    t:eq(#B.FitOut(slots, {}, 1), 0, "bags all but full: nothing comes out to be sold")
+    t:eq(#B.FitOut(slots, {}, 4), 2, "four free: two come out, two stay free")
+    local fit = B.FitOut(slots, { [33] = true }, 3)
+    t:ok(#fit == 3 and fit[1][3] == 33 and fit[2][3] == 33 and fit[3][3] == 11 or (#fit == 2 and fit[1][3] == 33), "what a step needs comes first")
+    fit = B.FitOut(slots, { [33] = true }, 2)
+    t:ok(#fit == 2 and fit[1][3] == 33 and fit[2][3] == 33, "and may fill your bags")
+    t:eq(#B.FitOut(slots, {}, nil), 5, "room not known: all (the game refuses what doesn't fit)")
+    -- A stop is worth it for what goes in; nearly full bags are no reason to take things out.
+    t:ok(not B.WorthBank(0, 0, 1), "one slot free and only things to take out that don't fit: no step (the report: 'take 4 thing(s) out to sell')")
+    t:ok(B.WorthBank(2, 0, 1), "two stacks to put away and bags nearly full: yes")
+    t:ok(B.WorthBank(1, 3, 10), "four moves in all: yes")
+    t:ok(not B.WorthBank(1, 2, 10), "three: not yet")
+    -- What's for the auction house.
+    local rows = { { id = 1, action = "ah" }, { id = 2, action = "sell" }, { id = 3, action = "route" } }
+    local kept = B.NotForAuction(rows)
+    t:ok(#kept == 2 and kept[1].id == 2 and kept[2].id == 3, "with no auction house near, what's for it stays in the bank")
+    -- A banker and an auctioneer on one spot take turns.
+    local shipment = { name = "Uninspected Shipment", cont = 1, wx = -378, wy = -2436 }
+    local xrAuction = { name = "Auctioneer There Sometimes", cont = 1, wx = -380, wy = -2440 }
+    local tbBank = { name = "Chesmu", cont = 1, wx = -1260, wy = 50 }
+    local tbAuction = { name = "Auctioneer Stampi", cont = 1, wx = -1200, wy = 100 }
+    local ogBank = { name = "Karus", cont = 1, wx = 1600, wy = -4400 }
+    t:ok(B.TakesTurns(shipment, { xrAuction, tbAuction }), "the Crossroads' shipment shares its spot with an auctioneer: they take turns")
+    t:ok(not B.TakesTurns(tbBank, { xrAuction, tbAuction }), "Thunder Bluff's banker stands apart from its auctioneer: always there")
+    t:ok(not B.TakesTurns(shipment, { shipment }), "a place doesn't take turns with itself")
+    local steady, left = B.Steady({ shipment, tbBank, ogBank }, { xrAuction, tbAuction })
+    t:ok(#steady == 2 and left == 1 and steady[1] == tbBank, "a bank step goes to the bankers that are always there")
+    steady, left = B.Steady({ shipment }, { xrAuction })
+    t:ok(#steady == 1 and left == 0, "unless it's the only one you know")
+    t:ok(B.AuctionNear(tbBank, { xrAuction, tbAuction }, { shipment, tbBank }), "Thunder Bluff's bank has an auction house near")
+    t:ok(not B.AuctionNear(shipment, { xrAuction, tbAuction }, { shipment, tbBank }), "the Crossroads' doesn't: its auctioneer takes turns with the bank itself")
+    t:ok(not B.AuctionNear(ogBank, { xrAuction, tbAuction }, { shipment, tbBank }), "nor a bank with no auctioneer Flow has met near it")
+    t:ok(not B.AuctionNear({ cont = 0, wx = -1260, wy = 50 }, { tbAuction }, {}), "another continent: not near")
+    -- As things are for you now: these run without error.
+    t:eq(type(B.AuctionNearMe()), "boolean", "whether an auction house is near you can be asked")
+    t:ok(pcall(B.UrgentOut), "what a step or a quest needs out can be listed")
+    local okS, n = pcall(B.TakeStacks)
+    t:ok(okS and type(n) == "number", "the stacks that would come out now are counted" .. (okS and "" or (": " .. tostring(n))))
+    local def = ns:Get("navGoal", "banker")
+    t:ok(def and pcall(def.collect), "the bank step is worked out without error")
+end)

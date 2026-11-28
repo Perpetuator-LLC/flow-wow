@@ -447,6 +447,114 @@ function B.TakeOutRows(items, decide, rules, quest, route)
     return out
 end
 
+-------------------------------------------------------------------------------
+-- Room, and somewhere to sell it (0.35.467)
+-------------------------------------------------------------------------------
+-- "Flow's telling me to take four things out of the bank to sell them ... My
+-- inventory is full, and it's still telling me to take out four things ...
+-- It's also telling me to do it over here in the Crossroads ... and there's
+-- not an auction here. In the Crossroads, the Uninspected Shipment toggles on
+-- for some amount of time, and then it goes back to the auctioneer, but you
+-- don't have both there at any given time."
+-- With one bag slot free Flow made a step "Bank: take 4 thing(s) out to sell"
+-- (nearly full bags made ANY bank step worth it, also one that only takes
+-- things out), at the nearest bank, for things meant for an auction house.
+--   * Room: what comes out to be sold leaves B.KEEP_FREE bag slots free, and
+--     with no room there is nothing to take out and no step for it. What a
+--     step or a quest needs out comes first and may fill your bags.
+--   * Somewhere to sell it: what's for the auction house comes out only at a
+--     bank with an auctioneer within B.AH_NEAR yards. At any other bank it
+--     stays in, isn't listed and makes no step.
+--   * Taking turns: a banker and an auctioneer Flow has met within
+--     B.TURNS_YARDS of each other share a spot, one at a time (the
+--     Crossroads' Uninspected Shipment). Neither can be counted on: a bank
+--     step goes to a banker that's always there when you know one on this
+--     continent, and such an auctioneer doesn't make its bank one "with an
+--     auction house".
+B.KEEP_FREE = 2
+B.AH_NEAR = 500
+B.TURNS_YARDS = 30
+
+-- Pure: yards between two places with world coordinates (nil: can't tell).
+local function apart(a, b)
+    if not (a and b and a.wx and b.wx and a.cont == b.cont) then return nil end
+    return math.sqrt((a.wx - b.wx) ^ 2 + (a.wy - b.wy) ^ 2)
+end
+-- Pure: does a place share its spot with one of `others` (another NPC)?
+function B.TakesTurns(pt, others, yards)
+    for _, o in ipairs(others or {}) do
+        local d = apart(pt, o)
+        if d and d <= (yards or B.TURNS_YARDS) and o.name ~= pt.name then return true end
+    end
+    return false
+end
+-- Pure: the bankers that are always there; all of them when you know no other.
+--   -> list, how many were left out
+function B.Steady(bankers, auctioneers, yards)
+    local out = {}
+    for _, b in ipairs(bankers or {}) do
+        if not B.TakesTurns(b, auctioneers, yards) then out[#out + 1] = b end
+    end
+    if #out == 0 then return bankers or {}, 0 end
+    return out, #(bankers or {}) - #out
+end
+-- Pure: is an auctioneer you can count on within `near` yards of a place?
+function B.AuctionNear(pt, auctioneers, bankers, near, yards)
+    for _, a in ipairs(auctioneers or {}) do
+        local d = apart(pt, a)
+        if d and d <= (near or B.AH_NEAR) and not B.TakesTurns(a, bankers, yards) then return true end
+    end
+    return false
+end
+-- Pure: the rows without what's for the auction house.
+function B.NotForAuction(rows)
+    local out = {}
+    for _, r in ipairs(rows or {}) do if r.action ~= "ah" then out[#out + 1] = r end end
+    return out
+end
+-- Pure: how many slots of things to sell may come out with `free` bag slots.
+function B.Room(free, keep)
+    if free == nil then return nil end
+    return math.max(0, free - (keep or B.KEEP_FREE))
+end
+-- Pure: the bank slots that come out now. slots: { { bag, slot, itemID } };
+-- urgent: { [itemID] = true } (a step or a quest needs it: first, and up to
+-- your last free slot); the rest leaves `keep` slots free. free nil: all.
+function B.FitOut(slots, urgent, free, keep)
+    if free == nil then return slots or {} end
+    local out, left = {}, free
+    for _, s in ipairs(slots or {}) do
+        if urgent and urgent[s[3]] and left > 0 then out[#out + 1] = s; left = left - 1 end
+    end
+    local room = math.max(0, left - (keep or B.KEEP_FREE))
+    for _, s in ipairs(slots or {}) do
+        if not (urgent and urgent[s[3]]) and room > 0 then out[#out + 1] = s; room = room - 1 end
+    end
+    return out
+end
+-- Pure: is a bank step worth it? stacks: to put away; out: what can come out
+-- there to be sold (it fits). Nearly full bags make a stop worth it only for
+-- what goes IN.
+function B.WorthBank(stacks, out, free, min)
+    stacks, out = stacks or 0, out or 0
+    if stacks + out >= (min or B.MIN_STACKS) then return true end
+    return stacks > 0 and free ~= nil and free <= 2
+end
+
+-- Bankers and auctioneers Flow knows on this continent, with where they stand.
+local function known(kind, max)
+    local S = ns.services
+    if not (S and S.All) then return {} end
+    local ok, list = pcall(S.All, S, kind, max or 20)
+    return ok and type(list) == "table" and list or {}
+end
+-- Is there an auctioneer you can count on near where you stand?
+function B.AuctionNearMe()
+    local p = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
+    if not (p and p.wx) then return false end
+    return B.AuctionNear({ cont = p.cont, wx = p.wx, wy = p.wy }, known("auction"), known("bank"))
+end
+
 -- Right now (remembered a few seconds: it asks every rule about each thing in the bank).
 local takeMemo = { at = -100, rows = {} }
 local function takeOutReset() takeMemo.at = -100 end
@@ -462,6 +570,15 @@ function B.TakeOut(fresh)
             return ok and v or nil
         end, B.Rules(), ns.questBags and ns.questBags.NeededHere or nil, function(id) return fetch[id] end)
         rows = B.Unmoved(rows, B.moved, "out", contNow(), nil)
+    end
+    -- (0.35.467: at a bank with no auction house near, what's for the auction
+    -- house stays in. Away from a bank the whole list stands: the route picks
+    -- a bank where it can be sold.)
+    B.heldForAuction = 0
+    if B.AtBank() and not B.AuctionNearMe() then
+        local kept = B.NotForAuction(rows)
+        B.heldForAuction = #rows - #kept
+        rows = kept
     end
     takeMemo.at, takeMemo.rows = now, rows
     return rows
@@ -583,6 +700,13 @@ end
 -- as far as your bags have room. The Flow Seller sells it at the next vendor.
 -- The bank slots that come out now: all of a thing, or as many as its row
 -- says (row.take, 0.35.457: what's over the amount your professions need).
+function B.UrgentOut()
+    local out = {}
+    for _, r in ipairs(B.TakeOut()) do
+        if r.id and (r.action == "route" or r.action == "quest") then out[r.id] = true end
+    end
+    return out
+end
 function B.BankSlotsOut()
     local want = {}
     for _, r in ipairs(B.TakeOut(true)) do want[r.id] = r.take or true end
@@ -595,12 +719,14 @@ end
 
 function B:Withdraw()
     if not bankOpen or not useItem or InCombatLockdown() then return 0 end
-    local slots = B.BankSlotsOut()
+    local all = B.BankSlotsOut()
     local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
-    local n = B.TakeCount(#slots, free)
+    -- (0.35.467: what a step or a quest needs first; the rest leaves B.KEEP_FREE slots free.)
+    local fit = B.FitOut(all, B.UrgentOut(), free, B.KEEP_FREE)
+    local slots, n = all, #fit
     local cont = contNow()
     for i = 1, n do
-        local s = slots[i]
+        local s = fit[i]
         if s[3] then B.moved[s[3]] = { dir = "out", cont = cont } end
         C_Timer.After((i - 1) * B.STEP, function()
             if bankOpen and not InCombatLockdown() then pcall(useItem, s[1], s[2]) end
@@ -616,7 +742,7 @@ function B:Withdraw()
             if B.frame and B.frame:IsShown() then B:Fill() end
         end)
     elseif #slots > 0 then
-        ns:Print("Flow Banker: your bags are full, so nothing was taken out.")
+        ns:Print(string.format("Flow Banker: no room in your bags for what comes out (it leaves %d slots free), so nothing was taken out.", B.KEEP_FREE))
     end
     return n
 end
@@ -1517,7 +1643,10 @@ function B.BankFree()
     return free
 end
 -- How many stacks in your bank are to come out.
-function B.TakeStacks() return #B.BankSlotsOut() end
+function B.TakeStacks()
+    local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
+    return #B.FitOut(B.BankSlotsOut(), B.UrgentOut(), free, B.KEEP_FREE)
+end
 B.ROUNDS = 3   -- "Do both" goes round this often at most (one side's room is made by the other)
 -- Do both: one way, then the other, and again while that made room for more.
 function B:Both(round)
@@ -1768,14 +1897,31 @@ ns:Register("navGoal", "banker", {
         if not (S and S.All) or bankOpen then return nil end
         local stacks = B.Stacks(B.List())
         local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
-        -- (What to take out and sell counts towards a stop being worth it.)
+        -- What to take out and sell counts towards a stop being worth it, as
+        -- far as it fits (0.35.467) and, for the auction house, only at a
+        -- bank that has one near.
         local okT, take = pcall(B.TakeOut)
-        local out = okT and #take or 0
-        if not B.WorthAStop(stacks + out, free) then return nil end
-        local ok, bankers = pcall(S.All, S, "bank", 6)
-        if not ok or #bankers == 0 then return nil end
+        take = okT and take or {}
+        local other = #B.NotForAuction(take)
+        local forAuction = #take - other
+        local room = B.Room(free)
+        local function fits(n) return room and math.min(n, room) or n end
+        local auctioneers = known("auction")
+        local bankers, turns = B.Steady(known("bank", 12), auctioneers)
+        if #bankers == 0 then return nil end
+        local out, at = fits(other), bankers
+        if not B.WorthBank(stacks, out, free) then
+            -- Not worth it anywhere: is it at a bank with an auction house?
+            local near = {}
+            for _, b in ipairs(bankers) do
+                if B.AuctionNear(b, auctioneers, bankers) then near[#near + 1] = b end
+            end
+            out, at = fits(other + forAuction), near
+            if #near == 0 or not B.WorthBank(stacks, out, free) then return nil end
+        end
         local points = {}
-        for _, b in ipairs(bankers) do points[#points + 1] = { map = b.map, x = b.x, y = b.y } end
+        for _, b in ipairs(at) do points[#points + 1] = { map = b.map, x = b.x, y = b.y } end
+        B.stepTurns = turns
         cache.goals = { {
             key = "bank", kind = "merchant", optional = true, weight = 1, points = points,
             title = "Flow Banker", text = B.StepText(stacks, out),
