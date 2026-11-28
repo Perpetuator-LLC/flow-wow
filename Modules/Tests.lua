@@ -21410,3 +21410,38 @@ ns:Register("test", "rotation: prowling, the first press is the opener, never au
     local guide = table.concat(druid.guide and druid.guide({ Knows = function() return true end }) or {}, "\n")
     t:ok(guide == "" or guide:find("Faerie Fire", 1, true) ~= nil, "the guide's Cat Form lines name it")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.463: a long fight (boss, elite, a mob well above you) has its own
+-- order: a cat puts Rip on before Ferocious Bite.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "rotation: a long fight is told from the target before the pull, and a cat's order changes for it", function(t)
+    local F = ns.fight
+    t:ok(F.IsTough(28, 25), "three levels above you: a tough mob")
+    t:ok(not F.IsTough(27, 25), "two above: not yet")
+    t:ok(F.IsTough(-1, 25), "a skull (its level hidden): tough")
+    t:ok(not F.IsTough(nil, 25) and not F.IsTough(28, nil), "no target, or your level not known: no")
+    t:eq(F:Classify({ attackers = 0, targetLevel = 28, playerLevel = 25, classification = "normal" }), "tough", "such a mob is its own kind of fight")
+    t:eq(F:Classify({ attackers = 0, targetLevel = 26, playerLevel = 25, classification = "normal" }), "normal", "one at your level: a normal fight")
+    t:eq(F:Classify({ attackers = 0, targetLevel = 28, playerLevel = 25, classification = "elite" }), "elite", "an elite is an elite first")
+    t:eq(F:Classify({ attackers = 4, targetLevel = 28, playerLevel = 25, classification = "normal" }), "aoe", "several on you comes before either")
+    t:eq(F:Label("tough"), "Tough mob", "it has a name")
+    t:ok(F.IsLong("boss") and F.IsLong("elite") and F.IsLong("tough"), "a boss, an elite and a tough mob are long fights")
+    t:ok(not F.IsLong("normal") and not F.IsLong("aoe") and not F.IsLong(nil), "a normal mob isn't, nor several small ones")
+    local druid = ns:Get("rotation", "DRUID")
+    if not druid then return end
+    local function order(list)
+        local at = {}
+        for i, r in ipairs(list or {}) do at[r.spell] = at[r.spell] or i end
+        return at
+    end
+    for _, key in ipairs({ "boss", "elite", "tough" }) do
+        local at = order(druid.priorities[key])
+        t:ok(at["Rip"] and at["Ferocious Bite"] and at["Rip"] < at["Ferocious Bite"], key .. ": Rip before Ferocious Bite")
+        t:ok(at["Shred"] < at["Rip"] and at["Faerie Fire"] and at["Rake"] and at["Claw"], key .. ": the opener, Faerie Fire, Rake and Claw are all still there")
+    end
+    local short = order(druid.priority)
+    t:ok(short["Ferocious Bite"] < short["Rip"], "a normal fight: Ferocious Bite first, as it was")
+    t:ok(druid.priorities.tough ~= druid.priority and druid.priorities.normal == nil, "a tough mob has its own list; a normal mob uses the usual one")
+end)

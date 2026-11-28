@@ -35,6 +35,7 @@ function F:Info()
     return {
         classification = hasTarget and UnitClassification("target") or nil,
         targetLevel = hasTarget and UnitLevel("target") or nil,
+        playerLevel = UnitLevel("player"),
         bossFrame = UnitExists("boss1"),
         attackers = math.max(ns.tracker and ns.tracker:AttackerCount() or 0, enemyPlatesInCombat()),
         inGroup = IsInGroup and IsInGroup() or (GetNumPartyMembers and GetNumPartyMembers() > 0),
@@ -91,6 +92,27 @@ ns:Register("fightType", "elite", {
     order = 30, label = "Elite",
     match = function(i) return i.classification == "elite" or i.classification == "rareelite" end,
 })
+
+-- A mob well above you (0.35.463): not elite, but it takes far longer to kill
+-- than one at your level (your hits miss and glance, it has more health).
+-- F.TOUGH levels over yours, or a skull (the game hides its level: -1).
+F.TOUGH = 3
+function F.IsTough(targetLevel, playerLevel)
+    if type(targetLevel) ~= "number" then return false end
+    if targetLevel == -1 then return true end
+    return type(playerLevel) == "number" and targetLevel >= playerLevel + F.TOUGH
+end
+ns:Register("fightType", "tough", {
+    order = 35, label = "Tough mob",
+    match = function(i) return F.IsTough(i.targetLevel, i.playerLevel) end,
+})
+
+-- "If we can tell it's going to be a longer fight ..." (0.35.463). What Flow
+-- can see before the pull: a boss, an elite, a mob well above you. A class
+-- gives those their own order (def.priorities.boss / elite / tough); several
+-- enemies ("aoe") is its own kind. Pure.
+F.LONG = { boss = true, elite = true, tough = true }
+function F.IsLong(key) return F.LONG[key or ""] == true end
 
 ns:Register("fightType", "normal", {
     order = 1000, label = "Normal mob",

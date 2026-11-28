@@ -126,6 +126,21 @@ local cat = {
       when = function(c) return c.hostile and inCat() end },
 }
 
+-- A long fight (0.35.463: a boss, an elite, a mob well above you;
+-- FightTypes.lua F.LONG). "We have two competing things, the opener and then
+-- the sustained damage." The same list with one rule more: at 4 combo points
+-- Rip goes on first when it isn't on the target (a bleed is worth more the
+-- longer the fight lasts), and Ferocious Bite takes the points after that.
+-- Faerie Fire and Rake are put back whenever they run out, as in any fight.
+local catLong = {}
+for _, rule in ipairs(cat) do
+    if rule.spell == "Ferocious Bite" then
+        catLong[#catLong + 1] = { spell = "Rip", target = true, reason = "A long fight: Rip first (it bleeds all the way), then Ferocious Bite",
+            when = function(c) return c.hostile and inCat() and not stealthed() and A.ComboPoints() >= 4 and missingOnTarget("Rip") end }
+    end
+    catLong[#catLong + 1] = rule
+end
+
 local bear = {
     { spell = "Demoralizing Roar", reason = "Weaken what's hitting you",
       when = function(c) return c.inCombat and c.hostile and inBear() and missingOnTarget("Demoralizing Roar") end },
@@ -428,5 +443,9 @@ ns:Register("rotation", "DRUID", {
     -- Per fight type (see Modules/Fight/FightTypes.lua). Missing types use `priority`.
     priorities = {
         aoe = join(buffs, melee, cat, bearAoe, bear, casterDamage),   -- (several mobs: no roots, they keep coming)
+        -- Long fights: the cat's sustained order (catLong, above); the rest as usual.
+        boss = join(buffs, melee, catLong, bear, roots, casterDamage),
+        elite = join(buffs, melee, catLong, bear, roots, casterDamage),
+        tough = join(buffs, melee, catLong, bear, roots, casterDamage),
     },
 })

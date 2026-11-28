@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.463
+
+- **A long fight has its own order.** Flow tells a long fight from the target before the
+  pull: a boss, an elite, or (new) a **tough mob**, one three or more levels above you or
+  with a skull for a level. For those a cat's order changes at 4 combo points: **Rip
+  first** when it isn't on the target (a bleed is worth more the longer the fight lasts),
+  then Ferocious Bite with the points after that. Against a normal mob nothing changes:
+  Shred from stealth, Faerie Fire, Rake, Claw to 4, Ferocious Bite.
+- "Tough mob" is a kind of fight of its own, beside Boss, Several enemies, Elite and
+  Normal mob: `/flow rot why` names it, and what Flow learns about your fights is kept
+  apart for it. Other classes use their usual order for it until they're given one.
 ## 0.35.462
 
 - **Prowling, the key no longer turns auto attack on.** With an enemy targeted and no
