@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.35.455
+
+- **Flow Trader no longer lists deals the market doesn't bear out.** It showed 561 "deals",
+  the first "2 x item 14557 for 2000g: usually 10000g each, about +17000g". Checked against
+  a day's public prices for the realm, none of the first ten was a deal: each was listed at
+  or above what the item sells for. Three things were wrong, and are changed:
+  - **"Usually" wasn't the market.** It was the middle of the cheapest price Flow saw on
+    each visit, and a visit could be one page of a search, where the cheapest on the page
+    is whatever is there. It ran 2 to 40 times over the market. It now goes by whole-house
+    reads only, kept apart from now on, so it starts from nothing: four reads (15 minutes
+    apart at least) before any resale deal is listed.
+  - **It looks at the other listings.** Every listing of an item is counted. A resale deal
+    needs at least 5 listings of the item, the cheap ones to be at most 30% of what's
+    listed (when most of the supply is at that price, that is the price), and a seller
+    above them. The gain is worked out against that next seller's price, not the usual one,
+    when it's lower. The line says so: "the next seller asks 3s each (60 listed)".
+  - **It looks at your gold.** A deal is cut to what one trade may spend (a quarter of your
+    gold unless you changed it) and left out when that buys none. Buy never could spend
+    more than that; the list just didn't say so.
+- **Names.** "item 14557" is now asked of the game again each time the list is drawn.
+- `/flow trader` says how many were left out at the last read, and why.
+- Flow still can't see what sells, or how fast: only what's listed. A deal is a guess.
 ## 0.35.454
 
 - **Flow Banker's buttons no longer overlap.** "Do both" lay over the end of the button on

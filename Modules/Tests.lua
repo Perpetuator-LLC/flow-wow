@@ -20895,3 +20895,80 @@ ns:Register("test", "banker: the three buttons at the bottom don't overlap, and 
     end
     if f and not shown then f:Hide() end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.455: Flow Trader: a deal has to be borne out by the other listings,
+-- and by your gold.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "trader: a cheap listing is only a deal when the rest of the market says so, and you can pay for it", function(t)
+    local T = ns.trader
+    -- Counting every listing of an item.
+    local d = T.Seen(nil, 10, 30, 50)
+    d = T.Seen(d, 5, 20, 50)
+    d = T.Seen(d, 20, 100, 50)
+    d = T.Seen(d, 3, 80, 50)
+    t:eq(d.q, 38, "every unit listed is counted")
+    t:eq(d.n, 4, "and every auction")
+    t:eq(d.next, 80, "the next seller: the cheapest above the deal price")
+    t:eq(T.Seen(nil, 0, 30, 50), nil, "a listing of nothing: skipped")
+    -- Is it a market, and is the cheap lot the exception?
+    t:ok(T.Sound(10, { q = 100, n = 8, next = 90 }), "ten cheap of a hundred, eight auctions, a seller above: a deal")
+    local ok, why = T.Sound(60, { q = 100, n = 8, next = 90 })
+    t:ok(not ok and why:find("that's the market", 1, true) ~= nil, "sixty of a hundred at that price: that IS the price")
+    ok, why = T.Sound(1, { q = 3, n = 2, next = 90 })
+    t:ok(not ok and why:find("too few listings", 1, true) ~= nil, "two auctions in all: no market to speak of")
+    ok, why = T.Sound(2, { q = 100, n = 8 })
+    t:ok(not ok and why:find("nobody is selling above", 1, true) ~= nil, "nobody above it: nothing to resell under")
+    t:ok(not T.Sound(1, nil), "no count: no deal")
+    -- Your gold.
+    local q, c = T.Afford(10, 1000, 2500)
+    t:ok(q == 10 and c == 1000, "you can pay for all of it")
+    q, c = T.Afford(10, 1000, 350)
+    t:ok(q == 3 and c == 300, "you can pay for three: three")
+    q, c = T.Afford(2, 20000000, 15000)
+    t:ok(q == 0 and c == 0, "2000g of it with 1.5g to spend: none")
+    q, c = T.Afford(10, 1000, nil)
+    t:ok(q == 10 and c == 1000, "no limit given: all of it")
+    -- The deals: as the picture had them, and as they should have been.
+    local aggs = {
+        [14557] = { vq = 0, vc = 0, dq = 2, dc = 20000000, usual = 100000000 },   -- The Lion Horn: 2 for 2000g, "usually 10000g"
+        [1001] = { vq = 0, vc = 0, dq = 5, dc = 500, usual = 400 },               -- five at 1s, usually 4s
+        [1002] = { vq = 0, vc = 0, dq = 80, dc = 8000, usual = 400 },             -- eighty at 1s: nearly all of it
+        [1003] = { vq = 0, vc = 0, dq = 1, dc = 100, usual = 400 },               -- one at 1s, of three listed
+    }
+    local depths = {
+        [14557] = { q = 2, n = 2 },
+        [1001] = { q = 60, n = 12, next = 300 },
+        [1002] = { q = 100, n = 20, next = 350 },
+        [1003] = { q = 3, n = 3, next = 350 },
+    }
+    local deals, dropped = T.Deals(aggs, function(id) return "Thing " .. id end, nil, 1, depths, 100000)
+    t:eq(#deals, 1, "one deal of the four")
+    t:eq(deals[1] and deals[1].id, 1001, "the few cheap ones in a market with sellers above")
+    t:eq(deals[1] and deals[1].resale, 300, "to resell just under the next seller (3s), not at the usual 4s")
+    t:eq(deals[1] and deals[1].gain, 300 * 0.95 * 5 - 500, "and its gain is against that")
+    t:eq(deals[1] and deals[1].listed, 60, "it says how many are listed")
+    local n = 0
+    for _, count in pairs(dropped) do n = n + count end
+    t:eq(n, 3, "the other three are left out, each for a reason")
+    t:ok(dropped["too few listings to call it a market"] == 2, "two for too few listings (the Lion Horn among them)")
+    -- With little gold, the deal is cut to what a trade may spend.
+    deals = T.Deals(aggs, nil, nil, 1, depths, 250)
+    t:ok(deals[1] and deals[1].qty == 2 and deals[1].cost == 200, "2.5s to spend: two of the five")
+    deals = T.Deals(aggs, nil, nil, 1, depths, 50)
+    t:eq(#deals, 0, "half a silver: none")
+    -- Without the counts and the gold, the older rules stand (their own tests).
+    deals = T.Deals({ [1001] = aggs[1001] }, nil, nil, 1)
+    t:ok(deals[1] and deals[1].qty == 5 and deals[1].next == nil, "no counts given: as before")
+    -- The line names the next seller's price and what's listed.
+    local line = T.Line({ kind = "resell", qty = 5, name = "Thing", cost = 500, usual = 400, next = 300, listed = 60, gain = 925 }, function(c) return c .. "c" end)
+    t:ok(line:find("the next seller asks 300c each (60 listed)", 1, true) ~= nil, "the line: " .. line)
+    t:ok(pcall(T.Lines), "/flow trader builds")
+    -- Whole-house reads have a history of their own.
+    local AH = ns.auction
+    local f = {}
+    AH.AddPoint(f, 100, 1000); AH.AddPoint(f, 120, 5000); AH.AddPoint(f, 90, 9000); AH.AddPoint(f, 110, 13000)
+    t:eq((T.Usual(f)), 105, "the usual price: the middle of four whole-house reads")
+    t:eq((T.Usual({ 1000, 100, 5000, 120 })), nil, "two reads: not enough to call a price usual")
+end)

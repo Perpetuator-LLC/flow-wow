@@ -274,6 +274,19 @@ local function readFull()
     end
     full.busy = false
     local kept = keep(full.best)
+    -- A history of whole-house reads only (0.35.455, e.f): the cheapest of EVERY listing. The
+    -- other history (e.h) also takes a page of a search, where the cheapest on the page is
+    -- whatever is there. Flow Trader's "usual price" goes by this one.
+    do
+        local prices, now = store(), time()
+        for id, unit in pairs(full.best) do
+            local e = prices[id]
+            if type(e) == "table" then
+                e.f = e.f or {}
+                AH.AddPoint(e.f, math.floor(unit), now)
+            end
+        end
+    end
     ns.db.ah.lastFull = time()
     ns:Print(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
     ns:Log("ah", string.format("full scan: %d listings, %d items", full.n, kept))

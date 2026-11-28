@@ -83,24 +83,114 @@ function T.Listing(agg, count, buyout, vendor, usual)
     return agg
 end
 
+-------------------------------------------------------------------------------
+-- Is it a market, and is this the exception? (0.35.455)
+-------------------------------------------------------------------------------
+-- "The Flow Trader is showing me some pretty ridiculous numbers ... there's so
+-- many of these on the auction house that I don't know that we're going to
+-- really get to play arbitrage. It needs to do a better job of realizing what's
+-- currently market. Look at all the open orders."
+--
+-- 561 "deals", the first "2 x item 14557 for 2000g: usually 10000g each, about
+-- +17000g". Checked against a day's public prices for the realm, not one of
+-- the first ten was a deal: each was listed at or above what the item sells
+-- for. Three things were wrong:
+--   * "usually" was the middle of the cheapest price Flow had seen on each
+--     visit, and a visit could be one page of a search, where the cheapest on
+--     the page is whatever happens to be there. It ran 2 to 40 times over the
+--     market. It's now from whole-house reads only (Auction.lua keeps those
+--     apart, e.f), so it starts again from nothing: four reads before any
+--     resale deal is listed.
+--   * nothing looked at the other listings. Now every listing of an item is
+--     counted (T.Seen), and a resale deal needs: enough listings to call it a
+--     market (T.MIN_LISTINGS); the cheap ones to be the exception, at most
+--     T.MAX_SHARE of what's listed (when most of the supply is at that price,
+--     that IS the price); and a next seller above them, whose price is what
+--     you could resell just under. The gain is worked out against that next
+--     price when it's below the usual one.
+--   * nothing looked at your gold. A deal is cut to what one trade may spend
+--     (T.SHARE of your gold), and left out when that buys none.
+T.MIN_LISTINGS = 5    -- auctions of an item, at least, for its prices to mean something
+T.MAX_SHARE = 0.3     -- of what's listed: more than this at the low price is the market, not a deal
+
+-- Pure: one listing into an item's count. depth: { q = units listed, n =
+-- auctions, next = the cheapest price above `limit` } (nil: none yet).
+function T.Seen(depth, count, unit, limit)
+    if not (count and unit) or count <= 0 or unit <= 0 then return depth end
+    depth = depth or { q = 0, n = 0 }
+    depth.q, depth.n = depth.q + count, depth.n + 1
+    if limit and unit > limit and (not depth.next or unit < depth.next) then depth.next = unit end
+    return depth
+end
+
+-- Pure: do the other listings bear a resale deal out? -> true, or false and why.
+--   cheap: units at the low price; depth: T.Seen's
+function T.Sound(cheap, depth)
+    if not depth then return false, "no count of its listings" end
+    if (depth.n or 0) < T.MIN_LISTINGS then return false, "too few listings to call it a market" end
+    if (cheap or 0) > (depth.q or 0) * T.MAX_SHARE then return false, "most of what's listed is at that price: that's the market" end
+    if not depth.next then return false, "nobody is selling above it" end
+    return true
+end
+
+-- Pure: a deal cut to what you may spend. -> qty, cost (0, 0: none affordable).
+function T.Afford(qty, cost, budget)
+    if not budget then return qty, cost end
+    if qty <= 0 or cost <= 0 then return 0, 0 end
+    if cost <= budget then return qty, cost end
+    local each = cost / qty
+    local n = math.floor(budget / each)
+    if n <= 0 then return 0, 0 end
+    return n, math.floor(each * n + 0.5)
+end
+
 -- The deals, the most gain first. aggs: { [itemID] = agg }; name(id) -> name;
 -- ok(id) -> may this item be traded (false: Flow keeps it for you).
 --   -> { { id, name, kind = "vendor" | "resell", qty, cost, gain, limit } }
 -- A vendor deal is listed for an item when there is one (certain beats a guess).
-function T.Deals(aggs, name, ok, minGain)
-    local out = {}
+-- depths (0.35.455): { [itemID] = T.Seen's count }: with it, a resale deal has
+-- to be borne out by the item's other listings (T.Sound) and its gain is
+-- against the next seller's price; budget: copper one trade may spend
+-- (T.Afford). Without them: as before (the tests of the older rules).
+-- -> the deals, and how many were left out by each reason: { [why] = n }
+function T.Deals(aggs, name, ok, minGain, depths, budget)
+    local out, dropped = {}, {}
+    local function drop(why) dropped[why] = (dropped[why] or 0) + 1 end
     for id, a in pairs(aggs or {}) do
         if not ok or ok(id) then
             local row
             if a.vq > 0 then
-                row = { id = id, kind = "vendor", qty = a.vq, cost = a.vc, gain = a.vendor * a.vq - a.vc, limit = a.vendor }
+                local qty, cost = T.Afford(a.vq, a.vc, budget)
+                if qty > 0 then
+                    row = { id = id, kind = "vendor", qty = qty, cost = cost, gain = a.vendor * qty - cost, limit = a.vendor }
+                else
+                    drop("more than one trade may spend")
+                end
             elseif a.dq > 0 then
-                row = { id = id, kind = "resell", qty = a.dq, cost = a.dc,
-                        gain = a.usual * (1 - T.CUT) * a.dq - a.dc, limit = a.usual * T.DEAL, usual = a.usual }
+                local depth = depths and depths[id] or nil
+                local sound, why = true, nil
+                if depths then sound, why = T.Sound(a.dq, depth) end
+                if not sound then
+                    drop(why)
+                else
+                    -- What it could be sold for: just under the next seller, never over the usual price.
+                    local resale = a.usual
+                    if depth and depth.next and depth.next < resale then resale = depth.next end
+                    local qty, cost = T.Afford(a.dq, a.dc, budget)
+                    if qty <= 0 then
+                        drop("more than one trade may spend")
+                    else
+                        row = { id = id, kind = "resell", qty = qty, cost = cost,
+                                gain = resale * (1 - T.CUT) * qty - cost, limit = a.usual * T.DEAL, usual = a.usual,
+                                next = depth and depth.next or nil, listed = depth and depth.q or nil, resale = resale }
+                    end
+                end
             end
             if row and row.gain >= (minGain or T.MIN_GAIN) then
                 row.name = (name and name(id)) or ("item " .. id)
                 out[#out + 1] = row
+            elseif row then
+                drop("too little to gain")
             end
         end
     end
@@ -108,7 +198,7 @@ function T.Deals(aggs, name, ok, minGain)
         if x.gain ~= y.gain then return x.gain > y.gain end
         return x.id < y.id
     end)
-    return out
+    return out, dropped
 end
 
 -- What to buy from an item's listings as they are now. listings: cheapest
@@ -172,9 +262,14 @@ function T.Needs()
     return ok and rows or {}
 end
 -- The window's lines: what your route needs, then the deals.
+local nameOf   -- (below: an item's name)
 function T.Rows()
     local out = T.Needs()
-    for _, d in ipairs(T.deals) do out[#out + 1] = d end
+    for _, d in ipairs(T.deals) do
+        -- A name the game didn't have at the read: asked again each time the list is drawn.
+        if type(d.name) == "string" and d.name:find("^item %d+$") and nameOf then d.name = nameOf(d.id) or d.name end
+        out[#out + 1] = d
+    end
     return out
 end
 
@@ -186,6 +281,10 @@ function T.Line(row, coin)
     end
     if row.kind == "vendor" then
         return string.format("%d x %s for %s: a vendor pays %s  |cff40ff40+%s|r", row.qty, row.name, coin(row.cost), coin(row.limit * row.qty), coin(row.gain))
+    end
+    if row.next then
+        return string.format("%d x %s for %s: the next seller asks %s each (%d listed)  |cffffd100about +%s|r", row.qty, row.name, coin(row.cost),
+            coin(row.next), row.listed or 0, coin(row.gain))
     end
     return string.format("%d x %s for %s: usually %s each  |cffffd100about +%s|r", row.qty, row.name, coin(row.cost), coin(row.usual), coin(row.gain))
 end
@@ -208,7 +307,7 @@ function T.Budget(gold, share) return math.floor((gold or 0) * (share or T.SHARE
 -------------------------------------------------------------------------------
 -- Reading the full list (Auction.lua calls these)
 -------------------------------------------------------------------------------
-local aggs, vendorOf, usualOf = {}, {}, {}
+local aggs, vendorOf, usualOf, depths = {}, {}, {}, {}
 T.deals, T.readAt = {}, nil
 
 local function vendorPrice(id)
@@ -228,20 +327,34 @@ local function usualPrice(id)
     if u == nil then
         local prices = ns.auction and ns.auction.Prices and ns.auction:Prices() or {}
         local e = prices[id]
-        u = (e and e.h and T.Usual(e.h)) or false
+        -- (0.35.455: from whole-house reads only, e.f: a page of a search isn't the market.)
+        u = (e and e.f and T.Usual(e.f)) or false
         usualOf[id] = u
     end
     return u or nil
 end
 function T.ReadStart()
-    wipe(aggs); wipe(vendorOf); wipe(usualOf)
+    wipe(aggs); wipe(vendorOf); wipe(usualOf); wipe(depths)
 end
 function T.ReadListing(id, count, buyout)
-    aggs[id] = T.Listing(aggs[id], count, buyout, vendorPrice(id), usualPrice(id))
+    local usual = usualPrice(id)
+    aggs[id] = T.Listing(aggs[id], count, buyout, vendorPrice(id), usual)
+    -- Every listing is counted, deal or not (T.Seen): the others say whether a cheap one is a deal.
+    if count and buyout and count > 0 then
+        depths[id] = T.Seen(depths[id], count, buyout / count, usual and usual * T.DEAL or nil)
+    end
 end
-local function nameOf(id)
+-- An item's name: what the game has now, asked for when it hasn't (0.35.455:
+-- "it says 2 x item, but it doesn't tell me what item").
+nameOf = function(id)
     local ok, name = pcall(function() return ns.api.ItemInfo and ns.api.ItemInfo(id) end)
-    return ok and type(name) == "string" and name or nil
+    if ok and type(name) == "string" and name ~= "" then return name end
+    if C_Item and C_Item.GetItemNameByID then
+        local okN, n = pcall(C_Item.GetItemNameByID, id)
+        if okN and type(n) == "string" and n ~= "" then return n end
+    end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return nil
 end
 -- May Flow trade this item for you? Not one it keeps (a material, a quest thing).
 function T.Tradable(id)
@@ -252,9 +365,13 @@ function T.Tradable(id)
     return v.action ~= "keep" and v.action ~= "equip"
 end
 function T.ReadDone()
-    T.deals = T.Deals(aggs, nameOf, T.Tradable)
+    local gold = T.Budget(GetMoney and GetMoney() or 0, ns.db.trader and ns.db.trader.share)
+    T.deals, T.dropped = T.Deals(aggs, nameOf, T.Tradable, nil, depths, gold)
     T.readAt = time()
-    ns:Log("trader", string.format("full scan: %d deal(s)", #T.deals))
+    local why = {}
+    for reason, n in pairs(T.dropped or {}) do why[#why + 1] = n .. " " .. reason end
+    table.sort(why)
+    ns:Log("trader", string.format("full scan: %d deal(s)%s", #T.deals, #why > 0 and ("; left out: " .. table.concat(why, "; ")) or ""))
     if #T.deals > 0 and T.On() then
         local best = T.deals[1]
         ns:Print(string.format("Flow Trader: %d deal(s) on the auction house; the best: %s", #T.deals, T.Line(best)))
@@ -578,6 +695,9 @@ function T.Lines()
     out[#out + 1] = string.format("  at most %d%% of your gold on a trade; resell at %d%% of the usual price or less, from %d visits", math.floor(((ns.db.trader and ns.db.trader.share) or T.SHARE) * 100), T.DEAL * 100, T.MIN_LOOKS)
     for i = 1, math.min(8, #T.deals) do out[#out + 1] = "  " .. T.Line(T.deals[i]):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
     if T.job then out[#out + 1] = string.format("  in hand: %s, %s", tostring(T.job.name), tostring(T.job.stage)) end
+    for reason, n in pairs(T.dropped or {}) do out[#out + 1] = string.format("  left out at the last read: %d (%s)", n, reason) end
+    out[#out + 1] = string.format("  a resale deal needs %d listings of the item, the cheap ones to be at most %d%% of what's listed, a seller above them, and %d whole-house reads behind its usual price",
+        T.MIN_LISTINGS, math.floor(T.MAX_SHARE * 100), T.MIN_LOOKS)
     return out
 end
 ns.commands.trader = function(arg)
