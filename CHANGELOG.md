@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.465
+
+- **Flow Banker keeps up with what you do.** Its lists were drawn when the window opened,
+  when you clicked in it and after Flow's own moves; crafting bandages at the bank, or
+  moving a thing by hand, changed nothing on it. Now any change to your bags, your bank or
+  a profession's skill is followed a moment later: the bank is read again, and Flow
+  Banker, Flow Crafting Plan and the marks on your bag and bank slots are drawn again.
+  One refresh answers a burst of changes, so a batch of crafts doesn't redraw it thirty
+  times.
+- A move inside a bank bag is now seen at once. Flow's picture of the bank was only
+  updated for the main bank's slots, so things moved in or out of a bank bag could be
+  miscounted until the bank was opened again.
 ## 0.35.464
 
 - **Flow's marks on the items in your bank.** The bank's own slots now carry what your bag

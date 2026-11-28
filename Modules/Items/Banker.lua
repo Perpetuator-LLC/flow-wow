@@ -1627,6 +1627,7 @@ function B:Show(view)
     for _, v in ipairs(B.VIEWS) do if v.key == view then known = true end end
     B.view, B.offset = known and view or "sum", 0
     B.allRules, B.allSell = false, false   -- (a view opens on its own list; Overrides is a click away)
+    takeOutReset()   -- (0.35.465: a view opens on things as they are now, not as remembered a few seconds ago)
     B:Fill()
     B.frame:Show()
 end
@@ -1678,6 +1679,58 @@ ns:On("BANKFRAME_CLOSED", function()
     end
 end)
 ns:OnLoad(function(saved) saved.banker = saved.banker or {} end)
+
+-------------------------------------------------------------------------------
+-- Keeping in step with your bags and bank (0.35.465)
+-------------------------------------------------------------------------------
+-- "I'm sitting here doing the bandages with the bank open and Flow Banker,
+-- and the values do not refresh ... me crafting bandages is changing my
+-- inventory, and then my inventory was full, so I needed to move an item back
+-- and it didn't update with that."
+-- The window was filled when it opened, when you clicked in it and after
+-- Flow's own moves: nothing told it that you had crafted, looted or moved a
+-- thing by hand. Now any change to your bags, your bank or a profession's
+-- skill is followed, B.SYNC_DELAY seconds later (the game sends a burst of
+-- these for one move; one refresh answers them all):
+--   * the bank is read again (a move inside a bank bag sends only the bags'
+--     event, which the bank's reader didn't listen to);
+--   * what Flow remembered for a few seconds is dropped (the take-out list,
+--     where each quest stands, what's kept or sold);
+--   * Flow Banker, Flow Crafting Plan and the marks on your bag and bank
+--     slots are drawn again, if they're showing.
+B.SYNC_DELAY = 0.4
+B.SYNC_EVENTS = { "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED",
+                  "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }
+-- Pure: is there anything showing that a change should redraw?
+function B.SyncWanted(bankerShown, planShown, atBank)
+    return (bankerShown or planShown or atBank) and true or false
+end
+B.syncs = 0
+function B.SyncNow()
+    B.syncs = B.syncs + 1
+    local SP = ns.skillPlan
+    if bankOpen and SP and SP.ReadBank then pcall(SP.ReadBank) end
+    takeOutReset()
+    if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
+    if ns.questBags and ns.questBags.Now then pcall(ns.questBags.Now, true) end
+    if B.frame and B.frame:IsShown() then pcall(B.Fill, B) end
+    local CP = ns.craftPlan
+    if CP and CP._Frame and CP._Frame() and CP._Frame():IsShown() then pcall(CP.Fill, CP) end
+    if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
+end
+local syncTimer
+function B.SyncSoon()
+    local CP = ns.craftPlan
+    local planShown = CP and CP._Frame and CP._Frame() and CP._Frame():IsShown()
+    if not B.SyncWanted(B.frame and B.frame:IsShown(), planShown, bankOpen) then return false end
+    if syncTimer then return true end   -- (one is on its way: it answers this change too)
+    syncTimer = C_Timer.NewTimer(B.SYNC_DELAY, function()
+        syncTimer = nil
+        B.SyncNow()
+    end)
+    return true
+end
+for _, ev in ipairs(B.SYNC_EVENTS) do ns:On(ev, function() B.SyncSoon() end) end
 
 -------------------------------------------------------------------------------
 -- On the route: a bank step when one is on your way and it's worth it

@@ -21484,3 +21484,45 @@ ns:Register("test", "bag icons: the bank's slots get Flow's marks too, and what 
     if ok and not B.BankShown() then t:ok(count == 0 and how == "closed" and n == 0, "the bank closed: none") end
     if ok and B.BankShown() then t:ok(count > 0, "the bank open: its slots are found (" .. tostring(how) .. ")") end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.465: Flow Banker, Flow Crafting Plan and the slot marks follow your
+-- bags, your bank and your skill as they change.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "banker: its window follows your bags, your bank and your skill as they change", function(t)
+    local B = ns.banker
+    local has = {}
+    for _, ev in ipairs(B.SYNC_EVENTS) do has[ev] = true end
+    t:ok(has["BAG_UPDATE_DELAYED"], "a change to your bags is followed (crafting, looting, a move by hand)")
+    t:ok(has["PLAYERBANKSLOTS_CHANGED"] and has["PLAYERBANKBAGSLOTS_CHANGED"], "and one to your bank")
+    t:ok(has["SKILL_LINES_CHANGED"] and has["CHAT_MSG_SKILL"], "and a skill point (what's kept depends on your skill)")
+    t:ok(B.SyncWanted(true, false, false), "Flow Banker showing: redraw")
+    t:ok(B.SyncWanted(false, true, false), "Flow Crafting Plan showing: redraw")
+    t:ok(B.SyncWanted(false, false, true), "at the bank with neither open: the slot marks still follow")
+    t:ok(not B.SyncWanted(false, false, false), "nothing showing, no bank: nothing to do")
+    t:ok(B.SYNC_DELAY > 0 and B.SYNC_DELAY <= 1, "soon after the change, not at every one of a burst")
+    -- The refresh itself runs, with the windows open or not.
+    local before = B.syncs
+    local ok, err = pcall(B.SyncNow)
+    t:ok(ok and B.syncs == before + 1, "the refresh runs" .. (ok and "" or (": " .. tostring(err))))
+    if InCombatLockdown() then return end
+    local f = B._Frame()
+    local shown = f and f:IsShown()
+    local view, offset = B.view, B.offset
+    pcall(B.Show, B, "sum")
+    f = B._Frame()
+    if f then
+        f.note:SetText("stale")
+        ok, err = pcall(B.SyncNow)
+        t:ok(ok and f.note:GetText() ~= "stale", "with Flow Banker open it's drawn again" .. (ok and "" or (": " .. tostring(err))))
+        t:eq(B.SyncSoon(), true, "a change with the window open asks for a refresh")
+    end
+    B.view, B.offset = view, offset
+    if f then B:Fill(); if not shown then f:Hide() end end
+    if not (f and shown) and not B.AtBank() then
+        local CP = ns.craftPlan
+        local planShown = CP and CP._Frame() and CP._Frame():IsShown()
+        if not planShown then t:eq(B.SyncSoon(), false, "nothing showing and no bank open: a change costs nothing") end
+    end
+end)
