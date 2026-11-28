@@ -496,20 +496,18 @@ end
 
 -- Puts the listed items into the bank, one stack every B.STEP seconds.
 -- Stops when the bank closes or a fight starts.
-function B:Deposit()
-    if not bankOpen or not useItem or InCombatLockdown() then return 0 end
+-- The bag slots Deposit puts away now: { { bag, slot, itemID } }.
+local function putSlots()
     -- (want[id]: true for all of it, or how many stacks stay with you: B.Spare.)
     local want = {}
     for _, r in ipairs(B.List()) do
         if r.id then want[r.id] = r.spare and (r.keepStacks or B.KEEP_STACKS) or true end
     end
     local slots, spare = {}, {}
-    local cont = contNow()
     ns.disposition:EachBagItem(function(bag, slot, link)
         local id = tonumber(link:match("item:(%d+)"))
         if id and want[id] == true then
-            slots[#slots + 1] = { bag, slot }
-            B.moved[id] = { dir = "in", cont = cont }
+            slots[#slots + 1] = { bag, slot, id }
         elseif id and want[id] then
             local info = C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
             spare[id] = spare[id] or {}
@@ -517,11 +515,16 @@ function B:Deposit()
         end
     end)
     for id, list in pairs(spare) do
-        for _, s in ipairs(B.SpareSlots(list, want[id])) do
-            slots[#slots + 1] = { s.bag, s.slot }
-            B.moved[id] = { dir = "in", cont = cont }
-        end
+        for _, s in ipairs(B.SpareSlots(list, want[id])) do slots[#slots + 1] = { s.bag, s.slot, id } end
     end
+    return slots
+end
+
+function B:Deposit()
+    if not bankOpen or not useItem or InCombatLockdown() then return 0 end
+    local slots = putSlots()
+    local cont = contNow()
+    for _, s in ipairs(slots) do B.moved[s[3]] = { dir = "in", cont = cont } end
     for i, s in ipairs(slots) do
         C_Timer.After((i - 1) * B.STEP, function()
             if bankOpen and not InCombatLockdown() then pcall(useItem, s[1], s[2]) end
@@ -682,15 +685,17 @@ local function build()
     f.all:SetSize(96, 22)   -- (0.35.454: three buttons in a row: 96, 76 and 112 wide, clear of each other)
     f.all:SetPoint("BOTTOMLEFT", 10, 8)
     f.all:SetScript("OnClick", function()
-        if B.view == "sell" then B:ResetSell() return end
-        B.allRules = not B.allRules
+        -- (0.35.456: the same on Deposit and Withdraw: your overrides, and back.)
+        if B.view == "sell" then B.allSell = not B.allSell else B.allRules = not B.allRules end
         B.offset = 0
         B:Fill()
     end)
     -- What the left button does, said when you point at it (0.35.454: "what does that all choices button do? It's not clear").
     f.all:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        for i, l in ipairs(B.AllTip(B.view, B.allRules)) do
+        local all = B.allRules
+        if B.view == "sell" then all = B.allSell end
+        for i, l in ipairs(B.AllTip(B.view, all)) do
             if i == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 1, 1, 1, true) end
         end
         GameTooltip:Show()
@@ -703,19 +708,33 @@ local function build()
     f.go:SetPoint("BOTTOMRIGHT", -10, 8)
     f.go:SetText("Deposit all")
     f.go:SetScript("OnClick", function() B:GoClick() end)
-    -- Do both (0.35.448): in the middle, at a bank, whichever view you're on.
+    -- Do both (0.35.448; since 0.35.456 on the Summary view, where everything
+    -- it will move is listed): at the bottom right, at a bank.
     f.both = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.both:SetSize(76, 22)
-    f.both:SetPoint("RIGHT", f.go, "LEFT", -6, 0)
+    f.both:SetSize(112, 22)
+    f.both:SetPoint("BOTTOMRIGHT", -10, 8)
     f.both:SetText("Do both")
     f.both:SetScript("OnClick", function() B:Both() end)
     f.both:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Do both", 1, 0.82, 0)
-        GameTooltip:AddLine("Puts away everything under Deposit and takes out everything under Withdraw, starting on the side that has room, and goes round again while one made room for the other.", 1, 1, 1, true)
+        GameTooltip:AddLine("Moves everything listed here: into the bank and out of it. It starts on the side that has room and goes round again while one made room for the other; with no room on either side it swaps a thing for a thing.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     f.both:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Withdraw, Overrides: every sell or keep override dropped at once.
+    f.reset = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.reset:SetSize(76, 22)
+    f.reset:SetPoint("RIGHT", f.go, "LEFT", -6, 0)
+    f.reset:SetText("Reset all")
+    f.reset:SetScript("OnClick", function() B:ResetSell() end)
+    f.reset:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Reset all", 1, 0.82, 0)
+        GameTooltip:AddLine("Drops every sell-or-keep override listed here, so Flow decides again what's sold.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:Hide()
     return f
 end
@@ -725,6 +744,8 @@ end
 -- "prices": what Flow last saw at the auction house.
 B.TAB_GAP = 12
 B.VIEWS = {
+    -- (0.35.456: the window opens here: everything that will move, both ways, and Do both.)
+    { key = "sum", label = "Summary" },
     -- (0.35.448: named for what happens at the bank: what goes in, what comes out. They were "To bank" and "To sell".)
     { key = "put", label = "Deposit" },
     { key = "sell", label = "Withdraw" },
@@ -993,9 +1014,25 @@ function B.ViewLines(view)
                 B.lineRows[#B.lineRows + 1] = r
             end
         end
+        -- Overrides (0.35.456): only the sell or keep choices you made yourself,
+        -- also for things you don't have now, as Deposit's Overrides does.
+        if B.allSell then
+            local mine = B.ChoiceRows(ns.db.sell and ns.db.sell.mine, ns.db.sell and ns.db.sell.never, nameOf)
+            B.lineIds, B.lineRows = {}, {}
+            for i, r in ipairs(mine) do B.lineIds[i], B.lineRows[i] = r.id, r end
+            local _, lines = B.SellLines(mine, {}, bankOpen)
+            return string.format("Every sell or keep override you've made (%d), also for things you don't have now. Click to flip one, right-click to drop it.", #mine), lines
+        end
         local note, out = B.SellLines(bags, bank, bankOpen)
         if #out > 0 then note = note .. " Click a line to flip it (sell or keep); right-click: Flow's own choice." end
         return note, out
+    elseif view == "sum" then
+        local put, take = B.List(), B.TakeOut()
+        local lines, ids, rows = B.SumLines(put, take)
+        B.lineIds, B.lineRows = ids, rows
+        B.sumCount = #put + #take
+        local first = B.FirstMove(ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil, B.BankFree(), B.Stacks(put), #take)
+        return B.SumNote(B.Stacks(put), #take, bankOpen, first), lines
     end
     local list = B.List()
     local out = {}
@@ -1273,39 +1310,86 @@ function B:Fill()
         if key == B.view then tb.text:SetTextColor(1, 0.82, 0) else tb.text:SetTextColor(0.6, 0.6, 0.6) end
     end
     f.all:SetShown(B.view == "put" or B.view == "sell")
-    -- To sell: one button back to Flow's own choices (0.35.348: "All my
-    -- choices" there read as "keep everything"; "a button that just lets me
-    -- go back to Flow's own choice").
+    -- The same on Deposit and Withdraw (0.35.456): "Overrides" lists only what
+    -- you switched yourself, and the same button leads back.
     if B.view == "sell" then
-        f.all:SetText("Reset to Flow's")
-        f.all:SetEnabled(B.ChoiceCount() > 0)
+        f.all:SetText(B.allSell and "Flow's list" or "Overrides")
     else
-        f.all:SetText(B.allRules and "In my bags" or "My choices")
-        f.all:SetEnabled(true)
+        f.all:SetText(B.allRules and "In my bags" or "Overrides")
+    end
+    f.all:SetEnabled(true)
+    if f.reset then
+        f.reset:SetShown(B.view == "sell" and B.allSell == true)
+        f.reset:SetEnabled(B.ChoiceCount() > 0)
     end
     f.search:SetShown(B.view == "prices" or B.view == "find")
     f.search.label:SetShown(B.view == "prices" or B.view == "find")
     f.go:SetShown(B.view == "put" or (B.view == "sell" and (B.takeCount or 0) > 0))
     if B.view == "sell" then
         f.go:SetEnabled(bankOpen and (B.takeCount or 0) > 0)
-        f.go:SetText(bankOpen and "Take all" or "At a bank")
+        f.go:SetText(bankOpen and "Withdraw all" or "At a bank")
     else
         f.go:SetEnabled(bankOpen and putCount > 0)
         f.go:SetText(bankOpen and "Deposit all" or "At a bank")
     end
-    if f.both then f.both:SetShown(bankOpen and (B.view == "put" or B.view == "sell")) end
+    if f.both then
+        f.both:SetShown(bankOpen and B.view == "sum")
+        f.both:SetEnabled((B.sumCount or 0) > 0)
+    end
 end
 
 -- Pure: the left button's tooltip: a heading, then what a click does.
-function B.AllTip(view, allRules)
+-- all: the view is showing your overrides now.
+function B.AllTip(view, all)
     if view == "sell" then
-        return { "Reset to Flow's", "Drops every sell-or-keep choice you've made by clicking a line here, so Flow decides again what's sold." }
+        if all then return { "Flow's list", "Back to everything Flow sells and takes out of your bank." } end
+        return { "Overrides", "Lists only what you switched yourself (to sell, or to keep), also things you don't have now. "
+            .. "Click one there to flip it; right-click to drop your override and let Flow decide." }
     end
-    if allRules then
+    if all then
         return { "In my bags", "Back to the things in your bags now." }
     end
-    return { "My choices", "Lists every thing you've switched yourself (to the bank, or to stay with you), also things that aren't in your bags now. "
-        .. "Click one there to flip it; right-click to drop your choice and let Flow decide." }
+    return { "Overrides", "Lists only what you switched yourself (to the bank, or to stay with you), also things that aren't in your bags now. "
+        .. "Click one there to flip it; right-click to drop your override and let Flow decide." }
+end
+
+-------------------------------------------------------------------------------
+-- Summary (0.35.456)
+-------------------------------------------------------------------------------
+-- "There's an overview or summary tab that starts, and that's where the Do
+-- both button is, and then we just show a summary of what's going to move into
+-- the bank and out of the bank, and then the user can hover over any item to
+-- see why."
+-- Pure: the view's lines. put: B.List's rows; take: B.TakeOut's.
+--   -> lines, ids ({ [line] = itemID }, none for a heading), rows ({ [line] =
+--      { dir = "in" | "out", row } })
+function B.SumLines(put, take)
+    local lines, ids, rows = {}, {}, {}
+    local function add(dir, r)
+        local count = (r.count or 1) > 0 and ((r.count or 1) .. " x ") or ""
+        lines[#lines + 1] = "   " .. count .. tostring(r.name)
+        ids[#lines], rows[#lines] = r.id, { dir = dir, row = r }
+    end
+    if #(put or {}) > 0 then
+        lines[#lines + 1] = string.format("|cff33e64dInto the bank|r  |cff999999(%d)|r", #put)
+        for _, r in ipairs(put) do add("in", r) end
+    end
+    if #(take or {}) > 0 then
+        lines[#lines + 1] = string.format("|cff66ccffOut of the bank|r  |cff999999(%d)|r", #take)
+        for _, r in ipairs(take) do add("out", r) end
+    end
+    return lines, ids, rows
+end
+-- Pure: the line above them. put: stacks going in; take: things coming out;
+-- first: B.FirstMove's.
+B.FIRST_WORDS = { put = "It puts away first.", take = "It takes out first: your bank is full.",
+                  swap = "No room on either side: it swaps a thing for a thing." }
+function B.SumNote(put, take, atBank, first)
+    put, take = put or 0, take or 0
+    if put + take == 0 then return "Nothing to move: what's in your bags you carry or need soon, and nothing in your bank is wanted out." end
+    local what = string.format("%d stack(s) into your bank, %d thing(s) out", put, take)
+    if not atBank then return "At a bank, Do both moves all of this: " .. what .. ". Point at one to see why." end
+    return "Do both moves all of this: " .. what .. ". " .. (B.FIRST_WORDS[first or ""] or "") .. " Point at one to see why."
 end
 
 -- How many sell or keep choices (and buy-backs) you've made.
@@ -1345,7 +1429,41 @@ function B.FirstMove(bagsFree, bankFree, put, take)
     if take <= 0 then return "put" end
     if put <= 0 then return "take" end
     if bankFree ~= nil and bankFree <= 0 and (bagsFree or 0) > 0 then return "take" end
+    -- (0.35.456: no room on either side: neither can start, so a thing is swapped for a thing.)
+    if bankFree ~= nil and bankFree <= 0 and bagsFree ~= nil and bagsFree <= 0 then return "swap" end
     return "put"
+end
+-- No room in your bags or your bank: one thing to put away is picked up and
+-- set down on one that's to come out, which changes their places. A pair every
+-- B.STEP seconds, as many as there are pairs. -> pairs started
+function B:Swap()
+    local pick = (C_Container and C_Container.PickupContainerItem) or _G.PickupContainerItem
+    if not bankOpen or not pick or InCombatLockdown() then return 0 end
+    local put = putSlots()
+    local want = {}
+    for _, r in ipairs(B.TakeOut(true)) do want[r.id] = true end
+    local SP = ns.skillPlan
+    local okS, take = pcall(SP.BankSlotsWith, want)
+    if not okS or type(take) ~= "table" then return 0 end
+    local n = math.min(#put, #take)
+    local cont = contNow()
+    for i = 1, n do
+        local a, b = put[i], take[i]
+        B.moved[a[3]] = { dir = "in", cont = cont }
+        if b[3] then B.moved[b[3]] = { dir = "out", cont = cont } end
+        C_Timer.After((i - 1) * B.STEP, function()
+            if not bankOpen or InCombatLockdown() or (CursorHasItem and CursorHasItem()) then return end
+            pcall(pick, a[1], a[2])
+            pcall(pick, b[1], b[2])
+            -- (Never leave a thing on the pointer.)
+            if CursorHasItem and CursorHasItem() and ClearCursor then pcall(ClearCursor) end
+        end)
+    end
+    if n > 0 then
+        ns:Print(string.format("Flow Banker: no room on either side, so swapping %d thing(s) with the bank.", n))
+        ns:Log("bank", string.format("swapped %d pair(s): bags and bank both full", n))
+    end
+    return n
 end
 -- Free slots in your bank as Flow last saw it (nil: not seen).
 function B.BankFree()
@@ -1375,6 +1493,16 @@ function B:Both(round)
         if round == 1 then ns:Print("Flow Banker: nothing to put away or take out.") end
         return nil
     end
+    if first == "swap" then
+        local pairs_ = self:Swap() or 0
+        C_Timer.After(pairs_ * B.STEP + 1.2, function()
+            takeOutReset()
+            if ns.disposition then ns.disposition:Invalidate() end
+            if B.frame and B.frame:IsShown() then B:Fill() end
+            if bankOpen and not InCombatLockdown() and pairs_ > 0 and round < B.ROUNDS then self:Both(round + 1) end
+        end)
+        return first
+    end
     local moved = (first == "put" and self:Deposit() or self:Withdraw()) or 0
     C_Timer.After(moved * B.STEP + 1.2, function()
         if not bankOpen or InCombatLockdown() then return end
@@ -1399,6 +1527,11 @@ end
 -- or a right-click: Flow's own choice again.
 function B:RowClick(rb, button)
     if not (rb and rb.id) then return false end
+    -- Summary: a line leads to the view where it can be changed.
+    if B.view == "sum" then
+        B:Show((rb.row and rb.row.dir) == "out" and "sell" or "put")
+        return true
+    end
     if B.view == "sell" then
         local row = rb.row or {}
         local D = ns.disposition
@@ -1424,6 +1557,17 @@ function B.NextSellChoice(kept, reset)
 end
 -- Pure: a line's tooltip.
 function B.RowTip(view, row)
+    -- Summary: where it goes, and why.
+    if view == "sum" then
+        local r = row and row.row or {}
+        if row and row.dir == "out" then
+            return { "Comes out of your bank.", "Why: " .. (B.LEAVES[r.action or ""] or tostring(r.action or "Flow's choice")) .. ": " .. tostring(r.reason or "no reason given") .. ".",
+                     "Click: Withdraw, where you can change it." }
+        end
+        local why = tostring(r.reason or "")
+        return { "Goes into your bank.", "Why: " .. (why ~= "" and why or "Flow keeps it and nothing on your route uses it now") .. ".",
+                 "Click: Deposit, where you can change it." }
+    end
     if view ~= "sell" then return { "Click: its price over time (Flow Prices)" } end
     if row and row.kept then
         return { row.bought and "Kept: you bought it back once." or "Kept: your choice.", "Click: sell it after all.", "Right-click: Flow's own choice." }
@@ -1445,7 +1589,8 @@ function B:Show(view)
     B.frame = B.frame or build()
     local known = false
     for _, v in ipairs(B.VIEWS) do if v.key == view then known = true end end
-    B.view, B.offset = known and view or "put", 0
+    B.view, B.offset = known and view or "sum", 0
+    B.allRules, B.allSell = false, false   -- (a view opens on its own list; Overrides is a click away)
     B:Fill()
     B.frame:Show()
 end
@@ -1454,7 +1599,7 @@ function B:Open() B:Show("put") end
 -- in your bank. A second click closes it.
 function B:Toggle()
     if B.frame and B.frame:IsShown() then B.frame:Hide() return end
-    B:Show(bankOpen and "put" or "bank")
+    B:Show(bankOpen and "sum" or "bank")
 end
 function B._Frame() return B.frame end
 
@@ -1484,17 +1629,16 @@ ns:On("BANKFRAME_OPENED", function()
     takeMemo.at = -100
     -- What your route's step or a quest needs out of the bank comes first:
     -- the window opens on it, Take out one click away (0.35.353).
+    -- (0.35.456: on the Summary: both ways in one list, Do both one click away.)
     local take = B.TakeOut()
-    if B.TakeUrgent(take) then B:Show("sell")
-    elseif #B.List() > 0 then B:Open()
-    elseif #take > 0 then B:Show("sell") end
+    if #take > 0 or #B.List() > 0 then B:Show("sum") end
 end)
 ns:On("BANKFRAME_CLOSED", function()
     bankOpen = false
     -- (The list of what to put away closes with the bank; a look at what's in
     -- the bank or at prices stays.)
     if B.frame and B.frame:IsShown() then
-        if B.view == "put" then B.frame:Hide() else B:Fill() end   -- ("To sell" stays: its list holds anywhere)
+        if B.view == "put" or B.view == "sum" then B.frame:Hide() else B:Fill() end   -- ("To sell" stays: its list holds anywhere)
     end
 end)
 ns:OnLoad(function(saved) saved.banker = saved.banker or {} end)

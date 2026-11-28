@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.456
+
+- **Flow Banker opens on a Summary.** A new first view lists everything that will move at
+  the bank: what goes in, then what comes out. Point at a line to see why; click it to go
+  to Deposit or Withdraw, where you can change it. **Do both** is on the Summary now (it
+  was on Deposit and Withdraw): one click moves all of it.
+- **Do both when there's no room on either side.** It still starts on the side that has
+  room. With your bags and your bank both full, neither could start; now it swaps a thing
+  to put away with a thing to take out, pair by pair, and carries on from there. (Not yet
+  tried in the game.)
+- **"Overrides", the same on Deposit and Withdraw.** The left button was "My choices" on
+  Deposit and "Reset to Flow's" on Withdraw. On both it is now **Overrides**: it lists only
+  what you switched yourself, also things you don't have now, and the same button leads
+  back ("In my bags" on Deposit, "Flow's list" on Withdraw). On Withdraw's overrides,
+  **Reset all** drops every one of them, as "Reset to Flow's" did.
+- "Take all" is called **Withdraw all**, to match Deposit all.
 ## 0.35.455
 
 - **Flow Trader no longer lists deals the market doesn't bear out.** It showed 561 "deals",

@@ -11246,7 +11246,7 @@ ns:Register("test", "banker: auction prices are searched by any part of the name
     t:eq(#B.Filter(rows, nil), 4, "no search: everything")
     t:eq(#B.Filter(rows, "zzz"), 0, "no match: none")
     t:eq(#B.Filter(rows, "[%"), 0, "odd characters are taken as they are, no error")
-    t:eq(B.VIEWS[1].label, "Deposit", "the first view is called Deposit (it was To bank until 0.35.448)")
+    t:eq(B.VIEWS[2].label, "Deposit", "the view is called Deposit (it was To bank until 0.35.448; second since 0.35.456, after the Summary)")
 end)
 
 ns:Register("test", "banker: every choice you've made, also for things not in your bags", function(t)
@@ -15929,7 +15929,7 @@ ns:Register("test", "click: Flow Banker's To sell view opens, and Alt-click lets
     t:ok(f and f.all:IsShown() and not f.search:IsShown(), "the choices button, no search box")
     t:eq(f and f.go:IsShown(), (B.takeCount or 0) > 0, "Take out shows only with something in the bank to sell")
     if f and f.go:IsShown() then
-        t:eq(f.go:GetText(), B.AtBank() and "Take all" or "At a bank", "and says where it works")
+        t:eq(f.go:GetText(), B.AtBank() and "Withdraw all" or "At a bank", "and says where it works")
         t:eq(f.go:IsEnabled(), B.AtBank(), "enabled at a bank")
     end
     if not B.AtBank() then
@@ -16376,7 +16376,7 @@ ns:Register("test", "click: a To sell line flips between sell and keep and back 
     t:ok(ns.db.sell.never[bought] == nil and D.Choice(bought) == nil, "a right-click just forgets the buy-back")
     -- All my choices.
     if frame then
-        t:eq(frame.all:GetText(), "Reset to Flow's", "the button in To sell goes back to Flow's choices (0.35.348)")
+        t:ok(frame.reset ~= nil and frame.reset:GetText() == "Reset all", "Withdraw's overrides have a button back to Flow's choices (0.35.348; Reset all since 0.35.456)")
     end
     ns.db.sell.mine[id], ns.db.sell.mine[bought], ns.db.sell.never[bought] = wasMine, nil, wasNever
     D:Invalidate()
@@ -16560,7 +16560,7 @@ ns:Register("test", "click: To sell's button drops your sell and keep choices, b
     pcall(B.Show, B, "sell")
     frame = B._Frame()
     if frame then
-        t:eq(frame.all:GetText(), "Reset to Flow's", "the button says what it does")
+        t:eq(frame.all:GetText(), "Overrides", "the left button lists your overrides (0.35.456)")
         t:ok(frame.all:IsShown() and frame.all:IsEnabled(), "and can be clicked while you have choices")
     end
     local ok, n = pcall(B.ResetSell, B, true)
@@ -20758,13 +20758,13 @@ ns:Register("test", "click: Flow Banker's Do both starts on the side that has ro
     local B = ns.banker
     t:eq(B.FirstMove(0, 10, 5, 3), "put", "bags full, room in the bank: put away first")
     t:eq(B.FirstMove(4, 0, 5, 3), "take", "bank full, room in your bags: take out first")
-    t:eq(B.FirstMove(0, 0, 5, 3), "put", "both full: put away first (it's tried, and the other side follows)")
+    t:eq(B.FirstMove(0, 0, 5, 3), "swap", "both full: a thing for a thing (0.35.456)")
     t:eq(B.FirstMove(4, nil, 5, 3), "put", "the bank's room not known: put away first")
     t:eq(B.FirstMove(4, 10, 0, 3), "take", "nothing to put away: take out")
     t:eq(B.FirstMove(4, 10, 5, 0), "put", "nothing to take out: put away")
     t:eq(B.FirstMove(4, 10, 0, 0), nil, "nothing to move: nothing")
-    t:eq(B.VIEWS[1].label, "Deposit", "the views say what happens: Deposit")
-    t:eq(B.VIEWS[2].label, "Withdraw", "and Withdraw")
+    t:eq(B.VIEWS[2].label, "Deposit", "the views say what happens: Deposit")
+    t:eq(B.VIEWS[3].label, "Withdraw", "and Withdraw")
     t:ok(pcall(B.BankFree), "the bank's free slots are read")
     t:ok(pcall(B.TakeStacks), "the stacks to come out are counted")
     -- Away from a bank, Do both does nothing (and says nothing).
@@ -20775,14 +20775,15 @@ ns:Register("test", "click: Flow Banker's Do both starts on the side that has ro
     -- The button is there, and its click runs.
     if InCombatLockdown() then return end
     local shown = B._Frame() and B._Frame():IsShown()
-    local okS = pcall(B.Show, B, "put")
+    local okS = pcall(B.Show, B, "sum")
     local f = B._Frame()
     t:ok(okS and f and f.both, "the window has a Do both button")
     if f and f.both then
         t:eq(f.both:GetText(), "Do both", "called Do both")
         t:eq(f.both:IsShown() and true or false, B.AtBank() and true or false, "shown at a bank only")
         if not B.AtBank() then t:ok(pcall(f.both:GetScript("OnClick"), f.both), "its click runs") end
-        t:eq(f.go:GetText(), B.AtBank() and "Deposit all" or "At a bank", "the button on the right: Deposit all")
+        pcall(B.Show, B, "put")
+        t:eq(f.go:GetText(), B.AtBank() and "Deposit all" or "At a bank", "Deposit's button on the right: Deposit all")
     end
     if f and not shown then f:Hide() end
 end)
@@ -20876,19 +20877,18 @@ end)
 -- 0.35.454: Flow Banker's three buttons are clear of each other, and the left one says what it does.
 ns:Register("test", "banker: the three buttons at the bottom don't overlap, and the left one explains itself", function(t)
     local B = ns.banker
-    t:eq(B.AllTip("put", false)[1], "My choices", "the left button: My choices")
-    t:ok(B.AllTip("put", false)[2]:find("every thing you've switched yourself", 1, true) ~= nil, "and what it lists")
+    t:eq(B.AllTip("put", false)[1], "Overrides", "the left button: Overrides (it was My choices until 0.35.456)")
+    t:ok(B.AllTip("put", false)[2]:find("only what you switched yourself", 1, true) ~= nil, "and what it lists")
     t:eq(B.AllTip("put", true)[1], "In my bags", "in that list: back to your bags")
-    t:eq(B.AllTip("sell", false)[1], "Reset to Flow's", "on Withdraw: back to Flow's choices")
     if InCombatLockdown() then return end
     local shown = B._Frame() and B._Frame():IsShown()
     pcall(B.Show, B, "put")
     local f = B._Frame()
-    if f and f.all and f.both and f.go then
+    if f and f.all and f.reset and f.go then
         local allRight = 10 + f.all:GetWidth()
         local goLeft = f:GetWidth() - 10 - f.go:GetWidth()
-        local bothLeft = goLeft - 6 - f.both:GetWidth()
-        t:ok(bothLeft >= allRight + 4, string.format("Do both starts clear of the left button (%d against %d)", bothLeft, allRight))
+        local midLeft = goLeft - 6 - f.reset:GetWidth()
+        t:ok(midLeft >= allRight + 4, string.format("the middle button starts clear of the left one (%d against %d)", midLeft, allRight))
         t:ok(f.all:GetScript("OnEnter") ~= nil and pcall(f.all:GetScript("OnEnter"), f.all), "pointing at the left button shows what it does")
         GameTooltip:Hide()
         t:ok(f.note:GetText() == nil or not f.note:GetText():find("Green: to the bank", 1, true), "the line above says what Deposit all will do")
@@ -20971,4 +20971,86 @@ ns:Register("test", "trader: a cheap listing is only a deal when the rest of the
     AH.AddPoint(f, 100, 1000); AH.AddPoint(f, 120, 5000); AH.AddPoint(f, 90, 9000); AH.AddPoint(f, 110, 13000)
     t:eq((T.Usual(f)), 105, "the usual price: the middle of four whole-house reads")
     t:eq((T.Usual({ 1000, 100, 5000, 120 })), nil, "two reads: not enough to call a price usual")
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.456: Flow Banker opens on a Summary (with Do both); Overrides on
+-- Deposit and Withdraw alike; a swap when neither side has room.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: Flow Banker's Summary lists what goes in and what comes out, and says why", function(t)
+    local B = ns.banker
+    t:eq(B.VIEWS[1].key, "sum", "the first view is the Summary")
+    t:eq(B.VIEWS[1].label, "Summary", "called Summary")
+    -- The lines: a heading for each way, a line for each thing.
+    local put = { { id = 11, name = "Linen Cloth", count = 40, reason = "for First Aid later" } }
+    local take = { { id = 22, name = "Mild Spices", count = 5, action = "route", reason = "Get from your bank: 5 Mild Spices" },
+                   { id = 23, name = "Wool Cloth", count = 20, action = "sell", reason = "nothing uses it" } }
+    local lines, ids, rows = B.SumLines(put, take)
+    t:eq(#lines, 5, "two headings and three things")
+    t:ok(lines[1]:find("Into the bank", 1, true) ~= nil and ids[1] == nil, "a heading for what goes in (not a thing to point at)")
+    t:ok(lines[2]:find("40 x Linen Cloth", 1, true) ~= nil and ids[2] == 11 and rows[2].dir == "in", "then what goes in")
+    t:ok(lines[3]:find("Out of the bank", 1, true) ~= nil and ids[3] == nil, "a heading for what comes out")
+    t:ok(ids[4] == 22 and rows[4].dir == "out" and ids[5] == 23, "then what comes out")
+    lines = B.SumLines({}, take)
+    t:ok(#lines == 3 and lines[1]:find("Out of the bank", 1, true) ~= nil, "nothing to put away: no heading for it")
+    t:eq(#B.SumLines({}, {}), 0, "nothing either way: no lines")
+    -- Pointing at one says why.
+    local tip = B.RowTip("sum", rows[2])
+    t:ok(tip[1] == "Goes into your bank." and tip[2]:find("for First Aid later", 1, true) ~= nil, "in: why: " .. tostring(tip[2]))
+    tip = B.RowTip("sum", rows[4])
+    t:ok(tip[1] == "Comes out of your bank." and tip[2]:find("your route", 1, true) ~= nil and tip[2]:find("Mild Spices", 1, true) ~= nil, "out: why: " .. tostring(tip[2]))
+    -- The line above.
+    t:ok(B.SumNote(0, 0, true, nil):find("Nothing to move", 1, true) ~= nil, "nothing to move: it says so")
+    t:ok(B.SumNote(3, 2, false, "put"):find("At a bank, Do both moves all of this: 3 stack(s) into your bank, 2 thing(s) out", 1, true) ~= nil, "away from a bank: what Do both would do there")
+    t:ok(B.SumNote(3, 2, true, "take"):find("takes out first", 1, true) ~= nil, "at a bank: which way it starts")
+    t:ok(B.SumNote(3, 2, true, "swap"):find("swaps a thing for a thing", 1, true) ~= nil, "no room either side: it says it swaps")
+    -- No room on either side: a swap, not a deposit that can't happen.
+    t:eq(B.FirstMove(0, 0, 5, 3), "swap", "bags and bank both full: swap")
+    t:eq(B.FirstMove(0, nil, 5, 3), "put", "the bank's room not known: put away first")
+    if not B.AtBank() then
+        local okW, n = pcall(B.Swap, B)
+        t:ok(okW and n == 0, "away from a bank: no swap" .. (okW and "" or (": " .. tostring(n))))
+    end
+    -- The overrides, named the same on both views.
+    t:eq(B.AllTip("put", false)[1], "Overrides", "Deposit: Overrides")
+    t:eq(B.AllTip("sell", false)[1], "Overrides", "Withdraw: Overrides too")
+    t:eq(B.AllTip("sell", true)[1], "Flow's list", "and back")
+    if InCombatLockdown() then return end
+    local shown = B._Frame() and B._Frame():IsShown()
+    local view, offset, allRules, allSell = B.view, B.offset, B.allRules, B.allSell
+    local mine, never = ns.db.sell.mine, ns.db.sell.never
+    ns.db.sell.mine, ns.db.sell.never = { [987654341] = "keep" }, {}
+    local okS, err = pcall(B.Show, B, "sum")
+    local f = B._Frame()
+    t:ok(okS and f and B.view == "sum", "the Summary opens" .. (okS and "" or (": " .. tostring(err))))
+    if f then
+        t:ok(not f.all:IsShown() and not f.go:IsShown(), "the Summary has no Overrides or Deposit all button")
+        t:eq(f.both:IsShown() and true or false, B.AtBank() and true or false, "Do both is on the Summary, at a bank")
+        pcall(B.Show, B, "put")
+        t:ok(not f.both:IsShown(), "Do both is not on Deposit")
+        t:eq(f.all:GetText(), "Overrides", "Deposit's left button: Overrides")
+        pcall(B.Show, B, "sell")
+        t:ok(not f.both:IsShown(), "nor on Withdraw")
+        t:eq(f.all:GetText(), "Overrides", "Withdraw's left button: Overrides")
+        t:ok(not f.reset:IsShown(), "Reset all waits for the overrides")
+        local okC, errC = pcall(function() f.all:GetScript("OnClick")(f.all) end)
+        t:ok(okC and B.allSell == true, "a click lists your overrides" .. (okC and "" or (": " .. tostring(errC))))
+        t:eq(f.all:GetText(), "Flow's list", "the button leads back")
+        t:ok(f.reset:IsShown() and f.reset:IsEnabled(), "Reset all shows with them")
+        t:ok((f.rows[1]:GetText() or ""):find("Kept:", 1, true) ~= nil, "the override is listed, though the thing isn't in your bags: " .. tostring(f.rows[1]:GetText()))
+        t:ok(pcall(function() f.reset:GetScript("OnEnter")(f.reset) end), "pointing at Reset all says what it does")
+        GameTooltip:Hide()
+        pcall(function() f.all:GetScript("OnClick")(f.all) end)
+        t:eq(B.allSell, false, "a second click: Flow's list again")
+        -- A line of the Summary leads to its view.
+        B.view = "sum"
+        t:ok(B:RowClick({ id = 22, row = { dir = "out", row = take[1] } }, "LeftButton") and B.view == "sell", "a click on a thing coming out: Withdraw")
+        B.view = "sum"
+        t:ok(B:RowClick({ id = 11, row = { dir = "in", row = put[1] } }, "LeftButton") and B.view == "put", "on a thing going in: Deposit")
+    end
+    ns.db.sell.mine, ns.db.sell.never = mine, never
+    if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    B.view, B.offset, B.allRules, B.allSell = view, offset, allRules, allSell
+    if f then B:Fill(); if not shown then f:Hide() end end
 end)

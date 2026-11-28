@@ -493,7 +493,10 @@ Flow for WoW is a separate project from Flow Engine.
   of Flow Banker's Auction prices, or `/flow price <item>`.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
   posts each. What keeps coming back unsold becomes a vendor item.
-- **Flow Banker**: at a bank it lists what you won't need soon (materials Flow keeps for
+- **Flow Banker**: at a bank it opens on a Summary of what goes into the bank and what comes
+  out (point at a line to see why), with Do both to move all of it; Deposit and Withdraw
+  show each side, and Overrides on either lists what you switched yourself. It lists what
+  you won't need soon (materials Flow keeps for
   later that no step on your route uses) and deposits it at a click; the route adds a bank
   step when one is on your way. Away from a bank its "In your bank" view shows what was there
   when you last opened it (laid out like the bank, your things from the top left), and
