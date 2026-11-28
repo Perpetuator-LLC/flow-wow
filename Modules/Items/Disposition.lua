@@ -209,7 +209,7 @@ function D:Decide(bag, slot, link)
                 local gave, why = P.GaveUp(item.id)
                 if gave then unsold = why end
             end
-            local w = D.SurplusVerdict(v.keepCount, v.reason, self:AuctionPrice(link), unsold, ns.auction and ns.auction.Money or nil)
+            local w = D.SurplusVerdict(v.keepCount, v.reason, self:AuctionPrice(link), unsold, ns.auction and ns.auction.Money or nil, D.NoCopper())
             w.item = item
             cache[key] = w
             return w
@@ -519,9 +519,10 @@ function D.IsMaterial(id)
 end
 
 -- Pure: the verdict for what's over the amount your professions need.
-function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money)
+function D.NoCopper() return ns.db ~= nil and ns.db.ah ~= nil and ns.db.ah.copper == false end
+function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money, noCopper)
     local v = D.MaterialVerdict(string.format("more than your professions need (%d kept, %s)", keepCount or 0, tostring(keepReason or "")),
-        ahPrice, unsold, money)
+        ahPrice, unsold, money, noCopper)
     v.rule = "surplusMaterial"
     return v
 end
@@ -662,7 +663,14 @@ end
 -- Pure: the verdict for such a material. what: why no profession of yours
 -- wants it; ahPrice: Flow's price each (nil: none seen); unsold: why it
 -- keeps coming back from the auction house (nil: it doesn't).
-function D.MaterialVerdict(what, ahPrice, unsold, money)
+--   noCopper (0.35.471): this auction house has refused a price under a
+--   silver (Posting.lua): what's worth less than one each can't be listed
+--   there, so it goes to a vendor and says so.
+function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper)
+    if noCopper and type(ahPrice) == "number" and ahPrice > 0 and ahPrice < 100 then
+        return { action = "sell", reason = string.format("%s; worth %s each, and this auction house takes no price under a silver: to a vendor",
+            what, (money or ns.Money)(math.floor(ahPrice))) }
+    end
     local reason = what .. "; materials go to the auction house, never a vendor"
     if type(ahPrice) == "number" and ahPrice > 0 then
         reason = string.format("%s; about %s each at the auction house", what, (money or ns.Money)(math.floor(ahPrice)))
@@ -679,7 +687,7 @@ reg("unusedMaterial", 27, function(i)
         local gave, why = P.GaveUp(i.id)
         if gave then unsold = why end
     end
-    return D.MaterialVerdict(what, D:AuctionPrice(i.link), unsold, ns.auction and ns.auction.Money or nil)
+    return D.MaterialVerdict(what, D:AuctionPrice(i.link), unsold, ns.auction and ns.auction.Money or nil, D.NoCopper())
 end)
 
 -- Gear you should wear now.

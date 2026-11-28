@@ -40,13 +40,51 @@ end)
 local function posts() return ns.db.ah.posts end
 local CA = C_AuctionHouse
 
+-------------------------------------------------------------------------------
+-- Things worth under a silver each (0.35.471)
+-------------------------------------------------------------------------------
+-- "I go to the auctioneer, and it's not telling me to sell my Light Leather
+-- and my Medium Leather, even though that's what the icon is and that's what
+-- the tooltip says ... when I'm at the auctioneer, it doesn't try to do
+-- anything. So something's disconnected there."
+-- It was: Flow marks every material you don't need for the auction house,
+-- whatever it's worth, and this list left out anything Flow had seen under a
+-- silver each (Light Leather 33c, Medium Leather 90c, Silverleaf 19c), on the
+-- belief that the game takes whole silver only. Those listings exist, so
+-- somebody posts them. Whether this client takes such a price from Flow isn't
+-- known, so Flow now tries, and goes by the game's answer:
+--   * such a thing is listed at 5% under what Flow saw, in copper;
+--   * after the first one is posted Flow looks at your bags: gone means the
+--     game takes copper prices (ns.db.ah.copper = true, and that's that);
+--     still there, or an error, means it doesn't (= false);
+--   * once it's known not to, such things aren't listed, don't count towards
+--     a trip to the auction house, and are marked for a vendor (Disposition.lua
+--     D.MaterialVerdict), so the marks, the tooltip and this list agree.
+P.COPPER_UNDER = 0.95
+function P.Copper() return ns.db and ns.db.ah and ns.db.ah.copper end
+function P.AllowCopper() return P.Copper() ~= false end
+-- Pure: what the game's answer was. before, after: how many you carried
+-- before the post and a moment after; failed: the call itself errored;
+-- known: what was known already. -> true | false
+function P.CopperVerdict(before, after, failed, known)
+    if known ~= nil then return known end
+    if failed then return false end
+    return (after or 0) < (before or 0)
+end
+
 -- Pure: the price each to ask, in whole silver: `undercut` under what Flow
 -- last saw, never under one silver. nil: no price seen, or it's worth under
 -- a silver each (the game won't take copper prices).
-function P.Price(seen, undercut, min)
+--   allowCopper (0.35.471): a thing worth under a silver each is asked at 5%
+--   under what Flow saw, in copper (P.AllowCopper: until the game has refused one).
+function P.Price(seen, undercut, min, allowCopper)
     seen = tonumber(seen)
     min = min or P.MIN
-    if not seen or seen < min then return nil end
+    if not seen or seen <= 0 then return nil end
+    if seen < min then
+        if not allowCopper then return nil end
+        return math.max(1, math.floor(seen * P.COPPER_UNDER))
+    end
     local ask = math.floor((seen - (undercut or P.UNDERCUT)) / 100) * 100
     if ask < min then ask = math.floor(seen / 100) * 100 end
     return math.max(min, ask)
@@ -121,7 +159,7 @@ function P.List()
     if not ok or type(rows) ~= "table" then return {} end
     local out = {}
     for _, r in ipairs(rows) do
-        local each = (r.action == "ah") and P.Price(r.ah) or nil
+        local each = (r.action == "ah") and P.Price(r.ah, nil, nil, P.AllowCopper()) or nil
         if each and r.id and not r.bound then
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0 }
         end
@@ -167,9 +205,25 @@ function P:Post(row)
     if status == 0 then return false, "the game is still loading it: click again in a moment" end
     local commodity = status == 2
     local deposit = P.Deposit(row, loc, commodity)
+    -- (A price under a silver: the game's answer is learned from this one. Above.)
+    local copper = row.each % 100 ~= 0
+    local before = copper and ns.api.Count and ns.api.Count(row.id) or nil
     local ok, needs
     if commodity then ok, needs = pcall(CA.PostCommodity, loc, P.Duration(), row.count, row.each)
     else ok, needs = pcall(CA.PostItem, loc, P.Duration(), row.count, nil, row.each) end
+    if copper and P.Copper() == nil then
+        local function settle(failed)
+            local took = P.CopperVerdict(before, ns.api.Count and ns.api.Count(row.id) or 0, failed, P.Copper())
+            ns.db.ah.copper = took
+            ns:Log("ah", string.format("a price under a silver (%s at %dc): the game %s", tostring(row.name), row.each, took and "took it" or "didn't take it"))
+            if not took then
+                ns:Print("This auction house didn't take a price under a silver. Flow now marks things worth less than a silver each for a vendor.")
+            end
+            if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+            if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
+        end
+        if not ok then settle(true) elseif C_Timer then C_Timer.After(2.5, function() pcall(settle, false) end) end
+    end
     if not ok then
         ns:Log("ah", "post failed: " .. tostring(row.name) .. ": " .. tostring(needs))
         return false, "the game refused: " .. tostring(needs)
@@ -281,7 +335,8 @@ function P:Fill()
     if not f then return end
     local list = P.List()
     f.note:SetText(#list == 0 and "Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor)."
-        or string.format("%d thing(s) for the auction house, a silver under the cheapest Flow last saw. One click each:", #list))
+        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw. One click each:%s", #list,
+            P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or ""))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[i]
         r.row = row
@@ -374,10 +429,13 @@ ns:Register("gameButton", "auctionhouse", {
 -- with a banker on the same spot (the Crossroads; Banker.lua B.TakesTurns).
 P.TRIP_STACKS = 6
 -- Pure: bag slots of things to list, and what they'd bring. rows: D.Inventory's.
-function P.ToList(rows)
+--   allowCopper: false once the game has refused a price under a silver:
+--   what's worth less than one each can't be listed, and isn't counted.
+function P.ToList(rows, allowCopper)
     local stacks, value = 0, 0
     for _, r in ipairs(rows or {}) do
-        if type(r) == "table" and r.action == "ah" and not r.bound then
+        local cant = allowCopper == false and type(r) == "table" and type(r.ah) == "number" and r.ah < P.MIN
+        if type(r) == "table" and r.action == "ah" and not r.bound and not cant then
             stacks = stacks + (r.stacks or 1)
             value = value + (type(r.ah) == "number" and r.ah or 0) * (r.count or 1)
         end
@@ -406,7 +464,7 @@ ns:Register("navGoal", "auctionhouse", {
         if not (D and D.Inventory and S and S.All) then return nil end
         local ok, rows = pcall(D.Inventory, D)
         if not ok then return nil end
-        local stacks, value = P.ToList(rows)
+        local stacks, value = P.ToList(rows, P.AllowCopper())
         local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
         local worth = P.WorthTrip(stacks, free)
         if not worth then return nil end

@@ -21842,3 +21842,50 @@ ns:Register("test", "click: the auction house has one Flow tab, with a Summary, 
     if pWas and P._Frame() then P._Frame():Show() end
     if tWas and T._Frame() then T._Frame():Show() end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.471: what's marked for the auction house is offered there, also when
+-- it's worth under a silver each; and if the game won't take such a price,
+-- it's marked for a vendor instead.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "auctions: a thing marked for the auction house is offered there, also under a silver each", function(t)
+    local P, D = ns.posting, ns.disposition
+    t:eq(P.Price(33, nil, nil, true), 31, "Light Leather seen at 33c: asked at 5% under, in copper")
+    t:eq(P.Price(90, nil, nil, true), 85, "Medium Leather seen at 90c: 85c")
+    t:eq(P.Price(1, nil, nil, true), 1, "never under a copper")
+    t:eq(P.Price(33, nil, nil, false), nil, "once the game has refused such a price: not listed")
+    t:eq(P.Price(33), nil, "and not unless it's allowed")
+    t:eq(P.Price(1234, nil, nil, true), 1100, "a silver or more each: whole silver, as before")
+    t:eq(P.Price(0, nil, nil, true), nil, "no price: nothing to ask")
+    -- The game's answer, learned from the first one posted.
+    t:eq(P.CopperVerdict(348, 328, false, nil), true, "they left your bags: the game takes copper prices")
+    t:eq(P.CopperVerdict(348, 348, false, nil), false, "they're still there: it doesn't")
+    t:eq(P.CopperVerdict(348, 348, true, nil), false, "the call errored: it doesn't")
+    t:eq(P.CopperVerdict(348, 348, false, true), true, "what's known already stands")
+    t:eq(type(P.AllowCopper()), "boolean", "whether to try is known")
+    with(ns.db.ah, "copper", nil, function() t:ok(P.AllowCopper(), "not known yet: try") end)
+    with(ns.db.ah, "copper", false, function()
+        t:ok(not P.AllowCopper() and D.NoCopper(), "refused once: no more tries")
+    end)
+    with(ns.db.ah, "copper", true, function() t:ok(P.AllowCopper() and not D.NoCopper(), "taken once: listed from then on") end)
+    -- The route's count leaves out what can't be listed.
+    local rows = { { id = 2318, action = "ah", stacks = 18, count = 348, ah = 33 }, { id = 2450, action = "ah", stacks = 2, count = 40, ah = 187 },
+                   { id = 9, action = "ah", stacks = 1, count = 1 } }
+    t:eq((P.ToList(rows, true)), 21, "copper prices allowed: every slot counts")
+    t:eq((P.ToList(rows, false)), 3, "refused: only what's worth a silver or more, and what has no price yet")
+    t:eq((P.ToList(rows)), 21, "not said: every slot")
+    -- And the marks follow: a vendor, with the reason.
+    local money = function(c) return c .. "c" end
+    local v = D.MaterialVerdict("crafting material none of your professions use", 33, nil, money, true)
+    t:ok(v.action == "sell" and v.reason:find("takes no price under a silver", 1, true) ~= nil, "refused, and worth 33c: to a vendor, saying why: " .. v.reason)
+    v = D.MaterialVerdict("crafting material none of your professions use", 33, nil, money, false)
+    t:eq(v.action, "ah", "not refused: the auction house, as before")
+    v = D.MaterialVerdict("crafting material none of your professions use", 187, nil, money, true)
+    t:eq(v.action, "ah", "worth more than a silver: the auction house either way")
+    v = D.MaterialVerdict("crafting material none of your professions use", nil, nil, money, true)
+    t:eq(v.action, "ah", "no price seen: the auction house (a visit will tell)")
+    v = D.SurplusVerdict(3, "for Skinning: Camp Chair", 33, nil, money, true)
+    t:ok(v.action == "sell" and v.rule == "surplusMaterial", "what's over your professions' need follows the same rule")
+    t:ok(pcall(P.List), "the list builds")
+end)

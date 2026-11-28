@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.471
+
+- **What's marked for the auction house is now offered there.** At the auctioneer Flow
+  listed 3 things while your bags held 18 slots of Light Leather and more, all marked
+  "auction house". Flow marks every material you don't need for the auction house,
+  whatever it's worth, but its list of what to post left out anything it had seen under a
+  silver each (Light Leather 33c, Medium Leather 90c, Silverleaf 19c), on the belief that
+  the game takes whole-silver prices only. Now:
+  - such a thing is listed too, at 5% under what Flow saw, in copper;
+  - the first time one is posted Flow looks at your bags a moment later: gone means the
+    game takes copper prices, and that's settled; still there (or an error) means it
+    doesn't;
+  - if it doesn't, those things are no longer listed, don't count towards a trip to the
+    auction house, and are marked for a vendor instead, with the reason in the tooltip.
+    So the mark, the tooltip and the list always agree.
 ## 0.35.470
 
 - **One Flow tab on the auction house.** "Flow Auctions" and "Flow Trader" were two tabs
