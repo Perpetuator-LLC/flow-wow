@@ -69,6 +69,10 @@ Flow for WoW is a separate project from Flow Engine.
   next buff or person.
 - **Craft the right amount**: on the profession window, Flow says how many to make to reach your
   target, with a Make N button for exactly that many, and tells you when to stop.
+- **Flow Crafting Plan**: your crafting professions in the order to work on them, each step set
+  against what you've saved in your bags and bank: ready, ready in part, short, or a recipe to
+  learn first (the "Crafting plan" button in Flow Professions, `/flow craftplan`). Materials are
+  kept only as far as the plan and the guide need them; the rest is sold.
 - **Flow Batch**: a tab on any profession window (smelting, curing hides, bandages...) lists
   everything your bags hold the materials for, with how many you can make. Tick the ones you
   want, leave the count empty for all you can or type a number, and press Make once per recipe.

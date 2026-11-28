@@ -32,11 +32,14 @@ K.ODD_KEEP = 20      -- for an extra you haven't learned (its amount isn't known
 
 -- Pure: what a guide's steps still take of an item from `rank` on.
 -- nil: no step takes it.
-function K.GuideNeed(itemId, rank, guide)
+--   faction: yours ("Horde" | "Alliance"); a step for the other side takes none
+function K.GuideNeed(itemId, rank, guide, faction)
     local need, found = 0, false
     for _, step in ipairs((guide and guide.steps) or {}) do
         local q = step.mats and step.mats[itemId]
-        if q then
+        if q and step.faction and faction and step.faction ~= faction then
+            found = true   -- (the guide knows it, for the other side: none needed)
+        elseif q then
             found = true
             local ranges = step.use
             if type(ranges) ~= "table" then
@@ -76,12 +79,12 @@ end
 -- Pure: how many of an item one profession needs. nil: can't tell (keep all).
 --   rank, unsure: your skill (unsure: the game isn't reporting it)
 --   odd: the profession levels by gathering (K.ODD)
-function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd)
+function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction)
     local onGuide = {}
     for _, step in ipairs((guide and guide.steps) or {}) do
         if step.recipe then onGuide[step.recipe] = true end
     end
-    local g = K.GuideNeed(itemId, rank, guide)
+    local g = K.GuideNeed(itemId, rank, guide, faction)
     local r, used = K.RecipeNeed(itemId, recipes, onGuide, isMaterial, odd)
     if odd then
         return (g or 0) + (used and r or K.ODD_KEEP)

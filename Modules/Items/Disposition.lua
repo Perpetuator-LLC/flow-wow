@@ -490,7 +490,8 @@ reg("professionMaterial", 25, function(i)
         cap = 0
         for _, prof in ipairs(order) do
             local rank, _, unsure = ns.api.Skill(prof)
-            local n = KA.Need(i.id, rank or 0, unsure, ns:Get("profGuide", prof), known[prof], D.IsMaterial, KA.ODD[prof])
+            local n = KA.Need(i.id, rank or 0, unsure, ns:Get("profGuide", prof), known[prof], D.IsMaterial, KA.ODD[prof],
+                UnitFactionGroup and UnitFactionGroup("player") or nil)
             if n == nil then cap = nil break end
             cap = cap + n
         end

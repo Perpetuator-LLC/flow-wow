@@ -21146,3 +21146,74 @@ ns:Register("test", "keep amount: a material is kept as far as your professions 
     -- Flow Banker's button.
     t:ok(B.SumNote(3, 2, true, "put"):find("Move items", 1, true) ~= nil, "the Summary's words name the button: Move items")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.458: Flow Crafting Plan: your crafting professions in order, each step
+-- with what it takes and whether what you've saved covers it.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: Flow Crafting Plan lists each profession's steps against what you've saved, ready ones first", function(t)
+    local CP, K = ns.craftPlan, ns.keepAmount
+    local stew = { recipe = "Strider Stew", learn = 50, mats = { [5469] = 1, [4536] = 1 } }
+    local tail = { recipe = "Crispy Lizard Tail", learn = 100, mats = { [5470] = 1, [2692] = 1 } }
+    local stock = { [5469] = 12, [4536] = 60, [5470] = 40, [2692] = 40 }
+    local stages = CP.Stages({ stew, tail }, { [stew] = 50, [tail] = 30 }, { [stew] = { 50, 100 }, [tail] = { 100, 130 } }, stock,
+        function(r) return r == "Strider Stew" end)
+    t:eq(#stages, 2, "two steps")
+    t:ok(stages[1].crafts == 50 and stages[1].can == 12, "the stew: 50 to make, 12 of them from what you have (the meat runs out)")
+    t:eq(CP.Status(stages[1]), "part", "so it's ready in part")
+    t:ok(stages[1].mats[1].id == 4536 and stages[1].mats[1].short == 0 and stages[1].mats[2].short == 38, "short 38 meat, no apples")
+    t:eq(stock[5469], 0, "what a step takes is gone for the next one")
+    t:eq(CP.Status(stages[2]), "learn", "a recipe you don't know: learn it first")
+    t:eq(CP.Status({ known = true, crafts = 5, can = 5 }), "ready", "all of it can be made: ready")
+    t:eq(CP.Status({ known = true, crafts = 5, can = 0 }), "short", "none of it: short")
+    local name = function(id) return "Item" .. id end
+    local line = CP.StageLine(stages[1], name)
+    t:ok(line:find("12 ready:", 1, true) ~= nil and line:find("50 to 100: 50 x Strider Stew", 1, true) ~= nil and line:find("still short 38 Item5469", 1, true) ~= nil, "its line: " .. line)
+    line = CP.StageLine(stages[2], name)
+    t:ok(line:find("Learn first:", 1, true) ~= nil and line:find("(from skill 100)", 1, true) ~= nil, "the next: " .. line)
+    line = CP.StageLine({ known = true, recipe = "Wool Bandage", from = 80, to = 115, crafts = 35, can = 35, mats = { { id = 2592, need = 35, have = 35, short = 0 } } }, name)
+    t:ok(line:find("Ready:", 1, true) ~= nil and line:find("(35 Item2592)", 1, true) ~= nil, "a ready one says what it takes: " .. line)
+    line = CP.StageLine({ known = true, recipe = "Wool Bandage", crafts = 35, can = 0, mats = { { id = 2592, need = 35, have = 0, short = 35 } } }, name)
+    t:ok(line:find("Short:", 1, true) ~= nil and line:find("needs 35 Item2592", 1, true) ~= nil, "a short one says what's missing: " .. line)
+    -- The order: what can be made now first.
+    local plans = CP.Order({
+        { prof = "Cooking", rank = 50, target = 150, stages = { { known = true, crafts = 5, can = 0, mats = {} } } },
+        { prof = "First Aid", rank = 141, target = 150, stages = { { known = true, crafts = 5, can = 5, mats = {} } } },
+        { prof = "Alchemy", note = "the game isn't reporting your skill right now" },
+    })
+    t:ok(plans[1].prof == "First Aid" and plans[2].prof == "Cooking" and plans[3].prof == "Alchemy", "ready first, then short, then the ones with nothing to say")
+    local lines, ready = CP.Lines(plans, name)
+    t:ok(ready == 1 and lines[1]:find("1. First Aid", 1, true) ~= nil and lines[1]:find("141 to 150", 1, true) ~= nil, "numbered, with the skill to reach: " .. tostring(lines[1]))
+    t:ok(lines[#lines]:find("3. Alchemy", 1, true) ~= nil and lines[#lines]:find("isn't reporting", 1, true) ~= nil, "a skill the game isn't reporting says so")
+    t:ok(CP.Note(3, 1):find("1 of them can be worked on now", 1, true) ~= nil, "the line above counts what's ready")
+    t:ok(CP.Note(0, 0):find("No crafting profession", 1, true) ~= nil, "none: it says so")
+    -- A guide step for the other side takes none of a material.
+    local guide = { steps = { { recipe = "Smoked Bear Meat", mats = { [3173] = 1 }, use = { 40, 75 }, faction = "Alliance" } } }
+    t:eq(K.GuideNeed(3173, 40, guide, "Horde"), 0, "Horde: the Alliance's bear meat step needs none")
+    t:eq(K.GuideNeed(3173, 40, guide, "Alliance"), math.ceil(35 * 1.25), "Alliance: it does")
+    -- Your own plans build, and the window opens from Flow Professions.
+    local okP, mine = pcall(CP.Plans)
+    t:ok(okP and type(mine) == "table", "your plans build" .. (okP and "" or (": " .. tostring(mine))))
+    if InCombatLockdown() then return end
+    local P = ns.professions
+    local pf = P._Frame()
+    local pShown = pf and pf:IsShown()
+    pcall(P.Open, P)
+    pf = P._Frame()
+    local f = CP._Frame()
+    local shown = f and f:IsShown()
+    if f and shown then f:Hide() end
+    t:ok(pf and pf.planButton and pf.planButton:GetText() == "Crafting plan", "Flow Professions has a Crafting plan button")
+    if pf and pf.planButton then
+        local ok, err = pcall(function() pf.planButton:GetScript("OnClick")(pf.planButton) end)
+        f = CP._Frame()
+        t:ok(ok and f and f:IsShown(), "a click opens Flow Crafting Plan" .. (ok and "" or (": " .. tostring(err))))
+        if f then
+            t:ok((f.note:GetText() or "") ~= "", "with its line above")
+            t:ok(pcall(function() f:GetScript("OnMouseWheel")(f, -1) end), "the wheel scrolls")
+        end
+    end
+    if f and not shown then f:Hide() end
+    if pf and not pShown then pf:Hide() end
+end)

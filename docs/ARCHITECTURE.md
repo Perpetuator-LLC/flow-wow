@@ -237,6 +237,8 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 `D:Decide` turns the bag slots over it (`D.OverSlots`) into a `surplusMaterial` verdict (auction house),
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
+`Modules/Crafting/CraftPlan.lua` (`ns.craftPlan`, Flow Crafting Plan) sets your stock against the skill
+plan's steps (`SP._simulate`) in order: `CP.Stages`, `CP.Status`, `CP.Order`, `CP.Lines` are pure.
 
 `Modules/Quests/QuestBuy.lua` (`ns.questBuy`, navGoal `questbuy`): an optional "buy" step at an
 auctioneer for each item objective in your log that Flow has an auction price for (`qbuy:<quest>:<objective>`,

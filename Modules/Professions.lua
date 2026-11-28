@@ -102,6 +102,12 @@ local function build()
         b:SetScript("OnClick", fn)
     end
     btn("Flow suggests", 110, 12, function() P:Fill(suggested()) end)
+    -- (0.35.458: Flow Crafting Plan: the order to work on them, and what you have for each step.)
+    f.planButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.planButton:SetSize(118, 22)
+    f.planButton:SetPoint("BOTTOMLEFT", 130, 12)
+    f.planButton:SetText("Crafting plan")
+    f.planButton:SetScript("OnClick", function() if ns.craftPlan then ns.craftPlan:Show() end end)
     btn("Save", 90, 256, function()
         local plan, want = {}, {}
         for _, s in ipairs(suggested()) do want[s.name] = s end

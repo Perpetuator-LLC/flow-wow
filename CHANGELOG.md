@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.458
+
+- **Flow Crafting Plan.** A new window (the "Crafting plan" button in Flow Professions, or
+  `/flow craftplan`) lists your crafting professions in the order to work on them: one
+  whose next step you can make now comes first. Each is shown from your skill to where it
+  should be at your level, step by step ("50 to 100: 50 x Strider Stew"), set against what
+  you've saved in your bags and your bank:
+  - **Ready**: you have everything for the step, and it says what it takes;
+  - **12 ready**: you can make that many now, and it says what the rest is short of;
+  - **Short**: what's missing;
+  - **Learn first**: a recipe you don't know yet.
+
+  What these steps and the rest of each guide don't need is sold as you go (0.35.457), so
+  the bank empties as the plan is worked through. It goes by the recipes' colours as they
+  were when you last opened that profession's window.
+- A levelling step that is only for the other faction no longer keeps its materials for
+  you (bear meat for the Alliance's Smoked Bear Meat, on a Horde character).
 ## 0.35.457
 
 - **A material is kept only as far as your professions need it; the rest is sold.** Flow
