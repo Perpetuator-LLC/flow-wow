@@ -23816,3 +23816,41 @@ ns:Register("test", "route: a hand-in at a hub you've already been to is done on
         t:ok((P.hubMoves or 0) > (was or 0), "by the hub rule")
     end
 end)
+
+-- 0.35.511: the hub rule for any step and a wider hub; the cast bar inside
+-- the nameplate's CastBarsContainer.
+ns:Register("test", "route: a town visited twice becomes one visit; combo points find the cast bar in its container", function(t)
+    local P, PC = ns.planner, ns.plateCombo
+    t:ok(P.HUB >= 190, "a hub is as wide as a village (Sun Rock's people stand up to 190 yards apart)")
+    -- Fourteen steps near you, then a trainer in a town, three steps leading
+    -- away from it, and the town's banker: the bank goes with the trainer.
+    local function g(key, wx, wy, deps)
+        return { key = key, points = { { cont = 1, wx = wx, wy = wy, map = 1 } }, deps = deps, text = key }
+    end
+    local goals = {}
+    for i = 1, 14 do goals[#goals + 1] = g("f" .. i, i * 10, 2000) end
+    goals[#goals + 1] = g("town:trainer", 0, 0)
+    goals[#goals + 1] = g("a", 0, -700)
+    goals[#goals + 1] = g("b", 0, -1400)
+    goals[#goals + 1] = g("c", 0, -2100)
+    goals[#goals + 1] = g("town:bank", 120, 760)   -- (further from the trainer than "a" is, so nearest-next leaves it)
+    local ok, plan = pcall(P.Plan, P, { cont = 1, wx = 0, wy = 2100, map = 1 }, goals, { areaFirst = false, groups = false })
+    t:ok(ok and type(plan) == "table", "the plan builds" .. (ok and "" or (": " .. tostring(plan))))
+    if ok and type(plan) == "table" then
+        local at = {}
+        for i, s in ipairs(plan) do at[s.goal.key] = i end
+        t:eq(#plan, #goals, "every step is in it")
+        t:ok(at["town:bank"] and at["town:bank"] < at["a"], "the bank is done while you're in town, not after a walk back")
+    end
+    -- The cast bar in its container.
+    local bar, hidden = { on = true }, { on = false }
+    local function shown(f) return f.on end
+    local function height(f) return f.h or 0 end
+    t:eq(PC.InContainer({ on = true, h = 10, castBar = bar }, shown, height), bar, "the container's own cast bar, when it shows")
+    local box = { on = true, h = 10, castBar = hidden }
+    t:eq(PC.InContainer(box, shown, height), box, "its bar hidden by name: the container itself")
+    t:eq(PC.InContainer({ on = false, h = 10 }, shown, height), nil, "a hidden container: none")
+    t:eq(PC.InContainer({ on = true, h = 0 }, shown, height), nil, "one with no height: none")
+    t:eq(PC.InContainer(nil, shown, height), nil, "no container: none")
+    t:ok(pcall(PC.Update), "a look runs")
+end)

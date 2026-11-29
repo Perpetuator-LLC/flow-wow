@@ -201,6 +201,19 @@ function PC.OtherBar(kids, under, isBar, shown)
     end
     return nil
 end
+-- Pure: the cast bar inside a nameplate's cast bar container: one of its
+-- named bars that's showing, else the container itself when it shows and has
+-- a height. shown(frame); heightOf(frame) -> number.
+PC.CONTAINER_BARS = { "castBar", "CastBar", "castingBar", "CastingBar" }
+function PC.InContainer(box, shown, heightOf)
+    if type(box) ~= "table" then return nil end
+    for _, key in ipairs(PC.CONTAINER_BARS) do
+        local c = box[key]
+        if type(c) == "table" and shown(c) then return c end
+    end
+    if shown(box) and (heightOf(box) or 0) > 1 then return box end
+    return nil
+end
 -- Pure: how much further down the points sit: a cast bar's height while it
 -- casts and no cast bar was found to hang under.
 function PC.ExtraDrop(what, casting)
@@ -238,6 +251,15 @@ function PC.Update()
     local okU, under, what = pcall(PC.Under, plate, plate.UnitFrame, isShown)
     if not okU then under, what = plate, "plate" end
     local casting = PC.Casting()
+    -- (0.35.511: on this game the cast bar lives in the nameplate's
+    -- CastBarsContainer, as the diagnostics showed: "hung under health,
+    -- stepped down 13 (no cast bar found); its parts: CastBarsContainer,
+    -- HealthBarsContainer, healthBar".)
+    if casting and what ~= "cast" and type(plate.UnitFrame) == "table" then
+        local okC, inBox = pcall(PC.InContainer, plate.UnitFrame.CastBarsContainer, isShown,
+            function(f) local okH, h = pcall(f.GetHeight, f); return okH and tonumber(A.Safe(h)) or 0 end)
+        if okC and inBox then under, what = inBox, "cast" end
+    end
     if casting and what ~= "cast" and type(plate.UnitFrame) == "table" then
         local okK, other = pcall(function()
             return PC.OtherBar({ plate.UnitFrame:GetChildren() }, under,

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.511
+
+- **One visit to a town.** The rule from 0.35.510 was too narrow for the route it was made
+  for: Sun Rock Retreat's people stand up to 190 yards apart, and the same route went to
+  Thunder Bluff twice (a trainer, then later the bank, the auction house and a hand-in). A
+  hub is now 200 yards wide, and any step at a place the route has already been to is done
+  on that visit when the whole trip is shorter, not only a hand-in.
+- **Combo points hang under the real cast bar.** The diagnostics named where this game keeps
+  it (the nameplate's cast bar container), so the points sit right under it while your target
+  casts, in place of the estimated step down.
+
 ## 0.35.510
 
 - **One trip to a quest hub.** On a long route, a quest could be handed in with a long walk

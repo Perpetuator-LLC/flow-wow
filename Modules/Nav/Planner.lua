@@ -655,8 +655,13 @@ end
 -- shorter. A handful of tries, each one walk of the order: nothing like the
 -- polish's cost.
 -------------------------------------------------------------------------------
-P.HUB = 60           -- yards: two steps this close are at the same hub
-P.HUB_ROUNDS = 6     -- moves kept in one plan at most
+-- (0.35.511, from the next snapshot: the people of Sun Rock Retreat stand up
+-- to 190 yards apart, so 60 yards saw no hub there; and the same route went
+-- to Thunder Bluff twice, for a trainer and later for the bank, the auction
+-- house and a hand-in. So: 200 yards, and any step at a place the trip has
+-- already been to is tried at that visit, not only a hand-in.)
+P.HUB = 200          -- yards: two steps this close are at the same hub
+P.HUB_ROUNDS = 10    -- moves kept in one plan at most
 -- Pure: the order with the step at j moved to right after the one at h, and
 -- the steps at `late` (places between h and j, in order) moved in front of h.
 function P.HubMove(order, h, j, late)
@@ -678,7 +683,7 @@ local function hubFix(p, order)
         for j = 3, #order do
             local t = order[j]
             local deps = t.goal.deps
-            if deps and #deps > 0 and pts[j] then
+            if pts[j] then
                 -- The last earlier step at the same spot.
                 local h
                 for i = j - 2, 1, -1 do
@@ -686,7 +691,7 @@ local function hubFix(p, order)
                 end
                 if h then
                     local want, late = {}, {}
-                    for _, d in ipairs(deps) do want[d] = true end
+                    for _, d in ipairs(deps or {}) do want[d] = true end
                     for i = h + 1, j - 1 do
                         if want[order[i].key] then late[#late + 1] = i end
                     end
