@@ -241,10 +241,23 @@ end
 -------------------------------------------------------------------------------
 -- The crossings you can use, in world yards
 -------------------------------------------------------------------------------
+-- Pure: a spot's x, y as shares of its map (0..1). The crossings above are
+-- written the way players read coordinates (50.8, 13.6); the game's maps
+-- count 0.508, 0.136. 0.35.499: they were handed over as written, so every
+-- tower and dock lay a hundred maps away: the zeppelin step had no dot on
+-- the map, "Go here next" pointed nowhere near it, and which zeppelin it
+-- named (Grom'gol, for steps by Undercity) was chance.
+function C.Share(x, y)
+    x, y = tonumber(x), tonumber(y)
+    if not (x and y) then return nil end
+    if x > 1 or y > 1 then return x / 100, y / 100 end
+    return x, y
+end
 local function world(spot)
     local N = ns.nav
     if not (N and N.ToWorld and spot and spot.map) then return nil end
-    local ok, cont, wx, wy = pcall(N.ToWorld, N, spot.map, spot.x, spot.y)
+    local sx, sy = C.Share(spot.x, spot.y)
+    local ok, cont, wx, wy = pcall(N.ToWorld, N, spot.map, sx, sy)
     if ok and cont ~= nil and wx then return { cont = cont, wx = wx, wy = wy } end
     return nil
 end
@@ -365,7 +378,8 @@ ns:Register("navGoal", "crossing", {
                 details[#details + 1] = "The boarding place is corrected from where you actually board."
                 goals[#goals + 1] = {
                     key = "cross:" .. tostring(cont), kind = "merchant", crossing = best.key, weight = weight, toCont = cont,
-                    points = { { cont = best.board.cont, wx = best.board.wx, wy = best.board.wy, map = best.from.map, x = best.from.x, y = best.from.y } },
+                    points = { { cont = best.board.cont, wx = best.board.wx, wy = best.board.wy, map = best.from.map,
+                                 x = (C.Share(best.from.x, best.from.y)), y = select(2, C.Share(best.from.x, best.from.y)) } },
                     title = "Crossing", text = C.Text(best.cr.how, best.to.name, n, C.NAMES[cont]),
                     details = details, forQuests = C.QuestsOf(e.goals),
                 }

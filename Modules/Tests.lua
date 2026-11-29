@@ -6109,7 +6109,7 @@ ns:Register("test", "click: the Dungeons menu entries are well formed and open",
     local ok, items = pcall(D.MenuItems, D)
     t:ok(ok and type(items) == "table", "the Dungeons section builds" .. (ok and "" or (": " .. tostring(items))))
     for _, it in ipairs(ok and items or {}) do
-        t:ok(it.sep or it.title or type(it.text) == "string", "an entry has text: " .. tostring(it.text))
+        t:ok(it.sep or it.rule or it.title or type(it.text) == "string", "an entry has text: " .. tostring(it.text))
         t:ok(it.func == nil or type(it.func) == "function", "and a function if it does something")
     end
     -- "Suggest dungeons" turns it off and on.
@@ -23408,4 +23408,33 @@ ns:Register("test", "click: a dungeon with no picture is drawn from where you wa
         if f and not was then f:Hide() end
     end)
     t:ok(not DM.OnEncounterEnd("A boss", 0), "a wipe marks nothing")
+end)
+
+-- 0.35.499: the zeppelin step had no dot on the map and named the wrong
+-- zeppelin: the towers' coordinates were read a hundred times too large.
+ns:Register("test", "crossings: a tower or dock is where the map says, not a hundred maps away", function(t)
+    local C = ns.crossings
+    local x, y = C.Share(50.8, 13.6)
+    t:near(x, 0.508, 0.0001, "coordinates as players read them become shares of the map")
+    t:near(y, 0.136, 0.0001, "both of them")
+    x, y = C.Share(0.5, 0.25)
+    t:ok(x == 0.5 and y == 0.25, "shares stay as they are")
+    t:eq((C.Share(nil, 3)), nil, "no spot: nothing")
+    for _, e in ipairs(C.List()) do
+        for _, side in ipairs({ "a", "b" }) do
+            local p, spot = e[side], e.cr[side]
+            if not e.learned then
+                t:ok(math.abs(p.wx) < 20000 and math.abs(p.wy) < 20000, e.key .. " " .. tostring(spot.name) .. " is on the world, at " .. math.floor(p.wx) .. ", " .. math.floor(p.wy))
+                -- The same spot through the map's own numbers lands on that map.
+                local sx, sy = C.Share(spot.x, spot.y)
+                local cont, wx, wy = ns.nav:ToWorld(spot.map, sx, sy)
+                t:ok(cont == p.cont and math.abs(wx - p.wx) < 1 and math.abs(wy - p.wy) < 1, "and it's the spot on its own map")
+            end
+        end
+        t:ok(e.a.cont ~= e.b.cont, e.key .. " joins two continents")
+    end
+    for _, g in ipairs(C.last or {}) do
+        local pt = g.points and g.points[1]
+        if pt and g.crossing then t:ok(pt.x and pt.x <= 1 and pt.y <= 1, "the step's place is a spot on its map: " .. tostring(g.text)) end
+    end
 end)

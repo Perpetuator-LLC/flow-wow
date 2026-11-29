@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.499
+
+- **The zeppelin and boat steps are where the tower and dock are.** Their places were read a
+  hundred times too large, so the crossing step had no dot on the world map, "Go here next" on
+  it pointed somewhere else, and which zeppelin it named was chance ("Zeppelin to Grom'gol"
+  for steps by Undercity). They are on the map now, and the crossing that lands nearest your
+  steps is the one named.
+
 ## 0.35.498
 
 - **A dungeon's map, drawn as you walk it.** The game has no picture of most dungeons, and an
