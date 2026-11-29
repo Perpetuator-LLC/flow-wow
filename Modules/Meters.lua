@@ -231,6 +231,19 @@ local function groupUnits()
 end
 M._GroupUnits = groupUnits
 
+-- Pure: the threat figure shown (0.35.486). "It shows my threat at 255% ...
+-- it should cap out at that 100%." The game gives two percentages: one of the
+-- tank's threat as it stands (it runs past 100, and reads 255 for whoever the
+-- mob is on), and one scaled so that 100 is the point where the mob turns on
+-- you. Flow showed the first. Now: the scaled one, 100 for whoever it's on,
+-- and never over 100.
+--   tanking: it's attacking this unit; scaled, raw: the game's two figures (numbers or nil)
+function M.ThreatPct(tanking, scaled, raw)
+    if tanking then return 100 end
+    local v = tonumber(scaled) or tonumber(raw)
+    if not v then return nil end
+    return math.max(0, math.min(100, v))
+end
 -- Threat on your target: the same shape as ReadDamage's list; readable?
 function M.ReadThreat()
     if not UnitDetailedThreatSituation then return nil, false, "this client has no threat call" end
@@ -240,13 +253,16 @@ function M.ReadThreat()
         -- (The share of the tank's threat, which runs past 100: a mob turns on
         -- you only some way over.)
         local ok, tanking, status, scaled, rawPct = pcall(UnitDetailedThreatSituation, unit, "target")
-        local pct = rawPct
-        if pct == nil then pct = scaled end
+        -- (The scaled figure first; a hidden one is handed on as it is.)
+        local pct = scaled
+        local hidden = issecretvalue and issecretvalue(scaled)
+        if not hidden and scaled == nil then pct = rawPct end
         -- (nil: not on its threat list. A hidden value can't be compared, not even with nil.)
         local onList = (issecretvalue and issecretvalue(status)) or status ~= nil
         if ok and onList then
             local value = A.Safe(pct)
-            if type(value) ~= "number" then readable = false; value = nil end
+            if type(value) ~= "number" then readable = false; value = nil
+            else value = M.ThreatPct(A.Safe(tanking) == true, A.Safe(scaled), A.Safe(rawPct)) end
             local _, class = UnitClass(unit)
             list[#list + 1] = { name = UnitName(unit), raw = pct, value = value, class = A.Safe(class),
                                 me = unit == "player", pct = true, tank = A.Safe(tanking) == true }
@@ -347,9 +363,11 @@ function M.DamageRows(list, rows, sum, total, maxBar)
     local out = {}
     list = list or {}
     if #list == 0 then return out end
-    out[1] = { name = "Group", value = sum, raw = total, group = true, full = true }
     local me
     for i, e in ipairs(list) do if e.me then me = i break end end
+    -- (0.35.486: on your own the group's row said the same as yours: "hide the
+    -- group one if I'm not in a group". It shows when someone else is counted.)
+    if not M.Alone(list) then out[1] = { name = "Group", value = sum, raw = total, group = true, full = true } end
     local top = maxBar
     if top == nil then top = list[1].bar end
     for _, i in ipairs(M.Pick(#list, math.max(1, (rows or 3) - 1), me)) do
@@ -357,6 +375,11 @@ function M.DamageRows(list, rows, sum, total, maxBar)
         out[#out + 1] = { name = e.name, value = e.value, raw = e.raw, class = e.class, me = e.me, bar = e.bar, barMax = top }
     end
     return out
+end
+
+-- Pure: is the list just you? (Then the group's row would repeat yours.)
+function M.Alone(list)
+    return #(list or {}) == 1 and list[1].me == true
 end
 
 -- Pure: threat, in the order that matters: whoever it's attacking first,
@@ -479,8 +502,8 @@ local function build()
     f:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Flow Meters", 1, 0.82, 0)
-        GameTooltip:AddLine("Threat on your target (percent of the tank's) and damage or healing in this fight (per second or in all: right-click), from the game's own counts.", 1, 1, 1, true)
-        GameTooltip:AddLine(M.note or "DPS: the group, then the top player (a full bar) and the rest against them. Threat: who it's on first; past 100% means close to pulling it.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Threat on your target (100% is where it turns on you) and damage or healing in this fight (per second or in all: right-click), from the game's own counts.", 1, 1, 1, true)
+        GameTooltip:AddLine(M.note or "DPS: the group, then the top player (a full bar) and the rest against them. Threat: who it's on first; 100% is where it turns on you.", 0.7, 0.7, 0.7, true)
         GameTooltip:AddLine("Ctrl + drag: move. Right-click: what it counts (damage, healing, damage taken, interrupts, deaths), rows, decimals, when it shows.", 0.6, 0.6, 0.6, true)
         if M.ModeKey(cfg().mode) == "deaths" then GameTooltip:AddLine("Click: Flow Deaths, the play-by-play of each death.", 1, 0.82, 0, true) end
         GameTooltip:Show()

@@ -22708,3 +22708,32 @@ ns:Register("test", "steps on the map: the next step and its area are one choice
     ns.db.nav.stopsShown, ns.db.nav.stopsArea = wasShown, wasArea
     if ns.routeTracker then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.486: threat tops out at 100%; no group row when you're on your own.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "meters: threat tops out at 100%, and the group's row goes when you're on your own", function(t)
+    local M = ns.meters
+    -- The report: on your own, the mob on you, "255%".
+    t:eq(M.ThreatPct(true, 100, 255), 100, "it's attacking you: 100%, not the game's 255")
+    t:eq(M.ThreatPct(true, nil, 255), 100, "the same with no scaled figure")
+    t:eq(M.ThreatPct(false, 62, 80), 62, "not on you: the scaled figure (100 is where it turns on you)")
+    t:eq(M.ThreatPct(false, nil, 80), 80, "no scaled figure: the other one")
+    t:eq(M.ThreatPct(false, nil, 130), 100, "never over 100")
+    t:eq(M.ThreatPct(false, -3, nil), 0, "never under 0")
+    t:eq(M.ThreatPct(false, nil, nil), nil, "no figure: none")
+    local rows = M.ThreatRows({ { name = "You", value = M.ThreatPct(true, 100, 255), me = true, tank = true } }, 3, true)
+    t:ok(#rows == 1 and rows[1].value == 100 and rows[1].barMax == 100, "your row: 100% on a bar that runs to 100")
+    t:eq(M.Text(rows[1], 0), "100%", "written 100%")
+    -- The second list, on your own and in a group.
+    t:ok(M.Alone({ { name = "Sooth", me = true } }), "one row and it's you: on your own")
+    t:ok(not M.Alone({ { name = "Sooth", me = true }, { name = "Yang" } }), "two rows: a group")
+    t:ok(not M.Alone({ { name = "Yang" } }), "one row that isn't you: not on your own")
+    t:ok(not M.Alone({}), "nobody: not on your own (nothing to show)")
+    rows = M.DamageRows({ { name = "Sooth", value = 42, bar = 42, me = true } }, 4, 42, nil)
+    t:ok(#rows == 1 and rows[1].me and not rows[1].group, "on your own: just your row, no \"Group\" saying the same")
+    t:eq(rows[1].value, 42, "with your figure")
+    rows = M.DamageRows({ { name = "Yang", value = 60, bar = 60 }, { name = "Sooth", value = 42, bar = 42, me = true } }, 4, 102, nil)
+    t:ok(#rows == 3 and rows[1].group and rows[1].value == 102, "with someone else: the group's row on top, as before")
+end)

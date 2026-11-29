@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.486
+
+- **Flow Meters: threat tops out at 100%.** On your own it read 255%. The game gives two
+  threat percentages; Flow showed the one that runs past 100 and reads 255 for whoever the
+  mob is on. It now shows the scaled one, where 100% is the point a mob turns on you:
+  100% for whoever it's attacking, and never more.
+- **Flow Meters: no "Group" row when you're on your own.** It only repeated your own figure.
+  It comes back as soon as someone else is counted.
 ## 0.35.485
 
 - **"Next step only" and "All steps in this area" are one choice: "Next step and its area".**
