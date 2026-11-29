@@ -23716,3 +23716,33 @@ ns:Register("test", "combo points: they step below a cast bar while your target 
     for _, l in ipairs(lines) do if l:find("while your target cast", 1, true) then said = true end end
     t:ok(said, "the diagnostics say what was found during a cast")
 end)
+
+-- 0.35.508: "how do I get the Gaea Seeds, I feel like Flow isn't telling me
+-- what to do for that quest" and "is hit being accounted for in gear comparisons?"
+ns:Register("test", "quests: a thing picked up in the world says so; gear: hit written as a line counts", function(t)
+    local Q, G = ns.quests, ns.gear
+    local line = Q.HolderLine("Gaea Seed", { "Gaea Seed", "Gaea Seed" }, 0)
+    t:ok(line and line:find("isn't dropped by anything", 1, true) ~= nil and line:find("Click one", 1, true) ~= nil, "the thing itself lies in the world: click it")
+    line = Q.HolderLine("Mirkweed Pod", { "Mirkweed" }, 0)
+    t:ok(line and line:find("pick it up from Mirkweed", 1, true) ~= nil, "held by something else: which thing to click")
+    line = Q.HolderLine("Spider Egg", { "Egg Sac" }, 2)
+    t:ok(line and line:find("^Also picked up") ~= nil, "mobs drop it too: also picked up")
+    t:eq(Q.HolderLine("X", {}, 0), nil, "nothing holds it: no line")
+    t:ok(Q.HolderLine("X", { "A", "B", "C", "D" }, 0):find("and others", 1, true) ~= nil, "many holders: the first two")
+    -- Hit.
+    t:eq(G.HitOf("Equip: Improves your chance to hit by 1%."), 1, "a hit line: its percent")
+    t:eq(G.HitOf("Equip: Improves your chance to hit with spells by 1%."), nil, "spell hit: not the melee roles'")
+    t:eq(G.HitOf("Equip: Increases attack power by 10."), nil, "another line: none")
+    t:eq(G.HitOf("Chance on hit: Stuns the target."), nil, "a chance on hit isn't hit")
+    t:ok(G.HasHitStat({ ITEM_MOD_HIT_RATING_SHORT = 5 }) and not G.HasHitStat({ ITEM_MOD_AGILITY_SHORT = 5 }), "hit handed over as a stat is told")
+    local lines = { { left = "Leather" }, { left = "Equip: Improves your chance to hit by 2%." } }
+    local bonus, pct = G.HitBonus(lines, { ITEM_MOD_AGILITY_SHORT = 3 }, { dps = 8, tank = 4, heal = 0 })
+    t:ok(bonus and pct == 2 and bonus.dps == 16 and bonus.tank == 8 and bonus.heal == 0, "2% hit: points for damage and tanking, none for healing")
+    t:eq((G.HitBonus(lines, { ITEM_MOD_HIT_RATING_SHORT = 5 })), nil, "already a stat: not counted twice")
+    t:eq((G.HitBonus({ { left = "Equip: Increases attack power by 10." } }, {})), nil, "no hit: nothing")
+    t:ok(G.StatLine("Equip: Improves your chance to hit by 1%.", {}), "and the line isn't an effect Flow can't score any more")
+    t:eq(G.Effect(lines, {}), nil, "so such gear goes by its score")
+    local found = false
+    for name in ns:Each("gearAnalyzer") do if name == "hit line" then found = true end end
+    t:ok(found, "the score asks for it")
+end)

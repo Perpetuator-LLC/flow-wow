@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.508
+
+- **A quest item you pick up in the world says so.** A step such as "Cycle of Rebirth: 0/10
+  Gaea Seed" listed its spots and nothing about how to get them. Where no mob drops the item,
+  the step's details now say it isn't dropped: it lies in the world at those spots, to click
+  (or which thing to click for it).
+- **Hit counts in gear scores.** Flow weighed hit only where the game hands it over as a
+  number. Gear that says it as a line ("Equip: Improves your chance to hit by 1%") counted
+  for nothing, and was kept aside as "an effect Flow can't score". That line is now read:
+  8 points a percent for damage, 4 for tanking, none for healing; spell hit is left out.
+
 ## 0.35.507
 
 - **Combo points step below your target's cast bar.** They were meant to since 0.35.417, by

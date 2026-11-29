@@ -546,6 +546,8 @@ G.STAT_LINES = {
 -- Pure: is this Equip line one of the item's own stats? stats: { [name] = n }
 -- as the game gives them (nil: not known, so no).
 function G.StatLine(text, stats)
+    -- (Hit written only as a line is counted by the score: G.HitBonus.)
+    if G.HitOf and G.HitOf(text) then return true end
     if type(text) ~= "string" or type(stats) ~= "table" or not text:find("^Equip:") then return false end
     local low = text:lower()
     for _, row in ipairs(G.STAT_LINES) do
@@ -561,6 +563,57 @@ function G.StatLine(text, stats)
     end
     return false
 end
+-------------------------------------------------------------------------------
+-- Hit (0.35.508: "is hit being accounted for in gear comparisons?"). Each
+-- class's weights have one for hit as a stat the game hands over. Where the
+-- game writes hit only as a line ("Equip: Improves your chance to hit by
+-- 1%.") and hands over no number, it counted for nothing. That line is read
+-- now: so many points a percent, by role (a class's data can say its own in
+-- `hitPercent`). Hit "with spells" is left out: these are the melee roles'.
+-------------------------------------------------------------------------------
+G.HIT_PERCENT = { dps = 8, tank = 4, heal = 0 }
+-- Pure: the percent of hit an Equip line gives, or nil.
+function G.HitOf(text)
+    if type(text) ~= "string" or not text:find("^Equip:") then return nil end
+    local low = text:lower()
+    if not low:find("chance to hit", 1, true) or low:find("spell", 1, true) then return nil end
+    return tonumber(low:match("by (%d+%.?%d*)%%"))
+end
+-- Pure: has the game handed over hit as a stat? stats: { [name] = n }
+function G.HasHitStat(stats)
+    for name in pairs(stats or {}) do
+        if tostring(name):find("HIT", 1, true) then return true end
+    end
+    return false
+end
+-- Pure: the points hit adds a role, from an item's tooltip lines; nil: none.
+--   lines: { { left = text } }; stats: the item's own; per: { dps, tank, heal } points a percent
+function G.HitBonus(lines, stats, per)
+    if G.HasHitStat(stats) then return nil end
+    local pct = 0
+    for _, l in ipairs(lines or {}) do
+        pct = pct + (G.HitOf(type(l) == "table" and l.left or nil) or 0)
+    end
+    if pct <= 0 then return nil end
+    per = per or G.HIT_PERCENT
+    return { dps = pct * (per.dps or 0), tank = pct * (per.tank or 0), heal = pct * (per.heal or 0) }, pct
+end
+local hitCache = {}
+ns:Register("gearAnalyzer", "hit line", function(item)
+    if not (item and item.link and G.TooltipLines) then return nil end
+    local hit = hitCache[item.link]
+    if hit == nil then
+        local ok, lines = pcall(G.TooltipLines, G, item.link)
+        if not (ok and type(lines) == "table" and #lines > 0) then return nil end   -- (not read yet: ask again)
+        local d = ns:ClassData()
+        local bonus, pct = G.HitBonus(lines, item.stats, d and d.hitPercent)
+        hit = bonus and { bonus = bonus, pct = pct } or false
+        hitCache[item.link] = hit
+    end
+    if not hit then return nil end
+    return hit.bonus, { string.format("hit +%s%% (counted: %.1f for damage, %.1f for tanking)", tostring(hit.pct), hit.bonus.dps, hit.bonus.tank) }
+end)
+
 -- Pure: the first effect among an item's tooltip lines ({ { left = text } }), or nil.
 -- stats: the item's own (then a line that only says one of them isn't an effect).
 function G.Effect(lines, stats)

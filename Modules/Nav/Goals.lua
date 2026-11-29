@@ -261,6 +261,7 @@ local function questGoals(db, q, goals, opts)
             local spawns, verb, what, elite = {}, nil, nil, false
             local targets = {}  -- mob / NPC names (the arrow finds their nameplates in the area)
             local givers = {}   -- who hands the thing over, when nothing drops it
+            local holders = {}  -- the things in the world it's picked up from (0.35.508)
             local mobs = {}     -- { name, min, max, rate }: their levels, and how often they drop it (0.35.232)
             if od.Type == "monster" then
                 local npcRaw
@@ -292,7 +293,10 @@ local function questGoals(db, q, goals, opts)
                     if npcRaw and (npcRaw.rank or 0) >= 1 then anyElite = true else anyNormal = true end
                 end
                 elite = anyElite and not anyNormal
-                for _, objId in ipairs(item and item.objectDrops or {}) do objectSpawns(db, spawns, objId) end
+                for _, objId in ipairs(item and item.objectDrops or {}) do
+                    local holder = objectSpawns(db, spawns, objId)
+                    if holder then holders[#holders + 1] = holder end
+                end
                 -- Nothing drops it and nothing holds it, but the quest data lists who
                 -- has it (0.35.387: The Warsong Reports' three "updates" are handed
                 -- over by the scout, the runner and the outrider, whom the data files
@@ -362,6 +366,8 @@ local function questGoals(db, q, goals, opts)
                             elseif elite then d[#d + 1] = "Elite: hard to solo at this level. Group up or come back stronger." end
                             if hard and not held then d[#d + 1] = string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard. Flow plans it after the easier ones; bring a friend or come back a level or two later.", quest.level) end
                             for _, l in ipairs(ns.quests.DropLines(verb == "Collect" and what or nil, ns.quests.MobLines(mobs, verb == "Collect"))) do d[#d + 1] = l end
+                            local holderLine = verb == "Collect" and ns.quests.HolderLine(what, holders, #mobs) or nil
+                            if holderLine then d[#d + 1] = holderLine end
                             -- (Seen for sale at the auction house: it can be bought, QuestBuy.lua.)
                             if od.Type == "item" and ns.questBuy and not opts.who then
                                 local okB, line = pcall(ns.questBuy.LineFor, od.Id, what, ns.questBuy.LeftOf(q.id, i))
@@ -637,6 +643,26 @@ end
 -- Pure: the lines for a step's mobs: each one's level, and for a drop how
 -- often it gives the item, best first ("can we show the percent drops per
 -- level ... what levels are in what areas for my objective", 0.35.232).
+-- Pure: where a thing you collect is picked up, when it lies in the world
+-- (0.35.508: "how do I get the Gaea Seeds, I feel like Flow isn't telling me
+-- what to do for that quest". The step was there, with the lake's fifteen
+-- spots, and said nothing of how: no mob drops them, they're picked up).
+--   what: the item; holders: the names of the things that hold it; nMobs: how many mobs drop it
+function ns.quests.HolderLine(what, holders, nMobs)
+    local seen, names = {}, {}
+    for _, h in ipairs(holders or {}) do
+        if type(h) == "string" and h ~= "" and not seen[h] then seen[h] = true; names[#names + 1] = h end
+    end
+    if #names == 0 then return nil end
+    local from = #names <= 3 and table.concat(names, ", ") or (names[1] .. ", " .. names[2] .. " and others")
+    local same = #names == 1 and names[1] == what
+    if (nMobs or 0) > 0 then
+        return "Also picked up in the world: " .. (same and "it lies there to click" or ("click " .. from)) .. "."
+    end
+    return same and (tostring(what) .. " isn't dropped by anything: it lies in the world at these spots. Click one to pick it up.")
+        or (tostring(what or "It") .. " isn't dropped by anything: you pick it up from " .. from .. " (a thing in the world you click) at these spots.")
+end
+
 --   mobs: { { name, min, max, rate } }; drops: it's an item they drop.
 ns.quests.MOB_LINES = 6
 -- Pure: the "drops from" heading and its lines, the heading only when there
