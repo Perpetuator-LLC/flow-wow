@@ -18292,7 +18292,7 @@ ns:Register("test", "click: a dungeon's menu is flat, says what each entry does,
         t:eq(seps, 0, "no line across: nothing is folded away under More")
         -- (0.35.426: the ticks became three choices: "click: a dungeon's three choices and its quest rows".)
         t:ok(by["Straight to the entrance"] and by["Straight to the entrance"].tip, "Straight to the entrance: explained")
-        t:ok(by["With my questing"] and by["Only this dungeon"] and by["Off my route"], "the three choices")
+        t:ok(by["With my questing"] and by[D.ONLY_TEXT] and by["Off my route"], "the three choices")
         -- The list: each dungeon row has the arrow, and Clear when one is on.
         ns.db.nav.dungeonRun = { key = run.key, dungeon = run.dungeon, name = run.name }
         local okL, list = pcall(D.MenuItems, D)
@@ -19781,7 +19781,7 @@ ns:Register("test", "dungeons: each quest says what it is for you and the next t
     t:ok(DQ.Next({ state = "nextrun", info = "after an earlier part" }, "later")[1]:find("done inside and handed in first", 1, true) ~= nil,
         "after an earlier part of the dungeon's chain: said plainly")
     t:ok(DQ.Next({ state = "nextrun", info = "from level 20" }, "later")[1]:find("from level 20", 1, true) ~= nil, "a level to reach: said")
-    t:ok(DQ.Next({ state = "toolong", info = "a long lead-in (5 quests)" }, "later")[2]:find("Only this dungeon", 1, true) ~= nil, "a long chain: which choice takes it")
+    t:ok(DQ.Next({ state = "toolong", info = "a long lead-in (5 quests)" }, "later")[2]:find("Clear custom route, add this dungeon", 1, true) ~= nil, "a long chain: which choice takes it")
     t:ok(DQ.Next({ state = "inside" }, "inside")[1]:find("nothing to do before you go in", 1, true) ~= nil, "starts inside: nothing to do first")
     t:ok(DQ.Next({ state = "pickup", level = 18 }, "later", who, nil, 14)[1]:find("level 18", 1, true) ~= nil, "too high: its level and yours")
     -- Levels, order, tally.
@@ -23297,5 +23297,36 @@ ns:Register("test", "dungeon quests: which can be shared is said", function(t)
             t:ok(not it.share or it.text:find("share", 1, true) ~= nil, "a shareable quest's row says so")
         end
         t:ok(pcall(DQ.Lines), "the diagnostics lines build")
+    end
+end)
+
+-- 0.35.496: "if it's set to do it with my questing, then it should just be
+-- part of the normal plan"; and "Only this dungeon" left the other ticked
+-- dungeon's quests in the custom route.
+ns:Register("test", "click: a dungeon with your questing is planned like any step; clear and add keeps one dungeon", function(t)
+    local D, N, F = ns.dungeons, ns.nav, ns.focus
+    t:ok(D.OnRouteNow(false, false, false), "your usual route: every ticked dungeon")
+    t:ok(D.OnRouteNow(true, false, false), "a custom route with no dungeon: left to the custom route's own rule")
+    t:ok(D.OnRouteNow(true, true, true), "a custom route with this dungeon: on it")
+    t:ok(not D.OnRouteNow(true, true, false), "a custom route with another dungeon: this one waits")
+    t:eq(D.MODES[3].key, "only", "the third choice is still the custom route of one dungeon")
+    t:eq(D.MODES[3].text, D.ONLY_TEXT, "and says it clears the custom route and adds this dungeon")
+    t:ok(D.ONLY_TEXT:find("Clear", 1, true) and D.ADD_TEXT:find("^Add") ~= nil, "clear and add, or just add")
+    -- A dungeon's step in a zone you didn't tick doesn't wait behind your zones.
+    local zoneOf = function(map) return map end
+    local list = {
+        { key = "100:1", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } },
+        { key = "200:1", points = { { map = 2, cont = 1, wx = 9000, wy = 0 } } },
+        { key = "pickup:300", provider = "dungeon", points = { { map = 3, cont = 1, wx = 9000, wy = 9000 } } },
+    }
+    local _, away = N.AreaSplit(list, { [1] = true }, { cont = 1, wx = 0, wy = 0 }, zoneOf)
+    t:ok(away and away["200:1"] and not away["pickup:300"], "the dungeon's pickup is planned with the rest")
+    -- The route's options no longer put a ticked dungeon's steps first.
+    if D:Available() and D:Runs() and D:Runs()[1] and F and F.AddDungeon then
+        local run = D:Runs()[1]
+        local okI, items = pcall(D.RunItems, run)
+        local add
+        for _, it in ipairs(okI and items or {}) do if it.custom then add = it end end
+        t:ok(add and (add.text == D.ADD_TEXT or add.text:find("In your custom route", 1, true) ~= nil), "a dungeon's menu has the add row")
     end
 end)

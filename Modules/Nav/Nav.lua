@@ -3268,7 +3268,9 @@ function N.AreaSplit(list, zone, p, zoneOf)
             local tooLow = g.share ~= nil and g.share < 1
             if isQuestStop(g.key) and not (tooHigh or tooLow or g.optional) then here[g.key] = true end
         elseif g.points and #g.points > 0 then
-            if not ((nearest and nearest < BRIEF) or g.milestone or N.NeverWaits(g.key)) then away[g.key] = true end
+            -- (A dungeon run you put on your route: its steps are planned with the
+            -- rest wherever they are, never left behind your zones unseen.)
+            if not ((nearest and nearest < BRIEF) or g.milestone or N.NeverWaits(g.key) or g.provider == "dungeon") then away[g.key] = true end
         end
     end
     local changed = true
@@ -3583,16 +3585,11 @@ function N:Options(sel)
     if not tour and not sel.first and self:Mode() ~= "quests" then
         tour = self:PickupKeys()
     end
-    -- A dungeon run you prepared (the key): its pickups, then its entrance,
-    -- come first, unless you picked a step yourself.
-    if not sel.first and not sel.tour and ns.dungeons and ns.dungeons:Prepared() then
-        for _, g in ipairs(goals) do
-            if g.provider == "dungeon" and not g.optional then   -- (not the "only if you pass by" ones)
-                tour = tour or {}
-                tour[g.key] = true
-            end
-        end
-    end
+    -- (Until 0.35.496 a dungeon run on your route came first: its pickups,
+    -- then its entrance, ahead of everything. "If it's set to do it with my
+    -- questing, then it should just be part of the normal plan ... if the
+    -- user really wants to just focus on those dungeons, that's what the
+    -- custom route is for." Its steps are ordered like any others now.)
     -- (Party members' quests, PartyHelp.lua, need no order of their own:
     -- "Combined" is one optimal route over everyone's steps, and "Just
     -- <name>'s" leaves only theirs on the route.)

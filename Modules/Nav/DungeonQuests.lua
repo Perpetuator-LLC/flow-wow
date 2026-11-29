@@ -100,7 +100,7 @@ function DQ.Next(e, kind, who, stepInfo, level)
     -- later
     if e.state == "toolong" then
         return { "Left out: " .. tostring(e.info or "a long chain of other quests comes first") .. ".",
-                 "\"Only this dungeon\" takes chains twice as long." }
+                 "\"Clear custom route, add this dungeon\" takes chains twice as long." }
     end
     if e.state == "nextrun" then
         local why = tostring(e.info or "an earlier part comes first")

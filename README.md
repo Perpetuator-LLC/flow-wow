@@ -279,7 +279,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **A dungeon's quests, one by one**: a dungeon's menu (Flow menu, Dungeons) lists every quest Flow
   knows for it with an icon (done, in your log, to pick up, after other quests, starts inside, not
   yet, not for you); point at one for what it asks and the next thing to do to get it, click one
-  to go to its giver. Three choices put it on your route: Off, With my questing, Only this dungeon.
+  to go to its giver. Three choices put it on your route: Off, With my questing (its steps are planned with everything else, in the order's own way), and Clear custom route, add this dungeon (a custom route of just its quest chains).
 - **Quests done in the same place are picked up first**: when a quest you could pick up is done
   where a step of your route is (the same mobs, the same field) and its giver is close, Flow has
   you take it before that step, so one visit does both (`/flow overlap`).

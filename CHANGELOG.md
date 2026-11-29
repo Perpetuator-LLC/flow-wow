@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.496
+
+- **A dungeon "With my questing" is part of the normal plan.** Its quest pickups and its
+  entrance used to come ahead of everything else on your route. They are now ordered like any
+  other step, by Shortest or Most XP, and aren't held behind your ticked zones. To do a
+  dungeon first and only, use the custom route.
+- **"Clear custom route, add this dungeon"** (it was "Only this dungeon") now really is one
+  dungeon: other dungeons you ticked stay ticked but stay off the custom route, and come back
+  when you return to Shortest or Most XP. "Add this dungeon to custom route" adds one beside
+  what's there and clears nothing.
+
 ## 0.35.495
 
 - **A profession's next tier is on the route again.** Expert First Aid (a book, sold in a zone

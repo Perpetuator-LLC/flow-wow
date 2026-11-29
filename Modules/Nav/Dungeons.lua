@@ -1478,9 +1478,12 @@ ns:Register("navGoal", "dungeon", {
         local goals, taken = {}, {}
         -- (0.35.476: each run on your route, one after the other; a quest two
         -- of them count is picked up once.)
+        local F = ns.focus
+        local custom = F and F.Active and F.Active() or false
+        local anyLine = custom and F.AnyDungeon and F.AnyDungeon() or false
         for _, key in ipairs(keys) do
         local run = D:Run(key)
-        if run then
+        if run and D.OnRouteNow(custom, anyLine, anyLine and F.HasDungeon(key)) then
         local needed, unplaced = {}, {}
         local function pickup(id, why, optional)
             local q = quest(id)
@@ -1952,9 +1955,19 @@ D.MODES = {
       tip = "Flow doesn't plan this dungeon. Its quests already in your log stay there." },
     { key = "with", text = "With my questing",
       tip = "Flow plans this dungeon along with everything else: the quests you can pick up for it go on your route (and a short chain that opens one, up to 3 quests), and after them the entrance. Your other steps stay." },
-    { key = "only", text = "Only this dungeon",
-      tip = "A custom route of just this dungeon (the order then says Custom route): every quest you can get for it, the chains of other quests that open them (up to 6 quests each), then the entrance. Errands on the way stay: training, selling, repairs, your bank. Everything else waits until you pick another of these." },
+    { key = "only", text = "Clear custom route, add this dungeon",
+      tip = "Clears your custom route and makes it just this dungeon's quest chains (the order then says Custom route): every quest you can get for it, the chains of other quests that open them (up to 6 quests each), then the entrance. Errands on the way stay: training, selling, repairs, your bank. Other dungeons stay ticked: they're back on your route when you go back to Shortest or Most XP." },
 }
+D.ONLY_TEXT = D.MODES[3].text
+D.ADD_TEXT = "Add this dungeon to custom route"
+-- Pure: are a run's steps on the route now? On a custom route that has
+-- dungeon lines, only the runs that are lines (0.35.496: two dungeons were
+-- ticked, "Only this dungeon" was picked for one, and the route had both).
+--   custom: a custom route is on; anyLine: it has a dungeon; hasLine: this one
+function D.OnRouteNow(custom, anyLine, hasLine)
+    if custom and anyLine then return hasLine == true end
+    return true
+end
 -- Pure: which of the three a run is on.
 function D.ModeOf(prepared, only)
     if not prepared then return "off" end
@@ -2007,8 +2020,8 @@ end
 -- A dungeon's own menu (0.35.383, rebuilt 0.35.426): one flat menu.
 --   the dungeon's name in gold: point at it for the run's notes;
 --   the level of its quests, how many are done, what the run is worth;
---   Off my route / With my questing / Only this dungeon: one choice, stays open;
---   Straight to the entrance; Add to my custom route; your group's entries;
+--   Off my route / With my questing / Clear custom route, add this dungeon: one choice, stays open;
+--   Straight to the entrance; Add this dungeon to custom route; your group's entries;
 --   Quests: every quest Flow knows for the dungeon, one row each, with an
 --     icon for what it is for you, and on hover what it asks and the next
 --     thing to do to get it, or why you can't (DungeonQuests.lua);
@@ -2036,8 +2049,8 @@ function D.RunItems(run)
         func = function() D:GoToEntrance(run.key) end }
     if F and F.AddDungeon then
         local inCustom = F.HasDungeon(run.key)
-        items[#items + 1] = { text = inCustom and "In your custom route (click: take it out)" or "Add to my custom route",
-            tip = "Your custom route is the quest lines you picked, and nothing else (the bar under the Flow Tracker). This adds the run's quests and its entrance to it, beside whatever else you've added, "
+        items[#items + 1] = { text = inCustom and "In your custom route (click: take it out)" or D.ADD_TEXT, custom = true,
+            tip = "Your custom route is the quest lines you picked, and nothing else (the bar under the Flow Tracker). This adds the dungeon's quest chains and its entrance to it, beside whatever else you've added (nothing is cleared), "
                 .. "and turns the run on. Clear the custom route from that bar or the top of the Flow menu.",
             func = function()
                 if F.HasDungeon(run.key) then F.RemoveDungeon(run.key)
