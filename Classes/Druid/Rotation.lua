@@ -49,11 +49,30 @@ function ns.DruidWantsBear(role, fight, bear)
     return role == "tank" and fight and not bear
 end
 
+-- Your own buffs, also from Cat or Bear Form (0.35.478). "As soon as I get
+-- into Cat Form, it doesn't suggest that anymore ... maybe that's because it
+-- would break me out of Cat Form, but healing does that on the self focus, so
+-- it seems like we should be able to do that too." They were only asked for
+-- with no form on, so a druid who travels and fights as a cat ran without
+-- them. Now, out of a fight:
+--   no form: as before;
+--   Cat or Bear Form: also, when nothing is targeted to fight and you aren't
+--     prowling (casting it takes you out of the form: its tooltip says so, as
+--     a heal's does). With an enemy targeted the pull comes first.
+-- Pure: s = { inCombat, caster, animal (Cat or Bear Form), hostile, stealthed }
+function ns.DruidBuffNow(s)
+    if s.inCombat then return false end
+    if s.caster then return true end
+    return (s.animal and not s.hostile and not s.stealthed) and true or false
+end
+local function buffNow(c)
+    return ns.DruidBuffNow({ inCombat = c.inCombat, caster = caster(), animal = inAnimal(), hostile = c.hostile, stealthed = stealthed() })
+end
 local buffs = {
     { spell = "Mark of the Wild", kind = "buff", reason = "Mark of the Wild missing or running out",
-      when = function(c) return not c.inCombat and caster() and needBuff("Mark of the Wild", 60) end },
+      when = function(c) return buffNow(c) and needBuff("Mark of the Wild", 60) end },
     { spell = "Thorns", kind = "buff", reason = "Thorns missing or running out",
-      when = function(c) return not c.inCombat and caster() and needBuff("Thorns", 30) end },
+      when = function(c) return buffNow(c) and needBuff("Thorns", 30) end },
     -- Prowl before a pull (0.35.335: "in Cat Form it would be nice if the easy
     -- buttons were suggesting to use stealth"). Only with an enemy targeted:
     -- prowling slows you, so it isn't asked for while you travel. Once you

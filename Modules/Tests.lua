@@ -22225,3 +22225,40 @@ ns:Register("test", "banker: its Bank and Deposit grids carry Flow's marks", fun
     f = B._Frame()
     if f then B:Fill(); if not shown then f:Hide() end end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.478: a druid's own buffs are asked for from Cat or Bear Form too; a
+-- quest whose things are parked in the bank doesn't send you into its dungeon.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "druid: Mark of the Wild and Thorns are asked for from Cat or Bear Form too, out of a fight", function(t)
+    local F = ns.DruidBuffNow
+    t:ok(F({ caster = true }), "no form, no fight: as before")
+    t:ok(F({ animal = true }), "Cat or Bear Form, nothing targeted: asked for (it takes you out of the form)")
+    t:ok(not F({ animal = true, hostile = true }), "an enemy targeted: the pull comes first")
+    t:ok(not F({ animal = true, stealthed = true }), "prowling: never (it would end it)")
+    t:ok(not F({ animal = true, inCombat = true }), "in a fight: never")
+    t:ok(not F({ caster = true, inCombat = true }), "in a fight with no form on: never, as before")
+    t:ok(not F({}), "Travel or Aquatic Form: left alone")
+    local druid = ns:Get("rotation", "DRUID")
+    if not druid then return end
+    local first
+    for _, r in ipairs(druid.priority) do if r.spell == "Mark of the Wild" then first = r break end end
+    t:ok(first and first.kind == "buff", "Mark of the Wild is still one of the druid's own buffs")
+    t:ok(pcall(first.when, { inCombat = true, hostile = false }), "its check runs")
+    t:eq(first.when({ inCombat = true, hostile = false }), false, "and says no in a fight, whatever your form")
+end)
+
+ns:Register("test", "dungeons: a quest whose things are parked in your bank isn't work to do inside", function(t)
+    local D = ns.dungeons
+    local held = D.HeldQuests({ [14395] = { quest = 5725, title = "The Power to Destroy...", cont = 0 }, [14396] = { quest = 5725 }, [10414] = { quest = 3301 } })
+    t:ok(held[5725] and held[3301], "the quests Flow Banker holds things for")
+    t:eq(next(D.HeldQuests(nil)), nil, "nothing parked: none")
+    t:eq(next(D.HeldQuests({ [1] = "odd" })), nil, "an odd record: skipped, no error")
+    -- The report: a run with only that quest left, its books in the bank.
+    local run = { pickups = {}, leadIns = {}, inside = {}, followups = {}, ready = { 5725 } }
+    t:ok(D.WorkInside(run, function() return false end), "the game calls it unfinished (the books aren't in your bags): it looked like work inside")
+    t:ok(not D.WorkInside(run, function(id) return held[id] == true end), "counted as finished while its things are parked: no \"Enter Ragefire Chasm\"")
+    run.ready = { 5725, 777 }
+    t:ok(D.WorkInside(run, function(id) return held[id] == true end), "another quest of the run still to do: the entrance stays")
+end)

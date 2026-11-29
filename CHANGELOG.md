@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.478
+
+- **Druid: Mark of the Wild and Thorns are asked for from Cat or Bear Form too.** They
+  were only suggested with no form on, so a druid who travels and fights as a cat ran
+  without them. Out of a fight, with nothing targeted to fight and not prowling, they're
+  now suggested in Cat and Bear Form as well. Casting one takes you out of the form, as a
+  heal does. With an enemy targeted the pull comes first; Travel and Aquatic Form are
+  left alone.
+- **No "Enter Ragefire Chasm" for a quest that only needs handing in.** The Power to
+  Destroy... is finished, and is handed in at the Undercity. Flow Banker had parked its
+  two books in the bank for that, the game then called the quest unfinished again (the
+  books weren't in your bags), and the dungeon run took that for work to do inside. A
+  quest whose things are parked in your bank now counts as finished for its dungeon.
 ## 0.35.477
 
 - **The arrow's text at the top edge of the screen.** The text goes above the arrow when

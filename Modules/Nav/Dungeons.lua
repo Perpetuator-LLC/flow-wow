@@ -1402,6 +1402,14 @@ function D.WorkInside(run, complete)
     return false
 end
 
+-- Pure: the quests Flow Banker holds things for (parked: { [itemID] = { quest = id } }).
+function D.HeldQuests(parked)
+    local out = {}
+    for _, p in pairs(type(parked) == "table" and parked or {}) do
+        if type(p) == "table" and p.quest then out[p.quest] = true end
+    end
+    return out
+end
 -- What the entrance step says when everything outside is done, and with other runs on your route.
 D.READY_LINE = "Everything for it is picked up: you're ready to go in."
 function D.OthersLine(n)
@@ -1464,6 +1472,13 @@ ns:Register("navGoal", "dungeon", {
         for _, q in ipairs(ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
             if q.complete then finished[q.id] = true end
         end
+        -- A quest whose things lie in your bank for a hand-in across the sea is
+        -- finished too (0.35.478). "It just told me to go into Ragefire Chasm
+        -- so that I can turn in one quest ... The Power to Destroy." Its two
+        -- books were in the bank (Flow Banker parks them: the hand-in is in the
+        -- Undercity), so the game called the quest unfinished again, and the
+        -- run looked like it had work inside.
+        for id in pairs(D.HeldQuests(ns.db.banker and ns.db.banker.parked)) do finished[id] = true end
         local inside = D.WorkInside(run, function(id) return finished[id] == true end)
         if run.entrance and inside and not currentDungeon() and not (been and been.key == run.dungeon) then
             local details = { string.format("%d quests for this run.", run.count) }
