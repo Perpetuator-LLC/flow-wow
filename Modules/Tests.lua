@@ -23013,3 +23013,50 @@ ns:Register("test", "click: the Flow menu's Dungeons and Zones sections are neve
     t:ok(okL and #lines >= 4, "and the diagnostics say what each section found")
     t:ok(type(ns.commands.menusections) == "function", "/flow menusections")
 end)
+
+-- 0.35.492: "should we just have a low level submenu ... under dungeons and
+-- then low level dungeons ... I would like to complete one of the quests in
+-- an old dungeon that is now too low level for me."
+ns:Register("test", "click: Lower level dungeons opens the dungeons below your level", function(t)
+    local D = ns.dungeons
+    t:eq(D.Band(15, 16, 26), "low", "every quest more than 5 levels below you: a lower level dungeon")
+    t:eq(D.Band(15, 21, 26), "now", "one quest within 5 levels: the usual list")
+    t:eq(D.Band(22, 30, 26), "now", "around your level: the usual list")
+    t:eq(D.Band(29, 34, 26), "high", "all above you: later")
+    -- A low dungeon's quests count though they're grey; another dungeon's grey quests still don't.
+    local runs = D.CutRuns({
+        { id = 1, name = "Old quest", level = 15, dungeon = "old", dungeonName = "Old Deeps", state = "pickup", low = true },
+        { id = 2, name = "Grey quest", level = 15, dungeon = "mid", dungeonName = "Mid Keep", state = "pickup" },
+        { id = 3, name = "Fit quest", level = 25, dungeon = "mid", dungeonName = "Mid Keep", state = "pickup" },
+    }, 26, 21)
+    local by = {}
+    for _, r in ipairs(runs) do by[r.dungeon] = r end
+    t:eq(by.old and by.old.count, 1, "a lower level dungeon's quest counts")
+    t:eq(by.mid and by.mid.count, 1, "elsewhere a grey quest still doesn't")
+    local notes = D.LowNotes({}, { { name = "Wailing Caverns", done = 9 } })
+    t:ok(notes[1]:find("No lower level dungeon", 1, true) ~= nil, "none left: it says so")
+    t:eq(notes[2], "Wailing Caverns: all done (9 quests)", "and which are finished")
+    t:ok(D.LowNotes(nil)[1]:find("Reading", 1, true) ~= nil, "still reading: it says so")
+    t:eq(#D.LowNotes({ {} }, {}), 0, "a dungeon to open: no note")
+    t:eq(D:Run(nil), nil, "no key: no run")
+    if not D:Available() then t:ok(true, "(no Questie: no Dungeons section)") return end
+    local row
+    for _, it in ipairs(D:MenuItems()) do if it.low then row = it end end
+    if not D:Runs() then t:ok(row == nil, "(still reading Questie's dungeons: no row yet)") return end
+    t:ok(row and row.text == D.LOW_TITLE and row.opens == true, "the row is last in the Dungeons list")
+    local okI, items = pcall(D.LowItems, D)
+    t:ok(okI and type(items) == "table" and items[1].title == true, "its menu builds" .. (okI and "" or (": " .. tostring(items))))
+    for _, it in ipairs(okI and items or {}) do
+        t:ok(type(it.text) == "string" and it.text ~= "", "a line has text")
+    end
+    t:ok(okI and #items >= 3, "it never opens empty: a dungeon or a line saying why not")
+    for _, run in ipairs(D:LowRuns() or {}) do
+        t:ok(run.low == true and D:Run(run.key) == run, "a lower level run is found by its key: " .. tostring(run.name))
+        for _, usual in ipairs(D:Runs() or {}) do t:ok(usual.dungeon ~= run.dungeon or usual.key ~= run.key, "and isn't in the usual list too") end
+    end
+    closeMenu()
+    local okM, err = pcall(D._lowMenu)
+    t:ok(okM, "the menu opens" .. (okM and "" or (": " .. tostring(err))))
+    t:ok(menuShown(), "and is on screen")
+    closeMenu()
+end)

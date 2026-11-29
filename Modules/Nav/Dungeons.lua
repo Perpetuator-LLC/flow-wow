@@ -219,7 +219,7 @@ function D.CutRuns(entries, level, floor)
             run.toolong[#run.toolong + 1] = { id = e.id, name = e.name, why = e.info }
         elseif s == "nextrun" or lv > level + D.LEVEL_ABOVE then
             run.next = run.next + 1
-        elseif s ~= "ready" and floor and lv < floor then
+        elseif s ~= "ready" and floor and lv < floor and not e.low then
             -- grey: not worth it
         else
             local list = (s == "ready" and run.ready) or (s == "pickup" and run.pickups)
@@ -874,7 +874,19 @@ local function breadcrumbsFor(run, ctx)
     return out
 end
 
-local function compute()
+-- Pure: where a dungeon's quests (levels minQ..maxQ) sit against your level.
+-- "now": the Dungeons list; "low": every quest more than D.FLOOR levels below
+-- you (Lower level dungeons, 0.35.492: "I would like to complete one of the
+-- quests in an old dungeon that is now too low level for me"); "high": later.
+function D.Band(minQ, maxQ, level)
+    if (maxQ or 0) < level - D.FLOOR then return "low" end
+    if (minQ or 99) > level + D.LEVEL_ABOVE then return "high" end
+    return "now"
+end
+
+-- low: the lower level dungeons instead (none of whose quests is in your log:
+-- those are in the usual list), with every quest counted whatever its level.
+local function compute(low)
     local level = UnitLevel("player")
     local Q = ns.quests
     questCache = {}
@@ -883,10 +895,12 @@ local function compute()
                   dungeonOf = function(id) return dungeonOfId[id] end }
     local entries = {}
     for top, d in pairs(dungeons) do
-        local relevant = #d.ids > 0 and (d.maxQ or 0) >= level - D.FLOOR and (d.minQ or 99) <= level + D.LEVEL_ABOVE
+        local band = D.Band(d.minQ, d.maxQ, level)
+        local relevant = #d.ids > 0 and band == "now"
         if not relevant then
             for _, id in ipairs(d.ids) do if ctx.log[id] then relevant = true break end end
         end
+        if low then relevant = #d.ids > 0 and band == "low" and not relevant end
         if relevant then
             ctx.maxSteps = D:LongLeadIns(top) and D.LONG_STEPS or D.MAX_STEPS
             ctx.inside = function(q) return startsInside(q, d) end
@@ -899,14 +913,15 @@ local function compute()
                         local w = wingOf(id, q, d)
                         entries[#entries + 1] = { id = id, name = q.name, level = q.level, dungeon = top,
                             dungeonName = d.name, wing = w and w.name, wingTitle = w and w.title,
-                            state = st, info = info }
+                            state = st, info = info, low = band == "low" or nil }
                     end
                 end
             end
         end
     end
     local out, finished = D.CutRuns(entries, level, level - D.FLOOR)
-    D.finished = finished
+    if low then D.lowFinished = finished else D.finished = finished end
+    for _, run in ipairs(out) do run.low = low or nil end
     local rate, estimated = D.QuestingRate()
     local here = ns.nav and ns.nav:PlayerPos()
     local from = here and { cont = here.cont, wx = here.wx, wy = here.wy }
@@ -946,14 +961,30 @@ function D:Runs()
     if (self.dirty or not runs) and not InCombatLockdown() and GetTime() - lastCompute > 3 then
         lastCompute = GetTime()
         local ok, r = pcall(timedCompute)
-        if ok then runs, self.dirty = r, false
+        if ok then runs, self.dirty = r, false; D.gen = (D.gen or 0) + 1
         else ns:Log("quests", "dungeon runs failed: " .. tostring(r)) end
     end
     return runs
 end
 
+-- The lower level dungeons with a quest left for you (worked out when asked
+-- for: the menu's Lower level dungeons, or a low run on your route), or nil
+-- while Questie's data is read.
+local lowRuns, lowGen = nil, nil
+function D:LowRuns()
+    if not self:Runs() then return nil end
+    if (not lowRuns or lowGen ~= D.gen) and not InCombatLockdown() then
+        local ok, r = pcall(compute, true)
+        if ok then lowRuns, lowGen = r, D.gen
+        else ns:Log("quests", "lower level dungeon runs failed: " .. tostring(r)) end
+    end
+    return lowRuns
+end
+
 function D:Run(key)
+    if not key then return nil end
     for _, run in ipairs(self:Runs() or {}) do if run.key == key then return run end end
+    for _, run in ipairs(self:LowRuns() or {}) do if run.key == key then return run end end
 end
 
 -- The one run worth suggesting: at least MIN_QUESTS quests and THRESHOLD x
@@ -2020,6 +2051,51 @@ local function runMenu(run)
 end
 D._runMenu = runMenu   -- (tests)
 
+-- One dungeon's row (the Dungeons list and Lower level dungeons).
+local function runRow(run)
+    local DQ = ns.dungeonQuests
+    local levels = DQ and DQ.Levels(run.list)
+    local lines = D.CountLines(run)
+    lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour"
+    if levels then table.insert(lines, 2, "- its quests are level " .. levels) end
+    lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
+        or "Click: its quests, one by one, and putting it on your route."
+    return {
+        text = string.format("%s%s: %s", run.name, levels and (" " .. muted(levels)) or "", D.CountText(run)),
+        tipLines = lines,
+        checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
+        func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
+    }
+end
+
+D.LOW_TITLE = "Lower level dungeons"
+-- Pure: the Lower level dungeons menu's lines when it has no dungeon to open.
+-- runs nil: still reading. finished: { { name, done } }.
+function D.LowNotes(runs, finished)
+    local out = {}
+    if not runs then out[#out + 1] = "Reading Questie's dungeons..."
+    elseif #runs == 0 then out[#out + 1] = "No lower level dungeon has a quest left for you" end
+    for _, f in ipairs(finished or {}) do
+        out[#out + 1] = string.format("%s: all done (%d quest%s)", f.name, f.done, f.done == 1 and "" or "s")
+    end
+    return out
+end
+function D:LowItems()
+    local list = self:LowRuns()
+    local items = { { title = true, text = D.LOW_TITLE, tipLines = { D.LOW_TITLE,
+        string.format("Dungeons whose quests are all more than %d levels below you: little XP, but the quests and their rewards are still there.", D.FLOOR),
+        "A dungeon with one of its quests in your log is in the Dungeons list itself." } } }
+    for _, run in ipairs(list or {}) do items[#items + 1] = runRow(run) end
+    for _, line in ipairs(D.LowNotes(list, list and D.lowFinished)) do
+        items[#items + 1] = { text = muted(line), disabled = true }
+    end
+    items[#items + 1] = { text = muted("< All dungeons (the Flow menu)"),
+        func = function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end }
+    return items
+end
+local function lowMenu() ns.menu:Open(D:LowItems()) end
+D._lowMenu = lowMenu   -- (tests)
+
 function D:MenuItems()
     if not self:Available() then return {} end
     local items = { { sep = true }, { title = true, text = "Dungeons" } }
@@ -2034,25 +2110,7 @@ function D:MenuItems()
             if i > 6 then break end
             -- (a tick on every run that's on your route, several at once since 0.35.476; state: what the folded Dungeons
             -- row says; opens: an arrow, it opens the run's menu.)
-            items[#items + 1] = {
-                text = (function()
-                    local DQ = ns.dungeonQuests
-                    local levels = DQ and DQ.Levels(run.list)
-                    return string.format("%s%s: %s", run.name, levels and (" " .. muted(levels)) or "", D.CountText(run))
-                end)(),
-                tipLines = (function()
-                    local lines = D.CountLines(run)
-                    lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour"
-                    local DQ = ns.dungeonQuests
-                    local levels = DQ and DQ.Levels(run.list)
-                    if levels then table.insert(lines, 2, "- its quests are level " .. levels) end
-                    lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
-                        or "Click: its quests, one by one, and putting it on your route."
-                    return lines
-                end)(),
-                checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
-                func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
-            }
+            items[#items + 1] = runRow(run)
         end
         if prepared then
             local n = #D:PreparedKeys()
@@ -2061,6 +2119,12 @@ function D:MenuItems()
                 tip = "Takes every dungeon run off your route. One at a time: Off my route in that dungeon's menu.",
                 func = function() D:Cancel() end }
         end
+    end
+    -- (0.35.492) The dungeons below your level, in a menu of their own.
+    if list then
+        items[#items + 1] = { text = D.LOW_TITLE, opens = true, low = true,
+            tipLines = { D.LOW_TITLE, string.format("Dungeons whose quests are all more than %d levels below you aren't in this list. Click: those that still have a quest for you, each with its quests and a way onto your route.", D.FLOOR) },
+            func = function() C_Timer.After(0.05, lowMenu) end }
     end
     items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,
         func = function() ns.db.nav.dungeonSuggest = not self:Suggest() end }

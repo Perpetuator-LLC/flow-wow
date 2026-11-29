@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.492
+
+- **Lower level dungeons.** The Dungeons list in the Flow menu only had dungeons with a quest
+  within 5 levels of you. Its last row, Lower level dungeons, now opens the older ones that
+  still have a quest for you; each opens the same menu as any dungeon (its quests, onto your
+  route, its map). Dungeons you've finished are named there too. A lower level dungeon with one
+  of its quests in your log is in the Dungeons list itself, and now counts all its quests.
+
 ## 0.35.491
 
 - **When Questie isn't loaded, Flow says what the game says about it.** The greyed line under
