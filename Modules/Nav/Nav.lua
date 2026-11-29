@@ -2298,10 +2298,22 @@ end
 -- edge, from the bottom of the screen; need: the stack's height.
 function N.StackSide(centerY, screenH, top, need, lock)
     -- (0.35.459: "a toggle somewhere in the settings to lock it up or lock it down".)
-    if lock == "above" or lock == "below" then return lock end
-    if centerY < screenH / 2 then return "below" end
-    if top + need > screenH then return "below" end
-    return "above"
+    -- (0.35.477: and why, for the lines' order and the log: "locked", "bottom
+    -- half", "no room above", "top half".)
+    if lock == "above" or lock == "below" then return lock, "locked" end
+    if centerY < screenH / 2 then return "below", "bottom half" end
+    if top + need > screenH then return "below", "no room above" end
+    return "above", "top half"
+end
+-- Pure: is the arrow in the top half of the screen (or its text locked above)?
+-- There the step's name and the distance are one line each (N.ONE_LINE wide
+-- at most, cut short with "..."): "those top two should probably be only one
+-- line at most."
+N.ONE_LINE = 460
+function N.TopHalf(centerY, screenH, lock)
+    if lock == "above" then return true end
+    if lock == "below" then return false end
+    return (centerY or 0) >= (screenH or 0) / 2
 end
 -- Your choice of side: "above" | "below" | nil (by where the arrow is).
 function N.TextSide()
@@ -2321,7 +2333,23 @@ end
 --   that's okay to appear below the arrow." The distance line sits next to
 --   the arrow, the step's name over it; any other line goes below the arrow.
 -- -> main, other
-function N.StackSplit(lines, side)
+--   below, because there's no room above (0.35.477: the arrow sits at the top
+--   edge of the screen, as in "I'm just confused on why we didn't put the
+--   yellow text at the very top, and then the white text underneath it"): the
+--   same reading order as far as it can be kept: the name right under the
+--   arrow, the distance under that, then the rest.
+function N.StackSplit(lines, side, why)
+    if side == "below" and why == "no room above" then
+        local main, rest, sub = {}, {}, nil
+        for _, l in ipairs(lines or {}) do
+            if l.key == "title" then main[#main + 1] = l
+            elseif l.key == "sub" then sub = l
+            else rest[#rest + 1] = l end
+        end
+        if sub then main[#main + 1] = sub end
+        for _, l in ipairs(N.StackOrder(rest)) do main[#main + 1] = l end
+        return main, {}
+    end
     if side ~= "above" then return N.StackOrder(lines), {} end
     local main, rest, title = {}, {}, nil
     for _, l in ipairs(lines or {}) do
@@ -2342,7 +2370,7 @@ function N.StackOffsets(ordered, first, gap)
     return out, at
 end
 
-local function arrowLines(f)
+local function arrowLines(f, oneLine)
     local out = {}
     local function add(key, region, fs, cap)
         fs = fs or region
@@ -2354,11 +2382,15 @@ local function arrowLines(f)
     end
     add("title", f.text)
     local long = N.LongLine(f.sub:GetText())
-    if long ~= f.subLong then
-        f.subLong = long
-        f.sub:SetWidth(long and N.SUB_WIDTH or 0)
+    -- (Top half: one line, cut short. Bottom half: a long line is wrapped, as before.)
+    local shape = (long and "long" or "short") .. (oneLine and ":1" or ":w")
+    local cap = long and (oneLine and N.ONE_LINE or N.SUB_WIDTH) or nil
+    if shape ~= f.subShape then
+        f.subShape, f.subLong = shape, long
+        f.sub:SetWordWrap(not oneLine)
+        f.sub:SetWidth(cap or 0)
     end
-    add("sub", f.sub, nil, long and N.SUB_WIDTH or nil)
+    add("sub", f.sub, nil, cap)
     if f.prof and f.prof:IsShown() then add("prof", f.prof.text, nil, 260) end
     -- The lines other parts of Flow hang on the arrow: buttons with a .text.
     for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons } }) do
@@ -2368,10 +2400,23 @@ local function arrowLines(f)
     return out
 end
 
+-- Pure: why the arrow's text is on the side it's on, in words.
+function N.StackWhyText(side, why, top, screenH, need)
+    if why == "locked" then return "the arrow's text is " .. side .. " it: you locked it there (Flow Settings, On your screen)" end
+    if why == "bottom half" then return "the arrow's text is below it: the arrow is in the bottom half of your screen" end
+    if why == "no room above" then
+        return string.format("the arrow's text is below it: the arrow is in the top half, but its top edge is %d from the top of the screen and the text needs %d. Drag the arrow down a little and the text goes above it",
+            math.max(0, math.floor((screenH or 0) - (top or 0) + 0.5)), math.floor((need or 0) + 0.5))
+    end
+    return "the arrow's text is above it: the arrow is in the top half of your screen"
+end
+
 -- Places the arrow's lines. Cheap when nothing changed (called a few times a second).
 function N.LayoutLines(f)
     if not (f and f.text and f.sub and f:IsVisible()) then return false end
-    local all = arrowLines(f)
+    local _, cy0 = f:GetCenter()
+    local scale0 = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local all = arrowLines(f, N.TopHalf(cy0 or 0, (UIParent:GetHeight() or 768) / scale0, N.TextSide()))
     local h = f:GetHeight() or 56
     local clear = ((f.arrow and f.arrow.overNeedle) or (f.prof and f.prof:IsShown())) and N.NeedleClearance(f) or nil
     local travel = (f.travel and f.travel:IsShown()) and (((N.TRAVEL_ICON or 0) - h) / 2 + 4) or 0
@@ -2380,8 +2425,14 @@ function N.LayoutLines(f)
     local _, cy = f:GetCenter()
     local scale = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     local screenH = (UIParent:GetHeight() or 768) / scale
-    local side = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4), N.TextSide())
-    local lines, other = N.StackSplit(all, side)
+    local side, why = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4), N.TextSide())
+    local lines, other = N.StackSplit(all, side, why)
+    -- (Why the text is where it is, in the log when it changes: "is there a
+    -- setting somewhere that I have enabled that is forcing it to the bottom?")
+    if why ~= f.stackWhy then
+        f.stackWhy = why
+        ns:Log("arrow", N.StackWhyText(side, why, f:GetTop() or 0, screenH, need + (clear or 4)))
+    end
     local first = math.max(clear or (side == "above" and 4 or 2), travel)
     local otherFirst = math.max(clear or 2, travel)
     local parts = { side, tostring(math.floor(first + 0.5)) }

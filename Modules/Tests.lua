@@ -15114,11 +15114,14 @@ ns:Register("test", "arrow: its lines stack by length, the shortest next to the 
     f.sub:SetText(long)
     f.stackSig = nil
     N.LayoutLines(f)
-    t:near(f.sub:GetWidth(), N.SUB_WIDTH, 0.5, "a long line is wrapped, not across the screen")
+    t:ok(math.abs(f.sub:GetWidth() - N.SUB_WIDTH) < 0.5 or math.abs(f.sub:GetWidth() - N.ONE_LINE) < 0.5,
+        "a long line is wrapped (bottom half) or cut to one line (top half, 0.35.477), not across the screen")
     _, _, _, _, y1 = f.sub:GetPoint(1)
     _, _, _, _, y2 = f.text:GetPoint(1)
     if f.stackSide == "above" then
         t:ok(math.abs(y1) < math.abs(y2), "above the arrow the distance stays next to it, however long (0.35.459)")
+    elseif f.stackWhy == "no room above" then
+        t:ok(math.abs(y1) > math.abs(y2), "at the top edge the name is right under the arrow, the distance under that (0.35.477)")
     else
         t:ok(math.abs(y1) > math.abs(y2), "and, being the longest, it's furthest from the arrow")
     end
@@ -22153,4 +22156,72 @@ ns:Register("test", "click: several dungeons can be on your route at once, and o
         t:eq(#D:PreparedKeys(), 0, "Clear all takes every one off")
     end)
     ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly = was, only
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.477: the arrow's text at the top edge of the screen keeps its reading
+-- order and says why it's below; one line each in the top half. Flow's marks
+-- on Flow Banker's grids.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "arrow: at the top edge its text reads name, then distance; one line each in the top half; and it says why it's below", function(t)
+    local N = ns.nav
+    local side, why = N.StackSide(900, 1000, 930, 60, nil)
+    t:ok(side == "above" and why == "top half", "top half with room: above")
+    side, why = N.StackSide(970, 1000, 995, 60, nil)
+    t:ok(side == "below" and why == "no room above", "at the top edge: below, because there's no room above")
+    side, why = N.StackSide(300, 1000, 330, 60, nil)
+    t:ok(side == "below" and why == "bottom half", "bottom half: below")
+    side, why = N.StackSide(300, 1000, 330, 60, "above")
+    t:ok(side == "above" and why == "locked", "locked: as locked")
+    local lines = { { key = "sub", w = 300, h = 10 }, { key = "title", w = 150, h = 12 }, { key = "dungeon", w = 90, h = 16 }, { key = "prof", w = 40, h = 10 } }
+    local main, other = N.StackSplit(lines, "below", "no room above")
+    t:ok(#main == 4 and #other == 0 and main[1].key == "title" and main[2].key == "sub", "no room above: the name right under the arrow, the distance under it, however long each is")
+    t:ok(main[3].key == "prof" and main[4].key == "dungeon", "then the other lines")
+    main = N.StackSplit(lines, "below", "bottom half")
+    t:eq(main[1].key, "prof", "bottom half: the shortest next to the arrow, as it was")
+    main = N.StackSplit(lines, "below")
+    t:eq(main[1].key, "prof", "no reason given: as it was")
+    main, other = N.StackSplit(lines, "above", "top half")
+    t:ok(main[1].key == "sub" and main[2].key == "title" and #other == 2, "above: unchanged (the distance by the arrow, the name on top, the rest below the arrow)")
+    t:ok(N.TopHalf(900, 1000, nil) and not N.TopHalf(300, 1000, nil), "the top half is the top half")
+    t:ok(N.TopHalf(300, 1000, "above") and not N.TopHalf(900, 1000, "below"), "a lock decides it")
+    local text = N.StackWhyText("below", "no room above", 995, 1000, 60)
+    t:ok(text:find("its top edge is 5 from the top of the screen and the text needs 60", 1, true) ~= nil and text:find("Drag the arrow down", 1, true) ~= nil, "why it's below, and what to do: " .. text)
+    t:ok(N.StackWhyText("below", "bottom half", 0, 0, 0):find("bottom half", 1, true) ~= nil, "bottom half: said")
+    t:ok(N.StackWhyText("above", "locked", 0, 0, 0):find("you locked it", 1, true) ~= nil, "locked: said")
+    t:ok(N.StackWhyText("above", "top half", 0, 0, 0):find("above it", 1, true) ~= nil, "above: said")
+    local f = N.arrowFrame
+    if f and f.sub and f.text and f:IsVisible() then
+        f.stackSig = nil
+        t:ok(pcall(N.LayoutLines, f), "the real arrow's lines lay out")
+        t:ok(f.stackWhy ~= nil, "and it knows why its text is where it is: " .. tostring(f.stackWhy))
+    end
+end)
+
+ns:Register("test", "banker: its Bank and Deposit grids carry Flow's marks", function(t)
+    local BI, B = ns.bagIcons, ns.banker
+    t:eq(type(BI.PaintId), "function", "a slot Flow draws itself can be marked by item")
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:SetSize(34, 34)
+    local ok, did = pcall(BI.PaintId, holder, nil, true, false)
+    t:ok(ok and did == false, "an empty cell: no marks, no error" .. (ok and "" or (": " .. tostring(did))))
+    ok, did = pcall(BI.PaintId, holder, 2589, true, false)   -- Linen Cloth
+    t:ok(ok, "a thing in the bank is marked without error" .. (ok and "" or (": " .. tostring(did))))
+    if ok and did then t:ok(holder.flowMarks ~= nil, "its marks are on the cell") end
+    ok = pcall(BI.PaintId, holder, 2589, false, true)
+    t:ok(ok, "and a thing in your bags that goes to the bank")
+    t:ok(pcall(BI.PaintId, nil, 2589, true, false), "no cell: nothing happens")
+    holder:Hide()
+    if InCombatLockdown() then return end
+    local f = B._Frame()
+    local shown = f and f:IsShown()
+    local view, offset = B.view, B.offset
+    local okS, err = pcall(B.Show, B, "bank")
+    t:ok(okS, "the Bank view draws with the marks on" .. (okS and "" or (": " .. tostring(err))))
+    okS, err = pcall(B.Show, B, "put")
+    t:ok(okS, "and the Deposit view" .. (okS and "" or (": " .. tostring(err))))
+    B.view, B.offset = view, offset
+    f = B._Frame()
+    if f then B:Fill(); if not shown then f:Hide() end end
 end)

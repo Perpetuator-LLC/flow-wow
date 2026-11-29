@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.477
+
+- **The arrow's text at the top edge of the screen.** The text goes above the arrow when
+  the arrow is in the top half of the screen, unless there's no room above it: with the
+  arrow right at the top edge the text would run off the screen, so it goes below. That
+  was the case here, and below it was sorted by length, the white distance line first.
+  Now, at the top edge, it keeps its reading order: the step's name (yellow) right under
+  the arrow, the distance (white) under that, then any other line. Drag the arrow down a
+  little (Ctrl-drag) and the text goes above it: name, distance, arrow.
+- **One line each in the top half.** There the name and the distance are one line each; a
+  long distance line is cut short with "..." (in the bottom half it is wrapped, as
+  before).
+- **It says why.** The log has a line when the text's side changes, with the reason: the
+  bottom half, a lock in Flow Settings, or no room above and by how much.
+- **Flow's marks on Flow Banker's grids.** The Bank view and the Deposit view draw each
+  thing as a slot; those slots now carry what your bag and bank slots do: what Flow does
+  with it (vendor, auction house, to the bank), the icons of the professions it's for,
+  and the spec arrows on gear. The Summary stays a plain list.
 ## 0.35.476
 
 - **Several dungeons on your route at once.** Flow had room for one dungeon run: putting a

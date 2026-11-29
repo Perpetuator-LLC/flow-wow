@@ -1462,6 +1462,11 @@ function B:FillGrid(show)
             c.id = s and s.id or nil
             c.cell = (show == "put") and s or nil
             B.StyleCell(c, c.cell)
+            -- Flow's marks on the cell, as on a bag or bank slot (0.35.477): what
+            -- Flow does with it, the professions it's for, the spec arrows.
+            if ns.bagIcons and ns.bagIcons.PaintId then
+                pcall(ns.bagIcons.PaintId, c, s and s.id or nil, show ~= "put", show == "put" and s and s.bank or false)
+            end
             if s then
                 c.icon:SetTexture((ns.api.ItemIcon and ns.api.ItemIcon(s.id))
                     or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(s.id))

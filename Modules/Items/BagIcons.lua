@@ -320,6 +320,39 @@ local function paint(button, bag, slot, inBank)
     if g and g.canUse then m.specs:Set(g.diffs) else m.specs:Hide() end
 end
 
+-- Flow's marks on a slot Flow draws itself (Flow Banker's grids, 0.35.477):
+-- "In the full banker where it shows the icons, it doesn't show all of the
+-- upgrade or what professions they're good for, all the icons that we have."
+-- By item ID, since such a cell isn't a bag slot: the same decision the bank's
+-- own slots show (B.BankVerdict for a thing in the bank).
+--   inBank: the cell is a thing in your bank; toBank: Flow Banker puts it away
+function B.PaintId(button, id, inBank, toBank)
+    if not button then return false end
+    if not (id and ns.db.bags.enabled) then clear(button) return false end
+    local ok, v = pcall(D.DecideId, D, id)
+    if not (ok and v) then clear(button) return false end
+    if inBank then
+        if not B.bankOut and B._bankOutSet then B.bankOut, B.bankOutWhy = B._bankOutSet() end
+        B.bankOut = B.bankOut or {}
+        v = B.BankVerdict(v, B.bankOut[id], B.bankOutWhy and B.bankOutWhy[id] or nil)
+    end
+    local m = marks(button)
+    local ctx = { v = v, id = id, focus = id == B.FocusItem(), bank = (not inBank) and toBank == true }
+    local list = B.MarkList()
+    local pick = B.PickMarks(list, ctx)
+    for _, e in ipairs(list) do
+        local r = m.marks[e.key]
+        if r then
+            local on = pick[e.group] == e.key
+            if on and e.def.paint then pcall(e.def.paint, r, ctx) end
+            r:SetShown(on)
+        end
+    end
+    local g = v.item and v.item.gear
+    if g and g.canUse then m.specs:Set(g.diffs) else m.specs:Hide() end
+    return true
+end
+
 -- Calls fn(button, bag, slot) for every visible Blizzard bag slot button.
 local function eachButton(fn)
     local frames = {}
@@ -421,6 +454,7 @@ local function bankOutSet()
     return out, why
 end
 
+B._bankOutSet = bankOutSet   -- (B.PaintId, above, for Flow Banker's grids)
 local dirty, acc, wasOpen = true, 0, false
 local function refreshBank()
     B.bankOut, B.bankOutWhy = bankOutSet()
