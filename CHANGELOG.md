@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.512
+
+- **A profession's book or trainer stays on the route.** A route takes the 30 nearest steps,
+  and Expert First Aid's seller, 4,600 yards away, fell off the end as soon as a couple of
+  nearer quests were picked up. A profession's next tier now keeps a place however far it is,
+  the way class training does.
+- **Fishing on the target button, your weapon on the self button.** With your fishing pole on,
+  the target button casts your line and reels it in, and the self button puts your weapon
+  back. If a fight starts with the pole still on, the self button stays "weapon back" for
+  that fight: one press and you're armed, while the target key is already your attack. (With
+  a self button that has its own key, the self button used to do all the fishing; Flow
+  Settings, Your easy key, brings that back.)
+
 ## 0.35.511
 
 - **One visit to a town.** The rule from 0.35.510 was too narrow for the route it was made

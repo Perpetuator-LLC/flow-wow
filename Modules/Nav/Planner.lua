@@ -195,6 +195,15 @@ end
 
 -- Pure: a step's place in the cut: chosen steps, then milestones and kept
 -- hand-ins, then the rest, and last the steps that wait for your zones.
+-- Pure: a profession's next tier (its trainer, or the book: "train:First
+-- Aid") is never dropped as too far. 0.35.512: "I also do not see buy Expert
+-- First Aid on the route at all." A plan takes the 30 nearest steps; the
+-- book's seller is 4,600 yards off in another zone, and it was 27th of 30 in
+-- one snapshot and gone with two more quests picked up. Like class training,
+-- it keeps a place, where its distance puts it.
+function P.KeepsPlace(key)
+    return type(key) == "string" and key:find("^train:") ~= nil
+end
 function P.CutRank(isForced, special, waits)
     if isForced then return 3 end
     if special then return 2 end
@@ -239,8 +248,8 @@ local function candidates(p, goals)
         -- Durotar were nearer than the Barrens steps they were meant to wait
         -- for, took their places among the 30, and the route was Durotar.)
         local away = OPT.away
-        local fa = P.CutRank(forced(a.key), a.goal.milestone or a.goal.keep, away and away[a.key])
-        local fb = P.CutRank(forced(b.key), b.goal.milestone or b.goal.keep, away and away[b.key])
+        local fa = P.CutRank(forced(a.key), a.goal.milestone or a.goal.keep or P.KeepsPlace(a.key), away and away[a.key])
+        local fb = P.CutRank(forced(b.key), b.goal.milestone or b.goal.keep or P.KeepsPlace(b.key), away and away[b.key])
         if fa ~= fb then return fa > fb end
         return a.near * (a.goal.weight or 1) < b.near * (b.goal.weight or 1)
     end)

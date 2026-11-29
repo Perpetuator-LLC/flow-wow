@@ -23856,3 +23856,40 @@ ns:Register("test", "route: a town visited twice becomes one visit; combo points
     t:eq(PC.InContainer(nil, shown, height), nil, "no container: none")
     t:ok(pcall(PC.Update), "a look runs")
 end)
+
+-- 0.35.512: "I also do not see buy Expert First Aid on the route at all" and
+-- "when I equip my fishing pole ... the target easy button becomes the cast
+-- for fishing and the reel in, and the self button should equip the weapon."
+ns:Register("test", "route: a profession's book keeps its place; fishing is the target button's, the weapon the self button's", function(t)
+    local P, X = ns.planner, ns.actions
+    t:ok(P.KeepsPlace("train:First Aid") and P.KeepsPlace("train:class"), "training and profession books keep a place in the plan")
+    t:ok(not P.KeepsPlace("pickup:12") and not P.KeepsPlace(nil), "other steps go by nearness")
+    t:ok(P.CutRank(false, P.KeepsPlace("train:First Aid"), false) > P.CutRank(false, P.KeepsPlace("pickup:12"), false), "so it comes before them in the cut")
+    -- Forty steps near you and the book far off: the book is still planned.
+    local goals = {}
+    for i = 1, 40 do
+        goals[#goals + 1] = { key = "near" .. i, text = "near", points = { { cont = 1, wx = i * 20, wy = 0, map = 1 } } }
+    end
+    goals[#goals + 1] = { key = "train:First Aid", text = "book", points = { { cont = 1, wx = 0, wy = 9000, map = 1 } } }
+    local ok, plan = pcall(P.Plan, P, { cont = 1, wx = 0, wy = 0, map = 1 }, goals, { areaFirst = false, groups = false })
+    local found = false
+    for _, s in ipairs(ok and type(plan) == "table" and plan or {}) do if s.goal.key == "train:First Aid" then found = true end end
+    t:ok(ok and found, "forty nearer steps don't push the First Aid book off the route" .. (ok and "" or (": " .. tostring(plan))))
+    -- Fishing.
+    local step = { fish = true }
+    t:ok(X.OnBuffOnly(step, true), "the old way: with a self button and its key, fishing is the self button's")
+    t:ok(not X.OnBuffOnly(step, true, true), "fishing on the target button: the Flow key keeps the fishing steps")
+    t:ok(not X.OnBuffOnly({ fish = false }, true, false), "a step that isn't fishing was never the self button's alone")
+    with(ns.db.actions, "fishOnTarget", nil, function()
+        t:ok(X.FishOnTarget(), "on unless switched off")
+        ns.db.actions.fishOnTarget = false
+        t:ok(not X.FishOnTarget(), "the setting switches it off")
+    end)
+    local okW, back = pcall(X.WeaponBack, false)
+    t:ok(okW, "asking for the weapon step runs" .. (okW and "" or (": " .. tostring(back))))
+    if okW and back then
+        t:ok(back.type == "item" and back.fish == true, "pole on: the self button's step puts a weapon on")
+    else
+        t:ok(okW and back == nil, "(no fishing pole on: no step)")
+    end
+end)

@@ -875,6 +875,41 @@ local function restoreStep(urgent, label)
 end
 X._restoreStep = restoreStep  -- (tests)
 
+-------------------------------------------------------------------------------
+-- Fishing on the target button, your weapon on the self button (0.35.512).
+-- "When I equip my fishing pole ... the target easy button just becomes the
+-- cast for fishing and the reel in, and the self button should be to equip
+-- the weapon. So if I do get into combat, I can quickly switch it back."
+--
+-- With the self button on and a key of its own, every fishing step used to
+-- be the self button's. Now (unless switched off) they are the target
+-- button's, as they are without a self button, and while your pole is on
+-- the self button is one thing: your weapon back. It holds that into a
+-- fight too (BuffButton.lua), where nothing can be changed any more: one
+-- press of the self key and you're armed, and the target key is already
+-- your attack. Putting a weapon on costs the game's short pause before the
+-- next spell; nothing an add-on does avoids that.
+-------------------------------------------------------------------------------
+function X.FishOnTarget() return not (ns.db and ns.db.actions and ns.db.actions.fishOnTarget == false) end
+-- Your pole is on: the step that puts your weapon back; nil when it isn't,
+-- or there's no weapon to put back.
+function X.WeaponBack(urgent)
+    if not X.IsPole(equipped(MAIN)) then return nil end
+    local s = restoreStep(urgent, "Weapon back on")
+    if s then
+        s.fish = true
+        s.reason = "Your fishing pole is on: this puts your weapon back"
+    end
+    return s
+end
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", label = "Fishing on the target button, your weapon on the self button",
+        tip = "With your fishing pole on, the target button casts your line and reels it in, and the self button puts your weapon back, also when a fight starts. "
+            .. "Off: with a self button that has a key, the self button does all the fishing, as before.",
+        get = function() return X.FishOnTarget() end,
+        set = function(on) ns.db.actions.fishOnTarget = on and true or false end }
+end
+
 -- An enemy targeted with the pole still on: weapons back first, before the
 -- pull, even at the fishing spot (you're about to fight with a fishing pole).
 ns:Register("action", "arm:enemy", { order = 1, get = function(ctx)
@@ -1277,8 +1312,9 @@ local PERF = "flow actions"
 -- button is on with a key of its own (it does every fishing step, reeling in
 -- included): the Flow key keeps to your target and your route, and the same
 -- step isn't shown on both (0.35.240).
-function X.OnBuffOnly(step, buffFishes)
-    return (step ~= nil and step.fish == true and buffFishes == true) and true or false
+-- (0.35.512: onTarget, "Fishing on the target button": then never.)
+function X.OnBuffOnly(step, buffFishes, onTarget)
+    return (step ~= nil and step.fish == true and buffFishes == true and onTarget ~= true) and true or false
 end
 
 function X:Current()
@@ -1296,7 +1332,7 @@ function X:Current()
             if errors[e.key] ~= msg then errors[e.key] = msg; ns:Log("action", "error in " .. msg) end
             s = nil
         end
-        if ok and s and X.OnBuffOnly(s, ns.buffButton ~= nil and ns.buffButton.Fishes ~= nil and ns.buffButton.Fishes()) then s = nil end
+        if ok and s and X.OnBuffOnly(s, ns.buffButton ~= nil and ns.buffButton.Fishes ~= nil and ns.buffButton.Fishes(), X.FishOnTarget()) then s = nil end
         if ok and s then
             s.kind, s.key = "action", e.key
             return s

@@ -407,6 +407,11 @@ end
 local function pickFish(ctx)
     local X = ns.actions
     if not (ctx and X and X.EquipStep and X.LureStep and X.ReelStep and X.CastStep) then return nil end
+    -- (0.35.512) Fishing is the target button's: this one is your weapon back, while the pole is on.
+    if X.FishOnTarget and X.FishOnTarget() then
+        local okW, back = pcall(X.WeaponBack, false)
+        return okW and back or nil
+    end
     local steps = { X.EquipStep, X.LureStep, (cfg().key or cfg().key2) and X.ReelStep or nil, X.CastStep }
     for i = 1, 4 do
         if steps[i] then
@@ -956,6 +961,20 @@ ns:On("PLAYER_REGEN_ENABLED", function() if pendingKey then applyKey() end end)
 ns:On("PLAYER_REGEN_DISABLED", function()
     if not (btn and BB.On()) then return end
     setKeyInteract(false)   -- the key clicks the button again for the fight
+    -- (0.35.512) A fight with your fishing pole on: this button is your weapon
+    -- back, for the whole fight (it can't change once the fight has begun).
+    local X = ns.actions
+    if X and X.FishOnTarget and X.FishOnTarget() and X.WeaponBack then
+        local okW, back = pcall(X.WeaponBack, true)
+        if okW and back then
+            setAction(back)
+            current = back
+            pcall(paint, back, true)
+            if not btn:IsShown() then btn:Show() end
+            ns:Log("cast", "a fight began with your fishing pole on: the self button puts your weapon back")
+            return
+        end
+    end
     -- With a key of its own and heals on it (CareKeys.lua): in a fight the
     -- key is your quickest heal; else the buff due, as before.
     local care = ns.careKeys and ns.careKeys.FightKey and ns.careKeys.FightKey()
