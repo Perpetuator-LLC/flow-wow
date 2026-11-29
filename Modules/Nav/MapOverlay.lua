@@ -2174,6 +2174,161 @@ M._followPlayer, M._links = followPlayer, links   -- (tests)
 local last = {}          -- what the last full redraw drew (changed())
 M._fullDraws = 0         -- (tests)
 
+-------------------------------------------------------------------------------
+-- The route from far out (0.35.501). "If we could collapse all the different
+-- paths and routes into a collection where you have these big groups, and as
+-- you zoom out, if you're viewing a continent, it should show a big macro,
+-- like you're doing 10 quests in this one area, and then a line that goes
+-- over to another area." On a continent's map (or the world's) every step's
+-- own point, patch and line is too much: there the route is one numbered
+-- mark a zone, in the order you visit them, joined by lines. A zone you come
+-- back to later gets a second mark. Pointing at a step in the Flow Router
+-- still shows that step alone, as on any map.
+-------------------------------------------------------------------------------
+M.OVERVIEW_MAX = 14      -- marks drawn
+M.OVERVIEW_LISTED = 12   -- steps named in a mark's tooltip
+function M.OverviewOn() return ns.db.nav.mapOverview ~= false end
+function M.SetOverview(on)
+    ns.db.nav.mapOverview = on and true or false
+    if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
+end
+-- Pure: is this map far enough out? mapType: the game's kind of map (cosmic
+-- 0, world 1, continent 2, zone 3 ...).
+function M.IsOverview(mapType, on, continentType)
+    return on ~= false and type(mapType) == "number" and mapType <= (continentType or 2)
+end
+-- Pure: the route as runs of steps in one zone, in order.
+--   stops: one a step: { zone = its zone (nil: a step with no place), x, y = its spot on this map (nil: not on it) }
+--   -> { { zone, n, first, last, steps = { step numbers }, x, y (the middle of those on this map, nil: none) } }
+function M.Groups(stops)
+    local out = {}
+    for i, s in ipairs(stops or {}) do
+        if s.zone ~= nil then
+            local g = out[#out]
+            if not g or g.zone ~= s.zone then
+                g = { zone = s.zone, n = 0, first = i, steps = {}, sx = 0, sy = 0, placed = 0 }
+                out[#out + 1] = g
+            end
+            g.n, g.last = g.n + 1, i
+            g.steps[#g.steps + 1] = i
+            if s.x and s.y then g.sx, g.sy, g.placed = g.sx + s.x, g.sy + s.y, g.placed + 1 end
+        end
+    end
+    for _, g in ipairs(out) do
+        if g.placed > 0 then g.x, g.y = g.sx / g.placed, g.sy / g.placed end
+    end
+    return out
+end
+-- Pure: a mark's words: "Stonetalon Mountains: 12 steps".
+function M.GroupLabel(name, n)
+    return string.format("%s: %d step%s", tostring(name or "?"), n or 0, n == 1 and "" or "s")
+end
+-- Pure: the tooltip's lines for a mark. texts: each of its steps' words.
+function M.GroupLines(order, name, texts, max)
+    local out = { string.format("%d. %s", order, M.GroupLabel(name, #texts)) }
+    for i, text in ipairs(texts) do
+        if i > (max or M.OVERVIEW_LISTED) then
+            out[#out + 1] = string.format("... and %d more", #texts - (max or M.OVERVIEW_LISTED))
+            break
+        end
+        out[#out + 1] = "- " .. tostring(text)
+    end
+    return out
+end
+
+local groupPins, nGroups = {}, 0
+local function zoneNameOf(zone)
+    local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
+    return (info and info.name) or "Elsewhere"
+end
+local function groupPin(c, x, y, order, g, plan, color)
+    nGroups = nGroups + 1
+    local p = groupPins[nGroups]
+    if not p then
+        p = CreateFrame("Button", nil, c)
+        p:SetSize(20, 20)
+        local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+        p.edge = p:CreateTexture(nil, "BACKGROUND")
+        p.edge:SetPoint("TOPLEFT", -2, 2)
+        p.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+        p.edge:SetTexture(CIRCLE)
+        p.edge:SetVertexColor(0, 0, 0, 0.9)
+        p.bg = p:CreateTexture(nil, "BORDER")
+        p.bg:SetAllPoints()
+        p.bg:SetTexture(CIRCLE)
+        p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        p.num:SetPoint("CENTER", 0, 0)
+        p.num:SetTextColor(0, 0, 0)
+        p.num:SetShadowOffset(0, 0)
+        p.text = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        p.text:SetPoint("LEFT", p, "RIGHT", 5, 0)
+        p:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_RIGHT")
+            for i, l in ipairs(self.lines or {}) do
+                if i == 1 then GameTooltip:AddLine(l) else GameTooltip:AddLine(l, 1, 1, 1) end
+            end
+            GameTooltip:AddLine("Open that zone's map for each step. The Flow Router lists them all.", 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end)
+        p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        groupPins[nGroups] = p
+    end
+    p:SetParent(c)
+    local base = math.min(c:GetFrameLevel() + 1000, 9000)
+    p:SetFrameStrata(aboveMap())
+    p:SetFrameLevel(base + 150)
+    p:SetScale(1 / canvasScale())
+    p:ClearAllPoints()
+    local sc = p:GetScale()
+    p:SetPoint("CENTER", c, "TOPLEFT", x * c:GetWidth() / sc, -y * c:GetHeight() / sc)
+    p.bg:SetVertexColor(color[1], color[2], color[3], 1)
+    local name = zoneNameOf(g.zone)
+    p.num:SetText(order)
+    p.text:SetText(M.GroupLabel(name, g.n))
+    local texts = {}
+    for _, i in ipairs(g.steps) do
+        local goal = plan[i] and plan[i].goal
+        texts[#texts + 1] = goal and (goal.text or goal.title) or "?"
+    end
+    p.lines = M.GroupLines(order, name, texts)
+    p.group = g
+    p:Show()
+    return p
+end
+M._GroupPins = function() return groupPins, nGroups end
+
+-- The route on a far-out map: one mark a zone, lines between them.
+local function drawOverview(c, mapID, plan, T)
+    local stops = {}
+    for i, s in ipairs(plan or {}) do
+        local e = {}
+        if not M.FollowsYou(s) and s.point then
+            e.zone = (s.point.map and ns.nav.ZoneOf(s.point.map)) or s.point.map
+            e.x, e.y = toMap(s.point, mapID)
+        end
+        stops[i] = e
+    end
+    local groups = M.Groups(stops)
+    local px, py = toMap(ns.nav:PlayerPos(), mapID)
+    local first, fromYou = true, px ~= nil
+    for order, g in ipairs(groups) do
+        if order > M.OVERVIEW_MAX then break end
+        if g.x then
+            if px then
+                legs[#legs + 1] = { px, py, g.x, g.y, color = T.route, live = M.LegLive(first, nil), alpha = first and FIRST_ALPHA or REST_ALPHA }
+                if fromYou then addLink(links, nil, legs[#legs]) end
+            end
+            groupPin(c, g.x, g.y, order, g, plan, T.route)
+            px, py = g.x, g.y
+        else
+            px = nil   -- (not on this map, another continent: the line stops and starts again)
+        end
+        first, fromYou = false, false
+    end
+    M.overview = { map = mapID, groups = #groups, drawn = nGroups }
+    return groups
+end
+
 local function fullDraw()
     local c = canvas()
     if not (c and WorldMapFrame:IsShown() and ns.nav and ns.db.nav.mapRoute ~= false) then return end
@@ -2195,6 +2350,9 @@ local function fullDraw()
     nLines, nPins = 0, 0
     local oldBlobs = nBlobs
     nBlobs = 0
+    local oldGroups = nGroups
+    nGroups = 0
+    M.overview = nil
     shapesNext = {}
     local mapID = WorldMapFrame:GetMapID()
     changed(last, c, mapID, pointedKey())   -- remember what this draw is of
@@ -2217,6 +2375,11 @@ local function fullDraw()
         -- step in a list still shows that step.
         local wayOnly = M.WaypointOnly(ns.waypoint ~= nil and ns.waypoint:Get() ~= nil, ns.db.nav.mapWaypointOnly ~= false,
             pointed ~= nil)
+        -- Far out (a continent, the world): one mark a zone instead of every step.
+        local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+        local overview = M.IsOverview(info and info.mapType, M.OverviewOn(), Enum and Enum.UIMapType and Enum.UIMapType.Continent)
+            and not wayOnly and not previewKey and not soloAt
+        if overview then order = {} end
         for _, i in ipairs(order) do
             local g = plan[i].goal
             -- Only the patch the route goes to; the step you point at shows
@@ -2242,6 +2405,9 @@ local function fullDraw()
             drawRoute(c, mapID, ns.nav:PlanFor(previewKey), T.proposed, false, 0.95)
         elseif soloAt then
             drawSolo(c, mapID, plan, soloAt, T)
+        elseif overview then
+            local okO, errO = pcall(drawOverview, c, mapID, plan, T)
+            if not okO then M.NoteError("the route's overview", errO) end
         else
             drawRoute(c, mapID, ns.nav.plan, T.route, true)
         end
@@ -2249,6 +2415,9 @@ local function fullDraw()
         elseif soloAt then
             if wpPin then wpPin:Hide() end
             if profPin then profPin:Hide() end
+        elseif overview then
+            if profPin then profPin:Hide() end
+            drawWaypoint(c, mapID)
         else
             drawAway(c, mapID)
             drawProf(c, mapID)
@@ -2262,6 +2431,7 @@ local function fullDraw()
     for i = nPins + 1, oldPins do pins[i]:Hide() end
     pcall(declutter)   -- labels push apart
     for i = nBlobs + 1, oldBlobs do blobs[i]:Hide() end
+    for i = nGroups + 1, math.max(oldGroups, #groupPins) do if groupPins[i] then groupPins[i]:Hide() end end
     shapes = shapesNext   -- area shapes not drawn this time are dropped
     drawDots()
     updateList()
@@ -2428,6 +2598,14 @@ M.Redraw = ns.perf.Wrap("world map (full redraw)", M.Redraw)
 -- route is drawn in, and the Flow Router's button (theirs stacks above it).
 M.ToMap, M.Canvas, M.CanvasScale, M.AboveMap = toMap, canvas, canvasScale, aboveMap
 function M.DrawerButton() return button end
+
+ns:OnLoad(function()
+    if not (ns.settings and ns.settings.AddCheck) then return end
+    ns.settings:AddCheck{ group = "route", label = "World map: one mark a zone when zoomed out",
+        tip = "On a continent's map (or the world's), the route is one numbered mark for each zone, in the order you visit them, "
+            .. "joined by lines, in place of every step's own point. A zone's own map shows each step as before.",
+        get = M.OverviewOn, set = M.SetOverview }
+end)
 M._UpdateList = updateList
 
 -- The diagnostics' "world map" lines: is the Flow Router open, where, and

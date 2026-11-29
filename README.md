@@ -183,6 +183,9 @@ Flow for WoW is a separate project from Flow Engine.
   "Go here next"). It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
+- **The route from far out**: on a continent's map (or the world's) the route is one numbered mark
+  for each zone, in the order you visit them ("1 Stonetalon Mountains: 12 steps"), joined by lines;
+  point at a mark for its steps. A zone's own map shows every step. Flow Settings switches it off.
 - **Tab completes /flow commands**: type `/flow dun` and press Tab in the chat line: one command
   that fits is written out, several are listed.
 - **Lower level and finished dungeons**: the last row of the menu's Dungeons section opens the

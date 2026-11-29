@@ -23464,3 +23464,45 @@ ns:Register("test", "click: the Flow Router's list scrolls through every step", 
     M.listOffset, M.listTotal, M.listFit = was, wasTotal, wasFit
     pcall(M._updateList)
 end)
+
+-- 0.35.501: "if you're viewing a continent, it should show a big macro, like
+-- you're doing 10 quests in this one area, and then a line over to another."
+ns:Register("test", "click: zoomed out, the world map shows one mark a zone", function(t)
+    local M = ns.mapOverlay
+    t:ok(M.IsOverview(2, true), "a continent's map: the overview")
+    t:ok(M.IsOverview(1, true), "the world's too")
+    t:ok(not M.IsOverview(3, true), "a zone's map: every step")
+    t:ok(not M.IsOverview(2, false), "switched off: every step")
+    t:ok(not M.IsOverview(nil, true), "no map: nothing")
+    local groups = M.Groups({
+        { zone = 10, x = 0.2, y = 0.2 }, { zone = 10, x = 0.4, y = 0.2 }, {},          -- (a step with no place between)
+        { zone = 10, x = 0.3, y = 0.5 }, { zone = 20, x = 0.8, y = 0.8 }, { zone = 30 }, -- (30: on another continent)
+        { zone = 10, x = 0.2, y = 0.2 },
+    })
+    t:eq(#groups, 4, "runs of steps in one zone, in order; a zone you return to is another")
+    t:eq(groups[1].n, 3, "the first zone's three steps (the one with no place doesn't split them)")
+    t:near(groups[1].x, 0.3, 0.001, "its mark in the middle of them")
+    t:near(groups[1].y, 0.3, 0.001, "both ways")
+    t:eq(groups[2].zone, 20, "then the next zone")
+    t:ok(groups[3].n == 1 and groups[3].x == nil, "a zone that isn't on this map is counted, not placed")
+    t:eq(groups[4].first, 7, "and back to the first zone")
+    t:eq(M.GroupLabel("Stonetalon Mountains", 12), "Stonetalon Mountains: 12 steps", "a mark's words")
+    t:eq(M.GroupLabel("Orgrimmar", 1), "Orgrimmar: 1 step", "one step")
+    local lines = M.GroupLines(2, "The Barrens", { "a", "b", "c" }, 2)
+    t:eq(lines[1], "2. The Barrens: 3 steps", "the tooltip's first line")
+    t:ok(lines[2] == "- a" and lines[4] == "... and 1 more", "then its steps, and how many more")
+    -- The setting, and a draw either way (the map may be closed: then nothing is drawn).
+    with(ns.db.nav, "mapOverview", ns.db.nav.mapOverview, function()
+        t:ok(pcall(M.SetOverview, false) and not M.OverviewOn(), "the setting switches it off")
+        t:ok(pcall(M.SetOverview, true) and M.OverviewOn(), "and on")
+        t:ok(pcall(M.Redraw, M), "the map draws with it")
+        local pins, n = M._GroupPins()
+        for i = 1, n do
+            local p = pins[i]
+            t:ok(type(p.text:GetText()) == "string" and p.text:GetText():find("step", 1, true) ~= nil, "a mark says its zone and how many steps")
+            t:ok(pcall(p:GetScript("OnEnter"), p), "pointing at a mark lists its steps")
+            GameTooltip:Hide()
+        end
+    end)
+    pcall(M.Redraw, M)
+end)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.501
+
+- **The route from far out.** On a continent's map (or the world's) the route is now one
+  numbered mark for each zone, in the order you visit them ("1 Stonetalon Mountains: 12
+  steps"), joined by lines, in place of every step's own point and patch. Point at a mark for
+  its steps; a zone you come back to later gets a second mark. A zone's own map shows every
+  step as before, and pointing at a step in the Flow Router still shows that step alone.
+  Flow Settings, Finding your way: "World map: one mark a zone when zoomed out".
+
 ## 0.35.500
 
 - **The Flow Router lists every step.** It showed the next ten or so and stopped. Every step
