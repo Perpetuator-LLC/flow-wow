@@ -183,6 +183,9 @@ Flow for WoW is a separate project from Flow Engine.
   "Go here next"). It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
+- **Trade ledger**: Flow keeps what Flow Trader buys and reads the auction house's letters when your
+  mailbox is open (sales, and what each paid). `/flow trades` sets them against each other, item by
+  item: bought, sold, still unsold, ahead or behind.
 - **The route from far out**: on a continent's map (or the world's) the route is one numbered mark
   for each zone, in the order you visit them ("1 Stonetalon Mountains: 12 steps"), joined by lines;
   point at a mark for its steps. A zone's own map shows every step. Flow Settings switches it off.

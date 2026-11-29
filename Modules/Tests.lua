@@ -23650,3 +23650,47 @@ ns:Register("test", "click: Flow's two map switches stand in the map's top left 
     end
     t:ok(type(M.Lines()[1]) == "string", "the diagnostics lines build")
 end)
+
+-- 0.35.506: "are you recording the mail from the auction house and tracking
+-- if we are actually making money with your suggestions?"
+ns:Register("test", "trades: what Flow Trader bought is set against what sold", function(t)
+    local L = ns.ledger
+    t:eq(L.SubjectCount("Auction successful: Linen Cloth (20)"), 20, "a stack's letter says how many")
+    t:eq(L.SubjectCount("Auction successful: Red Woolen Bag"), 1, "one thing: one")
+    t:eq(L.SubjectCount(nil), 1, "no subject: one")
+    local new = L.NewOnes({ a = 2, b = 1, c = 1 }, { a = 1, c = 1, d = 4 })
+    t:ok(new.a == 1 and new.b == 1 and new.c == nil, "a letter is new when there are more like it than at the last look")
+    t:ok(L.Key("seller", "X", "Bob", 100, 5, 5, "s") ~= L.Key("seller", "X", "Bob", 101, 5, 5, "s"), "another price: another letter")
+    local rows, tot = L.Summary({
+        { t = 1, kind = "buy", name = "Silk Cloth", qty = 20, money = -2000 },
+        { t = 2, kind = "sale", name = "Silk Cloth", qty = 10, money = 1500 },
+        { t = 3, kind = "buy", name = "Iron Bar", qty = 5, money = -1000 },
+        { t = 4, kind = "sale", name = "Iron Bar", qty = 10, money = 1000 },   -- (5 of these were your own)
+        { t = 5, kind = "sale", name = "Linen Cloth", qty = 20, money = 400 }, -- (never bought: not counted)
+        { t = 0, kind = "sale", name = "Silk Cloth", qty = 5, money = 999 },   -- (sold before any was bought)
+    })
+    t:eq(#rows, 2, "one row for each thing bought")
+    local by = {}
+    for _, r in ipairs(rows) do by[r.name] = r end
+    t:ok(by["Silk Cloth"].sold == 10 and by["Silk Cloth"].left == 10, "half the silk sold, half is left")
+    t:eq(by["Silk Cloth"].net, -500, "behind so far: 15s earned of 20s spent")
+    t:ok(by["Iron Bar"].sold == 5 and by["Iron Bar"].earned == 500, "a sale counts only up to what was bought")
+    t:eq(rows[1].name, "Silk Cloth", "the worst first")
+    t:ok(tot.spent == 3000 and tot.earned == 2000 and tot.left == 10 and tot.net == -1000, "and in all")
+    local text = L.Text(rows, tot, function(c) return c .. "c" end, 3, 2)
+    t:ok(text[2]:find("behind 1000c", 1, true) ~= nil and text[2]:find("10 of 25 still unsold", 1, true) ~= nil, "said in words")
+    t:ok(L.Text({}, tot, nil, 0, 0)[1]:find("nothing bought", 1, true) ~= nil, "nothing on record: it says so")
+    -- Kept per character; a purchase is added, the mailbox read doesn't fail when shut.
+    with(ns.db, "ledger", {}, function()
+        with(ns, "Log", function() end, function()
+            t:ok(L.Bought(2589, "Linen Cloth", 20, 440), "a purchase is kept")
+        end)
+        local e = ns.db.ledger.entries[1]
+        t:ok(e and e.kind == "buy" and e.money == -440 and e.qty == 20, "with what it cost")
+        t:ok(pcall(L.ScanInbox), "reading the mailbox runs (shut: nothing to read)")
+        t:ok(type(L.Lines()[1]) == "string", "the lines build")
+        with(ns, "Print", function() end, function()
+            t:ok(pcall(ns.commands.trades, "forget") and ns.db.ledger.entries == nil, "/flow trades forget empties it")
+        end)
+    end)
+end)

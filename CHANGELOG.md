@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.506
+
+- **A trade ledger: did buying to resell pay?** Flow kept no record of what Flow Trader bought
+  or what your auctions paid, so it couldn't be checked. Now it keeps every Flow Trader
+  purchase, and reads the auction house's letters when your mailbox is open (it only reads
+  them): each sale and what it paid after the house's cut. `/flow trades` sets them against
+  each other item by item: bought, sold so far, still unsold, ahead or behind. It starts
+  from this version; earlier trades aren't on record.
+
 ## 0.35.505
 
 - **The self button has the sparks too.** The three sparks that run round the target button

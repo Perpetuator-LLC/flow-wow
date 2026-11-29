@@ -455,6 +455,8 @@ function T:Click(row)
         job.spent = (job.spent or 0) + a.buyout
         if job.done >= #job.auctions then
             ns:Print(string.format("Flow Trader: bought %s for %s. It comes by mail.", tostring(job.name), money(job.spent)))
+            -- (0.35.506: kept, so /flow trades can say whether it paid: Ledger.lua.)
+            if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty or job.done, job.spent) end
             T:Bought(job.id)
             T.job = nil
         end
@@ -529,6 +531,7 @@ ns:On("COMMODITY_PURCHASE_SUCCEEDED", function()
     local job = T.job
     if not (job and job.stage == "paying") then return end
     ns:Print(string.format("Flow Trader: bought %d x %s for %s. It comes by mail.", job.qty, tostring(job.name), money(job.total or 0)))
+    if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty, job.total or 0) end
     T:Bought(job.id)
     T.job = nil
     if T.frame and T.frame:IsShown() then T:Fill() end
