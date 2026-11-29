@@ -252,7 +252,8 @@ function D.CutRuns(entries, level, floor)
     -- (Second: dungeons at your level whose quests you've all done.)
     local finished = {}
     for _, run in ipairs(order) do
-        if run.count == 0 and run.done > 0 then finished[#finished + 1] = { name = run.name, done = run.done } end
+        -- (0.35.493: the run itself, so a finished dungeon still opens its menu.)
+        if run.count == 0 and run.done > 0 then run.finished = true; finished[#finished + 1] = run end
     end
     return out, finished
 end
@@ -921,12 +922,18 @@ local function compute(low)
     end
     local out, finished = D.CutRuns(entries, level, level - D.FLOOR)
     if low then D.lowFinished = finished else D.finished = finished end
-    for _, run in ipairs(out) do run.low = low or nil end
+    -- (0.35.493: "it says all done, 6 quests, and I can't select anything in
+    -- it anymore ... let me go to the entrance in case I want to meet friends
+    -- there." A finished dungeon gets its entrance and the rest too.)
+    local all = {}
+    for _, run in ipairs(out) do all[#all + 1] = run end
+    for _, run in ipairs(finished) do all[#all + 1] = run end
+    for _, run in ipairs(all) do run.low = low or nil end
     local rate, estimated = D.QuestingRate()
     local here = ns.nav and ns.nav:PlayerPos()
     local from = here and { cont = here.cont, wx = here.wx, wy = here.wy }
     local times = charData("dungeonTimes")
-    for _, run in ipairs(out) do
+    for _, run in ipairs(all) do
         run.entrance = entranceOf(run, from)
         local stops = {}
         for _, id in ipairs(run.pickups) do
@@ -985,6 +992,8 @@ function D:Run(key)
     if not key then return nil end
     for _, run in ipairs(self:Runs() or {}) do if run.key == key then return run end end
     for _, run in ipairs(self:LowRuns() or {}) do if run.key == key then return run end end
+    for _, run in ipairs(D.finished or {}) do if run.key == key then return run end end
+    for _, run in ipairs(D.lowFinished or {}) do if run.key == key then return run end end
 end
 
 -- The one run worth suggesting: at least MIN_QUESTS quests and THRESHOLD x
@@ -2068,26 +2077,35 @@ local function runRow(run)
     }
 end
 
-D.LOW_TITLE = "Lower level dungeons"
--- Pure: the Lower level dungeons menu's lines when it has no dungeon to open.
--- runs nil: still reading. finished: { { name, done } }.
-function D.LowNotes(runs, finished)
+D.LOW_TITLE = "Lower level and finished dungeons"
+-- Pure: the menu's one line when it has no dungeon to open. runs nil: still
+-- reading; nLow, nDone: the lower level dungeons with a quest left, and the
+-- finished ones.
+function D.LowNote(reading, nLow, nDone)
+    if reading then return "Reading Questie's dungeons..." end
+    if nLow + nDone == 0 then return "No lower level or finished dungeon has quests for you" end
+    if nLow == 0 then return "No lower level dungeon has a quest left for you" end
+    return nil
+end
+-- The finished dungeons, the lower level ones first.
+function D:Finished()
     local out = {}
-    if not runs then out[#out + 1] = "Reading Questie's dungeons..."
-    elseif #runs == 0 then out[#out + 1] = "No lower level dungeon has a quest left for you" end
-    for _, f in ipairs(finished or {}) do
-        out[#out + 1] = string.format("%s: all done (%d quest%s)", f.name, f.done, f.done == 1 and "" or "s")
-    end
+    for _, run in ipairs(D.lowFinished or {}) do out[#out + 1] = run end
+    for _, run in ipairs(D.finished or {}) do out[#out + 1] = run end
     return out
 end
 function D:LowItems()
     local list = self:LowRuns()
+    local done = list and self:Finished() or {}
     local items = { { title = true, text = D.LOW_TITLE, tipLines = { D.LOW_TITLE,
-        string.format("Dungeons whose quests are all more than %d levels below you: little XP, but the quests and their rewards are still there.", D.FLOOR),
+        string.format("Dungeons whose quests are all more than %d levels below you, and every dungeon whose quests you've all done. Each still opens: its quests, its entrance, its map.", D.FLOOR),
         "A dungeon with one of its quests in your log is in the Dungeons list itself." } } }
     for _, run in ipairs(list or {}) do items[#items + 1] = runRow(run) end
-    for _, line in ipairs(D.LowNotes(list, list and D.lowFinished)) do
-        items[#items + 1] = { text = muted(line), disabled = true }
+    local note = D.LowNote(not list, #(list or {}), #done)
+    if note then items[#items + 1] = { text = muted(note), disabled = true } end
+    if #done > 0 then
+        items[#items + 1] = { title = true, text = "Finished", tipLines = { "Finished", "Every quest Flow knows for you there is handed in. Click one for its quests and its entrance." } }
+        for _, run in ipairs(done) do items[#items + 1] = runRow(run) end
     end
     items[#items + 1] = { text = muted("< All dungeons (the Flow menu)"),
         func = function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end }
@@ -2123,7 +2141,7 @@ function D:MenuItems()
     -- (0.35.492) The dungeons below your level, in a menu of their own.
     if list then
         items[#items + 1] = { text = D.LOW_TITLE, opens = true, low = true,
-            tipLines = { D.LOW_TITLE, string.format("Dungeons whose quests are all more than %d levels below you aren't in this list. Click: those that still have a quest for you, each with its quests and a way onto your route.", D.FLOOR) },
+            tipLines = { D.LOW_TITLE, string.format("Dungeons whose quests are all more than %d levels below you, and dungeons you've finished, aren't in this list. Click: all of them, each with its quests, its entrance and its map.", D.FLOOR) },
             func = function() C_Timer.After(0.05, lowMenu) end }
     end
     items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.493
+
+- **A finished dungeon still opens.** A dungeon with every quest done was one greyed line
+  ("all done, 6 quests") or not listed at all. Now each is a row under Finished in the menu's
+  Lower level and finished dungeons, and opens the same menu as any dungeon: every quest with
+  its state, Straight to the entrance, its map. Wailing Caverns was missing because its quests
+  reach within 5 levels of you, so it wasn't a lower level dungeon; finished dungeons of any
+  level are listed there now.
+
 ## 0.35.492
 
 - **Lower level dungeons.** The Dungeons list in the Flow menu only had dungeons with a quest

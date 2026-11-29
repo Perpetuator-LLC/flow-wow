@@ -180,9 +180,10 @@ Flow for WoW is a separate project from Flow Engine.
   "Go here next"). It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
-- **Lower level dungeons**: the last row of the menu's Dungeons section opens the dungeons whose
-  quests are all more than 5 levels below you and that still have a quest for you; each opens the
-  same menu as any dungeon (its quests, onto your route, its map).
+- **Lower level and finished dungeons**: the last row of the menu's Dungeons section opens the
+  dungeons whose quests are all more than 5 levels below you, and under Finished every dungeon
+  whose quests you've all done; each opens the same menu as any dungeon (its quests, its
+  entrance, onto your route, its map).
 - **Dungeon runs** (with Questie): the arrow menu's Dungeons section lists the dungeon runs at
   your level (one wing, the quests you can do this trip; later parts wait for the next run) and
   how each compares to your questing XP per hour. Prepare a run and the pickups and short

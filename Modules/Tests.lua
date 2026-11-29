@@ -23033,11 +23033,15 @@ ns:Register("test", "click: Lower level dungeons opens the dungeons below your l
     for _, r in ipairs(runs) do by[r.dungeon] = r end
     t:eq(by.old and by.old.count, 1, "a lower level dungeon's quest counts")
     t:eq(by.mid and by.mid.count, 1, "elsewhere a grey quest still doesn't")
-    local notes = D.LowNotes({}, { { name = "Wailing Caverns", done = 9 } })
-    t:ok(notes[1]:find("No lower level dungeon", 1, true) ~= nil, "none left: it says so")
-    t:eq(notes[2], "Wailing Caverns: all done (9 quests)", "and which are finished")
-    t:ok(D.LowNotes(nil)[1]:find("Reading", 1, true) ~= nil, "still reading: it says so")
-    t:eq(#D.LowNotes({ {} }, {}), 0, "a dungeon to open: no note")
+    t:ok(D.LowNote(false, 0, 2):find("No lower level dungeon has a quest left", 1, true) ~= nil, "none with a quest left: it says so")
+    t:ok(D.LowNote(false, 0, 0):find("or finished", 1, true) ~= nil, "nothing at all: it says so")
+    t:ok(D.LowNote(true, 0, 0):find("Reading", 1, true) ~= nil, "still reading: it says so")
+    t:eq(D.LowNote(false, 1, 0), nil, "a dungeon to open: no note")
+    -- (0.35.493) A finished dungeon is the run itself: it still opens.
+    local _, fin = D.CutRuns({
+        { id = 4, name = "D", level = 15, dungeon = 200, dungeonName = "Old Cave", state = "done" },
+    }, 26, 21)
+    t:ok(fin[1] and fin[1].finished == true and fin[1].key == "200:" and #fin[1].list == 1, "a finished dungeon keeps its key and its quests")
     t:eq(D:Run(nil), nil, "no key: no run")
     if not D:Available() then t:ok(true, "(no Questie: no Dungeons section)") return end
     local row
@@ -23053,6 +23057,22 @@ ns:Register("test", "click: Lower level dungeons opens the dungeons below your l
     for _, run in ipairs(D:LowRuns() or {}) do
         t:ok(run.low == true and D:Run(run.key) == run, "a lower level run is found by its key: " .. tostring(run.name))
         for _, usual in ipairs(D:Runs() or {}) do t:ok(usual.dungeon ~= run.dungeon or usual.key ~= run.key, "and isn't in the usual list too") end
+    end
+    -- (0.35.493: "it says all done, 6 quests, and I can't select anything in it anymore.")
+    for _, run in ipairs(D:Finished()) do
+        t:ok(D:Run(run.key) == run, "a finished dungeon is found by its key: " .. tostring(run.name))
+        local okR, rows = pcall(D.RunItems, run)
+        t:ok(okR and type(rows) == "table", "its menu builds: " .. tostring(run.name) .. (okR and "" or (": " .. tostring(rows))))
+        local entrance, mine
+        for _, it in ipairs(okR and rows or {}) do if it.text == "Straight to the entrance" then entrance = it end end
+        t:ok(entrance ~= nil, "with the way to its entrance")
+        for _, it in ipairs(okI and items or {}) do if it.run == run.key then mine = it end end
+        t:ok(mine and mine.opens == true and type(mine.func) == "function", "and it has a row that opens")
+    end
+    if D:Finished()[1] then
+        closeMenu()
+        local okF, errF = pcall(D._runMenu, D:Finished()[1])
+        t:ok(okF and menuShown(), "a finished dungeon's menu opens" .. (okF and "" or (": " .. tostring(errF))))
     end
     closeMenu()
     local okM, err = pcall(D._lowMenu)
