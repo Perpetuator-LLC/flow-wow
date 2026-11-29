@@ -23833,7 +23833,9 @@ ns:Register("test", "route: a town visited twice becomes one visit; combo points
     goals[#goals + 1] = g("a", 0, -700)
     goals[#goals + 1] = g("b", 0, -1400)
     goals[#goals + 1] = g("c", 0, -2100)
-    goals[#goals + 1] = g("town:bank", 120, 760)   -- (further from the trainer than "a" is, so nearest-next leaves it)
+    -- (A heavy step, as errands are: nearest-next leaves it for last, a long walk back.)
+    goals[#goals + 1] = g("town:bank", 0, 150)
+    goals[#goals].weight = 6
     local ok, plan = pcall(P.Plan, P, { cont = 1, wx = 0, wy = 2100, map = 1 }, goals, { areaFirst = false, groups = false })
     t:ok(ok and type(plan) == "table", "the plan builds" .. (ok and "" or (": " .. tostring(plan))))
     if ok and type(plan) == "table" then
