@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.509
+
+- **Flow's own arrow at the minimap's edge.** When your next step is off the minimap and the
+  game draws no arrow of its own for it, Flow now draws an arrow in the route's colour,
+  pointing the way, where the game's would be (it was a solid dot). And the ring of eight
+  dots no longer shows round nothing: Flow put it there whenever the game's pin was Flow's,
+  but the game draws its arrow only while it tracks that pin, not while a quest is picked on
+  the map.
+
 ## 0.35.508
 
 - **A quest item you pick up in the world says so.** A step such as "Cycle of Rebirth: 0/10

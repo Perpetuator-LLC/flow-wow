@@ -47,10 +47,21 @@ end
 -- twice life size, so the arrow's middle is about 13 further in than the dot, not 22.)
 -- (0.35.454: "almost perfect ... a little bit further": 15, so the outer dots sit on the rim.)
 P.EDGE_INSET, P.ARROW_INSET = 6, 15
+-- (0.35.509: "when the native WoW waypoint arrow is not set we still show the
+-- 8 dots in a circle around nothing, can we show an arrow when it is not
+-- set?" At the edge with no arrow of the game's there, Flow draws its own
+-- arrow, pointing the way, where the game's would be. It was a solid dot;
+-- and the ring showed round nothing whenever the game's pin was Flow's but
+-- the game was tracking something else: GamePin.lua GP.Drawn.)
 function P.Look(edge, gamePin)
     if not edge then return "ring" end
-    return gamePin and "ring" or "dot"
+    return gamePin and "ring" or "arrow"
 end
+P.ARROW_TEXTURE = "Interface\\Minimap\\MinimapArrow"
+P.ARROW_SIZE = 22
+-- Pure: how far to turn the arrow's picture (it points up) to point along
+-- `angle` (radians, 0 = east, counter-clockwise).
+function P.ArrowTurn(angle) return (angle or 0) - math.pi / 2 end
 -- Pure: how far in from the rim the mark's middle sits at the edge.
 function P.Inset(gamePin) return gamePin and P.ARROW_INSET or P.EDGE_INSET end
 -- Pure: how far to turn the ring so the game's arrow points between two of
@@ -107,10 +118,24 @@ local function makePin(name)
             a.dot:ClearAllPoints(); a.dot:SetPoint("CENTER", self, "CENTER", pt[1], pt[2])
         end
     end
+    -- Flow's own arrow, for the edge when the game draws none there.
+    pin.arrow = pin:CreateTexture(nil, "OVERLAY")
+    pin.arrow:SetTexture(P.ARROW_TEXTURE)
+    pin.arrow:SetSize(P.ARROW_SIZE, P.ARROW_SIZE)
+    pin.arrow:SetPoint("CENTER")
+    if pin.arrow.SetDesaturated then pin.arrow:SetDesaturated(true) end   -- (grey, so the route's colour shows true)
+    pin.arrow:Hide()
+    function pin:SetArrow(angle)
+        if self.arrowAngle ~= nil and math.abs(self.arrowAngle - angle) < 0.02 then return end
+        self.arrowAngle = angle
+        if self.arrow.SetRotation then self.arrow:SetRotation(P.ArrowTurn(angle)) end
+    end
     function pin:SetLook(look, r, g, b)
-        local ring = look == "ring"
+        local ring, arrow = look == "ring", look == "arrow"
         self.look = look
-        for _, part in ipairs({ self.edge, self.ring, self.hole, self.dot }) do part:SetShown(not ring) end
+        for _, part in ipairs({ self.edge, self.ring, self.hole, self.dot }) do part:SetShown(not ring and not arrow) end
+        self.arrow:SetShown(arrow)
+        self.arrow:SetVertexColor(r or 1, g or 1, b or 1, 1)
         for _, a in ipairs(self.around) do
             a.back:SetShown(ring)
             a.dot:SetShown(ring)
@@ -129,6 +154,7 @@ local function makePin(name)
     return pin
 end
 local function build() pin = makePin("FlowMinimapPin") end
+P._MakePin = makePin   -- (tests)
 
 local function indoors()
     return IsIndoors and IsIndoors() or false
@@ -432,7 +458,8 @@ function P:Update(p, pt, goal, col, here)
     local gamePin = edge and GP ~= nil and GP.Shown ~= nil and GP.Shown() or false
     local look = P.Look(edge, gamePin)
     if edge then
-        local inset = P.Inset(gamePin)
+        -- (Flow's own arrow sits where the game's would.)
+        local inset = (look == "arrow") and P.ARROW_INSET or P.Inset(gamePin)
         x, y = x / d * (radius - inset), y / d * (radius - inset)
     end
     -- No arrow colour given: your waypoint, or a party member you follow, green.
@@ -444,7 +471,8 @@ function P:Update(p, pt, goal, col, here)
     -- In view: the gaps above and below (the game's up and down arrows). Over the
     -- game's arrow at the edge: turned so its tip points between two dots.
     if pin.SetTurn then pin:SetTurn((edge and gamePin) and P.TurnFor(math.atan2(y, x)) or P.RING_TURN) end
-    pin:SetAlpha((edge and not gamePin) and 0.8 or 1)
+    if look == "arrow" and pin.SetArrow then pin:SetArrow(math.atan2(y, x)) end
+    pin:SetAlpha((edge and not gamePin and look ~= "arrow") and 0.8 or 1)
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", Minimap, "CENTER", x, y)
     pin.goal, pin.yards = goal, math.floor(math.sqrt(east * east + south * south))

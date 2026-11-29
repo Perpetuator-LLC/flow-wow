@@ -13003,7 +13003,7 @@ end)
 ns:Register("test", "minimap: in view the step's marker is a ring round the spot, clear in the middle", function(t)
     local P = ns.minimapPin
     t:eq(P.Look(false), "ring", "in view: a ring round the spot")
-    t:eq(P.Look(true), "dot", "at the minimap's edge: the solid dot")
+    t:eq(P.Look(true), "arrow", "at the minimap's edge: Flow's arrow")
     local pts = P.RingPoints(8, 11)
     t:eq(#pts, 8, "eight dots")
     local clear = true
@@ -20852,7 +20852,7 @@ ns:Register("test", "minimap: at the edge, with the game's arrow there too, Flow
     -- (0.35.452: the ring, as in view. 0.35.449 and 0.35.451 had four marks of their own there.)
     t:eq(P.Look(false, false), "ring", "in view: the ring of eight, as before")
     t:eq(P.Look(false, true), "ring", "in view with the game's pin: the ring still")
-    t:eq(P.Look(true, false), "dot", "at the edge: the solid dot, as before")
+    t:eq(P.Look(true, false), "arrow", "at the edge with no arrow of the game's: Flow's own")
     t:eq(P.Look(true, true), "ring", "at the edge with the game's arrow: the same ring")
     t:eq(P.Inset(false), P.EDGE_INSET, "the dot sits at the rim")
     t:eq(P.Inset(true), P.ARROW_INSET, "the ring sits further in, where the game's arrow is")
@@ -23745,4 +23745,35 @@ ns:Register("test", "quests: a thing picked up in the world says so; gear: hit w
     local found = false
     for name in ns:Each("gearAnalyzer") do if name == "hit line" then found = true end end
     t:ok(found, "the score asks for it")
+end)
+
+-- 0.35.509: "when the native WoW waypoint arrow is not set we still show the
+-- 8 dots in a circle around nothing, can we show an arrow when it is not set?"
+ns:Register("test", "minimap: with no arrow of the game's at the edge, Flow draws its own", function(t)
+    local P, GP = ns.minimapPin, ns.gamePin
+    t:eq(P.Look(true, false), "arrow", "at the edge, no arrow of the game's: Flow's arrow")
+    t:eq(P.Look(true, true), "ring", "at the edge with the game's arrow: the ring round it")
+    t:eq(P.Look(false, false), "ring", "in view: the ring, as before")
+    t:near(P.ArrowTurn(math.pi / 2), 0, 0.0001, "a step straight up: the arrow as it's drawn")
+    t:near(P.ArrowTurn(0), -math.pi / 2, 0.0001, "a step to the east: a quarter turn clockwise")
+    -- The game draws its arrow only while it tracks the pin.
+    t:ok(GP.Drawn("keep", true, true, true), "Flow's pin, tracked: the game's arrow is there")
+    t:ok(GP.Drawn("keep", true, true, nil), "a game that can't be asked: taken as there")
+    t:ok(not GP.Drawn("keep", true, true, false), "Flow's pin, but the game tracks a quest: no arrow of the game's")
+    t:ok(not GP.Drawn("leave", true, true, true), "a pin of your own: not Flow's")
+    t:ok(not GP.Drawn("keep", false, true, true) and not GP.Drawn("set", true, false, true), "off, or no step: none")
+    local ok, tr = pcall(GP.Tracking)
+    t:ok(ok and (tr == nil or type(tr) == "boolean"), "asking the game what it tracks runs")
+    -- The pin itself wears each look.
+    P.testPin = P.testPin or (P._MakePin and P._MakePin("FlowMinimapPinTest"))
+    local pin = P.testPin
+    if pin then
+        pin:Hide()
+        t:ok(pcall(pin.SetLook, pin, "arrow", 0.5, 0.2, 0.9) and pin.arrow:IsShown() and not pin.dot:IsShown(), "arrow: the arrow, no dot")
+        t:ok(pcall(pin.SetArrow, pin, 1.2), "it turns to the step")
+        t:ok(pcall(pin.SetLook, pin, "ring", 1, 1, 1) and not pin.arrow:IsShown(), "ring: no arrow")
+        t:ok(pcall(pin.SetLook, pin, "dot", 1, 1, 1) and pin.dot:IsShown() and not pin.arrow:IsShown(), "dot: the solid dot")
+    else
+        t:ok(false, "a pin can be made for the test")
+    end
 end)

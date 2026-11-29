@@ -66,6 +66,21 @@ function GP.IsOurs(map, x, y)
     return GP.Same(ours(), { map = map, x = x, y = y })
 end
 
+-- Pure: is the game drawing its arrow for Flow's step? Only while the pin is
+-- Flow's, on that step, AND the game is tracking that pin: with a quest
+-- picked on the map instead, the game draws no arrow for the pin (0.35.509).
+--   what: GP.Decide's answer; tracking: the game says it tracks the pin (nil: it can't be asked)
+function GP.Drawn(what, on, hasStep, tracking)
+    return (what == "keep" or what == "set") and on == true and hasStep == true and tracking ~= false
+end
+-- Is the game tracking its pin? nil: this game can't be asked.
+function GP.Tracking()
+    local ST = C_SuperTrack
+    if not (ST and ST.IsSuperTrackingUserWaypoint) then return nil end
+    local ok, yes = pcall(ST.IsSuperTrackingUserWaypoint)
+    if not ok then return nil end
+    return yes and true or false
+end
 -- Is the game drawing its pin for Flow's step now? (MinimapPin.lua: Flow's mark goes round the game's arrow then.)
 -- Looked up once a second (GP.Tick): the minimap asks many times a second.
 function GP.Shown() return GP.shown == true end
@@ -92,7 +107,8 @@ function GP.Tick()
         step = { map = cur.point.map, x = cur.point.x, y = cur.point.y }
     end
     local what = GP.Decide(GP.On(), step, GP.Pin(), ours())
-    GP.shown = (what == "keep" or what == "set") and GP.On() and step ~= nil
+    -- (A pin just set is tracked by the lines below: asked only for one that was there.)
+    GP.shown = GP.Drawn(what, GP.On(), step ~= nil, what == "keep" and GP.Tracking() or nil)
     if what == "leave" then
         if ours() then setOurs(nil) end
     elseif what == "set" then
