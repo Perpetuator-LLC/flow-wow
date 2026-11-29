@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.490
+
+- **Caster gear is no longer kept as "an effect Flow can't score".** A line such as "Equip:
+  Increases damage and healing done by magical spells by up to 4" is the item's spell power,
+  which the score already counts, but Flow kept every such piece for you to judge. Those now
+  go by the usual rules: sold when they're no better for a spec you keep. A real effect (a
+  chance on hit, a Use, a reduced mana cost) is still kept for you to judge.
+- **Dungeons and Zones never just vanish from the Flow menu.** With nothing to list, the
+  section stays and a greyed line says why (Questie's quest data isn't there, or it is still
+  being read). `/flow menusections` says what each section found.
 ## 0.35.489
 
 - **Two staffs no longer take turns as "an upgrade".** With a spec's gear set on, putting on a

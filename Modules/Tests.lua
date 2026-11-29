@@ -22961,3 +22961,44 @@ ns:Register("test", "router: a gold square marks the quest selected on the game'
     t:ok(not h.gold[1]:IsShown(), "not selected: no square")
     h:Hide()
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.490: a line that only says a stat isn't "an effect Flow can't score";
+-- an empty Dungeons or Zones section says why.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "gear: an Equip line that is only the item's own stat isn't an unscored effect", function(t)
+    local G = ns.gear
+    local spell = "Equip: Increases damage and healing done by magical spells and effects by up to 4."
+    local heal = "Equip: Increases healing done by up to 9 and damage done by up to 3 for all magical spells and effects."
+    t:ok(G.StatLine(spell, { SPELL_POWER = 4, ARMOR = 21 }), "spell power the game gives as a stat: counted already")
+    t:ok(G.StatLine(spell, { ITEM_MOD_SPELL_POWER_SHORT = 4 }), "(under the game's longer name too)")
+    t:ok(G.StatLine(heal, { SPELL_HEALING_DONE = 9, SPELL_DAMAGE_DONE = 3 }), "healing: counted already")
+    t:ok(G.StatLine("Equip: +14 Attack Power.", { ATTACK_POWER = 14 }), "attack power: counted already")
+    t:ok(not G.StatLine(spell, { ARMOR = 21 }), "the game gave no such stat: still an effect to judge")
+    t:ok(not G.StatLine(spell, nil), "stats not known: still an effect")
+    t:ok(not G.StatLine("Equip: Reduces the mana cost of your shapeshifting spells by 40.", { SPELL_POWER = 4 }), "a real effect: not a stat")
+    t:ok(not G.StatLine("Chance on hit: Thunderstomp nearby enemies.", { ATTACK_POWER = 4 }), "a chance on hit: never a stat")
+    t:ok(not G.StatLine("Use: Increases attack power by 50.", { ATTACK_POWER = 4 }), "a Use: never a stat")
+    t:eq(G.Effect({ { left = "+5 Stamina" }, { left = spell } }, { SPELL_POWER = 4 }), nil, "Embroidered Leggings: no effect left, so the usual rules sell them")
+    t:eq(G.Effect({ { left = spell }, { left = "Chance on hit: Stuns." } }, { SPELL_POWER = 4 }), "Chance on hit: Stuns.", "a stat line and a real effect: the real one")
+    t:eq(G.Effect({ { left = spell } }), spell, "(asked without stats: as before)")
+end)
+
+ns:Register("test", "click: the Flow menu's Dungeons and Zones sections are never just gone", function(t)
+    local Menu = ns.menu
+    t:ok(Menu.EmptyText("Zones", "no quest data"):find("Questie", 1, true) ~= nil, "no quest data: it says so")
+    t:ok(Menu.EmptyText("Dungeons", "reading"):find("in a moment", 1, true) ~= nil, "still reading: it says so")
+    t:eq(Menu.EmptyText("Zones", nil), "No zones to list right now", "nothing to list: said plainly")
+    local row = Menu.EmptyRow("Zones", nil)
+    t:ok(row.disabled == true and type(row.text) == "string" and row.func == nil, "a greyed row, nothing to click")
+    local ok, items = pcall(Menu.RouteItemsRaw, Menu)
+    t:ok(ok and type(items) == "table", "the menu builds")
+    local has = {}
+    for _, it in ipairs(ok and items or {}) do if it.title then has[it.text] = true end end
+    t:ok(has["Zones"], "Zones is in it")
+    if ns.dungeons then t:ok(has["Dungeons"], "Dungeons is in it") end
+    local okL, lines = pcall(Menu.Lines)
+    t:ok(okL and #lines >= 4, "and the diagnostics say what each section found")
+    t:ok(type(ns.commands.menusections) == "function", "/flow menusections")
+end)

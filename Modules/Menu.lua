@@ -491,6 +491,44 @@ function Menu.SettingsSections()
     return out
 end
 
+-- A section with nothing in it: one greyed row that says why (pure).
+--   why: "no quest data" | "reading" | nil (just nothing to list)
+function Menu.EmptyText(title, why)
+    if why == "no quest data" then return "No " .. title:lower() .. " to list: Questie's quest data isn't there" end
+    if why == "reading" then return "Reading the quest data: " .. title:lower() .. " show in a moment" end
+    return "No " .. title:lower() .. " to list right now"
+end
+function Menu.EmptyRow(title, why)
+    return { text = "|cff888888" .. Menu.EmptyText(title, why) .. "|r", disabled = true,
+             tip = "Flow reads dungeons and zones from Questie's quest data. /flow menusections says what each part of this menu found." }
+end
+function Menu.WhyEmpty()
+    local src = ns.Get and ns:Get("questSource", "questie")
+    local ok, there = pcall(function() return src ~= nil and src.available() end)
+    if not (ok and there) then return "no quest data" end
+    if ns.whereNext and ns.whereNext.scanning then return "reading" end
+    return nil
+end
+-- For the diagnostics: what each section of the menu found.
+function Menu.Lines()
+    local nav = ns.nav
+    local out = { "Flow: the Flow menu's sections:" }
+    local function count(name, fn, ...)
+        if not fn then out[#out + 1] = "  " .. name .. ": no such part" return end
+        local ok, res = pcall(fn, ...)
+        out[#out + 1] = string.format("  %s: %s", name, ok and (type(res) == "table" and (#res .. " row(s)") or tostring(res)) or ("FAILED: " .. tostring(res)))
+    end
+    count("Dungeons", ns.dungeons and ns.dungeons.MenuItems, ns.dungeons)
+    count("Zones", nav and nav.ZoneMenuItems)
+    out[#out + 1] = "  why one would be empty: " .. tostring(Menu.WhyEmpty() or "nothing wrong with the quest data")
+    local ok, items = pcall(Menu.RouteItemsRaw, Menu)
+    local titles = {}
+    for _, it in ipairs(ok and items or {}) do if it.title then titles[#titles + 1] = tostring(it.text) end end
+    out[#out + 1] = "  in the menu now: " .. (ok and table.concat(titles, ", ") or ("FAILED: " .. tostring(items)))
+    return out
+end
+ns.commands.menusections = function() for _, l in ipairs(Menu.Lines()) do print(l) end end
+
 function Menu:RouteItemsRaw()
     local nav = ns.nav
     local sort = ns.xpValue:Mode()
@@ -607,6 +645,9 @@ function Menu:RouteItemsRaw()
     -- Its list brings its own line and title.
     if ns.dungeons then
         local list = safe(ns.dungeons.MenuItems, ns.dungeons)
+        -- (0.35.490: never just gone. "Dungeons and zones seem to have disappeared
+        -- from the menu": with nothing to list, a line says why.)
+        if #list == 0 then list = { { sep = true }, { title = true, text = "Dungeons" }, Menu.EmptyRow("Dungeons", Menu.WhyEmpty()) } end
         if #list > 0 and not list[1].sep and #items > 0 then items[#items + 1] = { sep = true } end
         for _, it in ipairs(list) do items[#items + 1] = it end
     end
@@ -644,7 +685,9 @@ function Menu:RouteItemsRaw()
     -- Your questing zones: a tick a zone, yours first, then the zones with
     -- quests for your level (WhereNext.lua), each with its levels and, in its
     -- tooltip, what it holds and how it levels. You pick; Flow suggests.
-    section("Zones", safe(nav.ZoneMenuItems))
+    local zones = safe(nav.ZoneMenuItems)
+    if #zones == 0 then zones = { Menu.EmptyRow("Zones", Menu.WhyEmpty()) } end
+    section("Zones", zones)
 
     section("Steps", stops)
 

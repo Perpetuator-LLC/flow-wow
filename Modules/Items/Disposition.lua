@@ -1261,7 +1261,7 @@ reg("unscoredEffect", 45, function(i)
     local g, G = i.gear, ns.gear
     if not (g and g.canUse and i.link and G and G.Effect and G.TooltipLines) then return nil end
     local ok, lines = pcall(G.TooltipLines, G, i.link)
-    local effect = ok and G.Effect(lines) or nil
+    local effect = ok and G.Effect(lines, g.item and g.item.stats) or nil
     -- (You wear one with the very same effect: then the scores do compare, and the next rule may sell it.)
     if effect and g.item and D.WornHasEffect(effect, g.item.slots, function(slot)
         local worn = GetInventoryItemLink("player", slot)

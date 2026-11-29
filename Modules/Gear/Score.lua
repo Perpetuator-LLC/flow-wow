@@ -525,11 +525,49 @@ function G.EmptySlot(item, linkOf, describe)
     end
     return false
 end
+-- An "Equip:" line that is only a number the score already counts (0.35.490).
+-- "Flow seems to be holding on to like 5 pieces of gear ... the only spec I
+-- have selected is feral cat, so everything else should sell." Four of them
+-- were kept as "has an effect Flow can't score (Equip: Increases damage and
+-- healing done by magical spells...)": but that line IS the item's spell
+-- power, which the game gives as a stat and the score had counted.
+--   { words in the line (lower case), parts of the stat names it stands for }
+G.STAT_LINES = {
+    { { "damage and healing done by magical", "healing done by", "damage done by" }, { "SPELL_POWER", "SPELL_DAMAGE", "SPELL_HEALING", "DAMAGE_DONE", "HEALING_DONE" } },
+    { { "attack power" }, { "ATTACK_POWER" } },
+    { { "mana per 5", "health per 5", "every 5 sec" }, { "REGEN" } },
+    { { "critical strike", "to get a critical" }, { "CRIT" } },
+    { { "chance to hit" }, { "HIT" } },
+    { { "defense" }, { "DEFENSE" } },
+    { { "dodge" }, { "DODGE" } },
+    { { "parry" }, { "PARRY" } },
+    { { "block" }, { "BLOCK" } },
+}
+-- Pure: is this Equip line one of the item's own stats? stats: { [name] = n }
+-- as the game gives them (nil: not known, so no).
+function G.StatLine(text, stats)
+    if type(text) ~= "string" or type(stats) ~= "table" or not text:find("^Equip:") then return false end
+    local low = text:lower()
+    for _, row in ipairs(G.STAT_LINES) do
+        local said = false
+        for _, w in ipairs(row[1]) do if low:find(w, 1, true) then said = true end end
+        if said then
+            for name in pairs(stats) do
+                for _, part in ipairs(row[2]) do
+                    if tostring(name):find(part, 1, true) then return true end
+                end
+            end
+        end
+    end
+    return false
+end
 -- Pure: the first effect among an item's tooltip lines ({ { left = text } }), or nil.
-function G.Effect(lines)
+-- stats: the item's own (then a line that only says one of them isn't an effect).
+function G.Effect(lines, stats)
     for _, l in ipairs(lines or {}) do
         local text = type(l) == "table" and l.left or nil
-        if type(text) == "string" and (text:find("^Equip:") or text:find("^Use:") or text:find("^Chance on hit:")) then return text end
+        if type(text) == "string" and (text:find("^Equip:") or text:find("^Use:") or text:find("^Chance on hit:"))
+            and not G.StatLine(text, stats) then return text end
     end
     return nil
 end
