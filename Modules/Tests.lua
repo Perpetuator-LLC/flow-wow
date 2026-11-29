@@ -22838,6 +22838,34 @@ ns:Register("test", "target button: sparks run round it when its spell is ready;
         ns.PaintFuse(icon, false)
         t:ok(not f:IsShown(), "no longer ready: gone")
     end
+    -- (0.35.505) The self button has them too: on a frame of the screen's, pinned to it.
+    local BB = ns.buffButton
+    if BB and BB.Sparks then
+        t:ok(BB.Sparks(true, true, true), "the self button, worth pressing now: sparks")
+        t:ok(not BB.Sparks(true, false, true), "faded: none")
+        t:ok(not BB.Sparks(false, true, true), "showing nothing: none")
+        t:ok(not BB.Sparks(true, true, false), "switched off: none")
+    else
+        t:ok(false, "the self button knows when its sparks run")
+    end
+    local host = CreateFrame("Frame", nil, UIParent)
+    host:SetSize(40, 40)
+    host:SetPoint("CENTER", UIParent, "CENTER", 0, -3000)
+    host:Show()
+    if not InCombatLockdown() then
+        local okL, upL = pcall(ns.PaintFuse, host, true, true)
+        t:ok(okL and upL == true, "a loose set is drawn" .. (okL and "" or (": " .. tostring(upL))))
+        local lf = host.fuse
+        if lf then
+            t:ok(lf:GetParent() == UIParent and lf.host == host, "its frame is the screen's, not the button's")
+            host:SetAlpha(0.55)
+            t:ok(pcall(F.Place, lf, 0.3) and math.abs(lf:GetAlpha() - 0.55) < 0.01, "it's as faint as its button")
+            host:Hide()
+            pcall(F.Place, lf, 0.4)
+            t:ok(not lf:IsShown(), "and goes when its button goes")
+        end
+    end
+    host:Hide()
     icon:Hide()
     ns.db.settings = ns.db.settings or {}
     local was = ns.db.settings.fuse

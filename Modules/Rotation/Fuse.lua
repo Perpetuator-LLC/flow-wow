@@ -53,10 +53,21 @@ function F.Shows(tint, far, kind, on)
     return tint == nil and far ~= true and kind ~= "held"
 end
 
-local function build(icon)
-    local f = CreateFrame("Frame", nil, icon)
-    f:SetAllPoints()
-    f:SetFrameLevel((icon.cd and icon.cd:GetFrameLevel() or icon:GetFrameLevel()) + 1)
+-- loose: for a secure button (the self button, 0.35.505: "the sparkle on the
+-- target easy button looks great, make the self one use the same thing").
+-- Nothing is added to a secure button itself: the sparks' frame is the
+-- screen's, pinned to the button, and follows it (shown, strata, alpha). It
+-- isn't made in a fight (nil then: the sparks start after it).
+local function build(icon, loose)
+    if loose and InCombatLockdown and InCombatLockdown() then return nil end
+    local f = CreateFrame("Frame", nil, loose and UIParent or icon)
+    f:SetAllPoints(icon)
+    if loose then
+        f.host = icon
+        f:EnableMouse(false)
+    else
+        f:SetFrameLevel((icon.cd and icon.cd:GetFrameLevel() or icon:GetFrameLevel()) + 1)
+    end
     f.sparks = {}
     for i, sp in ipairs(F.SPARKS) do
         local t = f:CreateTexture(nil, "OVERLAY")
@@ -74,6 +85,16 @@ end
 
 -- Puts the sparks where they are at `now`.
 function F.Place(f, now)
+    -- (A loose one follows its button: gone when it's gone, as faint as it is, just above it.)
+    local host = f.host
+    if host then
+        if not host:IsVisible() then f:Hide() return end
+        if f.strata ~= host:GetFrameStrata() then f.strata = host:GetFrameStrata(); f:SetFrameStrata(f.strata) end
+        local level = host:GetFrameLevel() + 9
+        if f.level ~= level then f.level = level; f:SetFrameLevel(level) end
+        local alpha = host:GetAlpha()
+        if f.alpha ~= alpha then f.alpha = alpha; f:SetAlpha(alpha) end
+    end
     local w, h = f:GetWidth(), f:GetHeight()
     if not (w and h) or w <= 0 or h <= 0 then return end
     local phase = F.Phase(now)
@@ -86,13 +107,14 @@ function F.Place(f, now)
 end
 
 -- Brings an icon's sparks up to date. -> are they running?
-function ns.PaintFuse(icon, show)
+function ns.PaintFuse(icon, show, loose)
     local f = icon and icon.fuse
     if not (icon and show) then
         if f and f:IsShown() then f:Hide() end
         return false
     end
-    f = f or build(icon)
+    f = f or build(icon, loose)
+    if not f then return false end
     if not f:IsShown() then
         F.Place(f, GetTime())
         f:Show()
@@ -103,9 +125,9 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        label = "Sparks round the target button when its spell is ready",
+        label = "Sparks round the target and self buttons when ready",
         tip = "Three small sparks run round the edge of the target button while what it shows can be pressed now: not greyed out for mana, rage or energy, and your target in range. "
-            .. "Out of range, the red flash shows instead.",
+            .. "Out of range, the red flash shows instead. The self button has them while what it shows is worth pressing now (not while it's faded).",
         get = function() return F.On() end,
         set = function(on)
             ns.db.settings = ns.db.settings or {}

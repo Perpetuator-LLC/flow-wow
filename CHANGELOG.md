@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.505
+
+- **The self button has the sparks too.** The three sparks that run round the target button
+  when its spell is ready now run round the self button while what it shows is worth pressing
+  (not while it's faded). One setting for both: Flow Settings, Your easy key.
+
 ## 0.35.504
 
 - **Flow's map buttons are where they belong.** The Flow Router button is back above the

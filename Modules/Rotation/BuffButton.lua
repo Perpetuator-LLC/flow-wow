@@ -145,6 +145,11 @@ end
 -- within RUNNING_OUT seconds. The faded one still works when pressed.
 -- The pole or its lure is bright always: you're fishing now.
 local RUNNING_OUT = 120
+-- Pure: do the sparks run round the self button? has: it shows something;
+-- bright: not faded; on: the setting.
+function BB.Sparks(has, bright, on)
+    return has == true and bright == true and on ~= false
+end
 function BB.Bright(s, fightNear)
     if s and s.fish then return true end
     if not s or s.idle or fightNear ~= true then return false end
@@ -511,6 +516,10 @@ local function paint(s, bright)
     tex:SetTexture(t or "Interface\\Icons\\INV_Misc_QuestionMark")
     tex:SetDesaturated(not bright)
     btn:SetAlpha(bright and 1 or 0.55)
+    -- (0.35.505) The same sparks as the target button, while this one is worth pressing now.
+    if ns.PaintFuse and ns.fuse then
+        pcall(ns.PaintFuse, btn, BB.Sparks(s ~= nil, bright, ns.fuse.On()), true)
+    end
     local name = s and ((s.type == "sit" and "Sit by the fire") or (s.type == "wait" and "Stay sitting")
         or s.spell or (id and A.ItemInfo and A.ItemInfo(id)) or s.label) or ""
     if s and s.target then name = name .. " on " .. s.target end
