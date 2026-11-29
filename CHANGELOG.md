@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.502
+
+- Flow Router: the line under the rows that says which rows you see is one short line now; on
+  two lines it ran into the last row.
+
 ## 0.35.501
 
 - **The route from far out.** On a continent's map (or the world's) the route is now one

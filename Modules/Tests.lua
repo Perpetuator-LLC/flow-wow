@@ -23450,7 +23450,7 @@ ns:Register("test", "click: the Flow Router's list scrolls through every step", 
     t:eq(M.ScrollNote(0, 10, 8, 8, 0), nil, "everything fits: no line")
     local note = M.ScrollNote(3, 10, 40, 28, 12)
     t:ok(note:find("Rows 4-13 of 40", 1, true) ~= nil, "which rows of how many")
-    t:ok(note:find("28 steps", 1, true) ~= nil and note:find("12 not on the route", 1, true) ~= nil, "how many are steps, how many aren't")
+    t:ok(not note:find("\n", 1, true) and note:len() < 60, "one short line (two ran into the last row)")
     t:ok(note:find("mouse wheel", 1, true) ~= nil, "and how to move")
     t:ok(ns.dungeonMap.WalkHint(5, 0):find("didn't say", 1, true) ~= nil, "(the dungeon map says when the game gave no position)")
     -- The wheel, as the game sends it. (A redraw puts the real numbers back.)

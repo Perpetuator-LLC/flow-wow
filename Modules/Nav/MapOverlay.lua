@@ -1907,10 +1907,10 @@ end
 function M.ScrollNote(offset, fit, total, steps, held)
     if (total or 0) <= (fit or 0) then return nil end
     local last = math.min(total, offset + fit)
-    local parts = { string.format("Rows %d-%d of %d", offset + 1, last, total) }
-    parts[#parts + 1] = string.format("%d step%s", steps or 0, steps == 1 and "" or "s")
-    if (held or 0) > 0 then parts[#parts + 1] = string.format("%d not on the route (after the steps)", held) end
-    return table.concat(parts, ", ") .. ". Scroll with the mouse wheel."
+    -- (One short line, 0.35.502: two lines ran into the last row. How many are
+    -- steps and how many are held back is in the title above the rows.)
+    local _, _ = steps, held
+    return string.format("Rows %d-%d of %d: scroll with the mouse wheel", offset + 1, last, total)
 end
 
 local function updateList()
@@ -2010,6 +2010,7 @@ local function updateList()
         list.more:SetPoint("BOTTOMLEFT", 12, 8)
         list.more:SetPoint("BOTTOMRIGHT", -12, 8)
         list.more:SetJustifyH("LEFT")
+        list.more:SetWordWrap(false)
         list:EnableMouseWheel(true)
         list:SetScript("OnMouseWheel", function(_, delta) M.ScrollList(delta) end)
     end
