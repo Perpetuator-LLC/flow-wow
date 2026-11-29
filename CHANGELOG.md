@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.507
+
+- **Combo points step below your target's cast bar.** They were meant to since 0.35.417, by
+  finding the nameplate's cast bar by name, and on this game they still covered it. While your
+  target casts, the points now hang under whatever second bar its nameplate shows, and
+  failing that step down by a cast bar's height; they go back up when the cast ends, at once.
+  `/flow combo` says what was found during a cast.
+
 ## 0.35.506
 
 - **A trade ledger: did buying to resell pay?** Flow kept no record of what Flow Trader bought

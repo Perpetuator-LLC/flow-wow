@@ -172,6 +172,41 @@ local function sections(f, max)
 end
 
 local ticker
+-------------------------------------------------------------------------------
+-- While your target casts (0.35.507). "The combo points on the nameplates
+-- overlap the casting bar, can we have it move below it when they are
+-- casting?" 0.35.417 did that by finding the nameplate's cast bar by name,
+-- and on this game it still overlapped: the name isn't one of those. Now,
+-- while the game says your target is casting:
+--   * any other bar the nameplate shows besides the one the points hang
+--     under is taken for the cast bar, and the points hang under it;
+--   * failing that, the points step down by a cast bar's height.
+-- What was found is kept for the diagnostics (/flow combo), so the cast
+-- bar's real name can be added to PC.CAST_BARS.
+-------------------------------------------------------------------------------
+PC.CAST_DROP = 13   -- a cast bar's height and its gap, when the bar itself isn't found
+-- Is your target casting or channelling? Told from how much the game hands
+-- back, never from the values (it may hide them).
+function PC.Casting()
+    for _, fn in ipairs({ UnitCastingInfo, UnitChannelInfo }) do
+        if fn and select("#", pcall(fn, "target")) > 3 then return true end
+    end
+    return false
+end
+-- Pure: another bar the nameplate shows, besides `under`. kids: its unit
+-- frame's children; isBar(frame) -> it's a status bar; shown(frame).
+function PC.OtherBar(kids, under, isBar, shown)
+    for _, k in ipairs(kids or {}) do
+        if k ~= under and isBar(k) and shown(k) then return k end
+    end
+    return nil
+end
+-- Pure: how much further down the points sit: a cast bar's height while it
+-- casts and no cast bar was found to hang under.
+function PC.ExtraDrop(what, casting)
+    return (casting and what ~= "cast") and PC.CAST_DROP or 0
+end
+
 local function stop()
     if ticker then ticker:Cancel(); ticker = nil end
     if bar then bar:Hide() end
@@ -202,19 +237,39 @@ function PC.Update()
     bar.fill:SetStatusBarColor(PC.BarColor(_G.PowerBarColor))
     local okU, under, what = pcall(PC.Under, plate, plate.UnitFrame, isShown)
     if not okU then under, what = plate, "plate" end
-    if bar.under ~= under then
-        bar.under, PC.under = under, what
+    local casting = PC.Casting()
+    if casting and what ~= "cast" and type(plate.UnitFrame) == "table" then
+        local okK, other = pcall(function()
+            return PC.OtherBar({ plate.UnitFrame:GetChildren() }, under,
+                function(k) return k.GetObjectType and k:GetObjectType() == "StatusBar" end, isShown)
+        end)
+        if okK and other then under, what = other, "cast" end
+    end
+    local drop = PC.ExtraDrop(what, casting)
+    if casting then
+        -- (Kept for the diagnostics: what the nameplate was made of during a cast.)
+        local c = PC.castSeen or { n = 0 }
+        PC.castSeen = c
+        c.n = c.n + 1
+        if c.what ~= what then
+            c.what, c.drop = what, drop
+            local okP, parts = pcall(PC.PlateParts)
+            c.parts = okP and parts or nil
+        end
+    end
+    if bar.under ~= under or bar.drop ~= drop then
+        bar.under, PC.under, bar.drop = under, what, drop
         bar:SetParent(plate)
         bar:ClearAllPoints()
         if what == "plate" then
             -- (Its bars weren't found: a bar of Flow's own width under the nameplate.)
             bar:SetSize(PC.WIDTH, PC.HEIGHT)
-            bar:SetPoint("TOP", plate, "BOTTOM", 0, -PC.DROP - 2)
+            bar:SetPoint("TOP", plate, "BOTTOM", 0, -PC.DROP - 2 - drop)
         else
             -- As wide as the bar above it, right under it.
             bar:SetHeight(PC.HEIGHT)
-            bar:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -PC.DROP - 1)
-            bar:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -PC.DROP - 1)
+            bar:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -PC.DROP - 1 - drop)
+            bar:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -PC.DROP - 1 - drop)
         end
         bar:SetFrameLevel((plate:GetFrameLevel() or 0) + 10)
     end
@@ -252,6 +307,11 @@ ns:On("NAME_PLATE_UNIT_REMOVED", function()
     if bar and bar:IsShown() then bar.under = nil; refresh() end
 end)
 ns:On("UNIT_POWER_UPDATE", function(unit) if unit == "player" and PC.shown then pcall(PC.Update) end end)
+-- Your target starts or stops a cast: at once, not at the next look.
+for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
+                      "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
+    ns:On(ev, function(unit) if unit == "target" and PC.shown then pcall(PC.Update) end end)
+end
 
 function PC.Set(on)
     ns.db.plateCombo = ns.db.plateCombo or {}
@@ -304,6 +364,10 @@ function PC.Lines()
     out[#out + 1] = "  the game's own settings: " .. table.concat(PC.Native(), "; ")
     local okP, parts = pcall(PC.PlateParts)
     out[#out + 1] = "  your target's nameplate: " .. (okP and parts or ("unreadable: " .. tostring(parts)))
+    local c = PC.castSeen
+    out[#out + 1] = c and string.format("  while your target cast (%d look(s)): hung under %s%s; %s", c.n, tostring(c.what),
+            (c.drop or 0) > 0 and string.format(", stepped down %d (no cast bar found)", c.drop) or "", tostring(c.parts or "its parts weren't readable"))
+        or "  while your target cast: not seen yet this session"
     if PC.lastError then out[#out + 1] = "  last error: " .. PC.lastError end
     return out
 end

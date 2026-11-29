@@ -23694,3 +23694,25 @@ ns:Register("test", "trades: what Flow Trader bought is set against what sold", 
         end)
     end)
 end)
+
+-- 0.35.507: "the combo points on the nameplates overlap the casting bar, can
+-- we have it move below it when they are casting?"
+ns:Register("test", "combo points: they step below a cast bar while your target casts", function(t)
+    local PC = ns.plateCombo
+    t:eq(PC.ExtraDrop("health", true), PC.CAST_DROP, "casting, no cast bar found: a cast bar's height further down")
+    t:eq(PC.ExtraDrop("cast", true), 0, "hung under the cast bar itself: no more")
+    t:eq(PC.ExtraDrop("health", false), 0, "not casting: where they were")
+    local health, cast, hidden, text = { bar = true, on = true }, { bar = true, on = true }, { bar = true, on = false }, { bar = false, on = true }
+    local function isBar(k) return k.bar end
+    local function shown(k) return k.on end
+    t:eq(PC.OtherBar({ health, text, hidden, cast }, health, isBar, shown), cast, "another bar the nameplate shows is the cast bar")
+    t:eq(PC.OtherBar({ health, text, hidden }, health, isBar, shown), nil, "none showing: none")
+    t:eq(PC.OtherBar(nil, health, isBar, shown), nil, "no parts: none")
+    local ok, casting = pcall(PC.Casting)
+    t:ok(ok and type(casting) == "boolean", "asking whether your target casts runs" .. (ok and "" or (": " .. tostring(casting))))
+    t:ok(pcall(PC.Update), "a look runs")
+    local lines = PC.Lines()
+    local said = false
+    for _, l in ipairs(lines) do if l:find("while your target cast", 1, true) then said = true end end
+    t:ok(said, "the diagnostics say what was found during a cast")
+end)
