@@ -969,10 +969,69 @@ end
 
 function D:Prepared() return ns.db.nav.dungeonRun and ns.db.nav.dungeonRun.key end
 
+-- Several runs at once (0.35.476). "Just like we have the zones, I think
+-- dungeons should be selectable. It seems like you can only have one or the
+-- other ... I should be able to do multiples." There was one prepared run:
+-- preparing a second dropped the first, so two dungeons could never be on your
+-- route together, on "With my questing" or in a custom route. Now the run you
+-- prepared last is the first of a set (dungeonRun.key, as before: the map, the
+-- key badge and the "only" tick go by it), and the others stay beside it
+-- (dungeonRun.also = { [key] = { dungeon, name } }). Every one of them puts
+-- its quests and its entrance on your route.
+-- Pure: the keys of a saved run record, the one prepared last first.
+function D.KeysOf(rec)
+    local out, seen = {}, {}
+    if type(rec) ~= "table" then return out end
+    if rec.key then out[1] = rec.key; seen[rec.key] = true end
+    local rest = {}
+    for key in pairs(type(rec.also) == "table" and rec.also or {}) do
+        if not seen[key] then rest[#rest + 1] = key; seen[key] = true end
+    end
+    table.sort(rest, function(a, b) return tostring(a) < tostring(b) end)
+    for _, key in ipairs(rest) do out[#out + 1] = key end
+    return out
+end
+-- Pure: the record with `key` (and what it is) put first; the one that was first stays beside it.
+function D.WithRun(rec, key, dungeon, name)
+    local also = {}
+    for k, v in pairs(type(rec) == "table" and type(rec.also) == "table" and rec.also or {}) do also[k] = v end
+    if type(rec) == "table" and rec.key and rec.key ~= key then also[rec.key] = { dungeon = rec.dungeon, name = rec.name } end
+    also[key] = nil
+    return { key = key, dungeon = dungeon, name = name, also = also }
+end
+-- Pure: the record without `key`; another of the set takes its place when it was first.
+function D.WithoutRun(rec, key)
+    if type(rec) ~= "table" then return {} end
+    local also = {}
+    for k, v in pairs(type(rec.also) == "table" and rec.also or {}) do
+        if k ~= key then also[k] = v end
+    end
+    if rec.key ~= key then
+        return { key = rec.key, dungeon = rec.dungeon, name = rec.name, also = also }
+    end
+    local nextKey = D.KeysOf({ also = also })[1]
+    if not nextKey then return {} end
+    local v = also[nextKey]
+    also[nextKey] = nil
+    return { key = nextKey, dungeon = v.dungeon, name = v.name, also = also }
+end
+function D:PreparedKeys() return D.KeysOf(ns.db.nav.dungeonRun) end
+function D:IsPrepared(key)
+    if key == nil then return false end
+    for _, k in ipairs(self:PreparedKeys()) do if k == key then return true end end
+    return false
+end
+-- Takes one run off your route; the others stay.
+function D:Unprepare(key)
+    ns.db.nav.dungeonRun = D.WithoutRun(ns.db.nav.dungeonRun, key)
+    if not self:Prepared() then ns.db.nav.dungeonOnly = nil end
+    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+end
+
 function D:Prepare(key)
     local run = self:Run(key)
     if not run then return end
-    ns.db.nav.dungeonRun = { key = key, dungeon = run.dungeon, name = run.name }
+    ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
     local extra = {}
     if #run.leadIns > 0 then extra[#extra + 1] = string.format("%d unlock quests", #run.leadIns) end
     if #run.breadcrumbs > 0 then extra[#extra + 1] = string.format("%d on the way", #run.breadcrumbs) end
@@ -1006,14 +1065,22 @@ end
 -- these to us (so they're tagged with the dungeon and not listed twice).
 local claimedFor, claimed = nil, {}
 function D:Claims(id)
-    local key = self:Prepared()
-    if not key then return false end
-    local run = self:Run(key)
-    if run ~= claimedFor then
-        claimedFor, claimed = run, {}
-        for _, q in ipairs(run and run.pickups or {}) do claimed[q] = true end
-        for _, st in ipairs(run and run.leadIns or {}) do claimed[st.id] = true end
-        for _, b in ipairs(run and run.breadcrumbs or {}) do claimed[b.id] = true end
+    local keys = self:PreparedKeys()
+    if #keys == 0 then return false end
+    -- (Every run on your route claims its own: 0.35.476. Worked out again when the set, or a run's list, changes.)
+    local runs, sig = {}, {}
+    for _, key in ipairs(keys) do
+        local run = self:Run(key)
+        if run then runs[#runs + 1] = run; sig[#sig + 1] = tostring(run) end
+    end
+    local now = table.concat(sig, "|")
+    if now ~= claimedFor then
+        claimedFor, claimed = now, {}
+        for _, run in ipairs(runs) do
+            for _, q in ipairs(run.pickups or {}) do claimed[q] = true end
+            for _, st in ipairs(run.leadIns or {}) do claimed[st.id] = true end
+            for _, b in ipairs(run.breadcrumbs or {}) do claimed[b.id] = true end
+        end
     end
     return claimed[id] == true
 end
@@ -1335,17 +1402,30 @@ function D.WorkInside(run, complete)
     return false
 end
 
+-- What the entrance step says when everything outside is done, and with other runs on your route.
+D.READY_LINE = "Everything for it is picked up: you're ready to go in."
+function D.OthersLine(n)
+    return string.format("%d other dungeon%s on your route: go in now, or get %s quests first. The route shows both.",
+        n, n == 1 and " is" or "s are", n == 1 and "its" or "their")
+end
 ns:Register("navGoal", "dungeon", {
     collect = function()
-        local key = D:Prepared()
-        if not key then return nil end
+        local keys = D:PreparedKeys()
+        if #keys == 0 then return nil end
+        local goals, taken = {}, {}
+        -- (0.35.476: each run on your route, one after the other; a quest two
+        -- of them count is picked up once.)
+        for _, key in ipairs(keys) do
         local run = D:Run(key)
-        if not run then return nil end
-        local goals = {}
+        if run then
         local needed, unplaced = {}, {}
         local function pickup(id, why, optional)
             local q = quest(id)
             if not q or ns.quests:InLog(id) then return end
+            if taken[id] then
+                if not optional then needed[#needed + 1] = "pickup:" .. id end
+                return
+            end
             -- Only what you can take now, the way the pickups source checks
             -- it: a later part waits until the part before it is turned in
             -- (the giver doesn't offer it yet), and quests not offered to you
@@ -1368,6 +1448,7 @@ ns:Register("navGoal", "dungeon", {
                             optional and "Optional: only if you pass by. Skipping it never blocks the run."
                                 or ("For your " .. run.name .. " run.") },
             }
+            taken[id] = true
             if not optional then needed[#needed + 1] = "pickup:" .. id end
         end
         for _, id in ipairs(run.pickups) do pickup(id, "for " .. run.name) end
@@ -1386,13 +1467,17 @@ ns:Register("navGoal", "dungeon", {
         local inside = D.WorkInside(run, function(id) return finished[id] == true end)
         if run.entrance and inside and not currentDungeon() and not (been and been.key == run.dungeon) then
             local details = { string.format("%d quests for this run.", run.count) }
-            if #needed > 0 then details[#details + 1] = string.format("After the %d pickup%s.", #needed, #needed > 1 and "s" or "") end
+            if #needed > 0 then details[#details + 1] = string.format("After the %d pickup%s.", #needed, #needed > 1 and "s" or "")
+            else details[#details + 1] = D.READY_LINE end
+            if #keys > 1 then details[#details + 1] = D.OthersLine(#keys - 1) end
             for _, u in ipairs(unplaced) do details[#details + 1] = "Not on the map (find the giver yourself): " .. u .. "." end
             goals[#goals + 1] = {
                 key = "dungeon:" .. run.key, weight = 0.8, kind = "waypoint", points = { run.entrance },
                 title = run.name, text = "Enter " .. run.name, deps = #needed > 0 and needed or nil,
                 details = details,
             }
+        end
+        end
         end
         return goals
     end,
@@ -1801,7 +1886,7 @@ function D.ModeOf(prepared, only)
 end
 function D:RunMode(key)
     local F = ns.focus
-    return D.ModeOf(self:Prepared() == key, self:RunOnly() or (F and F.OnlyDungeon and F.OnlyDungeon(key)) or false)
+    return D.ModeOf(self:IsPrepared(key), (self:RunOnly() and self:Prepared() == key) or (F and F.OnlyDungeon and F.OnlyDungeon(key)) or false)
 end
 function D:SetRunMode(run, mode)
     local long = charData("dungeonLong")
@@ -1823,7 +1908,7 @@ function D:SetRunMode(run, mode)
     end
     if mode == "off" then
         leaveCustom()
-        if self:Prepared() == run.key then self:Cancel() end
+        if self:IsPrepared(run.key) then self:Unprepare(run.key) end
     elseif mode == "only" then
         if F and F.AddDungeon and F.Clear then
             ns.db.nav.dungeonOnly = nil
@@ -1838,7 +1923,7 @@ function D:SetRunMode(run, mode)
     else
         leaveCustom()
         ns.db.nav.dungeonOnly = nil
-        if self:Prepared() ~= run.key then self:Prepare(run.key)
+        if not self:IsPrepared(run.key) then self:Prepare(run.key)
         elseif ns.nav and ns.nav.Collect then ns.nav:Collect() end
     end
 end
@@ -1925,7 +2010,8 @@ function D:MenuItems()
         local prepared = self:Prepared()
         for i, run in ipairs(list) do
             if i > 6 then break end
-            -- (radio: one run at a time; state: what the folded Dungeons row says; opens: an arrow, it opens the run's menu.)
+            -- (a tick on every run that's on your route, several at once since 0.35.476; state: what the folded Dungeons
+            -- row says; opens: an arrow, it opens the run's menu.)
             items[#items + 1] = {
                 text = (function()
                     local DQ = ns.dungeonQuests
@@ -1938,17 +2024,19 @@ function D:MenuItems()
                     local DQ = ns.dungeonQuests
                     local levels = DQ and DQ.Levels(run.list)
                     if levels then table.insert(lines, 2, "- its quests are level " .. levels) end
-                    lines[#lines + 1] = prepared == run.key and "On your route. Click: its quests, one by one, and how it's on your route."
+                    lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
                         or "Click: its quests, one by one, and putting it on your route."
                     return lines
                 end)(),
-                radio = true, checked = prepared == run.key, state = run.name, opens = true, run = run.key,
+                checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
                 func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
             }
         end
         if prepared then
-            items[#items + 1] = { text = "Clear the dungeon run (" .. tostring(ns.db.nav.dungeonRun.name or "the one on your route") .. ")",
-                tip = "Takes the run off your route. The same as unticking On your route in its menu.",
+            local n = #D:PreparedKeys()
+            items[#items + 1] = { text = n > 1 and string.format("Clear all %d dungeon runs", n)
+                    or ("Clear the dungeon run (" .. tostring(ns.db.nav.dungeonRun.name or "the one on your route") .. ")"),
+                tip = "Takes every dungeon run off your route. One at a time: Off my route in that dungeon's menu.",
                 func = function() D:Cancel() end }
         end
     end
@@ -1987,7 +2075,7 @@ do
             text = ratioText(run),
             color = solo and T.muted or T.good,
             tip = table.concat(D.Summary(run, solo, D.QuestInfo), "\n"),
-            click = function() if D:Prepared() == run.key then D:Cancel() else D:Prepare(run.key) end end,
+            click = function() if D:IsPrepared(run.key) then D:Unprepare(run.key) else D:Prepare(run.key) end end,
             clickText = prepared and "Cancel this run" or "Prepare this run",
         }
         return statusCache

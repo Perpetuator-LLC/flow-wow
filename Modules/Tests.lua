@@ -22097,3 +22097,60 @@ ns:Register("test", "keep amount: a material isn't kept for a profession its rec
     local ok, name = pcall(ns.recipes.OpenName)
     t:ok(ok and (name == nil or type(name) == "string"), "the open profession's name can be asked (no window: none)")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.476: several dungeon runs on your route at once.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "click: several dungeons can be on your route at once, and one comes off without the others", function(t)
+    local D = ns.dungeons
+    -- The saved record: the run prepared last first, the others beside it.
+    local rec = D.WithRun(nil, "rfc", 100, "Ragefire Chasm")
+    t:eq(table.concat(D.KeysOf(rec), ","), "rfc", "one run")
+    rec = D.WithRun(rec, "wc", 200, "Wailing Caverns")
+    t:eq(table.concat(D.KeysOf(rec), ","), "wc,rfc", "a second: both, the one prepared last first")
+    t:ok(rec.key == "wc" and rec.name == "Wailing Caverns" and rec.also.rfc.name == "Ragefire Chasm", "the first stays beside it, with its name")
+    rec = D.WithRun(rec, "sfk", 300, "Shadowfang Keep")
+    t:eq(#D.KeysOf(rec), 3, "a third: three")
+    rec = D.WithRun(rec, "rfc", 100, "Ragefire Chasm")
+    t:ok(#D.KeysOf(rec) == 3 and rec.key == "rfc" and rec.also.rfc == nil, "one that's there already just moves to the front (never twice)")
+    -- Taking one off.
+    local less = D.WithoutRun(rec, "wc")
+    t:ok(#D.KeysOf(less) == 2 and less.key == "rfc", "one of the others off: the rest stay, the first stays first")
+    less = D.WithoutRun(rec, "rfc")
+    t:ok(#D.KeysOf(less) == 2 and less.key ~= nil and less.key ~= "rfc" and less.name ~= nil, "the first off: another takes its place, with its name")
+    less = D.WithoutRun(D.WithRun(nil, "rfc", 100, "Ragefire Chasm"), "rfc")
+    t:ok(less.key == nil and #D.KeysOf(less) == 0, "the only one off: none")
+    t:eq(#D.KeysOf(D.WithoutRun(rec, "no-such")), 3, "one that isn't there: nothing changes")
+    t:eq(#D.KeysOf(nil), 0, "no record: none")
+    t:eq(#D.KeysOf({ key = "old-style" }), 1, "a record from before (one run, nothing beside it): that one")
+    -- Which mode a run is on, with several on the route.
+    t:eq(D.ModeOf(true, false), "with", "on your route: With my questing")
+    t:eq(D.ModeOf(false, false), "off", "not on it: Off")
+    -- The entrance step's words.
+    t:ok(D.READY_LINE:find("ready to go in", 1, true) ~= nil, "with nothing left to pick up the entrance step says you're ready")
+    t:ok(D.OthersLine(1):find("1 other dungeon is on your route", 1, true) ~= nil and D.OthersLine(1):find("its quests", 1, true) ~= nil, "and that another dungeon is on your route: " .. D.OthersLine(1))
+    t:ok(D.OthersLine(2):find("2 other dungeons are", 1, true) ~= nil and D.OthersLine(2):find("their quests", 1, true) ~= nil, "or two")
+    -- On your own data: prepare-set reading, the steps and the menu, with your choice put back.
+    local was, only = ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly
+    with(ns.nav, "Collect", function() end, function()
+        ns.db.nav.dungeonRun = { key = "no-such-run-a", name = "Test A", also = { ["no-such-run-b"] = { name = "Test B" } } }
+        t:eq(#D:PreparedKeys(), 2, "two runs on your route")
+        t:ok(D:IsPrepared("no-such-run-a") and D:IsPrepared("no-such-run-b") and not D:IsPrepared("no-such-run-c") and not D:IsPrepared(nil), "each is asked for by its key")
+        t:eq(D:Prepared(), "no-such-run-a", "the first is the one the map and the key badge go by")
+        local def = ns:Get("navGoal", "dungeon")
+        local ok, goals = pcall(def.collect)
+        t:ok(ok and type(goals) == "table" and #goals == 0, "runs Flow can't find any more make no steps, and no error" .. (ok and "" or (": " .. tostring(goals))))
+        t:ok(pcall(D.Claims, D, 12345), "which quests the runs claim can be asked")
+        local okM, items = pcall(D.MenuItems, D)
+        t:ok(okM and type(items) == "table", "the Dungeons list builds with several on your route" .. (okM and "" or (": " .. tostring(items))))
+        D:Unprepare("no-such-run-a")
+        t:ok(D:Prepared() == "no-such-run-b" and #D:PreparedKeys() == 1, "one taken off: the other is still on your route")
+        D:Unprepare("no-such-run-b")
+        t:ok(D:Prepared() == nil and #D:PreparedKeys() == 0, "the last one off: none")
+        ns.db.nav.dungeonRun = { key = "no-such-run-a", name = "Test A", also = { ["no-such-run-b"] = { name = "Test B" } } }
+        D:Cancel()
+        t:eq(#D:PreparedKeys(), 0, "Clear all takes every one off")
+    end)
+    ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly = was, only
+end)

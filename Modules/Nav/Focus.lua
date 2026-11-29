@@ -452,7 +452,8 @@ function F.AddDungeon(run)
     table.insert(lines(), { dungeon = run.key, title = run.name or "a dungeon run" })
     ns.db.nav.sorter = "custom"
     local D = ns.dungeons
-    if D and D.Prepared and D:Prepared() ~= run.key and D.Prepare then pcall(D.Prepare, D, run.key) end
+    -- (0.35.476: beside any other run on your route, not in its place.)
+    if D and D.Prepare and not (D.IsPrepared and D:IsPrepared(run.key)) then pcall(D.Prepare, D, run.key) end
     changed("added the dungeon run " .. tostring(run.name))
     return run.name or "a dungeon run"
 end

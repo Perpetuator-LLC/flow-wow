@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.35.476
+
+- **Several dungeons on your route at once.** Flow had room for one dungeon run: putting a
+  second on your route took the first one off, on "With my questing" and in a custom
+  route alike. Now any number can be on:
+  - **With my questing** on one dungeon no longer turns another off. Each one's quests to
+    pick up go on your route with everything else, in whatever order your route is in
+    (Shortest, Most XP), and each has its own entrance step. A quest two of them count
+    is picked up once.
+  - **Off my route** takes that one dungeon off; the others stay.
+  - **Add to my custom route** adds a dungeon's quests beside whatever is in the custom
+    route already, another dungeon's included. **Only this dungeon** still clears the
+    custom route first and puts just that dungeon in it.
+  - In the Flow menu's Dungeons list every dungeon on your route has a tick (it was a
+    single dot). "Clear all N dungeon runs" takes them all off.
+- **The entrance waits for the outside work, and says when you're ready.** "Enter
+  Wailing Caverns" comes after that dungeon's own pickups, as before; with none left its
+  step now says "Everything for it is picked up: you're ready to go in", and with other
+  dungeons on your route that you can go in now or get their quests first.
+- Not changed: a click on a dungeon in the list still opens its menu (the three choices
+  and its quests); it doesn't tick it directly as a zone's row does.
 ## 0.35.475
 
 - **A material is kept for the profession its recipe belongs to.** Silk Cloth read "for
