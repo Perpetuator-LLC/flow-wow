@@ -23549,16 +23549,7 @@ ns:Register("test", "click: zone marks can be limited, and the trail by a point 
     for i = #legs, 1, -1 do legs[i] = nil end
     for i, l in ipairs(kept) do legs[i] = l end
     pcall(M.Redraw, M)
-    -- The buttons: a row of small ones.
-    local b = M.DrawerButton and M.DrawerButton()
-    if b then
-        t:near(b:GetWidth(), M.BAR_SIZE, 0.5, "the Flow Router button is the bar's size")
-        local r = b.routeToggle
-        if r then
-            t:near(r:GetWidth(), M.BAR_SIZE, 0.5, "the route button too")
-            t:ok(r:GetRight() and b:GetLeft() and r:GetRight() <= b:GetLeft() + 0.5, "and stands left of it, in a row")
-        end
-    end
+    -- (The buttons' places: the 0.35.504 test.)
 end)
 
 ns:Register("test", "screen: a dark band behind the arrow's step name", function(t)
@@ -23584,4 +23575,50 @@ ns:Register("test", "screen: a dark band behind the arrow's step name", function
         t:ok(band and band:IsShown(), "the arrow's words showing: the band is behind them")
         t:ok(band:GetWidth() > 2 * (EB.PAD_X + EB.END), "and wider than its soft ends")
     end
+end)
+
+-- 0.35.504: "the Flow Router button should remain over next to the quest
+-- button, just as it was ... the other two should be in the top left corner
+-- next to the Questie button."
+ns:Register("test", "click: Flow's two map switches stand in the map's top left corner, round like their neighbours", function(t)
+    local M = ns.mapOverlay
+    local x, y, s = M.CornerSpot({}, 1)
+    t:ok(x == M.CORNER_X and y == M.CORNER_Y and s == M.CORNER_SIZE, "nothing there: Flow starts the column")
+    t:eq(select(2, M.CornerSpot({}, 2)), M.CORNER_Y + M.CORNER_SIZE + M.CORNER_GAP, "the second under the first")
+    local found = { { left = 6, top = 10, w = 32, h = 32 }, { left = 6, top = 46, w = 32, h = 32 } }
+    x, y, s = M.CornerSpot(found, 1, nil, 4)
+    t:ok(x == 6 and y == 82 and s == 32, "two buttons there: under the lower one, in their column, at their size")
+    t:eq(select(2, M.CornerSpot(found, 2, nil, 4)), 118, "and the next under that")
+    t:ok(M.IsCorner(6, 10, 32, 32), "a round button by the corner counts")
+    t:ok(not M.IsCorner(300, 10, 32, 32), "one far along the top doesn't")
+    t:ok(not M.IsCorner(6, 10, 200, 24), "nor a wide one")
+    t:ok(pcall(M.CornerFrames), "looking for them runs")
+    -- A switch paints round or square.
+    M.testToggle = M.testToggle or CreateFrame("Button", nil, UIParent)
+    local b = M.testToggle
+    b:Hide()
+    b.bg = b.bg or b:CreateTexture(nil, "BACKGROUND")
+    b.edge = b.edge or { b:CreateTexture(nil, "BORDER") }
+    local look = ns.theme.ToggleLook(true, false, { 0.5, 0.2, 0.9 })
+    b.round = true
+    t:ok(pcall(M.PaintToggle, b, look) and b.ring and b.ring:IsShown() and not b.edge[1]:IsShown(), "round: a ring, no square edge")
+    b.round = false
+    t:ok(pcall(M.PaintToggle, b, look) and not b.ring:IsShown() and b.edge[1]:IsShown(), "square: its edge, no ring")
+    -- The real ones, when the map has made them.
+    local d = M.DrawerButton and M.DrawerButton()
+    if d then
+        t:ok(not d.round, "the Flow Router button keeps its square look and its place")
+        local r = d.routeToggle
+        if r then
+            t:ok(pcall(M.PlaceCorners), "placing the switches runs")
+            t:ok(r.round == true and r.flowCorner == true, "the route switch is one of the corner's, round")
+            local point, _, rel = r:GetPoint(1)
+            t:ok(point == "TOPLEFT" and rel == "TOPLEFT", "anchored in the map's top left")
+            t:ok(pcall(r.Draw, r), "it draws")
+            t:ok(pcall(r:GetScript("OnClick"), r) and pcall(r:GetScript("OnClick"), r), "and still switches the route on the map (off, and on again)")
+        end
+        local fb = _G.FlowMapFlightsToggle
+        if fb then t:ok(fb.round == true and pcall(fb.Draw, fb), "the flight masters switch too") end
+    end
+    t:ok(type(M.Lines()[1]) == "string", "the diagnostics lines build")
 end)

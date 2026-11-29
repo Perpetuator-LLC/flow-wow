@@ -624,18 +624,10 @@ local function anchor(b)
     local d = M and M.DrawerButton and M.DrawerButton()
     local r = d and d.routeToggle
     b:ClearAllPoints()
-    if r then
-        -- (0.35.503: a row in the bar above the map, MapOverlay.lua.)
-        b:SetSize(r:GetWidth(), r:GetHeight())
-        b:SetPoint("RIGHT", r, "LEFT", -(M.BAR_GAP or 4), 0)
-        b:SetFrameLevel(r:GetFrameLevel())
-        return true
-    end
-    -- (Flow's route is off on the map, so its two buttons aren't made: where they'd be.)
-    local size, gap = (M and M.BAR_SIZE) or 20, (M and M.BAR_GAP) or 4
-    b:SetSize(size, size)
-    b:SetPoint("BOTTOMRIGHT", WorldMapFrame.ScrollContainer or WorldMapFrame, "TOPRIGHT",
-        ((M and M.BAR_X) or -40) - 2 * (size + gap), (M and M.BAR_Y) or 15)
+    -- (0.35.504: in the map's top left corner, under the route's switch: MapOverlay.lua M.PlaceCorner.)
+    if r then b:SetFrameLevel(r:GetFrameLevel()) end
+    if M and M.PlaceCorner and M.PlaceCorner(b, 2) then return true end
+    b:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer or WorldMapFrame, "TOPLEFT", 8, -40)
     return false
 end
 
@@ -662,8 +654,12 @@ function MF.Button()
         local on, c, hot = MF.On(), ns.theme.route, self:IsMouseOver()
         local look = ns.theme.ToggleLook(on, hot, c)
         self.look = look
-        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+        local MO = ns.mapOverlay
+        if MO and MO.PaintToggle then MO.PaintToggle(self, look)
+        else
+            self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
+            for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+        end
         local s = math.min(self:GetWidth(), self:GetHeight()) * 0.62
         self.icon:SetSize(s, s)
         if self.icon.SetDesaturated then self.icon:SetDesaturated(not on) end

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.504
+
+- **Flow's map buttons are where they belong.** The Flow Router button is back above the
+  game's quest list button, as it was (0.35.503 moved it by mistake). The other two, the route
+  on the map and flight masters, are in the map's top left corner: Flow continues the column
+  of round buttons other add-ons put there, at their size and round like them. The zone card
+  moved to the right of that column; it lay over those buttons.
+
 ## 0.35.503
 
 - **How many zones show when zoomed out.** The Flow menu's Zones section has, under a rule:

@@ -1201,20 +1201,137 @@ function M.ArrowLines(n, size, dir)
 end
 
 local button
-M.BAR_SIZE, M.BAR_GAP = 20, 4   -- Flow's buttons in the bar above the map
-M.BAR_X, M.BAR_Y = -40, 15      -- the first one's corner from the map's top right
+-------------------------------------------------------------------------------
+-- Flow's two map switches (the route on the map, flight masters) stand in the
+-- map's top left corner, with the round buttons other add-ons put there
+-- (0.35.504: "they should be in the top left corner next to the Questie
+-- button that toggles the Questie icons ... make them look the same so our
+-- buttons conform"). Flow looks for those buttons each time the map opens and
+-- continues their column, at their size, round like them; with none there it
+-- starts the column itself. /flow nav why's map lines name what was found.
+-------------------------------------------------------------------------------
+M.CORNER_X, M.CORNER_Y, M.CORNER_SIZE, M.CORNER_GAP = 8, 8, 28, 4
+M.CORNER_REACH_X, M.CORNER_REACH_Y = 70, 240   -- how far from the corner a button still counts as "there"
+-- Pure: where Flow's button number `index` goes, from the buttons found there
+-- ({ { left, top, w, h } }, measured from the map's top left, down is +).
+--   -> x, y (from the map's top left), size
+function M.CornerSpot(found, index, size, gap)
+    local x, y, s = M.CORNER_X, M.CORNER_Y, size or M.CORNER_SIZE
+    gap = gap or M.CORNER_GAP
+    if found and #found > 0 then
+        local low, left
+        for _, f in ipairs(found) do
+            if not low or f.top + f.h > low then low = f.top + f.h end
+            if not left or f.left < left then left = f.left end
+        end
+        x, y, s = left, low + gap, found[1].w
+    end
+    return x, y + ((index or 1) - 1) * (s + gap), s
+end
+-- Pure: is a button this big, this far from the corner, one of the corner's?
+function M.IsCorner(left, top, w, h)
+    return w >= 16 and w <= 64 and h >= 16 and h <= 64 and math.abs(w - h) <= 8
+        and left >= -6 and left <= M.CORNER_REACH_X and top >= -6 and top <= M.CORNER_REACH_Y
+end
+-- The other add-ons' buttons in the map's top left corner, in the map's own units.
+function M.CornerFrames()
+    local out = {}
+    local sc = WorldMapFrame and (WorldMapFrame.ScrollContainer or WorldMapFrame)
+    if not (sc and sc.GetLeft and sc:GetLeft() and sc:GetTop()) then return out end
+    local k = sc:GetEffectiveScale() or 1
+    local left0, top0 = sc:GetLeft() * k, sc:GetTop() * k
+    local seen = {}
+    local function look(parent)
+        if not (parent and parent.GetChildren) then return end
+        for _, f in ipairs({ parent:GetChildren() }) do
+            local name = f.GetName and f:GetName() or nil
+            local ours = f.flowCorner or (type(name) == "string" and name:find("^Flow") ~= nil)
+            if not seen[f] and not ours and f.IsShown and f:IsShown() and f.GetObjectType and f:GetObjectType() == "Button"
+                and f.GetLeft and f:GetLeft() and f:GetTop() then
+                seen[f] = true
+                local fk = f:GetEffectiveScale() or 1
+                local l, t = (f:GetLeft() * fk - left0) / k, (top0 - f:GetTop() * fk) / k
+                local w, h = f:GetWidth() * fk / k, f:GetHeight() * fk / k
+                if M.IsCorner(l, t, w, h) then out[#out + 1] = { left = l, top = t, w = w, h = h, name = name or "(no name)" } end
+            end
+        end
+    end
+    pcall(look, WorldMapFrame)
+    pcall(look, sc)
+    pcall(look, canvas())
+    table.sort(out, function(a, b) return a.top < b.top end)
+    return out
+end
+-- Puts one of Flow's switches in the corner (index 1: the route on the map; 2: flight masters).
+function M.PlaceCorner(btn, index)
+    local sc = WorldMapFrame and (WorldMapFrame.ScrollContainer or WorldMapFrame)
+    if not (btn and sc) then return false end
+    local ok, found = pcall(M.CornerFrames)
+    found = ok and found or {}
+    M.cornerFound = found
+    local x, y, s = M.CornerSpot(found, index, nil, M.CORNER_GAP)
+    btn.round, btn.flowCorner = true, true
+    btn:ClearAllPoints()
+    btn:SetSize(s, s)
+    btn:SetPoint("TOPLEFT", sc, "TOPLEFT", x, -y)
+    M.cornerRight = x + s
+    if btn.Draw then pcall(btn.Draw, btn) end
+    return true
+end
+-- Both, again (the other add-ons' buttons may only be there once the map is open).
+function M.PlaceCorners()
+    local b = M.DrawerButton and M.DrawerButton()
+    local r = b and b.routeToggle
+    if r then M.PlaceCorner(r, 1) end
+    local fb = _G.FlowMapFlightsToggle
+    if fb then M.PlaceCorner(fb, 2) end
+end
+-- A switch's ground and edge: a square with a thin edge, or (round = true) a
+-- disc with a ring, like the map's own round buttons.
+local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+function M.PaintToggle(self, look)
+    if self.round then
+        if not self.ring then
+            self.ring = self:CreateTexture(nil, "BACKGROUND", nil, -1)
+            self.ring:SetTexture(DISC)
+            self.ring:SetPoint("TOPLEFT", -2, 2)
+            self.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+        end
+        self.ring:SetVertexColor(look.edge[1], look.edge[2], look.edge[3], 1)
+        self.ring:Show()
+        self.bg:SetTexture(DISC)
+        self.bg:SetVertexColor(look.bg[1], look.bg[2], look.bg[3], 1)
+        for _, t in ipairs(self.edge or {}) do t:Hide() end
+    else
+        if self.ring then self.ring:Hide() end
+        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
+        self.bg:SetVertexColor(1, 1, 1, 1)
+        for _, t in ipairs(self.edge or {}) do
+            t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4])
+            t:Show()
+        end
+    end
+end
+
 local function buildButton()
     local blizz = WorldMapFrame.SidePanelToggle
     local b = CreateFrame("Button", "FlowMapDrawerButton", WorldMapFrame)
-    -- (0.35.503: "move the flight paths and Flow route shown on map buttons up
-    -- to where the Questie button and waypoint icons are in the map (top
-    -- right) and make them look the same so our buttons conform." They stood
-    -- one above the other at the map's bottom right, as big as the game's own
-    -- side panel button. Now a row of small ones in the bar above the map,
-    -- left of the button that's there.)
-    local w, h = M.BAR_SIZE, M.BAR_SIZE
+    -- (The Flow Router's own button stays here, above the game's quest list
+    -- button. 0.35.503 moved all three of Flow's buttons into the bar above
+    -- the map: "wait, the Flow Router button should remain over next to the
+    -- quest button, just as it was". The other two are in the map's top left
+    -- corner now: M.PlaceCorner.)
+    local w, h = 32, 32
+    if blizz and blizz.GetSize then
+        local bw, bh = blizz:GetSize()
+        if bw and bw > 10 then w, h = bw, bh end
+    end
     b:SetSize(w, h)
-    b:SetPoint("BOTTOMRIGHT", WorldMapFrame.ScrollContainer or WorldMapFrame, "TOPRIGHT", M.BAR_X, M.BAR_Y)
+    if blizz then
+        b:SetPoint("BOTTOM", blizz, "TOP", 0, 4)
+    else
+        b:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMRIGHT", -6, 46)
+    end
     b:SetFrameStrata("HIGH")
     b:SetFrameLevel((blizz and blizz:GetFrameLevel() or 10) + 5)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
@@ -1259,8 +1376,7 @@ local function buildButton()
         local w, h = self:GetWidth(), self:GetHeight()
         local look = theme().ToggleLook(open, hot, c)
         self.look = look
-        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+        M.PaintToggle(self, look)
         c = look.ink   -- (closed: grey, like the other two buttons when they're off)
         for i, r in ipairs(self.rows) do
             local y = (2 - i) * h * 0.22
@@ -1303,7 +1419,7 @@ local function buildButton()
     -- in red while the route is hidden.
     local r = CreateFrame("Button", "FlowMapRouteToggle", WorldMapFrame)
     r:SetSize(b:GetWidth(), b:GetHeight())
-    r:SetPoint("RIGHT", b, "LEFT", -M.BAR_GAP, 0)
+    r:SetPoint("BOTTOM", b, "TOP", 0, 4)   -- (until the map's corner is looked at: M.PlaceCorner)
     r:SetFrameStrata("HIGH")
     r:SetFrameLevel(b:GetFrameLevel())
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
@@ -1333,8 +1449,7 @@ local function buildButton()
         local w, h = self:GetWidth(), self:GetHeight()
         local look = theme().ToggleLook(on, hot, c)
         self.look = look
-        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+        M.PaintToggle(self, look)
         c = look.ink
         for i, d in ipairs(self.dots) do
             d:ClearAllPoints()
@@ -2404,6 +2519,12 @@ local function fullDraw()
         host:EnableMouse(false)
     end
     M._fullDraws = M._fullDraws + 1
+    -- Flow's two switches in the map's top left corner, placed again now and then
+    -- (another add-on's buttons there may have come or gone).
+    if GetTime() - (M.cornerAt or -10) > 3 then
+        M.cornerAt = GetTime()
+        pcall(M.PlaceCorners)
+    end
     host:SetFrameStrata(aboveMap())
     host:SetFrameLevel(math.min(c:GetFrameLevel() + 1000, 9000))
     -- Reuse frames in place and only hide leftovers afterwards: hiding the
@@ -2687,6 +2808,11 @@ function M.Lines()
             tostring(ns.routerDock and ns.routerDock.lastSpot), (l or 0) * s, (b or 0) * s, (w or 0) * s, (h or 0) * s,
             UIParent:GetWidth(), UIParent:GetHeight())
     end
+    local names = {}
+    for _, f in ipairs(M.cornerFound or {}) do
+        names[#names + 1] = string.format("%s (%d x %d at %d, %d)", tostring(f.name), f.w, f.h, f.left, f.top)
+    end
+    out[#out + 1] = "  other buttons in the map's top left corner: " .. (#names > 0 and table.concat(names, "; ") or "none found (or the map hasn't been open)")
     out[#out + 1] = string.format("  map drawing failed %d time(s) this session%s", M.errors,
         M.lastError and (": last at " .. tostring(M.lastErrorAt) .. ", " .. M.lastError) or "")
     return out

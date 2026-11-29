@@ -259,7 +259,9 @@ local function showCard(c, zoneID)
     end
     shownFor = zoneID
     card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer, "TOPLEFT", 12, -12)
+    -- (0.35.504: right of the round buttons in that corner; it lay over them.)
+    local MO = ns.mapOverlay
+    card:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer, "TOPLEFT", math.max(12, ((MO and MO.cornerRight) or 0) + 8), -12)
     card:Show()
 end
 
