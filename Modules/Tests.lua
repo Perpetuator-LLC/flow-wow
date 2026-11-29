@@ -23995,3 +23995,47 @@ ns:Register("test", "fishing: a pole on is fishing on the target button; weapon 
         t:eq(cast, nil, "and the target button isn't asked for weapon back")
     end
 end)
+
+-- 0.35.517: no healing suggestion above 90% health (the game fades it: Flow
+-- can't read your health here); the sparks and the glint run mirrored on the
+-- two buttons when they're docked.
+ns:Register("test", "easy buttons: healing hides above 90% health; the sparks mirror when docked", function(t)
+    local HF, F, S = ns.healthFade, ns.fuse, ns.sheen
+    local pts = HF.Points(0.9)
+    t:ok(pts[1][2] == 1 and pts[2][1] == 0.9 and pts[2][2] == 1, "shown up to 90% health")
+    t:ok(pts[3][1] > 0.9 and pts[3][2] == 0 and pts[4][2] == 0, "not shown past it")
+    t:ok(HF.Wants({ kind = "heal" }), "a heal Flow suggests: hidden when you're nearly full")
+    t:ok(HF.Wants({ type = "item", bandage = true }), "a bandage too")
+    t:ok(HF.Wants({ kind = "food" }), "and food")
+    t:ok(not HF.Wants({ kind = "heal", standby = true }), "the heal that only stands ready: always shown")
+    t:ok(not HF.Wants({ kind = "emergency" }) and not HF.Wants({ kind = "buff" }) and not HF.Wants(nil), "nothing else")
+    -- On a picture of our own: asked for, the game takes it or Flow says why not; taken off, it's back.
+    HF.testFrame = HF.testFrame or CreateFrame("Frame", nil, UIParent)
+    HF.testTex = HF.testTex or HF.testFrame:CreateTexture(nil, "ARTWORK")
+    local tex = HF.testTex
+    HF.testFrame:Hide()
+    local ok, took = pcall(HF.Apply, tex, true)
+    t:ok(ok, "asking the game to draw it by your health never fails Flow" .. (ok and "" or (": " .. tostring(took))))
+    t:ok(pcall(HF.Apply, tex, false) and tex.flowHealthFade == nil, "taken off again")
+    t:ok(type(HF.Lines()[1]) == "string" and HF.Lines()[1]:find("90%%") ~= nil, "the diagnostics say how it stands")
+    -- The lanes.
+    local back, shift = F.Lane(false, true)
+    t:ok(back == true and shift == 0, "docked: the target button's go counterclockwise")
+    back, shift = F.Lane(true, true)
+    t:ok(back == false and shift == 0, "docked: the self button's clockwise, in step")
+    back, shift = F.Lane(true, false)
+    t:ok(back == false and shift == 0.5, "apart: the self button's half a lap behind")
+    back, shift = F.Lane(false, false)
+    t:ok(back == false and shift == 0, "apart: the target button's as before")
+    -- At the start of a lap both are on the edge the buttons share, going the same way.
+    local x1, y1 = F.PointBack(0.05, 40, 40)   -- (target: along its bottom)
+    local x2, y2 = F.Point(0.05, 40, 40)       -- (self: along its top)
+    t:ok(y1 == 40 and y2 == 0 and math.abs(x1 - x2) < 0.001, "docked: side by side along the shared edge")
+    local xa = F.PointBack(0.10, 40, 40)
+    t:ok(xa > x1, "and moving the same way")
+    local _, yb = F.PointBack(0.30, 40, 40)
+    local _, yc = F.Point(0.30, 40, 40)
+    t:ok(yb < 40 and yc > 0, "then one goes up and the other down")
+    t:eq(S.SideFor("top", true), "bottomBack", "the glint's lane the other way round: the top's trip is along the bottom")
+    t:eq(S.SideFor("top", false), "top", "clockwise: as it was")
+end)

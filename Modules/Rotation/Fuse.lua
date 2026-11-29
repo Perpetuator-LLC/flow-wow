@@ -40,6 +40,28 @@ function F.Point(phase, w, h)
     return 0, h - (d - w)
 end
 
+-- The two buttons (0.35.517). "The little sparkles ... are synchronized ...
+-- the one on the bottom goes clockwise, and I was thinking when it's docked
+-- the top one should go counterclockwise. Then they kind of run together at
+-- the bottom, and then one goes up, one goes down."
+--   docked: the target button's sparks go counterclockwise, starting along
+--     its bottom edge while the self button's go clockwise along its top
+--     edge, the edge they share: side by side there, then apart.
+--   not docked: both clockwise, the self button's half a lap behind, so the
+--     two never sit at the same corner.
+-- Pure: a point going the other way round: up the right side from the bottom.
+function F.PointBack(phase, w, h)
+    local x, y = F.Point(phase, w, h)
+    return x, h - y
+end
+-- Pure: which way and how far behind a button's sparks run.
+--   isSelf: the self button's; docked: the two are joined
+--   -> back (counterclockwise), shift (of a lap)
+function F.Lane(isSelf, docked)
+    if docked then return not isSelf, 0 end
+    return false, isSelf and 0.5 or 0
+end
+
 -- Pure: how far round the first spark is at a moment.
 function F.Phase(now, period)
     period = period or F.PERIOD
@@ -97,9 +119,12 @@ function F.Place(f, now)
     end
     local w, h = f:GetWidth(), f:GetHeight()
     if not (w and h) or w <= 0 or h <= 0 then return end
-    local phase = F.Phase(now)
+    local BB = ns.buffButton
+    local back, shift = F.Lane(f.host ~= nil, BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false)
+    local phase = F.Phase(now) + shift
+    local point = back and F.PointBack or F.Point
     for i, t in ipairs(f.sparks) do
-        local x, y = F.Point(phase - F.SPARKS[i][1], w, h)
+        local x, y = point(phase - F.SPARKS[i][1], w, h)
         t:ClearAllPoints()
         t:SetPoint("CENTER", f, "TOPLEFT", x, -y)
     end

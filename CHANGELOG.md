@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.517
+
+- **No healing suggestion above 90% health.** A bandage, food or heal Flow suggests is now
+  only shown while you're at 90% health or less. Flow can't read your health on this game
+  (it only guesses from how long you were hit), so it hands the game the rule and the game
+  fades the picture itself. `/flow healthfade` says whether this game went along with it.
+  Flow Settings, Your easy key.
+- **The sparks and the glint on the two easy buttons run mirrored when docked.** The target
+  button's go counterclockwise and the self button's clockwise, so they run side by side
+  along the edge the buttons share and then part, one up and one down. Not docked, the self
+  button's run half a lap behind, so the two never line up.
+
 ## 0.35.516
 
 - **With your pole on, the target button fishes and only the self button says weapon back.**

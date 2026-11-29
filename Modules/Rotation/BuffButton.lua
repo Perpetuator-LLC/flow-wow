@@ -521,6 +521,8 @@ local function paint(s, bright)
     tex:SetTexture(t or "Interface\\Icons\\INV_Misc_QuestionMark")
     tex:SetDesaturated(not bright)
     btn:SetAlpha(bright and 1 or 0.55)
+    -- (0.35.517) A healing suggestion: drawn by the game only at 90% health or less (HealthFade.lua).
+    if ns.healthFade then pcall(ns.healthFade.Apply, tex, ns.healthFade.Wants(s)) end
     -- (0.35.505) The same sparks as the target button, while this one is worth pressing now.
     if ns.PaintFuse and ns.fuse then
         pcall(ns.PaintFuse, btn, BB.Sparks(s ~= nil, bright, ns.fuse.On()), true)

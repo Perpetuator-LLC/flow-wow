@@ -53,6 +53,7 @@ function S.At(t, w, h, run, rest)
     return "left", d - w, fade
 end
 
+S.epoch = GetTime and GetTime() or 0   -- (one clock for both buttons, so they can run together)
 local SOLID = "Interface\\Buttons\\WHITE8X8"
 local frames = {}
 local function frameFor(host)
@@ -74,11 +75,31 @@ local function frameFor(host)
     return f
 end
 
+-- Pure: a side as it is going the other way round (0.35.517: the target
+-- button's glint runs counterclockwise when the two buttons are docked, like
+-- its sparks, Fuse.lua): top and bottom change places, left and right keep
+-- theirs, and each is walked from its other end.
+S.BACK = { top = "bottomBack", right = "rightBack", bottom = "topBack", left = "leftBack" }
+function S.SideFor(side, back) return back and S.BACK[side] or side end
+
 local function place(f, side, off, strength)
     local st, e, len = f.streak, f.thick, S.LENGTH
     local w, h = f:GetWidth(), f:GetHeight()
     st:ClearAllPoints()
-    if side == "top" then
+    side = S.SideFor(side, f.back)
+    if side == "bottomBack" then          -- (along the bottom, left to right)
+        st:SetSize(math.min(len, w - off), e)
+        st:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", off, 0)
+    elseif side == "rightBack" then       -- (up the right side)
+        st:SetSize(e, math.min(len, h - off))
+        st:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, off)
+    elseif side == "topBack" then         -- (along the top, right to left)
+        st:SetSize(math.min(len, w - off), e)
+        st:SetPoint("TOPRIGHT", f, "TOPRIGHT", -off, 0)
+    elseif side == "leftBack" then        -- (down the left side)
+        st:SetSize(e, math.min(len, h - off))
+        st:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -off)
+    elseif side == "top" then
         st:SetSize(math.min(len, w - off), e)
         st:SetPoint("TOPLEFT", f, "TOPLEFT", off, 0)
     elseif side == "right" then
@@ -113,7 +134,15 @@ driver:SetScript("OnUpdate", function(_, dt)
                 else
                     f:SetFrameStrata(host:GetFrameStrata())
                     f:SetFrameLevel(host:GetFrameLevel() + 8)
-                    local side, off, strength = S.At(now - f.started, f:GetWidth(), f:GetHeight())
+                    -- (The same lanes as the sparks: docked, the target button's goes the
+                    -- other way and the two start together; else the self button's is behind.)
+                    local BB, FU = ns.buffButton, ns.fuse
+                    local docked = BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false
+                    local isSelf = name == S.HOSTS[2]
+                    local back, shift = false, isSelf and 0.5 or 0
+                    if FU and FU.Lane then back, shift = FU.Lane(isSelf, docked) end
+                    f.back = back
+                    local side, off, strength = S.At(now - S.epoch + shift * S.RUN, f:GetWidth(), f:GetHeight())
                     if side then place(f, side, off, strength) else f.streak:Hide() end
                 end
             end

@@ -920,6 +920,8 @@ local function render(s, cfg, glow)
     -- Out of range: its own red flash, over the cooldown and whatever the tint is.
     E.buttonFar = okT and far == true
     pcall(ns.PaintFar, icon, ns.ShowFar(E.buttonFar, ns.FarOn(), s.kind))
+    -- (0.35.517) A heal Flow suggests: drawn by the game only at 90% health or less (HealthFade.lua).
+    if ns.healthFade then pcall(ns.healthFade.Apply, icon.tex, ns.healthFade.Wants(s)) end
     -- Ready to press: sparks run round it (Fuse.lua).
     if ns.PaintFuse and ns.fuse then
         pcall(ns.PaintFuse, icon, okT and ns.fuse.Shows(tint, E.buttonFar, s.kind, ns.fuse.On()))
