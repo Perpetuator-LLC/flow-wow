@@ -24,9 +24,12 @@ local function count(id) return A.Count(id) end
 local SIMPLE_WOOD = 4470                                  -- Basic Campfire uses one
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 -- A profession's own icon (its spell), for the arrow when you're at its step.
+-- (Flow's own icon for the profession first, Disposition.lua: the game's icon
+-- for a profession's spell isn't the profession's picture on WoW: Forever.)
 local function profIcon(prof)
     local _, icon = A.SpellInfo(prof)
-    return icon
+    local D = ns.disposition
+    return D and D.ProfIcon and D.ProfIcon(prof, icon) or icon
 end
 SP.ProfIcon = profIcon
 -- A tool for this profession in your bags or equipped (any version of it).

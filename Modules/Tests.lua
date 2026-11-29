@@ -22589,3 +22589,42 @@ ns:Register("test", "crafting plan: no auction house trip for what a vendor sell
     t:ok(line and line:find("25c", 1, true) and line:find("7c", 1, true), "the step says what the vendor asks, so you see why it's the auction house")
     t:eq(CP.VendorLine(nil, 7, tostring), nil, "no vendor: no line")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.483: a profession's own icon on the arrow and the target button (not
+-- the game's icon for the profession's spell); skinning shows your knife.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "icons: cooking shows the cooking icon and skinning your skinning knife, not the game's spell icon", function(t)
+    local D, X = ns.disposition, ns.actions
+    local gem = "Interface\\Icons\\INV_Misc_Gem_01"   -- (what the game hands back, say)
+    t:eq(D.ProfIcon("Cooking", gem), D.PROF_ICON["Cooking"], "Cooking: Flow's cooking icon, whatever the game gives for the spell")
+    t:eq(D.ProfIcon("Skinning", gem), D.PROF_ICON["Skinning"], "Skinning: the pelt")
+    t:eq(D.ProfIcon("Herb Gathering", gem), D.PROF_ICON["Herbalism"], "the herb gathering spell: Herbalism's icon")
+    t:eq(D.ProfIcon("Smelting", gem), D.PROF_ICON["Mining"], "Smelting: Mining's")
+    t:eq(D.ProfIcon("Fishing", nil), D.PROF_ICON["Fishing"], "Fishing, the game giving nothing: still its icon")
+    t:eq(D.ProfIcon("Jewelcrafting", gem), gem, "a profession Flow has no icon for: the game's")
+    t:eq(D.ProfIcon("Jewelcrafting", nil), nil, "and none when the game has none either")
+    t:eq(D.SkinIcon("knife-icon", gem), "knife-icon", "a skinning knife in your bags: its icon")
+    t:eq(D.SkinIcon(nil, gem), D.PROF_ICON["Skinning"], "no knife: the skinning icon")
+    for prof, icon in pairs(D.PROF_ICON) do
+        t:ok(type(icon) == "string" and icon:find("^Interface\\Icons\\") ~= nil, prof .. ": an icon path with both backslashes")
+    end
+    -- The crafting step on the arrow, and the key's actions.
+    t:eq(ns.skillPlan.ProfIcon("Cooking"), D.PROF_ICON["Cooking"], "a cooking step's icon on the arrow: the cooking icon")
+    t:eq(ns.skillPlan.ProfIcon("First Aid"), D.PROF_ICON["First Aid"], "First Aid: its own")
+    t:eq(X.ProfIcon("Cooking"), D.PROF_ICON["Cooking"], "the target button, opening Cooking: the same")
+    local action = ns:Get("action", "gather:corpse")
+    if not (action and X.CORPSE_LINES) then return end
+    local line = { "Plainstrider", X.CORPSE_LINES[1].text }
+    local corpse = { dead = true, player = false, guid = "test-skin-icon", name = "Plainstrider", hasLoot = false }
+    local was = ns.db.actions.skin
+    ns.db.actions.skin = nil
+    local function yes() return true end
+    local ok, step = pcall(action.get, { lootTarget = corpse, corpseLines = line, corpseRed = { false, false }, hasProf = yes, knifeIcon = "knife-icon" })
+    t:ok(ok and step and step.icon == "knife-icon", "skinning with a knife in your bags: the target button shows the knife" .. (ok and "" or (": " .. tostring(step))))
+    ok, step = pcall(action.get, { lootTarget = corpse, corpseLines = line, corpseRed = { false, false }, hasProf = yes })
+    local mine = (ns.api.Count(D.SKINNING_KNIFE) or 0) > 0
+    t:ok(ok and step and step.icon ~= nil and (mine or step.icon == D.PROF_ICON["Skinning"]), "without one: the skinning icon (yours: " .. tostring(ok and step and step.icon) .. ")")
+    ns.db.actions.skin = was
+end)

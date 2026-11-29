@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.483
+
+- **Cooking shows the cooking icon, and skinning your skinning knife.** The icon on the arrow
+  at a crafting step and on the target button (open the profession, make the batch, skin a
+  corpse, gather, fish) was whatever the game gives for the profession's spell, which showed
+  as a gem. Flow now uses its own icon for each profession, the one already on your bag
+  items: food for Cooking, a pelt for Skinning, and so on. Skinning a corpse shows your
+  Skinning Knife when you carry one.
 ## 0.35.482
 
 - **A step you pick stays on your custom route, whatever kind it is.** Picking the First Aid

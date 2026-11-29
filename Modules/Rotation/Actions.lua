@@ -94,6 +94,13 @@ local function spellIcon(spell)
     local _, icon = A.SpellInfo(spell)
     return icon
 end
+-- A profession's icon (or its gathering spell's): Flow's own first (0.35.483).
+local function profIcon(name)
+    local D = ns.disposition
+    local icon = spellIcon(name)
+    return D and D.ProfIcon and D.ProfIcon(name, icon) or icon
+end
+X.ProfIcon = profIcon
 
 -- Pure: is this minimap tracking (Find Minerals, Find Herbs) on? true/false,
 -- nil = can't tell. list: A.Tracking() (nil = no list); tex:
@@ -360,7 +367,7 @@ function X.ReelStep(ctx)
         s.fish = true
         return s
     end
-    return { type = "interact", icon = spellIcon("Fishing"), label = "Press when the bobber splashes", urgent = true,
+    return { type = "interact", icon = profIcon("Fishing"), label = "Press when the bobber splashes", urgent = true,
              fish = true, reason = "Your line is out: press when the bobber splashes" }
 end
 ns:Register("action", "fish:reel", { order = 30, get = X.ReelStep })
@@ -369,7 +376,7 @@ ns:Register("action", "fish:reel", { order = 30, get = X.ReelStep })
 function X.CastStep(ctx)
     if not (ctx and ctx.fishing and ctx.pole) or channeling("Fishing") then return nil end
     if not knows("Fishing") then return nil end
-    return { type = "spell", spell = "Fishing", unit = "player", icon = spellIcon("Fishing"), fish = true,
+    return { type = "spell", spell = "Fishing", unit = "player", icon = profIcon("Fishing"), fish = true,
              label = ctx.noWater and "Face the water, then cast" or "Cast your line",
              reason = ctx.noWater and "Your last cast missed the water" or "Your pole is on and you're at the water" }
 end
@@ -412,7 +419,7 @@ ns:Register("action", "craft:open", { order = 46, get = function(ctx)
     local g = craftHere(ctx)
     if not g or professionOpen() or not knows(g.prof) then return nil end
     if g.station == "fire" and g.anywhere and not X.FireNear() then return nil end   -- (at a real fire: open now)
-    return { type = "spell", spell = g.prof, unit = "player", icon = spellIcon(g.prof), label = "Open " .. g.prof }
+    return { type = "spell", spell = g.prof, unit = "player", icon = profIcon(g.prof), label = "Open " .. g.prof }
 end })
 
 -- The window is open and Flow's goal box beside it says how many: the key
@@ -421,7 +428,7 @@ ns:Register("action", "craft:make", { order = 47, get = function(ctx)
     local g = craftHere(ctx)
     local hint = _G.FlowCraftGoal
     if not (g and professionOpen() and hint and hint:IsShown() and hint.btn and hint.btn:IsEnabled()) then return nil end
-    return { type = "click", button = hint.btn, icon = g.icon or spellIcon(g.prof),
+    return { type = "click", button = hint.btn, icon = g.icon or profIcon(g.prof),
              label = (hint.btn:GetText() or "Make") .. " x " .. g.recipe }
 end })
 
@@ -589,7 +596,7 @@ ns:Register("action", "craft:station", { order = 49, get = function(ctx)
     if not (near.anvil or near.forge or near.fire) then return nil end
     local prof, station = X.StationProf(near, knows, hasOre(), canMake)
     if not prof then return nil end
-    return { type = "spell", spell = prof, unit = "player", icon = spellIcon(prof),
+    return { type = "spell", spell = prof, unit = "player", icon = profIcon(prof),
              label = string.format("Open %s (at the %s)", prof, station) }
 end })
 
@@ -704,7 +711,7 @@ ns:Register("action", "gather:interact", { order = 60, get = function(ctx)
     if not (ctx.at and FIND[ctx.prof] and ctx.goal.kind ~= "merchant" and X.CanInteract()) then return nil end
     local verb = ctx.prof == "Mining" and "Mine" or "Gather"
     if X.FriendlyTarget() then return X.ClearTargetStep("so the key gathers, not talks to your target") end
-    return { type = "interact", icon = spellIcon(ctx.prof == "Mining" and "Mining" or "Herb Gathering")
+    return { type = "interact", icon = profIcon(ctx.prof == "Mining" and "Mining" or "Herb Gathering")
                  or "Interface\\Icons\\Trade_Mining",
              label = verb .. " (stand next to it and press)" }
 end })
@@ -1018,7 +1025,14 @@ ns:Register("action", "gather:corpse", { order = 0.2, get = function(ctx)
     end
     local k = X.CorpseGather(lines, red, (ctx and ctx.hasProf) or hasProf)
     if not k then return nil end
-    return { type = "interact", icon = spellIcon(k.spell or k.prof), urgent = true,
+    -- (Skinning: your skinning knife's icon when you carry one.)
+    local D = ns.disposition
+    local icon = profIcon(k.spell or k.prof)
+    if k.prof == "Skinning" and D and D.SkinIcon then
+        local knife = (ctx and ctx.knifeIcon) or ((count(D.SKINNING_KNIFE) or 0) > 0 and itemIcon(D.SKINNING_KNIFE)) or nil
+        icon = D.SkinIcon(knife, icon)
+    end
+    return { type = "interact", icon = icon, urgent = true,
              label = k.verb .. " " .. (info.name or "it") }
 end })
 

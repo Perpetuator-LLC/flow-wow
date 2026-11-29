@@ -68,6 +68,23 @@ local PROF_ICON = {
     ["Skinning"] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
 }
 D.PROF_ICON = PROF_ICON
+-- A profession's icon for the arrow and the target button (0.35.483). "I'm
+-- cooking the Strider Stew and it's showing the gem icon ... when I've got a
+-- body selected, the target button is showing me that I can skin, but it uses
+-- that jewel icon." Those icons were the profession's spell's, as the game
+-- gives it, and on WoW: Forever that isn't the profession's own picture.
+-- Flow's own icon for the profession comes first; the game's only for a
+-- profession Flow has none for.
+D.PROF_ALIAS = { ["Herb Gathering"] = "Herbalism", ["Smelting"] = "Mining", ["Find Herbs"] = "Herbalism", ["Find Minerals"] = "Mining" }
+-- Pure: name: a profession or its gathering spell; gameIcon: what the game gives for it.
+function D.ProfIcon(name, gameIcon)
+    return PROF_ICON[name] or PROF_ICON[D.PROF_ALIAS[name] or ""] or gameIcon
+end
+-- Pure: the icon for skinning: your skinning knife's when you carry one.
+D.SKINNING_KNIFE = 7005
+function D.SkinIcon(knifeIcon, gameIcon)
+    return knifeIcon or D.ProfIcon("Skinning", gameIcon)
+end
 
 -- Trade goods (item class 7) subclass -> professions that use that kind of material.
 local MATERIAL = {
