@@ -696,11 +696,11 @@ local function build(parent)
             "The route does this zone's quests before heading to the next zone. Quests too low (less XP) or 3+ levels above you don't hold you here, and a step just over the border or your class trainer can come any time. Waiting steps say \"(Westfall, after this zone)\".",
             function() return ns.db.nav.zoneFirst ~= false end,
             function(on) ns.db.nav.zoneFirst = on; if ns.nav then ns.nav:Collect(); ns.nav.planDirty = true end end)
-        -- 0 = all (nil can't sit in the options list); "area" = all steps in this area.
+        -- 0 = all (nil can't sit in the options list). (The old "Area" choice is one with "Next step" since 0.35.485.)
         f.stopsRow, y = choices(f, y, "Steps",
-            "Which steps the world map and the Flow Tracker show: your next 1 (the usual), 3, 5, 10, or all of them. Area: every step around you and around your next step (they drop off as you finish them). The Flow Router always lists the whole route. Also in the arrow's right-click menu and /flow nav steps.",
-            { { "Next only", 1, 76 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", 0, 48 }, { "Area", "area", 48 } },
-            function() return ns.nav:AreaMode() and "area" or ns.nav:StopsShown() or 0 end,
+            "Which steps the world map and the Flow Tracker show: your next step with the other steps of its area (the usual), your next 3, 5 or 10, or all of them. The Flow Router always lists the whole route. Also in the arrow's right-click menu and /flow nav steps.",
+            { { "Next + its area", 1, 110 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", 0, 48 } },
+            function() return ns.nav:AreaMode() and 1 or ns.nav:StopsShown() or 0 end,
             function(v) if v == "area" then ns.nav:SetArea(true) else ns.nav:SetStopsShown(v) end end)
         _, y = check(f, y, "Show the route on the world map", nil, nil,
             function() return ns.db.nav.mapLines ~= false end,

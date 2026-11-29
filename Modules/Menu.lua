@@ -630,16 +630,17 @@ function Menu:RouteItemsRaw()
     -- Which steps the map and the Flow Tracker show (the Flow Router always
     -- lists them all): everything in this area, or your next N.
     local shown, area = nav:StopsShown(), nav:AreaMode()
-    -- (Next step only first: the default. The area choice last, 0.35.225.)
+    -- (The next step first: the default. 0.35.485: it and the old "All steps in
+    -- this area" are one choice now, Nav.lua N.NEXT_LABEL.)
     local stops = {}
     for _, n in ipairs(nav.STOP_CHOICES) do
-        stops[#stops + 1] = { text = nav:StopsShownLabel(n), radio = true, checked = not area and shown == n,
+        stops[#stops + 1] = { text = nav:StopsShownLabel(n), radio = true, checked = (not area and shown == n) or (n == 1 and area),
+            tip = n == 1 and nav.NEXT_TIP or nil,
             func = function() nav:SetStopsShown(n) end }
     end
     stops[#stops + 1] = { text = string.format("All steps (%d on the route now)", nav.plan and #nav.plan or 0),
         radio = true, checked = not area and shown == nil, func = function() nav:SetStopsShown(nil) end }
-    stops[#stops + 1] = { text = nav.AREA_LABEL, radio = true, checked = area, func = function() nav:SetArea(true) end,
-        tip = "The steps around you and around your next step, instead of a fixed number. Where nothing else is nearby, that's just your next step." }
+
     -- Your questing zones: a tick a zone, yours first, then the zones with
     -- quests for your level (WhereNext.lua), each with its levels and, in its
     -- tooltip, what it holds and how it levels. You pick; Flow suggests.

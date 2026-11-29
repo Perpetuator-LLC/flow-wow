@@ -2696,6 +2696,24 @@ end
 -- objectives in this area" before: a step is Flow's word, an objective is a
 -- line of a quest (docs/ARCHITECTURE.md, "Words").
 N.AREA_LABEL = "All steps in this area"
+-- One choice now (0.35.485). "Next step only has kind of evolved to be the
+-- group of objectives ... I'd like to just merge those two menu items unless
+-- there's some significant difference." Since 0.35.431 your next step shows
+-- with the rest of its area group (Areas.lua), so the two choices showed
+-- nearly the same thing. What the area choice still did differently: any
+-- step within N.HERE_YARDS of you or of your next step, wherever it comes on
+-- the route (a step the route does later, a vendor, a trainer). The menu and
+-- Flow Settings now have the one choice, N.NEXT_LABEL; the old one is only
+-- /flow nav steps area. A character that had it chosen moves to the one
+-- choice, once (N.MergeArea).
+N.NEXT_LABEL = "Next step and its area"
+N.NEXT_TIP = "Your next step, and with it the other steps of the same area that the route does right after it."
+-- Pure: a character's saved choice, moved over once. -> stopsShown, stopsArea, merged
+function N.MergeArea(shown, area, merged)
+    if merged then return shown, area, true end
+    if area == true then return nil, false, true end
+    return shown, area, true
+end
 function N:AreaMode()
     return ns.db.nav.stopsArea == true
 end
@@ -2745,7 +2763,7 @@ function N:StopsShownLabel(n)
     if n == nil and self:AreaMode() then return N.AREA_LABEL end
     if n == nil then n = self:StopsShown() end
     if not n or n < 1 then return "All steps" end
-    if n == 1 then return "Next step only" end
+    if n == 1 then return N.NEXT_LABEL end
     return string.format("Next %d steps", n)
 end
 
@@ -5257,6 +5275,12 @@ ns:PerCharacter("nav.selectedKey")
 -- simple, whatever your other characters chose.
 ns:PerCharacter("nav.stopsShown")
 ns:PerCharacter("nav.stopsArea")
+ns:PerCharacter("nav.areaMerged")
+ns:On("PLAYER_LOGIN", function()
+    local d = ns.db and ns.db.nav
+    if not d then return end
+    d.stopsShown, d.stopsArea, d.areaMerged = N.MergeArea(d.stopsShown, d.stopsArea, d.areaMerged)
+end)
 
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}

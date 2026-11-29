@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.485
+
+- **"Next step only" and "All steps in this area" are one choice: "Next step and its area".**
+  Since steps in the same area became a group, your next step already showed with the rest
+  of its group on the map, the Flow Tracker and the Flow Router, so the two choices looked
+  nearly alike. The menu (Steps) and Flow Settings now have the one. What the old area
+  choice did differently: it also showed any step within 150 yards of you or of your next
+  step, even one the route does much later (a hand-in for after another trip, a vendor, a
+  trainer). That view is still there as `/flow nav steps area`. A character that had the
+  area choice ticked moves to the one choice.
 ## 0.35.484
 
 - **Food and drink too weak for your level aren't kept.** Six stacks of Strider Stew (58

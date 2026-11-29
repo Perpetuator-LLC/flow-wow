@@ -3222,7 +3222,7 @@ ns:Register("test", "route: Steps on the map", function(t)
         t:ok(N:StopVisible(1, false), "the next step shows")
         t:ok(not N:StopVisible(after, false), "the one after doesn't")
         t:ok(N:StopVisible(2, true), "unless you point at it (Flow Router)")
-        t:eq(N:StopsShownLabel(), "Next step only", "label: next only")
+        t:eq(N:StopsShownLabel(), ns.nav.NEXT_LABEL, "label: next only")
         t:eq(N:StopsShownLabel(5), "Next 5 steps", "label: next 5")
         N:SetStopsShown(0)
         t:eq(N:StopsShown(), nil, "0 = all")
@@ -3288,17 +3288,15 @@ ns:Register("test", "click: Steps on the map in the menu and on the settings pag
         local area, next1, all
         for _, it in ipairs(ns.menu:RouteItems()) do
             if it.text == ns.nav.AREA_LABEL then area = it end
-            if it.text == "Next step only" then next1 = it end
+            if it.text == ns.nav.NEXT_LABEL then next1 = it end
             if it.text and it.text:find("^All steps %(") then all = it end
         end
-        t:ok(area and next1 and all, "the menu has the area, Next step only and All steps")
+        t:ok(next1 and all and not area, "the menu has one choice for the next step and its area, and All steps (0.35.485)")
         if next1 then pcall(next1.func) end
         t:eq(ns.nav:StopsShown(), 1, "Next step only: one step")
         t:ok(not ns.nav:AreaMode(), "a number turns the area choice off")
         if all then pcall(all.func) end
         t:eq(ns.nav:StopsShown(), nil, "All steps: all of them")
-        if area then pcall(area.func) end
-        t:ok(ns.nav:AreaMode(), "the area choice back on")
         local row
         for _, r in ipairs(ns.settings:Choices()) do
             if r.label and r.label:GetText() == "Steps" then row = r end
@@ -3315,8 +3313,11 @@ ns:Register("test", "click: Steps on the map in the menu and on the settings pag
         click(5)
         t:eq(ns.nav:StopsShown(), 5, "settings button: next 5")
         t:ok(not ns.nav:AreaMode(), "(and not the area)")
-        click("area")
-        t:ok(ns.nav:AreaMode(), "settings button: the area")
+        local hasArea = false
+        for _, b in ipairs(row.buttons) do if b.value == "area" then hasArea = true end end
+        t:ok(not hasArea, "no separate Area button any more")
+        click(1)
+        t:ok(ns.nav:StopsShown() == 1 and not ns.nav:AreaMode(), "settings button: the next step and its area")
     end)
     end)
     if ns.routeTracker then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
@@ -5705,24 +5706,27 @@ ns:Register("test", "Flow Tracker: everything around you and your waypoint", fun
         local area, next1
         for _, it in ipairs(items) do
             if it.text == N.AREA_LABEL then area = it end
-            if it.text == "Next step only" then next1 = it end
+            if it.text == ns.nav.NEXT_LABEL then next1 = it end
         end
-        t:ok(area and next1, "Steps on the map is in it, with " .. N.AREA_LABEL)
-        t:ok(next1 and next1.checked and not (area and area.checked), "Next step only ticked")
+        t:ok(next1 and not area, "Steps on the map is in it, the next step and its area as one choice")
+        t:ok(next1 and next1.checked, "and that's the one ticked")
         t:eq(N.AREA_LABEL, "All steps in this area", "the area choice is worded in steps")
         local last
         for _, it in ipairs(items) do
-            if it.text == N.AREA_LABEL or it.text == "Next step only" or (it.text and it.text:find("^Next %d+ steps")) or (it.text and it.text:find("^All steps %(")) then last = it end
+            if it.text == N.AREA_LABEL or it.text == ns.nav.NEXT_LABEL or (it.text and it.text:find("^Next %d+ steps")) or (it.text and it.text:find("^All steps %(")) then last = it end
         end
-        t:ok(last == area, "and it's the last of the choices")
-        if area then area.func() end
-        t:ok(RT.Here(), "the area: the tracker and the map show the steps around you")
+        t:ok(last ~= nil and last.text:find("^All steps %(") ~= nil, "All steps is the last of the choices")
+        N:SetArea(true)
+        t:ok(RT.Here(), "the old area choice (/flow nav steps area): the tracker and the map show the steps around you")
+        local again
+        for _, it in ipairs(RT.MenuItems()) do if it.text == N.NEXT_LABEL then again = it end end
+        t:ok(again and again.checked, "the menu's one choice is ticked for it too")
         if next1 then next1.func() end
         t:ok(not RT.Here(), "Next step only: the tracker and the map show the next step")
-        t:eq(N:StopsShownLabel(), "Next step only", "and say so")
-        if area then area.func() end
+        t:eq(N:StopsShownLabel(), ns.nav.NEXT_LABEL, "and say so")
+        N:SetArea(true)
         t:ok(RT.Here(), "and back to the area")
-        t:eq(N:StopsShownLabel(), N.AREA_LABEL, "named in the menu and /flow nav steps")
+        t:eq(N:StopsShownLabel(), N.AREA_LABEL, "named in /flow nav steps")
     end)
     end)
     end)
@@ -11419,7 +11423,7 @@ ns:Register("test", "steps on the map: next step only by default; the area choic
     with(ns.db.nav, "stopsShown", nil, function()
         t:ok(not N:AreaMode(), "nothing chosen: not the area")
         t:eq(N:StopsShown(), 1, "nothing chosen: one step")
-        t:eq(N:StopsShownLabel(), "Next step only", "which the menu calls Next step only")
+        t:eq(N:StopsShownLabel(), ns.nav.NEXT_LABEL, "which the menu calls Next step only")
         t:ok(N:StopVisible(1, false) and not N:StopVisible((ns.areas and N.plan and ns.areas.Lead(N.plan) or 1) + 1, false), "the map and tracker show the first step (with its area group), not the one after")
         t:ok(N:StopVisible(2, true), "a step you point at always shows")
     end) end)
@@ -11437,11 +11441,11 @@ ns:Register("test", "steps on the map: next step only by default; the area choic
     local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local order = {}
     for _, it in ipairs(ok and items or {}) do
-        if it.text == "Next step only" then order[#order + 1] = "next" end
+        if it.text == ns.nav.NEXT_LABEL then order[#order + 1] = "next" end
         if it.text == N.AREA_LABEL then order[#order + 1] = "area" end
         if type(it.text) == "string" and it.text:find("^All steps %(") then order[#order + 1] = "all" end
     end
-    t:eq(table.concat(order, ","), "next,all,area", "in the menu: Next step only first, the area choice last")
+    t:eq(table.concat(order, ","), "next,all", "in the menu: the next step first, All steps last, no separate area choice")
     local found = false
     for _, topic in ns:Each("help") do
         if topic.title == "Steps, objectives, waypoints" then found = true end
@@ -12538,7 +12542,7 @@ ns:Register("test", "words: the route is made of steps; /flow nav steps and the 
         -- What a player reads says "step".
         t:eq(N:StopsShownLabel(), "Next 3 steps", "the count is in steps")
         N:SetStopsShown(1)
-        t:eq(N:StopsShownLabel(), "Next step only", "one: the next step")
+        t:eq(N:StopsShownLabel(), ns.nav.NEXT_LABEL, "one: the next step")
     end)
     ns.db.nav.stopsShown, ns.db.nav.stopsArea = was, wasArea
     pcall(N.SetArea, N, wasArea and true or false)
@@ -22665,4 +22669,42 @@ ns:Register("test", "seller: food too weak for your level is sold, not kept", fu
         t:ok(order.professionMaterial < order.weakConsumable and order.weakConsumable < order.notGear, "it's asked after the profession rule and before the plain keep")
     end
     t:ok(pcall(D.BestRestore, D, "food"), "your best food is worked out")
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.485: "Next step only" and "All steps in this area" are one choice.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "steps on the map: the next step and its area are one choice", function(t)
+    local N = ns.nav
+    t:eq(N.NEXT_LABEL, "Next step and its area", "the one choice's name")
+    t:eq(N:StopsShownLabel(1), N.NEXT_LABEL, "what one step is called")
+    t:ok(type(N.NEXT_TIP) == "string" and N.NEXT_TIP:find("same area", 1, true), "its tooltip says what comes with the next step")
+    -- A character that had the old area choice moves over, once.
+    local shown, area, merged = N.MergeArea(3, true, nil)
+    t:ok(shown == nil and area == false and merged == true, "the old area choice: now the next step and its area")
+    shown, area, merged = N.MergeArea(5, false, nil)
+    t:ok(shown == 5 and area == false and merged == true, "a number of steps: left as it was")
+    shown, area, merged = N.MergeArea(nil, nil, nil)
+    t:ok(shown == nil and area == nil and merged == true, "nothing chosen: nothing changes")
+    _, area, merged = N.MergeArea(nil, true, true)
+    t:ok(area == true and merged == true, "chosen again later with /flow nav steps area: kept")
+    -- The menu: one entry, with its tooltip, ticked by default.
+    local wasShown, wasArea = ns.db.nav.stopsShown, ns.db.nav.stopsArea
+    ns.db.nav.stopsShown, ns.db.nav.stopsArea = nil, nil
+    local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
+    local nextItem, areaItem
+    for _, it in ipairs(ok and items or {}) do
+        if it.text == N.NEXT_LABEL then nextItem = it end
+        if it.text == N.AREA_LABEL then areaItem = it end
+    end
+    t:ok(nextItem ~= nil and areaItem == nil, "the menu has the one choice, and no \"All steps in this area\"")
+    t:ok(nextItem and nextItem.checked and nextItem.tip == N.NEXT_TIP, "ticked by default, with its tooltip")
+    if nextItem then
+        ns.db.nav.stopsShown = 5
+        t:ok(pcall(nextItem.func), "clicking it runs")
+        t:ok(N:StopsShown() == 1 and not N:AreaMode(), "and sets the next step and its area")
+    end
+    ns.db.nav.stopsShown, ns.db.nav.stopsArea = wasShown, wasArea
+    if ns.routeTracker then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
 end)
