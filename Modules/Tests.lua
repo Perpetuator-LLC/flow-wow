@@ -23944,3 +23944,30 @@ ns:Register("test", "route: a city with no way known on foot isn't a straight wa
     end)
     G.Forget()
 end)
+
+-- 0.35.515: "I just got in combat and it is not suggesting that I equip my
+-- weapon." A pole put on by hand: Flow didn't know which weapon to put back.
+ns:Register("test", "fishing: the weapon to put back is found without Flow having taken it off", function(t)
+    local X = ns.actions
+    local carried = { [10] = true, [20] = true, [30] = true }
+    local function has(id) return carried[id] == true end
+    local function isPole(id) return id == 30 end
+    t:eq(X.PickWeapon({ 10, 20 }, has, isPole), 10, "what came off, when you still carry it")
+    t:eq(X.PickWeapon({ false, false, 20 }, has, isPole), 20, "nothing remembered, no upgrade: your gear set's weapon")
+    t:eq(X.PickWeapon({ 99, 20 }, has, isPole), 20, "one you no longer carry is passed over")
+    t:eq(X.PickWeapon({ 30, 20 }, has, isPole), 20, "a fishing pole is never the weapon to put back")
+    t:eq(X.PickWeapon({ false, false, false, false }, has, isPole), nil, "nothing to put back: none")
+    local okS, setId = pcall(X.SetWeapon)
+    t:ok(okS and (setId == nil or type(setId) == "number"), "asking your gear set runs" .. (okS and "" or (": " .. tostring(setId))))
+    local okB, bagId = pcall(X.BestWeapon)
+    t:ok(okB and (bagId == nil or type(bagId) == "number"), "looking through your bags for a weapon runs" .. (okB and "" or (": " .. tostring(bagId))))
+    if okB and bagId then t:ok(not X.IsPole(bagId), "and never picks a pole") end
+    -- With a pole on and a weapon in your bags, there is a step now.
+    local mh = GetInventoryItemID and GetInventoryItemID("player", 16)
+    if mh and X.IsPole(mh) and ((okS and setId) or (okB and bagId)) then
+        local okW, back = pcall(X.WeaponBack, true)
+        t:ok(okW and back and back.type == "item", "your pole is on and you carry a weapon: the step puts it on" .. (okW and "" or (": " .. tostring(back))))
+    else
+        t:ok(pcall(X.WeaponBack, true), "(no pole on now: asking for the step runs)")
+    end
+end)

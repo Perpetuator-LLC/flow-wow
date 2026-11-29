@@ -1047,7 +1047,8 @@ function BB.OnPole(value)
 end
 function BB.PoleLines()
     return { string.format("  weapon switch-back in a fight: %s; the game's word now: %s; changes seen: %d; switched back mid-fight: %d",
-        tostring(BB.poleDriver), tostring(BB.poleState), BB.poleFlips or 0, BB.poleSwitched or 0) }
+        tostring(BB.poleDriver), tostring(BB.poleState), BB.poleFlips or 0, BB.poleSwitched or 0),
+        "  the weapon to put back, the last time one was looked for: " .. tostring(ns.actions and ns.actions.weaponFrom or "not looked for yet") }
 end
 ns:On("PLAYER_REGEN_ENABLED", function()
     BB.poleFight = nil

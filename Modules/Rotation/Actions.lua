@@ -856,13 +856,71 @@ end
 -- nil when they're on. `urgent`: before anything else, rotation included.
 -- No note of what you had (you put the pole on yourself): your best weapon
 -- from the gear check (never something you can't use, like a gun).
+-------------------------------------------------------------------------------
+-- Which weapon goes back on (0.35.515). "I just got in combat and it is not
+-- suggesting that I equip my weapon." Flow knew the weapon only when it had
+-- put the pole on itself (it remembers what came off), or when a weapon in
+-- your bags was an upgrade. A pole put on by hand left it with neither: the
+-- staff in your bags is no upgrade over the gear set it belongs to. So two
+-- more places are asked: your gear set's main hand, and failing that the
+-- best weapon you carry.
+-------------------------------------------------------------------------------
+-- Pure: the first of the candidates (item numbers, in order of trust) that
+-- isn't a fishing pole and that you carry. has(id), isPole(id).
+function X.PickWeapon(candidates, has, isPole)
+    for _, id in ipairs(candidates or {}) do
+        if type(id) == "number" and not isPole(id) and has(id) then return id end
+    end
+    return nil
+end
+-- Your gear set's main hand (the set you last put on, else your levelling role's), or nil.
+function X.SetWeapon()
+    local G = ns.gear
+    if not (G and G.sets and G.sets.Has and G.sets.Link) then return nil end
+    for _, role in ipairs({ ns.db.gear and ns.db.gear.onRole or false, ns.LevelingRole and ns:LevelingRole() or false }) do
+        if role and G.sets:Has(role) then
+            local link = G.sets:Link(role, MAIN)
+            local id = link and tonumber(tostring(link):match("item:(%d+)"))
+            if id then return id end
+        end
+    end
+    return nil
+end
+-- The best weapon in your bags for your role that you can use, or nil.
+local bestAt, bestId = -10, nil
+function X.BestWeapon()
+    if GetTime() - bestAt < 2 then return bestId end
+    bestAt, bestId = GetTime(), nil
+    local D, G = ns.disposition, ns.gear
+    if not (D and G and D.EachBagItem and G.Describe and G.Score) then return nil end
+    local role = ns.LevelingRole and ns:LevelingRole() or "dps"
+    local top
+    D:EachBagItem(function(_, _, link)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        local item = id and not X.IsPole(id) and G:Describe(link)
+        if item and WEAPON[item.equipLoc] then
+            local okC, g = pcall(G.Compare, G, link)
+            if okC and g and g.canUse then
+                local score = (G:Score(item))[role] or 0
+                if not top or score > top then top, bestId = score, id end
+            end
+        end
+    end)
+    return bestId
+end
+
 local function restoreStep(urgent, label)
     local w = saved() or {}
     local mh, oh = equipped(MAIN), equipped(OFF)
     local main = w.main
-    if not main and X.IsPole(mh) then
+    if X.IsPole(mh) and not (main and count(main) > 0) then
         local best = X.Upgrades(true)[1]
-        main = best and best.id
+        local okS, setId = pcall(X.SetWeapon)
+        local okB, bagId = pcall(X.BestWeapon)
+        main = X.PickWeapon({ main or false, best and best.id or false, okS and setId or false, okB and bagId or false },
+            function(id) return count(id) > 0 end, X.IsPole)
+        X.weaponFrom = main and ((best and best.id == main and "an upgrade in your bags") or (okS and setId == main and "your gear set")
+            or (okB and bagId == main and "the best weapon in your bags") or "what came off") or "nothing found"
     end
     if main and mh ~= main and count(main) > 0 then
         return { type = "item", item = "item:" .. main, icon = itemIcon(main), label = label or "Put your weapon back", urgent = urgent }

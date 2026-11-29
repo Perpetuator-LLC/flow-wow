@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.515
+
+- **"Weapon back" works when you put the pole on yourself.** Flow only knew which weapon to
+  put back when it had taken it off, or when a weapon in your bags was an upgrade. With a
+  fishing pole put on by hand it knew neither, so nothing was offered, in a fight or out. It
+  now also asks your gear set for its main hand, and failing that takes the best weapon you
+  carry.
+
 ## 0.35.514
 
 - **The route no longer "walks" out of Thunder Bluff through the mesa.** With no way on foot
