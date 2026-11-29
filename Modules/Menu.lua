@@ -493,13 +493,67 @@ end
 
 -- A section with nothing in it: one greyed row that says why (pure).
 --   why: "no quest data" | "reading" | nil (just nothing to list)
-function Menu.EmptyText(title, why)
-    if why == "no quest data" then return "No " .. title:lower() .. " to list: Questie's quest data isn't there" end
+-- What the game says about the quest add-ons (0.35.491: "something broke, it
+-- says Questie's data isn't there, can we fix that?"). Questie itself hadn't
+-- been loaded by the game that session, and nothing of Flow's said so: only
+-- that its data was missing. Now the game's own word on each is read.
+Menu.QUEST_ADDONS = { "Questie", "QuestieDB" }
+-- One add-on as the game has it: { name, loaded, loadable, reason, enabled }.
+function Menu.AddOnState(name)
+    local CA = C_AddOns
+    local st = { name = name }
+    local isLoaded = (CA and CA.IsAddOnLoaded) or _G.IsAddOnLoaded
+    local info = (CA and CA.GetAddOnInfo) or _G.GetAddOnInfo
+    local enabled = (CA and CA.GetAddOnEnableState) or nil
+    if isLoaded then
+        local ok, a, b = pcall(isLoaded, name)
+        st.loaded = ok and (b == true or (b == nil and a == true)) or false
+    end
+    if info then
+        local ok, _, _, _, loadable, reason = pcall(info, name)
+        if ok then st.loadable, st.reason = loadable and true or false, reason end
+    end
+    if enabled then
+        local who = UnitName and UnitName("player") or nil
+        local ok, n = pcall(enabled, name, who)
+        if ok and type(n) == "number" then st.enabled = n > 0 end
+    end
+    return st
+end
+-- Pure: why there's no quest data, in a few words, from those states (the
+-- first add-on that isn't loaded speaks). nil: all loaded.
+function Menu.AddOnWhy(states)
+    for _, st in ipairs(states or {}) do
+        if not st.loaded then
+            local r = tostring(st.reason or ""):upper()
+            if r:find("MISSING") and not r:find("DEP") then return st.name .. " isn't installed" end
+            if r:find("DISABLED") or st.enabled == false then return st.name .. " is switched off for this character (the AddOns list)" end
+            if r:find("INTERFACE") then return "the game calls " .. st.name .. " out of date and won't load it" end
+            if r:find("DEP") then return st.name .. " is missing an add-on it needs" end
+            if r:find("CORRUPT") then return "the game can't read " .. st.name .. "'s files" end
+            if r ~= "" then return "the game didn't load " .. st.name .. " (" .. r:lower() .. ")" end
+            return "the game didn't load " .. st.name
+        end
+    end
+    return nil
+end
+function Menu.QuestAddOnWhy()
+    local states = {}
+    for _, name in ipairs(Menu.QUEST_ADDONS) do
+        local ok, st = pcall(Menu.AddOnState, name)
+        if ok then states[#states + 1] = st end
+    end
+    return Menu.AddOnWhy(states), states
+end
+function Menu.EmptyText(title, why, detail)
+    if why == "no quest data" and detail then return "No " .. title:lower() .. " to list: " .. detail end
+    if why == "no quest data" then return "No " .. title:lower() .. " to list: Questie is loaded, but its quest data isn't ready" end
     if why == "reading" then return "Reading the quest data: " .. title:lower() .. " show in a moment" end
     return "No " .. title:lower() .. " to list right now"
 end
 function Menu.EmptyRow(title, why)
-    return { text = "|cff888888" .. Menu.EmptyText(title, why) .. "|r", disabled = true,
+    local detail = why == "no quest data" and Menu.QuestAddOnWhy() or nil
+    return { text = "|cff888888" .. Menu.EmptyText(title, why, detail) .. "|r", disabled = true,
              tip = "Flow reads dungeons and zones from Questie's quest data. /flow menusections says what each part of this menu found." }
 end
 function Menu.WhyEmpty()
@@ -521,6 +575,12 @@ function Menu.Lines()
     count("Dungeons", ns.dungeons and ns.dungeons.MenuItems, ns.dungeons)
     count("Zones", nav and nav.ZoneMenuItems)
     out[#out + 1] = "  why one would be empty: " .. tostring(Menu.WhyEmpty() or "nothing wrong with the quest data")
+    local why, states = Menu.QuestAddOnWhy()
+    for _, st in ipairs(states or {}) do
+        out[#out + 1] = string.format("  the game on %s: loaded %s, can be loaded %s, its reason %s, ticked for this character %s",
+            st.name, tostring(st.loaded), tostring(st.loadable), tostring(st.reason), tostring(st.enabled))
+    end
+    out[#out + 1] = "  in words: " .. tostring(why or "both are loaded")
     local ok, items = pcall(Menu.RouteItemsRaw, Menu)
     local titles = {}
     for _, it in ipairs(ok and items or {}) do if it.title then titles[#titles + 1] = tostring(it.text) end end

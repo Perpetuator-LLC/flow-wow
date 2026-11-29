@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.491
+
+- **When Questie isn't loaded, Flow says what the game says about it.** The greyed line under
+  Dungeons and Zones in the Flow menu now gives the reason: Questie is switched off for this
+  character, the game calls it out of date, it isn't installed, or it is missing an add-on it
+  needs. `/flow menusections` prints the game's word on Questie and QuestieDB.
 ## 0.35.490
 
 - **Caster gear is no longer kept as "an effect Flow can't score".** A line such as "Equip:
