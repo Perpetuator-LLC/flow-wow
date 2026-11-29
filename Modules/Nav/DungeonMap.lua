@@ -359,9 +359,13 @@ local function pin(f, i)
     return b
 end
 
+DM._Pin = pin   -- (DungeonWalk.lua: the marks on Flow's own picture)
+
 -- The gold mark: where the game says you are on the map that's shown.
 function DM.PlaceMe()
     local f = frame
+    -- (Flow's own picture, drawn from where you walked: DungeonWalk.lua.)
+    if f and f:IsShown() and f.walk and DM.PlaceMeWalked then return DM.PlaceMeWalked(f) end
     if not (f and f:IsShown() and f.shown and f.drawW) then return end
     local _, inMap = DM.Inside()
     local x, y
@@ -386,8 +390,9 @@ function DM:ShowMap(name, map)
     f.note:SetText(name and DM.Note(name, m, inside, posX ~= nil) or DM.PICK_NOTE)
     for _, t in ipairs(f.tiles) do t:Hide() end
     for _, b in ipairs(f.pins) do b:Hide() end
+    for _, d in ipairs(f.dots or {}) do d:Hide() end
     f.me:Hide()
-    f.drawW, f.drawH = nil, nil
+    f.drawW, f.drawH, f.walk = nil, nil, nil
     if DM.HasArt(m) then
         local cols = DM.Grid(m.w, m.h, m.tileW, m.tileH)
         local scale = DM.Fit(m.w, m.h, DM.MAX_W, DM.MAX_H)
@@ -411,6 +416,12 @@ function DM:ShowMap(name, map)
             p.boss = b.name
             p:Show()
         end
+    end
+    -- (0.35.498) No picture from the game: Flow's own, from where you've walked in it.
+    if name and not DM.HasArt(m) and DM.DrawWalked then
+        local okW, _, n = pcall(DM.DrawWalked, f, name)
+        local trail = DM.Trails and DM.Trails()[name]
+        f.note:SetText(DM.WalkNote(name, okW and n or 0, trail and trail.tries, trail and trail.said))
     end
     f.bosses:SetText(m and DM.BossLine(m.bosses) or "")
     -- The floors (when there's more than one).
@@ -498,6 +509,7 @@ function DM.Lines()
     table.sort(names)
     for _, n in ipairs(names) do out[#out + 1] = "  learned inside: " .. DM.FactLine(n, facts()[n]) end
     if #names == 0 then out[#out + 1] = "  nothing learned yet (Flow notes what the game has when you walk into a dungeon)" end
+    for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
     for _, run in ipairs(DM.RunNames()) do
         local id = DM.MapFor(run)
         local m = id and DM.Read(id) or nil
@@ -509,6 +521,15 @@ end
 -- /flow dungeonmap [name]: the window; "/flow dungeonmap print": what the game has.
 ns.commands.dungeonmap = function(arg)
     arg = (arg or ""):match("^%s*(.-)%s*$")
+    local forget = arg:match("^[Ff]orget%s+(.+)$")
+    if forget then
+        local done
+        for n in pairs(DM.Trails and DM.Trails() or {}) do
+            if n:lower() == forget:lower() then done = DM.ForgetWalked(n) and n end
+        end
+        ns:Print(done and ("forgot where you walked in " .. done .. ": its picture starts again.") or ("no walked picture of \"" .. forget .. "\" to forget."))
+        return
+    end
     if arg:lower() == "print" then
         for i, l in ipairs(DM.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
         return
@@ -519,4 +540,5 @@ ns:Register("help", "dungeonmap", { order = 39, title = "Flow Dungeon Map", line
     "/flow dungeonmap - the game's map of the dungeon you're in (or the run on your route), each floor on a button, with the bosses the game places on it as skulls.",
     "/flow dungeonmap <name> shows another dungeon's. A dungeon's menu (the arrow's menu, Dungeons) has it too. The window's Dungeons button lists every dungeon.",
     "You're marked only when the game says where you are inside; many dungeons don't. /flow dungeonmap print lists what the game has.",
+    "A dungeon the game has no picture of is drawn from where you've walked in it, more each run. /flow dungeonmap forget <name> starts one again.",
 } })

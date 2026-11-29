@@ -71,6 +71,9 @@ Flow for WoW is a separate project from Flow Engine.
   target, with a Make N button for exactly that many, and tells you when to stop.
 - **`/flow report`**: a short problem report to copy out of the game (version, class and level,
   Flow's checks on itself, failed self-tests). Nothing is sent, and it never has your name or realm.
+- **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map
+  draws the squares you've walked through in it (kept for all your characters, more each run),
+  with you and the bosses you beat marked. It needs the game to say where you are inside.
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give.

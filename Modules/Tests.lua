@@ -23355,3 +23355,57 @@ ns:Register("test", "crossings: the crossing goes by the steps on your route, no
     t:eq(best and best.key, "uc", "the zeppelin to Undercity for steps by Undercity")
     t:ok(pcall(C.Waiting, { cont = 1, wx = 0, wy = 0 }), "the live list builds")
 end)
+
+-- 0.35.498: "all of the dungeons just say that there's no map ... can we
+-- start just building them as I go in them?"
+ns:Register("test", "click: a dungeon with no picture is drawn from where you walked", function(t)
+    local DM = ns.dungeonMap
+    local trail = {}
+    t:ok(DM.Walk(trail, 10, 10), "a square you stand in is kept")
+    t:ok(not DM.Walk(trail, 11, 9), "the same square again: not twice")
+    t:eq(trail.n, 1, "one square so far")
+    t:eq(DM.WalkLine(trail, 10, 10, 10, 30), 5, "a run of 20 yards west: every square on the way")
+    t:eq(DM.WalkLine(trail, 10, 30, 500, 500), 1, "a jump: only where you landed")
+    t:eq(trail.n, 7, "seven in all")
+    local small = {}
+    DM.Walk(small, 0, 0); DM.Walk(small, 40, 0); DM.Walk(small, 0, -80)
+    local lay = DM.WalkLayout(small, 600, 400)
+    t:eq(lay.cols, 21, "as wide as west to east")
+    t:eq(lay.rows, 11, "as tall as south to north")
+    t:eq(lay.scale, DM.DOT_MAX, "a small place: squares no bigger than the largest")
+    local x, y = DM.WalkSpot(small, lay, 10, 0)
+    t:ok(x == 0 and y == 0, "the north-west corner is top left")
+    x, y = DM.WalkSpot(small, lay, 0, -20)
+    t:ok(x == 20 * lay.scale and y == 10 * lay.scale, "south-east is bottom right")
+    t:eq(DM.WalkLayout({ n = 0 }, 600, 400), nil, "nothing walked: nothing to lay out")
+    t:ok(DM.Mark(small, 5, 5, "Mutanus"), "a boss beaten is marked")
+    t:ok(not DM.Mark(small, 9, 9, "Mutanus") and small.marks[1].n == 9, "beaten again: the mark moves")
+    t:ok(DM.WalkNote("X", 12, 50, 50):find("12 squares", 1, true) ~= nil, "the words say it's drawn from your walking")
+    t:ok(DM.WalkNote("X", 0, 50, 0):find("didn't say where you were", 1, true) ~= nil, "or that the game didn't say where you were")
+    t:ok(DM.WalkNote("X", 0, 0, 0):find("Walk into it", 1, true) ~= nil, "or to walk in")
+    local okW = pcall(DM.Where)
+    t:ok(okW, "asking the game where you are doesn't fail")
+    t:ok(pcall(DM.WalkTick), "a look runs")
+    t:ok(type(DM.WalkLines()[1]) == "string", "the diagnostics lines build")
+    -- The window draws it, and the command forgets it.
+    local name = "Flow Test Depths"
+    local was = DM._Frame() and DM._Frame():IsShown()
+    with(ns.db, "dungeonTrails", { [name] = small }, function()
+        small.tries, small.said = 3, 3
+        local okS, err = pcall(DM.ShowMap, DM, name, nil)
+        local f = DM._Frame()
+        t:ok(okS and f, "the window opens on it" .. (okS and "" or (": " .. tostring(err))))
+        t:ok(f and f.walk and f.walk.name == name, "with Flow's own picture")
+        local shown = 0
+        for _, d in ipairs(f and f.dots or {}) do if d:IsShown() then shown = shown + 1 end end
+        t:eq(shown, 3, "one square drawn for each walked")
+        t:ok(f and f.note:GetText():find("3 squares", 1, true) ~= nil, "and the words say so")
+        t:ok(pcall(DM.PlaceMe), "placing you on it runs")
+        with(ns, "Print", function() end, function()
+            t:ok(pcall(ns.commands.dungeonmap, "forget " .. name:lower()), "/flow dungeonmap forget runs")
+        end)
+        t:eq(ns.db.dungeonTrails[name], nil, "and the picture is forgotten")
+        if f and not was then f:Hide() end
+    end)
+    t:ok(not DM.OnEncounterEnd("A boss", 0), "a wipe marks nothing")
+end)

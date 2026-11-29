@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.498
+
+- **A dungeon's map, drawn as you walk it.** The game has no picture of most dungeons, and an
+  add-on can't copy the minimap. So Flow now keeps every spot you walk through inside a dungeon
+  and Flow Dungeon Map draws them: the corridors you've been down, more each run, kept for all
+  your characters, with you and the bosses you beat marked. It needs the game to say where you
+  are in there; where it doesn't, the window says so. `/flow dungeonmap forget <name>` starts
+  a dungeon's picture again.
+
 ## 0.35.497
 
 - **The crossing is chosen for the steps on your route.** With a dungeon's quests round
