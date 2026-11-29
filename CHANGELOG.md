@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.514
+
+- **The route no longer "walks" out of Thunder Bluff through the mesa.** With no way on foot
+  known in or out of a city (you've only flown or hearthed there), the planner counted the
+  straight line: 980 yards from the top of the bluff to a camp in Stonetalon. So it sent the
+  route to Thunder Bluff for a trainer in the middle of Stonetalon's steps, and the whole
+  route came out 23% longer than the shortest order. Such a walk now counts as a long way
+  round, so the planner uses the flight, priced by its real time.
+
 ## 0.35.513
 
 - **The self button goes back to your heal once your weapon is on.** A fight that starts with

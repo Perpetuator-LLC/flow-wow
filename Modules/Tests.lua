@@ -7788,7 +7788,7 @@ ns:Register("test", "pathing: between regions the way goes by a gate (Thunder Bl
         end
     end) end) end) end)
     with(G, "Count", function() return 0 end, function()
-        t:eq(G.PlanWalk(), nil, "no gate known at all: the planner isn't asked")
+        t:ok(type(G.PlanWalk()) == "function", "no gate known at all: the planner still asks (a city with no way known is a long way round, 0.35.514)")
     end)
 
     -- Learning one: you walk (or ride the lift) from one map into another.
@@ -23914,4 +23914,33 @@ ns:Register("test", "self button: weapon back, then your fight spell again by it
     t:eq(BB.poleFight, InCombatLockdown() and nil or "Regrowth", "and switches nothing outside a fight")
     BB.poleFight = was
     t:ok(pcall(BB.WhyLines, false), "the self button's lines build")
+end)
+
+-- 0.35.514: the planner "walked" 980 yards from the top of Thunder Bluff to a
+-- camp in Stonetalon, straight through the mesa, and so sent the route to
+-- Thunder Bluff in the middle of Stonetalon's steps.
+ns:Register("test", "route: a city with no way known on foot isn't a straight walk away", function(t)
+    local G, P = ns.gates, ns.planner
+    t:eq(G.UnknownWalk(1000), 1000 * G.UNKNOWN_TIMES + G.UNKNOWN_ADD, "counted as a long way round")
+    t:ok(G.UnknownWalk(0) > 0, "never nothing")
+    with(ns.db.nav, "gates", {}, function()
+        G.Forget()
+        local walk = G.PlanWalk()
+        t:ok(type(walk) == "function", "the planner is given the walks even when you've learned no way at all")
+        local bluff = { cont = 1, wx = -1200, wy = 50, map = 1456 }      -- (on Thunder Bluff)
+        local camp = { cont = 1, wx = -200, wy = -300, map = 1442 }      -- (in Stonetalon)
+        local barrens = { cont = 1, wx = -400, wy = -2600, map = 1413 }  -- (the Crossroads)
+        local straight = math.sqrt(1000 * 1000 + 350 * 350)
+        local ok, yards = pcall(walk, bluff, camp)
+        t:ok(ok and type(yards) == "number" and yards > straight * 2, "off the bluff with no way known: much more than the straight line"
+            .. (ok and "" or (": " .. tostring(yards))))
+        t:near(yards or 0, G.UnknownWalk(straight), 1, "by the rule")
+        t:eq(walk(camp, barrens), nil, "two open zones with no gate known: the straight line, as before")
+        -- The planner then takes the flight when one is offered.
+        local far = P._Far(bluff, camp, { walk = walk, air = function() return 700 end })
+        t:eq(far, 700, "with a flight on offer, the flight is what's planned")
+        far = P._Far(bluff, camp, { walk = walk })
+        t:near(far, G.UnknownWalk(straight), 1, "with none, the long way round")
+    end)
+    G.Forget()
 end)

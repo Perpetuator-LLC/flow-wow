@@ -268,8 +268,21 @@ end
 -- known at all (then the planner needn't ask).
 -- The planner asks about the same pairs of spots over and over in one plan:
 -- each pair is worked out once.
+-- (0.35.514) A walled place with no way known on foot (you've only ever
+-- flown or hearthed into Thunder Bluff): the planner took the straight line,
+-- 980 yards from the top of the bluff to a troll camp in Stonetalon, through
+-- the mesa and a mountain range. So the route went to Thunder Bluff for a
+-- trainer in the middle of Stonetalon's steps and "walked" on from there,
+-- and came out 23% longer than the shortest order. With no way known the
+-- walk is now counted as a long way round, G.UnknownWalk, so a flight (which
+-- the planner prices by its real time) is what it plans with.
+G.UNKNOWN_TIMES, G.UNKNOWN_ADD = 3, 1500
+-- Pure: the yards counted for a walk in or out of a walled place Flow knows
+-- no way into, from the straight line between the two spots.
+function G.UnknownWalk(straight)
+    return (straight or 0) * G.UNKNOWN_TIMES + G.UNKNOWN_ADD
+end
 function G.PlanWalk()
-    if G.Count() == 0 then return nil end
     local memo = {}
     return function(a, b)
         local row = memo[a]
@@ -277,7 +290,9 @@ function G.PlanWalk()
         local yards = row[b]
         if yards == nil then
             local via = G.Via(a, b)
-            yards = (via and via.points[1]) and via.yards or false
+            if via and via.points[1] then yards = via.yards
+            elseif via and via.unknown then yards = G.UnknownWalk(between2(a, b))
+            else yards = false end
             row[b] = yards
         end
         return yards or nil
