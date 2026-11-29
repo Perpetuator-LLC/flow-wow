@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.487
+
+- **Out of range is a red flash of its own on the target button.** The button already went
+  red when your target was too far, but only as a tint of the picture: it lost to the grey
+  of "not enough mana or energy yet" and sat under the cooldown's dark sweep, so you found
+  out you were too far only once everything else was ready. Now a red wash and a red edge
+  pulse over the button, on top of any cooldown or greying, for as long as the target is
+  out of the spell's range: start moving in while the rest counts down. Flow Settings,
+  Your easy key: "Out of range: a red flash on the target button".
 ## 0.35.486
 
 - **Flow Meters: threat tops out at 100%.** On your own it read 255%. The game gives two

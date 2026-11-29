@@ -22737,3 +22737,52 @@ ns:Register("test", "meters: threat tops out at 100%, and the group's row goes w
     rows = M.DamageRows({ { name = "Yang", value = 60, bar = 60 }, { name = "Sooth", value = 42, bar = 42, me = true } }, 4, 102, nil)
     t:ok(#rows == 3 and rows[1].group and rows[1].value == 102, "with someone else: the group's row on top, as before")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.487: out of range is a red flash of its own on the target button.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "target button: out of range is a red flash of its own, not hidden by grey or a cooldown", function(t)
+    -- Before: one tint, and grey won.
+    t:eq(ns.ButtonTint(false, false, false), "grey", "not usable yet and out of range: the picture's tint is grey (the red was lost)")
+    t:eq(ns.ButtonTint(true, true, false), "grey", "no mana and out of range: grey again")
+    -- Now: the flash goes by range alone.
+    t:ok(ns.ShowFar(true, true, "damage"), "out of range: the flash shows, whatever the tint")
+    t:ok(not ns.ShowFar(false, true, "damage"), "in range: none")
+    t:ok(not ns.ShowFar(nil, true, "damage"), "the game doesn't say: none")
+    t:ok(not ns.ShowFar(true, false, "damage"), "switched off: none")
+    t:ok(not ns.ShowFar(true, true, "held"), "a spell Flow is holding back: nothing to walk toward")
+    t:ok(ns.ShowFar(true, nil, "damage"), "the setting never touched: on")
+    -- Drawn on a frame of our own, the way the target button's picture is.
+    local icon = CreateFrame("Frame", nil, UIParent)
+    icon:SetSize(48, 48)
+    icon:SetPoint("CENTER", UIParent, "CENTER", 0, -3000)   -- (off the screen)
+    icon:Show()
+    icon.cd = CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate")
+    icon.cd:SetAllPoints()
+    t:ok(not ns.PaintFar(icon, false) and icon.far == nil, "in range: nothing is even made")
+    local ok, shown = pcall(ns.PaintFar, icon, true)
+    t:ok(ok and shown == true, "out of range: it's drawn" .. (ok and "" or (": " .. tostring(shown))))
+    local f = icon.far
+    t:ok(f and f:IsShown(), "the flash is up")
+    if f then
+        t:ok(f:GetFrameLevel() > icon.cd:GetFrameLevel(), "over the cooldown's sweep, so a cooldown can't hide it")
+        t:ok(f.wash and #f.edges == 4, "a red wash and four red edges")
+        t:ok(f.pulse and f.pulse:IsPlaying(), "and it pulses")
+        ns.PaintFar(icon, true)
+        t:ok(f:IsShown(), "still out of range: it stays")
+        ns.PaintFar(icon, false)
+        t:ok(not f:IsShown(), "back in range: gone")
+        t:ok(not f.pulse:IsPlaying(), "and the pulse stops")
+    end
+    icon:Hide()
+    -- The setting.
+    ns.db.settings = ns.db.settings or {}
+    local was = ns.db.settings.farFlash
+    ns.db.settings.farFlash = nil
+    t:ok(ns.FarOn(), "on unless you turn it off")
+    ns.db.settings.farFlash = false
+    t:ok(not ns.FarOn(), "off when you untick it")
+    ns.db.settings.farFlash = was
+    t:ok(type(ns.rotation.buttonFar) == "boolean" or ns.rotation.buttonFar == nil, "the diagnostics say whether the button reads out of range")
+end)

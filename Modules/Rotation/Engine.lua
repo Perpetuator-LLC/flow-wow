@@ -1517,7 +1517,7 @@ function E:Explain()
     out[#out + 1] = string.format("Known spells: %d. Last error: %s", n, tostring(self.lastError or "none"))
     -- The target button: how its cooldown was drawn (readable, duration, hidden
     -- or none) and its tint (grey: can't cast now, red: out of range).
-    out[#out + 1] = string.format("Button: cooldown %s, tint %s", tostring(self.cooldownShown or "?"), tostring(self.buttonTint or "none"))
+    out[#out + 1] = string.format("Button: cooldown %s, tint %s, out of range %s", tostring(self.cooldownShown or "?"), tostring(self.buttonTint or "none"), self.buttonFar and "yes (the red flash)" or "no")
     local ok, ctx = pcall(self.Context, self)
     if not ok then
         out[#out + 1] = "Context failed: " .. tostring(ctx)

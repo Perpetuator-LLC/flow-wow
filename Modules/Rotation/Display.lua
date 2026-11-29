@@ -481,7 +481,77 @@ local function tintOf(s)
     if not onYou and UnitExists("target") and UnitCanAttack("player", "target") then
         inRange = A.InRange(s.spell, "target")
     end
-    return ns.ButtonTint(usable, noMana, inRange), noMana == true
+    return ns.ButtonTint(usable, noMana, inRange), noMana == true, inRange == false
+end
+
+-------------------------------------------------------------------------------
+-- Out of range: a red flash over the button, whatever else it's showing
+-- (0.35.487).
+--
+-- "A range indicator ... red or something that would flash, that would tell
+-- the user that even when you can cast this, you are out of range ... It does
+-- flash red already; it's just the red can get masked by other colors that
+-- are happening with cooldowns and global cooldowns." The red was a tint of
+-- the picture, and it lost to grey (no mana or energy yet, not usable) and
+-- sat under the cooldown's dark sweep. So you learned you were too far only
+-- once everything else was ready. Now it's a mark of its own, over the sweep:
+-- a red wash and a red edge, pulsing, for as long as your target is out of
+-- the spell's range. Start moving while the rest counts down.
+-------------------------------------------------------------------------------
+function ns.FarOn() return not (ns.db and ns.db.settings and ns.db.settings.farFlash == false) end
+-- Pure: does the mark show? far: the game says your target is out of range
+-- (only ever true for an enemy targeted); kind: the suggestion's ("held": a
+-- spell kept back, nothing to walk toward).
+function ns.ShowFar(far, on, kind)
+    return on ~= false and far == true and kind ~= "held"
+end
+ns.FAR_EDGE = 3
+function ns.PaintFar(icon, show)
+    local f = icon.far
+    if not show then
+        if f and f:IsShown() then f:Hide() end
+        return false
+    end
+    if not f then
+        f = CreateFrame("Frame", nil, icon)
+        f:SetAllPoints()
+        -- (Over the cooldown's sweep, under the timer's numbers.)
+        f:SetFrameLevel((icon.cd and icon.cd:GetFrameLevel() or icon:GetFrameLevel()) + 1)
+        f.wash = f:CreateTexture(nil, "ARTWORK")
+        f.wash:SetAllPoints()
+        f.wash:SetColorTexture(0.95, 0.05, 0.05, 0.42)
+        f.edges = {}
+        for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+            local e = f:CreateTexture(nil, "OVERLAY")
+            e:SetColorTexture(1, 0.12, 0.12, 1)
+            e:SetPoint(pts[1]); e:SetPoint(pts[2])
+            if i <= 2 then e:SetHeight(ns.FAR_EDGE) else e:SetWidth(ns.FAR_EDGE) end
+            f.edges[i] = e
+        end
+        f.pulse = f:CreateAnimationGroup()
+        f.pulse:SetLooping("BOUNCE")
+        local fade = f.pulse:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1); fade:SetToAlpha(0.3); fade:SetDuration(0.4)
+        f:SetScript("OnShow", function(self) self.pulse:Play() end)
+        f:SetScript("OnHide", function(self) self.pulse:Stop() end)
+        f:Hide()
+        icon.far = f
+    end
+    if not f:IsShown() then f:Show() end
+    return true
+end
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "key",
+        label = "Out of range: a red flash on the target button",
+        tip = "While your target is out of range of what the target button would cast, a red wash and a red edge pulse over the button, on top of any cooldown or \"not yet\" greying. "
+            .. "It means: start moving in now, so you're in range when the rest is ready.",
+        get = function() return ns.FarOn() end,
+        set = function(on)
+            ns.db.settings = ns.db.settings or {}
+            ns.db.settings.farFlash = on and true or false
+        end,
+    })
 end
 
 -- Out of mana for it: about how long until you have enough (Yang: a timer
@@ -844,9 +914,12 @@ local function render(s, cfg, glow)
     icon.timer:SetTextColor(1, 0.95, 0.7)
     icon.timer:SetText(ns.CooldownText(start, dur, GetTime()))
     -- Grey: can't cast it now (mana, or not usable); red: out of range.
-    local okT, tint, oom = pcall(tintOf, s)
+    local okT, tint, oom, far = pcall(tintOf, s)
     local tv = okT and TINT[tint]
     E.buttonTint = okT and tint or nil
+    -- Out of range: its own red flash, over the cooldown and whatever the tint is.
+    E.buttonFar = okT and far == true
+    pcall(ns.PaintFar, icon, ns.ShowFar(E.buttonFar, ns.FarOn(), s.kind))
     -- Waiting for mana (no cooldown to count down): about how long, in blue.
     if okT and oom and (icon.timer:GetText() or "") == "" then
         local okW, wait = pcall(ns.ManaWait, s.spell)
