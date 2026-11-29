@@ -1305,7 +1305,7 @@ ns:Register("routeKind", "professions", { order = 50, default = true, custom = f
     label = "Professions", short = "professions",
     tip = "Profession trainers, and gathering, fishing and crafting stops when a skill is behind your level. "
         .. "On the route with everything else, or on their own faint arrow (the line below).",
-    match = function(g) return g.provider == "skillplan" or (g.provider == "errands" and g.key ~= "train:class") end })
+    match = function(g) return g.provider == "skillplan" or g.provider == "craftbuy" or (g.provider == "errands" and g.key ~= "train:class") end })
 
 ns:Register("routeKind", "town", { order = 60, default = true,
     label = "Repair, selling, hearthstone (when needed)", short = "town errands",

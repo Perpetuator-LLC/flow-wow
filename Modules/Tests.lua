@@ -22005,3 +22005,66 @@ ns:Register("test", "bag icons: an item shows the icon of each profession it's f
     end
     holder:Hide()
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.474: what your crafting plan's next steps are short of, what it costs
+-- at the auction house, and a step on the route to buy what's cheap.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "crafting plan: what the next steps are short of is priced, added up across professions, and bought when it's cheap", function(t)
+    local CP, N = ns.craftPlan, ns.nav
+    local plans = {
+        { prof = "Cooking", stages = {
+            { known = true, mats = { { id = 5469, short = 45 }, { id = 4536, short = 0 }, { id = 2447, short = 10 } } },
+            { known = true, mats = { { id = 5470, short = 30 } } } } },
+        { prof = "First Aid", stages = {
+            { known = false, mats = { { id = 4306, short = 20 } } },
+            { known = true, mats = { { id = 2447, short = 6 } } } } },
+        { prof = "Alchemy", note = "the game isn't reporting your skill right now" },
+    }
+    local prices = { [5469] = 80, [2447] = 20 }
+    local rows = CP.Shopping(plans, function(id) return prices[id] end)
+    t:eq(#rows, 2, "the next step of each profession: two materials short (not a later step's, not one with nothing short)")
+    t:ok(rows[1].id == 2447 and rows[1].need == 16 and rows[1].cost == 320, "Peacebloom for Cooking and for First Aid: bought once, for both (16, the cheapest first)")
+    t:eq(table.concat(rows[1].profs, ","), "Cooking,First Aid", "it says who it's for")
+    t:ok(rows[2].id == 5469 and rows[2].need == 45 and rows[2].cost == 3600, "Strider Meat: 45 at the price seen")
+    local skipped = true
+    for _, r in ipairs(rows) do if r.id == 4306 or r.id == 5470 then skipped = false end end
+    t:ok(skipped, "a recipe you don't know yet, and the step after next: their materials wait")
+    -- No price seen: listed last, never bought.
+    rows = CP.Shopping(plans, function(id) return id == 5469 and 80 or nil end)
+    t:ok(rows[1].id == 5469 and rows[2].id == 2447 and rows[2].cost == nil, "no price seen: after the priced ones, with no cost")
+    -- The budget: cheapest first while it fits in a fifth of your gold.
+    rows = CP.Shopping(plans, function(id) return prices[id] end)
+    local _, total = CP.Budget(rows, 10000)
+    t:ok(rows[1].buy and not rows[2].buy and total == 320, "with 1g: the Peacebloom (3s 20c) fits in a fifth, the meat (36s) doesn't")
+    t:ok(rows[2].why ~= nil and rows[2].why:find("fifth of your gold", 1, true) ~= nil, "and it says why not")
+    _, total = CP.Budget(rows, 100000)
+    t:ok(rows[1].buy and rows[2].buy and total == 3920, "with 10g: both")
+    rows = CP.Shopping(plans, function() return nil end)
+    CP.Budget(rows, 100000)
+    t:ok(not rows[1].buy and rows[1].why:find("no price seen", 1, true) ~= nil, "no price: not bought, and it says so")
+    t:eq(#CP.Shopping({}, function() return 5 end), 0, "no plans: nothing to buy")
+    -- The lines.
+    rows = CP.Shopping(plans, function(id) return prices[id] end)
+    CP.Budget(rows, 10000)
+    local name, money = function(id) return "Item" .. id end, function(c) return c .. "c" end
+    local lines = CP.ShopLines(rows, name, money)
+    t:ok(#lines == 3 and lines[1]:find("To buy for the next steps", 1, true) ~= nil, "a heading and a line each")
+    t:ok(lines[2]:find("On your route:", 1, true) ~= nil and lines[2]:find("16 Item2447 for Cooking, First Aid, about 320c", 1, true) ~= nil, "what's bought: " .. lines[2])
+    t:ok(lines[3]:find("Not yet:", 1, true) ~= nil and lines[3]:find("45 Item5469", 1, true) ~= nil, "what isn't yet: " .. lines[3])
+    t:eq(#CP.ShopLines({}, name, money), 0, "nothing short: no heading either")
+    -- As things are for you: it runs, and the step is one of the professions' steps.
+    local ok, mine = pcall(CP.ShoppingNow)
+    t:ok(ok and type(mine) == "table", "your own list builds" .. (ok and "" or (": " .. tostring(mine))))
+    local def = ns:Get("navGoal", "craftbuy")
+    local okG, goals = pcall(def.collect)
+    t:ok(okG and (goals == nil or type(goals) == "table"), "the buy steps are worked out without error" .. (okG and "" or (": " .. tostring(goals))))
+    for _, g in ipairs(okG and goals or {}) do
+        t:ok(g.kind == "buy" and g.item and g.cost and g.text:find("^Buy %d+ .+ at the auction house") ~= nil, "a buy step says what, how many and what it should cost: " .. tostring(g.text))
+    end
+    t:eq(N.KindOf({ key = "craftbuy:5469", provider = "craftbuy" }, 20), "professions", "its tick is Professions, under Route includes")
+    -- Flow Auctions' Buy view reads such a step.
+    local needs = ns.trader.RouteNeeds({ { key = "craftbuy:5469", item = 5469, kind = "buy", cost = 3600, text = "Buy 45 Strider Meat at the auction house (about 36s)" } })
+    t:ok(#needs == 1 and needs[1].id == 5469 and needs[1].qty == 45 and needs[1].name == "Strider Meat", "Flow Auctions' Buy view lists it with a button")
+end)

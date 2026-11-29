@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.474
+
+- **Flow Crafting Plan: what to buy, and what it costs.** Under the steps the window now
+  lists what the next step of each profession is short of, added up across professions
+  (a herb Cooking and First Aid both want is bought once, for both), with what it costs
+  at the price Flow last saw at an auction house:
+  - **On your route**: it fits in a fifth of your gold, cheapest first;
+  - **Not yet**: it would take more than that;
+  - **No price**: Flow hasn't seen one at an auction house yet.
+- **Buying it is a step on your route.** For each "On your route" line: "Buy 16
+  Peacebloom at the auction house (about 3s 20c)", at an auctioneer that's always there,
+  when one is roughly on your way. Flow Auctions' Buy view has a button for it. Its tick
+  is Professions under Route includes: with that off there are no profession steps at
+  all. The steps Flow already had for a material (kill for it, buy it from a vendor)
+  stay: either will do, and what you buy they no longer ask for.
+- Not in this: choosing the cheapest recipe at today's prices, or weighing a kill's time
+  against a price. The steps are still the levelling guide's own path.
 ## 0.35.473
 
 - **Move items now takes part of a stack out of the bank.** Flow Banker's Summary listed

@@ -169,6 +169,160 @@ local function itemName(id)
 end
 
 -------------------------------------------------------------------------------
+-- What to buy for the next steps (0.35.474)
+-------------------------------------------------------------------------------
+-- "If we are building a plan ... we know that we need this many Peacebloom for
+-- these meals because they're going to be the cheapest resources, and we can
+-- get these things off of the auction house ... and try to help the user put
+-- together the optimal flow through not just the quest but also with these
+-- professions."
+-- The plan above says what each step is short of. This adds what that would
+-- cost at the auction house, across all your professions at once, and puts
+-- the purchase on your route when it's cheap:
+--   * the next step of each profession (the first you know the recipe for)
+--     is looked at; what it's short of is added up per material, so a thing
+--     two professions want is bought once, for both;
+--   * the price is the one Flow last saw at an auction house (none seen: it's
+--     listed, with no price, and not bought);
+--   * what fits in CP.BUY_SHARE of your gold, cheapest first, becomes a step
+--     "Buy 12 Strider Meat at the auction house (about 9s)". The Buy view of
+--     Flow Auctions then has a button for it. The rest stays on the list with
+--     why it isn't bought ("more than a fifth of your gold").
+-- The skill plan's own steps (kill for it, buy from a vendor) stay as they
+-- are: buying is offered beside them, and what you buy they no longer ask for.
+CP.BUY_SHARE = 0.2
+
+-- Pure: what the next step of each profession is short of, per material.
+--   plans: CP.Plans's; price(itemID) -> copper each or nil
+--   -> { { id, need, price, cost, profs = { name } } }, cheapest first (no price last)
+function CP.Shopping(plans, price)
+    local by, out = {}, {}
+    for _, p in ipairs(plans or {}) do
+        local st
+        for _, s in ipairs(p.stages or {}) do
+            if s.known then st = s break end   -- (a recipe you don't know yet can't be made: its materials can wait)
+        end
+        for _, m in ipairs(st and st.mats or {}) do
+            if (m.short or 0) > 0 then
+                local row = by[m.id]
+                if not row then
+                    row = { id = m.id, need = 0, profs = {} }
+                    by[m.id] = row
+                    out[#out + 1] = row
+                end
+                row.need = row.need + m.short
+                row.profs[#row.profs + 1] = p.prof
+            end
+        end
+    end
+    for _, row in ipairs(out) do
+        local each = price and price(row.id) or nil
+        if type(each) == "number" and each > 0 then
+            row.price, row.cost = each, math.ceil(each * row.need)
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.cost ~= nil) ~= (b.cost ~= nil) then return a.cost ~= nil end
+        if a.cost and b.cost and a.cost ~= b.cost then return a.cost < b.cost end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- Pure: which of them to buy with `money` copper: cheapest first while it
+-- fits in `share` of it. Sets row.buy = true, or row.why (why not).
+function CP.Budget(rows, money, share)
+    local left = math.floor((money or 0) * (share or CP.BUY_SHARE))
+    local total = 0
+    for _, row in ipairs(rows or {}) do
+        row.buy, row.why = nil, nil
+        if not row.cost then
+            row.why = "no price seen at an auction house yet"
+        elseif row.cost <= left then
+            row.buy = true
+            left = left - row.cost
+            total = total + row.cost
+        else
+            row.why = string.format("more than a fifth of your gold together with the rest")
+        end
+    end
+    return rows, total
+end
+
+-- Pure: the list's lines.
+function CP.ShopLines(rows, name, money)
+    money = money or ns.Money
+    local out = {}
+    if #(rows or {}) == 0 then return out end
+    out[#out + 1] = "|cff66ccffTo buy for the next steps|r  |cff999999(auction house, at the price Flow last saw)|r"
+    for _, r in ipairs(rows) do
+        local what = string.format("%d %s", r.need, tostring(name and name(r.id) or ("item " .. r.id)))
+        local forWhom = table.concat(r.profs or {}, ", ")
+        if r.buy then
+            out[#out + 1] = string.format("   |cff33e64dOn your route:|r %s for %s, about %s", what, forWhom, money(r.cost))
+        elseif r.cost then
+            out[#out + 1] = string.format("   |cffff9933Not yet:|r %s for %s, about %s (%s)", what, forWhom, money(r.cost), tostring(r.why))
+        else
+            out[#out + 1] = string.format("   |cff999999No price:|r %s for %s (%s)", what, forWhom, tostring(r.why))
+        end
+    end
+    return out
+end
+
+-- Your shopping list now.
+function CP.ShoppingNow(plans)
+    local AH = ns.auction
+    local rows = CP.Shopping(plans or CP.Plans(), function(id)
+        if not (AH and AH.Price) then return nil end
+        local ok, p = pcall(AH.Price, AH, id)
+        return ok and p or nil
+    end)
+    return CP.Budget(rows, GetMoney and GetMoney() or 0, CP.BUY_SHARE)
+end
+
+-- On the route: a step at an auction house for each thing to buy.
+local buyCache = { at = -100, goals = nil }
+ns:Register("navGoal", "craftbuy", {
+    collect = function()
+        local now = GetTime()
+        if now - buyCache.at < 10 then return buyCache.goals end
+        buyCache.at, buyCache.goals = now, nil
+        local S, B = ns.services, ns.banker
+        if not (S and S.All and ns.auction) then return nil end
+        local okR, rows = pcall(CP.ShoppingNow)
+        if not okR then return nil end
+        local buy = {}
+        for _, r in ipairs(rows) do if r.buy then buy[#buy + 1] = r end end
+        if #buy == 0 then return nil end
+        local okA, auctioneers = pcall(S.All, S, "auction", 20)
+        local okB, bankers = pcall(S.All, S, "bank", 20)
+        local points = {}
+        for _, a in ipairs(okA and auctioneers or {}) do
+            if not (B and B.TakesTurns and B.TakesTurns(a, okB and bankers or {})) then
+                points[#points + 1] = { map = a.map, x = a.x, y = a.y }
+            end
+        end
+        if #points == 0 then return nil end
+        local money = ns.auction.Money or ns.Money
+        local goals = {}
+        for _, r in ipairs(buy) do
+            local name = itemName(r.id)
+            goals[#goals + 1] = {
+                key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = true, weight = 1.2, points = points, cost = r.cost,
+                title = "Flow Crafting Plan",
+                -- (These words are read by Flow Auctions' Buy view: "Buy N X at the auction house".)
+                text = string.format("Buy %d %s at the auction house (about %s)", r.need, name, money(r.cost)),
+                details = { string.format("For %s: the next step of your crafting plan is short of it.", table.concat(r.profs, " and ")),
+                            string.format("About %s each when Flow last looked. Flow Auctions' Buy view has a button for it; the price there changes, so look before you buy.", money(math.floor(r.price))),
+                            "Only on the route when an auction house is roughly on your way. If Flow also has you loot or buy it elsewhere, either will do." },
+            }
+        end
+        buyCache.goals = goals
+        return goals
+    end,
+})
+
+-------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
 local frame
@@ -216,6 +370,9 @@ function CP:Fill()
     local ok, plans = pcall(CP.Plans)
     if not ok then plans = {} end
     local lines, ready = CP.Lines(plans, itemName)
+    -- What the next steps are short of, and what that costs (0.35.474).
+    local okS, shop = pcall(CP.ShoppingNow, plans)
+    for _, l in ipairs(CP.ShopLines(okS and shop or {}, itemName, ns.auction and ns.auction.Money or nil)) do lines[#lines + 1] = l end
     frame.note:SetText(CP.Note(#plans, ready))
     local maxOff = math.max(0, #lines - CP.ROWS)
     CP.offset = math.max(0, math.min(CP.offset or 0, maxOff))
@@ -248,6 +405,8 @@ ns.commands.craftplan = function(arg)
         local lines, ready = CP.Lines(plans, itemName)
         ns:Print("Flow Crafting Plan: " .. CP.Note(#plans, ready))
         for _, l in ipairs(lines) do print("  " .. l) end
+        local okS, shop = pcall(CP.ShoppingNow, plans)
+        for _, l in ipairs(CP.ShopLines(okS and shop or {}, itemName, ns.auction and ns.auction.Money or nil)) do print("  " .. l) end
         return
     end
     CP:Toggle()
