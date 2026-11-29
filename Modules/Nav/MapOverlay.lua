@@ -166,10 +166,12 @@ local function pin(c, x, y, label, color, stop, top, target)
             -- Highlight in place (redrawing would move the point under the mouse).
             self:SetSize(M.HOVER_SIZE, M.HOVER_SIZE); self.edge:SetVertexColor(1, 1, 1, 1)
             self:SetFrameLevel(self:GetFrameLevel() + 100)
+            pcall(M.Brighten, self.order)
         end)
         p:SetScript("OnLeave", function(self)
             ns.nav:ClickCursor(false)
             hoverKey = nil
+            pcall(M.Brighten, nil)
             GameTooltip:Hide()
             if self.isTarget then
                 self:SetSize(M.TARGET_SIZE, M.TARGET_SIZE)                   -- faint white ring: where you're heading
@@ -406,6 +408,27 @@ local function drawDots()
     end
     for i = nDots + 1, old do dots[i]:Hide(); dots[i].on = false; drift(dots[i]) end
 end
+
+-- Pointing at a step's point (or a zone's mark): the trail into it and out of
+-- it shows stronger (0.35.503: "if I'm hovering on the 3, those two should
+-- become more prominent"). Only the dots are drawn again: the point under the
+-- mouse stays where it is.
+M.HOT_ALPHA = 1.6
+-- Pure: is this stretch of the trail one that comes into or leaves id?
+function M.LegHot(leg, id)
+    return id ~= nil and id ~= 0 and leg ~= nil and (leg.to == id or leg.from == id)
+end
+function M.Brighten(id)
+    local any = false
+    for _, leg in ipairs(legs) do
+        local base = leg.base or leg.alpha
+        local want = M.LegHot(leg, id) and M.HOT_ALPHA or base
+        if leg.alpha ~= want then leg.base, leg.alpha, any = base, want, true end
+    end
+    if any then pcall(drawDots) end
+    return any
+end
+M._Legs = function() return legs end
 
 -- The map closed: the dots stop drifting (they start again at the next draw).
 function M.StopDots()
@@ -872,6 +895,7 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
     local fromYou = px ~= nil   -- the next line drawn starts at you
     local broken = false        -- a hidden step since the last one drawn
     local prevPt = fromYou and you or nil   -- where the leg being drawn starts, in the world
+    local prevI = 0                         -- ... and which step that is (0: you)
     local function place(m) return toMap(m, mapID) end
     for i, s in ipairs(plan) do
         -- A "make it where you stand" step follows you: its spot is wherever you
@@ -923,7 +947,7 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
                 local chain = M.LegChain(px, py, x, y, mids, place)
                 for k = 1, #chain - 1 do
                     legs[#legs + 1] = { chain[k][1], chain[k][2], chain[k + 1][1], chain[k + 1][2],
-                                        color = col, live = live, alpha = la }
+                                        color = col, live = live, alpha = la, from = prevI, to = i }
                     -- Only the stretch that starts at you follows you between redraws.
                     if fromYou and k == 1 then addLink(links, nil, legs[#legs]) end
                 end
@@ -931,6 +955,7 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
             fromYou = false
             px, py = x, y
             prevPt = s.point
+            prevI = i
             if not beyond then broken = false end
             if withPins then
                 local kind = ns.theme.kinds[ns.nav:StopKind(s.goal)]
@@ -1176,20 +1201,20 @@ function M.ArrowLines(n, size, dir)
 end
 
 local button
+M.BAR_SIZE, M.BAR_GAP = 20, 4   -- Flow's buttons in the bar above the map
+M.BAR_X, M.BAR_Y = -40, 15      -- the first one's corner from the map's top right
 local function buildButton()
     local blizz = WorldMapFrame.SidePanelToggle
     local b = CreateFrame("Button", "FlowMapDrawerButton", WorldMapFrame)
-    local w, h = 32, 32
-    if blizz and blizz.GetSize then
-        local bw, bh = blizz:GetSize()
-        if bw and bw > 10 then w, h = bw, bh end
-    end
+    -- (0.35.503: "move the flight paths and Flow route shown on map buttons up
+    -- to where the Questie button and waypoint icons are in the map (top
+    -- right) and make them look the same so our buttons conform." They stood
+    -- one above the other at the map's bottom right, as big as the game's own
+    -- side panel button. Now a row of small ones in the bar above the map,
+    -- left of the button that's there.)
+    local w, h = M.BAR_SIZE, M.BAR_SIZE
     b:SetSize(w, h)
-    if blizz then
-        b:SetPoint("BOTTOM", blizz, "TOP", 0, 4)
-    else
-        b:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMRIGHT", -6, 46)
-    end
+    b:SetPoint("BOTTOMRIGHT", WorldMapFrame.ScrollContainer or WorldMapFrame, "TOPRIGHT", M.BAR_X, M.BAR_Y)
     b:SetFrameStrata("HIGH")
     b:SetFrameLevel((blizz and blizz:GetFrameLevel() or 10) + 5)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
@@ -1278,7 +1303,7 @@ local function buildButton()
     -- in red while the route is hidden.
     local r = CreateFrame("Button", "FlowMapRouteToggle", WorldMapFrame)
     r:SetSize(b:GetWidth(), b:GetHeight())
-    r:SetPoint("BOTTOM", b, "TOP", 0, 4)
+    r:SetPoint("RIGHT", b, "LEFT", -M.BAR_GAP, 0)
     r:SetFrameStrata("HIGH")
     r:SetFrameLevel(b:GetFrameLevel())
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
@@ -2193,6 +2218,42 @@ function M.SetOverview(on)
     ns.db.nav.mapOverview = on and true or false
     if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
 end
+-- How many zones' marks show (0.35.503: "under the Zones menu option ... next
+-- zone and its area, next 3 zones, next 5 zones, next 10 zones, and all
+-- zones. This way the user can toggle what they see when they zoom out").
+-- nil: all of them.
+M.ZONE_CHOICES = { 1, 3, 5, 10 }
+function M.ZonesShown()
+    local v = ns.db.nav.zonesShown
+    if v == "all" then return nil end
+    return tonumber(v) or 1
+end
+function M.SetZonesShown(n)
+    ns.db.nav.zonesShown = tonumber(n) or "all"
+    if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
+end
+-- Pure: a choice's words.
+function M.ZonesShownLabel(n)
+    if n == nil then return "All zones" end
+    if n == 1 then return "Next zone and its steps" end
+    return string.format("Next %d zones", n)
+end
+-- The choices, for the Flow menu's Zones section (one choice, stays open).
+function M.ZoneShownItems()
+    local items = {}
+    local tip = "On a continent's map (or the world's) the route is one numbered mark a zone, joined by lines. This is how many of them show: the zone your next step is in, the next few, or all."
+    local function add(n)
+        items[#items + 1] = { text = M.ZonesShownLabel(n), radio = true, stay = true, minor = true, zonesShown = n or "all",
+            tipLines = { "Zoomed out: " .. M.ZonesShownLabel(n), tip },
+            checked = M.ZonesShown() == n,
+            refresh = function(it) it.checked = M.ZonesShown() == n end,
+            func = function() M.SetZonesShown(n) end }
+    end
+    for _, n in ipairs(M.ZONE_CHOICES) do add(n) end
+    add(nil)
+    return items
+end
+
 -- Pure: is this map far enough out? mapType: the game's kind of map (cosmic
 -- 0, world 1, continent 2, zone 3 ...).
 function M.IsOverview(mapType, on, continentType)
@@ -2270,8 +2331,9 @@ local function groupPin(c, x, y, order, g, plan, color)
             end
             GameTooltip:AddLine("Open that zone's map for each step. The Flow Router lists them all.", 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
+            pcall(M.Brighten, self.order)   -- (the trail in and the trail out)
         end)
-        p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p:SetScript("OnLeave", function() GameTooltip:Hide(); pcall(M.Brighten, nil) end)
         groupPins[nGroups] = p
     end
     p:SetParent(c)
@@ -2292,7 +2354,7 @@ local function groupPin(c, x, y, order, g, plan, color)
         texts[#texts + 1] = goal and (goal.text or goal.title) or "?"
     end
     p.lines = M.GroupLines(order, name, texts)
-    p.group = g
+    p.group, p.order = g, order
     p:Show()
     return p
 end
@@ -2312,11 +2374,13 @@ local function drawOverview(c, mapID, plan, T)
     local groups = M.Groups(stops)
     local px, py = toMap(ns.nav:PlayerPos(), mapID)
     local first, fromYou = true, px ~= nil
+    local limit = math.min(M.ZonesShown() or M.OVERVIEW_MAX, M.OVERVIEW_MAX)
     for order, g in ipairs(groups) do
-        if order > M.OVERVIEW_MAX then break end
+        if order > limit then break end
         if g.x then
             if px then
-                legs[#legs + 1] = { px, py, g.x, g.y, color = T.route, live = M.LegLive(first, nil), alpha = first and FIRST_ALPHA or REST_ALPHA }
+                legs[#legs + 1] = { px, py, g.x, g.y, color = T.route, live = M.LegLive(first, nil), alpha = first and FIRST_ALPHA or REST_ALPHA,
+                                    from = order - 1, to = order }
                 if fromYou then addLink(links, nil, legs[#legs]) end
             end
             groupPin(c, g.x, g.y, order, g, plan, T.route)

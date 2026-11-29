@@ -758,6 +758,14 @@ function Menu:RouteItemsRaw()
     -- tooltip, what it holds and how it levels. You pick; Flow suggests.
     local zones = safe(nav.ZoneMenuItems)
     if #zones == 0 then zones = { Menu.EmptyRow("Zones", Menu.WhyEmpty()) } end
+    -- (0.35.503) Under a rule: how many zones' marks the world map shows when zoomed out.
+    if ns.mapOverlay and ns.mapOverlay.ZoneShownItems then
+        local marks = safe(ns.mapOverlay.ZoneShownItems)
+        if #marks > 0 then
+            zones[#zones + 1] = { rule = true }
+            for _, it in ipairs(marks) do zones[#zones + 1] = it end
+        end
+    end
     section("Zones", zones)
 
     section("Steps", stops)

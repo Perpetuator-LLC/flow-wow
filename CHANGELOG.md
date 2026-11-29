@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.503
+
+- **How many zones show when zoomed out.** The Flow menu's Zones section has, under a rule:
+  Next zone and its steps (the default), Next 3 zones, Next 5 zones, Next 10 zones, All zones.
+  That is how many of the numbered zone marks the continent map draws.
+- **The trail by what you point at is brighter.** Point at a zone's mark, or at a step's point
+  on a zone's map, and the moving dots that come into it and the ones that leave it show
+  stronger, so you see where you come from and go to.
+- **A dark band behind the arrow's step name.** The yellow line under Flow's arrow has the
+  same soft black band as the game's red messages. Flow Settings, On your screen.
+- **Flow's world map buttons are in the bar above the map**, top right, a row of three small
+  ones (flight masters, the route on the map, the Flow Router), instead of a stack at the
+  bottom right.
+
 ## 0.35.502
 
 - Flow Router: the line under the rows that says which rows you see is one short line now; on

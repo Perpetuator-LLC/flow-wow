@@ -625,16 +625,17 @@ local function anchor(b)
     local r = d and d.routeToggle
     b:ClearAllPoints()
     if r then
+        -- (0.35.503: a row in the bar above the map, MapOverlay.lua.)
         b:SetSize(r:GetWidth(), r:GetHeight())
-        b:SetPoint("BOTTOM", r, "TOP", 0, 4)
+        b:SetPoint("RIGHT", r, "LEFT", -(M.BAR_GAP or 4), 0)
         b:SetFrameLevel(r:GetFrameLevel())
         return true
     end
     -- (Flow's route is off on the map, so its two buttons aren't made: where they'd be.)
-    local blizz = WorldMapFrame.SidePanelToggle
-    local h = b:GetHeight()
-    if blizz then b:SetPoint("BOTTOM", blizz, "TOP", 0, 4 + 2 * (h + 4))
-    else b:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMRIGHT", -6, 46 + 2 * (h + 4)) end
+    local size, gap = (M and M.BAR_SIZE) or 20, (M and M.BAR_GAP) or 4
+    b:SetSize(size, size)
+    b:SetPoint("BOTTOMRIGHT", WorldMapFrame.ScrollContainer or WorldMapFrame, "TOPRIGHT",
+        ((M and M.BAR_X) or -40) - 2 * (size + gap), (M and M.BAR_Y) or 15)
     return false
 end
 

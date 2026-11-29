@@ -23506,3 +23506,82 @@ ns:Register("test", "click: zoomed out, the world map shows one mark a zone", fu
     end)
     pcall(M.Redraw, M)
 end)
+
+-- 0.35.503: how many zones' marks show; the trail in and out of what you
+-- point at is brighter; a band behind the arrow's words; the map buttons in
+-- the bar above the map.
+ns:Register("test", "click: zone marks can be limited, and the trail by a point you hover is brighter", function(t)
+    local M = ns.mapOverlay
+    t:eq(M.ZonesShownLabel(1), "Next zone and its steps", "the first choice")
+    t:eq(M.ZonesShownLabel(3), "Next 3 zones", "a few")
+    t:eq(M.ZonesShownLabel(nil), "All zones", "all")
+    with(ns.db.nav, "zonesShown", nil, function()
+        t:eq(M.ZonesShown(), 1, "nothing chosen: the next zone")
+        local items = M.ZoneShownItems()
+        t:eq(#items, #M.ZONE_CHOICES + 1, "one row a choice, and All zones")
+        t:ok(items[1].checked == true and items[1].radio == true, "the next zone is the one chosen")
+        t:ok(pcall(items[#items].func) and M.ZonesShown() == nil, "All zones: every mark")
+        t:ok(pcall(items[2].func) and M.ZonesShown() == 3, "Next 3 zones: three")
+        items[2].refresh(items[2]); items[1].refresh(items[1])
+        t:ok(items[2].checked and not items[1].checked, "and the menu's dot moves")
+    end)
+    -- The Flow menu's Zones section carries them, under a rule.
+    local ok, raw = pcall(ns.menu.RouteItemsRaw, ns.menu)
+    local found = 0
+    for _, it in ipairs(ok and raw or {}) do if it.zonesShown then found = found + 1 end end
+    t:eq(found, #M.ZONE_CHOICES + 1, "the Flow menu has the choices")
+    -- The trail by a point.
+    t:ok(M.LegHot({ from = 2, to = 3 }, 3), "the stretch into it")
+    t:ok(M.LegHot({ from = 3, to = 4 }, 3), "and the one out of it")
+    t:ok(not M.LegHot({ from = 1, to = 2 }, 3), "not another")
+    t:ok(not M.LegHot({ from = 0, to = 1 }, 0) and not M.LegHot({ from = 0, to = 1 }, nil), "nothing pointed at: none")
+    local legs = M._Legs()
+    local kept = {}
+    for i, l in ipairs(legs) do kept[i] = l end
+    for i = #legs, 1, -1 do legs[i] = nil end
+    legs[1] = { 0.1, 0.1, 0.2, 0.2, color = { 1, 1, 1 }, alpha = 0.45, from = 1, to = 2 }
+    legs[2] = { 0.2, 0.2, 0.3, 0.3, color = { 1, 1, 1 }, alpha = 0.45, from = 2, to = 3 }
+    legs[3] = { 0.3, 0.3, 0.4, 0.4, color = { 1, 1, 1 }, alpha = 0.45, from = 3, to = 4 }
+    t:ok(pcall(M.Brighten, 3), "pointing at a point runs")
+    t:ok(legs[2].alpha == M.HOT_ALPHA and legs[3].alpha == M.HOT_ALPHA and legs[1].alpha == 0.45, "the trail in and the trail out are stronger, the rest as it was")
+    M.Brighten(nil)
+    t:ok(legs[2].alpha == 0.45 and legs[3].alpha == 0.45, "the mouse leaves: as before")
+    for i = #legs, 1, -1 do legs[i] = nil end
+    for i, l in ipairs(kept) do legs[i] = l end
+    pcall(M.Redraw, M)
+    -- The buttons: a row of small ones.
+    local b = M.DrawerButton and M.DrawerButton()
+    if b then
+        t:near(b:GetWidth(), M.BAR_SIZE, 0.5, "the Flow Router button is the bar's size")
+        local r = b.routeToggle
+        if r then
+            t:near(r:GetWidth(), M.BAR_SIZE, 0.5, "the route button too")
+            t:ok(r:GetRight() and b:GetLeft() and r:GetRight() <= b:GetLeft() + 0.5, "and stands left of it, in a row")
+        end
+    end
+end)
+
+ns:Register("test", "screen: a dark band behind the arrow's step name", function(t)
+    local EB = ns.errorBand
+    local w, h = EB.BandSize(100, 12, 1)
+    t:eq(w, 100 + 2 * (EB.PAD_X + EB.END), "as wide as the words, the soft ends beside them")
+    t:eq(h, 12 + 2 * EB.PAD_Y, "a little taller than them")
+    w = EB.BandSize(100, 12, 2)
+    t:eq(w, 200 + 2 * (EB.PAD_X + EB.END), "the words' own scale counts")
+    ns.db.screen = ns.db.screen or {}
+    with(ns.db.screen, "arrowBand", false, function()
+        t:ok(not EB.ArrowOn(), "the setting switches it off")
+        local ok, shown = pcall(EB.UpdateArrow)
+        t:ok(ok and shown == false, "then no band")
+        t:ok(not (EB._arrowBand() and EB._arrowBand():IsShown()), "none on screen")
+    end)
+    t:ok(EB.ArrowOn(), "on unless switched off")
+    local ok, shown = pcall(EB.UpdateArrow)
+    t:ok(ok, "a look runs" .. (ok and "" or (": " .. tostring(shown))))
+    local f = ns.nav and ns.nav.arrowFrame
+    if ok and shown and f and f.text then
+        local band = EB._arrowBand()
+        t:ok(band and band:IsShown(), "the arrow's words showing: the band is behind them")
+        t:ok(band:GetWidth() > 2 * (EB.PAD_X + EB.END), "and wider than its soft ends")
+    end
+end)

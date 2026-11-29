@@ -77,17 +77,18 @@ function EB.Lines(frame)
 end
 
 local band
-local function build()
-    band = CreateFrame("Frame", "FlowErrorBand", UIParent)
-    band:SetFrameStrata("LOW")
-    band:EnableMouse(false)
-    band.mid = band:CreateTexture(nil, "BACKGROUND")
-    band.mid:SetColorTexture(0, 0, 0, 1)
-    band.mid:SetPoint("TOPLEFT", EB.END, 0)
-    band.mid:SetPoint("BOTTOMRIGHT", -EB.END, 0)
+-- A soft black band with faded ends (the game's messages; the arrow's words).
+local function make(name)
+    local bf = CreateFrame("Frame", name, UIParent)
+    bf:SetFrameStrata("LOW")
+    bf:EnableMouse(false)
+    bf.mid = bf:CreateTexture(nil, "BACKGROUND")
+    bf.mid:SetColorTexture(0, 0, 0, 1)
+    bf.mid:SetPoint("TOPLEFT", EB.END, 0)
+    bf.mid:SetPoint("BOTTOMRIGHT", -EB.END, 0)
     -- Soft ends: black fading out to nothing.
     local function fadeEnd(left)
-        local t = band:CreateTexture(nil, "BACKGROUND")
+        local t = bf:CreateTexture(nil, "BACKGROUND")
         t:SetColorTexture(1, 1, 1, 1)
         t:SetWidth(EB.END)
         if left then t:SetPoint("TOPLEFT"); t:SetPoint("BOTTOMLEFT") else t:SetPoint("TOPRIGHT"); t:SetPoint("BOTTOMRIGHT") end
@@ -98,8 +99,12 @@ local function build()
         if not ok then t:SetColorTexture(0, 0, 0, 0.5) end
         return t
     end
-    band.left, band.right = fadeEnd(true), fadeEnd(false)
-    band:Hide()
+    bf.left, bf.right = fadeEnd(true), fadeEnd(false)
+    bf:Hide()
+    return bf
+end
+local function build()
+    band = make("FlowErrorBand")
     return band
 end
 
@@ -129,11 +134,59 @@ function EB.Update()
 end
 EB._band = function() return band end   -- (tests)
 
+-------------------------------------------------------------------------------
+-- The same band behind the arrow's words (0.35.503: "add the black faded
+-- background we added to the WoW messages to the arrow text, at least the
+-- large yellow text for now"). The step's name under the arrow is yellow on
+-- whatever ground you stand on; the band is as wide as its words.
+-------------------------------------------------------------------------------
+EB.ARROW_ALPHA = 0.5
+function EB.ArrowOn() return not (ns.db and ns.db.screen and ns.db.screen.arrowBand == false) end
+-- Pure: the band for words this wide and tall. k: the words' scale over the band's.
+function EB.BandSize(width, height, k)
+    k = k or 1
+    return (width or 0) * k + 2 * (EB.PAD_X + EB.END), (height or 0) * k + 2 * EB.PAD_Y
+end
+local arrowBand
+function EB.UpdateArrow()
+    local f = ns.nav and ns.nav.arrowFrame
+    local t = f and f.text
+    local text = t and t:GetText()
+    if not (EB.ArrowOn() and t and t:IsVisible() and type(text) == "string" and text ~= "") then
+        if arrowBand then arrowBand:Hide() end
+        return false
+    end
+    arrowBand = arrowBand or make("FlowArrowBand")
+    arrowBand:SetFrameStrata("BACKGROUND")
+    local k = (f:GetEffectiveScale() or 1) / (arrowBand:GetEffectiveScale() or 1)
+    local w, h = EB.BandSize(t:GetStringWidth(), t:GetStringHeight(), k)
+    arrowBand:ClearAllPoints()
+    arrowBand:SetPoint("CENTER", t, "CENTER", 0, 0)
+    arrowBand:SetSize(w, h)
+    arrowBand:SetAlpha(EB.ARROW_ALPHA * ((f.GetEffectiveAlpha and f:GetEffectiveAlpha()) or 1))
+    arrowBand:Show()
+    return true
+end
+EB._arrowBand = function() return arrowBand end   -- (tests)
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "screen",
+        label = "A dark band behind the arrow's step name",
+        tip = "A soft black band behind the yellow line under Flow's arrow, so it can be read over any ground.",
+        get = function() return EB.ArrowOn() end,
+        set = function(on)
+            ns.db.screen = ns.db.screen or {}
+            ns.db.screen.arrowBand = on and true or false
+        end,
+    })
+end
+
 local driver, acc = CreateFrame("Frame"), 0
 driver:SetScript("OnUpdate", function(_, dt)
     acc = acc + dt
     if acc < EB.EVERY then return end
     acc = 0
+    pcall(EB.UpdateArrow)
     local ok, err = pcall(EB.Update)
     if not ok and not EB.failed then
         EB.failed = true
