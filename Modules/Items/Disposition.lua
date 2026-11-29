@@ -796,7 +796,7 @@ local function carriedConsumables()
             local kind = consumableKind(id)
             if kind then
                 local minLevel = select(5, ((C_Item and C_Item.GetItemInfo) or GetItemInfo)(link)) or 0
-                table.insert(carried[kind], { id = id, level = minLevel, count = ns.api.Count(id) })
+                table.insert(carried[kind], { id = id, level = minLevel, count = ns.api.Count(id), restore = D.RestoreOfLink(link, kind) })
             end
         end
     end)
@@ -818,6 +818,76 @@ reg("outgrownConsumable", 22, function(i)
     if best and (i.minLevel or 0) + TIER_STEP <= best then
         return { action = "sell", reason = string.format("outgrown: you carry %d+ better %s", KEEP_BETTER, kind) }
     end
+end)
+
+-------------------------------------------------------------------------------
+-- Food and drink too weak to be worth a slot (0.35.484)
+--
+-- "Flow is suggesting that we keep all of these Strider Stews ... they only
+-- feed 58 health over 18 seconds. I have 1,180 health, and the most recent
+-- foods are like this Moist Cornbread, which is 530 over 24 ... I don't want
+-- to keep a bunch of stuff that isn't that useful." The rule above only sells
+-- a weaker food once you carry ten of a better one. This one needs no better
+-- food in your bags:
+--   * it was made for someone 20 or more levels below you (two tiers back), or
+--   * it restores a quarter or less of the best food (or drink) you carry.
+-- After the profession rule, so food a recipe of yours still uses stays. Not
+-- for a hunter's food: a pet eats what its master wouldn't.
+-------------------------------------------------------------------------------
+D.OLD_FOOD_LEVELS, D.WEAK_SHARE = 20, 0.25
+-- Pure: what a food or drink restores, from its tooltip's lines ({ left = text }).
+function D.RestoreOf(lines, kind)
+    local word = kind == "drink" and "mana" or "health"
+    for _, l in ipairs(lines or {}) do
+        local text = type(l) == "table" and l.left or l
+        if type(text) == "string" then
+            local n = text:match("[Rr]estores ([%d,%.]+) " .. word)
+            if n then return tonumber((n:gsub("[,%.]", ""))) end
+        end
+    end
+    return nil
+end
+function D.RestoreOfLink(link, kind)
+    if not (link and ns.gear and ns.gear.TooltipLines) then return nil end
+    local ok, lines = pcall(ns.gear.TooltipLines, ns.gear, link)
+    return ok and D.RestoreOf(lines, kind) or nil
+end
+-- Pure: is it too weak to keep? -> "level" | "restore" | nil
+--   minLevel: the level it needs (0 or nil: not known); restore, best: what it
+--   and the best of its kind you carry restore (nil: not known)
+function D.WeakConsumable(minLevel, level, restore, best, class, kind)
+    if kind == "food" and class == "HUNTER" then return nil end
+    if (minLevel or 0) > 0 and level and level - minLevel >= D.OLD_FOOD_LEVELS then return "level" end
+    if restore and best and restore <= best * D.WEAK_SHARE then return "restore" end
+    return nil
+end
+-- Pure: the reason's words.
+function D.WeakText(why, kind, minLevel, level, restore, best)
+    local what = kind == "drink" and "mana" or "health"
+    if why == "level" then
+        return string.format("%s for level %d, too weak at %d%s", kind == "drink" and "a drink" or "food", minLevel, level,
+            restore and string.format(" (restores %d %s)", restore, what) or "")
+    end
+    return string.format("restores %d %s: a quarter or less of the best %s you carry (%d)", restore, what, kind, best)
+end
+-- The most any food (or drink) you carry restores.
+function D:BestRestore(kind)
+    local best
+    for _, e in ipairs(carriedConsumables()[kind] or {}) do
+        if e.restore and e.level <= UnitLevel("player") and (not best or e.restore > best) then best = e.restore end
+    end
+    return best
+end
+reg("weakConsumable", 25.5, function(i)
+    if i.classID ~= 0 or not i.id then return nil end
+    local kind = consumableKind(i.id)
+    if not kind then return nil end
+    local level = UnitLevel("player")
+    local restore = D.RestoreOfLink(i.link, kind)
+    local best = D:BestRestore(kind)
+    local why = D.WeakConsumable(i.minLevel, level, restore, best, select(2, UnitClass("player")), kind)
+    if not why then return nil end
+    return { action = "sell", reason = D.WeakText(why, kind, i.minLevel or 0, level, restore, best) }
 end)
 
 -- Only another class can use it (0.35.270). "I have a ton of these mage

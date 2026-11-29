@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.484
+
+- **Food and drink too weak for your level aren't kept.** Six stacks of Strider Stew (58
+  health over 18 seconds) were marked keep at level 25, next to Moist Cornbread at 530:
+  the old rule only let a weaker food go once you carried ten of a better one. Now a food
+  or drink is sold when it was made for someone 20 or more levels below you, or when it
+  restores a quarter or less of the best one you carry. The reason says which ("food for
+  level 5, too weak at 25 (restores 58 health)"). Food a recipe of yours still uses stays,
+  and so does a hunter's food (a pet eats it). Your own choice for an item still
+  wins over this (Overrides, in Flow Seller and Flow Banker).
 ## 0.35.483
 
 - **Cooking shows the cooking icon, and skinning your skinning knife.** The icon on the arrow

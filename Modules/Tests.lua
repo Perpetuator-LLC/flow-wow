@@ -22628,3 +22628,41 @@ ns:Register("test", "icons: cooking shows the cooking icon and skinning your ski
     t:ok(ok and step and step.icon ~= nil and (mine or step.icon == D.PROF_ICON["Skinning"]), "without one: the skinning icon (yours: " .. tostring(ok and step and step.icon) .. ")")
     ns.db.actions.skin = was
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.484: food and drink too weak for your level aren't kept.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "seller: food too weak for your level is sold, not kept", function(t)
+    local D = ns.disposition
+    t:ok(ns:Get("disposition", "weakConsumable") ~= nil, "the rule is there")
+    -- What it restores, from the tooltip.
+    t:eq(D.RestoreOf({ { left = "Strider Stew" }, { left = "Use: Restores 58 health over 18 sec.  Must remain seated while eating." } }, "food"), 58, "Strider Stew: 58 health")
+    t:eq(D.RestoreOf({ { left = "Use: Restores 530 health over 24 sec.  Must remain seated while eating." } }, "food"), 530, "Moist Cornbread: 530")
+    t:eq(D.RestoreOf({ { left = "Use: Restores 1,344 mana over 30 sec." } }, "drink"), 1344, "a drink, with a comma in the number")
+    t:eq(D.RestoreOf({ { left = "Use: Restores 530 health over 24 sec." } }, "drink"), nil, "a food's health isn't a drink's mana")
+    t:eq(D.RestoreOf({ { left = "Use: Increases your strength by 4." } }, "food"), nil, "no restore line: not known")
+    t:eq(D.RestoreOf(nil, "food"), nil, "no tooltip: not known")
+    -- The report: level 25, Strider Stew (58) beside Moist Cornbread (530).
+    t:eq(D.WeakConsumable(5, 25, 58, 530, "DRUID", "food"), "level", "made for level 5, you're 25: too weak")
+    t:eq(D.WeakConsumable(0, 25, 58, 530, "DRUID", "food"), "restore", "its level not known: a quarter or less of your best food")
+    t:eq(D.WeakConsumable(15, 25, 530, 530, "DRUID", "food"), nil, "Moist Cornbread at 25: one tier back, kept")
+    t:eq(D.WeakConsumable(15, 35, 530, 530, "DRUID", "food"), "level", "the same bread at 35: two tiers back")
+    t:eq(D.WeakConsumable(5, 24, 243, 530, "DRUID", "food"), nil, "19 levels back and nearly half your best: kept")
+    t:eq(D.WeakConsumable(0, 25, 58, nil, "DRUID", "food"), nil, "no level and nothing to set it against: kept (Flow doesn't guess)")
+    t:eq(D.WeakConsumable(nil, 25, nil, nil, "DRUID", "food"), nil, "nothing known: kept")
+    t:eq(D.WeakConsumable(5, 25, 58, 530, "HUNTER", "food"), nil, "a hunter's food: kept, a pet eats it")
+    t:eq(D.WeakConsumable(5, 25, 100, 800, "HUNTER", "drink"), "level", "a hunter's drink: judged like anyone's")
+    local text = D.WeakText("level", "food", 5, 25, 58, 530)
+    t:ok(text:find("level 5", 1, true) and text:find("at 25", 1, true) and text:find("58 health", 1, true), "the reason says the levels and what it restores: " .. text)
+    text = D.WeakText("restore", "food", 0, 25, 58, 530)
+    t:ok(text:find("58 health", 1, true) and text:find("530", 1, true), "or what it restores against your best: " .. text)
+    t:ok(pcall(D.WeakText, "level", "drink", 5, 25, nil, nil), "nothing known about what it restores: still a reason")
+    -- After the profession rule: food a recipe of yours uses stays.
+    local order = {}
+    for key, rule in ns:Each("disposition") do order[key] = rule.order end
+    if order.weakConsumable and order.professionMaterial and order.notGear then
+        t:ok(order.professionMaterial < order.weakConsumable and order.weakConsumable < order.notGear, "it's asked after the profession rule and before the plain keep")
+    end
+    t:ok(pcall(D.BestRestore, D, "food"), "your best food is worked out")
+end)
