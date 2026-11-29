@@ -674,6 +674,8 @@ function BB.SetDock(on)
     return true
 end
 function BB.Shown() return btn ~= nil and btn:IsShown() end
+-- What the button shows now (the step), or nil. (CareKeys.lua: nothing twice.)
+function BB.Current() return current end
 
 local function build()
     btn = CreateFrame("Button", "FlowBuffButton", UIParent, "SecureActionButtonTemplate")

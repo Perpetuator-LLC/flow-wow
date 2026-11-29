@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.519
+
+- **The self button never shows the same thing twice.** When it suggested a bandage, the
+  bandage was also still on Ctrl + Shift at the end of its row. Out of a fight, whatever the
+  button itself shows now leaves its press, and the rest close up from the front: with a
+  bandage on the button, Shift, Ctrl and Alt are Regrowth, Healing Touch and Rejuvenation,
+  and Ctrl + Shift your potion. In a fight the presses are as they always are.
+
 ## 0.35.518
 
 - **No more solid blue easy button.** The 90% health rule from 0.35.517 worked, but hid only

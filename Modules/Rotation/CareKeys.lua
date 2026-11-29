@@ -132,6 +132,43 @@ function K.Shift(plan, extra)
     return out, true
 end
 
+-- Nothing twice (0.35.519). "When the self button suggests a bandage, it
+-- still leaves it on the very end, under the Ctrl + Shift press: it
+-- shouldn't have it on there twice ... what I'd like to see is that all of
+-- the ones that are my heals, like Regrowth and Healing Touch and
+-- Rejuvenation, are all moving down, and then I can just use my modifier
+-- keys." Out of a fight, when the button itself shows what one of its
+-- presses casts: that press is given up, and the rest close up from the
+-- front, your quickest heal first (out of a fight it isn't on the button),
+-- then the others in their usual order.
+-- Pure: are two steps the same thing to cast or use?
+function K.Same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    if a.item ~= nil and a.item == b.item then return true end
+    return a.spell ~= nil and a.spell == b.spell
+end
+-- Pure: plan: { key, shift, ctrl, alt, more }; main: what the button shows.
+-- -> the plan to use, and whether anything moved
+function K.NoTwice(plan, main)
+    if type(plan) ~= "table" or type(main) ~= "table" then return plan, false end
+    local twice = false
+    for _, slot in ipairs(K.SLOTS) do
+        if K.Same(plan[slot], main) then twice = true end
+    end
+    if not twice then return plan, false end
+    local row = {}
+    local function add(s)
+        if not s or K.Same(s, main) then return end
+        for _, r in ipairs(row) do if K.Same(r, s) then return end end
+        row[#row + 1] = s
+    end
+    add(plan.key)
+    for _, slot in ipairs(K.SLOTS) do add(plan[slot]) end
+    local out = { key = plan.key }
+    for i, slot in ipairs(K.SLOTS) do out[slot] = row[i] end
+    return out, true
+end
+
 -- Pure: a step as the secure button's attributes: kind, what, unit.
 function K.Attributes(s)
     if not s then return nil end
@@ -173,6 +210,14 @@ function K.Now(fight)
         K.shifted = moved and BB.displaced.spell or nil
     else
         K.shifted = nil
+    end
+    -- (Out of a fight: what the button itself shows isn't on one of its presses too.)
+    K.closedUp = nil
+    if not fight and BB.Current then
+        local main = BB.Current()
+        local moved
+        plan, moved = K.NoTwice(plan, main)
+        K.closedUp = moved and (main.item or main.spell) or nil
     end
     return plan
 end

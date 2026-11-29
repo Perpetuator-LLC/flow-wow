@@ -24064,3 +24064,34 @@ ns:Register("test", "easy buttons: a healing suggestion above 90% health leaves 
     local b = _G.FlowBuffButton
     if b then t:ok(b.flowNoExtras == nil or b.flowNoExtras == true, "the self button says whether its glint is held back") end
 end)
+
+-- 0.35.519: "when the self button suggests a bandage, it still leaves it on
+-- the very end ... it shouldn't have it on there twice."
+ns:Register("test", "self button: what it shows isn't on one of its presses too", function(t)
+    local K = ns.careKeys
+    if not K then t:ok(true, "(no self button keys on this install)") return end
+    local plan = K.Plan({ quick = "Regrowth", heals = { "Regrowth", "Healing Touch" }, hots = { "Rejuvenation" },
+                          emergency = "item:929", bandage = "item:3531" })
+    t:ok(plan.more and plan.more.item == "item:3531", "as always: the bandage on Ctrl + Shift")
+    local out, moved = K.NoTwice(plan, { type = "item", item = "item:3531", bandage = true })
+    t:ok(moved, "the button shows the bandage: the presses close up")
+    t:eq(out.shift and out.shift.spell, "Regrowth", "your quickest heal comes first (it isn't on the button out of a fight)")
+    t:eq(out.ctrl and out.ctrl.spell, "Healing Touch", "then your other heal")
+    t:eq(out.alt and out.alt.spell, "Rejuvenation", "then your heal over time")
+    t:eq(out.more and out.more.item, "item:929", "then your potion; the bandage is on no press")
+    for _, slot in ipairs(K.SLOTS) do
+        t:ok(not (out[slot] and out[slot].item == "item:3531"), "not twice: " .. slot)
+    end
+    local same, moved2 = K.NoTwice(plan, { spell = "Mark of the Wild" })
+    t:ok(same == plan and not moved2, "the button shows something no press casts: the presses stay as they are")
+    same, moved2 = K.NoTwice(plan, nil)
+    t:ok(same == plan and not moved2, "the button shows nothing: as they are")
+    out, moved = K.NoTwice(plan, { spell = "Rejuvenation", unit = "player" })
+    t:ok(moved and out.shift.spell == "Regrowth" and out.ctrl.spell == "Healing Touch" and out.alt.item == "item:929" and out.more.item == "item:3531",
+        "the button shows a heal of yours: that one leaves its press, the rest close up")
+    t:ok(K.Same({ item = "item:1" }, { item = "item:1" }) and K.Same({ spell = "A" }, { spell = "A" }), "the same thing is the same")
+    t:ok(not K.Same({ item = "item:1" }, { item = "item:2" }) and not K.Same({ spell = "A" }, { item = "A" }) and not K.Same(nil, {}), "other things aren't")
+    t:ok(pcall(K.Now, false), "the live plan builds")
+    local BB = ns.buffButton
+    t:ok(type(BB.Current) == "function" and pcall(BB.Current), "the button says what it shows")
+end)
