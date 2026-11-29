@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.500
+
+- **The Flow Router lists every step.** It showed the next ten or so and stopped. Every step
+  of the route is in the list now, then the ones held back, overseas or hidden; turn the mouse
+  wheel over the list to move through them. A line under the rows says which rows you see and
+  how many are steps.
+- Flow Dungeon Map: a dungeon the game knows but has no picture of says so again (0.35.498
+  changed those words by mistake).
+
 ## 0.35.499
 
 - **The zeppelin and boat steps are where the tower and dock are.** Their places were read a

@@ -1891,6 +1891,28 @@ function M.ReasonWidth(textWidth) return math.min((textWidth or 0) + 2, M.REASON
 -- (Tests) the rows of the Router's list, once it's built.
 function M._ListRows() return list and list.rows end
 
+-- The Flow Router's list scrolls (0.35.500). "It is showing me that I have 28
+-- steps, but it only shows me the next 10 ... and it's still not all 28. Can
+-- we make it so that I can view all of the different items?" Every step of
+-- the route is in the list now, then the held ones, the ones overseas and the
+-- hidden ones; the mouse wheel moves through them.
+M.SCROLL_STEP = 3
+-- Pure: the first row's place in the whole list, kept inside it.
+function M.ScrollClamp(offset, total, fit)
+    local most = math.max(0, (total or 0) - math.max(fit or 0, 1))
+    return math.max(0, math.min(tonumber(offset) or 0, most))
+end
+-- Pure: the line under the rows when there's more than fits. nil: all shown.
+--   steps: on the route; held: held back, overseas or hidden
+function M.ScrollNote(offset, fit, total, steps, held)
+    if (total or 0) <= (fit or 0) then return nil end
+    local last = math.min(total, offset + fit)
+    local parts = { string.format("Rows %d-%d of %d", offset + 1, last, total) }
+    parts[#parts + 1] = string.format("%d step%s", steps or 0, steps == 1 and "" or "s")
+    if (held or 0) > 0 then parts[#parts + 1] = string.format("%d not on the route (after the steps)", held) end
+    return table.concat(parts, ", ") .. ". Scroll with the mouse wheel."
+end
+
 local function updateList()
     list = list or buildList()
     -- (Before anything else can fail: the list opens or closes.)
@@ -1929,6 +1951,7 @@ local function updateList()
         -- Rolled up: only the bar remains, at the top of the area.
         for i = 1, MAX_ROWS do list.rows[i]:Hide() end
         list.wp:Hide()
+        if list.more then list.more:Hide() end
         return
     end
     -- Your waypoint's line, then the route rows under it.
@@ -1970,12 +1993,7 @@ local function updateList()
     -- hidden rows always get room (up to half the list), so a full route
     -- can't push them out of sight.
     local entries = {}
-    local extras = #blocked + #hiddenGoals
-    local reserve = math.min(extras, math.floor(fit / 2))
-    for i, s in ipairs(plan) do
-        if i > fit - reserve then break end
-        entries[#entries + 1] = { stop = s, i = i }
-    end
+    for i, s in ipairs(plan) do entries[#entries + 1] = { stop = s, i = i } end
     for _, b in ipairs(blocked) do entries[#entries + 1] = { blocked = b } end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
@@ -1986,9 +2004,25 @@ local function updateList()
             ns.dungeons.TravelHint(to, UnitFactionGroup("player")) or ""))
     end
     for _, h in ipairs(hiddenGoals) do entries[#entries + 1] = { hidden = h } end
+    -- More than fits: the last row's place is the line that says so, and the wheel scrolls.
+    if not list.more then
+        list.more = list:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        list.more:SetPoint("BOTTOMLEFT", 12, 8)
+        list.more:SetPoint("BOTTOMRIGHT", -12, 8)
+        list.more:SetJustifyH("LEFT")
+        list:EnableMouseWheel(true)
+        list:SetScript("OnMouseWheel", function(_, delta) M.ScrollList(delta) end)
+    end
+    if #entries > fit then fit = math.max(1, fit - 1) end
+    M.listOffset = M.ScrollClamp(M.listOffset, #entries, fit)
+    M.listTotal, M.listFit = #entries, fit
+    local off = M.listOffset
+    local note = M.ScrollNote(off, fit, #entries, #plan, #entries - #plan)
+    list.more:SetText(note or "")
+    list.more:SetShown(note ~= nil)
     local gameQuest = M.GameQuest()
     for i = 1, MAX_ROWS do
-        local r, e = list.rows[i], entries[i]
+        local r, e = list.rows[i], entries[i + off]
         if e and i <= fit and e.stop then
             local s = e.stop
             r.key, r.isHidden, r.blocked = s.goal.key, false, nil
@@ -2036,6 +2070,13 @@ local function updateList()
     end
 end
 M._updateList = function() updateList() end   -- (tests)
+-- The mouse wheel over the list: up is towards the top.
+function M.ScrollList(delta)
+    local was = M.listOffset or 0
+    M.listOffset = M.ScrollClamp(was - (delta or 0) * M.SCROLL_STEP, M.listTotal, M.listFit)
+    if M.listOffset ~= was then updateList() end
+    return M.listOffset
+end
 
 -- Pointing at a step somewhere else (a row of the Flow Tracker): the map,
 -- when it's open, lights that step the way pointing at it in the Flow Router

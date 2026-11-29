@@ -419,9 +419,11 @@ function DM:ShowMap(name, map)
     end
     -- (0.35.498) No picture from the game: Flow's own, from where you've walked in it.
     if name and not DM.HasArt(m) and DM.DrawWalked then
-        local okW, _, n = pcall(DM.DrawWalked, f, name)
+        local okW, drew, n = pcall(DM.DrawWalked, f, name)
         local trail = DM.Trails and DM.Trails()[name]
-        f.note:SetText(DM.WalkNote(name, okW and n or 0, trail and trail.tries, trail and trail.said))
+        -- (Flow's picture: its own words. None yet: what the game said, and what walking in will do.)
+        if okW and drew then f.note:SetText(DM.WalkNote(name, n, trail and trail.tries, trail and trail.said))
+        else f.note:SetText((f.note:GetText() or "") .. " " .. DM.WalkHint(trail and trail.tries, trail and trail.said)) end
     end
     f.bosses:SetText(m and DM.BossLine(m.bosses) or "")
     -- The floors (when there's more than one).

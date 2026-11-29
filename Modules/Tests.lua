@@ -23438,3 +23438,29 @@ ns:Register("test", "crossings: a tower or dock is where the map says, not a hun
         if pt and g.crossing then t:ok(pt.x and pt.x <= 1 and pt.y <= 1, "the step's place is a spot on its map: " .. tostring(g.text)) end
     end
 end)
+
+-- 0.35.500: "I have 28 steps, but it only shows me the next 10 ... can we
+-- make it so that I can view all of the different items?"
+ns:Register("test", "click: the Flow Router's list scrolls through every step", function(t)
+    local M = ns.mapOverlay
+    t:eq(M.ScrollClamp(0, 40, 10), 0, "the top")
+    t:eq(M.ScrollClamp(99, 40, 10), 30, "never past the last row")
+    t:eq(M.ScrollClamp(-5, 40, 10), 0, "never above the first")
+    t:eq(M.ScrollClamp(7, 5, 10), 0, "everything fits: no scrolling")
+    t:eq(M.ScrollNote(0, 10, 8, 8, 0), nil, "everything fits: no line")
+    local note = M.ScrollNote(3, 10, 40, 28, 12)
+    t:ok(note:find("Rows 4-13 of 40", 1, true) ~= nil, "which rows of how many")
+    t:ok(note:find("28 steps", 1, true) ~= nil and note:find("12 not on the route", 1, true) ~= nil, "how many are steps, how many aren't")
+    t:ok(note:find("mouse wheel", 1, true) ~= nil, "and how to move")
+    t:ok(ns.dungeonMap.WalkHint(5, 0):find("didn't say", 1, true) ~= nil, "(the dungeon map says when the game gave no position)")
+    -- The wheel, as the game sends it. (A redraw puts the real numbers back.)
+    local was, wasTotal, wasFit = M.listOffset, M.listTotal, M.listFit
+    M.listOffset, M.listTotal, M.listFit = 0, 40, 10
+    t:eq(M.ScrollClamp(0 + M.SCROLL_STEP, M.listTotal, M.listFit), M.SCROLL_STEP, "a turn down moves a few rows")
+    local ok, off = pcall(M.ScrollList, -1)
+    t:ok(ok and type(off) == "number" and off >= 0, "a turn of the wheel runs" .. (ok and "" or (": " .. tostring(off))))
+    ok, off = pcall(M.ScrollList, 99)
+    t:ok(ok and off == 0, "turning up stops at the top")
+    M.listOffset, M.listTotal, M.listFit = was, wasTotal, wasFit
+    pcall(M._updateList)
+end)

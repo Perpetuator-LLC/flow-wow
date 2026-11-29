@@ -103,6 +103,12 @@ function DM.WalkNote(name, n, tries, said)
     return string.format("The game has no map of %s. Walk into it: Flow draws one from where you walk.", tostring(name))
 end
 
+-- Pure: added to the game's own words while Flow has no picture yet.
+function DM.WalkHint(tries, said)
+    if (tries or 0) > 0 and (said or 0) == 0 then return "Inside it the game didn't say where you were, so Flow couldn't draw it." end
+    return "Flow draws it from where you walk in it."
+end
+
 -------------------------------------------------------------------------------
 -- Where you are, as the game says it
 -------------------------------------------------------------------------------
