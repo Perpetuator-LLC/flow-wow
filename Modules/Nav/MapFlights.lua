@@ -608,7 +608,10 @@ local function stateNow()
     return table.concat({ tostring(WorldMapFrame:GetMapID()), string.format("%.3f", M.CanvasScale()),
         math.floor(c:GetWidth()), math.floor(c:GetHeight()), tostring(ns.nav and ns.nav.flightGen or 0),
         tostring(masters()), air and air.from or "-", air and air.to or "-", nRoute,
-        tostring(MF.sel.from) .. ">" .. tostring(MF.sel.to) }, "|")
+        tostring(MF.sel.from) .. ">" .. tostring(MF.sel.to),
+        -- (0.35.489: and the route's colour, which the flight's line and its two pins wear:
+        -- "on the flight paths they were still colored for the last setup".)
+        tostring(M.ColKey and M.ColKey(ns.theme.route)) }, "|")
 end
 
 -------------------------------------------------------------------------------
@@ -656,8 +659,10 @@ function MF.Button()
     ns.theme:HoverGlow(b)
     function b:Draw()
         local on, c, hot = MF.On(), ns.theme.route, self:IsMouseOver()
-        self.bg:SetColorTexture(on and c[1] * 0.25 or 0.05, on and c[2] * 0.25 or 0.05, on and c[3] * 0.25 or 0.08, 0.92)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(c[1], c[2], c[3], hot and 1 or 0.75) end
+        local look = ns.theme.ToggleLook(on, hot, c)
+        self.look = look
+        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
+        for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
         local s = math.min(self:GetWidth(), self:GetHeight()) * 0.62
         self.icon:SetSize(s, s)
         if self.icon.SetDesaturated then self.icon:SetDesaturated(not on) end
@@ -695,6 +700,9 @@ function MF.Tick()
     if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
     local b = MF.Button()
     if b and not b.anchored then b.anchored = anchor(b); b:Draw() end
+    -- (The route's colour changed: the button's border follows.)
+    local ck = ns.mapOverlay and ns.mapOverlay.ColKey and ns.mapOverlay.ColKey(ns.theme.route)
+    if b and b.ck ~= ck then b.ck = ck; b:Draw() end
     if not MF.On() then
         if nPins > 0 or (flyLine and flyLine:IsShown()) then hideAll(); last = nil end
         return

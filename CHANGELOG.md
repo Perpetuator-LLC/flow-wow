@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.35.489
+
+- **Two staffs no longer take turns as "an upgrade".** With a spec's gear set on, putting on a
+  fishing pole saved the set with the pole in it. From then on every staff in your bags was
+  an upgrade over the set, so the target button said to equip one, then the other, for ever.
+  A set is now only saved with what you put on when that isn't worse for the spec than the
+  set's own piece, and never with a fishing pole.
+- **Flow Banker tidies up once, at the end.** After Move items (and after Withdraw), when
+  everything has moved, the game's Clean Up runs on the bank and then on your bags. It used
+  to run after the first half of Move items, while the second half was still moving, and not
+  at all after taking things out. The Auto-cleanup tick in the Flow Banker's title turns it off.
+- **The batch bar under the cast bar is as wide as its words.** "Making Crispy Lizard Tail
+  5/26 (about 1 min 1 s)" ran out of both ends of it.
+- **A gold square in the Flow Router marks the quest you selected on the game's map.** It
+  goes round that quest's ^ (or its (o) when it's already your next step). Flow only shows
+  it: click the ^ to make it Flow's next step too.
+- **The moving dots on the map change colour with the route.** Switching between Shortest,
+  Most XP and a Custom route left some dots (often the ones to your next step) in the old
+  colour, and a flight's line and its two flight masters too.
+- **The three Flow buttons by the map look alike.** On: the border, the picture and a tint
+  behind it in the route's colour (blue for Shortest, purple for Most XP, orange for a Custom
+  route). Off: a grey border and a grey picture. The red slash on the route button is gone.
 ## 0.35.488
 
 - **Sparks run round the target button when its spell is ready.** Three small sparks chase

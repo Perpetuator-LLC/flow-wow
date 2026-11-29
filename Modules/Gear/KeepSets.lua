@@ -330,10 +330,63 @@ end
 --   role: the spec you're in (nil: none); setOn: a game set is fully on (then
 --   nothing changed about it); better: how many things in your bags are
 --   better for the spec than what you now wear; busy: Flow is swapping gear.
-function K.FollowPlan(role, setOn, better, busy, on)
+--   worse (0.35.489): how many places you now wear something worse for the
+--   spec than the set's own piece (K.WornWorse). "My easy button shows to
+--   equip the Staff of Orgrimmar, I hit it, then it says equip Wind Rider
+--   Staff ... they both seem to be comparing themselves to the fishing pole."
+--   `better` only counts what's better than the SET's piece, and the staff you
+--   just took off IS the set's piece (no better than itself): so putting a
+--   fishing pole on in your cat set saved the set with the pole, and from then
+--   on every staff was an upgrade over the set, in turn, for ever.
+function K.FollowPlan(role, setOn, better, busy, on, worse)
     if on == false or busy or not role or setOn then return nil end
     if (better or 0) > 0 then return nil end      -- (you took a piece off, or put on something worse)
+    if (worse or 0) > 0 then return nil end       -- (what went on is worse than the set's own piece: a fishing pole)
     return "save"
+end
+
+-- Pure: in how many places is what you wear worse than the set's piece?
+-- rows: { { set = score, worn = score } }, the two weapon hands as one row.
+function K.WorseCount(rows)
+    local n = 0
+    for _, r in ipairs(rows or {}) do
+        if r.pole or (r.worn or 0) < (r.set or 0) - 0.01 then n = n + 1 end
+    end
+    return n
+end
+-- The rows for a spec's set against what you wear now (only where they differ).
+function K.WornRows(role)
+    local s = G.sets:GameSet(role)
+    local rows = {}
+    if not (s and s.items) then return rows end
+    local function score(link)
+        if not link then return 0 end
+        local ok, item = pcall(G.Describe, G, link)
+        if not (ok and item) then return 0 end
+        local okS, scores = pcall(G.Score, G, item)
+        return okS and scores and scores[role] or 0
+    end
+    local hands = { set = 0, worn = 0 }
+    for slot = 1, 19 do
+        local id = s.items[slot]
+        local has = id ~= nil and id > 1
+        local wornId = GetInventoryItemID("player", slot)
+        if slot == 16 or slot == 17 then
+            hands.set = hands.set + (has and score(G.sets:Link(role, slot)) or 0)
+            hands.worn = hands.worn + score(GetInventoryItemLink("player", slot))
+            if (has and wornId ~= id) or (not has and wornId) then hands.differs = true end
+            -- (A fishing pole is never a spec's weapon, whatever it scores.)
+            if slot == 16 and wornId and ns.actions and ns.actions.IsPole and ns.actions.IsPole(wornId) then hands.pole = true end
+        elseif has and wornId ~= id then
+            rows[#rows + 1] = { slot = slot, set = score(G.sets:Link(role, slot)), worn = score(GetInventoryItemLink("player", slot)) }
+        end
+    end
+    if hands.differs or hands.pole then rows[#rows + 1] = hands end
+    return rows
+end
+function K.WornWorse(role)
+    local ok, rows = pcall(K.WornRows, role)
+    return ok and K.WorseCount(rows) or 0
 end
 
 -- Pure: are you wearing a set, give or take the one piece you just changed?
@@ -397,7 +450,14 @@ function K.Follow()
         end
     end
     if not (role and G.sets:GameSet(role)) then return end
-    if K.FollowPlan(role, on ~= nil, #K.Wants(role), busy and true or false, K.FollowOn()) == "save" then
+    local worse = K.WornWorse(role)
+    if worse > 0 and not on and not busy and K.heldFor ~= role then
+        K.heldFor = role
+        ns:Log("gear", string.format("the %s set is left as it was: what you put on is worse for it in %d place(s)", tostring(role), worse))
+    elseif worse == 0 then
+        K.heldFor = nil
+    end
+    if K.FollowPlan(role, on ~= nil, #K.Wants(role), busy and true or false, K.FollowOn(), worse) == "save" then
         local name = K.Save(role)
         if name then
             ns:Print(string.format("Your %s set now has what you're wearing (you put on something better for it).", ns:RoleName(role)))
@@ -545,6 +605,15 @@ function K.Lines()
         out[#out + 1] = string.format("  %s: %s; set: %s; better for it in your bags: %s", ns:RoleName(role),
             K.Keeps(role) and "kept" or "not kept", name and (name .. " (" .. tostring(from) .. ")") or "none",
             okW and tostring(#wants) or "?")
+    end
+    for _, role in ipairs(G.ROLES) do
+        local okW, rows = pcall(K.WornRows, role)
+        for _, r in ipairs(okW and rows or {}) do
+            if r.pole or (r.worn or 0) < (r.set or 0) - 0.01 then
+                out[#out + 1] = string.format("  %s: you wear something worse than its set in %s (%.1f against %.1f%s): the set isn't saved with it",
+                    tostring(role), r.slot and ("slot " .. r.slot) or "your hands", r.worn or 0, r.set or 0, r.pole and ", a fishing pole" or "")
+            end
+        end
     end
     out[#out + 1] = "  wearing: " .. tostring(K.WornRole()) .. "; rows on: " .. (function()
         local n = {}

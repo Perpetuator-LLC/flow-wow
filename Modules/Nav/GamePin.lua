@@ -153,6 +153,10 @@ ns.commands.gamepin = function(arg)
         pcall(GP.Tick)
     end
     for _, l in ipairs(GP.Lines()) do print(l) end
+    if ns.mapOverlay and ns.mapOverlay.GameQuestLines then
+        local ok, lines = pcall(ns.mapOverlay.GameQuestLines)
+        for _, l in ipairs(ok and lines or {}) do print(l) end
+    end
 end
 
 if ns.settings and ns.settings.AddCheck then

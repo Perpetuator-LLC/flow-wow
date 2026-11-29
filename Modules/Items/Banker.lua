@@ -646,7 +646,7 @@ function B:Cleanup(moved)
     if bank then ok, err = pcall(bank) end
     -- (The bags a moment later: the game does one tidy-up at a time.)
     if bags then C_Timer.After(1.5, function() if not InCombatLockdown() then pcall(bags) end end) end
-    ns:Log("bank", ok and string.format("cleaned up after putting %d stack(s) away", moved) or ("bank cleanup failed: " .. tostring(err)))
+    ns:Log("bank", ok and string.format("cleaned up after moving %d stack(s)", moved) or ("bank cleanup failed: " .. tostring(err)))
     return true
 end
 
@@ -676,7 +676,7 @@ local function putSlots()
     return slots
 end
 
-function B:Deposit()
+function B:Deposit(noClean)
     if not bankOpen or not useItem or InCombatLockdown() then return 0 end
     local slots = putSlots()
     local cont = contNow()
@@ -690,7 +690,7 @@ function B:Deposit()
         ns:Print(string.format("Flow Banker: putting %d stack(s) in the bank.", #slots))
         C_Timer.After(#slots * B.STEP + 0.5, function()
             if B.frame and B.frame:IsShown() then B:Fill() end
-            B:Cleanup(#slots)
+            if not noClean then B:Cleanup(#slots) end   -- (Move items tidies once, at the very end)
         end)
     end
     return #slots
@@ -752,7 +752,7 @@ function B.SplitOut(bag, slot, n)
     return true
 end
 
-function B:Withdraw()
+function B:Withdraw(noClean)
     if not bankOpen or not useItem or InCombatLockdown() then return 0 end
     local all = B.BankSlotsOut()
     local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
@@ -781,6 +781,7 @@ function B:Withdraw()
             takeMemo.at = -100
             if ns.disposition then ns.disposition:Invalidate() end
             if B.frame and B.frame:IsShown() then B:Fill() end
+            if not noClean then B:Cleanup(n) end
         end)
     elseif #slots > 0 then
         ns:Print(string.format("Flow Banker: no room in your bags for what comes out (it leaves %d slots free), so nothing was taken out.", B.KEEP_FREE))
@@ -811,12 +812,12 @@ local function build()
     f.clean:SetChecked(B.AutoCleanup())
     f.clean:SetScript("OnClick", function(self)
         ns.db.banker.autoCleanup = self:GetChecked() and true or false
-        ns:Print("clean up the bank and your bags after a deposit " .. (B.AutoCleanup() and "on" or "off"))
+        ns:Print("clean up the bank and your bags after items are moved " .. (B.AutoCleanup() and "on" or "off"))
     end)
     f.clean:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Auto-cleanup", 1, 1, 1)
-        GameTooltip:AddLine(B.CanCleanup() and "After Deposit, Flow tidies your bank and your bags with the game's own Clean Up (the broom)."
+        GameTooltip:AddLine(B.CanCleanup() and "After Deposit, Withdraw or Move items, once everything has moved, Flow tidies your bank and your bags with the game's own Clean Up (the broom)."
             or "This client has no Clean Up for the bank or bags, so there's nothing for Flow to run.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
@@ -1696,13 +1697,28 @@ function B.TakeStacks()
 end
 B.ROUNDS = 3   -- "Do both" goes round this often at most (one side's room is made by the other)
 -- Do both: one way, then the other, and again while that made room for more.
+-- Move items is over (0.35.489: "after a move items completes and all of the
+-- deposits and withdrawals are done, it'd be nice to do a cleanup bank and
+-- cleanup bags at the end"). The tidy-up used to run after the first half,
+-- while the second half was still moving things by their slot. Now once, when
+-- the last round is done. -> did it run
+function B:BothDone()
+    local n = B.bothMoved or 0
+    B.bothMoved = 0
+    return B:Cleanup(n)
+end
+-- Pure: another round? left: stacks still to move.
+function B.AnotherRound(round, rounds, movedNow, left)
+    return (round or 1) < (rounds or B.ROUNDS) and (movedNow or 0) > 0 and (left or 0) > 0
+end
 function B:Both(round)
     round = round or 1
+    if round == 1 then B.bothMoved = 0 end
     if not bankOpen or InCombatLockdown() then return nil end
     local bags = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
     local first = B.FirstMove(bags, B.BankFree(), B.Stacks(B.List()), B.TakeStacks())
     if not first then
-        if round == 1 then ns:Print("Flow Banker: nothing to put away or take out.") end
+        if round == 1 then ns:Print("Flow Banker: nothing to put away or take out.") else self:BothDone() end
         return nil
     end
     if first == "swap" then
@@ -1711,17 +1727,22 @@ function B:Both(round)
             takeOutReset()
             if ns.disposition then ns.disposition:Invalidate() end
             if B.frame and B.frame:IsShown() then B:Fill() end
-            if bankOpen and not InCombatLockdown() and pairs_ > 0 and round < B.ROUNDS then self:Both(round + 1) end
+            B.bothMoved = (B.bothMoved or 0) + pairs_
+            if bankOpen and not InCombatLockdown() and pairs_ > 0 and round < B.ROUNDS then self:Both(round + 1)
+            else self:BothDone() end
         end)
         return first
     end
-    local moved = (first == "put" and self:Deposit() or self:Withdraw()) or 0
+    local moved = (first == "put" and self:Deposit(true) or self:Withdraw(true)) or 0
     C_Timer.After(moved * B.STEP + 1.2, function()
         if not bankOpen or InCombatLockdown() then return end
-        local second = (first == "put" and self:Withdraw() or self:Deposit()) or 0
+        local second = (first == "put" and self:Withdraw(true) or self:Deposit(true)) or 0
         C_Timer.After(second * B.STEP + 1.2, function()
-            if bankOpen and round < B.ROUNDS and moved + second > 0 and (B.Stacks(B.List()) + B.TakeStacks()) > 0 then
+            B.bothMoved = (B.bothMoved or 0) + moved + second
+            if bankOpen and B.AnotherRound(round, B.ROUNDS, moved + second, B.Stacks(B.List()) + B.TakeStacks()) then
                 self:Both(round + 1)
+            else
+                self:BothDone()
             end
         end)
     end)

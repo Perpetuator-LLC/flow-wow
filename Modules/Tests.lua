@@ -3062,12 +3062,16 @@ ns:Register("test", "profession arrow: the main arrow's art, narrow and long, cl
     N.SetOverNeedle(f, true)
     t:ok(math.abs(f.arrow:GetScale() - N.ON_NEEDLE_SCALE) < 0.01 and f.arrow:GetAlpha() < 1,
         "arrow showing: the main arrow is smaller and see-through")
-    N.LayoutLines(f)
-    t:ok((f.stackFirst or 0) >= N.NeedleClearance(f) - 0.5, "the arrow's lines move clear of it")
+    -- (0.35.489: only while the arrow is up. In a dungeon it's hidden, LayoutLines
+    -- does nothing, and this failed on what the last layout had left.)
+    if f:IsVisible() then
+        N.LayoutLines(f)
+        t:ok((f.stackFirst or 0) >= N.NeedleClearance(f) - 0.5, "the arrow's lines move clear of it")
+    end
     N.SetOverNeedle(f, false)
     t:ok(math.abs(f.arrow:GetScale() - 1) < 0.01 and math.abs(f.arrow:GetAlpha() - 1) < 0.01,
         "no profession arrow: the main arrow back to full size")
-    if not (f.prof and f.prof:IsShown()) then
+    if f:IsVisible() and not (f.prof and f.prof:IsShown()) then
         N.LayoutLines(f)
         t:ok((f.stackFirst or 99) < N.NeedleClearance(f) or N.NeedleClearance(f) <= 4, "and its lines back by the arrow")
     end
@@ -22845,4 +22849,115 @@ ns:Register("test", "target button: sparks run round it when its spell is ready;
     -- The bar: what's left is coloured and drains to the right.
     t:eq(ns.powerBar.FROM_RIGHT, false, "the waiting bar's dark part grows from the left, so its colour drains to the right")
     t:near(ns.powerBar.Left(40, 10), 0.75, 0.001, "and it still starts full: three quarters left with 10 of 40")
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.489: a fishing pole never becomes a spec's weapon; Move items tidies
+-- once at the end; the batch bar is as wide as its words; the map's dots and
+-- buttons follow the route's colour; a gold square for the game's own quest.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "gear sets: a set isn't saved with something worse than its own piece (a fishing pole)", function(t)
+    local K = ns.keepSets
+    t:eq(K.FollowPlan("dps", false, 0, false, true, 0), "save", "an upgrade went on, nothing worse anywhere: saved")
+    t:eq(K.FollowPlan("dps", false, 0, false, true, 1), nil, "a fishing pole went on over the set's staff: the set is left alone")
+    t:eq(K.FollowPlan("dps", false, 0, false, true, nil), "save", "(asked the old way: as before)")
+    t:eq(K.WorseCount({ { set = 3.9, worn = 0 } }), 1, "a staff worth 3.9 in the set, a pole worth 0 in your hands: worse")
+    t:eq(K.WorseCount({ { set = 3.9, worn = 12 } }), 0, "a better staff: not worse")
+    t:eq(K.WorseCount({ { set = 3.9, worn = 3.9 } }), 0, "as good: not worse")
+    t:eq(K.WorseCount({ { set = 0, worn = 0, pole = true } }), 1, "a pole over a weapon the spec scores at nothing: still not the spec's weapon")
+    t:eq(K.WorseCount({ { set = 5, worn = 6 }, { set = 2, worn = 1 } }), 1, "one better and one worse: one worse")
+    t:eq(K.WorseCount(nil), 0, "nothing to compare: none")
+    for _, role in ipairs(ns.gear.ROLES) do
+        local ok, rows = pcall(K.WornRows, role)
+        t:ok(ok and type(rows) == "table", role .. ": what you wear is compared with its set" .. (ok and "" or (": " .. tostring(rows))))
+    end
+    t:ok(type(K.WornWorse("dps")) == "number", "and counted")
+end)
+
+ns:Register("test", "banker: Move items tidies bank and bags once, when the last round is done", function(t)
+    local B = ns.banker
+    t:ok(B.AnotherRound(1, 3, 4, 2), "things moved and more left: another round (no tidy-up yet)")
+    t:ok(not B.AnotherRound(1, 3, 4, 0), "nothing left: over")
+    t:ok(not B.AnotherRound(1, 3, 0, 2), "nothing moved this round: over")
+    t:ok(not B.AnotherRound(3, 3, 4, 2), "the last round: over")
+    local was = B.bothMoved
+    B.bothMoved = 0
+    local ok, ran = pcall(B.BothDone, B)
+    t:ok(ok and ran == false, "nothing was moved: no tidy-up")
+    t:eq(B.bothMoved, 0, "and the count starts again")
+    B.bothMoved = was
+    t:ok(B.ShouldCleanup(5, true, true, true, false), "five stacks moved either way, at a bank: tidy up")
+end)
+
+ns:Register("test", "craft bar: as wide as its words", function(t)
+    local CB = ns.craftBar
+    t:eq(CB.Width(100), CB.MIN_W, "short words: the usual width")
+    t:eq(CB.Width(300), 300 + CB.PAD, "long words: wide enough for them, with a little room")
+    t:eq(CB.Width(nil), CB.MIN_W, "no words: the usual width")
+    if CB.Current() then t:ok(true, "(a batch is running: its bar is left alone)") return end
+    local ok, bar = pcall(CB.Bar)
+    t:ok(ok and bar, "the bar is there")
+    if not (ok and bar) then return end
+    local long = CB.Text({ name = "Crispy Lizard Tail of the Very Long Name Indeed", done = 5, total = 26, castSecs = 3 }, GetTime())
+    CB.SetText(bar, long)
+    t:ok(bar:GetWidth() >= bar.text:GetStringWidth(), "\"" .. long .. "\" fits on it")
+    CB.SetText(bar, "Made 2 Linen Bandage")
+    t:near(bar:GetWidth(), CB.MIN_W, 0.5, "and it's back to the usual width for short words")
+    CB.SetText(bar, "")
+end)
+
+ns:Register("test", "map: the dots and the three buttons follow the route's colour; off is grey", function(t)
+    local M, T = ns.mapOverlay, ns.theme
+    -- One table, written into: the number tells it changed.
+    local c = { 0.2, 0.4, 1 }
+    local before = M.ColKey(c)
+    c[1], c[2], c[3] = 0.6, 0.2, 0.9
+    t:ok(M.ColKey(c) ~= before, "the same table with another colour in it: seen as changed")
+    t:eq(M.ColKey({ 1, 0, 0 }), M.ColKey({ 1, 0, 0 }), "two tables, one colour: the same")
+    t:eq(M.ColKey(nil), nil, "no colour: nothing")
+    -- On: the route's colour. Off: grey.
+    local route = { 0.2, 0.4, 1 }
+    local on, off = T.ToggleLook(true, false, route), T.ToggleLook(false, false, route)
+    t:ok(on.edge[1] == 0.2 and on.edge[2] == 0.4 and on.edge[3] == 1, "on: the border is the route's colour")
+    t:ok(on.bg[3] > off.bg[3], "on: a tint of it behind")
+    t:ok(off.edge[1] == off.edge[2] and off.edge[2] == off.edge[3], "off: the border is grey")
+    t:ok(off.ink[1] == T.OFF_GREY, "off: its picture is grey too")
+    t:ok(T.ToggleLook(false, true, route).edge[4] > off.edge[4], "pointed at: a little brighter")
+    -- The real buttons, when the map has made them.
+    local b = M.DrawerButton and M.DrawerButton()
+    if b then
+        t:ok(pcall(b.Draw, b) and b.look ~= nil, "the Flow Router button draws that way")
+        local r = b.routeToggle
+        if r then
+            t:ok(pcall(r.Draw, r) and r.look ~= nil and r.look.on == (ns.db.nav.mapLines ~= false), "the route button: on when the route is shown")
+            t:ok(not r.slash:IsShown(), "and no red slash: off is grey")
+        end
+    end
+    local fb = _G.FlowMapFlightsToggle
+    if fb then t:ok(pcall(fb.Draw, fb) and fb.look ~= nil, "the flight masters button draws that way") end
+end)
+
+ns:Register("test", "router: a gold square marks the quest selected on the game's map", function(t)
+    local M = ns.mapOverlay
+    t:ok(M.IsGameQuest("914:3", 914), "one of that quest's objectives: marked")
+    t:ok(M.IsGameQuest("914:done", 914), "its hand-in: marked")
+    t:ok(not M.IsGameQuest("9140:1", 914), "another quest: not")
+    t:ok(not M.IsGameQuest("train:First Aid", 914), "a step that isn't a quest's: not")
+    t:ok(not M.IsGameQuest("914:3", nil), "nothing selected in the game: none")
+    local ok, q = pcall(M.GameQuest)
+    t:ok(ok and (q == nil or (type(q) == "number" and q > 0)), "the game's selected quest is read (a number, or none)")
+    t:ok(pcall(M.GameQuestLines), "and said in the diagnostics")
+    local h = M.MakeHandle(UIParent, 16)
+    h:SetPoint("CENTER", UIParent, "CENTER", 0, -3000)   -- (off the screen)
+    h.selected = true
+    h:Paint(false)
+    t:ok(#h.gold == 4 and h.gold[1]:IsShown() and h.gold[4]:IsShown(), "selected: four gold edges round the handle")
+    h.active = true
+    h:Paint(false)
+    t:ok(h.gold[1]:IsShown() and h.ring:IsShown(), "also when it's the step you're heading to: round the (o)")
+    h.selected = false
+    h:Paint(false)
+    t:ok(not h.gold[1]:IsShown(), "not selected: no square")
+    h:Hide()
 end)

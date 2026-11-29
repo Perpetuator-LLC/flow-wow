@@ -103,6 +103,26 @@ function ns.theme:ModeColor(mode)
 end
 function ns.theme:ModeText(mode, text) return "|cff" .. self:ModeColor(mode).hex .. text .. "|r" end
 
+-- How an on/off button on the map looks (0.35.489: "I'd like to see some
+-- consistency across those buttons. Maybe the border just goes gray, and when
+-- it's on it goes to whatever that color is now, blue for shortest, purple for
+-- most XP, orange for a custom route"). The three by the map (Flow Router, the
+-- route's lines, flight masters) each had a look of their own, and all three
+-- kept a coloured border when off.
+--   on: in the route's colour, border, picture and a tint behind it
+--   off: grey, border and picture, on the plain dark
+-- Pure. c: the route's colour. -> { bg = {r,g,b}, edge = {r,g,b,a}, ink = {r,g,b}, on }
+ns.theme.OFF_GREY = 0.5
+function ns.theme.ToggleLook(on, hot, c)
+    c = c or { 1, 1, 1 }
+    if on then
+        return { on = true, bg = { c[1] * 0.25, c[2] * 0.25, c[3] * 0.25 }, edge = { c[1], c[2], c[3], hot and 1 or 0.85 },
+                 ink = { c[1], c[2], c[3] } }
+    end
+    local g = ns.theme.OFF_GREY
+    return { on = false, bg = { 0.05, 0.05, 0.08 }, edge = { g, g, g, hot and 0.9 or 0.6 }, ink = { g, g, g } }
+end
+
 -- Route colour from the order mode (call after the mode changes).
 function ns.theme:UpdateRoute()
     local p = PALETTES[self.palette or "standard"]

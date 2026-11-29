@@ -92,6 +92,15 @@ end
 -- The step you're heading to (set by pin, recoloured by keepUp) and the
 -- arrow's colour (arrowColor, below); declared here for pin().
 local targetPin, arrowColor
+-- A colour as one number, to tell whether it changed (0.35.489). The route's
+-- colour is ONE table that's written into when the order changes (Theme.lua),
+-- so "is it the same table" said nothing had changed: "all the other dots went
+-- from blue to purple, but the marching ants to that item did not".
+local function colKey(c)
+    if not c then return nil end
+    return math.floor((c[1] or 0) * 255 + 0.5) * 65536 + math.floor((c[2] or 0) * 255 + 0.5) * 256 + math.floor((c[3] or 0) * 255 + 0.5)
+end
+M.ColKey = colKey
 
 local function line(c, x1, y1, x2, y2, color, alpha)
     nLines = nLines + 1
@@ -229,7 +238,7 @@ local function pin(c, x, y, label, color, stop, top, target)
         color = arrowColor(false) or color
     end
     p.bg:SetVertexColor(color[1], color[2], color[3], 1)
-    p.liveCol = color
+    p.liveCol = colKey(color)
     p.text:SetText(label)
     p.full, p.short = label, M.ShortLabel(label)   -- "3 [9]" and "3" (for the declutter)
     p.top = top and true or false
@@ -386,7 +395,8 @@ local function drawDots()
                 local d = dot()
                 -- Only what changed is set again (size, colour, showing).
                 if d.size ~= size then d:SetSize(size, size); d.size = size end
-                if d.a ~= a or d.col ~= col then d:SetVertexColor(col[1], col[2], col[3], a); d.a, d.col = a, col end
+                local ck = colKey(col)
+                if d.a ~= a or d.ck ~= ck then d:SetVertexColor(col[1], col[2], col[3], a); d.a, d.ck = a, ck end
                 d:ClearAllPoints()
                 d:SetPoint("CENTER", c, "TOPLEFT", x1 + ux * along, y1 + uy * along)
                 if not d.on then d:Show(); d.on = true end
@@ -1222,8 +1232,11 @@ local function buildButton()
         local c = theme().route
         local hot = self:IsMouseOver()
         local w, h = self:GetWidth(), self:GetHeight()
-        self.bg:SetColorTexture(open and c[1] * 0.25 or 0.05, open and c[2] * 0.25 or 0.05, open and c[3] * 0.25 or 0.08, 0.92)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(c[1], c[2], c[3], hot and 1 or 0.75) end
+        local look = theme().ToggleLook(open, hot, c)
+        self.look = look
+        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
+        for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+        c = look.ink   -- (closed: grey, like the other two buttons when they're off)
         for i, r in ipairs(self.rows) do
             local y = (2 - i) * h * 0.22
             r.dot:ClearAllPoints()
@@ -1293,12 +1306,15 @@ local function buildButton()
         local on = ns.db.nav.mapLines ~= false
         local c, hot = theme().route, self:IsMouseOver()
         local w, h = self:GetWidth(), self:GetHeight()
-        self.bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(c[1], c[2], c[3], hot and 1 or 0.75) end
+        local look = theme().ToggleLook(on, hot, c)
+        self.look = look
+        self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
+        for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+        c = look.ink
         for i, d in ipairs(self.dots) do
             d:ClearAllPoints()
             d:SetPoint("CENTER", self, "CENTER", DOTS[i][1] * w, DOTS[i][2] * h)
-            d:SetVertexColor(c[1], c[2], c[3], on and 1 or 0.4)
+            d:SetVertexColor(c[1], c[2], c[3], on and 1 or 0.8)
         end
         for i, l in ipairs(self.legs) do
             l:SetThickness(1.5)
@@ -1306,7 +1322,7 @@ local function buildButton()
             l:SetEndPoint("CENTER", self, DOTS[i + 1][1] * w, DOTS[i + 1][2] * h)
             l:SetColorTexture(1, 1, 1, on and 0.85 or 0.3)
         end
-        self.slash:SetShown(not on)
+        self.slash:SetShown(false)   -- (0.35.489: off is grey, as on the other buttons; no red slash)
         self.slash:SetStartPoint("CENTER", self, -w * 0.32, -h * 0.32)
         self.slash:SetEndPoint("CENTER", self, w * 0.32, h * 0.32)
         self.slash:SetColorTexture(1, 0.3, 0.3, 1)
@@ -1339,6 +1355,32 @@ local function place()
     list:SetSize(300, math.max(200, WorldMapFrame:GetHeight()))
 end
 
+-- The quest selected in the game's own map and quest list (0.35.489: "if I
+-- click it, it selects it and kind of focuses it ... it at least shows what is
+-- the WoW selected one inside of the Flow Router. So just like a golden square
+-- around the chevron"). Flow only READS which quest that is; it never sets it.
+M.GOLD, M.GOLD_EDGE = { 1, 0.82, 0 }, 2
+-- The quest the game is pointing at (a number), or nil.
+function M.GameQuest()
+    local ST = C_SuperTrack
+    if not (ST and ST.GetSuperTrackedQuestID) then return nil end
+    local ok, id = pcall(ST.GetSuperTrackedQuestID)
+    id = ok and ns.api.Safe(id) or nil
+    if type(id) == "number" and id > 0 then return id end
+    return nil
+end
+-- Pure: is this step one of that quest's? key: "914:3", "914:done".
+function M.IsGameQuest(key, quest)
+    if not quest or type(key) ~= "string" then return false end
+    return tonumber(key:match("^(%d+):")) == quest
+end
+function M.GameQuestLines()
+    local ST = C_SuperTrack
+    local sel = C_QuestLog and C_QuestLog.GetSelectedQuest and select(2, pcall(C_QuestLog.GetSelectedQuest)) or nil
+    return { string.format("Flow: the game's selected quest (gold square in the Flow Router): tracked %s; the quest list's own selection: %s; can be read: %s",
+        tostring(M.GameQuest()), tostring(ns.api.Safe(sel)), (ST and ST.GetSuperTrackedQuestID) and "yes" or "no") }
+end
+
 -- The row handle: a ^ chevron ("go here first"), or Flow's (o) target marker
 -- on the active step. Also drawn in the help legend, so they look the same.
 function M.MakeHandle(parent, size)
@@ -1359,7 +1401,21 @@ function M.MakeHandle(parent, size)
         return t
     end
     go.ring, go.hole, go.dot = disc(1, 12), disc(2, 9), disc(3, 6)
+    -- A gold square round it: the quest you selected on the game's own map
+    -- (go.selected, 0.35.489). Flow only shows it; a click on the ^ makes it
+    -- Flow's next step as for any other row.
+    go.gold = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+                           { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local t = go:CreateTexture(nil, "OVERLAY")
+        t:SetPoint(pts[1]); t:SetPoint(pts[2])
+        if i <= 2 then t:SetHeight(M.GOLD_EDGE) else t:SetWidth(M.GOLD_EDGE) end
+        t:SetColorTexture(M.GOLD[1], M.GOLD[2], M.GOLD[3], 1)
+        t:Hide()
+        go.gold[i] = t
+    end
     function go:Paint(hot)
+        for _, t in ipairs(self.gold) do t:SetShown(self.selected == true) end
         local c = theme().route
         local on = self.active and true or false
         self.bg:SetColorTexture(c[1], c[2], c[3], on and 0 or (hot and 0.55 or 0.18))
@@ -1743,6 +1799,10 @@ local function buildList()
                 GameTooltip:AddLine("Add to custom route: go here next")
                 GameTooltip:AddLine("Makes it your next step: a Custom route (orange) until you choose Most XP or Shortest again. The orange line on the map is that route.", 1, 1, 1, true)
             end
+            if self.selected then
+                GameTooltip:AddLine("Gold square: the quest you selected on the game's map." .. (self.active and "" or " Click to make it Flow's next step too."),
+                    M.GOLD[1], M.GOLD[2], M.GOLD[3], true)
+            end
             GameTooltip:Show()
         end)
         r.go:SetScript("OnLeave", function(self)
@@ -1926,6 +1986,7 @@ local function updateList()
             ns.dungeons.TravelHint(to, UnitFactionGroup("player")) or ""))
     end
     for _, h in ipairs(hiddenGoals) do entries[#entries + 1] = { hidden = h } end
+    local gameQuest = M.GameQuest()
     for i = 1, MAX_ROWS do
         local r, e = list.rows[i], entries[i]
         if e and i <= fit and e.stop then
@@ -1935,6 +1996,7 @@ local function updateList()
             -- The (o) is always the top row: the step you're heading to. A
             -- step you moved first IS the top row, so it needs no other mark.
             r.go.active = (e.i == 1)
+            r.go.selected = M.IsGameQuest(s.goal.key, gameQuest)
             r.go:Paint(r.go:IsMouseOver())
             r.go:Show()
             r.text:SetText(ns.nav:FormatStop(e.i, s.goal, labels[e.i]))
@@ -2182,13 +2244,14 @@ local function keepUp()
     -- dot and the trail to it follow.
     local col = arrowColor(false)
     local recolor = false
-    if targetPin and targetPin:IsShown() and col and targetPin.liveCol ~= col then
+    local ck, wk, rk = colKey(col), colKey(arrowColor(true)), colKey(theme().route)
+    if targetPin and targetPin:IsShown() and col and targetPin.liveCol ~= ck then
         targetPin.bg:SetVertexColor(col[1], col[2], col[3], 1)
-        targetPin.liveCol = col
+        targetPin.liveCol = ck
         recolor = true
     end
-    if col ~= links.col or arrowColor(true) ~= links.wcol then
-        links.col, links.wcol, recolor = col, arrowColor(true), true
+    if ck ~= links.col or wk ~= links.wcol or rk ~= links.rcol then
+        links.col, links.wcol, links.rcol, recolor = ck, wk, rk, true
     end
     if moved or recolor then drawDotsTimed() end
     updateList()

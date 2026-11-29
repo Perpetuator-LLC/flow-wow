@@ -20,11 +20,25 @@ ns.craftBar = CB
 
 local batch          -- { name, total, done, icon, stopped, lastAt, castSecs, castStart }
 CB.IDLE = 2.5        -- seconds with nothing being made before the batch is taken as over
+-- As wide as its words (0.35.489: "the cast bar doesn't fit all of the text for
+-- batches": "Making Crispy Lizard Tail 5/26 (about 1 min 1 s)" ran out of both
+-- ends of a bar that was always 220 wide).
+CB.MIN_W, CB.PAD = 220, 16
+-- Pure: the bar's width for words this wide.
+function CB.Width(textW)
+    return math.max(CB.MIN_W, math.ceil((textW or 0) + CB.PAD))
+end
+function CB.SetText(f, text)
+    f.text:SetText(text)
+    local w = f.text.GetStringWidth and f.text:GetStringWidth() or 0
+    local want = CB.Width(w)
+    if f.wide ~= want then f.wide = want; f:SetWidth(want) end
+end
 local bar
 
 local function build()
     local f = CreateFrame("StatusBar", "FlowCraftBar", UIParent)
-    f:SetSize(220, 14)
+    f:SetSize(CB.MIN_W, 14)
     local cast = _G.PlayerCastingBarFrame or _G.CastingBarFrame
     if cast then f:SetPoint("TOP", cast, "BOTTOM", 0, -14) else f:SetPoint("CENTER", UIParent, "CENTER", 0, -230) end
     f:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
@@ -82,7 +96,7 @@ local function show()
     bar = bar or build()
     bar:SetMinMaxValues(0, batch.total)
     bar:SetValue(batch.done)
-    bar.text:SetText(CB.Text(batch, GetTime()))
+    CB.SetText(bar, CB.Text(batch, GetTime()))
     bar.icon:SetTexture(batch.icon)
     bar:SetAlpha(1)
     bar:Show()
@@ -125,6 +139,7 @@ function CB.Step(name, ok)
     if batch.stopped or batch.done >= batch.total then finish() end
 end
 function CB.Current() return batch end
+function CB.Bar() bar = bar or build(); return bar end   -- (tests)
 
 -- Where batches start: the old trade skill window (DoTradeSkill(index, n))
 -- and the newer one (C_TradeSkillUI.CraftRecipe(recipeID, n)).
@@ -178,5 +193,5 @@ watch:SetScript("OnUpdate", function(_, dt)
     local casting = ns.api.Casting and ns.api.Casting() or nil
     if casting then batch.lastAt = GetTime() end
     if CB.Stalled(batch, GetTime(), casting ~= nil) then CB.Stop("nothing made for " .. CB.IDLE .. " s") return end
-    if bar and bar:IsShown() and not batch.stopped and batch.done < batch.total then bar.text:SetText(CB.Text(batch, GetTime())) end
+    if bar and bar:IsShown() and not batch.stopped and batch.done < batch.total then CB.SetText(bar, CB.Text(batch, GetTime())) end
 end)
