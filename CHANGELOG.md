@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.494
+
+- **The arrow no longer walks you to the inn and then straight over the mountains.** Flow
+  learns the ways out of a city from where you cross on foot. A hearthstone landing at the
+  Thunder Bluff inn had been learned as a way "between Thunder Bluff and the Barrens", so a
+  step in Stonetalon led to the inn and then in a straight line. A city now only opens into
+  its own zone, a way learned otherwise is forgotten, and nothing is learned in the first
+  seconds after a jump. With no way known on foot, the arrow goes by the flight master.
+- **Flow Dungeon Map lists every dungeon.** Its new Dungeons button opens the list, and
+  `/flow dungeonmap` opens that list when you're not in a dungeon and none is on your route.
+- **Tab completes /flow commands.** Type `/flow dun` and press Tab: one command that fits is
+  written out, several are completed as far as they agree and listed in chat.
+
 ## 0.35.493
 
 - **A finished dungeon still opens.** A dungeon with every quest done was one greyed line

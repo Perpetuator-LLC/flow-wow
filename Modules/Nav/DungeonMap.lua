@@ -292,6 +292,16 @@ local function build()
     f.note:SetPoint("TOPRIGHT", -10, -48)
     f.note:SetJustifyH("LEFT")
 
+    -- (0.35.494: "I'm not in a dungeon, it just opens the UI, but it says no
+    -- dungeon. It should let me have a menu of all the dungeons so I can pick
+    -- the one I want to look at.")
+    local pick = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    pick:SetSize(96, 20)
+    pick:SetPoint("TOPRIGHT", -28, -26)
+    pick:SetText("Dungeons...")
+    pick:SetScript("OnClick", function() DM:OpenPicker() end)
+    f.pick = pick
+
     -- The floors: one button each, the one shown lit.
     f.floors = {}
     for i = 1, DM.FLOORS do
@@ -373,7 +383,7 @@ function DM:ShowMap(name, map)
     local posX = (inside and inMap) and DM.PlayerOn(inMap) or nil
     f.dungeon, f.shown = name, map
     f.name:SetText(name and (name .. ((m and m.name and m.name ~= name) and (": " .. m.name) or "")) or "No dungeon")
-    f.note:SetText(DM.Note(name, m, inside, posX ~= nil))
+    f.note:SetText(name and DM.Note(name, m, inside, posX ~= nil) or DM.PICK_NOTE)
     for _, t in ipairs(f.tiles) do t:Hide() end
     for _, b in ipairs(f.pins) do b:Hide() end
     f.me:Hide()
@@ -418,11 +428,39 @@ function DM:ShowMap(name, map)
     pcall(DM.PlaceMe)
 end
 
+DM.PICK_NOTE = "You're not in a dungeon and none is on your route. Pick one: the Dungeons button."
+-- Every dungeon to pick from: Questie's, and any you've been inside.
+function DM.AllNames()
+    local out, seen = {}, {}
+    local D = ns.dungeons
+    local ok, list = pcall(function() return D and D.AllNames and D:AllNames() or {} end)
+    for _, n in ipairs(ok and list or {}) do if not seen[n] then seen[n] = true; out[#out + 1] = n end end
+    for n in pairs(facts()) do if type(n) == "string" and not seen[n] then seen[n] = true; out[#out + 1] = n end end
+    table.sort(out)
+    return out
+end
+-- Pure: the list as a menu. show(name) is called by a row's click.
+function DM.PickItems(names, current, show)
+    local items = { { title = true, text = "Flow Dungeon Map", tipLines = { "Flow Dungeon Map", "Pick a dungeon to see the game's map of it. The game has no map for some." } } }
+    for _, n in ipairs(names or {}) do
+        items[#items + 1] = { text = n, checked = n == current, dungeon = n, func = function() show(n) end }
+    end
+    if #items == 1 then
+        items[#items + 1] = { text = "|cff888888No dungeons to list: Flow reads their names from Questie|r", disabled = true }
+    end
+    return items
+end
+function DM:OpenPicker()
+    if not (ns.menu and ns.menu.Open) then return end
+    ns.menu:Open(DM.PickItems(DM.AllNames(), frame and frame.dungeon, function(n) DM:Show(n) end))
+end
 function DM:Show(asked)
     local inName = DM.Inside()
     if inName then pcall(DM.Learn) end
     local name = DM.Pick(asked, inName, DM.RunNames())
     DM:ShowMap(name, DM.MapFor(name))
+    -- Nothing to show: the list, at once.
+    if not name and C_Timer and C_Timer.After then C_Timer.After(0.05, function() pcall(DM.OpenPicker, DM) end) end
 end
 function DM:Toggle(asked)
     if frame and frame:IsShown() and not (asked and asked ~= "") then frame:Hide() return end
@@ -479,6 +517,6 @@ ns.commands.dungeonmap = function(arg)
 end
 ns:Register("help", "dungeonmap", { order = 39, title = "Flow Dungeon Map", lines = {
     "/flow dungeonmap - the game's map of the dungeon you're in (or the run on your route), each floor on a button, with the bosses the game places on it as skulls.",
-    "/flow dungeonmap <name> shows another dungeon's. A dungeon's menu (the arrow's menu, Dungeons) has it too.",
+    "/flow dungeonmap <name> shows another dungeon's. A dungeon's menu (the arrow's menu, Dungeons) has it too. The window's Dungeons button lists every dungeon.",
     "You're marked only when the game says where you are inside; many dungeons don't. /flow dungeonmap print lists what the game has.",
 } })

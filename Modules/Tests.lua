@@ -23080,3 +23080,126 @@ ns:Register("test", "click: Lower level dungeons opens the dungeons below your l
     t:ok(menuShown(), "and is on screen")
     closeMenu()
 end)
+
+-- 0.35.494: "it shows the arrow shooting all the way up into Stonetalon ...
+-- the proper thing is the flight path over to Crossroads." Flow had learned a
+-- way "between Thunder Bluff and the Barrens" at the inn, where a hearthstone
+-- landed, and walked there first.
+ns:Register("test", "gates: a city only opens into its own zone; a hearthstone landing is no way out", function(t)
+    local G = ns.gates
+    local zone = { [1456] = 1412, [1455] = 1426, [1453] = 1429 }
+    local function zoneOf(r) return zone[r] end
+    t:ok(G.Sane(1412, 1456, zoneOf), "Mulgore and Thunder Bluff: a way")
+    t:ok(G.Sane(1456, 1412, zoneOf), "either way round")
+    t:ok(not G.Sane(1413, 1456, zoneOf), "the Barrens and Thunder Bluff: never on foot")
+    t:ok(G.Sane(1412, 1413, zoneOf), "two open zones: a way")
+    t:ok(G.Sane(1455, 1453, zoneOf), "two cities (the tram): a way")
+    t:eq(G.ZoneOf(1456), 1412, "Thunder Bluff stands in Mulgore")
+    t:eq(G.ZoneOf(1413), nil, "a zone has none")
+    with(ns.db.nav, "gates", { { cont = 1, wx = -1300, wy = 38, a = 1413, b = 1456 }, { cont = 1, wx = 10, wy = 10, a = 1412, b = 1456 } }, function()
+        G.Forget()
+        t:eq(G.Between(1413, 1456), nil, "the way learned at the inn isn't used")
+        t:eq(#ns.db.nav.gates, 1, "and is forgotten; the lift is kept")
+        t:ok(G.Between(1412, 1456) ~= nil, "the lift is still a way")
+    end)
+    with(ns.db.nav, "gates", {}, function()
+        G.Forget()
+        -- A hearthstone inside Mulgore: you land, stand, and the map catches up.
+        G.Track(nil)
+        G.Track({ cont = 1, wx = 100, wy = 0, map = 1412 }, false, 600)
+        G.Track({ cont = 1, wx = 5000, wy = 5000, map = 1412 }, false, 601)
+        G.Track({ cont = 1, wx = 5000, wy = 5000, map = 1412 }, false, 603)
+        G.Track({ cont = 1, wx = 5000, wy = 5000, map = 1456 }, false, 604.8)
+        t:eq(#ns.db.nav.gates, 0, "the map changing under you just after a jump: not a lift")
+        t:ok(not G.Learn(1413, 1456, { cont = 1, wx = 1, wy = 1 }, true), "and a way from the Barrens into Thunder Bluff is never learned")
+        G.Track(nil)
+    end)
+    G.Forget()
+end)
+
+ns:Register("test", "click: Flow Dungeon Map lists every dungeon to pick from", function(t)
+    local DM = ns.dungeonMap
+    local picked
+    local items = DM.PickItems({ "Blackfathom Deeps", "Ragefire Chasm" }, "Ragefire Chasm", function(n) picked = n end)
+    t:ok(items[1].title == true, "a title first")
+    t:eq(#items, 3, "then one row a dungeon")
+    t:ok(items[3].checked == true and not items[2].checked, "the one shown is ticked")
+    local ok = pcall(items[2].func)
+    t:ok(ok and picked == "Blackfathom Deeps", "a click shows that dungeon")
+    local none = DM.PickItems({}, nil, function() end)
+    t:ok(#none == 2 and none[2].disabled == true, "nothing to list: it says so")
+    local okN, names = pcall(DM.AllNames)
+    t:ok(okN and type(names) == "table", "the list builds" .. (okN and "" or (": " .. tostring(names))))
+    if ns.dungeons and ns.dungeons:Available() and ns.dungeons:Runs() then
+        t:ok(#names > 0, "with Questie: there are dungeons in it")
+        for _, run in ipairs(ns.dungeons:Runs()) do
+            local found = false
+            for _, n in ipairs(names) do if run.name:find(n, 1, true) then found = true end end
+            t:ok(found, "a dungeon at your level is in it: " .. tostring(run.name))
+        end
+    end
+    -- The window's button opens the list.
+    local was = DM._Frame() and DM._Frame():IsShown()
+    with(DM, "Show", DM.Show, function()
+        local okS = pcall(DM.ShowMap, DM, nil, nil)
+        local f = DM._Frame()
+        t:ok(okS and f and f.pick, "the window has a Dungeons button")
+        t:eq(f and f.note:GetText(), DM.PICK_NOTE, "with no dungeon it says to pick one")
+        closeMenu()
+        local okC, err = pcall(f.pick:GetScript("OnClick"), f.pick)
+        t:ok(okC, "the button clicks" .. (okC and "" or (": " .. tostring(err))))
+        t:ok(menuShown(), "and the list is on screen")
+        closeMenu()
+        if not was then f:Hide() end
+    end)
+end)
+
+ns:Register("test", "chat: Tab completes a /flow command", function(t)
+    local TC = ns.tabComplete
+    local names = { "dungeonmap", "dungeons", "gates", "gamepin", "help" }
+    t:eq((TC.Complete("/flow he", names)), "/flow help ", "one fits: written out, a space after")
+    local new, hits = TC.Complete("/flow dun", names)
+    t:eq(new, "/flow dungeon", "several fit: as far as they agree")
+    t:eq(#hits, 2, "and both are suggested")
+    new, hits = TC.Complete("/flow dungeon", names)
+    t:ok(new == nil and #hits == 2, "nothing more to write: only the suggestions")
+    new, hits = TC.Complete("/flow zz", names)
+    t:ok(new == nil and #hits == 0, "nothing fits")
+    t:eq((TC.Complete("/FLOW G", names)), "/FLOW ga", "capitals are fine")
+    t:eq(select(2, TC.Complete("/flow ", names)) and #select(2, TC.Complete("/flow ", names)), 5, "nothing typed yet: every command")
+    t:eq((TC.Complete("/flow dungeons off", names)), nil, "a second word: left alone")
+    t:eq((TC.Complete("/say dun", names)), nil, "another command: left alone")
+    t:eq((TC.Complete("hello dun", names)), nil, "plain chat: left alone")
+    t:ok(TC.StillYours("/flow dun", "/flow dun"), "the line as you typed it")
+    t:ok(TC.StillYours("/flow ", "/flow dun"), "or what the game cut it down to")
+    t:ok(not TC.StillYours("", "/flow dun"), "an emptied line: not yours any more")
+    t:ok(not TC.StillYours("hello", "/flow dun"), "other text: not yours")
+    t:eq(TC.ListLine({ "a", "b" }), "a, b", "the suggestions on one line")
+    local all = TC.Names()
+    local has = {}
+    for _, n in ipairs(all) do has[n] = true end
+    t:ok(has.dungeons and has.dungeonmap and has.help, "Flow's own commands are known")
+    -- An edit box of our own: the game cut the line, Tab puts the command in.
+    TC.box = TC.box or CreateFrame("EditBox", nil, UIParent)
+    local box = TC.box
+    box:SetAutoFocus(false)
+    box:Hide()
+    t:ok(TC.Hook(box) or TC.hooked[box], "an edit box is watched")
+    with(ns, "Print", function() end, function()
+        local seen = TC.seen
+        TC.last[box] = "/flow dungeonm"
+        box:SetText("/flow ")
+        local okT, did = pcall(TC.Tab, box)
+        t:ok(okT and did == true, "Tab is answered" .. (okT and "" or (": " .. tostring(did))))
+        t:eq(box:GetText(), "/flow dungeonmap ", "the command is written out")
+        TC.last[box] = "/flow dungeonm"
+        box:SetText("")
+        t:ok(select(2, pcall(TC.Tab, box)) == false and box:GetText() == "", "an emptied line is left alone")
+        TC.seen = seen
+    end)
+    box:SetText("")
+    TC.last[box] = nil
+    local chat = _G.ChatFrame1EditBox
+    if chat then t:ok(TC.hooked[chat] == true, "the chat line is watched") end
+    t:ok(type(TC.Lines()[1]) == "string", "the diagnostics line builds")
+end)

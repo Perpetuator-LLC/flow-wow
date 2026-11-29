@@ -180,6 +180,8 @@ Flow for WoW is a separate project from Flow Engine.
   "Go here next"). It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
+- **Tab completes /flow commands**: type `/flow dun` and press Tab in the chat line: one command
+  that fits is written out, several are listed.
 - **Lower level and finished dungeons**: the last row of the menu's Dungeons section opens the
   dungeons whose quests are all more than 5 levels below you, and under Finished every dungeon
   whose quests you've all done; each opens the same menu as any dungeon (its quests, its

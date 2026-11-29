@@ -996,6 +996,21 @@ function D:Run(key)
     for _, run in ipairs(D.lowFinished or {}) do if run.key == key then return run end end
 end
 
+-- Every dungeon Questie names, A to Z (Flow Dungeon Map's list). {} without Questie.
+function D:AllNames()
+    local out, seen = {}, {}
+    if not self:Available() then return out end
+    if indexState == "none" then buildIndex() end
+    for _, d in pairs(dungeons or {}) do
+        if type(d.name) == "string" and d.name ~= "" and not seen[d.name] then
+            seen[d.name] = true
+            out[#out + 1] = d.name
+        end
+    end
+    table.sort(out)
+    return out
+end
+
 -- The one run worth suggesting: at least MIN_QUESTS quests and THRESHOLD x
 -- your questing rate. Only the best.
 function D:Best()

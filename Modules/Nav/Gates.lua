@@ -47,12 +47,15 @@ local function between2(a, b) return dist(a.wx, a.wy, b.wx, b.wy) end
 
 -- The capital cities, by the game's map numbers (Thunder Bluff's seen in
 -- play: "your map: 1456"). Each is walled off from the zone around it.
-ns:Register("walledMap", 1456, { why = "Thunder Bluff: on a mesa, lifts only", lift = true })
-ns:Register("walledMap", 1454, { why = "Orgrimmar: behind walls, gates only" })
-ns:Register("walledMap", 1458, { why = "Undercity: underground, lifts and the sewers" })
-ns:Register("walledMap", 1453, { why = "Stormwind: behind walls, gates only" })
-ns:Register("walledMap", 1455, { why = "Ironforge: inside a mountain, gates only" })
-ns:Register("walledMap", 1457, { why = "Darnassus: on Teldrassil, a portal" })
+-- zone: the one zone it stands in (0.35.494). A way on foot out of a city
+-- leads into that zone and no other: one "between Thunder Bluff and the
+-- Barrens" was learned at the inn, where a hearthstone landed.
+ns:Register("walledMap", 1456, { why = "Thunder Bluff: on a mesa, lifts only", lift = true, zone = 1412 })
+ns:Register("walledMap", 1454, { why = "Orgrimmar: behind walls, gates only", zone = 1411 })
+ns:Register("walledMap", 1458, { why = "Undercity: underground, lifts and the sewers", zone = 1420 })
+ns:Register("walledMap", 1453, { why = "Stormwind: behind walls, gates only", zone = 1429 })
+ns:Register("walledMap", 1455, { why = "Ironforge: inside a mountain, gates only", zone = 1426 })
+ns:Register("walledMap", 1457, { why = "Darnassus: on Teldrassil, a portal", zone = 1438 })
 
 -------------------------------------------------------------------------------
 -- Regions
@@ -114,6 +117,20 @@ function G.Learnable(from, to, walledFrom, walledTo, liftOnly, rode)
     if liftOnly then return rode == true end
     if walledFrom and not walledTo then return false end
     return true
+end
+
+-- Can there be a way on foot between these two regions at all? A walled
+-- city touches only the zone it stands in (zoneOf(city) -> that zone, nil
+-- for anything else), or another city (the tram). Pure.
+function G.Sane(a, b, zoneOf)
+    local za, zb = zoneOf(a), zoneOf(b)
+    if za and za ~= b and not zb then return false end
+    if zb and zb ~= a and not za then return false end
+    return true
+end
+function G.ZoneOf(region)
+    local w = region ~= nil and ns:Get("walledMap", region)
+    return w and w.zone or nil
 end
 
 -- Is this crossing a new gate, or one already known (the same two regions,
@@ -185,6 +202,17 @@ local function pairKey(a, b)
 end
 local function build()
     index = { by = {}, touching = {}, n = 0 }
+    -- (0.35.494) Ways that can't be: forgotten, and said in the log.
+    local list = store()
+    for i = #list, 1, -1 do
+        local g = list[i]
+        local a, b = G.Region(g.a), G.Region(g.b)
+        if a and b and a ~= b and not G.Sane(a, b, G.ZoneOf) then
+            table.remove(list, i)
+            ns:Log("nav", string.format("forgot the way between %s and %s at %d, %d: a city only opens into its own zone (a hearthstone or a flight landed there)",
+                G.Name(a), G.Name(b), g.wx or 0, g.wy or 0))
+        end
+    end
     local function add(g)
         local a, b = G.Region(g.a), G.Region(g.b)
         if not (g.cont and g.wx and g.wy and a and b) or a == b then return end
@@ -265,6 +293,7 @@ end
 function G.Learn(fromMap, toMap, p, rode)
     local a, b = G.Region(fromMap), G.Region(toMap)
     if not G.Learnable(a, b, G.Walled(a), G.Walled(b), G.LiftOnly(a) or G.LiftOnly(b), rode) then return false end
+    if not G.Sane(a, b, G.ZoneOf) then return false end
     local list = store()
     if #list >= G.MAX or not G.IsNew(list, p.cont, p.wx, p.wy, a, b) then return false end
     list[#list + 1] = { cont = p.cont, wx = floor(p.wx), wy = floor(p.wy), a = a, b = b }
@@ -293,10 +322,16 @@ end
 
 -- Called with where you are, several times a second (Nav.lua). carried: on
 -- a flight path or flying, which is no walk. now: the clock (tests pass it).
+-- (0.35.494: after a jump, a hearthstone or a portal, the game's map and
+-- your position don't change in the same moment: for G.SETTLE seconds a map
+-- that changes under you while you stand is no lift.)
+G.SETTLE = 5
 local last
 local still = { since = nil, lastSpan = 0, endedAt = -math.huge }
+local settleUntil = 0
 function G.Track(p, carried, now)
     now = now or GetTime()
+    if not p then settleUntil = 0 end
     if not p or carried then
         last, still.since, still.lastSpan, still.endedAt = nil, nil, 0, -math.huge
         return
@@ -310,7 +345,8 @@ function G.Track(p, carried, now)
             if still.since then still.lastSpan, still.endedAt = now - still.since, now end
             still.since = nil
         end
-        if last.map ~= p.map and moved <= G.MAX_STEP then
+        if moved > G.MAX_STEP then settleUntil = now + G.SETTLE end
+        if last.map ~= p.map and moved <= G.MAX_STEP and now >= settleUntil then
             G.Learn(last.map, p.map, p, G.Rode(now, still.since, still.lastSpan, still.endedAt))
         end
     end
