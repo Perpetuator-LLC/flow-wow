@@ -238,6 +238,11 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 `D:Decide` turns the bag slots over it (`D.OverSlots`) into a `surplusMaterial` verdict (auction house),
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
+`Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
+(`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
+`C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,
+`DM.Fit`, `DM.TilePlace`, `DM.Spot`, `DM.Note`, `DM.FindByName` are pure; what each dungeon gave is kept in `ns.db.dungeonMaps`.
+
 `Modules/Crafting/CraftPlan.lua` (`ns.craftPlan`, Flow Crafting Plan) sets your stock against the skill
 plan's steps (`SP._simulate`) in order: `CP.Stages`, `CP.Status`, `CP.Order`, `CP.Lines` are pure.
 

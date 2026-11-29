@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.481
+
+- **Flow Dungeon Map (new).** `/flow dungeonmap` opens a window with the game's own map of the
+  dungeon you're in, or of the run on your route when you're outside; `/flow dungeonmap <name>`
+  shows any other. Each floor has a button, the bosses the game places on a floor are skulls
+  (point at one for its name) and are listed under the map, and a gold mark is you when the
+  game says where you are in there. A dungeon's menu (the arrow's menu, Dungeons) has it too,
+  and walking into a dungeon the game has a map of says so once in chat.
+  What the game doesn't give, the window says in words: no picture for that dungeon, no
+  bosses placed, no position inside. Flow notes what it finds each time you walk into a
+  dungeon (`/flow dungeonmap print`), since that differs from dungeon to dungeon.
 ## 0.35.480
 
 - **The arrow snaps to the middle of the screen while you drag it.** The alignment lines were

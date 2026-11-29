@@ -22423,3 +22423,120 @@ ns:Register("test", "settings: Suggested WoW settings is a table that says what 
     t:ok(pcall(f.suggestRefresh), "what the button would change is worked out")
     t:eq(f.suggestAll:IsEnabled() and true or false, differ > 0, "the button is live only when something would change")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.481: Flow Dungeon Map: the game's map of a dungeon, with its bosses.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "dungeon map: the picture's tiles, the bosses and the words, from what the game gives", function(t)
+    local DM = ns.dungeonMap
+    local cols, rows = DM.Grid(1002, 668, 256, 256)
+    t:ok(cols == 4 and rows == 3, "a 1002 x 668 picture in 256 tiles: 4 across, 3 down")
+    t:eq((DM.Grid(nil, 1, 1, 1)), 0, "no sizes: no tiles")
+    t:near(DM.Fit(1200, 400, 600, 400), 0.5, 0.001, "twice too wide: halved")
+    t:near(DM.Fit(300, 800, 600, 400), 0.5, 0.001, "twice too tall: halved")
+    local x, y, w, h = DM.TilePlace(6, 4, 256, 256, 0.5)
+    t:ok(x == 128 and y == 128 and w == 128 and h == 128, "tile 6 of 4 across: second row, second column")
+    local px, py = DM.Spot(0.5, 0.25, 600, 400)
+    t:ok(px == 300 and py == 100, "a boss at 50%, 25%: there on the picture")
+    -- A game that has it all.
+    local api = {
+        info = function(id) return ({ [213] = { name = "Ragefire Chasm", mapType = 4 }, [14] = { name = "Durotar", mapType = 3 }, [300] = { name = "The Deadmines", mapType = 4 } })[id] end,
+        layers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end,
+        textures = function() return { 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 } end,
+        group = function() return 7 end,
+        members = function() return { { mapID = 214, name = "Lower" }, { mapID = 213, name = "Upper" } } end,
+        encounters = function() return { { encounterID = 1, mapX = 0.4, mapY = 0.6 }, { encounterID = 2, mapX = 0.7, mapY = 0.2 } } end,
+        encounterName = function(id) return id == 1 and "Oggleflint" or nil end,
+    }
+    local m = DM.Read(213, api)
+    t:ok(m.name == "Ragefire Chasm" and m.w == 1002 and #m.textures == 12, "its name, size and tiles are read")
+    t:ok(DM.HasArt(m), "so it can be drawn")
+    t:ok(#m.floors == 2 and m.floors[1].map == 213, "its floors, in order")
+    t:ok(#m.bosses == 2 and m.bosses[1].name == "Oggleflint" and m.bosses[2].name == nil, "its bosses, with the names the game gives")
+    t:eq(DM.BossLine(m.bosses), "Bosses: Oggleflint, boss 2", "listed under the map (a boss with no name is still counted)")
+    t:ok(DM.Note("Ragefire Chasm", m, true, false):find("2 bosses", 1, true), "the words: how many bosses")
+    t:ok(DM.Note("Ragefire Chasm", m, true, false):find("doesn't say where you are", 1, true), "inside with no position: said, not left blank")
+    t:ok(DM.Note("Ragefire Chasm", m, true, true):find("gold mark", 1, true), "inside with a position: the gold mark is you")
+    t:ok(not DM.Note("Ragefire Chasm", m, false, false):find("where you are", 1, true), "outside: nothing about your mark")
+    -- A game that has less.
+    local bare = DM.Read(213, { info = api.info })
+    t:ok(not DM.HasArt(bare) and #bare.bosses == 0 and bare.hasJournal == false, "only the map's name: nothing to draw, no bosses, no error")
+    t:ok(DM.Note("Ragefire Chasm", bare, false, false):find("gives no picture", 1, true), "and the window says so")
+    local broken = DM.Read(213, { info = function() error("no") end, layers = function() error("no") end, encounters = function() error("no") end })
+    t:ok(not DM.HasArt(broken), "readers that fail: nothing drawn, no error")
+    t:ok(DM.Note("Ragefire Chasm", nil, false, false):find("Walk in once", 1, true), "no map found: how Flow learns it")
+    t:ok(DM.Note(nil):find("/flow dungeonmap <name>", 1, true), "no dungeon at all: how to ask for one")
+    local noBoss = DM.Read(213, { info = api.info, layers = api.layers, textures = api.textures, encounters = function() return {} end })
+    t:ok(DM.Note("Ragefire Chasm", noBoss, false, false):find("places no boss", 1, true), "a journal with nothing on this floor: said")
+    noBoss.hasJournal = false
+    t:ok(DM.Note("Ragefire Chasm", noBoss, false, false):find("no dungeon journal", 1, true), "no journal in this game: said")
+    -- Finding a dungeon's map by its name.
+    local found = DM.FindByName("Ragefire Chasm", api.info, 400)
+    t:ok(#found == 1 and found[1] == 213, "by name, among the game's dungeon maps")
+    t:eq(DM.FindByName("Deadmines", api.info, 400)[1], 300, "\"The\" and spaces don't matter")
+    t:eq(#DM.FindByName("Durotar", api.info, 400), 0, "a zone of that name isn't a dungeon")
+    t:eq(#DM.FindByName("", api.info, 400), 0, "no name: nothing")
+    -- A position, either way the game hands it back.
+    local vx, vy = DM.XY({ GetXY = function() return 0.3, 0.4 end })
+    t:ok(vx == 0.3 and vy == 0.4, "a position object")
+    vx, vy = DM.XY({ x = 0.1, y = 0.2 })
+    t:ok(vx == 0.1 and vy == 0.2, "a plain table (WoW: Forever)")
+    t:eq(DM.XY(nil), nil, "none: none")
+    -- Which dungeon.
+    t:eq(DM.Pick("Wailing Caverns", "Ragefire Chasm", { "Shadowfang Keep" }), "Wailing Caverns", "the one you ask for")
+    t:eq(DM.Pick("", "Ragefire Chasm", { "Shadowfang Keep" }), "Ragefire Chasm", "else the one you're in")
+    t:eq(DM.Pick(nil, nil, { "Shadowfang Keep" }), "Shadowfang Keep", "else the run on your route")
+    t:eq(DM.Pick(nil, nil, {}), nil, "else none")
+    t:ok(DM.FactLine("Ragefire Chasm", { map = 213, tiles = 12, floors = 0, bosses = 2, pos = false }):find("position not given", 1, true), "what was learned reads as one line")
+    t:ok(pcall(DM.Lines) and #DM.Lines() >= 2, "the diagnostics lines are made")
+end)
+
+ns:Register("test", "click: Flow Dungeon Map opens, draws a map and closes", function(t)
+    local DM = ns.dungeonMap
+    t:ok(type(ns.commands.dungeonmap) == "function", "/flow dungeonmap is there")
+    local wasShown = DM._Frame() and DM._Frame():IsShown()
+    local wasApi = DM.api
+    -- A game with a map (Flow's own table of readers, stood in for).
+    DM.api = {
+        info = function() return { name = "Test Depths", mapType = 4 } end,
+        layers = function() return { { layerWidth = 512, layerHeight = 512, tileWidth = 256, tileHeight = 256 } } end,
+        textures = function() return { 134400, 134400, 134400, 134400 } end,
+        group = function() return 1 end,
+        members = function() return { { mapID = 901, name = "Up" }, { mapID = 902, name = "Down" } } end,
+        encounters = function() return { { encounterID = 5, mapX = 0.5, mapY = 0.5 } } end,
+        encounterName = function() return "Test Boss" end,
+    }
+    local ok, err = pcall(DM.ShowMap, DM, "Test Depths", 901)
+    t:ok(ok, "a map is drawn (" .. tostring(err) .. ")")
+    local f = DM._Frame()
+    t:ok(f and f:IsShown(), "the window is up")
+    if f then
+        t:ok(f.tiles[4] and f.tiles[4]:IsShown(), "its four tiles are placed")
+        t:ok(f.pins[1] and f.pins[1]:IsShown() and f.pins[1].boss == "Test Boss", "the boss has its skull")
+        t:ok(pcall(f.pins[1]:GetScript("OnEnter"), f.pins[1]), "pointing at the skull names the boss")
+        GameTooltip:Hide()
+        t:ok(f.floors[1]:IsShown() and f.floors[2]:IsShown() and not f.floors[3]:IsShown(), "two floors: two buttons")
+        t:ok(pcall(f.floors[2]:GetScript("OnClick"), f.floors[2]), "a floor's button runs")
+        t:eq(f.shown, 902, "and shows that floor")
+        t:ok(f.bosses:GetText():find("Test Boss", 1, true), "the bosses are listed under the map")
+        -- A dungeon the game has no picture of.
+        DM.api = { info = DM.api.info }
+        t:ok(pcall(DM.ShowMap, DM, "Test Depths", 901), "a dungeon with no picture still opens")
+        t:ok(not (f.tiles[1] and f.tiles[1]:IsShown()) and not f.pins[1]:IsShown(), "nothing left over from the last map")
+        t:ok(f.note:GetText():find("no picture", 1, true), "and the window says why it's empty")
+        t:ok(pcall(DM.ShowMap, DM, nil, nil), "no dungeon at all: still opens, with how to ask")
+        t:ok(pcall(f.closeButton:GetScript("OnClick"), f.closeButton) and not f:IsShown(), "the X closes it")
+    end
+    DM.api = wasApi
+    if wasShown then pcall(DM.Show, DM) end
+    -- The dungeon's menu has it.
+    local D = ns.dungeons
+    local run = { key = "t", name = "Test Depths", list = {}, pickups = {}, leadIns = {}, inside = {}, followups = {}, ready = {} }
+    local okI, items = pcall(D.RunItems, run)
+    if okI then
+        local has
+        for _, it in ipairs(items) do if it.map then has = it end end
+        t:ok(has ~= nil and type(has.func) == "function", "a dungeon's menu has Flow Dungeon Map")
+    end
+end)

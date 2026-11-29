@@ -2004,6 +2004,13 @@ function D.RunItems(run)
             for _, r in ipairs(rows) do items[#items + 1] = r end
         end
     end
+    -- (0.35.481) The game's map of it, with its bosses: Flow Dungeon Map.
+    if ns.dungeonMap then
+        items[#items + 1] = { text = "Flow Dungeon Map: its map and bosses", map = true,
+            tipLines = { "Flow Dungeon Map", "The game's own map of " .. tostring(run.name) .. ", each floor on a button, with the bosses the game places on it.",
+                "/flow dungeonmap opens it for the dungeon you're in." },
+            func = function() ns.dungeonMap:Show(run.name) end }
+    end
     items[#items + 1] = { text = muted("< All dungeons (the Flow menu)"),
         func = function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end }
     return items
