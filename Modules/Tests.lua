@@ -8897,7 +8897,7 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
     t:eq(loose, 0, "no entry without a section")
     t:eq(twice, nil, "no section and no entry twice")
     t:ok(titles[1] == "Order" or (titles[1] == "Custom route" and titles[2] == "Order"), "Order first (after the way out of a custom route, while you're on one)")
-    t:ok(seen.Order and seen["Route includes"] and seen["Nearest..."] and seen["Your waypoint"]
+    t:ok(seen.Order and seen["Route includes"] and seen["Nearest..."] and seen["Waypoint"]
         and seen["Steps"] and seen.Buttons and seen["Flow windows"], "the sections every Flow menu has")
     t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look, the keys and the extras are in Flow Settings now")
     t:ok(texts["Flow Settings"] and texts["Flow Improvements"], "Flow's windows are a click away")
@@ -23202,4 +23202,100 @@ ns:Register("test", "chat: Tab completes a /flow command", function(t)
     local chat = _G.ChatFrame1EditBox
     if chat then t:ok(TC.hooked[chat] == true, "the chat line is watched") end
     t:ok(type(TC.Lines()[1]) == "string", "the diagnostics line builds")
+end)
+
+-- 0.35.495: the Expert First Aid book wasn't on the route (its seller's zone
+-- wasn't ticked), and a recipe sold only across the sea had "no seller".
+ns:Register("test", "route: a profession's next tier doesn't wait for your zones; a seller across the sea is a seller", function(t)
+    local N, SP = ns.nav, ns.skillPlan
+    t:ok(N.NeverWaits("train:First Aid"), "a profession's book or trainer never waits")
+    t:ok(not N.NeverWaits("train:class"), "class training goes by the usual rules")
+    t:ok(not N.NeverWaits("pickup:12") and not N.NeverWaits(nil), "nor does anything else")
+    local zoneOf = function(map) return map end
+    local list = {
+        { key = "100:1", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } },
+        { key = "200:1", points = { { map = 2, cont = 1, wx = 9000, wy = 0 } } },
+        { key = "train:First Aid", points = { { map = 3, cont = 1, wx = 9000, wy = 9000 } } },
+    }
+    local here, away = N.AreaSplit(list, { [1] = true }, { cont = 1, wx = 0, wy = 0 }, zoneOf)
+    t:ok(here and here["100:1"], "a quest step in your zone holds you there")
+    t:ok(away and away["200:1"], "a quest step elsewhere waits")
+    t:ok(away and not away["train:First Aid"], "the First Aid book elsewhere doesn't wait")
+    if SP and SP.PickPoints then
+        local far = { { map = 9 } }
+        t:eq(SP.PickPoints({}, far), far, "sold only across the sea: that seller")
+        local near = { { map = 1 } }
+        t:eq(SP.PickPoints(near, far), near, "sold on this continent: the seller here")
+        t:eq(#SP.PickPoints({}, {}), 0, "sold nowhere Flow knows: none")
+    else
+        t:ok(false, "the skill plan has PickPoints")
+    end
+end)
+
+ns:Register("test", "click: the menu has Waypoint, Follow paths, and the dungeon map under Dungeons", function(t)
+    local Menu = ns.menu
+    local hasWay = false
+    for _, name in ipairs(Menu.SECTIONS) do if name == "Waypoint" then hasWay = true end end
+    t:ok(hasWay, "the section is called Waypoint")
+    local paths
+    local okR, raw = pcall(Menu.RouteItemsRaw, Menu)
+    for _, it in ipairs(okR and raw or {}) do if it.paths then paths = it end end
+    if paths then
+        with(ns.db.nav, "arrowPaths", ns.db.nav.arrowPaths, function()
+            local was = ns.nav.TrailsOn()
+            local ok = pcall(paths.func)
+            t:ok(ok and ns.nav.TrailsOn() ~= was, "Follow paths switches the arrow's paths")
+            pcall(paths.func)
+            t:ok(ns.nav.TrailsOn() == was, "and back")
+        end)
+    else
+        t:ok(false, "Route includes has Follow paths I've walked")
+    end
+    local D = ns.dungeons
+    t:eq(D.RowText("Blackfathom Deeps", "Ashenvale", "22-30", "0 of 7"), "Blackfathom Deeps, Ashenvale 22-30: 0 of 7", "a dungeon's row says where it is")
+    t:eq(D.RowText("Ragefire Chasm", nil, nil, "6 of 6"), "Ragefire Chasm: 6 of 6", "or just its name")
+    t:eq(D.ZoneOfRun({ name = "X" }), nil, "no entrance known: no zone")
+    if D:Available() and D:Runs() then
+        local items = D:MenuItems()
+        local map, suggest, rule
+        for i, it in ipairs(items) do
+            if it.rule then rule = i end
+            if it.map then map = i end
+            if it.text == "Suggest dungeons" then suggest = i end
+        end
+        t:ok(rule and map and suggest and rule < map and map < suggest, "a rule, then Flow Dungeon Map and Suggest dungeons")
+        local DM = ns.dungeonMap
+        local asked = false
+        with(DM, "Show", function() asked = true end, function() pcall(items[map].func) end)
+        t:ok(asked, "the row opens Flow Dungeon Map")
+        for _, run in ipairs(D:Runs()) do
+            local z = D.ZoneOfRun(run)
+            t:ok(z == nil or (type(z) == "string" and z ~= ""), "a run's zone is a name or nothing: " .. tostring(run.name) .. " -> " .. tostring(z))
+        end
+    end
+end)
+
+ns:Register("test", "dungeon quests: which can be shared is said", function(t)
+    local DQ = ns.dungeonQuests
+    t:eq(DQ.Shareable(8), true, "the share flag set")
+    t:eq(DQ.Shareable(8 + 128), true, "among others")
+    t:eq(DQ.Shareable(128), false, "not set")
+    t:eq(DQ.Shareable(nil), nil, "not known")
+    t:ok(DQ.ShareLine("get", true):find("share it with you", 1, true) ~= nil, "to pick up, shareable: someone can share it")
+    t:ok(DQ.ShareLine("get", false):find("yourself", 1, true) ~= nil, "to pick up, not shareable: fetch it yourself")
+    t:ok(DQ.ShareLine("on", true):find("with your group", 1, true) ~= nil, "in your log: you can share it")
+    t:eq(DQ.ShareLine("on", false), nil, "in your log, not shareable: nothing to say")
+    t:ok(DQ.ShareLine("chain", true):find("before it", 1, true) ~= nil, "after other quests: those first")
+    t:eq(DQ.ShareLine("done", true), nil, "done: nothing to say")
+    t:eq(DQ.ShareLine("get", nil), nil, "not known: nothing to say")
+    local D = ns.dungeons
+    local runs = D:Available() and D:Runs()
+    if runs and runs[1] then
+        local ok, items = pcall(DQ.Items, runs[1])
+        t:ok(ok, "a run's quest rows build" .. (ok and "" or (": " .. tostring(items))))
+        for _, it in ipairs(ok and items or {}) do
+            t:ok(not it.share or it.text:find("share", 1, true) ~= nil, "a shareable quest's row says so")
+        end
+        t:ok(pcall(DQ.Lines), "the diagnostics lines build")
+    end
 end)

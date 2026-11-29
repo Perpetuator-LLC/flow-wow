@@ -171,6 +171,30 @@ local function finished()
     return out
 end
 
+-- Pure: can this quest be shared with a group member? flags: the game's quest
+-- flags as Questie has them; 8 is "sharable". nil: not known.
+DQ.SHARE_FLAG = 8
+function DQ.Shareable(flags)
+    if type(flags) ~= "number" or not (bit and bit.band) then return nil end
+    return bit.band(flags, DQ.SHARE_FLAG) ~= 0
+end
+-- Pure: the hover's line about sharing, for a quest of this kind. Only where
+-- it changes what you do: one to pick up (someone can share it instead), one
+-- you're on (you can share it). A quest after others can't be taken shared.
+function DQ.ShareLine(kind, shareable)
+    if shareable == nil then return nil end
+    if kind == "get" then
+        return shareable and "Shareable (so Questie says): a group member who has it can share it with you, so you needn't fetch it."
+            or "Not shareable (so Questie says): you have to pick it up yourself."
+    elseif kind == "on" or kind == "complete" then
+        return shareable and "Shareable (so Questie says): you can share it with your group." or nil
+    elseif kind == "chain" then
+        return "The quests before it have to be done by you: it can't be taken shared without them."
+    end
+    return nil
+end
+DQ.SHARE_MARK = "  |cff66ccffshare|r"
+
 -- A run's quests as rows: { { id, name, level, kind, lines = { the hover }, point = where to go for it } }.
 function DQ.Rows(run)
     local D = ns.dungeons
@@ -194,8 +218,13 @@ function DQ.Rows(run)
             end
         end
         local point = goFor and D.GiverPoint and D.GiverPoint(goFor) or nil
+        -- (0.35.495: "it would be really nice if it showed me what quests were shareable.")
+        local share = DQ.Shareable(D.QuestFlags and D.QuestFlags(e.id))
+        local shareLine = DQ.ShareLine(kind, share)
+        if shareLine then lines[#lines + 1] = shareLine end
         if point then lines[#lines + 1] = "Click: your waypoint goes to who gives " .. (goFor == e.id and "it" or "the first of those") .. "." end
-        rows[#rows + 1] = { id = e.id, name = e.name or who.name, level = e.level, kind = kind, lines = lines, point = point, goFor = goFor }
+        rows[#rows + 1] = { id = e.id, name = e.name or who.name, level = e.level, kind = kind, lines = lines, point = point, goFor = goFor,
+            share = (share == true and (kind == "get" or kind == "on" or kind == "complete")) or nil }
     end
     return DQ.Sort(rows)
 end
@@ -211,8 +240,8 @@ function DQ.Items(run)
     for _, r in ipairs(rows) do
         local dim = (r.kind == "done" or r.kind == "cant" or r.kind == "later")
         local text = icon(r.kind) .. (dim and "|cff999999" or "") .. tostring(r.name or "?") .. (dim and "|r" or "")
-            .. (r.level and ("  |cff888888" .. r.level .. "|r") or "")
-        items[#items + 1] = { text = text, stay = true, tipLines = r.lines, quest = r.id, kind = r.kind,
+            .. (r.level and ("  |cff888888" .. r.level .. "|r") or "") .. (r.share and DQ.SHARE_MARK or "")
+        items[#items + 1] = { text = text, stay = true, tipLines = r.lines, quest = r.id, kind = r.kind, share = r.share,
             func = function()
                 if r.point and ns.waypoint then
                     local who = ns.dungeons.QuestInfo(r.goFor)
@@ -234,7 +263,8 @@ function DQ.Lines()
         local ok, rows = pcall(DQ.Rows, run)
         out[#out + 1] = string.format("  %s (quests level %s): %s", tostring(run.name), DQ.Levels(run.list) or "?", ok and DQ.Tally(rows) or ("failed: " .. tostring(rows)))
         for _, r in ipairs(ok and rows or {}) do
-            out[#out + 1] = string.format("    [%s] %s (%s) [%s]: %s", r.kind, tostring(r.name), tostring(r.level), tostring(r.id), tostring(r.lines[#r.lines - (r.point and 1 or 0)]))
+            out[#out + 1] = string.format("    [%s] %s (%s) [%s]%s flags %s: %s", r.kind, tostring(r.name), tostring(r.level), tostring(r.id), r.share and " shareable" or "",
+                tostring(D.QuestFlags and D.QuestFlags(r.id)), tostring(r.lines[#r.lines - (r.point and 1 or 0)]))
         end
     end
     return out

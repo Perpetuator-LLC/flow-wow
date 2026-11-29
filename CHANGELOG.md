@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.495
+
+- **A profession's next tier is on the route again.** Expert First Aid (a book, sold in a zone
+  you hadn't ticked) waited behind every quest of your ticked zones and never showed. A
+  profession's trainer or book no longer waits for "your zones first".
+- **A recipe sold only across the sea has a seller.** "Flow doesn't know who sells Recipe:
+  Curiously Tasty Omelet": it did, on the other continent. The step now leads there by a crossing.
+- **Dungeons say where they are.** Each dungeon's row names the zone its entrance is in
+  ("Blackfathom Deeps, Ashenvale 22-30"). Under a rule at the end of the Dungeons list: Flow
+  Dungeon Map and Suggest dungeons.
+- **Shareable dungeon quests.** In a dungeon's menu, a quest a group member can share with you
+  is marked "share", and its hover says whether it can be shared or has to be fetched.
+- **Flow menu.** "Your waypoint" is now "Waypoint", and says what a waypoint does (the arrow
+  goes there first, your route isn't changed). Route includes has "Follow paths I've walked".
+
 ## 0.35.494
 
 - **The arrow no longer walks you to the inn and then straight over the mountains.** Flow

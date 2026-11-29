@@ -3233,6 +3233,16 @@ local function isQuestStop(key)
     return key:find("^%d+:") ~= nil or key:find("^pickup:") ~= nil or key:find("^help:") ~= nil
 end
 
+-- Pure: a step that never waits for "this zone first" or "your zones first":
+-- a profession's next tier (its trainer, or the book: "train:First Aid").
+-- 0.35.495: "I'm going to start collecting all of this silk and I still can't
+-- do anything with it ... that's not showing up here, and I do have
+-- professions enabled." The book's seller is in a zone that wasn't ticked,
+-- so the step waited behind every quest of the ticked zones.
+function N.NeverWaits(key)
+    return type(key) == "string" and key:find("^train:") ~= nil and key ~= "train:class"
+end
+
 -- Which steps hold you in `zone` (here) and which wait (away); nil, nil when
 -- there's nothing to hold you or nowhere else to go. zone: one zone, or a set
 -- of them ({ [zone] = true }: the zones you ticked, "Finish the selected
@@ -3258,7 +3268,7 @@ function N.AreaSplit(list, zone, p, zoneOf)
             local tooLow = g.share ~= nil and g.share < 1
             if isQuestStop(g.key) and not (tooHigh or tooLow or g.optional) then here[g.key] = true end
         elseif g.points and #g.points > 0 then
-            if not ((nearest and nearest < BRIEF) or g.milestone) then away[g.key] = true end
+            if not ((nearest and nearest < BRIEF) or g.milestone or N.NeverWaits(g.key)) then away[g.key] = true end
         end
     end
     local changed = true

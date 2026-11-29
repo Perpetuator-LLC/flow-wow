@@ -434,7 +434,7 @@ end
 --   Order                 how the route is sorted
 --   Route includes        which kinds of steps are on it; unhide what you hid
 --   Go to the nearest...  repair, vendor, flight master, inn, mailbox, bank
---   Your waypoint         set one, follow someone, clear it
+--   Waypoint              set one, follow someone, clear it
 --   Dungeons              (when a run fits your level)
 --   Party                 (in a group)
 --   Steps                 how many the map and the Flow Tracker show
@@ -446,7 +446,7 @@ end
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Custom route", "Order", "Route includes", "Quest levels", "Nearest...", "Your waypoint", "Dungeons", "Party",
+Menu.SECTIONS = { "Custom route", "Order", "Route includes", "Quest levels", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "Steps", "Buttons", "Flow windows" }
 
 -- The menu's two ticks for Flow's buttons.
@@ -661,6 +661,15 @@ function Menu:RouteItemsRaw()
     end
     local nHidden = 0
     for _ in pairs(ns.db.nav.hidden or {}) do nHidden = nHidden + 1 end
+    -- (0.35.495: "an option to follow paths, on by default ... I can toggle
+    -- it off if it's causing problems." The same switch as in Flow Settings.)
+    includes[#includes + 1] = { rule = true }
+    includes[#includes + 1] = { text = "Follow paths I've walked", stay = true, minor = true, paths = true,
+        checked = ns.db.nav.arrowPaths ~= false,
+        tipLines = { "Follow paths I've walked", "On: where you've walked before, the arrow leads along that path (round a cliff, up a ramp, into a cave).",
+            "Off: the arrow points straight at the step. Ways in and out of a city (a lift, a gate) are still used." },
+        refresh = function(it) it.checked = ns.db.nav.arrowPaths ~= false end,
+        func = function() ns.db.nav.arrowPaths = (ns.db.nav.arrowPaths == false) end }
     includes[#includes + 1] = { rule = true }   -- (and above Unhide all steps)
     includes[#includes + 1] = { text = string.format("Unhide all steps (%d)", nHidden), disabled = nHidden == 0,
         func = function() ns.commands.nav("unhide") end }
@@ -681,13 +690,15 @@ function Menu:RouteItemsRaw()
     -- Your waypoint; in a group, follow a party member (the arrow keeps
     -- pointing at them) or drop your waypoint where they are.
     local following = ns.follow and ns.follow:Target()
-    local way = { { text = "Set a waypoint (coordinates, or a party member's name)...", func = function() ns.waypoint:Prompt() end } }
+    local way = { { text = "Set a waypoint (coordinates, or a party member's name)...",
+        tipLines = { "Set a waypoint", "A spot of your own. The arrow goes there first; when you arrive, or clear it, the arrow goes back to your route.", "Your route isn't changed by it." },
+        func = function() ns.waypoint:Prompt() end } }
     if ns.follow and ns.party and ns.party:InGroup() then
         for _, it in ipairs(safe(ns.follow.MenuItems, ns.follow)) do way[#way + 1] = it end
     end
     way[#way + 1] = { text = "On the map, show only my waypoint while one is set", stay = true, minor = true,
         checked = ns.db.nav.mapWaypointOnly ~= false,
-        tip = "While you have a waypoint of your own, the world map leaves out Flow's route, steps and areas and shows the waypoint alone. Clear the waypoint and the route is back. Pointing at a step in the Flow Router or Flow Tracker still shows that step.",
+        tip = "Only about what the world map draws: your route itself stays as it is. While you have a waypoint of your own, the map leaves out Flow's route, steps and areas and shows the waypoint alone. Clear the waypoint and they're back. Pointing at a step in the Flow Router or Flow Tracker still shows that step.",
         refresh = function(it) it.checked = ns.db.nav.mapWaypointOnly ~= false end,
         func = function()
             ns.db.nav.mapWaypointOnly = (ns.db.nav.mapWaypointOnly == false)
@@ -699,7 +710,7 @@ function Menu:RouteItemsRaw()
             if following then ns.follow:Stop() end
             if ns.waypoint:Get() then ns.waypoint:Clear(); ns:Print("waypoint cleared") end
         end }
-    section("Your waypoint", way)
+    section("Waypoint", way)
 
     -- Dungeon runs worth doing at your level (Dungeons.lua; needs Questie).
     -- Its list brings its own line and title.

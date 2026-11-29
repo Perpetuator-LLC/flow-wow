@@ -1585,6 +1585,12 @@ local function ratioText(run)
     return run.worth.ratio and string.format("%.1fx", run.worth.ratio) or "?"
 end
 
+-- Questie's flags for a quest (a number), or nil.
+function D.QuestFlags(id)
+    local q = quest(id)
+    return q and tonumber(q.questFlags) or nil
+end
+
 -- Who gives quest id and where: { name, level, giver, zone, item }. The
 -- giver is the NPC (or object) that starts it; item: it starts from an item.
 function D.QuestInfo(id)
@@ -2075,18 +2081,36 @@ local function runMenu(run)
 end
 D._runMenu = runMenu   -- (tests)
 
+-- The zone a run's entrance is in ("Ashenvale"), or nil. 0.35.495: "I don't
+-- know exactly where the dungeons are ... picking the right dungeon for the
+-- area they're going to be in is not exactly clear."
+function D.ZoneOfRun(run)
+    local map = run and run.entrance and run.entrance.map
+    local info = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
+    local name = info and info.name
+    if type(name) ~= "string" or name == "" or name == run.name then return nil end
+    return name
+end
+-- Pure: a dungeon's row: "Blackfathom Deeps, Ashenvale 22-30: 0 of 7".
+function D.RowText(name, zone, levels, count, dim)
+    dim = dim or function(x) return x end
+    return string.format("%s%s%s: %s", tostring(name), zone and dim(", " .. zone) or "", levels and (" " .. dim(levels)) or "", tostring(count))
+end
+
 -- One dungeon's row (the Dungeons list and Lower level dungeons).
 local function runRow(run)
     local DQ = ns.dungeonQuests
     local levels = DQ and DQ.Levels(run.list)
+    local zone = D.ZoneOfRun(run)
     local lines = D.CountLines(run)
     lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour"
     if levels then table.insert(lines, 2, "- its quests are level " .. levels) end
+    if zone then table.insert(lines, 2, "- its entrance is in " .. zone) end
     lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
         or "Click: its quests, one by one, and putting it on your route."
     return {
-        text = string.format("%s%s: %s", run.name, levels and (" " .. muted(levels)) or "", D.CountText(run)),
-        tipLines = lines,
+        text = D.RowText(run.name, zone, levels, D.CountText(run), muted),
+        tipLines = lines, zone = zone,
         checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
         func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
     }
@@ -2158,6 +2182,13 @@ function D:MenuItems()
         items[#items + 1] = { text = D.LOW_TITLE, opens = true, low = true,
             tipLines = { D.LOW_TITLE, string.format("Dungeons whose quests are all more than %d levels below you, and dungeons you've finished, aren't in this list. Click: all of them, each with its quests, its entrance and its map.", D.FLOOR) },
             func = function() C_Timer.After(0.05, lowMenu) end }
+    end
+    -- (0.35.495: a rule, then what isn't a dungeon: Suggest dungeons and the map.)
+    items[#items + 1] = { rule = true }
+    if ns.dungeonMap then
+        items[#items + 1] = { text = "Flow Dungeon Map", map = true,
+            tipLines = { "Flow Dungeon Map", "The game's map of a dungeon, with its bosses: the one you're in, the one on your route, or pick any from its Dungeons button." },
+            func = function() ns.dungeonMap:Show() end }
     end
     items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,
         func = function() ns.db.nav.dungeonSuggest = not self:Suggest() end }

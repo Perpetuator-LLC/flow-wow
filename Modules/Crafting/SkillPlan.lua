@@ -305,6 +305,19 @@ local function vendorPoints(itemId)
     return sameContinent(pts), onMap, names, pts
 end
 
+-- Pure: where to buy it: on this continent, else anywhere (a crossing gets
+-- you there). 0.35.495: "blocked, Flow doesn't know who sells Recipe:
+-- Curiously Tasty Omelet": its sellers for the Horde are across the sea, and
+-- only the profession books looked there (0.35.386).
+function SP.PickPoints(here, everywhere)
+    if #(here or {}) == 0 and everywhere and #everywhere > 0 then return everywhere end
+    return here or {}
+end
+local function vendorAnywhere(itemId)
+    local pts, onMap, sellers, everywhere = vendorPoints(itemId)
+    return SP.PickPoints(pts, everywhere), onMap, sellers
+end
+
 -- Cooking fires: you can make one anywhere (Basic Campfire) only with Simple
 -- Wood AND Flint and Tinder in your bags; otherwise Flow plans the cooking at
 -- a real fire: the cooking trainers cook by one (Tomas in Goldshire's inn).
@@ -904,7 +917,7 @@ function SP:ToolGoal(prof)
     if not (g and g.tool) or hasTool(prof, g.tool) then return nil, nil end
     local name = itemName(g.tool)
     watched[g.tool] = true
-    local pts, _, sellers = vendorPoints(g.tool)
+    local pts, _, sellers = vendorAnywhere(g.tool)
     return {
         key = "buy:" .. g.tool, kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(g.tool),
         title = prof, text = "Buy a " .. name,
@@ -1060,7 +1073,7 @@ local function recipeStop(prof, s, known, rank, banked)
         local ms = src(mid)
         if ms and ms.fished then fish = true end
     end
-    local pts, _, sellers = vendorPoints(s.recipeItem)
+    local pts, _, sellers = vendorAnywhere(s.recipeItem)
     return { key = "buy:" .. s.recipeItem, kind = "merchant", points = pts, npcs = sellers,
              cost = SP.Price(s.recipeItem),
              text = "Buy " .. name,
