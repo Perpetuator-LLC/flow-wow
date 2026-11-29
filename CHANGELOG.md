@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.510
+
+- **One trip to a quest hub.** On a long route, a quest could be handed in with a long walk
+  back to a place the route had already been: three quests handed in at Sun Rock Retreat,
+  then Boulderslide Ravine's objectives further on, and much later 2,178 yards back to hand
+  that one in. Only the first 14 steps of a route were ordered with care. Now a hand-in at a
+  spot the route has already visited is done on that visit, with its objectives before it,
+  whenever that makes the whole trip shorter.
+
 ## 0.35.509
 
 - **Flow's own arrow at the minimap's edge.** When your next step is off the minimap and the

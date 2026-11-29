@@ -639,7 +639,70 @@ function P.AreaKeepsFree(free, kept)
 end
 
 -- Nearest-next, then polished (the near part only on a long trip).
-local function build(p, stops)
+-------------------------------------------------------------------------------
+-- One trip to a hub (0.35.510). Only the first IMPROVE_HEAD steps get the
+-- polish; the rest is nearest-next, and nearest-next strands hand-ins. Seen
+-- on a 32-step route: three quests handed in at Sun Rock Retreat, then the
+-- Boulderslide Ravine objectives a thousand yards on, then four more steps
+-- further and further away, and at last 2,178 yards back to Sun Rock to hand
+-- Boulderslide Ravine in. The shortest order found for the same steps was
+-- 15% shorter: Boulderslide first, then everything at Sun Rock in one visit.
+--
+-- So, over the whole order: a step that waits for others (a hand-in) and
+-- lands on a spot the trip has already been to (within P.HUB yards) is tried
+-- at that earlier visit instead, with the steps it waits for moved in front
+-- of the visit. Kept only when the rules still hold and the whole trip is
+-- shorter. A handful of tries, each one walk of the order: nothing like the
+-- polish's cost.
+-------------------------------------------------------------------------------
+P.HUB = 60           -- yards: two steps this close are at the same hub
+P.HUB_ROUNDS = 6     -- moves kept in one plan at most
+-- Pure: the order with the step at j moved to right after the one at h, and
+-- the steps at `late` (places between h and j, in order) moved in front of h.
+function P.HubMove(order, h, j, late)
+    local moved, out = {}, {}
+    for _, i in ipairs(late or {}) do moved[i] = true end
+    for i = 1, h - 1 do out[#out + 1] = order[i] end
+    for _, i in ipairs(late or {}) do out[#out + 1] = order[i] end
+    out[#out + 1] = order[h]
+    out[#out + 1] = order[j]
+    for i = h + 1, #order do
+        if i ~= j and not moved[i] then out[#out + 1] = order[i] end
+    end
+    return out
+end
+local function hubFix(p, order)
+    for _ = 1, P.HUB_ROUNDS do
+        local base, _, pts = walk(p, order)
+        local better
+        for j = 3, #order do
+            local t = order[j]
+            local deps = t.goal.deps
+            if deps and #deps > 0 and pts[j] then
+                -- The last earlier step at the same spot.
+                local h
+                for i = j - 2, 1, -1 do
+                    if pts[i] and dist(pts[i].wx, pts[i].wy, pts[j].wx, pts[j].wy) <= P.HUB then h = i break end
+                end
+                if h then
+                    local want, late = {}, {}
+                    for _, d in ipairs(deps) do want[d] = true end
+                    for i = h + 1, j - 1 do
+                        if want[order[i].key] then late[#late + 1] = i end
+                    end
+                    local try = P.HubMove(order, h, j, late)
+                    if valid(try) and cost(p, try) < base - 1 then better = try break end
+                end
+            end
+        end
+        if not better then break end
+        order = better
+        P.hubMoves = (P.hubMoves or 0) + 1
+    end
+    return order
+end
+
+local function buildOrder(p, stops)
     local order = greedy(p, stops)
     if #order > IMPROVE_HEAD then
         -- Polish the near part, then carry on nearest-next from its last step.
@@ -655,6 +718,12 @@ local function build(p, stops)
     else
         order = improve(p, order)
     end
+    return order
+end
+local function build(p, stops)
+    local order = buildOrder(p, stops)
+    local ok, fixed = pcall(hubFix, p, order)
+    if ok and type(fixed) == "table" and #fixed == #order then return fixed end
     return order
 end
 

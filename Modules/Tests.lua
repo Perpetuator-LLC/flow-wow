@@ -23777,3 +23777,42 @@ ns:Register("test", "minimap: with no arrow of the game's at the edge, Flow draw
         t:ok(false, "a pin can be made for the test")
     end
 end)
+
+-- 0.35.510: Boulderslide Ravine was handed in 2,178 yards back at Sun Rock
+-- Retreat, after three other quests had been handed in there on the way.
+ns:Register("test", "route: a hand-in at a hub you've already been to is done on that visit", function(t)
+    local P = ns.planner
+    -- Pure: the move itself.
+    local moved = P.HubMove({ "a", "hub", "x", "obj", "y", "handin", "z" }, 2, 6, { 4 })
+    t:eq(table.concat(moved, " "), "a obj hub handin x y z", "the objective in front of the visit, the hand-in right after it")
+    moved = P.HubMove({ "a", "hub", "x", "handin" }, 2, 4, {})
+    t:eq(table.concat(moved, " "), "a hub handin x", "nothing to wait for: just the hand-in")
+    -- A trip: fourteen steps near you (they take the careful part of the plan),
+    -- then quest A (done on the way to the hub), quest B (its objective lies
+    -- beyond the hub), and three more steps leading away.
+    local function g(key, wx, wy, deps)
+        return { key = key, points = { { cont = 1, wx = wx, wy = wy, map = 1 } }, deps = deps, text = key }
+    end
+    local goals = {}
+    for i = 1, 14 do goals[#goals + 1] = g("f" .. i, i * 10, 2000) end
+    goals[#goals + 1] = g("90001:1", 0, 600)
+    goals[#goals + 1] = g("90001:done", 0, 0, { "90001:1" })
+    goals[#goals + 1] = g("90002:1", 0, -1000)
+    goals[#goals + 1] = g("90002:done", 0, 0, { "90002:1" })
+    goals[#goals + 1] = g("x", -800, -1500)
+    goals[#goals + 1] = g("y", -1600, -1000)
+    goals[#goals + 1] = g("z", -3000, -1000)
+    local was = P.hubMoves
+    local ok, plan = pcall(P.Plan, P, { cont = 1, wx = 0, wy = 2100, map = 1 }, goals, { areaFirst = false, groups = false })
+    t:ok(ok and type(plan) == "table", "the plan builds" .. (ok and "" or (": " .. tostring(plan))))
+    if ok and type(plan) == "table" then
+        local at = {}
+        for i, s in ipairs(plan) do at[s.goal.key] = i end
+        t:eq(#plan, #goals, "every step is in it")
+        t:ok(at["90002:1"] and at["90002:done"] and at["90002:1"] < at["90002:done"], "the objective still comes before its hand-in")
+        t:ok(at["90001:1"] < at["90001:done"], "and the other quest's too")
+        t:ok(math.abs(at["90002:done"] - at["90001:done"]) == 1, "both quests are handed in on one visit to the hub")
+        t:ok(at["90002:done"] < at["x"] and at["90002:done"] < at["z"], "before the trip leads away, not after a walk back")
+        t:ok((P.hubMoves or 0) > (was or 0), "by the hub rule")
+    end
+end)
