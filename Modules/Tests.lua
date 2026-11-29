@@ -22540,3 +22540,52 @@ ns:Register("test", "click: Flow Dungeon Map opens, draws a map and closes", fun
         t:ok(has ~= nil and type(has.func) == "function", "a dungeon's menu has Flow Dungeon Map")
     end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.482: a step you picked stays on a custom route whatever its kind; why
+-- a custom route waits; no auction house trip for what a vendor sells cheaper.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "custom route: a step you picked is never cut by a Route includes tick", function(t)
+    local N, F = ns.nav, ns.focus
+    -- The report: the First Aid book picked, Professions unticked on a custom route.
+    local list = {
+        { key = "train:First Aid", provider = "errands", points = { {} } },
+        { key = "skill:Herbalism", provider = "skillplan", points = { {} } },
+    }
+    local function noProfessions(kind) return kind ~= "professions" end
+    local out = N.FilterKinds(list, noProfessions, 25)
+    t:eq(#out, 0, "before: both profession steps cut, the picked one too")
+    out = N.FilterKinds(list, noProfessions, 25, { ["train:First Aid"] = true })
+    t:eq(#out, 1, "now: the one you picked stays")
+    t:eq(out[1] and out[1].key, "train:First Aid", "and only that one")
+    t:eq(out[1] and out[1].routeKind, "professions", "it still knows its kind")
+    t:eq(#N.FilterKinds(list, function() return true end, 25, nil), 2, "no custom route: by the ticks, as before")
+    -- Why a custom route waits.
+    local function coin(c) return c .. "c" end
+    t:eq(F.IdleWhy({ { text = "Buy the book", cost = 10000, points = { {} } } }, 3770, coin), "Buy the book costs 10000c and you have 3770c", "a step you can't pay for: said with both sums")
+    t:ok(F.IdleWhy({ { text = "Buy the book", blockedBy = "needs Mining", points = { {} } } }, 1, coin):find("needs Mining", 1, true), "a held step: its own reason")
+    t:ok(F.IdleWhy({ { text = "Find it", points = {} } }, 1, coin):find("no place Flow knows", 1, true), "a step with no place: said")
+    t:eq(F.IdleWhy({ { text = "Go", cost = 5, points = { {} } } }, 10, coin), nil, "a step that can be done: no reason (it's something else, across the sea)")
+    t:eq(F.IdleWhy({}, 10, coin), nil, "no steps: can't tell")
+    t:ok(F.IdleText("X costs 1g and you have 37s"):find("X costs 1g and you have 37s", 1, true) and F.IdleText("x"):find("stays your custom route", 1, true), "the chat line gives the reason and says the pick is kept")
+    t:ok(F.IdleText(nil):find("nothing in it can be done", 1, true), "no reason known: the old line")
+    t:eq(#F.Payable({ { cost = 10000 }, { cost = 5 }, {} }, 3770), 2, "a step you can't pay for doesn't count as one to do now")
+    t:eq(#F.Payable({ { cost = 10000 } }, nil), 1, "money not known: nothing is ruled out")
+end)
+
+ns:Register("test", "crafting plan: no auction house trip for what a vendor sells for the same or less", function(t)
+    local CP = ns.craftPlan
+    t:ok(CP.VendorBeats(25, 40), "vendor 25c, auction 40c: the vendor")
+    t:ok(CP.VendorBeats(25, 25), "the same price: the vendor (it's always there)")
+    t:ok(not CP.VendorBeats(25, 7), "vendor 25c, auction 7c: the auction house (the report: Shiny Red Apple)")
+    t:ok(CP.VendorBeats(25, nil), "no auction price seen: the vendor")
+    t:ok(not CP.VendorBeats(nil, 7), "no vendor sells it: the auction house")
+    local rows = CP.Budget({ { id = 1, need = 10, price = 40, cost = 400, vendor = 25 }, { id = 2, need = 10, price = 7, cost = 70, vendor = 25 }, { id = 3, need = 5, price = 10, cost = 50 } }, 100000, 0.2)
+    t:ok(not rows[1].buy and rows[1].why:find("vendor", 1, true), "cheaper at a vendor: no auction step, and why")
+    t:ok(rows[2].buy == true, "cheaper at the auction house: bought there")
+    t:ok(rows[3].buy == true, "no vendor: as before")
+    local line = CP.VendorLine(25, 7, function(c) return c .. "c" end)
+    t:ok(line and line:find("25c", 1, true) and line:find("7c", 1, true), "the step says what the vendor asks, so you see why it's the auction house")
+    t:eq(CP.VendorLine(nil, 7, tostring), nil, "no vendor: no line")
+end)

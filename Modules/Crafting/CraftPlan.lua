@@ -229,6 +229,19 @@ function CP.Shopping(plans, price)
     return out
 end
 
+-- Pure: is the vendor's price as good as the auction house's? (No auction
+-- price seen: yes, the vendor's is the one Flow knows.)
+function CP.VendorBeats(vendorEach, auctionEach)
+    if type(vendorEach) ~= "number" or vendorEach <= 0 then return false end
+    return type(auctionEach) ~= "number" or vendorEach <= auctionEach
+end
+-- Pure: the step's line about a vendor, or nil when none sells it.
+function CP.VendorLine(vendorEach, auctionEach, money)
+    if type(vendorEach) ~= "number" or vendorEach <= 0 then return nil end
+    return string.format("A vendor sells it too, for %s each: the auction house was cheaper (%s each) when Flow last looked.",
+        tostring(money(vendorEach)), tostring(money(math.floor(auctionEach or 0))))
+end
+
 -- Pure: which of them to buy with `money` copper: cheapest first while it
 -- fits in `share` of it. Sets row.buy = true, or row.why (why not).
 function CP.Budget(rows, money, share)
@@ -236,7 +249,11 @@ function CP.Budget(rows, money, share)
     local total = 0
     for _, row in ipairs(rows or {}) do
         row.buy, row.why = nil, nil
-        if not row.cost then
+        if row.vendor and CP.VendorBeats(row.vendor, row.price) then
+            -- (0.35.482) "I thought I could buy those at a vendor": no trip to the
+            -- auction house for what a vendor sells for the same or less.
+            row.why = "a vendor sells it for less"
+        elseif not row.cost then
             row.why = "no price seen at an auction house yet"
         elseif row.cost <= left then
             row.buy = true
@@ -277,6 +294,11 @@ function CP.ShoppingNow(plans)
         local ok, p = pcall(AH.Price, AH, id)
         return ok and p or nil
     end)
+    -- What a vendor sells it for (Guides.lua's item sources).
+    for _, row in ipairs(rows) do
+        local src = ns:Get("itemSource", row.id)
+        if type(src) == "table" and src.vendor and type(src.price) == "number" then row.vendor = src.price end
+    end
     return CP.Budget(rows, GetMoney and GetMoney() or 0, CP.BUY_SHARE)
 end
 
@@ -316,6 +338,8 @@ ns:Register("navGoal", "craftbuy", {
                             string.format("About %s each when Flow last looked. Flow Auctions' Buy view has a button for it; the price there changes, so look before you buy.", money(math.floor(r.price))),
                             "Only on the route when an auction house is roughly on your way. If Flow also has you loot or buy it elsewhere, either will do." },
             }
+            local vline = CP.VendorLine(r.vendor, r.price, money)
+            if vline then table.insert(goals[#goals].details, vline) end
         end
         buyCache.goals = goals
         return goals

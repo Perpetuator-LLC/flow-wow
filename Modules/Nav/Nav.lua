@@ -540,10 +540,20 @@ function N:Collect(gathered)
     -- lines you picked choose among them; the rest go by the custom route's own ticks.)
     local FK = ns.focus
     local customOn = FK and FK.KindsOn and FK.KindsOn()
+    -- (0.35.482: a step you picked yourself is never cut by a tick. "I clicked
+    -- the up arrow [on the First Aid book] to make it the next stop. It shows
+    -- for a second, and then it just disappears completely from the list":
+    -- Professions is unticked on a custom route, and that cut the very step
+    -- the custom route was made of.)
+    local pickedKeys
+    if customOn and FK.Sets then
+        local okS, _, keys = pcall(FK.Sets)
+        pickedKeys = okS and keys or nil
+    end
     list = N.FilterKinds(list, function(kind)
         if customOn and FK.Replaces(kind) then return true end
         return N:Includes(kind)
-    end, UnitLevel("player"))
+    end, UnitLevel("player"), pickedKeys)
     -- "Only the dungeon run" (Dungeons.lua): just the prepared run's steps. Here
     -- with the ticks, before the blocked steps are set apart, so a blocked
     -- step of another kind isn't listed either.
@@ -1416,12 +1426,13 @@ function N:SetAllKinds(on)
 end
 -- The steps whose kind is ticked (includes(kind) -> bool); each step is
 -- tagged with its kind (goal.routeKind) for the map and menus.
-function N.FilterKinds(list, includes, level)
+-- picked: { [step key] = true }, the steps your custom route is made of: kept whatever their kind.
+function N.FilterKinds(list, includes, level, picked)
     local out = {}
     for _, g in ipairs(list) do
         local kind = N.KindOf(g, level)
         g.routeKind = kind
-        if not kind or includes(kind) then out[#out + 1] = g end
+        if not kind or includes(kind) or (picked and picked[g.key]) then out[#out + 1] = g end
     end
     return out
 end

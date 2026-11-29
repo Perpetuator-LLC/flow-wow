@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.482
+
+- **A step you pick stays on your custom route, whatever kind it is.** Picking the First Aid
+  book ("Go here next") showed it for a moment and then it vanished from the list:
+  Professions is unticked on a custom route, and that tick cut the very step the custom
+  route was made of. A step you picked yourself is now never cut by a Route includes tick.
+- **A custom route that waits says why.** When the step you picked can't be done yet, the
+  chat line names the reason ("... costs 1g and you have 37s") and says the pick is kept:
+  it comes onto the route when it can be done, and your usual route shows until then.
+- **Crafting materials: no auction house trip for what a vendor sells for the same or less.**
+  Where the auction house is cheaper (Shiny Red Apple was about 7c there against 25c at a
+  vendor), the step's details now say what the vendor asks.
 ## 0.35.481
 
 - **Flow Dungeon Map (new).** `/flow dungeonmap` opens a window with the game's own map of the

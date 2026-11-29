@@ -204,6 +204,34 @@ local function yardsTo(goal)
     return ok and d or nil
 end
 
+-- Pure: why nothing of your custom route can be done now, from its steps (nil: can't tell).
+--   money: your copper (nil: not known); coin(copper) -> words
+function F.IdleWhy(goals, money, coin)
+    for _, g in ipairs(goals or {}) do
+        local what = tostring(g.text or g.title or "your step")
+        if g.blockedBy then return what .. ": " .. tostring(g.blockedBy) end
+        if g.cost and money and g.cost > money then
+            return string.format("%s costs %s and you have %s", what, tostring(coin(g.cost)), tostring(coin(money)))
+        end
+        if type(g.points) ~= "table" or #g.points == 0 then return what .. " has no place Flow knows" end
+    end
+    return nil
+end
+-- Pure: the steps you can pay for (money nil: not known, all of them).
+function F.Payable(goals, money)
+    local out = {}
+    for _, g in ipairs(goals or {}) do
+        if not (money and g.cost and g.cost > money) then out[#out + 1] = g end
+    end
+    return out
+end
+-- Pure: the chat line when your custom route waits.
+function F.IdleText(why)
+    if why then
+        return "Custom route: " .. why .. ". It stays your custom route and comes onto the route when it can be done; your usual route shows until then. Click the bar under the Flow Tracker to clear it."
+    end
+    return "Custom route: nothing in it can be done from here right now, so your usual route is showing. Click the bar under the Flow Tracker to clear it."
+end
 -- Can the route take you to a step now? (It has a place and nothing holds it.)
 function F.Routable(goal)
     return type(goal) == "table" and type(goal.points) == "table" and #goal.points > 0 and not goal.blockedBy
@@ -548,10 +576,14 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     -- Improvements"): a custom route of one step that has no place left the
     -- route empty and the arrow gone. Then the usual route stays, and the bar
     -- says the lines are waiting.
-    local idle = F.stuck or not F.AnyHere(linesOnly)
+    -- (A step you can't pay for yet is held off the route right after this,
+    -- Nav.lua: it can't be done now either.)
+    local idle = F.stuck or not F.AnyHere(F.Payable(linesOnly, GetMoney and GetMoney() or nil))
     if idle ~= F.idle then
         F.idle = idle
-        if idle and not quiet then ns:Print("Custom route: nothing in it can be done from here right now, so your usual route is showing. Click the bar under the Flow Tracker to clear it.") end
+        -- (0.35.482: and why, when Flow can tell: "needs 1g (you have 37s)".)
+        F.idleWhy = idle and F.IdleWhy(linesOnly, GetMoney and GetMoney() or nil, ns.nav and function(c) return ns.nav:Coin(c) end or tostring) or nil
+        if idle and not quiet then ns:Print(F.IdleText(F.idleWhy)) end
         F.UpdateBar()
     end
     if idle then
