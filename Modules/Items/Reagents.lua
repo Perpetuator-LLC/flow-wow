@@ -10,11 +10,25 @@ ns.reagents = R
 
 local function itemID(link) return link and tonumber(link:match("item:(%d+)")) end
 
-local function remember(profession, id, recipe)
-    if not id or not profession then return end
-    local r = ns.db.reagents[id] or {}
+-- Pure: one use into an item's record. A recipe belongs to one profession:
+-- filing it under `profession` drops the same recipe from any other name
+-- (0.35.475: "why is silk marked as cooking?" First Aid's recipes had been
+-- filed under Cooking and under no name at all, so Silk Cloth read "for
+-- Cooking: Heavy Silk Bandage").
+function R.File(r, profession, recipe)
+    r = r or {}
+    if type(profession) ~= "string" or profession == "" then return r end
+    if type(recipe) == "string" then
+        for other, what in pairs(r) do
+            if other ~= profession and what == recipe then r[other] = nil end
+        end
+    end
     if not r[profession] then r[profession] = recipe or true end
-    ns.db.reagents[id] = r
+    return r
+end
+local function remember(profession, id, recipe)
+    if not id or not profession or profession == "" then return end
+    ns.db.reagents[id] = R.File(ns.db.reagents[id], profession, recipe)
 end
 
 -- Classic-style trade skill window.
@@ -37,9 +51,16 @@ end
 local function scanModern()
     local T = C_TradeSkillUI
     if not (T and T.GetAllRecipeIDs and T.GetRecipeSchematic) then return false end
-    local line = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
-    local profession = line and line.professionName
-    if not profession then return false end
+    -- (0.35.475: the name of the window that's open, asked the way the recipe
+    -- reader asks (Recipes.lua R.OpenName), which has always filed recipes
+    -- rightly. "The base profession" was the wrong question on this game: it
+    -- answered Cooking, or nothing, with First Aid's window open.)
+    local profession = ns.recipes and ns.recipes.OpenName and ns.recipes.OpenName() or nil
+    if not profession then
+        local line = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
+        profession = line and line.professionName
+    end
+    if not profession or profession == "" then return false end
     for _, recipeID in ipairs(T.GetAllRecipeIDs() or {}) do
         local ok, s = pcall(T.GetRecipeSchematic, recipeID, false)
         if ok and s then

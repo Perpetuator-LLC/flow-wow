@@ -465,7 +465,7 @@ reg("professionMaterial", 25, function(i)
         if type(rec) == "table" and type(rec.recipes) == "table" then known[prof] = rec.recipes end
     end
     for prof, recipe in pairs(ns.reagents and ns.reagents:UsedBy(i.id) or {}) do
-        if not KA or KA.RealUse(prof, recipe, i.id, known) then
+        if not KA or KA.RealUse(prof, recipe, i.id, known, D.GuideOf) then
             add(prof, type(recipe) == "string" and recipe or nil)
         end
     end
@@ -503,6 +503,20 @@ reg("professionMaterial", 25, function(i)
     local icons = D.ProfIcons(order)
     return { action = "keep", icon = icons[1] or PROF_ICON[order[1]], icons = icons, reason = table.concat(parts, "; "), keepCount = cap }
 end)
+
+-- The profession whose levelling guide has a recipe of that name (nil: none).
+local guideRecipes
+function D.GuideOf(recipe)
+    if not guideRecipes then
+        guideRecipes = {}
+        for prof, g in ns:Each("profGuide") do
+            for _, step in ipairs(g.steps or {}) do
+                if step.recipe and guideRecipes[step.recipe] == nil then guideRecipes[step.recipe] = prof end
+            end
+        end
+    end
+    return recipe and guideRecipes[recipe] or nil
+end
 
 -- Pure: the icons of a list of professions, without repeats, at most `max` (3).
 function D.ProfIcons(profs, max, iconOf)

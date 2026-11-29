@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.475
+
+- **A material is kept for the profession its recipe belongs to.** Silk Cloth read "for
+  First Aid: Heavy Silk Bandage; for Cooking: Heavy Silk Bandage". When Flow read First
+  Aid's window it asked the game for "the base profession" to file the recipes under, and
+  on this game that answered Cooking (or nothing) with First Aid's window open. So First
+  Aid's recipes were also on record as Cooking's. Three changes:
+  - the window's name is now asked the way Flow's recipe list asks it, which has always
+    filed recipes rightly;
+  - a recipe in one of Flow's levelling guides counts only for that guide's profession
+    (Heavy Silk Bandage is First Aid's), so the wrong records are ignored at once, also
+    for recipes you haven't learned;
+  - the next time you open a profession's window, its recipes are taken off any other
+    profession's record.
 ## 0.35.474
 
 - **Flow Crafting Plan: what to buy, and what it costs.** Under the steps the window now

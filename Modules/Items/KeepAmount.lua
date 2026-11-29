@@ -100,9 +100,14 @@ end
 -- Cooking, some under no name at all): "Linen Cloth: for Cooking: Heavy Linen
 -- Bandage".
 --   recorded: { [profession] = its recipes as read from its window }
-function K.RealUse(prof, recipe, itemId, recorded)
+--   guideOf(recipe) -> the profession whose levelling guide has that recipe
+--   (0.35.475): Heavy Silk Bandage is First Aid's, whatever a record says,
+--   also before you've learned it.
+function K.RealUse(prof, recipe, itemId, recorded, guideOf)
     if type(prof) ~= "string" or prof == "" then return false end
     if type(recipe) ~= "string" then return true end
+    local owner = guideOf and guideOf(recipe) or nil
+    if owner then return owner == prof end
     local mine = recorded and recorded[prof]
     if type(mine) == "table" and mine[recipe] then return true end
     for other, recipes in pairs(recorded or {}) do

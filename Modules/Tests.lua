@@ -22068,3 +22068,32 @@ ns:Register("test", "crafting plan: what the next steps are short of is priced, 
     local needs = ns.trader.RouteNeeds({ { key = "craftbuy:5469", item = 5469, kind = "buy", cost = 3600, text = "Buy 45 Strider Meat at the auction house (about 36s)" } })
     t:ok(#needs == 1 and needs[1].id == 5469 and needs[1].qty == 45 and needs[1].name == "Strider Meat", "Flow Auctions' Buy view lists it with a button")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.475: a recipe's materials are kept for the profession the recipe
+-- belongs to ("why is silk marked as cooking?").
+-------------------------------------------------------------------------------
+
+ns:Register("test", "keep amount: a material isn't kept for a profession its recipe doesn't belong to", function(t)
+    local K, D, R = ns.keepAmount, ns.disposition, ns.reagents
+    local guideOf = function(recipe) return recipe == "Heavy Silk Bandage" and "First Aid" or nil end
+    t:ok(not K.RealUse("Cooking", "Heavy Silk Bandage", 4306, {}, guideOf), "Silk Cloth filed under Cooking for Heavy Silk Bandage: not Cooking's (the report), also before you've learned it")
+    t:ok(K.RealUse("First Aid", "Heavy Silk Bandage", 4306, {}, guideOf), "it's First Aid's")
+    t:ok(K.RealUse("Cooking", "Peace Tea", 2447, {}, guideOf), "a recipe no guide has: taken at its word, as before")
+    t:ok(not K.RealUse("", "Heavy Silk Bandage", 4306, {}, guideOf), "filed under no name: nobody's")
+    t:eq(D.GuideOf("Heavy Silk Bandage"), "First Aid", "Flow's First Aid guide has Heavy Silk Bandage")
+    t:eq(D.GuideOf("No Such Recipe"), nil, "a recipe no guide has: none")
+    t:eq(D.GuideOf(nil), nil, "nothing: none")
+    -- Filing a recipe under its profession drops it from any other name.
+    local r = R.File({ [""] = "Heavy Silk Bandage", Cooking = "Heavy Silk Bandage", Blacksmithing = "Silk Something" }, "First Aid", "Heavy Silk Bandage")
+    t:ok(r["First Aid"] == "Heavy Silk Bandage" and r.Cooking == nil and r[""] == nil, "opening First Aid's window puts its recipe right: gone from Cooking and from no name")
+    t:eq(r.Blacksmithing, "Silk Something", "another recipe under another profession stays")
+    r = R.File({ Cooking = "Peace Tea" }, "First Aid", "Minor Healing Potion")
+    t:ok(r.Cooking == "Peace Tea" and r["First Aid"] == "Minor Healing Potion", "two professions with recipes of their own for it: both stay")
+    r = R.File({ Cooking = "Peace Tea" }, "", "Whatever")
+    t:ok(r.Cooking == "Peace Tea" and r[""] == nil, "nothing is ever filed under no name")
+    r = R.File(nil, "First Aid", "Wool Bandage")
+    t:eq(r["First Aid"], "Wool Bandage", "a first record")
+    local ok, name = pcall(ns.recipes.OpenName)
+    t:ok(ok and (name == nil or type(name) == "string"), "the open profession's name can be asked (no window: none)")
+end)

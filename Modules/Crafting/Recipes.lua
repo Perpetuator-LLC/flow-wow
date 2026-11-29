@@ -88,6 +88,21 @@ local function readModern()
     return prof, rank, recipes
 end
 
+-- The profession whose window is open, by the name the readers above file
+-- recipes under (nil: none, or the game doesn't say). For Reagents.lua.
+function R.OpenName()
+    if GetTradeSkillLine then
+        local ok, prof = pcall(GetTradeSkillLine)
+        if ok and type(prof) == "string" and prof ~= "" and prof ~= "UNKNOWN" then return prof end
+    end
+    local T = C_TradeSkillUI
+    if T and T.GetTradeSkillLine then
+        local ok, prof = pcall(T.GetTradeSkillLine)
+        if ok and type(prof) == "string" and prof ~= "" and prof ~= "UNKNOWN" then return prof end
+    end
+    return nil
+end
+
 function R:Record()
     local ok, prof, rank, recipes = pcall(readClassic)
     if not (ok and prof) then ok, prof, rank, recipes = pcall(readModern) end
