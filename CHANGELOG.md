@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.513
+
+- **The self button goes back to your heal once your weapon is on.** A fight that starts with
+  your fishing pole on leaves the self button as "weapon back". Flow can't change a button
+  mid-fight, but the game can: Flow now hands it the rule beforehand, and the game sets the
+  button back to your fight spell the moment the pole comes off. If this game doesn't run
+  such rules the button simply stays "weapon back" for that fight; `/flow buffbutton why`
+  says which.
+
 ## 0.35.512
 
 - **A profession's book or trainer stays on the route.** A route takes the 30 nearest steps,

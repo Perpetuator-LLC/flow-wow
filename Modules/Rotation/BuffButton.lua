@@ -811,6 +811,7 @@ function BB.WhyLines(look)
     out[#out + 1] = string.format("  set to cast: type %s, spell %s, item %s, on %s", tostring(btn:GetAttribute("type")),
         tostring(btn:GetAttribute("spell")), tostring(btn:GetAttribute("item")), tostring(btn:GetAttribute("unit")))
     out[#out + 1] = string.format("  presses this session: %d by mouse, %d by key", BB.byMouse or 0, BB.byKey or 0)
+    for _, l in ipairs(BB.PoleLines and BB.PoleLines() or {}) do out[#out + 1] = l end
     if look then
         local okC, list = pcall(BB.Covering)
         if okC then BB.lastCover, BB.lastCoverAt = list, date("%H:%M:%S") end
@@ -957,6 +958,102 @@ end)
 ns:On("PLAYER_ENTERING_WORLD", applyKey)
 ns:On("PLAYER_REGEN_ENABLED", function() if pendingKey then applyKey() end end)
 
+-------------------------------------------------------------------------------
+-- Back to your heal once the weapon is on, mid-fight (0.35.513).
+--
+-- A fight that starts with your fishing pole on leaves this button as
+-- "weapon back" (0.35.512), and Flow can't change a button in a fight. The
+-- game can: a state driver watches a condition the game itself checks ("a
+-- fishing pole is equipped") and runs a few lines of the game's own secure
+-- code when it changes. Those lines set this button back to the fight spell
+-- it would have had. Flow only says beforehand, outside the fight, which
+-- spell that is.
+--
+-- Whether this game runs state drivers and knows that condition isn't known
+-- from outside it: what happened is counted and said in /flow buffbutton why
+-- (the diagnostics). If it does nothing, the button just stays "weapon back"
+-- for that fight, as in 0.35.512.
+-------------------------------------------------------------------------------
+BB.poleDriver, BB.poleFlips = "not built yet", 0
+-- Pure: the condition for the game: "pole" while a fishing pole is equipped.
+--   kind: the game's own name for that kind of weapon ("Fishing Poles")
+function BB.PoleCondition(kind)
+    if type(kind) ~= "string" or kind == "" then return nil end
+    return "[equipped:" .. kind .. "] pole; none"
+end
+-- Pure: does the switch-back get armed for this fight? weapon: the button is
+-- "weapon back"; spell: the fight spell it would have had, known; built: the driver is there
+function BB.PoleArmed(weapon, spell, built)
+    return weapon == true and type(spell) == "string" and built == true
+end
+local poleDriver
+local function poleKind()
+    local f = (C_Item and C_Item.GetItemSubClassInfo) or _G.GetItemSubClassInfo
+    if not f then return nil end
+    local ok, name = pcall(f, 2, 20)   -- (weapons, fishing poles)
+    return ok and name or nil
+end
+local POLE_SNIPPET = [[
+    if newstate ~= "pole" and self:GetAttribute("armed") == 1 then
+        local b = self:GetFrameRef("btn")
+        local spell = self:GetAttribute("fightspell")
+        if b and spell then
+            b:SetAttribute("item", nil)
+            b:SetAttribute("target-slot", nil)
+            b:SetAttribute("type", "spell")
+            b:SetAttribute("spell", spell)
+            b:SetAttribute("unit", "player")
+        end
+        self:SetAttribute("armed", 0)
+    end
+]]
+local function buildPoleDriver()
+    if poleDriver or not btn or InCombatLockdown() then return poleDriver end
+    local cond = BB.PoleCondition(poleKind())
+    if not (cond and RegisterStateDriver) then
+        BB.poleDriver = "can't be built: " .. (RegisterStateDriver and "the game gives no name for fishing poles" or "this game has no state drivers")
+        return nil
+    end
+    local ok, err = pcall(function()
+        local h = CreateFrame("Frame", "FlowBuffPoleDriver", UIParent, "SecureHandlerStateTemplate")
+        h:SetFrameRef("btn", btn)
+        h:SetAttribute("armed", 0)
+        h:SetAttribute("_onstate-flowpole", POLE_SNIPPET)
+        RegisterStateDriver(h, "flowpole", cond)
+        -- (Flow watches what the game decided, to repaint and to count it.)
+        h:HookScript("OnAttributeChanged", function(_, name, value)
+            if name == "state-flowpole" then
+                BB.poleState, BB.poleFlips = value, (BB.poleFlips or 0) + 1
+                pcall(BB.OnPole, value)
+            end
+        end)
+        poleDriver = h
+    end)
+    BB.poleDriver = ok and ("built, watching " .. cond) or ("failed: " .. tostring(err))
+    if not ok then ns:Log("cast", "the self button's weapon switch-back couldn't be built: " .. tostring(err)) end
+    return poleDriver
+end
+-- The game says the pole went on or came off.
+function BB.OnPole(value)
+    if value == "pole" or not BB.poleFight or not InCombatLockdown() then return end
+    -- (The game's own code has set the button to the spell: the picture follows.)
+    local spell = BB.poleFight
+    BB.poleFight = nil
+    BB.poleSwitched = (BB.poleSwitched or 0) + 1
+    current = { spell = spell, unit = "player", kind = "heal" }
+    shownText = describe(current)
+    pcall(paint, current, true)
+    ns:Log("cast", "your weapon is on: the self button is " .. tostring(spell) .. " again for this fight")
+end
+function BB.PoleLines()
+    return { string.format("  weapon switch-back in a fight: %s; the game's word now: %s; changes seen: %d; switched back mid-fight: %d",
+        tostring(BB.poleDriver), tostring(BB.poleState), BB.poleFlips or 0, BB.poleSwitched or 0) }
+end
+ns:On("PLAYER_REGEN_ENABLED", function()
+    BB.poleFight = nil
+    if poleDriver and not InCombatLockdown() then pcall(poleDriver.SetAttribute, poleDriver, "armed", 0) end
+end)
+
 -- Just before the fight locks buttons: hold the buff spell for the fight.
 ns:On("PLAYER_REGEN_DISABLED", function()
     if not (btn and BB.On()) then return end
@@ -971,7 +1068,20 @@ ns:On("PLAYER_REGEN_DISABLED", function()
             current = back
             pcall(paint, back, true)
             if not btn:IsShown() then btn:Show() end
-            ns:Log("cast", "a fight began with your fishing pole on: the self button puts your weapon back")
+            -- (0.35.513) And back to your fight spell by itself once the weapon is on.
+            local careW = ns.careKeys and ns.careKeys.FightKey and ns.careKeys.FightKey()
+            local spellW = careW or BB.FightSpell(fresh(), lastCast)
+            if not (spellW and E:Knows(spellW)) then spellW = nil end
+            local okD, h = pcall(buildPoleDriver)
+            h = okD and h or nil
+            local armed = BB.PoleArmed(true, spellW, h ~= nil)
+            if h then
+                pcall(h.SetAttribute, h, "fightspell", armed and spellW or nil)
+                pcall(h.SetAttribute, h, "armed", armed and 1 or 0)
+            end
+            BB.poleFight = armed and spellW or nil
+            ns:Log("cast", "a fight began with your fishing pole on: the self button puts your weapon back"
+                .. (armed and (", then is " .. spellW .. " again") or " for this fight"))
             return
         end
     end

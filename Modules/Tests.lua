@@ -23893,3 +23893,25 @@ ns:Register("test", "route: a profession's book keeps its place; fishing is the 
         t:ok(okW and back == nil, "(no fishing pole on: no step)")
     end
 end)
+
+-- 0.35.513: mid-fight, once your weapon is on, the self button goes back to
+-- your fight spell by itself (the game's own state driver does it).
+ns:Register("test", "self button: weapon back, then your fight spell again by itself", function(t)
+    local BB = ns.buffButton
+    t:eq(BB.PoleCondition("Fishing Poles"), "[equipped:Fishing Poles] pole; none", "the condition names the game's own word for fishing poles")
+    t:eq(BB.PoleCondition(nil), nil, "no name from the game: no condition")
+    t:eq(BB.PoleCondition(""), nil, "an empty name: none")
+    t:ok(BB.PoleArmed(true, "Regrowth", true), "weapon back, a fight spell, the driver built: armed")
+    t:ok(not BB.PoleArmed(true, nil, true), "no fight spell to go back to: not armed")
+    t:ok(not BB.PoleArmed(true, "Regrowth", false), "no driver: not armed (the button stays weapon back)")
+    t:ok(not BB.PoleArmed(false, "Regrowth", true), "not on weapon back: nothing to arm")
+    local lines = BB.PoleLines()
+    t:ok(type(lines[1]) == "string" and lines[1]:find("switch-back", 1, true) ~= nil, "the diagnostics say how it stands")
+    -- Outside a fight the game's word changes nothing of Flow's.
+    local was = BB.poleFight
+    BB.poleFight = "Regrowth"
+    t:ok(pcall(BB.OnPole, "none"), "the game's word outside a fight runs")
+    t:eq(BB.poleFight, InCombatLockdown() and nil or "Regrowth", "and switches nothing outside a fight")
+    BB.poleFight = was
+    t:ok(pcall(BB.WhyLines, false), "the self button's lines build")
+end)
