@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.497
+
+- **The crossing is chosen for the steps on your route.** With a dungeon's quests round
+  Undercity on a custom route, the route said "Zeppelin to Grom'gol": the crossing went by
+  whichever step lay nearest any landing, and counted steps that weren't on the route. Steps
+  on your route decide now; held steps and steps off a custom route only count for a
+  continent your route has nothing on.
+
 ## 0.35.496
 
 - **A dungeon "With my questing" is part of the normal plan.** Its quest pickups and its

@@ -266,15 +266,24 @@ end
 
 -- Your steps that wait on another continent, by continent:
 -- { [cont] = { goals = { goal }, targets = { { cont, wx, wy } } } }
-function C.Waiting(me)
-    local N = ns.nav
-    local by, seen = {}, {}
-    for _, list in ipairs({ N:Goals() or {}, N.blockedGoals or {}, ns.focus and ns.focus.all or {} }) do
+-- Pure: the steps that wait on each other continent, from lists in order of
+-- say: the steps on your route first, and a later list (held steps, steps
+-- off a custom route) only for a continent the earlier ones have nothing on.
+-- 0.35.497: "the next step is Zeppelin to Grom'gol, which I'm wondering why":
+-- the dungeon's quests were round Undercity, but the crossing went by the
+-- one step nearest any landing, and counted steps that weren't on the route.
+--   contOf(goal) -> the other continent its place is on, or nil
+--   -> { [cont] = { goals = {}, targets = { { cont, wx, wy } } } }
+function C.Gather(lists, contOf)
+    local by, seen, filled = {}, {}, {}
+    for _, list in ipairs(lists or {}) do
+        local now = {}
         for _, g in ipairs(list) do
             if type(g.key) == "string" and not seen[g.key] and g.provider ~= "crossing" and not g.optional then
                 seen[g.key] = true
-                local ok, cont = pcall(N.AwayCont, g, me.cont)
-                if ok and cont ~= nil then
+                local cont = contOf(g)
+                if cont ~= nil and not filled[cont] then
+                    now[cont] = true
                     local e = by[cont] or { goals = {}, targets = {} }
                     by[cont] = e
                     e.goals[#e.goals + 1] = g
@@ -284,8 +293,16 @@ function C.Waiting(me)
                 end
             end
         end
+        for cont in pairs(now) do filled[cont] = true end
     end
     return by
+end
+function C.Waiting(me)
+    local N = ns.nav
+    return C.Gather({ N:Goals() or {}, N.blockedGoals or {}, ns.focus and ns.focus.all or {} }, function(g)
+        local ok, cont = pcall(N.AwayCont, g, me.cont)
+        return ok and cont or nil
+    end)
 end
 
 ns:Register("navGoal", "crossing", {

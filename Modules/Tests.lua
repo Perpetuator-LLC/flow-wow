@@ -23330,3 +23330,28 @@ ns:Register("test", "click: a dungeon with your questing is planned like any ste
         t:ok(add and (add.text == D.ADD_TEXT or add.text:find("In your custom route", 1, true) ~= nil), "a dungeon's menu has the add row")
     end
 end)
+
+-- 0.35.497: "Zeppelin to Grom'gol, which I'm wondering why."
+ns:Register("test", "crossings: the crossing goes by the steps on your route, not by a step that's off it", function(t)
+    local C = ns.crossings
+    local function contOf(g) return g.cont end
+    local route = { { key = "a", cont = 0, points = { { cont = 0, wx = 1800, wy = 200 } } } }                 -- (by Undercity)
+    local off = { { key = "b", cont = 0, points = { { cont = 0, wx = -12400, wy = 200 } } },                  -- (by Grom'gol)
+                  { key = "c", cont = 5, points = { { cont = 5, wx = 1, wy = 1 } } } }
+    local by = C.Gather({ route, off }, contOf)
+    t:eq(#by[0].goals, 1, "a continent your route has steps on: only those count")
+    t:eq(by[0].targets[1].wx, 1800, "so the landing is chosen for them")
+    t:eq(by[5] and #by[5].goals, 1, "a continent only other steps are on: those count")
+    by = C.Gather({ {}, off }, contOf)
+    t:eq(#by[0].goals, 1, "nothing of the route over there: the other steps")
+    by = C.Gather({ { { key = "x", cont = 0, optional = true, points = {} }, { key = "y", cont = 0, provider = "crossing", points = {} } } }, contOf)
+    t:eq(by[0], nil, "an optional step or a crossing itself never counts")
+    -- With both zeppelins boarding at one tower, the one that lands by the route's steps wins.
+    local list = {
+        { key = "uc", cr = { a = "Orgrimmar", b = "Undercity" }, a = { cont = 1, wx = 0, wy = 0 }, b = { cont = 0, wx = 2000, wy = 300 } },
+        { key = "gg", cr = { a = "Orgrimmar", b = "Grom'gol" }, a = { cont = 1, wx = 0, wy = 0 }, b = { cont = 0, wx = -12400, wy = 200 } },
+    }
+    local best = C.Best(list, { cont = 1, wx = 50, wy = 0 }, C.Gather({ route, off }, contOf)[0].targets)
+    t:eq(best and best.key, "uc", "the zeppelin to Undercity for steps by Undercity")
+    t:ok(pcall(C.Waiting, { cont = 1, wx = 0, wy = 0 }), "the live list builds")
+end)
