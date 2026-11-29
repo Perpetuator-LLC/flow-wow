@@ -131,21 +131,40 @@ end
 -- Pure: the bank slots to take out. slots: { { bag, slot, itemID, count } };
 -- want: { [itemID] = true (all of it) | how many }. Whole slots, never more
 -- than the number asked for.
+-- And, second (0.35.473), what whole slots couldn't give: part of a stack.
+-- "It shows that I have 4 items ... that will come out of the bank ... and
+-- when I click to move items, nothing happens." Each of the four was one stack
+-- a little bigger than what was to come out (11 Briarthorn, 10 to take): no
+-- whole slot fitted, so nothing moved. Now the rest is split off a stack:
+--   splits = { { bag, slot, itemID, n } }: take n from that slot
 function K.TakeSlots(slots, want)
-    local out, taken = {}, {}
-    for _, s in ipairs(slots or {}) do
+    local out, taken, used = {}, {}, {}
+    for i, s in ipairs(slots or {}) do
         local w = want and want[s[3]]
         if w == true then
             out[#out + 1] = s
+            used[i] = true
         elseif type(w) == "number" then
             local c = s[4] or 1
             if (taken[s[3]] or 0) + c <= w then
                 taken[s[3]] = (taken[s[3]] or 0) + c
                 out[#out + 1] = s
+                used[i] = true
             end
         end
     end
-    return out
+    local splits, split = {}, {}
+    for i, s in ipairs(slots or {}) do
+        local w = want and want[s[3]]
+        if type(w) == "number" and not used[i] and not split[s[3]] then
+            local rest = w - (taken[s[3]] or 0)
+            if rest > 0 and (s[4] or 1) > rest then
+                splits[#splits + 1] = { s[1], s[2], s[3], rest }
+                split[s[3]] = true
+            end
+        end
+    end
+    return out, splits
 end
 
 -------------------------------------------------------------------------------

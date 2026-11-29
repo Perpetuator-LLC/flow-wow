@@ -714,7 +714,42 @@ function B.BankSlotsOut()
     if not (SP and SP.BankSlotsWith) then return {} end
     local ok, slots = pcall(SP.BankSlotsWith, want)
     if not ok or type(slots) ~= "table" then return {} end
-    return ns.keepAmount and ns.keepAmount.TakeSlots(slots, want) or slots
+    if not ns.keepAmount then return slots end
+    -- Whole slots, then the part of a stack that whole slots couldn't give
+    -- (0.35.473: an entry with .split = how many to take from that slot).
+    local whole, splits = ns.keepAmount.TakeSlots(slots, want)
+    local out = {}
+    for _, s in ipairs(whole) do out[#out + 1] = s end
+    for _, s in ipairs(splits or {}) do out[#out + 1] = { s[1], s[2], s[3], s[4], split = s[4] } end
+    return out
+end
+
+-- Part of a bank stack into your bags: `n` of it are picked up and set down in
+-- an empty bag slot. (The game's own right-click moves a whole stack only.)
+local function firstEmptyBagSlot()
+    local C = C_Container
+    if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then return nil end
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
+            if not C.GetContainerItemInfo(bag, slot) then return bag, slot end
+        end
+    end
+    return nil
+end
+function B.SplitOut(bag, slot, n)
+    local C = C_Container
+    local split = (C and C.SplitContainerItem) or _G.SplitContainerItem
+    local pick = (C and C.PickupContainerItem) or _G.PickupContainerItem
+    if not (split and pick) then return false, "this client can't split a stack" end
+    if CursorHasItem and CursorHasItem() then return false, "something is on your pointer" end
+    local toBag, toSlot = firstEmptyBagSlot()
+    if not toBag then return false, "no empty bag slot" end
+    pcall(split, bag, slot, n)
+    if not (CursorHasItem and CursorHasItem()) then return false, "the game didn't split it" end
+    pcall(pick, toBag, toSlot)
+    -- (Never leave a thing on the pointer: back where it came from.)
+    if CursorHasItem and CursorHasItem() and ClearCursor then pcall(ClearCursor) return false, "it couldn't be set down" end
+    return true
 end
 
 function B:Withdraw()
@@ -729,7 +764,13 @@ function B:Withdraw()
         local s = fit[i]
         if s[3] then B.moved[s[3]] = { dir = "out", cont = cont } end
         C_Timer.After((i - 1) * B.STEP, function()
-            if bankOpen and not InCombatLockdown() then pcall(useItem, s[1], s[2]) end
+            if not bankOpen or InCombatLockdown() then return end
+            if s.split then
+                local ok, done, why = pcall(B.SplitOut, s[1], s[2], s.split)
+                if not (ok and done) then ns:Log("bank", string.format("couldn't take %d of item %s out of a stack: %s", s.split, tostring(s[3]), tostring(ok and why or done))) end
+            else
+                pcall(useItem, s[1], s[2])
+            end
         end)
     end
     if n > 0 then
@@ -1613,7 +1654,8 @@ function B:Swap()
     local pick = (C_Container and C_Container.PickupContainerItem) or _G.PickupContainerItem
     if not bankOpen or not pick or InCombatLockdown() then return 0 end
     local put = putSlots()
-    local take = B.BankSlotsOut()
+    local take = {}
+    for _, s in ipairs(B.BankSlotsOut()) do if not s.split then take[#take + 1] = s end end   -- (whole stacks swap; part of one can't)
     local n = math.min(#put, #take)
     local cont = contNow()
     for i = 1, n do

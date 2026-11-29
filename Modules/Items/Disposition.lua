@@ -496,8 +496,26 @@ reg("professionMaterial", 25, function(i)
             cap = cap + n
         end
     end
-    return { action = "keep", icon = PROF_ICON[order[1]], reason = table.concat(parts, "; "), keepCount = cap }
+    -- Every profession it's for (0.35.473: "Peacebloom can be used for Herbalism,
+    -- Cooking and First Aid, and because of that we're showing just a Cooking
+    -- icon"): by name, so the same ones always show in the same order.
+    table.sort(order)
+    local icons = D.ProfIcons(order)
+    return { action = "keep", icon = icons[1] or PROF_ICON[order[1]], icons = icons, reason = table.concat(parts, "; "), keepCount = cap }
 end)
+
+-- Pure: the icons of a list of professions, without repeats, at most `max` (3).
+function D.ProfIcons(profs, max, iconOf)
+    local out, seen = {}, {}
+    for _, prof in ipairs(profs or {}) do
+        local tex = (iconOf or PROF_ICON)[prof]
+        if tex and not seen[tex] and #out < (max or 3) then
+            seen[tex] = true
+            out[#out + 1] = tex
+        end
+    end
+    return out
+end
 
 -- Is an item used in recipes (a bar, a bolt of cloth)? A recipe that makes one
 -- isn't an extra: its materials have no amount.

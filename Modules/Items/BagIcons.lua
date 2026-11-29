@@ -197,10 +197,47 @@ ns:Register("bagMark", "de", { group = "action", order = 50, x = 2, y = -2,
 -- it's kept).
 -------------------------------------------------------------------------------
 
+-- What it is: a profession's icon, or one for each profession it's for
+-- (0.35.473), side by side from the corner inwards, a little smaller and
+-- overlapping when there are several. A thing for one profession looks as it did.
+B.KIND_MAX = 3
+-- Pure: each icon's size and how far it's shifted left of the corner.
+function B.KindLayout(n)
+    n = math.max(1, math.min(n or 1, B.KIND_MAX))
+    local size = n == 1 and 14 or 11
+    local step = n == 1 and 0 or 8
+    local out = {}
+    for i = 1, n do out[i] = { size = size, x = -(i - 1) * step } end
+    return out
+end
 ns:Register("bagMark", "what", { group = "kind", order = 10,
-    build = function(m) return icon(m) end,
+    build = function(m)
+        local f = CreateFrame("Frame", nil, m)
+        f:SetSize(14, 14)
+        f.icons = {}
+        for i = 1, B.KIND_MAX do
+            f.icons[i] = icon(f)
+            f.icons[i]:SetDrawLayer("OVERLAY", B.KIND_MAX - i)   -- (the first on top)
+        end
+        return f
+    end,
     wants = function(ctx) return ctx.v.icon ~= nil end,
-    paint = function(t, ctx) t:SetTexture(ctx.v.icon) end })
+    paint = function(f, ctx)
+        local list = (type(ctx.v.icons) == "table" and #ctx.v.icons > 0) and ctx.v.icons or { ctx.v.icon }
+        local lay = B.KindLayout(#list)
+        for i, t in ipairs(f.icons) do
+            local l = lay[i]
+            if l and list[i] then
+                t:SetTexture(list[i])
+                t:SetSize(l.size, l.size)
+                t:ClearAllPoints()
+                t:SetPoint("TOPRIGHT", f, "TOPRIGHT", l.x, 0)
+                t:Show()
+            else
+                t:Hide()
+            end
+        end
+    end })
 
 -------------------------------------------------------------------------------
 -- Painting a slot.

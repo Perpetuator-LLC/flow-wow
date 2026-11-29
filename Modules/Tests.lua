@@ -21935,3 +21935,73 @@ ns:Register("test", "click: docked under Flow Auctions' bar, the Sell and Buy li
     if pWas and P._Frame() then P._Frame():Show() end
     if tWas and T._Frame() then T._Frame():Show() end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.473: part of a stack comes out of the bank (Move items did nothing
+-- when each thing was one stack a little over the amount); an item shows the
+-- icon of every profession it's for.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "banker: what's over the amount comes out of the bank even when it's part of one stack", function(t)
+    local K, B = ns.keepAmount, ns.banker
+    -- The report: one stack of 11 Briarthorn, 10 to take; 16 Light Leather, 13 to take.
+    local slots = { { 6, 1, 2450, 11 }, { 6, 2, 2318, 16 }, { 6, 3, 765, 3 } }
+    local whole, splits = K.TakeSlots(slots, { [2450] = 10, [2318] = 13, [765] = 2 })
+    t:eq(#whole, 0, "no whole stack fits what's to come out")
+    t:eq(#splits, 3, "so part of each stack does")
+    t:ok(splits[1][3] == 2450 and splits[1][4] == 10 and splits[1][1] == 6 and splits[1][2] == 1, "10 of the 11 Briarthorn, from its slot")
+    t:ok(splits[2][4] == 13 and splits[3][4] == 2, "13 of the 16 leather, 2 of the 3 Silverleaf")
+    -- Whole stacks first, then part of one for the rest.
+    slots = { { 6, 1, 2318, 20 }, { 6, 2, 2318, 20 }, { 6, 3, 2318, 16 } }
+    whole, splits = K.TakeSlots(slots, { [2318] = 50 })
+    t:ok(#whole == 2 and #splits == 1 and splits[1][2] == 3 and splits[1][4] == 10, "50 of 56: two stacks of 20, and 10 of the last 16")
+    whole, splits = K.TakeSlots(slots, { [2318] = 40 })
+    t:ok(#whole == 2 and #splits == 0, "an amount whole stacks give exactly: no split")
+    whole, splits = K.TakeSlots(slots, { [2318] = true })
+    t:ok(#whole == 3 and #splits == 0, "all of it: every stack, no split")
+    whole, splits = K.TakeSlots({ { 6, 1, 2318, 5 } }, { [2318] = 5 })
+    t:ok(#whole == 1 and #splits == 0, "a stack of just the amount: the whole stack")
+    whole, splits = K.TakeSlots({}, { [2318] = 5 })
+    t:ok(#whole == 0 and #splits == 0, "none in the bank: nothing")
+    -- A split takes one bag slot, like a stack: it's counted with the stacks.
+    local fit = B.FitOut({ { 6, 1, 2450, 10, split = 10 }, { 6, 2, 2318, 13, split = 13 } }, {}, 39)
+    t:eq(#fit, 2, "with room in your bags both come out")
+    t:eq(#B.FitOut({ { 6, 1, 2450, 10, split = 10 } }, {}, 2), 0, "with two slots free: none (they stay free)")
+    -- Away from a bank nothing is split, and nothing is left on your pointer.
+    if not B.AtBank() then
+        local ok, list = pcall(B.BankSlotsOut)
+        t:ok(ok and #list == 0, "away from a bank there are no bank slots to take from")
+    end
+    t:eq(type(B.SplitOut), "function", "part of a stack can be taken out")
+end)
+
+ns:Register("test", "bag icons: an item shows the icon of each profession it's for", function(t)
+    local D, B = ns.disposition, ns.bagIcons
+    local iconOf = { Cooking = "c", ["First Aid"] = "f", Herbalism = "h", Alchemy = "a", Twin = "c" }
+    local list = D.ProfIcons({ "Cooking", "First Aid", "Herbalism" }, nil, iconOf)
+    t:ok(#list == 3 and list[1] == "c" and list[2] == "f" and list[3] == "h", "Peacebloom, for Cooking, First Aid and Herbalism: all three")
+    t:eq(#D.ProfIcons({ "Cooking", "First Aid", "Herbalism", "Alchemy" }, nil, iconOf), 3, "at most three")
+    t:eq(#D.ProfIcons({ "Cooking", "Twin" }, nil, iconOf), 1, "the same picture isn't shown twice")
+    t:eq(#D.ProfIcons({ "Unknown" }, nil, iconOf), 0, "a profession with no icon: none")
+    t:eq(#D.ProfIcons(nil), 0, "nothing: none")
+    local one = B.KindLayout(1)
+    t:ok(#one == 1 and one[1].size == 14 and one[1].x == 0, "one profession: its icon as it always was")
+    local three = B.KindLayout(3)
+    t:ok(#three == 3 and three[1].size < 14 and three[1].x == 0 and three[2].x < 0 and three[3].x < three[2].x, "three: smaller, side by side from the corner inwards")
+    t:ok(three[2].x > -three[1].size, "overlapping a little, so they stay on the slot")
+    t:eq(#B.KindLayout(9), B.KIND_MAX, "never more than three")
+    -- The mark itself builds and paints (on a frame of our own).
+    local def = ns:Get("bagMark", "what")
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:SetSize(36, 36)
+    local ok, f = pcall(def.build, holder)
+    t:ok(ok and f and #f.icons == B.KIND_MAX, "the mark is built" .. (ok and "" or (": " .. tostring(f))))
+    if ok and f then
+        local okP, err = pcall(def.paint, f, { v = { icon = "Interface\\Icons\\INV_Misc_Food_15",
+            icons = { "Interface\\Icons\\INV_Misc_Food_15", "Interface\\Icons\\Trade_Herbalism" } } })
+        t:ok(okP and f.icons[1]:IsShown() and f.icons[2]:IsShown() and not f.icons[3]:IsShown(), "two professions: two icons" .. (okP and "" or (": " .. tostring(err))))
+        okP = pcall(def.paint, f, { v = { icon = "Interface\\Icons\\INV_Misc_Food_15" } })
+        t:ok(okP and f.icons[1]:IsShown() and not f.icons[2]:IsShown(), "a mark with one icon (a quest's, a single profession's): one")
+    end
+    holder:Hide()
+end)

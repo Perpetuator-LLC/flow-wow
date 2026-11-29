@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.473
+
+- **Move items now takes part of a stack out of the bank.** Flow Banker's Summary listed
+  four things to come out (10 Briarthorn, 13 Light Leather, 10 Raw Brilliant Smallfish, 2
+  Silverleaf) and Move items did nothing. Each was one stack a little bigger than what
+  was to come out (11 Briarthorn in the bank, 10 to take, 1 to keep), and Flow only moved
+  whole stacks: none fitted, so nothing moved. Now whole stacks come out first and the
+  rest is split off a stack into an empty bag slot. (Splitting a stack out of the bank
+  hasn't been tried in the game yet.)
+- **An item shows the icon of every profession it's for.** Peacebloom is for Cooking,
+  First Aid and Herbalism and showed only one of their icons, whichever came first. The
+  top right corner of a slot now shows up to three, a little smaller, side by side and
+  always in the same order. A thing for one profession looks as it did.
 ## 0.35.472
 
 - **Flow Auctions: one title, not two.** On the Sell and Buy views the list under the bar
