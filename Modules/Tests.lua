@@ -24039,3 +24039,28 @@ ns:Register("test", "easy buttons: healing hides above 90% health; the sparks mi
     t:eq(S.SideFor("top", true), "bottomBack", "the glint's lane the other way round: the top's trip is along the bottom")
     t:eq(S.SideFor("top", false), "top", "clockwise: as it was")
 end)
+
+-- 0.35.518: "I keep getting these solid color easy buttons": the health rule
+-- hid the picture and left the button's blue ground, its name and its sparks.
+ns:Register("test", "easy buttons: a healing suggestion above 90% health leaves nothing behind", function(t)
+    local HF = ns.healthFade
+    t:ok(not HF.Extras({ bandage = true }, true), "a healing suggestion under the rule: no sparks or glint round it")
+    t:ok(HF.Extras({ bandage = true }, false), "the rule not in force: as before")
+    t:ok(HF.Extras({ kind = "buff" }, true), "any other suggestion: as before")
+    t:ok(HF.Extras(nil, true), "nothing suggested: nothing to hold back")
+    HF.testFrame = HF.testFrame or CreateFrame("Frame", nil, UIParent)
+    HF.testFrame:Hide()
+    HF.testTex = HF.testTex or HF.testFrame:CreateTexture(nil, "ARTWORK")
+    HF.testTex2 = HF.testTex2 or HF.testFrame:CreateTexture(nil, "BACKGROUND")
+    HF.testText = HF.testText or HF.testFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local parts = { HF.testTex, HF.testTex2, HF.testText }
+    local ok, n = pcall(HF.ApplyAll, parts, true)
+    t:ok(ok and type(n) == "number", "the rule goes on every part" .. (ok and "" or (": " .. tostring(n))))
+    if ok and n > 0 then t:eq(n, #parts, "the picture, its ground and its name alike") end
+    t:ok(pcall(HF.ApplyAll, parts, false), "and comes off them")
+    for _, p in ipairs(parts) do t:ok(p.flowHealthFade == nil, "a part is as it was") end
+    t:ok(type(HF.Working()) == "boolean", "whether it's in force can be asked")
+    -- The self button's own parts wear it together.
+    local b = _G.FlowBuffButton
+    if b then t:ok(b.flowNoExtras == nil or b.flowNoExtras == true, "the self button says whether its glint is held back") end
+end)

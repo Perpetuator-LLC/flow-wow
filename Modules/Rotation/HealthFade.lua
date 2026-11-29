@@ -97,6 +97,26 @@ function HF.Apply(region, want)
     return ok
 end
 
+-- (0.35.518: "I keep getting these solid color easy buttons." The rule
+-- worked, and hid only the picture: what was left was the button's blue
+-- ground, its name and its sparks. Now every part of the suggestion wears
+-- the rule: the picture, its ground or edge, its name and its key.)
+-- Puts the rule on each of these (or takes it off). -> how many the game took
+function HF.ApplyAll(regions, want)
+    local n = 0
+    for _, r in ipairs(regions or {}) do
+        if HF.Apply(r, want) then n = n + 1 end
+    end
+    return n
+end
+-- Is the rule in force (the game has taken it at least once and not refused since)?
+function HF.Working() return HF.On() and curve ~= nil and curve ~= false and HF.applied > 0 end
+-- Pure: do the sparks and the glint show on a button whose suggestion is s?
+-- Not on a healing one while the game decides whether it's drawn.
+function HF.Extras(s, working)
+    return not (working and HF.Wants(s))
+end
+
 function HF.Lines()
     return { string.format("healing suggestions hidden above %d%% health: %s; %s; set %d time(s), refused %d",
         HF.ABOVE * 100, HF.On() and "on" or "off", tostring(HF.state), HF.applied, HF.failed),

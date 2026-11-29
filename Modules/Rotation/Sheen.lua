@@ -129,7 +129,7 @@ driver:SetScript("OnUpdate", function(_, dt)
         if host then
             local f = (on and host:IsVisible()) and frameFor(host) or frames[host]
             if f then
-                if not (on and host:IsVisible()) then
+                if not (on and host:IsVisible()) or host.flowNoExtras then
                     f.streak:Hide()
                 else
                     f:SetFrameStrata(host:GetFrameStrata())

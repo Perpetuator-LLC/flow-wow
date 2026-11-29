@@ -921,10 +921,18 @@ local function render(s, cfg, glow)
     E.buttonFar = okT and far == true
     pcall(ns.PaintFar, icon, ns.ShowFar(E.buttonFar, ns.FarOn(), s.kind))
     -- (0.35.517) A heal Flow suggests: drawn by the game only at 90% health or less (HealthFade.lua).
-    if ns.healthFade then pcall(ns.healthFade.Apply, icon.tex, ns.healthFade.Wants(s)) end
+    local HF = ns.healthFade
+    local extras = true
+    if HF then
+        local parts = { icon.tex }
+        for _, e in ipairs(icon.border and icon.border.edges or {}) do parts[#parts + 1] = e end
+        pcall(HF.ApplyAll, parts, HF.Wants(s))
+        extras = HF.Extras(s, HF.Working())
+    end
+    icon.flowNoExtras = (not extras) or nil
     -- Ready to press: sparks run round it (Fuse.lua).
     if ns.PaintFuse and ns.fuse then
-        pcall(ns.PaintFuse, icon, okT and ns.fuse.Shows(tint, E.buttonFar, s.kind, ns.fuse.On()))
+        pcall(ns.PaintFuse, icon, extras and okT and ns.fuse.Shows(tint, E.buttonFar, s.kind, ns.fuse.On()))
     end
     -- Waiting for mana (no cooldown to count down): about how long, in blue.
     if okT and oom and (icon.timer:GetText() or "") == "" then

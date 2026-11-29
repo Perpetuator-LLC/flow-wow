@@ -522,10 +522,16 @@ local function paint(s, bright)
     tex:SetDesaturated(not bright)
     btn:SetAlpha(bright and 1 or 0.55)
     -- (0.35.517) A healing suggestion: drawn by the game only at 90% health or less (HealthFade.lua).
-    if ns.healthFade then pcall(ns.healthFade.Apply, tex, ns.healthFade.Wants(s)) end
+    local HF = ns.healthFade
+    local extras = true
+    if HF then
+        pcall(HF.ApplyAll, { tex, edge, label, keyText }, HF.Wants(s))
+        extras = HF.Extras(s, HF.Working())
+    end
+    btn.flowNoExtras = (not extras) or nil   -- (Sheen.lua: no glint round a suggestion that may not be drawn)
     -- (0.35.505) The same sparks as the target button, while this one is worth pressing now.
     if ns.PaintFuse and ns.fuse then
-        pcall(ns.PaintFuse, btn, BB.Sparks(s ~= nil, bright, ns.fuse.On()), true)
+        pcall(ns.PaintFuse, btn, extras and BB.Sparks(s ~= nil, bright, ns.fuse.On()), true)
     end
     local name = s and ((s.type == "sit" and "Sit by the fire") or (s.type == "wait" and "Stay sitting")
         or s.spell or (id and A.ItemInfo and A.ItemInfo(id)) or s.label) or ""

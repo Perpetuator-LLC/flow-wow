@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.518
+
+- **No more solid blue easy button.** The 90% health rule from 0.35.517 worked, but hid only
+  the suggestion's picture: above 90% health the self button was left as a blue square with
+  "Heavy Wool Bandage" under it and sparks round it. The whole suggestion now goes together:
+  its picture, its coloured ground or edge, its name, its key, its sparks and its glint.
+
 ## 0.35.517
 
 - **No healing suggestion above 90% health.** A bandage, food or heal Flow suggests is now
