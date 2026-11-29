@@ -209,6 +209,9 @@ Flow for WoW is a separate project from Flow Engine.
   pulsing orange, says so and what the zone holds, with **Quest here** (it becomes one of your
   zones) and **No thanks** (Flow never asks about that zone again). It waits until you have been in the zone half a minute. Not on a flight, in a dungeon or in a
   fight; Ctrl-drag moves it. Off in Flow Settings (Finding your way).
+- **Ready and out of range on the target button**: sparks run round the button while its spell can be
+  pressed now; a red wash and edge pulse over it, on top of any cooldown, while your target is out of
+  range. Each has a tick in Flow Settings.
 - **Alignment lines**: Ctrl + drag a Flow button and a line shows when it is level with the middle
   of the screen or with Flow's other button or the arrow; let go and it settles on the line. The
   arrow itself is a magnet: while you Ctrl + drag it, it jumps onto the middle of the screen (either

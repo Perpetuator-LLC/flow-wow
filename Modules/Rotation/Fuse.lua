@@ -1,0 +1,115 @@
+-------------------------------------------------------------------------------
+-- Flow - Rotation/Fuse.lua
+-- A sparkle that runs round the target button while its spell is ready
+-- (0.35.488).
+--
+-- "I see that animation pop up every now and then that goes around the
+-- icons, and I like it. It makes me want to do something like a glittering
+-- that kind of moves around it, or like a sparkle, or maybe a fuse. Kind of
+-- like that more magical look."
+--
+-- Three small sparks chase each other round the edge of the target button's
+-- picture, the first the brightest, like a fuse burning round it. They mean
+-- one thing: what the button shows can be pressed now. So they're there only
+-- while the spell isn't greyed out (enough mana, rage or energy, usable), your
+-- target isn't out of range (then the red flash shows instead) and Flow isn't
+-- holding the spell back. Flow Settings, Your easy key, turns them off.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local F = {}
+ns.fuse = F
+
+F.PERIOD = 1.8                      -- seconds for one lap
+F.SPARKS = { { 0, 18, 1 }, { 0.045, 13, 0.6 }, { 0.09, 9, 0.35 } }   -- how far behind the first (of a lap), size, brightness
+F.COLOR = { 1, 0.9, 0.55 }
+F.TEXTURE = "Interface\\Cooldown\\star4"
+
+function F.On() return not (ns.db and ns.db.settings and ns.db.settings.fuse == false) end
+
+-- Pure: a point on the edge of a w x h box, `phase` (0..1) of the way round
+-- from the top left corner, clockwise. -> x (from the left), y (down from the top)
+function F.Point(phase, w, h)
+    phase = (phase or 0) % 1
+    local d = phase * 2 * (w + h)
+    if d <= w then return d, 0 end
+    d = d - w
+    if d <= h then return w, d end
+    d = d - h
+    if d <= w then return w - d, h end
+    return 0, h - (d - w)
+end
+
+-- Pure: how far round the first spark is at a moment.
+function F.Phase(now, period)
+    period = period or F.PERIOD
+    return ((now or 0) % period) / period
+end
+
+-- Pure: do the sparks run? tint: the picture's ("grey", "red" or nil: as it
+-- is); far: out of range; kind: the suggestion's.
+function F.Shows(tint, far, kind, on)
+    if on == false then return false end
+    return tint == nil and far ~= true and kind ~= "held"
+end
+
+local function build(icon)
+    local f = CreateFrame("Frame", nil, icon)
+    f:SetAllPoints()
+    f:SetFrameLevel((icon.cd and icon.cd:GetFrameLevel() or icon:GetFrameLevel()) + 1)
+    f.sparks = {}
+    for i, sp in ipairs(F.SPARKS) do
+        local t = f:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(F.TEXTURE)
+        t:SetBlendMode("ADD")
+        t:SetVertexColor(F.COLOR[1], F.COLOR[2], F.COLOR[3], sp[3])
+        t:SetSize(sp[2], sp[2])
+        f.sparks[i] = t
+    end
+    f:SetScript("OnUpdate", function(self) F.Place(self, GetTime()) end)
+    f:Hide()
+    icon.fuse = f
+    return f
+end
+
+-- Puts the sparks where they are at `now`.
+function F.Place(f, now)
+    local w, h = f:GetWidth(), f:GetHeight()
+    if not (w and h) or w <= 0 or h <= 0 then return end
+    local phase = F.Phase(now)
+    for i, t in ipairs(f.sparks) do
+        local x, y = F.Point(phase - F.SPARKS[i][1], w, h)
+        t:ClearAllPoints()
+        t:SetPoint("CENTER", f, "TOPLEFT", x, -y)
+    end
+    f.phase = phase
+end
+
+-- Brings an icon's sparks up to date. -> are they running?
+function ns.PaintFuse(icon, show)
+    local f = icon and icon.fuse
+    if not (icon and show) then
+        if f and f:IsShown() then f:Hide() end
+        return false
+    end
+    f = f or build(icon)
+    if not f:IsShown() then
+        F.Place(f, GetTime())
+        f:Show()
+    end
+    return true
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "key",
+        label = "Sparks round the target button when its spell is ready",
+        tip = "Three small sparks run round the edge of the target button while what it shows can be pressed now: not greyed out for mana, rage or energy, and your target in range. "
+            .. "Out of range, the red flash shows instead.",
+        get = function() return F.On() end,
+        set = function(on)
+            ns.db.settings = ns.db.settings or {}
+            ns.db.settings.fuse = on and true or false
+        end,
+    })
+end

@@ -18748,7 +18748,7 @@ ns:Register("test", "power bar: an icon shows your mana, rage or energy against 
         if probe.flowPower then
             local col = probe.flowPower.colour or { 0, 0, 0 }
             t:ok(col[3] > col[1] and col[3] > col[2], "what's left is in mana's blue")
-            t:ok(not probe.flowPower.GetReverseFill or probe.flowPower:GetReverseFill() == true, "and burns down: the dark part comes in from the right")
+            t:ok(not probe.flowPower.GetReverseFill or probe.flowPower:GetReverseFill() == false, "and drains to the right: the dark part comes in from the left (0.35.488)")
         end
         t:ok(ok and up == true, "a spell that costs far more than you have: its bar is up" .. (ok and "" or (": " .. tostring(up))))
         t:ok(probe.flowPower and probe.flowPower:IsShown(), "on the icon")
@@ -22785,4 +22785,64 @@ ns:Register("test", "target button: out of range is a red flash of its own, not 
     t:ok(not ns.FarOn(), "off when you untick it")
     ns.db.settings.farFlash = was
     t:ok(type(ns.rotation.buttonFar) == "boolean" or ns.rotation.buttonFar == nil, "the diagnostics say whether the button reads out of range")
+end)
+
+-------------------------------------------------------------------------------
+-- 0.35.488: sparks run round the target button when its spell is ready; the
+-- "waiting for energy" bar drains to the right.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "target button: sparks run round it when its spell is ready; the waiting bar drains to the right", function(t)
+    local F = ns.fuse
+    -- Round the edge of a 40 x 20 box, clockwise from the top left.
+    local x, y = F.Point(0, 40, 20)
+    t:ok(x == 0 and y == 0, "the start: the top left corner")
+    x, y = F.Point(20 / 120, 40, 20)
+    t:ok(x == 20 and y == 0, "along the top")
+    x, y = F.Point(50 / 120, 40, 20)
+    t:ok(x == 40 and y == 10, "down the right side")
+    x, y = F.Point(80 / 120, 40, 20)
+    t:ok(x == 20 and y == 20, "back along the bottom")
+    x, y = F.Point(110 / 120, 40, 20)
+    t:ok(x == 0 and y == 10, "up the left side")
+    x, y = F.Point(1, 40, 20)
+    t:ok(x == 0 and y == 0, "a whole lap: the corner again")
+    x, y = F.Point(-10 / 120, 40, 20)
+    t:ok(x == 0 and y == 10, "a spark behind the first, across the start: still on the edge")
+    t:near(F.Phase(F.PERIOD * 2.5), 0.5, 0.001, "halfway through a lap")
+    -- When they run.
+    t:ok(F.Shows(nil, false, "damage", true), "can be pressed now: they run")
+    t:ok(not F.Shows("grey", false, "damage", true), "greyed out (no energy yet): none")
+    t:ok(not F.Shows(nil, true, "damage", true), "out of range: none (the red flash shows)")
+    t:ok(not F.Shows("red", true, "damage", true), "out of range and tinted: none")
+    t:ok(not F.Shows(nil, false, "held", true), "a spell Flow holds back: none")
+    t:ok(not F.Shows(nil, false, "damage", false), "switched off: none")
+    -- Drawn on a frame of our own.
+    local icon = CreateFrame("Frame", nil, UIParent)
+    icon:SetSize(48, 48)
+    icon:SetPoint("CENTER", UIParent, "CENTER", 0, -3000)   -- (off the screen)
+    icon:Show()
+    t:ok(not ns.PaintFuse(icon, false) and icon.fuse == nil, "not ready: nothing is even made")
+    local ok, up = pcall(ns.PaintFuse, icon, true)
+    t:ok(ok and up == true, "ready: they're drawn" .. (ok and "" or (": " .. tostring(up))))
+    local f = icon.fuse
+    if f then
+        t:ok(f:IsShown() and #f.sparks == #F.SPARKS, "three sparks are up")
+        t:ok(pcall(F.Place, f, 0.3), "they're placed for a moment in time")
+        t:ok(f.sparks[1]:GetBlendMode() == "ADD", "they glow (added to what's under them)")
+        t:ok(pcall(f:GetScript("OnUpdate"), f, 0.02), "and move each frame")
+        ns.PaintFuse(icon, false)
+        t:ok(not f:IsShown(), "no longer ready: gone")
+    end
+    icon:Hide()
+    ns.db.settings = ns.db.settings or {}
+    local was = ns.db.settings.fuse
+    ns.db.settings.fuse = nil
+    t:ok(F.On(), "on unless you turn it off")
+    ns.db.settings.fuse = false
+    t:ok(not F.On(), "off when you untick it")
+    ns.db.settings.fuse = was
+    -- The bar: what's left is coloured and drains to the right.
+    t:eq(ns.powerBar.FROM_RIGHT, false, "the waiting bar's dark part grows from the left, so its colour drains to the right")
+    t:near(ns.powerBar.Left(40, 10), 0.75, 0.001, "and it still starts full: three quarters left with 10 of 40")
 end)

@@ -32,6 +32,7 @@ P.OTHER = { 0.8, 0.8, 0.8 }
 P.KEEP = 1        -- seconds a spell's cost is remembered
 P.SHARE = 0.1     -- the bar's height, as a share of the icon's
 P.MIN = 3
+P.FROM_RIGHT = false   -- the dark part grows from the left: the colour drains to the right
 
 function P.On() return not (ns.db and ns.db.actions and ns.db.actions.powerBar == false) end
 
@@ -103,13 +104,15 @@ local function build(host)
     -- one's burning down as the countdown to when they can cast"). The bar is
     -- given what you have against the cost, which the game can draw even when
     -- it hides the numbers; what's LEFT is the part not yet filled. So the
-    -- colour is the bar's background and the fill is dark, growing in from the
-    -- right: the coloured part shrinks to the left and is gone when you can cast.
+    -- colour is the bar's background and the fill is dark. (0.35.488: the dark
+    -- part comes in from the LEFT now, so the colour drains away to the right:
+    -- "it starts filled and then it goes to empty ... a full yellow bar, and
+    -- then moved to the right". It used to shrink to the left.)
     bar.back = bar:CreateTexture(nil, "BACKGROUND")
     bar.back:SetAllPoints()
     bar.back:SetColorTexture(1, 1, 1, 1)
     bar:SetStatusBarColor(0.05, 0.05, 0.05, 1)
-    if bar.SetReverseFill then bar:SetReverseFill(true) end
+    if bar.SetReverseFill then bar:SetReverseFill(P.FROM_RIGHT) end
     bar.edge = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
     bar.edge:SetPoint("TOPLEFT", -1, 1); bar.edge:SetPoint("BOTTOMRIGHT", 1, -1)
     bar.edge:SetColorTexture(0, 0, 0, 0.9)
@@ -162,9 +165,9 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", label = "Show what a spell is waiting for on its icon",
-        note = "(a bar filling with your mana, rage or energy)",
+        note = "(a bar that drains as your mana, rage or energy comes in)",
         tip = "A thin bar across the top of the target button's icon and the small icons beside it, only while the spell there can't be cast for lack of mana, rage or energy: "
-            .. "blue, red or yellow, burning down as that comes in. When it's gone you can cast.",
+            .. "blue, red or yellow. It starts full and drains away to the right as that comes in. When it's gone you can cast.",
         get = function() return P.On() end,
         set = function(on)
             ns.db.actions = ns.db.actions or {}

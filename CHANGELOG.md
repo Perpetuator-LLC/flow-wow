@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.488
+
+- **Sparks run round the target button when its spell is ready.** Three small sparks chase
+  each other round the edge of the button, like a fuse, while what it shows can be pressed
+  now: not greyed out for mana, rage or energy, and your target in range. Out of range the
+  red flash shows instead. Flow Settings, Your easy key: "Sparks round the target button
+  when its spell is ready".
+- **The "waiting for energy" bar drains to the right.** The thin bar across the top of an
+  icon (yellow for energy, blue for mana, red for rage) still starts full and is gone when
+  you can cast, but the colour now drains away toward the right; it used to shrink toward
+  the left.
 ## 0.35.487
 
 - **Out of range is a red flash of its own on the target button.** The button already went
