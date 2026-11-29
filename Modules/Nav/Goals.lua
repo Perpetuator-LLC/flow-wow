@@ -232,6 +232,7 @@ local function questGoals(db, q, goals, opts)
     end
     if q.complete then return end
     local inBank = {}   -- objectives whose things lie in your bank: { id, name, n }
+    local heldAway = 0  -- of those, the ones Flow Banker parked for a hand-in across the sea
     for i, obj in ipairs(q.objectives) do
         local od = quest.ObjectiveData and quest.ObjectiveData[i]
         -- "Raise your X skill to N": planned by SkillPlan.lua (gather,
@@ -420,11 +421,21 @@ local function questGoals(db, q, goals, opts)
         local parked = ns.db.banker and ns.db.banker.parked
         local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
         local cont = (pos and pos.cont) or ns.questBags.lastCont
-        local kept = {}
-        for _, b in ipairs(inBank) do
-            if not ns.questBags.ParkedAway(parked, b.id, cont) then kept[#kept + 1] = b end
-        end
+        local kept
+        kept, heldAway = ns.quests.SplitParked(inBank, function(id) return ns.questBags.ParkedAway(parked, id, cont) end)
         inBank = kept
+        -- (0.35.479) "It should have me get those items out of my bank and go
+        -- to the Undercity." The books wait in the bank, so the game calls the
+        -- quest unfinished, and with no step for them the hand-in "waited for
+        -- an objective Flow can't place" and left the route: nothing of the
+        -- quest waited across the sea, so no zeppelin step either. A parked
+        -- thing is a thing you have: the hand-in stays planned over there
+        -- (which brings the crossing), and the step to take the things out
+        -- comes when you land.
+        if heldAway > 0 then
+            turnIn.parkedFor = heldAway
+            table.insert(turnIn.details, ns.quests.PARKED_LINE)
+        end
     end
     if #inBank > 0 and not opts.who then
         local key = prefix .. q.id .. ":bank"
@@ -599,7 +610,7 @@ local function questGoals(db, q, goals, opts)
     -- the turn-in yet, it could come too early.
     local unfinished = 0
     for _, obj in ipairs(q.objectives) do if not obj.finished then unfinished = unfinished + 1 end end
-    if unfinished > #turnIn.deps then
+    if ns.quests.TurnInWaits(unfinished, #turnIn.deps, heldAway) then
         if #turnIn.points > 0 then cant("waits for an objective Flow can't place, so the turn-in isn't planned yet") end
         turnIn.points = {}
     end
@@ -759,6 +770,29 @@ end
 function ns.quests.FromBank(need, have)
     return math.max(1, (tonumber(need) or 1) - (tonumber(have) or 0))
 end
+-- Pure: a quest's things in your bank, without the ones Flow Banker parked for
+-- a hand-in across the sea (0.35.479). -> the rest, and how many objectives
+-- the parked ones stand for (a thing the quest only needs first isn't one).
+--   inBank: { { id, n, source } }; parkedAway(itemID) -> bool
+function ns.quests.SplitParked(inBank, parkedAway)
+    local kept, held = {}, 0
+    for _, b in ipairs(inBank or {}) do
+        local ok, away = pcall(parkedAway, b.id)
+        if ok and away then
+            if not b.source then held = held + 1 end
+        else
+            kept[#kept + 1] = b
+        end
+    end
+    return kept, held
+end
+-- Pure: does the hand-in wait for an objective that has no step? (Then it
+-- isn't planned: it could come too early.) An objective whose thing is
+-- parked in your bank is one you have done.
+function ns.quests.TurnInWaits(unfinished, deps, heldAway)
+    return (unfinished or 0) > (deps or 0) + (heldAway or 0)
+end
+ns.quests.PARKED_LINE = "What it asks for is in your bank: Flow Banker put it there until you cross the sea. A step to take it out comes when you land, at a bank over there."
 -- Pure: who has an item that nothing drops: the NPCs the quest data lists as
 -- selling it ({ ids }; none: {}).
 function ns.quests.Givers(item)

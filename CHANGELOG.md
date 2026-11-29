@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.479
+
+- **A finished quest handed in across the sea gets its zeppelin step, even with its things in
+  the bank.** The Power to Destroy... is handed in at the Undercity, and Flow Banker keeps
+  its two books in the bank until you cross. With the books out of your bags the game calls
+  the quest unfinished, and Flow dropped the hand-in from the route ("waits for an objective
+  Flow can't place"), so nothing of the quest waited across the sea and no crossing was
+  planned for it. A thing parked in your bank now counts as a thing you have: the hand-in
+  stays planned over there, the route gets "Zeppelin to Undercity", and when you land the
+  step to take the books out of the bank comes before the hand-in.
 ## 0.35.478
 
 - **Druid: Mark of the Wild and Thorns are asked for from Cat or Bear Form too.** They

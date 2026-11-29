@@ -22262,3 +22262,46 @@ ns:Register("test", "dungeons: a quest whose things are parked in your bank isn'
     run.ready = { 5725, 777 }
     t:ok(D.WorkInside(run, function(id) return held[id] == true end), "another quest of the run still to do: the entrance stays")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.479: a hand-in across the sea stays planned while its things are parked
+-- in the bank, so the crossing step comes for it.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "route: a hand-in across the sea stays planned while its things are parked in your bank", function(t)
+    local Q = ns.quests
+    -- The report: The Power to Destroy..., both books parked for the Undercity.
+    local parked = { [14395] = { quest = 5725, cont = 0 }, [14396] = { quest = 5725, cont = 0 } }
+    local function away(cont) return function(id) return ns.questBags.ParkedAway(parked, id, cont) end end
+    local inBank = { { id = 14395, n = 1 }, { id = 14396, n = 1 } }
+    local kept, held = Q.SplitParked(inBank, away(1))
+    t:eq(#kept, 0, "in Kalimdor: no step to take the books out here")
+    t:eq(held, 2, "and both objectives count as done")
+    t:ok(Q.TurnInWaits(2, 0, 0), "before: two unfinished objectives with no step, so the hand-in left the route")
+    t:ok(not Q.TurnInWaits(2, 0, held), "now: the hand-in stays planned (over there, which brings the zeppelin step)")
+    kept, held = Q.SplitParked(inBank, away(0))
+    t:eq(#kept, 2, "landed in the Eastern Kingdoms: the step to take them out comes")
+    t:eq(held, 0, "and the hand-in waits for that step")
+    -- One book parked, one still to find: the hand-in still waits.
+    _, held = Q.SplitParked({ { id = 14395, n = 1 } }, away(1))
+    t:ok(Q.TurnInWaits(2, 0, held), "one objective still has no step: not planned")
+    t:ok(not Q.TurnInWaits(2, 1, held), "one parked and one with a step: planned after that step")
+    -- A thing the quest only needs first isn't an objective.
+    kept, held = Q.SplitParked({ { id = 14395, n = 1, source = true } }, away(1))
+    t:eq(#kept, 0, "a parked thing the quest needs first: not taken out here either")
+    t:eq(held, 0, "but it isn't an objective")
+    kept, held = Q.SplitParked({ { id = 1, n = 1 } }, function() error("odd") end)
+    t:eq(#kept, 1, "a check that fails: the thing is treated as not parked")
+    t:eq(held, 0, "and nothing counts as done")
+    t:eq(#Q.SplitParked(nil, away(1)), 0, "nothing in the bank: nothing")
+    t:ok(type(Q.PARKED_LINE) == "string" and Q.PARKED_LINE:find("bank"), "the hand-in's details say where its things are")
+    -- With that step waiting across the sea, the crossing is the zeppelin to Undercity.
+    local C = ns.crossings
+    local list = {
+        { key = "org-uc", cr = { how = "zeppelin", a = { name = "Orgrimmar" }, b = { name = "Undercity" } }, a = { cont = 1, wx = 0, wy = 0 }, b = { cont = 0, wx = 1000, wy = 0 } },
+        { key = "org-gromgol", cr = { how = "zeppelin", a = { name = "Orgrimmar" }, b = { name = "Grom'gol" } }, a = { cont = 1, wx = 0, wy = 10 }, b = { cont = 0, wx = 9000, wy = 0 } },
+    }
+    local best = C.Best(list, { cont = 1, wx = 0, wy = 300 }, { { cont = 0, wx = 1100, wy = 0 } })
+    t:eq(best and best.key, "org-uc", "the hand-in in the Undercity: the zeppelin to Undercity")
+    t:eq(C.Weight(300, true), C.W_NOW, "in Orgrimmar with a hearthstone ready: it comes first")
+end)
