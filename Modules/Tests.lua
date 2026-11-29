@@ -23971,3 +23971,27 @@ ns:Register("test", "fishing: the weapon to put back is found without Flow havin
         t:ok(pcall(X.WeaponBack, true), "(no pole on now: asking for the step runs)")
     end
 end)
+
+-- 0.35.516: "it's showing it both in the target and the self easy buttons,
+-- and I'd expect one of those to show me the ability to fish ... they both
+-- show my weapon."
+ns:Register("test", "fishing: a pole on is fishing on the target button; weapon back is the self button's alone", function(t)
+    local X = ns.actions
+    t:ok(X.IsFishing(true, false, false, false, false), "at a fishing step: fishing")
+    t:ok(X.IsFishing(false, true, false, true, false), "pole on where you last cast: fishing, as before")
+    t:ok(not X.IsFishing(false, true, false, false, false), "the old way, pole on somewhere new: not fishing")
+    t:ok(X.IsFishing(false, true, false, false, true), "fishing on the target button: a pole on is fishing, wherever it went on")
+    t:ok(not X.IsFishing(false, true, true, false, true), "but not where the last cast missed the water")
+    t:ok(not X.IsFishing(false, false, false, true, true), "no pole on: not fishing")
+    t:ok(not X.RestoreOnTarget(true, true, true), "pole on, the self button holds weapon back: the target button doesn't")
+    t:ok(X.RestoreOnTarget(true, true, false), "no self button: the target button offers it, as before")
+    t:ok(X.RestoreOnTarget(true, false, true), "the old arrangement: as before")
+    t:ok(X.RestoreOnTarget(false, true, true), "the pole already off, an off-hand still to put back: the target button")
+    local ok, ctx = pcall(X.Context, X)
+    t:ok(ok and type(ctx) == "table" and type(ctx.fishing) == "boolean", "where you are builds" .. (ok and "" or (": " .. tostring(ctx))))
+    if ok and ctx.pole and not ctx.noWater and X.FishOnTarget() then
+        t:ok(ctx.fishing, "your pole is on now: that's fishing")
+        local cast = ns:Get("action", "fish:restore").get(ctx)
+        t:eq(cast, nil, "and the target button isn't asked for weapon back")
+    end
+end)

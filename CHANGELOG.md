@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.516
+
+- **With your pole on, the target button fishes and only the self button says weapon back.**
+  Both showed "weapon back" when the pole had gone on by hand at a spot you hadn't fished
+  before: Flow only counted you as fishing at a fishing step or where you last cast. With
+  fishing on the target button, a pole on now is fishing wherever you put it on, so the target
+  button casts and reels in, and weapon back is the self button's alone.
+
 ## 0.35.515
 
 - **"Weapon back" works when you put the pole on yourself.** Flow only knew which weapon to

@@ -263,6 +263,22 @@ local function saveWeapons()
     ns.db.actions.weapons = { main = mh, off = oh }
 end
 
+-- Pure: are you fishing now? At a fishing step; or your pole is on, the last
+-- cast here didn't miss the water, and either you're still where you last
+-- cast (nearSpot) or fishing is the target button's (onTarget, 0.35.516:
+-- then a pole on IS fishing, wherever you put it on. "They both show my
+-- weapon": the pole had gone on by hand at a new spot, which counted as
+-- "not fishing", so the target button said weapon back too).
+function X.IsFishing(atFish, pole, noWater, nearSpot, onTarget)
+    if atFish then return true end
+    return (pole and not noWater and (nearSpot or onTarget)) and true or false
+end
+-- Pure: does the target button offer "weapon back" after you've left a
+-- fishing spot? Not while the self button holds that for a pole that's on.
+function X.RestoreOnTarget(pole, onTarget, selfOn)
+    return not (pole and onTarget and selfOn)
+end
+
 function X:Context()
     local p = ns.nav and ns.nav:PlayerPos()
     local choice = ns.nav and ns.nav.current
@@ -291,7 +307,7 @@ function X:Context()
         -- where you put it on / last cast (a pole on with no known spot, away
         -- from a fishing step, isn't fishing: weapons back instead), and
         -- the last cast here didn't miss the water.
-        fishing = atFish or (pole and not noWater and spot and dist(p, spot) < FISH_LEFT) or false,
+        fishing = X.IsFishing(atFish, pole, noWater, (spot and dist(p, spot) < FISH_LEFT) and true or false, X.FishOnTarget()),
     }
 end
 
@@ -1342,6 +1358,9 @@ end })
 -- Left the fishing spot with the pole still on: weapons back, main hand first.
 ns:Register("action", "fish:restore", { order = 70, get = function(ctx)
     if not (saved() or ctx.pole) or ctx.fishing or channeling("Fishing") then return nil end
+    -- (0.35.516: with fishing on the target button, the self button is "weapon back": not both.)
+    local BB = ns.buffButton
+    if not X.RestoreOnTarget(ctx.pole, X.FishOnTarget(), BB ~= nil and BB.On ~= nil and BB.On()) then return nil end
     return restoreStep(false)
 end })
 
