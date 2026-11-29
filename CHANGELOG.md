@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.480
+
+- **The arrow snaps to the middle of the screen while you drag it.** The alignment lines were
+  only ever for the target button and the self button, and those settle when you let go. The
+  arrow now goes further: Ctrl + drag it and, within a few pixels of the middle of the screen
+  (side to side or up and down) or the middle of one of Flow's buttons, it jumps onto the
+  line and stays there until you pull it away. A line across the screen shows what it's on.
+  Flow Settings, On your screen: "Alignment lines while you move Flow's buttons or arrow".
+- **Suggested WoW settings is a table.** Each row has its tick and name, then what Flow
+  suggests, how it's set now, and a green tick when the two match or "differs" when they
+  don't (which may be how you want it). Beside "Use Flow's suggestions" it says what the
+  button would change before you click, and the button is greyed out when nothing would.
 ## 0.35.479
 
 - **A finished quest handed in across the sea gets its zeppelin step, even with its things in

@@ -22305,3 +22305,121 @@ ns:Register("test", "route: a hand-in across the sea stays planned while its thi
     t:eq(best and best.key, "org-uc", "the hand-in in the Undercity: the zeppelin to Undercity")
     t:eq(C.Weight(300, true), C.W_NOW, "in Orgrimmar with a hearthstone ready: it comes first")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.480: the arrow is a magnet for the alignment lines while you drag it;
+-- Suggested WoW settings is a table that says what would change.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "move: the arrow jumps onto the middle of the screen while you drag it", function(t)
+    local G = ns.guides
+    local screen = { w = 1000, h = 800 }
+    local x, y, s = G.Pull(495, 600, 56, 56, screen, {})
+    t:eq(x, 500, "5 left of the middle: pulled onto it")
+    t:eq(y, 600, "nothing level with it: it stays where the mouse has it")
+    t:ok(s.x == 500 and s.y == nil, "the upright line shows, right across the screen")
+    t:eq((s.rect.l + s.rect.r) / 2, 500, "and the line-up is told from where it ends up")
+    x, y = G.Pull(503, 397, 56, 56, screen, {})
+    t:ok(x == 500 and y == 400, "near the very middle: both ways at once")
+    x = G.Pull(480, 600, 56, 56, screen, {})
+    t:eq(x, 480, "20 off: pulled away, it follows the mouse again")
+    -- Its edges never line up with anything: its box is one you can't see.
+    x = G.Pull(500 - 28 + 3, 600, 56, 56, screen, {})
+    t:eq(x, 500 - 28 + 3, "its right edge near the middle: no pull")
+    -- One of Flow's buttons: middle to middle only.
+    local button = { l = 200, r = 240, b = 100, t = 140, name = "FlowCastButton" }
+    x, _, s = G.Pull(223, 300, 56, 56, screen, { button })
+    t:eq(x, 220, "over the target button's middle: pulled onto it")
+    t:ok(s.xSrc == button, "and the line runs to that button")
+    x = G.Pull(243, 300, 56, 56, screen, { button })
+    t:eq(x, 243, "at the button's edge: no pull (middles only)")
+    local p = G.Partners("FlowNavArrow", true)
+    t:ok(p[1] == "FlowCastButton" and p[2] == "FlowBuffButton", "the arrow may line up with both buttons, docked or not")
+    t:eq(#G.Partners("FlowCastButton", true), 0, "a docked button: still not with its partner")
+    t:eq(G.Partners("FlowCastButton", false)[1], "FlowBuffButton", "on their own: as before")
+    -- A button you drag still lines up by its edges, as before.
+    s = G.Snap({ l = 477, r = 517, b = 383, t = 423 }, screen, {})
+    t:ok(s.x ~= nil, "a button's middle near the screen's: a line, as before")
+end)
+
+ns:Register("test", "click: dragging the arrow holds it on the line and saves where you let go", function(t)
+    local G = ns.guides
+    local wasOn = ns.db.settings and ns.db.settings.moveGuides
+    ns.db.settings = ns.db.settings or {}
+    ns.db.settings.moveGuides = true
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(56, 56)
+    local cx, cy = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
+    f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx - 200, cy + 250)
+    f:Show()
+    -- The mouse, standing in: it takes hold 10 right of the frame's middle.
+    local mx, my = cx - 190, cy + 250
+    local saved = 0
+    t:ok(G.Hold(f, function() saved = saved + 1 end, function() return mx, my end), "Ctrl + drag: Flow takes hold of it")
+    local host = G._Host()
+    t:ok(host and host:IsShown() and host.held ~= nil, "and watches the mouse")
+    mx = cx + 10 - 4            -- the frame's middle 4 left of the screen's
+    local ok, s = pcall(G.HoldTick)
+    t:ok(ok and s and s.x ~= nil, "close to the middle: the line-up is found (" .. tostring(s) .. ")")
+    t:near((f:GetCenter()), cx, 0.6, "it jumps onto the middle of the screen while you still hold it")
+    t:ok(host.v:IsShown(), "the upright line shows")
+    mx = cx + 10 + 60
+    pcall(G.HoldTick)
+    t:near((f:GetCenter()), cx + 60, 0.6, "pulled away: it follows the mouse")
+    t:ok(not host.v:IsShown(), "and the line goes")
+    mx = cx + 10 + 3
+    t:ok(G.Release(f), "let go 3 off the middle: Flow was holding it")
+    t:near((f:GetCenter()), cx, 0.6, "it stays on the middle")
+    t:eq(saved, 1, "its place is saved once")
+    t:ok(not host:IsShown() and host.held == nil, "the lines are put away")
+    t:ok(not G.Release(f), "a release with nothing held: the game's own drag ends it")
+    ns.db.settings.moveGuides = false
+    t:ok(not G.Hold(f, nil, function() return mx, my end), "lines switched off: the game drags it, as before")
+    ns.db.settings.moveGuides = wasOn
+    f:Hide()
+    -- The arrow's own handlers run without error when nothing is held.
+    local arrow = _G.FlowNavArrow
+    if arrow and not InCombatLockdown() then
+        local stop = arrow:GetScript("OnDragStop")
+        local was = ns.db.nav.point
+        local a, _, r, px, py = arrow:GetPoint()
+        t:ok(stop and pcall(stop, arrow), "the arrow's release handler runs")
+        arrow:ClearAllPoints()
+        if a then arrow:SetPoint(a, UIParent, r, px, py) end
+        ns.db.nav.point = was
+    end
+end)
+
+ns:Register("test", "settings: Suggested WoW settings is a table that says what would change", function(t)
+    local S = ns.settings
+    local want, now, same = S.SuggestCells(true, true)
+    t:ok(want == "on" and now == "on" and same, "suggested on, set on: matches")
+    want, now, same = S.SuggestCells(false, nil)
+    t:ok(want == "off" and now == "off" and same, "suggested off, set off: matches")
+    want, now, same = S.SuggestCells(true, false)
+    t:ok(want == "on" and now == "off" and not same, "suggested on, set off: differs")
+    t:ok(S.SuggestMark(true):find("ReadyCheck%-Ready"), "a match: the green tick")
+    t:ok(S.SuggestMark(false):find("differs") and not S.SuggestMark(false):find("wrong"), "a difference: said plainly, not as a fault")
+    t:ok(S.SuggestWill({}):find("nothing would change"), "all matching: the button would change nothing")
+    local text = S.SuggestWill({ { label = "Auto loot", to = "on" } })
+    t:ok(text:find("1 setting:", 1, true) and text:find("Auto loot (to on)", 1, true), "one differs: named, with what it becomes")
+    text = S.SuggestWill({ { label = "A", to = "on" }, { label = "B", to = "off" }, { label = "C", to = "on" }, { label = "D", to = "on" }, { label = "E", to = "on" } })
+    t:ok(text:find("5 settings", 1, true) and text:find("and 2 more", 1, true) and not text:find("D (to", 1, true), "many: the first few, then how many more")
+    local C = S.SUGGEST_COLS
+    t:ok(C.label < C.want and C.want < C.now and C.now < C.mark, "the columns run left to right: setting, Flow suggests, now, match")
+    -- The page itself, when it has been built.
+    local f = _G.FlowSettings
+    if not (f and f.suggestRows) then return end
+    t:ok(#f.suggestRows > 0, "the rows are there")
+    local differ = 0
+    for _, c in ipairs(f.suggestRows) do
+        t:ok(c.want:GetText() == "on" or c.want:GetText() == "off", c.item.label .. ": what Flow suggests is written")
+        local okN, n = pcall(c.nowText)
+        t:ok(okN and (n == "on" or n == "off"), c.item.label .. ": how it's set now is read")
+        local okM, m = pcall(c.markText)
+        t:ok(okM and type(m) == "string", c.item.label .. ": the match column is worked out")
+        if okM and m:find("differs") then differ = differ + 1 end
+    end
+    t:ok(pcall(f.suggestRefresh), "what the button would change is worked out")
+    t:eq(f.suggestAll:IsEnabled() and true or false, differ > 0, "the button is live only when something would change")
+end)

@@ -74,16 +74,36 @@ function G.Snap(rect, screen, others, snap)
     for _, o in ipairs(others or {}) do
         local ox, oy = G.Marks(o)
         for i = 1, 3 do
-            if not o.middle or i == 2 then
+            -- (A thing whose own box you can't see, the arrow, lines up by
+            -- middles only, whichever of the two is the one you drag.)
+            if not (o.middle or rect.middle) or i == 2 then
                 xs[#xs + 1] = { v = ox[i], src = o }
                 ys[#ys + 1] = { v = oy[i], src = o }
             end
         end
     end
     local mx, my = G.Marks(rect)
+    if rect.middle then mx, my = { mx[2] }, { my[2] } end
     local dx, x, xSrc = G.Nearest(mx, xs, snap)
     local dy, y, ySrc = G.Nearest(my, ys, snap)
     return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect }
+end
+
+-- Pure: the magnet (0.35.480). Where the middle of a thing you hold goes:
+-- where the mouse has it, pulled onto any line within reach.
+--   cx, cy: its middle as the mouse has it; w, h: its size
+--   -> x, y (its middle), and the line-up as G.Snap gives it (rect: where it ends up)
+function G.Pull(cx, cy, w, h, screen, others, snap)
+    local rect = { l = cx - w / 2, r = cx + w / 2, b = cy - h / 2, t = cy + h / 2, middle = true }
+    local s = G.Snap(rect, screen, others, snap)
+    local x, y = cx + s.dx, cy + s.dy
+    s.rect = { l = x - w / 2, r = x + w / 2, b = y - h / 2, t = y + h / 2, middle = true }
+    return x, y, s
+end
+-- Pure: Flow's buttons a thing you drag may line up with.
+function G.Partners(dragging, docked)
+    if dragging == "FlowNavArrow" then return { "FlowCastButton", "FlowBuffButton" } end
+    return { G.Partner(dragging, docked) }
 end
 
 -- Pure: how far a line to another thing runs: from the nearer end of the two
@@ -120,9 +140,10 @@ function G.Others(target)
     local out = {}
     local BB = ns.buffButton
     local docked = BB and BB.Docked and BB.Docked() and true or false
-    local partner = G.Partner(target and target.GetName and target:GetName() or nil, docked)
-    local r = partner and G.RectOf(_G[partner]) or nil
-    if r then r.name = partner; out[#out + 1] = r end
+    for _, partner in ipairs(G.Partners(target and target.GetName and target:GetName() or nil, docked)) do
+        local r = G.RectOf(_G[partner])
+        if r then r.name = partner; out[#out + 1] = r end
+    end
     -- The arrow: its middle only (its frame is a box you can't see).
     local arrow = _G.FlowNavArrow
     local a = arrow and arrow ~= target and G.RectOf(arrow) or nil
@@ -158,6 +179,12 @@ local function build()
     end
     host:Hide()
     host:SetScript("OnUpdate", function(self)
+        if self.held then
+            -- (The button came up somewhere the release wasn't heard: let go.)
+            if IsMouseButtonDown and not self.held.cursor and not IsMouseButtonDown("LeftButton") then G.Release(self.held.target) return end
+            pcall(G.HoldTick)
+            return
+        end
         -- (A fight began mid-drag: the release won't move anything, so no promise.)
         if not self.target or InCombatLockdown() then self.target = nil; self:Hide() return end
         local ok, s = pcall(G.Now, self.target)
@@ -239,13 +266,77 @@ function G.Drop(target)
 end
 G._Host = function() return host end   -- (tests)
 
+-------------------------------------------------------------------------------
+-- The magnet: Flow's arrow (0.35.480)
+--
+-- "I was just doing that with the arrow, and it does not seem to center
+-- horizontally. I'd expect it to ... show a line and kind of magnet attach to
+-- the middle, a little snappy behavior." The lines above were only ever for
+-- the two buttons, and they settle at the release: a frame the game drags
+-- can't be nudged. The arrow isn't a protected frame, so Flow moves it
+-- itself while you hold it: it follows the mouse, and within a few pixels of
+-- the middle of the screen (either way) or the middle of one of Flow's
+-- buttons it jumps onto the line and stays until you pull it off.
+-------------------------------------------------------------------------------
+-- The mouse, in the screen's own units.
+function G.Cursor()
+    local x, y = GetCursorPosition()
+    local s = UIParent:GetEffectiveScale() or 1
+    return x / s, y / s
+end
+-- You take hold of a frame. done(): called at the release (save its place).
+-- false: the lines are off, or it isn't on screen (drag it the game's way).
+-- (cursor: where the mouse is, for tests.)
+function G.Hold(target, done, cursor)
+    if not G.On() then return false end
+    local r = G.RectOf(target)
+    if not r then return false end
+    local cx, cy = (cursor or G.Cursor)()
+    host = host or build()
+    host.target = nil
+    host.held = { target = target, done = done, cursor = cursor, ox = (r.l + r.r) / 2 - cx, oy = (r.b + r.t) / 2 - cy, w = r.r - r.l, h = r.t - r.b }
+    host:Show()
+    return true
+end
+-- While you hold it: it goes where the mouse has it, pulled onto a line.
+function G.HoldTick()
+    local hd = host and host.held
+    if not hd then return nil end
+    local cx, cy = (hd.cursor or G.Cursor)()
+    local x, y, s = G.Pull(cx + hd.ox, cy + hd.oy, hd.w, hd.h,
+        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(hd.target))
+    local k = (UIParent:GetEffectiveScale() or 1) / (hd.target:GetEffectiveScale() or 1)
+    hd.target:ClearAllPoints()
+    hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, y * k)
+    G.Draw(s)
+    return s
+end
+-- You let go. true: Flow was holding it (it's placed, and done() was called).
+function G.Release(target)
+    local hd = host and host.held
+    if not (hd and hd.target == target) then return false end
+    local ok, s = pcall(G.HoldTick)
+    host.held = nil
+    G.Draw(nil)
+    host:Hide()
+    if ok and s and (s.x or s.y) then
+        G.last = string.format("%s let go on a line (%s; %s)", tostring(target.GetName and target:GetName() or "?"),
+            s.x and (s.xSrc and tostring(s.xSrc.name) or "the screen's middle") or "no upright line",
+            s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
+        if ns.Log then ns:Log("move", G.last) end
+    end
+    if hd.done then pcall(hd.done) end
+    return true
+end
+
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        label = "Alignment lines while you move Flow's buttons",
+        label = "Alignment lines while you move Flow's buttons or arrow",
         note = "(Ctrl + drag)",
         tip = "While you drag the target button or the self button, a line shows when its edge or middle is level with the middle of the screen, "
-            .. "with Flow's other button (when they aren't docked) or with the middle of the arrow. Let go while a line shows and it settles exactly on it.",
+            .. "with Flow's other button (when they aren't docked) or with the middle of the arrow. Let go while a line shows and it settles exactly on it. "
+            .. "The arrow goes further: while you drag it, it jumps onto the line (the middle of the screen, or the middle of one of the buttons) and stays there until you pull it away.",
         get = function() return G.On() end,
         set = function(on)
             ns.db.settings = ns.db.settings or {}

@@ -207,7 +207,9 @@ Flow for WoW is a separate project from Flow Engine.
   zones) and **No thanks** (Flow never asks about that zone again). It waits until you have been in the zone half a minute. Not on a flight, in a dungeon or in a
   fight; Ctrl-drag moves it. Off in Flow Settings (Finding your way).
 - **Alignment lines**: Ctrl + drag a Flow button and a line shows when it is level with the middle
-  of the screen or with Flow's other button or the arrow; let go and it settles on the line.
+  of the screen or with Flow's other button or the arrow; let go and it settles on the line. The
+  arrow itself is a magnet: while you Ctrl + drag it, it jumps onto the middle of the screen (either
+  way) or the middle of a Flow button and stays until you pull it away.
 - **Combo points on the nameplate**: a five-section bar under your target's health bar for a rogue or a
   druid in Cat Form, in the game's combo point colour (`/flow combo`).
 - **From group to group**: in a kill or collect step's area the arrow doesn't stop at the ring.

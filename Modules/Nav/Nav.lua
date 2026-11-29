@@ -4628,11 +4628,24 @@ local function buildArrow()
     f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) if ns.MoveKeyDown() then self:StartMoving() end end)
-    f:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local a, _, r, x, y = self:GetPoint()
+    -- (0.35.480: Flow holds it itself, so it can jump onto the alignment lines
+    -- while you drag: MoveGuides.lua. With the lines off, the game drags it.)
+    local function savePlace()
+        local a, _, r, x, y = f:GetPoint()
         ns.db.nav.point = { a, r, x, y }
+    end
+    f:SetScript("OnDragStart", function(self)
+        if not ns.MoveKeyDown() then return end
+        local G = ns.guides
+        local ok, held = pcall(function() return G and G.Hold and G.Hold(self, savePlace) end)
+        if not (ok and held) then self:StartMoving() end
+    end)
+    f:SetScript("OnDragStop", function(self)
+        local G = ns.guides
+        local ok, held = pcall(function() return G and G.Release and G.Release(self) end)
+        if ok and held then return end
+        self:StopMovingOrSizing()
+        savePlace()
     end)
     f:SetScript("OnClick", function(_, button)
         if button == "RightButton" then

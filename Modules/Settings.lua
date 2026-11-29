@@ -136,7 +136,9 @@ local function refresh()
         local ok, on = pcall(c.get)
         c:SetChecked(ok and on and true or false)
         if c.now then local ok2, t = pcall(c.nowText); c.now:SetText(ok2 and t or "") end
+        if c.mark then local ok3, m = pcall(c.markText); c.mark:SetText(ok3 and m or "") end
     end
+    if frame.suggestRefresh then pcall(frame.suggestRefresh) end
     -- Button rows: the choice in use is lit.
     for _, row in ipairs(frame.choices or {}) do
         local ok, v = pcall(row.get)
@@ -264,6 +266,29 @@ local WIDTH = 580
 -- key:") and a long key ("CTRL-SHIFT-BUTTON4") never run under them; and a
 -- little more room between the rows.
 S.KEY_VALUE_X, S.KEY_BUTTON_X, S.KEY_ROW = 200, 360, 32
+
+-- Suggested WoW settings, as a table (0.35.480): where each column starts.
+S.SUGGEST_COLS = { label = 42, want = 400, now = 486, mark = 528 }
+S.MATCH = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
+-- Pure: a row's cells: what Flow suggests, how it's set now, do they match?
+function S.SuggestCells(suggested, on)
+    local want, now = suggested and true or false, on and true or false
+    return want and "on" or "off", now and "on" or "off", want == now
+end
+-- Pure: the last column. A row that differs isn't wrong: it may be your choice.
+function S.SuggestMark(same)
+    return same and S.MATCH or "|cffffb000differs|r"
+end
+-- Pure: what "Use Flow's suggestions" would change: { { label, to = "on" | "off" } }.
+S.WILL_MAX = 3
+function S.SuggestWill(list)
+    local n = #(list or {})
+    if n == 0 then return "|cff66ff66Everything matches:|r nothing would change." end
+    local names = {}
+    for i = 1, math.min(n, S.WILL_MAX) do names[#names + 1] = string.format("%s (to %s)", tostring(list[i].label), tostring(list[i].to)) end
+    if n > S.WILL_MAX then names[#names + 1] = string.format("and %d more", n - S.WILL_MAX) end
+    return string.format("Would change %d setting%s: %s.", n, n == 1 and "" or "s", table.concat(names, "; "))
+end
 
 -- A group's heading; note: a few grey words beside it (when you'd use these).
 local function heading(f, y, text, note)
@@ -857,15 +882,46 @@ local function build(parent)
     intro:SetPoint("TOPLEFT", 16, y + 4)
     intro:SetWidth(WIDTH - 40)
     intro:SetJustifyH("LEFT")
-    intro:SetText("Game settings that help while levelling. Each row says what Flow suggests; hover it for why.")
-    y = y - 20
+    intro:SetText("Game settings that help while levelling. The tick is how it's set now; hover a row for why. A row that differs may be how you want it.")
+    y = y - 22
+    -- (0.35.480) A table: the tick and the setting, what Flow suggests, how
+    -- it's set now, and whether the two match. "That way it's also clear, if
+    -- they hit do it, what's going to change."
+    local C = S.SUGGEST_COLS
+    for _, col in ipairs({ { "Setting", C.label }, { "Flow suggests", C.want }, { "Now", C.now }, { "Match", C.mark } }) do
+        local h = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        h:SetPoint("TOPLEFT", col[2], y)
+        h:SetText(col[1])
+    end
+    f.suggestHeadY = y
+    y = y - 16
     local suggestions = {}
+    f.suggestRows = {}
     for _, r in ipairs(ns.setup and ns.setup:Rows() or {}) do
         local item = r.item
         if item.isOn then
-            _, y = check(f, y, item.label,
-                item.suggested and "|cff66ff66Flow suggests on|r" or "Flow suggests off",
-                item.why, item.isOn, item.set)
+            local c
+            c, y = check(f, y, item.label, nil, item.why, item.isOn, item.set)
+            c.label:SetWidth(C.want - C.label - 8)
+            c.label:SetJustifyH("LEFT")
+            if c.label.SetWordWrap then c.label:SetWordWrap(false) end
+            local function cell(x, font)
+                local t = f:CreateFontString(nil, "OVERLAY", font)
+                t:SetPoint("LEFT", c, "LEFT", x - 14, 0)
+                return t
+            end
+            c.want = cell(C.want, "GameFontHighlight")
+            c.want:SetText(item.suggested and "on" or "off")
+            c.now = cell(C.now, "GameFontHighlight")
+            c.mark = cell(C.mark, "GameFontHighlightSmall")
+            local function cells()
+                local ok, on = pcall(item.isOn)
+                return S.SuggestCells(item.suggested, ok and on)
+            end
+            c.nowText = function() local _, now = cells(); return now end
+            c.markText = function() local _, _, same = cells(); return S.SuggestMark(same) end
+            c.item = item
+            f.suggestRows[#f.suggestRows + 1] = c
             suggestions[#suggestions + 1] = item
         elseif item.now and not item.action then
             local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -890,7 +946,24 @@ local function build(parent)
         ns:Print(n .. " setting(s) changed to Flow's suggestions.")
         refresh()
     end)
-    y = y - 44
+    f.suggestAll = all
+    -- What that button would change, said beside it before you click.
+    local will = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    will:SetPoint("TOPLEFT", all, "TOPRIGHT", 10, -1)
+    will:SetWidth(WIDTH - 250)
+    will:SetJustifyH("LEFT")
+    f.suggestWill = will
+    f.suggestRefresh = function()
+        local list = {}
+        for _, item in ipairs(suggestions) do
+            local ok, on = pcall(item.isOn)
+            local _, _, same = S.SuggestCells(item.suggested, ok and on)
+            if not same then list[#list + 1] = { label = item.label, to = item.suggested and "on" or "off" } end
+        end
+        will:SetText(S.SuggestWill(list))
+        all:SetEnabled(#list > 0)
+    end
+    y = y - 64
     f:SetHeight(-y + 20)
 
     -- Key capture overlay (over the visible page).
