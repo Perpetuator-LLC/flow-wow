@@ -1,0 +1,442 @@
+-------------------------------------------------------------------------------
+-- Flow - Items/Experiments.lua
+-- Auction house experiments: a hypothesis, the things you try it with, and
+-- what came of each post (0.35.532).
+--
+-- "Can we try this just to collect data, just to start learning? Look at it
+-- like it's a game and an experiment, and here's an hypothesis, and let's try
+-- it. And then let's keep trying things based off of what we're seeing."
+--
+-- An experiment has a name, a hypothesis in your words, and its items, each
+-- "test" or "control". From then on:
+--   * every post of one of its items is kept with the experiment: the ones
+--     Flow Auctions makes and the ones made in the game's own window (Flow
+--     follows the game's posting calls after they've run; it changes nothing);
+--   * each post is an "anchor" (at three times the item's cheapest post in
+--     the experiment, or more) or an "offer" (the rest);
+--   * what came of it: a sale letter at that post's price is its sale, at the
+--     time the game said "A buyer has been found" (else when the letter was
+--     read); a returned auction ("expired", "cancelled") goes against the
+--     oldest post of that item still up;
+--   * the results, item by item: posted, sold, back unsold, still up, hours to
+--     sell, what the sales brought after the house's cut, and the deposits.
+-- And "watch" (any item, and every item of an experiment): at each whole read
+-- of the auction house Flow keeps its listings by price (how many, how many
+-- auctions, how many sellers: a count, never a name), so the results can say
+-- what went between two reads: "2 gone at 50s between 10:12 and 10:40".
+--   /flow exp                       the experiments and their results
+--   /flow exp start <name> | <hypothesis>
+--   /flow exp add <name> test|control <item>   (shift-click the item, or its name)
+--   /flow exp watch <item>   /flow exp unwatch <item>
+--   /flow exp end <name>     /flow exp forget <name>
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local A = ns.api
+local X = {}
+ns.experiments = X
+
+X.ANCHOR_X = 3        -- a post at this many times the item's cheapest post, or more, is an anchor
+X.KEEP_POSTS, X.KEEP_NOTES, X.KEEP_READS = 400, 400, 60
+X.MATCH = 2           -- copper: a sale letter's price and a post's may differ this much (rounding)
+
+ns:OnLoad(function(saved)
+    saved.exps = saved.exps or {}
+end)
+ns:PerCharacter("exps")   -- one character's auctions
+local function store()
+    ns.db.exps = ns.db.exps or {}
+    local s = ns.db.exps
+    s.list, s.posts, s.notes, s.watch = s.list or {}, s.posts or {}, s.notes or {}, s.watch or {}
+    return s
+end
+local function capped(list, max)
+    while #list > max do table.remove(list, 1) end
+end
+local function money(c) return (ns.auction and ns.auction.Money or ns.Money)(c) end
+
+-------------------------------------------------------------------------------
+-- Pure parts
+-------------------------------------------------------------------------------
+
+-- Pure: the experiment an item is in (active ones only): name, its role.
+function X.ExpOf(list, itemName)
+    for name, e in pairs(list or {}) do
+        if not e.ended and e.items and e.items[itemName] then return name, e.items[itemName].role end
+    end
+    return nil
+end
+
+-- Pure: anchors and offers. posts: one item's posts -> each post gets .kind.
+function X.Classify(posts)
+    local min
+    for _, p in ipairs(posts or {}) do
+        if (p.each or 0) > 0 and (not min or p.each < min) then min = p.each end
+    end
+    for _, p in ipairs(posts or {}) do
+        p.kind = (min and p.each >= min * X.ANCHOR_X and p.each > min) and "anchor" or "offer"
+    end
+    return posts
+end
+
+-- Pure: what came of each post of one item.
+--   posts: oldest first ({ t, qty, each }); sales: the ledger's sale letters of it
+--   ({ t, qty, bid, cut }); soldAt: the times the game said one sold (oldest
+--   first); backs: the returned auctions ({ t, qty, kind })
+--   -> the posts, each with .outcome ("sold" | "back" | nil: still up), .soldAt, .paid
+function X.Outcomes(posts, sales, soldAt, backs)
+    local used = {}
+    for _, s in ipairs(sales or {}) do
+        local q = math.max(1, s.qty or 1)
+        local each = (s.bid or 0) / q
+        local best
+        for _, p in ipairs(posts) do
+            if not p.outcome and (p.t or 0) <= (s.t or 0) and math.abs((p.each or 0) - each) <= X.MATCH then best = p break end
+        end
+        if best then
+            best.outcome, best.paid = "sold", (s.bid or 0) - (s.cut or 0)
+            -- (When it sold: the game's "a buyer has been found" after the post, else the letter.)
+            local at
+            for i, t in ipairs(soldAt or {}) do
+                if not used[i] and t >= (best.t or 0) and t <= (s.t or math.huge) then at = t; used[i] = true break end
+            end
+            best.soldAt, best.exactly = at or s.t, at ~= nil
+        end
+    end
+    for _, b in ipairs(backs or {}) do
+        for _, p in ipairs(posts) do
+            if not p.outcome and (p.t or 0) <= (b.t or 0) then p.outcome = "back" break end
+        end
+    end
+    return posts
+end
+
+-- Pure: the middle of a list of numbers (nil: none).
+function X.Median(list)
+    if not list or #list == 0 then return nil end
+    local s = {}
+    for i, v in ipairs(list) do s[i] = v end
+    table.sort(s)
+    local m = math.floor((#s + 1) / 2)
+    return (#s % 2 == 1) and s[m] or (s[m] + s[m + 1]) / 2
+end
+
+-- Pure: one item's tally by kind. -> { anchor = { posted, sold, back, up, hours = median, paid }, offer = {...} }
+function X.Tally(posts)
+    local out = {}
+    for _, kind in ipairs({ "anchor", "offer" }) do out[kind] = { posted = 0, sold = 0, back = 0, up = 0, paid = 0, hours = nil } end
+    local hours = { anchor = {}, offer = {} }
+    for _, p in ipairs(posts or {}) do
+        local k = out[p.kind or "offer"]
+        k.posted = k.posted + 1
+        if p.outcome == "sold" then
+            k.sold, k.paid = k.sold + 1, k.paid + (p.paid or 0)
+            if p.soldAt and p.t then table.insert(hours[p.kind or "offer"], (p.soldAt - p.t) / 3600) end
+        elseif p.outcome == "back" then k.back = k.back + 1
+        else k.up = k.up + 1 end
+    end
+    for kind, k in pairs(out) do k.hours = X.Median(hours[kind]) end
+    return out
+end
+
+-- Pure: a whole read's listings of one item, by price: { [price] = { q, n, sellers } }.
+--   listings: { { count, buyout, owner } }
+function X.Levels(listings)
+    local levels, owners = {}, {}
+    for _, l in ipairs(listings or {}) do
+        if (l.count or 0) > 0 and (l.buyout or 0) > 0 then
+            local price = math.floor(l.buyout / l.count + 0.5)
+            local lv = levels[price] or { q = 0, n = 0, sellers = 0 }
+            levels[price] = lv
+            lv.q, lv.n = lv.q + l.count, lv.n + 1
+            owners[price] = owners[price] or {}
+            local who = l.owner or ("?" .. lv.n)
+            if not owners[price][who] then owners[price][who] = true; lv.sellers = lv.sellers + 1 end
+        end
+    end
+    return levels
+end
+
+-- Pure: what went between two reads: { { price, gone, was, from, to } }, cheapest first.
+function X.Gone(a, b)
+    local out = {}
+    if not (a and b) then return out end
+    for price, lv in pairs(a.levels or {}) do
+        local now = (b.levels or {})[price]
+        local left = now and now.q or 0
+        if left < lv.q then out[#out + 1] = { price = price, gone = lv.q - left, was = lv.q, from = a.t, to = b.t } end
+    end
+    table.sort(out, function(x, y) return x.price < y.price end)
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- Following the game
+-------------------------------------------------------------------------------
+
+-- A post, wherever it was made: kept with its experiment (if any), and in the
+-- ledger when it wasn't Flow Auctions' (that one keeps itself, with its deposit).
+function X.NotePost(id, name, qty, each)
+    if not (name and tonumber(each)) then return end
+    local s = store()
+    local exp, role = X.ExpOf(s.list, name)
+    if exp then
+        s.posts[#s.posts + 1] = { t = time(), id = id, name = name, qty = tonumber(qty) or 1, each = tonumber(each), exp = exp, role = role }
+        capped(s.posts, X.KEEP_POSTS)
+        ns:Log("ah", string.format("experiment %s: posted %d x %s at %s (%s)", exp, tonumber(qty) or 1, name, money(each), tostring(role)))
+    end
+    local P, L = ns.posting, ns.ledger
+    if not (P and P.posting) and L and L.Posted then
+        local okV, vendor = pcall(L.VendorOf, name)
+        vendor = okV and vendor or nil
+        local rate = L.DepositRate and L.DepositRate() or 0.2
+        pcall(L.Posted, id, name, qty, each, vendor and math.floor(rate * vendor * (tonumber(qty) or 1) + 0.5) or nil, vendor)
+    end
+end
+
+local function itemOf(loc)
+    local CI = C_Item
+    if not (CI and CI.GetItemID and loc) then return nil, nil end
+    local okI, id = pcall(CI.GetItemID, loc)
+    id = okI and tonumber(id) or nil
+    local name = id and A.ItemInfo and A.ItemInfo(id) or nil
+    if not name and CI.GetItemName then
+        local okN, n = pcall(CI.GetItemName, loc)
+        name = okN and n or nil
+    end
+    return id, name
+end
+-- (After the game's own call has run: hooksecurefunc. Nothing of the game's is changed.)
+local CA = C_AuctionHouse
+if CA and hooksecurefunc then
+    if CA.PostItem then
+        pcall(hooksecurefunc, CA, "PostItem", function(loc, _, qty, _, buyout)
+            local id, name = itemOf(loc)
+            pcall(X.NotePost, id, name, qty, buyout)
+        end)
+    end
+    if CA.PostCommodity then
+        pcall(hooksecurefunc, CA, "PostCommodity", function(loc, _, qty, unit)
+            local id, name = itemOf(loc)
+            pcall(X.NotePost, id, name, qty, unit)
+        end)
+    end
+end
+
+-- "A buyer has been found for your auction of X" / "... has expired": when.
+ns:On("CHAT_MSG_SYSTEM", function(msg)
+    local P = ns.posting
+    msg = A.Safe(msg)
+    if not (P and P.Parse) then return end
+    local what, name = P.Parse(msg, _G.ERR_AUCTION_SOLD_S, _G.ERR_AUCTION_EXPIRED_S)
+    if not what then return end
+    local s = store()
+    if not X.ExpOf(s.list, name) then return end
+    s.notes[#s.notes + 1] = { t = time(), name = name, what = what }
+    capped(s.notes, X.KEEP_NOTES)
+end)
+
+-- Watching listings: at each whole read, the watched items' levels.
+-- (The set of watched item numbers is made once a read: a read goes through
+-- tens of thousands of listings, too many to look each one's name up.)
+local reading, watchSet = {}, {}
+-- Pure: the item numbers to watch: the watched ones, and every active experiment's.
+function X.WatchSet(s)
+    local out = {}
+    for id in pairs(s.watch or {}) do out[id] = true end
+    for _, e in pairs(s.list or {}) do
+        if not e.ended then
+            for _, info in pairs(e.items or {}) do if info.id then out[info.id] = true end end
+        end
+    end
+    return out
+end
+ns:Register("auctionRead", "experiments", {
+    start = function() wipe(reading); watchSet = X.WatchSet(store()) end,
+    listing = function(id, count, buyout, owner)
+        if not watchSet[id] then return end
+        reading[id] = reading[id] or {}
+        local list = reading[id]
+        list[#list + 1] = { count = count, buyout = buyout, owner = A.Safe(owner) }
+    end,
+    done = function(at)
+        local s = store()
+        for id, list in pairs(reading) do
+            local w = s.watch[id] or { name = A.ItemInfo and A.ItemInfo(id) or ("item " .. id), reads = {} }
+            s.watch[id] = w
+            w.reads[#w.reads + 1] = { t = at, levels = X.Levels(list) }
+            capped(w.reads, X.KEEP_READS)
+        end
+        -- (A watched item with no listing at all this read: that too is news.)
+        for id, w in pairs(s.watch) do
+            if not reading[id] then
+                w.reads[#w.reads + 1] = { t = at, levels = {} }
+                capped(w.reads, X.KEEP_READS)
+            end
+        end
+        wipe(reading)
+    end,
+})
+
+-------------------------------------------------------------------------------
+-- Results
+-------------------------------------------------------------------------------
+
+-- One experiment's results, item by item: { { name, role, tally, posts } }.
+function X.Results(name)
+    local s = store()
+    local e = s.list[name]
+    if not e then return {} end
+    local ledger = ns.db.ledger and ns.db.ledger.entries or {}
+    local out = {}
+    for item, info in pairs(e.items or {}) do
+        local posts, sales, soldAt, backs = {}, {}, {}, {}
+        for _, p in ipairs(s.posts) do
+            if p.exp == name and p.name == item then
+                posts[#posts + 1] = { t = p.t, qty = p.qty, each = p.each }
+            end
+        end
+        local since = e.started or 0
+        for _, l in ipairs(ledger) do
+            if l.name == item and (l.t or 0) >= since then
+                if l.kind == "sale" then sales[#sales + 1] = l
+                elseif l.kind == "expired" or l.kind == "cancelled" then backs[#backs + 1] = l end
+            end
+        end
+        for _, n in ipairs(s.notes) do
+            if n.name == item and n.what == "sold" and n.t >= since then soldAt[#soldAt + 1] = n.t end
+        end
+        X.Classify(posts)
+        X.Outcomes(posts, sales, soldAt, backs)
+        out[#out + 1] = { name = item, role = info.role, tally = X.Tally(posts), posts = posts }
+    end
+    table.sort(out, function(a, b)
+        if a.role ~= b.role then return a.role == "test" end
+        return a.name < b.name
+    end)
+    return out
+end
+
+-- Pure: one item's line. r: X.Results' row; coin(copper) -> text
+function X.ItemLine(r, coin)
+    coin = coin or money
+    local function part(kind, k)
+        if k.posted == 0 then return nil end
+        return string.format("%s %d posted, %d sold%s, %d back, %d up%s", kind == "anchor" and "anchors" or "offers", k.posted, k.sold,
+            k.hours and string.format(" (in %.1f h)", k.hours) or "", k.back, k.up, k.paid > 0 and (", brought " .. coin(k.paid)) or "")
+    end
+    local parts = {}
+    for _, kind in ipairs({ "anchor", "offer" }) do
+        local p = part(kind, r.tally[kind])
+        if p then parts[#parts + 1] = p end
+    end
+    return string.format("  %s (%s): %s", r.name, r.role, #parts > 0 and table.concat(parts, "; ") or "nothing posted yet")
+end
+
+function X.WatchLines(id, w, coin)
+    coin = coin or money
+    local out = {}
+    local reads = w.reads or {}
+    local last = reads[#reads]
+    if last then
+        local prices = {}
+        for price, lv in pairs(last.levels or {}) do prices[#prices + 1] = { price = price, lv = lv } end
+        table.sort(prices, function(a, b) return a.price < b.price end)
+        local shown = {}
+        for i, p in ipairs(prices) do
+            if i > 5 then break end
+            shown[#shown + 1] = string.format("%d at %s (%d seller%s)", p.lv.q, coin(p.price), p.lv.sellers, p.lv.sellers == 1 and "" or "s")
+        end
+        out[#out + 1] = string.format("  watching %s [%d]: %d read(s); at the last (%s): %s", tostring(w.name), id, #reads,
+            date("%d %b %H:%M", last.t), #shown > 0 and table.concat(shown, ", ") or "none listed")
+    end
+    for i = math.max(2, #reads - 5), #reads do
+        for _, g in ipairs(X.Gone(reads[i - 1], reads[i])) do
+            out[#out + 1] = string.format("    %d of %d gone at %s between %s and %s", g.gone, g.was, coin(g.price), date("%d %b %H:%M", g.from), date("%H:%M", g.to))
+        end
+    end
+    return out
+end
+
+function X.Lines()
+    local s = store()
+    local out = { "Flow auction experiments (/flow exp start <name> | <hypothesis>):" }
+    local names = {}
+    for name in pairs(s.list) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local e = s.list[name]
+        out[#out + 1] = string.format("%s%s, since %s%s: %s", name, e.ended and " (ended)" or "", date("%d %b %H:%M", e.started or 0),
+            e.ended and (" to " .. date("%d %b", e.ended)) or "", tostring(e.hypothesis or "no hypothesis written"))
+        local rows = X.Results(name)
+        if #rows == 0 then out[#out + 1] = "  no items yet: /flow exp add " .. name .. " test|control <item>" end
+        for _, r in ipairs(rows) do out[#out + 1] = X.ItemLine(r) end
+    end
+    if #names == 0 then out[#out + 1] = "  none yet" end
+    for id, w in pairs(s.watch) do
+        for _, l in ipairs(X.WatchLines(id, w)) do out[#out + 1] = l end
+    end
+    out[#out + 1] = "  /flow exp add <name> test|control <item>   /flow exp watch|unwatch <item>   /flow exp end|forget <name>"
+    return out
+end
+
+-------------------------------------------------------------------------------
+
+local function itemArg(text)
+    local AH = ns.auction
+    local id = AH and AH.ItemId and AH.ItemId(text or "")
+    local name = id and A.ItemInfo and A.ItemInfo(id) or nil
+    if not name and text and not text:find("|H") and text ~= "" then name = text end
+    return id, name
+end
+
+-- Commands, kept pure enough to test: -> the line to say.
+function X.Command(arg)
+    local s = store()
+    arg = arg or ""
+    local cmd, rest = arg:match("^%s*(%S*)%s*(.-)%s*$")
+    cmd = (cmd or ""):lower()
+    if cmd == "start" then
+        local name, hyp = rest:match("^([^|]-)%s*|%s*(.+)$")
+        name = (name or rest):match("^%s*(.-)%s*$")
+        if name == "" then return "/flow exp start <name> | <hypothesis>" end
+        s.list[name] = s.list[name] or { started = time(), hypothesis = hyp, items = {} }
+        if hyp then s.list[name].hypothesis = hyp end
+        s.list[name].ended = nil
+        return string.format("experiment %s started%s. Add its items: /flow exp add %s test|control <item>", name, hyp and (": " .. hyp) or "", name)
+    elseif cmd == "add" then
+        local name, role, item = rest:match("^(%S+)%s+(%a+)%s+(.+)$")
+        role = role and role:lower()
+        if not (name and s.list[name] and (role == "test" or role == "control")) then return "/flow exp add <name> test|control <item> (start the experiment first)" end
+        local id, itemName = itemArg(item)
+        if not itemName then return "Flow doesn't know that item: shift-click it into the line, or type its name once you've seen it." end
+        s.list[name].items[itemName] = { role = role, id = id }
+        if id then s.watch[id] = s.watch[id] or { name = itemName, reads = {} } end
+        return string.format("%s is a %s item of %s: its posts are kept with it, and its listings watched at each read.", itemName, role, name)
+    elseif cmd == "watch" or cmd == "unwatch" then
+        local id, itemName = itemArg(rest)
+        if not id then return "Flow doesn't know that item: shift-click it into the line." end
+        if cmd == "watch" then
+            s.watch[id] = s.watch[id] or { name = itemName or ("item " .. id), reads = {} }
+            return "watching " .. tostring(itemName) .. "'s listings at each read of the auction house."
+        end
+        s.watch[id] = nil
+        return "not watching " .. tostring(itemName) .. " any more."
+    elseif cmd == "end" or cmd == "forget" then
+        if not s.list[rest] then return "no experiment called " .. rest end
+        if cmd == "end" then s.list[rest].ended = time() return "experiment " .. rest .. " ended: its results stay." end
+        s.list[rest] = nil
+        return "experiment " .. rest .. " forgotten."
+    end
+    return nil
+end
+ns.commands.exp = function(arg)
+    local said = X.Command(arg)
+    if said then ns:Print(said) return end
+    for i, l in ipairs(X.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+end
+ns:Register("help", "exp", { order = 61.5, title = "Auction experiments", lines = {
+    "/flow exp start <name> | <hypothesis> - an experiment; /flow exp add <name> test|control <item> its items.",
+    "Every post of its items is kept (Flow Auctions' and the game's own window), as an anchor (3 times the cheapest post or more) or an offer, with what came of it: sold (and in how many hours), back unsold, still up.",
+    "/flow exp watch <item> keeps an item's listings at each read: how many at each price, from how many sellers, and what went between reads. /flow exp lists it all (also in the diagnostics).",
+} })

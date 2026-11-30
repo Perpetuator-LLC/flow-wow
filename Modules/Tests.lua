@@ -24830,3 +24830,58 @@ ns:Register("test", "hide to eat: a hide eating keeps, before food, with an enem
     if ok and class == "DRUID" then t:ok(s == food or s.spell ~= "Prowl", "a druid: never Prowl before eating") end
     t:ok(type(H.Lines()[1]) == "string", "/flow hideeat says what's known")
 end)
+
+-- 0.35.532: "Can we try this just to collect data, just to start learning?
+-- Look at it like it's a game and an experiment, and here's an hypothesis."
+ns:Register("test", "experiments: posts kept with their experiment, anchors and offers, what came of each", function(t)
+    local X = ns.experiments
+    local list = { anchor = { started = 0, items = { ["Bent Spoon"] = { role = "test", id = 5370 }, ["Small Egg"] = { role = "control" } } },
+                   old = { started = 0, ended = 5, items = { ["Linen Cloth"] = { role = "test" } } } }
+    local name, role = X.ExpOf(list, "Bent Spoon")
+    t:ok(name == "anchor" and role == "test", "an item's experiment and role")
+    t:eq(X.ExpOf(list, "Linen Cloth"), nil, "an ended experiment takes no more posts")
+    t:eq(X.ExpOf(list, "Coal"), nil, "not in one: nothing")
+    -- Anchors at 2g, offers at 40s.
+    local posts = { { t = 10, qty = 1, each = 20000 }, { t = 11, qty = 1, each = 20000 }, { t = 50, qty = 1, each = 4000 }, { t = 51, qty = 1, each = 4000 } }
+    X.Classify(posts)
+    t:ok(posts[1].kind == "anchor" and posts[2].kind == "anchor" and posts[3].kind == "offer", "2g against 40s: anchors and offers")
+    local same = X.Classify({ { each = 100 }, { each = 120 } })
+    t:ok(same[1].kind == "offer" and same[2].kind == "offer", "prices close together: all offers")
+    -- One offer sold (the letter's price matches it), one anchor came back.
+    X.Outcomes(posts, { { t = 300, qty = 1, bid = 4000, cut = 600 } }, { 120 }, { { t = 400, qty = 1, kind = "expired" } })
+    t:ok(posts[3].outcome == "sold" and posts[3].paid == 3400 and posts[3].soldAt == 120 and posts[3].exactly, "the 40s offer sold, at the game's time, for 34s after the cut")
+    t:eq(posts[1].outcome, "back", "the oldest still up came back unsold")
+    t:eq(posts[4].outcome, nil, "the other offer is still up")
+    local tally = X.Tally(posts)
+    t:ok(tally.offer.posted == 2 and tally.offer.sold == 1 and tally.offer.up == 1 and math.abs(tally.offer.hours - 70 / 3600) < 0.001, "offers: 2 posted, 1 sold, 1 up, with the hours to sell")
+    t:ok(tally.anchor.posted == 2 and tally.anchor.back == 1 and tally.anchor.up == 1, "anchors: 2 posted, 1 back, 1 up")
+    t:ok(X.ItemLine({ name = "Bent Spoon", role = "test", tally = tally }, function(c) return c .. "c" end):find("offers 2 posted, 1 sold (in 0.0 h), 0 back, 1 up, brought 3400c", 1, true) ~= nil, "said in a line")
+    t:eq(X.Median({ 3, 1, 2 }), 2, "the middle")
+    t:eq(X.Median({}), nil, "of nothing: nothing")
+    -- Listings by price, and what went between reads.
+    local levels = X.Levels({ { count = 1, buyout = 20000, owner = "A" }, { count = 1, buyout = 20000, owner = "B" }, { count = 2, buyout = 40000, owner = "A" },
+                              { count = 1, buyout = 5000, owner = "C" } })
+    t:ok(levels[20000].q == 4 and levels[20000].n == 3 and levels[20000].sellers == 2, "four at 2g, in three auctions, from two sellers")
+    t:ok(levels[5000].q == 1 and levels[5000].sellers == 1, "one at 50s")
+    local gone = X.Gone({ t = 100, levels = levels }, { t = 200, levels = { [20000] = { q = 4 } } })
+    t:ok(#gone == 1 and gone[1].price == 5000 and gone[1].gone == 1, "the one at 50s went between the reads")
+    t:ok(X.WatchSet({ watch = { [1] = {} }, list = { a = { items = { x = { id = 2 } } }, b = { ended = 1, items = { y = { id = 3 } } } } })[2], "an experiment's items are watched")
+    t:eq(X.WatchSet({ list = { b = { ended = 1, items = { y = { id = 3 } } } } })[3], nil, "an ended one's aren't")
+    -- The commands, on stand-in saved data.
+    with(ns.db, "exps", {}, function()
+        t:ok(X.Command("start anchor | an anchor makes a discount sell"):find("started", 1, true) ~= nil, "start")
+        t:eq(ns.db.exps.list.anchor.hypothesis, "an anchor makes a discount sell", "with its hypothesis")
+        t:ok(X.Command("add anchor test Bent Spoon"):find("test item of anchor", 1, true) ~= nil, "add an item by name")
+        t:ok(X.Command("add nope test Bent Spoon"):find("start the experiment first", 1, true) ~= nil, "not an experiment: says how")
+        with(ns, "Log", function() end, function()
+            with(ns.db, "ledger", {}, function()
+                X.NotePost(5370, "Bent Spoon", 1, 20000)
+            end)
+        end)
+        t:ok(#ns.db.exps.posts == 1 and ns.db.exps.posts[1].exp == "anchor", "a post of its item is kept with it")
+        t:ok(X.Command("end anchor"):find("ended", 1, true) ~= nil and ns.db.exps.list.anchor.ended, "end")
+        t:ok(type(X.Lines()[1]) == "string", "/flow exp lists it")
+        t:ok(X.Command("forget anchor"):find("forgotten", 1, true) ~= nil and ns.db.exps.list.anchor == nil, "forget")
+    end)
+    t:ok(ns:Get("auctionRead", "experiments") ~= nil, "it follows each read of the auction house")
+end)

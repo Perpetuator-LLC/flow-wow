@@ -192,7 +192,14 @@ Flow for WoW is a separate project from Flow Engine.
   what your sales paid after the house's cut, what a vendor would have paid for the same, the
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
-  one your sale letters show.
+  one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Auction experiments**: `/flow exp start <name> | <hypothesis>`, then `/flow exp add <name>
+  test|control <item>`. Every post of its items is kept with the experiment, as an anchor (three
+  times the item's cheapest post or more) or an offer, with what came of it: sold (and how many
+  hours it took), back unsold, still up, and what the sales brought. Its items' listings are
+  watched at each read of the auction house (how many at each price, from how many sellers), and
+  what went between two reads is listed. `/flow exp watch <item>` watches any item. `/flow exp`
+  shows it all; so do the diagnostics.
 - **The route from far out**: on a continent's map (or the world's) the route is one numbered mark
   for each zone, in the order you visit them ("1 Stonetalon Mountains: 12 steps"), joined by lines;
   point at a mark for its steps. A zone's own map shows every step. Flow Settings switches it off.

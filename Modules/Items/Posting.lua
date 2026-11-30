@@ -258,8 +258,12 @@ function P:Post(row)
     local copper = row.each % 100 ~= 0
     local before = copper and ns.api.Count and ns.api.Count(row.id) or nil
     local ok, needs
+    -- (P.posting: Flow's own post, which keeps itself in the ledger below with its real
+    -- deposit; Experiments.lua notes the posts made in the game's window too.)
+    P.posting = true
     if commodity then ok, needs = pcall(CA.PostCommodity, loc, P.Duration(), row.count, row.each)
     else ok, needs = pcall(CA.PostItem, loc, P.Duration(), row.count, nil, row.each) end
+    P.posting = nil
     if copper and P.Copper() == nil then
         local function settle(failed)
             local took = P.CopperVerdict(before, ns.api.Count and ns.api.Count(row.id) or 0, failed, P.Copper())

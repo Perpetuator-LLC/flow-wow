@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.532
+
+- **Auction experiments.** `/flow exp start anchor | an anchor price makes a cheap offer sell`,
+  then `/flow exp add anchor test <item>` and `/flow exp add anchor control <item>`. Every post of
+  those items is kept with the experiment (from Flow Auctions or the game's own window), as an
+  anchor (three times the item's cheapest post or more) or an offer, and Flow says what came of
+  each: sold, and how many hours it took (from the game's "A buyer has been found"), back unsold,
+  or still up, with what the sales brought after the cut. `/flow exp` shows the results.
+- **Watching an item's listings.** An experiment's items, and any item you `/flow exp watch`, are
+  read at each visit to the auction house: how many are listed at each price, in how many
+  auctions, from how many sellers (a count, never a name), and what went between two reads ("1
+  of 3 gone at 50s between 10:12 and 10:40").
+- **Posts made in the game's own auction window are kept in the trade ledger too**, with the
+  deposit estimated from your own posts.
+
 ## 0.35.531
 
 - **Hide before eating, when it can work.** With an enemy in sight, out of a fight and not hidden

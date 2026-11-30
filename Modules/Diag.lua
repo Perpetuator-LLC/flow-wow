@@ -120,6 +120,7 @@ function D:Snapshot(reason, spread)
         { "keep sets", function() if c.keepsets then c.keepsets("") end end },
         { "set copies", function() if c.sets then c.sets("") end end },
         { "hide to eat", function() if c.hideeat then c.hideeat("") end end },
+        { "experiments", function() if c.exp then c.exp("") end end },
         { "facts", function() if c.facts then c.facts("") end end },
         { "leftovers", function() if c.leftovers then c.leftovers("") end end },
         { "auctions", function() if c.auctions then c.auctions("") end end },

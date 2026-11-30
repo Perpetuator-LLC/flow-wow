@@ -257,12 +257,16 @@ local function readFull()
     if not (open and full.busy) then full.busy = false return end
     local last = math.min(full.n - 1, full.i + AH.CHUNK - 1)
     for i = full.i, last do
-        local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = pcall(CA.GetReplicateItemInfo, i)
+        local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, owner, _, _, id = pcall(CA.GetReplicateItemInfo, i)
         if ok and id and buyout and buyout > 0 and count and count > 0 then
             local unit = buyout / count
             if not full.best[id] or unit < full.best[id] then full.best[id] = unit end
             -- (Flow Trader looks at every listing for a deal: Trader.lua.)
             if ns.trader then ns.trader.ReadListing(id, count, buyout) end
+            -- (0.35.532: anything else that follows a read: the "auctionRead" registry.)
+            for _, r in ns:Each("auctionRead") do
+                if r.listing then pcall(r.listing, id, count, buyout, owner) end
+            end
         end
     end
     full.i = last + 1
@@ -291,6 +295,9 @@ local function readFull()
     ns:Print(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
     ns:Log("ah", string.format("full scan: %d listings, %d items", full.n, kept))
     if ns.trader then pcall(ns.trader.ReadDone) end
+    for _, r in ns:Each("auctionRead") do
+        if r.done then pcall(r.done, time()) end
+    end
 end
 -- The game sends this again and again while the window stays open. Flow reads
 -- the list once for each time it asked (0.35.268: "after it finishes it just
@@ -303,6 +310,9 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     full.busy, full.i, full.n, full.best = true, 0, n, {}
     full.saidAt = GetTime()
     if ns.trader then pcall(ns.trader.ReadStart) end
+    for _, r in ns:Each("auctionRead") do
+        if r.start then pcall(r.start) end
+    end
     readFull()
 end)
 
