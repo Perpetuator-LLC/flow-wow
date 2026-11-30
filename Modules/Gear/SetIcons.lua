@@ -101,6 +101,11 @@ function SI.MenuItems(set)
             refresh = function(it) it.checked = select(2, SI.SizeOf(ns.db.gear.setIconSize)) == s.key end,
             func = function() ns.db.gear.setIconSize = s.key; SI.Refresh() end }
     end
+    -- (0.35.528) Sets you deleted: restore one, or let it go (SetCopies.lua).
+    if ns.setCopies and ns.setCopies.MenuItems then
+        local okC, extra = pcall(ns.setCopies.MenuItems)
+        for _, it in ipairs(okC and extra or {}) do items[#items + 1] = it end
+    end
     local offers = SR and SR.Offers() or {}
     if #offers > 0 then
         items[#items + 1] = { sep = true }

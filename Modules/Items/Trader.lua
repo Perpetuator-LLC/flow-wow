@@ -63,6 +63,7 @@ T.MIN_LOOKS = 4       -- visits an item's usual price needs
 T.MIN_GAIN = 50       -- copper: a trade worth less than this isn't listed
 T.SHARE = 0.25        -- of your gold, at most, on one trade
 T.ROWS = 10
+T.WIDTH = 680       -- (0.35.528: the table's columns; Flow Auctions is as wide)
 
 local CA = C_AuctionHouse
 
@@ -309,6 +310,64 @@ function T.Line(row, coin)
     return string.format("%d x %s for %s: usually %s each  |cffffd100about +%s|r", row.qty, row.name, coin(row.cost), coin(row.usual), coin(row.gain))
 end
 
+-------------------------------------------------------------------------------
+-- The list as a table (0.35.528). "It shows the number times, and then it just
+-- says an ID ... It'd be nice if that was an actual wow item, with the
+-- brackets, and I could click on it and see what the item is, and then it
+-- explains what it's going to do ... it runs off the page ... maybe use a
+-- table with the actual list of items and what's going to happen and why ...
+-- filters for just vendor markup arbitrage opportunities versus actually
+-- thinking we're going to play the market."
+-------------------------------------------------------------------------------
+-- The filters: what kind of trade each shows.
+T.FILTERS = {
+    { key = "all",    label = "All" },
+    { key = "vendor", label = "Vendor flips", tip = "Listed under what a vendor pays: buy, sell to any vendor. The gain is certain." },
+    { key = "resell", label = "Resale", tip = "Listed far under its usual price: buy, post again. A bet on the market: it may not sell, and the deposit is lost when it doesn't." },
+    { key = "route",  label = "For your route", tip = "Things a step on your route needs." },
+}
+function T.Filter() return (ns.db and ns.db.trader and ns.db.trader.filter) or "all" end
+-- Pure: the rows a filter shows, and how many each filter would.
+function T.FilterRows(rows, key)
+    local out, counts = {}, { all = 0, vendor = 0, resell = 0, route = 0 }
+    for _, r in ipairs(rows or {}) do
+        local k = r.kind or "resell"
+        counts.all = counts.all + 1
+        counts[k] = (counts[k] or 0) + 1
+        if key == nil or key == "all" or key == k then out[#out + 1] = r end
+    end
+    return out, counts
+end
+
+-- An item's link ([Name] in its colour), or nil while the game loads it.
+function T.LinkOf(id)
+    if not id then return nil end
+    local ok, _, link = pcall(function() return ns.api.ItemInfo and ns.api.ItemInfo(id) end)
+    if ok and type(link) == "string" and link ~= "" then return link end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return nil
+end
+
+-- Pure: a deal's cells: what you pay, what then happens, the gain.
+--   name: its link or name; coin(copper) -> text
+function T.Cells(d, name, coin)
+    coin = coin or money
+    local item = string.format("%d x %s", d.qty or 1, tostring(name or d.name or ("item " .. tostring(d.id))))
+    if d.kind == "route" then
+        return item, d.cost and coin(d.cost) or "?", "|cff66ccffa step on your route needs it|r", ""
+    end
+    local pay = coin(d.cost or 0)
+    local after
+    if d.kind == "vendor" then
+        after = string.format("sell to a vendor: %s each", coin(d.limit or 0))
+    else
+        after = string.format("post at %s each%s", coin(d.resale or d.usual or 0),
+            d.next and string.format(" (next %s, %d listed)", coin(d.next), d.listed or 0) or "")
+    end
+    local gain = string.format(d.kind == "vendor" and "|cff40ff40+%s|r" or "|cffffd100+%s|r", coin(math.floor((d.gain or 0) + 0.5)))
+    return item, pay, after, gain
+end
+
 -- Pure: the button of a job at its stage, and whether it can be clicked.
 function T.Button(job, id, has)
     if not job or job.id ~= id then return "Buy", has.search end
@@ -395,9 +454,27 @@ function T.ReadDone()
     if #T.deals > 0 and T.On() then
         local best = T.deals[1]
         ns:Print(string.format("Flow Trader: %d deal(s) on the auction house; the best: %s", #T.deals, T.Line(best)))
-        if not (ns.db.trader and ns.db.trader.quiet) then T:Show() end
+        -- (0.35.528: "Flow Trader opened even though Flow Auctions was already open ... the
+        -- sell and buy tab is really the same as that window." It opened as a window of
+        -- its own beside Flow Auctions, whose Summary still said "no listing worth buying".
+        -- Now it's Flow Auctions' Buy view: the open window follows; a shut one opens on Buy.)
+        if not (ns.db.trader and ns.db.trader.quiet) then T.ShowDeals() end
     end
+    local H = ns.auctionHub
+    if H and H.IsOpen and H.IsOpen() then pcall(H.Fill, H) end
     if T.frame and T.frame:IsShown() then T:Fill() end
+end
+-- Pure: where a read's deals go. hub: Flow Auctions is there; hubOpen: it's open.
+--   -> "hub" (it follows by itself), "buy" (open it on Buy), "window" (no Flow Auctions)
+function T.DealsGoTo(hub, hubOpen)
+    if not hub then return "window" end
+    return hubOpen and "hub" or "buy"
+end
+function T.ShowDeals()
+    local H = ns.auctionHub
+    local where = T.DealsGoTo(H ~= nil and H.Show ~= nil, H ~= nil and H.IsOpen ~= nil and H.IsOpen())
+    if where == "buy" then H:Show("buy") elseif where == "window" then T:Show() end
+    return where
 end
 
 -------------------------------------------------------------------------------
@@ -580,7 +657,7 @@ end)
 -------------------------------------------------------------------------------
 local function build()
     local f = CreateFrame("Frame", "FlowTrader", UIParent)
-    f:SetSize(520, 86 + T.ROWS * 22)
+    f:SetSize(T.WIDTH, 132 + T.ROWS * 22)   -- (0.35.528: a table, with filters and a header)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("CENTER", UIParent, "CENTER", 420, 40)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -600,27 +677,81 @@ local function build()
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.note:SetPoint("TOPLEFT", 10, -30); f.note:SetPoint("TOPRIGHT", -10, -30)
     f.note:SetJustifyH("LEFT")
+    -- (0.35.528) The filters: all, vendor flips, resale, for your route.
+    f.filters = {}
+    for i, fl in ipairs(T.FILTERS) do
+        local b = CreateFrame("Button", nil, f)
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        b.text:SetPoint("LEFT")
+        b:SetSize(110, 16)
+        if i == 1 then b:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -6) else b:SetPoint("LEFT", f.filters[T.FILTERS[i - 1].key], "RIGHT", 10, 0) end
+        b:SetScript("OnClick", function() ns.db.trader.filter = fl.key; T:Fill() end)
+        b:SetScript("OnEnter", function(self)
+            if not fl.tip then return end
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(fl.label, 1, 0.82, 0)
+            GameTooltip:AddLine(fl.tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b.filter = fl.key
+        f.filters[fl.key] = b
+    end
+    -- The columns: what, what you pay, what then happens, the gain, the button.
+    local COLS = { { "item", 210 }, { "pay", 64 }, { "after", 190 }, { "gain", 66 } }
+    local function cells(parent, font)
+        local out, x = {}, 0
+        for _, c in ipairs(COLS) do
+            local fs = parent:CreateFontString(nil, "OVERLAY", font)
+            fs:SetPoint("LEFT", x, 0)
+            fs:SetWidth(c[2])
+            fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+            out[c[1]] = fs
+            x = x + c[2] + 6
+        end
+        return out
+    end
+    f.header = CreateFrame("Frame", nil, f)
+    f.header:SetHeight(16)
+    f.header:SetPoint("TOPLEFT", f.filters[T.FILTERS[1].key], "BOTTOMLEFT", 0, -6)
+    f.header:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    local hc = cells(f.header, "GameFontDisableSmall")
+    hc.item:SetText("Item (point at it)"); hc.pay:SetText("You pay"); hc.after:SetText("Then"); hc.gain:SetText("Gain")
     f.rows = {}
     for i = 1, T.ROWS do
         local r = CreateFrame("Frame", nil, f)
         r:SetHeight(20)
-        r:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -8 - (i - 1) * 22)
-        r:SetPoint("TOPRIGHT", f.note, "BOTTOMRIGHT", 0, -8 - (i - 1) * 22)
+        r:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", 0, -4 - (i - 1) * 22)
+        r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
         r.btn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-        r.btn:SetSize(96, 20)
+        r.btn:SetSize(86, 20)
         r.btn:SetPoint("RIGHT", 0, 0)
-        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        r.text:SetPoint("LEFT"); r.text:SetPoint("RIGHT", r.btn, "LEFT", -6, 0)
-        r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
-        r.btn:SetScript("OnClick", function() T:Click(r.deal) end)
-        r.btn:SetScript("OnEnter", function(self)
+        r.cells = cells(r, "GameFontHighlightSmall")
+        -- Pointing at the item: the game's own tooltip for it, then what Flow would do and why.
+        r.hit = CreateFrame("Button", nil, r)
+        r.hit:SetPoint("TOPLEFT"); r.hit:SetPoint("BOTTOMLEFT")
+        r.hit:SetWidth(COLS[1][2])
+        local function tip(self)
             local d = r.deal
             if not d then return end
             ns.Tip(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(d.name, 1, 1, 1)
-            for _, l in ipairs(T.Tip(d, T.job)) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
+            local link = T.LinkOf(d.id)
+            local okL = link and pcall(GameTooltip.SetHyperlink, GameTooltip, link)
+            if not okL then GameTooltip:AddLine(tostring(d.name), 1, 1, 1) end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Flow Trader", 1, 0.82, 0)
+            for _, l in ipairs(T.Tip(d, T.job)) do GameTooltip:AddLine(l, 0.85, 0.85, 0.85, true) end
             GameTooltip:Show()
+        end
+        r.hit:SetScript("OnEnter", tip)
+        r.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- (Shift-click: the item's link into your chat line, as anywhere in the game.)
+        r.hit:SetScript("OnClick", function()
+            local link = r.deal and T.LinkOf(r.deal.id)
+            if link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
         end)
+        r.btn:SetScript("OnClick", function() T:Click(r.deal) end)
+        r.btn:SetScript("OnEnter", tip)
         r.btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
         r:Hide()
         f.rows[i] = r
@@ -642,11 +773,17 @@ function T.Tip(d, job)
         if job and job.id == d.id and job.stage == "ready" then out[#out + 1] = string.format("Now: %d for %s.", job.qty or 0, money(job.cost or 0)) end
         return out
     end
+    -- (0.35.528: what Flow would have you do, step by step, and why it's suggested.)
     if d.kind == "vendor" then
-        out[#out + 1] = string.format("Listed under what a vendor pays (%s each). Buy it, sell it to any vendor: the gain is certain.", money(d.limit))
+        out[#out + 1] = string.format("Why: it's listed for less than a vendor pays for it (%s each).", money(d.limit))
+        out[#out + 1] = string.format("What happens: Flow buys %d for %s; you sell them to any vendor for %s. The gain is certain: no auction, no deposit.",
+            d.qty or 1, money(d.cost or 0), money((d.limit or 0) * (d.qty or 1)))
     else
-        out[#out + 1] = string.format("Listed at half or less of its usual price here (%s each, from Flow's own looks). Buy it and post it again: a guess, not a promise.", money(d.usual))
-        out[#out + 1] = "The auction house's 5% is taken off the gain; the deposit isn't, and it may not sell."
+        out[#out + 1] = string.format("Why: it's listed at half or less of its usual price here (%s each, from Flow's own looks at this auction house).", money(d.usual))
+        out[#out + 1] = string.format("What happens: Flow buys %d for %s; Flow Auctions then posts them at about %s each%s, and keeps them for the auction house, never a vendor.",
+            d.qty or 1, money(d.cost or 0), money(d.resale or d.usual or 0), d.next and string.format(", just under the next seller (%s)", money(d.next)) or "")
+        out[#out + 1] = string.format("The gain is after the house's cut (%d%%, from your sale letters). It's a bet on the market: it may not sell, and each time it comes back unsold the deposit is lost.",
+            math.floor(T.Cut() * 100 + 0.5))
     end
     out[#out + 1] = string.format("Flow pays at most %s each, and spends at most %d%% of your gold on one trade.", money(d.limit), math.floor(((ns.db.trader and ns.db.trader.share) or T.SHARE) * 100))
     if job and job.id == d.id and job.stage == "ready" then
@@ -671,13 +808,28 @@ function T:Fill()
     elseif n == 0 then
         f.note:SetText(string.format("No deals in the last read (%s). Flow looks for listings under the vendor's price, and at half an item's usual price or less.", ns.banker and ns.banker.Ago(time() - T.readAt) or "just now"))
     else
-        f.note:SetText(string.format("%d deal(s) from the read %s. Each needs your clicks: Buy looks it up again, then you confirm.", n, ns.banker and ns.banker.Ago(time() - T.readAt) or "just now"))
+        f.note:SetText(string.format("%d deal(s) from the read %s. Point at an item for what it is and what Flow would do. Buy looks it up again, then you confirm.", n, ns.banker and ns.banker.Ago(time() - T.readAt) or "just now"))
     end
+    -- (0.35.528) The filter, each with how many it shows.
+    local filter = T.Filter()
+    local shown, counts = T.FilterRows(rows, filter)
+    for _, fl in ipairs(T.FILTERS) do
+        local b = f.filters and f.filters[fl.key]
+        if b then
+            b.text:SetText(string.format("%s (%d)", fl.label, counts[fl.key] or 0))
+            b:SetWidth(math.max(40, (b.text:GetStringWidth() or 60) + 4))
+            if fl.key == filter then b.text:SetTextColor(1, 0.82, 0) else b.text:SetTextColor(0.6, 0.6, 0.6) end
+        end
+    end
+    local waiting = false
     for i = 1, T.ROWS do
-        local r, d = f.rows[i], rows[i]
+        local r, d = f.rows[i], shown[i]
         r.deal = d
         if d then
-            r.text:SetText(T.Line(d))
+            local link = T.LinkOf(d.id)
+            if not link then waiting = true end
+            local item, pay, after, gain = T.Cells(d, link or d.name)
+            r.cells.item:SetText(item); r.cells.pay:SetText(pay); r.cells.after:SetText(after); r.cells.gain:SetText(gain)
             local label, can = T.Button(T.job, d.id, has)
             r.btn:SetText(label)
             r.btn:SetEnabled(can and ahOpen and true or false)
@@ -686,9 +838,21 @@ function T:Fill()
             r:Hide()
         end
     end
-    f.foot:SetText(n > T.ROWS and string.format("... and %d more after these.", n - T.ROWS)
+    T.waitingNames = waiting
+    f.foot:SetText(#shown > T.ROWS and string.format("... and %d more after these.", #shown - T.ROWS)
         or (not has.search and "This client has no auction search Flow can use: the list is to read, not to click.") or "")
 end
+
+-- (0.35.528) The game has loaded an item Flow asked about: its link, in place
+-- of "item 12286" ("It shows the number times, and then it just says an ID").
+local refillAt = 0
+ns:On("GET_ITEM_INFO_RECEIVED", function()
+    if not (T.waitingNames and T.frame and T.frame:IsShown()) then return end
+    local now = GetTime()
+    if now - refillAt < 0.3 then return end
+    refillAt = now
+    C_Timer.After(0.2, function() if T.frame and T.frame:IsShown() then pcall(T.Fill, T) end end)
+end)
 
 function T:Show()
     if not ns.db.trader then return end

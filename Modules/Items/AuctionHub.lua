@@ -31,7 +31,7 @@ H.VIEWS = {
     { key = "buy", label = "Buy" },
 }
 H.view = "sum"
-H.WIDTH, H.LINES = 520, 5
+H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
 
 -- Pure: the Summary's lines.
 --   sell: P.List's rows ({ count, each }); deals: the Trader's ({ gain, cost });

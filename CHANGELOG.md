@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.528
+
+- **A deleted gear set can come back, and its gear isn't sold meanwhile.** Flow now keeps a copy
+  of each of your gear sets. When one is deleted, its pieces are kept (not sold, auctioned or
+  banked away) and the bag tooltip says why; right-click a gear set icon, Deleted sets: Restore
+  puts it back in the game under its old name and picture (Flow puts its pieces on, saves the
+  set, and puts your own gear back on), Let it go forgets it. `/flow sets` lists the copies.
+  A set deleted before this version can't be restored: Flow had no copy of it.
+- **Flow Trader no longer opens a second window beside Flow Auctions.** Its deals are Flow
+  Auctions' Buy view; the Summary now follows a read that finds deals (it said "no listing worth
+  buying" while the other window showed 43).
+- **Flow Trader's list is a table.** Each item is its link (point at it for the game's tooltip,
+  then why Flow suggests it and what happens after you buy; Shift-click puts it in chat), with
+  what you pay, what then happens (sell to a vendor, or the price Flow Auctions will post it at)
+  and the gain, so nothing runs off the edge. A name the game hadn't loaded ("item 12286") is
+  filled in as soon as it has. Filters: All, Vendor flips (a certain gain), Resale (a bet on the
+  market), For your route.
+
 ## 0.35.527
 
 - **`/flow trades` knows what a vendor pays for more of what you sold.** The game answers by name

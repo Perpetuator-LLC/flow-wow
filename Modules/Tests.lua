@@ -16895,6 +16895,8 @@ ns:Register("test", "click: Flow Trader opens from the auction house's tab; a bu
     local was = T._Frame() and T._Frame():IsShown()
     local deals, job = T.deals, T.job
     T.deals = { { id = 2589, name = "Linen Cloth", kind = "vendor", qty = 20, cost = 200, gain = 60, limit = 13 } }
+    local filterWas = ns.db.trader.filter
+    ns.db.trader.filter = "all"   -- (0.35.528: every kind of deal shows)
     if was then T._Frame():Hide() end
     local ok, err = pcall(def.click)
     t:ok(ok, "a click on the tab runs" .. (ok and "" or (": " .. tostring(err))))
@@ -16903,7 +16905,10 @@ ns:Register("test", "click: Flow Trader opens from the auction house's tab; a bu
     if f then
         local r = f.rows[1]
         for _, row in ipairs(f.rows) do if row.deal == T.deals[1] then r = row end end   -- (your route's own purchases come first)
-        t:ok(r:IsShown() and r.text:GetText():find("20 x Linen Cloth", 1, true), "with the deal on its first line")
+        -- (0.35.528: a table now; the item is its link, [Linen Cloth], once the game has it.)
+        local itemText = r.cells and r.cells.item:GetText() or ""
+        t:ok(r:IsShown() and itemText:find("20 x ", 1, true) and itemText:find("Linen Cloth", 1, true), "with the deal on its first line: " .. itemText)
+        t:ok(r.cells.after:GetText():find("sell to a vendor", 1, true) ~= nil, "saying what happens next")
         t:eq(r.btn:GetText(), "Buy", "and its button")
         -- (Not while you stand at an auction house: there a click really looks the item up.)
         local atAH = _G.AuctionHouseFrame and _G.AuctionHouseFrame:IsShown()
@@ -16919,6 +16924,7 @@ ns:Register("test", "click: Flow Trader opens from the auction house's tab; a bu
         t:ok(not f:IsShown(), "a second click on the tab closes it")
     end
     T.deals, T.job = deals, job
+    ns.db.trader.filter = filterWas
     if f then T:Fill(); if was then f:Show() end end
     local okL, lines = pcall(T.Lines)
     t:ok(okL and lines[2]:find("this client: search", 1, true), "/flow trader says which auction calls this client has" .. (okL and "" or (": " .. tostring(lines))))
@@ -24507,4 +24513,129 @@ ns:Register("test", "trades: a sold thing's vendor price is found by its item nu
     t:eq(L.IdOf("Small Egg", posts), nil, "never posted: not known")
     t:eq(L.IdOf("Coal", nil), nil, "no record: not known")
     t:ok(pcall(L.VendorOf, "Coal"), "looking it up runs")
+end)
+
+-- 0.35.528: "I deleted the resto set ... we need a way for them to be able to
+-- restore them and make sure that we're not blowing away their gear if they
+-- deleted a set and then went and talked to a vendor."
+ns:Register("test", "gear sets: a deleted set is kept as a copy, its pieces aren't sold, and it can be restored", function(t)
+    local SC = ns.setCopies
+    local resto = { id = 3, name = "Restoration", icon = 136041, items = { [1] = 7000, [5] = 7001, [16] = 7002, [17] = 0 } }
+    local cat = { id = 4, name = "Feral (Cat)", items = { [16] = 8000 } }
+    local list, deleted = SC.Update({}, { resto, cat }, false, 100)
+    t:ok(list.Restoration and list["Feral (Cat)"] and #deleted == 0, "both sets copied")
+    t:eq(list.Restoration.icon, 136041, "with its picture")
+    -- At login the game may not have the sets yet: nothing counts as deleted.
+    list, deleted = SC.Update(list, {}, false, 150)
+    t:ok(#deleted == 0 and not list.Restoration.gone, "the game says nothing at login: nothing deleted")
+    -- The game says the sets changed, and Restoration is gone.
+    list, deleted = SC.Update(list, { cat }, true, 200)
+    t:ok(#deleted == 1 and deleted[1] == "Restoration" and list.Restoration.gone == 200, "deleted: kept, marked")
+    t:ok(not list["Feral (Cat)"].gone, "the other set as it was")
+    list, deleted = SC.Update(list, { cat }, true, 300)
+    t:ok(#deleted == 0 and list.Restoration.gone == 200, "said once")
+    -- Its pieces.
+    t:eq(SC.DeletedOf(list, 7001)[1], "Restoration", "a piece of it belongs to the deleted set")
+    t:eq(#SC.DeletedOf(list, 8000), 0, "a piece of a set that's still there: not deleted")
+    t:eq(#SC.Pieces(list.Restoration), 3, "an empty slot isn't a piece")
+    local got, missing = SC.Have(list.Restoration, function(id) return id == 7002 and 0 or 1 end)
+    t:ok(#got == 2 and #missing == 1 and missing[1].id == 7002, "what you have of it, and what's gone")
+    -- Made again (restored, or by hand): no longer deleted.
+    list = SC.Update(list, { cat, { id = 9, name = "Restoration", items = { [1] = 7000 } } }, true, 400)
+    t:ok(not list.Restoration.gone and list.Restoration.id == 9, "a set of that name again: the copy is the new one")
+    -- Renamed: the old name's copy goes with it, it isn't "deleted".
+    list, deleted = SC.Update(list, { { id = 4, name = "Cat", items = { [16] = 8000 } }, { id = 9, name = "Restoration", items = {} } }, true, 500)
+    t:ok(list.Cat and not list["Feral (Cat)"] and #deleted == 0, "a renamed set isn't deleted")
+    -- The rule that keeps the pieces.
+    t:ok(ns:Get("disposition", "deletedSet") ~= nil, "the keep rule is on")
+    with(ns.db.gear, "setCopies", { Restoration = { id = 3, gone = 1, items = { [5] = 7001 } } }, function()
+        local v = ns:Get("disposition", "deletedSet").check({ link = "item:7001:0" })
+        t:ok(v and v.action == "keep" and v.reason:find("Restoration set, which was deleted", 1, true), "its piece is kept, saying why")
+        t:eq(ns:Get("disposition", "deletedSet").check({ link = "item:9999" }), nil, "anything else: the usual rules")
+        local items = SC.MenuItems()
+        local restore, letGo
+        for _, it in ipairs(items) do
+            if it.restore then restore = it end
+            if it.letGo then letGo = it end
+        end
+        t:ok(restore and restore.text:find("Restore Restoration", 1, true), "the set icon's menu offers to restore it")
+        t:ok(letGo ~= nil, "or to let it go")
+        local okL = letGo and pcall(letGo.func)
+        t:ok(okL and ns.db.gear.setCopies.Restoration == nil, "letting it go forgets the copy")
+    end)
+    t:ok(type(SC.Lines()[1]) == "string", "/flow sets lists them")
+    t:ok(pcall(SC.Look, false), "looking at the game's sets runs")
+end)
+
+-- 0.35.528: "Flow Trader opened even though Flow Auctions was already open ...
+-- it just says an ID ... it runs off the page ... maybe use a table ... and
+-- then maybe we have filters for just vendor markup arbitrage opportunities
+-- versus actually thinking we're going to play the market."
+ns:Register("test", "trader: deals go to Flow Auctions' Buy view, as a table with filters", function(t)
+    local T = ns.trader
+    t:eq(T.DealsGoTo(true, true), "hub", "Flow Auctions open: it follows, no second window")
+    t:eq(T.DealsGoTo(true, false), "buy", "Flow Auctions shut: it opens on Buy")
+    t:eq(T.DealsGoTo(false, false), "window", "no Flow Auctions: the window of its own, as before")
+    local rows = {
+        { kind = "vendor", id = 1, qty = 2, cost = 100, gain = 50, limit = 75 },
+        { kind = "resell", id = 2, qty = 3, cost = 300, gain = 120, usual = 400, resale = 300, next = 320, listed = 9 },
+        { kind = "route", id = 3, qty = 1 },
+        { kind = "resell", id = 4, qty = 1, cost = 50, gain = 60, usual = 200 },
+    }
+    local shown, counts = T.FilterRows(rows, "vendor")
+    t:ok(#shown == 1 and shown[1].id == 1, "vendor flips only")
+    t:ok(counts.all == 4 and counts.vendor == 1 and counts.resell == 2 and counts.route == 1, "and how many each filter has")
+    t:eq(#T.FilterRows(rows, "resell"), 2, "resale only")
+    t:eq(#T.FilterRows(rows, "all"), 4, "all")
+    local coin = function(c) return c .. "c" end
+    local item, pay, after, gain = T.Cells(rows[1], "[Linen Cloth]", coin)
+    t:ok(item == "2 x [Linen Cloth]" and pay == "100c" and after == "sell to a vendor: 75c each" and gain:find("+50c", 1, true), "a vendor flip's cells")
+    item, pay, after = T.Cells(rows[2], nil, coin)
+    t:ok(item == "3 x item 2" and pay == "300c" and after:find("post at 300c each (next 320c, 9 listed)", 1, true), "a resale's: where Flow Auctions will post it")
+    item, _, after = T.Cells(rows[3], "[Dig Rat]", coin)
+    t:ok(item == "1 x [Dig Rat]" and after:find("your route", 1, true) ~= nil, "a route purchase says so")
+    local tip = table.concat(T.Tip(rows[2]), " ")
+    t:ok(tip:find("Why:", 1, true) and tip:find("What happens:", 1, true) and tip:find("never a vendor", 1, true), "the tooltip says why and what happens")
+    t:ok(tip:find(math.floor(T.Cut() * 100 + 0.5) .. "%", 1, true) ~= nil, "with the cut your letters show")
+    t:ok(pcall(T.LinkOf, 2589), "an item's link is asked for")
+end)
+
+ns:Register("test", "click: Flow Trader's filters switch what the table shows", function(t)
+    if InCombatLockdown() then return end
+    local T = ns.trader
+    local was = T._Frame() and T._Frame():IsShown()
+    local saved, filterWas = T.deals, ns.db.trader.filter
+    T.deals = { { id = 2589, name = "Linen Cloth", kind = "vendor", qty = 20, cost = 200, gain = 60, limit = 13 },
+                { id = 2592, name = "Wool Cloth", kind = "resell", qty = 5, cost = 100, gain = 80, usual = 170, resale = 100 } }
+    local okS = pcall(T.Show, T)
+    local f = T._Frame()
+    t:ok(okS and f and f.filters and f.filters.vendor, "the filters are there")
+    if f and f.filters then
+        local function count()
+            local n, kinds = 0, {}
+            for _, r in ipairs(f.rows) do
+                if r:IsShown() and r.deal and r.deal.kind ~= "route" then n = n + 1; kinds[r.deal.kind] = true end
+            end
+            return n, kinds
+        end
+        pcall(f.filters.vendor:GetScript("OnClick"), f.filters.vendor)
+        local n, kinds = count()
+        t:ok(n == 1 and kinds.vendor and ns.db.trader.filter == "vendor", "Vendor flips: only the vendor deal")
+        pcall(f.filters.resell:GetScript("OnClick"), f.filters.resell)
+        n, kinds = count()
+        t:ok(n == 1 and kinds.resell, "Resale: only the resale")
+        pcall(f.filters.all:GetScript("OnClick"), f.filters.all)
+        n = count()
+        t:eq(n, 2, "All: both")
+        t:ok(f.filters.vendor.text:GetText():find("Vendor flips (1)", 1, true) ~= nil, "each filter says how many")
+        local r = f.rows[1]
+        t:ok(type(r.hit:GetScript("OnEnter")) == "function", "pointing at an item has its tooltip")
+        t:ok(pcall(r.hit:GetScript("OnEnter"), r.hit), "and it shows")
+        GameTooltip:Hide()
+    end
+    T.deals, ns.db.trader.filter = saved, filterWas
+    if f then
+        pcall(T.Fill, T)
+        if not was then f:Hide() end
+    end
 end)

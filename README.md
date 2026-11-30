@@ -500,6 +500,10 @@ Flow for WoW is a separate project from Flow Engine.
   a quest here needs it.
 - **Gear set icons on your bags**: an icon for each of the game's equipment sets beside the Flow Banker
   tab: hover for its name, click to put it on. The one you're wearing has a gold edge.
+- **A deleted gear set can come back**: Flow keeps a copy of each of your sets. When one is
+  deleted, its pieces aren't sold, auctioned or banked away while the copy is kept, and a gear set
+  icon's right-click menu (Deleted sets) restores it in the game under its old name and picture, or
+  lets it go. `/flow sets`.
 - **Sets Flow builds**: a spec's set gets its spec's icon, and Flow can build a Fishing set (your
   pole): one click on its icon and you're fishing. Right-click a set's icon for its picture, the
   icons' size and the sets Flow can build. Every set has a default picture (its spec's, or Fishing's):
@@ -527,9 +531,12 @@ Flow for WoW is a separate project from Flow Engine.
   that fight.
 - **Flow Trader**: when Flow reads the auction house's listings it looks for deals: listed under what
   a vendor pays (a certain gain), or at half an item's usual price or less (buy and post again: a
-  guess). Its tab on the auction house lists them, each with a button; every payment is your click
-  (`/flow trader`). When your route sends you there to buy something ("Buy 8 Dig Rat at the
-  auction house"), that item heads the list with the same Buy button.
+  guess). Flow Auctions' Buy view lists them as a table: the item (its link: point at it for the
+  game's tooltip, then why Flow suggests it and what happens after you buy), what you pay, what then
+  happens (sell to a vendor, or where Flow Auctions will post it), and the gain, with a button; every
+  payment is your click (`/flow trader`). Filters show vendor flips only (a certain gain), resale only
+  (a bet on the market) or your route's purchases. When your route sends you there to buy something
+  ("Buy 8 Dig Rat at the auction house"), that item heads the list with the same Buy button.
 - **One Flow line on an item's tooltip**: what Flow does with it, whether it goes to your bank,
   and the reason that matters.
 - **Flow Prices**: an item's auction price over time as a chart, time to scale, a dot for each
