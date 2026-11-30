@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.526
+
+- **The Warsong Saw Blades step is really gone now.** 0.35.525 asked the quest data which quests
+  reward an item, but this game's Questie keeps no such list, so the arrow still stood on Pixel.
+  Now, when everyone the data says "drops" a thing is the one who takes in another quest in your
+  log (Pixel takes Satyr Horns), it's that quest's reward: the hand-in waits for it, and there's
+  no step of its own. A mob never takes a quest in, so a real drop is never mistaken for one.
+
 ## 0.35.525
 
 - **A quest item another quest hands over waits for that quest.** Warsong Supplies' Warsong Saw

@@ -286,6 +286,12 @@ local function questGoals(db, q, goals, opts)
                     local fromId, fromLog = ns.quests.RewardFrom(ns.quests.RewardsOf(item, od.Id), q.id,
                         function(id) return ns.quests:InLog(id) end,
                         function(id) return ns.quests.IsCompleted ~= nil and ns.quests:IsCompleted(id) or false end)
+                    if not (fromId and fromLog) then
+                        -- (0.35.526) No reward list: the one it "drops" from takes another quest of yours in.
+                        local hand = ns.quests.HandInFor(item and item.npcDrops, q.id, ns.quests:LogIds(),
+                            function(id) return ns.quests.FinisherNPCs(db, id) end)
+                        if hand then fromId, fromLog = hand, true end
+                    end
                     if fromId and fromLog then
                         local from = call(db, "GetQuest", fromId)
                         waitsFor = { id = fromId, name = from and from.name or ("quest " .. fromId) }
@@ -868,6 +874,49 @@ function ns.quests.RewardFrom(rewards, self, inLog, done)
     if other then return other, false end
     return nil
 end
+-- Pure: the same answer without that list (0.35.526: the Questie of this game
+-- has no questRewards, so 0.35.525 still sent you to Pixel). Every NPC the
+-- data says "drops" the item takes in another quest in your log: then it's
+-- that hand-in's reward, not a drop (Pixel takes Satyr Horns). A mob never
+-- takes a quest in, so a real drop is never mistaken for one.
+--   droppers: NPC IDs; self: this quest's; logIds: { [questID] = true };
+--   finishers(id) -> { [npcID] = true } for a quest
+--   -> the quest's ID, or nil
+function ns.quests.HandInFor(droppers, self, logIds, finishers)
+    if type(droppers) ~= "table" or #droppers == 0 then return nil end
+    local found
+    for _, npc in ipairs(droppers) do
+        local hit
+        for id in pairs(logIds or {}) do
+            if id ~= self then
+                local f = finishers(id)
+                if f and f[npc] then hit = id break end
+            end
+        end
+        if not hit then return nil end
+        found = found or hit
+    end
+    return found
+end
+-- The NPCs who take a quest in: { [npcID] = true } (nil: not known). Kept
+-- once looked up: who takes a quest in never changes, and the route asks for
+-- every quest in your log for each thing a quest collects, at every refresh.
+local finisherCache = {}
+function ns.quests.FinisherNPCs(db, id)
+    local c = finisherCache[id]
+    if c ~= nil then return c or nil end
+    local quest = call(db, "GetQuest", id)
+    local fin = quest and ns.quests.FinisherOf(quest)
+    if not (fin and fin.NPC) then
+        if quest then finisherCache[id] = false end   -- (no quest data yet: asked again later)
+        return nil
+    end
+    local out = {}
+    for _, n in ipairs(fin.NPC) do out[n] = true end
+    finisherCache[id] = out
+    return out
+end
+
 -- The quests that reward an item: the item's own field, else asked of QuestieDB.
 function ns.quests.RewardsOf(item, itemId)
     if type(item) == "table" and type(item.questRewards) == "table" then return item.questRewards end

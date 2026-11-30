@@ -20958,7 +20958,7 @@ ns:Register("test", "trader: a cheap listing is only a deal when the rest of the
         [1002] = { q = 100, n = 20, next = 350 },
         [1003] = { q = 3, n = 3, next = 350 },
     }
-    local deals, dropped = T.Deals(aggs, function(id) return "Thing " .. id end, nil, 1, depths, 100000)
+    local deals, dropped = T.Deals(aggs, function(id) return "Thing " .. id end, nil, 1, depths, 100000, 0.05, function(p) return p end)   -- (cut and asking price given: 0.35.524-525)
     t:eq(#deals, 1, "one deal of the four")
     t:eq(deals[1] and deals[1].id, 1001, "the few cheap ones in a market with sellers above")
     t:eq(deals[1] and deals[1].resale, 300, "to resell just under the next seller (3s), not at the usual 4s")
@@ -20969,7 +20969,7 @@ ns:Register("test", "trader: a cheap listing is only a deal when the rest of the
     t:eq(n, 3, "the other three are left out, each for a reason")
     t:ok(dropped["too few listings to call it a market"] == 2, "two for too few listings (the Lion Horn among them)")
     -- With little gold, the deal is cut to what a trade may spend.
-    deals = T.Deals(aggs, nil, nil, 1, depths, 250)
+    deals = T.Deals(aggs, nil, nil, 1, depths, 250, 0.05, function(p) return p end)
     t:ok(deals[1] and deals[1].qty == 2 and deals[1].cost == 200, "2.5s to spend: two of the five")
     deals = T.Deals(aggs, nil, nil, 1, depths, 50)
     t:eq(#deals, 0, "half a silver: none")
@@ -24474,4 +24474,26 @@ ns:Register("test", "trades: what Flow Trader bought to resell goes back on the 
     deals = T.Deals({ [9] = { vq = 0, vc = 0, dq = 4, dc = 400, vendor = 10, usual = 250 } }, function() return "Thing" end, nil, 20, nil, nil, 0.05,
         function(p) return p end)
     t:eq(#deals, 1, "the old sums (the usual price, 5%) took it")
+end)
+
+-- 0.35.526: this game's Questie has no list of the quests that reward an
+-- item, so 0.35.525 still sent you to Pixel for the Warsong Saw Blades.
+ns:Register("test", "quests: an item 'dropped' by the one who takes another of your quests in waits for that hand-in", function(t)
+    local Q = ns.quests
+    local log = { [6441] = true, [6571] = true }
+    local fin = { [6441] = { [12724] = true }, [6571] = { [3441] = true } }
+    local finishers = function(id) return fin[id] end
+    t:eq(Q.HandInFor({ 12724 }, 6571, log, finishers), 6441, "Pixel takes in Satyr Horns: the saw blades wait for it")
+    t:eq(Q.HandInFor({ 999 }, 6571, log, finishers), nil, "a mob that drops it: a drop, as before")
+    t:eq(Q.HandInFor({ 12724, 999 }, 6571, log, finishers), nil, "Pixel and a mob: the mob drops it, so it's a drop")
+    t:eq(Q.HandInFor({ 3441 }, 6571, log, finishers), nil, "the one who takes this very quest: not another quest")
+    t:eq(Q.HandInFor({}, 6571, log, finishers), nil, "nothing drops it: nothing to wait for")
+    t:eq(Q.HandInFor({ 12724 }, 6571, { [6571] = true }, finishers), nil, "Satyr Horns not in your log: as before")
+    -- The live route: while both are in your log, no step of its own at Pixel.
+    if Q:InLog(6571) and Q:InLog(6441) and ns.nav and ns.nav.Goals then
+        local okG, goals = pcall(ns.nav.Goals, ns.nav)
+        local saw
+        for _, g in ipairs(okG and goals or {}) do if g.key == "6571:1" then saw = g end end
+        t:eq(saw, nil, "Warsong Supplies has no Warsong Saw Blades step while Satyr Horns is in your log")
+    end
 end)
