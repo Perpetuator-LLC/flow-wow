@@ -25058,11 +25058,13 @@ ns:Register("test", "click: Flow Auctions' count and price boxes, and a docked l
     with(ns.db.ah, "yours", {}, function()
         r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
         r.price:SetText("35s")
-        pcall(r.price:GetScript("OnEnterPressed"), r.price)
+        r.price.flowShown = "10s"
+        pcall(P.Commit, r, r.price)   -- (0.35.539: kept when the box lets go: Enter, a click away, or a Post button)
         t:eq(P.Yours(2389) and P.Yours(2389).each, 3500, "Enter in the price box keeps 35s for its next post")
         r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
         r.count:SetText("1")
-        pcall(r.count:GetScript("OnEnterPressed"), r.count)
+        r.count.flowShown = "3"
+        pcall(P.Commit, r, r.count)
         t:eq(P.Yours(2389) and P.Yours(2389).count, 1, "Enter in the count box keeps 1")
     end)
     pcall(P.Fill, P)
@@ -25122,4 +25124,52 @@ ns:Register("test", "click: the share question's combat log box", function(t)
         f.logs:SetChecked(false)
         f:Hide()
     end)
+end)
+
+-- 0.35.539: "if I change any of the numbers, like the amount to sell or the price,
+-- it just resets everything ... if I could choose to post one at a time or post all."
+ns:Register("test", "auctions: what you type stays; Post N and Post 1 at your price; rows keep their place", function(t)
+    local P = ns.posting
+    local row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 3500 }
+    local one = P.ForPost(row, true)
+    t:ok(one.count == 1 and one.each == 3500 and row.count == 3, "Post 1: one, at your price; the row itself as it was")
+    t:eq(P.ForPost(row, false), row, "Post N: the row as it is")
+    t:eq(P.ForPost(nil, true), nil, "no row: nothing")
+    with(ns.db.ah, "yours", {}, function()
+        local applied
+        local r = { row = row }
+        local b = { flowApply = function(_, text) applied = text end, flowShown = "35s", GetText = function() return "35s" end }
+        t:ok(not P.Commit(r, b) and applied == nil, "the box still shows Flow's value: nothing kept (a click on Post never makes Flow's price yours)")
+        b.GetText = function() return "40s" end
+        t:ok(P.Commit(r, b) and applied == "40s" and b.flowShown == "40s", "a changed box: kept")
+        -- Kept after a post: your price stays until you change it.
+        P.SetYours(2389, 1, 3500)
+        t:ok(P.Yours(2389) and P.Yours(2389).each == 3500, "your price is kept")
+    end)
+    local okL, list = pcall(P.List)
+    t:ok(okL, "the list builds")
+    for i = 2, #(okL and list or {}) do
+        t:ok((list[i - 1].flowValue or 0) >= (list[i].flowValue or 0), "rows in Flow's own order: " .. tostring(list[i].name))
+    end
+end)
+
+ns:Register("test", "click: each Flow Auctions row has Post N and Post 1", function(t)
+    if InCombatLockdown() then return end
+    local P = ns.posting
+    local okO = pcall(P.Open, P)
+    local f = P._Frame and P._Frame()
+    if not (okO and f) then t:ok(false, "Flow Auctions opens") return end
+    local r = f.rows[1]
+    t:ok(r.post and r.one and r.one:GetText() == "Post 1", "a Post button and a Post 1 button")
+    t:eq(type(r.one:GetScript("OnClick")), "function", "Post 1 has its click")
+    -- (Away from the auction house only: there a click really posts.)
+    if not P.AtHouse() then
+        with(ns.db.ah, "yours", {}, function()
+            r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
+            local okC, did = pcall(P.PostRow, r, true)
+            t:ok(okC and not did, "away from the auction house, Post 1 posts nothing")
+        end)
+    end
+    pcall(P.Fill, P)
+    if f:IsShown() and not (ns.auctionHub and ns.auctionHub.IsOpen and ns.auctionHub.IsOpen()) then f:Hide() end
 end)

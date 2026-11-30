@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.539
+
+- **Flow Auctions keeps what you type.** A changed count or price used to stick only when you
+  pressed Enter; clicking a Post button or away threw it away, and a row could jump to another
+  line once it did stick, so it all looked reset. Now it's kept on Enter, on a click away and on a
+  Post button (Escape puts back what was there), it stays until you change it or empty the box,
+  and the rows keep their order.
+- **Post N and Post 1.** Each row has its price, then how many, then two buttons: "Post 3" posts the
+  number in the box, "Post 1" posts one. Both at the price in the box.
+
 ## 0.35.538
 
 - **Sharing your combat logs is asked on its own.** A combat log names everyone around you, so

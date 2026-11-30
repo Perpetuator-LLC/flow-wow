@@ -570,8 +570,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
   posts each, and each row says what it earns over a vendor. Nothing is listed that a vendor
   would pay more for, after the house's cut. What keeps coming back unsold becomes a vendor item.
-  Each row has a box for how many and one for the price each: what you type is used for that
-  item's next post (even where Flow wouldn't list it), then Flow's price again.
+  Each row has a box for the price each and one for how many, kept until you change them, and
+  two buttons: "Post N" (the number in the box) and "Post 1", both at your price (even where Flow
+  wouldn't list it).
 - **Flow Banker**: at a bank it opens on a Summary of what goes into the bank and what comes
   out (point at a line to see why), with Move items to move all of it; Deposit and Withdraw
   show each side, and Overrides on either lists what you switched yourself. It lists what

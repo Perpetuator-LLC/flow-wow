@@ -195,8 +195,8 @@ end
 -- me to change what we're posting these items at ... we bought at around 11
 -- silver. So we could post them back at 20 silver ... maybe we only want to
 -- post 1 there. Or let's try posting 1 at 35 silver." Each row has a box for
--- how many and one for the price each. What you type (Enter) is for that
--- item's next post only; after it, Flow's price again for the rest. It's
+-- how many and one for the price each. What you type is kept for that item
+-- until you change it or empty the box (0.35.539; it was for one post). It's
 -- listed even where Flow wouldn't list it (under a vendor's price, under a
 -- resale's floor): your call, and the row says what it gains or loses
 -- against a vendor.
@@ -246,7 +246,7 @@ local function yours()
     return ns.db.ah.yours
 end
 function P.Yours(id) return id and yours()[id] or nil end
--- Sets your count or price for an item's next post (false: clear that one).
+-- Sets your count or price for an item (false: clear that one).
 function P.SetYours(id, count, each)
     if not id then return end
     local y = yours()
@@ -272,19 +272,25 @@ function P.List(skipped)
             local okH, h = pcall(ns.ledger.Holding, r.name)
             if okH and h then each, raised = P.ResaleAsk(each, h, cut) end
         end
-        -- (0.35.537) Your price for its next post: listed even with no price Flow saw.
+        -- (0.35.537) Your price for it: listed even with no price Flow saw.
         local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
         if not each and mine and mine.each then each = mine.each end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = r.count or 1, have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+            -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
+            -- so changing your count or price never moves it to another line.
+            row.flowValue = row.each * row.have
             P.WithYours(row, mine, cut)
             if row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
             elseif skipped then skipped[#skipped + 1] = row end
         end
     end
-    table.sort(out, function(a, b) return a.each * a.count > b.each * b.count end)
+    table.sort(out, function(a, b)
+        if (a.flowValue or 0) ~= (b.flowValue or 0) then return (a.flowValue or 0) > (b.flowValue or 0) end
+        return (a.id or 0) < (b.id or 0)
+    end)
     return out
 end
 
@@ -362,8 +368,6 @@ function P:Post(row)
     local gain = P.Gain(row.each, row.vendor, row.count, P.Cut())
     posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain)
     posts()[row.id].name = row.name
-    -- (0.35.537) Your count and price were for this post: the rest go at Flow's price again.
-    if row.yours then P.SetYours(row.id, false, false) end
     -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, row.id, row.name, row.count, row.each, deposit, row.vendor) end
     ns:Log("ah", string.format("posted %d x %s at %d each (%s, deposit %s, duration %d)", row.count, tostring(row.name), row.each,
@@ -417,24 +421,40 @@ local function build()
     f.note:SetPoint("TOPRIGHT", -10, -28)
     f.note:SetJustifyH("LEFT")
     f.rows = {}
-    -- (0.35.537) A box for how many and one for the price each. Enter keeps what you
-    -- typed for that item's next post; Escape, or clicking away, puts back what it was.
+    -- (0.35.537) A box for the price each and one for how many; 0.35.539: what you type
+    -- is kept when you press Enter, click away, or press a Post button (it was kept only
+    -- on Enter: clicking Post threw it away, "it just resets everything"); Escape puts
+    -- back what it was. Kept until you change it or empty the box.
     local function box(r, w, tip, apply)
         local b = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
         b:SetSize(w, 18)
         b:SetAutoFocus(false)
         b:SetFontObject("GameFontHighlightSmall")
         b:SetJustifyH("RIGHT")
-        b:SetScript("OnEnterPressed", function(self)
-            if r.row then apply(r.row, self:GetText()) end
-            self:ClearFocus()
+        b.flowApply = apply
+        b:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        b:SetScript("OnEscapePressed", function(self) self.flowRevert = true; self:ClearFocus() end)
+        b:SetScript("OnEditFocusLost", function(self)
+            if self.flowRevert then self.flowRevert = nil
+            else P.Commit(r, self) end
             P:Fill()
         end)
-        b:SetScript("OnEscapePressed", function(self) self:ClearFocus(); P:Fill() end)
-        b:SetScript("OnEditFocusLost", function() P:Fill() end)
         b:SetScript("OnEnter", function(self)
             ns.Tip(self, "ANCHOR_TOP")
             GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    local function button(r, w, label, tip, one)
+        local b = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+        b:SetSize(w, 18)
+        b:SetText(label)
+        b:SetScript("OnClick", function() P.PostRow(r, one) end)
+        b:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(tip(r), 1, 1, 1, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -445,33 +465,38 @@ local function build()
         r:SetHeight(20)
         r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * 22)
         r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
-        r.post = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-        r.post:SetSize(60, 18)
-        r.post:SetPoint("RIGHT")
-        r.post:SetText("Post")
-        r.post:SetScript("OnClick", function() P:Click(r.row) end)
-        r.price = box(r, 66, "The price each: 35s, 1g20s or 50c, then Enter. It's for this item's next post only; then Flow's price again.",
-            function(row, text)
-                if not text:match("%S") then P.SetYours(row.id, nil, false) return end
-                local c = P.ParseMoney(text)
-                if c then P.SetYours(row.id, nil, c)
-                elseif frame then frame.status:SetText("|cffff7070Not a price: type 35s, 1g20s or 50c.|r") end
-            end)
-        r.price:SetPoint("RIGHT", r.post, "LEFT", -8, 0)
-        r.count = box(r, 30, "How many to post, then Enter: the rest stay in your bags. For this item's next post only.",
+        -- Right to left: Post 1, Post N (the count in the box), the count, the price.
+        r.one = button(r, 52, "Post 1", function(row)
+            return string.format("Posts one, at the price in the box (%s).", row.row and money(row.row.each) or "?")
+        end, true)
+        r.one:SetPoint("RIGHT")
+        r.post = button(r, 64, "Post", function(row)
+            return string.format("Posts %d, the number in the box, each at the price in the box (%s).", row.row and row.row.count or 0,
+                row.row and money(row.row.each) or "?")
+        end, false)
+        r.post:SetPoint("RIGHT", r.one, "LEFT", -4, 0)
+        r.count = box(r, 30, "How many the Post button posts (Post 1 always posts one). Kept until you change it.",
             function(row, text)
                 local n = tonumber(text)
                 if not text:match("%S") then P.SetYours(row.id, false, nil)
                 elseif n and n >= 1 then P.SetYours(row.id, math.floor(n), nil)
                 elseif frame then frame.status:SetText("|cffff7070How many: a number, 1 or more.|r") end
             end)
-        r.count:SetPoint("RIGHT", r.price, "LEFT", -14, 0)
+        r.count:SetPoint("RIGHT", r.post, "LEFT", -8, 0)
         r.x = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        r.x:SetPoint("LEFT", r.count, "RIGHT", 3, 0)
+        r.x:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
         r.x:SetText("x")
+        r.price = box(r, 66, "The price each, for both Post buttons: 35s, 1g20s or 50c. Kept until you change it; empty it for Flow's price.",
+            function(row, text)
+                if not text:match("%S") then P.SetYours(row.id, nil, false) return end
+                local c = P.ParseMoney(text)
+                if c then P.SetYours(row.id, nil, c)
+                elseif frame then frame.status:SetText("|cffff7070Not a price: type 35s, 1g20s or 50c.|r") end
+            end)
+        r.price:SetPoint("RIGHT", r.x, "LEFT", -6, 0)
         r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.text:SetPoint("LEFT")
-        r.text:SetPoint("RIGHT", r.count, "LEFT", -10, 0)
+        r.text:SetPoint("RIGHT", r.price, "LEFT", -10, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         f.rows[i] = r
@@ -523,10 +548,12 @@ function P:Fill()
             r.text:SetText(string.format("%s%s  %s%s", tostring(row.name), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
                 P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
-                    .. (row.yours and "  |cff66ccff(yours, next post)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or ""))))
-            if not r.count:HasFocus() then r.count:SetText(tostring(row.count)) end
-            if not r.price:HasFocus() then r.price:SetText(P.MoneyText(row.each)) end
+                    .. (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or ""))))
+            if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
+            if not r.price:HasFocus() then r.price:SetText(P.MoneyText(row.each)); r.price.flowShown = P.MoneyText(row.each) end
+            r.post:SetText("Post " .. row.count)
             r.post:SetEnabled(open)
+            r.one:SetEnabled(open)
             r:Show()
         else
             r:Hide()
@@ -540,6 +567,36 @@ function P:Fill()
 end
 
 -- A click on "Post" (or "Post next").
+-- (0.35.539) Keeps what a row's box holds, when it isn't what Flow showed in it
+-- (so a click on Post never turns Flow's own price into "yours").
+function P.Commit(r, b)
+    if not (r and r.row and b and b.flowApply) then return false end
+    local text = b:GetText() or ""
+    if text == (b.flowShown or "") then return false end
+    b.flowApply(r.row, text)
+    b.flowShown = text
+    return true
+end
+-- Pure: the row a Post button posts: as listed, or one of it (Post 1).
+function P.ForPost(row, one)
+    if not row then return nil end
+    if not one then return row end
+    local copy = {}
+    for k, v in pairs(row) do copy[k] = v end
+    copy.count = 1
+    return copy
+end
+-- A row's Post button (one: Post 1): what's in its boxes first, then the post.
+function P.PostRow(r, one)
+    if not (r and r.row) then return false end
+    local id = r.row.id
+    P.Commit(r, r.price)
+    P.Commit(r, r.count)
+    local row
+    for _, x in ipairs(P.List()) do if x.id == id then row = x end end
+    return P:Click(P.ForPost(row or r.row, one))
+end
+
 function P:Click(row)
     if not row then return false end
     local ok, why = P:Post(row)
