@@ -150,6 +150,102 @@ function T.Sound(cheap, depth)
     return true
 end
 
+-------------------------------------------------------------------------------
+-- Only good bets, with a margin of safety (0.35.530)
+-------------------------------------------------------------------------------
+-- "Did you seriously suggest that I buy a bent spoon? It looks like it sells
+-- for 37 copper to a vendor ... posted on the auction house for 49 silver.
+-- Somebody's manipulating the data ... they were holding it on the auction
+-- house at 2 gold for a week. And then all of a sudden they dropped it down
+-- to almost 50 silver. And then we bought it." And: "account for the amount
+-- of gold that we need to repost ... even if we have to post it twice and it
+-- fails, we're more likely going to break even ... the vendor flips, we
+-- probably only want to do those if they're over like 10, 20, maybe 50
+-- silver in profit."
+--
+-- How it's done: someone lists a worthless thing (a Bent Spoon, grey boots)
+-- at a high price and keeps it there for days. Nobody buys it, but every read
+-- of the house sees it, so "its usual price" becomes that asking price. Then
+-- they list one at a quarter of it: to anything that compares with the usual
+-- price, that's a bargain, and it's their only real sale. So a resale deal
+-- now also needs:
+--   * not a grey (poor) thing, ever;
+--   * a plain (white) thing, other than trade goods and recipes, whose usual
+--     price is at most T.JUNK_X times what a vendor pays: past that it's an
+--     asking price nobody pays (the spoon: over 500 times);
+--   * a price that held still before this read: the highest of its earlier
+--     reads at most T.SWING times the lowest (Rusted Chain Boots: 5g, 19s,
+--     5g, 20s, 3g, 11s);
+--   * a gain after the house's cut and one lost deposit (the first post
+--     comes back unsold, the second sells) of at least the resale minimum
+--     (50s unless you set it: /flow trader min resale <silver>);
+--   * and if it never sells, what you lose selling it to a vendor after two
+--     lost deposits at most half that gain. A thing a vendor pays well for is
+--     a small risk (the Deadly Throwing Axe: 20s paid, 15s from a vendor), a
+--     thing a vendor pays nothing for is all risk.
+-- A vendor flip needs at least the vendor minimum (20s unless you set it:
+-- /flow trader min vendor <silver>). The deposit is what your own posts cost
+-- (Ledger.lua's L.DepositRate: a fifth of what a vendor pays, on this game).
+T.JUNK_X = 20         -- a plain thing's usual price, at most this many times the vendor's
+T.SWING = 4           -- its earlier reads: highest at most this many times the lowest
+T.SAFETY = 2          -- the gain, at least this many times what it loses if it never sells
+T.MIN_VENDOR = 2000   -- copper: a vendor flip worth less isn't listed
+T.MIN_RESALE = 5000   -- copper: a resale worth less (after a lost deposit) isn't listed
+function T.MinVendor() return tonumber(ns.db and ns.db.trader and ns.db.trader.minVendor) or T.MIN_VENDOR end
+function T.MinResale() return tonumber(ns.db and ns.db.trader and ns.db.trader.minResale) or T.MIN_RESALE end
+
+-- Pure: how far an item's earlier reads swing: the highest over the lowest,
+-- leaving out the newest (that's the read that found the deal). nil: too few.
+function T.Swing(h)
+    local prices = {}
+    for i = 2, #(h or {}), 2 do prices[#prices + 1] = h[i] end
+    prices[#prices] = nil
+    if #prices < 2 then return nil end
+    local lo, hi = math.huge, 0
+    for _, p in ipairs(prices) do
+        if p > 0 then lo, hi = math.min(lo, p), math.max(hi, p) end
+    end
+    if hi <= 0 or lo == math.huge then return nil end
+    return hi / lo
+end
+
+-- Pure: what a resale stands to gain and to lose. -> upside, downside, deposit
+--   row: { qty, cost, resale }; vendor: for one; rate: deposit per copper of vendor price
+function T.Risk(row, vendor, cut, rate)
+    local qty = row.qty or 1
+    local deposit = math.floor((rate or 0.2) * (vendor or 0) * qty + 0.5)
+    local upside = (row.resale or 0) * (1 - (cut or T.CUT)) * qty - (row.cost or 0) - deposit
+    local downside = math.max(0, (row.cost or 0) - (vendor or 0) * qty) + 2 * deposit
+    return upside, downside, deposit
+end
+
+-- Pure: why a deal isn't worth taking, or nil when it is.
+--   info: { quality, class (item class number), vendor, hist (whole-house reads) }
+--   opts: { cut, rate, minVendor, minResale }
+function T.Judge(row, info, opts, coin)
+    coin = coin or money
+    info, opts = info or {}, opts or {}
+    if row.kind == "vendor" then
+        if (row.gain or 0) < (opts.minVendor or T.MIN_VENDOR) then
+            return "a vendor flip under " .. coin(opts.minVendor or T.MIN_VENDOR)
+        end
+        return nil
+    end
+    if row.kind ~= "resell" then return nil end
+    if info.quality == 0 then return "a grey thing: never bought to resell" end
+    local vendor = info.vendor or 0
+    if info.quality == 1 and info.class ~= 7 and info.class ~= 9 and vendor > 0 and (row.usual or 0) > vendor * T.JUNK_X then
+        return "a plain thing whose usual price is far over what a vendor pays: an asking price, not a market"
+    end
+    local swing = T.Swing(info.hist)
+    if swing and swing > T.SWING then return "its price swings too much between reads: someone is playing it" end
+    local up, down, deposit = T.Risk(row, vendor, opts.cut, opts.rate)
+    row.upside, row.downside, row.deposit = up, down, deposit
+    if up < (opts.minResale or T.MIN_RESALE) then return "less than " .. coin(opts.minResale or T.MIN_RESALE) .. " after a lost deposit" end
+    if down * T.SAFETY > up then return "too much to lose if it never sells" end
+    return nil
+end
+
 -- Pure: a deal cut to what you may spend. -> qty, cost (0, 0: none affordable).
 function T.Afford(qty, cost, budget)
     if not budget then return qty, cost end
@@ -170,7 +266,7 @@ end
 -- against the next seller's price; budget: copper one trade may spend
 -- (T.Afford). Without them: as before (the tests of the older rules).
 -- -> the deals, and how many were left out by each reason: { [why] = n }
-function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf)
+function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf, guard)
     local out, dropped = {}, {}
     local function drop(why) dropped[why] = (dropped[why] or 0) + 1 end
     for id, a in pairs(aggs or {}) do
@@ -206,6 +302,12 @@ function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf)
                                 next = depth and depth.next or nil, listed = depth and depth.q or nil, resale = resale }
                     end
                 end
+            end
+            -- (0.35.530) Only good bets: the thresholds, the quality, the market's
+            -- history and the margin of safety (T.Judge).
+            if row and guard then
+                local okG, why = pcall(guard, id, row, a)
+                if okG and why then drop(why); row = nil end
             end
             if row and row.gain >= (minGain or T.MIN_GAIN) then
                 row.name = (name and name(id)) or ("item " .. id)
@@ -443,9 +545,29 @@ function T.Tradable(id)
     if not ok or type(v) ~= "table" then return true end
     return v.action ~= "keep" and v.action ~= "equip"
 end
+-- (0.35.530) What T.Judge needs to know of an item: its quality, kind, the
+-- vendor's price and its whole-house reads.
+function T.InfoOf(id)
+    local info = { vendor = vendorPrice(id) }
+    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, name, _, quality, _, _, _, _, _, _, _, _, class = pcall(get, id)
+    if ok and name then info.quality, info.class = tonumber(quality), tonumber(class) end
+    if info.quality == nil and C_Item and C_Item.GetItemQualityByID then
+        local okQ, q = pcall(C_Item.GetItemQualityByID, id)
+        if okQ then info.quality = tonumber(q) end
+    end
+    local prices = ns.auction and ns.auction.Prices and ns.auction:Prices() or {}
+    info.hist = prices[id] and prices[id].f or nil
+    return info
+end
+function T.Guard(id, row)
+    local L = ns.ledger
+    return T.Judge(row, T.InfoOf(id), { cut = T.Cut(), rate = L and L.DepositRate and L.DepositRate() or 0.2,
+        minVendor = T.MinVendor(), minResale = T.MinResale() })
+end
 function T.ReadDone()
     local gold = T.Budget(GetMoney and GetMoney() or 0, ns.db.trader and ns.db.trader.share)
-    T.deals, T.dropped = T.Deals(aggs, nameOf, T.Tradable, nil, depths, gold)
+    T.deals, T.dropped = T.Deals(aggs, nameOf, T.Tradable, nil, depths, gold, nil, nil, T.Guard)
     T.readAt = time()
     local why = {}
     for reason, n in pairs(T.dropped or {}) do why[#why + 1] = n .. " " .. reason end
@@ -785,6 +907,11 @@ function T.Tip(d, job)
             d.qty or 1, money(d.cost or 0), money(d.resale or d.usual or 0), d.next and string.format(", just under the next seller (%s)", money(d.next)) or "")
         out[#out + 1] = string.format("The gain is after the house's cut (%d%%, from your sale letters). It's a bet on the market: it may not sell, and each time it comes back unsold the deposit is lost.",
             math.floor(T.Cut() * 100 + 0.5))
+        -- (0.35.530) The margin of safety, in money.
+        if d.upside and d.downside then
+            out[#out + 1] = string.format("Sells on the second post: +%s (one deposit of about %s lost). Never sells, so to a vendor after two posts: -%s.",
+                money(math.floor(d.upside + 0.5)), money(d.deposit or 0), money(math.floor(d.downside + 0.5)))
+        end
     end
     out[#out + 1] = string.format("Flow pays at most %s each, and spends at most %d%% of your gold on one trade.", money(d.limit), math.floor(((ns.db.trader and ns.db.trader.share) or T.SHARE) * 100))
     if job and job.id == d.id and job.stage == "ready" then
@@ -910,8 +1037,16 @@ ns.commands.trader = function(arg)
         ns:Print(string.format("Flow Trader spends at most %d%% of your gold on one trade.", share))
         return
     end
+    -- (0.35.530) The minimum gains, in silver: /flow trader min vendor 20, /flow trader min resale 50.
+    local kind, silver = arg:match("^min%s+(%a+)%s+(%d+)")
+    silver = tonumber(silver)
+    if (kind == "vendor" or kind == "resale") and silver then
+        if kind == "vendor" then ns.db.trader.minVendor = silver * 100 else ns.db.trader.minResale = silver * 100 end
+        ns:Print(string.format("Flow Trader lists a %s only when it gains at least %s.", kind == "vendor" and "vendor flip" or "resale (after one lost deposit)", money(silver * 100)))
+        return
+    end
     for i, l in ipairs(T.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow trader show   /flow trader share <1-100>   /flow trader on|off")
+    print("  /flow trader show   /flow trader share <1-100>   /flow trader min vendor|resale <silver>   /flow trader on|off")
 end
 ns:Register("help", "trader", { order = 61, title = "Flow Trader", lines = {
     "When Flow reads the auction house's listings it looks for two kinds of deal: listed under what a vendor pays (a certain, small gain), and listed at half an item's usual price or less (a guess: buy and post again).",

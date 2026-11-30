@@ -535,13 +535,20 @@ Flow for WoW is a separate project from Flow Engine.
   game's tooltip, then why Flow suggests it and what happens after you buy), what you pay, what then
   happens (sell to a vendor, or where Flow Auctions will post it), and the gain, with a button; every
   payment is your click (`/flow trader`). Filters show vendor flips only (a certain gain), resale only
-  (a bet on the market) or your route's purchases. When your route sends you there to buy something
+  (a bet on the market) or your route's purchases. Only good bets are offered: a vendor flip gains at
+  least 20s, a resale at least 50s even when its first post comes back unsold, and if it never sells,
+  what you'd lose selling it to a vendor after two lost deposits is at most half that gain. Grey
+  things are never bought to resell, nor a plain thing whose "usual" price is far over what a vendor
+  pays (an asking price someone keeps up, not a market), nor anything whose price swung wildly
+  between Flow's earlier reads (`/flow trader min vendor|resale <silver>`). When your route sends you there to buy something
   ("Buy 8 Dig Rat at the auction house"), that item heads the list with the same Buy button.
 - **One Flow line on an item's tooltip**: what Flow does with it, whether it goes to your bank,
   and the reason that matters.
 - **Flow Prices**: an item's auction price over time as a chart, time to scale, a dot for each
-  visit to the auction house (hover for the price and when). Alt + click an item, click a line
-  of Flow Banker's Auction prices, or `/flow price <item>`.
+  visit to the auction house (hover for the price and when), with the averages of the last 7 and
+  30 days and your own buys, posts and sales of it as coloured marks. Alt + click an item (bags,
+  chat, or a row of the auction house's own lists, the Auctions tab included), click a line of
+  Flow Banker's Auction prices, or `/flow price <item>`.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
   posts each, and each row says what it earns over a vendor. Nothing is listed that a vendor
   would pay more for, after the house's cut. What keeps coming back unsold becomes a vendor item.

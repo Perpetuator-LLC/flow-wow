@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.35.530
+
+- **Flow Trader only offers good bets.** It suggested a Bent Spoon (37c from a vendor) for 50s
+  because someone had kept one listed at 2g for a week, so its "usual price" was 2g. Now a resale:
+  - is never a grey thing, nor a plain one (other than trade goods and recipes) whose usual price
+    is over 20 times what a vendor pays: that's an asking price nobody pays;
+  - needs a price that held still over Flow's earlier reads (at most 4 times between the highest
+    and lowest), so a market someone is playing (Rusted Chain Boots: 5g, 19s, 5g, 20s, 3g) is left
+    alone;
+  - gains at least 50s even when the first post comes back unsold (the house's cut and the deposit
+    counted; the deposit is what your own posts cost, about a fifth of the vendor's price);
+  - loses at most half that gain if it never sells and goes to a vendor after two lost deposits.
+    A Deadly Throwing Axe bought at 20s that a vendor pays 15s for is a small risk; a spoon a
+    vendor pays 37c for is all risk.
+
+  A vendor flip needs at least 20s. `/flow trader min vendor <silver>` and `/flow trader min resale
+  <silver>` change the two minimums. A resale's tooltip says what it gains if it sells on the
+  second post and what it loses if it never sells.
+- **Flow Prices shows your own trades.** Your buys (green), posts (grey) and sales (blue) of the
+  item are marks on its chart (point at one for how many, the price each and when), and the stats
+  give the average of the last 7 and 30 days beside the last price seen.
+- **Alt + click in the auction house's own lists opens Flow Prices**, the Auctions tab included.
+- **Tiger's Fury: no more level 1 and 2 class quests.** For a spell your trainer doesn't have, Flow
+  now asks the game: if it's in your talent trees it's a talent (Flow Talents); if a class quest of
+  yours is near the spell's level, that's named; otherwise Flow doesn't advise it at all. The
+  guides for this game don't list Tiger's Fury anywhere, so it isn't advised now.
+
 ## 0.35.529
 
 - **Flow Auctions never posts a Flow Trader buy under what it was bought to fetch.** Rusted Chain

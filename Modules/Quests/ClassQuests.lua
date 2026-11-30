@@ -182,6 +182,62 @@ function CQ.Wire()
     return n
 end
 
+-------------------------------------------------------------------------------
+-- Where else a spell may come from (0.35.530). "Where can I get Tiger's Fury?
+-- Can you look it up and then set up the game so that it can figure this out
+-- on its own?" Flow Improvements said, with two exclamation marks: "Tiger's
+-- Fury isn't at your class trainer on this game: a class quest may teach it.
+-- Class quests you haven't done: A Student of Nature (level 2), Vile
+-- Familiars (level 2) ..." Those are level 1 and 2 quests, nothing to do
+-- with a level 24 spell. The guides for this game don't list Tiger's Fury at
+-- all (not at the trainer, not a class quest, not a talent): it may be gone.
+-- So Flow asks the game, in order:
+--   * is it in your talent trees? Then it's a talent: Flow Talents.
+--   * is there a class quest of yours you haven't done near the spell's
+--     level (CQ.NEAR_BELOW under it up to CQ.NEAR_ABOVE over yours)? Then
+--     that's likely it, and Improvements names those.
+--   * neither: Flow doesn't advise it (nothing nags about a spell this game
+--     may not have); /flow classquests says so, and the diagnostics carry it.
+-------------------------------------------------------------------------------
+CQ.NEAR_BELOW, CQ.NEAR_ABOVE = 4, 2
+-- Pure: the class quests near a spell's level, not done, not in your log.
+function CQ.Near(quests, spellLevel, level)
+    local out = {}
+    for _, q in ipairs(quests or {}) do
+        local at = q.minLevel or q.level or 0
+        if not q.done and not q.inLog and at >= (spellLevel or 0) - CQ.NEAR_BELOW and at <= (level or 0) + CQ.NEAR_ABOVE then
+            out[#out + 1] = q
+        end
+    end
+    table.sort(out, function(a, b)
+        local la, lb = a.minLevel or a.level or 0, b.minLevel or b.level or 0
+        if la ~= lb then return la < lb end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return out
+end
+-- Pure: where it may come from: "talent", "quest" or "unknown".
+--   talents: { [name] = true } (the game's talent trees)
+function CQ.Where(spell, near, talents)
+    if talents and talents[spell] then return "talent" end
+    if near and #near > 0 then return "quest" end
+    return "unknown"
+end
+-- The names in your talent trees (empty when the game shows none).
+function CQ.TalentNames()
+    local out = {}
+    local T = ns.talents
+    if not (T and T.Read) then return out end
+    local ok, nodes = pcall(T.Read)
+    for _, n in ipairs(ok and type(nodes) == "table" and nodes or {}) do
+        if n.name then out[n.name] = true end
+    end
+    return out
+end
+function CQ.TalentText(spell)
+    return string.format("%s isn't at your class trainer on this game: it's a talent. Flow Talents (/flow talents) shows where it sits.", spell)
+end
+
 ns:Register("advisor", "classQuests", {
     check = function()
         local out = {}
@@ -189,14 +245,21 @@ ns:Register("advisor", "classQuests", {
         local ok, orphans = pcall(CQ.Orphans)
         if not ok or #orphans == 0 then return out end
         if not CQ.scanned then pcall(CQ.Scan) return out end
-        local open = CQ.Open(CQ.Now(), UnitLevel("player"), 0, 5)
+        local now, level = CQ.Now(), UnitLevel("player")
+        local talents = CQ.TalentNames()
         for _, s in ipairs(orphans) do
-            out[#out + 1] = {
-                importance = CQ.IsForm(s.spell) and CQ.FORM_IMPORTANCE or 75,
-                text = CQ.Text(s.spell, open),
-                improves = s.improves,
-                goalKey = open[1] and ("pickup:" .. open[1].id) or nil,   -- (its link, when the route has that step)
-            }
+            local near = CQ.Near(now, s.level, level)
+            local where = CQ.Where(s.spell, near, talents)
+            if where == "talent" then
+                out[#out + 1] = { importance = 40, text = CQ.TalentText(s.spell), improves = s.improves }
+            elseif where == "quest" then
+                out[#out + 1] = {
+                    importance = CQ.IsForm(s.spell) and CQ.FORM_IMPORTANCE or 75,
+                    text = CQ.Text(s.spell, near),
+                    improves = s.improves,
+                    goalKey = near[1] and ("pickup:" .. near[1].id) or nil,   -- (its link, when the route has that step)
+                }
+            end
         end
         return out
     end,
@@ -216,8 +279,14 @@ function CQ.Lines()
             (q.pre and #q.pre > 0) and (" (after " .. table.concat(q.pre, ", ") .. ")") or "")
     end
     local ok, orphans = pcall(CQ.Orphans)
+    local talents = CQ.TalentNames()
     for _, s in ipairs(ok and orphans or {}) do
-        out[#out + 1] = string.format("  not at the trainer, no quest known to Flow: %s (level %d in Flow's list)", s.spell, s.level or 0)
+        local near = CQ.Near(now, s.level, UnitLevel("player"))
+        local where = CQ.Where(s.spell, near, talents)
+        out[#out + 1] = string.format("  not at the trainer, no quest known to Flow: %s (level %d in Flow's list): %s", s.spell, s.level or 0,
+            where == "talent" and "it's in your talent trees"
+            or where == "quest" and ("class quests near its level: " .. #near)
+            or "not in your talent trees, no class quest near its level: this game may not have it, so Flow doesn't advise it")
     end
     local _, token = UnitClass("player")
     for _, s in ipairs(ns:Get("classSpells", token) or {}) do

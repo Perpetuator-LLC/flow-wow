@@ -217,6 +217,27 @@ function L.Cut()
     return L.CutOf(s and s.entries)
 end
 
+-- Pure: what a deposit costs, per copper a vendor pays (0.35.530): the middle
+-- of your own posts (deposit / (vendor price x how many)); none yet: 0.2
+-- (your first posts on this game all came to about a fifth).
+L.DEPOSIT_RATE = 0.2
+function L.DepositRateOf(entries, look)
+    local rates = {}
+    for i = #(entries or {}), 1, -1 do
+        local e = entries[i]
+        local d, v, q = tonumber(e.deposit), tonumber(e.vendor), tonumber(e.qty) or 1
+        if e.kind == "post" and d and v and v > 0 and q > 0 then rates[#rates + 1] = d / (v * q) end
+        if #rates >= (look or 20) then break end
+    end
+    if #rates == 0 then return L.DEPOSIT_RATE end
+    table.sort(rates)
+    return math.max(0, math.min(2, rates[math.floor((#rates + 1) / 2)]))
+end
+function L.DepositRate()
+    local s = ns.db and ns.db.ledger
+    return L.DepositRateOf(s and s.entries)
+end
+
 -- Pure: the newest post of a thing (by name) in the entries, or nil.
 function L.LastPost(entries, name)
     for i = #(entries or {}), 1, -1 do

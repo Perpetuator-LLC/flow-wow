@@ -24668,3 +24668,121 @@ ns:Register("test", "auctions: a resale buy is never posted under what it was bo
         t:eq(ns.db.ledger.entries[1].resale, 1600, "with what it was bought to fetch")
     end)
 end)
+
+-- 0.35.530: "Did you seriously suggest that I buy a bent spoon? ... we need
+-- some safeguards ... we have to account for the fees, the posting cost ...
+-- vendor flips ... only ... if they're over like 10, 20, maybe 50 silver."
+ns:Register("test", "trader: only good bets: grey things, asking prices, swinging markets and thin margins are left out", function(t)
+    local T, L = ns.trader, ns.ledger
+    local coin = function(c) return c .. "c" end
+    local opts = { cut = 0.15, rate = 0.2, minVendor = 2000, minResale = 5000 }
+    -- A vendor flip under the minimum, and one over it.
+    t:ok(T.Judge({ kind = "vendor", gain = 900 }, {}, opts, coin):find("vendor flip under", 1, true) ~= nil, "a 9s vendor flip: left out")
+    t:eq(T.Judge({ kind = "vendor", gain = 2500 }, {}, opts, coin), nil, "a 25s one: listed")
+    -- The Bent Spoon: a plain thing at 2g "usually", 37c from a vendor, held at 2g for a week.
+    local spoon = { kind = "resell", qty = 1, cost = 5000, usual = 20000, resale = 9900 }
+    local why = T.Judge(spoon, { quality = 1, class = 15, vendor = 37, hist = { 1, 20000, 2, 20000, 3, 20000, 4, 5000 } }, opts, coin)
+    t:ok(why and why:find("asking price", 1, true), "the spoon: an asking price, not a market: " .. tostring(why))
+    t:ok(T.Judge(spoon, { quality = 0, vendor = 37 }, opts, coin):find("grey", 1, true) ~= nil, "a grey thing: never")
+    -- Rusted Chain Boots: 5g, 19s, 5g, 20s, 3g, then the deal.
+    t:near(T.Swing({ 1, 50000, 2, 1900, 3, 50000, 4, 2000, 5, 30000, 6, 1100 }), 50000 / 1900, 0.01, "the boots swing 26 times between reads (the newest left out)")
+    why = T.Judge({ kind = "resell", qty = 3, cost = 3333, usual = 30000, resale = 20000 },
+        { quality = 2, vendor = 11, hist = { 1, 50000, 2, 1900, 3, 50000, 4, 1100 } }, opts, coin)
+    t:ok(why and why:find("swings", 1, true), "so they're left out: " .. tostring(why))
+    t:eq(T.Swing({ 1, 100 }), nil, "one read: no swing to tell")
+    -- The Deadly Throwing Axe: 2g, 1.6g, then 20s; a vendor pays 15s.
+    local axe = { kind = "resell", qty = 1, cost = 2000, usual = 18000, resale = 15000 }
+    why = T.Judge(axe, { quality = 1, class = 2, vendor = 1518, hist = { 1, 20000, 2, 16000, 3, 2000 } }, opts, coin)
+    t:eq(why, nil, "the axe: a steady price, little to lose (a vendor pays 15s), a lot to gain: listed")
+    t:ok(axe.upside > 5000 and axe.downside < axe.upside / 2, "with its margin worked out: +" .. tostring(axe.upside) .. " / -" .. tostring(axe.downside))
+    -- A thin resale: worth it only if nothing goes wrong.
+    why = T.Judge({ kind = "resell", qty = 1, cost = 10000, usual = 14000, resale = 13000 }, { quality = 2, vendor = 100, hist = { 1, 14000, 2, 13000, 3, 9000 } }, opts, coin)
+    t:ok(why and why:find("less than", 1, true), "1g bought, 1.3g to fetch: under 50s after the cut and a deposit: " .. tostring(why))
+    -- Much to lose: a thing a vendor pays nothing for, bought dear.
+    why = T.Judge({ kind = "resell", qty = 1, cost = 30000, usual = 60000, resale = 45000 }, { quality = 2, vendor = 10, hist = { 1, 60000, 2, 55000, 3, 30000 } }, opts, coin)
+    t:ok(why and why:find("too much to lose", 1, true), "3g at risk for a 7g gain: " .. tostring(why))
+    -- The risk itself.
+    local up, down, dep = T.Risk({ qty = 2, cost = 1000, resale = 2000 }, 100, 0.15, 0.2)
+    t:ok(dep == 40 and math.abs(up - (2000 * 0.85 * 2 - 1000 - 40)) < 0.01 and down == 800 + 80, "upside after one deposit, downside after two and a vendor")
+    -- The guard is used by the deal list.
+    local deals, dropped = T.Deals({ [5370] = { vq = 0, vc = 0, dq = 1, dc = 5000, vendor = 37, usual = 20000 } },
+        function() return "Bent Spoon" end, nil, 1, nil, nil, 0.15, function(p) return p end,
+        function(_, row) return T.Judge(row, { quality = 1, class = 15, vendor = 37 }, opts, coin) end)
+    t:eq(#deals, 0, "the spoon isn't offered")
+    local n = 0
+    for _ in pairs(dropped) do n = n + 1 end
+    t:ok(n > 0, "and the reason is counted")
+    -- What a deposit costs, from your own posts.
+    t:near(L.DepositRateOf({ { kind = "post", deposit = 343, vendor = 33, qty = 52 }, { kind = "post", deposit = 7, vendor = 37, qty = 1 } }), 0.19, 0.02, "about a fifth of the vendor's price")
+    t:eq(L.DepositRateOf({}), L.DEPOSIT_RATE, "no posts yet: a fifth")
+    t:ok(T.MinVendor() > 0 and T.MinResale() > 0, "the minimums are set")
+    t:ok(pcall(T.InfoOf, 5370), "an item's facts are read")
+end)
+
+-- 0.35.530: "Where can I get Tiger's Fury?" Flow named level 1 and 2 quests.
+ns:Register("test", "class quests: a spell the trainer lacks: a talent, a quest near its level, or not advised", function(t)
+    local CQ = ns.classQuests
+    local quests = {
+        { id = 1, name = "A Student of Nature", minLevel = 2 },
+        { id = 2, name = "Vile Familiars", minLevel = 2 },
+        { id = 3, name = "The Great Cat Spirit", minLevel = 20, done = true },
+        { id = 4, name = "Lessons Anew", minLevel = 22 },
+        { id = 5, name = "Far Ahead", minLevel = 40 },
+    }
+    local near = CQ.Near(quests, 24, 27)
+    t:ok(#near == 1 and near[1].id == 4, "only a quest near the spell's level, not done: " .. #near)
+    t:eq(#CQ.Near(quests, 24, 18), 0, "nothing near yet at 18")
+    t:eq(CQ.Where("Tiger's Fury", near, { ["Tiger's Fury"] = true }), "talent", "in your talent trees: a talent")
+    t:eq(CQ.Where("Tiger's Fury", near, {}), "quest", "a quest near its level: that")
+    t:eq(CQ.Where("Tiger's Fury", {}, {}), "unknown", "neither: Flow doesn't advise it")
+    t:ok(CQ.TalentText("Tiger's Fury"):find("it's a talent", 1, true) ~= nil, "a talent says so")
+    t:ok(type(CQ.TalentNames()) == "table", "your talent trees are read")
+end)
+
+-- 0.35.530: "It would be nice if we showed on the chart when we bought it ...
+-- average price over the last maybe month, last price over the last week, and
+-- the last price seen."
+ns:Register("test", "prices: your buys, posts and sales on the chart, and the averages", function(t)
+    local PC = ns.priceChart
+    local entries = {
+        { kind = "buy", id = 3137, name = "Deadly Throwing Axe", qty = 1, money = -2000, t = 100 },
+        { kind = "post", id = 3137, name = "Deadly Throwing Axe", qty = 1, each = 1900, t = 200 },
+        { kind = "sale", name = "Deadly Throwing Axe", qty = 1, bid = 15000, cut = 2250, t = 300 },
+        { kind = "buy", id = 5370, name = "Bent Spoon", qty = 1, money = -5000, t = 150 },
+    }
+    local marks = PC.Marks(entries, 3137, "Deadly Throwing Axe")
+    t:eq(#marks, 3, "the axe: a buy, a post and a sale")
+    t:ok(marks[1].kind == "buy" and marks[1].price == 2000 and marks[2].kind == "post" and marks[3].price == 15000, "each at its price each, oldest first")
+    t:eq(#PC.Marks(entries, 5370, "Bent Spoon"), 1, "the spoon: its own buy only")
+    t:eq(#PC.Marks(nil, 1, "x"), 0, "no ledger: no marks")
+    local now = 40 * 86400
+    local points = { { at = now - 35 * 86400, price = 900 }, { at = now - 20 * 86400, price = 600 }, { at = now - 3 * 86400, price = 300 }, { at = now - 86400, price = 500 } }
+    local a7, n7 = PC.AvgSince(points, now, 7)
+    t:ok(a7 == 400 and n7 == 2, "the last 7 days: two looks, 4s")
+    local a30, n30 = PC.AvgSince(points, now, 30)
+    t:ok(math.abs(a30 - 466.67) < 0.1 and n30 == 3, "30 days: three looks")
+    t:ok(PC.AvgLine(points, now, function(c) return c .. "c" end):find("last 7 days 400c (2 looks), 30 days 467c (3)", 1, true) ~= nil, "said in a line")
+    t:eq(PC.AvgLine({}, now), nil, "no looks: no line")
+    -- Alt + click in the auction house's lists: the item from a row.
+    t:eq(PC.RowItem({ itemLink = "|cffffffff|Hitem:3137::::::::27|h[Deadly Throwing Axe]|h|r" }), 3137, "a row with a link")
+    t:eq(PC.RowItem({ itemKey = { itemID = 5370 } }), 5370, "a row with an item key")
+    t:eq(PC.RowItem({ info = { itemKey = { itemID = 17185 } } }), 17185, "an owned auction's row")
+    t:eq(PC.RowItem(nil), nil, "nothing: nothing")
+    t:ok(pcall(PC.HookAuctionLists), "hooking the auction house's lists runs (shut: nothing to hook)")
+end)
+
+ns:Register("test", "click: Flow Prices draws your marks", function(t)
+    if InCombatLockdown() then return end
+    local PC = ns.priceChart
+    local was = PC._Frame() and PC._Frame():IsShown()
+    local item = PC.item
+    with(ns.db, "ledger", { entries = { { kind = "buy", id = 2589, name = "Linen Cloth", qty = 20, money = -400, t = time() - 3600 } } }, function()
+        local ok = pcall(PC.Show, PC, 2589)
+        local f = PC._Frame()
+        t:ok(ok and f and f:IsShown(), "the chart opens")
+        t:ok(f and f.marks and f.marks[1] and f.marks[1]:IsShown(), "with your buy marked")
+        t:ok(f and f.stats:GetText():find("you bought", 1, true) ~= nil, "and the key under the stats")
+    end)
+    if item then pcall(PC.Show, PC, item) end
+    if not was and PC._Frame() then PC._Frame():Hide() end
+end)
