@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.540
+
+- **Item tooltips say where an item comes from, and how many stack.** One line: who sells it and
+  for how much ("Sold by Kaga Mistrunner (Thunder Bluff) for 10c, and 3 more vendors; stacks of
+  20"), or what it drops from, what it's found in or what it comes out of. Vendors are the ones who
+  sell to your faction, from Questie's data; the price is what Flow saw at the vendor (noted since
+  0.35.535 at every vendor you open). Flow Settings, Loot and selling, turns it off.
+
 ## 0.35.539
 
 - **Flow Auctions keeps what you type.** A changed count or price used to stick only when you

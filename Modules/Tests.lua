@@ -25173,3 +25173,26 @@ ns:Register("test", "click: each Flow Auctions row has Post N and Post 1", funct
     pcall(P.Fill, P)
     if f:IsShown() and not (ns.auctionHub and ns.auctionHub.IsOpen and ns.auctionHub.IsOpen()) then f:Hide() end
 end)
+
+-- 0.35.540: "It would be super helpful if on the items it said if the item can be
+-- purchased at a vendor or if it was a drop ... how many items can fit into a single stack."
+ns:Register("test", "tooltips: where an item comes from, and how many stack", function(t)
+    local IS = ns.itemSource
+    local coin = function(c) return c .. "c" end
+    t:eq(IS.Text({ vendors = { { name = "Kaga Mistrunner", zone = "Thunder Bluff" } }, price = 10, stack = 20 }, coin),
+        "Sold by Kaga Mistrunner (Thunder Bluff) for 10c; stacks of 20", "a vendor's, with its price and stack")
+    t:eq(IS.Text({ vendors = { { name = "A" }, { name = "B" }, { name = "C" } }, stack = 1 }, coin),
+        "Sold by A, and 2 more vendors; doesn't stack", "several vendors, no price seen yet")
+    t:eq(IS.Text({ price = 25, stack = 5 }, coin), "Sold by vendors for 25c; stacks of 5", "a price Flow saw, the data names no vendor")
+    t:eq(IS.Text({ drops = 12, dropName = "Bristleback Hunter", stack = 10 }, coin),
+        "Drops from 12 creatures (Bristleback Hunter ...); stacks of 10", "a drop")
+    t:eq(IS.Text({ vendors = { { name = "A" } }, drops = 1, dropName = "Boar" }, coin), "Sold by A, drops from 1 creature (Boar)", "both")
+    t:eq(IS.Text({ objects = 2, objectName = "Copper Vein" }, coin), "Found in 2 kinds of object (Copper Vein ...)", "found in objects")
+    t:eq(IS.Text({ from = "Heavy Crate" }, coin), "Comes out of Heavy Crate", "out of another item")
+    t:eq(IS.Text({ stack = 20 }, coin), "Stacks of 20", "nothing known of where: just the stack")
+    t:eq(IS.Text({}, coin), nil, "nothing at all: no line")
+    local ok, info = pcall(IS.Info, 2589)
+    t:ok(ok and type(info) == "table", "Linen Cloth's sources are looked up" .. (ok and "" or (": " .. tostring(info))))
+    t:ok(pcall(IS._addLine, GameTooltip, 2589), "its line goes on a tooltip")
+    GameTooltip:Hide()
+end)
