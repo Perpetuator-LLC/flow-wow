@@ -25057,9 +25057,10 @@ ns:Register("test", "click: Flow Auctions' count and price boxes, and a docked l
     t:ok(r.count and r.price and r.count.GetText and r.price.GetText, "each row has a count box and a price box")
     with(ns.db.ah, "yours", {}, function()
         r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
-        r.price:SetText("35s")
-        r.price.flowShown = "10s"
-        pcall(P.Commit, r, r.price)   -- (0.35.539: kept when the box lets go: Enter, a click away, or a Post button)
+        -- (0.35.541: the price is three number boxes, gold, silver and copper.)
+        r.gold:SetText(""); r.silver:SetText("35"); r.copper:SetText("0")
+        r.silver.flowShown = "10"
+        pcall(P.Commit, r, r.silver)   -- (0.35.539: kept when the box lets go: Enter, a click away, or a Post button)
         t:eq(P.Yours(2389) and P.Yours(2389).each, 3500, "Enter in the price box keeps 35s for its next post")
         r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
         r.count:SetText("1")
@@ -25195,4 +25196,60 @@ ns:Register("test", "tooltips: where an item comes from, and how many stack", fu
     t:ok(ok and type(info) == "table", "Linen Cloth's sources are looked up" .. (ok and "" or (": " .. tostring(info))))
     t:ok(pcall(IS._addLine, GameTooltip, 2589), "its line goes on a tooltip")
     GameTooltip:Hide()
+end)
+
+ns:Register("test", "posting: the price in gold, silver and copper boxes, and Post N only when there's more than one", function(t)
+    local P = ns.posting
+    t:eq(P.PriceFromParts("", "35", "0"), 3500, "35 silver")
+    t:eq(P.PriceFromParts("1", "20", "5"), 12005, "1 gold 20 silver 5 copper")
+    t:eq(P.PriceFromParts("", "", "7"), 7, "7 copper")
+    t:eq(P.PriceFromParts("2", "", ""), 20000, "2 gold, the others empty")
+    t:eq(P.PriceFromParts("", "", ""), nil, "all empty: no price")
+    t:eq(P.PriceFromParts("0", "0", "0"), nil, "nothing at all is no price")
+    t:eq(P.PriceFromParts("x", "", ""), nil, "not a number")
+    local g, s, c = P.PriceParts(12005)
+    t:eq(g .. "|" .. s .. "|" .. c, "1|20|5", "12005 shows as 1 gold 20 silver 5 copper")
+    g, s, c = P.PriceParts(3500)
+    t:eq(g .. "|" .. s .. "|" .. c, "|35|0", "35 silver: no gold")
+    g, s, c = P.PriceParts(40)
+    t:eq(g .. "|" .. s .. "|" .. c, "||40", "40 copper: no gold or silver")
+    t:eq(P.PriceFromParts(P.PriceParts(1234567)), 1234567, "boxes and price go back and forth")
+    t:eq(P.ShowPostN({ count = 1 }), false, "one to post: only Post 1")
+    t:eq(P.ShowPostN({ count = 7 }), true, "seven to post: Post 7 too")
+    t:eq(P.ShowPostN(nil), false, "an empty row: no Post N")
+end)
+
+ns:Register("test", "click: Flow Auctions' gold, silver and copper boxes take Tab, and a changed box keeps the price", function(t)
+    if InCombatLockdown() then return end
+    local P = ns.posting
+    local okO = pcall(P.Open, P)
+    local f = P._Frame and P._Frame()
+    t:ok(okO and f ~= nil, "Flow Auctions opens")
+    if not f then return end
+    local r = f.rows[1]
+    t:ok(r.gold and r.silver and r.copper and r.gold.GetText and r.copper.GetText, "each row has gold, silver and copper boxes")
+    t:ok(r.gold:IsNumeric() and r.silver:IsNumeric() and r.copper:IsNumeric(), "they take numbers only")
+    local tab = r.gold:GetScript("OnTabPressed")
+    t:ok(tab ~= nil, "Tab moves on from the gold box")
+    if tab then
+        local ok = pcall(tab, r.gold)
+        t:ok(ok, "Tab from gold works")
+        -- (A hidden box can't take the keyboard: checked when the row shows.)
+        if r.silver:IsVisible() then t:ok(r.silver:HasFocus(), "Tab from gold goes to silver") end
+        r.silver:ClearFocus()
+    end
+    with(ns.db.ah, "yours", {}, function()
+        r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
+        r.gold:SetText("1"); r.gold.flowShown = ""
+        r.silver:SetText("5"); r.silver.flowShown = "10"
+        r.copper:SetText("0"); r.copper.flowShown = "0"
+        pcall(P.Commit, r, r.gold)
+        t:eq(P.Yours(2389) and P.Yours(2389).each, 10500, "1 gold 5 silver kept for its next post")
+        r.gold:SetText(""); r.silver:SetText(""); r.copper:SetText("")
+        pcall(P.Commit, r, r.gold)
+        t:eq(P.Yours(2389) and P.Yours(2389).each, nil, "all three emptied: Flow's price again")
+    end)
+    pcall(P.Fill, P)
+    local H = ns.auctionHub
+    if f:IsShown() and not (H and H.IsOpen and H.IsOpen()) then f:Hide() end
 end)

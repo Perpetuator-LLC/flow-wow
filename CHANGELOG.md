@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.541
+
+- **Flow Auctions: the price in gold, silver and copper boxes.** Each row's price is three number
+  boxes now, no letters to type: change any of them and Tab to the next (gold, silver, copper, then
+  how many; Shift-Tab goes back). Empty all three for Flow's price again. With only one of an item
+  to post, the row shows just "Post 1".
+
 ## 0.35.540
 
 - **Item tooltips say where an item comes from, and how many stack.** One line: who sells it and

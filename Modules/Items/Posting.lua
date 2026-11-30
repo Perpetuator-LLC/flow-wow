@@ -218,6 +218,26 @@ function P.ParseMoney(text)
     total = math.floor(total + 0.5)
     return total > 0 and total or nil
 end
+-- Pure: a price from its gold, silver and copper boxes (numbers; empty is 0) ->
+-- copper, or nil when it's nothing or a box holds something that isn't a number.
+function P.PriceFromParts(g, s, c)
+    local total = 0
+    for i, v in ipairs({ g or "", s or "", c or "" }) do
+        v = tostring(v):gsub("%s+", "")
+        if v ~= "" then
+            local n = tonumber(v)
+            if not n or n < 0 then return nil end
+            total = total + math.floor(n) * (i == 1 and 10000 or (i == 2 and 100 or 1))
+        end
+    end
+    return total > 0 and total or nil
+end
+-- Pure: copper as the three boxes show it: gold, silver, copper (as text; "" for none above).
+function P.PriceParts(c)
+    c = math.floor((tonumber(c) or 0) + 0.5)
+    local g, s, k = math.floor(c / 10000), math.floor((c % 10000) / 100), c % 100
+    return g > 0 and tostring(g) or "", (g > 0 or s > 0) and tostring(s) or "", tostring(k)
+end
 -- Pure: copper as you'd type it back: "1g20s", "35s", "50c".
 function P.MoneyText(c)
     c = math.floor((tonumber(c) or 0) + 0.5)
@@ -400,7 +420,7 @@ local function money(c) return ns.Money(c) end
 
 local function build()
     local f = CreateFrame("Frame", "FlowAuctions", UIParent)
-    f:SetSize(460, 96 + P.ROWS * 22)   -- (0.35.537: wider, for each row's count and price boxes)
+    f:SetSize(540, 96 + P.ROWS * 22)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes)
     f:SetFrameStrata("DIALOG")
     local p = ns.db.ah.postPoint
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("LEFT", UIParent, "LEFT", 40, -120) end
@@ -475,28 +495,62 @@ local function build()
                 row.row and money(row.row.each) or "?")
         end, false)
         r.post:SetPoint("RIGHT", r.one, "LEFT", -4, 0)
-        r.count = box(r, 30, "How many the Post button posts (Post 1 always posts one). Kept until you change it.",
+        r.count = box(r, 30, "How many the Post button posts (Post 1 always posts one). Kept until you change it. Tab: to the gold.",
             function(row, text)
                 local n = tonumber(text)
                 if not text:match("%S") then P.SetYours(row.id, false, nil)
                 elseif n and n >= 1 then P.SetYours(row.id, math.floor(n), nil)
                 elseif frame then frame.status:SetText("|cffff7070How many: a number, 1 or more.|r") end
             end)
+        r.count:SetNumeric(true)
         r.count:SetPoint("RIGHT", r.post, "LEFT", -8, 0)
         r.x = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         r.x:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
         r.x:SetText("x")
-        r.price = box(r, 66, "The price each, for both Post buttons: 35s, 1g20s or 50c. Kept until you change it; empty it for Flow's price.",
-            function(row, text)
-                if not text:match("%S") then P.SetYours(row.id, nil, false) return end
-                local c = P.ParseMoney(text)
-                if c then P.SetYours(row.id, nil, c)
-                elseif frame then frame.status:SetText("|cffff7070Not a price: type 35s, 1g20s or 50c.|r") end
+        -- (0.35.541) The price each in three boxes, gold, silver and copper, numbers only
+        -- ("a gold column, a copper column, and a silver column ... I can tab through"):
+        -- what they say together is the price both Post buttons use. All three empty:
+        -- Flow's price again.
+        local function applyPrice(row)
+            local g, s, c = r.gold:GetText(), r.silver:GetText(), r.copper:GetText()
+            if not ((g or ""):match("%S") or (s or ""):match("%S") or (c or ""):match("%S")) then P.SetYours(row.id, nil, false) return end
+            local each = P.PriceFromParts(g, s, c)
+            if each then P.SetYours(row.id, nil, each)
+            elseif frame then frame.status:SetText("|cffff7070A price above nothing: some gold, silver or copper.|r") end
+        end
+        local tip = "The price each, for both Post buttons: gold, silver and copper. Kept until you change it; empty all three for Flow's price. Tab: to the next box."
+        local function coin(after, icon)
+            local t = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            t:SetPoint("RIGHT", after, "LEFT", -5, 0)
+            t:SetText("|T" .. icon .. ":12:12|t")
+            return t
+        end
+        r.copperIcon = coin(r.x, "Interface\\MoneyFrame\\UI-CopperIcon")
+        r.copper = box(r, 24, tip, function(row) applyPrice(row) end)
+        r.copper:SetNumeric(true); r.copper:SetMaxLetters(2)
+        r.copper:SetPoint("RIGHT", r.copperIcon, "LEFT", -1, 0)
+        r.silverIcon = coin(r.copper, "Interface\\MoneyFrame\\UI-SilverIcon")
+        r.silver = box(r, 24, tip, function(row) applyPrice(row) end)
+        r.silver:SetNumeric(true); r.silver:SetMaxLetters(2)
+        r.silver:SetPoint("RIGHT", r.silverIcon, "LEFT", -1, 0)
+        r.goldIcon = coin(r.silver, "Interface\\MoneyFrame\\UI-GoldIcon")
+        r.gold = box(r, 36, tip, function(row) applyPrice(row) end)
+        r.gold:SetNumeric(true); r.gold:SetMaxLetters(5)
+        r.gold:SetPoint("RIGHT", r.goldIcon, "LEFT", -1, 0)
+        -- Tab through them: gold, silver, copper, how many (Shift + Tab: back).
+        local order = { r.gold, r.silver, r.copper, r.count }
+        for k, b in ipairs(order) do
+            b:SetScript("OnTabPressed", function(self)
+                local nextBox = order[((k - 1 + (IsShiftKeyDown() and -1 or 1)) % #order) + 1]
+                self:ClearFocus()
+                nextBox:SetFocus()
+                nextBox:HighlightText()
             end)
-        r.price:SetPoint("RIGHT", r.x, "LEFT", -6, 0)
+        end
+        r.price = r.gold   -- (the first price box: older callers and tests name it so)
         r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.text:SetPoint("LEFT")
-        r.text:SetPoint("RIGHT", r.price, "LEFT", -10, 0)
+        r.text:SetPoint("RIGHT", r.gold, "LEFT", -10, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         f.rows[i] = r
@@ -550,8 +604,14 @@ function P:Fill()
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
                     .. (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or ""))))
             if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
-            if not r.price:HasFocus() then r.price:SetText(P.MoneyText(row.each)); r.price.flowShown = P.MoneyText(row.each) end
+            -- (0.35.541) The price in its three boxes; a box you're typing in is left alone.
+            local pg, ps, pc = P.PriceParts(row.each)
+            for _, pair in ipairs({ { r.gold, pg }, { r.silver, ps }, { r.copper, pc } }) do
+                if not pair[1]:HasFocus() then pair[1]:SetText(pair[2]); pair[1].flowShown = pair[2] end
+            end
+            -- (0.35.541) One to post: only Post 1 ("if there's only one item to sell ... hide one of them").
             r.post:SetText("Post " .. row.count)
+            r.post:SetShown(P.ShowPostN(row))
             r.post:SetEnabled(open)
             r.one:SetEnabled(open)
             r:Show()
@@ -577,6 +637,11 @@ function P.Commit(r, b)
     b.flowShown = text
     return true
 end
+-- Pure: is the "Post N" button worth showing? Not when it would post just one:
+-- then "Post 1" says it all.
+function P.ShowPostN(row)
+    return row ~= nil and (row.count or 1) > 1
+end
 -- Pure: the row a Post button posts: as listed, or one of it (Post 1).
 function P.ForPost(row, one)
     if not row then return nil end
@@ -590,7 +655,8 @@ end
 function P.PostRow(r, one)
     if not (r and r.row) then return false end
     local id = r.row.id
-    P.Commit(r, r.price)
+    -- (0.35.541: the price in its three boxes: one changed box keeps all three together.)
+    if not P.Commit(r, r.gold) then if not P.Commit(r, r.silver) then P.Commit(r, r.copper) end end
     P.Commit(r, r.count)
     local row
     for _, x in ipairs(P.List()) do if x.id == id then row = x end end
