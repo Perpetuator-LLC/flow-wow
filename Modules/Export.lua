@@ -199,7 +199,13 @@ function X.Lines()
     if S and S.All and p then
         local okS, list = pcall(S.All, S, "flight", X.MAX_FM)
         for _, f in ipairs(okS and list or {}) do
-            local fields = { { "known", ns.db.flights and ns.db.flights[f.name] ~= nil }, { "src", f.learned or "data" }, { "yards", f.yards } }
+            -- (0.35.523: learned the way the route decides it, FP.Learned. ns.db.flights
+            -- is by the flight point's name, "Thunder Bluff, Mulgore", never the
+            -- master's, "Tal": every one read "not known", and tools\route-check
+            -- listed Thunder Bluff and Sun Rock as paths still to learn.)
+            local FP = ns.flightPaths
+            local okL, known = pcall(FP and FP.Learned or function() return false end, f, ns.db.flightTalked, ns.db.flights)
+            local fields = { { "known", okL and known == true }, { "src", f.learned or "data" }, { "yards", f.yards } }
             spot(fields, f)
             fields[#fields + 1] = { "name", f.name }
             add("fm", fields)

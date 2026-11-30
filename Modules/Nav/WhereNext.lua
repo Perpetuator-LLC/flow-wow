@@ -369,6 +369,99 @@ local function finish(zones)
         #names > 0 and table.concat(names, ", ") or "none"))
 end
 
+-------------------------------------------------------------------------------
+-- Every zone (0.35.523). "I don't see a clear way to switch what we're viewing
+-- as far as zones go. I don't know if we should have continents in there ...
+-- I'm not heading into [Desolace], and I figure I should be able to select
+-- that. It's a little higher for me, but I am planning to go there." The
+-- Zones list only had zones with quests within a few levels of you (W.BELOW,
+-- W.ABOVE), so a zone you were heading for next couldn't be picked. The same
+-- look through the quest data now also counts every zone with quests you
+-- haven't done, at any level, by continent.
+-------------------------------------------------------------------------------
+W.every = {}          -- { { zone (the route's map), name, min, max, quests, cont, contName } }
+W.EVERY_MIN = 3       -- quests a zone needs to be listed (one odd quest isn't a questing zone)
+W.CONTINENTS = { [0] = "Eastern Kingdoms", [1] = "Kalimdor" }
+
+-- Pure: is a quest's level one to count at all?
+function W.Counts(level) return type(level) == "number" and level > 0 end
+
+-- Pure: the zones of every continent, for the list. rows: { zone, name,
+-- min, cont, contName }; myCont: yours (it comes first).
+-- -> { { cont, name, zones = { rows, by lowest level } } }
+function W.ByContinent(rows, myCont)
+    local by, out = {}, {}
+    for _, r in ipairs(rows or {}) do
+        local key = r.cont == nil and "?" or r.cont
+        local c = by[key]
+        if not c then
+            c = { cont = r.cont, name = r.contName or W.CONTINENTS[r.cont] or "Elsewhere", zones = {} }
+            by[key] = c
+            out[#out + 1] = c
+        end
+        c.zones[#c.zones + 1] = r
+    end
+    for _, c in ipairs(out) do
+        table.sort(c.zones, function(a, b)
+            if (a.min or 0) ~= (b.min or 0) then return (a.min or 0) < (b.min or 0) end
+            return tostring(a.name) < tostring(b.name)
+        end)
+    end
+    table.sort(out, function(a, b)
+        local ma, mb = a.cont ~= nil and a.cont == myCont, b.cont ~= nil and b.cont == myCont
+        if ma ~= mb then return ma end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return out
+end
+
+-- The continent a map is on: its number (N:ToWorld's) and the game's name.
+local function continentOf(map)
+    local N = ns.nav
+    local cont = map and N and N.ToWorld and N:ToWorld(map, 0.5, 0.5) or nil
+    local name
+    if map and C_Map and C_Map.GetMapInfo then
+        local m, guard = map, 0
+        while m and guard < 8 do
+            local ok, info = pcall(C_Map.GetMapInfo, m)
+            if not (ok and type(info) == "table") then break end
+            if info.mapType == 2 then name = info.name break end   -- (Enum.UIMapType.Continent)
+            m, guard = info.parentMapID, guard + 1
+        end
+    end
+    return cont, name
+end
+
+function W.FinishEvery(tallies)
+    local Q, N = ns.quests, ns.nav
+    local byUi = {}
+    for _, z in pairs(tallies or {}) do
+        if z.quests >= W.EVERY_MIN then
+            local map = Q.UiMapForArea and Q:UiMapForArea(z.zone)
+            local ui = map and N and N.ZoneOf and N.ZoneOf(map) or map
+            if ui then
+                local r = byUi[ui]
+                if not r then
+                    local cont, contName = continentOf(map)
+                    r = { zone = ui, name = (N.ZoneNameOf and N.ZoneNameOf(ui)) or Q:ZoneName(z.zone), quests = 0, cont = cont, contName = contName }
+                    byUi[ui] = r
+                end
+                r.quests = r.quests + z.quests
+                r.min = math.min(r.min or z.min, z.min)
+                r.max = math.max(r.max or z.max, z.max)
+            end
+        end
+    end
+    local list = {}
+    for _, r in pairs(byUi) do list[#list + 1] = r end
+    W.every, W.everyByUi = list, byUi
+end
+-- { [zone] = row } for every zone (starts a look when it's for another level).
+function W.EveryByZone()
+    if W.forLevel ~= UnitLevel("player") then pcall(W.Scan) end
+    return W.everyByUi or {}
+end
+
 -- Looks through every quest for your level, a few hundred a frame.
 function W.Scan(force)
     local level = UnitLevel("player")
@@ -380,7 +473,7 @@ function W.Scan(force)
     if not ok or type(ids) ~= "table" then return end
     W.scanning = true
     local log = Q:LogIds() or {}
-    local i, zones = 1, {}
+    local i, zones, every = 1, {}, {}
     local function step()
         local last = math.min(#ids, i + W.CHUNK - 1)
         for k = i, last do
@@ -393,11 +486,17 @@ function W.Scan(force)
                 local z = W.Add(zones, q.zoneId, { level = q.level, classOnly = type(raw.requiredClasses) == "number" and raw.requiredClasses ~= 0 }, xp)
                 pcall(looksAt, z, q)
             end
+            -- (0.35.523) Every zone, whatever its levels: the Zones list's "Every zone, by continent".
+            if okQ and q and q.zoneId and W.Counts(q.level) and not log[id] and not Q:IsCompleted(id)
+                and (Q.ForMe == nil or Q.ForMe(q.raw)) then
+                W.Add(every, q.zoneId, { level = q.level }, 0)
+            end
         end
         i = last + 1
         if i <= #ids then C_Timer.After(0, step) return end
         W.scanning, W.forLevel = false, level
         pcall(finish, zones)
+        pcall(W.FinishEvery, every)
     end
     C_Timer.After(0, step)
 end

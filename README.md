@@ -220,7 +220,10 @@ Flow for WoW is a separate project from Flow Engine.
   levels, elite quests, class quests and what you could gather. A few are marked "suggested"
   (good XP for your level, quests in one place, mobs close together). Tick a zone to quest there:
   the route only takes quests in your zones (per character; a trainer or vendor is wherever it
-  is). Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
+  is). "Every zone, by continent" lists every zone with quests you haven't done, whatever their
+  levels, so you can pick the zone you're heading for (its quests come onto your route as you
+  reach them; a picked zone stays in the list). A flight path to learn never waits behind your
+  zones. Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
   zone only. With "Finish selected zones" (Order) on, an unticked zone isn't left out:
   its quests come after your zones'. `/flow zones` (`all`, `none`, `here`, `on <zone>`,
   `off <zone>`, `first`).

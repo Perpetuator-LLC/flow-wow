@@ -24243,3 +24243,85 @@ ns:Register("test", "click: Flow Whispers opens, lists what's kept, and Clear em
     pcall(W.Fill, W)
     if not was and W.Frame() then W.Frame():Hide() end
 end)
+
+-- 0.35.523: "I just ran out into Desolace and got over to Shadowprey Village.
+-- It should be telling me to learn the flight path here, and it is not."
+-- Desolace wasn't a picked zone: Thalon, 244 yards off, waited behind seven
+-- zones of quests (21st of 22), and Vhulgra at Splintertree Post, 35 yards
+-- from a turn-in on the route, was cut as too far a detour from the end.
+ns:Register("test", "route: a flight path never waits behind your zones", function(t)
+    local N, FP = ns.nav, ns.flightPaths
+    t:ok(N.NeverWaits("flightpath:Thalon"), "a flight path doesn't wait")
+    t:ok(N.NeverWaits("train:First Aid") and not N.NeverWaits("train:class"), "a profession's tier as before; class training as before")
+    t:ok(not N.NeverWaits("123:1") and not N.NeverWaits(nil), "a quest step still waits")
+    local zoneOf = function(map) return map end
+    local function g(key, map) return { key = key, points = { { map = map } } } end
+    local here, away = N.AreaSplit({ g("10:1", 1), g("12:1", 3), g("flightpath:Thalon", 3) }, { [1] = true }, nil, zoneOf)
+    t:ok(here and here["10:1"] and away["12:1"], "a quest in an unpicked zone waits")
+    t:ok(away and not away["flightpath:Thalon"], "its flight path doesn't: planned by distance with the rest")
+    -- The export reads "learned" the way the route does: by where you know a
+    -- flight point, never by the flight master's name.
+    local fm = { name = "Tal", cont = 1, wx = 0, wy = 0 }
+    t:ok(FP.Learned(fm, {}, { ["Thunder Bluff, Mulgore"] = { cont = 1, wx = 20, wy = 10 } }), "a flight point you know where they stand: learned")
+    t:ok(not FP.Learned(fm, {}, { ["Tal"] = { cont = 0, wx = 9000, wy = 9000 } }), "a name alone isn't")
+end)
+
+-- 0.35.523: "I don't see a clear way to switch what we're viewing as far as
+-- zones go. I don't know if we should have continents in there in some way
+-- ... I figure I should be able to select [Desolace]. It's a little higher for
+-- me, but I am planning to go there."
+ns:Register("test", "zones: every zone at any level, by continent, and a picked one stays listed", function(t)
+    local N, W = ns.nav, ns.whereNext
+    t:ok(W.Counts(30) and not W.Counts(-1) and not W.Counts(nil), "a quest with a level counts")
+    local rows = {
+        { zone = 1, name = "Desolace", min = 26, max = 40, quests = 38, cont = 1, contName = "Kalimdor" },
+        { zone = 2, name = "The Barrens", min = 10, max = 30, quests = 90, cont = 1, contName = "Kalimdor" },
+        { zone = 3, name = "Hillsbrad Foothills", min = 20, max = 34, quests = 40, cont = 0, contName = "Eastern Kingdoms" },
+        { zone = 4, name = "Odd place", min = 30, max = 30, quests = 3 },
+    }
+    local groups = W.ByContinent(rows, 1)
+    t:eq(groups[1].name, "Kalimdor", "your continent first")
+    t:ok(groups[1].zones[1].name == "The Barrens" and groups[1].zones[2].name == "Desolace", "its zones, the lowest first")
+    t:eq(#groups, 3, "every continent, and one the game doesn't place")
+    t:eq(groups[2].name, "Eastern Kingdoms", "then the others by name")
+    -- The list itself.
+    local on = { [2] = true }
+    local items = N.EveryZoneItems(rows, 1, function(z) return on[z] == true end, 1, function() end)
+    local desolace, titles, back
+    for _, it in ipairs(items) do
+        if it.every == 1 then desolace = it end
+        if it.title then titles = (titles or "") .. "|" .. tostring(it.text) end
+        if type(it.text) == "string" and it.text:find("Your zones", 1, true) then back = it end
+    end
+    t:ok(desolace and desolace.text:find("Desolace: levels 26-40 (you're here)", 1, true) ~= nil, "Desolace listed with its levels: " .. tostring(desolace and desolace.text))
+    t:ok(desolace and not desolace.checked, "not picked yet")
+    t:ok(titles and titles:find("|Kalimdor", 1, true) and titles:find("|Eastern Kingdoms", 1, true), "under continent titles")
+    t:ok(back ~= nil, "and a way back")
+    t:ok(#N.EveryZoneItems({}, 1, function() return false end, nil, nil) >= 2, "nothing looked up yet: it says so")
+    -- Picked, with nothing at your level yet: still in the Zones list.
+    local every = { [1] = rows[1] }
+    local choices = N.ZoneChoices({}, {}, { [1] = true }, 2, every)
+    t:ok(#choices == 1 and choices[1].on and choices[1].every == rows[1], "a picked zone above you stays in the list")
+    t:ok(N.ZoneChoiceText(choices[1]):find("Desolace: levels 26-40, 38 quests, not yet at your level", 1, true) ~= nil, "with its levels: " .. N.ZoneChoiceText(choices[1]))
+    t:ok(N.AheadNote(2):find("up to 2 levels above you", 1, true) ~= nil, "its tooltip says when its quests come")
+    t:eq(#N.ZoneChoices({}, {}, { [1] = true }, 2, {}), 0, "a picked zone Flow knows nothing of: not listed")
+    t:eq(#N.ZoneChoices({}, {}, nil, 2, every), 0, "none picked yet: nothing extra")
+end)
+
+ns:Register("test", "click: Zones has Every zone, by continent, and it opens", function(t)
+    local N = ns.nav
+    local ok, items = pcall(N.ZoneMenuItems)
+    t:ok(ok and type(items) == "table", "the Zones entries build" .. (ok and "" or (": " .. tostring(items))))
+    local entry
+    for _, it in ipairs(ok and items or {}) do if it.everyZones then entry = it end end
+    t:ok(entry and entry.opens and type(entry.func) == "function", "Every zone, by continent is there, and opens a list")
+    if not entry then return end
+    -- (Its click opens the list a moment later: the list is opened here directly,
+    -- so no menu is left open after the self-tests.)
+    local okM, err = pcall(N._everyMenu)
+    t:ok(okM, "the list opens" .. (okM and "" or (": " .. tostring(err))))
+    local found = false
+    for _, it in ipairs(ns.menu.items or {}) do if it.title and it.text == "Every zone, by continent" then found = true end end
+    t:ok(found, "with its title")
+    if ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
+end)

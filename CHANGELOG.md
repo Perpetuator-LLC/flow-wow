@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.523
+
+- **A flight path you're next to comes first.** At Shadowprey Village, Thalon's flight path was
+  21st of 22 steps: Desolace wasn't one of your zones, and with "Finish the selected zones
+  first" every step outside them waited behind seven zones of quests. A flight path never waits
+  now: it's planned by distance with the rest. The same rule had cut Vhulgra at Splintertree
+  Post, 35 yards from a turn-in on your route, as too far a detour from the end of it.
+- **Zones: every zone, by continent.** The Flow Router's Zones list only had zones with quests
+  within a few levels of you, so Desolace couldn't be picked at 27. "Every zone, by continent"
+  lists every zone with quests you haven't done, whatever their levels, under Kalimdor and the
+  Eastern Kingdoms. A zone you pick stays in the Zones list with its levels, and its quests come
+  onto your route as you reach them (Flow menu, Quest levels). `/flow zones on desolace` works
+  for any zone too.
+- **The route check reads learned flight paths right.** Its export compared the flight master's
+  name with the flight point's, so it listed Thunder Bluff and Sun Rock as paths still to learn.
+
 ## 0.35.522
 
 - **Flow Whispers shows "Ann", not "Ann-".** The game gave no realm name on this client, so a

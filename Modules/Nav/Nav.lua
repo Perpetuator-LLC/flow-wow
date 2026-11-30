@@ -1041,7 +1041,10 @@ end
 -- -> { { zone, name, route = summary row, where = tally, on, here } }:
 --   yours first (most steps first), then the suggested, then the rest
 --   (most XP first).
-function N.ZoneChoices(summary, where, selected, here)
+-- every: { [zone] = W.FinishEvery's row } (0.35.523): a zone you picked is
+-- always listed, even with nothing at your level yet (Desolace at 27), with
+-- its levels from there.
+function N.ZoneChoices(summary, where, selected, here, every)
     local byZone, out = {}, {}
     local function row(zone, name)
         local c = byZone[zone]
@@ -1057,6 +1060,13 @@ function N.ZoneChoices(summary, where, selected, here)
         local c = row(zone, w.name)
         c.where = w
         c.name = c.name or w.name
+    end
+    for zone in pairs(selected or {}) do
+        local e = every and every[zone]
+        if byZone[zone] or e then
+            local c = row(zone, e and e.name or (N.ZoneNameOf and N.ZoneNameOf(zone)) or tostring(zone))
+            c.every = e
+        end
     end
     local function rank(c) return (c.on and 1) or ((c.where and c.where.suggested) and 2) or 3 end
     table.sort(out, function(a, b)
@@ -1076,18 +1086,21 @@ function N.ZoneChoicesNow()
     local here = p and N.ZoneOf(p.map)
     local W = ns.whereNext
     local where = W and W.ByZone and W.ByZone() or {}
-    return N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here), here
+    local every = W and W.EveryByZone and W.EveryByZone() or {}
+    return N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every), here
 end
 
 -- Pure: a zone's row: "Ashenvale: levels 18-24, 22 to pick up - suggested".
 function N.ZoneChoiceText(c)
     local w, r = c.where, c.route
-    local lo = math.min(w and w.min or 999, r and r.min or 999)
-    local hi = math.max(w and w.max or 0, r and r.max or 0)
+    local e = (not (w or r)) and c.every or nil   -- (only its levels from every zone: nothing at yours)
+    local lo = math.min(w and w.min or 999, r and r.min or 999, e and e.min or 999)
+    local hi = math.max(w and w.max or 0, r and r.max or 0, e and e.max or 0)
     local parts = {}
     if lo <= hi then parts[#parts + 1] = lo == hi and ("level " .. lo) or string.format("levels %d-%d", lo, hi) end
     if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s", r.steps, r.steps == 1 and "" or "s") end
     if w and w.quests > 0 then parts[#parts + 1] = string.format("%d to pick up", w.quests) end
+    if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d quest%s, not yet at your level", e.quests, e.quests == 1 and "" or "s") end
     local text = tostring(c.name) .. (#parts > 0 and (": " .. table.concat(parts, ", ")) or "")
     if c.here then text = text .. " (you're here)" end
     if w and w.suggested then text = text .. " |cffffd100- suggested|r" end
@@ -1116,9 +1129,56 @@ function N.ZoneChoiceTip(c)
         for _, l in ipairs(W.TipLines(w)) do lines[#lines + 1] = l end
     elseif not w then
         lines[#lines + 1] = "No quests to pick up here for your level"
+        if c.every and c.on then
+            lines[#lines + 1] = N.AheadNote()
+        end
     end
     return lines
 end
+
+-- Pure but for the setting: what happens to a picked zone that's above you.
+function N.AheadNote(above)
+    above = above or (ns.quests and ns.quests.Above and ns.quests.Above()) or 2
+    return string.format("Picked: its quests come onto your route as you reach them, up to %d level%s above you (Flow menu, Quest levels). Its flight path and its other errands are on your route now.",
+        above, above == 1 and "" or "s")
+end
+
+-- "Every zone, by continent" (0.35.523): every zone with quests you haven't
+-- done, whatever their levels, under its continent (yours first), the
+-- lowest first; a tick picks it. Pure but for the lookups, which the tests
+-- pass in. rows: W.every's; isOn(zone) -> bool; here: your zone.
+function N.EveryZoneItems(rows, myCont, isOn, here, back)
+    local W = ns.whereNext
+    local items = { { title = true, text = "Every zone, by continent",
+        tipLines = { "Every zone, by continent", "Every zone with quests you haven't done, whatever their levels. Tick the ones you're heading for: their quests come onto your route as you reach them." } } }
+    local groups = W and W.ByContinent and W.ByContinent(rows, myCont) or {}
+    if #groups == 0 then
+        items[#items + 1] = { text = "|cff888888Looking through the quest data: open this again in a moment|r", disabled = true }
+    end
+    for _, g in ipairs(groups) do
+        items[#items + 1] = { title = true, text = g.name }
+        for _, r in ipairs(g.zones) do
+            local levels = (r.min and r.max) and (r.min == r.max and (" level " .. r.min) or string.format(" levels %d-%d", r.min, r.max)) or ""
+            local zone = r.zone
+            items[#items + 1] = { text = tostring(r.name) .. ":" .. levels .. (zone == here and " (you're here)" or ""), stay = true, every = zone,
+                checked = isOn(zone),
+                tip = string.format("%d quest%s you haven't done. Ticked: one of your zones.", r.quests or 0, (r.quests or 0) == 1 and "" or "s"),
+                func = function() N.SetZoneOn(zone, not N.ZoneOn(zone)) end,
+                refresh = function(it) it.checked = N.ZoneOn(zone) end }
+        end
+    end
+    items[#items + 1] = { text = "|cff999999< Your zones (the Flow menu)|r", func = back }
+    return items
+end
+local function everyMenu()
+    local W = ns.whereNext
+    local p = N:PlayerPos()
+    local rows = W and W.every or {}
+    if W and #rows == 0 then pcall(W.Scan, true) end
+    ns.menu:Open(N.EveryZoneItems(rows, p and p.cont, N.ZoneOn, p and N.ZoneOf(p.map),
+        function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end))
+end
+N._everyMenu = everyMenu   -- (tests)
 
 function N.SelectZones(how)
     local choices, here = N.ZoneChoicesNow()
@@ -1155,7 +1215,8 @@ ns.commands.zones = function(arg)
         return
     end
     if cmd == "off" or cmd == "on" then
-        local z = N.ZoneByName(N.ZoneChoicesNow(), rest)
+        local W = ns.whereNext
+        local z = N.ZoneByName(N.ZoneChoicesNow(), rest) or N.ZoneByName(W and W.every, rest)   -- (any zone, at any level: 0.35.523)
         if not z then ns:Print("no zone with quests for you called \"" .. tostring(rest) .. "\" (/flow zones lists them)") return end
         N.SetZoneOn(z.zone, cmd == "on")
         ns:Print(cmd == "off" and (z.name .. " is left out of your route: its quests stay in your log. /flow zones on " .. z.name .. " puts it back.")
@@ -1184,7 +1245,10 @@ function N.ZoneMenuItems()
     if W and W.scanning then
         items[#items + 1] = { text = "|cff888888Looking up the zones for your level...|r", disabled = true }
     end
-    if #items == 0 then return items end
+    -- (0.35.523) Any zone, at any level, by continent.
+    items[#items + 1] = { text = "Every zone, by continent", opens = true, everyZones = true,
+        tipLines = { "Every zone, by continent", "Every zone with quests you haven't done, whatever their levels, under its continent. Pick one you're heading for, even above you." },
+        func = function() C_Timer.After(0.05, everyMenu) end }
     items[#items + 1] = { rule = true }
     if here and not N.ZoneOn(here) then
         items[#items + 1] = { text = "Quest in the zone you're in (" .. N.ZoneNameOf(here) .. ")", stay = true,
@@ -3241,8 +3305,16 @@ end
 -- do anything with it ... that's not showing up here, and I do have
 -- professions enabled." The book's seller is in a zone that wasn't ticked,
 -- so the step waited behind every quest of the ticked zones.
+-- 0.35.523: and a flight path. "I just ran out into Desolace and got over to
+-- Shadowprey Village. It should be telling me to learn the flight path here,
+-- and it is not." Desolace wasn't one of the picked zones, so Thalon, 244
+-- yards away, waited behind every quest of seven zones (21st of 22). A flight
+-- path is one word with its flight master and shortens every trip after; it's
+-- planned by distance like any step instead.
 function N.NeverWaits(key)
-    return type(key) == "string" and key:find("^train:") ~= nil and key ~= "train:class"
+    if type(key) ~= "string" then return false end
+    if key:find("^flightpath:") then return true end
+    return key:find("^train:") ~= nil and key ~= "train:class"
 end
 
 -- Which steps hold you in `zone` (here) and which wait (away); nil, nil when
