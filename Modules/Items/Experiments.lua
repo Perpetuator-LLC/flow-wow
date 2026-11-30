@@ -382,6 +382,80 @@ end
 
 -------------------------------------------------------------------------------
 
+-------------------------------------------------------------------------------
+-- What an open vendor sells, as experiment candidates (0.35.535). "See if you
+-- can find some experiments we can run, some vendor items I can go buy."
+-------------------------------------------------------------------------------
+X.CHEAP = 100         -- copper: a candidate costs at most this here, each
+X.WALL_X = 20         -- the auction house's cheapest at this many times its cost: a wall
+X.NEAR_X = 3          -- at this many times its cost or less: a real market, sold near cost
+-- Pure: what an item's auction reads say about it, against its vendor cost.
+--   cost: copper each here; reads: { n (reads it was seen at), last (cheapest at the
+--   last), high } -> "empty" | "wall" | "market" | "between", and the times over cost
+function X.Verdict(cost, reads)
+    if not reads or (reads.n or 0) == 0 then return "empty", nil end
+    local times = (cost and cost > 0) and (reads.last or 0) / cost or nil
+    if not times then return "between", nil end
+    if times >= X.WALL_X then return "wall", times end
+    if times <= X.NEAR_X then return "market", times end
+    return "between", times
+end
+-- Pure: the candidates, best first: cheap here, and an empty market or a wall.
+--   items: { { id, name, cost, stack, sell } }; readsOf(id) -> reads (X.Verdict's)
+function X.Candidates(items, readsOf)
+    local out = {}
+    for _, it in ipairs(items or {}) do
+        if (it.cost or 0) > 0 and it.cost <= X.CHEAP then
+            local verdict, times = X.Verdict(it.cost, readsOf(it.id))
+            if verdict == "empty" or verdict == "wall" then
+                out[#out + 1] = { id = it.id, name = it.name, cost = it.cost, stack = it.stack, sell = it.sell, verdict = verdict, times = times,
+                                  reads = readsOf(it.id) }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.verdict ~= b.verdict then return a.verdict == "wall" end   -- a wall to sit under first: it's proven bait
+        if (a.times or 0) ~= (b.times or 0) then return (a.times or 0) > (b.times or 0) end
+        return a.cost < b.cost
+    end)
+    return out
+end
+-- The auction reads of an item, from Flow's price store (whole-house reads).
+local function readsOf(id)
+    local AH = ns.auction
+    local prices = AH and AH.Prices and AH:Prices() or {}
+    local e = prices[id]
+    local h = e and (e.f or e.h)
+    if type(h) ~= "table" or #h < 2 then return { n = 0 } end
+    local hi = 0
+    for i = 2, #h, 2 do hi = math.max(hi, h[i] or 0) end
+    return { n = math.floor(#h / 2), last = h[#h], high = hi }
+end
+function X.VendorLines()
+    local A = ns.api
+    local n = A.MerchantCount and A.MerchantCount() or 0
+    if n == 0 then return { "Open a vendor first, then /flow exp vendor: what it sells, as experiment candidates." } end
+    local items = {}
+    for i = 1, n do
+        local it = A.MerchantItem(i)
+        if it then
+            local name, _, _, _, _, _, _, _, _, _, sell = A.ItemInfo(it.id)
+            items[#items + 1] = { id = it.id, name = name or ("item " .. it.id), cost = it.price / math.max(1, it.stack or 1), stack = it.stack, sell = sell }
+        end
+    end
+    local cands = X.Candidates(items, readsOf)
+    local out = { string.format("This vendor sells %d thing(s); %d at %s or less each with an empty market or a wall:", #items, #cands, money(X.CHEAP)) }
+    for i, c in ipairs(cands) do
+        if i > 12 then break end
+        out[#out + 1] = string.format("  %s [%d]: %s here%s; %s", c.name, c.id, money(math.floor(c.cost + 0.5)), (c.stack or 1) > 1 and (" (in " .. c.stack .. "s)") or "",
+            c.verdict == "wall" and string.format("held at %s on the auction house (%d times its cost; %d read(s), highest %s)", money(c.reads.last), math.floor(c.times + 0.5), c.reads.n, money(c.reads.high))
+                or "nobody lists it at the auction house: an empty market to set")
+    end
+    if #cands == 0 then out[#out + 1] = "  none: everything here is either dear, or sold near its cost on the auction house." end
+    out[#out + 1] = "  To try one: /flow exp start <name> | <hypothesis>, then /flow exp add <name> test <item>."
+    return out
+end
+
 local function itemArg(text)
     local AH = ns.auction
     local id = AH and AH.ItemId and AH.ItemId(text or "")
@@ -422,6 +496,8 @@ function X.Command(arg)
         end
         s.watch[id] = nil
         return "not watching " .. tostring(itemName) .. " any more."
+    elseif cmd == "vendor" then
+        return table.concat(X.VendorLines(), "\n")
     elseif cmd == "end" or cmd == "forget" then
         if not s.list[rest] then return "no experiment called " .. rest end
         if cmd == "end" then s.list[rest].ended = time() return "experiment " .. rest .. " ended: its results stay." end
@@ -431,6 +507,10 @@ function X.Command(arg)
     return nil
 end
 ns.commands.exp = function(arg)
+    if (arg or ""):lower():match("^%s*vendor") then
+        for i, l in ipairs(X.VendorLines()) do if i == 1 then ns:Print(l) else print(l) end end
+        return
+    end
     local said = X.Command(arg)
     if said then ns:Print(said) return end
     for i, l in ipairs(X.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
@@ -439,4 +519,5 @@ ns:Register("help", "exp", { order = 61.5, title = "Auction experiments", lines 
     "/flow exp start <name> | <hypothesis> - an experiment; /flow exp add <name> test|control <item> its items.",
     "Every post of its items is kept (Flow Auctions' and the game's own window), as an anchor (3 times the cheapest post or more) or an offer, with what came of it: sold (and in how many hours), back unsold, still up.",
     "/flow exp watch <item> keeps an item's listings at each read: how many at each price, from how many sellers, and what went between reads. /flow exp lists it all (also in the diagnostics).",
+    "/flow exp vendor (a vendor open): what it sells for a silver or less where the auction house is empty or held far above its cost: experiment candidates.",
 } })

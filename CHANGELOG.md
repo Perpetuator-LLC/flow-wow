@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.535
+
+- **Flow records what vendors charge.** On this game a vendor's items are read with a newer call;
+  the one Flow used isn't there, so no vendor price was ever recorded (buy steps for professions
+  went by Flow's own estimates). Vendor prices are now noted at every vendor you open, and shared
+  with the rest when you share.
+- **`/flow exp vendor`: experiment candidates at an open vendor.** It lists what the vendor sells
+  for a silver or less each where the auction house is either empty (nobody lists it: a market to
+  set) or held far above its cost (a wall someone keeps, the Bent Spoon kind), the walls first.
+
 ## 0.35.534
 
 - **What you share is now everything Flow Hub's design asks for**, in its standard shapes (the

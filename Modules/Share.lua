@@ -181,7 +181,7 @@ local function npcId()
     return type(guid) == "string" and tonumber(select(6, strsplit("-", guid))) or nil
 end
 function S.ReadVendor()
-    if not (S.On() and GetMerchantNumItems and GetMerchantItemInfo) then return 0 end
+    if not (S.On() and ns.api.MerchantItem) then return 0 end
     local c = cfg()
     c.vendors = c.vendors or {}
     local npc = npcId()
@@ -194,12 +194,11 @@ function S.ReadVendor()
         if okP and x then px, py = x, y else px, py = pos.x, pos.y end
     end
     local n = 0
-    for i = 1, GetMerchantNumItems() or 0 do
-        local _, _, price, stack, available = GetMerchantItemInfo(i)
-        local id = GetMerchantItemID and GetMerchantItemID(i)
-        if id and price and price > 0 then
-            c.vendors[id .. ":" .. tostring(npc)] = line("vendor", { { "item", id }, { "npc", npc }, { "price", price }, { "stack", stack },
-                { "limited", available and available >= 0 and available or nil }, { "map", map }, { "x", S.Pct(px) }, { "y", S.Pct(py) } })
+    for i = 1, ns.api.MerchantCount() do
+        local it = ns.api.MerchantItem(i)
+        if it and it.price > 0 then
+            c.vendors[it.id .. ":" .. tostring(npc)] = line("vendor", { { "item", it.id }, { "npc", npc }, { "price", it.price }, { "stack", it.stack },
+                { "limited", it.available and it.available >= 0 and it.available or nil }, { "map", map }, { "x", S.Pct(px) }, { "y", S.Pct(py) } })
             n = n + 1
         end
     end

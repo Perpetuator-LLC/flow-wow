@@ -27,6 +27,40 @@ A.ItemCount   = GetItemCount or CI.GetItemCount
 A.ItemInfo    = GetItemInfo or CI.GetItemInfo
 A.ItemIcon    = GetItemIcon or CI.GetItemIconByID
 A.IsUsableItem = IsUsableItem or CI.IsUsableItem
+-- What an open vendor sells, item `i` (0.35.535): { id, price, stack, available }
+-- (available: how many are left of a limited stock; -1 or nil: no limit), or
+-- nil. On Forever the window is read with C_MerchantFrame.GetItemInfo, which
+-- answers a table; the older GetMerchantItemInfo isn't there, so the vendor
+-- prices Flow meant to record (SkillPlan.lua) never were.
+function A.MerchantItem(i)
+    local price, stack, available
+    local CMF = C_MerchantFrame
+    if CMF and CMF.GetItemInfo then
+        local ok, info = pcall(CMF.GetItemInfo, i)
+        if ok and type(info) == "table" then price, stack, available = info.price, info.stackCount, info.numAvailable end
+    end
+    if price == nil and GetMerchantItemInfo then
+        local ok, _, _, p, q, n = pcall(GetMerchantItemInfo, i)
+        if ok then price, stack, available = p, q, n end
+    end
+    local id
+    if GetMerchantItemID then
+        local ok, v = pcall(GetMerchantItemID, i)
+        id = ok and tonumber(v) or nil
+    end
+    if not id and GetMerchantItemLink then
+        local ok, link = pcall(GetMerchantItemLink, i)
+        id = ok and type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+    end
+    price = tonumber(price)
+    if not (id and price) then return nil end
+    return { id = id, price = price, stack = tonumber(stack) or 1, available = tonumber(available) }
+end
+-- How many items the open vendor sells (0 when none is open).
+function A.MerchantCount()
+    local n = GetMerchantNumItems and select(2, pcall(GetMerchantNumItems))
+    return tonumber(n) or 0
+end
 -- How many you carry (bags; 0 if the client can't say).
 function A.Count(id)
     if not (A.ItemCount and id) then return 0 end

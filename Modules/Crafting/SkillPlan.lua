@@ -273,16 +273,14 @@ function SP.Price(id)
 end
 
 local function recordPrices()
-    if not (GetMerchantNumItems and GetMerchantItemInfo) then return end
+    -- (0.35.535: through ns.api.MerchantItem: GetMerchantItemInfo isn't on this
+    -- client, so nothing was ever recorded here.)
+    local A = ns.api
+    if not (A and A.MerchantItem) then return end
     ns.db.prices = ns.db.prices or {}
-    for i = 1, GetMerchantNumItems() do
-        local _, _, price, qty = GetMerchantItemInfo(i)
-        local id = GetMerchantItemID and GetMerchantItemID(i)
-        if not id and GetMerchantItemLink then
-            local link = GetMerchantItemLink(i)
-            id = link and tonumber(link:match("item:(%d+)"))
-        end
-        if id and price and price > 0 then ns.db.prices[id] = math.ceil(price / math.max(qty or 1, 1)) end
+    for i = 1, A.MerchantCount() do
+        local it = A.MerchantItem(i)
+        if it and it.price > 0 then ns.db.prices[it.id] = math.ceil(it.price / math.max(it.stack or 1, 1)) end
     end
 end
 ns:On("MERCHANT_SHOW", function() C_Timer.After(0.3, function() pcall(recordPrices) end) end)

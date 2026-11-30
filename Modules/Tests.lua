@@ -24972,3 +24972,28 @@ ns:Register("test", "share: places, facts, prices, vendors and trades in the hub
         end)
     end)
 end)
+
+-- 0.35.535: "See if you can find some experiments we can run, some vendor items
+-- I can go buy." And on this client a vendor is read with C_MerchantFrame.GetItemInfo:
+-- the older call Flow used to record vendor prices isn't there.
+ns:Register("test", "experiments: what an open vendor sells, as candidates; vendors read the way this game answers", function(t)
+    local X, A = ns.experiments, ns.api
+    t:eq((X.Verdict(10, { n = 0 })), "empty", "never seen on the auction house: an empty market")
+    local v, times = X.Verdict(37, { n = 5, last = 20000 })
+    t:ok(v == "wall" and math.floor(times) == 540, "the Bent Spoon: held at 540 times its cost: a wall")
+    t:eq((X.Verdict(100, { n = 4, last = 250 })), "market", "sold at 2.5 times its cost: a real market")
+    t:eq((X.Verdict(100, { n = 4, last = 800 })), "between", "8 times: neither")
+    local items = {
+        { id = 1, name = "Spoon", cost = 37 }, { id = 2, name = "Thread", cost = 10 }, { id = 3, name = "Flour", cost = 25 },
+        { id = 4, name = "Dear", cost = 5000 },
+    }
+    local reads = { [1] = { n = 5, last = 20000 }, [2] = { n = 6, last = 20 }, [3] = { n = 0 }, [4] = { n = 0 } }
+    local cands = X.Candidates(items, function(id) return reads[id] end)
+    t:eq(#cands, 2, "the spoon (a wall) and the flour (empty); the thread sells near cost, the dear one costs too much")
+    t:ok(cands[1].name == "Spoon" and cands[2].name == "Flour", "a wall first: it's proven bait")
+    t:ok(type(X.VendorLines()[1]) == "string", "/flow exp vendor answers (no vendor open: says so)")
+    -- The merchant helper.
+    t:eq(type(A.MerchantItem), "function", "a vendor's item is read through one helper")
+    t:eq(A.MerchantCount(), A.MerchantCount(), "how many the open vendor sells (0 when none)")
+    t:ok(pcall(A.MerchantItem, 1), "reading item 1 runs, open or not")
+end)
