@@ -199,7 +199,8 @@ Flow for WoW is a separate project from Flow Engine.
   the route, flight paths, the NPCs and trainer facts Flow learned, the auction house's prices at
   your last two whole reads, what vendors sell and for how much, and your own trades, keyed by the
   game's own IDs and map spots (x, y in percent). No player names, no chat. What the hub learns
-  comes back inside Flow releases. `/flow share on | off | reset`.
+  comes back inside Flow releases. `/flow share on | off | reset`. Combat logs are asked apart
+  (`/flow share logs on | off`): every player's and pet's name is taken out before they leave your PC.
 - **Auction experiments**: `/flow exp start <name> | <hypothesis>`, then `/flow exp add <name>
   test|control <item>`. Every post of its items is kept with the experiment, as an anchor (three
   times the item's cheapest post or more) or an offer, with what came of it: sold (and how many

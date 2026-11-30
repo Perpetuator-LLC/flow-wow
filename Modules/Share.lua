@@ -246,9 +246,65 @@ function S.Set(on)
     local c = cfg()
     c.optIn, c.askedAt = on and true or false, time()
     if not on then c.records = nil end
+    -- (Sharing off: your combat logs aren't shared either.)
+    if not on and c.combatLogs then c.combatLogs = false end
     if on and not c.install then c.install = S.NewId() end
     return on and "Flow shares what it learns from now on (no names, no chat). /flow share off stops it."
         or "Flow shares nothing. /flow share on if you change your mind."
+end
+
+-------------------------------------------------------------------------------
+-- Your combat logs: an answer of their own (0.35.538)
+-------------------------------------------------------------------------------
+-- A combat log names everyone around you, so sharing it is asked apart from the
+-- rest (FlowDB.share.combatLogs: true, false, or nil when not asked). Flow Hub's
+-- uploader (flowup -logs) sends only while it's yes, and takes every player's and
+-- pet's name out of each line before anything leaves your PC. While it's yes,
+-- Flow keeps the game's combat log file on at every login (/flow log auto).
+-- Advanced combat logging (the game's own setting: it adds health, power and
+-- positions, which the healing and positioning reports need) is only suggested;
+-- /flow share logs advanced turns it on when you ask.
+function S.Logs() return cfg().combatLogs == true end
+-- Pure: is the game's advanced combat logging on? value: the setting as the game gives it.
+function S.AdvancedOn(value) return value == "1" or value == 1 or value == true end
+local function advancedValue()
+    if C_CVar and C_CVar.GetCVar then
+        local ok, v = pcall(C_CVar.GetCVar, "advancedCombatLogging")
+        if ok then return v end
+    end
+    if GetCVar then
+        local ok, v = pcall(GetCVar, "advancedCombatLogging")
+        if ok then return v end
+    end
+    return nil
+end
+function S.Advanced() return S.AdvancedOn(advancedValue()) end
+-- Turns the game's combat log file on now (when it isn't).
+function S.StartLogging()
+    if LoggingCombat and not (select(2, pcall(LoggingCombat))) then pcall(LoggingCombat, true) end
+end
+-- Your answer for combat logs. start: what turns the log on now (S.StartLogging;
+-- the tests pass their own). -> the line to say
+function S.SetLogs(on, start)
+    local c = cfg()
+    if on and c.optIn ~= true then return "Combat logs are shared only along with the rest: /flow share on first." end
+    c.combatLogs = on and true or false
+    if not on then
+        return "Your combat logs aren't shared. (The game still writes them while /flow log auto is on.)"
+    end
+    ns.db.log = ns.db.log or {}
+    if not ns.db.log.auto then ns.db.log.auto = true end
+    pcall(start or S.StartLogging)
+    return "Your combat logs are shared, with every player's and pet's name taken out; Flow keeps the game's combat log on at every login."
+        .. (S.Advanced() and "" or " Advanced combat logging is off: it adds health, power and positions. /flow share logs advanced turns it on.")
+end
+function S.SetAdvanced()
+    if InCombatLockdown() then return "After the fight: the game's settings can't change in one." end
+    local ok
+    if C_CVar and C_CVar.SetCVar then ok = pcall(C_CVar.SetCVar, "advancedCombatLogging", "1")
+    elseif SetCVar then ok = pcall(SetCVar, "advancedCombatLogging", "1") end
+    return (ok and S.Advanced()) and "Advanced combat logging is on (the game's own setting: Options, Network)."
+        or "The game didn't take it: Options, Network, Advanced Combat Logging."
 end
 
 -------------------------------------------------------------------------------
@@ -257,7 +313,7 @@ end
 local ask
 local function buildAsk()
     local f = CreateFrame("Frame", "FlowShareAsk", UIParent)
-    f:SetSize(420, 150)
+    f:SetSize(420, 176)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("CENTER", 0, 160)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -270,9 +326,23 @@ local function buildAsk()
     f.text:SetJustifyH("LEFT")
     f.text:SetText("Share what Flow learns to make it better for every player? Quests and where they're done, "
         .. "trainers, flight paths, auction prices. Never your name, anyone's name, or chat. You can change it any time: /flow share.")
+    -- (0.35.538) Combat logs: their own answer, unticked unless you tick it.
+    f.logs = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.logs:SetSize(22, 22)
+    f.logs:SetPoint("BOTTOMLEFT", 10, 38)
+    f.logs:SetChecked(false)
+    f.logsText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.logsText:SetPoint("LEFT", f.logs, "RIGHT", 4, 0)
+    f.logsText:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+    f.logsText:SetJustifyH("LEFT")
+    f.logsText:SetText("Also share your combat logs (every player's and pet's name taken out)")
     f.yes = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.yes:SetSize(120, 22); f.yes:SetPoint("BOTTOMRIGHT", -12, 10); f.yes:SetText("Yes, share")
-    f.yes:SetScript("OnClick", function() ns:Print(S.Set(true)); f:Hide() end)
+    f.yes:SetScript("OnClick", function()
+        ns:Print(S.Set(true))
+        if f.logs:GetChecked() then ns:Print(S.SetLogs(true)) end
+        f:Hide()
+    end)
     f.no = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.no:SetSize(100, 22); f.no:SetPoint("RIGHT", f.yes, "LEFT", -8, 0); f.no:SetText("No thanks")
     f.no:SetScript("OnClick", function() ns:Print(S.Set(false)); f:Hide() end)
@@ -301,12 +371,17 @@ function S.Lines()
             c.install and (", install " .. c.install:sub(1, 8) .. "...") or ""),
         string.format("  waiting for the uploader: %d record(s)%s", c.records and #c.records or 0,
             c.savedAt and (", left " .. date("%d %b %H:%M", c.savedAt)) or ""),
-        "  /flow share on | off | reset (a new install ID). The uploader (Flow Hub's flowup) sends it after a /reload or logout.",
+        string.format("  combat logs: %s; the game writing them now: %s; advanced combat logging: %s",
+            c.combatLogs == true and "shared" or (c.combatLogs == false and "not shared" or "not asked"),
+            (LoggingCombat and select(2, pcall(LoggingCombat))) and "yes" or "no", S.Advanced() and "on" or "off"),
+        "  /flow share on | off | reset (a new install ID) | logs on | logs off | logs advanced. The uploader (Flow Hub's flowup) sends it after a /reload or logout.",
     }
 end
 ns.commands.share = function(arg)
     arg = (arg or ""):lower():match("^%s*(.-)%s*$")
     if arg == "on" or arg == "off" then ns:Print(S.Set(arg == "on")) return end
+    if arg == "logs on" or arg == "logs off" then ns:Print(S.SetLogs(arg == "logs on")) return end
+    if arg == "logs advanced" then ns:Print(S.SetAdvanced()) return end
     if arg == "reset" then cfg().install = S.NewId(); ns:Print("a new install ID: Flow's uploads start afresh.") return end
     if arg == "ask" then S.Ask() return end
     for i, l in ipairs(S.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
@@ -314,4 +389,5 @@ end
 ns:Register("help", "share", { order = 90, title = "Share what Flow learns", lines = {
     "/flow share on | off: share what Flow learns (quests and their places, trainers, flight paths, auction prices) to make it better for everyone. Never names or chat.",
     "WoW add-ons can't send anything themselves: Flow leaves it in its saved data, and the uploader (Flow Hub's flowup, on your PC) sends it after a /reload or logout.",
+    "/flow share logs on | off: your combat logs too, asked apart (a log names everyone around you): every player's and pet's name is taken out before anything leaves your PC. /flow share logs advanced turns on the game's advanced combat logging.",
 } })

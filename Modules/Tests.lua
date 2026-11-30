@@ -25078,3 +25078,48 @@ ns:Register("test", "click: Flow Auctions' count and price boxes, and a docked l
     t:eq(g:GetScript("OnDragStart"), own, "undocked: its own again")
     if f:IsShown() and not (H.IsOpen and H.IsOpen()) then f:Hide() end
 end)
+
+-- 0.35.538: sharing combat logs is an answer of its own (a log names everyone around you).
+ns:Register("test", "share: combat logs asked apart, only with sharing on, and logging kept on", function(t)
+    local S = ns.share
+    t:ok(S.AdvancedOn("1") and S.AdvancedOn(1) and not S.AdvancedOn("0") and not S.AdvancedOn(nil), "advanced combat logging read as the game gives it")
+    local started = 0
+    local start = function() started = started + 1 end
+    with(ns.db, "share", {}, function()
+        with(ns.db, "log", { auto = false }, function()
+            t:ok(S.SetLogs(true, start):find("/flow share on first", 1, true) ~= nil, "not sharing: combat logs aren't shared either")
+            t:eq(ns.db.share.combatLogs, nil, "and nothing changes")
+            ns.db.share.optIn = true
+            t:ok(S.SetLogs(true, start):find("name taken out", 1, true) ~= nil, "yes: said so")
+            t:ok(ns.db.share.combatLogs == true and ns.db.log.auto == true and started == 1, "shared, the log kept on at every login, and started now")
+            t:ok(S.SetLogs(false, start):find("aren't shared", 1, true) ~= nil and ns.db.share.combatLogs == false, "no: not shared")
+            ns.db.share.combatLogs = true
+            S.Set(false)
+            t:eq(ns.db.share.combatLogs, false, "sharing off: combat logs off too")
+            t:ok(S.Lines()[3]:find("combat logs: not shared", 1, true) ~= nil, "/flow share says where combat logs stand")
+        end)
+    end)
+end)
+
+ns:Register("test", "click: the share question's combat log box", function(t)
+    if InCombatLockdown() then return end
+    local S = ns.share
+    with(ns.db, "share", {}, function()
+        local ok, f = pcall(S.Ask)
+        if not (ok and f) then t:ok(false, "the question shows") return end
+        t:ok(f.logs and f.logs:GetChecked() == false, "the combat log box, unticked")
+        local asked
+        with(S, "SetLogs", function(on) asked = on; return "ok" end, function()
+            with(ns, "Print", function() end, function()
+                f:Show(); f.logs:SetChecked(false)
+                pcall(f.yes:GetScript("OnClick"), f.yes)
+                t:eq(asked, nil, "Yes with the box unticked: combat logs not asked about")
+                f:Show(); f.logs:SetChecked(true)
+                pcall(f.yes:GetScript("OnClick"), f.yes)
+                t:eq(asked, true, "Yes with the box ticked: combat logs shared too")
+            end)
+        end)
+        f.logs:SetChecked(false)
+        f:Hide()
+    end)
+end)

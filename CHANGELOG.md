@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.538
+
+- **Sharing your combat logs is asked on its own.** A combat log names everyone around you, so
+  it's a separate answer: a box in the share question ("Also share your combat logs", unticked
+  unless you tick it), or `/flow share logs on` / `off`. Only while you share the rest too. Flow
+  Hub's uploader takes every player's and pet's name out of each line before anything leaves your
+  PC. While it's on, Flow keeps the game's combat log file on at every login. Advanced combat
+  logging (health, power and positions, for the healing and positioning reports) is suggested,
+  not switched on for you: `/flow share logs advanced` turns it on.
+
 ## 0.35.537
 
 - **Flow Auctions: your own count and price.** Each row has a box for how many and one for the
