@@ -190,6 +190,72 @@ function P.ResaleAsk(each, h, cut, min)
     return each, nil
 end
 
+-------------------------------------------------------------------------------
+-- Your own count and price for a row (0.35.537). "There isn't really a way for
+-- me to change what we're posting these items at ... we bought at around 11
+-- silver. So we could post them back at 20 silver ... maybe we only want to
+-- post 1 there. Or let's try posting 1 at 35 silver." Each row has a box for
+-- how many and one for the price each. What you type (Enter) is for that
+-- item's next post only; after it, Flow's price again for the rest. It's
+-- listed even where Flow wouldn't list it (under a vendor's price, under a
+-- resale's floor): your call, and the row says what it gains or loses
+-- against a vendor.
+-------------------------------------------------------------------------------
+-- Pure: copper from what you type: "35s", "1g20s", "1g 20s 5c", "50c", "1.5g", or a
+-- plain number (silver: "35" is 35s). nil: not a price.
+function P.ParseMoney(text)
+    if type(text) ~= "string" then return nil end
+    local t = text:lower():gsub("%s+", "")
+    if t == "" then return nil end
+    local bare = tonumber(t)
+    if bare then return bare > 0 and math.floor(bare * 100 + 0.5) or nil end
+    local total, found = 0, false
+    for n, unit in t:gmatch("(%d+%.?%d*)([gsc])") do
+        total = total + tonumber(n) * (unit == "g" and 10000 or unit == "s" and 100 or 1)
+        found = true
+    end
+    if not found or t:gsub("%d+%.?%d*[gsc]", "") ~= "" then return nil end
+    total = math.floor(total + 0.5)
+    return total > 0 and total or nil
+end
+-- Pure: copper as you'd type it back: "1g20s", "35s", "50c".
+function P.MoneyText(c)
+    c = math.floor((tonumber(c) or 0) + 0.5)
+    local g, s, k = math.floor(c / 10000), math.floor((c % 10000) / 100), c % 100
+    local out = (g > 0 and (g .. "g") or "") .. (s > 0 and (s .. "s") or "") .. (k > 0 and (k .. "c") or "")
+    return out ~= "" and out or "0c"
+end
+-- Pure: the gain against a vendor as the row says it: "+12s over a vendor" (green)
+-- or "-3s against a vendor" (red). coin(copper) -> text
+function P.GainText(gain, coin)
+    gain = math.floor((gain or 0) + 0.5)
+    if gain >= 0 then return string.format("|cff66dd66+%s over a vendor|r", coin(gain)) end
+    return string.format("|cffff6666-%s against a vendor|r", coin(-gain))
+end
+-- Pure: a row with your count and price on it. ov: { count, each } (nil: as it is).
+function P.WithYours(row, ov, cut)
+    if not (row and ov) then return row end
+    if tonumber(ov.count) and ov.count >= 1 then row.count = math.min(math.floor(ov.count), row.have or row.count) end
+    if tonumber(ov.each) and ov.each > 0 then row.each = math.floor(ov.each) end
+    row.yours = true
+    row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+    return row
+end
+local function yours()
+    ns.db.ah.yours = ns.db.ah.yours or {}
+    return ns.db.ah.yours
+end
+function P.Yours(id) return id and yours()[id] or nil end
+-- Sets your count or price for an item's next post (false: clear that one).
+function P.SetYours(id, count, each)
+    if not id then return end
+    local y = yours()
+    local cur = y[id] or {}
+    if count ~= nil then cur.count = count or nil end
+    if each ~= nil then cur.each = each or nil end
+    y[id] = (cur.count or cur.each) and cur or nil
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 function P.List(skipped)
@@ -206,10 +272,15 @@ function P.List(skipped)
             local okH, h = pcall(ns.ledger.Holding, r.name)
             if okH and h then each, raised = P.ResaleAsk(each, h, cut) end
         end
+        -- (0.35.537) Your price for its next post: listed even with no price Flow saw.
+        local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
+        if not each and mine and mine.each then each = mine.each end
         if each and r.id and not r.bound then
-            local row = { id = r.id, name = r.name, count = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0, resale = raised and true or nil }
+            local row = { id = r.id, name = r.name, count = r.count or 1, have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
+                          resale = raised and true or nil }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
-            if P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
+            P.WithYours(row, mine, cut)
+            if row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
             elseif skipped then skipped[#skipped + 1] = row end
         end
     end
@@ -291,6 +362,8 @@ function P:Post(row)
     local gain = P.Gain(row.each, row.vendor, row.count, P.Cut())
     posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain)
     posts()[row.id].name = row.name
+    -- (0.35.537) Your count and price were for this post: the rest go at Flow's price again.
+    if row.yours then P.SetYours(row.id, false, false) end
     -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, row.id, row.name, row.count, row.each, deposit, row.vendor) end
     ns:Log("ah", string.format("posted %d x %s at %d each (%s, deposit %s, duration %d)", row.count, tostring(row.name), row.each,
@@ -323,7 +396,7 @@ local function money(c) return ns.Money(c) end
 
 local function build()
     local f = CreateFrame("Frame", "FlowAuctions", UIParent)
-    f:SetSize(380, 96 + P.ROWS * 20)
+    f:SetSize(460, 96 + P.ROWS * 22)   -- (0.35.537: wider, for each row's count and price boxes)
     f:SetFrameStrata("DIALOG")
     local p = ns.db.ah.postPoint
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("LEFT", UIParent, "LEFT", 40, -120) end
@@ -344,20 +417,63 @@ local function build()
     f.note:SetPoint("TOPRIGHT", -10, -28)
     f.note:SetJustifyH("LEFT")
     f.rows = {}
+    -- (0.35.537) A box for how many and one for the price each. Enter keeps what you
+    -- typed for that item's next post; Escape, or clicking away, puts back what it was.
+    local function box(r, w, tip, apply)
+        local b = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
+        b:SetSize(w, 18)
+        b:SetAutoFocus(false)
+        b:SetFontObject("GameFontHighlightSmall")
+        b:SetJustifyH("RIGHT")
+        b:SetScript("OnEnterPressed", function(self)
+            if r.row then apply(r.row, self:GetText()) end
+            self:ClearFocus()
+            P:Fill()
+        end)
+        b:SetScript("OnEscapePressed", function(self) self:ClearFocus(); P:Fill() end)
+        b:SetScript("OnEditFocusLost", function() P:Fill() end)
+        b:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
     for i = 1, P.ROWS do
         local r = CreateFrame("Frame", nil, f)
-        r:SetSize(360, 20)
-        r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * 20)
-        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        r.text:SetPoint("LEFT")
-        r.text:SetWidth(290)
-        r.text:SetJustifyH("LEFT")
-        r.text:SetWordWrap(false)
+        r:SetHeight(20)
+        r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * 22)
+        r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
         r.post = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
         r.post:SetSize(60, 18)
         r.post:SetPoint("RIGHT")
         r.post:SetText("Post")
         r.post:SetScript("OnClick", function() P:Click(r.row) end)
+        r.price = box(r, 66, "The price each: 35s, 1g20s or 50c, then Enter. It's for this item's next post only; then Flow's price again.",
+            function(row, text)
+                if not text:match("%S") then P.SetYours(row.id, nil, false) return end
+                local c = P.ParseMoney(text)
+                if c then P.SetYours(row.id, nil, c)
+                elseif frame then frame.status:SetText("|cffff7070Not a price: type 35s, 1g20s or 50c.|r") end
+            end)
+        r.price:SetPoint("RIGHT", r.post, "LEFT", -8, 0)
+        r.count = box(r, 30, "How many to post, then Enter: the rest stay in your bags. For this item's next post only.",
+            function(row, text)
+                local n = tonumber(text)
+                if not text:match("%S") then P.SetYours(row.id, false, nil)
+                elseif n and n >= 1 then P.SetYours(row.id, math.floor(n), nil)
+                elseif frame then frame.status:SetText("|cffff7070How many: a number, 1 or more.|r") end
+            end)
+        r.count:SetPoint("RIGHT", r.price, "LEFT", -14, 0)
+        r.x = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        r.x:SetPoint("LEFT", r.count, "RIGHT", 3, 0)
+        r.x:SetText("x")
+        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.text:SetPoint("LEFT")
+        r.text:SetPoint("RIGHT", r.count, "LEFT", -10, 0)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetWordWrap(false)
         f.rows[i] = r
     end
     -- How long: 12, 24 or 48 hours.
@@ -402,10 +518,14 @@ function P:Fill()
         r.row = row
         if row then
             local rec = posts()[row.id]
-            r.text:SetText(string.format("%d x %s  |cffffd100%s|r each  |cff66dd66+%s|r%s", row.count, tostring(row.name), money(row.each),
-                money(math.floor((row.gain or 0) + 0.5)),
+            -- (0.35.537) The count and price are in the boxes; the line says the rest,
+            -- and what it gains or loses against a vendor (your price may be under one).
+            r.text:SetText(string.format("%s%s  %s%s", tostring(row.name), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
+                P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
-                    .. (row.resale and "  |cff999999(resale: not under what you paid)|r" or "")))
+                    .. (row.yours and "  |cff66ccff(yours, next post)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or ""))))
+            if not r.count:HasFocus() then r.count:SetText(tostring(row.count)) end
+            if not r.price:HasFocus() then r.price:SetText(P.MoneyText(row.each)) end
             r.post:SetEnabled(open)
             r:Show()
         else

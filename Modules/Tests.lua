@@ -25006,3 +25006,75 @@ ns:Register("test", "share: the region in lower case", function(t)
     t:eq(S.Region(""), nil, "nothing: nothing")
     t:eq(S.Region(nil), nil, "not given: nothing")
 end)
+
+-- 0.35.537: "There isn't really a way for me to change what we're posting these
+-- items at ... let's try posting 1 at 35 silver."
+ns:Register("test", "auctions: your own count and price for an item's next post", function(t)
+    local P = ns.posting
+    t:eq(P.ParseMoney("35s"), 3500, "35s")
+    t:eq(P.ParseMoney("1g 20s"), 12000, "1g 20s")
+    t:eq(P.ParseMoney("1G20S5C"), 12005, "any case, no spaces")
+    t:eq(P.ParseMoney("35"), 3500, "a plain number is silver")
+    t:eq(P.ParseMoney("1.5g"), 15000, "a part of a gold")
+    t:eq(P.ParseMoney("50c"), 50, "copper")
+    t:eq(P.ParseMoney("abc"), nil, "not a price")
+    t:eq(P.ParseMoney("35x"), nil, "a unit that isn't one")
+    t:eq(P.ParseMoney(""), nil, "nothing")
+    t:eq(P.ParseMoney("0"), nil, "nothing for nothing")
+    t:eq(P.MoneyText(12005), "1g20s5c", "back as you'd type it")
+    t:eq(P.MoneyText(3500), "35s", "35s")
+    t:eq(P.MoneyText(0), "0c", "nothing")
+    -- A row: 3 boots, Flow would ask 10s; you say 1 at 35s.
+    local row = { id = 2389, count = 3, have = 3, each = 1000, vendor = 11 }
+    P.WithYours(row, { count = 1, each = 3500 }, 0.15)
+    t:ok(row.count == 1 and row.each == 3500 and row.yours, "1 at 35s")
+    t:eq(row.gain, 3500 * 0.85 - 11, "the gain against a vendor, after the cut")
+    local more = P.WithYours({ count = 3, have = 3, each = 1000, vendor = 11 }, { count = 9 }, 0.15)
+    t:eq(more.count, 3, "never more than you carry")
+    t:eq(P.WithYours({ count = 2, each = 5 }, nil, 0.15).yours, nil, "nothing typed: as it was")
+    t:ok(P.GainText(150, function(c) return c .. "c" end):find("+150c over a vendor", 1, true) ~= nil, "a gain, in green")
+    t:ok(P.GainText(-30, function(c) return c .. "c" end):find("-30c against a vendor", 1, true) ~= nil, "a loss, in red: your price may be under a vendor's")
+    with(ns.db.ah, "yours", {}, function()
+        P.SetYours(2389, 1, 3500)
+        t:ok(P.Yours(2389).count == 1 and P.Yours(2389).each == 3500, "kept for the item")
+        P.SetYours(2389, false, nil)
+        t:ok(P.Yours(2389).count == nil and P.Yours(2389).each == 3500, "the count cleared, the price kept")
+        P.SetYours(2389, nil, false)
+        t:eq(P.Yours(2389), nil, "both cleared: Flow's price again")
+        t:ok(pcall(P.List), "the list builds with yours in it")
+    end)
+end)
+
+local dragProbe   -- (made once: a test may not make a new frame every run)
+ns:Register("test", "click: Flow Auctions' count and price boxes, and a docked list's drag moves the whole window", function(t)
+    if InCombatLockdown() then return end
+    local P, H = ns.posting, ns.auctionHub
+    local okO = pcall(P.Open, P)
+    local f = P._Frame and P._Frame()
+    t:ok(okO and f ~= nil, "Flow Auctions opens")
+    if not f then return end
+    local r = f.rows[1]
+    t:ok(r.count and r.price and r.count.GetText and r.price.GetText, "each row has a count box and a price box")
+    with(ns.db.ah, "yours", {}, function()
+        r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
+        r.price:SetText("35s")
+        pcall(r.price:GetScript("OnEnterPressed"), r.price)
+        t:eq(P.Yours(2389) and P.Yours(2389).each, 3500, "Enter in the price box keeps 35s for its next post")
+        r.row = { id = 2389, name = "Rusted Chain Boots", count = 3, have = 3, each = 1000, vendor = 11 }
+        r.count:SetText("1")
+        pcall(r.count:GetScript("OnEnterPressed"), r.count)
+        t:eq(P.Yours(2389) and P.Yours(2389).count, 1, "Enter in the count box keeps 1")
+    end)
+    pcall(P.Fill, P)
+    -- The drag, docked and not.
+    dragProbe = dragProbe or CreateFrame("Frame")
+    local g = dragProbe
+    g:SetMovable(true)
+    local own = function() end
+    g:SetScript("OnDragStart", own)
+    H.DockDrag(g, true)
+    t:ok(g:GetScript("OnDragStart") ~= own, "docked: its drag is the whole window's")
+    H.DockDrag(g, false)
+    t:eq(g:GetScript("OnDragStart"), own, "undocked: its own again")
+    if f:IsShown() and not (H.IsOpen and H.IsOpen()) then f:Hide() end
+end)

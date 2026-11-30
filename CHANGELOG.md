@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.537
+
+- **Flow Auctions: your own count and price.** Each row has a box for how many and one for the
+  price each (35s, 1g20s, 50c; a plain number is silver). Press Enter and that item's next post goes
+  as you said: 1 of your 3 Rusted Chain Boots at 35s, the other two left in your bags. After it,
+  Flow's price again. It's posted even where Flow wouldn't list it (under a vendor's price, under a
+  resale's floor): your call. The row says what it gains or loses against a vendor.
+- **Ctrl + drag on a list docked under Flow Auctions moves the whole window**, title and menu bar
+  with it; it used to pull the list away from the bar.
+
 ## 0.35.536
 
 - **What you share names the region in lower case** ("us", not the game's "US"), as

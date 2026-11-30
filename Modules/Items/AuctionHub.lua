@@ -142,6 +142,30 @@ function H.Bare(f, bare)
     if f.head then f.head:SetShown(not bare) end
     if f.closeButton then f.closeButton:SetShown(not bare) end
     f.flowDocked = bare and true or nil
+    H.DockDrag(f, bare)
+end
+-- While a list is docked, Ctrl + drag on it moves the whole Flow Auctions
+-- window (0.35.537: "it actually moved the bottom part of the Flow Auctions,
+-- not the entire thing ... Those should be part of the same window"). Its own
+-- drag (it moved itself, away from the bar) comes back when it's undocked.
+function H.DockDrag(f, docked)
+    if not (f and f.GetScript and f.SetScript) then return end
+    if docked then
+        if not f.flowOwnDrag then f.flowOwnDrag = { start = f:GetScript("OnDragStart"), stop = f:GetScript("OnDragStop") } end
+        f:SetScript("OnDragStart", function()
+            if frame and ns.MoveKeyDown() then frame:StartMoving() end
+        end)
+        f:SetScript("OnDragStop", function()
+            if not frame then return end
+            frame:StopMovingOrSizing()
+            local a, _, b, x, y = frame:GetPoint()
+            ns.db.ah.hubPoint = { a, b, x, y }
+        end)
+    elseif f.flowOwnDrag then
+        f:SetScript("OnDragStart", f.flowOwnDrag.start)
+        f:SetScript("OnDragStop", f.flowOwnDrag.stop)
+        f.flowOwnDrag = nil
+    end
 end
 -- Pure: how far a docked list is pulled up under the bar: by its title bar's
 -- height, so the strip where its title was is covered and no gap shows.
