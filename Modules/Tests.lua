@@ -24639,3 +24639,32 @@ ns:Register("test", "click: Flow Trader's filters switch what the table shows", 
         if not was then f:Hide() end
     end
 end)
+
+-- 0.35.529: Rusted Chain Boots bought at 11s 11c each were posted at 10s, a
+-- Bent Spoon bought at 50s at 49s: Flow Auctions asked a silver under the
+-- cheapest it had seen, and those were the very ones just bought.
+ns:Register("test", "auctions: a resale buy is never posted under what it was bought to fetch", function(t)
+    local P, L = ns.posting, ns.ledger
+    t:eq((P.ResaleAsk(1000, nil, 0.15)), 1000, "not a resale buy: the usual ask")
+    local ask, why = P.ResaleAsk(1000, { each = 1111 }, 0.15)
+    t:ok(ask == 1400 and why == "resale", "boots at 11s 11c, a 15% cut: at least 13s 08c, so 14s (whole silver): " .. tostring(ask))
+    ask = P.ResaleAsk(1000, { each = 1111, resale = 1800 }, 0.15)
+    t:eq(ask, 1800, "the deal counted on 18s: 18s")
+    ask, why = P.ResaleAsk(4000, { each = 1111, resale = 1800 }, 0.15)
+    t:ok(ask == 4000 and why == nil, "the market pays more now: the usual ask")
+    ask = P.ResaleAsk(nil, { each = 5000 }, 0.15)
+    t:eq(ask, 5900, "no price seen: what it cost, after the cut")
+    t:eq((P.ResaleAsk(nil, { each = 0 }, 0.15)), nil, "cost nothing, nothing to fetch: no ask")
+    -- The ledger keeps the price each buy was made to fetch.
+    local rows = L.Summary({
+        { t = 1, kind = "buy", name = "Rusted Chain Boots", qty = 3, money = -3333, resale = 1600 },
+    })
+    local h = L.HoldingOf(rows, "Rusted Chain Boots")
+    t:ok(h and h.left == 3 and h.each == 1111 and h.resale == 1600, "held: 3, at 11s 11c each, bought to fetch 16s")
+    with(ns.db, "ledger", {}, function()
+        with(ns, "Log", function() end, function()
+            t:ok(L.Bought(2389, "Rusted Chain Boots", 3, 3333, 1600), "a buy is kept")
+        end)
+        t:eq(ns.db.ledger.entries[1].resale, 1600, "with what it was bought to fetch")
+    end)
+end)

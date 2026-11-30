@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.529
+
+- **Flow Auctions never posts a Flow Trader buy under what it was bought to fetch.** Rusted Chain
+  Boots bought at 11s 11c each went up at 10s, Round Bucklers at about 8s went up at 6s, a Bent
+  Spoon bought at 50s went up at 49s: Flow Auctions asked a silver under the cheapest it had seen,
+  and the cheapest it had seen were the very ones you'd just bought. Each Flow Trader buy now
+  keeps the price it was bought to resell at, and Flow Auctions asks at least that, and never
+  less than what it cost you once the house has its cut (whole silver). Its row says so.
+- **Flow Trader's log says how many each auction it bought held**, to tell whether a buy of
+  several auctions was counted right (6 Craftsman's Writs were kept as 209 bought).
+
 ## 0.35.528
 
 - **A deleted gear set can come back, and its gear isn't sold meanwhile.** Flow now keeps a copy

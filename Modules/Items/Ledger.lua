@@ -85,6 +85,7 @@ function L.Summary(entries)
             end
             local q = e.qty or 1
             r.bought, r.stock, r.spent = r.bought + q, r.stock + q, r.spent - (e.money or 0)
+            if tonumber(e.resale) then r.resale = tonumber(e.resale) end   -- (the newest buy's: 0.35.529)
         elseif name and e.kind == "sale" and by[name] then
             local r, q = by[name], math.max(e.qty or 1, 1)
             local take = math.min(q, r.stock)
@@ -145,7 +146,7 @@ local holdingAt, holdingRows
 function L.HoldingOf(rows, name)
     for _, r in ipairs(rows or {}) do
         if r.name == name and (r.left or 0) > 0 then
-            return { left = r.left, each = r.bought > 0 and math.floor(r.spent / r.bought + 0.5) or 0 }
+            return { left = r.left, each = r.bought > 0 and math.floor(r.spent / r.bought + 0.5) or 0, resale = r.resale }
         end
     end
     return nil
@@ -163,10 +164,12 @@ function L.Holding(name)
 end
 
 -- Flow Trader bought something.
-function L.Bought(id, name, qty, cost)
+-- resale (0.35.529): the price each it was bought to be resold at (Flow Trader's deal).
+function L.Bought(id, name, qty, cost, resale)
     if not (name and tonumber(cost)) then return false end
-    ns:Log("trader", string.format("ledger: bought %d x %s for %s", tonumber(qty) or 1, tostring(name), ns.Money and ns.Money(cost) or tostring(cost)))
-    return L.Add({ kind = "buy", id = id, name = name, qty = tonumber(qty) or 1, money = -cost, src = "trader" })
+    ns:Log("trader", string.format("ledger: bought %d x %s for %s%s", tonumber(qty) or 1, tostring(name), ns.Money and ns.Money(cost) or tostring(cost),
+        tonumber(resale) and (" to resell at " .. (ns.Money and ns.Money(resale) or tostring(resale)) .. " each") or ""))
+    return L.Add({ kind = "buy", id = id, name = name, qty = tonumber(qty) or 1, money = -cost, src = "trader", resale = tonumber(resale) })
 end
 
 -------------------------------------------------------------------------------

@@ -172,6 +172,24 @@ function P.Beats(each, vendor, count, cut)
     return P.Gain(each, vendor, count, cut) > 0
 end
 
+-- Pure: the price to ask for something you hold from a Flow Trader resale buy
+-- (0.35.529). "Rusted Chain Boots" were bought at 11s 11c each and posted at
+-- 10s: Flow asks a silver under the cheapest it last saw, and the cheapest it
+-- had seen were the very ones you'd just bought. Now never under the price
+-- the deal counted on (h.resale), nor under what it cost you once the house
+-- has its cut, in whole silver as P.Price asks.
+--   each: the usual ask (nil: none); h: Ledger's L.Holding (nil: not a resale buy)
+--   -> the price to ask, and "resale" when it was raised
+function P.ResaleAsk(each, h, cut, min)
+    if not h then return each, nil end
+    local floor = 0
+    if tonumber(h.each) and h.each > 0 then floor = math.ceil(h.each / (1 - (cut or P.CUT))) end
+    if tonumber(h.resale) then floor = math.max(floor, h.resale) end
+    if floor >= (min or P.MIN) then floor = math.ceil(floor / 100) * 100 end
+    if floor > 0 and (not each or floor > each) then return floor, "resale" end
+    return each, nil
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 function P.List(skipped)
@@ -182,8 +200,14 @@ function P.List(skipped)
     local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
         local each = (r.action == "ah") and P.Price(r.ah, nil, nil, P.AllowCopper()) or nil
+        -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
+        local raised
+        if r.action == "ah" and ns.ledger and ns.ledger.Holding then
+            local okH, h = pcall(ns.ledger.Holding, r.name)
+            if okH and h then each, raised = P.ResaleAsk(each, h, cut) end
+        end
         if each and r.id and not r.bound then
-            local row = { id = r.id, name = r.name, count = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0 }
+            local row = { id = r.id, name = r.name, count = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0, resale = raised and true or nil }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             if P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
             elseif skipped then skipped[#skipped + 1] = row end
@@ -376,7 +400,8 @@ function P:Fill()
             local rec = posts()[row.id]
             r.text:SetText(string.format("%d x %s  |cffffd100%s|r each  |cff66dd66+%s|r%s", row.count, tostring(row.name), money(row.each),
                 money(math.floor((row.gain or 0) + 0.5)),
-                (rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or ""))
+                ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
+                    .. (row.resale and "  |cff999999(resale: not under what you paid)|r" or "")))
             r.post:SetEnabled(open)
             r:Show()
         else
@@ -533,7 +558,7 @@ function P.Lines()
         (CA and CA.PostItem and CA.PostCommodity) and "there" or "missing", P.Cut() * 100, math.floor(P.CUT * 100 + 0.5)) }
     for _, r in ipairs(list) do
         out[#out + 1] = string.format("  %d x %s [%d]: ask %s each (seen %s, vendor %s): %s over a vendor", r.count, tostring(r.name), r.id, money(r.each), money(r.seen), money(r.vendor),
-            money(math.floor((r.gain or 0) + 0.5)))
+            money(math.floor((r.gain or 0) + 0.5))) .. (r.resale and " (a resale buy: asked at no less than it was bought to fetch)" or "")
     end
     for _, r in ipairs(skipped) do
         out[#out + 1] = string.format("  left for a vendor: %d x %s [%d]: ask %s each, vendor %s: %s less than a vendor", r.count, tostring(r.name), r.id, money(r.each), money(r.vendor),

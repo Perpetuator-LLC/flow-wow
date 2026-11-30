@@ -238,7 +238,7 @@ function T.Pick(listings, limit, budget, max)
             local price = l.buyout or (l.unit * l.qty)
             if price <= left then
                 pick.qty, pick.cost = pick.qty + l.qty, pick.cost + price
-                pick.auctions[#pick.auctions + 1] = { id = l.auction, buyout = price }
+                pick.auctions[#pick.auctions + 1] = { id = l.auction, buyout = price, qty = l.qty }   -- (qty: 0.35.529, for the log)
             end
         else
             local n = math.min(l.qty, math.floor(left / l.unit), max and (max - pick.qty) or l.qty)
@@ -516,7 +516,8 @@ function T:Click(row)
         if job then drop(nil) end
         local okK, key = pcall(CA.MakeItemKey, row.id)
         if not (okK and key) then return false end
-        T.job = { id = row.id, name = row.name, kind = row.kind, limit = row.limit, max = row.max, stage = "search", key = key, at = GetTime() }
+        T.job = { id = row.id, name = row.name, kind = row.kind, limit = row.limit, max = row.max, stage = "search", key = key, at = GetTime(),
+                  resale = row.kind == "resell" and row.resale or nil }   -- (0.35.529: the price it was bought to be resold at, Ledger.lua)
         local ok, err = pcall(CA.SendSearchQuery, key, {}, false)
         ns:Log("trader", string.format("search %s [%d]: %s", tostring(row.name), row.id, ok and "sent" or tostring(err)))
         if not ok then drop("the game refused the search.") return false end
@@ -546,14 +547,14 @@ function T:Click(row)
         local a = job.auctions[(job.done or 0) + 1]
         if not a then drop(nil) return false end
         local ok, err = pcall(CA.PlaceBid, a.id, a.buyout)
-        ns:Log("trader", string.format("buyout %s for %s: %s", money(a.buyout), tostring(job.name), ok and "sent" or tostring(err)))
+        ns:Log("trader", string.format("buyout %s for %s (%s in it): %s", money(a.buyout), tostring(job.name), tostring(a.qty or "?"), ok and "sent" or tostring(err)))
         if not ok then drop("the game refused the buyout.") return false end
         job.done = (job.done or 0) + 1
         job.spent = (job.spent or 0) + a.buyout
         if job.done >= #job.auctions then
             ns:Print(string.format("Flow Trader: bought %s for %s. It comes by mail.", tostring(job.name), money(job.spent)))
             -- (0.35.506: kept, so /flow trades can say whether it paid: Ledger.lua.)
-            if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty or job.done, job.spent) end
+            if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty or job.done, job.spent, job.resale) end
             T:Bought(job.id)
             T.job = nil
         end
@@ -628,7 +629,7 @@ ns:On("COMMODITY_PURCHASE_SUCCEEDED", function()
     local job = T.job
     if not (job and job.stage == "paying") then return end
     ns:Print(string.format("Flow Trader: bought %d x %s for %s. It comes by mail.", job.qty, tostring(job.name), money(job.total or 0)))
-    if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty, job.total or 0) end
+    if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty, job.total or 0, job.resale) end
     T:Bought(job.id)
     T.job = nil
     if T.frame and T.frame:IsShown() then T:Fill() end
