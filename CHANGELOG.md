@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.544
+
+- The diagnostics note your screen: the game window's size, the UI scale setting, and how big a frame
+  reads back. (Six of Flow's self-tests read every frame about 8% bigger than Flow made it; this says
+  whether the game's scale or window changed.)
+
 ## 0.35.543
 
 - **Flow Auctions: room in and around the boxes.** The numbers sit a little in from the edges of the

@@ -25305,3 +25305,14 @@ ns:Register("test", "click: Flow Auctions' boxes have room inside and between th
     local H = ns.auctionHub
     if f:IsShown() and not (H and H.IsOpen and H.IsOpen()) then f:Hide() end
 end)
+
+-- 0.35.544: six size tests read every frame 1.08 times its size; the screen line says why.
+ns:Register("test", "diag: the screen and UI scale are in the diagnostics", function(t)
+    local D = ns.diag
+    local line = D.ScreenText({ pw = 3840, ph = 2160, uiScale = "0.71", useUiScale = "1", scale = 1, effective = 0.71, w = 2732.4, h = 1536.8, probe = 52 })
+    t:ok(line:find("window 3840x2160 pixels", 1, true) and line:find("UI scale setting 0.71 (used: 1)", 1, true)
+        and line:find("a 52-wide frame reads 52.00", 1, true), "it names the window, the scale setting and what a frame reads back")
+    t:ok(D.ScreenText({}):find("window ?x? pixels", 1, true) ~= nil, "nothing known: question marks, no error")
+    local ok, lines = pcall(D.ScreenLines)
+    t:ok(ok and type(lines[1]) == "string", "read from the game")
+end)

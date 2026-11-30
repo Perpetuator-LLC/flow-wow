@@ -55,6 +55,34 @@ local clock = debugprofilestop
 -- the game (all 13 checks plus the self-tests in one frame did). At logout
 -- it runs all at once: the game writes the saved data straight after.
 -- Each check's time goes in its heading, and a slow snapshot is logged.
+-- Pure: the screen line. s: { pw, ph (the window in pixels), uiScale, useUiScale
+-- (the game's settings), scale, effective (UIParent's), w, h (UIParent's size),
+-- probe (a 52-wide frame's width as the game reads it back) }.
+function D.ScreenText(s)
+    local function n(v, f) return v and string.format(f or "%.3f", v) or "?" end
+    return string.format("screen: window %sx%s pixels; UI scale setting %s (used: %s); UIParent scale %s, effective %s, size %sx%s; a 52-wide frame reads %s",
+        n(s.pw, "%d"), n(s.ph, "%d"), tostring(s.uiScale or "?"), tostring(s.useUiScale or "?"), n(s.scale), n(s.effective),
+        n(s.w, "%.1f"), n(s.h, "%.1f"), n(s.probe, "%.2f"))
+end
+local probe
+function D.ScreenLines()
+    local s = {}
+    if GetPhysicalScreenSize then s.pw, s.ph = GetPhysicalScreenSize() end
+    local cv = (C_CVar and C_CVar.GetCVar) or GetCVar
+    if cv then
+        local ok, v = pcall(cv, "uiScale"); s.uiScale = ok and v or nil
+        local ok2, u = pcall(cv, "useUiScale"); s.useUiScale = ok2 and u or nil
+    end
+    if UIParent then
+        s.scale, s.effective = UIParent:GetScale(), UIParent:GetEffectiveScale()
+        s.w, s.h = UIParent:GetWidth(), UIParent:GetHeight()
+        probe = probe or CreateFrame("Frame", nil, UIParent)
+        probe:SetSize(52, 52)
+        s.probe = probe:GetWidth()
+    end
+    return { D.ScreenText(s) }
+end
+
 function D:Snapshot(reason, spread)
     local d = db()
     if not d then return end
@@ -67,6 +95,10 @@ function D:Snapshot(reason, spread)
                       .. ", version " .. (ns.Version and ns.Version() or "?") .. ", level " .. tostring(UnitLevel("player"))
                       .. ", zone " .. tostring(GetZoneText and GetZoneText()) }
     local checks = {
+        -- (0.35.544) The screen and the game's UI scale: six size tests once read every
+        -- frame 1.08 times the size Flow gave it; this says whether the scale or the
+        -- window changed.
+        { "screen", function() for _, l in ipairs(D.ScreenLines()) do print(l) end end },
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },
         { "places", function() if c.places then c.places() end end },
