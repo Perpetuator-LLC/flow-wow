@@ -24497,3 +24497,14 @@ ns:Register("test", "quests: an item 'dropped' by the one who takes another of y
         t:eq(saw, nil, "Warsong Supplies has no Warsong Saw Blades step while Satyr Horns is in your log")
     end
 end)
+
+-- 0.35.527: "a vendor: not known" for 9 of 11 things sold (the game answers by
+-- name only for things it has seen lately): looked up by their item number.
+ns:Register("test", "trades: a sold thing's vendor price is found by its item number", function(t)
+    local L = ns.ledger
+    local posts = { [3857] = { name = "Coal" }, [2589] = { name = "Linen Cloth" } }
+    t:eq(L.IdOf("Coal", posts), 3857, "Coal's number from Flow Auctions' record")
+    t:eq(L.IdOf("Small Egg", posts), nil, "never posted: not known")
+    t:eq(L.IdOf("Coal", nil), nil, "no record: not known")
+    t:ok(pcall(L.VendorOf, "Coal"), "looking it up runs")
+end)

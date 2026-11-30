@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.527
+
+- **`/flow trades` knows what a vendor pays for more of what you sold.** The game answers by name
+  only for things it has seen lately, so 9 of 11 things sold showed "a vendor: not known" and were
+  left out of the sum. Flow now asks by the item's number from Flow Auctions' record, which the
+  game always answers.
+
 ## 0.35.526
 
 - **The Warsong Saw Blades step is really gone now.** 0.35.525 asked the quest data which quests

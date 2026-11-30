@@ -239,6 +239,21 @@ function L.VendorOf(name, entries)
     if A.ItemInfo and type(name) == "string" then
         local ok, _, _, _, _, _, _, _, _, _, _, sell = pcall(A.ItemInfo, name)
         if ok and tonumber(sell) then return tonumber(sell) end
+        -- (0.35.527) By name the game only answers for things it has seen lately: 9 of 11
+        -- sold things had "a vendor: not known". Flow Auctions' record has their item
+        -- number, which it always answers for (at once, or once it has loaded it).
+        local id = L.IdOf(name, ns.db and ns.db.ah and ns.db.ah.posts)
+        if id then
+            local okI, _, _, _, _, _, _, _, _, _, _, sellI = pcall(A.ItemInfo, id)
+            if okI and tonumber(sellI) then return tonumber(sellI) end
+        end
+    end
+    return nil
+end
+-- Pure: an item's number from Flow Auctions' record ({ [id] = { name } }), by name.
+function L.IdOf(name, posts)
+    for id, rec in pairs(posts or {}) do
+        if type(rec) == "table" and rec.name == name then return id end
     end
     return nil
 end
