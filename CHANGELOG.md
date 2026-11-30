@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.533
+
+- **Share what Flow learns, if you want to.** Flow asks once (a small Flow Setup window, half a
+  minute after login): share what it learns to make it better for every player? Say yes and each
+  session's records (your quests and where they're done, trainers, flight paths, the route) are
+  left in Flow's saved data at each reload or logout, with your character's name taken out and no
+  chat, for the uploader on your PC (Flow Hub's `flowup`) to send. A WoW add-on can't send anything
+  by itself. Say no and nothing is left. `/flow share on`, `/flow share off`, `/flow share reset` (a
+  new random install ID), `/flow share` (where it stands).
+
 ## 0.35.532
 
 - **Auction experiments.** `/flow exp start anchor | an anchor price makes a cheap offer sell`,

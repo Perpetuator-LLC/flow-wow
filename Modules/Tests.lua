@@ -24885,3 +24885,52 @@ ns:Register("test", "experiments: posts kept with their experiment, anchors and 
     end)
     t:ok(ns:Get("auctionRead", "experiments") ~= nil, "it follows each read of the auction house")
 end)
+
+-- 0.35.533: "They have an opt-in that asks me as soon as I set it up, do I want
+-- to send the data? ... we need to stand up an endpoint."
+ns:Register("test", "share: asked once, nothing left to send unless you said yes, never a name", function(t)
+    local S = ns.share
+    local n = 0
+    local id = S.NewId(function(k) n = n + 1; return (n % k) + 1 end)
+    t:ok(#id == 32 and id:match("^%x+$") ~= nil, "a 32-character hex install ID: " .. id)
+    local clean = S.Clean({ "E^you^name=Sooth^class=DRUID^level=28", "E^quest^id=6571^title=Warsong Supplies", "not a record", 5 })
+    t:eq(#clean, 2, "only export lines")
+    t:eq(clean[1], "E^you^class=DRUID^level=28", "your name taken out")
+    t:eq(clean[2], "E^quest^id=6571^title=Warsong Supplies", "the rest as it was")
+    with(ns.db, "share", {}, function()
+        t:eq(S.Leave(), 0, "not asked yet: nothing left")
+        t:eq(ns.db.share.records, nil, "and no records")
+        t:ok(S.Set(false):find("shares nothing", 1, true) ~= nil, "no: said so")
+        t:eq(S.Leave(), 0, "said no: nothing left")
+        t:ok(S.Set(true):find("from now on", 1, true) ~= nil and ns.db.share.install ~= nil, "yes: an install ID is made")
+        local okL, count = pcall(S.Leave)
+        t:ok(okL and count > 0 and #ns.db.share.records == count, "yes: this session's records are left for the uploader")
+        local named = false
+        for _, l in ipairs(ns.db.share.records or {}) do
+            if l:find("^E%^you%^") and l:find("%^name=") then named = true end
+        end
+        t:ok(not named, "with no name in them")
+        t:ok(ns.db.share.savedAt and ns.db.share.version, "with when and which Flow")
+        t:ok(type(S.Lines()[1]) == "string", "/flow share says where it stands")
+    end)
+end)
+
+ns:Register("test", "click: the share question's buttons answer it", function(t)
+    if InCombatLockdown() then return end
+    local S = ns.share
+    with(ns.db, "share", {}, function()
+        local ok, f = pcall(S.Ask)
+        t:ok(ok and f and f:IsShown(), "the question shows")
+        if not (ok and f) then return end
+        t:ok(f.head ~= nil and f.head.flowTitleBar, "with Flow's title bar")
+        with(ns, "Print", function() end, function()
+            pcall(f.no:GetScript("OnClick"), f.no)
+        end)
+        t:ok(ns.db.share.optIn == false and not f:IsShown(), "No thanks: off, and it goes away")
+        f:Show()
+        with(ns, "Print", function() end, function()
+            pcall(f.yes:GetScript("OnClick"), f.yes)
+        end)
+        t:ok(ns.db.share.optIn == true and not f:IsShown(), "Yes, share: on")
+    end)
+end)

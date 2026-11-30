@@ -193,6 +193,11 @@ Flow for WoW is a separate project from Flow Engine.
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
   one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Share what Flow learns (opt-in)**: Flow asks once whether to share. If you say yes, each
+  session's records (your quests and where they're done, trainers, flight paths, the route) are
+  left in Flow's saved data, with no names and no chat, for Flow Hub's uploader (`flowup`, on your
+  PC) to send: a WoW add-on can't send anything itself. What the hub learns comes back inside Flow
+  releases. `/flow share on | off | reset`.
 - **Auction experiments**: `/flow exp start <name> | <hypothesis>`, then `/flow exp add <name>
   test|control <item>`. Every post of its items is kept with the experiment, as an anchor (three
   times the item's cheapest post or more) or an offer, with what came of it: sold (and how many
