@@ -25298,7 +25298,10 @@ ns:Register("test", "click: Flow Auctions' boxes have room inside and between th
         local left, right = r[key]:GetTextInsets()
         t:ok((left or 0) >= P.BOX_PAD and (right or 0) >= P.BOX_PAD, key .. " box: the number kept off its edges")
     end
-    t:ok(r.silver:GetWidth() >= 30 and r.gold:GetWidth() >= 44, "the boxes are wide enough for their numbers and the room")
+    -- (0.35.545: within a pixel or two: the game rounds a size to whole screen pixels, and at a UI
+    -- scale of 0.64 a 30-wide box reads back a little under 30.)
+    local px = 2 / math.max(0.1, r:GetEffectiveScale())
+    t:ok(r.silver:GetWidth() >= 30 - px and r.gold:GetWidth() >= 44 - px, string.format("the boxes are wide enough for their numbers and the room (%.2f, %.2f)", r.silver:GetWidth(), r.gold:GetWidth()))
     local _, _, _, _, y1 = f.rows[1]:GetPoint(1)
     local _, _, _, _, y2 = f.rows[2]:GetPoint(1)
     t:eq(math.floor((y1 or 0) - (y2 or 0) + 0.5), P.ROW_STEP, "rows a little apart")

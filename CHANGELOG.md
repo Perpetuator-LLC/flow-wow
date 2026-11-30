@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.545
+
+- A self-test of Flow Auctions' box widths allows the game's rounding to whole screen pixels (and
+  says the widths it read).
+
 ## 0.35.544
 
 - The diagnostics note your screen: the game window's size, the UI scale setting, and how big a frame
