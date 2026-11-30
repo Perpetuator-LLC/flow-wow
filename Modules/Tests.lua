@@ -24997,3 +24997,12 @@ ns:Register("test", "experiments: what an open vendor sells, as candidates; vend
     t:eq(A.MerchantCount(), A.MerchantCount(), "how many the open vendor sells (0 when none)")
     t:ok(pcall(A.MerchantItem, 1), "reading item 1 runs, open or not")
 end)
+
+-- 0.35.536: the region as TradeSkillMaster's paths name it.
+ns:Register("test", "share: the region in lower case", function(t)
+    local S = ns.share
+    t:eq(S.Region("US"), "us", "the game's US: us")
+    t:eq(S.Region("eu"), "eu", "already lower case: kept")
+    t:eq(S.Region(""), nil, "nothing: nothing")
+    t:eq(S.Region(nil), nil, "not given: nothing")
+end)

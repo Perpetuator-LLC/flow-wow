@@ -79,6 +79,11 @@ local function line(kind, fields)
     local X = ns.export
     return X and X.Line and X.Line(kind, fields) or nil
 end
+-- Pure: the region as TradeSkillMaster's paths name it ("us", "eu"): the game says "US".
+function S.Region(r)
+    return type(r) == "string" and r ~= "" and r:lower() or nil
+end
+
 -- Pure: a share of a map (0..1) as the standard's percent, two decimals.
 function S.Pct(v)
     v = tonumber(v)
@@ -229,7 +234,7 @@ function S.Leave()
     local okB, build, _, _, iface = pcall(GetBuildInfo)
     if okB then c.build, c.interface = build, tonumber(iface) end
     c.locale = GetLocale and GetLocale() or nil
-    c.region = (GetCurrentRegionName and select(2, pcall(GetCurrentRegionName))) or nil
+    c.region = S.Region(GetCurrentRegionName and select(2, pcall(GetCurrentRegionName)) or nil)
     c.realm = GetRealmName and GetRealmName() or nil
     c.faction = UnitFactionGroup and UnitFactionGroup("player") or nil
     return #c.records

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.536
+
+- **What you share names the region in lower case** ("us", not the game's "US"), as
+  TradeSkillMaster's public data does, so the two can be matched.
+
 ## 0.35.535
 
 - **Flow records what vendors charge.** On this game a vendor's items are read with a newer call;
