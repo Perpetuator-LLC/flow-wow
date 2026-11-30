@@ -25284,3 +25284,24 @@ ns:Register("test", "share: answers go in the diagnostics, the tests' own don't"
         end
     end)
 end)
+
+-- 0.35.543: "can we add a little padding or margin into the input fields".
+ns:Register("test", "click: Flow Auctions' boxes have room inside and between them", function(t)
+    if InCombatLockdown() then return end
+    local P = ns.posting
+    local okO = pcall(P.Open, P)
+    local f = P._Frame and P._Frame()
+    t:ok(okO and f ~= nil, "Flow Auctions opens")
+    if not f then return end
+    local r = f.rows[1]
+    for _, key in ipairs({ "gold", "silver", "copper", "count" }) do
+        local left, right = r[key]:GetTextInsets()
+        t:ok((left or 0) >= P.BOX_PAD and (right or 0) >= P.BOX_PAD, key .. " box: the number kept off its edges")
+    end
+    t:ok(r.silver:GetWidth() >= 30 and r.gold:GetWidth() >= 44, "the boxes are wide enough for their numbers and the room")
+    local _, _, _, _, y1 = f.rows[1]:GetPoint(1)
+    local _, _, _, _, y2 = f.rows[2]:GetPoint(1)
+    t:eq(math.floor((y1 or 0) - (y2 or 0) + 0.5), P.ROW_STEP, "rows a little apart")
+    local H = ns.auctionHub
+    if f:IsShown() and not (H and H.IsOpen and H.IsOpen()) then f:Hide() end
+end)

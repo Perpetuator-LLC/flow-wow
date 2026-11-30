@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.543
+
+- **Flow Auctions: room in and around the boxes.** The numbers sit a little in from the edges of the
+  gold, silver, copper and count boxes, the boxes are a bit wider with more space between each coin and
+  the next box, and rows are a little further apart.
+
 ## 0.35.542
 
 - **`/flow questshare on | off`** turns party quest sharing on and off. It was `/flow share`, which

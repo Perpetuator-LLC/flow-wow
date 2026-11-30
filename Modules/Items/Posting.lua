@@ -43,6 +43,9 @@ function P.Gain(each, vendor, count, cut)
     return ((each or 0) * (1 - (cut or P.CUT)) - (vendor or 0)) * (count or 1)
 end
 P.ROWS = 10
+P.ROW_STEP = 24   -- (0.35.543: a little room between rows; it was 22)
+P.BOX_PAD = 5     -- (0.35.543) space inside a box, either side of the number
+P.BOX_GAP = 9     -- (0.35.543) space between a coin and the next box
 P.DURATIONS = { { 1, "12 h" }, { 2, "24 h" }, { 3, "48 h" } }
 
 ns:OnLoad(function(saved)
@@ -420,7 +423,7 @@ local function money(c) return ns.Money(c) end
 
 local function build()
     local f = CreateFrame("Frame", "FlowAuctions", UIParent)
-    f:SetSize(540, 96 + P.ROWS * 22)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes)
+    f:SetSize(600, 96 + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
     f:SetFrameStrata("DIALOG")
     local p = ns.db.ah.postPoint
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("LEFT", UIParent, "LEFT", 40, -120) end
@@ -451,6 +454,8 @@ local function build()
         b:SetAutoFocus(false)
         b:SetFontObject("GameFontHighlightSmall")
         b:SetJustifyH("RIGHT")
+        -- (0.35.543: "a little padding or margin into the input fields": the number off the edge.)
+        b:SetTextInsets(P.BOX_PAD, P.BOX_PAD, 0, 0)
         b.flowApply = apply
         b:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
         b:SetScript("OnEscapePressed", function(self) self.flowRevert = true; self:ClearFocus() end)
@@ -483,7 +488,7 @@ local function build()
     for i = 1, P.ROWS do
         local r = CreateFrame("Frame", nil, f)
         r:SetHeight(20)
-        r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * 22)
+        r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * P.ROW_STEP)
         r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
         -- Right to left: Post 1, Post N (the count in the box), the count, the price.
         r.one = button(r, 52, "Post 1", function(row)
@@ -495,7 +500,7 @@ local function build()
                 row.row and money(row.row.each) or "?")
         end, false)
         r.post:SetPoint("RIGHT", r.one, "LEFT", -4, 0)
-        r.count = box(r, 30, "How many the Post button posts (Post 1 always posts one). Kept until you change it. Tab: to the gold.",
+        r.count = box(r, 34, "How many the Post button posts (Post 1 always posts one). Kept until you change it. Tab: to the gold.",
             function(row, text)
                 local n = tonumber(text)
                 if not text:match("%S") then P.SetYours(row.id, false, nil)
@@ -503,9 +508,9 @@ local function build()
                 elseif frame then frame.status:SetText("|cffff7070How many: a number, 1 or more.|r") end
             end)
         r.count:SetNumeric(true)
-        r.count:SetPoint("RIGHT", r.post, "LEFT", -8, 0)
+        r.count:SetPoint("RIGHT", r.post, "LEFT", -12, 0)
         r.x = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        r.x:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
+        r.x:SetPoint("RIGHT", r.count, "LEFT", -9, 0)
         r.x:SetText("x")
         -- (0.35.541) The price each in three boxes, gold, silver and copper, numbers only
         -- ("a gold column, a copper column, and a silver column ... I can tab through"):
@@ -521,22 +526,22 @@ local function build()
         local tip = "The price each, for both Post buttons: gold, silver and copper. Kept until you change it; empty all three for Flow's price. Tab: to the next box."
         local function coin(after, icon)
             local t = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            t:SetPoint("RIGHT", after, "LEFT", -5, 0)
+            t:SetPoint("RIGHT", after, "LEFT", -P.BOX_GAP, 0)
             t:SetText("|T" .. icon .. ":12:12|t")
             return t
         end
         r.copperIcon = coin(r.x, "Interface\\MoneyFrame\\UI-CopperIcon")
-        r.copper = box(r, 24, tip, function(row) applyPrice(row) end)
+        r.copper = box(r, 30, tip, function(row) applyPrice(row) end)
         r.copper:SetNumeric(true); r.copper:SetMaxLetters(2)
-        r.copper:SetPoint("RIGHT", r.copperIcon, "LEFT", -1, 0)
+        r.copper:SetPoint("RIGHT", r.copperIcon, "LEFT", -3, 0)
         r.silverIcon = coin(r.copper, "Interface\\MoneyFrame\\UI-SilverIcon")
-        r.silver = box(r, 24, tip, function(row) applyPrice(row) end)
+        r.silver = box(r, 30, tip, function(row) applyPrice(row) end)
         r.silver:SetNumeric(true); r.silver:SetMaxLetters(2)
-        r.silver:SetPoint("RIGHT", r.silverIcon, "LEFT", -1, 0)
+        r.silver:SetPoint("RIGHT", r.silverIcon, "LEFT", -3, 0)
         r.goldIcon = coin(r.silver, "Interface\\MoneyFrame\\UI-GoldIcon")
-        r.gold = box(r, 36, tip, function(row) applyPrice(row) end)
+        r.gold = box(r, 44, tip, function(row) applyPrice(row) end)
         r.gold:SetNumeric(true); r.gold:SetMaxLetters(5)
-        r.gold:SetPoint("RIGHT", r.goldIcon, "LEFT", -1, 0)
+        r.gold:SetPoint("RIGHT", r.goldIcon, "LEFT", -3, 0)
         -- Tab through them: gold, silver, copper, how many (Shift + Tab: back).
         local order = { r.gold, r.silver, r.copper, r.count }
         for k, b in ipairs(order) do
