@@ -572,6 +572,11 @@ function E:DrinkStep(ctx)
     local s = BI and BI.DrinkStep and BI.DrinkStep()
     if s and withFood and not low then s.reason = "You're eating: drink with it (you've cast a few spells)" end
     if s then s.fightType = ctx.fightType end
+    -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
+    if s and ns.hideToEat and not withFood then
+        local okH, h = pcall(ns.hideToEat.Before, s, ctx)
+        if okH and h then s = h end
+    end
     return s
 end
 
@@ -663,6 +668,11 @@ function E:Recover(ctx, def, part, all)
             s = BI.BandageStep(r.bandageRank == "low")
         elseif step == "food" and BI and r.recoverFood ~= false and not mounted and not ctx.hostile and (quite or sitting) then
             s = BI.FoodStep(r.recoverBuffFood ~= false, E.WantWellFed())
+            -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
+            if s and ns.hideToEat and not all then
+                local okH, h = pcall(ns.hideToEat.Before, s, ctx)
+                if okH and h then s = h end
+            end
         elseif step == "heal" and r.recoverHeal ~= false then
             s = direct or self:EarlyHeal(ctx, def)
         end

@@ -7602,6 +7602,9 @@ ns:Register("test", "rotation: the first press at a new enemy starts auto attack
         with(known, "Auto Attack", true, function()
         with(ns.api, "Swinging", function() return false end, function()
         with(C, "HasStartAttack", function() return true end, function()
+        -- (0.35.531: not prowling, whatever you are at the reload: it failed when the reload
+        -- caught a druid in Prowl, where holding auto attack back is right.)
+        with(E, "Stealthed", function() return false end, function()
             eng.unit, eng.presses, eng.gaveUp = "not this one", 0, false
             local ctx = { hostile = true, inCombat = false, fightType = "normal" }
             local s = E:EngageStep(ctx)
@@ -7622,9 +7625,12 @@ ns:Register("test", "rotation: the first press at a new enemy starts auto attack
             E.NoteKeyPress()
             E.current = saved.current
             t:eq(eng.presses, 0, "a press of your opener isn't counted")
-        end) end) end) end)
+        end) end) end) end) end)
     end)
     ns.Log = realLog
+    -- Prowling: auto attack is held back (it would break your stealth).
+    t:eq(E.EngageFirst({ on = true, hostile = true, inCombat = false, attacking = false, canStart = true, barred = false, stealthed = true }), false,
+        "prowling: no auto attack first, your opener")
     E.current = saved.current
     eng.unit, eng.presses, eng.gaveUp = saved.unit, saved.presses, saved.gaveUp
     t:ok(ok, "the step runs" .. (ok and "" or (": " .. tostring(err))))
@@ -24785,4 +24791,42 @@ ns:Register("test", "click: Flow Prices draws your marks", function(t)
     end)
     if item then pcall(PC.Show, PC, item) end
     if not was and PC._Frame() then PC._Frame():Hide() end
+end)
+
+-- 0.35.531: "it would be nice if it also suggested if I'm in cat form to go
+-- invisible while I'm eating and drinking ... Can we detect when it makes
+-- sense and show the user that?"
+ns:Register("test", "hide to eat: a hide eating keeps, before food, with an enemy in sight", function(t)
+    local H = ns.hideToEat
+    local yes = function() return true end
+    local none = function() return nil end
+    -- A night elf: Shadowmeld.
+    t:eq(H.Pick(function(s) return s == "Shadowmeld" end, yes, {}, none), "Shadowmeld", "Shadowmeld: offered")
+    t:eq(H.Pick(function(s) return s == "Shadowmeld" end, yes, { Shadowmeld = "breaks" }, none), nil, "seen to break: not again")
+    t:eq(H.Pick(function(s) return s == "Shadowmeld" end, function() return false end, {}, none), nil, "on cooldown: not offered")
+    -- A druid: Prowl needs Cat Form, and eating takes you out of it (Strider Stew, seen in game).
+    local store = { ["Strider Stew"] = { out = { ["Cat Form"] = true } } }
+    t:eq(H.FoodInForm(store, "Strider Stew", "Cat Form"), "out", "Flow saw Strider Stew take you out of Cat Form")
+    t:eq(H.Pick(function(s) return s == "Prowl" end, yes, {}, function(form) return H.FoodInForm(store, "Strider Stew", form) end), nil,
+        "so Prowl isn't offered before it")
+    t:eq(H.Pick(function(s) return s == "Prowl" end, yes, {}, none), nil, "nor before a food never seen in Cat Form")
+    t:eq(H.Pick(function(s) return s == "Prowl" end, yes, {}, function() return "keep" end), "Prowl", "only if eating were seen to keep Cat Form")
+    -- When it makes sense.
+    t:ok(H.Worth(1, false, false, true), "an enemy in sight, out of a fight, not hidden: yes")
+    t:ok(not H.Worth(0, false, false, true), "nobody in sight: no")
+    t:ok(not H.Worth(2, true, false, true), "in a fight: no")
+    t:ok(not H.Worth(2, false, true, true), "hidden already: no")
+    t:ok(not H.Worth(2, false, false, false), "turned off: no")
+    -- The game's answer.
+    t:eq(H.Verdict(100, 105, true), "keeps", "ate 5 s after hiding, still hidden: keeps")
+    t:eq(H.Verdict(100, 105, false), "breaks", "not hidden any more: breaks")
+    t:eq(H.Verdict(100, 200, false), nil, "ate long after: tells nothing")
+    t:eq(H.Verdict(nil, 105, true), nil, "never hid: nothing")
+    -- Live: the step for food runs, and for a druid stays the food.
+    local food = { item = "item:4544", label = "Eat Mulgore Spice Bread", kind = "recover" }
+    local ok, s = pcall(H.Before, food, { inCombat = false })
+    t:ok(ok and s ~= nil, "the step before food runs")
+    local _, class = UnitClass("player")
+    if ok and class == "DRUID" then t:ok(s == food or s.spell ~= "Prowl", "a druid: never Prowl before eating") end
+    t:ok(type(H.Lines()[1]) == "string", "/flow hideeat says what's known")
 end)

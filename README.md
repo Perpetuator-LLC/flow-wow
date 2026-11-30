@@ -477,7 +477,10 @@ Flow for WoW is a separate project from Flow Engine.
   enemy; heals, buffs and cures on a friendly player you target) and for **your group** (their
   buffs, cast straight on whoever is missing one). With your fishing pole on, the self button
   casts and reels in wherever you face water, and Flow's key puts your weapon back, whatever
-  you have targeted (Flow Settings, Easy keys, turns it round).
+  you have targeted (Flow Settings, Easy keys, turns it round). With an enemy in sight, it
+  suggests your hiding spell before food or drink when eating doesn't undo it (Shadowmeld,
+  Stealth); a druid's Prowl isn't, since eating takes you out of Cat Form. Flow learns from the
+  game whether eating kept you hidden (`/flow hideeat`).
 - **Flow Meters**: two small lists, threat on your target (pets too) and damage, from the
   game's own counts. Right-click them to choose when they show (in combat, in a group, always),
   2, 5 or 10 players (the group's row on top), what they count (damage per second, total

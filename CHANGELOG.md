@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.531
+
+- **Hide before eating, when it can work.** With an enemy in sight, out of a fight and not hidden
+  yet, the self button suggests your hiding spell before the food or drink: Shadowmeld or Stealth.
+  A druid's Prowl isn't suggested: it needs Cat Form, and Flow has seen eating take you out of Cat
+  Form (Strider Stew), so you'd be visible as soon as you took a bite. Flow also checks the game:
+  the first time you eat soon after hiding, whether you stayed hidden is kept, and a hide that
+  broke isn't offered again. Flow Settings, Easy keys, turns it off; `/flow hideeat` says what's
+  known.
+- **The auto attack self-test no longer fails when you reload while prowling.** It read whether
+  you were stealthed, where holding auto attack back is right.
+
 ## 0.35.530
 
 - **Flow Trader only offers good bets.** It suggested a Bent Spoon (37c from a vendor) for 50s
