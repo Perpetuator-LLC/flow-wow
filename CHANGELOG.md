@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.521
+
+- **With your fishing pole on, the self button fishes and the target button puts your weapon
+  back.** The target button used to follow your target: weapon back with something targeted,
+  fishing without. Now it's your weapon whatever you target, and the self button casts and reels
+  in wherever your pole is on and you face the water (it equips the pole and the lure at a
+  fishing step too). A fight that starts with the pole on still makes the self button your
+  weapon back. Flow Settings, Easy keys, turns it the other way round.
+- **Dungeon steps end in "(D)"**: a dungeon run's pickups and its entrance, and any step for a
+  quest done inside a dungeon, in the Flow Tracker, the Flow Router and on the map.
+- **The two buttons' sparks go round at different speeds**, so they drift apart instead of
+  keeping step. The glint round their edges too.
+- **Flow Whispers: your whispers survive a reload.** Every whisper you get or send (Battle.net
+  ones too) is kept for that character, the newest 300. After a reload or a login the last few
+  from the past day go back into the chat window that shows whispers, under a grey line, so you
+  can see where a conversation left off or read the one that flashed as you reloaded.
+  `/flow whispers` lists them all; Flow Settings, On your screen, turns the lines in chat off.
+
 ## 0.35.520
 
 - **Threat on nameplates tops out at 100%.** Flow Meters were fixed in 0.35.486; the nameplates

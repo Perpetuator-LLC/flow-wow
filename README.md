@@ -47,6 +47,9 @@ Flow for WoW is a separate project from Flow Engine.
   Deaths** shows who died and, for each, the game's own record of the death as a table (what hit
   them, who, how much, the health left) and a health graph; hovering one lights up the other
   (`/flow deaths`).
+- **Flow Whispers**: every whisper you get or send (Battle.net ones too) is kept for that
+  character, the newest 300, through reloads and logouts. After a reload the last few from the
+  past day go back into your chat window under a grey line; `/flow whispers` lists them all.
 - **From stealth** (druid, Cat Form): out of a fight with an enemy targeted, Flow suggests
   Prowl; in stealth the target button opens with your best opener (Ravage, Pounce, Shred or
   Rake), then goes on to your usual attacks.
@@ -207,7 +210,8 @@ Flow for WoW is a separate project from Flow Engine.
   prepared a line under the arrow says so ("Dungeon route: Ragefire Chasm · Quests: 2/5"): click
   it for the run's quests. The dungeon route keeps your errands on the way (training that's
   waiting, selling and repairs, your bank), and "Ask my group in chat who has its quests" says
-  one line in party chat.
+  one line in party chat. Every dungeon step ends in "(D)": a run's pickups and entrance, and
+  any step for a quest done inside a dungeon.
 - **Your questing zones**: you pick them, Flow doesn't. The Flow Router's Zones section (Route)
   lists your zones and every zone with quests for your level, each with its levels and how many
   steps or quests to pick up ("Ashenvale: levels 18-24, 22 to pick up - suggested"). Hover one
@@ -464,7 +468,9 @@ Flow for WoW is a separate project from Flow Engine.
   split the same way: the self button's key is for **you** (heal up, eat, drink, bandage, a
   cure for yourself, your buffs, fishing), Flow's key is for **your target** (attacks on an
   enemy; heals, buffs and cures on a friendly player you target) and for **your group** (their
-  buffs, cast straight on whoever is missing one).
+  buffs, cast straight on whoever is missing one). With your fishing pole on, the self button
+  casts and reels in wherever you face water, and Flow's key puts your weapon back, whatever
+  you have targeted (Flow Settings, Easy keys, turns it round).
 - **Flow Meters**: two small lists, threat on your target (pets too) and damage, from the
   game's own counts. Right-click them to choose when they show (in combat, in a group, always),
   2, 5 or 10 players (the group's row on top), what they count (damage per second, total

@@ -265,18 +265,24 @@ end
 
 -- Pure: are you fishing now? At a fishing step; or your pole is on, the last
 -- cast here didn't miss the water, and either you're still where you last
--- cast (nearSpot) or fishing is the target button's (onTarget, 0.35.516:
--- then a pole on IS fishing, wherever you put it on. "They both show my
--- weapon": the pole had gone on by hand at a new spot, which counted as
--- "not fishing", so the target button said weapon back too).
-function X.IsFishing(atFish, pole, noWater, nearSpot, onTarget)
+-- cast (nearSpot) or one of the two buttons does the fishing (anywhere,
+-- 0.35.516: then a pole on IS fishing, wherever you put it on. "They both
+-- show my weapon": the pole had gone on by hand at a new spot, which counted
+-- as "not fishing", so both buttons said weapon back).
+function X.IsFishing(atFish, pole, noWater, nearSpot, anywhere)
     if atFish then return true end
-    return (pole and not noWater and (nearSpot or onTarget)) and true or false
+    return (pole and not noWater and (nearSpot or anywhere)) and true or false
 end
--- Pure: does the target button offer "weapon back" after you've left a
--- fishing spot? Not while the self button holds that for a pole that's on.
-function X.RestoreOnTarget(pole, onTarget, selfOn)
-    return not (pole and onTarget and selfOn)
+-- Pure: does the target button offer "weapon back"?
+--   mode: X.FishMode()'s; pole: on now; fishing: ctx.fishing; inLine: your
+--   line is out; hasSaved: Flow noted weapons to put back
+-- "self" (0.35.521): whenever the pole is on, line out or not, whatever you
+-- have targeted. Otherwise only once you've left the water, and with
+-- "target" not while the pole is on (the self button holds it then).
+function X.TargetRestores(mode, pole, fishing, inLine, hasSaved)
+    if mode == "self" and pole then return true end
+    if not (hasSaved or pole) or fishing or inLine then return false end
+    return not (mode == "target" and pole)
 end
 
 function X:Context()
@@ -307,7 +313,7 @@ function X:Context()
         -- where you put it on / last cast (a pole on with no known spot, away
         -- from a fishing step, isn't fishing: weapons back instead), and
         -- the last cast here didn't miss the water.
-        fishing = X.IsFishing(atFish, pole, noWater, (spot and dist(p, spot) < FISH_LEFT) and true or false, X.FishOnTarget()),
+        fishing = X.IsFishing(atFish, pole, noWater, (spot and dist(p, spot) < FISH_LEFT) and true or false, X.FishMode() ~= "key"),
     }
 end
 
@@ -950,21 +956,39 @@ end
 X._restoreStep = restoreStep  -- (tests)
 
 -------------------------------------------------------------------------------
--- Fishing on the target button, your weapon on the self button (0.35.512).
--- "When I equip my fishing pole ... the target easy button just becomes the
--- cast for fishing and the reel in, and the self button should be to equip
--- the weapon. So if I do get into combat, I can quickly switch it back."
+-- Which button fishes, which one puts your weapon back.
 --
--- With the self button on and a key of its own, every fishing step used to
--- be the self button's. Now (unless switched off) they are the target
--- button's, as they are without a self button, and while your pole is on
--- the self button is one thing: your weapon back. It holds that into a
--- fight too (BuffButton.lua), where nothing can be changed any more: one
--- press of the self key and you're armed, and the target key is already
--- your attack. Putting a weapon on costs the game's short pause before the
--- next spell; nothing an add-on does avoids that.
+-- 0.35.512 put fishing on the target button and your weapon on the self
+-- button. 0.35.521 turns that round (it's the default now): "when I have
+-- something targeted is when it's telling me to equip the staff again. And
+-- it's when I detarget, then I see that the target easy button shows to cast
+-- fishing ... put the weapon back on target and then keep cast and reel in
+-- as the self. So that way, even if I am targeting someone, it's just equip
+-- my weapon." The target button followed your target (weapon with an enemy
+-- targeted, fishing without); now it's one thing while the pole is on, and
+-- the self button casts whenever the pole is on and you face the water.
+--   "self":   the self button (on, with a key) equips the pole, puts the lure
+--             on, casts and reels in; the target button is your weapon back
+--   "target": the 0.35.512 way round (Flow Settings, Your easy key)
+--   "key":    no self button with a key: the target button does all of it,
+--             weapon back once you've left the water
+-- Either way, a fight that starts with the pole on makes the self button
+-- your weapon back for that fight (BuffButton.lua): the target key is
+-- already your attack, and nothing can be changed once a fight has begun.
 -------------------------------------------------------------------------------
-function X.FishOnTarget() return not (ns.db and ns.db.actions and ns.db.actions.fishOnTarget == false) end
+function X.FishOnSelfSetting() return not (ns.db and ns.db.actions and ns.db.actions.fishOnSelf == false) end
+-- Pure when both are given. buffFishes: the self button is on with a key.
+function X.FishMode(buffFishes, onSelf)
+    if buffFishes == nil then
+        local BB = ns.buffButton
+        buffFishes = BB ~= nil and BB.Fishes ~= nil and BB.Fishes() or false
+    end
+    if not buffFishes then return "key" end
+    if onSelf == nil then onSelf = X.FishOnSelfSetting() end
+    return onSelf and "self" or "target"
+end
+-- Is fishing the target button's while the self button holds your weapon?
+function X.FishOnTarget() return X.FishMode() == "target" end
 -- Your pole is on: the step that puts your weapon back; nil when it isn't,
 -- or there's no weapon to put back.
 function X.WeaponBack(urgent)
@@ -977,11 +1001,11 @@ function X.WeaponBack(urgent)
     return s
 end
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", label = "Fishing on the target button, your weapon on the self button",
-        tip = "With your fishing pole on, the target button casts your line and reels it in, and the self button puts your weapon back, also when a fight starts. "
-            .. "Off: with a self button that has a key, the self button does all the fishing, as before.",
-        get = function() return X.FishOnTarget() end,
-        set = function(on) ns.db.actions.fishOnTarget = on and true or false end }
+    ns.settings:AddCheck{ group = "key", label = "Fishing on the self button, your weapon on the target button",
+        tip = "With your fishing pole on, the self button casts your line and reels it in, and the target button puts your weapon back, whatever you have targeted. "
+            .. "Off: the other way round. Either way, a fight that starts with the pole on makes the self button your weapon back. Needs a key on the self button.",
+        get = function() return X.FishOnSelfSetting() end,
+        set = function(on) ns.db.actions.fishOnSelf = on and true or false end }
 end
 
 -- An enemy targeted with the pole still on: weapons back first, before the
@@ -1355,12 +1379,16 @@ ns:Register("action", "gear:upgrade", { order = 2, get = function(ctx)
     end
 end })
 
--- Left the fishing spot with the pole still on: weapons back, main hand first.
+-- Weapons back, main hand first: left the fishing spot with the pole still
+-- on, or (fishing on the self button, 0.35.521) whenever the pole is on.
 ns:Register("action", "fish:restore", { order = 70, get = function(ctx)
-    if not (saved() or ctx.pole) or ctx.fishing or channeling("Fishing") then return nil end
-    -- (0.35.516: with fishing on the target button, the self button is "weapon back": not both.)
-    local BB = ns.buffButton
-    if not X.RestoreOnTarget(ctx.pole, X.FishOnTarget(), BB ~= nil and BB.On ~= nil and BB.On()) then return nil end
+    local mode = X.FishMode()
+    if not X.TargetRestores(mode, ctx.pole, ctx.fishing, channeling("Fishing"), saved() ~= nil) then return nil end
+    if mode == "self" and ctx.pole then
+        local s = restoreStep(false, "Weapon back on")
+        if s then s.reason = "Your fishing pole is on: this puts your weapon back (the self button fishes)" end
+        return s
+    end
     return restoreStep(false)
 end })
 

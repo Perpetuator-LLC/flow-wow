@@ -558,6 +558,8 @@ function N:Collect(gathered)
     -- with the ticks, before the blocked steps are set apart, so a blocked
     -- step of another kind isn't listed either.
     if ns.dungeons and ns.dungeons.FilterOnly then list = ns.dungeons:FilterOnly(list) end
+    -- "(D)" on dungeon steps (Dungeons.lua).
+    if ns.dungeons and ns.dungeons.Tag then pcall(ns.dungeons.Tag, list) end
     -- A custom route: only the quest lines you picked (Focus.lua).
     if ns.focus and ns.focus.Filter then
         local okF, cut = pcall(ns.focus.Filter, list)

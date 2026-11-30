@@ -23880,10 +23880,10 @@ ns:Register("test", "route: a profession's book keeps its place; fishing is the 
     t:ok(X.OnBuffOnly(step, true), "the old way: with a self button and its key, fishing is the self button's")
     t:ok(not X.OnBuffOnly(step, true, true), "fishing on the target button: the Flow key keeps the fishing steps")
     t:ok(not X.OnBuffOnly({ fish = false }, true, false), "a step that isn't fishing was never the self button's alone")
-    with(ns.db.actions, "fishOnTarget", nil, function()
-        t:ok(X.FishOnTarget(), "on unless switched off")
-        ns.db.actions.fishOnTarget = false
-        t:ok(not X.FishOnTarget(), "the setting switches it off")
+    -- (0.35.521: the setting is now "fishing on the self button"; the target way round is the switched-off one.)
+    with(ns.db.actions, "fishOnSelf", nil, function()
+        t:ok(X.FishOnSelfSetting(), "fishing on the self button unless switched off")
+        t:eq(X.FishMode(true, false), "target", "switched off, with a self button and key: fishing on the target button")
     end)
     local okW, back = pcall(X.WeaponBack, false)
     t:ok(okW, "asking for the weapon step runs" .. (okW and "" or (": " .. tostring(back))))
@@ -23983,16 +23983,39 @@ ns:Register("test", "fishing: a pole on is fishing on the target button; weapon 
     t:ok(X.IsFishing(false, true, false, false, true), "fishing on the target button: a pole on is fishing, wherever it went on")
     t:ok(not X.IsFishing(false, true, true, false, true), "but not where the last cast missed the water")
     t:ok(not X.IsFishing(false, false, false, true, true), "no pole on: not fishing")
-    t:ok(not X.RestoreOnTarget(true, true, true), "pole on, the self button holds weapon back: the target button doesn't")
-    t:ok(X.RestoreOnTarget(true, true, false), "no self button: the target button offers it, as before")
-    t:ok(X.RestoreOnTarget(true, false, true), "the old arrangement: as before")
-    t:ok(X.RestoreOnTarget(false, true, true), "the pole already off, an off-hand still to put back: the target button")
+    t:ok(not X.TargetRestores("target", true, true, false, true), "pole on, the self button holds weapon back: the target button doesn't")
+    t:ok(not X.TargetRestores("target", true, false, false, true), "(not even once you've left the water)")
+    t:ok(X.TargetRestores("key", true, false, false, true), "no self button: the target button offers it once you've left, as before")
+    t:ok(not X.TargetRestores("key", true, true, false, true), "(but not while you fish)")
+    t:ok(X.TargetRestores("target", false, false, false, true), "the pole already off, an off-hand still to put back: the target button")
+end)
+
+-- 0.35.521: "maybe we should put the weapon back on target and then keep cast
+-- and reel in or whatever as the self. So that way, even if I am targeting
+-- someone, it's just equip my weapon. And then we can always show fishing if
+-- the user has a fishing pole equipped."
+ns:Register("test", "fishing: by default the self button fishes and the target button is your weapon back", function(t)
+    local X = ns.actions
+    t:eq(X.FishMode(true, true), "self", "a self button with a key, the setting as it comes: the self button fishes")
+    t:eq(X.FishMode(true, false), "target", "switched off: the 0.35.512 way round")
+    t:eq(X.FishMode(false, true), "key", "no self button with a key: the target button does all of it")
+    t:ok(X.TargetRestores("self", true, true, false, false), "pole on at the water: the target button is weapon back")
+    t:ok(X.TargetRestores("self", true, true, true, false), "line out too: still weapon back")
+    t:ok(X.TargetRestores("self", true, false, false, false), "pole on anywhere: weapon back")
+    t:ok(not X.TargetRestores("self", false, false, false, false), "no pole, nothing to put back: nothing")
+    t:ok(X.TargetRestores("self", false, false, false, true), "pole off, the off-hand still to put back: the target button")
+    -- The Flow key keeps none of the fishing steps; the self button has them.
+    t:ok(X.OnBuffOnly({ fish = true }, true, X.FishMode(true, true) == "target"), "the cast and reel steps are the self button's")
+    -- Fishing anywhere the pole is on, with the self button doing it.
+    t:ok(X.IsFishing(false, true, false, false, X.FishMode(true, true) ~= "key"), "pole on somewhere new: the self button casts")
+    -- What the game has now.
     local ok, ctx = pcall(X.Context, X)
     t:ok(ok and type(ctx) == "table" and type(ctx.fishing) == "boolean", "where you are builds" .. (ok and "" or (": " .. tostring(ctx))))
-    if ok and ctx.pole and not ctx.noWater and X.FishOnTarget() then
-        t:ok(ctx.fishing, "your pole is on now: that's fishing")
-        local cast = ns:Get("action", "fish:restore").get(ctx)
-        t:eq(cast, nil, "and the target button isn't asked for weapon back")
+    if ok and ctx.pole and X.FishMode() == "self" then
+        t:ok(ctx.noWater or ctx.fishing, "your pole is on now: that's fishing")
+        local okR, back = pcall(ns:Get("action", "fish:restore").get, ctx)
+        t:ok(okR, "the target button's weapon step runs" .. (okR and "" or (": " .. tostring(back))))
+        if okR and back then t:ok(back.fish == nil, "and it isn't a fishing step (the Flow key keeps it)") end
     end
 end)
 
@@ -24122,4 +24145,96 @@ ns:Register("test", "plates: threat tops out at 100%; hearthstone: not a city ac
         "your quests are back home: no 'set your hearthstone' in the city")
     work = H.Nearer({ { key = "3:1", points = { { cont = 0 } } } }, here, home, function(inn, pt) return inn == here and 100 or 900 end)
     t:ok(work.here == 1 and work.home == 0, "both measurable: the nearer one, as before")
+end)
+
+-- 0.35.521: "Can we have the dungeon steps have a (D) somewhere?"
+ns:Register("test", "route: dungeon steps end in (D)", function(t)
+    local D = ns.dungeons
+    local function of(id) return id == 100 and "Ragefire Chasm" or nil end
+    local list = {
+        { key = "dungeon:rfc:", provider = "dungeon", text = "Enter Ragefire Chasm" },
+        { key = "pickup:100", text = "Accept: Searching for the Lost Satchel" },
+        { key = "100:1", text = "Find the satchel" },
+        { key = "200:1", text = "Kill 8 wolves" },
+        { key = "train:First Aid", text = "Train First Aid" },
+        { key = "100:2" },
+    }
+    t:eq(D.Tag(list, of), 3, "three dungeon steps tagged")
+    t:eq(list[1].text, "Enter Ragefire Chasm (D)", "a dungeon run's entrance")
+    t:eq(list[2].text, "Accept: Searching for the Lost Satchel (D)", "a dungeon quest's pickup")
+    t:eq(list[3].text, "Find the satchel (D)", "a dungeon quest's objective")
+    t:eq(list[4].text, "Kill 8 wolves", "a quest out in the world: as it was")
+    t:eq(list[5].text, "Train First Aid", "a step that isn't a quest: as it was")
+    t:ok(list[6].dungeonStep and list[6].text == nil, "a step with no words is marked, and nothing breaks")
+    t:eq(D.Tag(list, of), 0, "tagged again (the next refresh): no second (D)")
+    t:eq(list[1].text, "Enter Ragefire Chasm (D)", "still one")
+    t:ok(not D.IsDungeonStep(nil) and not D.IsDungeonStep({ key = 5 }, of), "nothing, or an odd key: not a dungeon step")
+    t:ok(pcall(D.Tag, {}), "the live lookup runs")
+end)
+
+-- 0.35.521: "The sparkle going around the easy button should be at a
+-- different speed, so that way they don't align or sync up."
+ns:Register("test", "sparks: the two buttons' sparks and glints go round at different speeds", function(t)
+    local F, S = ns.fuse, ns.sheen
+    t:ok(F.PeriodFor(true) ~= F.PeriodFor(false), "the sparks: the self button's lap isn't the target button's")
+    t:eq(F.PeriodFor(false), F.PERIOD, "the target button's as it was")
+    t:ok(S.RunFor(true) ~= S.RunFor(false), "the glint: different too")
+    -- Starting together, they're apart a few seconds later.
+    local a, b = F.Phase(4, F.PeriodFor(false)), F.Phase(4, F.PeriodFor(true))
+    t:ok(math.abs(a - b) > 0.05, "four seconds in, they're at different places round the edge")
+end)
+
+-- 0.35.521: "all my personal chats are just disappearing. And it'd be nice
+-- when I log back in if we could restore those in some capacity."
+ns:Register("test", "whispers: kept through a reload, the last few back in chat", function(t)
+    local W = ns.whispers
+    local list = {}
+    t:ok(W.Add(list, { t = 1, who = "Ann", text = "hi" }, 3), "a whisper is kept")
+    t:eq(W.Add(list, { t = 2, who = "Ann", text = "" }, 3), nil, "an empty one isn't")
+    t:eq(W.Add(list, { t = 2, who = nil, text = "x" }, 3), nil, "nor one with no name (the game hid it)")
+    W.Add(list, { t = 2, who = "Bob", text = "b", out = true }, 3)
+    W.Add(list, { t = 3, who = "Ann", text = "c" }, 3)
+    W.Add(list, { t = 4, who = "Ann", text = "d" }, 3)
+    t:eq(#list, 3, "the oldest goes past the limit")
+    t:eq(list[1].text, "b", "(it was the first)")
+    local recent = W.Recent(list, 100, 2, 1000)
+    t:ok(#recent == 2 and recent[1].text == "c" and recent[2].text == "d", "back in chat: the newest few, oldest first")
+    t:eq(#W.Recent(list, 100000, 15, 1000), 0, "none older than a day")
+    recent = W.Recent(list, 100, 15, 1000, 3)
+    t:ok(#recent == 2 and recent[2].text == "c", "none that came in after the reload (they're in chat already)")
+    local line = W.Line({ who = "Ann", text = "hello" }, "21:04")
+    t:ok(line:find("|Hplayer:Ann|h[Ann]|h whispers: hello", 1, true) ~= nil, "a whisper you got, the name a link: " .. line)
+    t:ok(W.Line({ who = "Bob", text = "yo", out = true }):find("^To |Hplayer:Bob|h%[Bob%]|h: yo$") ~= nil, "one you sent")
+    t:ok(W.Line({ who = "Bob", text = "yo" }, nil, true):find("|H", 1, true) == nil, "in Flow Whispers: no link")
+    t:ok(W.Line({ who = "Cat", text = "yo", bn = true }):find("|H", 1, true) == nil, "a Battle.net friend: no link")
+    t:eq(W.ShortName("Ann-" .. (GetRealmName() or "x")), "Ann", "your own realm: cut off")
+    t:eq(W.ShortName("Ann-Elsewhere Far"), "Ann-Elsewhere Far", "another realm: kept")
+    t:ok(W.ReplayHeading(1, false):find("your last whisper from before you reloaded", 1, true) ~= nil, "the heading, one")
+    t:ok(W.ReplayHeading(4, true):find("your last 4 whispers from before you logged out", 1, true) ~= nil, "the heading, several")
+    local r, g, b = W.Color({})
+    t:ok(type(r) == "number" and type(g) == "number" and type(b) == "number", "a colour for whispers")
+    t:ok(#W.Frames() >= 1, "a chat window to put them back in")
+    t:ok(type(ns.db.whispers.log) == "table", "the saved list is there")
+    local per = false
+    for path in ns:Each("charData") do if path == "whispers.log" then per = true end end
+    t:ok(per, "kept for this character, not the account")
+end)
+
+ns:Register("test", "click: Flow Whispers opens, lists what's kept, and Clear empties it", function(t)
+    local W = ns.whispers
+    local was = W.Frame() and W.Frame():IsShown()
+    with(ns.db.whispers, "log", { { t = time(), who = "Ann", text = "first" }, { t = time(), who = "Bob", text = "second", out = true } }, function()
+        local ok, f = pcall(W.Show, W)
+        t:ok(ok and f and f:IsShown(), "/flow whispers opens it" .. (ok and "" or (": " .. tostring(f))))
+        if not (ok and f) then return end
+        t:ok(f.head ~= nil and f.head.flowTitleBar, "with Flow's title bar")
+        t:eq(f.msgs:GetNumMessages(), 2, "both whispers listed")
+        t:ok(f.note:GetText():find("2 whispers kept", 1, true) ~= nil, "and counted")
+        local okC, err = pcall(f.clearButton:GetScript("OnClick"), f.clearButton)
+        t:ok(okC, "Clear clicks" .. (okC and "" or (": " .. tostring(err))))
+        t:eq(#ns.db.whispers.log, 0, "Clear empties the kept list")
+        t:eq(f.msgs:GetNumMessages(), 0, "and the window")
+    end)
+    pcall(W.Fill, W)
+    if not was and W.Frame() then W.Frame():Hide() end
 end)

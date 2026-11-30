@@ -24,7 +24,10 @@ local _, ns = ...
 local S = {}
 ns.sheen = S
 
-S.RUN = 2.6       -- seconds for one trip round the edge
+S.RUN = 2.6       -- seconds for one trip round the edge (the target button)
+S.SELF_RUN = 3.1  -- the self button's (0.35.521: a different speed, so the two never keep step)
+-- Pure: a button's trip time.
+function S.RunFor(isSelf) return isSelf and S.SELF_RUN or S.RUN end
 S.REST = 6        -- seconds of nothing between trips
 S.LENGTH = 16     -- pixels: the streak
 S.ALPHA = 0.55
@@ -142,7 +145,8 @@ driver:SetScript("OnUpdate", function(_, dt)
                     local back, shift = false, isSelf and 0.5 or 0
                     if FU and FU.Lane then back, shift = FU.Lane(isSelf, docked) end
                     f.back = back
-                    local side, off, strength = S.At(now - S.epoch + shift * S.RUN, f:GetWidth(), f:GetHeight())
+                    local run = S.RunFor(isSelf)
+                    local side, off, strength = S.At(now - S.epoch + shift * run, f:GetWidth(), f:GetHeight(), run)
                     if side then place(f, side, off, strength) else f.streak:Hide() end
                 end
             end

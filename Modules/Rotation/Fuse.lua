@@ -20,7 +20,15 @@ local _, ns = ...
 local F = {}
 ns.fuse = F
 
-F.PERIOD = 1.8                      -- seconds for one lap
+F.PERIOD = 1.8                      -- seconds for one lap (the target button)
+-- The self button's lap is longer (0.35.521): "The sparkle going around the
+-- easy button should be at a different speed, so that way they don't align
+-- or sync up." At the same speed the two kept the same step for good; at
+-- 1.8 and 2.3 seconds one gains on the other, and they only meet again
+-- after about 40 seconds.
+F.SELF_PERIOD = 2.3
+-- Pure: seconds for one lap of a button's sparks.
+function F.PeriodFor(isSelf) return isSelf and F.SELF_PERIOD or F.PERIOD end
 F.SPARKS = { { 0, 18, 1 }, { 0.045, 13, 0.6 }, { 0.09, 9, 0.35 } }   -- how far behind the first (of a lap), size, brightness
 F.COLOR = { 1, 0.9, 0.55 }
 F.TEXTURE = "Interface\\Cooldown\\star4"
@@ -121,7 +129,7 @@ function F.Place(f, now)
     if not (w and h) or w <= 0 or h <= 0 then return end
     local BB = ns.buffButton
     local back, shift = F.Lane(f.host ~= nil, BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false)
-    local phase = F.Phase(now) + shift
+    local phase = F.Phase(now, F.PeriodFor(f.host ~= nil)) + shift
     local point = back and F.PointBack or F.Point
     for i, t in ipairs(f.sparks) do
         local x, y = point(phase - F.SPARKS[i][1], w, h)

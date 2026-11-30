@@ -408,6 +408,7 @@ local function pickFish(ctx)
     local X = ns.actions
     if not (ctx and X and X.EquipStep and X.LureStep and X.ReelStep and X.CastStep) then return nil end
     -- (0.35.512) Fishing is the target button's: this one is your weapon back, while the pole is on.
+    -- (0.35.521: only when switched that way; by default this button fishes.)
     if X.FishOnTarget and X.FishOnTarget() then
         local okW, back = pcall(X.WeaponBack, false)
         return okW and back or nil
@@ -1071,8 +1072,9 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     setKeyInteract(false)   -- the key clicks the button again for the fight
     -- (0.35.512) A fight with your fishing pole on: this button is your weapon
     -- back, for the whole fight (it can't change once the fight has begun).
+    -- (0.35.521: whichever button fishes; you can't fish in a fight anyway.)
     local X = ns.actions
-    if X and X.FishOnTarget and X.FishOnTarget() and X.WeaponBack then
+    if X and X.WeaponBack then
         local okW, back = pcall(X.WeaponBack, true)
         if okW and back then
             setAction(back)

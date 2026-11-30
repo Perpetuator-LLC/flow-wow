@@ -1111,6 +1111,32 @@ function D.Of(questID)
     return d and d.name or nil
 end
 
+-- "(D)" on every dungeon step (0.35.521: "Can we have the dungeon steps have
+-- a (D) somewhere?"): a dungeon run's pickups and its entrance, and any step
+-- for a quest filed under a dungeon (its pickup, its objectives, its hand-in),
+-- wherever the step is listed (Flow Tracker, Flow Router, the map), the way
+-- "[Elite] " marks an elite one. At the end, so nothing that reads a step's
+-- first words is thrown. Pure but for the lookup, which the tests pass in.
+D.TAG = " (D)"
+function D.IsDungeonStep(goal, of)
+    if type(goal) ~= "table" then return false end
+    if goal.provider == "dungeon" or (type(goal.key) == "string" and goal.key:find("^dungeon:")) then return true end
+    local key = goal.key
+    local qid = type(key) == "string" and tonumber(key:match("^pickup:(%d+)$") or key:match("^(%d+):")) or nil
+    return qid ~= nil and (of or D.Of)(qid) ~= nil
+end
+function D.Tag(list, of)
+    local n = 0
+    for _, g in ipairs(list or {}) do
+        if D.IsDungeonStep(g, of) then
+            g.dungeonStep = true
+            local text = g.text
+            if type(text) == "string" and text:sub(-#D.TAG) ~= D.TAG then g.text = text .. D.TAG; n = n + 1 end
+        end
+    end
+    return n
+end
+
 function D:GoToEntrance(key)
     local run = self:Run(key)
     if run and run.entrance then ns.waypoint:Set(run.entrance.map, run.entrance.x, run.entrance.y, run.name) end
