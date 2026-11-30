@@ -136,12 +136,34 @@ local function others()
     return out
 end
 
+-- Pure: the share shown (0.35.520: "the threat on nameplates still shows
+-- 255%: we fixed the meter, fix the plates"). The same figure as Flow Meters
+-- since 0.35.486 (Meters.lua M.ThreatPct): the game's scaled share, where 100
+-- is the point the mob turns on you; 100 for whoever it's attacking, never
+-- over 100. The plates still showed the other one, the share of the tank's
+-- threat, which reads 255 for whoever the mob is on.
+--   tanking: it's attacking this unit; scaled, raw: the game's two figures
+function P.Share(tanking, scaled, raw)
+    if tanking then return 100 end
+    local v = tonumber(scaled) or tonumber(raw)
+    if not v then return nil end
+    return math.max(0, math.min(100, v))
+end
+-- Pure: the figure to hand on when the game hides them: the scaled one (a
+-- hidden raw one would be the 255).
+function P.HiddenPick(scaled, raw, hidden)
+    if scaled ~= nil or hidden(scaled) then return scaled end
+    return raw
+end
+
 -- One enemy: { text, state } or nil (you're not on its threat list).
 function P.Read(unit, tank)
-    local ok, _, status, scaled, rawPct = pcall(UnitDetailedThreatSituation, "player", unit)
+    local ok, tanking, status, scaled, rawPct = pcall(UnitDetailedThreatSituation, "player", unit)
     if not ok then return nil end
-    local pct = rawPct
-    if pct == nil then pct = scaled end
+    local readable = not isSecret(scaled) and not isSecret(rawPct) and not isSecret(tanking)
+    local pct
+    if readable then pct = P.Share(A.Safe(tanking) == true, scaled, rawPct)
+    else pct = P.HiddenPick(scaled, rawPct, isSecret) end
     local hiddenStatus = isSecret(status)
     if not hiddenStatus and status == nil then return nil end
     local st = (not hiddenStatus) and status or nil
@@ -158,9 +180,8 @@ function P.Read(unit, tank)
         local units = others()
         if #units <= P.CHASERS_MAX then
             for _, u in ipairs(units) do
-                local okO, _, oStatus, oScaled, oRaw = pcall(UnitDetailedThreatSituation, u, unit)
-                local oPct = oRaw
-                if oPct == nil then oPct = oScaled end
+                local okO, oTanking, oStatus, oScaled, oRaw = pcall(UnitDetailedThreatSituation, u, unit)
+                local oPct = P.Share(A.Safe(oTanking) == true, A.Safe(oScaled), A.Safe(oRaw))
                 if okO and not isSecret(oStatus) and oStatus ~= nil then
                     list[#list + 1] = { name = A.Safe(UnitName(u)), pct = A.Safe(oPct) }
                 end

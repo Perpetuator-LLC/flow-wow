@@ -24095,3 +24095,31 @@ ns:Register("test", "self button: what it shows isn't on one of its presses too"
     local BB = ns.buffButton
     t:ok(type(BB.Current) == "function" and pcall(BB.Current), "the button says what it shows")
 end)
+
+-- 0.35.520: "the threat on nameplates still shows 255%" and "I'm in Undercity
+-- ... it's telling me to set my hearthstone" (your quests all back in Kalimdor).
+ns:Register("test", "plates: threat tops out at 100%; hearthstone: not a city across the sea from your quests", function(t)
+    local P, H = ns.plateThreat, ns.hearth
+    t:eq(P.Share(true, 150, 255), 100, "it's attacking you: 100%")
+    t:eq(P.Share(false, 85, 210), 85, "not on you: the scaled share")
+    t:eq(P.Share(false, 130, 255), 100, "never over 100")
+    t:eq(P.Share(false, nil, 60), 60, "no scaled share: the other, capped the same")
+    t:eq(P.Share(false, nil, nil), nil, "nothing: nothing")
+    t:eq(P.HiddenPick(5, 255, function() return false end), 5, "hidden figures: the scaled one is handed on")
+    t:eq(P.HiddenPick(nil, 255, function() return false end), 255, "only the other one there: that")
+    -- The hearthstone: steps on another continent from the city count for your home.
+    local here, home = { name = "Undercity" }, { name = "Sun Rock" }
+    local steps = {}
+    for i = 1, 8 do steps[#steps + 1] = { key = "100" .. i .. ":1", points = { { cont = 1 } } } end
+    steps[#steps + 1] = { key = "2001:1", points = { { cont = 0 } } }
+    local function dist(inn, pt)
+        if inn == here then return pt.cont == 0 and 300 or nil end
+        return pt.cont == 1 and 500 or nil
+    end
+    local work = H.Nearer(steps, here, home, dist)
+    t:ok(work.home == 8 and work.here == 1, "steps across the sea from the city count for your home")
+    t:ok(not H.Offer({ zone = "Undercity", city = true }, { zone = "Stonetalon Mountains" }, nil, work, true, true),
+        "your quests are back home: no 'set your hearthstone' in the city")
+    work = H.Nearer({ { key = "3:1", points = { { cont = 0 } } } }, here, home, function(inn, pt) return inn == here and 100 or 900 end)
+    t:ok(work.here == 1 and work.home == 0, "both measurable: the nearer one, as before")
+end)

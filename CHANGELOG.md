@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.520
+
+- **Threat on nameplates tops out at 100%.** Flow Meters were fixed in 0.35.486; the nameplates
+  still showed the game's other figure, which reads 255% for whoever a mob is attacking. They
+  now show the same scaled share as the meter: 100% when it's on you, never more.
+- **No "Set hearthstone" in a city across the sea from your quests.** In Undercity with your
+  home at Sun Rock Retreat and your quests in Stonetalon, Flow offered Undercity's inn: none
+  of your steps could be measured from Undercity, so none counted for either inn, and "a city
+  beats a village" won. A step on another continent from one inn now counts for the other.
+
 ## 0.35.519
 
 - **The self button never shows the same thing twice.** When it suggested a bandage, the

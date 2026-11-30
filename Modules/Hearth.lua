@@ -162,7 +162,11 @@ function H.Offer(here, home, yards, work, picked, accepted)
 end
 
 -- Pure: of these steps, how many are nearer each inn. dist(inn, point) ->
--- yards or nil (can't tell: counted for neither).
+-- yards or nil (on another continent from that inn: the other inn has it).
+-- (0.35.520: "I'm in Undercity ... and now it's telling me to set my
+-- hearthstone." Every step of yours in Stonetalon was on another continent
+-- from Undercity, so none was counted for either inn, and with nothing
+-- counted "a city beats a village" offered Undercity over Sun Rock Retreat.)
 function H.Nearer(goals, here, home, dist)
     local out = { here = 0, home = 0 }
     for _, g in ipairs(goals or {}) do
@@ -171,6 +175,8 @@ function H.Nearer(goals, here, home, dist)
             local a, b = dist(here, pt), dist(home, pt)
             if a and b then
                 if a < b then out.here = out.here + 1 elseif b < a then out.home = out.home + 1 end
+            elseif a then out.here = out.here + 1
+            elseif b then out.home = out.home + 1
             end
         end
     end
@@ -189,8 +195,12 @@ function H.Work(here, home)
         for _, s in ipairs(N.plan) do if s.goal and s.goal.key then onRoute[s.goal.key] = true end end
     end
     local kept = {}
+    local you = N.PlayerPos and N:PlayerPos()
     for _, g in ipairs(goals) do
-        if H.Counts(g, onRoute) then kept[#kept + 1] = g end
+        -- (A step on another continent can't be on this continent's plan: it counts as it is.)
+        local pt = g.points and g.points[1]
+        local away = you and pt and pt.cont ~= nil and pt.cont ~= you.cont
+        if H.Counts(g, (not away) and onRoute or nil) then kept[#kept + 1] = g end
     end
     return H.Nearer(kept, here, home, function(inn, pt) return H.Between(inn, pt) end)
 end
