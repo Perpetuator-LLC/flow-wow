@@ -49,6 +49,16 @@ function T.Cut()
     local ok, c = pcall(L and L.Cut or function() return T.CUT end)
     return ok and tonumber(c) or T.CUT
 end
+-- (0.35.525) The price Flow Auctions will ask for a thing seen at `price`
+-- (Posting.lua's P.Price: a silver under, whole silver), or nil when it
+-- wouldn't post it at all.
+function T.Ask(price)
+    local P = ns.posting
+    if not (P and P.Price) then return price end
+    local ok, ask = pcall(P.Price, price, nil, nil, P.AllowCopper and P.AllowCopper())
+    if ok then return ask end
+    return price
+end
 T.MIN_LOOKS = 4       -- visits an item's usual price needs
 T.MIN_GAIN = 50       -- copper: a trade worth less than this isn't listed
 T.SHARE = 0.25        -- of your gold, at most, on one trade
@@ -159,7 +169,7 @@ end
 -- against the next seller's price; budget: copper one trade may spend
 -- (T.Afford). Without them: as before (the tests of the older rules).
 -- -> the deals, and how many were left out by each reason: { [why] = n }
-function T.Deals(aggs, name, ok, minGain, depths, budget, cut)
+function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf)
     local out, dropped = {}, {}
     local function drop(why) dropped[why] = (dropped[why] or 0) + 1 end
     for id, a in pairs(aggs or {}) do
@@ -182,6 +192,10 @@ function T.Deals(aggs, name, ok, minGain, depths, budget, cut)
                     -- What it could be sold for: just under the next seller, never over the usual price.
                     local resale = a.usual
                     if depth and depth.next and depth.next < resale then resale = depth.next end
+                    -- (0.35.525) And what Flow Auctions will really ask for it: a silver under
+                    -- that, in whole silver (T.Ask). For a thing worth a silver or two, that
+                    -- silver was most of the gain Flow Trader counted on.
+                    resale = (askOf or T.Ask)(resale) or 0
                     local qty, cost = T.Afford(a.dq, a.dc, budget)
                     if qty <= 0 then
                         drop("more than one trade may spend")

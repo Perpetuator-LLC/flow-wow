@@ -259,6 +259,7 @@ local function questGoals(db, q, goals, opts)
         end
         if not obj.finished and od and not skillObj and not banked then
             local spawns, verb, what, elite = {}, nil, nil, false
+            local waitsFor   -- (0.35.525) another quest in your log hands it over: { id, name }
             local targets = {}  -- mob / NPC names (the arrow finds their nameplates in the area)
             local givers = {}   -- who hands the thing over, when nothing drops it
             local holders = {}  -- the things in the world it's picked up from (0.35.508)
@@ -280,6 +281,16 @@ local function questGoals(db, q, goals, opts)
             elseif od.Type == "item" then
                 local item = call(db, "GetItem", od.Id)
                 verb = "Collect"; what = item and item.name
+                -- A quest in your log hands it over: wait for that one's hand-in.
+                if not opts.who then
+                    local fromId, fromLog = ns.quests.RewardFrom(ns.quests.RewardsOf(item, od.Id), q.id,
+                        function(id) return ns.quests:InLog(id) end,
+                        function(id) return ns.quests.IsCompleted ~= nil and ns.quests:IsCompleted(id) or false end)
+                    if fromId and fromLog then
+                        local from = call(db, "GetQuest", fromId)
+                        waitsFor = { id = fromId, name = from and from.name or ("quest " .. fromId) }
+                    end
+                end
                 -- Elite only if EVERY mob that drops it is elite (one elite
                 -- among normal kobolds doesn't make the objective elite).
                 local anyNormal, anyElite = false, false
@@ -339,7 +350,15 @@ local function questGoals(db, q, goals, opts)
                     end
                 end
             end
-            if verb and #points > 0 then
+            if waitsFor then
+                -- (0.35.525) No step at whoever hands it over: the hand-in waits for
+                -- the quest that gives it, whose own steps are on the route.
+                table.insert(turnIn.deps, prefix .. waitsFor.id .. ":done")
+                turnIn.details = turnIn.details or {}
+                table.insert(turnIn.details, string.format("%s: you get it by handing in %s, so that comes first.", tostring(what or obj.text or "?"), waitsFor.name))
+                cant(string.format("objective %d (%s): handed over for %s [%d], so no step of its own; the turn-in waits for that one",
+                    i, tostring(obj.text or "?"), waitsFor.name, waitsFor.id))
+            elseif verb and #points > 0 then
                 table.insert(turnIn.deps, key)
                 -- A party member's objective has no text of its own: "Kill X 3/10".
                 local objText = obj.text or string.format("%s %s%s", verb, what or "",
@@ -828,6 +847,36 @@ function ns.quests.Givers(item)
     end
     return out
 end
+-- Pure: the quest that hands this item over (0.35.525). "It's telling me to
+-- do the Warsong [Saw] Blades, but it just keeps pointing me at Pixel, who
+-- gave me the quest." Pixel gives the Warsong Saw Blades for his own quest,
+-- Satyr Horns; Questie files him as the one who "drops" them, so the step
+-- for Warsong Supplies stood on Pixel, who has nothing to give until the
+-- horns are in. Questie also lists the quests that reward an item
+-- (questRewards): when one of those is in your log, the objective waits for
+-- its hand-in instead of being a step of its own.
+--   rewards: quest IDs; self: this quest's; inLog(id), done(id) -> bool
+--   -> the quest's ID and whether it's in your log; nil when none is left to do
+function ns.quests.RewardFrom(rewards, self, inLog, done)
+    local other
+    for _, id in ipairs(type(rewards) == "table" and rewards or {}) do
+        if type(id) == "number" and id ~= self and not done(id) then
+            if inLog(id) then return id, true end
+            other = other or id
+        end
+    end
+    if other then return other, false end
+    return nil
+end
+-- The quests that reward an item: the item's own field, else asked of QuestieDB.
+function ns.quests.RewardsOf(item, itemId)
+    if type(item) == "table" and type(item.questRewards) == "table" then return item.questRewards end
+    local qdb = ns.quests.QuestieDB and ns.quests.QuestieDB()
+    if not (qdb and qdb.QueryItemSingle and itemId) then return nil end
+    local ok, list = pcall(qdb.QueryItemSingle, itemId, "questRewards")
+    return (ok and type(list) == "table") and list or nil
+end
+
 -- Pure: the name of something you carry that this item comes out of, or nil.
 --   count(id) -> how many you carry; nameOf(id) -> its name
 function ns.quests.HeldIn(item, count, nameOf)

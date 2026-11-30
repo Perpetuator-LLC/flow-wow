@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.525
+
+- **A quest item another quest hands over waits for that quest.** Warsong Supplies' Warsong Saw
+  Blades come from Pixel for his own quest, Satyr Horns, but Questie files Pixel as the one who
+  "drops" them, so the arrow stood on Pixel, who had nothing to give yet. When the quest data
+  says another quest in your log rewards the item, there's no step at its giver: the hand-in
+  waits for that quest, whose own steps are on your route.
+- **What Flow Trader bought to resell goes back on the auction house.** Nothing told the bag
+  marks a thing was bought to resell, so it was judged like loot, and the stricter rule for
+  loot sent some of it to a vendor for a few copper. While you still hold some of a resale buy,
+  it's marked for the auction house, saying what you paid (unless Flow Auctions gave up on it
+  after it kept coming back unsold).
+- **Flow Trader counts on the price Flow Auctions will really ask.** It reckoned a resale at the
+  next seller's price; Flow Auctions asks a silver under, in whole silver, which for a thing
+  worth a silver or two was most of the gain. Deals are now worked out at that price, with the
+  house's cut your letters show.
+
 ## 0.35.524
 
 - **`/flow trades` says whether the auction house beats a vendor.** It starts with what your

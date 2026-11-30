@@ -135,6 +135,33 @@ function L.Add(e)
     return true
 end
 
+-- What you still hold of something Flow Trader bought to resell (0.35.525):
+-- { left, each (what it cost you, each) }, or nil. "Some of the items after I
+-- purchased them I was told to vendor them, and when I went to vendor them,
+-- I got a couple copper." Nothing told the bag marks the thing was bought to
+-- resell, so it was judged like loot: the auction house wasn't worth it by
+-- their stricter rule, and a vendor was. Disposition.lua asks this first.
+local holdingAt, holdingRows
+function L.HoldingOf(rows, name)
+    for _, r in ipairs(rows or {}) do
+        if r.name == name and (r.left or 0) > 0 then
+            return { left = r.left, each = r.bought > 0 and math.floor(r.spent / r.bought + 0.5) or 0 }
+        end
+    end
+    return nil
+end
+function L.Holding(name)
+    if type(name) ~= "string" then return nil end
+    local s = ns.db and ns.db.ledger
+    local entries = s and s.entries
+    if not entries or #entries == 0 then return nil end
+    -- (Worked out again only when the ledger changes: the bag marks ask for every item.)
+    local last = entries[#entries]
+    local sig = tostring(entries) .. ":" .. #entries .. ":" .. tostring(last and last.t)
+    if holdingAt ~= sig then holdingAt, holdingRows = sig, (L.Summary(entries)) end
+    return L.HoldingOf(holdingRows, name)
+end
+
 -- Flow Trader bought something.
 function L.Bought(id, name, qty, cost)
     if not (name and tonumber(cost)) then return false end

@@ -339,6 +339,23 @@ reg("neverSell", 1, function(i)
     if ns.db.sell.never[i.id] then return { action = "keep", reason = "you bought it back before" } end
 end)
 
+-- Bought to resell (Flow Trader, 0.35.525): back to the auction house, never
+-- to a vendor for a few copper. Not once Flow Auctions has given up on it
+-- (the deposits ate the gain): then the other rules decide, as for loot.
+-- Pure. h: Ledger's L.Holding; gaveUp: Posting's verdict.
+function D.ResaleVerdict(h, gaveUp, money)
+    if not h or gaveUp then return nil end
+    return { action = "ah", ahCandidate = true, resale = true,
+             reason = string.format("bought to resell through Flow Trader (%d left, paid about %s each): back on the auction house",
+                 h.left or 0, (money or ns.Money)(h.each or 0)) }
+end
+reg("boughtToResell", 8, function(i)
+    local L, P = ns.ledger, ns.posting
+    local h = L and L.Holding and L.Holding(i.name)
+    if not h then return nil end
+    return D.ResaleVerdict(h, P and P.GaveUp and i.id and P.GaveUp(i.id) or false)
+end)
+
 reg("unsellable", 2, function(i)
     if i.sellPrice <= 0 and i.quality ~= 0 then return { action = "keep", reason = "vendors won't buy it" } end
 end)

@@ -16836,7 +16836,7 @@ ns:Register("test", "trader: a listing under the vendor's price, or at half its 
         [3] = { vq = 2, vc = 10, dq = 0, dc = 0, vendor = 5000, usual = nil },     -- vendor: 10000 - 10 = +9990
         [4] = { vq = 1, vc = 99, dq = 0, dc = 0, vendor = 100 },                   -- +1: too little
         [5] = { vq = 9, vc = 9, dq = 0, dc = 0, vendor = 900 },                    -- kept by Flow: not offered
-    }, function(id) return "Item " .. id end, function(id) return id ~= 5 end, 20, nil, nil, 0.05)   -- (the cut given: 0.35.524 reads yours from your letters)
+    }, function(id) return "Item " .. id end, function(id) return id ~= 5 end, 20, nil, nil, 0.05, function(p) return p end)   -- (the cut and the asking price given: 0.35.524 reads your cut from your letters, 0.35.525 asks what Flow Auctions would)
     t:eq(#deals, 3, "worth listing, and not something Flow keeps for you")
     t:eq(deals[1].id, 3, "the most gain first")
     t:ok(deals[1].kind == "vendor" and deals[1].gain == 9990 and deals[1].limit == 5000, "a vendor deal: the gain is what the vendor pays less what it costs")
@@ -24422,4 +24422,56 @@ ns:Register("test", "auctions: nothing is posted that a vendor would pay more fo
         local lines = L.Lines()
         t:ok(lines[1]:find("Flow Auctions against the vendor", 1, true) ~= nil, "/flow trades starts with the auction house against the vendor")
     end)
+end)
+
+-- 0.35.525: "it's telling me to do the Warsong Blades quest, but it just keeps
+-- pointing me at Pixel, who gave me the quest." Pixel gives the Warsong Saw
+-- Blades for his own quest, Satyr Horns.
+ns:Register("test", "quests: an item another quest in your log hands over waits for that hand-in", function(t)
+    local Q = ns.quests
+    local inLog = function(id) return id == 6441 end
+    local done = function(id) return id == 100 end
+    local id, log = Q.RewardFrom({ 6441 }, 6571, inLog, done)
+    t:ok(id == 6441 and log == true, "Satyr Horns is in your log: Warsong Supplies' saw blades wait for it")
+    id, log = Q.RewardFrom({ 7000 }, 6571, inLog, done)
+    t:ok(id == 7000 and log == false, "a quest not taken yet: named, not waited for")
+    t:eq(Q.RewardFrom({ 100 }, 6571, inLog, done), nil, "a quest already handed in: nothing to wait for")
+    t:eq(Q.RewardFrom({ 6571 }, 6571, inLog, done), nil, "the quest itself rewards it: nothing to wait for")
+    t:eq(Q.RewardFrom(nil, 6571, inLog, done), nil, "no rewards known: as before")
+    id = Q.RewardFrom({ 7000, 6441 }, 6571, inLog, done)
+    t:eq(id, 6441, "the one in your log first")
+    t:eq(Q.RewardsOf({ questRewards = { 6441 } }, 1)[1], 6441, "the item's own list")
+    t:ok(pcall(Q.RewardsOf, nil, 16742), "asking QuestieDB runs")
+end)
+
+-- 0.35.525: "the Flow mod instructed me to buy a bunch of items off of the
+-- auction house and then go sell them ... some of the items after I purchased
+-- them I was told to vendor them, and when I went to vendor them, I got a
+-- couple copper."
+ns:Register("test", "trades: what Flow Trader bought to resell goes back on the auction house, never to a vendor", function(t)
+    local L, D, T = ns.ledger, ns.disposition, ns.trader
+    local rows = L.Summary({
+        { t = 1, kind = "buy", name = "Silk Cloth", qty = 20, money = -2000 },
+        { t = 2, kind = "sale", name = "Silk Cloth", qty = 5, money = 900 },
+        { t = 3, kind = "buy", name = "Iron Bar", qty = 2, money = -300 },
+        { t = 4, kind = "sale", name = "Iron Bar", qty = 2, money = 500 },
+    })
+    local h = L.HoldingOf(rows, "Silk Cloth")
+    t:ok(h and h.left == 15 and h.each == 100, "15 silk still to sell, bought at 1s each")
+    t:eq(L.HoldingOf(rows, "Iron Bar"), nil, "all the bars sold: nothing held")
+    t:eq(L.HoldingOf(rows, "Linen Cloth"), nil, "never bought: nothing held")
+    local v = D.ResaleVerdict(h, false, function(c) return c .. "c" end)
+    t:ok(v and v.action == "ah" and v.reason:find("bought to resell", 1, true) and v.reason:find("paid about 100c", 1, true), "held: the auction house, saying why")
+    t:eq(D.ResaleVerdict(h, true), nil, "Flow Auctions gave up on it: the usual rules decide")
+    t:eq(D.ResaleVerdict(nil, false), nil, "not bought to resell: the usual rules")
+    t:ok(ns:Get("disposition", "boughtToResell") ~= nil, "the rule is on")
+    t:ok(pcall(L.Holding, "Silk Cloth"), "asking the ledger runs")
+    -- Flow Trader counts on the price Flow Auctions will really ask.
+    t:eq(T.Ask(250), ns.posting.Price(250, nil, nil, ns.posting.AllowCopper()), "the asking price is Flow Auctions'")
+    local deals = T.Deals({ [9] = { vq = 0, vc = 0, dq = 4, dc = 400, vendor = 10, usual = 250 } }, function() return "Thing" end, nil, 20, nil, nil, 0.15,
+        function(p) return math.floor((p - 100) / 100) * 100 end)
+    t:eq(#deals, 0, "worth 2s 50c, asked at 1s, after a 15% cut: 4 bought for 4s don't resell at a gain")
+    deals = T.Deals({ [9] = { vq = 0, vc = 0, dq = 4, dc = 400, vendor = 10, usual = 250 } }, function() return "Thing" end, nil, 20, nil, nil, 0.05,
+        function(p) return p end)
+    t:eq(#deals, 1, "the old sums (the usual price, 5%) took it")
 end)
