@@ -24934,3 +24934,41 @@ ns:Register("test", "click: the share question's buttons answer it", function(t)
         t:ok(ns.db.share.optIn == true and not f:IsShown(), "Yes, share: on")
     end)
 end)
+
+-- 0.35.534: what's left for the uploader follows Flow Hub's standards: the
+-- game's IDs, map number with x, y in percent, auction fields as Blizzard's API
+-- and TradeSkillMaster name them.
+ns:Register("test", "share: places, facts, prices, vendors and trades in the hub's standard shapes", function(t)
+    local S = ns.share
+    t:eq(S.Pct(0.7308566), "73.09", "a share of the map as percent, two decimals")
+    t:eq(S.Pct(73.1), "73.10", "already percent: kept")
+    t:eq(S.Pct(nil), nil, "nothing: nothing")
+    local places = S.PlaceRecords({ "P|Vhulgra|12616|1440|0.7320|0.6160|flight|H", "M|1456|0.4710|0.5560", "junk" })
+    t:eq(#places, 2, "an NPC and a mailbox; junk left out")
+    t:eq(places[1], "E^npc^id=12616^map=1440^x=73.20^y=61.60^roles=flight^f=H^name=Vhulgra", "an NPC by its ID, map and percent spot")
+    t:eq(places[2], "E^mailbox^map=1456^x=47.10^y=55.60", "a mailbox")
+    local facts = S.FactRecords({ "S|DRUID|Rake|Rank 1|24|1800", "L|DRUID|Tiger's Fury|26", "F|DRUID|Rake|24", "Q|6441|1|1440|0.6680|0.5700" })
+    t:eq(#facts, 4, "four facts")
+    t:eq(facts[1], "E^fact^type=teaches^class=DRUID^spell=Rake^rank=Rank 1^level=24^cost=1800", "what a trainer teaches")
+    t:eq(facts[2], "E^fact^type=lacks^class=DRUID^spell=Tiger's Fury^level=26", "what no trainer had")
+    t:eq(facts[4], "E^qspot^quest=6441^i=1^map=1440^x=66.80^y=57.00", "where an unplaced objective was done")
+    local prices = S.PriceRecords({ [5370] = { min = 5000, q = 3, n = 3 }, [2592] = { min = 170.4, q = 52, n = 4 } }, 1796020000)
+    t:ok(#prices == 2 and prices[1] == "E^price^item=2592^min=170^qty=52^n=4^at=1796020000", "a read per item: min buyout, quantity, auctions, when")
+    local trades = S.TradeRecords({ { kind = "post", id = 5370, name = "Bent Spoon", qty = 1, each = 5900, deposit = 7, vendor = 37, t = 100 },
+                                    { kind = "sale", name = "Coal", qty = 8, bid = 3200, cut = 480, t = 50 } }, 60)
+    t:ok(#trades == 1 and trades[1]:find("^E%^trade%^kind=post%^item=5370") ~= nil, "your trades after a time")
+    t:eq(#S.TradeRecords({ { kind = "sale", name = "Coal", t = 50 } }, 0), 1, "all of them from the start")
+    t:ok(ns:Get("auctionRead", "share") ~= nil, "it follows each auction house read")
+    t:ok(pcall(S.ReadVendor), "reading a vendor runs (shut: nothing)")
+    -- Every record is one export line the hub reads.
+    for _, l in ipairs(places) do t:ok(l:sub(1, 2) == "E^" and not l:find("\n"), "a record: " .. l) end
+    -- The places list and your answer share FlowDB.share without wiping each other.
+    with(ns.db, "share", { optIn = true, install = "8f2c4b1a9d3e7f60" }, function()
+        with(ns, "Print", function() end, function()
+            pcall(ns.places.Share, ns.places, true)
+            t:ok(ns.db.share.optIn == true and ns.db.share.install == "8f2c4b1a9d3e7f60" and ns.db.share.places ~= nil, "/flow places share keeps your answer")
+            pcall(ns.places.Share, ns.places, false)
+            t:ok(ns.db.share and ns.db.share.optIn == true and ns.db.share.places == nil, "/flow places share off clears only its list")
+        end)
+    end)
+end)

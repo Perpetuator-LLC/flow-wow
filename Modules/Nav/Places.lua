@@ -244,15 +244,20 @@ function P.ShareLines(places, mailboxes)
 end
 
 function P:Share(on)
+    -- (0.35.534: FlowDB.share also holds your answer to "share what Flow learns?" and
+    -- what's left for the uploader (Share.lua): only this list's own fields are set or
+    -- cleared here, never the whole block, or your answer went with it.)
+    ns.db.share = ns.db.share or {}
+    local sh = ns.db.share
     if not on then
-        ns.db.share = nil
+        sh.places, sh.facts, sh.at = nil, nil, nil
         ns:Print("sharing off: your list is gone from your saved data (at your next /reload).")
         return
     end
     local lines = P.ShareLines(ns.db.places, ns.db.mailboxes)
     -- And the game facts Flow has learned (Facts.lua): what trainers teach, quest spots.
     local facts = ns.facts and ns.facts.ShareLines and ns.facts.ShareLines(ns.db.facts, ns.db.learnedSpots) or {}
-    ns.db.share = { places = lines, facts = facts, at = date("%Y-%m-%d"), version = ns.Version and ns.Version() or "?" }
+    sh.places, sh.facts, sh.at, sh.version = lines, facts, date("%Y-%m-%d"), ns.Version and ns.Version() or "?"
     if #facts > 0 then ns:Print(string.format("and %d game fact(s): what class trainers teach, and where quests without a known place were done.", #facts)) end
     ns:Print(string.format("sharing %d spots (NPCs only: names, where, what they do; nothing about you). "
         .. "/reload to save the list, then send it to Flow: docs/SHARE-PLACES.md (or ask your Claude: \"share my Flow places\").", #lines))
@@ -390,7 +395,7 @@ ns.commands.places = function(arg)
     for _ in pairs(P.Shared().npcs) do nShared = nShared + 1 end
     print(string.format("  from other players (comes with Flow): %d NPCs, %d mailboxes", nShared, #P.Shared().mailboxes))
     local s = ns.db.share
-    print(s and string.format("  you're sharing: %d spots (listed %s). /flow places share refreshes it, /flow places share off steps.", #(s.places or {}), tostring(s.at))
+    print(s and s.places and string.format("  you're sharing: %d spots (listed %s). /flow places share refreshes it, /flow places share off stops.", #s.places, tostring(s.at))
         or "  share yours with every Flow player: /flow places share (NPCs only, nothing about you)")
 end
 

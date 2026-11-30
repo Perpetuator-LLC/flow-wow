@@ -13,7 +13,11 @@
 --
 -- What's shared: Flow's export lines (Export.lua: your quests and their
 -- steps, where things are, flight paths, the route), with your character's
--- name taken out. Never: names (yours or anyone's), chat, whispers, guild.
+-- name taken out; the NPCs and game facts Flow learned; the auction house's
+-- prices at your last two whole reads; what vendors sell and for how much;
+-- your own trades (0.35.534, below). Never: player names (yours or anyone's:
+-- auction sellers aren't even counted here), chat, whispers, guild. NPC
+-- names are kept: they're the game's, and they help match NPCs.
 -- The install ID is random, made here, and /flow share reset makes a new one.
 --   /flow share on | off | reset | (nothing: what's shared)
 -------------------------------------------------------------------------------
@@ -56,14 +60,171 @@ function S.Clean(lines)
     return out
 end
 
+-------------------------------------------------------------------------------
+-- The other records (0.35.534), in the shapes Flow Hub's design names
+-- (flow-hub docs/DESIGN.md, "Standards we follow"): the game's own numbers
+-- for things (NPC, item, quest IDs), a place as the game's map number and x, y
+-- in percent of that map (two decimals), auction data in the fields Blizzard's
+-- API and TradeSkillMaster use (min buyout, quantity, number of auctions).
+--   E^npc^id^map^x^y^roles^f^name    an NPC Flow learned (vendor, trainer, ...)
+--   E^mailbox^map^x^y
+--   E^fact^type^class^spell^rank^level^cost   what a class trainer teaches (type: teaches,
+--                                              lacks: not up to that level, first: first level)
+--   E^qspot^quest^i^map^x^y           where an objective with no known place was done
+--   E^price^item^min^qty^n^at         one whole read of the auction house, per item
+--   E^vendor^item^npc^price^stack^limited^map^x^y   what a vendor sells it for, and where
+--   E^trade^kind^item^name^qty^each^bid^cut^deposit^vendor^t   your trades since the last upload
+-------------------------------------------------------------------------------
+local function line(kind, fields)
+    local X = ns.export
+    return X and X.Line and X.Line(kind, fields) or nil
+end
+-- Pure: a share of a map (0..1) as the standard's percent, two decimals.
+function S.Pct(v)
+    v = tonumber(v)
+    if not v then return nil end
+    return string.format("%.2f", v <= 1 and v * 100 or v)
+end
+
+-- Pure: the places list ("P|name|id|map|x|y|roles|factions", "M|map|x|y") as records.
+function S.PlaceRecords(lines)
+    local out = {}
+    for _, l in ipairs(lines or {}) do
+        local name, id, map, x, y, roles, f = l:match("^P|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+        if name then
+            out[#out + 1] = line("npc", { { "id", tonumber(id) }, { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) },
+                { "roles", roles }, { "f", f }, { "name", name } })
+        else
+            local mmap, mx, my = l:match("^M|([^|]*)|([^|]*)|([^|]*)$")
+            if mmap then out[#out + 1] = line("mailbox", { { "map", tonumber(mmap) }, { "x", S.Pct(mx) }, { "y", S.Pct(my) } }) end
+        end
+    end
+    return out
+end
+
+-- Pure: the game facts ("S|...", "L|...", "F|...", "Q|...") as records.
+function S.FactRecords(lines)
+    local out = {}
+    local types = { S = "teaches", L = "lacks", F = "first" }
+    for _, l in ipairs(lines or {}) do
+        local t = l:sub(1, 1)
+        if t == "S" then
+            local class, spell, rank, level, cost = l:match("^S|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if class then
+                out[#out + 1] = line("fact", { { "type", types.S }, { "class", class }, { "spell", spell }, { "rank", rank ~= "" and rank or nil },
+                    { "level", tonumber(level) }, { "cost", tonumber(cost) } })
+            end
+        elseif t == "L" or t == "F" then
+            local class, spell, level = l:match("^[LF]|([^|]*)|([^|]*)|([^|]*)$")
+            if class then out[#out + 1] = line("fact", { { "type", types[t] }, { "class", class }, { "spell", spell }, { "level", tonumber(level) } }) end
+        elseif t == "Q" then
+            local quest, i, map, x, y = l:match("^Q|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if quest then
+                out[#out + 1] = line("qspot", { { "quest", tonumber(quest) }, { "i", i }, { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) } })
+            end
+        end
+    end
+    return out
+end
+
+-- Pure: your trades since `since` (the ledger's entries) as records.
+function S.TradeRecords(entries, since)
+    local out = {}
+    for _, e in ipairs(entries or {}) do
+        if type(e) == "table" and e.kind and (tonumber(e.t) or 0) > (since or 0) then
+            out[#out + 1] = line("trade", { { "kind", e.kind }, { "item", e.id }, { "qty", e.qty }, { "each", e.each }, { "bid", e.bid },
+                { "cut", e.cut }, { "deposit", e.deposit }, { "vendor", e.vendor }, { "money", e.money }, { "t", e.t }, { "name", e.name } })
+        end
+    end
+    return out
+end
+
+-- Pure: one whole read's items ({ [itemID] = { min, q, n } }) as price records.
+function S.PriceRecords(items, at)
+    local ids = {}
+    for id in pairs(items or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    local out = {}
+    for _, id in ipairs(ids) do
+        local it = items[id]
+        out[#out + 1] = line("price", { { "item", id }, { "min", it.min and math.floor(it.min + 0.5) }, { "qty", it.q }, { "n", it.n }, { "at", at } })
+    end
+    return out
+end
+
+-- Auction reads, while you share: each whole read's items, the last S.READS reads.
+S.READS = 2
+local reading
+ns:Register("auctionRead", "share", {
+    start = function() reading = S.On() and {} or nil end,
+    listing = function(id, count, buyout)
+        if not reading or not (count and buyout) or count <= 0 then return end
+        local it = reading[id] or { q = 0, n = 0 }
+        reading[id] = it
+        local unit = buyout / count
+        if not it.min or unit < it.min then it.min = unit end
+        it.q, it.n = it.q + count, it.n + 1
+    end,
+    done = function(at)
+        if not reading then return end
+        local c = cfg()
+        c.reads = c.reads or {}
+        c.reads[#c.reads + 1] = S.PriceRecords(reading, at)
+        while #c.reads > S.READS do table.remove(c.reads, 1) end
+        reading = nil
+    end,
+})
+
+-- What vendors sell, while you share: the item, its price, and where.
+local function npcId()
+    local guid = ns.api.Safe(UnitGUID and UnitGUID("npc"))
+    return type(guid) == "string" and tonumber(select(6, strsplit("-", guid))) or nil
+end
+function S.ReadVendor()
+    if not (S.On() and GetMerchantNumItems and GetMerchantItemInfo) then return 0 end
+    local c = cfg()
+    c.vendors = c.vendors or {}
+    local npc = npcId()
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    local px, py
+    if pos then
+        -- (On Forever a map position can be a plain table, not a vector: CLAUDE.md.)
+        local okP, x, y = pcall(function() return pos:GetXY() end)
+        if okP and x then px, py = x, y else px, py = pos.x, pos.y end
+    end
+    local n = 0
+    for i = 1, GetMerchantNumItems() or 0 do
+        local _, _, price, stack, available = GetMerchantItemInfo(i)
+        local id = GetMerchantItemID and GetMerchantItemID(i)
+        if id and price and price > 0 then
+            c.vendors[id .. ":" .. tostring(npc)] = line("vendor", { { "item", id }, { "npc", npc }, { "price", price }, { "stack", stack },
+                { "limited", available and available >= 0 and available or nil }, { "map", map }, { "x", S.Pct(px) }, { "y", S.Pct(py) } })
+            n = n + 1
+        end
+    end
+    return n
+end
+ns:On("MERCHANT_SHOW", function() C_Timer.After(0.4, function() pcall(S.ReadVendor) end) end)
+
 -- Leaves this session's records for the uploader (when you've said yes).
 function S.Leave()
     local c = cfg()
-    if not S.On() then c.records = nil return 0 end
+    if not S.On() then c.records, c.reads, c.vendors = nil, nil, nil return 0 end
     if not (c.install and c.install:match("^%x+$")) then c.install = S.NewId() end
     local X = ns.export
     local ok, lines = pcall(function() return X and X.Lines and X.Lines() or {} end)
-    c.records = S.Clean(ok and lines or {})
+    local recs = S.Clean(ok and lines or {})
+    local function addAll(list) for _, l in ipairs(list or {}) do if l then recs[#recs + 1] = l end end end
+    local P, F = ns.places, ns.facts
+    if P and P.ShareLines then addAll(S.PlaceRecords(P.ShareLines(ns.db.places, ns.db.mailboxes))) end
+    if F and F.ShareLines then addAll(S.FactRecords(F.ShareLines(ns.db.facts, ns.db.learnedSpots))) end
+    for _, read in ipairs(c.reads or {}) do addAll(read) end
+    for _, l in pairs(c.vendors or {}) do recs[#recs + 1] = l end
+    -- (Every trade the ledger keeps, its last 500: a session not uploaded loses nothing;
+    -- the hub drops the ones it has, by install, time and kind.)
+    addAll(S.TradeRecords(ns.db.ledger and ns.db.ledger.entries, 0))
+    c.records = recs
     c.savedAt = time()
     c.version = ns.Version and ns.Version() or nil
     local okB, build, _, _, iface = pcall(GetBuildInfo)

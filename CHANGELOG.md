@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.534
+
+- **What you share is now everything Flow Hub's design asks for**, in its standard shapes (the
+  game's own IDs; a place as the map's number with x and y in percent; auction data as Blizzard's
+  API and TradeSkillMaster name it): the NPCs and mailboxes Flow learned, what class trainers teach,
+  where objectives with no known place were done, the auction house's prices at your last two whole
+  reads (per item: the cheapest buyout, how many, in how many auctions), what each vendor sells and
+  for how much, and your trades. Still no player names and no chat. Only while you've said yes.
+- **`/flow places share` no longer wipes your answer to "share what Flow learns?"** Both live in
+  the same saved block; each now sets and clears only its own part.
+
 ## 0.35.533
 
 - **Share what Flow learns, if you want to.** Flow asks once (a small Flow Setup window, half a
