@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.522
+
+- **Flow Whispers shows "Ann", not "Ann-".** The game gave no realm name on this client, so a
+  name sent with an empty realm kept its dash. Nothing after the dash now means no realm.
+
 ## 0.35.521
 
 - **With your fishing pole on, the self button fishes and the target button puts your weapon

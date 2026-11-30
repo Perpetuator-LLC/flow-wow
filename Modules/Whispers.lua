@@ -69,12 +69,16 @@ function W.Recent(list, now, max, age, upTo)
     return out
 end
 
--- A name with its realm cut off when it's your own realm's ("Name-Realm").
-function W.ShortName(who)
+-- A name with its realm cut off when it's your own realm's ("Name-Realm"),
+-- or when nothing follows the dash. mine: your realm (the game's, when not
+-- given; on Forever it can be empty).
+function W.ShortName(who, mine)
     if type(who) ~= "string" then return "?" end
-    local name, realm = who:match("^([^%-]+)%-(.+)$")
-    local mine = GetRealmName and GetRealmName() or nil
-    if name and mine and realm:gsub("%s", "") == mine:gsub("%s", "") then return name end
+    local name, realm = who:match("^([^%-]+)%-(.*)$")
+    if not name then return who end
+    if realm == "" then return name end
+    if mine == nil then mine = GetRealmName and GetRealmName() or nil end
+    if type(mine) == "string" and mine ~= "" and realm:gsub("%s", "") == mine:gsub("%s", "") then return name end
     return who
 end
 
