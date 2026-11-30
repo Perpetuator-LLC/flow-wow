@@ -30,7 +30,14 @@ S.ASK_AFTER = 30      -- seconds after login before asking (the first time only)
 
 ns:OnLoad(function(saved)
     saved.share = saved.share or {}
+    S._saved = saved.share
 end)
+-- Says it in the diagnostics, about your own answer only: the tests answer on a
+-- table of their own, and their lines would read as yours.
+local function say(text)
+    if ns.db and ns.db.share == S._saved then ns:Log("share", text) end
+end
+S._say = say   -- (tests)
 local function cfg()
     ns.db.share = ns.db.share or {}
     return ns.db.share
@@ -237,6 +244,10 @@ function S.Leave()
     c.region = S.Region(GetCurrentRegionName and select(2, pcall(GetCurrentRegionName)) or nil)
     c.realm = GetRealmName and GetRealmName() or nil
     c.faction = UnitFactionGroup and UnitFactionGroup("player") or nil
+    -- (0.35.542) What the uploader will find, in the diagnostics: the combat log answer
+    -- went missing once (on, by the player's account) and nothing said when or why.
+    say(string.format("left %d record(s) for the uploader; combat logs: %s", #c.records,
+        c.combatLogs == true and "shared" or (c.combatLogs == false and "not shared" or "not asked")))
     return #c.records
 end
 ns:On("PLAYER_LOGOUT", function() pcall(S.Leave) end)
@@ -249,6 +260,7 @@ function S.Set(on)
     -- (Sharing off: your combat logs aren't shared either.)
     if not on and c.combatLogs then c.combatLogs = false end
     if on and not c.install then c.install = S.NewId() end
+    say("sharing " .. (on and "on" or "off") .. (c.combatLogs == false and not on and "; combat logs off with it" or ""))
     return on and "Flow shares what it learns from now on (no names, no chat). /flow share off stops it."
         or "Flow shares nothing. /flow share on if you change your mind."
 end
@@ -289,6 +301,8 @@ function S.SetLogs(on, start)
     local c = cfg()
     if on and c.optIn ~= true then return "Combat logs are shared only along with the rest: /flow share on first." end
     c.combatLogs = on and true or false
+    -- (0.35.542: said in the diagnostics, so a missing answer can be traced.)
+    say("combat logs: " .. (on and "shared" or "not shared") .. " (asked)")
     if not on then
         return "Your combat logs aren't shared. (The game still writes them while /flow log auto is on.)"
     end

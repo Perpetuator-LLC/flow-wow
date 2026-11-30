@@ -8,7 +8,8 @@
 --     quests they start too), unless your quest log is full.
 -- The game decides who can take a quest ("not eligible", "already has it");
 -- each quest is offered to each person once per group. Out of combat only.
--- On by default; the box in /flow settings, or /flow share on|off.
+-- On by default; the box in /flow settings, or /flow questshare on|off (it was
+-- /flow share until 0.35.534 made that the "share what Flow learns" answer, 0.35.542).
 
 local _, ns = ...
 local QS = {}
@@ -178,9 +179,9 @@ ns:On("GROUP_ROSTER_UPDATE", function()
     if ns.party and not ns.party:InGroup() then wipe(offered); wipe(queue); wipe(queued) end
 end)
 
-ns.commands.share = function(arg)
+ns.commands.questshare = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then ns.db.quests.share = (arg == "on") end
     ns:Print("quest sharing in a party (share yours, accept theirs): " .. (QS.Enabled() and "on" or "off")
-        .. "  (/flow share on|off)")
+        .. "  (/flow questshare on|off)")
 end

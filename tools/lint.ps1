@@ -68,6 +68,35 @@ foreach ($f in (@($luaFiles) + @(Get-ChildItem -Path $root -Filter *.lua))) {
 }
 if ($dupes -eq 0) { "no function defined twice" }
 
+# A /flow command set in two places (ns.commands.share = ... in two files): the
+# file loaded later silently takes the whole command. /flow share (party quest
+# sharing) and /flow chat stamps were lost that way (0.35.542). A later one may
+# wrap the earlier (local earlier = ns.commands.x, then call it): each such
+# capture allows one more.
+$cmdSets = @{}; $cmdWraps = @{}; $cmdWhere = @{}
+foreach ($f in $luaFiles) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^\s*ns\.commands\.([A-Za-z_]\w*)\s*=(?!=)')) {
+        $name = $s.Matches[0].Groups[1].Value
+        $cmdSets[$name] = 1 + [int]$cmdSets[$name]
+        $cmdWhere[$name] = @($cmdWhere[$name]) + ("{0}:{1}" -f $rel, $s.LineNumber) | Where-Object { $_ }
+    }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '=\s*ns\.commands\.([A-Za-z_]\w*)\s*$')) {
+        $name = $s.Matches[0].Groups[1].Value
+        $cmdWraps[$name] = 1 + [int]$cmdWraps[$name]
+    }
+}
+$cmds = 0
+# (GetEnumerator, not .Keys: there's a /flow keys, and $cmdSets.Keys would be its count.)
+foreach ($entry in @($cmdSets.GetEnumerator())) {
+    $name = $entry.Key
+    if ($entry.Value - [int]$cmdWraps[$name] -gt 1) {
+        "/flow {0} is set in more than one place ({1}): the later one replaces the earlier. Rename one, or keep the earlier (local earlier = ns.commands.{0}) and call it." -f $name, ($cmdWhere[$name] -join ", ")
+        $cmds = 1
+    }
+}
+if ($cmds -eq 0) { "no /flow command set twice" }
+
 # A window's X (UIPanelCloseButton) left on the game's own click handler:
 # that handler hides through the game's panel code, which an add-on window
 # can't use in a fight, so the X did nothing until the fight ended (Escape
@@ -88,5 +117,5 @@ foreach ($f in $luaFiles) {
 }
 if ($closes -eq 0) { "every close button has its own handler" }
 
-if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

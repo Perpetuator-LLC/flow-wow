@@ -667,7 +667,7 @@ local function build(parent)
             "Out of combat, with nothing else to press, the target button casts your buffs on the people in your group who are missing them, the right one for each: a druid's Mark of the Wild for everyone and Thorns for tanks; a paladin's Might for melee, Wisdom for casters, healers and hunters, Kings for tanks.",
             function() return ns.db.rotation.groupBuffs ~= false end,
             function(on) ns.db.rotation.groupBuffs = on end)
-        _, y = check(f, y, "Share quests with your party", "(share yours, accept theirs; /flow share)",
+        _, y = check(f, y, "Share quests with your party", "(share yours, accept theirs; /flow questshare)",
             "In a group: a quest you pick up is shared when a party member doesn't have it, and Flow players get your quests they're missing, one every few seconds. Quests your party shares with you are accepted (unless your log is full). Each quest is offered to each person once.",
             function() return ns.db.quests.share ~= false end,
             function(on) ns.db.quests.share = on end)

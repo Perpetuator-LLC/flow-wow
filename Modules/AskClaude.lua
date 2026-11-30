@@ -517,10 +517,14 @@ end
 ns.commands.ask = command
 
 -- /flow chat live on|off: send by a screenshot (no reload) or by reloading.
+-- (0.35.542: /flow chat stamps is Chat.lua's: passed on, not replaced. This file
+-- loads later and had silently taken the whole command.)
+local chatEarlier = ns.commands.chat
 ns.commands.chat = function(arg)
+    if chatEarlier and (arg or ""):lower():match("^%s*stamps") then return chatEarlier(arg) end
     local on = (arg or ""):lower():match("^live%s+(o[nf]f?)$")
     if on == "on" or on == "off" then ns.db.chat.live = (on == "on") end
-    ns:Print(string.format("Flow Chat sends %s. Claude connected (as of your last reload): %s. /flow chat live on|off",
+    ns:Print(string.format("Flow Chat sends %s. Claude connected (as of your last reload): %s. /flow chat live on|off, /flow chat stamps [short|off]",
         AC.CanLive() and "without a reload (a screenshot the bridge reads)" or "by reloading", AC:IsConnected() and "yes" or "no"))
 end
 

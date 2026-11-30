@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.542
+
+- **`/flow questshare on | off`** turns party quest sharing on and off. It was `/flow share`, which
+  since 0.35.534 is the "share what Flow learns" answer and had quietly taken the command over.
+- **`/flow chat stamps [short|off]`** (chat timestamps) works again; Flow Chat's `/flow chat live`
+  had taken the whole command.
+- Your answers to "share what Flow learns" and "share combat logs", and what's left for the
+  uploader at each reload, are noted in the diagnostics.
+- A self-test no longer prints "Flow let your deleted Restoration set go" in chat (it was about the
+  test's own pretend set; your real one was never touched).
+- Lint refuses a `/flow` command set in two files.
+
 ## 0.35.541
 
 - **Flow Auctions: the price in gold, silver and copper boxes.** Each row's price is three number

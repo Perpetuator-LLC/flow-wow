@@ -24566,7 +24566,9 @@ ns:Register("test", "gear sets: a deleted set is kept as a copy, its pieces aren
         end
         t:ok(restore and restore.text:find("Restore Restoration", 1, true), "the set icon's menu offers to restore it")
         t:ok(letGo ~= nil, "or to let it go")
-        local okL = letGo and pcall(letGo.func)
+        -- (0.35.542: quietly: its chat line read as if your real set had been let go.)
+        local okL
+        with(ns, "Print", function() end, function() okL = letGo and pcall(letGo.func) end)
         t:ok(okL and ns.db.gear.setCopies.Restoration == nil, "letting it go forgets the copy")
     end)
     t:ok(type(SC.Lines()[1]) == "string", "/flow sets lists them")
@@ -25252,4 +25254,33 @@ ns:Register("test", "click: Flow Auctions' gold, silver and copper boxes take Ta
     pcall(P.Fill, P)
     local H = ns.auctionHub
     if f:IsShown() and not (H and H.IsOpen and H.IsOpen()) then f:Hide() end
+end)
+
+-- 0.35.542: two files set /flow share (party quest sharing and "share what Flow
+-- learns"), and /flow chat (timestamps and Flow Chat): the later file took each.
+ns:Register("test", "commands: /flow share, /flow questshare and /flow chat each reach their own", function(t)
+    local said = {}
+    local capture = function(_, s) said[#said + 1] = tostring(s) end
+    t:ok(type(ns.commands.questshare) == "function", "/flow questshare: party quest sharing")
+    with(ns, "Print", capture, function() ns.commands.questshare("") end)
+    t:ok(said[1] and said[1]:find("quest sharing in a party", 1, true) ~= nil, "it says quest sharing's state")
+    said = {}
+    with(ns, "Print", capture, function() ns.commands.share("") end)
+    t:ok(said[1] and said[1]:find("Flow share:", 1, true) ~= nil, "/flow share: what Flow learns")
+    said = {}
+    with(ns, "Print", capture, function() ns.commands.chat("") end)
+    t:ok(said[1] and said[1]:find("chat stamps", 1, true) ~= nil, "/flow chat names both: live, and stamps")
+end)
+
+ns:Register("test", "share: answers go in the diagnostics, the tests' own don't", function(t)
+    local S = ns.share
+    local logged = {}
+    with(ns, "Log", function(_, kind, text) logged[#logged + 1] = tostring(kind) .. ":" .. tostring(text) end, function()
+        with(ns.db, "share", {}, function() S._say("a test's answer") end)
+        t:eq(#logged, 0, "a test's table: nothing logged")
+        if ns.db.share == S._saved then
+            S._say("yours")
+            t:eq(logged[1], "share:yours", "your own: logged")
+        end
+    end)
 end)
