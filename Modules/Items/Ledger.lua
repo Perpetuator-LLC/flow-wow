@@ -142,6 +142,182 @@ function L.Bought(id, name, qty, cost)
     return L.Add({ kind = "buy", id = id, name = name, qty = tonumber(qty) or 1, money = -cost, src = "trader" })
 end
 
+-------------------------------------------------------------------------------
+-- Flow Auctions against the vendor (0.35.524).
+--
+-- "Is the flow auctioneer making me money or losing me money? Are you
+-- tracking this? Can you show me?" Only partly: the sales were read from the
+-- mail since 0.35.506, but nothing said what a vendor would have paid for the
+-- same things, and the deposits lost on auctions that came back unsold were
+-- wiped from an item's record at its next sale (Posting.lua keeps that count
+-- only to know when to give up). And the letters showed what Flow had wrong:
+-- the house kept 15% of 13 sales of 14, not the 5% Flow reckoned with, so
+-- Flow thought the auction house beat the vendor by more than it did.
+-- Now this ledger also keeps, for good:
+--   * every post Flow Auctions makes: how many, the price asked, the deposit
+--     and what a vendor pays for one;
+--   * every auction that came back ("Auction expired: X", "Auction
+--     cancelled: X" letters), with the deposit it lost: the deposit of the
+--     last post of that thing, for as many as came back;
+--   * with each sale, what a vendor pays for one.
+-- /flow trades sets it out: what the sales paid after the house's cut, what
+-- a vendor would have paid for the same, the deposits lost, and so what the
+-- auction house earned you over vendoring, item by item. And the cut Flow
+-- reckons with is the one in your letters (L.Cut), everywhere it plans a sale.
+-------------------------------------------------------------------------------
+L.CUT = 0.05        -- the house's cut until a letter says
+L.CUT_LOOK = 20     -- sale letters the cut is read from (the newest)
+
+-- Pure: the house's cut as a share of the price: the middle of the newest
+-- sale letters' (each gives its price and its cut); none yet: L.CUT.
+function L.CutOf(entries, look)
+    local rates = {}
+    for i = #(entries or {}), 1, -1 do
+        local e = entries[i]
+        local bid, cut = type(e) == "table" and tonumber(e.bid), type(e) == "table" and tonumber(e.cut)
+        if e and e.kind == "sale" and bid and bid > 0 and cut and cut >= 0 then rates[#rates + 1] = cut / bid end
+        if #rates >= (look or L.CUT_LOOK) then break end
+    end
+    if #rates == 0 then return L.CUT end
+    table.sort(rates)
+    return math.max(0, math.min(0.5, rates[math.floor((#rates + 1) / 2)]))
+end
+function L.Cut()
+    local s = ns.db and ns.db.ledger
+    return L.CutOf(s and s.entries)
+end
+
+-- Pure: the newest post of a thing (by name) in the entries, or nil.
+function L.LastPost(entries, name)
+    for i = #(entries or {}), 1, -1 do
+        local e = entries[i]
+        if e.kind == "post" and e.name == name then return e end
+    end
+end
+-- Pure: the deposit lost when `qty` of a thing came back: its last post's,
+-- for as many as came back (nil: no post of it on record).
+function L.DepositOf(entries, name, qty)
+    local p = L.LastPost(entries, name)
+    local d = p and tonumber(p.deposit)
+    if not d then return nil end
+    local pq = math.max(1, tonumber(p.qty) or 1)
+    qty = math.max(1, tonumber(qty) or pq)
+    if qty == pq then return d end
+    return math.floor(d * qty / pq + 0.5)
+end
+-- What a vendor pays for one: the last post's note of it, else the game's.
+function L.VendorOf(name, entries)
+    local p = L.LastPost(entries or store().entries, name)
+    if p and tonumber(p.vendor) then return tonumber(p.vendor) end
+    if A.ItemInfo and type(name) == "string" then
+        local ok, _, _, _, _, _, _, _, _, _, _, sell = pcall(A.ItemInfo, name)
+        if ok and tonumber(sell) then return tonumber(sell) end
+    end
+    return nil
+end
+
+-- Pure: an auction house letter with no invoice: "expired" or "cancelled",
+-- the thing's name and how many (nil: neither). The formats are the game's
+-- own subjects with %s for the thing ("Auction expired: %s").
+function L.ReturnOf(subject, expiredFmt, cancelledFmt)
+    if type(subject) ~= "string" then return nil end
+    local function try(fmt)
+        if type(fmt) ~= "string" or fmt == "" then return nil end
+        local pat = "^" .. fmt:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%s", "(.+)") .. "$"
+        return subject:match(pat)
+    end
+    for _, k in ipairs({ { "expired", expiredFmt or "Auction expired: %s" }, { "cancelled", cancelledFmt or "Auction cancelled: %s" } }) do
+        local name = try(k[2])
+        if name then
+            local qty = L.SubjectCount(name)
+            return k[1], (name:gsub("%s*%(%d+%)%s*$", "")), qty
+        end
+    end
+    return nil
+end
+
+-- Flow Auctions posted something.
+function L.Posted(id, name, qty, each, deposit, vendor)
+    if not name then return false end
+    return L.Add({ kind = "post", id = id, name = name, qty = tonumber(qty) or 1, each = tonumber(each),
+                   deposit = tonumber(deposit), vendor = tonumber(vendor), src = "flow" })
+end
+
+-- Pure: the auction house against the vendor, item by item.
+--   entries: the ledger's; vendorOf(name) -> copper for one (nil: unknown),
+--   asked for a sale that didn't keep it.
+--   -> rows = { { name, sold, paid, vendor, over, unknown, returned, lost, net } } (worst first), totals
+function L.Auctions(entries, vendorOf)
+    local by, rows = {}, {}
+    local tot = { sales = 0, paid = 0, cut = 0, vendor = 0, over = 0, unknown = 0, returned = 0, lost = 0, lostUnknown = 0 }
+    local function row(name)
+        local r = by[name]
+        if not r then
+            r = { name = name, sold = 0, paid = 0, vendor = 0, over = 0, unknown = 0, returned = 0, lost = 0 }
+            by[name] = r
+            rows[#rows + 1] = r
+        end
+        return r
+    end
+    for _, e in ipairs(entries or {}) do
+        if e.kind == "sale" and e.name then
+            local r, q = row(e.name), math.max(1, tonumber(e.qty) or 1)
+            local bid, cut = tonumber(e.bid), tonumber(e.cut)
+            -- (What the sale brought: its price less the cut. The letter's money also holds the deposit coming back.)
+            local paid = (bid and cut) and (bid - cut) or (tonumber(e.money) or 0)
+            r.sold, r.paid = r.sold + q, r.paid + paid
+            tot.sales, tot.paid, tot.cut = tot.sales + 1, tot.paid + paid, tot.cut + (cut or 0)
+            local v = tonumber(e.vendor) or (vendorOf and vendorOf(e.name))
+            if v then
+                r.vendor, r.over = r.vendor + v * q, r.over + paid - v * q
+                tot.vendor, tot.over = tot.vendor + v * q, tot.over + paid - v * q
+            else
+                r.unknown, tot.unknown = r.unknown + 1, tot.unknown + 1
+            end
+        elseif (e.kind == "expired" or e.kind == "cancelled") and e.name then
+            local r = row(e.name)
+            r.returned, tot.returned = r.returned + 1, tot.returned + 1
+            local d = tonumber(e.deposit)
+            if d then r.lost, tot.lost = r.lost + d, tot.lost + d
+            else tot.lostUnknown = tot.lostUnknown + 1 end
+        end
+    end
+    for _, r in ipairs(rows) do r.net = r.over - r.lost end
+    tot.net = tot.over - tot.lost
+    table.sort(rows, function(a, b)
+        if a.net ~= b.net then return a.net < b.net end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return rows, tot
+end
+
+-- Pure: that in words. coin(copper) -> text; cut: the share the house keeps.
+function L.AuctionText(rows, tot, coin, cut)
+    coin = coin or tostring
+    local function signed(c) return (c >= 0 and "+" or "-") .. coin(math.abs(math.floor(c + 0.5))) end
+    if tot.sales == 0 and tot.returned == 0 then
+        return { "Flow Auctions against the vendor: no sale or returned auction read from your mail yet (open your mailbox)." }
+    end
+    local out = {}
+    out[#out + 1] = string.format("Flow Auctions against the vendor: %s over vendoring so far (%d sale%s, %d auction%s back unsold)",
+        signed(tot.net), tot.sales, tot.sales == 1 and "" or "s", tot.returned, tot.returned == 1 and "" or "s")
+    out[#out + 1] = string.format("  the sales paid %s after the house's cut of %s (it keeps about %d%%); a vendor would have paid %s for the same; deposits lost on unsold auctions: %s",
+        coin(tot.paid), coin(tot.cut), math.floor((cut or L.CUT) * 100 + 0.5), coin(tot.vendor), coin(tot.lost))
+    if tot.unknown > 0 then
+        out[#out + 1] = string.format("  (%d sale%s left out of the sum: no vendor price known for %s)", tot.unknown, tot.unknown == 1 and "" or "s", tot.unknown == 1 and "it" or "them")
+    end
+    if tot.lostUnknown > 0 then
+        out[#out + 1] = string.format("  (%d unsold auction%s Flow didn't post: its deposit isn't known)", tot.lostUnknown, tot.lostUnknown == 1 and "" or "s")
+    end
+    for _, r in ipairs(rows) do
+        local parts = {}
+        if r.sold > 0 then parts[#parts + 1] = string.format("sold %d for %s (a vendor: %s)", r.sold, coin(r.paid), r.unknown > 0 and "not known" or coin(r.vendor)) end
+        if r.returned > 0 then parts[#parts + 1] = string.format("back unsold %dx (deposits %s)", r.returned, coin(r.lost)) end
+        out[#out + 1] = string.format("  %s: %s: %s", tostring(r.name), table.concat(parts, "; "), signed(r.net))
+    end
+    return out
+end
+
 -- Reads the auction house's letters in your open mailbox. -> how many were new
 function L.ScanInbox()
     if not (GetInboxNumItems and GetInboxHeaderInfo and GetInboxInvoiceInfo) then L.noMail = true return 0 end
@@ -158,6 +334,15 @@ function L.ScanInbox()
             counts[key] = (counts[key] or 0) + 1
             info[key] = { kind = kind, name = item, qty = L.SubjectCount(subject), bid = bid, deposit = deposit, cut = cut,
                           money = okH and tonumber(A.Safe(money)) or nil }
+        elseif okI then
+            -- (0.35.524) No invoice: an auction that came back unsold, or that you cancelled.
+            local okH, _, _, _, subject = pcall(GetInboxHeaderInfo, i)
+            local back, name, qty = L.ReturnOf(okH and A.Safe(subject) or nil, _G.AUCTION_EXPIRED_MAIL_SUBJECT, _G.AUCTION_REMOVED_MAIL_SUBJECT)
+            if back then
+                local key = L.Key(back, name, nil, 0, 0, 0, subject)
+                counts[key] = (counts[key] or 0) + 1
+                info[key] = { kind = back, name = name, qty = qty }
+            end
         end
     end
     local s = store()
@@ -168,7 +353,11 @@ function L.ScanInbox()
             if m.kind == "seller" then
                 -- (What the letter pays: the price and your deposit back, less the house's cut.)
                 local paid = (m.money and m.money > 0) and m.money or (m.bid + m.deposit - m.cut)
-                L.Add({ kind = "sale", name = m.name, qty = m.qty, money = paid, bid = m.bid, cut = m.cut, src = "mail" })
+                local okV, vendor = pcall(L.VendorOf, m.name, s.entries)
+                L.Add({ kind = "sale", name = m.name, qty = m.qty, money = paid, bid = m.bid, cut = m.cut, src = "mail",
+                        vendor = okV and vendor or nil })
+            elseif m.kind == "expired" or m.kind == "cancelled" then
+                L.Add({ kind = m.kind, name = m.name, qty = m.qty, deposit = L.DepositOf(s.entries, m.name, m.qty), src = "mail" })
             else
                 L.Add({ kind = "won", name = m.name, qty = m.qty, money = -m.bid, src = "mail" })
             end
@@ -189,8 +378,14 @@ function L.Lines()
     for _, e in ipairs(s.entries) do
         if e.kind == "sale" then nSales = nSales + 1 elseif e.kind == "buy" then nBuys = nBuys + 1 elseif e.kind == "won" then nWon = nWon + 1 end
     end
+    -- (0.35.524) Flow Auctions against the vendor first: the question asked most.
+    local aRows, aTot = L.Auctions(s.entries, function(name)
+        local ok, v = pcall(L.VendorOf, name, s.entries)
+        return ok and v or nil
+    end)
+    local out = L.AuctionText(aRows, aTot, ns.Money, L.Cut())
     local rows, tot = L.Summary(s.entries)
-    local out = L.Text(rows, tot, ns.Money, nSales, nBuys)
+    for _, l in ipairs(L.Text(rows, tot, ns.Money, nSales, nBuys)) do out[#out + 1] = l end
     out[#out + 1] = string.format("  on record: %d entr%s; purchases won per your mail: %d; mailbox read %d time(s) this session%s",
         #s.entries, #s.entries == 1 and "y" or "ies", nWon, L.scans or 0, L.noMail and "; this game doesn't hand out the letters' invoices" or "")
     out[#out + 1] = "  Open your mailbox so Flow reads the auction house's letters. /flow trades forget starts again."
@@ -207,6 +402,7 @@ ns.commands.trades = function(arg)
     for i, l in ipairs(L.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
 ns:Register("help", "trades", { order = 61, title = "Trade ledger", lines = {
-    "/flow trades - what Flow Trader bought and what of it has sold (sales are read from your mailbox when it's open): spent, earned, still unsold, item by item.",
+    "/flow trades - is the auction house earning you more than a vendor would? What your sales paid after the house's cut, what a vendor would have paid, the deposits lost on unsold auctions, item by item (read from your mailbox when it's open).",
+    "Then what Flow Trader bought and what of it has sold: spent, earned, still unsold.",
     "/flow trades forget starts the record again.",
 } })

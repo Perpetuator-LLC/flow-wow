@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.524
+
+- **`/flow trades` says whether the auction house beats a vendor.** It starts with what your
+  sales paid after the house's cut, what a vendor would have paid for the same things, the
+  deposits lost on auctions that came back unsold, and so what the auction house earned you
+  over vendoring, item by item. Until now Flow didn't keep what a vendor pays, and an item's
+  lost deposits were wiped at its next sale. Now every post Flow Auctions makes is kept with
+  its deposit and the vendor's price, and every "Auction expired" or "Auction cancelled" letter
+  with the deposit it lost. Sales before this version count with the game's vendor price.
+- **The auction house's cut is read from your sale letters.** Flow reckoned with 5%; your
+  letters show the house kept 15% of 13 sales of 14. Flow Auctions, the bag marks and Flow
+  Trader now plan with the cut your letters show.
+- **Flow Auctions only lists what beats a vendor.** Six things had been posted at a loss (Long
+  Tail Feather, Medium Hide, Small Lustrous Pearl, Flask of Oil, Sharp Claw, Flint and Tinder):
+  the price Flow saw beat the vendor, but not the silver under it Flow asked, after the real cut.
+  Such things are now left for a vendor, and each row shows what it earns over one.
+
 ## 0.35.523
 
 - **A flight path you're next to comes first.** At Shadowprey Village, Thalon's flight path was

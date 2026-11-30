@@ -594,11 +594,19 @@ end
 --   The cut is 5%. The fee (lost when it doesn't sell) is taken as 30% of
 --   the vendor price, classic's rate for a day's listing; not checked on
 --   WoW: Forever, where Flow can't read auction prices yet anyway.
+-- (0.35.524: the cut is the one your sale letters show, Ledger.lua's L.Cut:
+-- 15% on 13 of 14 sales, where 5% was assumed. cut: given by the caller;
+-- nil: D.AH_CUT.)
 D.AH_CUT, D.AH_FEE = 0.05, 0.30
-function D.WorthAuction(ahPrice, vendorPrice)
+function D.Cut()
+    local L = ns.ledger
+    local ok, c = pcall(L and L.Cut or function() return D.AH_CUT end)
+    return ok and tonumber(c) or D.AH_CUT
+end
+function D.WorthAuction(ahPrice, vendorPrice, cut)
     if type(ahPrice) ~= "number" or ahPrice <= 0 then return false end
     vendorPrice = vendorPrice or 0
-    local net = ahPrice * (1 - D.AH_CUT) - vendorPrice * D.AH_FEE
+    local net = ahPrice * (1 - (cut or D.AH_CUT)) - vendorPrice * D.AH_FEE
     return net >= vendorPrice * 2 and net - vendorPrice >= 100
 end
 
@@ -610,8 +618,8 @@ function D.VendorUnpriced() return not (ns.db.sell and ns.db.sell.vendorUnpriced
 -- there on a price that's worth it, else to the vendor (or held, by the
 -- setting). what: "crafting material none of your professions use"...
 --   -> verdict. ahCandidate marks what the price scan should look up.
-function D.AuctionOrVendor(ahPrice, vendorPrice, what, vendorUnpriced, money)
-    if D.WorthAuction(ahPrice, vendorPrice) then
+function D.AuctionOrVendor(ahPrice, vendorPrice, what, vendorUnpriced, money, cut)
+    if D.WorthAuction(ahPrice, vendorPrice, cut) then
         return { action = "ah", ahCandidate = true,
                  reason = string.format("%s; about %s each at the auction house", what, (money or ns.Money)(math.floor(ahPrice))) }
     end
@@ -636,7 +644,7 @@ local function auctionOrVendor(i, what)
         if gave then return { action = "sell", reason = what .. "; " .. why .. ": to a vendor" } end
     end
     return D.AuctionOrVendor(D:AuctionPrice(i.link), i.sellPrice, what, D.VendorUnpriced(),
-        ns.auction and ns.auction.Money or nil)
+        ns.auction and ns.auction.Money or nil, D.Cut())
 end
 
 -- Ammunition (arrows, bullets) for a class that can't shoot it.

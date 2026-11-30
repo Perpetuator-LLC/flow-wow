@@ -42,7 +42,13 @@ local T = {}
 ns.trader = T
 
 T.DEAL = 0.5          -- "resell": at this share of the usual price, or less
-T.CUT = 0.05          -- the auction house's share of a sale
+T.CUT = 0.05          -- the auction house's share of a sale, until your sale letters say (T.Cut)
+-- (0.35.524) The share your sale letters show (Ledger.lua): a resale's gain is reckoned with it.
+function T.Cut()
+    local L = ns.ledger
+    local ok, c = pcall(L and L.Cut or function() return T.CUT end)
+    return ok and tonumber(c) or T.CUT
+end
 T.MIN_LOOKS = 4       -- visits an item's usual price needs
 T.MIN_GAIN = 50       -- copper: a trade worth less than this isn't listed
 T.SHARE = 0.25        -- of your gold, at most, on one trade
@@ -153,7 +159,7 @@ end
 -- against the next seller's price; budget: copper one trade may spend
 -- (T.Afford). Without them: as before (the tests of the older rules).
 -- -> the deals, and how many were left out by each reason: { [why] = n }
-function T.Deals(aggs, name, ok, minGain, depths, budget)
+function T.Deals(aggs, name, ok, minGain, depths, budget, cut)
     local out, dropped = {}, {}
     local function drop(why) dropped[why] = (dropped[why] or 0) + 1 end
     for id, a in pairs(aggs or {}) do
@@ -181,7 +187,7 @@ function T.Deals(aggs, name, ok, minGain, depths, budget)
                         drop("more than one trade may spend")
                     else
                         row = { id = id, kind = "resell", qty = qty, cost = cost,
-                                gain = resale * (1 - T.CUT) * qty - cost, limit = a.usual * T.DEAL, usual = a.usual,
+                                gain = resale * (1 - (cut or T.Cut())) * qty - cost, limit = a.usual * T.DEAL, usual = a.usual,
                                 next = depth and depth.next or nil, listed = depth and depth.q or nil, resale = resale }
                     end
                 end

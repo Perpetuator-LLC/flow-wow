@@ -16836,7 +16836,7 @@ ns:Register("test", "trader: a listing under the vendor's price, or at half its 
         [3] = { vq = 2, vc = 10, dq = 0, dc = 0, vendor = 5000, usual = nil },     -- vendor: 10000 - 10 = +9990
         [4] = { vq = 1, vc = 99, dq = 0, dc = 0, vendor = 100 },                   -- +1: too little
         [5] = { vq = 9, vc = 9, dq = 0, dc = 0, vendor = 900 },                    -- kept by Flow: not offered
-    }, function(id) return "Item " .. id end, function(id) return id ~= 5 end, 20)
+    }, function(id) return "Item " .. id end, function(id) return id ~= 5 end, 20, nil, nil, 0.05)   -- (the cut given: 0.35.524 reads yours from your letters)
     t:eq(#deals, 3, "worth listing, and not something Flow keeps for you")
     t:eq(deals[1].id, 3, "the most gain first")
     t:ok(deals[1].kind == "vendor" and deals[1].gain == 9990 and deals[1].limit == 5000, "a vendor deal: the gain is what the vendor pays less what it costs")
@@ -24324,4 +24324,102 @@ ns:Register("test", "click: Zones has Every zone, by continent, and it opens", f
     for _, it in ipairs(ns.menu.items or {}) do if it.title and it.text == "Every zone, by continent" then found = true end end
     t:ok(found, "with its title")
     if ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
+end)
+
+-- 0.35.524: "Is the flow auctioneer making me money or losing me money? Are
+-- you tracking this? Can you show me?"
+ns:Register("test", "auctions: the house's cut is read from your sale letters", function(t)
+    local L = ns.ledger
+    -- Your letters on 29 November: 15% on 13 sales, 5% on one.
+    local sales = {
+        { kind = "sale", bid = 456, cut = 22 }, { kind = "sale", bid = 84, cut = 12 }, { kind = "sale", bid = 714, cut = 107 },
+        { kind = "sale", bid = 475, cut = 71 }, { kind = "sale", bid = 1000, cut = 150 }, { kind = "sale", bid = 3200, cut = 480 },
+        { kind = "post", name = "Coal", deposit = 1000 }, { kind = "buy", money = -50 },
+    }
+    t:near(L.CutOf(sales), 0.15, 0.01, "the middle of the letters: 15%")
+    t:eq(L.CutOf({}), L.CUT, "no letter yet: 5%")
+    t:eq(L.CutOf({ { kind = "sale", bid = 0, cut = 0 }, { kind = "sale", money = 100 } }), L.CUT, "letters with no price: as if none")
+    local live = L.Cut()
+    t:ok(type(live) == "number" and live >= 0 and live <= 0.5, "yours now: " .. tostring(live))
+    t:eq(ns.posting.Cut(), live, "Flow Auctions reckons with it")
+    t:eq(ns.disposition.Cut(), live, "and so do the bag marks")
+    t:eq(ns.trader.Cut(), live, "and Flow Trader")
+end)
+
+ns:Register("test", "auctions: what came back unsold is kept, with the deposit it lost", function(t)
+    local L = ns.ledger
+    local kind, name, qty = L.ReturnOf("Auction expired: Linen Cloth (20)", "Auction expired: %s", "Auction cancelled: %s")
+    t:ok(kind == "expired" and name == "Linen Cloth" and qty == 20, "an expired stack: " .. tostring(kind) .. ", " .. tostring(name) .. ", " .. tostring(qty))
+    kind, name, qty = L.ReturnOf("Auction cancelled: Coal", "Auction expired: %s", "Auction cancelled: %s")
+    t:ok(kind == "cancelled" and name == "Coal" and qty == 1, "a cancelled one")
+    t:eq(L.ReturnOf("Auction successful: Coal", "Auction expired: %s", "Auction cancelled: %s"), nil, "a sale isn't")
+    t:eq(L.ReturnOf(nil), nil, "no subject: nothing")
+    t:ok(L.ReturnOf("Auction expired: Small Egg") == "expired", "the game's words not given: the usual ones")
+    local entries = {
+        { kind = "post", name = "Linen Cloth", qty = 20, deposit = 120, vendor = 13 },
+        { kind = "post", name = "Coal", qty = 8, deposit = 1000, vendor = 5 },
+        { kind = "post", name = "Linen Cloth", qty = 10, deposit = 60, vendor = 13 },
+    }
+    t:eq(L.DepositOf(entries, "Linen Cloth", 10), 60, "the last post's deposit")
+    t:eq(L.DepositOf(entries, "Linen Cloth", 5), 30, "fewer back: that share of it")
+    t:eq(L.DepositOf(entries, "Coal", nil), 1000, "how many not said: the whole post")
+    t:eq(L.DepositOf(entries, "Small Egg", 1), nil, "never posted by Flow: not known")
+    t:eq(L.LastPost(entries, "Coal").vendor, 5, "the last post says what a vendor pays")
+end)
+
+ns:Register("test", "auctions: the sales set against what a vendor would have paid", function(t)
+    local L = ns.ledger
+    local entries = {
+        { kind = "sale", name = "Coal", qty = 8, bid = 3200, cut = 480, money = 3720, vendor = 5 },      -- 27s 20c; a vendor 40c
+        { kind = "sale", name = "Long Tail Feather", qty = 5, bid = 1000, cut = 150, money = 1153 },     -- 8s 50c; vendor asked below
+        { kind = "expired", name = "Long Tail Feather", qty = 5, deposit = 1515 },                        -- 15s 15c lost
+        { kind = "sale", name = "Mystery", qty = 1, bid = 100, cut = 15 },                               -- no vendor price
+        { kind = "cancelled", name = "Coal", qty = 8 },                                                   -- its deposit unknown
+        { kind = "buy", name = "Silk Cloth", qty = 1, money = -100 },                                     -- Flow Trader's: not here
+    }
+    local rows, tot = L.Auctions(entries, function(name) return name == "Long Tail Feather" and 180 or nil end)
+    local by = {}
+    for _, r in ipairs(rows) do by[r.name] = r end
+    t:eq(by.Coal.paid, 2720, "a sale brought its price less the cut (the deposit back isn't income)")
+    t:eq(by.Coal.over, 2680, "27s 20c against 40c from a vendor")
+    t:eq(by["Long Tail Feather"].over, 850 - 900, "five feathers: 8s 50c against 9s from a vendor")
+    t:eq(by["Long Tail Feather"].net, -50 - 1515, "and an unsold post's deposit on top")
+    t:eq(rows[1].name, "Long Tail Feather", "the worst first")
+    t:ok(by.Mystery.unknown == 1 and by.Mystery.over == 0, "no vendor price: left out of the sum, and said")
+    t:ok(tot.sales == 3 and tot.returned == 2 and tot.lost == 1515 and tot.lostUnknown == 1, "the counts")
+    t:eq(tot.net, 2680 - 50 - 1515, "in all: over vendoring less the deposits lost")
+    t:eq(by["Silk Cloth"], nil, "what Flow Trader bought stays in its own part")
+    local text = L.AuctionText(rows, tot, function(c) return c .. "c" end, 0.15)
+    t:ok(text[1]:find("+1115c over vendoring so far", 1, true) ~= nil, "said first: " .. text[1])
+    t:ok(text[2]:find("it keeps about 15%", 1, true) ~= nil, "with the cut")
+    local joined = table.concat(text, "\n")
+    t:ok(joined:find("1 sale left out", 1, true) and joined:find("its deposit isn't known", 1, true), "and what it couldn't count")
+    t:ok(L.AuctionText({}, { sales = 0, returned = 0 })[1]:find("open your mailbox", 1, true) ~= nil, "nothing read yet: it says so")
+end)
+
+ns:Register("test", "auctions: nothing is posted that a vendor would pay more for", function(t)
+    local P = ns.posting
+    t:eq(P.Gain(500, 100, 10, 0.05), 3750, "10 at 5s, vendor 1s, a 5% cut: 37s 50c over the vendor")
+    t:eq(P.Gain(500, 100, 10, 0.15), 3250, "at 15%: 32s 50c")
+    -- Long Tail Feather: Flow asked 1s 90c, a vendor pays 1s 70c.
+    t:ok(P.Beats(190, 170, 5, 0.05), "with the 5% Flow assumed, it looked worth it")
+    t:ok(not P.Beats(190, 170, 5, 0.15), "with the cut your letters show, a vendor pays more: left for a vendor")
+    t:ok(not P.Beats(100, 100, 1, 0), "the same as a vendor: not worth a deposit")
+    local skipped = {}
+    local ok, list = pcall(P.List, skipped)
+    t:ok(ok and type(list) == "table", "the list builds" .. (ok and "" or (": " .. tostring(list))))
+    for _, r in ipairs(ok and list or {}) do t:ok((r.gain or 0) > 0, r.name .. " earns more than a vendor") end
+    for _, r in ipairs(skipped) do t:ok((r.gain or 0) <= 0, r.name .. " is left for a vendor") end
+    t:ok(type(P.Lines()[1]) == "string" and P.Lines()[1]:find("cut Flow reckons with", 1, true) ~= nil, "the diagnostics say the cut")
+    -- A post goes into the ledger for good; the lines build.
+    local L = ns.ledger
+    with(ns.db, "ledger", {}, function()
+        t:ok(L.Posted(2589, "Linen Cloth", 20, 15, 120, 13), "a post is kept")
+        local e = ns.db.ledger.entries[1]
+        t:ok(e and e.kind == "post" and e.deposit == 120 and e.vendor == 13 and e.each == 15, "with its deposit and what a vendor pays")
+        t:eq(L.VendorOf("Linen Cloth"), 13, "a later sale's vendor price comes from it")
+        t:ok(pcall(L.ScanInbox), "reading the mailbox runs")
+        local lines = L.Lines()
+        t:ok(lines[1]:find("Flow Auctions against the vendor", 1, true) ~= nil, "/flow trades starts with the auction house against the vendor")
+    end)
 end)

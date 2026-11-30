@@ -29,7 +29,19 @@ ns.posting = P
 
 P.UNDERCUT = 100            -- one silver under the cheapest seen
 P.MIN = 100                 -- the game takes whole silver: nothing under one
-P.CUT = 0.05                -- the house's cut of a sale
+P.CUT = 0.05                -- the house's cut of a sale, until your sale letters say (P.Cut)
+-- The cut your sale letters show (Ledger.lua, 0.35.524: 15% on 13 of 14).
+function P.Cut()
+    local L = ns.ledger
+    local ok, c = pcall(L and L.Cut or function() return P.CUT end)
+    return ok and tonumber(c) or P.CUT
+end
+-- Pure: what posting `count` at `each` earns over selling them to a vendor,
+-- after the house's cut. A deposit comes back with a sale; it's lost only
+-- when the auction comes back unsold (P.Verdict counts those).
+function P.Gain(each, vendor, count, cut)
+    return ((each or 0) * (1 - (cut or P.CUT)) - (vendor or 0)) * (count or 1)
+end
 P.ROWS = 10
 P.DURATIONS = { { 1, "12 h" }, { 2, "24 h" }, { 3, "48 h" } }
 
@@ -95,7 +107,7 @@ end
 -- auctions of this item so far; deposit: the next one.
 --   -> "post" or "vendor", and the gain over vendoring that's still there.
 function P.Verdict(each, vendor, count, lost, deposit, cut)
-    local gain = ((each or 0) * (1 - (cut or P.CUT)) - (vendor or 0)) * (count or 1)
+    local gain = P.Gain(each, vendor, count, cut)
     local left = gain - (lost or 0) - (deposit or 0)
     if left <= 0 then return "vendor", left end
     return "post", left
@@ -151,17 +163,30 @@ function P.Duration()
     return (d == 1 or d == 3) and d or 2
 end
 
--- Rows: { id, name, count, each (the price asked), seen, vendor }.
-function P.List()
+-- Pure: is it worth posting at all? Only when the price Flow would ask, less
+-- the house's cut, beats the vendor (0.35.524: Long Tail Feather, Medium
+-- Hide, Small Lustrous Pearl, Flask of Oil, Sharp Claw and Flint and Tinder
+-- were posted at a loss: the price Flow saw beat the vendor, but not the
+-- silver under it Flow asked, after a cut three times what Flow reckoned).
+function P.Beats(each, vendor, count, cut)
+    return P.Gain(each, vendor, count, cut) > 0
+end
+
+-- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
+-- skipped: when given, filled with the rows left out ({ name, gain }).
+function P.List(skipped)
     local D = ns.disposition
     if not (D and D.Inventory) then return {} end
     local ok, rows = pcall(D.Inventory, D)
     if not ok or type(rows) ~= "table" then return {} end
-    local out = {}
+    local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
         local each = (r.action == "ah") and P.Price(r.ah, nil, nil, P.AllowCopper()) or nil
         if each and r.id and not r.bound then
-            out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0 }
+            local row = { id = r.id, name = r.name, count = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0 }
+            row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+            if P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
+            elseif skipped then skipped[#skipped + 1] = row end
         end
     end
     table.sort(out, function(a, b) return a.each * a.count > b.each * b.count end)
@@ -235,9 +260,11 @@ function P:Post(row)
             else pcall(confirm, loc, P.Duration(), row.count, nil, row.each) end
         end
     end
-    local gain = (row.each * (1 - P.CUT) - (row.vendor or 0)) * row.count
+    local gain = P.Gain(row.each, row.vendor, row.count, P.Cut())
     posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain)
     posts()[row.id].name = row.name
+    -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
+    if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, row.id, row.name, row.count, row.each, deposit, row.vendor) end
     ns:Log("ah", string.format("posted %d x %s at %d each (%s, deposit %s, duration %d)", row.count, tostring(row.name), row.each,
         commodity and "commodity" or "item", tostring(deposit), P.Duration()))
     return true
@@ -334,16 +361,21 @@ end
 function P:Fill()
     local f = frame
     if not f then return end
-    local list = P.List()
-    f.note:SetText(#list == 0 and "Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor)."
-        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw. One click each:%s", #list,
+    local skipped = {}
+    local list = P.List(skipped)
+    f.note:SetText(#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut)."
+            .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
+        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; green: what each earns over a vendor, after the house's %d%%.%s%s", #list,
+            math.floor(P.Cut() * 100 + 0.5),
+            #skipped > 0 and string.format(" %d left for a vendor (it pays more).", #skipped) or "",
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or ""))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[i]
         r.row = row
         if row then
             local rec = posts()[row.id]
-            r.text:SetText(string.format("%d x %s  |cffffd100%s|r each%s", row.count, tostring(row.name), money(row.each),
+            r.text:SetText(string.format("%d x %s  |cffffd100%s|r each  |cff66dd66+%s|r%s", row.count, tostring(row.name), money(row.each),
+                money(math.floor((row.gain or 0) + 0.5)),
                 (rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or ""))
             r.post:SetEnabled(open)
             r:Show()
@@ -494,14 +526,21 @@ ns:Register("navGoal", "auctionhouse", {
 -- /flow auctions
 -------------------------------------------------------------------------------
 function P.Lines()
-    local list = P.List()
-    local out = { string.format("Flow Auctions: %d thing(s) to post%s; posting calls: %s", #list, ns.db.ah.postOff and " (window off)" or "",
-        (CA and CA.PostItem and CA.PostCommodity) and "there" or "missing") }
+    local skipped = {}
+    local list = P.List(skipped)
+    local out = { string.format("Flow Auctions: %d thing(s) to post%s; posting calls: %s; the house's cut Flow reckons with: %.1f%% (from your sale letters; %d%% until one is read)",
+        #list, ns.db.ah.postOff and " (window off)" or "",
+        (CA and CA.PostItem and CA.PostCommodity) and "there" or "missing", P.Cut() * 100, math.floor(P.CUT * 100 + 0.5)) }
     for _, r in ipairs(list) do
-        out[#out + 1] = string.format("  %d x %s [%d]: ask %s each (seen %s, vendor %s)", r.count, tostring(r.name), r.id, money(r.each), money(r.seen), money(r.vendor))
+        out[#out + 1] = string.format("  %d x %s [%d]: ask %s each (seen %s, vendor %s): %s over a vendor", r.count, tostring(r.name), r.id, money(r.each), money(r.seen), money(r.vendor),
+            money(math.floor((r.gain or 0) + 0.5)))
+    end
+    for _, r in ipairs(skipped) do
+        out[#out + 1] = string.format("  left for a vendor: %d x %s [%d]: ask %s each, vendor %s: %s less than a vendor", r.count, tostring(r.name), r.id, money(r.each), money(r.vendor),
+            money(math.floor(math.abs(r.gain or 0) + 0.5)))
     end
     for id, rec in pairs(posts()) do
-        out[#out + 1] = string.format("  record %s [%d]: posted %d, unsold %d, deposits lost %s%s", tostring(rec.name), id, rec.posted or 0, rec.expired or 0,
+        out[#out + 1] = string.format("  record %s [%d]: posted %d, unsold since its last sale %d, deposits lost since then %s%s", tostring(rec.name), id, rec.posted or 0, rec.expired or 0,
             money(rec.lost or 0), rec.gaveUp and "; given up: to a vendor" or "")
     end
     return out

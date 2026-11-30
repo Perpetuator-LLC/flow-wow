@@ -186,9 +186,13 @@ Flow for WoW is a separate project from Flow Engine.
   "Go here next"). It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
-- **Trade ledger**: Flow keeps what Flow Trader buys and reads the auction house's letters when your
-  mailbox is open (sales, and what each paid). `/flow trades` sets them against each other, item by
-  item: bought, sold, still unsold, ahead or behind.
+- **Trade ledger**: Flow keeps what Flow Trader buys and what Flow Auctions posts, and reads the
+  auction house's letters when your mailbox is open (sales and what each paid, auctions that came
+  back unsold). `/flow trades` first answers "is the auction house earning me more than a vendor?":
+  what your sales paid after the house's cut, what a vendor would have paid for the same, the
+  deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
+  them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
+  one your sale letters show.
 - **The route from far out**: on a continent's map (or the world's) the route is one numbered mark
   for each zone, in the order you visit them ("1 Stonetalon Mountains: 12 steps"), joined by lines;
   point at a mark for its steps. A zone's own map shows every step. Flow Settings switches it off.
@@ -532,7 +536,8 @@ Flow for WoW is a separate project from Flow Engine.
   visit to the auction house (hover for the price and when). Alt + click an item, click a line
   of Flow Banker's Auction prices, or `/flow price <item>`.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
-  posts each. What keeps coming back unsold becomes a vendor item.
+  posts each, and each row says what it earns over a vendor. Nothing is listed that a vendor
+  would pay more for, after the house's cut. What keeps coming back unsold becomes a vendor item.
 - **Flow Banker**: at a bank it opens on a Summary of what goes into the bank and what comes
   out (point at a line to see why), with Move items to move all of it; Deposit and Withdraw
   show each side, and Overrides on either lists what you switched yourself. It lists what
