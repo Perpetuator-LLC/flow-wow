@@ -195,14 +195,42 @@ local function wornSet()
     end
 end
 
+-- Pure: the slots a set leaves alone ("Ignore this slot"), when it keeps only `slots`
+-- (0.35.572). -> { slot numbers } (none when it keeps every slot)
+SR.SLOTS = 19
+function SR.IgnoredFor(slots)
+    if type(slots) ~= "table" or #slots == 0 then return {} end
+    local keep = {}
+    for _, s in ipairs(slots) do keep[s] = true end
+    local out = {}
+    for s = 1, SR.SLOTS do if not keep[s] then out[#out + 1] = s end end
+    return out
+end
 -- Saves what you're wearing as the game's set `name` (new, or brought up to date).
-local function saveAs(name, icon)
+-- slots: the only slots it keeps (the rest "ignore this slot"); nil: all of them.
+local function saveAs(name, icon, slots)
     local id = CE.GetEquipmentSetID and CE.GetEquipmentSetID(name) or nil
+    local ignored = SR.IgnoredFor(slots)
+    if CE.IgnoreSlotForSave then for _, s in ipairs(ignored) do pcall(CE.IgnoreSlotForSave, s) end end
     local ok, err
     if id then ok, err = pcall(CE.SaveEquipmentSet, id)
     else ok, err = pcall(CE.CreateEquipmentSet, name, SR.GameIcon(icon) or 134400) end
-    ns:Log("gear", string.format("set recipe: %s '%s': %s", id and "updated" or "made", tostring(name), ok and "ok" or tostring(err)))
+    if CE.ClearIgnoredSlotsForSave then pcall(CE.ClearIgnoredSlotsForSave)
+    elseif CE.UnignoreSlotForSave then for _, s in ipairs(ignored) do pcall(CE.UnignoreSlotForSave, s) end end
+    ns:Log("gear", string.format("set recipe: %s '%s'%s: %s", id and "updated" or "made", tostring(name),
+        #ignored > 0 and string.format(" (only slots %s)", table.concat(slots, ", ")) or "", ok and "ok" or tostring(err)))
     return ok, err
+end
+-- Pure: does a set keep slots it shouldn't? items: { [slot] = item ID or 0/nil };
+-- ignored: { [slot] = true }; slots: the only slots it should keep.
+function SR.KeepsExtra(items, ignored, slots)
+    if type(slots) ~= "table" or #slots == 0 then return false end
+    local keep = {}
+    for _, s in ipairs(slots) do keep[s] = true end
+    for s = 1, SR.SLOTS do
+        if not keep[s] and not (ignored and ignored[s]) and items and items[s] ~= nil then return true end
+    end
+    return false
 end
 
 -- Builds a recipe's set. done(ok, text) at the end.
@@ -219,7 +247,7 @@ function SR.Build(key, done)
     local toPut = SR.ToPutOn(wants, worn)
     if #toPut == 0 then
         -- You're wearing it all: the set is what you have on.
-        local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)))
+        local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)), r.slots)
         if ns.setIcons then C_Timer.After(0.8, function() ns.setIcons.Refresh() end) end
         return done(ok, ok and string.format("Saved what you're wearing as your %s set.", r.name) or ("Couldn't save the " .. r.name .. " set: " .. tostring(err)))
     end
@@ -236,7 +264,7 @@ function SR.Build(key, done)
             SR.building = nil
             return done(false, string.format("A fight started while Flow was building your %s set: it isn't saved, and you may be wearing some of it.", r.name))
         end
-        local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)))
+        local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)), r.slots)
         C_Timer.After(0.5, function()
             if not InCombatLockdown() then
                 if back and CE.UseEquipmentSet then pcall(CE.UseEquipmentSet, back.id)
@@ -303,12 +331,56 @@ function SR.FishingPole()
 end
 ns:Register("gearSet", "fishing", {
     name = "Fishing", icon = "Interface\\Icons\\Trade_Fishing", what = "your fishing pole",
+    -- (0.35.572: "fishing seems to have a whole bunch of gear that I don't need ... 4 items
+    -- equipped, 1 in inventory, 5 missing ... should be set up by default ... ignore all slots
+    -- except for the weapons." Only your hands: the pole; every other slot "ignore this slot".)
+    slots = { 16, 17 },
     offer = function() return ns.api.Skill("Fishing") ~= nil and SR.FishingPole() ~= nil end,
     wants = function()
         local pole = SR.FishingPole()
         return pole and { pole } or {}
     end,
 })
+
+-- The recipe for a set of this name (its key), or nil.
+function SR.KeyOf(name)
+    for _, r in ipairs(recipes()) do if r.name == name then return r.key end end
+    return nil
+end
+-- (0.35.572) A recipe's set that keeps slots it shouldn't (made before recipes had slots, or
+-- saved by hand): built again, once, the right way. -> the recipe keys done
+function SR.FixSlots()
+    if not (CE and CE.GetEquipmentSetID and CE.GetItemIDs) or InCombatLockdown() then return {} end
+    local fixed = {}
+    for _, r in ipairs(recipes()) do
+        local slots = r.def and r.def.slots
+        if slots then
+            local okI, id = pcall(CE.GetEquipmentSetID, r.name)
+            if okI and id then
+                local okT, items = pcall(CE.GetItemIDs, id)
+                local okG, ignored = pcall(CE.GetIgnoredSlots or function() return {} end, id)
+                local okO, offer = pcall(r.def.offer or function() return true end)
+                local tries = ns.db.gear.slotFix and ns.db.gear.slotFix[r.key] or 0
+                if okT and SR.KeepsExtra(items, okG and ignored or {}, slots) and okO and offer and tries < 2 then
+                    -- (At most twice: a game that won't ignore slots would have it built at every login.)
+                    ns.db.gear.slotFix = ns.db.gear.slotFix or {}
+                    ns.db.gear.slotFix[r.key] = tries + 1
+                    fixed[#fixed + 1] = r.key
+                    ns:Log("gear", "the " .. r.name .. " set kept more than " .. tostring(r.def.what or "it needs") .. ": built again with only those slots")
+                    SR.Build(r.key, function(ok, text) if ok then ns:Print("Your " .. r.name .. " set now holds only " .. tostring(r.def.what or "what it needs") .. "; every other slot is left as it is.") elseif text then ns:Log("gear", text) end end)
+                    break   -- (one at a time; the next login does the next)
+                end
+            end
+        end
+    end
+    return fixed
+end
+ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if not (isLogin or isReload) then return end
+    C_Timer.After(20, function()
+        if not InCombatLockdown() and not (IsInInstance and IsInInstance()) then pcall(SR.FixSlots) end
+    end)
+end)
 
 ns:OnLoad(function(saved)
     saved.gear = saved.gear or {}

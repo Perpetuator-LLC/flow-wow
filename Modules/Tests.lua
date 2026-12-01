@@ -25666,3 +25666,25 @@ ns:Register("test", "quests: who offers the quest that hands an item over", func
     t:eq(npc, 12724, "offered by Pixel: its pickup step stands on him")
     t:ok(Q.handOver == nil or type(Q.handOver) == "table", "the quests whose pickup a quest of yours makes are kept apart from the pickups list")
 end)
+
+-- 0.35.572: "fishing seems to have a whole bunch of gear that I don't need ... ignore all slots
+-- except for the weapons ... if the user accidentally deletes the fishing set, how do we handle that?"
+ns:Register("test", "gear sets: Fishing keeps only your hands, the rest ignored; built again that way", function(t)
+    local SR = ns.setRecipes
+    local ign = SR.IgnoredFor({ 16, 17 })
+    t:eq(#ign, SR.SLOTS - 2, "every slot but the two hands is ignored")
+    local hands
+    for _, s in ipairs(ign) do if s == 16 or s == 17 then hands = true end end
+    t:ok(not hands, "the hands are kept")
+    t:eq(#SR.IgnoredFor(nil), 0, "a set that keeps everything ignores nothing")
+    t:ok(SR.KeepsExtra({ [1] = 100, [16] = 6256 }, {}, { 16, 17 }), "a Fishing set holding a helm: keeps too much")
+    local allIgnored = {}
+    for _, s in ipairs(ign) do allIgnored[s] = true end
+    t:ok(not SR.KeepsExtra({ [1] = 100, [16] = 6256 }, allIgnored, { 16, 17 }), "with those slots ignored: right")
+    t:ok(not SR.KeepsExtra({ [16] = 6256 }, {}, { 16, 17 }), "only the pole: right")
+    t:ok(not SR.KeepsExtra({ [1] = 100 }, {}, nil), "a set with no slot rule: never too much")
+    t:eq(SR.KeyOf("Fishing"), "fishing", "a deleted Fishing set is known as Flow's recipe (restored by building it again)")
+    t:eq(SR.KeyOf("Restoration"), nil, "a spec's set isn't a recipe (restored from its copy)")
+    local r = ns:Get("gearSet", "fishing")
+    t:ok(r and r.slots and r.slots[1] == 16, "the Fishing recipe keeps only the hands")
+end)

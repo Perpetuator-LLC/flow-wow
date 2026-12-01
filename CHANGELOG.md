@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.572
+
+- **The Fishing set holds only your fishing pole.** Every slot but your hands is "ignore this slot", so
+  putting it on swaps your weapon for the pole and leaves the rest of your gear alone (it used to list
+  everything you happened to wear). A Fishing set made before this is built again that way once, out
+  of a fight, a little after login.
+- **A deleted Fishing set comes back the same way**: "Restore Fishing" (right-click a set icon on your
+  bags, or `/flow sets restore Fishing`) builds it again from your pole, not from the old copy.
+
 ## 0.35.571
 
 - **The route follows the paths you've walked.** On the world map the dotted path of every leg (not just

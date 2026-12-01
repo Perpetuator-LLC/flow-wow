@@ -176,6 +176,16 @@ function SC.Restore(name, done)
     local c = copies()[name]
     if not (c and c.gone) then return done(false, tostring(name) .. " isn't a deleted set Flow has a copy of.") end
     if not (SC.Has() and CE.CreateEquipmentSet) then return done(false, "This game has no equipment sets.") end
+    -- (0.35.572) A set Flow has a recipe for (Fishing): built again from the recipe, only the
+    -- slots it keeps, not the copy with everything you happened to wear.
+    local SR = ns.setRecipes
+    local rk = SR and SR.KeyOf and SR.KeyOf(name)
+    if rk then
+        return SR.Build(rk, function(ok, text)
+            if ok then c.gone = nil; invalidate() end
+            done(ok, text)
+        end)
+    end
     if InCombatLockdown() then return done(false, "Flow restores gear sets out of a fight.") end
     if SC.busy then return done(false, "Flow is still restoring a set.") end
     if not equip then return done(false, "This game doesn't let Flow put gear on.") end
