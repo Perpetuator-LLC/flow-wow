@@ -171,6 +171,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 - `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
   count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
   records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.
+- Walked paths (`Modules/Nav/Nav.lua` `N.Converge`, `Modules/Nav/MapPaths.lua`): the learned trail network
+  (`ns.db.nav.graphs[cont]`: x, y, adj, t, indoor, and w = how often each point was walked) is
+  joined where tracks run closer than `N.JoinRadius()` (weighted middle, indoor apart) after login and
+  every `N.TIDY_EVERY` new points; `N.graphVersion[cont]` changes when it's rebuilt. MapPaths draws it
+  on the world map (a corner switch, `ns.db.nav.mapPaths`).
 - `ns.Placed(frame, restore)` (`Modules/ScreenChange.lua`): every frame you can move says how it's put
   back. Flow puts them back after login and when the screen or UI scale changes, and tells the game
   not to keep its own copy of where they are (`SetUserPlaced(false)`; the game's copy in

@@ -57,6 +57,7 @@ ns.theme = {
                                  -- one you don't have yet wears kinds.flight's colour, as its route step does)
     flightCant = rgb("E8443A"),  -- red: a flight you can't take yet (one end not learned), on the world map
     profPointer = rgb("1E2026"),  -- near-black smoked glass: the profession arrow under the main arrow
+    walked = rgb("F2E2B8"),       -- pale parchment: the paths you've walked, on the world map (MapPaths.lua)
 }
 
 -- Flow's panel title bar, the brand on every Flow panel (Flow Tracker, Flow

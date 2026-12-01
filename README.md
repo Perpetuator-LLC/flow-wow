@@ -665,6 +665,11 @@ Flow for WoW is a separate project from Flow Engine.
   any Flow element.
 - **Problems Flow notices by itself**: `/flow problems` lists Lua errors in Flow, blocked actions,
   frames off the screen and screen changes, each once with how many times; the diagnostics carry it.
+- **Walked paths on the world map**: a third switch in the map's top left corner (and Flow Settings,
+  Finding your way) shows the paths Flow learned from your walking, bold where you walk often. Tracks
+  walked close together join into one path in their middle (how close: "Walked tracks join within",
+  8 to 40 yd), so your walks shrink to a few clean paths, which the arrow follows. `/flow paths`,
+  `/flow paths tidy`.
 - **Places that survive a new screen**: Flow keeps where you put each element from the nearest edge
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.

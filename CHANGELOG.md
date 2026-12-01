@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.553
+
+- **The paths you've walked, on the world map.** A third switch in the map's top left corner (under
+  the route's and the flight masters') shows every path Flow learned from your walking: bold where
+  you walk often, faint where you went once, joined into one path where your tracks ran close
+  together (0.35.550). Also in Flow Settings, Finding your way: "Show the paths you've walked on the
+  world map". `/flow paths` says how many points and joins each continent has and when they were
+  last tidied; `/flow paths on | off | tidy`.
+
 ## 0.35.552
 
 - **Your buttons have jobs.** Flow's jobs are: fight your target, heal yourself, cures on you, eat

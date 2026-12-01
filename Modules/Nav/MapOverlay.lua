@@ -1285,6 +1285,8 @@ function M.PlaceCorners()
     if r then M.PlaceCorner(r, 1) end
     local fb = _G.FlowMapFlightsToggle
     if fb then M.PlaceCorner(fb, 2) end
+    local pb = _G.FlowMapPathsToggle   -- (0.35.553: the walked paths, MapPaths.lua)
+    if pb then M.PlaceCorner(pb, 3) end
 end
 -- A switch's ground and edge: a square with a thin edge, or (round = true) the
 -- game's own minimap-button pieces, as Questie's map button and the other
