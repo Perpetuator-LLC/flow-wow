@@ -292,7 +292,7 @@ local function questGoals(db, q, goals, opts)
                             function(id) return ns.quests.FinisherNPCs(db, id) end)
                         if hand then fromId, fromLog = hand, true end
                     end
-                    -- (0.35.560) None of yours: a quest the friendly NPC offers, not taken yet.
+                    -- (0.35.561) None of yours: a quest the friendly NPC offers, not taken yet.
                     local offered
                     if not (fromId and fromLog) then
                         local mine = UnitFactionGroup and UnitFactionGroup("player")
@@ -375,7 +375,7 @@ local function questGoals(db, q, goals, opts)
                 end
             end
             if waitsFor and waitsFor.pickup then
-                -- (0.35.560) Not taken yet: its pickup first; then (in your log) its own steps.
+                -- (0.35.561) Not taken yet: its pickup first; then (in your log) its own steps.
                 table.insert(turnIn.deps, "pickup:" .. waitsFor.id)
                 turnIn.details = turnIn.details or {}
                 table.insert(turnIn.details, string.format("%s: given for %s, which you haven't taken yet: pick it up first, then do what it asks.",
@@ -925,7 +925,7 @@ function ns.quests.HandInFor(droppers, self, logIds, finishers)
     return found
 end
 -- Pure: the quest to take first when a friendly NPC "drops" the item but takes in
--- none of your quests (0.35.560). "It's directing me to Pixel ... in order for me to
+-- none of your quests (0.35.561). "It's directing me to Pixel ... in order for me to
 -- get the Saw Blade, I need the Deadly Blunderbuss ... that should be the first
 -- objective" (it's in Pixel's quest text). Satyr Horns was done and gave no blades:
 -- Pixel has another quest for them, not taken yet, that asks for the Blunderbuss. So:

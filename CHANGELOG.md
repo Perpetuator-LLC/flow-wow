@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.35.560
+## 0.35.561
 
 - **An item a friendly NPC gives for a quest you haven't taken: that quest comes first.** Flow sent you
   to Pixel for the Warsong Saw Blades, but he gives them for a quest of his that asks for a Deadly

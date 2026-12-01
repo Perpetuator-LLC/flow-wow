@@ -25621,7 +25621,7 @@ ns:Register("test", "quest data: what a friendly NPC hands over for your quests,
     t:ok(type(QD.Lines()) == "table", "/flow questdata carries them")
 end)
 
--- 0.35.560: "in order for me to get the Saw Blade, I need the Deadly Blunderbuss ... that should
+-- 0.35.561: "in order for me to get the Saw Blade, I need the Deadly Blunderbuss ... that should
 -- be the first objective" (Pixel's quest text). Satyr Horns was done and gave no blades.
 ns:Register("test", "quests: an item a friendly NPC gives for a quest you haven't taken: that pickup first", function(t)
     local Q = ns.quests
