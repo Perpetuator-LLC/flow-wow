@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.548
+
+- A self-test of the custom route's line under the arrow uses a step of its own instead of a made-up
+  quest (whose name came from the quest data), and says what the line read.
+
 ## 0.35.547
 
 - **Flow's buttons, arrow and panels stay where you put them when the screen changes** (Remote

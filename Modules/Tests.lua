@@ -25348,9 +25348,11 @@ ns:Register("test", "arrow: the dungeon run's line only on the dungeon route; a 
     -- The lines on the arrow, as they'd show.
     if not (_G.FlowNavArrow and not InCombatLockdown()) then return end
     with(F, "Active", function() return true end, function()
-        with(ns.db.nav, "focus", { { title = "Test Line", quest = 987654003 } }, function()
-            local ok = pcall(F.UpdateArrowLine)
-            t:ok(ok and F.toggle and F.toggle:IsShown() and F.toggle.text:GetText():find("Test Line", 1, true) ~= nil, "on a custom route: its line under the arrow")
+        -- (0.35.548: a single step, not a made-up quest: a quest line's title comes from the quest data.)
+        with(ns.db.nav, "focus", { { title = "Test Line", key = "test:custom-arrow" } }, function()
+            local ok, err = pcall(F.UpdateArrowLine)
+            local text = F.toggle and F.toggle.text:GetText() or tostring(err)
+            t:ok(ok and F.toggle and F.toggle:IsShown() and text:find("Test Line", 1, true) ~= nil, "on a custom route: its line under the arrow (" .. tostring(text) .. ")")
             local okC = F.toggle and pcall(F.toggle:GetScript("OnClick"), F.toggle)
             t:ok(okC, "a click opens its choices")
             if ns.menu and ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
