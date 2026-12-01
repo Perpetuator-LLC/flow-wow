@@ -2470,7 +2470,7 @@ local function arrowLines(f, oneLine)
     add("sub", f.sub, nil, cap)
     if f.prof and f.prof:IsShown() then add("prof", f.prof.text, nil, 260) end
     -- The lines other parts of Flow hang on the arrow: buttons with a .text.
-    for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons } }) do
+    for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus } }) do
         local t = pair[2] and pair[2].toggle
         if t and t.text then add(pair[1], t, t.text) end
     end

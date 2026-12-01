@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.546
+
+- **The dungeon run's line under the arrow shows only while you're on its dungeon route** (its steps
+  alone). A run that's just part of your usual route no longer says "prepared (your usual route)"
+  there; the Flow menu's "Only the dungeon run" still puts you on it.
+- **A custom route has a line under the arrow too**: "Custom route: Cure Poison + Blackfathom Deeps
+  (click: change)". A click lists its lines to take out one at a time, the dungeon route for a run
+  among them, and "Clear your custom route".
+
 ## 0.35.545
 
 - A self-test of Flow Auctions' box widths allows the game's rounding to whole screen pixels (and

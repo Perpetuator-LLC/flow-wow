@@ -225,8 +225,8 @@ Flow for WoW is a separate project from Flow Engine.
   told apart by their bosses. In a group, "Share quests" shares the run quests party members
   lack. `/flow dungeons` lists the runs with each quest and what you still have to pick up
   ("Quests: 2/5", and what you've done before); `/flow dungeons <name>` puts you on that run's
-  dungeon route, `leave` and `back` step off and on it, `off` cancels it. While a run is
-  prepared a line under the arrow says so ("Dungeon route: Ragefire Chasm · Quests: 2/5"): click
+  dungeon route, `leave` and `back` step off and on it, `off` cancels it. While you're on
+  a run's dungeon route a line under the arrow says so (a run that's just part of your route has none) ("Dungeon route: Ragefire Chasm · Quests: 2/5"): click
   it for the run's quests. The dungeon route keeps your errands on the way (training that's
   waiting, selling and repairs, your bank), and "Ask my group in chat who has its quests" says
   one line in party chat. Every dungeon step ends in "(D)": a run's pickups and entrance, and
@@ -306,7 +306,8 @@ Flow for WoW is a separate project from Flow Engine.
 - **Custom route by quest line**: "Go here next" on a step, or a line's link in Flow Improvements,
   picks that step's whole quest line (to the spell, for a class quest), and your route shows only
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
-  under the Flow Tracker says what you're on and clears it with a click (`/flow focus`).
+  under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
+  the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
 - **Battlegrounds in Route includes**: battleground quests (in your log and to pick up) are a tick
   of their own, off until you want them. Hover any quest step for the XP it gives at your level.
 - **Repeatable hand-ins in Route includes**: the one step for an NPC's repeatable hand-ins

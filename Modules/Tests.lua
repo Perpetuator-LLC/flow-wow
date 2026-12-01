@@ -25319,3 +25319,49 @@ ns:Register("test", "diag: the screen and UI scale are in the diagnostics", func
     local ok, lines = pcall(D.ScreenLines)
     t:ok(ok and type(lines[1]) == "string", "read from the game")
 end)
+
+-- 0.35.546: "it shows ... Blackfathom Deeps prepared (your usual route) ... I have a
+-- dungeon where it's just part of my route, and so I don't think it should show ...
+-- I'd expect to see that if I was just focused on only that run or I had a custom
+-- route ... show something like that for a custom route cleanup."
+ns:Register("test", "arrow: the dungeon run's line only on the dungeon route; a custom route has its own", function(t)
+    local D, F = ns.dungeons, ns.focus
+    t:eq(D.ToggleShows(true, false), false, "a run that's just part of your route: no line")
+    t:eq(D.ToggleShows(true, true), true, "on the dungeon route: its line")
+    t:eq(D.ToggleShows(false, true), false, "no run: no line")
+    t:ok(F.ArrowText({ "Cure Poison" }):find("Custom route: Cure Poison", 1, true) and F.ArrowText({ "A" }):find("click: change", 1, true), "the custom route's words, and that a click changes it")
+    local removed
+    local items = F.ArrowItems({ { title = "Cure Poison", quest = 1 }, { title = "Blackfathom Deeps", dungeon = "bfd" } },
+        function(line) return { text = "dungeon entry for " .. line.title } end)
+    local texts = {}
+    for _, it in ipairs(items) do texts[#texts + 1] = it.text or (it.sep and "-") or "" end
+    local all = table.concat(texts, "|")
+    t:ok(all:find("Take out: Cure Poison", 1, true) and all:find("Take out: Blackfathom Deeps", 1, true), "each line can be taken out")
+    t:ok(all:find("dungeon entry for Blackfathom Deeps", 1, true) ~= nil, "a dungeon line has the dungeon route's choice under it")
+    t:ok(all:find("Clear your custom route", 1, true) ~= nil, "and it can be cleared")
+    -- Taking one out (of two): the other stays.
+    with(ns.db.nav, "focus", { { title = "Cure Poison", quest = 987654001 }, { title = "Other", quest = 987654002 } }, function()
+        local okR = pcall(items[2].func)
+        removed = ns.db.nav.focus
+        t:ok(okR and #removed == 1 and removed[1].title == "Other", "Take out: that line goes, the rest stays")
+    end)
+    -- The lines on the arrow, as they'd show.
+    if not (_G.FlowNavArrow and not InCombatLockdown()) then return end
+    with(F, "Active", function() return true end, function()
+        with(ns.db.nav, "focus", { { title = "Test Line", quest = 987654003 } }, function()
+            local ok = pcall(F.UpdateArrowLine)
+            t:ok(ok and F.toggle and F.toggle:IsShown() and F.toggle.text:GetText():find("Test Line", 1, true) ~= nil, "on a custom route: its line under the arrow")
+            local okC = F.toggle and pcall(F.toggle:GetScript("OnClick"), F.toggle)
+            t:ok(okC, "a click opens its choices")
+            if ns.menu and ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
+        end)
+    end)
+    pcall(F.UpdateArrowLine)
+    with(D, "Prepared", function() return "test:run" end, function()
+        with(D, "RunOnly", function() return false end, function()
+            local ok = pcall(D.RefreshToggle, D)
+            t:ok(ok and not (D.toggle and D.toggle:IsShown()), "a prepared run that's part of your route: no line under the arrow")
+        end)
+    end)
+    pcall(D.RefreshToggle, D)
+end)

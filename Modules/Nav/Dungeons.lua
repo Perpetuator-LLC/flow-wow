@@ -1780,11 +1780,18 @@ function D:ModeItems()
     items[#items + 1] = { text = "Cancel this run", func = function() D:Cancel(); D:RefreshToggle() end }
     return items
 end
+-- Pure: does the run's line show under the arrow? (0.35.546: "I have a dungeon where it's just
+-- part of my route, and so I don't think it should show". Only while you're on the dungeon
+-- route, its steps alone; a run that's just part of your route is in the Flow menu's "Only the
+-- dungeon run", and a custom route has its own line, Focus.lua.)
+function D.ToggleShows(prepared, runOnly)
+    return prepared and runOnly and true or false
+end
 function D:RefreshToggle()
     local arrow = _G.FlowNavArrow
     if not arrow then return end
     local key = self:Prepared()
-    if not key then
+    if not D.ToggleShows(key ~= nil, self:RunOnly()) then
         if self.toggle then self.toggle:Hide() end
         return
     end

@@ -657,6 +657,7 @@ function F.UpdateBar()
         bar.text:SetText(F.Text(titles) .. (F.idle and "  |cff999999(waiting: nothing to do for it here)|r" or ""))
     end
     bar:SetShown(on)
+    if F.UpdateArrowLine then pcall(F.UpdateArrowLine) end   -- (and the line under the arrow, 0.35.546)
 end
 
 -- The bar (or the menu's line) was clicked: the custom route goes.
@@ -665,6 +666,71 @@ function F.ClearClick()
     if ns.nav and ns.nav.ClearSelection then ns.nav:ClearSelection() end
     if ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
     F.UpdateBar()
+end
+
+-------------------------------------------------------------------------------
+-- A line under the arrow while you're on a custom route (0.35.546)
+--
+-- "I'd expect to see that [the dungeon run's line and its choices] if I was
+-- just focused on only that run or I had a custom route. So maybe we should
+-- show something like that for a custom route cleanup." The same kind of line
+-- as the dungeon route's: what your custom route is, and a click for its
+-- choices: take out one of its lines, or clear it all.
+-------------------------------------------------------------------------------
+-- Pure: the line's words.
+function F.ArrowText(titles, idle)
+    return F.Text(titles) .. (idle and "  |cff999999(waiting)|r" or "") .. "  |cff888888(click: change)|r"
+end
+-- Takes out your custom route's line number i. -> true when there was one
+function F.RemoveAt(i)
+    local line = lines()[i]
+    if not line then return false end
+    table.remove(lines(), i)
+    changed("a line removed: " .. tostring(line.title or line.key or line.quest or line.dungeon))
+    if #lines() == 0 then F.ClearClick() end
+    return true
+end
+-- Pure: the menu. mine: your lines ({ title }); dungeon(line): the dungeon
+-- route's entry for a run's line (or nil).
+function F.ArrowItems(mine, dungeon)
+    local items = { { title = true, text = "Custom route" } }
+    for i, line in ipairs(mine) do
+        items[#items + 1] = { text = "Take out: " .. tostring(line.title or "a step"), func = function() F.RemoveAt(i) end }
+        local d = line.dungeon and dungeon and dungeon(line)
+        if d then items[#items + 1] = d end
+    end
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { text = "Clear your custom route (back to your usual route)", func = function() F.ClearClick() end }
+    return items
+end
+local function dungeonEntry(line)
+    local D = ns.dungeons
+    if not (D and D.RunOnly and D.Prepared and D:Prepared() == line.dungeon) then return nil end
+    local on = D:RunOnly()
+    return { text = on and "  Leave the dungeon route (the rest of your custom route too)" or "  Only this dungeon run's steps",
+        func = function() D:SetRunOnly(not on and line.dungeon or false); if D.RefreshToggle then D:RefreshToggle() end end }
+end
+function F.UpdateArrowLine()
+    local arrow = _G.FlowNavArrow
+    if not arrow then return end
+    local on = F.Active()
+    if not on then
+        if F.toggle then F.toggle:Hide() end
+        return
+    end
+    if not F.toggle then
+        local t = CreateFrame("Button", nil, arrow)
+        t:SetSize(260, 16)
+        t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        t.text:SetAllPoints()
+        t:SetScript("OnClick", function() ns.menu:Open(F.ArrowItems(lines(), dungeonEntry)) end)
+        F.toggle = t
+    end
+    -- (Where it sits: with the arrow's other lines, by length. Nav.lua N.LayoutLines.)
+    if F.toggle:GetNumPoints() == 0 then F.toggle:SetPoint("TOP", arrow, "BOTTOM", 0, -66) end
+    local _, _, titles = F.Sets()
+    F.toggle.text:SetText(ns.theme:ModeText("custom", F.ArrowText(titles, F.idle)))   -- (the custom route's colour, as in the Flow menu)
+    F.toggle:Show()
 end
 
 -- "Go here next" (N:Select) adds the step's line; clearing your pick clears the lines.
@@ -693,7 +759,7 @@ ns:OnLoad(function(saved)
             end
         end
     end
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(2, function() pcall(F.Watch); pcall(F.UpdateBar) end) end
+    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(2, function() pcall(F.Watch); pcall(F.UpdateBar); pcall(F.UpdateArrowLine) end) end
 end)
 ns:PerCharacter("nav.focus")
 ns:PerCharacter("nav.focusLog")
