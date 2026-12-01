@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.556
+
+- **New to Flow: pick your buttons and keys.** A new player starts with one button. When it first
+  appears (your first enemy targeted, or your first fight), Flow Buttons opens on a short guide: how
+  many buttons you'd like (one does everything; two adds a self button for heals, food and buffs;
+  three adds one that buffs and heals your group), then "press the key for the target button", then
+  the next (Escape skips one). "Not now" closes it; `/flow jobs` opens Flow Buttons any time.
+- The old first-run "pick a key" page never opened (it was marked as asked on every install); it's
+  gone, replaced by the guide.
+
+## 0.35.556
+
+- Two self-tests no longer leave their made-up entries where they read as real: a blocked action in
+  `/flow problems` (the one already kept there is taken out) and a screen change in the log.
+
 ## 0.35.555
 
 - **A third and fourth button.** In Flow Buttons pick 3 (or 4): buffing your group (a friend you

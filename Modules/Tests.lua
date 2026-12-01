@@ -1398,7 +1398,11 @@ ns:Register("test", "diag: blocked actions are logged for read-diag", function(t
     -- so just removing the test's line wouldn't put things back.
     local function copy(list) local c = {} for i, v in ipairs(list or {}) do c[i] = v end return c end
     local savedLog, savedBlocked, hadBlocked = copy(d.log), copy(d.blocked), d.blocked ~= nil
-    ns.diag._onBlocked("FORBIDDEN")("Flow", "TestProtectedFunction()")
+    -- (0.35.556: and the problems list, a list of the test's own: its entry read as a real one.)
+    with(d, "problems", {}, function()
+        ns.diag._onBlocked("FORBIDDEN")("Flow", "TestProtectedFunction()")
+        t:ok(d.problems[1] and d.problems[1].kind == "blocked" and d.problems[1].where == "TestProtectedFunction()", "and kept in the problems list")
+    end)
     t:ok(d.log[#d.log]:find("%[blocked%] FORBIDDEN: Flow blamed for TestProtectedFunction") ~= nil, "logged with [blocked]")
     t:eq(d.blocked[#d.blocked].func, "TestProtectedFunction()", "kept in the blocked list")
     -- Don't leave the test's entry where read-diag would flag it.
@@ -25480,12 +25484,15 @@ ns:Register("test", "screen: Flow notices a frame off the screen and a new scree
     t:eq(SC.OffScreen(-20, 10, 50, 50, 1000, 800), false, "less than half past the left edge")
     t:eq(SC.OffScreen(10, 790, 50, 50, 1000, 800), true, "above the top")
     with(ns.db.diag, "problems", {}, function()
+        -- (0.35.556: quietly: its made-up screen read in the log as a real change.)
+        with(ns, "Log", function() end, function()
         with(ns.db, "screenLast", "1385x768 (window 1920x1080)", function()
             local ok, n = pcall(SC.Check)
             t:ok(ok and (n or 0) >= 1, "a different screen than last time: noticed" .. (ok and "" or (": " .. tostring(n))))
             local found
             for _, e in ipairs(ns.db.diag.problems) do if e.kind == "screen" and e.text:find("changed size", 1, true) then found = e end end
             t:ok(found and found.text:find("1385x768", 1, true), "it says from what to what")
+        end)
         end)
     end)
 end)

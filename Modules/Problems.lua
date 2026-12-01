@@ -136,6 +136,15 @@ function P.Lines()
     return out
 end
 
+-- (0.35.556) The blocked-action self-test's made-up entry (0.35.549 kept it): not a problem.
+ns:OnLoad(function(saved)
+    local l = saved.diag and saved.diag.problems
+    if not l then return end
+    for i = #l, 1, -1 do
+        if l[i].kind == "blocked" and l[i].where == "TestProtectedFunction()" then table.remove(l, i) end
+    end
+end)
+
 ns.commands.problems = function(arg)
     if (arg or ""):lower():match("^%s*clear") then
         local l = list()
