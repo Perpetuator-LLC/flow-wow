@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.586
+
+- **Professions are "nodes only" by default, for everyone.** Herbs, ore and quest drops near you show on
+  the minimap and on a "Nearby" line in the Flow Tracker, now above your top step: things to pick up when
+  it's handy, not steps, and the route's order doesn't change for them. Tick Professions under Route
+  includes (Flow menu) to have its steps on the route again. Flow Settings, Finding your way: "Nearby herbs
+  and ore above your top step" (off: under the steps).
+- **The faint profession arrow can sit beside the main one**: down and to its right, smaller, with its
+  words under it, and the main arrow keeps its size ("beside the main arrow" under Professions in the Flow
+  menu, or Flow Settings).
+
 ## 0.35.585
 
 - **The Flow Talents and Flow Key Bindings tabs sit on top of their windows** again, like Flow's other

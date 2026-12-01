@@ -418,6 +418,17 @@ function Menu.KindItems()
                 refresh = sub }
             sub(own)
             items[#items + 1] = own
+            -- (0.35.586) Beside the main arrow, down and to its right, instead of under it.
+            local function subSide(it)
+                it.checked = ns.db.nav.profArrowSide == true
+                it.disabled = not (nav:Includes("professions") and ns.db.nav.profArrow == true)
+            end
+            local side = { text = "      beside the main arrow", stay = true, minor = true, func = function() nav:SetProfArrowSide(ns.db.nav.profArrowSide ~= true) end,
+                tip = "Ticked: the faint profession arrow sits down and to the right of the main one, with its words under it, and the main arrow keeps its size. "
+                    .. "Not ticked: under the main arrow, as a long faint needle.",
+                refresh = subSide }
+            subSide(side)
+            items[#items + 1] = side
         end
     end
     items[#items + 1] = { rule = true }   -- (a line above Select all, 0.35.226)

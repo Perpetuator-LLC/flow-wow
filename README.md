@@ -394,7 +394,8 @@ Flow for WoW is a separate project from Flow Engine.
 - **Route includes**: one tick per kind of step, in the route menu (the Flow Router's "Route:"
   dropdown, or right-click the arrow): current quests, new quests, low-level quests (every
   quest in the zones you're questing in, any level), class trainer / weapon skills / riding,
-  professions (on the route, or on their own faint arrow), and repair / selling / hearthstone
+  professions (off by default: herbs and ore near you show on the minimap and above your top step in the
+  Flow Tracker; or on the route, or on their own faint arrow under or beside the main one), and repair / selling / hearthstone
   steps. "Select all" and "Clear all" set them in one click; the ticks stay open while you
   choose. Right under them: send the arrow to the nearest repairer, vendor, flight master,
   innkeeper, mailbox or banker.

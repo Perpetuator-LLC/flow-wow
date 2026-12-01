@@ -1533,10 +1533,11 @@ ns:Register("routeKind", "training", { order = 40, default = true,
     tip = "Your class trainer when spells are waiting, a weapon master when a weapon in your bags would be an upgrade, and riding.",
     match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" end })
 
-ns:Register("routeKind", "professions", { order = 50, default = true, custom = false,
+ns:Register("routeKind", "professions", { order = 50, default = false, custom = false,   -- (0.35.586: nodes only by default)
     label = "Professions", short = "professions",
     tip = "Profession trainers, and gathering, fishing and crafting stops when a skill is behind your level. "
-        .. "On the route with everything else, or on their own faint arrow (the line below).",
+        .. "Off (the usual since 0.35.586): herbs and ore near you show on the minimap and in the Flow Tracker, and the route doesn't go for them. "
+        .. "On: on the route with everything else, or on their own faint arrow (the line below), under the main one or beside it.",
     match = function(g) return g.provider == "skillplan" or g.provider == "craftbuy" or (g.provider == "errands" and g.key ~= "train:class") end })
 
 ns:Register("routeKind", "town", { order = 60, default = true,

@@ -25770,3 +25770,36 @@ ns:Register("test", "game buttons: a Flow tab goes over every piece of its windo
     GB.OnTop(p.tab, p.win)
     t:eq(p.tab:GetFrameLevel(), lvl, "shown again: the same level, not climbing")
 end)
+
+-- 0.35.586: "professions on but no arrow ... show the places ... on the minimap, but it will not impact the actual
+-- steps ... that should almost be the default mode ... maybe they show above the top focused item ... a side-by-side arrow".
+ns:Register("test", "professions: nodes only by default, the Nearby line above your top step, the faint arrow beside the main one", function(t)
+    local N, RT = ns.nav, ns.routeTracker
+    local def = ns:Get("routeKind", "professions")
+    t:ok(def and def.default == false, "Professions isn't on the route unless you tick it")
+    t:ok(ns.db.nav.profNodesOnly == true, "everyone moved to nodes only once")
+    t:eq(RT.NearbyTop(true, true), 17, "the Nearby line above: the steps move down a line")
+    t:eq(RT.NearbyTop(true, false), 0, "under the steps: they stay")
+    t:eq(RT.NearbyTop(false, true), 0, "no Nearby line: nothing moves")
+    with(ns.db.tracker, "nearbyBelow", nil, function() t:ok(RT.NearbyAbove(), "above unless you turn it off") end)
+    with(ns.db.nav, "profArrowSide", true, function() t:ok(N.ProfSide(), "the side arrow when ticked") end)
+    with(ns.db.nav, "profArrowSide", nil, function() t:ok(not N.ProfSide(), "under the main arrow otherwise") end)
+    local f = N.arrowFrame
+    if f and f.prof and not InCombatLockdown() then
+        local was = f.prof.side
+        t:ok(pcall(N.PlaceProf, f, true) and f.prof.side == true, "placed beside")
+        local p, rel = f.prof:GetPoint(1)
+        t:ok(p == "CENTER" and rel == f and math.abs(f.prof:GetScale() - N.PROF_SIDE.scale) < 0.01, "down and to the right of the main arrow, smaller")
+        local tp, trel = f.prof.text:GetPoint(1)
+        t:ok(tp == "TOP" and trel == f.prof, "its words under it")
+        t:ok(pcall(N.PlaceProf, f, false) and not f.prof.side and f.prof:GetScale() == 1, "and back under the main arrow")
+        if was then pcall(N.PlaceProf, f, was) end
+        f.stackSig = nil
+    end
+    local side
+    for _, it in ipairs(ns.menu:RouteItems()) do
+        for _, sub in ipairs(it.sub or {}) do if type(sub.text) == "string" and sub.text:find("beside the main arrow", 1, true) then side = sub end end
+        if type(it.text) == "string" and it.text:find("beside the main arrow", 1, true) then side = it end
+    end
+    t:ok(side ~= nil, "the Flow menu's Route includes has the side arrow")
+end)

@@ -1553,6 +1553,11 @@ function N:SetProfArrow(on)
     ns.db.nav.profArrow = on and true or false
     self:Collect()
 end
+-- (0.35.586) The faint profession arrow beside the main one instead of under it.
+function N:SetProfArrowSide(on)
+    ns.db.nav.profArrowSide = on and true or false
+    if N.arrowFrame then N.arrowFrame.stackSig = nil end
+end
 
 function N:Hide(key)
     if not key then return end
@@ -2642,7 +2647,7 @@ local function arrowLines(f, oneLine)
         f.sub:SetWidth(cap or 0)
     end
     add("sub", f.sub, nil, cap)
-    if f.prof and f.prof:IsShown() then add("prof", f.prof.text, nil, 260) end
+    if f.prof and f.prof:IsShown() and not f.prof.side then add("prof", f.prof.text, nil, 260) end   -- (0.35.586: beside it: its words go with it)
     -- The lines other parts of Flow hang on the arrow: buttons with a .text.
     for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus } }) do
         local t = pair[2] and pair[2].toggle
@@ -2669,7 +2674,7 @@ function N.LayoutLines(f)
     local scale0 = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     local all = arrowLines(f, N.TopHalf(cy0 or 0, (UIParent:GetHeight() or 768) / scale0, N.TextSide()))
     local h = f:GetHeight() or 56
-    local clear = ((f.arrow and f.arrow.overNeedle) or (f.prof and f.prof:IsShown())) and N.NeedleClearance(f) or nil
+    local clear = ((f.arrow and f.arrow.overNeedle) or (f.prof and f.prof:IsShown() and not f.prof.side)) and N.NeedleClearance(f) or nil   -- (0.35.586: not for the side arrow)
     local travel = (f.travel and f.travel:IsShown()) and (((N.TRAVEL_ICON or 0) - h) / 2 + 4) or 0
     -- (Room is asked for the lines that would go above: the name and the distance.)
     local _, need = N.StackOffsets((N.StackSplit(all, "above")), 0, N.LINE_GAP)
@@ -5249,9 +5254,37 @@ function N.AtStopPoint(d)
     return d ~= nil and d < ARRIVED * 2
 end
 
+-- (0.35.586) The faint profession arrow beside the main one, down and to its right, instead of under
+-- it: "I'd almost rather have a secondary option there so that the arrow can be a little down and to
+-- the right, like offset. So a side-by-side arrow." Its words under it; the main arrow isn't shrunk.
+N.PROF_SIDE = { x = 0.75, y = -0.55, scale = 0.7 }   -- offset in the main arrow's widths/heights; its size
+function N.ProfSide() return ns.db and ns.db.nav and ns.db.nav.profArrowSide == true end
+function N.PlaceProf(f, side)
+    local h = f and f.prof
+    if not h then return end
+    h:ClearAllPoints()
+    h.text:ClearAllPoints()
+    h.hit:ClearAllPoints()
+    if side then
+        local w, ht = f:GetWidth() or 56, f:GetHeight() or 56
+        h:SetSize(w, ht)
+        h:SetScale(N.PROF_SIDE.scale)
+        h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x / N.PROF_SIDE.scale, ht * N.PROF_SIDE.y / N.PROF_SIDE.scale)
+        h.text:SetPoint("TOP", h, "BOTTOM", 0, -2)
+        h.hit:SetPoint("TOP", h, "BOTTOM", 0, 0)
+    else
+        h:SetScale(1)
+        h:SetAllPoints(f)
+        h.text:SetPoint("BOTTOM", f, "TOP", 0, N.NeedleClearance(f))
+        h.hit:SetPoint("BOTTOM", f, "TOP", 0, N.NeedleClearance(f) - 2)
+    end
+    h.side = side and true or false
+end
 local function updateProf(p)
     local holder = frame.prof
     if not holder then return end
+    local side = N.ProfSide()
+    if holder.side ~= side then N.PlaceProf(frame, side); frame.stackSig = nil end
     local choice = N:ProfPointerOn() and chooseProf(p) or nil
     N.profChoice = choice
     if ns.minimapPin and ns.minimapPin.UpdateProf then
@@ -5270,7 +5303,7 @@ local function updateProf(p)
     if mode == "arrow" then
         holder.arrow:SetRotation(-(b + facing))
         holder.arrow:Show()
-        N.SetOverNeedle(frame, true)
+        N.SetOverNeedle(frame, not side)   -- (beside it: the main arrow keeps its size)
     else
         holder.arrow:Hide()
         N.SetOverNeedle(frame, false)
@@ -5607,6 +5640,17 @@ ns:OnLoad(function(saved)
     -- saved route (Quests only / Optimal / Completionist, professions on or
     -- off) becomes the same ticks.
     if saved.nav.kinds == nil then saved.nav.kinds = N.ModeKinds(saved.nav.mode or "optimal", saved.nav.professions) end
+    -- (0.35.586) Professions "nodes only" for everyone, once: "professions on but no arrow ... the user
+    -- will show the places to get their professions done on the minimap, but it will not impact the
+    -- actual steps in the order ... I think that should almost be the default mode." Herbs and ore near
+    -- you stay on the minimap and in the Flow Tracker (Crafting/Nearby.lua); tick Professions under Route
+    -- includes to have its steps on the route again.
+    if not saved.nav.profNodesOnly then
+        saved.nav.profNodesOnly = true
+        saved.nav.kinds = saved.nav.kinds or {}
+        saved.nav.kinds.professions = false
+        saved.nav.professions = false
+    end
     -- The modern arrow came after "3D" was the default (and the old switch
     -- could only say 3D or flat): a saved "3D" moves to the modern one, once.
     if not saved.nav.arrowModern then
@@ -5902,6 +5946,15 @@ if ns.settings and ns.settings.AddCheck then
             .. "Off (default): profession steps stay on the main arrow's route, where the Flow key does their steps.",
         get = function() return ns.db.nav.profArrow == true end,
         set = function(on) N:SetProfArrow(on) end,
+    })
+    ns.settings:AddCheck({
+        group = "route",
+        label = "Profession arrow beside the main one",
+        note = "(down and to its right)",
+        tip = "With the faint profession arrow on: it sits down and to the right of the main arrow, with its words under it, "
+            .. "and the main arrow keeps its size. Off: a long faint needle under the main arrow.",
+        get = function() return N.ProfSide() end,
+        set = function(on) N:SetProfArrowSide(on) end,
     })
     ns.settings:AddCheck({
         group = "route",

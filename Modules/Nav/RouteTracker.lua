@@ -23,6 +23,10 @@ local function questieTracker()
 end
 
 local function db() return ns.db.tracker end
+-- (0.35.586) Where "Nearby: Peacebloom x3" goes: above your top step (unless you turn it off) or under the steps.
+function RT.NearbyAbove() return not (ns.db and ns.db.tracker and ns.db.tracker.nearbyBelow == true) end
+-- Pure: how far the steps move down for it. shown: the line is there; above: it goes above them.
+function RT.NearbyTop(shown, above) return (shown and above) and 17 or 0 end
 
 -- Questie's own tracker on or off (Flow Settings: "Show Questie's tracker").
 -- Flips Questie's own setting the way its tracker toggle does: no reload,
@@ -553,12 +557,28 @@ function RT:Refresh()
     local line, counts, drop
     if open and ns.nearby then line, counts, drop = ns.nearby.Now() end
     local nb = frame.nearby
+    -- (0.35.586) Above your top step by default: "they're kind of like secondary objectives ... maybe they
+    -- show above the top focused item. We're not going to point you to them, but ... you should go to them
+    -- when it's convenient." The steps move down a line for it.
+    local top = RT.NearbyTop(line ~= nil, RT.NearbyAbove())
+    if frame.rowTop ~= top then
+        frame.rowTop = top
+        for i = 1, ROWS do
+            local r = frame.rows[i]
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 8, -4 - top - (i - 1) * 17)
+            r:SetPoint("TOPRIGHT", -6, -4 - top - (i - 1) * 17)
+        end
+        frame.body.rail:ClearAllPoints()
+        frame.body.rail:SetPoint("TOPLEFT", 3, -6 - top)
+    end
     if line then
         nb.text:SetText(line)
         nb.counts, nb.drop = counts, drop
         nb:ClearAllPoints()
-        nb:SetPoint("TOPLEFT", 8, -4 - shown * 17)
-        nb:SetPoint("TOPRIGHT", -6, -4 - shown * 17)
+        local y = top > 0 and -4 or (-4 - shown * 17)
+        nb:SetPoint("TOPLEFT", 8, y)
+        nb:SetPoint("TOPRIGHT", -6, y)
         nb:Show()
     else
         nb:Hide()
@@ -568,7 +588,7 @@ function RT:Refresh()
     if note then
         frame.zone:SetText(note .. ", then the next zone")
         frame.zone:ClearAllPoints()
-        frame.zone:SetPoint("TOPLEFT", 8, -4 - shown * 17 - extra)
+        frame.zone:SetPoint("TOPLEFT", 8, -4 - shown * 17 - extra)   -- (above or under: the same height in all)
         frame.zone:SetPoint("TOPRIGHT", -6, -4 - shown * 17 - extra)
         frame.zone:Show()
         extra = extra + 15
@@ -582,8 +602,8 @@ function RT:Refresh()
     rail:SetHeight(math.max(1, railLen))
     rail:SetShown(shown > 1)
     for k, l in ipairs(frame.body.chev) do
-        l:SetStartPoint("TOPLEFT", frame.body, 3 + (k == 1 and -2.5 or 2.5), -6 - railLen + 3)
-        l:SetEndPoint("TOPLEFT", frame.body, 3.5, -6 - railLen)
+        l:SetStartPoint("TOPLEFT", frame.body, 3 + (k == 1 and -2.5 or 2.5), -6 - top - railLen + 3)
+        l:SetEndPoint("TOPLEFT", frame.body, 3.5, -6 - top - railLen)
         l:SetShown(shown > 1)
     end
     frame:SetHeight(24 + (open and (8 + shown * 17 + extra) or 0))
@@ -682,4 +702,17 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return RT.GameTrackerWanted() end,
         set = function(on) RT.SetGameTracker(on) end,
     })
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({ group = "route", label = "Nearby herbs and ore above your top step",
+        note = "(in the Flow Tracker)",
+        tip = "The Flow Tracker's \"Nearby\" line (herbs, ore and quest drops near you and your next step) above your top step, "
+            .. "where you see it with it: things to pick up on the way, not steps. Off: under the steps.",
+        get = function() return RT.NearbyAbove() end,
+        set = function(on)
+            ns.db.tracker = ns.db.tracker or {}
+            ns.db.tracker.nearbyBelow = not on
+            if RT.Refresh then pcall(RT.Refresh, RT) end
+        end })
 end
