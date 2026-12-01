@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.578
+
+- A self-test of the target button's presses allows a heal with no unit set (since 0.35.565 the game puts
+  it on a friendly target, else you).
+
 ## 0.35.577
 
 - **Hold Ctrl to see every Flow button, fully lit, and move it.** Out of a fight, a quick press of Ctrl

@@ -5278,7 +5278,11 @@ ns:Register("test", "queue: modifier presses are set so the game finds them", fu
             local set = b:GetAttribute("*type-" .. name)
             t:ok(set == "spell" or set == "item", slot .. ": set with the * prefix, found whatever modifier is held")
             t:eq(b:GetAttribute("type-" .. name), nil, slot .. ": no plain attribute left behind")
-            t:ok(set == "item" or b:GetAttribute("*unit-" .. name) ~= nil, slot .. ": with its own unit")
+            -- (0.35.578: a heal with no unit on purpose since 0.35.565: the game puts it on a friendly
+            -- target, else you, at the press; any other spell has its own.)
+            local s = slots[slot]
+            local auto = type(s) == "table" and s.kind == "heal" and ns.SecureUnit and ns.SecureUnit(s.unit or "auto") == nil
+            t:ok(set == "item" or auto or b:GetAttribute("*unit-" .. name) ~= nil, slot .. ": with its own unit (a heal: the game picks)")
         end
     end
     t:eq(b:GetAttribute("ctrl-type1"), "macro", "Ctrl + click with the mouse still only moves the button")
