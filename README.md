@@ -82,6 +82,8 @@ Flow for WoW is a separate project from Flow Engine.
   button's own (the fight, gathering, fishing): your heal, cures, eating and drinking, your buffs,
   the group's. Like the target and self buttons, the key casts the first of its jobs' steps and
   Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown as small icons under the button.
+- **Hold Ctrl to see and move every Flow button**: out of a fight a faint picture of each, every press lit
+  with the spells Flow would put there; Ctrl + drag moves, Ctrl + wheel sizes, even a hidden self button.
 - **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
   button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
   "Hover" for a button in Flow Buttons and its heals go on whoever your mouse is over instead.

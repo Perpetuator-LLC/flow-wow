@@ -233,6 +233,8 @@ local function refreshAll()
         end
     end
 end
+-- (0.35.577: a button shown while Ctrl is down, by the Ctrl preview: its handle comes up too.)
+ns.RefreshMoveHandles = refreshAll
 
 -- Pure: the name of what takes the mouse (the first of the game's list, or
 -- the one), for the diagnostics.

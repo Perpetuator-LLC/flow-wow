@@ -474,3 +474,30 @@ ns:Register("test", "button plan: each button's theme, nothing twice, rare ones 
     t:ok(BP.Takes("heal", "emergency") and not BP.Takes("heal", "attack") and BP.Takes("everything", "attack"), "what each theme takes")
     t:ok(type(BP.Lines()[1]) == "string", "the plan is in the diagnostics")
 end)
+
+-- 0.35.577: "hitting the modifier could just show them for a quick second, kind of fade it out really
+-- faint ... holds Control ... drag and drop wherever ... show all the elements ... with some mock data".
+ns:Register("test", "buttons: hold Ctrl for every button fully lit, faint on a quick press, fading after", function(t)
+    local PV = ns.buttonPreview
+    t:eq(PV.Alpha(0.1, nil), PV.FAINT, "a quick press of Ctrl: faint")
+    t:eq(PV.Alpha(PV.HOLD + 0.1, nil), PV.SHOWN, "held: shown, to move them")
+    PV.peak = PV.SHOWN
+    t:near(PV.Alpha(nil, PV.FADE / 2), PV.SHOWN / 2, 0.01, "let go: fading")
+    t:eq(PV.Alpha(nil, PV.FADE + 1), 0, "then gone")
+    t:eq(PV.Alpha(nil, nil), 0, "Ctrl not pressed: nothing")
+    local th = PV.Themes(3, function() return "heal" end)
+    t:ok(th[1].theme == "attack" and th[2].theme == "heal" and th[3].theme == "heal" and #th == 3, "the target button's attacks, the self button's heals, button 3's own theme")
+    if InCombatLockdown() then return end
+    local ok = pcall(PV._Begin)
+    t:ok(ok and PV.active, "holding Ctrl: the pictures come")
+    local main = _G.FlowCastButton
+    if main and main:IsShown() then
+        local made
+        for _, child in ipairs({ UIParent:GetChildren() }) do
+            if child.deck and child.icon and child.name and #child.deck == #PV.SIZES and child:IsShown() then made = child end
+        end
+        t:ok(made ~= nil, "over the target button: its picture with an icon for each press")
+    end
+    pcall(PV._Finish)
+    t:ok(not PV.active, "let go: gone")
+end)

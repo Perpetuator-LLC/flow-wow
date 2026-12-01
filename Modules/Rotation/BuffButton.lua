@@ -1016,7 +1016,7 @@ local function tick(_, dt)
             setAction(nil)
             if BB.sitting then BB.sitting = false; applyKey() end
             setKeyInteract(false)
-            if btn:IsShown() then btn:Hide() end
+            if btn:IsShown() and not (ns.buttonPreview and ns.buttonPreview.active) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
             return
         end
     end

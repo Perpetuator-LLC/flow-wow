@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.577
+
+- **Hold Ctrl to see every Flow button, fully lit, and move it.** Out of a fight, a quick press of Ctrl
+  flashes a faint picture of each of your Flow buttons; hold it and they stay, each with its key and
+  Shift, Ctrl, Alt and Ctrl + Shift lit with the spells Flow would put there now, so you can see how they
+  look with everything showing. A button hidden with nothing to do (the self button) shows too, so
+  Ctrl + drag moves it and Ctrl + wheel sizes it. Let go and they fade. Only pictures: nothing is cast.
+  Flow Settings, Easy keys: "Hold Ctrl: see all your Flow buttons to move them".
+
 ## 0.35.576
 
 - **Buttons 3 and 4 have a theme, and never cast what another button does.** Right-click any Flow
