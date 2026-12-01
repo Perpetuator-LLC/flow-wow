@@ -292,9 +292,27 @@ local function questGoals(db, q, goals, opts)
                             function(id) return ns.quests.FinisherNPCs(db, id) end)
                         if hand then fromId, fromLog = hand, true end
                     end
+                    -- (0.35.560) None of yours: a quest the friendly NPC offers, not taken yet.
+                    local offered
+                    if not (fromId and fromLog) then
+                        local mine = UnitFactionGroup and UnitFactionGroup("player")
+                        local friendlyTo = ns.places and ns.places.FriendlyTo
+                        offered = ns.quests.OfferFor(item and item.npcDrops, q.id, ns.quests:LogIds(),
+                            function(id) return ns.quests.IsCompleted ~= nil and ns.quests:IsCompleted(id) or false end,
+                            function(npcId) local n = call(db, "GetNPC", npcId); return n and n.questStarts end,
+                            function(npcId)
+                                local n = call(db, "GetNPC", npcId)
+                                local f = n and n.friendlyToFaction
+                                if not (f and f ~= "") then return false end
+                                return not friendlyTo or friendlyTo(f, mine) and true or false
+                            end)
+                    end
                     if fromId and fromLog then
                         local from = call(db, "GetQuest", fromId)
                         waitsFor = { id = fromId, name = from and from.name or ("quest " .. fromId) }
+                    elseif offered then
+                        local from = call(db, "GetQuest", offered)
+                        waitsFor = { id = offered, name = from and from.name or ("quest " .. offered), pickup = true }
                     end
                 end
                 -- Elite only if EVERY mob that drops it is elite (one elite
@@ -356,7 +374,15 @@ local function questGoals(db, q, goals, opts)
                     end
                 end
             end
-            if waitsFor then
+            if waitsFor and waitsFor.pickup then
+                -- (0.35.560) Not taken yet: its pickup first; then (in your log) its own steps.
+                table.insert(turnIn.deps, "pickup:" .. waitsFor.id)
+                turnIn.details = turnIn.details or {}
+                table.insert(turnIn.details, string.format("%s: given for %s, which you haven't taken yet: pick it up first, then do what it asks.",
+                    tostring(what or obj.text or "?"), waitsFor.name))
+                cant(string.format("objective %d (%s): handed over for %s [%d], not taken yet, so its pickup comes first",
+                    i, tostring(obj.text or "?"), waitsFor.name, waitsFor.id))
+            elseif waitsFor then
                 -- (0.35.525) No step at whoever hands it over: the hand-in waits for
                 -- the quest that gives it, whose own steps are on the route.
                 table.insert(turnIn.deps, prefix .. waitsFor.id .. ":done")
@@ -897,6 +923,30 @@ function ns.quests.HandInFor(droppers, self, logIds, finishers)
         found = found or hit
     end
     return found
+end
+-- Pure: the quest to take first when a friendly NPC "drops" the item but takes in
+-- none of your quests (0.35.560). "It's directing me to Pixel ... in order for me to
+-- get the Saw Blade, I need the Deadly Blunderbuss ... that should be the first
+-- objective" (it's in Pixel's quest text). Satyr Horns was done and gave no blades:
+-- Pixel has another quest for them, not taken yet, that asks for the Blunderbuss. So:
+-- every NPC said to drop it is friendly (a mob is never), and one of them offers a
+-- quest you haven't done and don't have: that one's pickup comes first; once it's in
+-- your log, HandInFor finds it (he takes it in) and its objectives are the steps.
+--   droppers: NPC IDs; self: this quest's; logIds: { [id] = true }; done(id) -> bool;
+--   starts(npc) -> { quest IDs } or nil; friendly(npc) -> bool
+--   -> the quest's ID, or nil
+function ns.quests.OfferFor(droppers, self, logIds, done, starts, friendly)
+    if type(droppers) ~= "table" or #droppers == 0 then return nil end
+    local best
+    for _, npc in ipairs(droppers) do
+        if not friendly(npc) then return nil end
+        for _, id in ipairs(starts(npc) or {}) do
+            if type(id) == "number" and id ~= self and not (logIds and logIds[id]) and not done(id) then
+                if not best or id < best then best = id end
+            end
+        end
+    end
+    return best
 end
 -- The NPCs who take a quest in: { [npcID] = true } (nil: not known). Kept
 -- once looked up: who takes a quest in never changes, and the route asks for

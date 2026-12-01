@@ -25620,3 +25620,23 @@ ns:Register("test", "quest data: what a friendly NPC hands over for your quests,
     t:ok(all:find("takes in quest 90004 Test Horns (level 27, done)", 1, true) ~= nil, "one you've done")
     t:ok(type(QD.Lines()) == "table", "/flow questdata carries them")
 end)
+
+-- 0.35.560: "in order for me to get the Saw Blade, I need the Deadly Blunderbuss ... that should
+-- be the first objective" (Pixel's quest text). Satyr Horns was done and gave no blades.
+ns:Register("test", "quests: an item a friendly NPC gives for a quest you haven't taken: that pickup first", function(t)
+    local Q = ns.quests
+    local log = { [6571] = true }
+    local done = function(id) return id == 6441 end   -- Satyr Horns: handed in
+    local starts = function(npc)
+        if npc == 12724 then return { 6441, 6571, 90010 } end   -- Pixel: Satyr Horns, this one, and the blades' own
+        return nil
+    end
+    local friendly = function(npc) return npc == 12724 end
+    t:eq(Q.OfferFor({ 12724 }, 6571, log, done, starts, friendly), 90010, "Pixel's quest you haven't taken: its pickup comes first")
+    t:eq(Q.OfferFor({ 999 }, 6571, log, done, starts, friendly), nil, "a mob drops it: a drop, as before")
+    t:eq(Q.OfferFor({ 12724, 999 }, 6571, log, done, starts, friendly), nil, "Pixel and a mob: the mob drops it")
+    t:eq(Q.OfferFor({ 12724 }, 6571, { [6571] = true, [90010] = true }, done, starts, friendly), nil,
+        "taken already: not a pickup (HandInFor waits for its hand-in)")
+    t:eq(Q.OfferFor({ 12724 }, 6571, log, function() return true end, starts, friendly), nil, "all of his done: nothing to take")
+    t:eq(Q.OfferFor({}, 6571, log, done, starts, friendly), nil, "nothing drops it: nothing")
+end)

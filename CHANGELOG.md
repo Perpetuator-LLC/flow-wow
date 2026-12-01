@@ -2,6 +2,14 @@
 
 ## 0.35.560
 
+- **An item a friendly NPC gives for a quest you haven't taken: that quest comes first.** Flow sent you
+  to Pixel for the Warsong Saw Blades, but he gives them for a quest of his that asks for a Deadly
+  Blunderbuss. When an NPC that the quest data says "drops" an item is a friendly one, takes in none of
+  your quests, and offers one you haven't done, the route now has you pick that up first; then its
+  own steps (the Blunderbuss) come, and the hand-in after them.
+
+## 0.35.560
+
 - The diagnostics say what each Flow button hangs from (the target button, or the screen) and whether
   it's hidden, and which layout placed buttons 3 and 4 (also in `/flow jobs`), to find out why a third
   button sat on its own instead of under the target button.
