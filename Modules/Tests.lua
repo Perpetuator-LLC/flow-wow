@@ -11329,7 +11329,8 @@ ns:Register("test", "easy key: a heal that says 'on <someone>' is cast on them",
     t:eq(C.UnitFor({ spell = "Regrowth", kind = "heal", unit = "target", target = "Bob" }), "target",
         "a heal for the friend you've targeted: on them, not on you")
     t:eq(C.UnitFor({ spell = "Rejuvenation", kind = "heal", unit = "party2", target = "Ann" }), "party2", "a heal for a party member: on them")
-    t:eq(C.UnitFor({ spell = "Regrowth", kind = "heal" }), "player", "a heal with nobody named: on you")
+    -- (0.35.574: since 0.35.565 a heal with nobody named goes on a friendly target, else you: J.HealUnit.)
+    t:eq(C.UnitFor({ spell = "Regrowth", kind = "heal" }), ns.buttons and ns.buttons.HealUnit(1) or "player", "a heal with nobody named: a friendly target, else you")
     t:eq(C.UnitFor({ spell = "Healing potion", kind = "emergency" }), "player", "an emergency with nobody named: on you")
     t:eq(C.UnitFor({ spell = "Regrowth", kind = "heal", unit = "player" }), "player", "a heal that names you: on you")
     t:eq(C.UnitFor({ spell = "Mark of the Wild", kind = "buff", unit = "target", target = "Bob" }), "target", "a buff for your friendly target: on them")
@@ -11625,13 +11626,16 @@ ns:Register("test", "click: the self button docks under the Flow icon and comes 
     ns.db.buffButton.dock = was
     pcall(BB.Place)
     t:ok(type(ns.DockedNow()) == "boolean", "Flow's icon can ask whether the two are one block")
-    -- The menu and the settings have the switch.
-    local okM, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
+    -- (0.35.574: since 0.35.564 docking is the layout, in the buttons' own right-click menu:
+    -- Free undocks the self button, the others dock it.)
+    t:ok(ns.buttons.DockFor("free") == false and ns.buttons.DockFor("row") == true, "Free undocks it; the other layouts dock it")
     local found = false
-    for _, it in ipairs(okM and items or {}) do
-        if type(it.text) == "string" and it.text:find("Dock it under", 1, true) then found = true end
-    end
-    t:ok(found, "the Flow menu's Buttons section has the dock tick")
+    with(ns.buttons, "Count", function() return 2 end, function()
+        for _, it in ipairs(ns.buttons.MenuItems()) do
+            if type(it.text) == "string" and it.text == "Free" then found = true end
+        end
+    end)
+    t:ok(found, "the buttons' right-click menu has the layouts, Free among them")
 end)
 
 ns:Register("test", "self button: a held modifier shows what that press casts", function(t)

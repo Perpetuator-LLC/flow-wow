@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.574
+
+- Two self-tests follow the button changes: a heal with nobody named goes on a friendly target, else
+  you (0.35.565), and docking the self button is the layout in the buttons' right-click menu (0.35.564).
+
 ## 0.35.573
 
 - **"Keep set for" shows each spec's set**: white with a set, grey with none, orange when its set was
