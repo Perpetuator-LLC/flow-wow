@@ -12769,8 +12769,13 @@ ns:Register("test", "click: the dungeon route shows under the arrow, with what's
         for _, it in ipairs(D:ModeItems()) do if it.text and it.text:find("^Back on the dungeon route") then back = it end end
         t:ok(back ~= nil, "then: Back on the dungeon route")
         t:ok(pcall(D.RefreshToggle, D), "the line under the arrow draws")
+        -- (0.35.569: since 0.35.546 the line shows only on the dungeon route, not while a run is
+        -- just prepared and part of your usual route.)
+        if D.toggle then t:ok(not D.toggle:IsShown(), "off the dungeon route: no line under the arrow") end
+        t:ok(pcall(back.func) and D:RunOnly(), "Back on the dungeon route")
+        pcall(D.RefreshToggle, D)
         if D.toggle then
-            t:ok(D.toggle:IsShown(), "and shows while a run is prepared")
+            t:ok(D.toggle:IsShown(), "and on it, the line shows")
             t:ok(pcall(D.toggle:GetScript("OnClick"), D.toggle), "a click on it opens its menu")
             if ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
         end

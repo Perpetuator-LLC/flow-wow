@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.569
+
+- A self-test of the dungeon route's line under the arrow checks the rule from 0.35.546 (the line
+  only on the dungeon route itself).
+
 ## 0.35.568
 
 - A self-test no longer writes "let the deleted set 'Restoration' go" in the log at every reload (it
