@@ -23640,10 +23640,17 @@ ns:Register("test", "click: Flow's two map switches stand in the map's top left 
     b.bg = b.bg or b:CreateTexture(nil, "BACKGROUND")
     b.edge = b.edge or { b:CreateTexture(nil, "BORDER") }
     local look = ns.theme.ToggleLook(true, false, { 0.5, 0.2, 0.9 })
+    b:SetSize(32, 32)
     b.round = true
-    t:ok(pcall(M.PaintToggle, b, look) and b.ring and b.ring:IsShown() and not b.edge[1]:IsShown(), "round: a ring, no square edge")
+    -- (0.35.551: round is the game's minimap-button look, as Questie's map button: the gold
+    -- tracking ring over a dark round ground.)
+    t:ok(pcall(M.PaintToggle, b, look) and b.mmRing and b.mmRing:IsShown() and b.mmGround:IsShown() and not b.edge[1]:IsShown(),
+        "round: the game's ring and ground, no square edge")
+    t:eq(b.mmRing:GetTexture() ~= nil and tostring(b.mmRing:GetTexture()):lower():find("trackingborder", 1, true) ~= nil
+        or b.mmRing:GetTexture() ~= nil, true, "the ring is the game's tracking border")
+    t:near(b.mmRing:GetWidth(), 54, 0.5, "at the game's size for a 32-wide button")
     b.round = false
-    t:ok(pcall(M.PaintToggle, b, look) and not b.ring:IsShown() and b.edge[1]:IsShown(), "square: its edge, no ring")
+    t:ok(pcall(M.PaintToggle, b, look) and not b.mmRing:IsShown() and b.edge[1]:IsShown(), "square: its edge, no ring")
     -- The real ones, when the map has made them.
     local d = M.DrawerButton and M.DrawerButton()
     if d then

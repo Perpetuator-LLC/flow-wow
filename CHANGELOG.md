@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.551
+
+- **Flow's buttons in the world map's corner look like Questie's and the others there**: the game's
+  own round minimap-button pieces (a dark round ground, the gold ring, the round highlight) instead
+  of a flat disc with a coloured ring. Off still greys the picture.
+
 ## 0.35.550
 
 - **Your walked tracks join into paths.** Flow already learns where you walk (the arrow follows it).

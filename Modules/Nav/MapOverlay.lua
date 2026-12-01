@@ -1286,24 +1286,52 @@ function M.PlaceCorners()
     local fb = _G.FlowMapFlightsToggle
     if fb then M.PlaceCorner(fb, 2) end
 end
--- A switch's ground and edge: a square with a thin edge, or (round = true) a
--- disc with a ring, like the map's own round buttons.
-local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- A switch's ground and edge: a square with a thin edge, or (round = true) the
+-- game's own minimap-button pieces, as Questie's map button and the other
+-- corner buttons are made: a dark round ground, the gold tracking ring and the
+-- round highlight (0.35.551: "make them match what is going on with the
+-- Questie icons and the waypoint icon. It does not match at all right now").
+-- Sizes are the game's 32-wide recipe, scaled to the button.
+M.MM_BG = "Interface\\Minimap\\UI-Minimap-Background"
+M.MM_RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
+M.MM_GLOW = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
 function M.PaintToggle(self, look)
     if self.round then
-        if not self.ring then
-            self.ring = self:CreateTexture(nil, "BACKGROUND", nil, -1)
-            self.ring:SetTexture(DISC)
-            self.ring:SetPoint("TOPLEFT", -2, 2)
-            self.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+        local k = (self:GetWidth() or 32) / 32
+        if not self.mmRing then
+            self.mmGround = self:CreateTexture(nil, "BACKGROUND", nil, -1)
+            self.mmGround:SetTexture(M.MM_BG)
+            self.mmRing = self:CreateTexture(nil, "OVERLAY", nil, 7)
+            self.mmRing:SetTexture(M.MM_RING)
+            if self.SetHighlightTexture then self:SetHighlightTexture(M.MM_GLOW, "ADD") end
         end
-        self.ring:SetVertexColor(look.edge[1], look.edge[2], look.edge[3], 1)
-        self.ring:Show()
-        self.bg:SetTexture(DISC)
-        self.bg:SetVertexColor(look.bg[1], look.bg[2], look.bg[3], 1)
-        for _, t in ipairs(self.edge or {}) do t:Hide() end
-    else
+        self.mmGround:ClearAllPoints()
+        self.mmGround:SetPoint("TOPLEFT", 2 * k, -4 * k)
+        self.mmGround:SetSize(25 * k, 25 * k)
+        self.mmRing:ClearAllPoints()
+        self.mmRing:SetPoint("TOPLEFT", 0, 0)
+        self.mmRing:SetSize(54 * k, 54 * k)
+        self.mmGround:Show(); self.mmRing:Show()
+        -- (Off: the ring a little dimmer, as the icon greys; the route's colour is in the icon's own dots.)
+        local on = look.on ~= false
+        self.mmRing:SetVertexColor(1, 1, 1, on and 1 or 0.75)
+        self.bg:SetColorTexture(0, 0, 0, 0)
         if self.ring then self.ring:Hide() end
+        for _, t in ipairs(self.edge or {}) do t:Hide() end
+        -- (The square hover glow doesn't fit a round button: the game's round highlight instead.)
+        local g = self.hoverGlow
+        if g then
+            g.halo:Hide(); g.wash:Hide()
+            for _, t in ipairs(g.edge or {}) do t:Hide() end
+        end
+    else
+        if self.mmRing then self.mmRing:Hide(); self.mmGround:Hide() end
+        if self.ring then self.ring:Hide() end
+        local g = self.hoverGlow
+        if g then
+            g.halo:Show(); g.wash:Show()
+            for _, t in ipairs(g.edge or {}) do t:Show() end
+        end
         self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
         self.bg:SetVertexColor(1, 1, 1, 1)
         for _, t in ipairs(self.edge or {}) do
