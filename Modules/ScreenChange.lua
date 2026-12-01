@@ -101,7 +101,62 @@ function SC.PutBack(why)
     local arrow = _G.FlowNavArrow
     if arrow then arrow.stackSig = nil end
     ns:Log("screen", string.format("put %d Flow frame(s) back (%s); %s", n, tostring(why or "?"), SC.Size()))
+    pcall(SC.Check)
     return n
+end
+
+-------------------------------------------------------------------------------
+-- Looking for trouble by itself (0.35.549): "capture it in the future without
+-- me having to tell you". Each one goes in the problems list (Problems.lua),
+-- which the diagnostics carry.
+-------------------------------------------------------------------------------
+-- Pure: is less than half of a frame on the screen? l, b, w, h: the frame; sw, sh: the screen.
+function SC.OffScreen(l, b, w, h, sw, sh)
+    if not (l and b and w and h and sw and sh) or w <= 0 or h <= 0 then return false end
+    local seenW = math.max(0, math.min(l + w, sw) - math.max(l, 0))
+    local seenH = math.max(0, math.min(b + h, sh) - math.max(b, 0))
+    return seenW * seenH < w * h / 2
+end
+-- Pure: the screen as one short text (to tell sessions apart).
+function SC.ScreenKey(w, h, pw, ph)
+    return string.format("%.0fx%.0f (window %sx%s)", w or 0, h or 0, tostring(pw or "?"), tostring(ph or "?"))
+end
+function SC.Check()
+    local PR = ns.problems
+    if not PR then return 0 end
+    local found = 0
+    -- The screen since last time (kept for the whole account: a screen isn't a character's).
+    local pw, ph
+    if GetPhysicalScreenSize then pw, ph = GetPhysicalScreenSize() end
+    local key = SC.ScreenKey(UIParent:GetWidth(), UIParent:GetHeight(), pw, ph)
+    if ns.db then
+        local was = ns.db.screenLast
+        if was and was ~= key then
+            PR.Note("screen", "the screen", "changed size: " .. tostring(was) .. " -> " .. key)
+            ns:Log("screen", "the screen changed size since last time: " .. tostring(was) .. " -> " .. key)
+            found = found + 1
+        end
+        ns.db.screenLast = key
+    end
+    local k = UIParent:GetEffectiveScale() or 1
+    local sw, sh = (UIParent:GetWidth() or 0) * k, (UIParent:GetHeight() or 0) * k
+    for _, f in ipairs(order) do
+        local name = f.GetName and f:GetName() or "a Flow frame"
+        local okU, user = pcall(function() return f.IsUserPlaced and f:IsUserPlaced() end)
+        if okU and user then
+            PR.Note("screen", name, "the game kept its own copy of where it is (it puts it there over Flow's place)")
+            found = found + 1
+        end
+        if f:IsShown() then
+            local l, b, w, h = f:GetRect()
+            local s = f:GetEffectiveScale() or 1
+            if l and SC.OffScreen(l * s, b * s, w * s, h * s, sw, sh) then
+                PR.Note("screen", name, string.format("mostly off the screen (%.0f, %.0f on %s)", l * s / k, b * s / k, key))
+                found = found + 1
+            end
+        end
+    end
+    return found
 end
 function SC.Size()
     local w, h = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0

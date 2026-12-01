@@ -166,6 +166,9 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 - `ns:MoveHandle(button, opts)` (`Modules/MoveHandle.lua`): for secure buttons (the Flow key),
   which can't be dragged themselves or moved in a fight: a handle over the button while Ctrl is
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.
+- `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
+  count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
+  records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.
 - `ns.Placed(frame, restore)` (`Modules/ScreenChange.lua`): every frame you can move says how it's put
   back. Flow puts them back after login and when the screen or UI scale changes, and tells the game
   not to keep its own copy of where they are (`SetUserPlaced(false)`; the game's copy in

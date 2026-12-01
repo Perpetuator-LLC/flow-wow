@@ -54,15 +54,43 @@ end
 
 -- Pure: the records to share: Flow's export lines without anything that
 -- names a player (the "you" line's name).
-function S.Clean(lines)
+-- (0.35.549: "making sure that it's anonymized and we're not getting any private data".
+-- Party steps are left out too: a party route's steps carry what another player typed,
+-- and a "help" step starts with your party members' names. names: anyone else's name
+-- that could be in a line, your group's (S.GroupNames), taken out of every line.)
+function S.Clean(lines, names)
     local out = {}
     for _, l in ipairs(lines or {}) do
-        if type(l) == "string" and l:sub(1, 2) == "E^" then
+        if type(l) == "string" and l:sub(1, 2) == "E^" and not S.PartyLine(l) then
             if l:find("^E%^you%^") then
                 l = l:gsub("%^name=[^%^]*", "")
             end
+            for _, n in ipairs(names or {}) do
+                if type(n) == "string" and #n >= 2 then l = l:gsub(n:gsub("%p", "%%%0"), "(a player)") end
+            end
             out[#out + 1] = l
         end
+    end
+    return out
+end
+-- Pure: a step (or its place on the route) from a party route or a party member's quests?
+function S.PartyLine(l)
+    return (l:find("^E%^goal%^") or l:find("^E%^plan%^")) and (l:find("%^key=party:") or l:find("%^key=help:")) and true or false
+end
+-- Everyone in your group, and you: the names S.Clean takes out.
+function S.GroupNames()
+    local out, seen = {}, {}
+    local function add(n)
+        if type(n) == "string" and n ~= "" and n ~= UNKNOWNOBJECT and not seen[n] then seen[n] = true; out[#out + 1] = n end
+    end
+    add(UnitName and UnitName("player"))
+    for i = 1, 4 do add(UnitName and UnitName("party" .. i)) end
+    if IsInRaid and IsInRaid() then for i = 1, 40 do add(UnitName and UnitName("raid" .. i)) end end
+    -- (Anyone your Flow heard from this session: PartyHelp keeps their quest lists by name.)
+    local H = ns.partyHelp
+    if H and H.Names then
+        local ok, heard = pcall(H.Names)
+        if ok and type(heard) == "table" then for _, n in ipairs(heard) do add(n) end end
     end
     return out
 end
@@ -81,6 +109,9 @@ end
 --   E^price^item^min^qty^n^at         one whole read of the auction house, per item
 --   E^vendor^item^npc^price^stack^limited^map^x^y   what a vendor sells it for, and where
 --   E^trade^kind^item^name^qty^each^bid^cut^deposit^vendor^t   your trades since the last upload
+--   E^problem^kind^where^what^count^v^first^last   what went wrong in Flow (0.35.549, Problems.lua):
+--         a Lua error (its file and line, and the message only when it can't quote a value),
+--         a blocked action, a frame off the screen. Scrubbed: no names, links, IDs or folders.
 -------------------------------------------------------------------------------
 local function line(kind, fields)
     local X = ns.export
@@ -146,6 +177,20 @@ function S.TradeRecords(entries, since)
         if type(e) == "table" and e.kind and (tonumber(e.t) or 0) > (since or 0) then
             out[#out + 1] = line("trade", { { "kind", e.kind }, { "item", e.id }, { "qty", e.qty }, { "each", e.each }, { "bid", e.bid },
                 { "cut", e.cut }, { "deposit", e.deposit }, { "vendor", e.vendor }, { "money", e.money }, { "t", e.t }, { "name", e.name } })
+        end
+    end
+    return out
+end
+
+-- Pure: the problems list as records, scrubbed (Problems.lua P.Safe). names: words to take out.
+function S.ProblemRecords(list, names)
+    local PR = ns.problems
+    local out = {}
+    if not PR then return out end
+    for _, e in ipairs(list or {}) do
+        if type(e) == "table" and e.kind then
+            out[#out + 1] = line("problem", { { "kind", PR.Safe(e.kind, names) }, { "where", PR.Safe(e.where, names) }, { "what", PR.Safe(e.text, names) },
+                { "count", tonumber(e.count) or 1 }, { "v", PR.Safe(e.version, names) }, { "first", tonumber(e.first) }, { "last", tonumber(e.last) } })
         end
     end
     return out
@@ -225,7 +270,8 @@ function S.Leave()
     if not (c.install and c.install:match("^%x+$")) then c.install = S.NewId() end
     local X = ns.export
     local ok, lines = pcall(function() return X and X.Lines and X.Lines() or {} end)
-    local recs = S.Clean(ok and lines or {})
+    local okN, names = pcall(S.GroupNames)
+    local recs = S.Clean(ok and lines or {}, okN and names or { UnitName and UnitName("player") })
     local function addAll(list) for _, l in ipairs(list or {}) do if l then recs[#recs + 1] = l end end end
     local P, F = ns.places, ns.facts
     if P and P.ShareLines then addAll(S.PlaceRecords(P.ShareLines(ns.db.places, ns.db.mailboxes))) end
@@ -235,6 +281,8 @@ function S.Leave()
     -- (Every trade the ledger keeps, its last 500: a session not uploaded loses nothing;
     -- the hub drops the ones it has, by install, time and kind.)
     addAll(S.TradeRecords(ns.db.ledger and ns.db.ledger.entries, 0))
+    -- (0.35.549) What went wrong, scrubbed: Problems.lua.
+    if ns.problems then addAll(S.ProblemRecords(ns.db.diag and ns.db.diag.problems, ns.problems.Names())) end
     c.records = recs
     c.savedAt = time()
     c.version = ns.Version and ns.Version() or nil

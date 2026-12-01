@@ -25418,3 +25418,67 @@ ns:Register("test", "screen: places kept from the nearest edge, and the game kee
     with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() ns.commands.screen("") end)
     t:ok(said[1] and said[1]:find("screen:", 1, true) ~= nil, "/flow screen says it")
 end)
+
+-- 0.35.549: "capture it in the future without me having to tell you ... capturing the
+-- errors in the log data and making sure that it's anonymized".
+ns:Register("test", "problems: kept and counted, a Lua error's place, and nothing that names anyone", function(t)
+    local PR = ns.problems
+    with(ns.db.diag, "problems", {}, function()
+        PR.Note("screen", "FlowCastButton", "off", 100)
+        PR.Note("screen", "FlowCastButton", "off", 200)
+        local l = ns.db.diag.problems
+        t:ok(#l == 1 and l[1].count == 2 and l[1].first == 100 and l[1].last == 200, "the same problem twice: once, counted")
+        for i = 1, PR.MAX + 5 do PR.Note("lua error", "x.lua:" .. i, "attempt", 1000 + i) end
+        t:eq(#ns.db.diag.problems, PR.MAX, "kept to the newest " .. PR.MAX)
+        t:ok(PR.Lines()[1]:find("Flow problems", 1, true) ~= nil, "/flow problems lists them")
+    end)
+    local where, what = PR.LuaParts("Interface/AddOns/Flow/Modules/Nav/Nav.lua:123: attempt to index local 'g' (a nil value)")
+    t:eq(where, "Modules/Nav/Nav.lua:123", "a Lua error: the file under Flow's folder and the line")
+    t:eq(what, "attempt to index local 'g' (a nil value)", "the game's own words kept: they say what the code did")
+    where, what = PR.LuaParts("Interface\\AddOns\\Flow\\Modules\\Whispers.lua:50: Bob said hello")
+    t:eq(where, "Modules/Whispers.lua:50", "Windows slashes too")
+    t:ok(what:find("left out", 1, true) and not what:find("Bob", 1, true), "any other words are left out: they may quote a value")
+    t:eq(PR.LuaParts("Interface/AddOns/Questie/x.lua:1: attempt to call"), nil, "another add-on's error: not Flow's to keep")
+    local names = { "Sooth", "Tao" }
+    local s = PR.Safe("Sooth on Tao: |Hplayer:Yang-Tao|h[Yang]|h sold |cff1eff00|Hitem:2589::::|h[Linen Cloth]|h|r; Player-3676-0A1B2C3D; C:\\Users\\me\\x.txt; a^b", names)
+    t:ok(not s:find("Sooth", 1, true) and not s:find("Tao", 1, true) and not s:find("Yang", 1, true), "no names: yours, your realm's, a player link's (" .. s .. ")")
+    t:ok(s:find("Linen Cloth", 1, true) ~= nil, "an item link: just the item's name")
+    t:ok(not s:find("0A1B2C3D", 1, true) and not s:find("Users", 1, true) and not s:find("^", 1, true), "no unit IDs, no folders on your PC, no field marks")
+    t:ok(#PR.Safe(string.rep("a", 500)) <= PR.TEXT, "kept short")
+    -- Shared as records, scrubbed.
+    local S = ns.share
+    local recs = S.ProblemRecords({ { kind = "lua error", where = "Modules/X.lua:5", text = "Sooth broke it", count = 3, version = "0.35.549", first = 1, last = 2 } }, names)
+    local r = ns.export.Parse(recs[1])
+    t:ok(r and r.kind == "lua error" and r.where == "Modules/X.lua:5" and tonumber(r.count) == 3, "a problem record: what, where, how many (" .. tostring(recs[1]) .. ")")
+    t:ok(not recs[1]:find("Sooth", 1, true), "with no names in it")
+    -- The export, cleaned: party steps left out, your group's names taken out.
+    local cleaned = S.Clean({
+        "E^you^name=Sooth^class=DRUID",
+        "E^goal^key=help:123^text=Yang: kill 5 wolves",
+        "E^goal^key=party:7^text=Meet at the bridge",
+        "E^plan^i=1^key=party:7",
+        "E^goal^key=123:wp^text=Kill wolves for Yang",
+        "E^quest^id=5",
+    }, { "Sooth", "Yang" })
+    local all = table.concat(cleaned, "\n")
+    t:eq(#cleaned, 3, "the party route's steps and a party member's quest steps are left out")
+    t:ok(not all:find("Sooth", 1, true) and not all:find("Yang", 1, true), "no one's name in what's left (" .. all .. ")")
+    t:ok(type(S.GroupNames()) == "table", "your group's names are found")
+end)
+
+ns:Register("test", "screen: Flow notices a frame off the screen and a new screen size by itself", function(t)
+    local SC = ns.screenChange
+    t:eq(SC.OffScreen(10, 10, 50, 50, 1000, 800), false, "on the screen")
+    t:eq(SC.OffScreen(980, 10, 50, 50, 1000, 800), true, "more than half past the right edge")
+    t:eq(SC.OffScreen(-20, 10, 50, 50, 1000, 800), false, "less than half past the left edge")
+    t:eq(SC.OffScreen(10, 790, 50, 50, 1000, 800), true, "above the top")
+    with(ns.db.diag, "problems", {}, function()
+        with(ns.db, "screenLast", "1385x768 (window 1920x1080)", function()
+            local ok, n = pcall(SC.Check)
+            t:ok(ok and (n or 0) >= 1, "a different screen than last time: noticed" .. (ok and "" or (": " .. tostring(n))))
+            local found
+            for _, e in ipairs(ns.db.diag.problems) do if e.kind == "screen" and e.text:find("changed size", 1, true) then found = e end end
+            t:ok(found and found.text:find("1385x768", 1, true), "it says from what to what")
+        end)
+    end)
+end)

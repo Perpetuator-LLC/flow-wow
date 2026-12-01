@@ -199,7 +199,9 @@ Flow for WoW is a separate project from Flow Engine.
   the route, flight paths, the NPCs and trainer facts Flow learned, the auction house's prices at
   your last two whole reads, what vendors sell and for how much, and your own trades, keyed by the
   game's own IDs and map spots (x, y in percent). No player names, no chat. What the hub learns
-  comes back inside Flow releases. `/flow share on | off | reset`. Combat logs are asked apart
+  comes back inside Flow releases. Also what went wrong in Flow (a Lua error's file and line, a
+  blocked action, a frame off the screen), scrubbed: no names, links, IDs or folders on your PC, and
+  a party route's steps and your group's names are left out of everything. `/flow share on | off | reset`. Combat logs are asked apart
   (`/flow share logs on | off`): every player's and pet's name is taken out before they leave your PC.
 - **Auction experiments**: `/flow exp start <name> | <hypothesis>`, then `/flow exp add <name>
   test|control <item>`. Every post of its items is kept with the experiment, as an anchor (three
@@ -657,6 +659,8 @@ Flow for WoW is a separate project from Flow Engine.
 - **Tooltips with room**: a tooltip Flow opens is wide enough for its sentences.
 - A short intro on the arrow at login (version and status), `/flow help`, `/flow settings`, chat timestamps, and Ctrl-drag to move
   any Flow element.
+- **Problems Flow notices by itself**: `/flow problems` lists Lua errors in Flow, blocked actions,
+  frames off the screen and screen changes, each once with how many times; the diagnostics carry it.
 - **Places that survive a new screen**: Flow keeps where you put each element from the nearest edge
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.

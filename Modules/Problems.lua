@@ -1,0 +1,148 @@
+-------------------------------------------------------------------------------
+-- Flow - Problems.lua
+-- What went wrong, kept and counted, so it's found without anyone having to
+-- say (0.35.549).
+--
+-- "Are you learning things that are causing the problem so that we can
+-- capture it in the future without me having to tell you? ... capturing the
+-- errors in the log data and making sure that it's anonymized and we're not
+-- getting any private data?"
+--
+-- One list (FlowDB.diag.problems): each problem once, with how many times it
+-- happened, the first and last time and the Flow version. What feeds it:
+--   lua error   a Lua error in one of Flow's files (Diag.lua's error hook)
+--   blocked     the game blocked Flow from a protected action (Diag.lua)
+--   screen      a Flow frame off the screen, or one the game kept its own copy
+--               of; the screen changing size between sessions (ScreenChange.lua)
+-- The diagnostics list it ("--- problems"), `/flow problems` shows it, and
+-- with sharing on (Share.lua) it goes with the rest, scrubbed: P.Safe keeps
+-- only the parts that can't name anyone.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local P = {}
+ns.problems = P
+
+P.MAX = 60       -- problems kept (the oldest seen goes first)
+P.TEXT = 160     -- letters of a problem's words kept
+
+local function list()
+    if not (ns.db and ns.db.diag) then return nil end
+    ns.db.diag.problems = ns.db.diag.problems or {}
+    return ns.db.diag.problems
+end
+
+-- Notes a problem. kind: "lua error", "blocked", "screen"; where: a file and
+-- line, a function, a frame; text: what happened. -> the entry
+function P.Note(kind, where, text, now)
+    local l = list()
+    if not l then return nil end
+    now = now or time()
+    kind, where, text = tostring(kind or "?"), tostring(where or "?"), tostring(text or "")
+    for _, e in ipairs(l) do
+        if e.kind == kind and e.where == where and e.text == text then
+            e.count, e.last = (e.count or 1) + 1, now
+            e.version = ns.Version and ns.Version() or e.version
+            return e
+        end
+    end
+    local e = { kind = kind, where = where, text = text, count = 1, first = now, last = now, version = ns.Version and ns.Version() or "?" }
+    l[#l + 1] = e
+    if #l > P.MAX then
+        table.sort(l, function(a, b) return (a.last or 0) > (b.last or 0) end)
+        while #l > P.MAX do table.remove(l) end
+    end
+    return e
+end
+
+-------------------------------------------------------------------------------
+-- Keeping it about the game: what a problem may carry
+-------------------------------------------------------------------------------
+-- The Lua error messages that say only what the code did ("attempt to index a
+-- nil value", "bad argument #1 to 'SetPoint'"). Anything else (Flow's own
+-- error() calls, which may quote a value) is left out: its place in the file
+-- says enough to find it.
+P.LUA_MESSAGES = {
+    "^attempt to ", "^bad argument ", "^stack overflow", "^table index is ", "^invalid ",
+    "^wrong number of arguments", "^calling '.-' on bad self", "^C stack overflow", "^Usage: ",
+    "^attempt to compare ", "^.- expected near ", "^unfinished ", "^'.-' expected",
+}
+-- Pure: a Lua error -> where (the file under Flow's folder, and the line), what (safe words).
+function P.LuaParts(err)
+    local s = tostring(err or "")
+    local file, line, msg = s:match("AddOns[/\\]Flow[/\\](.-%.lua):(%d+): (.*)")
+    if not file then file, line, msg = s:match("Flow[/\\](.-%.lua):(%d+): (.*)") end
+    if not file then return nil, nil end
+    msg = (msg or ""):match("^[^\n]*")
+    local keep
+    for _, pat in ipairs(P.LUA_MESSAGES) do if msg:find(pat) then keep = true break end end
+    return file:gsub("\\", "/") .. ":" .. line, keep and msg or "(the message is left out: it may quote a value)"
+end
+
+-- Pure: words with nothing in them that could name a player or a PC. names:
+-- words to take out (your character's name, your realm). -> the safe words
+function P.Safe(text, names)
+    local s = tostring(text or "")
+    s = s:gsub("[\r\n]+", " ")
+    -- A link: its words only for an item, spell or quest; a player's is taken out.
+    s = s:gsub("|Hplayer[^|]*|h(.-)|h", "a player")
+    s = s:gsub("|HBNplayer[^|]*|h(.-)|h", "a player")
+    s = s:gsub("|H[^|]*|h(.-)|h", "%1")
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
+    -- A unit's ID (it names the player or creature it belongs to).
+    s = s:gsub("%a+%-%d+%-%x+[%-%x]*", "(an ID)")
+    -- A folder on your PC (C:\Users\you\...): only what's under the game's AddOns folder.
+    s = s:gsub("%a:[/\\][^%s]-([/\\]AddOns[/\\])", "%1")
+    s = s:gsub("%a:[/\\][^%s]*", "(a folder)")
+    for _, n in ipairs(names or {}) do
+        if type(n) == "string" and #n >= 2 then
+            local pat = n:gsub("%p", "%%%0")
+            s = s:gsub(pat, "(you)")
+            s = s:gsub(pat:lower(), "(you)")
+        end
+    end
+    s = s:gsub("%^", " ")   -- (the shared records' field mark)
+    if #s > P.TEXT then s = s:sub(1, P.TEXT - 3) .. "..." end
+    return s
+end
+-- Your character's name and realm: the words P.Safe takes out.
+function P.Names()
+    local out = {}
+    local n = UnitName and UnitName("player")
+    if n then out[#out + 1] = n end
+    local r = GetRealmName and GetRealmName()
+    if r and r ~= "" then out[#out + 1] = r; out[#out + 1] = (r:gsub("%s", "")) end
+    return out
+end
+
+-------------------------------------------------------------------------------
+
+-- Pure: the lines. -> text lines, newest first
+function P.LinesOf(l)
+    local sorted = {}
+    for _, e in ipairs(l or {}) do sorted[#sorted + 1] = e end
+    table.sort(sorted, function(a, b) return (a.last or 0) > (b.last or 0) end)
+    local out = {}
+    for _, e in ipairs(sorted) do
+        out[#out + 1] = string.format("  %s x%d  %s: %s  (v%s, last %s)", e.kind, e.count or 1, e.where, e.text, tostring(e.version),
+            date("%d %b %H:%M", e.last or 0))
+    end
+    return out
+end
+function P.Lines()
+    local l = list() or {}
+    local out = { string.format("Flow problems: %d kept (Lua errors, blocked actions, screen)", #l) }
+    for _, line in ipairs(P.LinesOf(l)) do out[#out + 1] = line end
+    return out
+end
+
+ns.commands.problems = function(arg)
+    if (arg or ""):lower():match("^%s*clear") then
+        local l = list()
+        if l then wipe(l) end
+        ns:Print("problems cleared.")
+        return
+    end
+    for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+    print("  /flow problems clear: start the list afresh")
+end

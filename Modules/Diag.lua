@@ -103,6 +103,7 @@ function D:Snapshot(reason, spread)
         -- frame 1.08 times the size Flow gave it; this says whether the scale or the
         -- window changed.
         { "screen", function() for _, l in ipairs(D.ScreenLines()) do print(l) end end },
+        { "problems", function() if ns.problems then for _, l in ipairs(ns.problems.Lines()) do print(l) end end end },
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },
         { "places", function() if c.places then c.places() end end },
@@ -233,6 +234,9 @@ local function hookErrors()
         local s = tostring(err)
         if s:find("AddOns[/\\]Flow[/\\]") or s:find("Flow\\Modules") or s:find("Flow/Modules") then
             pcall(ns.Log, ns, "lua error", s)
+            -- (0.35.549: and kept, counted, in the problems list: Problems.lua.)
+            local PR = ns.problems
+            if PR then pcall(function() local where, what = PR.LuaParts(s); if where then PR.Note("lua error", where, what) end end) end
         end
         if previous then return previous(err, ...) end
     end)
@@ -300,6 +304,7 @@ local function onBlocked(kind)
         local line = string.format("%s: %s blamed for %s (%s) [v%s]", kind, tostring(addon), tostring(func), context(),
             ns.Version and ns.Version() or "?")
         ns:Log("blocked", line)
+        if ns.problems then pcall(ns.problems.Note, "blocked", tostring(func), string.format("%s: %s blamed (%s)", kind, tostring(addon), context())) end   -- (0.35.549)
         local d = db()
         if d then
             d.blocked = d.blocked or {}

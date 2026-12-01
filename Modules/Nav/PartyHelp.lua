@@ -30,6 +30,12 @@ ns.partyHelp = H
 
 local MAX_PART = 220
 local progress = {}   -- name -> { [questId] = { complete, objectives = { { have, need, finished } } } }
+-- The names Flow heard from (0.35.549): shared records take them out (Share.lua S.GroupNames).
+function H.Names()
+    local out = {}
+    for name in pairs(progress) do out[#out + 1] = name end
+    return out
+end
 local buffers = {}    -- name -> progress being received
 local asked = {}      -- name -> true: already asked this group
 local scope = "mine"  -- "mine" | "theirs" | "combined" (= the party route)

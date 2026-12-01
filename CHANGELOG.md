@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.549
+
+- **Flow notices problems by itself.** `/flow problems` (and the diagnostics) list each Lua error in
+  Flow (its file and line), each blocked action, a Flow frame mostly off the screen or kept by the
+  game's own position copy, and the screen changing size since last time, each once with how many
+  times it happened.
+- **With sharing on, problems go too, scrubbed**: a Lua error's file and line and the game's own words
+  for it ("attempt to index a nil value"); any other words are left out, since they might quote a
+  value. No names (yours, your realm's, your group's), no player links, unit IDs or folders on your PC.
+- **Shared records leave out more**: a party route's steps (what another player typed) and a party
+  member's quest steps (they start with their name), and your group's names are taken out of
+  everything else.
+
 ## 0.35.548
 
 - A self-test of the custom route's line under the arrow uses a step of its own instead of a made-up

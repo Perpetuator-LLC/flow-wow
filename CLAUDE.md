@@ -155,6 +155,18 @@ bankers, auctioneers, quest givers) and mailboxes. A player can share those with
    make the game's answer something Flow records (`Modules/Facts.lua`, `Quests/LearnedSpots.lua`,
    `Nav/Places.lua`) so it corrects itself for every player who shares.
 
+## Problems Flow noticed by itself (check them every time you read the diagnostics)
+
+The diagnostics carry a "--- problems" section (`Modules/Problems.lua`, `/flow problems`): every
+Lua error in Flow's files (file and line), blocked action, Flow frame off the screen or kept by the
+game's own position copy, and a screen that changed size since last time, each once with a count.
+**Read it every time, and fix what's there without being asked** (as with blocked actions below).
+The `--- screen` section above it says the window size, the UI scale and where each Flow frame is.
+When a report shows a kind of trouble the list doesn't catch, add a check that feeds it
+(`ns.problems.Note(kind, where, text)`) in the same change, so the next one is caught by itself.
+Shared problem records (`E^problem`, Share.lua) are scrubbed by `ns.problems.Safe`: keep it that way
+(no names, links, unit IDs, folders, or free text from Flow's own error messages).
+
 ## Blocked actions ("Flow has been blocked from an action only available to the Blizzard UI")
 
 These are taint bugs and always ours to fix. **Every time you read the diagnostics, check the
