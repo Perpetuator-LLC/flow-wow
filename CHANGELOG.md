@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.568
+
+- A self-test no longer writes "let the deleted set 'Restoration' go" in the log at every reload (it
+  was the test's own pretend set; your real set copies were never touched).
+
 ## 0.35.567
 
 - **Buttons 3 and 4 take any job and have presses.** Every job but the target button's own (the fight,

@@ -24592,7 +24592,10 @@ ns:Register("test", "gear sets: a deleted set is kept as a copy, its pieces aren
         t:ok(letGo ~= nil, "or to let it go")
         -- (0.35.542: quietly: its chat line read as if your real set had been let go.)
         local okL
-        with(ns, "Print", function() end, function() okL = letGo and pcall(letGo.func) end)
+        -- (0.35.568: and out of the log too: "let the deleted set 'Restoration' go" read as your real set gone.)
+        with(ns, "Print", function() end, function()
+            with(ns, "Log", function() end, function() okL = letGo and pcall(letGo.func) end)
+        end)
         t:ok(okL and ns.db.gear.setCopies.Restoration == nil, "letting it go forgets the copy")
     end)
     t:ok(type(SC.Lines()[1]) == "string", "/flow sets lists them")
