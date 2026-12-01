@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.582
+
+- **A Utility theme for buttons 3 and 4**: for when a fight goes wrong. Its key and presses get what you
+  know of: interrupts and stuns (Bash, War Stomp, Hammer of Justice), getting away (Entangling Roots,
+  Nature's Grasp), putting one to sleep (Hibernate, Soothe Animal), your potion and Rebirth on the lowest
+  presses. They stay on the button through the fight. Right-click any Flow button: Button 3 casts, Utility.
+
 ## 0.35.581
 
 - **Flow Meters side by side.** Right-click the meters: Columns (meters side by side) puts threat and DPS

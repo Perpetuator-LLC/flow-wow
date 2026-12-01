@@ -42,6 +42,8 @@ local THEMES = {
         tip = "Your group and friends: their buffs, heals on them, bringing them back." } },
     { "buffs",      { order = 50, name = "Buffs and food", takes = { buff = true, group = true, food = true },
         tip = "Your buffs, your group's, food and drink." } },
+    { "utility",    { order = 55, name = "Utility",      takes = { utility = true, emergency = true, rez = true },
+        tip = "In a fight when it goes wrong: interrupts and stuns, getting away (roots), putting one to sleep, your potion, Rebirth." } },
     { "everything", { order = 60, name = "Everything",   takes = nil,
         tip = "Whatever matters most now, of every kind." } },
 }
@@ -169,6 +171,18 @@ end
 -------------------------------------------------------------------------------
 -- What's worth having on a key now
 -------------------------------------------------------------------------------
+-- (0.35.582) The utility spells, every class's, best first: { spell, unit (nil: no target needed), rare }.
+BP.UTILITY = {
+    { spell = "Bash", unit = "target" },               -- druid (bear): a stun, stops a cast
+    { spell = "Hammer of Justice", unit = "target" },  -- paladin: a stun at 10 yd
+    { spell = "War Stomp" },                           -- tauren: everything near you
+    { spell = "Entangling Roots", unit = "target" },   -- druid: hold it there, get away
+    { spell = "Nature's Grasp", unit = "player" },     -- druid: the next to hit you is rooted
+    { spell = "Hibernate", unit = "target", rare = true },     -- druid: a beast or dragonkin asleep
+    { spell = "Soothe Animal", unit = "target", rare = true }, -- druid: a beast won't join in
+    { spell = "Blessing of Protection", unit = "player", rare = true },   -- paladin
+    { spell = "Divine Protection", unit = "player", rare = true },        -- paladin
+}
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
 -- The candidates: { { step, kind, score, rare } }. fight: at the pull (only what a fight needs).
@@ -201,6 +215,12 @@ function BP.Candidates(fight)
     -- Your healthstone or potion: rare, but it saves you.
     local emerg = C and C.EmergencyItem and C:EmergencyItem()
     if emerg then add({ item = emerg, kind = "emergency", unit = "player" }, "emergency", 80, true) end
+    -- (0.35.582) Utility: what a fight needs when it goes wrong. "I need to cast an interrupt ... War
+    -- Stomp and Bash, and then if I'm trying to get away, I can use Entangling Roots or Nature's Grasp
+    -- ... hibernate ... soothe." The ones you know, in this order.
+    for i, u in ipairs(BP.UTILITY) do
+        if knows(u.spell) then add({ spell = u.spell, kind = "utility", unit = u.unit }, "utility", 74 - i, u.rare) end
+    end
     -- Bringing a friend back: Rebirth (in a fight too) on your target; out of one, your resurrection.
     if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true) end
     if not fight then

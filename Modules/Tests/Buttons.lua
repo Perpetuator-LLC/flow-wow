@@ -524,3 +524,29 @@ ns:Register("test", "button plan: no attacks to fill a button that isn't for att
     local atk = BP.Allocate(cands, { { b = 3, theme = "attack" } }, {})[3]
     t:ok(atk.key.spell == "Prowl", "an attack button still takes its attacks")
 end)
+
+-- 0.35.582: "in combat and I need to cast an interrupt ... War Stomp and Bash ... get away ... Entangling
+-- Roots or Nature's Grasp ... Pots would be awesome ... hibernate ... soothe and rebirth somewhere."
+ns:Register("test", "button plan: a Utility theme for when a fight goes wrong", function(t)
+    local BP = ns.buttonPlan
+    t:ok(ns:Get("buttonTheme", "utility") ~= nil, "Utility is a theme")
+    t:ok(BP.Takes("utility", "utility") and BP.Takes("utility", "emergency") and BP.Takes("utility", "rez") and not BP.Takes("utility", "heal"),
+        "it takes interrupts, roots and sleep, your potion and Rebirth, not heals")
+    local names = {}
+    for _, u in ipairs(BP.UTILITY) do names[u.spell] = u end
+    t:ok(names.Bash and names["War Stomp"] and names["Entangling Roots"] and names["Nature's Grasp"] and names.Hibernate and names["Soothe Animal"], "the druid's and the tauren's are known to it")
+    local row = BP.Allocate({
+        { step = { spell = "Bash", unit = "target" }, kind = "utility", score = 73 },
+        { step = { spell = "War Stomp" }, kind = "utility", score = 72 },
+        { step = { spell = "Entangling Roots", unit = "target" }, kind = "utility", score = 71 },
+        { step = { item = "item:929" }, kind = "emergency", score = 80, rare = true },
+        { step = { spell = "Rebirth", unit = "target" }, kind = "rez", score = 70, rare = true },
+        { step = { spell = "Claw", unit = "target" }, kind = "attack", score = 100 },
+    }, { { b = 4, theme = "utility" } }, {})[4]
+    t:ok(row.key.spell == "Bash" and row.shift.spell == "War Stomp" and row.ctrl.spell == "Entangling Roots", "its key and first presses: stop it, then get away")
+    t:ok(row.more and row.alt and ((row.more.item == "item:929" and row.alt.spell == "Rebirth") or (row.more.spell == "Rebirth" and row.alt.item == "item:929")),
+        "your potion and Rebirth on the lowest presses")
+    local claw
+    for _, slot in ipairs(BP.SLOTS) do if row[slot] and row[slot].spell == "Claw" then claw = true end end
+    t:ok(not claw, "and no attack")
+end)
