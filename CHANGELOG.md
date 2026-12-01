@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.583
+
+- **Buttons 3 and 4 have the small icons the target button has**: what Shift, Ctrl, Alt and Ctrl + Shift with
+  the key cast, getting smaller away from the button (36, 30, 25, 22), each with its press above it, on the
+  side away from the middle of the screen.
+- **Two pairs**: a new layout (right-click any Flow button, Where they go). Buttons 1 and 2 one over the
+  other as before, and 3 and 4 the same: Ctrl-drag button 3 and its pair goes with it, to the other side
+  of the screen, say. In a pair the top button's icons sit on its bottom edge with the press names under
+  them, the bottom one's on its top edge. Column stacks the two pairs.
+- **The icons flip side as you drag across the middle**, but not right at it: a button keeps its side
+  until it's clearly past the middle, so they don't flicker.
+- **Spell names run away from the middle**: on the right of the screen a button's name starts at its left
+  edge, on the left it ends at its right edge, keeping the middle clear.
+- **"Show what Shift, Ctrl, Alt do beside each button"** (right-click any Flow button): off hides every
+  button's small icons; pointing at a button still says each.
+
 ## 0.35.582
 
 - **A Utility theme for buttons 3 and 4**: for when a fight goes wrong. Its key and presses get what you

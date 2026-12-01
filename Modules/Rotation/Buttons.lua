@@ -369,8 +369,16 @@ J.LAYOUTS = {
     { key = "row",    short = "Row",    name = "Row under the target button", tip = "The self button and the others side by side under the target button." },
     { key = "column", short = "Column", name = "Column",                      tip = "Each under the one before, as the self button sits under the target button." },
     { key = "beside", short = "Beside", name = "Beside the target button",    tip = "Buttons 3 and 4 beside the target button, on the side away from its small icons." },
+    { key = "pairs",  short = "Pairs",  name = "Two pairs",                   tip = "Buttons 1 and 2 one over the other, and 3 and 4 the same: Ctrl-drag button 3 to put its pair anywhere, the other side of the screen, say." },
     { key = "free",   short = "Free",   name = "Free",                        tip = "Each where you put it: hold Ctrl and drag." },
 }
+-- (0.35.583) The small icons beside every button (Shift, Ctrl, Alt, Ctrl + Shift): shown unless you
+-- turn them off ("let's make it a toggle inside of the menu"); the button's tooltip still says each.
+function ns.ShowDeck() return not (ns.db and ns.db.buttonsDeck == false) end
+function J.SetShowDeck(on)
+    ns.db.buttonsDeck = on and true or false
+    if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
+end
 function J.Layout()
     local l = J.Map().layout
     for _, x in ipairs(J.LAYOUTS) do if x.key == l then return l end end
@@ -466,6 +474,10 @@ function J.MenuItems()
                 func = function() if not InCombatLockdown() then J.SetLayout(l.key) end end }
         end
     end
+    items[#items + 1] = { text = "Show what Shift, Ctrl, Alt do beside each button", checked = ns.ShowDeck(), stay = true, disabled = fight,
+        tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden; point at a button for them.",
+        refresh = function(it) it.checked = ns.ShowDeck() end,
+        func = function() if not InCombatLockdown() then J.SetShowDeck(not ns.ShowDeck()) end end }
     -- (0.35.576) What buttons 3 and 4 cast: their theme (ButtonPlan.lua).
     local BP = ns.buttonPlan
     if BP and count >= J.FIRST_EXTRA then

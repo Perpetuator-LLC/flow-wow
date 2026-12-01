@@ -688,8 +688,10 @@ function BB.Place()
         local right = ns.SelfSide and ns.SelfSide() == "right"
         BB.placedSide = right and "right" or "left"
         if label then
-            if right then label:SetPoint("TOPRIGHT", btn, "BOTTOMRIGHT", 0, -2) else label:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2) end
-            label:SetJustifyH(right and "RIGHT" or "LEFT")
+            -- (0.35.583: its name runs away from the middle of the screen: Display.lua ns.TextAway.)
+            local edge, justify = ns.TextAway(right and "right" or "left")
+            label:SetPoint("TOP" .. edge, btn, "BOTTOM" .. edge, 0, -2)
+            label:SetJustifyH(justify)
             label:SetWidth(170)
         end
         if keyText then
@@ -698,8 +700,11 @@ function BB.Place()
         return true
     end
     if label then
-        label:SetPoint("TOP", btn, "BOTTOM", 0, -3)
-        label:SetJustifyH("CENTER")
+        -- (0.35.583: on its own too, away from the middle of the screen.)
+        local edge, justify = "RIGHT", "RIGHT"
+        if ns.TextAway and ns.ButtonSide then edge, justify = ns.TextAway(ns.ButtonSide(btn)) end
+        label:SetPoint("TOP" .. edge, btn, "BOTTOM" .. edge, 0, -3)
+        label:SetJustifyH(justify)
         label:SetWidth(110)
     end
     if keyText then keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2) end

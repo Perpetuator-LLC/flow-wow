@@ -329,10 +329,10 @@ local function paint()
     local side = ns.SelfSide and ns.SelfSide() or "left"
     K.side = side
     local right = side == "right"
-    K.DockNames(btn, docked and K.Active(), side)
+    K.DockNames(btn, docked and K.Active() and (not ns.ShowDeck or ns.ShowDeck()), side)
     for index, slot in ipairs(K.SLOTS) do
         local ic = icons[slot]
-        local s = K.Active() and slotStep[slot] or nil
+        local s = K.Active() and (not ns.ShowDeck or ns.ShowDeck()) and slotStep[slot] or nil   -- (0.35.583: the buttons' toggle)
         if s and not ic then
             -- (A button of the game's secure kind, so a click on the icon casts
             -- it: 0.35.227. Set here, which only runs out of a fight.)

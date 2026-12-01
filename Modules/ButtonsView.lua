@@ -176,11 +176,11 @@ local function build()
     -- Where buttons 3 and 4 sit (0.35.555: "can you give me a selector for each?").
     f.layoutText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.layoutText:SetPoint("TOPLEFT", 12, -88)
-    f.layoutText:SetText("Where buttons 3 and 4 go:")
+    f.layoutText:SetText("Where they go:")   -- (0.35.583: shorter, for five layouts)
     f.layouts = {}
     local prev
     for i, l in ipairs(J().LAYOUTS) do
-        local b = small(f, l.short or l.name, 64)
+        local b = small(f, l.short or l.name, 58)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", f.layoutText, "RIGHT", 8, 0) end
         b:SetScript("OnClick", function()
             if busy() then return end

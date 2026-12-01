@@ -764,11 +764,33 @@ function ns.SideFor(centerX, screenW)
     if not (centerX and screenW) then return "left" end
     return centerX > screenW / 2 and "right" or "left"
 end
+-- (0.35.583) Pure: how a button's spell name lines up, by the side its small icons run to (its
+-- half of the screen): "if it's on the right side of the screen, then the spell text should be
+-- left aligned ... the left of the text is aligned to the left of the buttons ... and we do the
+-- same on the left side ... it'll keep the text from flowing into the center of the screen".
+-- -> the button's edge the text hangs from ("LEFT" or "RIGHT"), and its justify.
+function ns.TextAway(side)
+    if side == "right" then return "LEFT", "LEFT" end
+    return "RIGHT", "RIGHT"
+end
+-- (0.35.583) Pure: the side with a margin round the middle. "Coming in from the right side ...
+-- we hold what the last one was until they go a little bit past that center. Then we go to the
+-- other side." was: the side it had (nil: none yet); margin: a share of the screen's width.
+ns.SIDE_MARGIN = 0.06
+function ns.SideHeld(centerX, screenW, was, margin)
+    local now = ns.SideFor(centerX, screenW)
+    if not (was and centerX and screenW) or now == was then return now end
+    margin = margin or ns.SIDE_MARGIN
+    if math.abs(centerX - screenW / 2) < screenW * margin then return was end
+    return now
+end
 function ns.ButtonSide(frame)
     if not (frame and frame.GetCenter) then return "left" end
     local x = frame:GetCenter()
-    if not x then return "left" end
-    return ns.SideFor(x * (frame:GetEffectiveScale() or 1), (UIParent:GetWidth() or 0) * (UIParent:GetEffectiveScale() or 1))
+    if not x then return frame.flowSide or "left" end
+    local side = ns.SideHeld(x * (frame:GetEffectiveScale() or 1), (UIParent:GetWidth() or 0) * (UIParent:GetEffectiveScale() or 1), frame.flowSide)
+    frame.flowSide = side
+    return side
 end
 -- The self button's side: the target button's when docked to it.
 function ns.SelfSide()
@@ -1180,26 +1202,22 @@ local function tick()
         icon.joined, icon.side = joined, side
         ns.PlaceDeck(icon, side)
         icon.text:ClearAllPoints()
+        -- (0.35.583: its name runs away from the middle of the screen, from the button's edge on
+        -- that side: above it when joined, below it on its own.)
+        local edge, justify = ns.TextAway(side)
         if joined then
-            -- (Its name starts over the corner away from the small icons.)
-            if side == "right" then
-                icon.text:SetPoint("BOTTOMRIGHT", icon, "TOPRIGHT", 0, 2)
-                icon.text:SetJustifyH("RIGHT")
-            else
-                icon.text:SetPoint("BOTTOMLEFT", icon, "TOPLEFT", 0, 2)
-                icon.text:SetJustifyH("LEFT")
-            end
+            icon.text:SetPoint("BOTTOM" .. edge, icon, "TOP" .. edge, 0, 2)
         else
-            icon.text:SetPoint("TOP", icon, "BOTTOM", 0, -4)
-            icon.text:SetJustifyH("CENTER")
+            icon.text:SetPoint("TOP" .. edge, icon, "BOTTOM" .. edge, 0, -4)
         end
+        icon.text:SetJustifyH(justify)
         if ns.cast and ns.cast.LayoutLabels then ns.cast.LayoutLabels(joined, side) end
         if icon.swing then ns.PlaceSwing(icon.swing, icon, joined, side) end
     end
     -- The queue's three icons: in a fight, with an enemy targeted, while you
     -- heal up, or while you hold a modifier (Q.Shows).
     local ctx = E.lastCtx
-    local show = icon:IsShown() and cfg.deck ~= false and Q ~= nil
+    local show = icon:IsShown() and cfg.deck ~= false and Q ~= nil and (not ns.ShowDeck or ns.ShowDeck())   -- (0.35.583: the buttons' toggle)
         and Q.Shows(s, inCombat, ctx and ctx.hostile, mod)
     local now = GetTime()
     for i, slot in ipairs(icon.deck) do

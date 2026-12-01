@@ -83,6 +83,19 @@ function X.Place(b)
         ns.RestorePlace(btn, J().Extra(b), (b - 2) * 64, -230)
         return true
     end
+    -- (0.35.583) Two pairs: "a pair of 2 ... one easy button on top of the other ... and then the
+    -- other pair can go off to the right." Button 3 where you put it (Ctrl-drag), button 4 under it.
+    if layout == "pairs" then
+        if b == 3 then
+            btn:SetScale(ns.ClampScale and ns.ClampScale(J().Extra(3).scale or 1) or 1)
+            ns.RestorePlace(btn, J().Extra(3), 220, -160)
+            return true
+        elseif b == 4 and btns[3] then
+            btn:SetScale(btns[3]:GetScale() or 1)
+            btn:SetPoint("TOP", btns[3], "BOTTOM", 0, -((ns.buffButton and ns.buffButton.DOCK_GAP) or 17))
+            return true
+        end
+    end
     btn:SetScale(main:GetScale() or 1)
     if layout == "row" then
         local x = X.RowX(X.RowOrder(J().Count(), selfDocked(), deckSide()), b, X.SIZE, X.GAP)
@@ -256,7 +269,27 @@ local function stepIcon(s)
     local id = s.item and tonumber(tostring(s.item):match("(%d+)"))
     return id and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))) or nil
 end
-X.PRESS_SIZE, X.PRESS_GAP = 12, 1   -- the presses' small icons, in a row under the button
+X.PRESS_SIZE, X.PRESS_GAP = 12, 1   -- (0.35.567's row under the button: no longer used, kept for old callers)
+-- (0.35.583) The small icons as the target button has them: "each of my buttons still does not have the
+-- 5 icons with it ... that is very important". Getting smaller away from the button, on the side away
+-- from the middle of the screen, each with its press above it.
+X.DECK, X.DECK_GAP, X.DECK_FIRST = { 36, 30, 25, 22 }, 6, 10
+X.LABELS = { "SHIFT", "CTRL", "ALT", "C+S" }
+-- Pure: how a button's small icons sit. A pair (buttons 3 and 4 one over the other, "Two pairs" or
+-- "Column"): the top one's icons bottom-aligned with its press names under them, in the gap; the
+-- bottom one's top-aligned, no names (the pair shares them). -> "top", "bottom" or "alone".
+function X.DeckMode(b, layout, count)
+    if (layout == "pairs" or layout == "column") and (count or 0) >= 4 then
+        if b == 3 then return "top" end
+        if b == 4 then return "bottom" end
+    end
+    return "alone"
+end
+-- Pure: can button b be dragged on its own in this layout? (Free: every one; Two pairs: button 3,
+-- which takes button 4 along.)
+function X.Movable(b, layout)
+    return layout == "free" or (layout == "pairs" and b == 3)
+end
 local function show(b, list)
     local btn = btns[b]
     local s = list and list[1]
@@ -266,10 +299,39 @@ local function show(b, list)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
     local k = J().KeyOf(b, 1)
     btn.keyText:SetText(k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or (k or ""))
-    -- (0.35.567) What Shift, Ctrl, Alt and Ctrl + Shift with its key cast: small icons under it.
+    -- (0.35.583) What Shift, Ctrl, Alt and Ctrl + Shift with its key cast: the small icons beside it,
+    -- laid out for its side of the screen and its place in a pair (again only when either changes).
+    local side = ns.ButtonSide and ns.ButtonSide(btn) or "left"
+    local mode = X.DeckMode(b, J().Layout(), J().Count())
+    local sig = side .. ":" .. mode
+    if btn.deckSig ~= sig then
+        btn.deckSig = sig
+        X.PlaceDeck(btn, side, mode)
+    end
+    local on = not ns.ShowDeck or ns.ShowDeck()
     for i, p in ipairs(btn.presses or {}) do
         local ps = list and list[i + 1]
-        if ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end
+        if on and ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end
+    end
+end
+-- Lays out a button's small icons (side: "left" or "right", the way they run; mode: X.DeckMode).
+function X.PlaceDeck(btn, side, mode)
+    local prev
+    for i, p in ipairs(btn.presses or {}) do
+        p:ClearAllPoints()
+        local v = (mode == "bottom") and "TOP" or "BOTTOM"
+        if side == "right" then
+            if prev then p:SetPoint(v .. "LEFT", prev, v .. "RIGHT", X.DECK_GAP, 0) else p:SetPoint(v .. "LEFT", btn, v .. "RIGHT", X.DECK_FIRST, 0) end
+        else
+            if prev then p:SetPoint(v .. "RIGHT", prev, v .. "LEFT", -X.DECK_GAP, 0) else p:SetPoint(v .. "RIGHT", btn, v .. "LEFT", -X.DECK_FIRST, 0) end
+        end
+        prev = p
+        if p.mod then
+            p.mod:ClearAllPoints()
+            if mode == "top" then p.mod:SetPoint("TOP", p, "BOTTOM", 0, -1) else p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1) end
+            p.mod:SetShown(mode ~= "bottom")
+        end
+        if i > #X.DECK then break end
     end
 end
 
@@ -300,17 +362,21 @@ local function build(b)
     btn.keyText = btn:CreateFontString(nil, "OVERLAY")
     btn.keyText:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
     btn.keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2)
-    -- (0.35.567) The presses' icons, in a row under it (Shift, Ctrl, Alt, Ctrl + Shift).
+    -- (0.35.583) The presses' icons as the target button has them (Shift, Ctrl, Alt, Ctrl + Shift),
+    -- placed by X.PlaceDeck.
     btn.presses = {}
-    local n = #X.PRESSES
-    local w = n * X.PRESS_SIZE + (n - 1) * X.PRESS_GAP
-    for i = 1, n do
+    for i = 1, #X.PRESSES do
+        local sz = X.DECK[i] or 22
         local p = CreateFrame("Frame", nil, btn)
-        p:SetSize(X.PRESS_SIZE, X.PRESS_SIZE)
-        p:SetPoint("TOPLEFT", btn, "BOTTOM", -w / 2 + (i - 1) * (X.PRESS_SIZE + X.PRESS_GAP), -2)
+        p:SetSize(sz, sz)
+        p:SetPoint("BOTTOMRIGHT", btn, "BOTTOMLEFT", -X.DECK_FIRST, 0)
         p.tex = p:CreateTexture(nil, "ARTWORK")
         p.tex:SetAllPoints()
         p.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        p.mod = p:CreateFontString(nil, "OVERLAY")
+        p.mod:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(sz * 0.3)), "OUTLINE")
+        p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1)
+        p.mod:SetText(X.LABELS[i])
         p:Hide()
         btn.presses[i] = p
     end
@@ -338,9 +404,15 @@ local function build(b)
     btns[b] = btn
     if ns.MoveHandle then
         btn.handle = ns:MoveHandle(btn, { name = "button " .. b, save = function() return J().Extra(b) end,
-            fixed = function() return J().Layout() ~= "free" end,
-            quiet = function() return J().Layout() ~= "free" end,
-            dragVia = function() if J().Layout() ~= "free" then return ns.cast and ns.cast.handle end end })
+            fixed = function() return not X.Movable(b, J().Layout()) end,
+            quiet = function() return not X.Movable(b, J().Layout()) end,
+            -- (0.35.583: in Two pairs, button 4 is dragged with button 3; else with the target button.)
+            dragVia = function()
+                local l = J().Layout()
+                if X.Movable(b, l) then return nil end
+                if l == "pairs" and b == 4 and btns[3] then return btns[3].handle end
+                return ns.cast and ns.cast.handle
+            end })
     end
     if ns.Placed then ns.Placed(btn, function() X.Place(b) end) end
     return btn

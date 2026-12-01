@@ -550,3 +550,48 @@ ns:Register("test", "button plan: a Utility theme for when a fight goes wrong", 
     for _, slot in ipairs(BP.SLOTS) do if row[slot] and row[slot].spell == "Claw" then claw = true end end
     t:ok(not claw, "and no attack")
 end)
+
+-- 0.35.583: "each of my buttons still does not have the 5 icons ... if I go to the left side of the screen,
+-- I would expect to see the buttons flip ... hold what the last one was until they go a little bit past that
+-- center ... a pair of 2 ... the top ones were bottom aligned and the bottom ones were top aligned, and then the
+-- modifier text was in between them ... the spell text should be left aligned ... on the right side".
+ns:Register("test", "buttons: every button's small icons, the side held round the middle, pairs, names away from the middle", function(t)
+    local X, J = ns.extraButtons, ns.buttons
+    t:eq(ns.SideHeld(300, 1000, nil), "left", "left of the middle: left")
+    t:eq(ns.SideHeld(530, 1000, "left"), "left", "a little past the middle from the left: still left")
+    t:eq(ns.SideHeld(600, 1000, "left"), "right", "well past it: right")
+    t:eq(ns.SideHeld(470, 1000, "right"), "right", "back a little past the middle: still right")
+    t:eq(ns.SideHeld(400, 1000, "right"), "left", "well back: left")
+    local edge, just = ns.TextAway("right")
+    t:ok(edge == "LEFT" and just == "LEFT", "on the right of the screen: the name from the button's left edge, running outward")
+    edge, just = ns.TextAway("left")
+    t:ok(edge == "RIGHT" and just == "RIGHT", "on the left: from its right edge")
+    t:eq(X.DeckMode(3, "pairs", 4), "top", "two pairs: button 3 the top of its pair")
+    t:eq(X.DeckMode(4, "pairs", 4), "bottom", "button 4 the bottom")
+    t:eq(X.DeckMode(3, "pairs", 3), "alone", "three buttons: button 3 on its own")
+    t:eq(X.DeckMode(3, "row", 4), "alone", "a row: each on its own")
+    t:ok(X.Movable(3, "pairs") and not X.Movable(4, "pairs") and X.Movable(4, "free") and not X.Movable(3, "row"),
+        "two pairs: button 3 moves (button 4 with it); free: each")
+    local names = {}
+    for _, l in ipairs(J.LAYOUTS) do names[l.key] = true end
+    t:ok(names.pairs and names.free and names.column, "the layouts include two pairs")
+    with(ns.db, "buttonsDeck", false, function() t:ok(not ns.ShowDeck(), "the toggle off: no small icons") end)
+    with(ns.db, "buttonsDeck", nil, function() t:ok(ns.ShowDeck(), "shown unless turned off") end)
+    local toggle
+    for _, it in ipairs(J.MenuItems()) do if it.text == "Show what Shift, Ctrl, Alt do beside each button" then toggle = it end end
+    t:ok(toggle ~= nil, "the toggle is on every button's right-click")
+    -- The icons on the buttons made: the target button's sizes, laid out by side and pair.
+    for b, btn in pairs(X._Buttons()) do
+        t:ok(btn.presses and #btn.presses == 4 and math.floor(btn.presses[1]:GetWidth() + 0.5) == X.DECK[1], "button " .. b .. ": four icons, the first " .. X.DECK[1] .. " wide")
+        if not InCombatLockdown() then
+            X.PlaceDeck(btn, "right", "bottom")
+            local p, rel, relP = btn.presses[1]:GetPoint(1)
+            t:ok(p == "TOPLEFT" and rel == btn and relP == "TOPRIGHT", "the bottom of a pair, on the right: top-aligned, running right")
+            t:ok(not btn.presses[1].mod:IsShown(), "and its press names left to the top one")
+            X.PlaceDeck(btn, "left", "alone")
+            p, rel, relP = btn.presses[1]:GetPoint(1)
+            t:ok(p == "BOTTOMRIGHT" and rel == btn and relP == "BOTTOMLEFT", "on its own, on the left: bottom-aligned, running left")
+            btn.deckSig = nil
+        end
+    end
+end)
