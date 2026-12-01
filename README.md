@@ -78,7 +78,10 @@ Flow for WoW is a separate project from Flow Engine.
   target first, then whoever in your party lacks one) and heal your group: your heal on whoever your
   mouse is over, in a fight too ("Hover" in Flow Buttons; off: on a friend you target). Where they sit:
   a row under the target button (the self button beside them), a column, beside the target button,
-  or free (Ctrl-drag). Their keys are set in Flow Buttons.
+  or free (Ctrl-drag). Their keys are set in Flow Buttons. They can take any job but the target
+  button's own (the fight, gathering, fishing): your heal, cures, eating and drinking, your buffs,
+  the group's. Like the target and self buttons, the key casts the first of its jobs' steps and
+  Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown as small icons under the button.
 - **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
   button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
   "Hover" for a button in Flow Buttons and its heals go on whoever your mouse is over instead.

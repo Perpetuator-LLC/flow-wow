@@ -289,6 +289,17 @@ local function jobHere(job)
     return J == nil or J.Mine(job, 2)
 end
 BB.JobHere = jobHere
+-- (0.35.567) Is this job off the target button? Then the target button doesn't do it, and it's
+-- worked out here for whichever button does: the self button, or button 3 or 4 (ExtraButton.lua).
+local function offMain(job)
+    local J = ns.buttons
+    return J == nil or J.Where(job) ~= 1
+end
+local function onExtra(job)
+    local J = ns.buttons
+    return J ~= nil and J.Where(job) >= (J.FIRST_EXTRA or 3)
+end
+BB.OffMain = offMain
 local origChoose = E.Choose
 function E:Choose()
     local def = BB.On() and self:Definition()
@@ -296,9 +307,9 @@ function E:Choose()
     local p, ps = def.priority, def.priorities
     local hs, dp = self.HealStep, self.Dispel
     local taking = BB.TakesMine()
-    local mine = taking and jobHere("recover")
-    local mineCure = taking and jobHere("cure")
-    local buffs = jobHere("buffs")
+    local mine = (taking and jobHere("recover")) or onExtra("recover")
+    local mineCure = (taking and jobHere("cure")) or onExtra("cure")
+    local buffs = offMain("buffs")
     local cure
     if buffs then def.priority, def.priorities = BB.Strip(p), stripSet(ps) end
     if mine then
@@ -896,6 +907,20 @@ end)
 
 local function fresh() return liveBuff and GetTime() - liveAt < 1 and liveBuff or nil end
 
+-- (0.35.567) What each of the jobs about you would do now, for button 3 or 4
+-- (ExtraButton.lua): { buffs, items, recover, cure, camp } (each a step or nil).
+function BB.JobSteps()
+    local ctx = actionCtx()
+    local now = GetTime() - liveAt < 1
+    return {
+        buffs = fresh(),
+        items = pickItem(ctx),
+        recover = now and liveRecover or nil,
+        cure = now and liveCure or nil,
+        camp = BB.TakesCamp() and pickCamp(ctx) or nil,
+    }
+end
+
 local acc = 0
 local function tick(_, dt)
     acc = acc + dt
@@ -913,7 +938,8 @@ local function tick(_, dt)
         paint(heldStep, true)
         return
     end
-    local live = fresh()
+    -- (0.35.567: your buffs only when they're this button's job: on button 3 or 4 they show there.)
+    local live = jobHere("buffs") and fresh() or nil
     if live and live.spell then buffSpells[live.spell] = true end
     if InCombatLockdown() then
         -- The button holds what it was set to at the pull; bright when the
@@ -945,8 +971,10 @@ local function tick(_, dt)
         ns.pulse.Remove(edge)
         edge:SetColorTexture(0.1, 0.6, 1, 0.9)
     end
-    local recover, camp = GetTime() - liveAt < 1 and BB.MineFirst(liveCure, liveRecover) or nil, BB.TakesCamp() and pickCamp(ctx) or nil
-    local s = BB.Pick(live, pickItem(ctx), recover, camp, pickFish(ctx), recover ~= nil and recover == liveCure)
+    -- (0.35.567: each part only when it's this button's job.)
+    local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and liveRecover or nil) or nil
+    local camp = BB.TakesCamp() and jobHere("recover") and pickCamp(ctx) or nil
+    local s = BB.Pick(live, jobHere("buffs") and pickItem(ctx) or nil, recover, camp, pickFish(ctx), recover ~= nil and recover == liveCure)
     BB.displaced = BB.Displaced(s, live, camp)
     -- Nothing due ("I don't want my self button always showing buffs: like the
     -- target button, if I need it show it, else what fits my target", 0.35.208):

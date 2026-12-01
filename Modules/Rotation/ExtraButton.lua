@@ -115,19 +115,57 @@ function X.HealStep(b)
     return { spell = spell, kind = "heal", unit = unit, idle = true,
         reason = unit == "mouseover" and "Your heal on whoever your mouse is over (a party frame or the person)" or "Your heal on a friendly player you target, else you" }
 end
--- Pure enough: the step for button b now (nil: nothing).
-function X.Pick(b, ctx, def)
+-- What each job gives button b now: { [job] = { steps } }, in the job's own order.
+-- (0.35.567: every job a button can do, not just the group's: the ones about you
+-- come from the self button's own reading, BuffButton.lua BB.JobSteps.)
+local function jobSteps(b, ctx, def)
     local Jm = J()
-    local s
-    if Jm.Where("group") == b and ctx and def then
+    local out = {}
+    local function add(job, s) if s then out[job] = out[job] or {}; table.insert(out[job], s) end end
+    local mine = {}
+    for _, j in ipairs(Jm.Jobs()) do if Jm.Where(j.key) == b then mine[j.key] = true end end
+    local BB = ns.buffButton
+    local self = (mine.buffs or mine.recover or mine.cure) and BB and BB.JobSteps and select(2, pcall(BB.JobSteps)) or nil
+    if type(self) ~= "table" then self = {} end
+    if mine.heal then add("heal", X.HealStep(b)) end
+    if mine.cure then add("cure", self.cure) end
+    if mine.recover then add("recover", self.recover); add("recover", self.camp) end
+    if mine.buffs then add("buffs", self.buffs); add("buffs", self.items) end
+    if mine.group and ctx and def then
         asking = true
         local okF, f = pcall(E.FriendTarget, E, ctx, def)
         local okG, g = pcall(E.GroupBuff, E, ctx, def)
         asking = nil
-        s = (okF and f) or (okG and g) or nil
+        add("group", okF and f or nil)
+        add("group", okG and g or nil)
     end
-    if not s and Jm.Where("healOthers") == b then s = X.HealStep(b) end
-    return s
+    if mine.healOthers then add("healOthers", X.HealStep(b)) end
+    return out
+end
+-- Pure: button b's steps in Flow's order of jobs, each once (the same spell or item
+-- on the same unit). byJob: { [job] = { steps } }; jobs: { { key } } in order.
+-- (0.35.567: "all 3 of the buttons should have the extension of the other 4 or 5 things
+-- that come off of it with the modifiers": the key casts the first, Shift, Ctrl, Alt and
+-- Ctrl + Shift the next ones.)
+function X.Order(byJob, jobs)
+    local out, seen = {}, {}
+    for _, j in ipairs(jobs or {}) do
+        for _, s in ipairs(byJob[j.key] or {}) do
+            local id = tostring(s.spell or s.item) .. "@" .. tostring(s.unit)
+            if (s.spell or s.item) and not seen[id] then seen[id] = true; out[#out + 1] = s end
+        end
+    end
+    return out
+end
+-- The steps for button b now (the first is the key's; nil: nothing).
+function X.Steps(b, ctx, def)
+    local list = X.Order(jobSteps(b, ctx, def), J().Jobs())
+    return #list > 0 and list or nil
+end
+-- (Kept for what asks for just the key's step.)
+function X.Pick(b, ctx, def)
+    local list = X.Steps(b, ctx, def)
+    return list and list[1] or nil
 end
 
 -- Buffing your group, when it's a third button's job: the target button no longer asks.
@@ -146,18 +184,54 @@ end
 -------------------------------------------------------------------------------
 -- The buttons
 -------------------------------------------------------------------------------
-local function setAction(b, s)
+-- The presses (0.35.567), as the target and self buttons have them: what each casts is
+-- the next of the button's steps after the key's.
+X.PRESSES = {
+    { mod = "shift",      name = "Shift",        bind = "SHIFT-" },
+    { mod = "ctrl",       name = "Ctrl",         bind = "CTRL-" },
+    { mod = "alt",        name = "Alt",          bind = "ALT-" },
+    { mod = "ctrl-shift", name = "Ctrl + Shift", bind = "CTRL-SHIFT-" },
+}
+-- Pure: the secure attributes for steps (the key's first, then each press's), every name
+-- set (false: cleared). unitOf(s) -> the unit to write for a spell.
+function X.Attrs(list, unitOf)
+    local out = {}
+    local function put(prefix, suffix, s)
+        for _, a in ipairs({ "type", "spell", "item", "unit" }) do out[prefix .. a .. suffix] = false end
+        if not s then return end
+        if s.spell then
+            out[prefix .. "type" .. suffix] = "spell"
+            out[prefix .. "spell" .. suffix] = s.spell
+            out[prefix .. "unit" .. suffix] = unitOf(s) or false
+        elseif s.item then
+            out[prefix .. "type" .. suffix] = "item"
+            out[prefix .. "item" .. suffix] = s.item
+            if s.unit then out[prefix .. "unit" .. suffix] = unitOf(s) or false end
+        end
+    end
+    put("", "", list and list[1])
+    for i, p in ipairs(X.PRESSES) do put(p.mod .. "-", "1", list and list[i + 1]) end
+    return out
+end
+-- Pure: the keys a button's key brings: itself and its presses (a key that already
+-- has a modifier brings only itself).
+function X.KeysFor(key)
+    if not key or key == "" then return {} end
+    if key:find("^SHIFT%-") or key:find("^CTRL%-") or key:find("^ALT%-") then return { key } end
+    local out = { key }
+    for _, p in ipairs(X.PRESSES) do out[#out + 1] = p.bind .. key end
+    return out
+end
+local function unitOf(s) return ns.SecureUnit(s.unit or "player") end
+local function setAction(b, list)
     local btn = btns[b]
     if InCombatLockdown() or not btn then return end
-    local text = s and (tostring(s.spell) .. "@" .. tostring(s.unit)) or ""
+    local parts = {}
+    for _, s in ipairs(list or {}) do parts[#parts + 1] = tostring(s.spell or s.item) .. "@" .. tostring(s.unit) end
+    local text = table.concat(parts, "|")
     if text == btn.flowText then return end
     btn.flowText = text
-    for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
-    if s and s.spell then
-        btn:SetAttribute("type", "spell")
-        btn:SetAttribute("spell", s.spell)
-        btn:SetAttribute("unit", ns.SecureUnit(s.unit or "player"))
-    end
+    for name, v in pairs(X.Attrs(list, unitOf)) do btn:SetAttribute(name, v or nil) end
 end
 local function spellIcon(spell)
     if not spell then return nil end
@@ -171,14 +245,28 @@ local function spellIcon(spell)
     end
     return nil
 end
-local function show(b, s)
+local function stepIcon(s)
+    if not s then return nil end
+    if s.icon then return s.icon end
+    if s.spell then return spellIcon(s.spell) end
+    local id = s.item and tonumber(tostring(s.item):match("(%d+)"))
+    return id and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))) or nil
+end
+X.PRESS_SIZE, X.PRESS_GAP = 12, 1   -- the presses' small icons, in a row under the button
+local function show(b, list)
     local btn = btns[b]
-    btn.flowStep = s
-    btn.icon:SetTexture(spellIcon(s and s.spell) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    local s = list and list[1]
+    btn.flowStep, btn.flowSteps = s, list
+    btn.icon:SetTexture(stepIcon(s) or "Interface\\Icons\\INV_Misc_QuestionMark")
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
     local k = J().KeyOf(b, 1)
     btn.keyText:SetText(k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or (k or ""))
+    -- (0.35.567) What Shift, Ctrl, Alt and Ctrl + Shift with its key cast: small icons under it.
+    for i, p in ipairs(btn.presses or {}) do
+        local ps = list and list[i + 1]
+        if ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end
+    end
 end
 
 -- Button b's colour: by its first job (the group's green, a heal's blue).
@@ -208,6 +296,20 @@ local function build(b)
     btn.keyText = btn:CreateFontString(nil, "OVERLAY")
     btn.keyText:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
     btn.keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2)
+    -- (0.35.567) The presses' icons, in a row under it (Shift, Ctrl, Alt, Ctrl + Shift).
+    btn.presses = {}
+    local n = #X.PRESSES
+    local w = n * X.PRESS_SIZE + (n - 1) * X.PRESS_GAP
+    for i = 1, n do
+        local p = CreateFrame("Frame", nil, btn)
+        p:SetSize(X.PRESS_SIZE, X.PRESS_SIZE)
+        p:SetPoint("TOPLEFT", btn, "BOTTOM", -w / 2 + (i - 1) * (X.PRESS_SIZE + X.PRESS_GAP), -2)
+        p.tex = p:CreateTexture(nil, "ARTWORK")
+        p.tex:SetAllPoints()
+        p.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        p:Hide()
+        btn.presses[i] = p
+    end
     btn:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine((J().ButtonName(b):gsub("^%l", string.upper)), 1, 0.82, 0)
@@ -215,7 +317,12 @@ local function build(b)
         for _, j in ipairs(J().Jobs()) do if J().Where(j.key) == b then jobs[#jobs + 1] = j.def.name end end
         GameTooltip:AddLine(#jobs > 0 and table.concat(jobs, ", ") or "No jobs: give it some in Flow Buttons (/flow jobs).", 1, 1, 1, true)
         local s = self.flowStep
-        if s then GameTooltip:AddLine(tostring(s.spell) .. (s.target and (" on " .. s.target) or "") .. (s.reason and (": " .. s.reason) or ""), 0.8, 0.8, 0.8, true) end
+        if s then GameTooltip:AddLine(tostring(s.spell or s.label or s.item) .. (s.target and (" on " .. s.target) or "") .. (s.reason and (": " .. s.reason) or ""), 0.8, 0.8, 0.8, true) end
+        -- (0.35.567) And what each press casts.
+        for i, p in ipairs(X.PRESSES) do
+            local ps = self.flowSteps and self.flowSteps[i + 1]
+            if ps then GameTooltip:AddLine(string.format("%s + key: %s%s", p.name, tostring(ps.spell or ps.label or ps.item), ps.target and (" on " .. ps.target) or ""), 0.8, 0.8, 0.8, true) end
+        end
         if J().Where("healOthers") == b then
             GameTooltip:AddLine(J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you.", 0.6, 0.8, 1, true)
         end
@@ -247,8 +354,8 @@ function X.ApplyKeys()
     for b, btn in pairs(btns) do
         if shown[b] then
             for n = 1, 2 do
-                local k = J().KeyOf(b, n)
-                if k then SetOverrideBindingClick(owner, true, k, btn:GetName(), "LeftButton") end
+                -- (0.35.567: and its presses: Shift, Ctrl, Alt, Ctrl + Shift with the key.)
+                for _, k in ipairs(X.KeysFor(J().KeyOf(b, n))) do SetOverrideBindingClick(owner, true, k, btn:GetName(), "LeftButton") end
             end
         end
     end
@@ -288,22 +395,31 @@ ticker:SetScript("OnUpdate", function(_, dt)
     local ctx = E.lastCtx
     for b, btn in pairs(btns) do
         if shown[b] and btn:IsShown() then
-            local ok, s = pcall(X.Pick, b, ctx, def)
-            s = ok and s or nil
-            setAction(b, s)
-            show(b, s)
+            local ok, list = pcall(X.Steps, b, ctx, def)
+            list = ok and list or nil
+            setAction(b, list)
+            show(b, list)
         end
     end
 end)
 
--- The pull: the heal stays (on whoever your mouse is over); buffs wait for the end of the fight.
+-- Pure: what a button keeps at the pull: its heals (they still matter in a fight), in order;
+-- buffs, food and cures wait for the end of it.
+function X.FightSteps(list)
+    local out = {}
+    for _, s in ipairs(list or {}) do if s.kind == "heal" then out[#out + 1] = s end end
+    return #out > 0 and out or nil
+end
+-- The pull: the heals stay (on whoever your mouse is over, or a friend you target, else you).
 ns:On("PLAYER_REGEN_DISABLED", function()
     if not J() then return end
     for b in pairs(btns) do
         if shown[b] then
-            local s = (J().Where("healOthers") == b) and X.HealStep(b) or nil
-            setAction(b, s)
-            show(b, s)
+            local list = { J().Where("heal") == b and X.HealStep(b) or nil }
+            if J().Where("healOthers") == b then list[#list + 1] = X.HealStep(b) end
+            list = X.FightSteps(X.Order({ x = list }, { { key = "x" } }))
+            setAction(b, list)
+            show(b, list)
         end
     end
 end)

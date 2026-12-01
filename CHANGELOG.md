@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.567
+
+- **Buttons 3 and 4 take any job and have presses.** Every job but the target button's own (the fight,
+  gathering, fishing) can go on button 3 or 4 in Flow Buttons: your heal, cures on you, eating and
+  drinking, your buffs, buffing and healing your group. The key casts the first of its jobs' steps
+  (in Flow's usual order); Shift, Ctrl, Alt and Ctrl + Shift with the key cast the next ones, shown as
+  small icons under the button (point at it for what each does). In a fight its heals stay; buffs,
+  food and cures wait for the end of it. A job moved off the self button no longer shows there, and
+  one moved off the target button isn't cast by it.
+
 ## 0.35.566
 
 - **Pixel's Warsong Saw Blades quest is a step wherever you are.** 0.35.561 made the Warsong Supplies

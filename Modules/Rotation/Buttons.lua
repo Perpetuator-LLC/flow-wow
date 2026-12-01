@@ -120,11 +120,14 @@ local function copyMap(map)
     out.count = map and map.count or 1
     return out
 end
--- Pure: can button b do this job? Buttons 3 and 4 only do jobs marked extra (0.35.555).
+-- Pure: can button b do this job? (0.35.567: "these should all be the same configuration. I
+-- can move anything I want to anywhere." Buttons 3 and 4 do every job but the target button's
+-- own: the fight (its pull lock and forms), gathering and route steps, and fishing (its reel-in
+-- turns the key into Interact). Those follow when the target button is on the same model.)
+J.TARGET_ONLY = { fight = true, gather = true, fishing = true }
 function J.CanDo(b, job)
     if b < J.FIRST_EXTRA then return true end
-    local def = ns:Get("buttonJob", job)
-    return (def and def.extra) and true or false
+    return not J.TARGET_ONLY[job]
 end
 function J.WithCount(map, n)
     n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))

@@ -369,3 +369,55 @@ ns:Register("test", "buttons: heals go on a friendly target, else you; hover on 
     end
     if BB and BB.IsMine then t:ok(BB.IsMine({ spell = "Regrowth", kind = "heal", unit = "auto" }), "an \"auto\" heal is still yours for the self button") end
 end)
+
+-- 0.35.567: "these should all be the same configuration. I can move anything I want to anywhere ...
+-- all 3 of the buttons should have the extension of the other 4 or 5 things that come off of it
+-- with the modifiers." Buttons 3 and 4: every job but the target button's own, with presses.
+ns:Register("test", "buttons: 3 and 4 take any job but the target button's, the key the first, Shift, Ctrl, Alt, Ctrl + Shift the next", function(t)
+    local J, X = ns.buttons, ns.extraButtons
+    for _, job in ipairs({ "heal", "cure", "recover", "buffs", "group", "healOthers" }) do
+        t:ok(J.CanDo(3, job) and J.CanDo(4, job), "button 3 and 4 can do " .. job)
+    end
+    for _, job in ipairs({ "fight", "gather", "fishing" }) do t:ok(not J.CanDo(3, job), job .. ": still the target button's own") end
+    -- In Flow's order of jobs, each once.
+    local jobs = { { key = "heal" }, { key = "recover" }, { key = "buffs" }, { key = "group" } }
+    local list = X.Order({
+        buffs = { { spell = "Mark of the Wild", kind = "buff" }, { type = "item", item = "item:3013" } },
+        recover = { { type = "item", item = "item:4544" } },
+        group = { { spell = "Mark of the Wild", unit = "party1", kind = "buff" }, { spell = "Mark of the Wild", kind = "buff" } },
+    }, jobs)
+    t:eq(#list, 4, "the same spell on the same one only once")
+    t:eq(list[1].item, "item:4544", "the job that comes first in Flow's order first (eating before buffs)")
+    t:ok(list[2].spell == "Mark of the Wild" and list[2].unit == nil and list[4].unit == "party1", "then the buffs, then the group's")
+    -- The secure attributes: the key's, then each press's.
+    local a = X.Attrs(list, function(s) return s.unit or "player" end)
+    t:ok(a["type"] == "item" and a["item"] == "item:4544", "the key: the first step")
+    t:ok(a["shift-type1"] == "spell" and a["shift-spell1"] == "Mark of the Wild" and a["shift-unit1"] == "player", "Shift: the second")
+    t:ok(a["ctrl-type1"] == "item" and a["ctrl-item1"] == "item:3013", "Ctrl: the third")
+    t:ok(a["alt-spell1"] == "Mark of the Wild" and a["alt-unit1"] == "party1", "Alt: the fourth, on the party member")
+    t:ok(a["ctrl-shift-type1"] == false, "Ctrl + Shift: nothing more, cleared")
+    t:ok(a["spell"] == false, "the key's spell cleared when it's an item")
+    local none = X.Attrs(nil, function() return nil end)
+    t:ok(none["type"] == false and none["shift-type1"] == false, "nothing to do: all cleared")
+    -- The keys a key brings.
+    t:eq(table.concat(X.KeysFor("Q"), ","), "Q,SHIFT-Q,CTRL-Q,ALT-Q,CTRL-SHIFT-Q", "its key and the four presses")
+    t:eq(table.concat(X.KeysFor("SHIFT-E"), ","), "SHIFT-E", "a key with a modifier already: only itself")
+    t:eq(#X.KeysFor(nil), 0, "no key: none")
+    -- At the pull: the heals stay.
+    local fight = X.FightSteps({ { spell = "Mark of the Wild", kind = "buff" }, { spell = "Regrowth", kind = "heal" } })
+    t:ok(fight and #fight == 1 and fight[1].spell == "Regrowth", "in a fight: the heal stays, the buff waits")
+    t:eq(X.FightSteps({ { spell = "Mark of the Wild", kind = "buff" } }), nil, "no heal: nothing in a fight")
+    -- A job about you on button 3: from the self button's reading, and the self button doesn't show it.
+    local BB = ns.buffButton
+    if BB and BB.JobSteps then
+        with(BB, "JobSteps", function() return { buffs = { spell = "Thorns", kind = "buff" }, recover = { type = "item", item = "item:4544" } } end, function()
+            with(J, "Where", function(job) if job == "buffs" or job == "recover" then return 3 end return 1 end, function()
+                local steps = X.Steps(3, nil, nil)
+                t:ok(steps and steps[1].item == "item:4544" and steps[2].spell == "Thorns", "button 3 with eating and your buffs: food first, then Thorns on Shift")
+                t:ok(BB.OffMain("buffs") and not BB.JobHere("buffs"), "your buffs on button 3: not the target button's, not the self button's")
+            end)
+        end)
+    end
+    -- The presses' icons on the buttons made.
+    for b, btn in pairs(X._Buttons()) do t:eq(btn.presses and #btn.presses, #X.PRESSES, "button " .. b .. " has an icon for each press") end
+end)
