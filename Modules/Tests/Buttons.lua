@@ -589,3 +589,32 @@ ns:Register("test", "buttons: holding Ctrl shows the real buttons, all of them; 
     pcall(PV._Finish)
     t:ok(not PV.active, "let go: its own tick decides again")
 end)
+
+-- 0.35.587: "I want my R button ... to be my healing button ... the one that was my heal button, that is my self
+-- button, that button actually now needs to become another attack button." Button 2 as it is, or with a theme.
+ns:Register("test", "buttons: button 2 keeps its own way until you give it a theme; then its key and presses are the plan's", function(t)
+    local J, BP, K = ns.buttons, ns.buttonPlan, ns.careKeys
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    local m = J.Map()
+    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout, theme = { [3] = "heal" } }, function()
+        t:ok(not J.Themed(2), "no theme picked: button 2 as it always was")
+        t:eq(BP.Row(2, false), nil, "and the plan leaves it alone")
+    end)
+    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout, theme = { [2] = "attack" } }, function()
+        t:ok(J.Themed(2) and J.Theme(2) == "attack", "Attack picked for button 2")
+    end)
+    if K and K.Now then
+        with(J, "Themed", function(b) return b == 2 end, function()
+            with(BP, "Plan", function() return { [2] = { key = { spell = "Claw", unit = "target" }, shift = { spell = "Rake", unit = "target" } } } end, function()
+                local plan = K.Now(false)
+                t:ok(plan.key and plan.key.spell == "Claw" and plan.shift and plan.shift.spell == "Rake", "themed: its key and Shift are the plan's (Claw, Rake)")
+                t:ok(plan.ctrl == nil, "and nothing the plan didn't give it")
+            end)
+        end)
+    end
+    local two
+    with(J, "Count", function() return 2 end, function()
+        for _, it in ipairs(J.MenuItems()) do if it.text == "As it is: heals, cures, food, your buffs" then two = it end end
+    end)
+    t:ok(two ~= nil, "every button's right-click: Button 2 casts, as it is or a theme")
+end)

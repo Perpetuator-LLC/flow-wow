@@ -50,7 +50,9 @@ local function cfg()
 end
 function K.Wanted() return cfg().care ~= false end
 -- On: the self button is on, has a key, and this isn't switched off.
-function K.Active() return BB.On() and #BB.Keys() > 0 and K.Wanted() end
+-- (0.35.587: and when you gave button 2 a theme, its presses are the plan's whatever the heal setting.)
+local function themed() return ns.buttons ~= nil and ns.buttons.Themed ~= nil and ns.buttons.Themed(2) end
+function K.Active() return BB.On() and #BB.Keys() > 0 and (K.Wanted() or themed()) end
 
 -- The heal and the potion have left Flow's own key (0.35.207: "yes, move
 -- them"): Shift + Flow's key and Alt + Flow's key are attacks, and looking
@@ -181,6 +183,14 @@ end
 
 local lastBandage   -- (a bandage on cooldown isn't offered as a step: keep the last one seen)
 function K.Now(fight)
+    -- (0.35.587) Button 2 with a theme: its key and presses are the one plan's (ButtonPlan.lua), nothing
+    -- another button casts.
+    local BP = ns.buttonPlan
+    if BP and BP.Row and themed() then
+        local ok, row = pcall(BP.Row, 2, fight)
+        row = ok and row or {}
+        return { key = row.key, shift = row.shift, ctrl = row.ctrl, alt = row.alt, more = row.more }
+    end
     local def = E:Definition()
     local knows = function(spell) return E:Knows(spell) end
     local C, BI = ns.cast, ns.buffItems

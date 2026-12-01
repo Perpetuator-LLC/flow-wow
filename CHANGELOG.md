@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.587
+
+- **Button 2 can take a theme too.** Right-click any Flow button: "Button 2 casts" is "As it is" (its
+  heals, cures, food and buffs, chosen the way it always has: nothing changes unless you pick) or a theme.
+  With a theme its key and its Shift, Ctrl, Alt and Ctrl + Shift come from the same plan as buttons 3 and 4,
+  nothing any other button casts. So button 2 can be another Attack button and button 3 (your R) the Heal
+  one: the heals and your potion then go on the planned buttons, not the target button's Shift and Alt.
+  (Button 1 keeps its own way of choosing.)
+
 ## 0.35.586
 
 - **Professions are "nodes only" by default, for everyone.** Herbs, ore and quest drops near you show on

@@ -263,11 +263,11 @@ BP.READ = {
     FlowCastButton = { "", "-ctrl", "-heal", "-emerg", "-more" },
     FlowBuffButton = { "", "-careshift", "-carectrl", "-carealt", "-caremore" },
 }
-function BP.OnOthers()
+function BP.OnOthers(skip)
     local seen = {}
     for name, suffixes in pairs(BP.READ) do
         local btn = _G[name]
-        if btn and btn:IsShown() then
+        if btn and btn:IsShown() and not (skip and skip[name]) then
             for _, suf in ipairs(suffixes) do
                 local spell = btn:GetAttribute(suf == "" and "spell" or ("*spell" .. suf))
                 local item = btn:GetAttribute(suf == "" and "item" or ("*item" .. suf))
@@ -280,13 +280,31 @@ function BP.OnOthers()
 end
 
 -- The plan for buttons 3 and 4 now. -> { [b] = row }
-function BP.Extras(fight)
+-- The plan now: buttons 3 and 4, and button 2 when you gave it a theme (0.35.587). The target button
+-- (and button 2 as it is) keep their own choosing: what they cast is kept off the planned ones.
+-- Worked out at most every 0.2 s: the buttons' ticks, the self button's presses and the pull all ask.
+local cache = { at = -1, fight = nil, plan = nil }
+function BP.Plan(fight)
     local J = ns.buttons
     if not J then return {} end
-    local buttons = {}
+    fight = fight and true or false
+    if cache.plan and cache.fight == fight and GetTime() - cache.at < 0.2 then return cache.plan end
+    local buttons, skip = {}, {}
+    if J.Count() >= 2 and J.Themed and J.Themed(2) then
+        buttons[#buttons + 1] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
+        skip.FlowBuffButton = true
+    end
     for b = J.FIRST_EXTRA, J.Count() do buttons[#buttons + 1] = { b = b, theme = J.Theme(b), pinned = J.Pinned and J.Pinned(b) or nil } end
-    if #buttons == 0 then return {} end
-    return BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers())
+    local plan = (#buttons > 0) and BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers(skip)) or {}
+    cache.at, cache.fight, cache.plan = GetTime(), fight, plan
+    return plan
+end
+function BP.Extras(fight) return BP.Plan(fight) end   -- (its first name: buttons 3 and 4)
+-- The planned row for button 2, or nil (not themed: it chooses as it always has).
+function BP.Row(b, fight)
+    local J = ns.buttons
+    if b == 2 and not (J and J.Themed and J.Themed(2)) then return nil end
+    return BP.Plan(fight)[b]
 end
 
 function BP.Lines()

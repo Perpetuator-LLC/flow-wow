@@ -443,8 +443,17 @@ function J.SetTheme(b, key)
     local m = copyMap(J.Map())
     m.theme = {}
     for k, v in pairs(J.Map().theme or {}) do m.theme[k] = v end
-    m.theme[b] = key
+    m.theme[b] = key   -- (nil: button 2 back to how it was)
     J.Save(m)
+end
+-- (0.35.587) Did you give button b a theme yourself? Buttons 1 and 2 keep their own way of choosing
+-- ("I really loved how we had it set up before ... my target and my self easy buttons were set up
+-- just right") until you do; then their key and presses come from the one plan, nothing twice:
+-- "I want my R button ... to be my healing button ... the one that was my heal button, that is my
+-- self button, that button actually now needs to become another attack button."
+function J.Themed(b)
+    local t = J.Map().theme
+    return type(t) == "table" and t[b] ~= nil and ns:Get("buttonTheme", t[b]) ~= nil
 end
 
 -------------------------------------------------------------------------------
@@ -480,6 +489,19 @@ function J.MenuItems()
         func = function() if not InCombatLockdown() then J.SetShowDeck(not ns.ShowDeck()) end end }
     -- (0.35.576) What buttons 3 and 4 cast: their theme (ButtonPlan.lua).
     local BP = ns.buttonPlan
+    -- (0.35.587) Button 2 too: as it is (its heals, cures, food and buffs, the way it always chose), or a theme.
+    if BP and count >= 2 then
+        items[#items + 1] = { title = true, text = "Button 2 casts" }
+        items[#items + 1] = { text = "As it is: heals, cures, food, your buffs", radio = true, checked = not J.Themed(2), disabled = fight, stay = true,
+            tip = "Button 2 chooses the way it always has.",
+            refresh = function(it) it.checked = not J.Themed(2) end,
+            func = function() if not InCombatLockdown() then J.SetTheme(2, nil) end end }
+        for _, th in ipairs(BP.Themes()) do
+            items[#items + 1] = { text = th.def.name, tip = th.def.tip, radio = true, checked = J.Themed(2) and J.Theme(2) == th.key, disabled = fight, stay = true,
+                refresh = function(it) it.checked = J.Themed(2) and J.Theme(2) == th.key end,
+                func = function() if not InCombatLockdown() then J.SetTheme(2, th.key) end end }
+        end
+    end
     if BP and count >= J.FIRST_EXTRA then
         for b = J.FIRST_EXTRA, count do
             items[#items + 1] = { title = true, text = string.format("Button %d casts", b) }
