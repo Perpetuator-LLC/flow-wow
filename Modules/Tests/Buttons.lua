@@ -148,3 +148,65 @@ ns:Register("test", "click: Flow Buttons: how many, a job's button, a preset, a 
     t:ok(gotB == 1 and gotN == 1 and gotK == "CTRL-SHIFT-F12" and not f.cap:IsShown(), "the key pressed goes to that button")
     f:Hide()
 end)
+
+-- 0.35.555: buttons 3 and 4.
+ns:Register("test", "buttons: a third and fourth button take buffing and healing your group", function(t)
+    local J, X, E = ns.buttons, ns.extraButtons, ns.rotation
+    local two = J.FromFlags({ enabled = true }, {}, {})
+    local three = J.WithCount(two, 3)
+    t:ok(three.count == 3 and three.jobs.group == 3 and three.jobs.healOthers == 3, "a third button: buffing and healing your group go on it")
+    t:ok(three.jobs.heal == 2 and three.jobs.fight == 1, "the others stay where they were")
+    local four = J.WithCount(three, 4)
+    t:ok(four.jobs.group == 3 and four.jobs.healOthers == 4, "a fourth: healing on that one")
+    local back = J.WithCount(four, 2)
+    t:ok(back.jobs.group == 1 and back.jobs.healOthers == 0, "back to two: group buffs to the target button, healing the group to nobody")
+    t:ok(not J.CanDo(3, "fight") and J.CanDo(3, "group") and J.CanDo(2, "fight"), "buttons 3 and 4 do only some jobs so far")
+    t:eq(J.WithJob(three, "fight", 3).jobs.fight, 1, "a job button 3 can't do stays where it was")
+    local laid = J.WithCount({ count = 2, jobs = two.jobs, layout = "column", hover = { [3] = false } }, 3)
+    t:ok(laid.layout == "column" and laid.hover[3] == false, "how many changes, the layout and hover stay")
+    -- The row under the target button: the self button keeps to its icons' side.
+    local left = X.RowOrder(3, true, "left")
+    t:eq(table.concat({ tostring(left[1]), tostring(left[2]) }, ","), "self,3", "icons on the left: the self button left, button 3 right")
+    t:eq(X.RowX(left, "self", 52, 8), -30, "the self button 30 left of the target button's middle")
+    t:eq(X.RowX(left, 3, 52, 8), 30, "button 3 30 right")
+    local right = X.RowOrder(4, true, "right")
+    t:eq(table.concat({ tostring(right[1]), tostring(right[2]), tostring(right[3]) }, ","), "3,4,self", "icons on the right: the self button last")
+    t:eq(X.RowX(X.RowOrder(3, false, "left"), 3, 52, 8), 0, "no self button docked: button 3 right under the target button")
+    -- Healing your group: on hover, or a friend you target.
+    local heal = X.HealStep(3)
+    if heal then
+        t:eq(heal.unit, "mouseover", "hover: on whoever your mouse is over")
+        with(J, "Hover", function() return false end, function() t:eq(X.HealStep(3).unit, "target", "hover off: on a friend you target") end)
+    else
+        t:ok(true, "(no heal spell on this character: nothing to check)")
+    end
+    -- Buffing your group, on button 3: the target button no longer asks.
+    with(J, "Where", function(job) if job == "group" then return 3 end return 1 end, function()
+        t:eq(E:GroupBuff({}, nil), nil, "the target button's own ask: nothing")
+        t:eq(E:FriendTarget({}, nil), nil, "a friend's buffs and heals: not the target button's either")
+        local got
+        with(E, "GroupBuff", function() got = "asked" return { spell = "Mark of the Wild", unit = "party1" } end, function()
+            local s = X.Pick(3, {}, {})
+            t:ok(got == "asked" and s and s.unit == "party1", "button 3 asks, and gets the buff for its party member")
+        end)
+    end)
+end)
+
+ns:Register("test", "click: Flow Buttons: where buttons 3 and 4 go, and hover", function(t)
+    if InCombatLockdown() then return end
+    local J, V = ns.buttons, ns.buttonsView
+    local okO, f = pcall(V.Open, V)
+    if not (okO and f) then t:ok(false, "Flow Buttons opens") return end
+    t:eq(#f.layouts, #J.LAYOUTS, "a button for each layout: " .. #J.LAYOUTS)
+    t:ok(f.hover[3] ~= nil and f.hover[4] ~= nil and f.hover[2] == nil, "a hover tick for buttons 3 and 4")
+    local picked
+    with(J, "SetLayout", function(k) picked = k end, function() pcall(f.layouts[2]:GetScript("OnClick"), f.layouts[2]) end)
+    t:eq(picked, J.LAYOUTS[2].key, "a layout button picks that layout")
+    local hovered
+    with(J, "SetHover", function(b, on) hovered = tostring(b) .. ":" .. tostring(on) end, function()
+        f.hover[3]:SetChecked(false)
+        pcall(f.hover[3]:GetScript("OnClick"), f.hover[3])
+    end)
+    t:eq(hovered, "3:false", "the hover tick sets it for that button")
+    f:Hide()
+end)

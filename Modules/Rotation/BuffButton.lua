@@ -646,7 +646,10 @@ function BB.Place()
     if keyText then keyText:ClearAllPoints() end
     if BB.Docked() then
         btn:SetScale(BB.DockScale(cfg().dockScale, main:GetScale()))
-        btn:SetPoint("TOP", main, "BOTTOM", 0, -BB.DOCK_GAP)
+        -- (0.35.555: in a row with buttons 3 and 4 it moves aside for them: ExtraButton.lua.)
+        local X = ns.extraButtons
+        local dx = X and X.SelfX and X.SelfX() or 0
+        btn:SetPoint("TOP", main, "BOTTOM", dx * (main:GetScale() or 1) / (btn:GetScale() or 1), -BB.DOCK_GAP)
         -- Docked: its name under it from its left edge, its key at its top
         -- right (Flow's own key is at Flow's bottom right: the two sit together
         -- beside the gap). Only in this mode: on its own it's as it always was.

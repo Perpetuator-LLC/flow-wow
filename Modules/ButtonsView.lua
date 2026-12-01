@@ -142,10 +142,31 @@ local function build()
     end)
     tip(f.shared, { "The same buttons on every character", "Off: each character keeps its own (a healer can have three, a rogue one). On: this character's become everyone's." })
 
+    -- Where buttons 3 and 4 sit (0.35.555: "can you give me a selector for each?").
+    f.layoutText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.layoutText:SetPoint("TOPLEFT", 12, -88)
+    f.layoutText:SetText("Where buttons 3 and 4 go:")
+    f.layouts = {}
+    local prev
+    for i, l in ipairs(J().LAYOUTS) do
+        local b = small(f, l.short or l.name, 64)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", f.layoutText, "RIGHT", 8, 0) end
+        b:SetScript("OnClick", function()
+            if busy() then return end
+            J().SetLayout(l.key)
+            say(l.name .. ": " .. l.tip)
+            V:Fill()
+        end)
+        tip(b, { l.name, l.tip })
+        f.layouts[i] = b
+        prev = b
+    end
+
     -- The grid: a column per button, a row per job.
-    local top = -92
-    f.colTitle, f.preset, f.key1, f.key2 = {}, {}, {}, {}
-    local rowLabels = { "Preset", "Key", "Second key" }
+    local top = -118
+    V.TOP = top
+    f.colTitle, f.preset, f.key1, f.key2, f.hover = {}, {}, {}, {}, {}
+    local rowLabels = { "Preset", "Key", "Second key", "Hover" }
     for i, text in ipairs(rowLabels) do
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         l:SetPoint("TOPLEFT", 12, top - i * V.ROW - 4)
@@ -196,13 +217,26 @@ local function build()
             tip(k, { "Click: press a new key. Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." })
             if n == 1 then f.key1[b] = k else f.key2[b] = k end
         end
+        if b >= J().FIRST_EXTRA then
+            local h = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+            h:SetSize(20, 20)
+            h:SetPoint("TOPLEFT", x, top - 4 * V.ROW + 1)
+            h:SetScript("OnClick", function(self)
+                if busy() then V:Fill() return end
+                J().SetHover(b, self:GetChecked() and true or false)
+                say(self:GetChecked() and "Its heal goes on whoever your mouse is over." or "Its heal goes on a friend you target.")
+                V:Fill()
+            end)
+            tip(h, { "Cast on hover", "Ticked: its heal goes on whoever your mouse is over (a party frame, the person), in a fight too. Off: on a friend you target." })
+            f.hover[b] = h
+        end
     end
     f.nobody = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.nobody:SetText("Nobody")
 
     -- A row per job.
     f.jobRows = {}
-    local jobTop = top - 4 * V.ROW - 8
+    local jobTop = top - 5 * V.ROW - 8
     for i, j in ipairs(J().Jobs()) do
         local y = jobTop - (i - 1) * V.ROW
         local row = { key = j.key, radios = {} }
@@ -277,6 +311,12 @@ function V:Fill()
         b:SetEnabled(n ~= count and not InCombatLockdown())
     end
     f.shared:SetChecked(Jm.Shared())
+    local layout = Jm.Layout()
+    for i, l in ipairs(Jm.LAYOUTS) do
+        f.layouts[i]:SetEnabled(l.key ~= layout and not InCombatLockdown())
+        f.layouts[i]:SetShown(count >= Jm.FIRST_EXTRA)
+    end
+    f.layoutText:SetShown(count >= Jm.FIRST_EXTRA)
     for b = 1, 4 do
         local on = b <= count
         f.colTitle[b]:SetShown(on); f.preset[b]:SetShown(on); f.key1[b]:SetShown(on); f.key2[b]:SetShown(on)
@@ -285,9 +325,13 @@ function V:Fill()
             f.key1[b]:SetText(keyText(Jm.KeyOf(b, 1)))
             f.key2[b]:SetText(keyText(Jm.KeyOf(b, 2)))
         end
+        if f.hover[b] then
+            f.hover[b]:SetShown(on)
+            if on then f.hover[b]:SetChecked(Jm.Hover(b)) end
+        end
     end
     f.nobody:ClearAllPoints()
-    f.nobody:SetPoint("TOPLEFT", V.LEFT + count * V.COL, -92)
+    f.nobody:SetPoint("TOPLEFT", V.LEFT + count * V.COL, V.TOP)
     for _, row in ipairs(f.jobRows) do
         local where = Jm.Where(row.key)
         for b = 0, 4 do
@@ -299,6 +343,10 @@ function V:Fill()
                 r:ClearAllPoints()
                 r:SetPoint("TOPLEFT", V.LEFT + col * V.COL + 2, row.y - 1)
                 r:SetChecked(where == b)
+                -- (Buttons 3 and 4 do only some jobs so far: the others can't be picked for them.)
+                local can = b == 0 or Jm.CanDo(b, row.key)
+                r:SetEnabled(can)
+                r:SetAlpha(can and 1 or 0.25)
             end
         end
     end

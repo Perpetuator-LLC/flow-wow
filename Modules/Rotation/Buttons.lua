@@ -24,7 +24,8 @@ local _, ns = ...
 local J = {}
 ns.buttons = J
 
-J.MAX = 2   -- buttons Flow has so far (the target button and the self button)
+J.MAX = 4   -- the target button, the self button, and two more (0.35.555: ExtraButton.lua)
+J.FIRST_EXTRA = 3
 
 -------------------------------------------------------------------------------
 -- The jobs, in Flow's order of what comes first
@@ -47,10 +48,10 @@ local JOBS = {
         tip = "Casting your line and reeling in (the other button puts your weapon back)." } },
     { "gather",     { order = 70, name = "Gathering and route steps", default = 1,
         tip = "Herbs, ore, the things your route has you click or use." } },
-    { "group",      { order = 80, name = "Buff your group", default = 1,
+    { "group",      { order = 80, name = "Buff your group", default = 1, extra = true,
         tip = "Mark of the Wild, blessings and the like on your party, and on a friend you target." } },
-    { "healOthers", { order = 90, name = "Heal your group", off = true,
-        tip = "Your heals on party members. (Coming with a third button.)" } },
+    { "healOthers", { order = 90, name = "Heal your group", off = true, extra = true,
+        tip = "Your heal on whoever your mouse is over (a party frame, the person), in a fight too; with hover off, on a friend you target. Needs a third button." } },
 }
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 
@@ -110,13 +111,37 @@ end
 
 -- Pure: a map with n buttons. Jobs on a button that goes move to button 1;
 -- going from one button to two, the self button takes the jobs about you.
+-- (Everything else a map holds, its layout and hover choices, comes along.)
+local function copyMap(map)
+    local out = {}
+    for k, v in pairs(map or {}) do out[k] = v end
+    out.jobs = {}
+    for k, v in pairs(map and map.jobs or {}) do out.jobs[k] = v end
+    out.count = map and map.count or 1
+    return out
+end
+-- Pure: can button b do this job? Buttons 3 and 4 only do jobs marked extra (0.35.555).
+function J.CanDo(b, job)
+    if b < J.FIRST_EXTRA then return true end
+    local def = ns:Get("buttonJob", job)
+    return (def and def.extra) and true or false
+end
 function J.WithCount(map, n)
     n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
-    local out = { count = n, jobs = {} }
+    local out = copyMap(map)
+    out.count = n
     local was = map.count or 1
-    for key, b in pairs(map.jobs or {}) do
-        if b > n then b = 1 end
+    for key, b in pairs(out.jobs) do
+        -- (A job on a button that goes: the target button; one only a third button does: nobody.)
+        if b > n then b = (ns:Get("buttonJob", key) or {}).off and 0 or 1 end
         out.jobs[key] = b
+    end
+    -- A third button: buffing and healing your group go on it (a fourth: healing on that).
+    if was < J.FIRST_EXTRA and n >= J.FIRST_EXTRA then
+        out.jobs.group = J.FIRST_EXTRA
+        out.jobs.healOthers = n >= 4 and 4 or J.FIRST_EXTRA
+    elseif was < 4 and n >= 4 and out.jobs.healOthers == J.FIRST_EXTRA then
+        out.jobs.healOthers = 4
     end
     if was < 2 and n >= 2 then
         for _, j in ipairs(J.Jobs()) do
@@ -128,10 +153,10 @@ end
 
 -- Pure: a map with one job moved to button b (0: off; past the count: button 1).
 function J.WithJob(map, job, b)
-    local out = { count = map.count or 1, jobs = {} }
-    for k, v in pairs(map.jobs or {}) do out.jobs[k] = v end
+    local out = copyMap(map)
     b = math.floor(tonumber(b) or 1)
     if b > out.count then b = 1 end
+    if not J.CanDo(b, job) then return out end   -- (a job buttons 3 and 4 can't do yet: it stays)
     out.jobs[job] = math.max(0, b)
     return out
 end
@@ -197,6 +222,8 @@ function J.Mirror()
     -- (The self button turned on or off: its key is set or let go, out of a fight.)
     if was ~= f.enabled and ns.buffButton and ns.buffButton.Set and not InCombatLockdown() then pcall(ns.buffButton.Set, f.enabled) end
     mirroring = nil
+    -- (Buttons 3 and 4 shown, hidden, placed and keyed for the map: ExtraButton.lua.)
+    if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
 end
 function J.Save(map)
     if not ns.db then return end
@@ -237,7 +264,14 @@ end)
 -------------------------------------------------------------------------------
 -- Each button's keys (0.35.554): n = 1 (its key) or 2 (its second key)
 -------------------------------------------------------------------------------
+-- Buttons 3 and 4 keep theirs (and their place) for the whole account, as the first two do.
+function J.Extra(b)
+    ns.db.extraButtons = ns.db.extraButtons or {}
+    ns.db.extraButtons[b] = ns.db.extraButtons[b] or {}
+    return ns.db.extraButtons[b]
+end
 function J.KeyOf(b, n)
+    if b >= J.FIRST_EXTRA then return ns.db and J.Extra(b)[n == 2 and "key2" or "key"] or nil end
     if b == 1 then return ns.db and ns.db.cast and ns.db.cast[n == 2 and "key2" or "key"] or nil end
     if b == 2 then
         local BB = ns.buffButton
@@ -250,6 +284,11 @@ function J.SetKey(b, n, key)
     if InCombatLockdown() then return false end
     if b == 1 and ns.cast and ns.cast.SetKey then ns.cast:SetKey(key, n == 2 and 2 or 1) return true end
     if b == 2 and ns.buffButton and ns.buffButton.SetKey then return ns.buffButton.SetKey(key, n == 2 and 2 or 1) ~= false end
+    if b >= J.FIRST_EXTRA then
+        J.Extra(b)[n == 2 and "key2" or "key"] = key
+        if ns.extraButtons and ns.extraButtons.ApplyKeys then pcall(ns.extraButtons.ApplyKeys) end
+        return true
+    end
     return false
 end
 -- Pure when keys is given ({ [b] = { key1, key2 } }): which button and which of its keys has this key.
@@ -310,4 +349,39 @@ ns.commands.jobs = function(arg)
         J.SetJob(key, tonumber(b))
     end
     for i, l in ipairs(J.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+end
+
+-------------------------------------------------------------------------------
+-- Where buttons 3 and 4 sit, and casting on whoever your mouse is over (0.35.555)
+-------------------------------------------------------------------------------
+-- "can you give me a selector for each?": every arrangement, to pick from.
+J.LAYOUTS = {
+    { key = "row",    short = "Row",    name = "Row under the target button", tip = "The self button and the others side by side under the target button." },
+    { key = "column", short = "Column", name = "Column",                      tip = "Each under the one before, as the self button sits under the target button." },
+    { key = "beside", short = "Beside", name = "Beside the target button",    tip = "Buttons 3 and 4 beside the target button, on the side away from its small icons." },
+    { key = "free",   short = "Free",   name = "Free",                        tip = "Each where you put it: hold Ctrl and drag." },
+}
+function J.Layout()
+    local l = J.Map().layout
+    for _, x in ipairs(J.LAYOUTS) do if x.key == l then return l end end
+    return "row"
+end
+function J.SetLayout(key)
+    local m = copyMap(J.Map())
+    m.layout = key
+    J.Save(m)
+    if ns.extraButtons and ns.extraButtons.PlaceAll then pcall(ns.extraButtons.PlaceAll) end
+end
+-- Does button b cast on whoever your mouse is over? (On unless turned off: the
+-- way to heal a party member in a fight, when a button can't change its target.)
+function J.Hover(b)
+    local h = J.Map().hover
+    return not (type(h) == "table" and h[b] == false)
+end
+function J.SetHover(b, on)
+    local m = copyMap(J.Map())
+    m.hover = {}
+    for k, v in pairs(J.Map().hover or {}) do m.hover[k] = v end
+    m.hover[b] = on and true or false
+    J.Save(m)
 end

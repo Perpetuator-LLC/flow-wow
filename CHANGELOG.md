@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.555
+
+- **A third and fourth button.** In Flow Buttons pick 3 (or 4): buffing your group (a friend you
+  target first, then whoever in your party lacks one) and healing your group move to it. Its heal goes
+  on **whoever your mouse is over**, in a fight too (untick "Hover" in Flow Buttons to heal a friend
+  you target instead). Like the other two, it can't change what it casts in a fight: buffs wait for
+  the end of it, the heal stays. **Where they sit** is a choice in Flow Buttons: a row under the target
+  button (the self button moves aside, keeping to its icons' side), a column, beside the target button
+  (away from its small icons), or free (Ctrl-drag each). Give each a key in Flow Buttons. Buttons 3
+  and 4 only take those two jobs for now: the others stay on the target and self buttons.
+
 ## 0.35.554
 
 - **Flow Buttons**: one window for your buttons. How many (one does every job), the same on every

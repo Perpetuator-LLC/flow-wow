@@ -73,6 +73,11 @@ Flow for WoW is a separate project from Flow Engine.
   window (`/flow jobs`, Flow Settings' "Flow Buttons...", the Flow menu's Buttons section) sets how
   many, a preset per button (Target, Self, Buff, Heal, Everything), each job's button, and each
   button's two keys (click to press one, right-click to clear).
+- **A third and fourth button** (Flow Buttons: how many, 3 or 4): they buff your group (a friend you
+  target first, then whoever in your party lacks one) and heal your group: your heal on whoever your
+  mouse is over, in a fight too ("Hover" in Flow Buttons; off: on a friend you target). Where they sit:
+  a row under the target button (the self button beside them), a column, beside the target button,
+  or free (Ctrl-drag). Their keys are set in Flow Buttons.
 - **Buffs for your group**: out of a fight, with nothing else to press, the target button casts
   your buffs straight on whoever in your party lacks one (Mark of the Wild for everyone, Thorns
   for the tank). When the game refuses one as weaker than what they have, Flow moves on to the
