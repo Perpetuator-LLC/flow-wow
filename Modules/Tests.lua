@@ -25803,3 +25803,12 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
     end
     t:ok(side ~= nil, "the Flow menu's Route includes has the side arrow")
 end)
+
+-- 0.35.588: "if the well-fed is within 1 minute of expiring and we have another, then we can suggest that as the main option."
+ns:Register("test", "buff items: Well Fed with under a minute left: its food comes up again", function(t)
+    local BI = ns.buffItems
+    t:ok(BI.RefreshSoon(45), "45 s left: time to eat again")
+    t:ok(not BI.RefreshSoon(600), "10 minutes left: not yet")
+    t:ok(not BI.RefreshSoon(math.huge), "one that never runs out: never")
+    t:ok(not BI.RefreshSoon(nil), "not known: no")
+end)

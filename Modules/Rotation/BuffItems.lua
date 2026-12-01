@@ -294,6 +294,10 @@ function BI.FitsWeapon(itemName, weaponSub)
     return itemName:find("Oil") ~= nil
 end
 
+-- (0.35.588) "If the Well Fed is within 1 minute of expiring and we have another, then we can suggest
+-- that as the main option." Pure: is a buff this close to running out? left: seconds (math.huge: never).
+BI.REFRESH = 60
+function BI.RefreshSoon(left) return type(left) == "number" and left < BI.REFRESH end
 -- The item to use now, or nil. items = { { id, sub, name, spell } },
 -- active(spell) -> bool, weaponSub (main-hand subclass), enchanted (it has one),
 -- killing (about to kill a lot: nothing otherwise). Well Fed food first (it
@@ -453,7 +457,12 @@ function BI.ItemStep(ctx, preview)
     local items = BI.Rescore(carried())
     if #items == 0 then return nil end
     local enchanted = GetWeaponEnchantInfo and GetWeaponEnchantInfo() and true or false
-    local it = BI.Pick(items, function(spell) return (A.Buff("player", spell)) end, mainHand(), enchanted, true)
+    -- (0.35.588: Well Fed with under a minute left counts as gone, so its food comes up before it runs out.)
+    local it = BI.Pick(items, function(spell)
+        local on, left = A.Buff("player", spell)
+        if spell == WELL_FED and on and BI.RefreshSoon(left) then return false end
+        return on
+    end, mainHand(), enchanted, true)
     if not it then return nil end
     local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(it.id)) or (GetItemIcon and GetItemIcon(it.id))
     local weapon, food = it.sub == ENHANCE_SUB, it.sub == FOOD_SUB

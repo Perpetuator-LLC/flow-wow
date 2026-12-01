@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.588
+
+- **Well Fed comes back before it runs out**: with under a minute left and Well Fed food in your bags,
+  that food is suggested again (on the self button, or button 3 or 4 with a Self or Buffs theme), as it
+  is when you aren't Well Fed at all.
+
 ## 0.35.587
 
 - **Button 2 can take a theme too.** Right-click any Flow button: "Button 2 casts" is "As it is" (its
