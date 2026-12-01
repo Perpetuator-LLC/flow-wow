@@ -1005,7 +1005,10 @@ if ns.settings and ns.settings.AddCheck then
         tip = "With your fishing pole on, the self button casts your line and reels it in, and the target button puts your weapon back, whatever you have targeted. "
             .. "Off: the other way round. Either way, a fight that starts with the pole on makes the self button your weapon back. Needs a key on the self button.",
         get = function() return X.FishOnSelfSetting() end,
-        set = function(on) ns.db.actions.fishOnSelf = on and true or false end }
+        set = function(on)
+            ns.db.actions.fishOnSelf = on and true or false
+            if ns.buttons then ns.buttons.Noted("fishOnSelf", on) end   -- (0.35.551: the fishing job: Buttons.lua)
+        end }
 end
 
 -- An enemy targeted with the pole still on: weapons back first, before the

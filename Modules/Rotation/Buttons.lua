@@ -1,0 +1,279 @@
+-------------------------------------------------------------------------------
+-- Flow - Rotation/Buttons.lua
+-- Flow's buttons and their jobs (0.35.550).
+--
+-- "Set this up so that we can have any number of easy buttons ... we have a set
+-- number of things the user would want to do in the current situation ... and
+-- then if there is 1 it gets everything, 2 the user can split and pick which
+-- get which."
+--
+-- A job is one of those things (fight your target, heal yourself, your buffs,
+-- eat and drink, fishing ...): registered as "buttonJob". Each job is done by
+-- one button (or by none: off). Button 1 is the target button (Cast.lua),
+-- button 2 the self button (BuffButton.lua); more come later. With one button
+-- it does every job.
+--
+-- The buttons' own code still reads the settings it always has (the self
+-- button on, its heals and potions, fishing on the self button, buffing your
+-- group): this file is the one place that decides them now, and writes them
+-- from the job map (J.Mirror) whenever it changes and at load. So everything
+-- that reads them keeps working, and the map is per character.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local J = {}
+ns.buttons = J
+
+J.MAX = 2   -- buttons Flow has so far (the target button and the self button)
+
+-------------------------------------------------------------------------------
+-- The jobs, in Flow's order of what comes first
+-------------------------------------------------------------------------------
+-- def: { order, name, tip, self = true for a job about you (it goes on the self
+-- button when there is one), default = the button it starts on with two buttons,
+-- off = true for one that starts with no button }
+local JOBS = {
+    { "fight",      { order = 10, name = "Fight", default = 1,
+        tip = "Your enemy target: the pull, your attacks, interrupts, Flow's whole rotation." } },
+    { "heal",       { order = 20, name = "Heal yourself", self = true, default = 2,
+        tip = "In a fight: your heals, healthstone and potion on you (with Shift, Ctrl, Alt)." } },
+    { "cure",       { order = 30, name = "Cures on you", self = true, default = 2,
+        tip = "A poison, curse or disease on you, taken off out of a fight." } },
+    { "recover",    { order = 40, name = "Eat, drink and bandage", self = true, default = 2,
+        tip = "Healing up after a fight: your heal spell, bandages, food and drink, the campfire." } },
+    { "buffs",      { order = 50, name = "Your buffs", self = true, default = 2,
+        tip = "Your own buffs: auras, aspects, blessings, Mark of the Wild on you, weapon stones and oils." } },
+    { "fishing",    { order = 60, name = "Fishing", self = true, default = 2,
+        tip = "Casting your line and reeling in (the other button puts your weapon back)." } },
+    { "gather",     { order = 70, name = "Gathering and route steps", default = 1,
+        tip = "Herbs, ore, the things your route has you click or use." } },
+    { "group",      { order = 80, name = "Buff your group", default = 1,
+        tip = "Mark of the Wild, blessings and the like on your party, and on a friend you target." } },
+    { "healOthers", { order = 90, name = "Heal your group", off = true,
+        tip = "Your heals on party members. (Coming with a third button.)" } },
+}
+for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
+
+-- The jobs, in order: { { key, def } }.
+function J.Jobs()
+    local out = {}
+    for key, def in ns:Each("buttonJob") do out[#out + 1] = { key = key, def = def } end
+    table.sort(out, function(a, b) return (a.def.order or 0) < (b.def.order or 0) end)
+    return out
+end
+
+-- Presets a button can take (the Flow Buttons window lists them).
+J.PRESETS = {
+    { key = "target",     name = "Target button", jobs = { "fight", "gather" } },
+    { key = "self",       name = "Self button",   jobs = { "heal", "cure", "recover", "buffs", "fishing" } },
+    { key = "buff",       name = "Buff button",   jobs = { "buffs", "group" } },
+    { key = "heal",       name = "Heal button",   jobs = { "heal", "healOthers" } },
+    { key = "everything", name = "Everything",    jobs = nil },
+}
+
+-------------------------------------------------------------------------------
+-- The map: { count = n, jobs = { [job] = button (0: off) } }
+-------------------------------------------------------------------------------
+-- Pure: the map from the settings the buttons had before (for a character
+-- that had no map yet). bb: ns.db.buffButton; actions: ns.db.actions; rotation: ns.db.rotation.
+function J.FromFlags(bb, actions, rotation)
+    bb, actions, rotation = bb or {}, actions or {}, rotation or {}
+    local two = bb.enabled == true
+    local care = two and bb.care ~= false
+    -- (Healing up and cures moved with the heals, unless Flow's key kept them: CareKeys' K.Moved.)
+    local mine = care and bb.keepOnMain ~= true
+    local jobs = {
+        fight = 1,
+        heal = care and 2 or 1,
+        cure = mine and 2 or 1,
+        recover = mine and 2 or 1,
+        buffs = two and 2 or 1,
+        fishing = (two and actions.fishOnSelf ~= false) and 2 or 1,
+        gather = 1,
+        group = rotation.groupBuffs == false and 0 or 1,
+        healOthers = 0,
+    }
+    return { count = two and 2 or 1, jobs = jobs }
+end
+
+-- Pure: the settings the buttons read, from the map. -> { enabled, care, fishOnSelf, groupBuffs }
+function J.FlagsOf(map)
+    local jobs = map.jobs or {}
+    local two = (map.count or 1) >= 2
+    return {
+        enabled = two,
+        care = two and jobs.heal == 2,
+        fishOnSelf = two and jobs.fishing == 2,
+        groupBuffs = (jobs.group or 1) ~= 0,
+    }
+end
+
+-- Pure: a map with n buttons. Jobs on a button that goes move to button 1;
+-- going from one button to two, the self button takes the jobs about you.
+function J.WithCount(map, n)
+    n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
+    local out = { count = n, jobs = {} }
+    local was = map.count or 1
+    for key, b in pairs(map.jobs or {}) do
+        if b > n then b = 1 end
+        out.jobs[key] = b
+    end
+    if was < 2 and n >= 2 then
+        for _, j in ipairs(J.Jobs()) do
+            if j.def.self and (out.jobs[j.key] or 1) == 1 then out.jobs[j.key] = 2 end
+        end
+    end
+    return out
+end
+
+-- Pure: a map with one job moved to button b (0: off; past the count: button 1).
+function J.WithJob(map, job, b)
+    local out = { count = map.count or 1, jobs = {} }
+    for k, v in pairs(map.jobs or {}) do out.jobs[k] = v end
+    b = math.floor(tonumber(b) or 1)
+    if b > out.count then b = 1 end
+    out.jobs[job] = math.max(0, b)
+    return out
+end
+
+-- Pure: a map where button b takes a preset's jobs (the others keep theirs).
+function J.WithPreset(map, b, presetKey)
+    local preset
+    for _, p in ipairs(J.PRESETS) do if p.key == presetKey then preset = p end end
+    if not preset then return map end
+    local out = map
+    if not preset.jobs then
+        for _, j in ipairs(J.Jobs()) do if (out.jobs[j.key] or 0) ~= 0 then out = J.WithJob(out, j.key, b) end end
+        return out
+    end
+    for _, key in ipairs(preset.jobs) do out = J.WithJob(out, key, b) end
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- Saved: per character, or one for the whole account
+-------------------------------------------------------------------------------
+-- (ns.db.buttons is this character's; ns.db.buttonsShare = true uses ns.db.buttonsAll,
+-- the same for every character.)
+ns:PerCharacter("buttons")
+function J.Shared() return ns.db ~= nil and ns.db.buttonsShare == true end
+function J.Map()
+    if not ns.db then return J.FromFlags() end
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    local m = ns.db[key]
+    if type(m) ~= "table" or type(m.jobs) ~= "table" then
+        m = J.FromFlags(ns.db.buffButton, ns.db.actions, ns.db.rotation)
+        ns.db[key] = m
+    end
+    return m
+end
+function J.Count() return J.Map().count or 1 end
+-- Which button does this job (0: none).
+function J.Where(job)
+    local b = J.Map().jobs[job]
+    if b == nil then
+        local def = ns:Get("buttonJob", job)
+        b = (def and def.off) and 0 or 1
+    end
+    return b
+end
+function J.Mine(job, b) return J.Where(job) == b end
+
+-- Writes the settings the buttons read, from the map (at load, and after each change).
+local mirroring
+function J.Mirror()
+    if not ns.db then return end
+    local f = J.FlagsOf(J.Map())
+    mirroring = true
+    ns.db.buffButton = ns.db.buffButton or {}
+    ns.db.actions = ns.db.actions or {}
+    ns.db.rotation = ns.db.rotation or {}
+    local bb = ns.db.buffButton
+    local was = bb.enabled == true
+    bb.enabled = f.enabled
+    if f.enabled then bb.care = f.care end
+    ns.db.actions.fishOnSelf = f.fishOnSelf
+    ns.db.rotation.groupBuffs = f.groupBuffs
+    -- (The self button turned on or off: its key is set or let go, out of a fight.)
+    if was ~= f.enabled and ns.buffButton and ns.buffButton.Set and not InCombatLockdown() then pcall(ns.buffButton.Set, f.enabled) end
+    mirroring = nil
+end
+function J.Save(map)
+    if not ns.db then return end
+    ns.db[J.Shared() and "buttonsAll" or "buttons"] = map
+    J.Mirror()
+end
+function J.SetCount(n) J.Save(J.WithCount(J.Map(), n)) end
+function J.SetJob(job, b) J.Save(J.WithJob(J.Map(), job, b)) end
+function J.SetPreset(b, preset) J.Save(J.WithPreset(J.Map(), b, preset)) end
+-- The same buttons on every character (on: this character's map becomes everyone's).
+function J.SetShared(on)
+    if not ns.db then return end
+    local mine = J.Map()
+    ns.db.buttonsShare = on and true or nil
+    if on then ns.db.buttonsAll = { count = mine.count, jobs = mine.jobs } end
+    J.Mirror()
+end
+
+-- The old switches still work: a change made with one of them is a change of the map.
+-- (Called by BuffButton.lua, CareKeys.lua, Actions.lua and Settings.lua.)
+function J.Noted(what, on)
+    if mirroring or not ns.db then return end
+    local m = J.Map()
+    if what == "self" then m = J.WithCount(m, on and 2 or 1)
+    elseif what == "care" then m = J.WithJob(m, "heal", on and 2 or 1)
+    elseif what == "fishOnSelf" then m = J.WithJob(m, "fishing", on and 2 or 1)
+    elseif what == "groupBuffs" then m = J.WithJob(m, "group", on and 1 or 0)
+    else return end
+    ns.db[J.Shared() and "buttonsAll" or "buttons"] = m
+    J.Mirror()   -- (the other settings that follow from it)
+end
+
+ns:OnLoad(function()
+    pcall(J.Map)      -- (a character with no map yet: from the settings it had)
+    pcall(J.Mirror)
+end)
+
+-------------------------------------------------------------------------------
+-- What each button does, in words
+-------------------------------------------------------------------------------
+J.NAMES = { "target button", "self button" }
+function J.ButtonName(b)
+    if b == 0 then return "off" end
+    return J.NAMES[b] or ("button " .. tostring(b))
+end
+function J.Lines()
+    local m = J.Map()
+    local out = { string.format("Flow buttons: %d (%s)", m.count or 1, J.Shared() and "the same on every character" or "this character's") }
+    for b = 1, m.count or 1 do
+        local names = {}
+        for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == b then names[#names + 1] = j.def.name end end
+        out[#out + 1] = string.format("  %s: %s", J.ButtonName(b), #names > 0 and table.concat(names, ", ") or "nothing")
+    end
+    local off = {}
+    for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == 0 then off[#off + 1] = j.def.name end end
+    if #off > 0 then out[#out + 1] = "  nobody: " .. table.concat(off, ", ") end
+    return out
+end
+
+ns.commands.jobs = function(arg)
+    arg = (arg or ""):lower():match("^%s*(.-)%s*$")
+    local n = tonumber(arg)
+    if n then
+        if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return end
+        J.SetCount(n)
+    elseif arg == "shared on" or arg == "shared off" then
+        J.SetShared(arg == "shared on")
+    elseif arg ~= "" then
+        local job, b = arg:match("^(%S+)%s+(%d+)$")
+        local key
+        for _, j in ipairs(J.Jobs()) do if job and j.key:lower() == job then key = j.key end end
+        if not (key and b) then
+            ns:Print("/flow jobs [1|2] | <job> <button, 0 for none> | shared on|off")
+            return
+        end
+        if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return end
+        J.SetJob(key, tonumber(b))
+    end
+    for i, l in ipairs(J.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+end

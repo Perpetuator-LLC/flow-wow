@@ -283,15 +283,24 @@ end
 -- While the button is on, the rotation chooses from its lists without the
 -- buffs; what it would have buffed is worked out beside it, for this button.
 -- Buffs for your group stay with Flow's key ("Target button buffs your group"). The definition is put back whatever happens.
+-- (0.35.551: each part only when its job is this button's: Buttons.lua.)
+local function jobHere(job)
+    local J = ns.buttons
+    return J == nil or J.Mine(job, 2)
+end
+BB.JobHere = jobHere
 local origChoose = E.Choose
 function E:Choose()
     local def = BB.On() and self:Definition()
     if not def then return origChoose(self) end
     local p, ps = def.priority, def.priorities
     local hs, dp = self.HealStep, self.Dispel
-    local mine = BB.TakesMine()
+    local taking = BB.TakesMine()
+    local mine = taking and jobHere("recover")
+    local mineCure = taking and jobHere("cure")
+    local buffs = jobHere("buffs")
     local cure
-    def.priority, def.priorities = BB.Strip(p), stripSet(ps)
+    if buffs then def.priority, def.priorities = BB.Strip(p), stripSet(ps) end
     if mine then
         -- Healing yourself up and curing yourself, out of a fight: not Flow's
         -- key's any more (worked out for this button just below).
@@ -299,6 +308,8 @@ function E:Choose()
             if c.inCombat then return hs(e, c, d) end
             return nil
         end
+    end
+    if mineCure then
         self.Dispel = function(e, c, d)
             local found = dp(e, c, d)
             local kept = BB.ForTarget(found, true, c.inCombat)
@@ -312,7 +323,8 @@ function E:Choose()
     if not ok then error(s, 0) end
     local ctx = self.lastCtx
     if ctx then
-        local okB, b = pcall(pickBuff, def, ctx)
+        local okB, b
+        if buffs then okB, b = pcall(pickBuff, def, ctx) end
         liveBuff, liveAt = okB and b or nil, GetTime()
         -- Hurt: this button's part of healing up. Yours altogether (the split):
         -- the whole order, heal spell included, and a drink.
@@ -323,7 +335,7 @@ function E:Choose()
             okR, rec = pcall(self.Recover, self, ctx, def, "items")
         end
         liveRecover = okR and rec or nil
-        liveCure = mine and cure or nil
+        liveCure = mineCure and cure or nil
         -- Your buffs still on (for "what's next" on the button): only shown
         -- out of a fight, and it reads every buff of yours for each buff
         -- rule, so once a second there, not ten times a second everywhere
@@ -1135,6 +1147,7 @@ end)
 function BB.Set(on)
     cfg().enabled = on and true or false
     applyKey()
+    if ns.buttons then ns.buttons.Noted("self", on) end   -- (0.35.551: how many buttons: Buttons.lua)
 end
 -- Its key, set from Flow Settings and the Flow menu (nil clears it). Giving
 -- it a key turns the button on: a key for a button that's off does nothing.
@@ -1142,7 +1155,10 @@ function BB.Key(slot) if slot == 2 then return cfg().key2 end return cfg().key e
 function BB.SetKey(key, slot)
     if InCombatLockdown() then return false end
     if slot == 2 then cfg().key2 = key else cfg().key = key end
-    if key then cfg().enabled = true end
+    if key and not cfg().enabled then
+        cfg().enabled = true
+        if ns.buttons then ns.buttons.Noted("self", true) end
+    end
     applyKey()
     return true
 end

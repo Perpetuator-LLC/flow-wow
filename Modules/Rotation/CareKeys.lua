@@ -593,6 +593,7 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return K.Wanted() end,
         set = function(on)
             cfg().care = on and true or false
+            if ns.buttons then ns.buttons.Noted("care", on) end   -- (0.35.551: the heal job: Buttons.lua)
             if not InCombatLockdown() then pcall(K.Apply) end
         end,
     })

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.552
+
+- **Your buttons have jobs.** Flow's jobs are: fight your target, heal yourself, cures on you, eat
+  and drink, your buffs, fishing, gathering and route steps, buff your group. With one button it does
+  every job; with the self button on, each job is on one of the two, as before (nothing changes on
+  your screen). `/flow jobs` says which button does what, `/flow jobs buffs 1` moves a job (0: nobody),
+  `/flow jobs 1` or `2` sets how many buttons. It's kept per character; `/flow jobs shared on` makes it
+  the same on every character. The settings you had (heals on the self key, fishing on the self
+  button, the target button buffing your group) are now these jobs and still work as they did.
+  The start of more buttons: a Flow Buttons window, and a third and fourth button, come next.
+
 ## 0.35.551
 
 - **Flow's buttons in the world map's corner look like Questie's and the others there**: the game's

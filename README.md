@@ -66,6 +66,10 @@ Flow for WoW is a separate project from Flow Engine.
   target button as one block, with Shift, Ctrl, Alt and C+S written once between the two rows;
   Ctrl + mouse wheel over it gives it a size of its own, and Ctrl-dragging either one moves the
   pair. Both have the same edge and size, and a cast bar along the bottom.
+- **Jobs for your buttons**: Flow's buttons split the jobs between them: fight your target, heal
+  yourself, cures, eating and drinking, your buffs, fishing, gathering, buffing your group. With one
+  button it does every job; with two you pick which does what (`/flow jobs`, `/flow jobs buffs 1`).
+  Per character, or the same on every character (`/flow jobs shared on`).
 - **Buffs for your group**: out of a fight, with nothing else to press, the target button casts
   your buffs straight on whoever in your party lacks one (Mark of the Wild for everyone, Thorns
   for the tank). When the game refuses one as weaker than what they have, Flow moves on to the
