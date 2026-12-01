@@ -12913,7 +12913,7 @@ ns:Register("test", "click: the meters' menu: show in combat, in group or always
     local items = M.ContextItems()
     local heads, seen = {}, 0
     for _, it in ipairs(items) do
-        if it.title then heads[it.text] = true end
+        if it.title then heads[(it.text:match("^(%S+)"))] = true end   -- (0.35.581: "Rows (people in each meter)")
         for _, want in ipairs({ { "Show in combat", "combat" }, { "Show in group", "group" }, { "Always show", "always" } }) do
             if it.text == want[1] then
                 seen = seen + 1
@@ -12923,7 +12923,7 @@ ns:Register("test", "click: the meters' menu: show in combat, in group or always
         end
     end
     t:eq(seen, 3, "all three are there")
-    t:ok(heads.Show and heads.Rows, "under Show and Rows headings")
+    t:ok(heads.Show and heads.Rows and heads.Columns, "under Show, Rows and Columns headings")
     local labels = {}
     for _, it in ipairs(items) do
         if it.text == "2" or it.text == "5" or it.text == "10" then
@@ -25721,4 +25721,25 @@ ns:Register("test", "gear sets: a kept spec's set shows its state, and a deleted
             t:eq(used, "build", "making its set with no copy: built from your bags")
         end)
     end)
+end)
+
+-- 0.35.581: "pick the number of columns ... threat and DPS side by side versus on top of each other".
+ns:Register("test", "meters: columns put threat and DPS side by side, rows are people", function(t)
+    local M = ns.meters
+    local where, w, h = M.Layout(2, 52, 65, 150, 2)
+    t:ok(where == "beside" and w == 302 and h == 65, "two columns: side by side, as tall as the taller")
+    where, w, h = M.Layout(1, 52, 65, 150, 2)
+    t:ok(where == "below" and w == 150 and h == 119, "one: DPS under threat, as before")
+    with(ns.db.meters, "columns", nil, function() t:eq(M.ColumnCount(), 2, "side by side unless you pick one column") end)
+    with(ns.db.meters, "columns", 1, function() t:eq(M.ColumnCount(), 1, "one column when picked") end)
+    local found
+    for _, it in ipairs(M.ContextItems()) do
+        if it.text == "2: threat and DPS side by side" then
+            found = true
+            with(ns.db.meters, "columns", 1, function()
+                t:ok(pcall(it.func) and M.ColumnCount() == 2, "a click picks side by side")
+            end)
+        end
+    end
+    t:ok(found, "the meters' right-click has the columns")
 end)

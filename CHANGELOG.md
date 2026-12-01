@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.581
+
+- **Flow Meters side by side.** Right-click the meters: Columns (meters side by side) puts threat and DPS
+  next to each other (the new default) or one over the other; Rows now says it's the people in each
+  meter.
+
 ## 0.35.580
 
 - **Buttons are named by number everywhere**: Flow Buttons no longer says target button and self button

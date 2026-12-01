@@ -42,6 +42,19 @@ M.WIDTH = 150
 M.HEAD_H, M.HEAD_ACCENT = 12, 3   -- each list's heading bar, and its orange accent
 M.BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"   -- a plain colour: flat bars (0.35.257: "more flat")
 M.ROWS = { 3, 5, 10 }
+-- (0.35.581) Columns: the meters side by side (2) or one on top of the other (1). "Pick the number of
+-- columns ... threat and DPS side by side versus on top of each other. I'd prefer to have them side by side."
+M.COLUMNS = { 1, 2 }
+function M.ColumnCount()
+    local n = tonumber(ns.db and ns.db.meters and ns.db.meters.columns) or 2
+    return (n == 1) and 1 or 2
+end
+-- Pure: where the DPS list goes and the frame's size. -> anchor ("below" | "beside"), width, height
+function M.Layout(columns, threatH, damageH, width, gap)
+    width, gap = width or M.WIDTH, gap or 2
+    if columns == 1 then return "below", width, threatH + damageH + gap end
+    return "beside", width * 2 + gap, math.max(threatH, damageH)
+end
 
 ns:OnLoad(function(saved) saved.meters = saved.meters or {} end)
 local function cfg() return ns.db.meters end
@@ -556,8 +569,10 @@ function M.Update()
     fill(frame.damage, M.DamageRows(damage, rows + 1, sum, nil), rows + 1, dWhy or mode.empty)
     frame.damage.total:SetText("")
     frame.damage:ClearAllPoints()
-    frame.damage:SetPoint("TOPLEFT", frame.threat, "BOTTOMLEFT", 0, -2)
-    frame:SetHeight(frame.threat:GetHeight() + frame.damage:GetHeight() + 2)
+    local where, w, h = M.Layout(M.ColumnCount(), frame.threat:GetHeight(), frame.damage:GetHeight())
+    if where == "beside" then frame.damage:SetPoint("TOPLEFT", frame.threat, "TOPRIGHT", 2, 0)
+    else frame.damage:SetPoint("TOPLEFT", frame.threat, "BOTTOMLEFT", 0, -2) end
+    frame:SetSize(w, h)
     M.note = (not dReadable or (threat and not tReadable))
         and "The game hides some of these numbers from add-ons in a fight: those rows aren't sorted by Flow." or nil
     M.state = { threat = threat and #threat or 0, threatReadable = tReadable, threatWhy = tWhy,
@@ -669,11 +684,18 @@ function M.ContextItems()
             func = function() M.SetWhen(w[1]) end }
     end
     -- Rows: players per list (the group's row is on top of them).
-    items[#items + 1] = { title = true, text = "Rows" }
+    -- (0.35.581: said, beside "Columns": rows are people, columns are meters.)
+    items[#items + 1] = { title = true, text = "Rows |cff999999(people in each meter)|r" }
     for _, n in ipairs(M.ROWS) do
         items[#items + 1] = { text = M.RowsLabel(n), radio = true, stay = true,
             checked = M.RowCount() == n, refresh = function(it) it.checked = M.RowCount() == n end,
             func = function() cfg().rows = n; pcall(M.Update) end }
+    end
+    items[#items + 1] = { title = true, text = "Columns |cff999999(meters side by side)|r" }
+    for _, n in ipairs(M.COLUMNS) do
+        items[#items + 1] = { text = n == 1 and "1: threat over DPS" or "2: threat and DPS side by side", radio = true, stay = true,
+            checked = M.ColumnCount() == n, refresh = function(it) it.checked = M.ColumnCount() == n end,
+            func = function() cfg().columns = n; pcall(M.Update) end }
     end
     items[#items + 1] = { title = true, text = "Count" }
     for _, key in ipairs(M.MODE_ORDER) do
