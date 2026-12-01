@@ -432,3 +432,45 @@ ns:Register("test", "self button: its picture isn't faded away for a held modifi
     t:ok(not BB.FadeWanted({ spell = "Thorns", kind = "buff" }, false, false), "not a heal: never faded")
     t:ok(not BB.FadeWanted(nil, false, false), "nothing: nothing to fade")
 end)
+
+-- 0.35.576: "we don't want to waste any of the easy buttons with modifiers by having the same spell in
+-- it multiple times ... theme each one of the easy buttons ... rebirth ... down on like one of the CS or alt."
+ns:Register("test", "button plan: each button's theme, nothing twice, rare ones on the lowest presses", function(t)
+    local BP, J = ns.buttonPlan, ns.buttons
+    local function c(name, kind, score, rare, item)
+        return { step = item and { item = name } or { spell = name }, kind = kind, score = score, rare = rare }
+    end
+    local cands = {
+        c("Claw", "attack", 100), c("Rake", "attack", 98), c("Ferocious Bite", "attack", 97),
+        c("Healing Touch", "heal", 95), c("Rejuvenation", "heal", 89), c("Regrowth", "heal", 84),
+        c("item:929", "emergency", 80, true, true), c("Rebirth", "rez", 70, true), c("item:4544", "food", 88, false, true),
+    }
+    local plan = BP.Allocate(cands, { { b = 3, theme = "heal" }, { b = 4, theme = "attack" } }, {})
+    local h, a = plan[3], plan[4]
+    t:ok(h.key.spell == "Healing Touch" and h.shift.spell == "Rejuvenation" and h.ctrl.spell == "Regrowth", "the heal button: its heals, best first")
+    t:eq(h.more and h.more.item, "item:929", "its rare one, the potion, on Ctrl + Shift")
+    t:ok(a.key.spell == "Claw" and a.shift.spell == "Rake" and a.ctrl.spell == "Ferocious Bite", "the attack button: its attacks")
+    t:eq(h.alt and h.alt.item, "item:4544", "a press its theme can't fill: the best left of any kind (food)")
+    t:eq(a.alt and a.alt.spell, "Rebirth", "and the next: Rebirth, low on a press")
+    local ids = {}
+    local twice
+    for _, row in pairs(plan) do for _, slot in ipairs(BP.SLOTS) do
+        local id = BP.Id(row[slot])
+        if id then if ids[id] then twice = id end; ids[id] = true end
+    end end
+    t:eq(twice, nil, "no spell or item twice")
+    -- What the other buttons cast stays off these.
+    local p2 = BP.Allocate(cands, { { b = 3, theme = "heal" } }, { ["spell:Healing Touch"] = true })
+    t:eq(p2[3].key.spell, "Rejuvenation", "a heal the self button already casts: not again")
+    -- A slot you picked is yours.
+    local p3 = BP.Allocate(cands, { { b = 3, theme = "heal", pinned = { key = { spell = "Claw" } } }, { b = 4, theme = "attack" } }, {})
+    t:ok(p3[3].key.spell == "Claw" and p3[4].key.spell == "Rake", "a pinned key stays, and the attack button doesn't cast it again")
+    t:eq(BP.List({ shift = { spell = "Rake" } })[2].spell, "Rake", "a row as the button's list: the key first, then each press, holes kept")
+    -- The theme a button starts with.
+    t:eq(J.DefaultTheme(3, { group = 3, healOthers = 3 }), "others", "buffing the group: others")
+    t:eq(J.DefaultTheme(4, { group = 3, healOthers = 4 }), "heal", "healing the group: heal")
+    t:eq(J.DefaultTheme(3, { buffs = 3 }), "self", "your buffs: self")
+    t:eq(J.DefaultTheme(3, {}), "everything", "nothing: everything")
+    t:ok(BP.Takes("heal", "emergency") and not BP.Takes("heal", "attack") and BP.Takes("everything", "attack"), "what each theme takes")
+    t:ok(type(BP.Lines()[1]) == "string", "the plan is in the diagnostics")
+end)

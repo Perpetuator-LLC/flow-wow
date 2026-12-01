@@ -413,6 +413,30 @@ function J.SetHover(b, on)
     J.Save(m)
 end
 
+-- (0.35.576) A button's theme: what kinds of spell its key and presses cast (ButtonPlan.lua).
+-- Pure: the theme a button starts with, from the jobs it has. jobs: { [job] = button }
+function J.DefaultTheme(b, jobs)
+    jobs = jobs or {}
+    local function on(job) return jobs[job] == b end
+    if on("group") then return "others" end
+    if on("healOthers") or on("heal") then return "heal" end
+    if on("buffs") or on("recover") or on("cure") then return "self" end
+    if on("fight") then return "attack" end
+    return "everything"
+end
+function J.Theme(b)
+    local t = J.Map().theme
+    if type(t) == "table" and t[b] and ns:Get("buttonTheme", t[b]) then return t[b] end
+    return J.DefaultTheme(b, J.Map().jobs)
+end
+function J.SetTheme(b, key)
+    local m = copyMap(J.Map())
+    m.theme = {}
+    for k, v in pairs(J.Map().theme or {}) do m.theme[k] = v end
+    m.theme[b] = key
+    J.Save(m)
+end
+
 -------------------------------------------------------------------------------
 -- Right-click any button (0.35.564)
 --
@@ -438,6 +462,18 @@ function J.MenuItems()
             items[#items + 1] = { text = l.name, tip = l.tip, radio = true, checked = layout == l.key, disabled = fight, stay = true,
                 refresh = function(it) it.checked = J.Layout() == l.key end,
                 func = function() if not InCombatLockdown() then J.SetLayout(l.key) end end }
+        end
+    end
+    -- (0.35.576) What buttons 3 and 4 cast: their theme (ButtonPlan.lua).
+    local BP = ns.buttonPlan
+    if BP and count >= J.FIRST_EXTRA then
+        for b = J.FIRST_EXTRA, count do
+            items[#items + 1] = { title = true, text = string.format("Button %d casts", b) }
+            for _, th in ipairs(BP.Themes()) do
+                items[#items + 1] = { text = th.def.name, tip = th.def.tip, radio = true, checked = J.Theme(b) == th.key, disabled = fight, stay = true,
+                    refresh = function(it) it.checked = J.Theme(b) == th.key end,
+                    func = function() if not InCombatLockdown() then J.SetTheme(b, th.key) end end }
+            end
         end
     end
     items[#items + 1] = { text = "Flow Buttons: jobs, keys, hover...", disabled = fight,

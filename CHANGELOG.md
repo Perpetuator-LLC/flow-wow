@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.576
+
+- **Buttons 3 and 4 have a theme, and never cast what another button does.** Right-click any Flow
+  button: "Button 3 casts" Attack, Heal, Self, Others, Buffs and food, or Everything. Flow gathers
+  every spell worth a key now (your attacks and interrupt, your heals, your potion, cures, food,
+  your buffs and your group's, a dead friend: Rebirth, your resurrection) and deals them out: each
+  button's key the best of its theme, Shift, Ctrl, Alt and Ctrl + Shift the next; rare ones (Rebirth,
+  your potion) on the lowest presses; a press its theme can't fill gets the best left of any kind.
+  Nothing twice, and nothing the target and self buttons already cast. The plan is in the
+  diagnostics. (The target and self buttons join the same plan next.)
+
 ## 0.35.575
 
 - **The self button's picture no longer vanishes.** Its heal was drawn only at 90% health or less (so a

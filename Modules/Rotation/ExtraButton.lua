@@ -227,7 +227,11 @@ local function setAction(b, list)
     local btn = btns[b]
     if InCombatLockdown() or not btn then return end
     local parts = {}
-    for _, s in ipairs(list or {}) do parts[#parts + 1] = tostring(s.spell or s.item) .. "@" .. tostring(s.unit) end
+    -- (Every slot, holes too: a plan can leave the key empty and fill a press.)
+    for i = 1, 1 + #X.PRESSES do
+        local s = list and list[i]
+        parts[#parts + 1] = s and (tostring(s.spell or s.item) .. "@" .. tostring(s.unit)) or "-"
+    end
     local text = table.concat(parts, "|")
     if text == btn.flowText then return end
     btn.flowText = text
@@ -393,10 +397,21 @@ ticker:SetScript("OnUpdate", function(_, dt)
     if InCombatLockdown() or not J() then return end
     local def = E.Definition and E:Definition()
     local ctx = E.lastCtx
+    -- (0.35.576) One plan for buttons 3 and 4: each one's theme, nothing twice, nothing the
+    -- target and self buttons cast (ButtonPlan.lua). Without it: each button's own jobs, as before.
+    local BP = ns.buttonPlan
+    local okP, plan = false, nil
+    if BP then okP, plan = pcall(BP.Extras, false) end
     for b, btn in pairs(btns) do
         if shown[b] and btn:IsShown() then
-            local ok, list = pcall(X.Steps, b, ctx, def)
-            list = ok and list or nil
+            local list
+            if okP and plan then
+                list = BP.List(plan[b])
+                if not next(list) then list = nil end
+            else
+                local ok, l = pcall(X.Steps, b, ctx, def)
+                list = ok and l or nil
+            end
             setAction(b, list)
             show(b, list)
         end
@@ -413,11 +428,21 @@ end
 -- The pull: the heals stay (on whoever your mouse is over, or a friend you target, else you).
 ns:On("PLAYER_REGEN_DISABLED", function()
     if not J() then return end
+    -- (0.35.576) The plan's fight steps: attacks, heals, your potion, Rebirth, each on its press.
+    local BP = ns.buttonPlan
+    local okP, plan = false, nil
+    if BP then okP, plan = pcall(BP.Extras, true) end
     for b in pairs(btns) do
         if shown[b] then
-            local list = { J().Where("heal") == b and X.HealStep(b) or nil }
-            if J().Where("healOthers") == b then list[#list + 1] = X.HealStep(b) end
-            list = X.FightSteps(X.Order({ x = list }, { { key = "x" } }))
+            local list
+            if okP and plan then
+                list = BP.List(plan[b])
+                if not next(list) then list = nil end
+            else
+                list = { J().Where("heal") == b and X.HealStep(b) or nil }
+                if J().Where("healOthers") == b then list[#list + 1] = X.HealStep(b) end
+                list = X.FightSteps(X.Order({ x = list }, { { key = "x" } }))
+            end
             setAction(b, list)
             show(b, list)
         end

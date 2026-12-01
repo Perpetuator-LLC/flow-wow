@@ -1,0 +1,258 @@
+-------------------------------------------------------------------------------
+-- Flow - Rotation/ButtonPlan.lua
+-- One plan for every easy button: each button's key and its four presses,
+-- and never the same spell twice (0.35.576).
+--
+-- "We don't want to waste any of the easy buttons with modifiers by having the
+-- same spell in it multiple times ... If the user has 2 easy buttons and we
+-- have 4 modifiers, that's 10 spells there ... 4 easy buttons ... 20 spells
+-- managed by us, and we'd like those to all be different ... you can kind of
+-- theme each one of the easy buttons ... I want my R button ... to be my
+-- healing button ... rebirth ... a very rare one, so it should be down on like
+-- one of the CS or alt."
+--
+-- A button has a theme (registry "buttonTheme": what kinds of step it takes).
+-- Each tick Flow gathers every step worth having on a key now, from the whole
+-- situation (your attacks, heals, potion, cures, food, buffs, your group's
+-- buffs, a dead friend), each with a kind and a score; BP.Allocate deals them
+-- out: each button's key the best of its theme, then Shift, Ctrl, Alt and
+-- Ctrl + Shift the next; rare ones (Rebirth, a potion) on the lowest presses;
+-- a press its theme can't fill takes the best left of any; nothing twice.
+--
+-- Rolled out button by button: buttons 3 and 4 first (ExtraButton.lua), the
+-- spells already on the target and self buttons kept off them.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local E = ns.rotation
+local BP = {}
+ns.buttonPlan = BP
+
+BP.SLOTS = { "key", "shift", "ctrl", "alt", "more" }   -- the key, then Shift, Ctrl, Alt, Ctrl + Shift
+
+-- The themes: { name, tip, takes = { [kind] = true } (nil: every kind) }.
+local THEMES = {
+    { "attack",     { order = 10, name = "Attack",       takes = { attack = true },
+        tip = "Your target: attacks, the interrupt, the next spells of your rotation." } },
+    { "heal",       { order = 20, name = "Heal",         takes = { heal = true, emergency = true, bandage = true },
+        tip = "Heals (on a friendly target, else you), your healthstone or potion, a bandage." } },
+    { "self",       { order = 30, name = "Self",         takes = { cure = true, food = true, buff = true, bandage = true, emergency = true },
+        tip = "You: cures, eating and drinking, your buffs." } },
+    { "others",     { order = 40, name = "Others",       takes = { group = true, heal = true, rez = true },
+        tip = "Your group and friends: their buffs, heals on them, bringing them back." } },
+    { "buffs",      { order = 50, name = "Buffs and food", takes = { buff = true, group = true, food = true },
+        tip = "Your buffs, your group's, food and drink." } },
+    { "everything", { order = 60, name = "Everything",   takes = nil,
+        tip = "Whatever matters most now, of every kind." } },
+}
+for _, t in ipairs(THEMES) do ns:Register("buttonTheme", t[1], t[2]) end
+function BP.Themes()
+    local out = {}
+    for key, def in ns:Each("buttonTheme") do out[#out + 1] = { key = key, def = def } end
+    table.sort(out, function(a, b) return (a.def.order or 0) < (b.def.order or 0) end)
+    return out
+end
+function BP.Takes(theme, kind)
+    local def = ns:Get("buttonTheme", theme or "everything")
+    if not def or not def.takes then return true end
+    return def.takes[kind] == true
+end
+
+-------------------------------------------------------------------------------
+-- Dealing them out (pure)
+-------------------------------------------------------------------------------
+-- What a step is, for "never twice": the spell, or the item (not who it's on).
+function BP.Id(s)
+    if type(s) ~= "table" then return nil end
+    return s.spell and ("spell:" .. s.spell) or (s.item and ("item:" .. tostring(s.item):match("(%d+)"))) or nil
+end
+
+-- cands: { { step, kind, score, rare } }; buttons: { { b, theme, pinned = { [slot] = step } } }
+-- in order; seen: { [id] = true } already on other buttons (added to).
+--   -> { [b] = { key = step, shift = step, ctrl = step, alt = step, more = step } }
+function BP.Allocate(cands, buttons, seen)
+    seen = seen or {}
+    local list = {}
+    for i, c in ipairs(cands or {}) do
+        if c.step and BP.Id(c.step) then list[#list + 1] = { c = c, i = i } end
+    end
+    table.sort(list, function(a, b)
+        local sa, sb = a.c.score or 0, b.c.score or 0
+        if sa ~= sb then return sa > sb end
+        return a.i < b.i
+    end)
+    local out = {}
+    local function free(id) return id and not seen[id] end
+    -- Pinned slots first: they're yours.
+    for _, btn in ipairs(buttons or {}) do
+        out[btn.b] = {}
+        for slot, s in pairs(btn.pinned or {}) do
+            local id = BP.Id(s)
+            if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true end
+        end
+    end
+    -- Each button's own theme: plain steps from the key down, rare ones from the bottom up.
+    for _, btn in ipairs(buttons or {}) do
+        local mine = out[btn.b]
+        local plain, rare = {}, {}
+        for _, e in ipairs(list) do
+            if BP.Takes(btn.theme, e.c.kind) and free(BP.Id(e.c.step)) then
+                if e.c.rare then rare[#rare + 1] = e.c else plain[#plain + 1] = e.c end
+            end
+        end
+        local ri = 1
+        for k = #BP.SLOTS, 2, -1 do   -- rare: Ctrl + Shift, then Alt (never the key)
+            local slot = BP.SLOTS[k]
+            if k < 4 then break end
+            local c = rare[ri]
+            if c and not mine[slot] and free(BP.Id(c.step)) then mine[slot] = c.step; seen[BP.Id(c.step)] = true; ri = ri + 1 end
+        end
+        local pi = 1
+        for _, slot in ipairs(BP.SLOTS) do
+            while not mine[slot] and plain[pi] do
+                local c = plain[pi]
+                pi = pi + 1
+                if free(BP.Id(c.step)) then mine[slot] = c.step; seen[BP.Id(c.step)] = true end
+            end
+        end
+    end
+    -- A press its theme couldn't fill: the best left of any kind (not the key: that stays its theme's).
+    for _, btn in ipairs(buttons or {}) do
+        local mine = out[btn.b]
+        for k = 2, #BP.SLOTS do
+            local slot = BP.SLOTS[k]
+            if not mine[slot] then
+                for _, e in ipairs(list) do
+                    local id = BP.Id(e.c.step)
+                    if free(id) then mine[slot] = e.c.step; seen[id] = true; break end
+                end
+            end
+        end
+    end
+    return out
+end
+-- Pure: a plan row as the list the buttons set (key first, then each press), holes kept.
+function BP.List(row)
+    local out = {}
+    for i, slot in ipairs(BP.SLOTS) do out[i] = row and row[slot] or nil end
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- What's worth having on a key now
+-------------------------------------------------------------------------------
+local function knows(spell) return E.Knows and E:Knows(spell) or false end
+local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
+-- The candidates: { { step, kind, score, rare } }. fight: at the pull (only what a fight needs).
+function BP.Candidates(fight)
+    local out = {}
+    local def = E.Definition and E:Definition()
+    local function add(step, kind, score, rare)
+        if step and (step.spell or step.item) then out[#out + 1] = { step = step, kind = kind, score = score, rare = rare } end
+    end
+    local J = ns.buttons
+    local healUnit = J and J.HealUnit and J.HealUnit(3) or "player"
+    -- Attacks: what the key would hold at the pull, then the rest of your fight's spells in order.
+    if def then
+        local okL, lock = pcall(function() return def.pullLock and def.pullLock(nil, E) end)
+        if okL and lock then add({ spell = lock, kind = "damage", unit = "target" }, "attack", 100) end
+        local okM, more = pcall(ns.queue.MoreList, def, knows, E)
+        for i, spell in ipairs(okM and more or {}) do add({ spell = spell, kind = "damage", unit = "target" }, "attack", 99 - i) end
+        local okS, stop = pcall(ns.queue.StopFor, E.INTERRUPTS, knows, function(spell)
+            local ok, can, noPower = pcall(ns.api.Usable, spell)
+            return ok and (yes(can) or noPower == true)
+        end)
+        if okS and stop then add({ spell = stop, kind = "damage", unit = "target" }, "attack", 92) end
+    end
+    -- Heals: the quick one, the others, the heals over time (on a friendly target, else you).
+    local C = ns.cast
+    local quick = C and C.HealSpell and C:HealSpell()
+    if quick then add({ spell = quick, kind = "heal", unit = healUnit }, "heal", 95) end
+    for i, spell in ipairs(def and def.hots or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 90 - i) end end
+    for i, spell in ipairs(def and def.heals or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 85 - i) end end
+    -- Your healthstone or potion: rare, but it saves you.
+    local emerg = C and C.EmergencyItem and C:EmergencyItem()
+    if emerg then add({ item = emerg, kind = "emergency", unit = "player" }, "emergency", 80, true) end
+    -- Bringing a friend back: Rebirth (in a fight too) on your target; out of one, your resurrection.
+    if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true) end
+    if not fight then
+        local X = ns.actions
+        local _, class = UnitClass("player")
+        local res = X and X.ResSpell and X.ResSpell(class, knows)
+        local dead = UnitExists("target") and yes(UnitIsDead("target")) and yes(UnitIsFriend("player", "target"))
+        if res then add({ spell = res, kind = "rez", unit = "target" }, "rez", dead and 99 or 40, not dead) end
+        -- Cures: the one for what's on you now first.
+        for i, d in ipairs(def and def.dispels or {}) do
+            if d.spell and knows(d.spell) then add({ spell = d.spell, kind = "dispel", unit = "player" }, "cure", 60 - i) end
+        end
+        -- You: food, drink and bandages, your buffs and buff items (the self button's reading).
+        local BB = ns.buffButton
+        local okJ, js = pcall(function() return BB and BB.JobSteps and BB.JobSteps() end)
+        if okJ and type(js) == "table" then
+            add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88)
+            add(js.camp, "food", 50)
+            add(js.buffs, "buff", 75)
+            add(js.items, "buff", 65)
+        end
+        -- Your group: a friend you target, then whoever lacks a buff.
+        local XB = ns.extraButtons
+        local ctx = E.lastCtx
+        if def and ctx and XB and XB._Asking then
+            XB._Asking(true)
+            local okF, f = pcall(E.FriendTarget, E, ctx, def)
+            local okG, g = pcall(E.GroupBuff, E, ctx, def)
+            XB._Asking(nil)
+            add(okF and f or nil, "group", 78)
+            add(okG and g or nil, "group", 76)
+        end
+    end
+    return out
+end
+
+-- What the target and self buttons already cast (read from their secure attributes), so
+-- buttons 3 and 4 don't cast it again. -> { [id] = true }
+BP.READ = {
+    FlowCastButton = { "", "-ctrl", "-heal", "-emerg", "-more" },
+    FlowBuffButton = { "", "-careshift", "-carectrl", "-carealt", "-caremore" },
+}
+function BP.OnOthers()
+    local seen = {}
+    for name, suffixes in pairs(BP.READ) do
+        local btn = _G[name]
+        if btn and btn:IsShown() then
+            for _, suf in ipairs(suffixes) do
+                local spell = btn:GetAttribute(suf == "" and "spell" or ("*spell" .. suf))
+                local item = btn:GetAttribute(suf == "" and "item" or ("*item" .. suf))
+                local id = BP.Id({ spell = spell, item = item })
+                if id then seen[id] = true end
+            end
+        end
+    end
+    return seen
+end
+
+-- The plan for buttons 3 and 4 now. -> { [b] = row }
+function BP.Extras(fight)
+    local J = ns.buttons
+    if not J then return {} end
+    local buttons = {}
+    for b = J.FIRST_EXTRA, J.Count() do buttons[#buttons + 1] = { b = b, theme = J.Theme(b), pinned = J.Pinned and J.Pinned(b) or nil } end
+    if #buttons == 0 then return {} end
+    return BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers())
+end
+
+function BP.Lines()
+    local out = { "Flow button plan (buttons 3 and 4; the target and self buttons' spells kept off them):" }
+    local okP, plan = pcall(BP.Extras, InCombatLockdown())
+    local J = ns.buttons
+    for b = J and J.FIRST_EXTRA or 3, J and J.Count() or 0 do
+        local row = okP and plan[b] or {}
+        local parts = {}
+        for i, slot in ipairs(BP.SLOTS) do
+            local s = row[slot]
+            parts[#parts + 1] = string.format("%s %s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-")
+        end
+        out[#out + 1] = string.format("  button %d (%s): %s", b, J.Theme(b), table.concat(parts, ", "))
+    end
+    return out
+end
