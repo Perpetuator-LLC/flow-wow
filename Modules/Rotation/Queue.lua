@@ -97,7 +97,10 @@ end
 -- reason }) or nil.
 function Q.Slots(main, o)
     o = o or {}
-    local shift = o.heal and { spell = o.heal, kind = "heal", unit = "player", reason = "Your quickest heal, on you" } or nil
+    -- (0.35.565: on a friendly target, else you: Buttons.lua J.HealUnit.)
+    local healUnit = ns.buttons and ns.buttons.HealUnit(1) or "player"
+    local shift = o.heal and { spell = o.heal, kind = "heal", unit = healUnit,
+        reason = healUnit == "player" and "Your quickest heal, on you" or "Your quickest heal (on your friendly target, else you)" } or nil
     local ctrl, alt
     if o.emergency then
         alt = { type = "item", item = o.emergency, kind = "emergency", reason = "Your healthstone or healing potion" }

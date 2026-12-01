@@ -111,9 +111,9 @@ function X.HealStep(b)
     local C = ns.cast
     local spell = C and ((C.AnyHeal and C:AnyHeal()) or (C.HealSpell and C:HealSpell()))
     if not spell then return nil end
-    local hover = J().Hover(b)
-    return { spell = spell, kind = "heal", unit = hover and "mouseover" or "target", idle = true,
-        reason = hover and "Your heal on whoever your mouse is over (a party frame or the person)" or "Your heal on a friend you target" }
+    local unit = J().HealUnit(b)
+    return { spell = spell, kind = "heal", unit = unit, idle = true,
+        reason = unit == "mouseover" and "Your heal on whoever your mouse is over (a party frame or the person)" or "Your heal on a friendly player you target, else you" }
 end
 -- Pure enough: the step for button b now (nil: nothing).
 function X.Pick(b, ctx, def)
@@ -156,7 +156,7 @@ local function setAction(b, s)
     if s and s.spell then
         btn:SetAttribute("type", "spell")
         btn:SetAttribute("spell", s.spell)
-        btn:SetAttribute("unit", s.unit or "player")
+        btn:SetAttribute("unit", ns.SecureUnit(s.unit or "player"))
     end
 end
 local function spellIcon(spell)
@@ -217,7 +217,7 @@ local function build(b)
         local s = self.flowStep
         if s then GameTooltip:AddLine(tostring(s.spell) .. (s.target and (" on " .. s.target) or "") .. (s.reason and (": " .. s.reason) or ""), 0.8, 0.8, 0.8, true) end
         if J().Where("healOthers") == b then
-            GameTooltip:AddLine(J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friend you target.", 0.6, 0.8, 1, true)
+            GameTooltip:AddLine(J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you.", 0.6, 0.8, 1, true)
         end
         GameTooltip:AddLine("Keys, jobs and where it sits: Flow Buttons (/flow jobs).", 0.6, 0.6, 0.6, true)
         GameTooltip:Show()

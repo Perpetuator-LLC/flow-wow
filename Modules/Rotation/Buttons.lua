@@ -384,7 +384,23 @@ end
 -- way to heal a party member in a fight, when a button can't change its target.)
 function J.Hover(b)
     local h = J.Map().hover
-    return not (type(h) == "table" and h[b] == false)
+    -- (0.35.565: on by default for buttons 3 and 4, off for the first two; any can be either.)
+    if type(h) == "table" and h[b] ~= nil then return h[b] == true end
+    return b >= J.FIRST_EXTRA
+end
+-- Is the game's "Heals land on you with no target" on? (Off, a heal with no unit asks you to pick one.)
+function J.AutoSelfCast()
+    local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+    if not get then return true end
+    local ok, v = pcall(get, "autoSelfCast")
+    return not (ok and (v == "0" or v == 0))
+end
+-- Who button b's heals go on: whoever your mouse is over (hover), else "auto" (a friendly
+-- target, else you: ns.SecureUnit), else you when the game wouldn't put it on you by itself.
+function J.HealUnit(b)
+    if J.Hover(b) then return "mouseover" end
+    if J.AutoSelfCast() then return "auto" end
+    return "player"
 end
 function J.SetHover(b, on)
     local m = copyMap(J.Map())

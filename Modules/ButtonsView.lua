@@ -251,17 +251,17 @@ local function build()
             end)
             if n == 1 then f.key1[b] = k else f.key2[b] = k end
         end
-        if b >= J().FIRST_EXTRA then
+        do   -- (0.35.565: hover on any button: "any of them to be a hover")
             local h = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
             h:SetSize(20, 20)
             h:SetPoint("TOPLEFT", x, top - 4 * V.ROW + 1)
             h:SetScript("OnClick", function(self)
                 if busy() then V:Fill() return end
                 J().SetHover(b, self:GetChecked() and true or false)
-                say(self:GetChecked() and "Its heal goes on whoever your mouse is over." or "Its heal goes on a friend you target.")
+                say(self:GetChecked() and "Its heals go on whoever your mouse is over." or "Its heals go on a friendly player you target, else you.")
                 V:Fill()
             end)
-            tip(h, { "Cast on hover", "Ticked: its heal goes on whoever your mouse is over (a party frame, the person), in a fight too. Off: on a friend you target." })
+            tip(h, { "Cast on hover", "Ticked: its heals go on whoever your mouse is over (a party frame, the person), in a fight too. Off: on a friendly player you target, else you." })
             f.hover[b] = h
         end
     end

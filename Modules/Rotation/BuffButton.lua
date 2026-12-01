@@ -259,7 +259,7 @@ end
 -- helps: heals and buffs fall on yourself.)
 function BB.IsMine(s)
     if not s then return false end
-    if s.unit then return s.unit == "player" end
+    if s.unit then return s.unit == "player" or s.unit == "auto" end   -- (0.35.565: "auto": you, unless a friend is targeted)
     return (s.kind == "heal" or s.kind == "emergency" or s.kind == "buff" or s.kind == "recover") and true or false
 end
 -- Pure: what Flow's key keeps of a step once this button takes yours: nil
@@ -500,7 +500,7 @@ local function setAction(s)
     elseif s and s.spell then
         btn:SetAttribute("type", "spell")
         btn:SetAttribute("spell", s.spell)
-        btn:SetAttribute("unit", s.unit or "player")
+        btn:SetAttribute("unit", ns.SecureUnit(s.unit or "player"))
     elseif s and s.item then
         btn:SetAttribute("type", "item")
         btn:SetAttribute("item", s.item)
@@ -566,7 +566,7 @@ local function paint(s, bright)
         local okC, start, dur = pcall(A.CooldownRaw, s.spell)
         if okC and ns.CooldownText then cd = ns.CooldownText(start, dur, GetTime()) or "" end
         local unit = s.unit
-        if unit and unit ~= "player" and A.InRange then
+        if unit and unit ~= "player" and unit ~= "auto" and unit ~= "mouseover" and A.InRange then
             local okR, inRange = pcall(A.InRange, s.spell, unit)
             if okR then reach = inRange ~= false end
         end
@@ -961,7 +961,7 @@ local function tick(_, dt)
         if what == "next" then
             s = pickUpcoming(GetTime() - liveAt < 1 and liveNext or nil)
         elseif what == "heal" then
-            s = { spell = heal.spell, unit = "player", kind = "heal", standby = true,
+            s = { spell = heal.spell, unit = ns.buttons and ns.buttons.HealUnit(2) or "player", kind = "heal", standby = true,
                   reason = "Nothing to buff: your heal, ready for this fight. Shift, Ctrl, Alt and Ctrl + Shift with this key: the icons beside it." }
         else
             current = nil
@@ -1126,7 +1126,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     local care = ns.careKeys and ns.careKeys.FightKey and ns.careKeys.FightKey()
     local spell = care or BB.FightSpell(fresh(), lastCast)
     if spell and E:Knows(spell) then
-        setAction({ spell = spell, unit = "player" })
+        -- (0.35.565: the heal on a friendly target, else you; a buff kept for the fight on you.)
+        setAction({ spell = spell, kind = care and "heal" or "buff", unit = (care and ns.buttons) and ns.buttons.HealUnit(2) or "player" })
         if not btn:IsShown() then btn:Show() end
     else
         setAction(nil)

@@ -79,6 +79,9 @@ Flow for WoW is a separate project from Flow Engine.
   mouse is over, in a fight too ("Hover" in Flow Buttons; off: on a friend you target). Where they sit:
   a row under the target button (the self button beside them), a column, beside the target button,
   or free (Ctrl-drag). Their keys are set in Flow Buttons.
+- **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
+  button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
+  "Hover" for a button in Flow Buttons and its heals go on whoever your mouse is over instead.
 - **Right-click any of Flow's buttons** (out of a fight) for how many buttons, where they go (Free
   undocks every one, the self button too) and Flow Buttons; the target button keeps its own options
   above them. A right-click never casts.

@@ -185,7 +185,9 @@ ns:Register("test", "buttons: a third and fourth button take buffing and healing
     local heal = X.HealStep(3)
     if heal then
         t:eq(heal.unit, "mouseover", "hover: on whoever your mouse is over")
-        with(J, "Hover", function() return false end, function() t:eq(X.HealStep(3).unit, "target", "hover off: on a friend you target") end)
+        with(J, "Hover", function() return false end, function()
+            t:eq(X.HealStep(3).unit, J.AutoSelfCast() and "auto" or "player", "hover off: a friendly target, else you (0.35.565)")
+        end)
     else
         t:ok(true, "(no heal spell on this character: nothing to check)")
     end
@@ -207,7 +209,7 @@ ns:Register("test", "click: Flow Buttons: where buttons 3 and 4 go, and hover", 
     local okO, f = pcall(V.Open, V)
     if not (okO and f) then t:ok(false, "Flow Buttons opens") return end
     t:eq(#f.layouts, #J.LAYOUTS, "a button for each layout: " .. #J.LAYOUTS)
-    t:ok(f.hover[3] ~= nil and f.hover[4] ~= nil and f.hover[2] == nil, "a hover tick for buttons 3 and 4")
+    t:ok(f.hover[1] ~= nil and f.hover[2] ~= nil and f.hover[3] ~= nil and f.hover[4] ~= nil, "a hover tick for every button (0.35.565)")
     local picked
     with(J, "SetLayout", function(k) picked = k end, function() pcall(f.layouts[2]:GetScript("OnClick"), f.layouts[2]) end)
     t:eq(picked, J.LAYOUTS[2].key, "a layout button picks that layout")
@@ -341,4 +343,29 @@ ns:Register("test", "buttons: turning the self button on keeps a third button", 
             end)
         end)
     end)
+end)
+
+-- 0.35.565: "just self-heal unless you have a target. And then if you have a target, then it
+-- heals them for all of the heals." Hover on any button.
+ns:Register("test", "buttons: heals go on a friendly target, else you; hover on any button", function(t)
+    local J, C, BB = ns.buttons, ns.cast, ns.buffButton
+    t:eq(ns.SecureUnit("auto"), nil, "\"auto\": no unit on the button, the game decides at the press")
+    t:eq(ns.SecureUnit("player"), "player", "anything else as it is")
+    with(J, "Hover", function() return true end, function() t:eq(J.HealUnit(2), "mouseover", "hover: whoever your mouse is over") end)
+    with(J, "Hover", function() return false end, function()
+        with(J, "AutoSelfCast", function() return true end, function() t:eq(J.HealUnit(1), "auto", "no hover: a friendly target, else you") end)
+        with(J, "AutoSelfCast", function() return false end, function() t:eq(J.HealUnit(1), "player", "the game's \"heals land on you\" off: on you, as before") end)
+    end)
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    local m = J.Map()
+    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout }, function()
+        t:ok(not J.Hover(1) and not J.Hover(2) and J.Hover(3), "hover starts off on the first two buttons, on for buttons 3 and 4")
+    end)
+    if C and C.UnitFor then
+        t:eq(C.UnitFor({ spell = "Regrowth", kind = "heal" }), J.HealUnit(1), "the target button's heal follows the rule")
+        t:eq(C.UnitFor({ item = "item:858", kind = "emergency" }), "player", "an emergency stays on you")
+        t:eq(C.UnitFor({ spell = "Mark of the Wild", kind = "buff" }), "player", "your own buff stays on you")
+        t:eq(C.UnitFor({ spell = "Renew", kind = "heal", unit = "party2" }), "party2", "a heal Flow picked someone for stays on them")
+    end
+    if BB and BB.IsMine then t:ok(BB.IsMine({ spell = "Regrowth", kind = "heal", unit = "auto" }), "an \"auto\" heal is still yours for the self button") end
 end)

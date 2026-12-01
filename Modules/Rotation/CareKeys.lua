@@ -79,7 +79,9 @@ end
 -- -> { key, shift, ctrl, alt, more }: each a step or nil.
 function K.Plan(o)
     o = o or {}
-    local function heal(spell, why) return spell and { spell = spell, kind = "heal", unit = "player", reason = why } or nil end
+    -- (0.35.565: on a friendly target, else you; on hover, whoever your mouse is over: Buttons.lua J.HealUnit.)
+    local healUnit = ns.buttons and ns.buttons.HealUnit(2) or "player"
+    local function heal(spell, why) return spell and { spell = spell, kind = "heal", unit = healUnit, reason = why } or nil end
     local plan = { key = heal(o.quick, "Your quickest heal, on you") }
     local used = {}
     if o.quick then used[o.quick] = true end
@@ -430,7 +432,7 @@ function K.Apply(fight)
             if kind then
                 btn:SetAttribute("*type-" .. K.BUTTON[slot], kind)
                 btn:SetAttribute("*" .. kind .. "-" .. K.BUTTON[slot], what)
-                btn:SetAttribute("*unit-" .. K.BUTTON[slot], unit)
+                btn:SetAttribute("*unit-" .. K.BUTTON[slot], ns.SecureUnit(unit))
             end
             if (slotText[slot] ~= nil) ~= (text ~= nil) then changed = true end
             slotText[slot] = text

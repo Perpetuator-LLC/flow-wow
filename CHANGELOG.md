@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.565
+
+- **Heals go on your friendly target, else on you**, on every button: the self button and its Shift,
+  Ctrl and Alt presses, the target button's Shift heal, button 3's heal. Flow leaves the unit open and
+  the game decides when you press (with "Heals land on you with no target", which Flow's setup
+  suggests; with that off, heals stay on you as before). An emergency item and your own buffs stay on you.
+- **Hover on any button**: Flow Buttons has a Hover tick for every button now. Ticked, that button's
+  heals go on whoever your mouse is over (a party frame or the person), in a fight too. It starts off
+  on the first two buttons and on for buttons 3 and 4.
+
 ## 0.35.564
 
 - **Right-click any of Flow's buttons** (out of a fight): how many buttons, where they go, and Flow

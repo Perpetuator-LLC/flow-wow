@@ -685,3 +685,13 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
         A.RememberDebuff(name, Safe(UnitGUID("target")))
     end
 end)
+
+-- (0.35.565) A heal's unit "auto": no unit on the secure button, so the game decides
+-- at the press: a friendly player you have targeted, else you (with "Heals land on you
+-- with no target", Flow's setup suggestion). Every place that writes a button's unit
+-- goes through this. ("I would really prefer that it just self-heal unless you have a
+-- target. And then if you have a target, then it heals them for all of the heals.")
+function ns.SecureUnit(u)
+    if u == "auto" then return nil end
+    return u
+end

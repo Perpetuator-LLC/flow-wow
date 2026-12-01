@@ -49,7 +49,10 @@ function C.FlowPressed(spell) return C.PressedFor(presses, spell, GetTime()) end
 function C.UnitFor(s)
     if not s then return nil end
     if s.unit then return s.unit end
-    if s.kind == "heal" or s.kind == "emergency" then return "player" end
+    -- (0.35.565: a heal goes on a friendly target, else you, or on hover whoever your mouse is
+    -- over: Buttons.lua J.HealUnit. An emergency is still always on you.)
+    if s.kind == "heal" then return ns.buttons and ns.buttons.HealUnit(1) or "player" end
+    if s.kind == "emergency" then return "player" end
     if s.kind == "buff" then return "player" end
     return nil
 end
@@ -141,7 +144,7 @@ local function setAction(s)
         -- Heals and your own buffs on you: "player" as the unit (C.UnitFor).
         -- Flow Actions (Fishing, Find Minerals) say unit = "player" too, so a
         -- target you have selected (an NPC) never makes the cast fail.
-        btn:SetAttribute("unit", C.UnitFor(s))
+        btn:SetAttribute("unit", ns.SecureUnit(C.UnitFor(s)))
     elseif kind == "click" and s.button then
         -- Presses one of Flow's own buttons (the profession panel's "Make N").
         btn:SetAttribute("type", "click")
@@ -308,7 +311,7 @@ function C.QueueLines(slots)
         local s = slots and slots[e[1]]
         if s then
             local what = s.spell or s.label or "your healthstone or healing potion"
-            local on = (s.spell and s.unit == "player" and " on you") or (s.spell and s.kind ~= "damage" and s.unit == "target" and " on your target") or ""
+            local on = (s.spell and s.unit == "player" and " on you") or (s.spell and s.unit == "auto" and " on your friendly target, else you") or (s.spell and s.unit == "mouseover" and " on whoever your mouse is over") or (s.spell and s.kind ~= "damage" and s.unit == "target" and " on your target") or ""
             out[#out + 1] = e[2] .. " + key: " .. what .. on
         end
     end
@@ -593,7 +596,7 @@ local function setSlot(slot, s)
     if kind then
         btn:SetAttribute("*type-" .. name, kind)
         btn:SetAttribute("*" .. kind .. "-" .. name, what)
-        btn:SetAttribute("*unit-" .. name, unit)
+        btn:SetAttribute("*unit-" .. name, ns.SecureUnit(unit))
     end
     slotText[slot], slotView[slot] = text, kind and s or nil
     return had ~= (text ~= nil)
