@@ -73,6 +73,11 @@ function X.Place(b)
     if not btn or InCombatLockdown() then return false end
     local layout = J().Layout()
     btn:ClearAllPoints()
+    -- (0.35.560: which layout placed it, in the log: "where did button 3 go?")
+    if btn.flowLaid ~= layout then
+        btn.flowLaid = layout
+        ns:Log("buttons", string.format("button %d placed: %s%s", b, layout, main and "" or " (no target button yet: where it was left)"))
+    end
     if layout == "free" or not main then
         btn:SetScale(ns.ClampScale and ns.ClampScale(J().Extra(b).scale or 1) or 1)
         ns.RestorePlace(btn, J().Extra(b), (b - 2) * 64, -230)

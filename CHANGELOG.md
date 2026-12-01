@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.560
+
+- The diagnostics say what each Flow button hangs from (the target button, or the screen) and whether
+  it's hidden, and which layout placed buttons 3 and 4 (also in `/flow jobs`), to find out why a third
+  button sat on its own instead of under the target button.
+
 ## 0.35.559
 
 - The diagnostics (and `/flow questdata`) list each item a friendly NPC hands over for your quests

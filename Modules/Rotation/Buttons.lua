@@ -315,6 +315,7 @@ end
 function J.Lines()
     local m = J.Map()
     local out = { string.format("Flow buttons: %d (%s)", m.count or 1, J.Shared() and "the same on every character" or "this character's") }
+    if (m.count or 1) >= J.FIRST_EXTRA then out[#out + 1] = "  where buttons 3 and 4 go: " .. J.Layout() end
     for b = 1, m.count or 1 do
         local names = {}
         for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == b then names[#names + 1] = j.def.name end end

@@ -184,9 +184,11 @@ function SC.Lines()
     local out = { "screen: " .. SC.Size() }
     for _, f in ipairs(order) do
         local ok, user = pcall(function() return f.IsUserPlaced and f:IsUserPlaced() end)
-        local p, _, a, x, y = f:GetPoint(1)
-        out[#out + 1] = string.format("  %s: %s %s %.1f, %.1f%s", tostring(f.GetName and f:GetName() or "?"), tostring(p), tostring(a),
-            tonumber(x) or 0, tonumber(y) or 0, (ok and user) and " (the game keeps a copy!)" or "")
+        local p, rel, a, x, y = f:GetPoint(1)
+        -- (0.35.560: and what it hangs from: "where did button 3 go?")
+        local relName = rel and rel.GetName and rel:GetName() or "UIParent"
+        out[#out + 1] = string.format("  %s: %s of %s %s %.1f, %.1f%s%s", tostring(f.GetName and f:GetName() or "?"), tostring(p), tostring(relName), tostring(a),
+            tonumber(x) or 0, tonumber(y) or 0, f:IsShown() and "" or " (hidden)", (ok and user) and " (the game keeps a copy!)" or "")
     end
     return out
 end
