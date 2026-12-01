@@ -78,7 +78,15 @@ function HF.Apply(region, want)
         return false
     end
     local cv = build()
-    if not cv then return false end
+    if not cv then
+        -- (0.35.575) No fade to be had (refused once, or never made): a picture faded before is
+        -- shown again, not left see-through (a refusal part-way through left the icon at 0).
+        if region.flowHealthFade then
+            region.flowHealthFade = nil
+            pcall(region.SetAlpha, region, 1)
+        end
+        return false
+    end
     local ok, err = pcall(function()
         region:SetAlpha(UnitHealthPercent("player", true, cv))
     end)

@@ -538,6 +538,14 @@ local function keyLabel()
     return table.concat(parts, " / ")
 end
 
+-- Pure: does the self button fade by your health for this step? Not a held modifier's
+-- preview (s.mod), not while its edge pulses (a heal is wanted: then it must show). wants: HF.Wants(s).
+function BB.FadeWanted(s, pulsing, wants)
+    if not wants then return false end
+    if type(s) == "table" and s.mod then return false end
+    if pulsing then return false end
+    return true
+end
 local function paint(s, bright)
     if not btn then return end
     local id = itemId(s)
@@ -549,8 +557,20 @@ local function paint(s, bright)
     local HF = ns.healthFade
     local extras = true
     if HF then
-        pcall(HF.ApplyAll, { tex, edge, label, keyText }, HF.Wants(s))
+        -- (0.35.575: "the image will just disappear ... I just get the full color of whatever that
+        -- background is". The fade hid the whole button above 90% health for a heal, and the
+        -- held-modifier preview (Shift or Ctrl held: its heal) or a heal Flow wants (the edge
+        -- pulsing orange, which sets the edge's alpha itself) left a bare edge. Neither fades now.)
+        local pulsing = ns.pulse and ns.pulse.Has and ns.pulse.Has(edge) or false
+        local fade = BB.FadeWanted(s, pulsing, HF.Wants(s))
+        pcall(HF.ApplyAll, { tex, edge, label, keyText }, fade)
         extras = HF.Extras(s, HF.Working())
+        if fade ~= BB.fadeShown then
+            BB.fadeShown = fade
+            ns:Log("selfbutton", string.format("health fade %s: %s (held %s, pulsing %s, fight %s; %s)", fade and "on" or "off",
+                tostring(s and (s.spell or s.item) or "nothing"), tostring(s and s.mod or "-"), tostring(pulsing),
+                tostring(InCombatLockdown()), tostring(HF.state or "?")))
+        end
     end
     btn.flowNoExtras = (not extras) or nil   -- (Sheen.lua: no glint round a suggestion that may not be drawn)
     -- (0.35.505) The same sparks as the target button, while this one is worth pressing now.

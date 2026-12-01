@@ -421,3 +421,14 @@ ns:Register("test", "buttons: 3 and 4 take any job but the target button's, the 
     -- The presses' icons on the buttons made.
     for b, btn in pairs(X._Buttons()) do t:eq(btn.presses and #btn.presses, #X.PRESSES, "button " .. b .. " has an icon for each press") end
 end)
+
+-- 0.35.575: "the image will just disappear ... I just get the full color of whatever that background
+-- is or the overlay, but the entire icon disappears, and it seems to happen quite a bit."
+ns:Register("test", "self button: its picture isn't faded away for a held modifier's preview or while it pulses", function(t)
+    local BB = ns.buffButton
+    t:ok(BB.FadeWanted({ spell = "Rejuvenation", kind = "heal" }, false, true), "a heal it suggests: drawn by your health, as before")
+    t:ok(not BB.FadeWanted({ spell = "Regrowth", kind = "heal", mod = "shift" }, false, true), "Shift held, its heal shown: never faded away")
+    t:ok(not BB.FadeWanted({ spell = "Rejuvenation", kind = "heal" }, true, true), "its edge pulsing (a heal wanted): shown")
+    t:ok(not BB.FadeWanted({ spell = "Thorns", kind = "buff" }, false, false), "not a heal: never faded")
+    t:ok(not BB.FadeWanted(nil, false, false), "nothing: nothing to fade")
+end)

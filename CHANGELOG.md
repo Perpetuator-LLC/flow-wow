@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.575
+
+- **The self button's picture no longer vanishes.** Its heal was drawn only at 90% health or less (so a
+  heal isn't suggested when you're full), and that also hid it while you held Shift or Ctrl (the button
+  shows that press's heal) and while its edge pulsed orange for a heal Flow wants, leaving a bare
+  coloured square. Neither fades now; and if the game ever refuses the fade, every part is shown again
+  instead of staying see-through. The log notes each time the fade turns on or off, with why.
+
 ## 0.35.574
 
 - Two self-tests follow the button changes: a heal with nobody named goes on a friendly target, else
