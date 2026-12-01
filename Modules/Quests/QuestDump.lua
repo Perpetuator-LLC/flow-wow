@@ -126,6 +126,81 @@ function QD.Quest(id)
     return out
 end
 
+-- What a friendly NPC hands over for your quests (0.35.559). "It's directing me to Pixel
+-- inside of Splinter Tree Post. But in order for me to get the Saw Blade, I need the
+-- Deadly Blunderbuss, and I do not currently have that." The quest data files Pixel as
+-- the one who "drops" the Warsong Saw Blades; a hand-in of his (Satyr Horns) was taken as
+-- the way to them (0.35.526), and that's done now, blades not given. Before another fix,
+-- the facts: for each item your quests collect that a friendly NPC "drops", the NPC's
+-- quests (the ones he starts and takes in), whether you've done them or have them, and
+-- what each asks for and needs first. Questie's own reading of the item comes too.
+QD.HANDED_MAX = 6   -- items
+function QD.HandedOver()
+    local out = {}
+    local db = ns.quests and ns.quests.QuestieDB and ns.quests.QuestieDB()
+    local Q = ns.quests
+    if not (db and Q and Q.LogIds) then return out end
+    local function state(qid)
+        if Q.IsCompleted and Q:IsCompleted(qid) then return "done" end
+        if Q.InLog and Q:InLog(qid) then return "in your log" end
+        return "not taken"
+    end
+    local function items(list)
+        local names = {}
+        for _, v in pairs(type(list) == "table" and list or {}) do
+            local itemId = type(v) == "table" and (v[1] or v.Id) or v
+            if type(itemId) == "number" then
+                local it = call(db, "GetItem", itemId)
+                names[#names + 1] = string.format("%s (%d, you carry %d)", tostring(it and it.name or "?"), itemId, ns.api.Count(itemId))
+            end
+        end
+        return #names > 0 and table.concat(names, ", ") or "nothing"
+    end
+    local seenItem, n = {}, 0
+    for qid in pairs(Q:LogIds()) do
+        local quest = call(db, "GetQuest", qid)
+        for _, od in pairs(type(quest and quest.ObjectiveData) == "table" and quest.ObjectiveData or {}) do
+            if od.Type == "item" and type(od.Id) == "number" and not seenItem[od.Id] and n < QD.HANDED_MAX then
+                seenItem[od.Id] = true
+                local item = call(db, "GetItem", od.Id)
+                for _, npcId in ipairs(type(item and item.npcDrops) == "table" and item.npcDrops or {}) do
+                    local npc = call(db, "GetNPC", npcId)
+                    if npc and npc.friendlyToFaction and npc.friendlyToFaction ~= "" then
+                        n = n + 1
+                        out[#out + 1] = string.format("%s (item %d, for %s) \"drops\" from %s (npc %d, friendly to %s): you carry %d",
+                            tostring(item.name), od.Id, tostring(quest.name), tostring(npc.name), npcId, tostring(npc.friendlyToFaction), ns.api.Count(od.Id))
+                        local fields = {}
+                        for k, v in pairs(item) do
+                            if k ~= "name" and v ~= nil and not (type(v) == "table" and next(v) == nil) then fields[#fields + 1] = tostring(k) .. "=" .. QD.Short(v) end
+                        end
+                        table.sort(fields)
+                        out[#out + 1] = "  the item in the data: " .. table.concat(fields, "; ")
+                        local quests, seenQ = {}, {}
+                        for _, list in ipairs({ npc.questStarts or {}, npc.questEnds or {} }) do
+                            for _, x in ipairs(list) do if not seenQ[x] then seenQ[x] = true; quests[#quests + 1] = x end end
+                        end
+                        table.sort(quests)
+                        for _, x in ipairs(quests) do
+                            local qx = call(db, "GetQuest", x)
+                            local wants = {}
+                            for _, o in pairs(type(qx and qx.ObjectiveData) == "table" and qx.ObjectiveData or {}) do
+                                if o.Type == "item" and type(o.Id) == "number" then wants[#wants + 1] = o.Id end
+                            end
+                            out[#out + 1] = string.format("  %s quest %d %s (level %s, %s): asks for %s; needs first %s; then %s",
+                                (npc.questStarts and tContains and tContains(npc.questStarts, x)) and "starts" or "takes in",
+                                x, tostring(qx and qx.name), tostring(qx and qx.level), state(x), items(wants),
+                                items(qx and Q.SourceItems and Q.SourceItems(qx) or (qx and qx.requiredSourceItems)),
+                                QD.Short(qx and qx.nextQuestInChain or "-"))
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if #out > 0 then table.insert(out, 1, "items a friendly NPC hands over for your quests (what the data says he wants):") end
+    return out
+end
+
 function QD.Lines(arg)
     local id = tonumber(arg)
     if id then return QD.Quest(id) end
@@ -145,6 +220,10 @@ function QD.Lines(arg)
         if ok then for _, l in ipairs(lines) do out[#out + 1] = "  " .. l end
         else out[#out + 1] = string.format("  quest %d: reading it failed: %s", q, tostring(lines)) end
     end
+    -- (0.35.559) And what friendly NPCs hand over for your quests, and what they want for it.
+    local okH, handed = pcall(QD.HandedOver)
+    if okH then for _, l in ipairs(handed) do out[#out + 1] = l end
+    else out[#out + 1] = "items a friendly NPC hands over: reading them failed: " .. tostring(handed) end
     return out
 end
 

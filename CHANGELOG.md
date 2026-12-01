@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.559
+
+- The diagnostics (and `/flow questdata`) list each item a friendly NPC hands over for your quests
+  (Pixel and the Warsong Saw Blades), with every quest of his: taken or not, done or not, and what
+  each asks for. Flow sent you to Pixel for the blades, but he wants a Deadly Blunderbuss first; this
+  shows how the quest data links them, so the route can put that first.
+
 ## 0.35.558
 
 - A self-test of the self button's presses no longer fails when you reload while hurt (it read what

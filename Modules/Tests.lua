@@ -25586,3 +25586,37 @@ ns:Register("test", "trails: walked tracks close together join in their middle; 
     t:eq(N.JoinRadius() >= N.JOIN_MIN and N.JoinRadius() <= N.JOIN_MAX, true, "the join radius stays within its range")
     with(ns.db.nav, "pathJoin", 999, function() t:eq(N.JoinRadius(), N.JOIN_MAX, "too large: the most it allows") end)
 end)
+
+-- 0.35.559: "it's directing me to Pixel ... in order for me to get the Saw Blade, I need the
+-- Deadly Blunderbuss, and I do not currently have that". Before a fix: the facts in the diagnostics.
+ns:Register("test", "quest data: what a friendly NPC hands over for your quests, and what he wants for it", function(t)
+    local QD, Q = ns.questDump, ns.quests
+    local db = {
+        GetItem = function(id)
+            if id == 90001 then return { name = "Test Saw Blades", npcDrops = { 90002 } } end
+            if id == 90005 then return { name = "Test Blunderbuss" } end
+        end,
+        GetNPC = function(id) if id == 90002 then return { name = "Test Pixel", friendlyToFaction = "H", questStarts = { 90003 }, questEnds = { 90003, 90004 } } end end,
+        GetQuest = function(id)
+            if id == 90009 then return { name = "Test Supplies", ObjectiveData = { { Type = "item", Id = 90001 } } } end
+            if id == 90003 then return { name = "Test Blades", level = 27, ObjectiveData = { { Type = "item", Id = 90005 } } } end
+            if id == 90004 then return { name = "Test Horns", level = 27 } end
+        end,
+    }
+    local lines
+    with(Q, "QuestieDB", function() return db end, function()
+        with(Q, "LogIds", function() return { [90009] = true } end, function()
+            with(Q, "IsCompleted", function(_, id) return id == 90004 end, function()
+                with(Q, "InLog", function(_, id) return id == 90009 end, function()
+                    local ok, l = pcall(QD.HandedOver)
+                    lines = ok and l or { tostring(l) }
+                end)
+            end)
+        end)
+    end)
+    local all = table.concat(lines or {}, "\n")
+    t:ok(all:find("Test Saw Blades (item 90001, for Test Supplies) \"drops\" from Test Pixel", 1, true) ~= nil, "the item and the friendly NPC who has it (" .. all:sub(1, 200) .. ")")
+    t:ok(all:find("starts quest 90003 Test Blades (level 27, not taken): asks for Test Blunderbuss", 1, true) ~= nil, "a quest of his you haven't taken, and what it asks for")
+    t:ok(all:find("takes in quest 90004 Test Horns (level 27, done)", 1, true) ~= nil, "one you've done")
+    t:ok(type(QD.Lines()) == "table", "/flow questdata carries them")
+end)
