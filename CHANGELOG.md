@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.550
+
+- **Your walked tracks join into paths.** Flow already learns where you walk (the arrow follows it).
+  Now each point remembers how often you passed it, and tracks you walked close together become
+  one path in their middle (the busier one pulls harder), so many walks shrink to a few clean
+  paths. Indoors and outdoors never join. It tidies after login and after every 300 new points;
+  `/flow paths tidy` does it now. How close is a slider in Flow Settings, Finding your way:
+  "Walked tracks join within" (8 to 40 yd, 16 by default).
+
 ## 0.35.549
 
 - **Flow notices problems by itself.** `/flow problems` (and the diagnostics) list each Lua error in

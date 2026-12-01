@@ -715,6 +715,13 @@ local function build(parent)
             "The dots of the path on the world map drift slowly from each step toward the next, so you can see which way the route goes. Off: they stand still. (The game moves them; it costs Flow nothing while they drift.)",
             function() return ns.db.nav.pathMotion ~= false end,
             function(on) ns.db.nav.pathMotion = on; if ns.mapOverlay then ns.mapOverlay.PathChanged() end end)
+        -- (0.35.550) Walked tracks joining into paths: Nav.lua N.Converge.
+        f.pathJoin, y = slider(f, y, "Walked tracks join within",
+            "Tracks you've walked closer than this become one path, in their middle (the busier one pulls harder), so your walks turn into a few clean paths. Smaller keeps side-by-side paths apart; larger joins more. Applied from the next tidy (after login, or /flow paths tidy).",
+            ns.nav.JOIN_MIN, ns.nav.JOIN_MAX, 2,
+            function() return ns.nav.JoinRadius() end,
+            function(v) ns.db.nav.pathJoin = v end,
+            function(v) return string.format("%d yd", v) end)
         _, y = check(f, y, "Step areas on the minimap", nil,
             "The area of the step the arrow points at, on the minimap (and the step you hover in the Flow Tracker).",
             function() return ns.db.nav.minimapAreas ~= false end,

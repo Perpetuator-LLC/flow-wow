@@ -25482,3 +25482,87 @@ ns:Register("test", "screen: Flow notices a frame off the screen and a new scree
         end)
     end)
 end)
+
+-- 0.35.550: "where I walk, the natural paths should get a line, and then it should just
+-- converge on ... the center of all those points ... and then the data set becomes very small".
+ns:Register("test", "trails: walked tracks close together join in their middle; apart, indoors, and joined ways stay right", function(t)
+    local N = ns.nav
+    -- Two straight tracks: y0 and y1, points every 15 yd from x 0 to 150; w: each point's walks.
+    local function tracks(y0, y1, w0, w1, indoor1)
+        local g = { x = {}, y = {}, adj = {}, w = {} }
+        local function track(y, w, ind)
+            local first = #g.x + 1
+            for i = 0, 10 do
+                local n = #g.x + 1
+                g.x[n], g.y[n], g.w[n] = i * 15, y, w
+                if ind then g.indoor = g.indoor or {}; g.indoor[n] = true end
+                if n > first then
+                    g.adj[n - 1] = g.adj[n - 1] or {}; table.insert(g.adj[n - 1], n)
+                    g.adj[n] = g.adj[n] or {}; table.insert(g.adj[n], n - 1)
+                end
+            end
+        end
+        track(y0, w0, false)
+        track(y1, w1, indoor1)
+        return g
+    end
+    local function ys(g)
+        local lo, hi = math.huge, -math.huge
+        for i = 1, #g.x do lo, hi = math.min(lo, g.y[i]), math.max(hi, g.y[i]) end
+        return lo, hi
+    end
+    local out, st = N.Converge(tracks(0, 6, 1, 1), 16)
+    local lo, hi = ys(out)
+    t:ok(math.abs(lo - 3) < 0.6 and math.abs(hi - 3) < 0.6, string.format("two tracks 6 yd apart: one path in their middle (y %.1f to %.1f)", lo, hi))
+    t:ok(st.after < st.before and st.before == 22, string.format("fewer points: %d -> %d", st.before, st.after))
+    out = N.Converge(tracks(0, 6, 3, 1), 16)
+    lo, hi = ys(out)
+    t:ok(lo > 0.8 and hi < 2.2, string.format("the busier track pulls the path toward it (y %.1f to %.1f, the busy one at 0)", lo, hi))
+    out = N.Converge(tracks(0, 50, 1, 1), 16)
+    lo, hi = ys(out)
+    t:ok(lo < 0.5 and hi > 49.5, "tracks 50 yd apart: still two paths")
+    local crossing
+    for a, list in pairs(out.adj) do for _, b in ipairs(list) do if math.abs(out.y[a] - out.y[b]) > 10 then crossing = true end end end
+    t:ok(not crossing, "and nothing joins them")
+    out = N.Converge(tracks(0, 6, 1, 1, true), 16)
+    local indoorKept
+    for i = 1, #out.x do if out.indoor and out.indoor[i] and math.abs(out.y[i] - 6) < 0.5 then indoorKept = true end end
+    t:ok(indoorKept, "a track indoors never joins one outside (a cave under a road)")
+    -- An L: A (0,0) to B (150,0) to C (150,150); after joining, A still reaches C.
+    local g = { x = {}, y = {}, adj = {} }
+    local pts = {}
+    for i = 0, 10 do pts[#pts + 1] = { i * 15, 0 } end
+    for i = 1, 10 do pts[#pts + 1] = { 150, i * 15 } end
+    for n, p in ipairs(pts) do
+        g.x[n], g.y[n] = p[1], p[2]
+        if n > 1 then
+            g.adj[n - 1] = g.adj[n - 1] or {}; table.insert(g.adj[n - 1], n)
+            g.adj[n] = g.adj[n] or {}; table.insert(g.adj[n], n - 1)
+        end
+    end
+    out = N.Converge(g, 16)
+    local function nearest(x, y)
+        local best, bd
+        for i = 1, #out.x do
+            local d = (out.x[i] - x) ^ 2 + (out.y[i] - y) ^ 2
+            if not bd or d < bd then best, bd = i, d end
+        end
+        return best
+    end
+    local from, to = nearest(0, 0), nearest(150, 150)
+    local seen, queue = { [from] = true }, { from }
+    while #queue > 0 do
+        local a = table.remove(queue, 1)
+        for _, b in ipairs(out.adj[a] or {}) do if not seen[b] then seen[b] = true; queue[#queue + 1] = b end end
+    end
+    t:ok(seen[to] == true, "a path from A round the corner to C still joins them")
+    t:near(out.x[to], 150, 8, "the corner's far end stays where it was walked")
+    -- Two short joins walked side by side: the joined one keeps the quicker time.
+    local h = { x = { 0, 15, 0, 15 }, y = { 0, 0, 4, 4 }, adj = { { 2 }, { 1 }, { 4 }, { 3 } }, t = { [1] = { [2] = 5 }, [3] = { [4] = 2 } } }
+    out = N.Converge(h, 8)
+    local quickest
+    for _, row in pairs(out.t or {}) do for _, sec in pairs(row) do quickest = sec end end
+    t:eq(quickest, 2, "a joined stretch keeps the quickest time it was walked in")
+    t:eq(N.JoinRadius() >= N.JOIN_MIN and N.JoinRadius() <= N.JOIN_MAX, true, "the join radius stays within its range")
+    with(ns.db.nav, "pathJoin", 999, function() t:eq(N.JoinRadius(), N.JOIN_MAX, "too large: the most it allows") end)
+end)

@@ -316,6 +316,7 @@ function N.Thin(g, gap, off)
         if not gone[i] then
             local m = #out.x + 1
             out.x[m], out.y[m], map[i] = g.x[i], g.y[i], m
+            if g.w and g.w[i] then out.w = out.w or {}; out.w[m] = g.w[i] end   -- (0.35.550: how often it was walked)
             if g.indoor and g.indoor[i] then out.indoor = out.indoor or {}; out.indoor[m] = true end
         end
     end
@@ -342,8 +343,123 @@ end
 -- Thins a saved network where it lies (everything else kept on it stays).
 function N.ThinInPlace(g)
     local thin, removed = N.Thin(g)
-    if removed > 0 then g.x, g.y, g.adj, g.indoor, g.t = thin.x, thin.y, thin.adj, thin.indoor, thin.t end
+    if removed > 0 then g.x, g.y, g.adj, g.indoor, g.t, g.w = thin.x, thin.y, thin.adj, thin.indoor, thin.t, thin.w end
     return removed
+end
+
+-------------------------------------------------------------------------------
+-- Converging walked tracks into paths (0.35.550)
+--
+-- "Where I walk, the natural paths should get a line, and then it should just
+-- converge on ... the center of all those points ... have it be somewhat
+-- configurable ... and then the data set becomes very small. It's just
+-- walkable paths across the game." Each point remembers how often a walk
+-- passed through it (g.w). Points closer than the join radius become one, at
+-- their weighted average, so tracks walked side by side meet in the middle
+-- and the busier one pulls hardest. Indoor and outdoor points never join (a
+-- cave under a road). A point that just took in others and has two neighbours
+-- is eased toward their middle, so a converged path is a line, not a zigzag;
+-- then straight runs are thinned as before.
+-------------------------------------------------------------------------------
+N.JOIN_DEFAULT, N.JOIN_MIN, N.JOIN_MAX = 16, 8, 40   -- yards: how close tracks join
+N.TIDY_EVERY = 300   -- new points on a continent before its tracks are joined again
+N.graphVersion = {}  -- [continent] = bumped when its network is rebuilt (the map's drawing cache)
+function N.JoinRadius()
+    local r = tonumber(ns.db and ns.db.nav and ns.db.nav.pathJoin) or N.JOIN_DEFAULT
+    return math.max(N.JOIN_MIN, math.min(N.JOIN_MAX, r))
+end
+-- Pure: a converged copy of a network ({ x, y, adj, indoor, t, w }) and what happened
+-- ({ before, joined, after, radius }).
+function N.Converge(g, radius)
+    radius = radius or N.JOIN_DEFAULT
+    local count = #g.x
+    local function wOf(i) return (g.w and g.w[i]) or 1 end
+    local order = {}
+    for i = 1, count do order[i] = i end
+    table.sort(order, function(a, b)
+        local wa, wb = wOf(a), wOf(b)
+        if wa ~= wb then return wa > wb end
+        return a < b
+    end)
+    local cell = math.max(radius, 1)
+    local grid, of = {}, {}
+    local cx, cy, cw, sx, sy, cin, members = {}, {}, {}, {}, {}, {}, {}
+    for _, i in ipairs(order) do
+        local x, y, wi = g.x[i], g.y[i], wOf(i)
+        local ind = (g.indoor and g.indoor[i]) and true or false
+        local gx, gy = floor(x / cell), floor(y / cell)
+        local best, bestD
+        for a = gx - 1, gx + 1 do
+            for b = gy - 1, gy + 1 do
+                for _, c in ipairs(grid[a .. ":" .. b] or {}) do
+                    if cin[c] == ind then
+                        local d = dist(x, y, cx[c], cy[c])
+                        if d <= radius and (not bestD or d < bestD) then best, bestD = c, d end
+                    end
+                end
+            end
+        end
+        if best then
+            sx[best], sy[best], cw[best] = sx[best] + x * wi, sy[best] + y * wi, cw[best] + wi
+            cx[best], cy[best] = sx[best] / cw[best], sy[best] / cw[best]
+            members[best] = members[best] + 1
+            of[i] = best
+        else
+            local c = #cx + 1
+            cx[c], cy[c], cw[c], sx[c], sy[c], cin[c], members[c] = x, y, wi, x * wi, y * wi, ind, 1
+            local k = gx .. ":" .. gy
+            grid[k] = grid[k] or {}
+            table.insert(grid[k], c)
+            of[i] = c
+        end
+    end
+    -- Joins between the new points; a join keeps the quickest time.
+    local adj, times = {}, {}
+    for c = 1, #cx do adj[c] = {} end
+    for a = 1, count do
+        for _, b in ipairs(g.adj[a] or {}) do
+            local ca, cb = of[a], of[b]
+            if ca and cb and ca ~= cb then
+                adj[ca][cb], adj[cb][ca] = true, true
+                local t = edgeTime(g, a, b)
+                if t then
+                    local k = math.min(ca, cb) .. ":" .. math.max(ca, cb)
+                    if not times[k] or t < times[k] then times[k] = t end
+                end
+            end
+        end
+    end
+    -- Ease the points that just took others in onto the line between their two neighbours.
+    local nx, ny = {}, {}
+    for c = 1, #cx do
+        nx[c], ny[c] = cx[c], cy[c]
+        if members[c] > 1 and not cin[c] then
+            local nb = {}
+            for k in pairs(adj[c]) do nb[#nb + 1] = k end
+            if #nb == 2 then
+                nx[c] = (cx[c] + (cx[nb[1]] + cx[nb[2]]) / 2) / 2
+                ny[c] = (cy[c] + (cy[nb[1]] + cy[nb[2]]) / 2) / 2
+            end
+        end
+    end
+    local out = { x = {}, y = {}, adj = {}, w = {} }
+    for c = 1, #cx do
+        out.x[c], out.y[c], out.w[c] = floor(nx[c] * 10 + 0.5) / 10, floor(ny[c] * 10 + 0.5) / 10, cw[c]
+        if cin[c] then out.indoor = out.indoor or {}; out.indoor[c] = true end
+        local list = {}
+        for k in pairs(adj[c]) do list[#list + 1] = k end
+        table.sort(list)
+        if #list > 0 then out.adj[c] = list end
+    end
+    for k, sec in pairs(times) do
+        local a, b = k:match("^(%d+):(%d+)$")
+        a, b = tonumber(a), tonumber(b)
+        out.t = out.t or {}
+        out.t[a] = out.t[a] or {}
+        out.t[a][b] = sec
+    end
+    local thin = N.Thin(out)
+    return thin, { before = count, joined = #cx, after = #thin.x, radius = radius }
 end
 
 local lastNode, lastCont, lastIndoor
@@ -359,7 +475,20 @@ local function record(p)
         if d < SPACING then return end
         if d > MAX_EDGE then lastNode, lastNodeAt = nil, nil end
     end
-    local n = nearestNode(p.cont, p.wx, p.wy, SNAP) or addNode(p.cont, p.wx, p.wy)
+    local n = nearestNode(p.cont, p.wx, p.wy, SNAP)
+    if not n then
+        n = addNode(p.cont, p.wx, p.wy)
+        -- (0.35.550: enough new ground and the tracks are joined again: N.ConvergeInPlace.)
+        if n then
+            g.added = (g.added or 0) + 1
+            if g.added >= N.TIDY_EVERY and N.ScheduleTidy then N.ScheduleTidy(p.cont) end
+        end
+    end
+    -- (0.35.550) How often a walk passed through it: busy paths pull hardest when tracks join.
+    if n and n ~= lastNode then
+        g.w = g.w or {}
+        g.w[n] = (g.w[n] or 0) + 1
+    end
     -- Caves and buildings: trail points walked indoors are marked, and the
     -- spot where you went from outdoors to indoors is kept as an entrance.
     local indoor = IsIndoors and IsIndoors() or false
@@ -374,6 +503,51 @@ local function record(p)
     if n and n ~= lastNode then lastNodeAt = GetTime() end
     lastNode = n or lastNode
 end
+
+-- Joins a continent's walked tracks into paths where they lie (N.Converge).
+-- -> what happened, or nil (nothing learned there)
+function N.ConvergeInPlace(cont, radius)
+    local all = ns.db and ns.db.nav and ns.db.nav.graphs
+    local g = all and all[cont]
+    if not (g and g.x and #g.x > 0) then return nil end
+    radius = radius or N.JoinRadius()
+    local out, st = N.Converge(g, radius)
+    g.x, g.y, g.adj, g.indoor, g.t, g.w = out.x, out.y, out.adj, out.indoor, out.t, out.w
+    g.added = 0
+    g.tidy = { at = time(), before = st.before, after = st.after, radius = radius }
+    grids[cont] = nil                      -- (the points' numbers changed)
+    if lastCont == cont then lastNode, lastNodeAt = nil, nil end
+    N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
+    ns:Log("nav", string.format("trails: joined walked tracks on continent %s: %d points -> %d (tracks within %d yd)",
+        tostring(cont), st.before, st.after, radius))
+    return st
+end
+-- Later, out of a fight (it can take a moment on a big network).
+local tidyWaiting = {}
+function N.ScheduleTidy(cont)
+    if tidyWaiting[cont] then return end
+    tidyWaiting[cont] = true
+    local function go()
+        if InCombatLockdown() then C_Timer.After(5, go) return end
+        tidyWaiting[cont] = nil
+        pcall(N.ConvergeInPlace, cont)
+    end
+    C_Timer.After(1, go)
+end
+-- After login: each continent walked since its last tidy, one at a time.
+ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if not (isLogin or isReload) then return end
+    C_Timer.After(8, function()
+        local all = ns.db and ns.db.nav and ns.db.nav.graphs or {}
+        local delay = 0
+        for cont, g in pairs(all) do
+            if type(g) == "table" and g.x and #g.x > 0 and (g.added == nil or g.added > 0) then
+                C_Timer.After(delay, function() N.ScheduleTidy(cont) end)
+                delay = delay + 0.5
+            end
+        end
+    end)
+end)
 
 -------------------------------------------------------------------------------
 -- Shortest known trail (A*)
