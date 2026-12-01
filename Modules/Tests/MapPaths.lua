@@ -72,3 +72,35 @@ ns:Register("test", "map paths: faint after one walk, strongest from ten, and go
     t:eq(P.MapChanged(1440, 1440), false, "the same map: they stay")
     t:eq(P.MapChanged(nil, 1440), false, "nothing drawn yet: nothing to take away")
 end)
+
+-- 0.35.571: "I would really love to see our routes start suggesting that we walk those paths ...
+-- the walking ants and the arrow kind of pointing along those paths."
+ns:Register("test", "paths: sure paths are followed further, and every leg on the map goes along your paths", function(t)
+    local N = ns.nav
+    t:ok(N.SurePath({ 1, 2, 3, 4 }, { 5, 3, 1, 4 }), "most of its points walked 3 times or more: a sure path")
+    t:ok(not N.SurePath({ 1, 2, 3, 4 }, { 1, 1, 2, 5 }), "mostly walked once or twice: not yet")
+    t:ok(not N.SurePath({}, {}), "no points: no")
+    t:ok(not N.TrailWorthIt(400, 200, false, false), "twice the straight line: not an ordinary trail")
+    t:ok(N.TrailWorthIt(400, 200, false, true), "but a sure path: yes (round to a gate you always use)")
+    t:ok(not N.TrailWorthIt(600, 200, false, true), "three times as long: not even a sure one")
+    -- A leg on the map along a path: a straight walked line from (0, 0) to (300, 0) on a test continent.
+    local g = { x = {}, y = {}, adj = {}, w = {} }
+    for i = 0, 20 do
+        local n = i + 1
+        g.x[n], g.y[n], g.w[n] = i * 15, 0, 4
+        if n > 1 then
+            g.adj[n - 1] = g.adj[n - 1] or {}; table.insert(g.adj[n - 1], n)
+            g.adj[n] = g.adj[n] or {}; table.insert(g.adj[n], n - 1)
+        end
+    end
+    with(ns.db.nav, "graphs", { [987654] = g }, function()
+        with(ns.db.nav, "arrowPaths", true, function()
+            local leg = N.TrailLeg({ cont = 987654, wx = 0, wy = 5 }, { cont = 987654, wx = 300, wy = 5 })
+            t:ok(leg and #leg >= 3 and leg[1].wx < 1 and leg[#leg].wx > 299, "a leg follows the walked path from end to end (" .. tostring(leg and #leg) .. " points)")
+            t:eq(N.TrailLeg({ cont = 987654, wx = 0, wy = 5 }, { cont = 987654, wx = 50, wy = 5 }), nil, "a short leg: straight")
+            t:eq(N.TrailLeg({ cont = 987654, wx = 0, wy = 5 }, { cont = 123, wx = 300, wy = 5 }), nil, "another continent: none")
+            local via = N.LegVia({ cont = 987654, wx = 0, wy = 5 }, { cont = 987654, wx = 300, wy = 5 }, false)
+            t:ok(via and #via >= 3, "the world map's dotted path for that leg goes along it")
+        end)
+    end)
+end)

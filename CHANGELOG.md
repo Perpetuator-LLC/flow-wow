@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.571
+
+- **The route follows the paths you've walked.** On the world map the dotted path of every leg (not just
+  the one from you to your next step) now goes along your walked paths when one leads there, at most
+  half again the straight line; no extra steps, just the way. A path you walk again and again (most of it
+  walked 3 times or more) counts as one you know: the arrow and the dots follow it even when it sets off
+  away from the step at first or runs up to two and a half times the straight line, as into Splintertree
+  Post, where you walk round to the gate.
+
 ## 0.35.570
 
 - **Walked paths on the world map: yellow, and stronger the surer they are.** A path walked once is

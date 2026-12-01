@@ -4124,9 +4124,21 @@ end
 --     longer, so the arrow wandered off along an old detour)
 -- Otherwise the arrow points straight at the step.
 local PATH_DETOUR = 1.5
+-- (0.35.571) A path you walk again and again is a way you know: it may set off away from the
+-- step and be up to this much longer (into Splintertree Post you walk round to its gate).
+N.PATH_DETOUR_SURE = 2.5
+N.SURE_WALKS = 3   -- walks through a point before it counts as a sure one
+-- Pure: is a trail a sure one? Most of its points walked N.SURE_WALKS times or more.
+--   nodes: point numbers; w: { [point] = walks } (nil: 1)
+function N.SurePath(nodes, w)
+    if type(nodes) ~= "table" or #nodes == 0 then return false end
+    local sure = 0
+    for _, n in ipairs(nodes) do if ((w and w[n]) or 1) >= N.SURE_WALKS then sure = sure + 1 end end
+    return sure * 2 >= #nodes
+end
 local LOOKAHEAD = 35   -- yards: point at the furthest trail point this close, not the next one
-function N.TrailWorthIt(trail, direct, inside)
-    return trail < direct * (inside and 20 or PATH_DETOUR)
+function N.TrailWorthIt(trail, direct, inside, sure)
+    return trail < direct * (inside and 20 or (sure and N.PATH_DETOUR_SURE) or PATH_DETOUR)
 end
 -- Along a trail: the furthest point (from idx on) within `ahead` yards of
 -- you, so the arrow leads forward instead of back at a point you passed.
@@ -4190,9 +4202,10 @@ local function steerTo(p, pt, direct, key, inside)
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
         if s and t and s ~= t then
             local nodes, length = astar(p.cont, s, t)
-            if nodes and N.TrailWorthIt(length + (td or 0), direct, inside) then
+            local sure = nodes and N.SurePath(nodes, graph(p.cont).w)
+            if nodes and N.TrailWorthIt(length + (td or 0), direct, inside, sure) then
                 route = { goalKey = key, cont = p.cont, nodes = nodes, idx = 1,
-                          length = length + (td or 0) }
+                          length = length + (td or 0), sure = sure }
             end
         end
     end
@@ -4229,7 +4242,8 @@ local function steerTo(p, pt, direct, key, inside)
     n = route.nodes[ahead] or n
     -- Leading well away from where the step is: not this trail. Straight at
     -- the step, and the trail isn't tried again for a while.
-    if not inside and not N.TrailHeadingOk(p.wx, p.wy, g.x[n], g.y[n], pt.wx, pt.wy) then
+    -- (0.35.571: a sure path keeps its way even when it starts off away from the step.)
+    if not inside and not route.sure and not N.TrailHeadingOk(p.wx, p.wy, g.x[n], g.y[n], pt.wx, pt.wy) then
         if trailOff.key ~= key then
             ns:Log("nav", string.format("a trail to %s (%d yd, %d straight) leads off at a wide angle: pointing straight at it",
                 tostring(key), route.length or 0, direct or 0))
@@ -4327,8 +4341,40 @@ end
 --   live: the leg from you to your next step: the arrow's own way now (the
 --         trail it follows, the gate it heads for). Other legs: their gates.
 N.LEG_POINTS = 60   -- at most this many trail points a leg (a long trail is thinned)
+
+-- (0.35.571) Every leg on the world map along the paths you've walked, not just the
+-- arrow's own ("I would really love to see our routes start suggesting that we walk those
+-- paths. I don't want to see those as steps, but I do want to see the walking ants and the
+-- arrow kind of pointing along those paths"). The same rules as the arrow's (at least 80 yd,
+-- at most half again the straight line); each leg's trail is worked out once per network.
+local legCache, legCacheN = {}, 0
+N.LEG_CACHE = 200
+function N.TrailLeg(a, b)
+    if not (a and b and a.wx and b.wx and a.cont and a.cont == b.cont and N.TrailsOn()) then return nil end
+    local direct = dist(a.wx, a.wy, b.wx, b.wy)
+    if direct < 80 then return nil end
+    local g = graph(a.cont)
+    local s, sd = nearestNode(a.cont, a.wx, a.wy, 40)
+    local t, td = nearestNode(a.cont, b.wx, b.wy, 80)
+    if not (s and t) or s == t then return nil end
+    local key = table.concat({ a.cont, s, t, #g.x, N.graphVersion and N.graphVersion[a.cont] or 0 }, ":")
+    local hit = legCache[key]
+    if hit ~= nil then return hit or nil end
+    local out = false
+    local nodes, length = astar(a.cont, s, t)
+    if nodes and N.TrailWorthIt(length + (sd or 0) + (td or 0), direct, false, N.SurePath(nodes, g.w)) then
+        out = {}
+        local step = math.max(1, math.ceil(#nodes / N.LEG_POINTS))
+        for i = 1, #nodes, step do out[#out + 1] = { cont = a.cont, wx = g.x[nodes[i]], wy = g.y[nodes[i]] } end
+    end
+    if legCacheN >= N.LEG_CACHE then legCache, legCacheN = {}, 0 end
+    legCache[key], legCacheN = out, legCacheN + 1
+    return out or nil
+end
+
 function N.LegVia(a, b, live)
     local out
+    if not live then out = N.TrailLeg(a, b) end   -- (0.35.571: the other legs along your paths too)
     if live and route and N.how == "path" then
         local g = graph(route.cont)
         local n = #route.nodes - route.idx + 1
