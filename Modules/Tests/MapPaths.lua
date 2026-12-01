@@ -54,3 +54,21 @@ ns:Register("test", "click: the walked paths switch in the map's corner", functi
         t:ok(okD and n == nil, "the map shut: nothing drawn")
     end
 end)
+
+-- 0.35.570: "more of a yellow ... faded if it was just like one pass ... like 10 times ... more
+-- apparent"; and the old map's paths gone at once on another map.
+ns:Register("test", "map paths: faint after one walk, strongest from ten, and gone at once on another map", function(t)
+    local P = ns.mapPaths
+    local _, once = P.Look(1)
+    local _, ten = P.Look(P.SURE)
+    local _, five = P.Look(5)
+    t:near(once, P.FAINT, 0.01, "walked once: faint")
+    t:near(ten, P.STRONG, 0.01, "walked ten times: at its strongest")
+    t:ok(five > once and five < ten, "in between: in between")
+    t:ok(P.MAX_LINES >= 6000, "enough lines for a whole continent (Kalimdor had 4500 joins)")
+    local c = ns.theme.walked
+    t:ok(c and c[1] > 0.9 and c[2] > 0.7 and c[3] < 0.4, "yellow")
+    t:eq(P.MapChanged(1440, 1413), true, "another map: the old paths go")
+    t:eq(P.MapChanged(1440, 1440), false, "the same map: they stay")
+    t:eq(P.MapChanged(nil, 1440), false, "nothing drawn yet: nothing to take away")
+end)

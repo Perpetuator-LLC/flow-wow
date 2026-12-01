@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.570
+
+- **Walked paths on the world map: yellow, and stronger the surer they are.** A path walked once is
+  faint and thin; walked ten times or more it's bold and solid. Paths walked only once or twice (the
+  Barrens, Ashenvale) no longer drop off a whole continent's map: it draws up to 6000 lines, not 2500.
+- **Another map, and the old paths go at once**: the new map's are drawn a moment later, never the old
+  ones over it.
+
 ## 0.35.569
 
 - A self-test of the dungeon route's line under the arrow checks the rule from 0.35.546 (the line

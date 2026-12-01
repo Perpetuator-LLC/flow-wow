@@ -19,8 +19,11 @@ local _, ns = ...
 local P = {}
 ns.mapPaths = P
 
-P.MAX_LINES = 2500          -- lines drawn at most (the least walked go first)
-P.THIN, P.BOLD = 1.2, 4.5   -- line thickness on screen: walked once, walked very often
+P.MAX_LINES = 6000          -- lines drawn at most (the least walked go first; 0.35.570: was 2500, and Kalimdor's
+                            -- 4500 joins lost the paths walked once, the Barrens and Ashenvale)
+P.THIN, P.BOLD = 1.0, 5     -- line thickness on screen: walked once, walked very often
+P.SURE = 10                 -- walks along it before a path is drawn at its strongest
+P.FAINT, P.STRONG = 0.22, 1 -- opacity: walked once, walked P.SURE times or more
 
 function P.On() return ns.db and ns.db.nav and ns.db.nav.mapPaths == true end
 
@@ -28,8 +31,11 @@ function P.On() return ns.db and ns.db.nav and ns.db.nav.mapPaths == true end
 -- -> thickness (screen units), opacity
 function P.Look(w)
     w = math.max(1, tonumber(w) or 1)
-    local k = math.min(1, math.log(w) / math.log(16))   -- 1 walk: 0; 16 or more: 1
-    return P.THIN + (P.BOLD - P.THIN) * k, 0.35 + 0.6 * k
+    -- (0.35.570: "the more confidence we get in the path, maybe the more prominent it becomes ...
+    -- kind of faded if it was just like one pass. But if we walked along an area like 10 times ...
+    -- we start to make that more apparent.")
+    local k = math.min(1, math.log(w) / math.log(P.SURE))   -- 1 walk: 0; P.SURE or more: 1
+    return P.THIN + (P.BOLD - P.THIN) * k, P.FAINT + (P.STRONG - P.FAINT) * k
 end
 
 -- Pure: the joins of a network, each once ({ a, b, w }), the most walked first,
@@ -52,6 +58,9 @@ function P.Joins(g, max)
     if max and #out > max then for i = #out, max + 1, -1 do out[i] = nil end end
     return out
 end
+
+-- Pure: is the map shown another one than the paths were drawn for?
+function P.MapChanged(drawnFor, now) return drawnFor ~= nil and now ~= nil and drawnFor ~= now end
 
 -- The continent a map lies on (the trails are kept by continent).
 local contCache = {}
@@ -244,6 +253,15 @@ ns:OnLoad(function(saved)
     local acc = 0
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", function(_, dt)
+        -- (0.35.570) Another map: the old one's paths go at once, and the new one's are drawn on
+        -- the next frame ("it takes it a few seconds for the trails to disappear ... seeing the
+        -- old paths on the new map, that looks really bad").
+        if P.shown and WorldMapFrame and WorldMapFrame:IsShown() and P.MapChanged(P.shown.map, WorldMapFrame:GetMapID()) then
+            hideAll()
+            P.shown, P.last = nil, nil
+            acc = math.huge
+            return
+        end
         acc = acc + dt
         if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
         acc = 0
