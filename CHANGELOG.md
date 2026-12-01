@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.580
+
+- **Buttons are named by number everywhere**: Flow Buttons no longer says target button and self button
+  (button 1, button 2, ...); its presets are named by what they do (Fight, Look after you, Buffs, Heals).
+- **The Flow menu's Windows**: the Buttons section is gone; "Flow windows" is just Windows, and its
+  entries drop "Flow": Settings, Improvements, Professions, Setup, Banker, Meters, Buttons.
+- **Hold Ctrl shows button 1 too**: its picture was left out of the preview.
+
 ## 0.35.579
 
 - **Buttons 3 and 4: no attacks to fill a heal or buff button, and never an empty key.** In game a heal

@@ -8925,9 +8925,9 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
     t:eq(twice, nil, "no section and no entry twice")
     t:ok(titles[1] == "Order" or (titles[1] == "Custom route" and titles[2] == "Order"), "Order first (after the way out of a custom route, while you're on one)")
     t:ok(seen.Order and seen["Route includes"] and seen["Nearest..."] and seen["Waypoint"]
-        and seen["Steps"] and seen.Buttons and seen["Flow windows"], "the sections every Flow menu has")
+        and seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
     t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look, the keys and the extras are in Flow Settings now")
-    t:ok(texts["Flow Settings"] and texts["Flow Improvements"], "Flow's windows are a click away")
+    t:ok(texts["Settings"] and texts["Improvements"] and texts["Buttons"] and texts["Meters"], "Flow's windows are a click away, named without \"Flow\" (0.35.580)")
     local inSettings = {}
     for _, sec in ipairs(M.SettingsSections()) do
         inSettings[sec.title] = true
@@ -13681,7 +13681,7 @@ ns:Register("test", "click: Flow windows, Flow Meters: ticked is always shown; a
     t:eq(M.MenuClick(true, "combat"), "combat", "a click when ticked: back to in combat, if that's what it was")
     t:eq(M.MenuClick(true, nil), "group", "nothing remembered: back to in a group")
     local item = M.MenuItems()[1]
-    t:eq(item.text, "Flow Meters", "just its name")
+    t:eq(item.text, "Meters", "just its name (in Windows: no \"Flow\", 0.35.580)")
     -- Turned off on the meters' own menu, then ticked here: on, and always.
     local c = ns.db.meters
     local off, always, when, before = c.off, c.always, c.when, c.whenBefore

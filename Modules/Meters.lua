@@ -713,7 +713,7 @@ function M.MenuClick(ticked, before)
     return (before == "combat") and "combat" or "group"
 end
 function M.MenuItems()
-    return { { text = "Flow Meters", stay = true, checked = M.MenuTicked(M.On(), M.WhenKey(cfg())),
+    return { { text = "Meters", stay = true, checked = M.MenuTicked(M.On(), M.WhenKey(cfg())),
         tip = "Ticked: the meters are always shown. Untick and they show as before (in a group, or in combat). Right-click the meters themselves for in combat, in a group, the rows and what they count.",
         refresh = function(it) it.checked = M.MenuTicked(M.On(), M.WhenKey(cfg())) end,
         func = function()

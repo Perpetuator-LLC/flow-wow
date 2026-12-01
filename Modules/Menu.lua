@@ -441,13 +441,13 @@ end
 --   Arrow                 its look
 --   Keys                  binding them, listing them
 --   Extras                NPCs read aloud (text-to-speech)
---   Flow windows          Settings, Improvements, Professions, Setup
+--   Windows               Settings, Improvements, Professions, Setup, Banker, Meters, Buttons
 --
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
 Menu.SECTIONS = { "Custom route", "Order", "Route includes", "Quest levels", "Nearest...", "Waypoint", "Dungeons", "Party",
-                  "Zones", "Steps", "Buttons", "Flow windows" }
+                  "Zones", "Steps", "Windows" }
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
 -- how many, where they go and docking are on every button's right-click now; here, the window.
@@ -759,24 +759,22 @@ function Menu:RouteItemsRaw()
 
     section("Steps", stops)
 
-    -- The two buttons (0.35.277): the self button on or off, and docked or
-    -- not. Everything else about keys, the arrow's look and the extras moved
-    -- to Flow Settings (Menu.SettingsSections): "that's more of a detailed
-    -- setting that needs to move into the options area".
-    section("Buttons", Menu.ButtonItems())
-
     -- Flow's own windows. (The game's options page can't be opened in a fight.)
+    -- (0.35.580: "get rid of the buttons menu item, and then under Flow windows, add a Flow
+    -- Buttons ... and honestly, get rid of Flow on all those ... it should say improvements,
+    -- professions, setup, banker, meters, and buttons." The section is Windows; Buttons is one of them.)
     local windows = {}
     local function window(label, open, noCombat)
         if open then windows[#windows + 1] = { text = label, disabled = noCombat and InCombatLockdown() or nil, func = open } end
     end
-    window("Flow Settings", ns.commands.settings, true)
-    window("Flow Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end)
-    window("Flow Professions", ns.commands.professions and function() ns.commands.professions("") end)
-    window("Flow Setup", ns.commands.setup, true)
-    window("Flow Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end)
+    window("Settings", ns.commands.settings, true)
+    window("Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end)
+    window("Professions", ns.commands.professions and function() ns.commands.professions("") end)
+    window("Setup", ns.commands.setup, true)
+    window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end)
     for _, it in ipairs(safe(ns.meters and ns.meters.MenuItems)) do windows[#windows + 1] = it end
-    section("Flow windows", windows)
+    window("Buttons", ns.buttonsView and function() ns.buttonsView:Open() end, true)
+    section("Windows", windows)
     return items
 end
 

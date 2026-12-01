@@ -491,7 +491,7 @@ ns:Register("test", "buttons: hold Ctrl for every button fully lit, faint on a q
     if InCombatLockdown() then return end
     local ok = pcall(PV._Begin)
     t:ok(ok and PV.active, "holding Ctrl: the pictures come")
-    local main = _G.FlowCastButton
+    local main = _G.FlowRotationIcon   -- (0.35.580: button 1 by its picture)
     if main and main:IsShown() then
         local made
         for _, child in ipairs({ UIParent:GetChildren() }) do

@@ -30,7 +30,9 @@ PV.SHOWN = 0.6       -- their strength while you hold Ctrl
 PV.FADE = 1.2        -- seconds they take to fade once you let go
 PV.SIZES = { 36, 30, 25, 22 }
 PV.MODS = { "SHIFT", "CTRL", "ALT", "C+S" }
-PV.FRAMES = { [1] = "FlowCastButton", [2] = "FlowBuffButton", [3] = "FlowButton3", [4] = "FlowButton4" }
+-- (0.35.580: button 1 by its picture, FlowRotationIcon: the secure FlowCastButton under it isn't always
+-- shown, and the preview left the target button out.)
+PV.FRAMES = { [1] = "FlowRotationIcon", [2] = "FlowBuffButton", [3] = "FlowButton3", [4] = "FlowButton4" }
 
 function PV.On() return not (ns.db and ns.db.buttonsPreview == false) end
 

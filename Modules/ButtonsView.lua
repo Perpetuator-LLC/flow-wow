@@ -416,8 +416,8 @@ V._Frame = function() return frame end   -- (tests)
 -------------------------------------------------------------------------------
 V.CHOICES = {
     { n = 1, text = "One button", note = "It does everything: your fight, heals, buffs, food. The simplest start." },
-    { n = 2, text = "Two buttons", note = "The target button for your fight, and a self button for you: heals, potions, food, buffs." },
-    { n = 3, text = "Three buttons", note = "Those two, and a third that buffs and heals your group (heals on whoever your mouse is over)." },
+    { n = 2, text = "Two buttons", note = "Button 1 for your fight, button 2 for you: heals, potions, food, buffs." },
+    { n = 3, text = "Three buttons", note = "Those two, and button 3 that buffs and heals your group (heals on whoever your mouse is over)." },
 }
 local function buildGuide(f)
     local g = CreateFrame("Frame", nil, f)

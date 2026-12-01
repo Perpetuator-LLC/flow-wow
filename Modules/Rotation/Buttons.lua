@@ -65,10 +65,10 @@ end
 
 -- Presets a button can take (the Flow Buttons window lists them).
 J.PRESETS = {
-    { key = "target",     name = "Target button", jobs = { "fight", "gather" } },
-    { key = "self",       name = "Self button",   jobs = { "heal", "cure", "recover", "buffs", "fishing" } },
-    { key = "buff",       name = "Buff button",   jobs = { "buffs", "group" } },
-    { key = "heal",       name = "Heal button",   jobs = { "heal", "healOthers" } },
+    { key = "target",     name = "Fight",         jobs = { "fight", "gather" } },   -- (0.35.580: no "target button": a preset by what it does)
+    { key = "self",       name = "Look after you", jobs = { "heal", "cure", "recover", "buffs", "fishing" } },
+    { key = "buff",       name = "Buffs",         jobs = { "buffs", "group" } },
+    { key = "heal",       name = "Heals",         jobs = { "heal", "healOthers" } },
     { key = "everything", name = "Everything",    jobs = nil },
 }
 
@@ -314,7 +314,9 @@ end
 -------------------------------------------------------------------------------
 -- What each button does, in words
 -------------------------------------------------------------------------------
-J.NAMES = { "target button", "self button" }
+-- (0.35.580: "if I go under Flow Buttons, then I do still see target button and self button": every
+-- button is the same now, named by its number; a theme says what it casts.)
+J.NAMES = {}
 function J.ButtonName(b)
     if b == 0 then return "off" end
     return J.NAMES[b] or ("button " .. tostring(b))
