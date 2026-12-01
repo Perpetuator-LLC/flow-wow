@@ -116,17 +116,45 @@ function BP.Allocate(cands, buttons, seen)
             end
         end
     end
-    -- A press its theme couldn't fill: the best left of any kind (not the key: that stays its theme's).
+    -- A press its theme couldn't fill: the best left of any kind (not the key: that stays its
+    -- theme's). (0.35.579: never an attack on a button that isn't for attacking: a heal button
+    -- filled with Prowl, Dash and Cower was no use.)
+    local rareStep = {}
+    for _, e in ipairs(list) do if e.c.rare then rareStep[e.c.step] = true end end
     for _, btn in ipairs(buttons or {}) do
         local mine = out[btn.b]
+        local attacks = btn.theme == "attack" or btn.theme == "everything" or btn.theme == nil
+        -- (Plain ones from Shift down, then rare ones from Ctrl + Shift up: Rebirth stays low.)
         for k = 2, #BP.SLOTS do
             local slot = BP.SLOTS[k]
             if not mine[slot] then
                 for _, e in ipairs(list) do
                     local id = BP.Id(e.c.step)
-                    if free(id) then mine[slot] = e.c.step; seen[id] = true; break end
+                    if free(id) and not e.c.rare and (attacks or e.c.kind ~= "attack") then mine[slot] = e.c.step; seen[id] = true; break end
                 end
             end
+        end
+        for k = #BP.SLOTS, 2, -1 do
+            local slot = BP.SLOTS[k]
+            if not mine[slot] then
+                for _, e in ipairs(list) do
+                    local id = BP.Id(e.c.step)
+                    if free(id) and e.c.rare and (attacks or e.c.kind ~= "attack") then mine[slot] = e.c.step; seen[id] = true; break end
+                end
+            end
+        end
+        -- (0.35.579) Its theme had nothing left for the key: the first press moves up (one that
+        -- isn't rare, if any), so the key never sits empty while its presses cast.
+        if not mine.key then
+            local from
+            for k = 2, #BP.SLOTS do
+                local s = mine[BP.SLOTS[k]]
+                if s and not rareStep[s] then from = BP.SLOTS[k] break end
+            end
+            if not from then
+                for k = 2, #BP.SLOTS do if mine[BP.SLOTS[k]] then from = BP.SLOTS[k] break end end
+            end
+            if from then mine.key, mine[from] = mine[from], nil end
         end
     end
     return out

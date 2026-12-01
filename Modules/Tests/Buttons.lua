@@ -298,7 +298,8 @@ ns:Register("test", "click: right-click any button: how many, where they go, Flo
     for _, it in ipairs(items) do
         if type(it.text) == "string" then
             if it.text:find("button", 1, true) and it.radio and not it.tip then counts = counts + 1 end
-            if it.tip and it.radio then layouts = layouts + 1 end
+            -- (0.35.579: by the layouts' names: the themes of buttons 3 and 4 are radios with tips too.)
+            for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then layouts = layouts + 1 end end
             if it.text:find("^Flow Buttons") then window = true end
         end
     end
@@ -451,7 +452,7 @@ ns:Register("test", "button plan: each button's theme, nothing twice, rare ones 
     t:eq(h.more and h.more.item, "item:929", "its rare one, the potion, on Ctrl + Shift")
     t:ok(a.key.spell == "Claw" and a.shift.spell == "Rake" and a.ctrl.spell == "Ferocious Bite", "the attack button: its attacks")
     t:eq(h.alt and h.alt.item, "item:4544", "a press its theme can't fill: the best left of any kind (food)")
-    t:eq(a.alt and a.alt.spell, "Rebirth", "and the next: Rebirth, low on a press")
+    t:eq(a.more and a.more.spell, "Rebirth", "and Rebirth, rare: on the lowest press, Ctrl + Shift (0.35.579)")
     local ids = {}
     local twice
     for _, row in pairs(plan) do for _, slot in ipairs(BP.SLOTS) do
@@ -500,4 +501,26 @@ ns:Register("test", "buttons: hold Ctrl for every button fully lit, faint on a q
     end
     pcall(PV._Finish)
     t:ok(not PV.active, "let go: gone")
+end)
+
+-- 0.35.579: in game button 4 (heal) had no key and Prowl, Dash, Cower on its presses: the self button
+-- already cast the heals, and the leftovers were attacks.
+ns:Register("test", "button plan: no attacks to fill a button that isn't for attacking, and never an empty key", function(t)
+    local BP = ns.buttonPlan
+    local cands = {
+        { step = { spell = "Healing Touch" }, kind = "heal", score = 95 },
+        { step = { spell = "Prowl" }, kind = "attack", score = 90 },
+        { step = { spell = "Dash" }, kind = "attack", score = 89 },
+        { step = { spell = "Remove Curse" }, kind = "cure", score = 60 },
+        { step = { spell = "Rebirth" }, kind = "rez", score = 70, rare = true },
+    }
+    local plan = BP.Allocate(cands, { { b = 4, theme = "heal" } }, { ["spell:Healing Touch"] = true })
+    local row = plan[4]
+    local attack
+    for _, slot in ipairs(BP.SLOTS) do if row[slot] and (row[slot].spell == "Prowl" or row[slot].spell == "Dash") then attack = true end end
+    t:ok(not attack, "a heal button with its heals all taken: no Prowl or Dash")
+    t:ok(row.key ~= nil and row.key.spell == "Remove Curse", "its key isn't empty: the first plain press moved up (" .. tostring(row.key and row.key.spell) .. ")")
+    t:ok(row.more == nil or row.more.spell ~= "Remove Curse", "and isn't twice")
+    local atk = BP.Allocate(cands, { { b = 3, theme = "attack" } }, {})[3]
+    t:ok(atk.key.spell == "Prowl", "an attack button still takes its attacks")
 end)

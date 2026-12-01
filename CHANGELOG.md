@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.579
+
+- **Buttons 3 and 4: no attacks to fill a heal or buff button, and never an empty key.** In game a heal
+  button whose heals were all on the self button had no key and Prowl, Dash and Cower on its presses.
+  A button that isn't for attacking now fills its spare presses with other kinds only (cures, food,
+  your buffs); rare ones (Rebirth) still from the bottom; and when its theme leaves the key empty, its
+  first press moves up to the key.
+- Two self-tests follow the new menus: the layouts are counted by name (button themes are choices too).
+
 ## 0.35.578
 
 - A self-test of the target button's presses allows a heal with no unit set (since 0.35.565 the game puts
