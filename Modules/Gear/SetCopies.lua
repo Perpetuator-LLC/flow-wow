@@ -149,9 +149,22 @@ function SC.Look(watching)
     for _, name in ipairs(deleted) do
         local got = SC.Have(list[name], function(id) return ns.api.Count(id) end)
         ns:Log("gear", string.format("the game's set '%s' was deleted: Flow keeps its copy (%d piece(s) in your bags)", name, #got))
-        ns:Print(string.format("Your %s set was deleted. Flow keeps its pieces from being sold: right-click a gear set icon on your bags, Deleted sets, to restore it or let it go.", name))
+        -- (0.35.573) A set kept for a spec (or Flow's Fishing): how it comes back, said.
+        local K = ns.keepSets
+        local role = K and K.RoleOfSet and K.RoleOfSet(name)
+        local SR = ns.setRecipes
+        if role and K.Keeps and K.Keeps(role) then
+            ns:Print(string.format("Your %s set was deleted. It's kept for %s, so Flow holds its pieces and Build sets (under your bags) brings it back; right-click a gear set icon, Deleted sets, to restore it now or let it go.", name, ns:RoleName(role)))
+        elseif SR and SR.KeyOf and SR.KeyOf(name) then
+            ns:Print(string.format("Your %s set was deleted. Right-click a gear set icon on your bags, Deleted sets, to build it again (or /flow sets restore %s).", name, name))
+        else
+            ns:Print(string.format("Your %s set was deleted. Flow keeps its pieces from being sold: right-click a gear set icon on your bags, Deleted sets, to restore it or let it go.", name))
+        end
     end
-    if #deleted > 0 then invalidate() end
+    if #deleted > 0 then
+        invalidate()
+        if ns.keepSets and ns.keepSets.Refresh then pcall(ns.keepSets.Refresh, ns.keepSets) end
+    end
 end
 
 ns:On("EQUIPMENT_SETS_CHANGED", function() C_Timer.After(0.3, function() pcall(SC.Look, true) end) end)

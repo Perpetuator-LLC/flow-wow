@@ -25688,3 +25688,29 @@ ns:Register("test", "gear sets: Fishing keeps only your hands, the rest ignored;
     local r = ns:Get("gearSet", "fishing")
     t:ok(r and r.slots and r.slots[1] == 16, "the Fishing recipe keeps only the hands")
 end)
+
+-- 0.35.573: "if you click keep set for, then it will build the set. So that's not intuitive ...
+-- if they deleted it and it was checked, I'm not sure how we handle that."
+ns:Register("test", "gear sets: a kept spec's set shows its state, and a deleted one comes back from its copy", function(t)
+    local K = ns.keepSets
+    t:eq(K.SetState(true, nil), "set", "has a set: white")
+    t:eq(K.SetState(false, "Restoration"), "deleted", "deleted, Flow has its copy: orange")
+    t:eq(K.SetState(false, nil), "none", "none at all: grey")
+    with(ns.db.gear, "setRoles", { heal = "Restoration" }, function()
+        with(ns.db.gear, "setCopies", { Restoration = { id = 3, gone = 1, items = { [5] = 7001 } } }, function()
+            t:eq(K.DeletedCopy("heal"), "Restoration", "the heal spec's deleted set is known by the name it was saved under")
+            t:eq(K.RoleOfSet("Restoration"), "heal", "and a deleted set's spec is known")
+            local used
+            with(ns.setCopies, "Restore", function(name) used = "restore:" .. tostring(name) end, function()
+                with(K, "Build", function() used = "build" end, function() K:MakeSet("heal") end)
+            end)
+            t:eq(used, "restore:Restoration", "making its set: the deleted one back from the copy, not a new one")
+        end)
+        with(ns.db.gear, "setCopies", {}, function()
+            t:eq(K.DeletedCopy("heal"), nil, "no copy: nothing deleted to bring back")
+            local used
+            with(K, "Build", function() used = "build" end, function() K:MakeSet("heal") end)
+            t:eq(used, "build", "making its set with no copy: built from your bags")
+        end)
+    end)
+end)

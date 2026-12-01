@@ -67,6 +67,28 @@ local function changed()
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
 end
 
+-- (0.35.573) A spec's set that was deleted and Flow has a copy of: its name, or nil.
+-- ("If they deleted it and it was checked, I'm not sure how we handle that.")
+function K.DeletedCopy(role)
+    local name = (ns.db.gear.setRoles and ns.db.gear.setRoles[role]) or K.SetName(ns:RoleName(role))
+    local copies = ns.db.gear.setCopies
+    local c = copies and copies[name]
+    return (c and c.gone) and name or nil
+end
+-- Pure: a spec's set as the tick shows it: "set" (it has one), "deleted" (Flow has its
+-- copy), "none". hasSet, deletedName: what's known.
+function K.SetState(hasSet, deletedName)
+    if hasSet then return "set" end
+    if deletedName then return "deleted" end
+    return "none"
+end
+-- Makes a spec's set where there's none: its deleted set back from Flow's copy when there
+-- is one (the pieces you chose), else built from your bags. done(ok, text).
+function K:MakeSet(role, done)
+    local name = K.DeletedCopy(role)
+    if name and ns.setCopies and ns.setCopies.Restore then return ns.setCopies.Restore(name, done) end
+    return K:Build(role, done)
+end
 -- A tick was set. noBuild: don't make the game's set for it.
 function K:Tick(role, on, noBuild)
     ns.db.gear.keepSet = ns.db.gear.keepSet or {}
@@ -74,7 +96,12 @@ function K:Tick(role, on, noBuild)
     changed()
     K:Refresh()
     if on and not noBuild and K.autoBuild and G.sets:HasEquipmentManager() and not G.sets:GameSet(role) then
-        K:Build(role)
+        -- (0.35.573: said, so a tick that makes a set isn't a surprise: "if you click keep set
+        -- for, then it will build the set. So that's not intuitive.")
+        local label = ns:RoleName(role)
+        ns:Print(K.DeletedCopy(role) and string.format("Keeping %s: its set was deleted, so Flow brings it back from its copy.", label)
+            or string.format("Keeping %s: it has no gear set yet, so Flow builds one from your bags.", label))
+        K:MakeSet(role)
     end
 end
 
@@ -230,7 +257,9 @@ function K:BuildAll()
             if ns.setRecipes then ns.setRecipes.BuildOffered() end
             return
         end
-        K:Build(role, function(ok, text)
+        -- (0.35.573: a spec whose set was deleted gets it back from Flow's copy, not a new one.)
+        local make = (not G.sets:GameSet(role) and K.DeletedCopy(role)) and K.MakeSet or K.Build
+        make(K, role, function(ok, text)
             if text then ns:Print(text) end
             if ok then C_Timer.After(K.SETTLE + 0.5, function() nextOne(i + 1) end) end
         end)
@@ -266,6 +295,8 @@ function K.RoleOfSet(name)
         local s = G.sets:GameSet(role)
         if s and s.name == name then return role end
     end
+    -- (0.35.573: and a set the game no longer has, by the name Flow saved it under: a deleted one.)
+    for role, n in pairs(ns.db.gear and ns.db.gear.setRoles or {}) do if n == name then return role end end
     return nil
 end
 
@@ -533,7 +564,10 @@ local function makeBar(frame)
                 GameTooltip:AddLine("Unticked: that gear is sold, auctioned or disenchanted like any other you don't need.", 0.8, 0.8, 0.8, true)
             end
             local name, from = G.sets:SetFor(self.role)
-            GameTooltip:AddLine(name and ("Its set: " .. name .. " (" .. tostring(from) .. ").") or "It has no set yet: Build sets makes one.", 1, 0.82, 0, true)
+            local deleted = not name and K.DeletedCopy(self.role)
+            GameTooltip:AddLine(name and ("Its set: " .. name .. " (" .. tostring(from) .. ").")
+                or (deleted and ("Its set " .. deleted .. " was deleted (orange). Ticked, Build sets brings it back from Flow's copy; ticking it does too.")
+                or "It has no set yet (grey). Ticking it builds one from your bags; so does Build sets."), 1, 0.82, 0, true)
             GameTooltip:Show()
         end)
         cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -568,7 +602,15 @@ function K:Refresh()
     local on = K.On()
     for _, bar in pairs(bars) do
         bar:SetShown(on)
-        for role, cb in pairs(bar.ticks) do cb:SetChecked(K.Keeps(role)) end
+        for role, cb in pairs(bar.ticks) do
+            cb:SetChecked(K.Keeps(role))
+            -- (0.35.573) Its set at a glance: white with one, grey with none, orange when deleted.
+            local state = K.SetState(G.sets:GameSet(role) ~= nil, K.DeletedCopy(role))
+            cb.setState = state
+            if state == "deleted" then cb.label:SetTextColor(1, 0.6, 0.2)
+            elseif state == "none" then cb.label:SetTextColor(0.6, 0.6, 0.6)
+            else cb.label:SetTextColor(1, 1, 1) end
+        end
         bar.build:SetEnabled(G.sets:HasEquipmentManager())
     end
 end

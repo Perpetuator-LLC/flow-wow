@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.573
+
+- **"Keep set for" shows each spec's set**: white with a set, grey with none, orange when its set was
+  deleted (point at it for what to do). Ticking a spec that has no set says it's building one, so the
+  set appearing isn't a surprise.
+- **A kept spec's deleted set comes back as it was.** Build sets (and ticking it) bring back the deleted
+  set from Flow's copy, the pieces you chose, instead of building a new one; with no copy it's built
+  from your bags as before. The message when a set is deleted says how it comes back.
+
 ## 0.35.572
 
 - **The Fishing set holds only your fishing pole.** Every slot but your hands is "ignore this slot", so
