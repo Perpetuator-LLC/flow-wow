@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.554
+
+- **Flow Buttons**: one window for your buttons. How many (one does every job), the same on every
+  character or not, then for each button a preset (Target button, Self button, Buff button, Heal
+  button, Everything) and its two keys (click one and press a key; right-click clears it), and for
+  each job (fight, heal yourself, cures, eat and drink, your buffs, fishing, gathering, buffing your
+  group) which button does it, or nobody. Open it with `/flow jobs`, "Flow Buttons..." in Flow
+  Settings (Easy keys), or the Flow menu's Buttons section. Nothing in it changes during a fight.
+
 ## 0.35.553
 
 - **The paths you've walked, on the world map.** A third switch in the map's top left corner (under

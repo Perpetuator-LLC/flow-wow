@@ -69,7 +69,10 @@ Flow for WoW is a separate project from Flow Engine.
 - **Jobs for your buttons**: Flow's buttons split the jobs between them: fight your target, heal
   yourself, cures, eating and drinking, your buffs, fishing, gathering, buffing your group. With one
   button it does every job; with two you pick which does what (`/flow jobs`, `/flow jobs buffs 1`).
-  Per character, or the same on every character (`/flow jobs shared on`).
+  Per character, or the same on every character (`/flow jobs shared on`). The **Flow Buttons**
+  window (`/flow jobs`, Flow Settings' "Flow Buttons...", the Flow menu's Buttons section) sets how
+  many, a preset per button (Target, Self, Buff, Heal, Everything), each job's button, and each
+  button's two keys (click to press one, right-click to clear).
 - **Buffs for your group**: out of a fight, with nothing else to press, the target button casts
   your buffs straight on whoever in your party lacks one (Mark of the Wild for everyone, Thorns
   for the tank). When the game refuses one as weaker than what they have, Flow moves on to the

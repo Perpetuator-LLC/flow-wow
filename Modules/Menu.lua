@@ -449,7 +449,7 @@ end
 Menu.SECTIONS = { "Custom route", "Order", "Route includes", "Quest levels", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "Steps", "Buttons", "Flow windows" }
 
--- The menu's two ticks for Flow's buttons.
+-- The menu's two ticks for Flow's buttons, and the Flow Buttons window (0.35.554).
 function Menu.ButtonItems()
     return {
         { text = "Self button: a second button and key, for you", stay = true, disabled = InCombatLockdown(),
@@ -467,6 +467,9 @@ function Menu.ButtonItems()
           tip = "The self button sits right under Flow's icon, as one block: its little icons under Flow's, and Shift, Ctrl, Alt, C+S written once between the two rows.",
           refresh = function(it) it.checked = ns.buffButton ~= nil and ns.buffButton.Docked() end,
           func = function() if ns.buffButton and ns.buffButton.SetDock then ns.buffButton.SetDock(not ns.buffButton.Docked()) end end },
+        { text = "Flow Buttons: how many, which does what, their keys...", disabled = InCombatLockdown(),
+          tip = "One window for your buttons: how many (one does every job), which does which job (fight, heal yourself, your buffs, eat and drink, fishing, buffing your group...), and each one's keys. /flow jobs",
+          func = function() if ns.buttonsView then ns.buttonsView:Open() end end },
     }
 end
 

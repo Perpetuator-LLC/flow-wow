@@ -111,6 +111,8 @@ local function label(key)
     if not key then return "not set" end
     return (GetBindingText and GetBindingText(key, "KEY_", true)) or key
 end
+-- (0.35.554: for the Flow Buttons window's own key capture, ButtonsView.lua.)
+S.WithModifiers, S.KeyLabel, S.MOUSE, S.MODIFIER_KEYS = withModifiers, label, MOUSE, MODIFIER_KEYS
 
 local function button(parent, text, width)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -560,6 +562,17 @@ local function build(parent)
     f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
     y = y - 126
 
+    -- (0.35.554) The Flow Buttons window: how many buttons, which does what, and their keys.
+    local buttonsView = button(f, "Flow Buttons...", 170)
+    buttonsView:SetPoint("TOPLEFT", 16, y)
+    buttonsView:SetScript("OnClick", function() if ns.buttonsView then ns.buttonsView:Open() end end)
+    f.buttonsView = buttonsView
+    local buttonsHelp = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    buttonsHelp:SetPoint("LEFT", buttonsView, "RIGHT", 10, 0)
+    buttonsHelp:SetWidth(WIDTH - 220)
+    buttonsHelp:SetJustifyH("LEFT")
+    buttonsHelp:SetText("How many buttons you have, which does which job (fight, heal, buffs, eat and drink...), and their keys.")
+    y = y - 32
     -- Every other key: hover-to-bind mode (Modules/BindMode.lua), here so
     -- it's easy to find (also in the arrow's menu and /flow bind).
     local hover = button(f, "Hover to bind keys...", 170)

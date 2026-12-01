@@ -95,7 +95,56 @@ ns:Register("test", "buttons: per character, or the same on every character; the
         end)
     end)
     local said = {}
-    with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() ns.commands.jobs("") end)
+    with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() ns.commands.jobs("print") end)
     t:ok(said[1] and said[1]:find("Flow buttons:", 1, true) ~= nil, "/flow jobs says what each button does")
     t:ok(ns.buffButton and ns.buffButton.JobHere ~= nil, "the self button asks the job map")
+end)
+
+-- 0.35.554: the Flow Buttons window.
+ns:Register("test", "click: Flow Buttons: how many, a job's button, a preset, a key", function(t)
+    if InCombatLockdown() then return end
+    local J, V = ns.buttons, ns.buttonsView
+    t:eq(V.Width(2), V.LEFT + 3 * V.COL + 16, "as wide as its buttons and the nobody column")
+    t:eq(V.Title(1), "Target button", "column titles by button")
+    local okO, f = pcall(V.Open, V)
+    t:ok(okO and f and f:IsShown(), "Flow Buttons opens")
+    if not (okO and f) then return end
+    t:eq(#f.jobRows, #J.Jobs(), "a row for every job")
+    local map = J.Map()
+    local copy = { count = map.count, jobs = {} }
+    for k, v in pairs(map.jobs) do copy.jobs[k] = v end
+    local function shallow(tb) local o = {} for k, v in pairs(tb or {}) do o[k] = v end return o end
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    with(ns.db, key, copy, function()
+        with(ns.db, "buffButton", shallow(ns.db.buffButton), function()
+            with(ns.db, "actions", shallow(ns.db.actions), function()
+                with(ns.db, "rotation", shallow(ns.db.rotation), function()
+                    -- A job's row: the button picked.
+                    local row
+                    for _, r in ipairs(f.jobRows) do if r.key == "gather" then row = r end end
+                    local ok = row and pcall(row.radios[0]:GetScript("OnClick"), row.radios[0])
+                    t:ok(ok and J.Where("gather") == 0 and row.radios[0]:GetChecked(), "gathering's \"nobody\" picked: nobody does it, and it shows")
+                    pcall(row.radios[1]:GetScript("OnClick"), row.radios[1])
+                    t:eq(J.Where("gather"), 1, "back on the target button")
+                    -- A preset: its menu opens.
+                    local okP = pcall(f.preset[1]:GetScript("OnClick"), f.preset[1])
+                    t:ok(okP, "a button's Pick... opens its presets")
+                    if ns.menu and ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
+                end)
+            end)
+        end)
+    end)
+    -- How many (Flow's own function stood in for: the real one would turn the self button on or off).
+    local asked
+    with(J, "SetCount", function(n) asked = n end, function() pcall(f.counts[1]:GetScript("OnClick"), f.counts[1]) end)
+    t:eq(asked, 1, "\"1\": one button asked for")
+    -- A key: the window waits for one, and gives it to that button.
+    pcall(f.key1[1]:GetScript("OnClick"), f.key1[1], "LeftButton")
+    t:ok(f.cap:IsShown(), "a key button: \"press a key\" shows")
+    local gotB, gotN, gotK
+    with(J, "SetKey", function(b, n, k) gotB, gotN, gotK = b, n, k return true end, function()
+        with(J, "KeyOwner", function() return nil end, function() pcall(V.Choose, "CTRL-SHIFT-F12") end)
+    end)
+    t:ok(gotB == 1 and gotN == 1 and gotK == "CTRL-SHIFT-F12" and not f.cap:IsShown(), "the key pressed goes to that button")
+    f:Hide()
 end)

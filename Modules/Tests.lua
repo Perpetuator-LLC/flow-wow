@@ -13491,7 +13491,7 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
     end
     -- The menu's Buttons section: the self button, and docking it.
     local items = M.ButtonItems()
-    t:eq(#items, 2, "two ticks: the self button, and docked")
+    t:eq(#items, 3, "two ticks: the self button, and docked; then the Flow Buttons window (0.35.554)")
     t:ok(items[1].checked ~= nil and items[2].checked ~= nil, "both show their state")
     -- Flow Meters in the Flow menu: one tick.
     local mi = ns.meters.MenuItems()

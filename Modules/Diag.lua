@@ -157,7 +157,7 @@ function D:Snapshot(reason, spread)
         { "keep sets", function() if c.keepsets then c.keepsets("") end end },
         { "set copies", function() if c.sets then c.sets("") end end },
         { "paths", function() if c.paths then c.paths("") end end },   -- (0.35.553: walked paths, MapPaths.lua)
-        { "button jobs", function() if c.jobs then c.jobs("") end end },
+        { "button jobs", function() if c.jobs then c.jobs("print") end end },
         { "hide to eat", function() if c.hideeat then c.hideeat("") end end },
         { "experiments", function() if c.exp then c.exp("") end end },
         { "facts", function() if c.facts then c.facts("") end end },

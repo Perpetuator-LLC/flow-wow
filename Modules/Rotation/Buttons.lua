@@ -235,6 +235,37 @@ ns:OnLoad(function()
 end)
 
 -------------------------------------------------------------------------------
+-- Each button's keys (0.35.554): n = 1 (its key) or 2 (its second key)
+-------------------------------------------------------------------------------
+function J.KeyOf(b, n)
+    if b == 1 then return ns.db and ns.db.cast and ns.db.cast[n == 2 and "key2" or "key"] or nil end
+    if b == 2 then
+        local BB = ns.buffButton
+        return BB and BB.Key and BB.Key(n == 2 and 2 or nil) or nil
+    end
+    return nil
+end
+-- -> true when set (not in a fight)
+function J.SetKey(b, n, key)
+    if InCombatLockdown() then return false end
+    if b == 1 and ns.cast and ns.cast.SetKey then ns.cast:SetKey(key, n == 2 and 2 or 1) return true end
+    if b == 2 and ns.buffButton and ns.buffButton.SetKey then return ns.buffButton.SetKey(key, n == 2 and 2 or 1) ~= false end
+    return false
+end
+-- Pure when keys is given ({ [b] = { key1, key2 } }): which button and which of its keys has this key.
+function J.KeyOwner(key, keys)
+    if not key then return nil end
+    for b = 1, J.MAX do
+        for n = 1, 2 do
+            local k
+            if keys then k = keys[b] and keys[b][n] else k = J.KeyOf(b, n) end
+            if k == key then return b, n end
+        end
+    end
+    return nil
+end
+
+-------------------------------------------------------------------------------
 -- What each button does, in words
 -------------------------------------------------------------------------------
 J.NAMES = { "target button", "self button" }
@@ -259,6 +290,9 @@ end
 ns.commands.jobs = function(arg)
     arg = (arg or ""):lower():match("^%s*(.-)%s*$")
     local n = tonumber(arg)
+    -- (0.35.554: with nothing after it, the Flow Buttons window opens too; "print" only prints, for the diagnostics.)
+    if arg == "" and ns.buttonsView and not InCombatLockdown() then pcall(ns.buttonsView.Open, ns.buttonsView) end
+    if arg == "print" then arg = "" end
     if n then
         if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return end
         J.SetCount(n)

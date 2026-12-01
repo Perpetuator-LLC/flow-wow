@@ -1,0 +1,315 @@
+-------------------------------------------------------------------------------
+-- Flow - ButtonsView.lua
+-- Flow Buttons: how many buttons, which does which job, and their keys (0.35.554).
+--
+-- "Maybe at the start, we even let them pick how many easy buttons they want.
+-- And then after they pick the easy buttons that they want, then we let them
+-- do the key binding for each of those ... we have a set number of things the
+-- user would want to do ... and then if there is 1 it gets everything, 2 the
+-- user can split and pick which get which."
+--
+-- One window: how many buttons (1 to what Flow has), the same on every
+-- character or not, then a column per button (a preset, its two keys) and a
+-- row per job with a choice of button (or nobody). The jobs and the map are
+-- Rotation/Buttons.lua's; keys go where each button keeps them.
+-- Opened from Flow Settings (Easy keys: "Flow Buttons..."), the Flow menu's
+-- Buttons section and /flow jobs. Changes wait for the end of a fight.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local V = {}
+ns.buttonsView = V
+
+V.COL = 96        -- a button's column
+V.LEFT = 190      -- where the first column starts
+V.ROW = 22
+local frame
+
+local function J() return ns.buttons end
+local function keyText(key)
+    local S = ns.settings
+    if not key then return "|cff777777none|r" end
+    return (S and S.KeyLabel and S.KeyLabel(key)) or key
+end
+-- Pure: the window's width for n buttons (and the "nobody" column).
+function V.Width(n) return V.LEFT + (n + 1) * V.COL + 16 end
+-- Pure: a button's column title. b: 1, 2, ...
+function V.Title(b)
+    local name = J() and J().ButtonName(b) or ("button " .. b)
+    return name:sub(1, 1):upper() .. name:sub(2)
+end
+
+local function say(text) if frame then frame.status:SetText(text or "") end end
+local function busy()
+    if InCombatLockdown() then say("|cffff7070Buttons can't change in a fight: after it.|r") return true end
+    return false
+end
+
+-------------------------------------------------------------------------------
+-- Pressing a key for a button
+-------------------------------------------------------------------------------
+local function startCapture(b, n)
+    if busy() then return end
+    frame.capB, frame.capN = b, n
+    frame.cap.text:SetText(string.format("Press a key for the %s%s (Escape cancels)", J().ButtonName(b), n == 2 and "'s second key" or ""))
+    frame.cap:Show()
+end
+local function stopCapture(text)
+    frame.cap:Hide()
+    if text then say(text) end
+end
+function V.Choose(key)
+    local b, n = frame.capB, frame.capN
+    stopCapture()
+    if not (b and key) or busy() then return end
+    local moved = ""
+    local ob, on = J().KeyOwner(key)
+    if ob and not (ob == b and on == n) then
+        J().SetKey(ob, on, nil)
+        moved = string.format("  |cffffd200(It was the %s's: moved.)|r", J().ButtonName(ob))
+    end
+    local what, action
+    if ns.cast and ns.cast.Conflict then what, action = ns.cast:Conflict(key) end
+    if action and tostring(action):find("Flow", 1, true) then what = nil end
+    J().SetKey(b, n, key)
+    say(string.format("|cff66ff66%s now presses the %s.|r%s%s", keyText(key), J().ButtonName(b), moved,
+        what and ("  |cffffd200The game had it for " .. what .. ": Flow's comes first while Flow has it (Flow Settings can take it off for good).|r") or ""))
+    V:Fill()
+end
+
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
+local function small(parent, text, w)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w or 60, 20)
+    b:SetText(text)
+    return b
+end
+local function tip(region, lines)
+    region:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        for i, l in ipairs(type(lines) == "function" and lines() or lines) do GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
+        GameTooltip:Show()
+    end)
+    region:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function build()
+    local f = CreateFrame("Frame", "FlowButtons", UIParent)
+    f:SetFrameStrata("DIALOG")
+    f:SetPoint("CENTER", 0, 80)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetAllPoints()
+    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    f.head = ns.theme:TitleBar(f, "Flow Buttons", "Interface\\Icons\\INV_Misc_Gear_01")
+    f:EnableMouse(true)
+    ns.db.buttonsView = ns.db.buttonsView or {}
+    local p = ns.db.buttonsView.point
+    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
+    ns:MakeMovable(f, ns.db.buttonsView, true)
+    tinsert(UISpecialFrames, "FlowButtons")
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
+    f.closeButton = close
+
+    -- How many.
+    f.howMany = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.howMany:SetPoint("TOPLEFT", 12, -36)
+    f.howMany:SetText("How many buttons:")
+    f.counts = {}
+    for n = 1, 4 do
+        local b = small(f, tostring(n), 30)
+        b:SetPoint("LEFT", f.howMany, "RIGHT", 8 + (n - 1) * 34, 0)
+        b:SetScript("OnClick", function()
+            if busy() then return end
+            J().SetCount(n)
+            say(n == 1 and "One button: it does every job." or string.format("%d buttons: pick which does what below.", n))
+            V:Fill()
+        end)
+        f.counts[n] = b
+    end
+    f.shared = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.shared:SetSize(22, 22)
+    f.shared:SetPoint("TOPLEFT", 12, -60)
+    f.sharedText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.sharedText:SetPoint("LEFT", f.shared, "RIGHT", 2, 0)
+    f.sharedText:SetText("The same buttons on every character")
+    f.shared:SetScript("OnClick", function(self)
+        J().SetShared(self:GetChecked() and true or false)
+        V:Fill()
+    end)
+    tip(f.shared, { "The same buttons on every character", "Off: each character keeps its own (a healer can have three, a rogue one). On: this character's become everyone's." })
+
+    -- The grid: a column per button, a row per job.
+    local top = -92
+    f.colTitle, f.preset, f.key1, f.key2 = {}, {}, {}, {}
+    local rowLabels = { "Preset", "Key", "Second key" }
+    for i, text in ipairs(rowLabels) do
+        local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        l:SetPoint("TOPLEFT", 12, top - i * V.ROW - 4)
+        l:SetText(text)
+    end
+    for b = 1, 4 do
+        local x = V.LEFT + (b - 1) * V.COL
+        local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        t:SetPoint("TOPLEFT", x, top)
+        t:SetWidth(V.COL - 6)
+        t:SetJustifyH("LEFT")
+        f.colTitle[b] = t
+        local pr = small(f, "Pick...", V.COL - 8)
+        pr:SetPoint("TOPLEFT", x, top - V.ROW)
+        pr:SetScript("OnClick", function()
+            local items = { { title = true, text = V.Title(b) .. ": take a preset's jobs" } }
+            for _, preset in ipairs(J().PRESETS) do
+                local names = {}
+                for _, key in ipairs(preset.jobs or {}) do
+                    local d = ns:Get("buttonJob", key)
+                    names[#names + 1] = d and d.name or key
+                end
+                items[#items + 1] = { text = preset.name, tip = #names > 0 and table.concat(names, ", ") or "Every job that's on",
+                    func = function()
+                        if busy() then return end
+                        J().SetPreset(b, preset.key)
+                        say(V.Title(b) .. ": " .. preset.name .. ".")
+                        V:Fill()
+                    end }
+            end
+            ns.menu:Open(items)
+        end)
+        f.preset[b] = pr
+        for n = 1, 2 do
+            local k = small(f, "", V.COL - 8)
+            k:SetPoint("TOPLEFT", x, top - (n + 1) * V.ROW)
+            k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            k:SetScript("OnClick", function(_, mb)
+                if mb == "RightButton" then
+                    if busy() then return end
+                    J().SetKey(b, n, nil)
+                    say(string.format("The %s's %s cleared; that key does what it did before.", J().ButtonName(b), n == 2 and "second key" or "key"))
+                    V:Fill()
+                    return
+                end
+                startCapture(b, n)
+            end)
+            tip(k, { "Click: press a new key. Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." })
+            if n == 1 then f.key1[b] = k else f.key2[b] = k end
+        end
+    end
+    f.nobody = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.nobody:SetText("Nobody")
+
+    -- A row per job.
+    f.jobRows = {}
+    local jobTop = top - 4 * V.ROW - 8
+    for i, j in ipairs(J().Jobs()) do
+        local y = jobTop - (i - 1) * V.ROW
+        local row = { key = j.key, radios = {} }
+        row.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.label:SetPoint("TOPLEFT", 12, y - 4)
+        row.label:SetText(j.def.name)
+        local hit = CreateFrame("Frame", nil, f)
+        hit:SetPoint("TOPLEFT", 8, y); hit:SetSize(V.LEFT - 12, V.ROW)
+        hit:EnableMouse(true)
+        tip(hit, { j.def.name, j.def.tip or "" })
+        for b = 0, 4 do
+            local r = CreateFrame("CheckButton", nil, f, "UIRadioButtonTemplate")
+            r:SetSize(18, 18)
+            r:SetScript("OnClick", function()
+                if busy() then V:Fill() return end
+                J().SetJob(j.key, b)
+                say(string.format("%s: %s.", j.def.name, b == 0 and "nobody does it" or ("the " .. J().ButtonName(b))))
+                V:Fill()
+            end)
+            row.radios[b] = r
+        end
+        f.jobRows[i] = row
+        row.y = y
+    end
+    f.jobBottom = jobTop - #f.jobRows * V.ROW
+
+    f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.status:SetPoint("BOTTOMLEFT", 12, 10)
+    f.status:SetPoint("BOTTOMRIGHT", -12, 10)
+    f.status:SetJustifyH("LEFT")
+
+    -- Pressing a key: over the window.
+    local cap = CreateFrame("Button", nil, f)
+    cap:SetAllPoints(f)
+    cap:SetFrameLevel(f:GetFrameLevel() + 40)
+    cap.bg = cap:CreateTexture(nil, "BACKGROUND")
+    cap.bg:SetAllPoints()
+    cap.bg:SetColorTexture(0, 0, 0, 0.88)
+    cap.text = cap:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    cap.text:SetPoint("CENTER")
+    cap:EnableKeyboard(true)
+    if cap.SetPropagateKeyboardInput then cap:SetPropagateKeyboardInput(false) end
+    cap:SetScript("OnKeyDown", function(_, key)
+        local S = ns.settings
+        if key == "ESCAPE" then stopCapture("Cancelled.") return end
+        if S and S.MODIFIER_KEYS and S.MODIFIER_KEYS[key] then return end
+        V.Choose(S and S.WithModifiers and S.WithModifiers(key) or key)
+    end)
+    cap:RegisterForClicks("AnyUp")
+    cap:SetScript("OnMouseDown", function(_, mb)
+        local S = ns.settings
+        local m = S and S.MOUSE and S.MOUSE[mb]
+        if m then V.Choose(S.WithModifiers(m)) end
+    end)
+    cap:Hide()
+    f.cap = cap
+    f:SetScript("OnHide", function() cap:Hide() end)
+    f:Hide()
+    return f
+end
+
+-- Puts what's true now into the window.
+function V:Fill()
+    local f = frame
+    if not f then return end
+    local Jm = J()
+    local count, max = Jm.Count(), Jm.MAX
+    f:SetSize(V.Width(count), -f.jobBottom + 40)
+    for n = 1, 4 do
+        local b = f.counts[n]
+        b:SetShown(n <= max)
+        b:SetEnabled(n ~= count and not InCombatLockdown())
+    end
+    f.shared:SetChecked(Jm.Shared())
+    for b = 1, 4 do
+        local on = b <= count
+        f.colTitle[b]:SetShown(on); f.preset[b]:SetShown(on); f.key1[b]:SetShown(on); f.key2[b]:SetShown(on)
+        if on then
+            f.colTitle[b]:SetText(V.Title(b))
+            f.key1[b]:SetText(keyText(Jm.KeyOf(b, 1)))
+            f.key2[b]:SetText(keyText(Jm.KeyOf(b, 2)))
+        end
+    end
+    f.nobody:ClearAllPoints()
+    f.nobody:SetPoint("TOPLEFT", V.LEFT + count * V.COL, -92)
+    for _, row in ipairs(f.jobRows) do
+        local where = Jm.Where(row.key)
+        for b = 0, 4 do
+            local r = row.radios[b]
+            local col = b == 0 and count or (b - 1)
+            local shown = b <= count
+            r:SetShown(shown)
+            if shown then
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", V.LEFT + col * V.COL + 2, row.y - 1)
+                r:SetChecked(where == b)
+            end
+        end
+    end
+end
+
+function V:Open()
+    frame = frame or build()
+    frame:Show()
+    say(InCombatLockdown() and "|cffff7070In a fight: nothing here changes until it ends.|r" or "")
+    V:Fill()
+    return frame
+end
+function V:Toggle() if frame and frame:IsShown() then frame:Hide() else V:Open() end end
+V._Frame = function() return frame end   -- (tests)
