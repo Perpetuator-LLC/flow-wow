@@ -117,13 +117,17 @@ function ns:MoveHandle(target, opts)
     end
     -- Remember the spot by the button's centre on the screen, so it no
     -- longer depends on whatever it was first attached to.
+    -- (0.35.547: from the nearest edge or the middle, not the bottom-left corner, so a
+    -- smaller screen doesn't slide it up and across: ScreenChange.lua. And the game
+    -- keeps no copy of its own, which overruled this one.)
     function h:Save()
-        local x, y = target:GetCenter()
+        local x = target:GetCenter()
         if not x then return end
-        target:ClearAllPoints()
-        target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+        local point = ns.PinToScreen(target, "CENTER")
+        if not point then return end
+        if ns.screenChange then ns.screenChange.AfterDrag(target) end
         local save = type(opts.save) == "function" and opts.save() or opts.save
-        save.point = { "CENTER", "BOTTOMLEFT", x, y }
+        save.point = point
         save.scale = ns.ClampScale(target:GetScale())   -- the game keeps 1.1 as 1.1000000238
         if opts.onDone then opts.onDone() end
     end

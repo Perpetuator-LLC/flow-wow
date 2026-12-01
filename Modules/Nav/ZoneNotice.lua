@@ -146,6 +146,10 @@ local function build()
         f:SetPoint("TOP", UIParent, "TOP", 0, Z.TOP)
     end
     if ns.MoveHandle then ns:MoveHandle(f, { name = "the zone note", save = function() return ns.db.nav.zoneNoteSpot end }) end
+    -- (0.35.547: put back after login and when the screen changes: ScreenChange.lua.)
+    if ns.Placed then
+        ns.Placed(f, function() if ns.db.nav.zoneNoteSpot.point then ns.RestorePlace(f, ns.db.nav.zoneNoteSpot) end end)
+    end
     f:Hide()
     return f
 end

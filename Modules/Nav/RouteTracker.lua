@@ -206,16 +206,25 @@ local function build()
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -230) end
     -- Always hang from the top-left corner, so collapsing shrinks it up into
     -- the header instead of towards its middle. (Older saves used other anchors.)
+    -- (0.35.547: its top-left corner kept from the nearest edge or the middle, not the
+    -- bottom-left corner: on a smaller screen it was pushed into the top-right corner.
+    -- ScreenChange.lua.)
     local function pinTop()
         if f.docked then return end
-        local l, tp = f:GetLeft(), f:GetTop()
-        if not (l and tp) then return end
-        local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * s, tp * s)
-        db().point = { "TOPLEFT", "BOTTOMLEFT", l * s, tp * s }
+        local point = ns.PinToScreen(f, "TOPLEFT")
+        if not point then return end
+        db().point = point
+        if ns.screenChange then ns.screenChange.AfterDrag(f) end
     end
     f.pinTop = pinTop
+    if ns.Placed then
+        ns.Placed(f, function()
+            local q = db().point
+            if f.docked or not q then return end
+            f:ClearAllPoints()
+            f:SetPoint(q[1], UIParent, q[2], q[3], q[4])
+        end)
+    end
     if not p or p[1] ~= "TOPLEFT" then C_Timer.After(0, pinTop) end
     local o = ns.theme.arrow
 

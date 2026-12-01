@@ -4337,6 +4337,7 @@ function N.Draggable(f, key, home)
         f:StopMovingOrSizing()
         local a, _, b, x, y = f:GetPoint()
         ns.db.nav[key] = { a, b, x, y }
+        if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end)
     h:SetScript("OnMouseUp", function(_, button)
         if button == "RightButton" and ns.db.nav[key] then
@@ -4453,6 +4454,7 @@ local function makeDrawer(f)
         self.dragging = nil
         local a, _, r, x, y = self:GetPoint()
         ns.db.nav.drawerPoint = { a, r, x, y }
+        if ns.screenChange then ns.screenChange.AfterDrag(self) end   -- (0.35.547)
         self.lip:Hide()
         ns:Print("the drawer stays here now (right-click the arrow: \"Drawer next to the arrow\" puts it back).")
     end)
@@ -4692,6 +4694,14 @@ local function buildArrow()
     local p = ns.db.nav.point
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+    -- (0.35.547: put back by Flow after login and when the screen changes: ScreenChange.lua.)
+    if ns.Placed then
+        ns.Placed(f, function()
+            local q = ns.db.nav.point
+            f:ClearAllPoints()
+            if q then f:SetPoint(q[1], UIParent, q[2], q[3], q[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+        end)
+    end
     -- The faint profession needle sits under the main arrow (a lower frame
     -- level, a little see-through), its step name and distance in small grey
     -- text above, opposite the main arrow's text.
@@ -4743,6 +4753,7 @@ local function buildArrow()
     local function savePlace()
         local a, _, r, x, y = f:GetPoint()
         ns.db.nav.point = { a, r, x, y }
+        if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end
     f:SetScript("OnDragStart", function(self)
         if not ns.MoveKeyDown() then return end

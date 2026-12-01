@@ -298,7 +298,15 @@ function ns:MakeMovable(frame, save, clickable)
         self:StopMovingOrSizing()
         local a, _, b, x, y = self:GetPoint()
         save.point = { a, b, x, y }
+        if ns.screenChange then ns.screenChange.AfterDrag(self) end   -- (0.35.547: the game keeps no copy of its own)
     end)
+    -- (0.35.547: put back after login and when the screen changes: ScreenChange.lua.)
+    if ns.Placed then
+        ns.Placed(frame, function()
+            local p = save.point
+            if p then frame:ClearAllPoints(); frame:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
+        end)
+    end
     if not clickable then
         frame:EnableMouse(false)
         passive[#passive + 1] = frame

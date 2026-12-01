@@ -80,7 +80,11 @@ function D.ScreenLines()
         probe:SetSize(52, 52)
         s.probe = probe:GetWidth()
     end
-    return { D.ScreenText(s) }
+    local out = { D.ScreenText(s) }
+    -- (0.35.547) Each frame Flow puts back, where it is, and whether the game keeps a copy.
+    local SC = ns.screenChange
+    if SC and SC.Lines then for i, l in ipairs(SC.Lines()) do if i > 1 then out[#out + 1] = l end end end
+    return out
 end
 
 function D:Snapshot(reason, spread)

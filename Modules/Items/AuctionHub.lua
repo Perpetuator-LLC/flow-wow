@@ -160,6 +160,7 @@ function H.DockDrag(f, docked)
             frame:StopMovingOrSizing()
             local a, _, b, x, y = frame:GetPoint()
             ns.db.ah.hubPoint = { a, b, x, y }
+            if ns.screenChange then ns.screenChange.AfterDrag(frame) end   -- (0.35.547: the game keeps no copy of its own)
         end)
     elseif f.flowOwnDrag then
         f:SetScript("OnDragStart", f.flowOwnDrag.start)

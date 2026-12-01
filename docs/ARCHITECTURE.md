@@ -166,6 +166,12 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 - `ns:MoveHandle(button, opts)` (`Modules/MoveHandle.lua`): for secure buttons (the Flow key),
   which can't be dragged themselves or moved in a fight: a handle over the button while Ctrl is
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.
+- `ns.Placed(frame, restore)` (`Modules/ScreenChange.lua`): every frame you can move says how it's put
+  back. Flow puts them back after login and when the screen or UI scale changes, and tells the game
+  not to keep its own copy of where they are (`SetUserPlaced(false)`; the game's copy in
+  `layout-local.txt` overruled Flow's). Save a place with `ns.PinToScreen(frame, point)`: from the
+  nearest edge or the middle (`ns.EdgeAnchor`), never from the bottom-left corner. `/flow screen`
+  lists them; `/flow screen fix` puts them back now.
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
   for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`.
 

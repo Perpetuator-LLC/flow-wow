@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.547
+
+- **Flow's buttons, arrow and panels stay where you put them when the screen changes** (Remote
+  Desktop, another monitor, a new UI scale). What went wrong after a Remote Desktop session:
+  - The game kept its own copy of where the easy button, the buff button, the arrow and the advice
+    button were, wrote it while the screen was still in its Remote Desktop state (8% off), and put
+    them back there at every login, over Flow's own saved places. Flow now tells the game not to
+    keep a copy, and puts its frames back itself after login.
+  - Places were kept from the screen's bottom-left corner, so on a smaller screen everything slid
+    up and across: the easy button crossed the middle and its small icons flipped sides, and the
+    Flow Tracker was pushed into the corner. Each place is now kept from the nearest edge or the
+    middle, as the game does. (A place you set before this is kept as it was until you move it.)
+  - Nothing was laid out again when the window or the UI scale changed while playing. Now Flow puts
+    everything back half a second later (after a fight, if you're in one).
+- `/flow screen` lists Flow's frames and where they are; `/flow screen fix` puts them back now. The
+  diagnostics carry the same list.
+- The self-tests' practice drags no longer write "settled by" lines in the log.
+
 ## 0.35.546
 
 - **The dungeon run's line under the arrow shows only while you're on its dungeon route** (its steps

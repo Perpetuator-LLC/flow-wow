@@ -25365,3 +25365,54 @@ ns:Register("test", "arrow: the dungeon run's line only on the dungeon route; a 
     end)
     pcall(D.RefreshToggle, D)
 end)
+
+-- 0.35.547: "I connected in through remote desktop and that had a different resolution,
+-- then I came into the game and the easy button and other ui elements were a mess."
+local screenProbe   -- (made once: a test may not make a new frame every run)
+ns:Register("test", "screen: places kept from the nearest edge, and the game keeps no copy of its own", function(t)
+    -- Pure: the nearest edge or the middle, on each axis.
+    local a, dx, dy = ns.EdgeAnchor(1066, 600, 2133, 1200)
+    t:ok(a == "CENTER" and math.abs(dx + 0.5) < 0.01 and dy == 0, "the middle: from the middle")
+    a, dx, dy = ns.EdgeAnchor(1900, 1100, 2133, 1200)
+    t:ok(a == "TOPRIGHT" and math.abs(dx + 233) < 0.01 and math.abs(dy + 100) < 0.01, "top right: from that corner")
+    a, dx, dy = ns.EdgeAnchor(100, 600, 2133, 1200)
+    t:ok(a == "LEFT" and dx == 100 and dy == 0, "left middle: from the left edge")
+    a = ns.EdgeAnchor(1066, 50, 2133, 1200)
+    t:eq(a, "BOTTOM", "bottom middle: from the bottom")
+    -- The easy button kept from the middle: on a smaller screen it stays left of the middle.
+    local _, x1 = ns.EdgeAnchor(773, 571, 2133, 1200)
+    t:ok(x1 < 0, "the easy button left of the middle at home stays left of it (it crossed over on a smaller screen)")
+    -- A frame pinned where it is doesn't move.
+    if InCombatLockdown() then return end
+    screenProbe = screenProbe or CreateFrame("Frame", nil, UIParent)
+    local f = screenProbe
+    f:SetSize(40, 30)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 300, 250)
+    f:Show()
+    local l0, b0 = f:GetLeft(), f:GetBottom()
+    local p = ns.PinToScreen(f, "CENTER")
+    t:ok(p and p[1] == "CENTER" and p[2] == "BOTTOMLEFT", "near the bottom-left corner: kept from that corner")
+    t:near(f:GetLeft() or 0, l0 or 0, 0.6, "pinned: it stays where it was, across")
+    t:near(f:GetBottom() or 0, b0 or 0, 0.6, "and up")
+    local pTop = ns.PinToScreen(f, "TOPLEFT")
+    t:ok(pTop and pTop[1] == "TOPLEFT", "by its top-left corner (the Flow Tracker)")
+    t:near(f:GetLeft() or 0, l0 or 0, 0.6, "still where it was")
+    -- The game's own copy let go of.
+    f:SetMovable(true)
+    pcall(f.SetUserPlaced, f, true)
+    t:ok(ns.screenChange.NotUserPlaced(f), "told")
+    t:ok(not f:IsUserPlaced(), "the game keeps no copy of where it is")
+    f:SetMovable(false)
+    f:Hide()
+    -- Flow's own frames: none left to the game's copy.
+    for _, name in ipairs({ "FlowCastButton", "FlowBuffButton", "FlowNavArrow", "FlowAdviceButton" }) do
+        local g = _G[name]
+        if g then t:ok(not g:IsUserPlaced(), name .. ": the game keeps no copy (Flow puts it back itself)") end
+    end
+    local lines = ns.screenChange.Lines()
+    t:ok(lines[1]:find("screen ", 1, true) ~= nil and #lines > 1, "/flow screen lists the frames Flow puts back")
+    local said = {}
+    with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() ns.commands.screen("") end)
+    t:ok(said[1] and said[1]:find("screen:", 1, true) ~= nil, "/flow screen says it")
+end)

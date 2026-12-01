@@ -258,10 +258,13 @@ function G.Drop(target)
     local k = (UIParent:GetEffectiveScale() or 1) / (target:GetEffectiveScale() or 1)
     target:ClearAllPoints()
     target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x + s.dx * k, y + s.dy * k)
+    if ns.PinToScreen then ns.PinToScreen(target, "CENTER") end   -- (0.35.547: kept from the nearest edge)
     G.last = string.format("%s settled by %.1f, %.1f (%s; %s)", tostring(target.GetName and target:GetName() or "?"), s.dx, s.dy,
         s.x and (s.xSrc and tostring(s.xSrc.name) or "the screen's middle") or "no upright line",
         s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
-    if ns.Log then ns:Log("move", G.last) end
+    -- (0.35.547: only a frame with a name: the self-tests' own frames have none, and their
+    -- lines read as if you had moved something.)
+    if ns.Log and target.GetName and target:GetName() then ns:Log("move", G.last) end
     return s.dx, s.dy
 end
 G._Host = function() return host end   -- (tests)
@@ -317,13 +320,14 @@ function G.Release(target)
     if not (hd and hd.target == target) then return false end
     local ok, s = pcall(G.HoldTick)
     host.held = nil
+    if ns.PinToScreen then pcall(ns.PinToScreen, target, "CENTER") end   -- (0.35.547: kept from the nearest edge)
     G.Draw(nil)
     host:Hide()
     if ok and s and (s.x or s.y) then
         G.last = string.format("%s let go on a line (%s; %s)", tostring(target.GetName and target:GetName() or "?"),
             s.x and (s.xSrc and tostring(s.xSrc.name) or "the screen's middle") or "no upright line",
             s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
-        if ns.Log then ns:Log("move", G.last) end
+        if ns.Log and target.GetName and target:GetName() then ns:Log("move", G.last) end
     end
     if hd.done then pcall(hd.done) end
     return true

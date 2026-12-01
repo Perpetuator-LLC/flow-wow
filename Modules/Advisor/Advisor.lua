@@ -206,6 +206,14 @@ local function buildButton()
         if mm and x then b:SetPoint("CENTER", mm, "CENTER", x, y)
         else b:SetPoint("CENTER", UIParent, "CENTER", 52, -160) end
     end
+    -- (0.35.547: put back by Flow after login and when the screen changes, from where you
+    -- left it: ScreenChange.lua. Never moved: it stays on the minimap's rim.)
+    if ns.Placed then
+        ns.Placed(b, function()
+            local q = ns.db.advisor.point
+            if q then b:ClearAllPoints(); b:SetPoint(q[1], UIParent, q[2], q[3], q[4]) end
+        end)
+    end
 
     b.back = b:CreateTexture(nil, "BACKGROUND")
     b.back:SetSize(26, 26)
@@ -265,6 +273,7 @@ local function buildButton()
         self:StopMovingOrSizing()
         local a, _, r, x, y = self:GetPoint()
         ns.db.advisor.point = { a, r, x, y }
+        if ns.screenChange then ns.screenChange.AfterDrag(self) end   -- (0.35.547: the game keeps no copy of its own)
     end)
     b:SetScript("OnClick", function() Adv:TogglePanel() end)
     b:SetScript("OnEnter", function(self)

@@ -397,6 +397,8 @@ local function build(cfg)
     btn:SetSize(52, 52)
     btn:SetFrameStrata("MEDIUM")   -- (under the game's own windows: the game menu, Settings; 0.35.163)
     ns.RestorePlace(btn, cfg, 0, -160)
+    -- (0.35.547: put back by Flow after login and when the screen changes: ScreenChange.lua.)
+    if ns.Placed then ns.Placed(btn, function() ns.RestorePlace(btn, cfg, 0, -160) end) end
     -- Listen for both press and release: the secure button itself acts on the
     -- one matching your "cast on key down" setting. (Registering only one
     -- made key presses do nothing on some clients.)
@@ -1260,6 +1262,7 @@ function C:EndMove()
     btn:StopMovingOrSizing()
     local a, _, b, x, y = btn:GetPoint()
     ns.db.rotation.point = { a, b, x, y }
+    if ns.screenChange then ns.screenChange.AfterDrag(btn) end   -- (0.35.547: the game keeps no copy of its own)
 end
 ns:On("PLAYER_REGEN_DISABLED", function() C:EndMove() end)
 
