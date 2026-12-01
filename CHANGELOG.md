@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.585
+
+- **The Flow Talents and Flow Key Bindings tabs sit on top of their windows** again, like Flow's other
+  tabs: they were drawn behind the talent window and the spellbook, whose borders sit higher than the
+  window itself. A tab now goes over every piece of its window, in the window's own layer, each time it
+  shows.
+
 ## 0.35.584
 
 - **Holding Ctrl shows your real buttons, all of them.** No more ghost pictures with sample spells over

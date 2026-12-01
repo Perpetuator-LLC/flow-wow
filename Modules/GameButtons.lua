@@ -145,9 +145,34 @@ function GB.Click(key)
     return ok
 end
 
+-- (0.35.585) The highest frame level among a window and its pieces (three deep): a tab goes over all
+-- of them. "The Flow Talents tab on the Talents view ... and Flow Key Bindings under Spellbook show
+-- up behind the window." Those two windows have pieces above the window frame's own level + 520.
+function GB.TopLevel(win, depth)
+    if not (win and win.GetFrameLevel) then return 0 end
+    local top = win:GetFrameLevel() or 0
+    if (depth or 0) >= 3 or not win.GetChildren then return top end
+    for _, child in ipairs({ win:GetChildren() }) do
+        if not child.flowTab then   -- (not a Flow tab itself: it would climb each time)
+            local ok, lvl = pcall(GB.TopLevel, child, (depth or 0) + 1)
+            if ok and lvl > top then top = lvl end
+        end
+    end
+    return top
+end
+-- Puts a tab in its window's strata, over every piece of it.
+function GB.OnTop(b, win)
+    if not (b and win) then return end
+    pcall(function()
+        b:SetFrameStrata(win:GetFrameStrata())
+        b:SetFrameLevel(math.min(math.max((win:GetFrameLevel() or 1) + 520, GB.TopLevel(win) + 5), 9990))
+    end)
+end
+
 local function make(key, def, frame)
     local win = GB.Window(frame)
     local b = CreateFrame("Button", "FlowGameButton_" .. key, frame)
+    b.flowTab = true
     b:SetHeight(GB.HEIGHT)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
@@ -178,6 +203,7 @@ local function make(key, def, frame)
     b:SetPoint("BOTTOMRIGHT", win, "TOPRIGHT", def.x or GB.X, def.y or GB.Y)
     -- Over the window's own art (the game puts its title and close button at 510).
     b:SetFrameLevel(math.min((win:GetFrameLevel() or 1) + 520, 9990))
+    GB.OnTop(b, win)   -- (0.35.585: over every piece of the window, in its strata)
     -- A gold line round it, so it reads as a button.
     b.edge = {}
     for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -189,6 +215,7 @@ local function make(key, def, frame)
     end
     b:SetScript("OnClick", function() GB.Click(key) end)
     b:SetScript("OnShow", function(self)
+        GB.OnTop(self, win)   -- (0.35.585: again each time: the window may have been raised or rebuilt)
         paint(self, def)
         if not self.logged then
             self.logged = true

@@ -25744,3 +25744,29 @@ ns:Register("test", "meters: columns put threat and DPS side by side, rows are p
     end
     t:ok(found, "the meters' right-click has the columns")
 end)
+
+-- 0.35.585: "the Flow Talents tab on the Talents view ... and Flow Key Bindings under Spellbook show up behind the window".
+local tabProbe   -- (made once: a test may not make new frames every run)
+ns:Register("test", "game buttons: a Flow tab goes over every piece of its window, in its strata", function(t)
+    local GB = ns.gameButtons
+    if not (GB and GB.TopLevel and GB.OnTop) then t:ok(false, "the helpers are there") return end
+    if not tabProbe then
+        local win = CreateFrame("Frame", nil, UIParent)
+        win:SetFrameStrata("HIGH")
+        win:SetFrameLevel(10)
+        local art = CreateFrame("Frame", nil, win)
+        art:SetFrameLevel(700)
+        local tab = CreateFrame("Button", nil, win)
+        tab.flowTab = true
+        tabProbe = { win = win, art = art, tab = tab }
+        win:Hide()
+    end
+    local p = tabProbe
+    t:eq(GB.TopLevel(p.win), 700, "the window's highest piece (its border art)")
+    GB.OnTop(p.tab, p.win)
+    t:ok(p.tab:GetFrameLevel() > 700, "the tab above it (" .. p.tab:GetFrameLevel() .. ")")
+    t:eq(p.tab:GetFrameStrata(), "HIGH", "in the window's strata")
+    local lvl = p.tab:GetFrameLevel()
+    GB.OnTop(p.tab, p.win)
+    t:eq(p.tab:GetFrameLevel(), lvl, "shown again: the same level, not climbing")
+end)
