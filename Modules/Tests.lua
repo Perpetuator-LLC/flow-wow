@@ -11722,7 +11722,7 @@ ns:Register("test", "self button: two keys, each with the same modifier presses"
     t:eq(#BB.KeysOf({}), 0, "none set: none")
     t:eq(#BB.KeysOf(nil), 0, "no settings: none")
     t:eq(S.FlowSlotOf("R", { "BUTTON5", "Q", "E", "R" }), 4, "the settings page knows the self button's second key")
-    t:eq(S.SLOT_NAME[4], "the self button's second key", "and names it")
+    t:eq(S.SLOT_NAME[4], "button 2's second key", "and names it (0.35.563: by number)")
     local f = S._Build and S._Build()
     if f then t:ok(f.key4Value ~= nil and f.set4 ~= nil and f.clear4 ~= nil, "Flow Settings has a row for it") end
     t:ok(type(ns.commands.buffkey2) == "function", "/flow buffkey2 sets it too")
@@ -13590,7 +13590,8 @@ ns:Register("test", "settings: the keys are named by button, and no entry is the
         local names = {}
         for i, fs in ipairs(f.keyNames) do names[i] = fs:GetText() end
         t:eq(table.concat(names, " | "),
-            "Target button key: | Target button second key: | Self button key: | Self button second key:", "the four keys, named by button")
+            "Button 1 key: | Button 1 second key: | Button 2 key: | Button 2 second key: | Button 3 key: | Button 3 second key: | Button 4 key: | Button 4 second key:",
+            "two keys for each button, named by number (0.35.563)")
     end
     t:ok(f == nil or f.showKeys ~= nil, "Show keys bound to spells is with the keys")
     -- Nothing from the menu's moved sections repeats what the page already has.

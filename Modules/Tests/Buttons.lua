@@ -143,9 +143,18 @@ ns:Register("test", "click: Flow Buttons: how many, a job's button, a preset, a 
     t:ok(f.cap:IsShown(), "a key button: \"press a key\" shows")
     local gotB, gotN, gotK
     with(J, "SetKey", function(b, n, k) gotB, gotN, gotK = b, n, k return true end, function()
-        with(J, "KeyOwner", function() return nil end, function() pcall(V.Choose, "CTRL-SHIFT-F12") end)
+        with(J, "KeyOwner", function() return nil end, function()
+            pcall(V.Choose, "CTRL-SHIFT-F12")
+            -- (0.35.563: proposed first, saved on Save.)
+            t:ok(gotK == nil and f.save:IsShown() and f.cancel:IsShown(), "the key pressed is proposed, not saved yet")
+            pcall(f.save:GetScript("OnClick"), f.save)
+        end)
     end)
-    t:ok(gotB == 1 and gotN == 1 and gotK == "CTRL-SHIFT-F12" and not f.cap:IsShown(), "the key pressed goes to that button")
+    t:ok(gotB == 1 and gotN == 1 and gotK == "CTRL-SHIFT-F12" and not f.cap:IsShown() and not f.save:IsShown(), "Save: the key goes to that button")
+    local text, asks = V.Proposal("Mouse Button 5", "button 3", "self button", nil)
+    t:ok(asks and text:find("It's the self button's now: it moves", 1, true) ~= nil, "a key another button has: the proposal says it moves")
+    t:ok(not select(2, V.Proposal("F9", "button 3", nil, nil)), "a free key: nothing to warn about")
+    t:eq(V.ShortKey("BUTTON5"):find("5", 1, true) ~= nil, true, "a mouse button shown short")
     f:Hide()
 end)
 
@@ -252,4 +261,29 @@ ns:Register("test", "click: the first-time guide asks how many, then a key for e
             t:ok(not (f and f.guide and f.guide:IsShown()), "asked before: no guide")
         end)
     end)
+end)
+
+-- 0.35.563: Flow Settings, Easy keys: two keys for each button, and adding or removing one.
+ns:Register("test", "click: Flow Settings has two key rows for every button, and Add a button", function(t)
+    if InCombatLockdown() then return end
+    local S, J = ns.settings, ns.buttons
+    t:ok(S.SlotButton(5) == 3 and select(2, S.SlotButton(6)) == 2, "slot 5 is button 3's key, slot 6 its second")
+    t:eq(S.FlowSlotOf("R", { nil, nil, nil, nil, "R" }), 5, "a key on button 3 is found")
+    local f = S._Build and S._Build()
+    if not f then t:ok(true, "(no options page on this client)") return end
+    t:ok(f.slotRows and f.slotRows[5] and f.slotRows[8] and f.addButton and f.removeButton, "rows for buttons 3 and 4, and Add / Remove")
+    local asked
+    with(J, "SetCount", function(n) asked = n end, function()
+        with(J, "Count", function() return 2 end, function()
+            pcall(f.addButton:GetScript("OnClick"), f.addButton)
+        end)
+    end)
+    t:eq(asked, 3, "Add a button: one more")
+    asked = nil
+    with(J, "SetCount", function(n) asked = n end, function()
+        with(J, "Count", function() return 3 end, function()
+            pcall(f.removeButton:GetScript("OnClick"), f.removeButton)
+        end)
+    end)
+    t:eq(asked, 2, "Remove the last button: one fewer")
 end)

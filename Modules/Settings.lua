@@ -134,6 +134,23 @@ local function refresh()
     local buffKey2 = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key(2) or nil
     frame.key4Value:SetText(label(buffKey2))
     frame.clear4:SetEnabled(buffKey2 ~= nil)
+    -- (0.35.563) Buttons 3 and 4, and how many there are.
+    local J = ns.buttons
+    local count = J and J.Count() or 2
+    for slot, row in pairs(frame.slotRows or {}) do
+        local b, n = S.SlotButton(slot)
+        local k = J and J.KeyOf(b, n) or nil
+        local have = b <= count
+        row.value:SetText(have and label(k) or "|cff777777(add a button first)|r")
+        row.name:SetAlpha(have and 1 or 0.45)
+        row.set:SetEnabled(have)
+        row.clear:SetEnabled(have and k ~= nil)
+    end
+    if frame.buttonCount then
+        frame.buttonCount:SetText(string.format("Buttons: %d of %d", count, J and J.MAX or 4))
+        frame.addButton:SetEnabled(J ~= nil and count < J.MAX and not InCombatLockdown())
+        frame.removeButton:SetEnabled(J ~= nil and count > 1 and not InCombatLockdown())
+    end
     for _, c in ipairs(frame.checks or {}) do
         local ok, on = pcall(c.get)
         c:SetChecked(ok and on and true or false)
@@ -197,25 +214,32 @@ end
 -- Which of Flow's own keys already has this key: 1, 2 (the easy key's) or 3
 -- or 4 (the self button's two); nil: none. Pure: keys = { key1, key2, buffKey, buffKey2 }.
 function S.FlowSlotOf(key, keys)
-    for slot = 1, 4 do
+    for slot = 1, math.max(4, #keys) do
         if key and keys[slot] == key then return slot end
     end
     return nil
 end
-S.SLOT_NAME = { "Flow's key", "Flow's second key", "the self button's key", "the self button's second key" }
--- Sets one of Flow's three keys (3: the self button's).
-local function setSlotKey(key, slot)
-    if slot == 3 or slot == 4 then
-        if ns.buffButton and ns.buffButton.SetKey then ns.buffButton.SetKey(key, slot == 4 and 2 or 1) end
-    else
-        ns.cast:SetKey(key, slot)
+-- (0.35.563: two keys for each of Flow's buttons, buttons 1 to 4: slot = (button - 1) * 2 + 1 or 2.)
+S.SLOT_NAME = { "button 1's key", "button 1's second key", "button 2's key", "button 2's second key",
+                "button 3's key", "button 3's second key", "button 4's key", "button 4's second key" }
+S.SLOTS = 8
+function S.SlotButton(slot) return math.floor((slot - 1) / 2) + 1, ((slot - 1) % 2) + 1 end
+-- Every Flow key, by slot.
+function S.FlowKeys()
+    local out = {}
+    for slot = 1, S.SLOTS do
+        local b, n = S.SlotButton(slot)
+        out[slot] = ns.buttons and ns.buttons.KeyOf(b, n) or nil
     end
+    return out
+end
+local function setSlotKey(key, slot)
+    local b, n = S.SlotButton(slot)
+    if ns.buttons then ns.buttons.SetKey(b, n, key) end
 end
 local function doneText(key, slot)
-    if slot == 3 or slot == 4 then
-        return "|cff66ff66" .. label(key) .. " now presses the self button; with Shift, Ctrl, Alt or Ctrl + Shift: your heals and potion.|r"
-    end
-    return "|cff66ff66" .. label(key) .. " now casts Flow's suggestion.|r"
+    local b = S.SlotButton(slot)
+    return "|cff66ff66" .. label(key) .. " now presses button " .. b .. ".|r"
 end
 -- The words for a key something else of the game's already uses. Pure.
 function S.ConflictText(keyLabel, what, movement)
@@ -235,16 +259,14 @@ end
 local function choose(key)
     stopCapture()
     -- One of Flow's own keys already: it moves (one key can't press two buttons).
-    local buffKey = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key() or nil
-    local buffKey2 = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key(2) or nil
-    local mine = S.FlowSlotOf(key, { ns.db.cast.key, ns.db.cast.key2, buffKey, buffKey2 })
+    local mine = S.FlowSlotOf(key, S.FlowKeys())
     local moved = ""
     if mine and mine ~= frame.slot then
         setSlotKey(nil, mine)
         moved = "  |cffffd200(It was " .. S.SLOT_NAME[mine] .. ": moved.)|r"
     end
     local what, action = ns.cast:Conflict(key)
-    if what and action and action:find("FlowBuffButton", 1, true) then what = nil end
+    if what and action and (action:find("FlowBuffButton", 1, true) or action:find("FlowButton", 1, true)) then what = nil end
     if not what then
         setSlotKey(key, frame.slot)
         frame.noticeKind = "done"
@@ -444,7 +466,7 @@ local function build(parent)
     local y = heading(f, -52, S.GROUPS[1].title, S.GROUPS[1].note)
     local name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name:SetPoint("TOPLEFT", 16, y - 4)
-    name:SetText("Target button key:")
+    name:SetText("Button 1 key:")
     f.keyValue = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.keyValue:SetPoint("LEFT", f, "TOPLEFT", S.KEY_VALUE_X, 0)
     f.keyValue:SetPoint("TOP", name, "TOP", 0, 0)
@@ -458,7 +480,7 @@ local function build(parent)
     -- A second key for the same button (e.g. one under each hand).
     local name2 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name2:SetPoint("TOPLEFT", 16, y - S.KEY_ROW - 4)
-    name2:SetText("Target button second key:")
+    name2:SetText("Button 1 second key:")
     f.key2Value = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.key2Value:SetPoint("LEFT", f, "TOPLEFT", S.KEY_VALUE_X, 0)
     f.key2Value:SetPoint("TOP", name2, "TOP", 0, 0)
@@ -473,7 +495,7 @@ local function build(parent)
     -- key, for buffs out of a fight and heals and potions in one.
     local name3 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name3:SetPoint("TOPLEFT", 16, y - 2 * S.KEY_ROW - 4)
-    name3:SetText("Self button key:")
+    name3:SetText("Button 2 key:")
     f.key3Value = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.key3Value:SetPoint("LEFT", f, "TOPLEFT", S.KEY_VALUE_X, 0)
     f.key3Value:SetPoint("TOP", name3, "TOP", 0, 0)
@@ -488,7 +510,7 @@ local function build(parent)
     -- And a second key for it, as Flow's own key has (0.35.231).
     local name4 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name4:SetPoint("TOPLEFT", 16, y - 3 * S.KEY_ROW - 4)
-    name4:SetText("Self button second key:")
+    name4:SetText("Button 2 second key:")
     f.key4Value = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.key4Value:SetPoint("LEFT", f, "TOPLEFT", S.KEY_VALUE_X, 0)
     f.key4Value:SetPoint("TOP", name4, "TOP", 0, 0)
@@ -501,7 +523,36 @@ local function build(parent)
     f.clear4:SetPoint("LEFT", set4, "RIGHT", 8, 0)
     f.set4 = set4
     f.keyNames = { name, name2, name3, name4 }
-    y = y - 3 * S.KEY_ROW
+    -- (0.35.563) Buttons 3 and 4: the same two rows each ("I would have just figured that'd be button
+    -- 1, 2, 3 or whatever, and you could just maybe say add a button"). A button you haven't
+    -- added shows its rows greyed.
+    f.slotRows = {}
+    for slot = 5, S.SLOTS do
+        local b, n = S.SlotButton(slot)
+        local row = {}
+        row.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", 16, y - (slot - 1) * S.KEY_ROW - 4)
+        row.name:SetText(string.format("Button %d %s:", b, n == 2 and "second key" or "key"))
+        row.value = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        row.value:SetPoint("LEFT", f, "TOPLEFT", S.KEY_VALUE_X, 0)
+        row.value:SetPoint("TOP", row.name, "TOP", 0, 0)
+        row.value:SetWidth(S.KEY_BUTTON_X - S.KEY_VALUE_X - 8)
+        row.value:SetJustifyH("LEFT")
+        row.value:SetWordWrap(false)
+        row.set = button(f, "Set key", 90)
+        row.set:SetPoint("TOPLEFT", S.KEY_BUTTON_X, y - (slot - 1) * S.KEY_ROW)
+        row.clear = button(f, "Clear", 80)
+        row.clear:SetPoint("LEFT", row.set, "RIGHT", 8, 0)
+        f.slotRows[slot] = row
+        f.keyNames[slot] = row.name
+    end
+    f.addButton = button(f, "Add a button", 120)
+    f.addButton:SetPoint("TOPLEFT", S.KEY_BUTTON_X, y - S.SLOTS * S.KEY_ROW)
+    f.removeButton = button(f, "Remove the last button", 170)
+    f.removeButton:SetPoint("LEFT", f.addButton, "RIGHT", 8, 0)
+    f.buttonCount = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.buttonCount:SetPoint("TOPLEFT", 16, y - S.SLOTS * S.KEY_ROW - 4)
+    y = y - S.SLOTS * S.KEY_ROW
     local help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     help:SetPoint("TOPLEFT", 16, y - 32)
     help:SetWidth(WIDTH - 40)
@@ -1022,6 +1073,29 @@ local function build(parent)
         f.capturing = true
         cap:Show()
     end
+    for slot, row in pairs(f.slotRows) do
+        row.set:SetScript("OnClick", function() startCapture(slot) end)
+        row.clear:SetScript("OnClick", function()
+            setSlotKey(nil, slot)
+            f.status:SetText(S.SLOT_NAME[slot]:gsub("^%l", string.upper) .. " cleared; that key does what it did before.")
+            refresh()
+        end)
+    end
+    f.addButton:SetScript("OnClick", function()
+        local J = ns.buttons
+        if not J or InCombatLockdown() then return end
+        J.SetCount(J.Count() + 1)
+        f.status:SetText(string.format("Button %d added: set its key here, and its jobs in Flow Buttons.", J.Count()))
+        refresh()
+    end)
+    f.removeButton:SetScript("OnClick", function()
+        local J = ns.buttons
+        if not J or InCombatLockdown() or J.Count() <= 1 then return end
+        local gone = J.Count()
+        J.SetCount(gone - 1)
+        f.status:SetText(string.format("Button %d removed: its jobs went to button 1.", gone))
+        refresh()
+    end)
     f.set3:SetScript("OnClick", function() startCapture(3) end)
     f.set4:SetScript("OnClick", function() startCapture(4) end)
     f.clear4:SetScript("OnClick", function()

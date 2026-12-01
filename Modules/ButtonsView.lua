@@ -20,7 +20,7 @@ local _, ns = ...
 local V = {}
 ns.buttonsView = V
 
-V.COL = 96        -- a button's column
+V.COL = 120       -- a button's column (0.35.563: wide enough for "Mouse Button 5")
 V.LEFT = 190      -- where the first column starts
 V.ROW = 22
 local frame
@@ -31,6 +31,13 @@ local function keyText(key)
     if not key then return "|cff777777none|r" end
     return (S and S.KeyLabel and S.KeyLabel(key)) or key
 end
+-- (0.35.563) Short, for the key boxes ("MB5", "C-S-E"); the full name is in their tooltip.
+local function shortKey(key)
+    if not key then return "|cff777777none|r" end
+    local C = ns.cast
+    return (C and C.ShortKey and C.ShortKey(key)) or keyText(key)
+end
+V.ShortKey = shortKey
 -- Pure: the window's width for n buttons (and the "nobody" column).
 function V.Width(n) return V.LEFT + (n + 1) * V.COL + 16 end
 -- Pure: a button's column title. b: 1, 2, ...
@@ -58,23 +65,46 @@ local function stopCapture(text)
     frame.cap:Hide()
     if text then say(text) end
 end
+-- Pure: what a key would do if saved, in words. -> text, needsAsking
+-- (0.35.563: "Normally we propose it before we save it. This one just seems to save it.")
+function V.Proposal(keyName, buttonName, fromButton, gameWhat)
+    local text = string.format("%s for the %s?", keyName, buttonName)
+    if fromButton then text = text .. string.format("  |cffffd200It's the %s's now: it moves.|r", fromButton) end
+    if gameWhat then text = text .. string.format("  |cffffd200The game has it for %s: Flow's comes first while Flow has it.|r", gameWhat) end
+    return text, (fromButton ~= nil or gameWhat ~= nil)
+end
 function V.Choose(key)
     local b, n = frame.capB, frame.capN
     stopCapture()
     if not (b and key) or busy() then return end
-    local moved = ""
     local ob, on = J().KeyOwner(key)
-    if ob and not (ob == b and on == n) then
-        J().SetKey(ob, on, nil)
-        moved = string.format("  |cffffd200(It was the %s's: moved.)|r", J().ButtonName(ob))
-    end
+    if ob == b and on == n then ob, on = nil, nil end
     local what, action
     if ns.cast and ns.cast.Conflict then what, action = ns.cast:Conflict(key) end
     if action and tostring(action):find("Flow", 1, true) then what = nil end
-    J().SetKey(b, n, key)
-    say(string.format("|cff66ff66%s now presses the %s.|r%s%s", keyText(key), J().ButtonName(b), moved,
-        what and ("  |cffffd200The game had it for " .. what .. ": Flow's comes first while Flow has it (Flow Settings can take it off for good).|r") or ""))
+    local text, asking = V.Proposal(keyText(key), J().ButtonName(b), ob and J().ButtonName(ob) or nil, what)
+    frame.pending = { b = b, n = n, key = key, ob = ob, on = on }
+    -- (The first-time guide saves a key nothing else has at once: one less click when starting out.)
+    if V.guiding and not asking then return V.Save() end
+    say(text)
+    frame.save:Show(); frame.cancel:Show()
+end
+-- The proposed key, saved.
+function V.Save()
+    local p = frame and frame.pending
+    frame.save:Hide(); frame.cancel:Hide()
+    frame.pending = nil
+    if not p or busy() then return end
+    if p.ob then J().SetKey(p.ob, p.on, nil) end
+    J().SetKey(p.b, p.n, p.key)
+    say(string.format("|cff66ff66%s now presses the %s.|r", keyText(p.key), J().ButtonName(p.b)))
     V:Fill()
+    if V.guiding then V.GuideNext() end
+end
+function V.Cancel()
+    frame.pending = nil
+    frame.save:Hide(); frame.cancel:Hide()
+    say("Nothing changed.")
     if V.guiding then V.GuideNext() end
 end
 
@@ -215,7 +245,10 @@ local function build()
                 end
                 startCapture(b, n)
             end)
-            tip(k, { "Click: press a new key. Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." })
+            tip(k, function()
+                local key = J().KeyOf(b, n)
+                return { key and keyText(key) or "No key yet", "Click: press a new key (it's proposed, then saved when you click Save). Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." }
+            end)
             if n == 1 then f.key1[b] = k else f.key2[b] = k end
         end
         if b >= J().FIRST_EXTRA then
@@ -265,9 +298,17 @@ local function build()
     f.jobBottom = jobTop - #f.jobRows * V.ROW
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.status:SetPoint("BOTTOMLEFT", 12, 10)
-    f.status:SetPoint("BOTTOMRIGHT", -12, 10)
+    f.status:SetPoint("BOTTOMLEFT", 12, 36)
+    f.status:SetPoint("BOTTOMRIGHT", -12, 36)
     f.status:SetJustifyH("LEFT")
+    -- (0.35.563) A proposed key: saved only when you say so.
+    f.save = small(f, "Save", 80)
+    f.save:SetPoint("BOTTOMLEFT", 12, 8)
+    f.save:SetScript("OnClick", function() V.Save() end)
+    f.cancel = small(f, "Cancel", 80)
+    f.cancel:SetPoint("LEFT", f.save, "RIGHT", 8, 0)
+    f.cancel:SetScript("OnClick", function() V.Cancel() end)
+    f.save:Hide(); f.cancel:Hide()
 
     -- Pressing a key: over the window.
     local cap = CreateFrame("Button", nil, f)
@@ -305,7 +346,7 @@ function V:Fill()
     if not f then return end
     local Jm = J()
     local count, max = Jm.Count(), Jm.MAX
-    f:SetSize(V.Width(count), -f.jobBottom + 40)
+    f:SetSize(V.Width(count), -f.jobBottom + 66)
     for n = 1, 4 do
         local b = f.counts[n]
         b:SetShown(n <= max)
@@ -323,8 +364,8 @@ function V:Fill()
         f.colTitle[b]:SetShown(on); f.preset[b]:SetShown(on); f.key1[b]:SetShown(on); f.key2[b]:SetShown(on)
         if on then
             f.colTitle[b]:SetText(V.Title(b))
-            f.key1[b]:SetText(keyText(Jm.KeyOf(b, 1)))
-            f.key2[b]:SetText(keyText(Jm.KeyOf(b, 2)))
+            f.key1[b]:SetText(shortKey(Jm.KeyOf(b, 1)))
+            f.key2[b]:SetText(shortKey(Jm.KeyOf(b, 2)))
         end
         if f.hover[b] then
             f.hover[b]:SetShown(on)

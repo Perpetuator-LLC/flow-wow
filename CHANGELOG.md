@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.563
+
+- **Flow Settings, Easy keys: Button 1, 2, 3, 4.** Each button has its key and second key there now,
+  named by number, with "Add a button" and "Remove the last button" (up to four). A button you haven't
+  added shows its rows greyed.
+- **Flow Buttons proposes a key before saving it**: press a key and it says what would happen ("Mouse
+  Button 5 for button 3? It's the self button's now: it moves."), with Save and Cancel. The first-time
+  guide still saves a key nothing else uses at once.
+- Flow Buttons' key boxes are wide enough, and show keys short ("MB5"); point at one for its full name.
+
 ## 0.35.562
 
 - A self-test of buffing your group no longer fails when you have a third button (then buffing your
