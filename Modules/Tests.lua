@@ -4701,6 +4701,11 @@ ns:Register("test", "professions: what to do next, and when the reminder opens",
 end)
 
 ns:Register("test", "target button: buffs your group, the right buff for each person", function(t)
+    -- (0.35.562: with three buttons, buffing your group is button 3's job and the target button's
+    -- own ask gives nothing (ExtraButton.lua). These check the buffs themselves: the job is the
+    -- target button's while they run.)
+    local J = ns.buttons
+    local function body()
     local E = ns.rotation
     t:eq(E.UnitKind("WARRIOR", "NONE"), "melee", "a warrior: melee")
     t:eq(E.UnitKind("WARRIOR", "TANK"), "tank", "the group's tank")
@@ -4763,6 +4768,14 @@ ns:Register("test", "target button: buffs your group, the right buff for each pe
     t:eq(run(pal, pk, {}), nil, "not while you have an enemy targeted")
     ctx.hostile = old
     t:eq(ns.cast._describe({ spell = "Thorns", kind = "buff", unit = "party1" }), "/cast [@party1] Thorns", "the press casts on them")
+    end
+    if not J then return body() end
+    local where = J.Where
+    local restore = J.Where
+    J.Where = function(job) if job == "group" then return 1 end return where(job) end
+    local ok, err = pcall(body)
+    J.Where = restore
+    if not ok then error(err, 0) end
 end)
 
 ns:Register("test", "bonus mode: off by default; Spoken picks a voice and clean words", function(t)

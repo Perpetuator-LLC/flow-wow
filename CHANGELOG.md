@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.562
+
+- A self-test of buffing your group no longer fails when you have a third button (then buffing your
+  group is that button's job, and the test asked the target button).
+
 ## 0.35.561
 
 - **An item a friendly NPC gives for a quest you haven't taken: that quest comes first.** Flow sent you
