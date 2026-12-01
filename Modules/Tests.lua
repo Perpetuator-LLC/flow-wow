@@ -18831,7 +18831,13 @@ ns:Register("test", "self button: an item on it pushes the spell it replaced ont
         BB.displaced = { spell = "Test Spell 987654394" }
         local okF, fightPlan = pcall(K.Now, true)
         t:ok(okF and not (fightPlan.shift and fightPlan.shift.spell == "Test Spell 987654394"), "for a fight: nothing moved onto Shift")
+        -- (0.35.558: what the button itself shows stood in for: out of a fight a press it
+        -- already shows is given up and the rest close up, so a heal shown because you were
+        -- hurt at the reload moved this one off Shift.)
+        local wasCurrent = BB.Current
+        BB.Current = nil
         local okN, calmPlan = pcall(K.Now, false)
+        BB.Current = wasCurrent
         t:ok(okN and calmPlan.shift and calmPlan.shift.spell == "Test Spell 987654394", "out of one: the pushed-off spell is on the first press")
         BB.displaced = was
         pcall(K.Now, false)

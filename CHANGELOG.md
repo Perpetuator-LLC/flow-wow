@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.558
+
+- A self-test of the self button's presses no longer fails when you reload while hurt (it read what
+  the button showed at that moment).
+
 ## 0.35.557
 
 - **New to Flow: pick your buttons and keys.** A new player starts with one button. When it first
