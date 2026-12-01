@@ -1143,16 +1143,9 @@ ns:OnLoad(function(saved)
     pcall(register)
 end)
 
--- First run: open the page once so the key can be set.
-ns:On("PLAYER_ENTERING_WORLD", function()
-    if ns.db.cast.key or ns.db.settings.prompted then return end
-    ns.db.settings.prompted = true
-    C_Timer.After(7, function()
-        if not InCombatLockdown() and S:Open() and frame then
-            frame.status:SetText("First setting: pick the key that casts Flow's suggestion.")
-        end
-    end)
-end)
+-- (First run: the key is picked in Flow Buttons' guide, when the target button first
+-- appears: ButtonsView.lua, 0.35.556. The page that used to open here never did:
+-- Setup.lua marked it asked on every install.)
 
 ns.commands.settings = function() if not S:Open() then ns:Print("this client has no add-on options page") end end
 ns.commands.key = function(arg)

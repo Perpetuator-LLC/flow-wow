@@ -75,6 +75,7 @@ function V.Choose(key)
     say(string.format("|cff66ff66%s now presses the %s.|r%s%s", keyText(key), J().ButtonName(b), moved,
         what and ("  |cffffd200The game had it for " .. what .. ": Flow's comes first while Flow has it (Flow Settings can take it off for good).|r") or ""))
     V:Fill()
+    if V.guiding then V.GuideNext() end
 end
 
 -------------------------------------------------------------------------------
@@ -281,7 +282,7 @@ local function build()
     if cap.SetPropagateKeyboardInput then cap:SetPropagateKeyboardInput(false) end
     cap:SetScript("OnKeyDown", function(_, key)
         local S = ns.settings
-        if key == "ESCAPE" then stopCapture("Cancelled.") return end
+        if key == "ESCAPE" then stopCapture("Cancelled."); if V.guiding then V.GuideNext() end return end
         if S and S.MODIFIER_KEYS and S.MODIFIER_KEYS[key] then return end
         V.Choose(S and S.WithModifiers and S.WithModifiers(key) or key)
     end)
@@ -361,3 +362,110 @@ function V:Open()
 end
 function V:Toggle() if frame and frame:IsShown() then frame:Hide() else V:Open() end end
 V._Frame = function() return frame end   -- (tests)
+
+-------------------------------------------------------------------------------
+-- The first time (0.35.556): how many, then a key for each
+--
+-- "Maybe we start with one easy button ... at the start, we even let them pick
+-- how many easy buttons they want. And then after they pick ... we let them do
+-- the key binding for each of those." A new player starts with one button. When
+-- it first appears (their first enemy targeted or fight: Reveal.lua's "icon"),
+-- Flow Buttons opens on a short guide: how many, then "press the key for the
+-- target button", then the next, each skippable. Once per account.
+-------------------------------------------------------------------------------
+V.CHOICES = {
+    { n = 1, text = "One button", note = "It does everything: your fight, heals, buffs, food. The simplest start." },
+    { n = 2, text = "Two buttons", note = "The target button for your fight, and a self button for you: heals, potions, food, buffs." },
+    { n = 3, text = "Three buttons", note = "Those two, and a third that buffs and heals your group (heals on whoever your mouse is over)." },
+}
+local function buildGuide(f)
+    local g = CreateFrame("Frame", nil, f)
+    g:SetPoint("TOPLEFT", 0, -26); g:SetPoint("BOTTOMRIGHT", 0, 0)
+    g:SetFrameLevel(f:GetFrameLevel() + 30)
+    g:EnableMouse(true)
+    g.bg = g:CreateTexture(nil, "BACKGROUND")
+    g.bg:SetAllPoints()
+    g.bg:SetColorTexture(0.05, 0.05, 0.08, 1)
+    g.text = g:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    g.text:SetPoint("TOPLEFT", 16, -14); g.text:SetPoint("TOPRIGHT", -16, -14)
+    g.text:SetJustifyH("LEFT")
+    g.text:SetText("How many buttons would you like?")
+    g.sub = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    g.sub:SetPoint("TOPLEFT", g.text, "BOTTOMLEFT", 0, -6)
+    g.sub:SetWidth(360)
+    g.sub:SetJustifyH("LEFT")
+    g.sub:SetText("Each button gets a key. You can change this any time: /flow jobs.")
+    g.choices = {}
+    for i, c in ipairs(V.CHOICES) do
+        local b = small(g, c.text, 120)
+        b:SetPoint("TOPLEFT", 16, -64 - (i - 1) * 46)
+        local note = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        note:SetPoint("LEFT", b, "RIGHT", 10, 0)
+        note:SetWidth(240)
+        note:SetJustifyH("LEFT")
+        note:SetText(c.note)
+        b:SetScript("OnClick", function() V.GuidePick(c.n) end)
+        g.choices[i] = b
+    end
+    local later = small(g, "Not now", 90)
+    later:SetPoint("BOTTOMRIGHT", -12, 12)
+    later:SetScript("OnClick", function() V.GuideDone("Not now: Flow Buttons (/flow jobs) sets your buttons and keys whenever you like.") end)
+    g.later = later
+    g:Hide()
+    f.guide = g
+    return g
+end
+-- Opens the guide (the window behind it, for the keys after).
+function V:Guide()
+    if InCombatLockdown() then V.guideWaits = true return false end
+    V.guideWaits = nil
+    V:Open()
+    frame:SetSize(math.max(frame:GetWidth(), 420), math.max(frame:GetHeight(), 260))
+    local g = frame.guide or buildGuide(frame)
+    g:Show()
+    V.guiding = nil
+    if ns.db then ns.db.buttonsAsked = true end
+    return true
+end
+-- A count picked: then each button's key, one after another.
+function V.GuidePick(n)
+    if busy() then return end
+    J().SetCount(n)
+    if frame.guide then frame.guide:Hide() end
+    V:Fill()
+    V.guiding = { next = 1, count = J().Count() }
+    V.GuideNext()
+end
+-- The next button's key (or done).
+function V.GuideNext()
+    local gd = V.guiding
+    if not gd then return end
+    local b = gd.next
+    if b > gd.count then return V.GuideDone("|cff66ff66All set.|r Your buttons and keys are here whenever you want to change them: /flow jobs.") end
+    gd.next = b + 1
+    startCapture(b, 1)
+    frame.cap.text:SetText(string.format("Press the key for the %s\n|cffaaaaaa(Escape: skip it)|r", J().ButtonName(b)))
+end
+function V.GuideDone(text)
+    V.guiding = nil
+    if frame and frame.guide then frame.guide:Hide() end
+    if frame and frame.cap then frame.cap:Hide() end
+    if ns.db then ns.db.buttonsAsked = true end
+    say(text)
+    V:Fill()
+end
+-- When the target button first appears on a new install.
+do
+    local R = ns.reveal
+    if R and R.Show then
+        local show = R.Show
+        function R:Show(stage, ...)
+            local was = self:Shown(stage)
+            show(self, stage, ...)
+            if stage == "icon" and not was and ns.db and not ns.db.buttonsAsked then
+                C_Timer.After(1.5, function() pcall(V.Guide, V) end)
+            end
+        end
+    end
+end
+ns:On("PLAYER_REGEN_ENABLED", function() if V.guideWaits then C_Timer.After(1, function() pcall(V.Guide, V) end) end end)

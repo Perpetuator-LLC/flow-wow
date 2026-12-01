@@ -78,6 +78,9 @@ Flow for WoW is a separate project from Flow Engine.
   mouse is over, in a fight too ("Hover" in Flow Buttons; off: on a friend you target). Where they sit:
   a row under the target button (the self button beside them), a column, beside the target button,
   or free (Ctrl-drag). Their keys are set in Flow Buttons.
+- **First time with Flow**: you start with one button. When it first appears (your first enemy targeted
+  or fight), Flow Buttons asks how many buttons you'd like (one, two or three), then has you press a key
+  for each, one after another (Escape skips one). Once per account.
 - **Buffs for your group**: out of a fight, with nothing else to press, the target button casts
   your buffs straight on whoever in your party lacks one (Mark of the Wild for everyone, Thorns
   for the tank). When the game refuses one as weaker than what they have, Flow moves on to the

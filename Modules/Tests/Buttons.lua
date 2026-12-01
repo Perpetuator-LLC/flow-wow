@@ -210,3 +210,46 @@ ns:Register("test", "click: Flow Buttons: where buttons 3 and 4 go, and hover", 
     t:eq(hovered, "3:false", "the hover tick sets it for that button")
     f:Hide()
 end)
+
+-- 0.35.556: the first time: how many, then a key for each.
+ns:Register("test", "click: the first-time guide asks how many, then a key for each button", function(t)
+    if InCombatLockdown() then return end
+    local J, V = ns.buttons, ns.buttonsView
+    with(ns.db, "buttonsAsked", nil, function()
+        local ok = pcall(V.Guide, V)
+        local f = V._Frame()
+        t:ok(ok and f and f.guide and f.guide:IsShown(), "the guide opens on \"how many buttons?\"")
+        t:eq(#f.guide.choices, #V.CHOICES, "a choice for one, two and three")
+        t:eq(ns.db.buttonsAsked, true, "asked once")
+        -- Two picked (Flow's own functions stood in for: the real ones change your buttons and keys).
+        local set, keys = nil, {}
+        with(J, "SetCount", function(n) set = n end, function()
+            with(J, "Count", function() return 2 end, function()
+                with(J, "SetKey", function(b, n, k) keys[#keys + 1] = b .. ":" .. n .. ":" .. tostring(k) return true end, function()
+                    with(J, "KeyOwner", function() return nil end, function()
+                        pcall(f.guide.choices[2]:GetScript("OnClick"), f.guide.choices[2])
+                        t:ok(set == 2 and not f.guide:IsShown() and f.cap:IsShown(), "two picked: now the target button's key")
+                        pcall(V.Choose, "CTRL-SHIFT-F11")
+                        t:ok(keys[1] == "1:1:CTRL-SHIFT-F11" and f.cap:IsShown(), "its key set: now the self button's")
+                        pcall(V.GuideNext)   -- (Escape: skipped)
+                        t:ok(V.guiding == nil and not f.cap:IsShown() and #keys == 1, "skipped: done, nothing more set")
+                    end)
+                end)
+            end)
+        end)
+        local okL = pcall(V.Guide, V)
+        t:ok(okL and f.guide:IsShown(), "opened again")
+        pcall(f.guide.later:GetScript("OnClick"), f.guide.later)
+        t:ok(not f.guide:IsShown(), "Not now: it goes")
+        f:Hide()
+    end)
+    -- Asked already: the target button appearing doesn't ask again.
+    local R = ns.reveal
+    with(ns.db, "buttonsAsked", true, function()
+        with(ns.db, "reveal", {}, function()
+            pcall(R.Show, R, "icon", true)
+            local f = V._Frame()
+            t:ok(not (f and f.guide and f.guide:IsShown()), "asked before: no guide")
+        end)
+    end)
+end)
