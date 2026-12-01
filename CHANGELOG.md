@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.566
+
+- **Pixel's Warsong Saw Blades quest is a step wherever you are.** 0.35.561 made the Warsong Supplies
+  hand-in wait for it, but quests to pick up are only the ones near you, so from Dustwallow Marsh
+  nothing told you to go and take it. A quest that one of yours needs first now gets its "Accept:"
+  step at its giver whatever zone you're in.
+
 ## 0.35.565
 
 - **Heals go on your friendly target, else on you**, on every button: the self button and its Shift,

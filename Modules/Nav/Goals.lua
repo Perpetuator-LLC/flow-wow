@@ -293,11 +293,11 @@ local function questGoals(db, q, goals, opts)
                         if hand then fromId, fromLog = hand, true end
                     end
                     -- (0.35.561) None of yours: a quest the friendly NPC offers, not taken yet.
-                    local offered
+                    local offered, offeredBy
                     if not (fromId and fromLog) then
                         local mine = UnitFactionGroup and UnitFactionGroup("player")
                         local friendlyTo = ns.places and ns.places.FriendlyTo
-                        offered = ns.quests.OfferFor(item and item.npcDrops, q.id, ns.quests:LogIds(),
+                        offered, offeredBy = ns.quests.OfferFor(item and item.npcDrops, q.id, ns.quests:LogIds(),
                             function(id) return ns.quests.IsCompleted ~= nil and ns.quests:IsCompleted(id) or false end,
                             function(npcId) local n = call(db, "GetNPC", npcId); return n and n.questStarts end,
                             function(npcId)
@@ -312,7 +312,7 @@ local function questGoals(db, q, goals, opts)
                         waitsFor = { id = fromId, name = from and from.name or ("quest " .. fromId) }
                     elseif offered then
                         local from = call(db, "GetQuest", offered)
-                        waitsFor = { id = offered, name = from and from.name or ("quest " .. offered), pickup = true }
+                        waitsFor = { id = offered, name = from and from.name or ("quest " .. offered), pickup = true, npc = offeredBy, level = from and from.level }
                     end
                 end
                 -- Elite only if EVERY mob that drops it is elite (one elite
@@ -382,6 +382,29 @@ local function questGoals(db, q, goals, opts)
                     tostring(what or obj.text or "?"), waitsFor.name))
                 cant(string.format("objective %d (%s): handed over for %s [%d], not taken yet, so its pickup comes first",
                     i, tostring(obj.text or "?"), waitsFor.name, waitsFor.id))
+                -- (0.35.566) The pickup itself, wherever you are: the quests to pick up
+                -- are only the ones near you, and from Dustwallow Marsh Pixel's wasn't one,
+                -- so the hand-in waited on a step nothing made. (The pickups list leaves
+                -- this quest to this step: ns.quests.handOver.)
+                local pk = "pickup:" .. waitsFor.id
+                local have
+                for _, gg in ipairs(goals) do if gg.key == pk then have = true end end
+                if not have and waitsFor.npc then
+                    local ps = {}
+                    local giver = npcSpawns(db, ps, waitsFor.npc)
+                    local pts = pointsFrom(ps)
+                    if #pts > 0 then
+                        ns.quests.handOver = ns.quests.handOver or {}
+                        ns.quests.handOver[waitsFor.id] = true
+                        goals[#goals + 1] = {
+                            key = pk, weight = 0.9, level = waitsFor.level, kind = "accept",
+                            npcs = giver and { giver } or nil, points = pts, title = waitsFor.name,
+                            text = "Accept: " .. waitsFor.name,
+                            details = { string.format("%s gives you %s for this quest, and %s needs it.", tostring(giver or "They"),
+                                tostring(what or obj.text or "it"), tostring(quest.name or q.title or "your quest")) },
+                        }
+                    end
+                end
             elseif waitsFor then
                 -- (0.35.525) No step at whoever hands it over: the hand-in waits for
                 -- the quest that gives it, whose own steps are on the route.
@@ -934,19 +957,19 @@ end
 -- your log, HandInFor finds it (he takes it in) and its objectives are the steps.
 --   droppers: NPC IDs; self: this quest's; logIds: { [id] = true }; done(id) -> bool;
 --   starts(npc) -> { quest IDs } or nil; friendly(npc) -> bool
---   -> the quest's ID, or nil
+--   -> the quest's ID and the NPC who offers it, or nil
 function ns.quests.OfferFor(droppers, self, logIds, done, starts, friendly)
     if type(droppers) ~= "table" or #droppers == 0 then return nil end
-    local best
+    local best, giver
     for _, npc in ipairs(droppers) do
         if not friendly(npc) then return nil end
         for _, id in ipairs(starts(npc) or {}) do
             if type(id) == "number" and id ~= self and not (logIds and logIds[id]) and not done(id) then
-                if not best or id < best then best = id end
+                if not best or id < best then best, giver = id, npc end
             end
         end
     end
-    return best
+    return best, giver
 end
 -- The NPCs who take a quest in: { [npcID] = true } (nil: not known). Kept
 -- once looked up: who takes a quest in never changes, and the route asks for
@@ -1164,7 +1187,8 @@ ns:Register("navGoal", "pickups", {
         end
         for _, q in ipairs(ordinary) do
             if (new or low) and (q.level or 0) >= floor and (q.level or 0) <= ceiling and q.starter and q.starter.spawns
-                and not (ns.dungeons and ns.dungeons:Claims(q.id)) then
+                and not (ns.dungeons and ns.dungeons:Claims(q.id))
+                and not (ns.quests.handOver and ns.quests.handOver[q.id]) then   -- (0.35.566: a quest of yours needs it: that step is made there)
                 local g = {
                     key = "pickup:" .. q.id, weight = 0.9, level = q.level,
                     npcs = q.starter.name and { q.starter.name } or nil,

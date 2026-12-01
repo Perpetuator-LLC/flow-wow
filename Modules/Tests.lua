@@ -25647,3 +25647,14 @@ ns:Register("test", "quests: an item a friendly NPC gives for a quest you haven'
     t:eq(Q.OfferFor({ 12724 }, 6571, log, function() return true end, starts, friendly), nil, "all of his done: nothing to take")
     t:eq(Q.OfferFor({}, 6571, log, done, starts, friendly), nil, "nothing drops it: nothing")
 end)
+
+-- 0.35.566: the pickup that a quest of yours needs is a step wherever you are (from Dustwallow
+-- Marsh Pixel's quest wasn't among the quests near you, so the hand-in waited on nothing).
+ns:Register("test", "quests: who offers the quest that hands an item over", function(t)
+    local Q = ns.quests
+    local starts = function(npc) if npc == 12724 then return { 6441, 6581 } end end
+    local id, npc = Q.OfferFor({ 12724 }, 6571, { [6571] = true }, function(x) return x == 6441 end, starts, function() return true end)
+    t:eq(id, 6581, "Warsong Saw Blades, the quest Pixel gives the blades for")
+    t:eq(npc, 12724, "offered by Pixel: its pickup step stands on him")
+    t:ok(Q.handOver == nil or type(Q.handOver) == "table", "the quests whose pickup a quest of yours makes are kept apart from the pickups list")
+end)
