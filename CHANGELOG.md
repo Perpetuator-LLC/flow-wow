@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.35.556
+## 0.35.557
 
 - **New to Flow: pick your buttons and keys.** A new player starts with one button. When it first
   appears (your first enemy targeted, or your first fight), Flow Buttons opens on a short guide: how

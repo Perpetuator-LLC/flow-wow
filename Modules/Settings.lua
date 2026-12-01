@@ -1144,7 +1144,7 @@ ns:OnLoad(function(saved)
 end)
 
 -- (First run: the key is picked in Flow Buttons' guide, when the target button first
--- appears: ButtonsView.lua, 0.35.556. The page that used to open here never did:
+-- appears: ButtonsView.lua, 0.35.557. The page that used to open here never did:
 -- Setup.lua marked it asked on every install.)
 
 ns.commands.settings = function() if not S:Open() then ns:Print("this client has no add-on options page") end end

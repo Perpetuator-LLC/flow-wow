@@ -402,7 +402,7 @@ end
 
 ns:OnLoad(function(saved)
     saved.setup = saved.setup or {}
-    -- (0.35.556: no settings.prompted any more: the first key is picked in Flow Buttons' guide.)
+    -- (0.35.557: no settings.prompted any more: the first key is picked in Flow Buttons' guide.)
 end)
 
 -- Suggested rows you've never been shown that are still off (e.g. a row added in an update).

@@ -364,7 +364,7 @@ function V:Toggle() if frame and frame:IsShown() then frame:Hide() else V:Open()
 V._Frame = function() return frame end   -- (tests)
 
 -------------------------------------------------------------------------------
--- The first time (0.35.556): how many, then a key for each
+-- The first time (0.35.557): how many, then a key for each
 --
 -- "Maybe we start with one easy button ... at the start, we even let them pick
 -- how many easy buttons they want. And then after they pick ... we let them do

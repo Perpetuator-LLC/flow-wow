@@ -211,7 +211,7 @@ ns:Register("test", "click: Flow Buttons: where buttons 3 and 4 go, and hover", 
     f:Hide()
 end)
 
--- 0.35.556: the first time: how many, then a key for each.
+-- 0.35.557: the first time: how many, then a key for each.
 ns:Register("test", "click: the first-time guide asks how many, then a key for each button", function(t)
     if InCombatLockdown() then return end
     local J, V = ns.buttons, ns.buttonsView
