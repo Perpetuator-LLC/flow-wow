@@ -476,33 +476,6 @@ ns:Register("test", "button plan: each button's theme, nothing twice, rare ones 
     t:ok(type(BP.Lines()[1]) == "string", "the plan is in the diagnostics")
 end)
 
--- 0.35.577: "hitting the modifier could just show them for a quick second, kind of fade it out really
--- faint ... holds Control ... drag and drop wherever ... show all the elements ... with some mock data".
-ns:Register("test", "buttons: hold Ctrl for every button fully lit, faint on a quick press, fading after", function(t)
-    local PV = ns.buttonPreview
-    t:eq(PV.Alpha(0.1, nil), PV.FAINT, "a quick press of Ctrl: faint")
-    t:eq(PV.Alpha(PV.HOLD + 0.1, nil), PV.SHOWN, "held: shown, to move them")
-    PV.peak = PV.SHOWN
-    t:near(PV.Alpha(nil, PV.FADE / 2), PV.SHOWN / 2, 0.01, "let go: fading")
-    t:eq(PV.Alpha(nil, PV.FADE + 1), 0, "then gone")
-    t:eq(PV.Alpha(nil, nil), 0, "Ctrl not pressed: nothing")
-    local th = PV.Themes(3, function() return "heal" end)
-    t:ok(th[1].theme == "attack" and th[2].theme == "heal" and th[3].theme == "heal" and #th == 3, "the target button's attacks, the self button's heals, button 3's own theme")
-    if InCombatLockdown() then return end
-    local ok = pcall(PV._Begin)
-    t:ok(ok and PV.active, "holding Ctrl: the pictures come")
-    local main = _G.FlowRotationIcon   -- (0.35.580: button 1 by its picture)
-    if main and main:IsShown() then
-        local made
-        for _, child in ipairs({ UIParent:GetChildren() }) do
-            if child.deck and child.icon and child.name and #child.deck == #PV.SIZES and child:IsShown() then made = child end
-        end
-        t:ok(made ~= nil, "over the target button: its picture with an icon for each press")
-    end
-    pcall(PV._Finish)
-    t:ok(not PV.active, "let go: gone")
-end)
-
 -- 0.35.579: in game button 4 (heal) had no key and Prowl, Dash, Cower on its presses: the self button
 -- already cast the heals, and the leftovers were attacks.
 ns:Register("test", "button plan: no attacks to fill a button that isn't for attacking, and never an empty key", function(t)
@@ -594,4 +567,25 @@ ns:Register("test", "buttons: every button's small icons, the side held round th
             btn.deckSig = nil
         end
     end
+end)
+
+-- 0.35.584: "Control is actually a modifier ... showing this like movement mode where everything's kind of mock is
+-- not ideal ... show them actual ... with the real spells ... if they let go, after a few seconds it just fades away".
+ns:Register("test", "buttons: holding Ctrl shows the real buttons, all of them; let go and they go a moment later", function(t)
+    local PV, X = ns.buttonPreview, ns.extraButtons
+    t:ok(PV.Showing(true, nil), "Ctrl held: shown")
+    t:ok(PV.Showing(false, PV.LINGER - 0.5), "just let go: still shown")
+    t:ok(not PV.Showing(false, PV.LINGER + 0.1), "a moment later: gone")
+    t:ok(not PV.Showing(false, nil), "never held: nothing")
+    local s = PV.TargetStep()
+    t:ok(s == nil or (s.spell and s.preview), "button 1 with nothing to press: what its key casts at the pull (" .. tostring(s and s.spell) .. ")")
+    t:eq(X.HeldIndex("shift"), 2, "Shift held: the big icon shows the Shift press")
+    t:eq(X.HeldIndex("more"), 5, "Ctrl + Shift: the last press")
+    t:eq(X.HeldIndex(nil), nil, "nothing held: the key's own")
+    if InCombatLockdown() then return end
+    local ok = pcall(PV._Begin)
+    local main = _G.FlowCastButton
+    t:ok(ok and PV.active and (not main or main:IsShown()), "holding Ctrl: button 1 shown even with nothing to press")
+    pcall(PV._Finish)
+    t:ok(not PV.active, "let go: its own tick decides again")
 end)

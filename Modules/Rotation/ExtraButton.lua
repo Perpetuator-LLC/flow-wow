@@ -294,7 +294,10 @@ local function show(b, list)
     local btn = btns[b]
     local s = list and list[1]
     btn.flowStep, btn.flowSteps = s, list
-    btn.icon:SetTexture(stepIcon(s) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    -- (0.35.584: a modifier held: that press's picture, so the redraw doesn't undo it.)
+    local Q = ns.queue
+    local hi = X.HeldIndex and X.HeldIndex(Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()))
+    btn.icon:SetTexture(stepIcon((hi and list and list[hi]) or s) or "Interface\\Icons\\INV_Misc_QuestionMark")
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
     local k = J().KeyOf(b, 1)
@@ -316,6 +319,13 @@ local function show(b, list)
 end
 -- Lays out a button's small icons (side: "left" or "right", the way they run; mode: X.DeckMode).
 function X.PlaceDeck(btn, side, mode)
+    -- (0.35.584) Its key beside it, toward the middle of the screen (the other side from its small
+    -- icons): "they're supposed to be on the left of the icon if they're on the right of the screen".
+    if btn.keyText then
+        btn.keyText:ClearAllPoints()
+        if side == "right" then btn.keyText:SetPoint("RIGHT", btn, "LEFT", -6, 0)
+        else btn.keyText:SetPoint("LEFT", btn, "RIGHT", 6, 0) end
+    end
     local prev
     for i, p in ipairs(btn.presses or {}) do
         p:ClearAllPoints()
@@ -328,7 +338,10 @@ function X.PlaceDeck(btn, side, mode)
         prev = p
         if p.mod then
             p.mod:ClearAllPoints()
-            if mode == "top" then p.mod:SetPoint("TOP", p, "BOTTOM", 0, -1) else p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1) end
+            -- (0.35.584: the top of a pair: centred in the gap between the two rows, as the target and
+            -- self buttons' names are, not hanging under its icons.)
+            local gap = (ns.buffButton and ns.buffButton.DOCK_GAP) or 17
+            if mode == "top" then p.mod:SetPoint("CENTER", p, "BOTTOM", 0, -gap / 2) else p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1) end
             p.mod:SetShown(mode ~= "bottom")
         end
         if i > #X.DECK then break end
@@ -486,6 +499,39 @@ ticker:SetScript("OnUpdate", function(_, dt)
             end
             setAction(b, list)
             show(b, list)
+        end
+    end
+end)
+
+-- (0.35.584) Holding a modifier: the big icon becomes what that press casts, as on the target and
+-- self buttons ("when I hold the modifiers, I do not see the icon updating"). Only the picture
+-- changes, so it works in a fight too. Pure: the list index for a held modifier (nil: none).
+X.HELD_INDEX = { shift = 2, ctrl = 3, alt = 4, more = 5 }
+function X.HeldIndex(mod) return mod and X.HELD_INDEX[mod] or nil end
+local heldWas = {}
+local heldDriver = CreateFrame("Frame")
+local heldAcc = 0
+heldDriver:SetScript("OnUpdate", function(_, dt)
+    heldAcc = heldAcc + dt
+    if heldAcc < 0.05 then return end
+    heldAcc = 0
+    local Q = ns.queue
+    local mod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
+    for b, btn in pairs(btns) do
+        if shown[b] and btn:IsShown() then
+            local i = X.HeldIndex(mod)
+            local s = i and btn.flowSteps and btn.flowSteps[i] or nil
+            local key = s and (tostring(s.spell or s.item)) or false
+            if heldWas[b] ~= key then
+                heldWas[b] = key
+                if s then
+                    btn.icon:SetTexture(stepIcon(s) or "Interface\\Icons\\INV_Misc_QuestionMark")
+                    btn.icon:SetDesaturated(false)
+                elseif btn.flowStep then
+                    btn.icon:SetTexture(stepIcon(btn.flowStep) or "Interface\\Icons\\INV_Misc_QuestionMark")
+                    btn.icon:SetDesaturated(false)
+                end
+            end
         end
     end
 end)

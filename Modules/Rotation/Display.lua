@@ -912,6 +912,10 @@ local function render(s, cfg, glow)
         icon:Hide()
         return
     end
+    -- (0.35.584) Nothing to press now, but you hold Ctrl: what the key casts at the pull, so you see it.
+    if not s and ns.buttonPreview and ns.buttonPreview.active and ns.buttonPreview.TargetStep then
+        s = ns.buttonPreview.TargetStep()
+    end
     if not s then
         current = nil
         clearGlows()

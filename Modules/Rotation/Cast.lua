@@ -217,14 +217,14 @@ function C.LayoutLabels(docked, side)
     keyText:ClearAllPoints()
     -- (Docked: the bind at the middle of the icon's right side, the held
     -- modifier on its own line above it, the auto-attack badge below.)
-    if docked and right then keyText:SetPoint("RIGHT", icon, "LEFT", -6, 0)
-    elseif docked then keyText:SetPoint("LEFT", icon, "RIGHT", 6, 0)
-    else keyText:SetPoint("BOTTOM", icon, "TOP", 0, 2) end
+    -- (0.35.584: beside the icon on its own too, not above it: toward the middle of the screen, the
+    -- other side from its small icons. "The keybinds are still on top of the icons.")
+    if right then keyText:SetPoint("RIGHT", icon, "LEFT", -6, 0)
+    else keyText:SetPoint("LEFT", icon, "RIGHT", 6, 0) end
     if icon.shiftTag then
         icon.shiftTag:ClearAllPoints()
-        if docked and right then icon.shiftTag:SetPoint("BOTTOMRIGHT", keyText, "TOPRIGHT", 0, 2)
-        elseif docked then icon.shiftTag:SetPoint("BOTTOMLEFT", keyText, "TOPLEFT", 0, 2)
-        else icon.shiftTag:SetPoint("RIGHT", keyText, "LEFT", -4, 0) end
+        if right then icon.shiftTag:SetPoint("BOTTOMRIGHT", keyText, "TOPRIGHT", 0, 2)
+        else icon.shiftTag:SetPoint("BOTTOMLEFT", keyText, "TOPLEFT", 0, 2) end
     end
     C.PlaceAdvice(docked, side)
     C.labelsDocked = docked and true or false
@@ -780,6 +780,7 @@ ns:OnLoad(function(saved)
             -- Hidden when there's nothing to press, so it never blocks clicks
             -- on the world. (Can only change out of combat.)
             local want = s ~= nil or not ns.db.rotation.locked
+                or (ns.buttonPreview and ns.buttonPreview.active) or false   -- (0.35.584: shown while you hold Ctrl)
             if want ~= btn:IsShown() then btn:SetShown(want) end
         end
         refreshLabels()

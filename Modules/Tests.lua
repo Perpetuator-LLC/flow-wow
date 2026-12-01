@@ -11988,12 +11988,13 @@ ns:Register("test", "buttons: docked, the key is at the Flow icon's bottom right
         local tp, trel, trp = icon.shiftTag:GetPoint(1)
         t:ok(tp == "BOTTOMLEFT" and trel == key and trp == "TOPLEFT", "the held-modifier tag on its own line above it")
     end
-    t:ok(C.LayoutLabels(false), "and the usual ones")
+    -- (0.35.584: on its own too the key is beside the icon, toward the middle of the screen.)
+    t:ok(C.LayoutLabels(false, "right"), "and on its own, on the right of the screen")
     p, rel, rp = key:GetPoint(1)
-    t:ok(p == "BOTTOM" and rel == icon and rp == "TOP", "on its own: the key bind above the icon, as before")
+    t:ok(p == "RIGHT" and rel == icon and rp == "LEFT", "on its own, on the right: the key bind at the icon's left side, not above it")
     if icon.shiftTag then
         local tp, trel, trp = icon.shiftTag:GetPoint(1)
-        t:ok(tp == "RIGHT" and trel == key and trp == "LEFT", "the tag just left of it, as before")
+        t:ok(tp == "BOTTOMRIGHT" and trel == key and trp == "TOPRIGHT", "the held-modifier tag above it")
     end
     C.LayoutLabels(was, wasSide)
 end)

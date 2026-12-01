@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.584
+
+- **Holding Ctrl shows your real buttons, all of them.** No more ghost pictures with sample spells over
+  them (Ctrl is a press you cast with): out of a fight, while you hold Ctrl every Flow button shows as it
+  is, with the spells it casts now, even one hidden because it has nothing to do. Button 1, which hides
+  with nothing to press, shows what its key casts at the pull (it was missing before). Let go and the idle
+  ones go again after about 2.5 seconds; your key still casts what it did.
+- **Every button's key is beside it**, toward the middle of the screen (on the right of the screen: at its
+  left), not above it; the other side from its small icons.
+- **Holding a modifier shows that press on buttons 3 and 4** too: the big icon becomes what Shift, Ctrl,
+  Alt or Ctrl + Shift would cast, in a fight as well.
+- **In a pair (Two pairs, Column) the press names are centred in the gap** between buttons 3 and 4.
+
 ## 0.35.583
 
 - **Buttons 3 and 4 have the small icons the target button has**: what Shift, Ctrl, Alt and Ctrl + Shift with

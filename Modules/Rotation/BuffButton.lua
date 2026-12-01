@@ -707,7 +707,11 @@ function BB.Place()
         label:SetJustifyH(justify)
         label:SetWidth(110)
     end
-    if keyText then keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2) end
+    -- (0.35.584: its key beside it, toward the middle of the screen, not above it.)
+    if keyText then
+        if ns.ButtonSide and ns.ButtonSide(btn) == "right" then keyText:SetPoint("RIGHT", btn, "LEFT", -6, 0)
+        else keyText:SetPoint("LEFT", btn, "RIGHT", 6, 0) end
+    end
     if ns.RestorePlace and (cfg().point or not main) then
         ns.RestorePlace(btn, cfg(), -60, -160)
     elseif main then
