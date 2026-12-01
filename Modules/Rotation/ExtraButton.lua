@@ -193,6 +193,12 @@ local function build(b)
     btn:SetSize(X.SIZE, X.SIZE)
     btn:SetFrameStrata("MEDIUM")
     btn:RegisterForClicks("AnyUp", "AnyDown")
+    -- (0.35.564) Right-click never casts: it opens the buttons' menu (Buttons.lua).
+    btn:SetAttribute("*type2", "macro")
+    btn:SetAttribute("*macrotext2", "")
+    btn:HookScript("OnClick", function(_, mouse, down)
+        if mouse == "RightButton" and not down and not InCombatLockdown() then J().OpenMenu() end
+    end)
     local e = ns.ICON_EDGE or 3
     btn.edge = btn:CreateTexture(nil, "BACKGROUND")
     btn.edge:SetPoint("TOPLEFT", -e, e); btn.edge:SetPoint("BOTTOMRIGHT", e, -e)

@@ -449,26 +449,12 @@ end
 Menu.SECTIONS = { "Custom route", "Order", "Route includes", "Quest levels", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "Steps", "Buttons", "Flow windows" }
 
--- The menu's two ticks for Flow's buttons, and the Flow Buttons window (0.35.554).
+-- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
+-- how many, where they go and docking are on every button's right-click now; here, the window.
 function Menu.ButtonItems()
     return {
-        { text = "Self button: a second button and key, for you", stay = true, disabled = InCombatLockdown(),
-          checked = ns.buffButton ~= nil and ns.buffButton.On(),
-          tip = "A blue button with its own key. Out of a fight: your next buff, bandage or food. In a fight: your heal; with Shift, Ctrl, Alt or Ctrl + Shift: your other heals, your potion and your bandage. Its keys are set in Flow Settings.",
-          refresh = function(it) it.checked = ns.buffButton ~= nil and ns.buffButton.On() end,
-          func = function()
-              local BB = ns.buffButton
-              if not BB or InCombatLockdown() then return end
-              BB.Set(not BB.On())
-              if BB.On() and not BB.Key() then ns:Print("self button on. It has no key yet: set one in Flow Settings (or /flow buffkey <key>).") end
-          end },
-        { text = "   Dock it under Flow's icon", stay = true, disabled = InCombatLockdown(),
-          checked = ns.buffButton ~= nil and ns.buffButton.Docked ~= nil and ns.buffButton.Docked(),
-          tip = "The self button sits right under Flow's icon, as one block: its little icons under Flow's, and Shift, Ctrl, Alt, C+S written once between the two rows.",
-          refresh = function(it) it.checked = ns.buffButton ~= nil and ns.buffButton.Docked() end,
-          func = function() if ns.buffButton and ns.buffButton.SetDock then ns.buffButton.SetDock(not ns.buffButton.Docked()) end end },
-        { text = "Flow Buttons: how many, which does what, their keys...", disabled = InCombatLockdown(),
-          tip = "One window for your buttons: how many (one does every job), which does which job (fight, heal yourself, your buffs, eat and drink, fishing, buffing your group...), and each one's keys. /flow jobs",
+        { text = "Flow Buttons: how many, where, jobs, keys... (or right-click any button)", disabled = InCombatLockdown(),
+          tip = "How many buttons (one does every job), where they go, which does which job, and each one's keys. Right-click any of Flow's buttons for how many and where they go. /flow jobs",
           func = function() if ns.buttonsView then ns.buttonsView:Open() end end },
     }
 end

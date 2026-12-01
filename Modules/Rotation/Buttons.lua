@@ -247,7 +247,11 @@ end
 function J.Noted(what, on)
     if mirroring or not ns.db then return end
     local m = J.Map()
-    if what == "self" then m = J.WithCount(m, on and 2 or 1)
+    -- (0.35.564: on never lowers how many: with three, turning the self button on keeps three.)
+    if what == "self" then
+        local want = on and math.max(2, m.count or 1) or 1
+        if want == (m.count or 1) then return end
+        m = J.WithCount(m, want)
     elseif what == "care" then m = J.WithJob(m, "heal", on and 2 or 1)
     elseif what == "fishOnSelf" then m = J.WithJob(m, "fishing", on and 2 or 1)
     elseif what == "groupBuffs" then m = J.WithJob(m, "group", on and 1 or 0)
@@ -371,6 +375,9 @@ function J.SetLayout(key)
     local m = copyMap(J.Map())
     m.layout = key
     J.Save(m)
+    -- (0.35.564: the self button docks or not with the layout: Free frees it too.)
+    local BB = ns.buffButton
+    if BB and BB.SetDock and BB.Docked and BB.Docked() ~= J.DockFor(key) then pcall(BB.SetDock, J.DockFor(key)) end
     if ns.extraButtons and ns.extraButtons.PlaceAll then pcall(ns.extraButtons.PlaceAll) end
 end
 -- Does button b cast on whoever your mouse is over? (On unless turned off: the
@@ -386,3 +393,46 @@ function J.SetHover(b, on)
     m.hover[b] = on and true or false
     J.Save(m)
 end
+
+-------------------------------------------------------------------------------
+-- Right-click any button (0.35.564)
+--
+-- "That right click should work on all of them as long as we're not in combat.
+-- And then that right click on there should allow me to do the docking ... all
+-- those options for the buttons should just move to the buttons." The same
+-- section on every button's right-click menu: how many, where they go, the
+-- window. Free undocks every button (the self button too); the others dock them.
+-------------------------------------------------------------------------------
+function J.MenuItems()
+    local fight = InCombatLockdown()
+    local count, layout = J.Count(), J.Layout()
+    local items = { { title = true, text = "Flow buttons" } }
+    for n = 1, J.MAX do
+        items[#items + 1] = { text = n == 1 and "One button (it does every job)" or string.format("%d buttons", n), radio = true,
+            checked = count == n, disabled = fight, stay = true,
+            refresh = function(it) it.checked = J.Count() == n end,
+            func = function() if not InCombatLockdown() then J.SetCount(n) end end }
+    end
+    if count >= 2 then
+        items[#items + 1] = { title = true, text = "Where they go" }
+        for _, l in ipairs(J.LAYOUTS) do
+            items[#items + 1] = { text = l.name, tip = l.tip, radio = true, checked = layout == l.key, disabled = fight, stay = true,
+                refresh = function(it) it.checked = J.Layout() == l.key end,
+                func = function() if not InCombatLockdown() then J.SetLayout(l.key) end end }
+        end
+    end
+    items[#items + 1] = { text = "Flow Buttons: jobs, keys, hover...", disabled = fight,
+        func = function() if ns.buttonsView then ns.buttonsView:Open() end end }
+    return items
+end
+function J.OpenMenu(own)
+    if InCombatLockdown() or not ns.menu then return false end
+    local items = {}
+    for _, it in ipairs(own or {}) do items[#items + 1] = it end
+    if #items > 0 then items[#items + 1] = { sep = true } end
+    for _, it in ipairs(J.MenuItems()) do items[#items + 1] = it end
+    ns.menu:Open(items)
+    return true
+end
+-- Free undocks the self button; the other layouts dock it (the old "Dock it under Flow's icon").
+function J.DockFor(layout) return layout ~= "free" end

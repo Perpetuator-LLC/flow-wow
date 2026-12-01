@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.564
+
+- **Right-click any of Flow's buttons** (out of a fight): how many buttons, where they go, and Flow
+  Buttons. The target button keeps its after-a-fight options above them. Right-clicking the self
+  button or button 3 or 4 never casts.
+- **Free frees every button**: picking Free undocks the self button too (each moves on its own with
+  Ctrl-drag); Row, Column and Beside dock it under the target button again.
+- The Flow menu's Buttons section is one line now, opening Flow Buttons; the self button's tick and
+  "Dock it under Flow's icon" moved to the buttons' right-click.
+- Fixed: with three buttons, a reload could take the third away (a self-test switched the self button
+  off and on, and on came back as two buttons). Turning the self button on never lowers how many now.
+
 ## 0.35.563
 
 - **Flow Settings, Easy keys: Button 1, 2, 3, 4.** Each button has its key and second key there now,

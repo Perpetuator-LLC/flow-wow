@@ -699,6 +699,13 @@ local function build()
     btn:SetFrameStrata("MEDIUM")   -- (under the game's own windows: the game menu, Settings; 0.35.163)
     -- (Placed at the end, once its texts exist: BB.Place.)
     btn:RegisterForClicks("AnyUp", "AnyDown")
+    -- (0.35.564) Right-click never casts: it opens the buttons' menu (Buttons.lua), as the
+    -- target button's does. ("*" covers Shift, Ctrl and Alt + right-click too.)
+    btn:SetAttribute("*type2", "macro")
+    btn:SetAttribute("*macrotext2", "")
+    btn:HookScript("OnClick", function(_, mouse, down)
+        if mouse == "RightButton" and not down and not InCombatLockdown() and ns.buttons then ns.buttons.OpenMenu() end
+    end)
     local bg = btn:CreateTexture(nil, "BACKGROUND")
     local e = ns.ICON_EDGE or 3   -- (the same edge as round Flow's icon)
     bg:SetPoint("TOPLEFT", -e, e); bg:SetPoint("BOTTOMRIGHT", e, -e)

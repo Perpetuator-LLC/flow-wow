@@ -287,3 +287,58 @@ ns:Register("test", "click: Flow Settings has two key rows for every button, and
     end)
     t:eq(asked, 2, "Remove the last button: one fewer")
 end)
+
+-- 0.35.564: right-click any button; Free frees the self button too.
+ns:Register("test", "click: right-click any button: how many, where they go, Flow Buttons", function(t)
+    local J = ns.buttons
+    local items = J.MenuItems()
+    local counts, layouts, window = 0, 0, false
+    for _, it in ipairs(items) do
+        if type(it.text) == "string" then
+            if it.text:find("button", 1, true) and it.radio and not it.tip then counts = counts + 1 end
+            if it.tip and it.radio then layouts = layouts + 1 end
+            if it.text:find("^Flow Buttons") then window = true end
+        end
+    end
+    t:eq(counts, J.MAX, "a choice for each number of buttons")
+    if J.Count() >= 2 then t:eq(layouts, #J.LAYOUTS, "and each layout") end
+    t:ok(window, "and the Flow Buttons window")
+    with(J, "Count", function() return 1 end, function()
+        local any = false
+        for _, it in ipairs(J.MenuItems()) do if it.tip and it.radio then any = true end end
+        t:ok(not any, "one button: nothing to lay out")
+    end)
+    t:ok(J.DockFor("free") == false and J.DockFor("row") == true and J.DockFor("column") == true, "Free undocks the self button; the others dock it")
+    -- Its own options first, then the buttons'.
+    local opened
+    if ns.menu then
+        with(ns.menu, "Open", function(_, list) opened = list end, function()
+            if not InCombatLockdown() then J.OpenMenu({ { text = "own option" } }) end
+        end)
+        if not InCombatLockdown() then
+            t:ok(opened and opened[1].text == "own option" and opened[2].sep and opened[3].title, "a button's own options, then the buttons' section")
+        end
+    end
+    -- Right-click never casts on the self button and buttons 3 and 4.
+    local bb = _G.FlowBuffButton
+    if bb then t:eq(bb:GetAttribute("*type2"), "macro", "the self button's right-click casts nothing (it opens the menu)") end
+    for b, btn in pairs(ns.extraButtons._Buttons()) do t:eq(btn:GetAttribute("*type2"), "macro", "button " .. b .. "'s right-click casts nothing") end
+end)
+
+ns:Register("test", "buttons: turning the self button on keeps a third button", function(t)
+    local J = ns.buttons
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    local m = J.WithCount(J.FromFlags({ enabled = true }, {}, {}), 3)
+    local function shallow(tb) local o = {} for k, v in pairs(tb or {}) do o[k] = v end return o end
+    with(ns.db, key, m, function()
+        with(ns.db, "buffButton", shallow(ns.db.buffButton), function()
+            with(ns.db, "actions", shallow(ns.db.actions), function()
+                with(ns.db, "rotation", shallow(ns.db.rotation), function()
+                    ns.db.buffButton.enabled = true
+                    J.Noted("self", true)
+                    t:eq(J.Count(), 3, "the self button on with three: still three")
+                end)
+            end)
+        end)
+    end)
+end)

@@ -10541,23 +10541,17 @@ ns:Register("test", "settings: one key for one Flow button; a conflict can be cl
     t:ok(type(BB.SetKey) == "function" and type(BB.Key) == "function", "the self button's key can be set from the settings")
 end)
 
-ns:Register("test", "click: the Flow menu's Buttons section toggles the self button", function(t)
+ns:Register("test", "click: the Flow menu's Buttons section opens Flow Buttons", function(t)
+    -- (0.35.564: the self button's tick and docking moved to every button's right-click.
+    -- This test used to switch your self button off and on at every reload, and with the job
+    -- map that took a third button away: it switches nothing now.)
     local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
     t:ok(ok and type(items) == "table", "the menu builds")
-    local found, keys
+    local found
     for _, it in ipairs(ok and items or {}) do
-        if type(it.text) == "string" and it.text:find("^Self button: a second button and key") then found = it end
-        if type(it.text) == "string" and it.text:find("Dock it under", 1, true) then keys = it end
+        if type(it.text) == "string" and it.text:find("^Flow Buttons: how many") then found = it end
     end
-    t:ok(found ~= nil, "the Buttons section has the self button's tick")
-    t:ok(keys ~= nil and type(keys.func) == "function", "and one to dock it")
-    if not found or InCombatLockdown() then return end
-    local BB = ns.buffButton
-    local was = BB.On()
-    local okC, err = pcall(found.func)
-    t:ok(okC, "a click runs" .. (okC and "" or (": " .. tostring(err))))
-    t:eq(BB.On(), not was, "it flips the self button")
-    BB.Set(was)
+    t:ok(found ~= nil and type(found.func) == "function", "the Buttons section opens Flow Buttons")
 end)
 
 -------------------------------------------------------------------------------
@@ -13508,8 +13502,7 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
     end
     -- The menu's Buttons section: the self button, and docking it.
     local items = M.ButtonItems()
-    t:eq(#items, 3, "two ticks: the self button, and docked; then the Flow Buttons window (0.35.554)")
-    t:ok(items[1].checked ~= nil and items[2].checked ~= nil, "both show their state")
+    t:eq(#items, 1, "one line: Flow Buttons (the rest is on every button's right-click, 0.35.564)")
     -- Flow Meters in the Flow menu: one tick.
     local mi = ns.meters.MenuItems()
     t:eq(#mi, 1, "Flow Meters: shown or not, the rest on its own right-click")
@@ -13523,7 +13516,7 @@ ns:Register("test", "words: Flow's two buttons are the target button and the sel
     t:ok(ns.commands.selfbutton == ns.commands.buffbutton and ns.commands.selfbutton ~= nil, "/flow selfbutton is /flow buffbutton")
     t:ok(ns.commands.selfkey == ns.commands.buffkey and ns.commands.selfkey2 == ns.commands.buffkey2, "/flow selfkey and selfkey2 too")
     local items = ns.menu.ButtonItems()
-    t:ok(items[1].text:find("^Self button") ~= nil, "the menu calls it the self button")
+    t:ok(items[1].text:find("Flow Buttons", 1, true) ~= nil, "the menu names the Flow Buttons window")
     local said
     for _, x in ipairs(ns.settings.extraChecks) do
         if type(x.label) == "string" and x.label:lower():find("buff button", 1, true) then said = x.label end

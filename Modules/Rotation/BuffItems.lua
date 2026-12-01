@@ -1152,5 +1152,7 @@ function BI:OpenMenu()
     items[#items + 1] = toggle("In a fight: Healthstone, then potion", "emergencyItems")
     items[#items + 1] = toggle("Place my camp objects at campfires", "campKits")
     items[#items + 1] = toggle("Status icons above the key", "statusIcons")
+    -- (0.35.564: and the buttons' own section, the same on every button: Buttons.lua.)
+    if ns.buttons and ns.buttons.OpenMenu then return ns.buttons.OpenMenu(items) end
     ns.menu:Open(items)
 end
