@@ -1568,6 +1568,23 @@ function N.ProfMode()
     if cfg.profArrow ~= true then return "route" end
     return cfg.profArrowSide == true and "beside" or "under"
 end
+-- (0.35.619) The four ways profession steps show, the first being the default: "profession steps on
+-- the minimap only ... we show the professions on the minimap as the user's coming through". "minimap":
+-- Professions isn't on the route (the Route includes tick off): the herbs and ore near you are marked on
+-- the minimap (MinimapPin.lua) with a pointer to the nearest; "route", "under", "beside": on the route,
+-- on the route with the needle, the small arrow (N.ProfMode).
+function N.ProfShow()
+    if not (N.Includes and N:Includes("professions")) then return "minimap" end
+    return N.ProfMode()
+end
+function N:SetProfShow(mode)
+    if mode == "minimap" then
+        if self:Includes("professions") then self:SetKind("professions", false) end
+        return
+    end
+    if not self:Includes("professions") then self:SetKind("professions", true) end
+    self:SetProfMode(mode)
+end
 -- (0.35.597) "when I pick both of those, I don't see any professions additional arrow": what the faint
 -- arrow is doing, for the diagnostics, so the next report says which part didn't happen.
 function N.ProfArrowLines()
@@ -5314,14 +5331,14 @@ end
 function N.ProfMenuItems(head)
     local cfg = ns.db.nav
     local items = {}
-    if head ~= false then items[1] = { title = true, text = "Profession arrow" } end
-    for _, m in ipairs({ { "route", "Profession steps on the route" }, { "under", "A faint needle under the main arrow" },
-                         { "beside", "A small arrow of their own" } }) do
-        items[#items + 1] = { text = m[2], radio = true, stay = true, checked = N.ProfMode() == m[1],
-            refresh = function(it) it.checked = N.ProfMode() == m[1] end,
-            func = function() N:SetProfMode(m[1]) end }
+    if head ~= false then items[1] = { title = true, text = "Profession steps" } end
+    for _, m in ipairs({ { "minimap", "On the minimap only (the herbs and ore near you)" }, { "route", "On the route" },
+                         { "under", "A faint needle under the main arrow" }, { "beside", "A small arrow of their own" } }) do
+        items[#items + 1] = { text = m[2], radio = true, stay = true, checked = N.ProfShow() == m[1],
+            refresh = function(it) it.checked = N.ProfShow() == m[1] end,
+            func = function() N:SetProfShow(m[1]) end }
     end
-    local small = function() return N.ProfMode() ~= "beside" end
+    local small = function() return N.ProfShow() ~= "beside" end
     items[#items + 1] = { rule = true }   -- (0.35.612: a line above and below Docked and Free)
     for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
         items[#items + 1] = { text = d[2], radio = true, stay = true, checked = N.ProfFree() == d[1], disabled = small(),
@@ -5604,7 +5621,18 @@ local function updateProf(p)
     N.profChoice = choice
     if ns.minimapPin and ns.minimapPin.UpdateProf then
         local pt = choice and not choice.goal.anywhere and choice.point or nil
-        pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, choice and choice.goal)
+        local goal, color = choice and choice.goal, nil
+        -- (0.35.619) On the minimap only: its pointer goes to the nearest herb or ore that still raises
+        -- your skill, in the profession's colour ("maybe it's a profession arrow on the minimap too,
+        -- showing where the next one is").
+        if not choice and N.ProfShow() == "minimap" and ns.nearby and ns.nearby.NearYou then
+            local okN, near = pcall(ns.nearby.NearYou, 900, 1)
+            local s = okN and near and near[1] and near[1].spot
+            if s then
+                pt, goal, color = { wx = s.wx, wy = s.wy, cont = s.cont }, { key = "nearby:" .. s.name, text = s.name }, ns.nearby.COLOR[s.prof]
+            end
+        end
+        pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, goal, color)
     end
     if not choice then holder:Hide(); N.SetOverNeedle(frame, false) return end
     local g, pt = choice.goal, choice.point

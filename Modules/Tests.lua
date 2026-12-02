@@ -25848,8 +25848,8 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
     end
     local side
     for _, it in ipairs(ns.menu:RouteItems()) do
-        for _, sub in ipairs(it.sub or {}) do if type(sub.text) == "string" and sub.text:find("beside the main arrow", 1, true) then side = sub end end
-        if type(it.text) == "string" and it.text:find("beside the main arrow", 1, true) then side = it end
+        for _, sub in ipairs(it.sub or {}) do if sub.profMode == "beside" then side = sub end end   -- (0.35.619: by what it is, not its words)
+        if it.profMode == "beside" then side = it end
     end
     t:ok(side ~= nil, "the Flow menu's Route includes has the side arrow")
 end)

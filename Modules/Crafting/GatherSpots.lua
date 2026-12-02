@@ -82,7 +82,10 @@ ns:On("LOOT_OPENED", function()
         local id = okL and link and tonumber(tostring(link):match("item:(%d+)"))
         local node = id and GS.NodeOf(ns:Get("itemSource", id))
         if node then
-            if GS.Note(node, map, x, y) then ns:Log("gather", string.format("learned a %s spot at %.1f, %.1f (map %d)", node, x * 100, y * 100, map)) end
+            if GS.Note(node, map, x, y) then
+                ns:Log("gather", string.format("learned a %s spot at %.1f, %.1f (map %d)", node, x * 100, y * 100, map))
+                if ns.nearby and ns.nearby.Forget then ns.nearby.Forget() end   -- (0.35.619: on the minimap at once)
+            end
             break
         end
     end

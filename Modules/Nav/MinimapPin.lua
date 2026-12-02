@@ -399,6 +399,62 @@ local function signature(p, goal)
         .. ":" .. tostring(ns.db.nav.nearbyNodes) .. ":" .. tostring(ns.nearby and ns.nearby.version)
         .. ":" .. tostring(P.hereColor ~= nil)
 end
+-- (0.35.619) "Profession steps on the minimap only ... a dot for them that's very clear that it's there.
+-- The user hovers it ... maybe the icon is on that area." The herbs and ore near you that still raise your
+-- skill: the profession's icon on each (the nearest P.NODE_ICONS), in its colour; hover: what it is.
+P.NODE_ICONS, P.NODE_ICON_SIZE = 8, 14
+local nodeIcons = {}
+local function nodeIcon(i)
+    local b = CreateFrame("Button", nil, Minimap)
+    b:SetSize(P.NODE_ICON_SIZE, P.NODE_ICON_SIZE)
+    b:SetFrameLevel(Minimap:GetFrameLevel() + 4)
+    b.ring = b:CreateTexture(nil, "BACKGROUND")
+    b.ring:SetPoint("TOPLEFT", -1, 1); b.ring:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.ring:SetColorTexture(0, 0, 0, 0.8)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints()
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b:SetScript("OnEnter", function(self)
+        local s = self.spot
+        if not s then return end
+        local NB = ns.nearby
+        local c = NB and NB.COLOR[s.prof] or { 1, 1, 1 }
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(s.name, c[1], c[2], c[3])
+        GameTooltip:AddLine(string.format("%s %d: still raises your skill", s.prof, s.skill or 1), 1, 1, 1)
+        GameTooltip:AddLine(string.format("About %d yd. Where it grows: whether one is up now, the game's own tracking shows.", self.d or 0), 0.7, 0.7, 0.7, true)
+        if s.learned then GameTooltip:AddLine("You've gathered one here before.", 0.6, 0.8, 1) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    nodeIcons[i] = b
+    return b
+end
+function P.DrawNodeIcons(p)
+    local NB = ns.nearby
+    local list = (p and NB and NB.NearYou and ns.db.nav.minimapPin ~= false) and NB.NearYou(700, 40) or {}
+    local radius = (Minimap:GetWidth() or 0) / 2
+    local n = 0
+    for _, e in ipairs(list) do
+        if n >= P.NODE_ICONS then break end
+        local x, y = toMini(p, e.spot.wx, e.spot.wy)
+        if x and (x * x + y * y) <= (radius - 8) ^ 2 then
+            n = n + 1
+            local b = nodeIcons[n] or nodeIcon(n)
+            b.tex:SetTexture(NB.ICON[e.spot.prof] or "Interface\\Icons\\INV_Misc_QuestionMark")
+            local c = NB.COLOR[e.spot.prof] or { 1, 1, 1 }
+            b.ring:SetColorTexture(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 0.9)
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", Minimap, "CENTER", x, y)
+            b.spot, b.d = e.spot, math.floor(e.d)
+            b:Show()
+        end
+    end
+    for i = n + 1, #nodeIcons do nodeIcons[i]:Hide() end
+    return n
+end
+P._NodeIcons = function() return nodeIcons end   -- (tests)
+
 function P:UpdateAreas(p, goal, force)
     if not Minimap then return end
     if not force and GetTime() - lastAreas < 0.2 then return end
@@ -428,6 +484,7 @@ function P:UpdateAreas(p, goal, force)
             drawAreaMini(p, g, g.color, true, ns.nearby.MINIMAP_YARDS)
         end
     end
+    if ns.nearby and not (ns.Lite and ns.Lite()) then pcall(P.DrawNodeIcons, p) end   -- (0.35.619: their icons)
     for i = nDiscs + 1, oldD do discs[i]:Hide() end
 end
 P.UpdateAreas = ns.perf.Wrap("minimap areas", P.UpdateAreas)   -- (/flow perf)
@@ -484,7 +541,7 @@ function P.Pin() return pin end   -- (tests)
 -- The profession step the faint arrow points at: its own dot in the
 -- profession arrow's colour (plain smoked glass: no outline, no
 -- centre). pt nil: no dot.
-function P:UpdateProf(p, pt, goal)
+function P:UpdateProf(p, pt, goal, color)   -- (0.35.619: color: the profession's, for the minimap-only pointer)
     if not Minimap then return end
     if not profPin then
         profPin = makePin("FlowMinimapProfPin")
@@ -497,7 +554,7 @@ function P:UpdateProf(p, pt, goal)
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - 6
     if edge then x, y = x / d * (radius - 6), y / d * (radius - 6) end
-    local c = ns.theme.profPointer
+    local c = color or ns.theme.profPointer
     profPin.ring:Hide()   -- no light outline: this dot is meant to be discreet
     profPin.hole:SetVertexColor(c[1], c[2], c[3], 1)
     profPin.dot:Hide()
@@ -516,5 +573,6 @@ function P:Hide()
     P.hereColor = nil
     lastSig = nil   -- draw again next time
     for i = 1, nDiscs do discs[i]:Hide() end
+    for _, b in ipairs(nodeIcons) do b:Hide() end   -- (0.35.619)
     nDiscs = 0
 end

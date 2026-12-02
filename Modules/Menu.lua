@@ -424,7 +424,7 @@ function Menu.KindItems()
                   tip = "Profession steps are steps on the one route, where the Flow key does their steps." },
                 { mode = "under", text = "      on their own faint arrow, under the main one",
                   tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
-                { mode = "beside", text = "      on a small arrow of their own (starts beside the main arrow; Ctrl + drag it anywhere)",
+                { mode = "beside", text = "      on a small arrow of their own",   -- (0.35.619: no more in brackets)
                   tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag it anywhere; right-click it for its words above or under it. The main arrow keeps its size." },
             }
             for _, m in ipairs(MODES) do

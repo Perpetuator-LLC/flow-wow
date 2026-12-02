@@ -130,6 +130,21 @@ function NB.Spots(map, ranks)
             end
         end
     end
+    -- (0.35.619) And the spots learned from your gathering (GatherSpots.lua): where Questie has none.
+    local GS = ns.gatherSpots
+    if GS and map and next(ranks) then
+        for name, n in ns:Each("gatherNode") do
+            local rank = ranks[n.prof]
+            if rank and rank >= n.skill then
+                for _, s in ipairs(GS.Points({ name }, map)) do
+                    local cont, wx, wy = ns.nav:ToWorld(map, s.x, s.y)
+                    if wx and #spots < 1600 then
+                        spots[#spots + 1] = { name = name, prof = n.prof, skill = n.skill, cont = cont, wx = wx, wy = wy, learned = true }
+                    end
+                end
+            end
+        end
+    end
     cache.key, cache.spots = key, spots
     NB.version = NB.version + 1
     return spots
@@ -232,3 +247,28 @@ end
 
 ns:On("SKILL_LINES_CHANGED", function() cache.key = nil; ranksAt = -10 end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() last.at = -10 end)
+
+-- (0.35.619) Spots learned since: looked up again.
+function NB.Forget() cache.key = nil; last.at = -10 end
+-- Pure: of these spots, the ones that still raise your skill near you, nearest first, at most `max`
+-- within `yards`: { spot, d }. ranks: { [prof] = rank }.
+function NB.Near(spots, p, ranks, yards, max)
+    local out, y2 = {}, (yards or 600) ^ 2
+    for _, s in ipairs(spots or {}) do
+        local rank = ranks and ranks[s.prof]
+        if s.cont == p.cont and rank and NB.SkillUp(s.skill, rank) then
+            local d = (s.wx - p.wx) ^ 2 + (s.wy - p.wy) ^ 2
+            if d <= y2 then out[#out + 1] = { spot = s, d = math.sqrt(d) } end
+        end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    for i = #out, (max or #out) + 1, -1 do out[i] = nil end
+    return out
+end
+-- The herbs and ore near you that still raise your skill (for the minimap's marks and its pointer).
+function NB.NearYou(yards, max)
+    if not NB.Enabled() then return {} end
+    local p = ns.nav and ns.nav:PlayerPos()
+    if not p then return {} end
+    return NB.Near(NB.Spots(p.map), p, myRanks(), yards, max)
+end

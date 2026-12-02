@@ -1307,3 +1307,39 @@ ns:Register("test", "buttons: every one has the same settings: what it casts (as
         t:ok(q ~= nil, "and the target button's presses come from it")
     end)
 end)
+
+-- 0.35.619: "profession steps on the minimap only ... the default ... a dot for them that's very clear ...
+-- maybe it's a profession arrow on the minimap too, showing where the next one is"
+ns:Register("test", "professions: on the minimap only first of four; the herbs near you marked there, a pointer to the nearest", function(t)
+    local N, NB = ns.nav, ns.nearby
+    local items = N.ProfMenuItems()
+    t:eq(items[2] and items[2].text, "On the minimap only (the herbs and ore near you)", "on the minimap only: the first choice")
+    local modes = 0
+    for _, it in ipairs(items) do if it.radio and (it.text or ""):find("^On ") or (it.text or ""):find("^A ") then modes = modes + 1 end end
+    t:ok(modes >= 4, "four choices")
+    with(N, "Includes", function() return false end, function()
+        t:eq(N.ProfShow(), "minimap", "Professions off the route: the minimap only")
+    end)
+    local kinds = {}
+    with(N, "Includes", function() return kinds.p == true end, function()
+        with(N, "SetKind", function(_, k, on) if k == "professions" then kinds.p = on end end, function()
+            with(N, "SetProfMode", function() end, function()
+                kinds.p = true
+                N:SetProfShow("minimap")
+                t:ok(kinds.p == false, "the minimap only takes Professions off the route")
+                N:SetProfShow("beside")
+                t:ok(kinds.p == true, "an arrow puts it back on")
+            end)
+        end)
+    end)
+    local p = { cont = 1, wx = 0, wy = 0 }
+    local spots = { { name = "Kingsblood", prof = "Herbalism", skill = 125, cont = 1, wx = 50, wy = 0 },
+        { name = "Peacebloom", prof = "Herbalism", skill = 1, cont = 1, wx = 10, wy = 0 },
+        { name = "Liferoot", prof = "Herbalism", skill = 150, cont = 1, wx = 90, wy = 0 },
+        { name = "Far away", prof = "Herbalism", skill = 150, cont = 1, wx = 5000, wy = 0 } }
+    local near = NB.Near(spots, p, { Herbalism = 174 }, 600)
+    t:ok(#near == 2 and near[1].spot.name == "Kingsblood" and near[2].spot.name == "Liferoot", "the ones that still raise your skill, near, nearest first (not Peacebloom, not the far one)")
+    t:eq(#NB.Near(spots, p, {}, 600), 0, "without the profession: none")
+    local f = Minimap and ns.minimapPin and ns.minimapPin.DrawNodeIcons
+    if f then t:ok(pcall(f, ns.nav:PlayerPos()), "the minimap's marks draw") end
+end)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.619
+
+- **Profession steps: "On the minimap only" is the first of four choices**, and it's the default:
+  - **On the minimap only**: the herbs and ore near you are marked on the minimap.
+  - **On the route**.
+  - **A faint needle under the main arrow**.
+  - **A small arrow of their own**.
+
+  The choice is in the small arrow's right-click and the main arrow's Arrow section.
+- **On the minimap, the herbs and ore that still raise your skill are clear:**
+  - the profession's icon sits on each of the nearest eight, ringed in its colour, over its soft cloud;
+  - hovering one says what it is, its skill, how far, and whether you've gathered one there;
+  - a pointer in the profession's colour points to the nearest one.
+
+  Spots Flow learned from your gathering count too, from the moment you pick there.
+- The Flow menu's Route includes says "on a small arrow of their own", with nothing in brackets.
+
 ## 0.35.618
 
 - **Every Flow button has the same settings.** Right-click any one: each button, 1 to 4, has its own
