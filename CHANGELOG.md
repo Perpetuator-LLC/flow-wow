@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.604
+
+- The small profession arrow beside the main one keeps pointing while you stand at your main step. Only
+  the long needle under the main arrow goes away there, where it would run across the main arrow's ring.
+- A self-test follows the professions' arrow choice in the Flow menu (it isn't one of Route includes'
+  ticks).
+
 ## 0.35.603
 
 - **Best first**, a new way for Flow's buttons to choose. Turn it on from any Flow button's right-click menu,

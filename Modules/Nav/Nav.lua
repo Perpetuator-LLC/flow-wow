@@ -5455,7 +5455,9 @@ local function updateProf(p)
     local here = choice.d < ARRIVED * 2 or N:InArea(g, p)
     local b = bearing(p, pt.wx, pt.wy)
     local facing = N.ArrowFacing()
-    local mode = N.ProfArrowMode(N.arrivedSpot, here, b and facing)
+    -- (0.35.604: beside the main arrow it keeps pointing while you stand at your main step: only the
+    -- needle under the main arrow would run across the ring there. The diagnostics said "mode off".)
+    local mode = N.ProfArrowMode(N.arrivedSpot and not side, here, b and facing)
     holder.mode = mode
     if holder.ring then holder.ring:SetShown(mode == "ring") end
     if mode == "arrow" then

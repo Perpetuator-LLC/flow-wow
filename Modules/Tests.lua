@@ -523,7 +523,8 @@ ns:Register("test", "menu: one choice ticked per group", function(t)
     local group, ticked = nil, {}
     for _, it in ipairs(items) do
         if it.title then group = it.text; ticked[group] = 0 end
-        if it.radio and it.checked then ticked[group] = ticked[group] + 1 end
+        -- (0.35.597: a choice hanging off a tick, the professions' arrow, isn't one of the group's.)
+        if it.radio and it.checked and not it.minor then ticked[group] = ticked[group] + 1 end
     end
     -- (What the route includes is ticks, any number of them: "route kinds" test.)
     t:eq(ticked["Route includes"], 0, "route includes: ticks, not one choice")

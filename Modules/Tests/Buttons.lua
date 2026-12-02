@@ -1017,3 +1017,11 @@ ns:Register("test", "best first: one cure for each kind ('I got poison on 2 of t
     local J = ns.buttons
     t:ok(type(J.BestFirst()) == "boolean" and J.Planned(3) == true, "the switch reads; buttons 3 and 4 are always planned")
 end)
+
+-- 0.35.604: the small profession arrow said "mode off" in the diagnostics while you stood at your main step.
+ns:Register("test", "professions' arrow: at your main step the needle goes, the small one beside keeps pointing", function(t)
+    local N = ns.nav
+    t:eq(N.ProfArrowMode(true, false, true), "off", "under: at your main step the needle would cross its ring: off")
+    t:eq(N.ProfArrowMode(true and not true, false, true), "arrow", "beside (main-step flag dropped): it points")
+    t:eq(N.ProfArrowMode(false, true, true), "ring", "at the profession step itself: its ring")
+end)
