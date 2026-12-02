@@ -618,3 +618,31 @@ ns:Register("test", "buttons: button 2 keeps its own way until you give it a the
     end)
     t:ok(two ~= nil, "every button's right-click: Button 2 casts, as it is or a theme")
 end)
+
+-- 0.35.590: "can you build the system to try these, and slowly like with averages, adjust based on what the user is doing more often?"
+ns:Register("test", "fight tuning: slow averages from your fights choose heal timing, an instant heal, War Stomp first", function(t)
+    local AD = ns.adapt
+    t:eq(AD.Bucket(1), 1, "one enemy"); t:eq(AD.Bucket(2), 2, "two"); t:eq(AD.Bucket(5), 3, "three or more"); t:eq(AD.Bucket(nil), 1, "not known: one")
+    t:near(AD.Ema(0, 1, 0.15), 0.15, 0.001, "one bad fight moves the average a little")
+    t:eq(AD.Ema(nil, 1), 1, "the first sets it")
+    t:eq(AD.Scale({ fights = 2, danger = 1 }), 1, "too few fights: as Flow always did")
+    t:near(AD.Scale({ fights = 10, danger = 0.3 }), 0.7, 0.001, "fights here go badly 30% of the time: heal at 70% of the usual hits")
+    t:eq(AD.Scale({ fights = 10, danger = 0.9 }), AD.SLOWEST, "never sooner than half")
+    t:ok(not AD.InstantFirst({ casts = 3, cut = 0.9 }), "too few casts: no change")
+    t:ok(AD.InstantFirst({ casts = 8, cut = 0.4 }), "cast heals cut off 40% of the time: an instant heal first")
+    t:ok(not AD.InstantFirst({ casts = 8, cut = 0.1 }), "rarely cut off: cast heals")
+    t:ok(AD.StompFirst({ casts = 8, cut = 0.4, stomps = 1 }), "War Stomp first: tried while there's too little to tell")
+    t:ok(AD.StompFirst({ casts = 8, cut = 0.4, stomps = 6, stompOk = 0.8 }), "kept while heals after it land")
+    t:ok(not AD.StompFirst({ casts = 8, cut = 0.4, stomps = 6, stompOk = 0.3 }), "dropped when they still get cut off")
+    with(ns.db, "adapt", {}, function()
+        with(ns, "Log", function() end, function()
+            for _ = 1, 6 do AD.HealCast(2, false, false) end
+            t:ok(AD.InstantFirst(ns.db.adapt[2]) and AD.InstantKey(), "six cast heals cut off against two: the instant heal first, and on the self button's key")
+            AD.Fight(3, true, true)
+            t:ok(ns.db.adapt[3].fights == 1 and ns.db.adapt[3].deaths == 1 and ns.db.adapt[3].danger == 1, "a fight against three that killed you: counted")
+            for _ = 1, 40 do AD.HealCast(2, true, false) end
+            t:ok(not AD.InstantFirst(ns.db.adapt[2]), "then many heals landing: cast heals again, slowly")
+        end)
+    end)
+    t:ok(type(AD.Lines()[1]) == "string", "/flow adapt shows it")
+end)

@@ -159,6 +159,7 @@ function D:Snapshot(reason, spread)
         { "paths", function() if c.paths then c.paths("") end end },   -- (0.35.553: walked paths, MapPaths.lua)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
+        { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "hide to eat", function() if c.hideeat then c.hideeat("") end end },
         { "experiments", function() if c.exp then c.exp("") end end },
         { "facts", function() if c.facts then c.facts("") end end },

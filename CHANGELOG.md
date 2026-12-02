@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.590
+
+- **Fight choices tune themselves from your own fights.** Flow keeps slow averages, per character, of your
+  fights against 1, 2 and 3 or more enemies: how often they got dangerous (the low-health warning, a death),
+  how often a heal with a cast time got cut off, and how a heal after War Stomp went. Each fight moves them a
+  little. Where fights go badly Flow asks for a heal sooner (never sooner than half the usual hits); where your
+  Regrowth or Healing Touch gets cut off against two or more, it suggests Rejuvenation first, and War Stomp
+  first to stun them for the cast while heals after it land. When big pulls cut your heals off, the self
+  button's quick heal in a fight is the instant one. Nothing changes until 5 fights or casts say so.
+  `/flow adapt` shows the numbers and what they chose; `/flow adapt reset` starts again. Flow Settings, Your
+  easy key: "Tune heals from your own fights" turns it off.
+
 ## 0.35.589
 
 - The Flow menu's Windows lists the Flow Professions window as "Profession plans", so it isn't a second

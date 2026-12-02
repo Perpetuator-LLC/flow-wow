@@ -197,6 +197,13 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   marked as interchangeable; it never adds spells or overrides heals and buffs.
 - Each role has its own "good fight" metric: DPS for dps, HPS for heal, threat per second for
   tank (if the client exposes threat).
+- Heals tune themselves separately (`Modules/Rotation/Adapt.lua`, `ns.adapt`, per character in
+  `ns.db.adapt[1|2|3]` for fights against 1, 2 and 3+ enemies): slow running averages (`AD.ALPHA`)
+  of how often a fight got dangerous, how often a heal with a cast time got cut off, and how a heal
+  after War Stomp went. After `AD.MIN` fights or casts they scale `E:EarlyHeal`'s thresholds
+  (`AD.Scale`, down to `AD.SLOWEST`), put an instant heal first (`AD.InstantFirst`) and War Stomp
+  before a cast heal (`AD.StompFirst`), and give the self button's fight key the instant heal
+  (`AD.InstantKey`). `/flow adapt` (`reset`); `ns.db.rotation.adapt = false` turns it off.
 
 ## Quest data
 

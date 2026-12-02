@@ -66,6 +66,11 @@ Flow for WoW is a separate project from Flow Engine.
   target button as one block, with Shift, Ctrl, Alt and C+S written once between the two rows;
   Ctrl + mouse wheel over it gives it a size of its own, and Ctrl-dragging either one moves the
   pair. Both have the same edge and size, and a cast bar along the bottom.
+- **Fight tuning from your own fights** (Flow Settings, Your easy key: "Tune heals from your own fights"):
+  Flow keeps slow averages of your fights against 1, 2 and 3+ enemies (how often they got dangerous, how
+  often a heal with a cast time got cut off, how a heal after War Stomp went). Where fights go badly it asks
+  for heals sooner; where cast heals get cut off, an instant heal first (and War Stomp first while that
+  works). Nothing changes until 5 fights or casts say so. `/flow adapt` shows the numbers, `/flow adapt reset`.
 - **Jobs for your buttons**: Flow's buttons split the jobs between them: fight your target, heal
   yourself, cures, eating and drinking, your buffs, fishing, gathering, buffing your group. With one
   button it does every job; with two you pick which does what (`/flow jobs`, `/flow jobs buffs 1`).

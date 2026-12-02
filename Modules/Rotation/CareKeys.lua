@@ -201,6 +201,8 @@ function K.Now(fight)
         if type(rule) == "table" and rule.spell and knows(rule.spell) then cures[#cures + 1] = rule.spell end
     end
     local quick = C and C.HealFor and C.HealFor(def, knows, function(spell) return select(3, A.SpellInfo(spell)) end) or heals[1]
+    -- (0.35.590) Big pulls cut your cast heals off (Adapt.lua): the instant one on the key for the fight.
+    if fight and ns.adapt and ns.adapt.InstantKey and ns.adapt.InstantKey() and hots[1] then quick = hots[1] end
     local emergency
     if BI and BI.EmergencyCarry then
         local ok, it = pcall(BI.EmergencyCarry)

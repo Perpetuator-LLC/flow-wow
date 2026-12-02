@@ -365,15 +365,29 @@ function E:EarlyHeal(ctx, def, hurt, now)
                  reason = string.format("%s (Flow's estimate: about %d s of hits since you last healed; it can't see your health)", why, hurt) }
     end
     if ctx.inCombat then
+        -- (0.35.590) Tuned from your own fights (Adapt.lua): sooner where fights this size go badly; an
+        -- instant heal, or War Stomp first, where cast heals get cut off.
+        local AD = ns.adapt
+        local s = AD and AD.On() and AD.For(ctx.attackers) or nil
+        local k = AD and AD.Scale(s) or 1
+        local swarmed = (tonumber(ctx.attackers) or 1) >= 2
         -- Hit a lot: a heal that lands at once (E.DirectHeal), not twelve
         -- seconds of ticks. The same heal Shift + key casts (Cast.lua HealFor).
-        if hurt >= H.inHeal then
+        if hurt >= H.inHeal * k then
             local direct = E.DirectHeal(heals, def.hots, function(sp) return not lingering[sp] and self:Ready(sp) end,
                 function(sp) return select(3, A.SpellInfo(sp)) end)
+            local castMs = direct and select(3, A.SpellInfo(direct)) or 0
+            if swarmed and AD and AD.InstantFirst(s) and (castMs or 0) > 0 then
+                if AD.StompFirst(s) and self:Knows("War Stomp") and self:Ready("War Stomp") then
+                    return { spell = "War Stomp", kind = "damage", fightType = ctx.fightType, early = true,
+                             reason = "Swarmed: War Stomp first, so your heal isn't cut off (your fights say it helps); then heal" }
+                end
+                if hot then return heal(hot, "Swarmed: " .. hot .. ", it can't be cut off (your cast heals were, in fights like this)") end
+            end
             -- (Only the lingering heal to cast: again, then. Its first part lands at once.)
             return heal(direct or fast or again, "You've been hit a lot: heal now (" .. E.HealPress() .. ")")
         end
-        if hurt >= H.inHot and hot then return heal(hot, "Hit for a while: " .. hot .. " now, before it's a problem (" .. E.HealPress() .. ")") end
+        if hurt >= H.inHot * k and hot then return heal(hot, "Hit for a while: " .. hot .. " now, before it's a problem (" .. E.HealPress() .. ")") end
         return nil
     end
     if hurt < H.outStart then return nil end
