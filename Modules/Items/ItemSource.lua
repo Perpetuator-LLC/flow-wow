@@ -124,17 +124,8 @@ local function addLine(tt, id)
 end
 IS._addLine = addLine   -- (tests)
 
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-        if tt == GameTooltip and data and data.id then pcall(addLine, tt, data.id) end
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
-        local _, link = tt:GetItem()
-        local id = link and tonumber(link:match("item:(%d+)"))
-        if id then pcall(addLine, tt, id) end
-    end)
-end
+-- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.
+ns:Register("itemTipPart", "source", { order = 40, write = function(tt, _, id) if id then addLine(tt, id) end end })
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({

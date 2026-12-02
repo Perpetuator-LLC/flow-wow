@@ -600,7 +600,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **One Flow line on an item's tooltip**: what Flow does with it, whether it goes to your bank,
   and the reason that matters. And where it comes from: who sells it and for how much ("Sold by
   Kaga Mistrunner (Thunder Bluff) for 10c"), or what it drops from or is found in, and how many fit
-  in one stack.
+  in one stack. Short by default: one line of each thing Flow knows, under a thin rule, and "Hold Ctrl
+  for details". Hold Ctrl for all of it, a rule between each part, with the auction house's lowest,
+  highest and average prices, how they moved, and what a vendor pays (Flow Settings, Loot and selling).
 - **Flow Prices**: an item's auction price over time as a chart, time to scale, a dot for each
   visit to the auction house (hover for the price and when), with the averages of the last 7 and
   30 days and your own buys, posts and sales of it as coloured marks. Alt + click an item (bags,

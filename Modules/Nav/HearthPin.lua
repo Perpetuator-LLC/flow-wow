@@ -129,7 +129,7 @@ HP._Pin = function() return pin end   -- (tests)
 
 -- The tooltip is on an item: is it the Hearthstone?
 ns:Register("itemTip", "hearthPin", function(tooltip, link)
-    if tooltip ~= GameTooltip then return end
+    if (tooltip.flowReal or tooltip) ~= GameTooltip then return end   -- (0.35.598: ItemTip.lua hands parts a stand-in)
     local is = HP.IsHearth(link)
     HP.hovering = is
     if not is then

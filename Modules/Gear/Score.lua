@@ -411,44 +411,18 @@ local function addToTooltip(tooltip, link)
     tooltip:Show()
 end
 
--- Gear scores, then any other registered item tips:
+-- Gear scores on item tooltips: a part of Flow's tooltip (Items/ItemTip.lua, 0.35.598: short, the
+-- score and what to do with it; hold Ctrl for every comparison). The other registered item tips
 --   ns:Register("itemTip", key, function(tooltip, link) ... end)
-local function onItem(tooltip, link)
-    if not link then return end
-    pcall(addToTooltip, tooltip, link)
-    -- (A Flow window that says all this itself about the thing under the
-    -- mouse, Flow Banker's cells, asks for none of it: ns.tipQuiet = that frame.)
-    if ns.tipQuiet and tooltip.GetOwner and tooltip:GetOwner() == ns.tipQuiet then return end
-    for _, fn in ns:Each("itemTip") do pcall(fn, tooltip, link) end
-end
-
-local function hookTooltips()
-    if TooltipDataProcessor and Enum.TooltipDataType then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
-            if tooltip.GetItem then
-                local _, link = tooltip:GetItem()
-                onItem(tooltip, link)
-            end
-        end)
-    else
-        for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
-            -- OnTooltipSetItem can fire twice for one hover; add our lines once.
-            tt:HookScript("OnTooltipSetItem", function(self)
-                if self.flowDone then return end
-                self.flowDone = true
-                local _, link = self:GetItem()
-                onItem(self, link)
-            end)
-            tt:HookScript("OnTooltipCleared", function(self) self.flowDone = nil end)
-        end
-    end
-end
+-- are parts there too.
+ns:Register("itemTipPart", "gear", { order = 20, anyTooltip = true,
+    write = function(tooltip, link) addToTooltip(tooltip, link) end,
+    brief = function(lines) return ns.itemTip and ns.itemTip.GearBrief(lines) or { 1 } end })
 
 ns:OnLoad(function(saved)
     saved.gear = saved.gear or {}
     if saved.gear.enabled == nil then saved.gear.enabled = true end
     if saved.gear.keepOffspec == nil then saved.gear.keepOffspec = true end
-    hookTooltips()
 end)
 
 ns.commands.gear = function(raw)

@@ -833,3 +833,41 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
     t:ok(not N.CornerKept({ "CENTER", "TOP", 0, -86 }), "a place from the nearest edge")
     t:ok(type(N.ProfArrowLines()[1]) == "string", "the diagnostics say what the faint arrow is doing")
 end)
+
+-- 0.35.598: "just say hold control for details ... separated with some horizontal rules"
+ns:Register("test", "item tooltips: short with a Ctrl hint, everything with Ctrl, a rule between parts", function(t)
+    local IT, AH = ns.itemTip, ns.auction
+    local L = function(text) return { text = text } end
+    local parts = {
+        { key = "gear", lines = { L("Flow score 12"), L("  vs [Old Sword]: +3"), L("  Keep: better for Tank") }, brief = { 1, 3 } },
+        { key = "have", lines = { L("You have 3") } },
+        { key = "auction", lines = { L("Auction house: 1s each"), L("  4 looks: lowest 80c") } },
+    }
+    local short = IT.Layout(parts, false)
+    t:ok(short[1].rule and short[2].text == "Flow score 12" and short[3].text == "  Keep: better for Tank", "short: one rule, the gear's score and what to do")
+    t:ok(short[4].text == "You have 3" and short[5].text == "Auction house: 1s each" and short[6].hint, "each part's first line, then the hint")
+    t:eq(#short, 6, "nothing else")
+    local full = IT.Layout(parts, true)
+    local rules, lines = 0, 0
+    for _, r in ipairs(full) do if r.rule then rules = rules + 1 elseif r.text then lines = lines + 1 elseif r.hint then t:ok(false, "no hint with Ctrl") end end
+    t:ok(rules == 3 and lines == 6, "Ctrl: every line, a rule before each part")
+    t:eq(#IT.Layout({ { key = "have", lines = { L("You have 3") } } }, false), 2, "one line only: no hint")
+    t:eq(#IT.Layout({}, false), 0, "nothing to say: nothing added, not even a rule")
+    local brief = IT.GearBrief({ L("Flow score"), L("  vs x"), L("  |cffaaaaaaSell|r: not better"), L("  note") })
+    t:ok(#brief == 2 and brief[1] == 1 and brief[2] == 3, "gear's short lines: the score and the verdict")
+    -- The stand-in tooltip keeps the lines and passes the rest to the real one.
+    local real = { GetOwner = function(self) return self.owner end, owner = "bag" }
+    local rec = IT.Recorder(real)
+    rec:AddLine("a", 1, 0, 0); rec:AddDoubleLine("l", "r"); rec:Show()
+    t:ok(#rec.lines == 2 and rec.lines[2].right == "r" and rec:GetOwner() == "bag" and rec.flowReal == real, "lines kept; the rest is the real tooltip's")
+    -- The auction house's lines.
+    local coin = function(c) return c .. "c" end
+    local pts = { { at = 0, price = 80 }, { at = 100, price = 120 } }
+    local stats = function() return { looks = 2, low = 80, high = 120, avg = 100, change = 0.5 } end
+    local out = AH.TipLines(120, 100, pts, 160, 20, coin, stats, function() return "Average: last 7 days 100c (2 looks)." end, function() return "up 50%" end)
+    t:eq(out[1], "Auction house: 120c each, 1 min ago", "short: the price now")
+    t:ok(out[2]:find("lowest 80c, highest 120c, average 100c, up 50% since the first", 1, true) ~= nil, "Ctrl: the range and how it moved")
+    t:ok(out[4]:find("A vendor pays 20c (the auction house 6x that)", 1, true) ~= nil, "against a vendor")
+    t:eq(#AH.TipLines(nil), 0, "no price: nothing")
+    t:ok(IT.Fill(GameTooltip, nil) == 0, "no item: nothing")
+end)

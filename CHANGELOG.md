@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.598
+
+- **Item tooltips are short, and Ctrl shows everything.** Under an item's own lines Flow draws a thin rule,
+  then one line of each thing it knows:
+  - its score and what to do with it;
+  - what Flow does with it in your bags;
+  - the quest it's for;
+  - how many you have;
+  - where it comes from;
+  - the auction house price.
+
+  Then "Hold Ctrl for details". Hold Ctrl and the tooltip changes at once to all of it, with a thin rule
+  between each part.
+- **More from the auction house with Ctrl:** the lowest, highest and average of every price Flow has seen,
+  how it moved since the first, the 7 and 30 day averages, what a vendor pays against it, and Alt + click
+  for the Flow Prices chart.
+- Flow Settings, Loot and selling: "Short item tooltips (hold Ctrl for everything)". Off: always all of it.
+
 ## 0.35.597
 
 - **Professions' arrow is one choice of three** under Professions in the Flow menu's Route includes:

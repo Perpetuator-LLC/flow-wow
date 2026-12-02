@@ -450,26 +450,52 @@ end)
 -- Tooltips
 -------------------------------------------------------------------------------
 
-local function addLine(tt, id)
-    local price, at = AH:Price(id)
-    if not price then return end
-    local ago = math.max(0, time() - (at or time()))
-    local when = ago < 3600 and string.format("%d min ago", math.floor(ago / 60))
+-- Pure: "12 min ago", "3 h ago", "2 days ago".
+function AH.Ago(seconds)
+    local ago = math.max(0, seconds or 0)
+    return ago < 3600 and string.format("%d min ago", math.floor(ago / 60))
         or ago < 86400 and string.format("%d h ago", math.floor(ago / 3600))
         or string.format("%d days ago", math.floor(ago / 86400))
-    tt:AddLine(string.format("Auction house: %s each, %s", AH.Money(price), when), 0.9, 0.8, 0.5)
 end
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-        if tt == GameTooltip and data and data.id then pcall(addLine, tt, data.id) end
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
-        local _, link = tt:GetItem()
-        local id = link and tonumber(link:match("item:(%d+)"))
-        if id then pcall(addLine, tt, id) end
-    end)
+-- (0.35.598) Pure: the auction house lines of an item's tooltip. The first is the short one (the
+-- price now); the rest show while you hold Ctrl: the range and averages of every look Flow has had,
+-- how it moved, what a vendor pays against it, and how to see the chart.
+--   price, at: the last look; points: the looks, oldest first; now: time(); vendor: copper a vendor
+--   pays (nil: none); coin(copper) -> text; stats(points), avgLine(points, now, coin), change(x): PriceChart's.
+function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change)
+    if not price then return {} end
+    local out = { string.format("Auction house: %s each, %s", coin(price), AH.Ago((now or 0) - (at or now or 0))) }
+    local s = points and #points > 1 and stats and stats(points) or nil
+    if s then
+        out[#out + 1] = string.format("  %d looks: lowest %s, highest %s, average %s%s", s.looks, coin(s.low), coin(s.high),
+            coin(math.floor(s.avg + 0.5)), s.change and change and (", " .. change(s.change) .. " since the first") or "")
+        local avg = avgLine and avgLine(points, now, coin)
+        if avg then out[#out + 1] = "  " .. avg end
+    end
+    if vendor and vendor > 0 then
+        local times = price / vendor
+        out[#out + 1] = string.format("  A vendor pays %s%s", coin(vendor),
+            times >= 1.5 and string.format(" (the auction house %.0fx that)", times) or times < 1 and ": more than the auction house" or "")
+    end
+    out[#out + 1] = "  Alt + click it for its price chart (Flow Prices)"
+    return out
 end
+local function addLines(tt, id)
+    local price, at = AH:Price(id)
+    if not price then return end
+    local PC = ns.priceChart
+    local points = PC and PC.Points and PC.Points(store()[id]) or nil
+    local vendor
+    if ns.api and ns.api.ItemInfo then
+        local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(ns.api.ItemInfo, id)
+        if ok and name then vendor = tonumber(sell) end
+    end
+    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText)) do
+        if i == 1 then tt:AddLine(l, 0.9, 0.8, 0.5) else tt:AddLine(l, 0.75, 0.7, 0.55) end
+    end
+end
+-- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.
+ns:Register("itemTipPart", "auction", { order = 50, write = function(tt, _, id) if id then addLines(tt, id) end end })
 
 -------------------------------------------------------------------------------
 
