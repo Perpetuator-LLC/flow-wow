@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.599
+
+- **The profession arrow beside the main one is the main arrow, smaller and violet.** It's the same art in
+  the arrow style you picked, at 60% of the size, down and to the right, with its words under it at their
+  usual size. Under the main arrow it's still the long faint needle.
+
 ## 0.35.598
 
 - **Item tooltips are short, and Ctrl shows everything.** Under an item's own lines Flow draws a thin rule,

@@ -57,6 +57,7 @@ ns.theme = {
                                  -- one you don't have yet wears kinds.flight's colour, as its route step does)
     flightCant = rgb("E8443A"),  -- red: a flight you can't take yet (one end not learned), on the world map
     profPointer = rgb("1E2026"),  -- near-black smoked glass: the profession arrow under the main arrow
+    profSide = rgb("B48CFF"),     -- violet: the small profession arrow beside the main one (0.35.599), apart from the main arrow's orange-to-green and blue
     walked = rgb("FFD23F"),       -- warm yellow: the paths you've walked, on the world map (MapPaths.lua; 0.35.570: "more of a yellow")
 }
 

@@ -871,3 +871,21 @@ ns:Register("test", "item tooltips: short with a Ctrl hint, everything with Ctrl
     t:eq(#AH.TipLines(nil), 0, "no price: nothing")
     t:ok(IT.Fill(GameTooltip, nil) == 0, "no item: nothing")
 end)
+
+-- 0.35.599: "make it so it is the exact same as the regular arrow just a scaled down smaller version and a different color"
+ns:Register("test", "professions' arrow beside: the main arrow, smaller, violet; under: the needle", function(t)
+    local N = ns.nav
+    local f = N.arrowFrame
+    if not (f and f.prof) or InCombatLockdown() then t:ok(true, "no arrow here (or in a fight)"); return end
+    local was = f.prof.side
+    N.PlaceProf(f, true)
+    local mini = f.prof.mini
+    t:ok(mini ~= nil and f.prof.arrow == mini and mini ~= f.prof.needle, "beside: a copy of the main arrow")
+    t:ok(mini and mini.body ~= nil == (f.arrow.body ~= nil), "made the way the main arrow is (your arrow style)")
+    t:ok(mini and mini.r and math.abs(mini.r - ns.theme.profSide[1]) < 0.01, "in its own colour")
+    t:ok(math.abs(f.prof:GetScale() - 1) < 0.01, "its words not shrunk")
+    N.PlaceProf(f, false)
+    t:ok(f.prof.arrow == f.prof.needle and not (mini and mini:IsShown()), "under: the long needle, the copy hidden")
+    N.PlaceProf(f, was and true or false)
+    f.stackSig = nil
+end)

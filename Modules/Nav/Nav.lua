@@ -2444,13 +2444,19 @@ function N:SetArrowStyle(style)
         frame.arrow:SetRotation(old.angle or 0)
         if old.arrived then frame.arrow:SetArrived(true) end
     end
-    if frame and frame.prof and frame.prof.arrow then
-        local old = frame.prof.arrow
+    if frame and frame.prof and (frame.prof.needle or frame.prof.arrow) then
+        local h = frame.prof
+        local old = h.needle or h.arrow
         old:Hide(); old:SetScript("OnUpdate", nil)
-        frame.prof.arrow = self:MakeProfArrow(frame.prof)
-        frame.prof.arrow:SetRotation(old.angle or 0)
-        frame.prof.arrow.at = old.at or old.angle or 0
-        frame.prof.arrow:Paint()
+        h.needle = self:MakeProfArrow(h)
+        h.needle:SetRotation(old.angle or 0)
+        h.needle.at = old.at or old.angle or 0
+        h.needle:Paint()
+        h.arrow = h.needle
+        -- (0.35.599) The small one beside it is the main arrow in the new style too.
+        if h.mini then h.mini:Hide(); h.mini:SetScript("OnUpdate", nil); h.mini = nil end
+        h.needle:Hide()
+        h.side = nil   -- (placed again, with the right one, at the next update)
     end
 end
 
@@ -5322,26 +5328,55 @@ end
 -- (0.35.586) The faint profession arrow beside the main one, down and to its right, instead of under
 -- it: "I'd almost rather have a secondary option there so that the arrow can be a little down and to
 -- the right, like offset. So a side-by-side arrow." Its words under it; the main arrow isn't shrunk.
-N.PROF_SIDE = { x = 0.75, y = -0.55, scale = 0.7 }   -- offset in the main arrow's widths/heights; its size
+-- (0.35.599) "The faint arrow on the side is terrible, make it so it is the exact same as the regular
+-- arrow just a scaled down smaller version and a different color": beside, it's the main arrow itself
+-- (your arrow style), at PROF_SIDE.scale, in ns.theme.profSide. Under the main arrow it stays the long
+-- smoked-glass needle. Only the arrow is scaled: its words stay the size they are.
+N.PROF_SIDE = { x = 0.8, y = -0.6, scale = 0.6 }   -- offset in the main arrow's widths/heights; its size
 function N.ProfSide() return ns.db and ns.db.nav and ns.db.nav.profArrowSide == true end
+-- The small copy of the main arrow, made the first time it's wanted.
+function N.ProfMini(h)
+    if h.mini then return h.mini end
+    local a = N:MakeArrow(h)
+    a:ClearAllPoints()
+    a:SetPoint("CENTER", h, "CENTER", 0, 0)
+    a:SetScale(N.PROF_SIDE.scale)
+    local c = ns.theme.profSide
+    -- (Its colour at once: the modern arrow otherwise eases from orange over a second.)
+    a.spinning = true
+    pcall(a.SetVertexColor, a, c[1], c[2], c[3])
+    a.spinning = nil
+    a:Hide()
+    h.mini = a
+    return a
+end
 function N.PlaceProf(f, side)
     local h = f and f.prof
     if not h then return end
     h:ClearAllPoints()
     h.text:ClearAllPoints()
     h.hit:ClearAllPoints()
+    h.needle = h.needle or h.arrow
     if side then
         local w, ht = f:GetWidth() or 56, f:GetHeight() or 56
-        h:SetSize(w, ht)
-        h:SetScale(N.PROF_SIDE.scale)
-        h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x / N.PROF_SIDE.scale, ht * N.PROF_SIDE.y / N.PROF_SIDE.scale)
+        local S = N.PROF_SIDE.scale
+        h:SetScale(1)
+        h:SetAlpha(1)
+        h:SetSize(w * S, ht * S)
+        h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x, ht * N.PROF_SIDE.y)
         h.text:SetPoint("TOP", h, "BOTTOM", 0, -2)
         h.hit:SetPoint("TOP", h, "BOTTOM", 0, 0)
+        local mini = N.ProfMini(h)
+        if h.needle and h.needle ~= mini then h.needle:Hide() end
+        h.arrow = mini
     else
         h:SetScale(1)
+        h:SetAlpha(0.85)
         h:SetAllPoints(f)
         h.text:SetPoint("BOTTOM", f, "TOP", 0, N.NeedleClearance(f))
         h.hit:SetPoint("BOTTOM", f, "TOP", 0, N.NeedleClearance(f) - 2)
+        if h.mini then h.mini:Hide() end
+        h.arrow = h.needle or h.arrow
     end
     h.side = side and true or false
 end

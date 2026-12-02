@@ -25796,7 +25796,8 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
         local was = f.prof.side
         t:ok(pcall(N.PlaceProf, f, true) and f.prof.side == true, "placed beside")
         local p, rel = f.prof:GetPoint(1)
-        t:ok(p == "CENTER" and rel == f and math.abs(f.prof:GetScale() - N.PROF_SIDE.scale) < 0.01, "down and to the right of the main arrow, smaller")
+        t:ok(p == "CENTER" and rel == f and f.prof.mini and f.prof.arrow == f.prof.mini and math.abs(f.prof.mini:GetScale() - N.PROF_SIDE.scale) < 0.01,
+            "down and to the right of the main arrow: the main arrow, smaller (0.35.599)")
         local tp, trel = f.prof.text:GetPoint(1)
         t:ok(tp == "TOP" and trel == f.prof, "its words under it")
         t:ok(pcall(N.PlaceProf, f, false) and not f.prof.side and f.prof:GetScale() == 1, "and back under the main arrow")
