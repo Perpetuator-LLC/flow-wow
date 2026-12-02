@@ -413,30 +413,30 @@ local function build(b)
         p:Hide()
         btn.presses[i] = p
     end
-    btn:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine((J().ButtonName(b):gsub("^%l", string.upper)), 1, 0.82, 0)
-        local jobs = {}
-        for _, j in ipairs(J().Jobs()) do if J().Where(j.key) == b then jobs[#jobs + 1] = j.def.name end end
-        GameTooltip:AddLine(#jobs > 0 and table.concat(jobs, ", ") or "No jobs: give it some in Flow Buttons (/flow jobs).", 1, 1, 1, true)
-        local s = self.flowStep
-        if s then GameTooltip:AddLine(tostring(s.spell or s.label or s.item) .. (s.target and (" on " .. s.target) or "") .. (s.reason and (": " .. s.reason) or ""), 0.8, 0.8, 0.8, true) end
-        -- (0.35.567) And what each press casts.
-        for i, p in ipairs(X.PRESSES) do
-            local ps = self.flowSteps and self.flowSteps[i + 1]
-            if ps then GameTooltip:AddLine(string.format("%s + key: %s%s", p.name, tostring(ps.spell or ps.label or ps.item), ps.target and (" on " .. ps.target) or ""), 0.8, 0.8, 0.8, true) end
-        end
-        if J().Where("healOthers") == b then
-            GameTooltip:AddLine(J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you.", 0.6, 0.8, 1, true)
-        end
-        GameTooltip:AddLine("Keys, jobs and where it sits: Flow Buttons (/flow jobs).", 0.6, 0.6, 0.6, true)
-        GameTooltip:Show()
-    end)
-    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (0.35.617) The same tooltip as every Flow button (ButtonTip.lua): its spell first, then why.
+    btn:SetScript("OnEnter", function(self) ns.buttonTip.Show(self, b) end)
+    btn:SetScript("OnLeave", function(self) ns.buttonTip.Hide(self) end)
+    if ns.buttonTip then
+        ns.buttonTip.Register(b, function()
+            local steps = btn.flowSteps or {}
+            local more = {}
+            local jobs = {}
+            for _, j in ipairs(J().Jobs()) do if J().Where(j.key) == b then jobs[#jobs + 1] = j.def.name end end
+            more[#more + 1] = "Its jobs: " .. (#jobs > 0 and table.concat(jobs, ", ") or "none (give it some in Flow Buttons)")
+            if J().Where("healOthers") == b then
+                more[#more + 1] = J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you."
+            end
+            local k = J().KeyOf(b, 1)
+            return { step = btn.flowStep, presses = { shift = steps[2], ctrl = steps[3], alt = steps[4], more = steps[5] },
+                     key = k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or k, more = more,
+                     notes = not k and { "No key yet: Flow Settings, Your easy key." } or nil,
+                     menu = "Right-click: its options (what each button casts, how they sit)." }
+        end)
+    end
     btn:Hide()
     btns[b] = btn
     if ns.MoveHandle then
-        btn.handle = ns:MoveHandle(btn, { name = "button " .. b, save = function() return J().Extra(b) end,
+        btn.handle = ns:MoveHandle(btn, { name = "button " .. b, save = function() return J().Extra(b) end, tip = function(tt) ns.buttonTip.Fill(tt, b, true) end,
             fixed = function() return not X.Movable(b, J().Layout()) end,
             quiet = function() return not X.Movable(b, J().Layout()) end,
             -- (0.35.583: in Two pairs, button 4 is dragged with button 3; else with the target button.)

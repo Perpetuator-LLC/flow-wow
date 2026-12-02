@@ -313,37 +313,31 @@ function C.QueueLines(slots)
     return out
 end
 
-function C:FillTooltip(tt)
+-- (0.35.617) The same tooltip as every Flow button (ButtonTip.lua): the spell, why, and with Ctrl
+-- every press, what's coming up and why the key may hold another spell this fight.
+function C.TipInfo()
     local s = E.shown
-    -- The underlying cast: the spell's (or item's) own tooltip first.
-    local id = s and s.spell and select(4, A.SpellInfo(s.spell))
-    local item = s and s.item and tonumber(tostring(s.item):match("(%d+)"))
-    if id and tt.SetSpellByID then tt:SetSpellByID(id)
-    elseif item and tt.SetItemByID then tt:SetItemByID(item) end
-    if id or item then tt:AddLine(" ") end
-    local deck = {}
+    local more = {}
     local ctx = E.lastCtx
     if ctx and (ctx.inCombat or ctx.hostile) then
-        local ok, d = pcall(E.OnDeck, E, 3, s and s.spell)
-        if ok then deck = d end
+        local ok, deck = pcall(E.OnDeck, E, 3, s and s.spell)
+        if ok and deck and #deck > 0 then
+            more[#more + 1] = "Coming up:"
+            for i, d in ipairs(deck) do more[#more + 1] = string.format("  %d. %s%s", i, d.spell, d.reason and ("  |cffaaaaaa(" .. d.reason .. ")|r") or "") end
+        end
     end
-    for _, l in ipairs(C.TooltipLines(s, lockedSpell, deck, InCombatLockdown())) do
-        tt:AddLine(l[1], l[2], l[3], l[4], true)
-    end
+    for _, st in ipairs(E.status or {}) do more[#more + 1] = st.tip end
+    more[#more + 1] = "In a fight the press Flow advises pulses; advice that's on none of them shows in the corner (bar:), where it also glows on your bars."
+    local locked = InCombatLockdown() and lockedSpell and (not s or lockedSpell ~= s.spell)
+        and ("The key casts " .. lockedSpell .. " this fight (it can't change in combat).") or nil
     local key = C:KeyLabel()
-    tt:AddLine(key ~= "" and ("Key: " .. key) or "No key yet: /flow settings", 0.8, 0.8, 0.8)
-    -- The queue: what the key casts with each modifier held.
-    if key ~= "" then
-        for _, line in ipairs(C.QueueLines(C:Slots())) do tt:AddLine(line, 0.4, 1, 0.4, true) end
-    end
-    tt:AddLine("Hold a modifier and the icon shows what it casts. In a fight all four are set at the pull; "
-        .. "the one Flow advises pulses. Advice that's on none of them shows in the corner (bar:), where it also glows.", 0.8, 0.8, 0.8, true)
-    tt:AddLine("Hold Ctrl: a handle appears; drag it to move the icon, or turn the mouse wheel to resize it.", 0.6, 0.6, 0.6)
-    for _, st in ipairs(E.status or {}) do
-        local c = st.color or { 1, 0.82, 0 }
-        tt:AddLine(st.tip, c[1], c[2], c[3], true)
-    end
-    tt:AddLine("Right-click: options (after-fight order, bandages, camp).", 0.6, 0.6, 0.6)
+    return { step = s, presses = C:Slots(), key = key ~= "" and key or nil, locked = locked, more = more,
+             notes = key == "" and { "No key yet: Flow Settings, Your easy key." } or nil,
+             menu = "Right-click: options (after-fight order, bandages, camp)." }
+end
+if ns.buttonTip then ns.buttonTip.Register(1, C.TipInfo) end
+function C:FillTooltip(tt, full)
+    if ns.buttonTip then return ns.buttonTip.Fill(tt, 1, full) end
 end
 
 -- The corner label for advice the key can't do mid-fight.
@@ -428,12 +422,8 @@ local function build(cfg)
             ns.buffItems:OpenMenu()
         end
     end)
-    btn:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_RIGHT")
-        pcall(C.FillTooltip, C, GameTooltip)
-        GameTooltip:Show()
-    end)
-    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:SetScript("OnEnter", function(self) ns.buttonTip.Show(self, 1) end)   -- (0.35.617: as every Flow button)
+    btn:SetScript("OnLeave", function(self) ns.buttonTip.Hide(self) end)
 
     -- The visible icon sits on top of the secure button.
     local icon = E.icon
@@ -472,7 +462,7 @@ local function build(cfg)
         C.PlaceAdvice(C.labelsDocked)
     end
     -- Ctrl: drag to move, mouse wheel to resize (the icon too).
-    C.handle = ns:MoveHandle(btn, { name = "the Flow button", save = function() return ns.db.rotation end,
+    C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
         also = function() return { E.icon } end,
         -- Docked: the one note goes under the self button too (0.35.247).
         noteUnder = function() return C.NoteUnder() end })

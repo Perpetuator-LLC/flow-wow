@@ -608,31 +608,26 @@ local function paint(s, bright)
     if reach then tex:SetVertexColor(1, 1, 1) else tex:SetVertexColor(1, 0.3, 0.3) end
 end
 
-local function fillTooltip(tt)
+-- (0.35.617) The same tooltip as every Flow button (ButtonTip.lua).
+function BB.TipInfo()
     local s = current
-    local id = s and s.spell and select(4, A.SpellInfo(s.spell))
-    local item = itemId(s)
-    if id and tt.SetSpellByID then tt:SetSpellByID(id)
-    elseif item and tt.SetItemByID then tt:SetItemByID(item) end
-    if id or item then tt:AddLine(" ") end
-    tt:AddLine("Flow self button", 1, 0.82, 0)
-    if s and s.later then
-        tt:AddLine("Next buff to run out: " .. BB.Left(s.left) .. " left.", 0.5, 0.8, 1, true)
-    end
+    local notes = {}
+    if s and s.later then notes[#notes + 1] = "Next buff to run out: " .. BB.Left(s.left) .. " left." end
     if s and s.faded then
-        tt:AddLine("Faded: no fight near yet. It lights up when you're about to fight "
-            .. "(an enemy targeted, a kill step, or just after a fight). Press it whenever you like.", 0.5, 0.8, 1, true)
-    end
-    if s and s.reason then tt:AddLine("Why: " .. s.reason, 1, 1, 1, true) end
-    if InCombatLockdown() then
-        tt:AddLine("In a fight it holds " .. tostring(s and s.spell or "nothing") .. " (it can't change mid-fight).", 1, 0.6, 0.3, true)
+        notes[#notes + 1] = "Faded: no fight near yet. It lights up when you're about to fight (an enemy targeted, a kill step, or just after a fight). Press it whenever you like."
     end
     local key = cfg().key
-    tt:AddLine(key and ("Key: " .. ((GetBindingText and GetBindingText(key, "KEY_", true)) or key))
-        or "No key yet: /flow buffkey <key>", 0.8, 0.8, 0.8)
-    if BB.handle then
-        tt:AddLine("Hold Ctrl: drag to move it, turn the mouse wheel to resize it.", 0.6, 0.6, 0.6)
-    end
+    local K = ns.careKeys
+    local plan = K and K.plan or {}
+    return { step = s, presses = { shift = plan.shift, ctrl = plan.ctrl, alt = plan.alt, more = plan.more },
+             key = key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil,
+             locked = InCombatLockdown() and ("In a fight it holds " .. tostring(s and s.spell or "nothing") .. " (it can't change mid-fight).") or nil,
+             notes = (#notes > 0 and notes) or (not key and { "No key yet: Flow Settings, Your easy key." }) or nil,
+             menu = "Right-click: its options (what each button casts, how they sit)." }
+end
+if ns.buttonTip then ns.buttonTip.Register(2, BB.TipInfo) end
+function BB.FillTooltip(tt, full)
+    if ns.buttonTip then return ns.buttonTip.Fill(tt, 2, full) end
 end
 
 -- The same size as Flow's icon (was 40: "make the self button look much like
@@ -778,12 +773,8 @@ local function build()
     timer:SetTextColor(1, 0.95, 0.7)
     BB.Place()
     if ns.Placed then ns.Placed(btn, BB.Place) end   -- (0.35.547: put back after login and when the screen changes)
-    btn:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_LEFT")
-        pcall(fillTooltip, GameTooltip)
-        GameTooltip:Show()
-    end)
-    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:SetScript("OnEnter", function(self) ns.buttonTip.Show(self, 2, "ANCHOR_LEFT") end)   -- (0.35.617: as every Flow button)
+    btn:SetScript("OnLeave", function(self) ns.buttonTip.Hide(self) end)
     -- A step's own work before the press (the pole: remember your weapons,
     -- so they go back on when you leave), as on the Flow key.
     btn:HookScript("PreClick", function()
@@ -805,7 +796,7 @@ local function build()
     -- and the two move as one (0.35.315: "when they're docked, it doesn't
     -- seem to move them"); its wheel resizes it alone, and the one note under
     -- both is Flow's.)
-    if ns.MoveHandle then BB.handle = ns:MoveHandle(btn, { name = "the self button", save = cfg,
+    if ns.MoveHandle then BB.handle = ns:MoveHandle(btn, { name = "button 2", save = cfg, tip = function(tt) ns.buttonTip.Fill(tt, 2, true) end,
         fixed = function() return BB.Docked() end, quiet = function() return BB.Docked() end,
         dragVia = function() return BB.Docked() and ns.cast and ns.cast.handle or nil end,
         wheel = function(delta) return BB.DockWheel(delta) end }) end

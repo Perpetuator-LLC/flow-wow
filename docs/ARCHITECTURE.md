@@ -188,6 +188,10 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   tick in its group; `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
+- `ns.buttonTip` (`Modules/Rotation/ButtonTip.lua`): one tooltip for every Flow button. A button says
+  what it casts (`BT.Register(b, fn)` -> `{ step, presses, key, locked, notes, more, menu }`); `BT.Show`
+  lays it out: the spell's own tooltip, "Button N · key", why; holding Ctrl (or over its move handle,
+  `opts.tip`), every press and why, what's coming up and how the presses work.
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
   for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`.
 

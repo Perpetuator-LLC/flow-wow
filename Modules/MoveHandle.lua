@@ -208,9 +208,17 @@ function ns:MoveHandle(target, opts)
         self:Paint(true)
         pcall(SetCursor, "UI_MOVE_CURSOR")
         ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Move or resize " .. (opts.name or "this button"), 1, 1, 1)
-        GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Let go of the key to use it again.", 0.7, 0.7, 0.7)
+        -- (0.35.617) A Flow button's own tooltip, full, under the handle too: "if they hold control, we're
+        -- in that mode to move, but the user can also hover over all of the things that are being
+        -- suggested and understand what they are." Then one line for the moving.
+        if opts.tip then
+            pcall(opts.tip, GameTooltip)
+            GameTooltip:AddLine("Drag: move it · mouse wheel: resize it", 0.6, 0.6, 0.6)
+        else
+            GameTooltip:AddLine("Move or resize " .. (opts.name or "this button"), 1, 1, 1)
+            GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("Let go of the key to use it again.", 0.7, 0.7, 0.7)
+        end
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", function(self)

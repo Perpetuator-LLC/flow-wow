@@ -1245,3 +1245,39 @@ ns:Register("test", "gathering: spots learned from what you pick; the small arro
     local N = ns.nav
     t:ok(N.EMPTY_REST > 240, "a spot seen empty rests longer than a picked one")
 end)
+
+-- 0.35.617: "just stick with button 1, button 2, button 3, button 4 ... the spell ... should be the prominent
+-- thing ... if they hold control ... understand what they are."
+ns:Register("test", "button tooltips: every button the same: its spell, Button N, why; Ctrl: every press and more", function(t)
+    local BT = ns.buttonTip
+    local info = { step = { spell = "Claw", reason = "Your attack in Cat Form" }, key = "Q", ownTip = true,
+        presses = { shift = { spell = "Ferocious Bite", reason = "Five combo points" }, ctrl = { spell = "Rejuvenation", unit = "player" } },
+        more = { "Coming up:" }, menu = "Right-click: options" }
+    local short = BT.Rows(1, info, false)
+    local texts = {}
+    for _, r in ipairs(short) do if r[1] then texts[#texts + 1] = r[1] end end
+    t:eq(texts[1], "Button 1 · Q", "Button 1 and its key, under the spell's own tooltip")
+    t:eq(texts[2], "Your attack in Cat Form", "then why")
+    t:eq(texts[#texts], "Hold Ctrl for every press and more", "and how to see the rest")
+    local all = table.concat(texts, "\n")
+    t:ok(not all:find("self button", 1, true) and not all:find("target button", 1, true) and not all:find("drag", 1, true), "no 'self button', 'target button' or dragging")
+    local full, ftexts = BT.Rows(1, info, true), {}
+    for _, r in ipairs(full) do if r[1] then ftexts[#ftexts + 1] = r[1] end end
+    local fall = table.concat(ftexts, "\n")
+    t:ok(fall:find("Shift + Q: |cffffd200Ferocious Bite|r", 1, true) and fall:find("Five combo points", 1, true), "Ctrl: each press, with its key and why")
+    t:ok(fall:find("Ctrl + Q: |cffffd200Rejuvenation|r on you", 1, true), "and who it goes on")
+    t:ok(fall:find("Coming up:", 1, true) and fall:find("Right-click: options", 1, true), "what's coming up, and the menu")
+    local none = BT.Rows(3, {}, false)
+    t:ok(none[3] and none[3][1] == "Nothing to press right now.", "nothing on it: it says so")
+    t:eq(BT.On({ spell = "Regrowth", unit = "mouseover" }), " on whoever your mouse is over", "who a heal goes on")
+    -- Every button shows it.
+    for b, name in ipairs({ "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }) do
+        local f = _G[name]
+        if f and f:GetScript("OnEnter") then
+            local ok = pcall(f:GetScript("OnEnter"), f)
+            t:ok(ok and GameTooltip:IsShown(), "hovering button " .. b .. " shows its tooltip")
+            pcall(f:GetScript("OnLeave"), f)
+        end
+    end
+    GameTooltip:Hide()
+end)

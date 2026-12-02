@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.617
+
+- **Every Flow button has the same tooltip.** First the spell it casts (the game's own tooltip for it), then
+  "Button 1 · Q" and why Flow chose it. There's no "self button" or "target button" any more. In a fight it
+  also says which spell the key holds.
+- **Hold Ctrl over a button for everything**:
+  - what Shift, Ctrl, Alt and Ctrl + Shift cast and why;
+  - what's coming up;
+  - its jobs;
+  - how the presses work.
+
+  Pressing or letting go of Ctrl redraws it. With Ctrl held you're over its move handle, which shows the
+  same full tooltip with one line for moving it, so you can learn what each button does while you arrange
+  them. It works in a fight too.
+- Buttons 3 and 4, which only said "Button 3" and its jobs, now say the same as buttons 1 and 2.
+
 ## 0.35.616
 
 - **Flow learns herb and ore spots from what you pick.** Where a herb or vein grows comes from Questie's
