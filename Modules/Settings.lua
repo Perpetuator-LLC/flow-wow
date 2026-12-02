@@ -83,6 +83,34 @@ function S.FindMenuItem(items, text)
     return nil
 end
 
+-- (0.35.609) "A lot of the windows should have their own kind of menu ... the flow arrow should have a
+-- section of just the options that correlate to the arrow ... the flow tracker, pretty much any window."
+-- A tick added with `window = "arrow"` (or "tracker", "buttons", "improvements"; a list for several)
+-- is also in that window's right-click menu, in a section of its own: S:WindowItems. Flow Settings keeps
+-- it in its group as before.
+function S.InWindow(def, window)
+    local w = type(def) == "table" and def.window
+    if w == window then return true end
+    if type(w) == "table" then for _, x in ipairs(w) do if x == window then return true end end end
+    return false
+end
+-- Pure (but for the ticks' own get and set): a window's settings as menu rows, under `title`.
+--   defs: the ticks (S.extraChecks); extra: rows to put first (the window's own, like the arrow's look).
+function S.WindowRows(defs, window, title, extra)
+    local items = { { title = true, text = title } }
+    for _, it in ipairs(extra or {}) do items[#items + 1] = it end
+    for _, def in ipairs(defs or {}) do
+        if S.InWindow(def, window) and def.get and def.set then
+            items[#items + 1] = { text = def.label, tip = def.tip, stay = true, setting = window,
+                checked = def.get() and true or false,
+                refresh = function(it) it.checked = def.get() and true or false end,
+                func = function() def.set(not def.get()) end }
+        end
+    end
+    return items
+end
+function S:WindowItems(window, title, extra) return S.WindowRows(self.extraChecks, window, title, extra) end
+
 -- The added ticks that belong to one group, in the order they were added.
 function S.ExtrasFor(key)
     local out = {}

@@ -184,6 +184,10 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `layout-local.txt` overruled Flow's). Save a place with `ns.PinToScreen(frame, point)`: from the
   nearest edge or the middle (`ns.EdgeAnchor`), never from the bottom-left corner. `/flow screen`
   lists them; `/flow screen fix` puts them back now.
+- `ns.settings:AddCheck{ group, window, label, tip, get, set }` (`Modules/Settings.lua`): a Flow Settings
+  tick in its group; `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
+  window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
+  No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
   for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`.
 

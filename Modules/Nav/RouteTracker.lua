@@ -196,6 +196,11 @@ function RT.MenuItems()
         items[#items + 1] = { text = "Show WoW's quest tracker", checked = RT.GameTrackerWanted(),
             func = function() RT.SetGameTracker(not RT.GameTrackerWanted()) end }
     end
+    -- (0.35.609) Every Flow setting about the tracker, here too.
+    if ns.settings and ns.settings.WindowItems then
+        local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "tracker", "")
+        for i, it in ipairs(okW and rows or {}) do if i > 1 then items[#items + 1] = it end end
+    end
     items[#items + 1] = { text = "Hide the Flow Tracker (/flow tracker on)", func = function() ns.commands.tracker("off") end }
     items[#items + 1] = { sep = true }
     for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
@@ -705,7 +710,7 @@ if ns.settings and ns.settings.AddCheck then
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck({ group = "route", label = "Nearby herbs and ore above your top step",
+    ns.settings:AddCheck({ group = "route", window = "tracker", label = "Nearby herbs and ore above your top step",
         note = "(in the Flow Tracker)",
         tip = "The Flow Tracker's \"Nearby\" line (herbs, ore and quest drops near you and your next step) above your top step, "
             .. "where you see it with it: things to pick up on the way, not steps. Off: under the steps.",

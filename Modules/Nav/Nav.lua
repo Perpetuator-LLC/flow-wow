@@ -2777,11 +2777,11 @@ end
 
 -- Flow Settings, On your screen: the side, when you'd sooner choose it.
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "screen", label = "The arrow's text always above it",
+    ns.settings:AddCheck{ group = "screen", window = "arrow", label = "The arrow's text always above it",
         tip = "Off (and the one below off): above the arrow when it's in the top half of your screen, below it in the bottom half.",
         get = function() return N.TextSide() == "above" end,
         set = function(on) N.SetTextSide(on and "above" or nil) end }
-    ns.settings:AddCheck{ group = "screen", label = "The arrow's text always below it",
+    ns.settings:AddCheck{ group = "screen", window = "arrow", label = "The arrow's text always below it",
         tip = "Off (and the one above off): above the arrow when it's in the top half of your screen, below it in the bottom half.",
         get = function() return N.TextSide() == "below" end,
         set = function(on) N.SetTextSide(on and "below" or nil) end }
@@ -5088,7 +5088,17 @@ local function buildArrow()
                 items[#items + 1] = { text = "Hide this step", func = function() N:Hide(g.key) end }
                 items[#items + 1] = { sep = true }
             end
-            -- (The arrow's look is the Flow menu's "Arrow" section: N:ArrowMenuItems.)
+            -- (0.35.609) The arrow's own settings, a section of their own here: its look and what it
+            -- shows (N:ArrowMenuItems, N.TravelMenuItems), then every Flow setting about the arrow.
+            if ns.settings and ns.settings.WindowItems then
+                local look = {}
+                for _, fn in ipairs({ N.TravelMenuItems, function() return N:ArrowMenuItems() end }) do
+                    local okL, list = pcall(fn)
+                    for _, it in ipairs(okL and type(list) == "table" and list or {}) do look[#look + 1] = it end
+                end
+                local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "arrow", "The arrow", look)
+                for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
+            end
             for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
             ns.menu:Open(items)
         elseif panel and panel:IsShown() then

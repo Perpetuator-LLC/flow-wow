@@ -141,7 +141,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        label = "No healing suggestion above 90% health",
+        window = "buttons", label = "No healing suggestion above 90% health",
         tip = "A bandage, food or heal Flow suggests is only shown while you're at 90% health or less. Flow can't read your health on this game, "
             .. "so the game itself fades the picture; the button still works.",
         get = function() return HF.On() end,

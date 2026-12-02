@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.609
+
+- **Each window's right-click has a section of its own settings**, above the Flow menu:
+  - **The arrow**: its look (style, colours, what it shows) and every setting about it (its text above or
+    below it, the dark band behind its step name, the game's own marker on your step, the alignment
+    lines).
+  - **The Flow Tracker**: its own switches, now with the Nearby line too.
+  - **Flow's buttons**: "More for the buttons": the Ctrl preview, Best first, the glint and sparks, the
+    out-of-range flash, clicking the icons beside it, what a spell waits for, the health fade, the self
+    button's next buff, and fight tuning.
+  - **Flow Improvements**: right-click the ! button: open it, say them in chat, how many are hidden. The
+    Flow menu follows.
+
+  The small profession arrow and Flow Meters have had theirs already. Flow Settings still has everything,
+  in its groups.
+
 ## 0.35.608
 
 - **Holding Ctrl shows your spells, not move boxes.** The move box, size and "drag to move" note on each

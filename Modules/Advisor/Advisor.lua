@@ -307,7 +307,13 @@ local function buildButton()
         ns.db.advisor.point = { a, r, x, y }
         if ns.screenChange then ns.screenChange.AfterDrag(self) end   -- (0.35.547: the game keeps no copy of its own)
     end)
-    b:SetScript("OnClick", function() Adv:TogglePanel() end)
+    -- (0.35.609) Right-click: Flow Improvements' own section, then the Flow menu. "I think even the flow
+    -- improvements could have its own settings there too. Right click on that and you get into the flow menu."
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then Adv.OpenMenu() return end
+        Adv:TogglePanel()
+    end)
     b:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
         local shown, hidden = Adv:Shown()
@@ -732,4 +738,29 @@ function Adv:TogglePanel()
     self:Refresh()
     panel:Show()
     self:FillPanel()
+end
+
+-- (0.35.609) The ! button's right-click: Flow Improvements' own section (open it, say it in chat, the
+-- button itself, and every Flow setting about it), then the Flow menu.
+function Adv.MenuItems()
+    local shown, hidden = Adv:Shown()
+    local own = {
+        { text = string.format("Open Flow Improvements (%d)", #shown), func = function() Adv:TogglePanel() end },
+        { text = "Say them in chat", func = function() Adv:Print() end },
+        { text = string.format("Hidden ones: %d (open the list to bring one back)", #hidden), disabled = true },
+    }
+    local items
+    if ns.settings and ns.settings.WindowItems then
+        local ok, rows = pcall(ns.settings.WindowItems, ns.settings, "improvements", "Flow Improvements", own)
+        items = ok and rows or nil
+    end
+    items = items or { { title = true, text = "Flow Improvements" }, own[1], own[2] }
+    -- (The first section shows as it is: a line after it, then the Flow menu's folded sections.)
+    items[#items + 1] = { sep = true }
+    for _, it in ipairs(ns.menu and ns.menu:RouteItems() or {}) do items[#items + 1] = it end
+    return items
+end
+function Adv.OpenMenu()
+    if not (ns.menu and ns.menu.Open) then return false end
+    return ns.menu:Open(Adv.MenuItems())
 end

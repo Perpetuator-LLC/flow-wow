@@ -167,7 +167,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        label = "A glint round the target and self buttons' edges",
+        window = "buttons", label = "A glint round the target and self buttons' edges",
         note = "(only for looks)",
         tip = "A short lighter streak runs once round the coloured edge of the target button and the self button, then rests a few seconds. It's only for looks: it never means a spell is ready.",
         get = function() return S.On() end,

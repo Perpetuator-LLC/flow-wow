@@ -171,7 +171,7 @@ EB._arrowBand = function() return arrowBand end   -- (tests)
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        label = "A dark band behind the arrow's step name",
+        window = "arrow", label = "A dark band behind the arrow's step name",
         tip = "A soft black band behind the yellow line under Flow's arrow, so it can be read over any ground.",
         get = function() return EB.ArrowOn() end,
         set = function(on)

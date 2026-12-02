@@ -250,7 +250,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        label = "Click the icons beside the Flow icon to cast",
+        window = "buttons", label = "Click the icons beside the Flow icon to cast",
         note = "(and the auto-attack badge)",
         tip = "A click on one of the small icons beside Flow's icon casts what its Shift, Ctrl, Alt or Ctrl + Shift press casts. A click on the crossed swords turns auto attack on or off.",
         get = function() return S.On() end,

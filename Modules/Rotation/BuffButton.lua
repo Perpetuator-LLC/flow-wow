@@ -1273,7 +1273,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        label = "Self button always shows my next buff",
+        window = "buttons", label = "Self button always shows my next buff",
         note = "(off: only when something is due)",
         tip = "Off: the self button shows up when a buff, a stone, a bandage or food is due, and with an enemy targeted it "
             .. "shows your heal; otherwise it stays away, like Flow's icon. On: it is always there, with the buff that runs out first and its time left.",

@@ -1080,3 +1080,27 @@ ns:Register("test", "fights: no Flow menu opens in one; move handles drawn only 
     h:Hide(); f:Hide()
     GameTooltip:Hide()
 end)
+
+-- 0.35.609: "the flow arrow should have a section of just the options that correlate to the arrow ... the
+-- flow tracker, pretty much any window ... even the flow improvements"
+ns:Register("test", "windows: each one's right-click has a section of its own settings", function(t)
+    local S = ns.settings
+    t:ok(S.InWindow({ window = "arrow" }, "arrow") and S.InWindow({ window = { "arrow", "buttons" } }, "buttons"), "a setting knows its window")
+    t:ok(not S.InWindow({ window = "arrow" }, "tracker") and not S.InWindow({}, "arrow"), "and not another")
+    local on = false
+    local rows = S.WindowRows({ { window = "arrow", label = "A test tick", get = function() return on end, set = function(v) on = v end },
+        { window = "tracker", label = "Not this one", get = function() return true end, set = function() end } }, "arrow", "The arrow", { { text = "Its look" } })
+    t:ok(rows[1].title and rows[1].text == "The arrow" and rows[2].text == "Its look", "the window's title, then its own rows")
+    t:ok(#rows == 3 and rows[3].text == "A test tick" and rows[3].checked == false, "then its settings, ticked as they are")
+    rows[3].func()
+    t:ok(on, "a click sets it")
+    local mine = 0
+    for _, it in ipairs(S:WindowItems("arrow", "The arrow")) do if it.setting == "arrow" then mine = mine + 1 end end
+    t:ok(mine >= 3, "the arrow has its settings: its text above or below, the dark band, the alignment lines...")
+    local okA, items = pcall(ns.advisor.MenuItems)
+    t:ok(okA and items[1].title and items[1].text == "Flow Improvements", "the ! button's right-click: Flow Improvements first")
+    local okB, bItems = pcall(ns.buttons.MenuItems)
+    local more = false
+    for _, it in ipairs(okB and bItems or {}) do if it.title and it.text == "More for the buttons" then more = true end end
+    t:ok(more, "the buttons' right-click: their settings in a section")
+end)

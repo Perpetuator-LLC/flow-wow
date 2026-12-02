@@ -401,7 +401,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        label = "Alignment lines while you move Flow's buttons or arrow",
+        window = { "arrow", "buttons" }, label = "Alignment lines while you move Flow's buttons or arrow",
         note = "(Ctrl + drag)",
         tip = "While you drag the target button or the self button (with the buttons that move with it: their box together), a line shows when its edge or middle is level with the middle of the screen, a third or a quarter of its width, "
             .. "with Flow's other button (when they aren't docked) or with the middle of the arrow. Let go while a line shows and it settles exactly on it. "

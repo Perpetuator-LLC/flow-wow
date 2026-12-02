@@ -541,6 +541,11 @@ function J.MenuItems()
             end
         end
     end
+    -- (0.35.609) Every Flow setting about the buttons, a section of its own.
+    if ns.settings and ns.settings.WindowItems then
+        local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "buttons", "More for the buttons")
+        for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
+    end
     items[#items + 1] = { text = "Flow Buttons: jobs, keys, hover...", disabled = fight,
         func = function() if ns.buttonsView then ns.buttonsView:Open() end end }
     return items
@@ -559,7 +564,7 @@ function J.DockFor(layout) return layout ~= "free" end
 
 -- (0.35.603) Best first, in Flow Settings too (Your easy key), beside the buttons' right-click menu.
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", label = "Best first",
+    ns.settings:AddCheck{ group = "key", window = "buttons", label = "Best first",
         note = "(the best thing now on button 1, then 2, 3, 4)",
         tip = "One pool for every button. What's due now goes on button 1's key first (a buff, food, a cure: whatever it is, "
             .. "when your rotation has nothing for the key), then on button 2's key, 3's and 4's, then on each one's Shift, Ctrl, "
