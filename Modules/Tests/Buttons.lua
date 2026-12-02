@@ -1146,3 +1146,25 @@ ns:Register("test", "arrow menus: the profession arrow's options are Docked or F
     local f = N.arrowFrame
     if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
 end)
+
+-- 0.35.611: "I don't think we need to say flow in there. Just give them the data." Best first: biggest first, rare ones close.
+ns:Register("test", "item tooltips without 'Flow'; best first deals from the biggest button, rare ones close; on for a developer", function(t)
+    local IT = ns.itemTip
+    t:eq(IT.Plain("Flow: for your quest Wanted"), "for your quest Wanted", "no 'Flow:' in front")
+    t:eq(IT.Plain("|cffffd200Flow: Keep|r: Linen for Tailoring"), "|cffffd200Keep|r: Linen for Tailoring", "after a colour too")
+    t:eq(IT.Plain("Flow score  12   8"), "Score  12   8", "the score says Score")
+    t:eq(IT.Plain("Sold by Kaga (Flow learned it)"), "Sold by Kaga (Flow learned it)", "only in front")
+    local rec = IT.Recorder({})
+    rec:AddLine("Flow: your class can't use this (sell it)")
+    t:eq(rec.lines[1].text, "your class can't use this (sell it)", "a part's line comes out plain")
+    local BP = ns.buttonPlan
+    local order = BP.BySize({ { b = 1 }, { b = 2 }, { b = 3 }, { b = 4 } }, function(b) return ({ 40, 40, 60, 30 })[b] end)
+    t:ok(order[1].b == 3 and order[2].b == 1 and order[3].b == 2 and order[4].b == 4, "the biggest first; the same size by number")
+    local function c(spell, kind, score, rare) return { step = { spell = spell }, kind = kind, score = score, rare = rare } end
+    local plan = BP.AllocateBestFirst({ c("Rebirth", "rez", 70, true), c("Revive", "rez", 40, true), c("Shred", "attack", 100) },
+        { { b = 1, theme = "attack" }, { b = 2, theme = "self" }, { b = 3, theme = "others" }, { b = 4, theme = "heal" } }, {})
+    t:ok(plan[1].more and plan[1].more.spell == "Rebirth" and plan[1].alt and plan[1].alt.spell == "Revive", "rare ones on the first button's low presses, not one a button down the line")
+    local J = ns.buttons
+    t:ok(J.BestFirstOf(nil, true) and not J.BestFirstOf(nil, false), "never chosen: on for a developer install, off for everyone else")
+    t:ok(not J.BestFirstOf(false, true) and J.BestFirstOf(true, false), "a choice is kept either way")
+end)

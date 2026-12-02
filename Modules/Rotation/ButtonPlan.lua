@@ -195,10 +195,11 @@ function BP.AllocateBestFirst(cands, buttons, seen)
             if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true end
         end
     end
-    -- Rare ones: the lowest presses first, across the buttons.
-    for k = #BP.SLOTS, 4, -1 do
-        local slot = BP.SLOTS[k]
-        for _, btn in ipairs(buttons or {}) do
+    -- Rare ones: on the low presses (Ctrl + Shift, then Alt) of the first (biggest) button, then the
+    -- next's: kept close (0.35.611: "the revive ones at the lowest button ... should be in closer").
+    for _, btn in ipairs(buttons or {}) do
+        for k = #BP.SLOTS, 4, -1 do
+            local slot = BP.SLOTS[k]
             if not out[btn.b][slot] then
                 for _, e in ipairs(list) do
                     if e.c.rare and free(BP.Id(e.c.step)) then take(btn, slot, e.c) break end
@@ -227,6 +228,29 @@ function BP.AllocateBestFirst(cands, buttons, seen)
         end
     end
     return out, due
+end
+
+-- (0.35.611) Pure: the buttons from the biggest to the smallest (the same size: by number). "The
+-- priority was the big buttons. So everything gravitates there ... going out from the biggest to the
+-- smallest. And right now we have like the revive ones at the lowest button, and they should be in
+-- closer." sizeOf(b) -> its size on the screen (nil: as button 1's).
+function BP.BySize(buttons, sizeOf)
+    local out = {}
+    for i, btn in ipairs(buttons or {}) do out[i] = btn end
+    local size = {}
+    for _, btn in ipairs(out) do size[btn.b] = tonumber(sizeOf and sizeOf(btn.b)) or 1 end
+    table.sort(out, function(a, b)
+        local sa, sb = size[a.b], size[b.b]
+        if math.abs(sa - sb) > 0.001 then return sa > sb end
+        return a.b < b.b
+    end)
+    return out
+end
+BP.FRAMES = { "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }
+local function onScreenSize(b)
+    local f = _G[BP.FRAMES[b] or ""]
+    if not (f and f.GetEffectiveScale and f.GetWidth) then return nil end
+    return (f:GetWidth() or 0) * (f:GetEffectiveScale() or 1)
 end
 
 -- (0.35.603) Pure: one cure for each kind of thing on you: "I did notice that I got poison on 2 of them"
@@ -416,7 +440,7 @@ function BP.Plan(fight, keyStep)
     for b = J.FIRST_EXTRA, J.Count() do buttons[#buttons + 1] = { b = b, theme = J.Theme(b), pinned = J.Pinned and J.Pinned(b) or nil } end
     local plan, due = {}, {}
     if #buttons > 0 then
-        if best then plan, due = BP.AllocateBestFirst(BP.Candidates(fight), buttons, BP.OnOthers(skip))
+        if best then plan, due = BP.AllocateBestFirst(BP.Candidates(fight), BP.BySize(buttons, onScreenSize), BP.OnOthers(skip))   -- (0.35.611: the biggest first)
         else plan = BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers(skip)) end
     end
     cache.at, cache.fight, cache.best, cache.keyId, cache.plan, cache.due = GetTime(), fight, best, keyId, plan, due

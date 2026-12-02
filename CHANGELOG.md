@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.611
+
+- **Item tooltips don't say "Flow" any more.** The lines under the thin rule are Flow's anyway, so "Flow: for
+  your quest...", "Flow: your class can't use this" and "Flow score" now read "for your quest...", "your
+  class can't use this" and "Score".
+- **Best first deals from the biggest button out.** Buttons are filled biggest to smallest, so
+  everything gravitates to the button you made largest. Buttons the same size go by number.
+- **Rare spells stay close.** Rebirth, a resurrection and your potion go on the first button's Ctrl + Shift and
+  Alt, then the next button's, not one to each button down the line.
+- Best first is on unless you've chosen, on a developer's own copy of Flow; for everyone else it stays off
+  until they turn it on.
+
 ## 0.35.610
 
 - **Nearest... goes by the paths you've walked.** "Nearest... Repair" used to pick the closest in a straight

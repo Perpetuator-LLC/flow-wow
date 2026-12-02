@@ -38,16 +38,26 @@ IT.ORDER = { disposition = 10, questFor = 15, skillBoosters = 16, hearthPin = 60
 
 function IT.Short() return not (ns.db and ns.db.itemTip and ns.db.itemTip.short == false) end
 
+-- (0.35.611) Pure: a line without "Flow" in front: "it says flow : and then it says flow again. And we
+-- own so much of that real estate on the bottom half of that tooltip now. I don't think we need to say
+-- flow in there. Just give them the data." "Flow: x" -> "x" (after a colour code too), "Flow score" ->
+-- "Score". Flow's own lines elsewhere (chat, its windows) keep it.
+function IT.Plain(text)
+    if type(text) ~= "string" then return text end
+    local t = text:gsub("^(%s*)Flow:%s*", "%1"):gsub("^(%s*|c%x%x%x%x%x%x%x%x)Flow:%s*", "%1")
+    t = t:gsub("^(%s*)Flow score", "%1Score")
+    return t
+end
 -- A stand-in tooltip a part writes to: its lines are kept, anything else
 -- (GetOwner, GetItem...) is the real tooltip's. tooltip.flowReal: the real one.
 function IT.Recorder(real)
     local r = { lines = {}, flowReal = real }
     function r.AddLine(self, text, cr, cg, cb, wrap)
         if text == nil then return end
-        self.lines[#self.lines + 1] = { text = tostring(text), r = cr, g = cg, b = cb, wrap = wrap }
+        self.lines[#self.lines + 1] = { text = IT.Plain(tostring(text)), r = cr, g = cg, b = cb, wrap = wrap }
     end
     function r.AddDoubleLine(self, left, right, lr, lg, lb, rr, rg, rb)
-        self.lines[#self.lines + 1] = { text = tostring(left or ""), right = tostring(right or ""), r = lr, g = lg, b = lb, rr = rr, rg = rg, rb = rb }
+        self.lines[#self.lines + 1] = { text = IT.Plain(tostring(left or "")), right = tostring(right or ""), r = lr, g = lg, b = lb, rr = rr, rg = rg, rb = rb }
     end
     function r.Show() end
     return setmetatable(r, { __index = function(_, k)
