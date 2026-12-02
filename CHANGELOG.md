@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.627
+
+- **Combo points on a nameplate no longer cover the name of the spell being cast.** While your target casts, the
+  combo point bar now moves below the cast bar and below the spell's name too, so you can see what it's casting
+  and decide whether to interrupt. When the cast ends, the bar goes back up.
+- `/flow combo` and the diagnostics now say how far the bar moved down and whether the spell's name was found.
+
 ## 0.35.626
 
 - **The arrow's right-click menu is in groups.**

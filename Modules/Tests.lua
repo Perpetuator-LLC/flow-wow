@@ -25927,3 +25927,21 @@ ns:Register("test", "flight map: routes go through the game's stops (Zoram'gar >
     ns.db.flights, ns.db.flightTimes, ns.db.flightRate, ns.db.flightRoutes, ns.db.flightHops = saved[1], saved[2], saved[3], saved[4], saved[5]
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+-- 0.35.627: "only enough to see the spell casting bar, not the title of the spell ... just move it below the text"
+ns:Register("test", "combo points: while your target casts they sit under the spell's name, not on it", function(t)
+    local PC = ns.plateCombo
+    t:eq(PC.TextDrop(false, 11), 0, "not casting: where they were")
+    t:eq(PC.TextDrop(true, 11), 13, "casting: under the name, its height and a little air")
+    t:eq(PC.TextDrop(true, nil), PC.CAST_TEXT, "its height hidden: a line's room")
+    t:eq(PC.TextDrop(true, 0), PC.CAST_TEXT, "measured 0 (hidden): a line's room")
+    local function isText(r) return r.kind == "text" end
+    local function shown(r) return r.shown ~= false end
+    local name = { kind = "text" }
+    t:eq(PC.CastText({ Text = name }, isText, shown), name, "the cast bar's Text")
+    t:eq(PC.CastText({ castBar = { Text = name } }, isText, shown), name, "in its container's cast bar")
+    t:eq(PC.CastText({ Text = { kind = "text", shown = false } }, isText, shown), nil, "a hidden one: none")
+    t:eq(PC.CastText({ Text = { kind = "bar" } }, isText, shown), nil, "not a font string: none")
+    t:eq(PC.CastText(nil, isText, shown), nil, "no cast bar: none")
+    t:ok(PC.ExtraDrop("health", true) + PC.TextDrop(true, nil) >= PC.CAST_DROP + PC.CAST_TEXT, "no cast bar found: below a cast bar and its name")
+end)

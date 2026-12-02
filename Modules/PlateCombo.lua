@@ -220,6 +220,34 @@ function PC.ExtraDrop(what, casting)
     return (casting and what ~= "cast") and PC.CAST_DROP or 0
 end
 
+-- (0.35.627) "It's only enough to see the spell casting bar, not the title of the spell. And that's really
+-- important to know if I want to interrupt ... just move it below the text and we're rocking." The cast
+-- bar's spell name sits under the cast bar: the points go under that too. Its height is read from the
+-- name when the game lets Flow (else PC.CAST_TEXT), and kept for the diagnostics.
+PC.CAST_TEXT = 12   -- the spell name's line under a cast bar, and a little air
+PC.TEXT_KEYS = { "Text", "text", "Name", "name", "SpellName", "spellName" }
+-- Pure: the spell name's line on a cast bar (or in its container): a shown font string.
+--   isText(region) -> it's a font string; shown(region)
+function PC.CastText(castBar, isText, shown)
+    for _, holder in ipairs({ castBar, type(castBar) == "table" and (castBar.castBar or castBar.CastBar) or nil }) do
+        if type(holder) == "table" then
+            for _, key in ipairs(PC.TEXT_KEYS) do
+                local t = holder[key]
+                if type(t) == "table" and isText(t) and shown(t) then return t end
+            end
+        end
+    end
+    return nil
+end
+-- Pure: room for the spell name while your target casts (0: not casting). textH: its measured height (nil:
+-- not known, or 0: hidden by the game).
+function PC.TextDrop(casting, textH)
+    if not casting then return 0 end
+    textH = tonumber(textH)
+    if textH and textH > 4 and textH < 30 then return math.floor(textH + 0.5) + 2 end
+    return PC.CAST_TEXT
+end
+
 local function stop()
     if ticker then ticker:Cancel(); ticker = nil end
     if bar then bar:Hide() end
@@ -267,13 +295,27 @@ function PC.Update()
         end)
         if okK and other then under, what = other, "cast" end
     end
-    local drop = PC.ExtraDrop(what, casting)
+    -- (0.35.627) And under the spell's name, which sits under the cast bar.
+    local textH, textHow
+    if casting then
+        local okT, text = pcall(PC.CastText, what == "cast" and under or (type(plate.UnitFrame) == "table" and plate.UnitFrame.CastBarsContainer) or nil,
+            function(r) return r.GetObjectType and r:GetObjectType() == "FontString" end, isShown)
+        if okT and text then
+            local okH, h = pcall(text.GetStringHeight, text)
+            textH = okH and tonumber(A.Safe(h)) or nil
+            textHow = textH and string.format("its name %d high", math.floor(textH + 0.5)) or "its name found, height hidden"
+        else
+            textHow = "its name not found"
+        end
+    end
+    local drop = PC.ExtraDrop(what, casting) + PC.TextDrop(casting, textH)
     if casting then
         -- (Kept for the diagnostics: what the nameplate was made of during a cast.)
         local c = PC.castSeen or { n = 0 }
         PC.castSeen = c
         c.n = c.n + 1
-        if c.what ~= what then
+        c.text = textHow
+        if c.what ~= what or c.drop ~= drop then
             c.what, c.drop = what, drop
             local okP, parts = pcall(PC.PlateParts)
             c.parts = okP and parts or nil
@@ -387,8 +429,8 @@ function PC.Lines()
     local okP, parts = pcall(PC.PlateParts)
     out[#out + 1] = "  your target's nameplate: " .. (okP and parts or ("unreadable: " .. tostring(parts)))
     local c = PC.castSeen
-    out[#out + 1] = c and string.format("  while your target cast (%d look(s)): hung under %s%s; %s", c.n, tostring(c.what),
-            (c.drop or 0) > 0 and string.format(", stepped down %d (no cast bar found)", c.drop) or "", tostring(c.parts or "its parts weren't readable"))
+    out[#out + 1] = c and string.format("  while your target cast (%d look(s)): hung under %s, stepped down %d (%s%s); %s", c.n, tostring(c.what),
+            c.drop or 0, c.what == "cast" and "" or "no cast bar found; ", tostring(c.text or "?"), tostring(c.parts or "its parts weren't readable"))
         or "  while your target cast: not seen yet this session"
     if PC.lastError then out[#out + 1] = "  last error: " .. PC.lastError end
     return out
