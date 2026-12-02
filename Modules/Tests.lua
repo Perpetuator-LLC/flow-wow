@@ -12279,18 +12279,18 @@ end)
 
 ns:Register("test", "target button: the advised-spell icon is in the open in both layouts, above everything", function(t)
     local C = ns.cast
-    local p, rp, x, y, lp, lrp = C.AdvicePlace(false)
-    t:ok(p == "BOTTOMRIGHT" and rp == "BOTTOMRIGHT" and x > 0 and y < 0, "on its own: over the icon's bottom right corner, as before")
-    t:ok(lp == "RIGHT" and lrp == "LEFT", "its words to its left")
-    p, rp, x, y, lp, lrp = C.AdvicePlace(true)
-    t:ok(p == "LEFT" and rp == "RIGHT" and x > 0 and y == 0, "docked: right of the key bind, level with it (clear of the auto-attack badge and the self button)")
-    t:ok(lp == "LEFT" and lrp == "RIGHT", "its words after it")
+    -- (0.35.608) At the top of the column beside the icon, over the held modifier's word: it covered it.
+    local p, rp, x, y, lp, lrp = C.AdvicePlace(false, "left")
+    t:ok(p == "BOTTOMLEFT" and rp == "TOPLEFT" and x == 0 and y > 0, "over the modifier's word, not on it")
+    t:ok(lp == "LEFT" and lrp == "RIGHT", "its words after it, away from the button")
+    p, rp = C.AdvicePlace(true, "left")
+    t:ok(p == "BOTTOMLEFT" and rp == "TOPLEFT", "docked: the same place")
     local lock, key, icon = C._LockIcon(), C._KeyText(), ns.rotation.icon
     if not (lock and key and icon) then return end
     local rel
     p, rel, rp = lock:GetPoint(1)
     local wantP, wantRp = C.AdvicePlace(C.labelsDocked, C.labelsSide)
-    t:ok(p == wantP and rp == wantRp and rel == (C.labelsDocked and key or icon), "the real one is where this layout puts it")
+    t:ok(p == wantP and rp == wantRp and rel == (icon.shiftTag or key), "the real one is where this layout puts it")
     t:eq(lock:GetNumPoints(), 1, "and only there")
     t:ok(lock:GetFrameLevel() > icon:GetFrameLevel() + 30, "drawn above the badge, the numbers and the click buttons")
 end)
@@ -15205,10 +15205,10 @@ ns:Register("test", "buttons: the small icons run left in the left half of the s
     _, p, rp, x = ns.SwingPlace(false, "left")
     t:ok(p == "LEFT" and rp == "RIGHT" and x > 0, "icons to the left: the badge on the right, as before")
     local C, K = ns.cast, ns.careKeys
-    local ap, arp, ax = C.AdvicePlace(true, "right")
-    t:ok(ap == "RIGHT" and arp == "LEFT" and ax < 0, "the bar's advice mark swaps over with the key's name")
-    ap, arp, ax = C.AdvicePlace(true, "left")
-    t:ok(ap == "LEFT" and arp == "RIGHT" and ax > 0, "and is where it was on the left")
+    local ap, arp = C.AdvicePlace(true, "right")
+    t:ok(ap == "BOTTOMRIGHT" and arp == "TOPRIGHT", "the bar's advice mark swaps over with the key's name (0.35.608: over the modifier's word)")
+    ap, arp = C.AdvicePlace(true, "left")
+    t:ok(ap == "BOTTOMLEFT" and arp == "TOPLEFT", "and on the left")
     t:eq(K.ColumnEdge(2, "left"), K.ColumnRight(2), "the self button's columns: as before to the left")
     t:eq(K.ColumnEdge(2, "right"), -K.ColumnRight(2), "the same steps the other way to the right")
     t:eq(K.ColumnCentre(3, "right"), -K.ColumnMiddle(3), "and the names over them")

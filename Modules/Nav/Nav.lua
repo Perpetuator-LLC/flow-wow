@@ -4726,7 +4726,7 @@ local function makeDrawer(f)
     f:SetClampedToScreen(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
-        if ns.MoveKeyDown() then self:StartMoving(); self.dragging = true end
+        if ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving(); self.dragging = true end   -- (0.35.608: never in a fight)
     end)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
@@ -5052,7 +5052,7 @@ local function buildArrow()
         if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end
     f:SetScript("OnDragStart", function(self)
-        if not ns.MoveKeyDown() then return end
+        if not ns.MoveKeyDown() or InCombatLockdown() then return end   -- (0.35.608: never moved in a fight)
         local G = ns.guides
         local ok, held = pcall(function() return G and G.Hold and G.Hold(self, savePlace) end)
         if not (ok and held) then self:StartMoving() end

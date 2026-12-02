@@ -178,20 +178,15 @@ end
 -- so the gap between the two rows is free.
 -- The small "press this instead" icon (what Flow advises in a fight when the
 -- key holds another spell), with its few words beside it.
---   On its own: over the icon's bottom right corner, words to its left.
---   Docked: that corner is the auto-attack badge's and the self button is
---   right under it, so it stands in the open, right of the key bind, words
---   after it (0.35.242: it sat under the badge and over the gap).
--- Pure: point, relative point, x, y for the icon (to the Flow icon, or to the
--- key bind when docked), then the same for its words (to the small icon).
--- (side: the side the small icons run to, 0.35.324; this goes on the other.)
-function C.AdvicePlace(docked, side)
-    if side == "right" then
-        if docked then return "RIGHT", "LEFT", -10, 0, "RIGHT", "LEFT", -3, 0 end
-        return "BOTTOMLEFT", "BOTTOMLEFT", -8, -8, "LEFT", "RIGHT", 2, 0
-    end
-    if docked then return "LEFT", "RIGHT", 10, 0, "LEFT", "RIGHT", 3, 0 end
-    return "BOTTOMRIGHT", "BOTTOMRIGHT", 8, -8, "RIGHT", "LEFT", -2, 0
+--   (Until 0.35.608: over the icon's corner on its own, right of the key bind when docked.)
+-- (0.35.608) Docked or not, it goes at the top of the column beside the icon: the advice, then the held
+-- modifier's word, then the key's name ("this little suggestion icon ... overlaps the control modifier
+-- that shows up just above my keybind"). Under the key's name is the auto-attack badge's.
+-- Pure: point, relative point, x, y for the icon (to the held-modifier word over the key's name), then
+-- the same for its words (to the small icon), which run away from the button.
+function C.AdvicePlace(_, side)
+    if side == "right" then return "BOTTOMRIGHT", "TOPRIGHT", 0, 2, "RIGHT", "LEFT", -3, 0 end
+    return "BOTTOMLEFT", "TOPLEFT", 0, 2, "LEFT", "RIGHT", 3, 0
 end
 function C.PlaceAdvice(docked, side)
     side = side or C.labelsSide or "left"
@@ -199,7 +194,7 @@ function C.PlaceAdvice(docked, side)
     if not (lockIcon and icon and keyText) then return false end
     local p, rp, x, y, lp, lrp, lx, ly = C.AdvicePlace(docked, side)
     lockIcon:ClearAllPoints()
-    lockIcon:SetPoint(p, docked and keyText or icon, rp, x, y)
+    lockIcon:SetPoint(p, icon.shiftTag or keyText, rp, x, y)
     lockIcon.label:ClearAllPoints()
     lockIcon.label:SetPoint(lp, lockIcon, lrp, lx, ly)
     -- (Above the badge, the cooldown numbers and the click buttons: never under anything.)

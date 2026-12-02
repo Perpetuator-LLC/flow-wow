@@ -48,6 +48,18 @@ function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
 end
 local handles = {}
+-- (0.35.608) "When we hold control ... not show like any of the special stuff, just make it show like
+-- all the spells that the user can cast. And then only if they hover the mouse over one of the flow
+-- buttons, then we show the thing underneath it, the sizes and all that." Holding Ctrl the handles are
+-- there to take the mouse but draw nothing; with the mouse over one (or a drag going), every one shows:
+-- its box, its size and the note.
+local hovering
+function ns.MoveLit() return hovering ~= nil or (ns.moveStats and ns.moveStats.dragging == true) or false end
+local function paintLit()
+    local on = ns.MoveLit()
+    for _, h in ipairs(handles) do if h:IsShown() then h:SetAlpha(on and 1 or 0) end end
+end
+ns.PaintMoveLit = paintLit
 -- What happened this session, for the diagnostics (0.35.315: "I'm no longer
 -- able to use Ctrl to move the easy button or the buff button"): Ctrl
 -- changes the game told Flow about, the ones only Flow's own look caught,
@@ -123,6 +135,7 @@ function ns:MoveHandle(target, opts)
             self:Label()
             if not self:IsShown() then stats.shown = stats.shown + 1; stats.lastShown = (opts.name or "?") .. " at " .. date("%H:%M:%S") end
             self:Show()
+            self:SetAlpha(ns.MoveLit() and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button)
         elseif not (self.moving or self.via) then   -- (mid-drag it stays, so the release lands on it)
             self:Hide()
         end
@@ -148,6 +161,7 @@ function ns:MoveHandle(target, opts)
     function h:Finish()
         if not self.moving or InCombatLockdown() then return end
         self.moving = false
+        stats.dragging = nil; paintLit()
         target:StopMovingOrSizing()
         -- (Alignment lines, MoveGuides.lua: it settles on the line that shows.)
         if ns.guides then pcall(ns.guides.Drop, target) end
@@ -160,6 +174,7 @@ function ns:MoveHandle(target, opts)
         if InCombatLockdown() or not ns.MoveKeyDown() then return false end
         target:StartMoving()
         self.moving = true
+        stats.dragging = true; paintLit()
         if ns.guides then pcall(ns.guides.Start, target) end
         stats.drags = stats.drags + 1
         stats.lastDrag = (opts.name or "?") .. " at " .. date("%H:%M:%S")
@@ -189,6 +204,7 @@ function ns:MoveHandle(target, opts)
 
     h:Paint(false)
     h:SetScript("OnEnter", function(self)
+        hovering = self; paintLit()   -- (0.35.608)
         self:Paint(true)
         pcall(SetCursor, "UI_MOVE_CURSOR")
         ns.Tip(self, "ANCHOR_TOP")
@@ -198,6 +214,8 @@ function ns:MoveHandle(target, opts)
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", function(self)
+        if hovering == self then hovering = nil end
+        paintLit()
         self:Paint(false)
         pcall(ResetCursor)
         GameTooltip:Hide()

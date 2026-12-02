@@ -353,7 +353,15 @@ function Menu:Redraw()
     if open and fly and fly:IsShown() then layout(fly, flyRows, open.sub) end
 end
 
+-- (0.35.608) "I also don't really think we should be allowing context menu opening during combat ... We
+-- never want something to open accidentally in combat." No Flow menu opens in a fight (a right-click
+-- on the arrow, a button, the meters, the tracker); after it, they do. -> false when it didn't open.
+function Menu.CanOpen(inCombat) return not inCombat end
 function Menu:Open(items)
+    if not Menu.CanOpen(InCombatLockdown()) then
+        Menu.refused = (Menu.refused or 0) + 1
+        return false
+    end
     -- Hidden Flow windows: "Show ..." at the end of every menu.
     local hidden = Menu.HiddenWindowItems()
     if #hidden > 0 then

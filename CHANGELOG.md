@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.608
+
+- **Holding Ctrl shows your spells, not move boxes.** The move box, size and "drag to move" note on each
+  button are drawn only once the mouse is over one of Flow's buttons, or while you drag one. Ctrl alone
+  shows what each press casts, as a casting modifier should.
+- **Nothing moves, and no Flow menu opens, in a fight.** This covers the arrow, the buttons, the Flow
+  Tracker, the advice button, Flow's windows, and every right-click menu (the arrow, the buttons, the
+  meters, the tracker). After the fight they work again.
+- **The suggestion icon on button 1 is clear of the Ctrl word.** "Press this instead" (the heal or spell Flow
+  advises when the key holds another) now sits at the top of the column beside the icon. From the top:
+  the suggestion, the held modifier's word, the key's name.
+
 ## 0.35.607
 
 - **The small profession arrow no longer sticks to your mouse.** Letting go of Ctrl before the mouse button

@@ -288,7 +288,7 @@ local function build()
     -- Ctrl-drag the header to move it. Docked under Questie's tracker, the
     -- drag undocks it; drop it just under Questie's tracker to dock again.
     h:SetScript("OnDragStart", function()
-        if not ns.MoveKeyDown() then return end
+        if not ns.MoveKeyDown() or InCombatLockdown() then return end   -- (0.35.608: never moved in a fight)
         if f.docked then
             local l, tp = f:GetLeft(), f:GetTop()
             db().dock = false

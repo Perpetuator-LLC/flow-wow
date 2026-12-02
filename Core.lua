@@ -292,7 +292,7 @@ function ns:MakeMovable(frame, save, clickable)
     frame:SetClampedToScreen(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function(self)
-        if ns.MoveKeyDown() then self:StartMoving() end
+        if ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving() end   -- (0.35.608: never in a fight)
     end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
@@ -316,7 +316,7 @@ end
 do
     local watcher, heldWas = CreateFrame("Frame"), false
     watcher:SetScript("OnUpdate", function()
-        local held = ns.MoveKeyDown()
+        local held = ns.MoveKeyDown() and not InCombatLockdown()   -- (0.35.608: nothing takes the mouse to move in a fight)
         if held == heldWas then return end
         heldWas = held
         for _, f in ipairs(passive) do f:EnableMouse(held) end

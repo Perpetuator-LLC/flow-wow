@@ -1064,3 +1064,19 @@ ns:Register("test", "professions' small arrow: a move always ends; its right-cli
     N.PlaceProf(f, side and true or false)
     f.stackSig = nil
 end)
+
+-- 0.35.608: no menu opens in a fight; Ctrl alone draws no move boxes; the advice icon clear of the Ctrl word.
+ns:Register("test", "fights: no Flow menu opens in one; move handles drawn only with the mouse over a button", function(t)
+    t:ok(ns.menu.CanOpen(false) and not ns.menu.CanOpen(true), "a menu opens out of a fight only")
+    t:eq(type(ns.MoveLit()), "boolean", "whether the move handles are drawn")
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(30, 30); f:SetPoint("CENTER")
+    local h = ns:MoveHandle(f, { name = "a test frame", save = {} })
+    h:Refresh()
+    if h:IsShown() then t:eq(h:GetAlpha() > 0.5, ns.MoveLit(), "shown with Ctrl, drawn only when lit") end
+    t:ok(pcall(h:GetScript("OnEnter"), h) and ns.MoveLit(), "the mouse over one: they're drawn")
+    pcall(h:GetScript("OnLeave"), h)
+    t:ok(not ns.MoveLit() or (ns.moveStats and ns.moveStats.dragging), "and away: not")
+    h:Hide(); f:Hide()
+    GameTooltip:Hide()
+end)
