@@ -452,7 +452,7 @@ end
 --   Arrow                 its look
 --   Keys                  binding them, listing them
 --   Extras                NPCs read aloud (text-to-speech)
---   Windows               Settings, Improvements, Profession plans, Setup, Banker, Meters, Buttons
+--   Windows               Settings, Improvements, Profession plans, Banker, Meters, Buttons
 --
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
@@ -781,7 +781,7 @@ function Menu:RouteItemsRaw()
     window("Settings", ns.commands.settings, true)
     window("Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end)
     window("Profession plans", ns.commands.professions and function() ns.commands.professions("") end)
-    window("Setup", ns.commands.setup, true)
+    -- (0.35.600: no "Setup": it opens Flow Settings too, at Suggested WoW settings. "I think they go to the same thing.")
     window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end)
     for _, it in ipairs(safe(ns.meters and ns.meters.MenuItems)) do windows[#windows + 1] = it end
     window("Buttons", ns.buttonsView and function() ns.buttonsView:Open() end, true)

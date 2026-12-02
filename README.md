@@ -367,9 +367,10 @@ Flow for WoW is a separate project from Flow Engine.
 - **Several enemies on you**: with three or more on you the target button's icon shows your class's
   way out before more heals (a druid: War Stomp, Rejuvenation, Bear Form, then Demoralizing Roar and
   Swipe). A class adds its own with `overwhelmed` in its rotation.
-- **What a profession is for**: in Flow Professions, tick "sell" beside a gathering profession you
-  gather with for gold (its materials are sold, not kept), and pick one crafting profession for
-  "Later" (its materials are kept, with no trainer on your route yet). `/flow gather`.
+- **What a profession is for**: in Flow Professions, beside each gathering profession, tick "sell
+  all" (what you gather is sold, not kept) or "keep for" the crafts you'll take up later: Mining for
+  Blacksmithing or Engineering, Herbalism for Alchemy, Skinning for Leatherworking (their materials
+  are kept, with no trainer on your route yet). `/flow gather`, `/flow gather for alchemy`.
 - **The game's own marker on your next step**: Flow hands the game your step as its map pin, so the
   game draws its marker for it, with its up and down arrows (Flow Settings, Finding your way;
   `/flow gamepin off`). A pin of your own is never replaced.

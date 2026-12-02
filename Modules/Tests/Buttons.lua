@@ -889,3 +889,29 @@ ns:Register("test", "professions' arrow beside: the main arrow, smaller, violet;
     N.PlaceProf(f, was and true or false)
     f.stackSig = nil
 end)
+
+-- 0.35.600: "it makes me immediately want to move it"; Setup and Settings "go to the same thing"
+ns:Register("test", "professions' small arrow moves with Ctrl + drag and keeps its place by the main arrow; no Setup in Windows", function(t)
+    local N = ns.nav
+    local off = N.SideOffset(150, 80, 100, 100, 1, 1)
+    t:ok(off[1] == 50 and off[2] == -20, "from the main arrow's centre")
+    local off2 = N.SideOffset(150, 80, 100, 100, 2, 1)
+    t:ok(off2[1] == 200 and off2[2] == 60, "in the main arrow's units")
+    local f = N.arrowFrame
+    if f and f.prof and f.prof.drag and not InCombatLockdown() then
+        local was, at = f.prof.side, ns.db.nav.profSideAt
+        ns.db.nav.profSideAt = { -40, 30 }
+        N.PlaceProf(f, true)
+        local _, rel, _, x, y = f.prof:GetPoint(1)
+        t:ok(rel == f and math.abs(x + 40) < 0.5 and math.abs(y - 30) < 0.5, "where it was dragged")
+        local okC = pcall(f.prof.drag:GetScript("OnClick"), f.prof.drag, "RightButton")
+        t:ok(okC, "Ctrl + right-click runs")
+        ns.db.nav.profSideAt = at
+        N.PlaceProf(f, was and true or false)
+        f.stackSig = nil
+    end
+    local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
+    local setup = false
+    for _, it in ipairs(ok and items or {}) do if it.text == "Setup" then setup = true end end
+    t:ok(ok and not setup, "the Flow menu's Windows has no Setup (Settings opens the same)")
+end)

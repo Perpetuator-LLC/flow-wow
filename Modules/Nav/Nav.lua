@@ -5154,8 +5154,60 @@ local function buildArrow()
         GameTooltip:Show()
     end)
     f.prof.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (0.35.600) "Now it makes me immediately want to move it": the small arrow beside the main one
+    -- moves like every Flow element, Ctrl + drag, and keeps its place next to the main arrow (it goes
+    -- where the main arrow goes). It takes the mouse only while Ctrl is held, so it never blocks a
+    -- click on the world. Ctrl + right-click: back to where it starts.
+    local drag = CreateFrame("Button", nil, f.prof)
+    drag:SetAllPoints(f.prof)
+    drag:RegisterForDrag("LeftButton")
+    drag:RegisterForClicks("RightButtonUp")
+    drag:EnableMouse(false)
+    f.prof.drag = drag
+    drag:SetScript("OnDragStart", function()
+        if not (ns.MoveKeyDown() and f.prof.side) then return end
+        f.prof:SetMovable(true)
+        f.prof:StartMoving()
+    end)
+    drag:SetScript("OnDragStop", function()
+        f.prof:StopMovingOrSizing()
+        local hx, hy = f.prof:GetCenter()
+        local fx, fy = f:GetCenter()
+        if hx and fx then
+            ns.db.nav.profSideAt = N.SideOffset(hx, hy, fx, fy, f.prof:GetEffectiveScale(), f:GetEffectiveScale())
+            ns:Log("nav", string.format("the small profession arrow moved: %.0f, %.0f from the main arrow", ns.db.nav.profSideAt[1], ns.db.nav.profSideAt[2]))
+        end
+        N.PlaceProf(f, true)
+        f.stackSig = nil
+    end)
+    drag:SetScript("OnClick", function(_, button)
+        if button == "RightButton" and ns.MoveKeyDown() then
+            ns.db.nav.profSideAt = nil
+            N.PlaceProf(f, f.prof.side)
+            f.stackSig = nil
+        end
+    end)
+    drag:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("The profession arrow", 1, 0.82, 0)
+        GameTooltip:AddLine("Ctrl + drag: move it. Ctrl + right-click: back beside the main arrow.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    drag:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local held = false
+    drag:SetScript("OnUpdate", function()
+        local now = ns.MoveKeyDown() and f.prof.side == true and not InCombatLockdown()
+        if now ~= held then held = now; drag:EnableMouse(now) end
+    end)
     f:Hide()
     return f
+end
+
+-- (0.35.600) Pure: where the small profession arrow sits from the main one, in the main arrow's own
+-- units: { dx, dy }. hx, hy / fx, fy: their centres; hs, fs: their effective scales.
+function N.SideOffset(hx, hy, fx, fy, hs, fs)
+    hs, fs = hs or 1, fs or 1
+    return { hx * hs / fs - fx, hy * hs / fs - fy }
 end
 
 -- In a quest's area: within AREA yards of any of its spawn points (objective
@@ -5363,7 +5415,13 @@ function N.PlaceProf(f, side)
         h:SetScale(1)
         h:SetAlpha(1)
         h:SetSize(w * S, ht * S)
-        h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x, ht * N.PROF_SIDE.y)
+        -- (0.35.600: where you dragged it, else down and to the right.)
+        local at = ns.db and ns.db.nav and ns.db.nav.profSideAt
+        if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then
+            h:SetPoint("CENTER", f, "CENTER", at[1], at[2])
+        else
+            h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x, ht * N.PROF_SIDE.y)
+        end
         h.text:SetPoint("TOP", h, "BOTTOM", 0, -2)
         h.hit:SetPoint("TOP", h, "BOTTOM", 0, 0)
         local mini = N.ProfMini(h)

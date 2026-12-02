@@ -34,9 +34,33 @@ end
 
 local frame
 
+-- (0.35.600) "There's also a lot of text just running off of the page and into other things" and
+-- "maybe we just separate the gathering from the other professions ... on the gathering ones, maybe we
+-- just have a table, and then there's a secondary option, which you already have sell, and the user can
+-- just check keep for alchemy next to herbalism." Three parts, laid out on a grid that fits their words:
+--   Gathering: each gathering profession, "sell all", and "keep for" the crafts that use it (more than
+--     one if you like): Mining for Blacksmithing and Engineering, Herbalism for Alchemy, Skinning for
+--     Leatherworking. Sell all and keep for leave each other out.
+--   Crafting, and Secondary.
+-- The suggestion above wraps, and the window grows to hold it.
+P.W = 540
+P.ROW = 22
+local GATHER_ORDER = { "Mining", "Herbalism", "Skinning" }
+local CRAFTS = { "Blacksmithing", "Engineering", "Alchemy", "Leatherworking", "Tailoring", "Enchanting" }
+
+local function tip(owner, title, text)
+    owner:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(title, 1, 0.82, 0)
+        GameTooltip:AddLine(text, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 local function build()
     local f = CreateFrame("Frame", "FlowProfessions", UIParent)
-    f:SetSize(360, 330)
+    f:SetSize(P.W, 360)
     f:SetPoint("CENTER", 0, 60)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -44,55 +68,130 @@ local function build()
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
-    local top = f:CreateTexture(nil, "BORDER")
-    top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2)
-    top:SetColorTexture(1, 0.82, 0.25, 0.9)
+    f.head = ns.theme:TitleBar(f, "Flow Professions", "Interface\\Icons\\Trade_Engineering")
     ns:MakeMovable(f, ns.db.prof, true)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 14, -12)
-    title:SetText("Flow Professions")
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 14, -34)
-    f.note:SetWidth(330)
+    f.note:SetPoint("TOPLEFT", 14, -(ns.theme.TITLE_H + 8))
+    f.note:SetWidth(P.W - 28)
     f.note:SetJustifyH("LEFT")
+    f.note:SetWordWrap(true)
+
+    -- Everything under the suggestion, in one holder that follows it down.
+    local body = CreateFrame("Frame", nil, f)
+    body:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -10)
+    body:SetSize(P.W - 28, 10)
+    f.body = body
 
     f.checks = {}
-    local function column(list, x, header)
-        local h = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        h:SetPoint("TOPLEFT", x, -70)
-        h:SetText(header)
-        for i, name in ipairs(list) do
-            local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-            c:SetSize(22, 22)
-            c:SetPoint("TOPLEFT", x - 4, -84 - (i - 1) * 22)
-            c.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-            c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
-            c.name = name
-            c:SetScript("OnClick", function(self)
-                -- At most two primary professions.
-                if self:GetChecked() and IS_PRIMARY[name] then
-                    local n = 0
-                    for _, o in ipairs(f.checks) do if o:GetChecked() and IS_PRIMARY[o.name] then n = n + 1 end end
-                    if n > 2 then
-                        self:SetChecked(false)
-                        f.status:SetText("|cffff9933Two primary professions at most.|r")
-                        return
-                    end
+    local function heading(text, x, y)
+        local h = body:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        h:SetPoint("TOPLEFT", x, y)
+        h:SetText(text)
+        return h
+    end
+    local function small(text, x, y)
+        local s = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        s:SetPoint("TOPLEFT", x, y)
+        s:SetText(text)
+        return s
+    end
+    local function profCheck(name, x, y)
+        local c = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
+        c:SetSize(22, 22)
+        c:SetPoint("TOPLEFT", x - 4, y)
+        c.label = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
+        c.label:SetWidth(140)
+        c.label:SetJustifyH("LEFT")
+        c.label:SetWordWrap(false)
+        c.name = name
+        c:SetScript("OnClick", function(self)
+            -- At most two primary professions.
+            if self:GetChecked() and IS_PRIMARY[name] then
+                local n = 0
+                for _, o in ipairs(f.checks) do if o:GetChecked() and IS_PRIMARY[o.name] then n = n + 1 end end
+                if n > 2 then
+                    self:SetChecked(false)
+                    f.status:SetText("|cffff9933Two primary professions at most (gathering and crafting together).|r")
+                    return
                 end
-                f.status:SetText("")
+            end
+            f.status:SetText("")
+        end)
+        f.checks[#f.checks + 1] = c
+        return c
+    end
+    local function tick(x, y, text)
+        local s = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
+        s:SetSize(18, 18)
+        s:SetPoint("TOPLEFT", x, y - 2)
+        s.label = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        s.label:SetPoint("LEFT", s, "RIGHT", 0, 0)
+        s.label:SetText(text)
+        return s
+    end
+
+    -- Gathering: a table.
+    local X_SELL, X_KEEP = 190, 262
+    heading("Gathering", 4, 0)
+    small("sell all", X_SELL, -2)
+    small("keep for (what you'll craft with it)", X_KEEP, -2)
+    f.sells, f.keeps = {}, {}
+    for i, name in ipairs(GATHER_ORDER) do
+        local y = -16 - (i - 1) * P.ROW
+        profCheck(name, 4, y)
+        local s = tick(X_SELL, y, "")
+        s.name = name
+        s:SetScript("OnClick", function(self)
+            local on = self:GetChecked() and true or false
+            P.SetGold(self.name, on)
+            P:FillKeeps()
+            f.status:SetText(on and ("|cffffd200" .. self.name .. ": everything you gather with it is sold.|r")
+                or (self.name .. ": its materials are kept for your professions."))
+        end)
+        tip(s, "Sell all you gather with " .. name, "Ticked: none of it is kept, for this profession or for one you'll craft with later. "
+            .. "The Flow Seller takes it to the auction house or the vendor. (A crafting profession you have still keeps what it uses.)")
+        f.sells[#f.sells + 1] = s
+        local x = X_KEEP
+        for _, craft in ipairs(P.CRAFTS_FOR[name] or {}) do
+            local k = tick(x, y, craft)
+            k.craft, k.gather = craft, name
+            k:SetScript("OnClick", function(self)
+                local on = self:GetChecked() and true or false
+                P.SetKeepFor(self.craft, on)
+                if on and P.ForGold(self.gather) then P.SetGold(self.gather, false) end
+                P:FillKeeps()
+                f.status:SetText(on and ("|cffffd200" .. self.craft .. ": its materials are kept; no trainer on your route until you tick it under Crafting.|r")
+                    or (self.craft .. ": its materials aren't kept for it."))
             end)
-            f.checks[#f.checks + 1] = c
+            tip(k, "Keep for " .. craft, "Ticked: what " .. craft .. " uses is kept (and banked with your other materials), "
+                .. "though you haven't taken it up yet. Flow doesn't send you to its trainer until you tick it under Crafting.")
+            f.keeps[#f.keeps + 1] = k
+            x = x + 26 + math.max(70, (k.label:GetStringWidth() or 70) + 8)
         end
     end
-    column(PRIMARY, 18, "Primary (pick 2)")
-    column(SECONDARY, 190, "Secondary (any)")
+
+    -- Crafting (two columns) and Secondary.
+    local y0 = -16 - #GATHER_ORDER * P.ROW - 12
+    heading("Crafting", 4, y0)
+    heading("Secondary (any)", 370, y0)
+    for i, name in ipairs(CRAFTS) do
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        profCheck(name, 4 + col * 180, y0 - 16 - row * P.ROW)
+    end
+    for i, name in ipairs(SECONDARY) do profCheck(name, 370, y0 - 16 - (i - 1) * P.ROW) end
+    local rows = math.max(math.ceil(#CRAFTS / 2), #SECONDARY)
+    body:SetHeight(-(y0 - 16 - rows * P.ROW) + 4)
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.status:SetPoint("BOTTOMLEFT", 14, 44)
+    f.status:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -8)
+    f.status:SetWidth(P.W - 28)
+    f.status:SetJustifyH("LEFT")
+    f.status:SetWordWrap(true)
 
     local function btn(text, w, x, fn)
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -100,15 +199,12 @@ local function build()
         b:SetPoint("BOTTOMLEFT", x, 12)
         b:SetText(text)
         b:SetScript("OnClick", fn)
+        return b
     end
-    btn("Flow suggests", 110, 12, function() P:Fill(suggested()) end)
+    btn("Flow suggests", 120, 12, function() P:Fill(suggested()) end)
     -- (0.35.458: Flow Crafting Plan: the order to work on them, and what you have for each step.)
-    f.planButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.planButton:SetSize(118, 22)
-    f.planButton:SetPoint("BOTTOMLEFT", 130, 12)
-    f.planButton:SetText("Crafting plan")
-    f.planButton:SetScript("OnClick", function() if ns.craftPlan then ns.craftPlan:Show() end end)
-    btn("Save", 90, 256, function()
+    f.planButton = btn("Crafting plan", 120, 140, function() if ns.craftPlan then ns.craftPlan:Show() end end)
+    btn("Save", 100, P.W - 112, function()
         local plan, want = {}, {}
         for _, s in ipairs(suggested()) do want[s.name] = s end
         for _, c in ipairs(f.checks) do
@@ -123,51 +219,26 @@ local function build()
         ns:Print(#plan .. " profession(s) in your plan. The route will take you to their trainers.")
         f:Hide()
     end)
-    -- What a profession is for (0.35.447): "sell" beside each gathering
-    -- profession, and one crafting profession for later. Saved at the click.
-    f.sells = {}
-    for _, c in ipairs(f.checks) do
-        if P.GATHER[c.name] then
-            local s = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-            s:SetSize(18, 18)
-            s:SetPoint("LEFT", c, "LEFT", 122, 0)
-            s.label = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            s.label:SetPoint("LEFT", s, "RIGHT", 0, 0)
-            s.label:SetText("sell")
-            s.name = c.name
-            s:SetScript("OnClick", function(self)
-                P.SetGold(self.name, self:GetChecked() and true or false)
-                f.status:SetText(self:GetChecked() and ("|cffffd200" .. self.name .. ": what you gather with it is sold, not kept.|r")
-                    or (self.name .. ": its materials are kept for your professions."))
-            end)
-            s:SetScript("OnEnter", function(self)
-                ns.Tip(self, "ANCHOR_RIGHT")
-                GameTooltip:AddLine("Gather with " .. self.name .. " to sell", 1, 0.82, 0)
-                GameTooltip:AddLine("Ticked: what only this profession would use isn't kept for it. The Flow Seller takes it to the auction house or the vendor. "
-                    .. "A material another profession of yours uses (or your Later one) is still kept.", 1, 1, 1, true)
-                GameTooltip:Show()
-            end)
-            s:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            f.sells[#f.sells + 1] = s
-        end
-    end
-    f.later = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.later:SetSize(160, 22)
-    f.later:SetPoint("TOPLEFT", 186, -168)
-    f.later:SetScript("OnClick", function(self)
-        P.SetLater(P.NextLater(P.Later(), function(name) return ns.api.Skill(name) ~= nil end))
-        self:SetText(P.LaterText(P.Later()))
-        f.status:SetText(P.Later() and ("|cffffd200" .. P.Later() .. " later: its materials are kept; no trainer on your route yet.|r") or "Nothing kept for later.")
-    end)
-    f.later:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("A profession for later", 1, 0.82, 0)
-        GameTooltip:AddLine("Click to choose one crafting profession you mean to take up later. Its materials are kept for it, and Flow doesn't send you to its trainer until you tick it on the left.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    f.later:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:Hide()
     return f
+end
+
+-- Pure: the window's height for a suggestion this tall (noteH) and a body this tall (bodyH).
+function P.Height(noteH, bodyH)
+    return math.ceil(ns.theme.TITLE_H + 8 + (noteH or 0) + 10 + (bodyH or 0) + 8 + 28 + 46)
+end
+
+-- The sell and keep-for ticks as saved: sell all leaves its row's keeps unticked and greyed.
+function P:FillKeeps()
+    if not frame then return end
+    for _, s in ipairs(frame.sells or {}) do s:SetChecked(P.ForGold(s.name)) end
+    for _, k in ipairs(frame.keeps or {}) do
+        local have = ns.api.Skill(k.craft) ~= nil
+        local sold = P.ForGold(k.gather)
+        k:SetChecked(have or (not sold and P.KeptFor(k.craft)))
+        k:SetEnabled(not have and not sold)
+        k.label:SetTextColor(((have or sold) and 0.5 or 1), ((have or sold) and 0.5 or 1), ((have or sold) and 0.5 or 1))
+    end
 end
 
 function P:Fill(plan)
@@ -179,8 +250,7 @@ function P:Fill(plan)
         -- (A profession you have whose skill the game doesn't report here: "(yours)", not "(0)".)
         c.label:SetText(c.name .. (unsure and " |cff888888(yours)|r" or (have and string.format(" |cff888888(%d)|r", have) or "")))
     end
-    for _, s in ipairs(frame.sells or {}) do s:SetChecked(P.ForGold(s.name)) end
-    if frame.later then frame.later:SetText(P.LaterText(P.Later())) end
+    P:FillKeeps()
 end
 
 P._Frame = function() return frame end   -- (the Flow button on the profession window; tests)
@@ -194,6 +264,9 @@ function P:Open()
     frame.note:SetText("Flow suggests: " .. table.concat(names, ", ") .. "." .. (why and (" " .. why) or "")
         .. " Untick what you don't want; the route only takes you to trainers for what's ticked.")
     self:Fill(ns:ProfessionPlan())
+    frame.status:SetText("")
+    -- (0.35.600: as tall as its words: the suggestion ran into the columns under it.)
+    frame:SetHeight(P.Height(frame.note:GetStringHeight(), frame.body:GetHeight()))
     frame:Show()
 end
 
@@ -220,8 +293,11 @@ ns:PerCharacter("prof")   -- your profession plan
 --     materials), though Flow doesn't send you to its trainer yet.
 -- So "Herbalism and Skinning for gold now, Alchemy later" is: sell ticked on
 -- both, Later set to Alchemy: leather is sold, herbs are kept.
+-- (0.35.600) "Later" was one profession, picked by clicking a button round a list; now it's "keep for"
+-- beside each gathering profession, as many as you like (ns.db.prof.keepFor = { [craft] = true }), and
+-- "sell" is "sell all": ticking it unticks its row's keeps.
 P.GATHER = { Mining = true, Herbalism = true, Skinning = true }
-P.LATER = { "Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring", "Enchanting" }
+P.CRAFTS_FOR = { Mining = { "Blacksmithing", "Engineering" }, Herbalism = { "Alchemy" }, Skinning = { "Leatherworking" } }
 
 function P.ForGold(name)
     local g = ns.db and ns.db.prof and ns.db.prof.gold
@@ -231,37 +307,41 @@ function P.SetGold(name, on)
     if not (ns.db and ns.db.prof and P.GATHER[name]) then return false end
     ns.db.prof.gold = ns.db.prof.gold or {}
     ns.db.prof.gold[name] = on and true or nil
+    if on then
+        local set = P.KeepForSet()
+        for _, craft in ipairs(P.CRAFTS_FOR[name] or {}) do set[craft] = nil end
+    end
     P.Changed()
     return true
 end
-function P.Later() return ns.db and ns.db.prof and ns.db.prof.later or nil end
-function P.SetLater(name)
-    if not (ns.db and ns.db.prof) then return end
-    ns.db.prof.later = name
+-- The crafting professions you keep materials for: { [name] = true } (your old "Later" one moves in).
+function P.KeepForSet()
+    local pr = ns.db and ns.db.prof
+    if not pr then return {} end
+    pr.keepFor = pr.keepFor or {}
+    if pr.later then pr.keepFor[pr.later] = true; pr.later = nil end
+    return pr.keepFor
+end
+function P.KeptFor(name) return name ~= nil and P.KeepForSet()[name] == true end
+function P.SetKeepFor(name, on)
+    if not (ns.db and ns.db.prof and name) then return end
+    P.KeepForSet()[name] = on and true or nil
     P.Changed()
 end
--- Pure: the next choice for "Later" after `current` (nil = none), skipping
--- the professions you have already. has(name) -> true when you have it.
-function P.NextLater(current, has)
+-- Pure: "Alchemy and Leatherworking", or nil.
+function P.KeepForText(set)
     local list = {}
-    for _, name in ipairs(P.LATER) do
-        if not (has and has(name)) then list[#list + 1] = name end
-    end
-    if current == nil then return list[1] end
-    for i, name in ipairs(list) do
-        if name == current then return list[i + 1] end   -- (after the last: none again)
-    end
-    return list[1]
+    for name, on in pairs(set or {}) do if on then list[#list + 1] = name end end
+    if #list == 0 then return nil end
+    table.sort(list)
+    return ns.quests and ns.quests.AndList and ns.quests.AndList(list) or table.concat(list, ", ")
 end
 -- Pure: does a profession's use of a material keep it in your bags?
---   has: you have the profession; planned: it's in your plan; later: it's
---   your "Later" profession; gold: you gather with it to sell
+--   has: you have the profession; planned: it's in your plan; later: you keep materials for it
+--   (keep for); gold: you gather with it to sell
 function P.Keeps(has, planned, later, gold)
     if gold then return false end
     return (has or planned or later) and true or false
-end
-function P.LaterText(name)
-    return "Later: " .. (name and (name .. " (its materials are kept)") or "none")
 end
 -- A choice changed: what's kept is worked out again.
 function P.Changed()
@@ -270,8 +350,8 @@ function P.Changed()
     if ns.advisor and ns.advisor.Refresh then pcall(ns.advisor.Refresh, ns.advisor) end
 end
 
--- /flow gather: what each gathering profession is for, and your "Later".
---   /flow gather <profession> sell | keep     /flow gather later <profession> | none
+-- /flow gather: what each gathering profession is for, and what you keep materials for.
+--   /flow gather <profession> sell | keep     /flow gather for <profession> | none
 ns.commands.gather = function(arg)
     local a = (arg or ""):lower()
     for name in pairs(P.GATHER) do
@@ -279,17 +359,22 @@ ns.commands.gather = function(arg)
             if a:find("sell", 1, true) then P.SetGold(name, true) elseif a:find("keep", 1, true) then P.SetGold(name, false) end
         end
     end
-    if a:find("^later") then
+    -- (0.35.600) /flow gather for alchemy: keep materials for it (again: not); /flow gather for none.
+    if a:find("^for") or a:find("^later") then
         local pick
-        for _, name in ipairs(P.LATER) do if a:find(name:lower(), 1, true) then pick = name end end
-        if pick or a:find("none", 1, true) then P.SetLater(pick) end
+        for _, list in pairs(P.CRAFTS_FOR) do
+            for _, name in ipairs(list) do if a:find(name:lower(), 1, true) then pick = name end end
+        end
+        if pick then P.SetKeepFor(pick, not P.KeptFor(pick))
+        elseif a:find("none", 1, true) then for name in pairs(P.KeepForSet()) do P.SetKeepFor(name, false) end end
     end
     local parts = {}
     for _, name in ipairs({ "Mining", "Herbalism", "Skinning" }) do
-        if ns.api.Skill(name) then parts[#parts + 1] = name .. ": " .. (P.ForGold(name) and "to sell" or "kept for your professions") end
+        if ns.api.Skill(name) then parts[#parts + 1] = name .. ": " .. (P.ForGold(name) and "all sold" or "kept for your professions") end
     end
-    ns:Print("what you gather: " .. (#parts > 0 and table.concat(parts, "; ") or "no gathering profession") .. ". " .. P.LaterText(P.Later())
-        .. ". (/flow gather skinning sell | keep; /flow gather later alchemy | none; or the Flow Professions window)")
+    local keep = P.KeepForText(P.KeepForSet())
+    ns:Print("what you gather: " .. (#parts > 0 and table.concat(parts, "; ") or "no gathering profession") .. ". Kept for: " .. (keep or "nothing else")
+        .. ". (/flow gather skinning sell | keep; /flow gather for alchemy | none; or the Flow Professions window)")
 end
 
 -- Offered quietly from level 3 (advice list), never as a pop-up.

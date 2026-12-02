@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.600
+
+- **Flow Professions is laid out again, nothing running into anything.** The suggestion at the top wraps and
+  the window grows to hold it. Below it come three parts:
+  - **Gathering**, a table: each gathering profession, then **sell all**, then **keep for**, the crafts that
+    use it (Mining for Blacksmithing and Engineering, Herbalism for Alchemy, Skinning for Leatherworking).
+    Tick as many as you like. Sell all unticks and greys its row's keeps.
+  - **Crafting**.
+  - **Secondary**.
+
+  The "Later" button that went round a list is gone; your Later profession is now ticked under keep for.
+  `/flow gather for alchemy` does the same from chat.
+- **The small profession arrow moves**: Ctrl + drag it anywhere, and it keeps that place next to the main
+  arrow. Ctrl + right-click puts it back down and to the right.
+- The Flow menu's Windows has no "Setup": it opened Flow Settings too, at Suggested WoW settings.
+
 ## 0.35.599
 
 - **The profession arrow beside the main one is the main arrow, smaller and violet.** It's the same art in

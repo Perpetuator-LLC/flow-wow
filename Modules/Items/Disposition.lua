@@ -475,12 +475,12 @@ reg("professionMaterial", 25, function(i)
     -- (0.35.447, Professions.lua: a profession you gather with to sell keeps
     -- nothing; one you mean to take up later keeps its materials.)
     local PR = ns.professions
-    local later = PR and PR.Later and PR.Later() or nil
+    -- (0.35.600: "keep for", as many crafts as you like: PR.KeptFor.)
     local function add(prof, what)
         -- Professions you have, and ones in your plan you haven't learned yet.
         if found[prof] then return end
         if PR and PR.Keeps then
-            if not PR.Keeps(ns.api.Skill(prof) ~= nil, planned[prof] == true, later == prof, PR.ForGold(prof)) then return end
+            if not PR.Keeps(ns.api.Skill(prof) ~= nil, planned[prof] == true, PR.KeptFor and PR.KeptFor(prof) or false, PR.ForGold(prof)) then return end
         elseif not (ns.api.Skill(prof) or planned[prof]) then return end
         local past = D.OutgrownBy(i.id, ns.api.Skill(prof) or 0, ns:Get("profGuide", prof))
         if past then
@@ -515,7 +515,7 @@ reg("professionMaterial", 25, function(i)
     local parts = {}
     for _, prof in ipairs(order) do
         local what = found[prof]
-        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. (prof == later and " (your profession for later)" or "")
+        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and " (you keep its materials for later)" or "")
     end
     -- How many those professions need, where Flow can tell (0.35.457,
     -- KeepAmount.lua): what's over it is sold (D:Decide, slot by slot).
