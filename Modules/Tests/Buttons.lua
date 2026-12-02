@@ -1025,3 +1025,14 @@ ns:Register("test", "professions' arrow: at your main step the needle goes, the 
     t:eq(N.ProfArrowMode(true and not true, false, true), "arrow", "beside (main-step flag dropped): it points")
     t:eq(N.ProfArrowMode(false, true, true), "ring", "at the profession step itself: its ring")
 end)
+
+-- 0.35.606: "only appears right when there's an item in front of the user"
+ns:Register("test", "gathering: Gather on the key only with a node in front, once the game is seen to name it", function(t)
+    local X = ns.actions
+    t:ok(X.GatherNow(false, nil), "not known yet whether the game says: as before, at the step")
+    t:ok(not X.GatherNow(true, nil), "known, nothing in front of you: no Gather")
+    t:ok(X.GatherNow(true, { guid = "GameObject-0-1-2-3-1617-0000", name = "Peacebloom", object = true }), "a herb in front of you: Gather")
+    t:ok(not X.GatherNow(true, { guid = "Creature-0-1-2-3-123-0000", name = "a wolf" }), "a creature in front of you isn't a node")
+    t:ok(X.GatherNow(true, { name = "Silverleaf" }), "something whose kind the game won't say: offered")
+    t:ok(pcall(X.SoftObject), "reading what's in front of you never errors")
+end)

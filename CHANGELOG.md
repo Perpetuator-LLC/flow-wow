@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.606
+
+- **Gather shows on your key only with a herb or vein in front of you**, where the game says so. The game's
+  soft target is what your Interact key would reach, and Flow reads it. The first time you gather, Flow
+  looks whether the game named the node. Once it has, Gather shows only while one is in front of you, not
+  all over a herb step's area. Until then (or on a game that doesn't say), it shows at the step as
+  before. The diagnostics say which it is.
+
 ## 0.35.605
 
 - **Flow Meters: pick any meters, from one up.** Right-click the meters:

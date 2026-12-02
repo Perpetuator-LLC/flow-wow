@@ -161,6 +161,13 @@ function D:Snapshot(reason, spread)
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
+        { "gathering", function()   -- (0.35.606: does the game name the herb or vein in front of you?)
+            local X = ns.actions
+            local o = X and X.SoftObject and X.SoftObject()
+            print(string.format("Flow: gathering: the game has named a node in front of you: %s; in front now: %s; Gather on the key: %s", tostring(ns.db.actions and ns.db.actions.softSeen == true),
+                o and string.format("%s (%s)", tostring(o.name), o.object and "an object" or tostring(o.guid and "a unit" or "kind not said")) or "nothing",
+                (ns.db.actions and ns.db.actions.softSeen) and "only with a node in front" or "at the step (not known yet)"))
+        end },
         { "hide to eat", function() if c.hideeat then c.hideeat("") end end },
         { "experiments", function() if c.exp then c.exp("") end end },
         { "facts", function() if c.facts then c.facts("") end end },

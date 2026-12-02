@@ -729,8 +729,47 @@ ns:Register("action", "gather:find", { order = 50, get = function(ctx)
     if not spell or not knows(spell) or tracking(spell) ~= false then return nil end
     return { type = "spell", spell = spell, unit = "player", icon = spellIcon(spell), label = "Turn on " .. spell }
 end })
+-- (0.35.606) "The easy button is populating with the things to do, like gather, but there's no item
+-- in front of me ... Is there a way to detect if the plant itself is there and then show that?" The
+-- game's soft target ("softinteract", SoftTargetInteract on) is what your Interact key would reach.
+-- Whether this game names a herb or vein there isn't known until you gather once: Flow looks at the
+-- moment you start gathering, and once it has seen it name the node (ns.db.actions.softSeen), the key
+-- offers Gather only while something is in front of you. Until then it offers it at the step, as before.
+function X.SoftObject()
+    if not (UnitExists and UnitGUID) then return nil end
+    local okE, e = pcall(UnitExists, "softinteract")
+    if not (okE and A.Safe(e)) then return nil end
+    local okG, guid = pcall(UnitGUID, "softinteract")
+    local okN, name = pcall(UnitName, "softinteract")
+    guid, name = okG and A.Safe(guid) or nil, okN and A.Safe(name) or nil
+    return { guid = guid, name = name, object = type(guid) == "string" and guid:find("^GameObject") ~= nil or nil }
+end
+-- Pure: offer Gather now? seen: the game has named a node in front of you before; obj: X.SoftObject().
+function X.GatherNow(seen, obj)
+    if not seen then return true end            -- (not known yet: as before)
+    if not obj then return false end            -- nothing in front of you
+    if obj.object then return true end          -- a herb or a vein
+    return type(obj.guid) ~= "string"           -- something the game won't name the kind of: offer it
+end
+local GATHER_CASTS = { ["Herb Gathering"] = true, Mining = true, Herbalism = true }
+local softSaid
+ns:On("UNIT_SPELLCAST_START", function(unit, _, id)
+    if unit ~= "player" or not ns.db or not ns.db.actions then return end
+    local name = A.SpellInfo(A.Safe(id) or 0)
+    if not (name and GATHER_CASTS[name]) then return end
+    local o = X.SoftObject()
+    if o and (o.object or o.name) then
+        if not ns.db.actions.softSeen then ns:Log("action", "gathering: the game names what's in front of you (" .. tostring(o.name) .. "): Gather shows only with a node there now") end
+        ns.db.actions.softSeen = true
+    elseif not softSaid then
+        softSaid = true
+        ns:Log("action", "gathering: the game said nothing about what's in front of you (soft target)" .. (ns.db.actions.softSeen and "" or ": Gather stays at the step"))
+    end
+end)
+
 ns:Register("action", "gather:interact", { order = 60, get = function(ctx)
     if not (ctx.at and FIND[ctx.prof] and ctx.goal.kind ~= "merchant" and X.CanInteract()) then return nil end
+    if not X.GatherNow(ns.db.actions.softSeen == true, X.SoftObject()) then return nil end
     local verb = ctx.prof == "Mining" and "Mine" or "Gather"
     if X.FriendlyTarget() then return X.ClearTargetStep("so the key gathers, not talks to your target") end
     return { type = "interact", icon = profIcon(ctx.prof == "Mining" and "Mining" or "Herb Gathering")
