@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.620
+
+- **An item vendors won't buy says what to do with it.** Flow kept such items saying only "vendors won't
+  buy it" (the Waylaid Crates). Now its bag line and tooltip go by the item's own words:
+  - "open it: right-click it in your bags" for one to open;
+  - "it begins a quest" for one that starts one;
+  - "use it (right-click): ..." with its Use line;
+  - else what it fetches at the auction house.
+
 ## 0.35.619
 
 - **Profession steps: "On the minimap only" is the first of four choices**, and it's the default:

@@ -1343,3 +1343,15 @@ ns:Register("test", "professions: on the minimap only first of four; the herbs n
     local f = Minimap and ns.minimapPin and ns.minimapPin.DrawNodeIcons
     if f then t:ok(pcall(f, ns.nav:PlayerPos()), "the minimap's marks draw") end
 end)
+
+-- 0.35.620: "what is with these waylaid crates I keep getting them, what should I be doing with them?"
+ns:Register("test", "bags: an item vendors won't buy says what to do with it, from its own words", function(t)
+    local D = ns.disposition
+    local coin = function(c) return c .. "c" end
+    t:eq(D.UnsellableAdvice({ { left = "Waylaid Crate" }, { left = "<Right Click to Open>" } }, 6790, coin),
+        "open it: right-click it in your bags (vendors won't buy it)", "a crate to open: open it")
+    t:eq(D.UnsellableAdvice({ { left = "Orders" }, { left = "This Item Begins a Quest" } }), "it begins a quest: right-click it to read it", "one that starts a quest")
+    t:eq(D.UnsellableAdvice({ { left = "Use: Summons a rested courier." } }), "use it (right-click): Summons a rested courier.", "one to use: its Use line")
+    t:eq(D.UnsellableAdvice({ { left = "Trinket" } }, 6790, coin), "vendors won't buy it; about 6790c at the auction house", "else its auction price")
+    t:eq(D.UnsellableAdvice(nil, nil), "vendors won't buy it", "nothing known: as before")
+end)

@@ -356,8 +356,34 @@ reg("boughtToResell", 8, function(i)
     return D.ResaleVerdict(h, P and P.GaveUp and i.id and P.GaveUp(i.id) or false)
 end)
 
+-- (0.35.620) "What is with these waylaid crates I keep getting them, what should I be doing with them?"
+-- "Vendors won't buy it" said why Flow kept it, not what to do with it. The item's own words say: one to
+-- open, one to use (its "Use:" line), one that begins a quest; else what it fetches at the auction house.
+-- Pure: the advice from its tooltip lines ({ left }), opened / use / quest words, and its auction price.
+D.OPEN_WORDS = { "Right Click to Open", "<Right Click to Open>" }
+function D.UnsellableAdvice(lines, ahPrice, money)
+    local use
+    for _, l in ipairs(lines or {}) do
+        local text = type(l.left) == "string" and l.left or ""
+        for _, w in ipairs(D.OPEN_WORDS) do
+            if text:find(w, 1, true) then return "open it: right-click it in your bags (vendors won't buy it)" end
+        end
+        if text:find("This Item Begins a Quest", 1, true) then return "it begins a quest: right-click it to read it" end
+        if not use and text:find("^Use: ") then use = text:sub(6) end
+    end
+    if use then return "use it (right-click): " .. use end
+    if ahPrice and ahPrice > 0 then
+        return string.format("vendors won't buy it; about %s at the auction house", (money or tostring)(ahPrice))
+    end
+    return "vendors won't buy it"
+end
 reg("unsellable", 2, function(i)
-    if i.sellPrice <= 0 and i.quality ~= 0 then return { action = "keep", reason = "vendors won't buy it" } end
+    if i.sellPrice <= 0 and i.quality ~= 0 then
+        local G = ns.gear
+        local okT, lines = pcall(function() return G and G.TooltipLines and i.id and G:TooltipLines("item:" .. i.id) end)
+        local okA, ah = pcall(function() return i.link and D:AuctionPrice(i.link) end)
+        return { action = "keep", reason = D.UnsellableAdvice(okT and lines or nil, okA and ah or nil, ns.auction and ns.auction.Money or nil) }
+    end
 end)
 
 -- Profession tools (Mining Pick, Blacksmith Hammer, Skinning Knife, fishing
