@@ -8935,7 +8935,7 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
         inSettings[sec.title] = true
         for _, it in ipairs(sec.build()) do if it.text then inSettings[it.text] = true end end
     end
-    t:ok(inSettings["The arrow"] and inSettings["Flat lines"] and inSettings["Colour by distance"], "the arrow's look is a part of Flow Settings")
+    t:ok(inSettings["Arrow"] and inSettings["Flat lines"] and inSettings["Colour by distance"], "the arrow's look is a part of Flow Settings")
     t:ok(not inSettings["Key bindings"], "the key bindings are Flow Settings' own buttons, not listed a second time")
     -- Folded: one row a section, none of them the catch-all.
     local more, rows = false, 0

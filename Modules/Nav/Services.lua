@@ -199,6 +199,24 @@ end
 local LABEL = { repair = "repair", vendor = "vendor", flight = "flight master", inn = "innkeeper",
                 bank = "banker", auction = "auctioneer", mail = "mailbox" }
 S.LABEL = LABEL
+-- (0.35.610) Nearest by the way you'd go: "I'd literally not be able to get to where it's pointing ...
+-- if it follows the path back, it would know that going back to Splintertree Post, there's a repair
+-- person there. Or along that path, it would find the closest one." The closest few in a straight line
+-- are measured along the paths you've walked (Nav.lua N.PathYards); one your paths don't reach counts
+-- S.UNKNOWN_WAY times its straight line, so a reachable one wins unless the other is far closer.
+S.PATH_CANDIDATES = 8
+S.UNKNOWN_WAY = 3
+-- Pure: the one to go to, and how far along your paths (nil: no path to it). list: { yards, ... };
+-- pathOf(c) -> yards along your paths, or nil.
+function S.PickByPath(list, pathOf, penalty)
+    local best, bestCost, bestPath
+    for _, c in ipairs(list or {}) do
+        local py = pathOf(c)
+        local cost = py or ((c.yards or 0) * (penalty or S.UNKNOWN_WAY))
+        if not bestCost or cost < bestCost then best, bestCost, bestPath = c, cost, py end
+    end
+    return best, bestPath
+end
 function S:GoTo(kind)
     if not LABEL[kind] then return end
     local state = self:Scan()
@@ -208,12 +226,27 @@ function S:GoTo(kind)
             or ("Flow doesn't know a " .. LABEL[kind] .. " on this continent yet (it learns each one you use)."))
         return
     end
+    local nav = ns.nav
+    local p = nav and nav:PlayerPos()
+    local along
+    if p and nav.PathYards and kind ~= "mail" then
+        local okA, list = pcall(self.All, self, kind, S.PATH_CANDIDATES)
+        if okA and #list > 0 then
+            local best, py = S.PickByPath(list, function(c)
+                local okP, y = pcall(nav.PathYards, p, c)
+                return okP and y or nil
+            end)
+            if best then n, along = best, py end
+        end
+    end
     ns.waypoint:Set(n.map, n.x, n.y, n.name .. " (" .. LABEL[kind] .. ")")
     -- The hearthstone only when Flow's estimate says it's clearly quicker (Hearth.lua).
-    local hearth = ns.hearth and ns.hearth.Advice and ns.hearth:Advice(n.map, n.x, n.y, n.yards)
-    ns:Print(string.format("nearest %s: %s, %d yd%s.%s", LABEL[kind], n.name, n.yards,
+    local hearth = ns.hearth and ns.hearth.Advice and ns.hearth:Advice(n.map, n.x, n.y, along or n.yards)
+    ns:Print(string.format("nearest %s: %s, %s%s.%s", LABEL[kind], n.name,
+        along and string.format("%d yd along the paths you've walked", along) or string.format("%d yd (no path of yours goes there yet)", n.yards),
         (n.learned == "you" and " (you've been there)") or (n.learned == "shared" and " (found by another Flow player)") or "",
         hearth and (" " .. hearth) or ""))
+    ns:Log("nav", string.format("nearest %s: %s, %s", LABEL[kind], n.name, along and ("path " .. math.floor(along)) or ("straight " .. math.floor(n.yards or 0))))
 end
 
 ns:On("PLAYER_LOGIN", function() C_Timer.After(20, function() pcall(S.Scan, S) end) end)

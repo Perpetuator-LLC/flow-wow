@@ -899,14 +899,17 @@ ns:Register("test", "professions' small arrow moves with Ctrl + drag and keeps i
     t:ok(off2[1] == 200 and off2[2] == 60, "in the main arrow's units")
     local f = N.arrowFrame
     if f and f.prof and f.prof.drag and not InCombatLockdown() then
-        local was, at = f.prof.side, ns.db.nav.profSideAt
-        ns.db.nav.profSideAt = { -40, 30 }
+        -- (0.35.610: Free: where you put it on the screen.)
+        local was, free, at = f.prof.side, ns.db.nav.profFree, ns.db.nav.profFreeAt
+        ns.db.nav.profFree, ns.db.nav.profFreeAt = true, { "CENTER", "CENTER", -40, 30 }
         N.PlaceProf(f, true)
         local _, rel, _, x, y = f.prof:GetPoint(1)
-        t:ok(rel == f and math.abs(x + 40) < 0.5 and math.abs(y - 30) < 0.5, "where it was dragged")
-        local okC = pcall(f.prof.drag:GetScript("OnClick"), f.prof.drag, "RightButton")
-        t:ok(okC, "Ctrl + right-click runs")
-        ns.db.nav.profSideAt = at
+        t:ok(rel == UIParent and math.abs(x + 40) < 0.5 and math.abs(y - 30) < 0.5, "Free: where it was put")
+        with(ns, "MoveKeyDown", function() return true end, function()
+            local okC = pcall(f.prof.drag:GetScript("OnClick"), f.prof.drag, "RightButton")
+            t:ok(okC and not N.ProfFree(), "Ctrl + right-click: Docked again")
+        end)
+        ns.db.nav.profFree, ns.db.nav.profFreeAt = free, at
         N.PlaceProf(f, was and true or false)
         f.stackSig = nil
     end
@@ -1045,13 +1048,13 @@ ns:Register("test", "professions' small arrow: a move always ends; its right-cli
     local above, modes
     modes = 0
     for _, it in ipairs(items) do
-        if it.text == "Above the small arrow" then above = it end
+        if it.text == "The name above it" then above = it end   -- (0.35.610: its options, flat)
         if it.radio and (it.text or ""):find("arrow") then modes = modes + 1 end
     end
     t:ok(above ~= nil and modes >= 3, "its menu: the kinds of arrow and where its words go")
     if not (f and f.prof and f.prof.drag) or InCombatLockdown() then return end
     local cfg = ns.db.nav
-    local was, side, at = cfg.profTextAbove, f.prof.side, cfg.profSideAt
+    local was, side, free, freeAt = cfg.profTextAbove, f.prof.side, cfg.profFree, cfg.profFreeAt
     N.PlaceProf(f, true)
     t:ok(pcall(above.func) and N.ProfWordsAbove(), "a click puts them above")
     local p, rel, rp = f.prof.text:GetPoint(1)
@@ -1060,7 +1063,7 @@ ns:Register("test", "professions' small arrow: a move always ends; its right-cli
     f.prof.drag.moving, f.prof.drag.grab = true, { 0, 0 }
     pcall(f.prof.drag:GetScript("OnUpdate"), f.prof.drag, 0.01)
     t:ok(not f.prof.drag.moving, "no mouse button down: it lets go")
-    cfg.profTextAbove, cfg.profSideAt = was, at
+    cfg.profTextAbove, cfg.profFree, cfg.profFreeAt = was, free, freeAt   -- (a finished move frees it: put back)
     N.PlaceProf(f, side and true or false)
     f.stackSig = nil
 end)
@@ -1103,4 +1106,43 @@ ns:Register("test", "windows: each one's right-click has a section of its own se
     local more = false
     for _, it in ipairs(okB and bItems or {}) do if it.title and it.text == "More for the buttons" then more = true end end
     t:ok(more, "the buttons' right-click: their settings in a section")
+end)
+
+-- 0.35.610: "if it follows the path back ... going back to Splintertree Post, there's a repair person there"
+ns:Register("test", "nearest: by the paths you've walked; one they don't reach counts three times its distance", function(t)
+    local S = ns.services
+    local across = { name = "Over the mountains", yards = 400 }
+    local back = { name = "Splintertree", yards = 900 }
+    local paths = { [back] = 1100 }
+    local best, along = S.PickByPath({ across, back }, function(c) return paths[c] end)
+    t:ok(best == back and along == 1100, "the one your paths reach, though it's further in a straight line")
+    local near = { name = "Just over there", yards = 120 }
+    best, along = S.PickByPath({ near, back }, function(c) return paths[c] end)
+    t:ok(best == near and along == nil, "unless the other is far closer (120 x 3 < 1100)")
+    paths[across] = 600
+    best = S.PickByPath({ across, back }, function(c) return paths[c] end)
+    t:eq(best, across, "both reached: the shorter way")
+    t:eq(S.PickByPath({}, function() return nil end), nil, "nothing known: nothing")
+    t:ok(pcall(ns.nav.PathYards, nil, nil), "no places: no error")
+end)
+
+-- 0.35.610: Docked or Free; "it should just say arrow"
+ns:Register("test", "arrow menus: the profession arrow's options are Docked or Free, flat, and in the main arrow's Arrow section", function(t)
+    local N = ns.nav
+    local items = N.ProfMenuItems()
+    local docked, free, heads = nil, nil, 0
+    for _, it in ipairs(items) do
+        if it.text == "Docked: beside the main arrow" then docked = it end
+        if it.text == "Free: Ctrl + drag it anywhere" then free = it end
+        if it.title then heads = heads + 1 end
+    end
+    t:ok(docked and free and heads == 1, "Docked and Free, under one title: no sections in a small menu")
+    t:ok(#N.ProfMenuItems(false) == #items - 1, "without the title, for the main arrow's menu")
+    local was, at = ns.db.nav.profFree, ns.db.nav.profFreeAt
+    ns.db.nav.profFreeAt = { "CENTER", "CENTER", 10, 10 }
+    N.SetProfFree(false)
+    t:ok(not N.ProfFree() and ns.db.nav.profFreeAt == nil, "Docked: back beside the main arrow, its free place forgotten")
+    ns.db.nav.profFree, ns.db.nav.profFreeAt = was, at
+    local f = N.arrowFrame
+    if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
 end)

@@ -4431,6 +4431,21 @@ function N.TrailLeg(a, b)
     return out or nil
 end
 
+-- (0.35.610) How far b is from a along the paths you've walked, in yards (nil: your paths don't join
+-- them). "It's suggesting that I go into Stonetalon Mountains, and I don't even think there's a passage
+-- through those mountains ... if it follows the path back, it would know that going back to Splintertree
+-- Post, there's a repair person there." For Nearest... (Services.lua).
+function N.PathYards(a, b)
+    if not (a and b and a.wx and b.wx and a.cont and a.cont == b.cont and N.TrailsOn()) then return nil end
+    local s, sd = nearestNode(a.cont, a.wx, a.wy, 60)
+    local t, td = nearestNode(a.cont, b.wx, b.wy, 80)
+    if not (s and t) then return nil end
+    if s == t then return (sd or 0) + (td or 0) end
+    local nodes, length = astar(a.cont, s, t)
+    if not nodes then return nil end
+    return length + (sd or 0) + (td or 0)
+end
+
 function N.LegVia(a, b, live)
     local out
     if not live then out = N.TrailLeg(a, b) end   -- (0.35.571: the other legs along your paths too)
@@ -5096,7 +5111,10 @@ local function buildArrow()
                     local okL, list = pcall(fn)
                     for _, it in ipairs(okL and type(list) == "table" and list or {}) do look[#look + 1] = it end
                 end
-                local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "arrow", "The arrow", look)
+                -- (0.35.610: "it should just say arrow", and the profession arrow is one of its options.)
+                local okP, prof = pcall(N.ProfMenuItems, false)
+                for _, it in ipairs(okP and prof or {}) do look[#look + 1] = it end
+                local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "arrow", "Arrow", look)
                 for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
             end
             for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
@@ -5185,12 +5203,13 @@ local function buildArrow()
     function drag.Finish()
         if not drag.moving then return end
         drag.moving = nil
-        local hx, hy = f.prof:GetCenter()
-        local fx, fy = f:GetCenter()
-        if hx and fx then
-            ns.db.nav.profSideAt = N.SideOffset(hx, hy, fx, fy, f.prof:GetEffectiveScale(), f:GetEffectiveScale())
-            ns:Log("nav", string.format("the small profession arrow moved: %.0f, %.0f from the main arrow", ns.db.nav.profSideAt[1], ns.db.nav.profSideAt[2]))
+        -- (0.35.610: a drag frees it: kept where you let go on the screen, from the nearest edge.)
+        local pin = ns.PinToScreen and select(2, pcall(ns.PinToScreen, f.prof, "CENTER"))
+        if type(pin) == "table" then
+            ns.db.nav.profFree, ns.db.nav.profFreeAt = true, { pin[1], pin[2], pin[3], pin[4] }
+            ns:Log("nav", string.format("the small profession arrow is Free: %s %.0f, %.0f", tostring(pin[2]), pin[3] or 0, pin[4] or 0))
         end
+        ns.db.nav.profSideAt = nil
         N.PlaceProf(f, f.prof.side)
         f.stackSig = nil
     end
@@ -5206,9 +5225,7 @@ local function buildArrow()
         if drag.moving or InCombatLockdown() then return end
         if button == "RightButton" then
             if ns.MoveKeyDown() then
-                ns.db.nav.profSideAt = nil
-                N.PlaceProf(f, f.prof.side)
-                f.stackSig = nil
+                N.SetProfFree(false)   -- (Ctrl + right-click: Docked again, beside the main arrow)
             else
                 N.OpenProfMenu(self)
             end
@@ -5252,34 +5269,46 @@ end
 -- on it and select to put that text above it, and then I can move that to a different place on my
 -- screen". What the profession steps are on, where its words go, and its place.
 function N.ProfWordsAbove() return ns.db and ns.db.nav and ns.db.nav.profTextAbove == true end
-function N.ProfMenuItems()
+-- (0.35.610) Docked or Free, the buttons' words: "maybe there should just be like a float or a dock kind
+-- of option ... use that same terminology". Docked: beside the main arrow, moving with it. Free: where you
+-- put it on the screen ("I'd like to be able to get that arrow to break apart"). A Ctrl + drag frees it.
+function N.ProfFree() return ns.db and ns.db.nav and ns.db.nav.profFree == true end
+function N.SetProfFree(on)
+    ns.db.nav.profFree = on and true or nil
+    if not on then ns.db.nav.profFreeAt = nil end
+    local f = N.arrowFrame
+    if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
+end
+-- Its options, flat ("I wouldn't even make it that complicated. Just show their options"): what the
+-- profession steps are on, Docked or Free, the step's name and where it goes. head: a title first.
+function N.ProfMenuItems(head)
     local cfg = ns.db.nav
-    local items = { { title = true, text = "Profession steps" } }
-    for _, m in ipairs({ { "route", "On the route" }, { "under", "A faint needle under the main arrow" },
-                         { "beside", "A small arrow of their own (Ctrl + drag it anywhere)" } }) do
+    local items = {}
+    if head ~= false then items[1] = { title = true, text = "Profession arrow" } end
+    for _, m in ipairs({ { "route", "Profession steps on the route" }, { "under", "A faint needle under the main arrow" },
+                         { "beside", "A small arrow of their own" } }) do
         items[#items + 1] = { text = m[2], radio = true, stay = true, checked = N.ProfMode() == m[1],
             refresh = function(it) it.checked = N.ProfMode() == m[1] end,
             func = function() N:SetProfMode(m[1]) end }
     end
-    items[#items + 1] = { title = true, text = "Its words" }
-    items[#items + 1] = { text = "Shown", stay = true, checked = cfg.profArrowText ~= false,
+    local small = function() return N.ProfMode() ~= "beside" end
+    for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
+        items[#items + 1] = { text = d[2], radio = true, stay = true, checked = N.ProfFree() == d[1], disabled = small(),
+            refresh = function(it) it.checked = N.ProfFree() == d[1]; it.disabled = small() end,
+            func = function() N.SetProfFree(d[1]) end }
+    end
+    items[#items + 1] = { text = "Show its step's name", stay = true, checked = cfg.profArrowText ~= false,
         refresh = function(it) it.checked = cfg.profArrowText ~= false end,
         func = function() cfg.profArrowText = (cfg.profArrowText == false) end }
-    for _, w in ipairs({ { false, "Under the small arrow" }, { true, "Above the small arrow" } }) do
-        items[#items + 1] = { text = w[2], radio = true, stay = true, checked = N.ProfWordsAbove() == w[1],
-            refresh = function(it) it.checked = N.ProfWordsAbove() == w[1] end,
+    for _, w in ipairs({ { false, "The name under it" }, { true, "The name above it" } }) do
+        items[#items + 1] = { text = w[2], radio = true, stay = true, checked = N.ProfWordsAbove() == w[1], disabled = small(),
+            refresh = function(it) it.checked = N.ProfWordsAbove() == w[1]; it.disabled = small() end,
             func = function()
                 cfg.profTextAbove = w[1] or nil
                 local f = N.arrowFrame
                 if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
             end }
     end
-    items[#items + 1] = { text = "Put it back beside the main arrow", disabled = cfg.profSideAt == nil,
-        func = function()
-            cfg.profSideAt = nil
-            local f = N.arrowFrame
-            if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
-        end }
     return items
 end
 function N.OpenProfMenu()
@@ -5500,10 +5529,10 @@ function N.PlaceProf(f, side)
         h:SetScale(1)
         h:SetAlpha(1)
         h:SetSize(w * S, ht * S)
-        -- (0.35.600: where you dragged it, else down and to the right.)
-        local at = ns.db and ns.db.nav and ns.db.nav.profSideAt
-        if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then
-            h:SetPoint("CENTER", f, "CENTER", at[1], at[2])
+        -- (0.35.610: Free: where you put it on the screen; Docked: down and to the right of the main arrow.)
+        local at = N.ProfFree() and ns.db.nav.profFreeAt
+        if type(at) == "table" and at[1] and at[2] and tonumber(at[3]) and tonumber(at[4]) then
+            h:SetPoint(at[1], UIParent, at[2], at[3], at[4])
         else
             h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x, ht * N.PROF_SIDE.y)
         end

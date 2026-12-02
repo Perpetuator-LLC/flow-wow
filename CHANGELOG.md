@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.610
+
+- **Nearest... goes by the paths you've walked.** "Nearest... Repair" used to pick the closest in a straight
+  line, which could be over mountains with no way through. Now the closest few are measured along the
+  paths you've walked: going back to Splintertree Post wins over a vendor your paths don't reach. One
+  your paths don't reach still counts, at three times its straight-line distance, so one just over
+  there isn't passed over. The chat line says which: "812 yd along the paths you've walked", or "no path
+  of yours goes there yet".
+- **The small profession arrow is Docked or Free**, as the buttons are:
+  - **Docked**: beside the main arrow, moving with it.
+  - **Free**: anywhere on the screen, on its own. A Ctrl + drag frees it; Ctrl + right-click docks it again.
+- **Its right-click shows its options, flat:** what the steps are on, Docked or Free, its step's name
+  shown or not, and above or under it. There are no sections in a menu that small.
+- **The main arrow's right-click section is "Arrow"**, and the profession arrow's options are in it too. Flow
+  Settings calls it "Arrow" as well.
+
 ## 0.35.609
 
 - **Each window's right-click has a section of its own settings**, above the Flow menu:
