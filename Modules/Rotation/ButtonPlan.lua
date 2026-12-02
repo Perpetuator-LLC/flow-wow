@@ -161,6 +161,96 @@ function BP.Allocate(cands, buttons, seen)
     end
     return out
 end
+-- (0.35.603) Pure: Best first (Buttons.lua J.BestFirst). The pool in one order: what's due now first
+-- (c.due), then the rest, each by score. Dealt by press across the buttons: every button's key (button
+-- 1's first), then every Shift, Ctrl, Alt and Ctrl + Shift. Button 1 takes the best left whatever it is;
+-- the others the best left of their theme where one is, else the best left of any. Rare ones (Rebirth,
+-- your potion) still go low: Ctrl + Shift, then Alt, first. Pinned slots (button 1's key while the fight
+-- has a pick of its own) are kept. Nothing twice.
+--   -> { [b] = row }, { [id] = true } for the steps that are due
+function BP.AllocateBestFirst(cands, buttons, seen)
+    seen = seen or {}
+    local list, due = {}, {}
+    for i, c in ipairs(cands or {}) do
+        local id = c.step and BP.Id(c.step)
+        if id then
+            list[#list + 1] = { c = c, i = i }
+            if c.due then due[id] = true end
+        end
+    end
+    table.sort(list, function(a, b)
+        local da, db = a.c.due and 1 or 0, b.c.due and 1 or 0
+        if da ~= db then return da > db end
+        local sa, sb = a.c.score or 0, b.c.score or 0
+        if sa ~= sb then return sa > sb end
+        return a.i < b.i
+    end)
+    local out = {}
+    local function free(id) return id and not seen[id] end
+    local function take(btn, slot, c) out[btn.b][slot] = c.step; seen[BP.Id(c.step)] = true end
+    for _, btn in ipairs(buttons or {}) do
+        out[btn.b] = {}
+        for slot, s in pairs(btn.pinned or {}) do
+            local id = BP.Id(s)
+            if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true end
+        end
+    end
+    -- Rare ones: the lowest presses first, across the buttons.
+    for k = #BP.SLOTS, 4, -1 do
+        local slot = BP.SLOTS[k]
+        for _, btn in ipairs(buttons or {}) do
+            if not out[btn.b][slot] then
+                for _, e in ipairs(list) do
+                    if e.c.rare and free(BP.Id(e.c.step)) then take(btn, slot, e.c) break end
+                end
+            end
+        end
+    end
+    -- The rest: press by press, button by button.
+    for k = 1, #BP.SLOTS do
+        local slot = BP.SLOTS[k]
+        for n, btn in ipairs(buttons or {}) do
+            if not out[btn.b][slot] then
+                local pick
+                if n > 1 then
+                    for _, e in ipairs(list) do
+                        if not e.c.rare and free(BP.Id(e.c.step)) and BP.Takes(btn.theme, e.c.kind) then pick = e.c break end
+                    end
+                end
+                if not pick then
+                    for _, e in ipairs(list) do
+                        if not e.c.rare and free(BP.Id(e.c.step)) then pick = e.c break end
+                    end
+                end
+                if pick then take(btn, slot, pick) end
+            end
+        end
+    end
+    return out, due
+end
+
+-- (0.35.603) Pure: one cure for each kind of thing on you: "I did notice that I got poison on 2 of them"
+-- (Abolish Poison on Shift, Cure Poison on Ctrl: two spells, one job). The first one you know of each
+-- kind, in the class's order (the better first); each with whether you have that kind on you now.
+--   dispels: { { spell, types = { Poison = true } } }; knows(spell); onYou: { [type] = name } or nil
+function BP.Cures(dispels, knows, onYou)
+    local out, covered = {}, {}
+    for _, d in ipairs(dispels or {}) do
+        if d.spell and knows(d.spell) then
+            local new, isDue = false, false
+            for kind in pairs(d.types or {}) do
+                if not covered[kind] then new = true end
+                if onYou and onYou[kind] then isDue = true end
+            end
+            if new then
+                for kind in pairs(d.types or {}) do covered[kind] = true end
+                out[#out + 1] = { spell = d.spell, due = isDue }
+            end
+        end
+    end
+    return out
+end
+
 -- Pure: a plan row as the list the buttons set (key first, then each press), holes kept.
 function BP.List(row)
     local out = {}
@@ -185,33 +275,40 @@ BP.UTILITY = {
 }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
--- The candidates: { { step, kind, score, rare } }. fight: at the pull (only what a fight needs).
+-- The candidates: { { step, kind, score, rare, due } }. fight: at the pull (only what a fight needs).
+-- (0.35.603) due: worth doing now, for Best first: attacks with an enemy targeted or in a fight, heals
+-- while you're hurt, a buff, food or a group buff that's wanted (they're only here when they are), a
+-- cure for what's on you, bringing back the dead friend you target.
 function BP.Candidates(fight)
     local out = {}
     local def = E.Definition and E:Definition()
-    local function add(step, kind, score, rare)
-        if step and (step.spell or step.item) then out[#out + 1] = { step = step, kind = kind, score = score, rare = rare } end
+    local function add(step, kind, score, rare, due)
+        if step and (step.spell or step.item) then out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil } end
     end
+    local ctx = E.lastCtx
+    local hostile = fight or (ctx and ctx.hostile == true) or false
+    local hurt = fight or (tonumber(E.hurt) or 0) > 0 or (ctx and ctx.lowHealth == true) or false
+    local deadFriend = UnitExists("target") and yes(UnitIsDead("target")) and yes(UnitIsFriend("player", "target")) or false
     local J = ns.buttons
     local healUnit = J and J.HealUnit and J.HealUnit(3) or "player"
     -- Attacks: what the key would hold at the pull, then the rest of your fight's spells in order.
     if def then
         local okL, lock = pcall(function() return def.pullLock and def.pullLock(nil, E) end)
-        if okL and lock then add({ spell = lock, kind = "damage", unit = "target" }, "attack", 100) end
+        if okL and lock then add({ spell = lock, kind = "damage", unit = "target" }, "attack", 100, nil, hostile) end
         local okM, more = pcall(ns.queue.MoreList, def, knows, E)
-        for i, spell in ipairs(okM and more or {}) do add({ spell = spell, kind = "damage", unit = "target" }, "attack", 99 - i) end
+        for i, spell in ipairs(okM and more or {}) do add({ spell = spell, kind = "damage", unit = "target" }, "attack", 99 - i, nil, hostile) end
         local okS, stop = pcall(ns.queue.StopFor, E.INTERRUPTS, knows, function(spell)
             local ok, can, noPower = pcall(ns.api.Usable, spell)
             return ok and (yes(can) or noPower == true)
         end)
-        if okS and stop then add({ spell = stop, kind = "damage", unit = "target" }, "attack", 92) end
+        if okS and stop then add({ spell = stop, kind = "damage", unit = "target" }, "attack", 92, nil, hostile) end
     end
     -- Heals: the quick one, the others, the heals over time (on a friendly target, else you).
     local C = ns.cast
     local quick = C and C.HealSpell and C:HealSpell()
-    if quick then add({ spell = quick, kind = "heal", unit = healUnit }, "heal", 95) end
-    for i, spell in ipairs(def and def.hots or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 90 - i) end end
-    for i, spell in ipairs(def and def.heals or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 85 - i) end end
+    if quick then add({ spell = quick, kind = "heal", unit = healUnit }, "heal", 95, nil, hurt) end
+    for i, spell in ipairs(def and def.hots or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 90 - i, nil, hurt) end end
+    for i, spell in ipairs(def and def.heals or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 85 - i, nil, hurt) end end
     -- Your healthstone or potion: rare, but it saves you.
     local emerg = C and C.EmergencyItem and C:EmergencyItem()
     if emerg then add({ item = emerg, kind = "emergency", unit = "player" }, "emergency", 80, true) end
@@ -222,36 +319,35 @@ function BP.Candidates(fight)
         if knows(u.spell) then add({ spell = u.spell, kind = "utility", unit = u.unit }, "utility", 74 - i, u.rare) end
     end
     -- Bringing a friend back: Rebirth (in a fight too) on your target; out of one, your resurrection.
-    if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true) end
+    if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true, deadFriend) end
     if not fight then
         local X = ns.actions
         local _, class = UnitClass("player")
         local res = X and X.ResSpell and X.ResSpell(class, knows)
-        local dead = UnitExists("target") and yes(UnitIsDead("target")) and yes(UnitIsFriend("player", "target"))
-        if res then add({ spell = res, kind = "rez", unit = "target" }, "rez", dead and 99 or 40, not dead) end
-        -- Cures: the one for what's on you now first.
-        for i, d in ipairs(def and def.dispels or {}) do
-            if d.spell and knows(d.spell) then add({ spell = d.spell, kind = "dispel", unit = "player" }, "cure", 60 - i) end
+        if res then add({ spell = res, kind = "rez", unit = "target" }, "rez", deadFriend and 99 or 40, not deadFriend, deadFriend) end
+        -- Cures: one for each kind of thing (0.35.603), the one for what's on you now first.
+        local okT, onYou = pcall(function() return E._debuffTypes and E._debuffTypes("player") end)
+        for i, d in ipairs(BP.Cures(def and def.dispels, knows, okT and onYou or nil)) do
+            add({ spell = d.spell, kind = "dispel", unit = "player" }, "cure", (d.due and 86 or 60) - i, nil, d.due)
         end
         -- You: food, drink and bandages, your buffs and buff items (the self button's reading).
         local BB = ns.buffButton
         local okJ, js = pcall(function() return BB and BB.JobSteps and BB.JobSteps() end)
         if okJ and type(js) == "table" then
-            add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88)
-            add(js.camp, "food", 50)
-            add(js.buffs, "buff", 75)
-            add(js.items, "buff", 65)
+            add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88, nil, true)
+            add(js.camp, "food", 50, nil, true)
+            add(js.buffs, "buff", 75, nil, js.buffs and not js.buffs.faded)
+            add(js.items, "buff", 65, nil, js.items and not js.items.faded)
         end
         -- Your group: a friend you target, then whoever lacks a buff.
         local XB = ns.extraButtons
-        local ctx = E.lastCtx
         if def and ctx and XB and XB._Asking then
             XB._Asking(true)
             local okF, f = pcall(E.FriendTarget, E, ctx, def)
             local okG, g = pcall(E.GroupBuff, E, ctx, def)
             XB._Asking(nil)
-            add(okF and f or nil, "group", 78)
-            add(okG and g or nil, "group", 76)
+            add(okF and f or nil, "group", 78, nil, true)
+            add(okG and g or nil, "group", 76, nil, true)
         end
     end
     return out
@@ -283,42 +379,111 @@ end
 -- The plan now: buttons 3 and 4, and button 2 when you gave it a theme (0.35.587). The target button
 -- (and button 2 as it is) keep their own choosing: what they cast is kept off the planned ones.
 -- Worked out at most every 0.2 s: the buttons' ticks, the self button's presses and the pull all ask.
+-- (0.35.603) What button 1's key casts now, from its own secure attributes: { spell } or { item }, or nil.
+function BP.KeyNow()
+    local btn = _G.FlowCastButton
+    if not (btn and btn.GetAttribute) then return nil end
+    local spell, item = btn:GetAttribute("spell"), btn:GetAttribute("item")
+    if spell then return { spell = spell } end
+    if item then return { item = item } end
+    return nil
+end
 local cache = { at = -1, fight = nil, plan = nil }
-function BP.Plan(fight)
+-- keyStep (Best first): button 1's key as the fight or your rotation picked it (E.shown, the pull's
+-- lock), pinned there; nil: what the key casts now (so every button sees the same plan); false: the
+-- plan picks it too.
+function BP.Plan(fight, keyStep)
     local J = ns.buttons
     if not J then return {} end
     fight = fight and true or false
-    if cache.plan and cache.fight == fight and GetTime() - cache.at < 0.2 then return cache.plan end
+    local best = J.BestFirst and J.BestFirst() or false
+    if best and keyStep == nil then keyStep = BP.KeyNow() end
+    local keyId = best and keyStep and BP.Id(keyStep) or nil
+    if cache.plan and cache.fight == fight and cache.best == best and cache.keyId == keyId and GetTime() - cache.at < 0.2 then return cache.plan, cache.due end
     local buttons, skip = {}, {}
-    if J.Count() >= 2 and J.Themed and J.Themed(2) then
+    if best then
+        -- (0.35.603) Best first: every button from the pool, button 1's key first.
+        buttons[1] = { b = 1, theme = J.Theme(1), pinned = keyId and { key = keyStep } or nil }
+        skip.FlowCastButton = true
+        if J.Count() >= 2 then
+            buttons[2] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
+            skip.FlowBuffButton = true
+        end
+    elseif J.Count() >= 2 and J.Themed and J.Themed(2) then
         buttons[#buttons + 1] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
         skip.FlowBuffButton = true
     end
     for b = J.FIRST_EXTRA, J.Count() do buttons[#buttons + 1] = { b = b, theme = J.Theme(b), pinned = J.Pinned and J.Pinned(b) or nil } end
-    local plan = (#buttons > 0) and BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers(skip)) or {}
-    cache.at, cache.fight, cache.plan = GetTime(), fight, plan
-    return plan
+    local plan, due = {}, {}
+    if #buttons > 0 then
+        if best then plan, due = BP.AllocateBestFirst(BP.Candidates(fight), buttons, BP.OnOthers(skip))
+        else plan = BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers(skip)) end
+    end
+    cache.at, cache.fight, cache.best, cache.keyId, cache.plan, cache.due = GetTime(), fight, best, keyId, plan, due
+    return plan, due
 end
 function BP.Extras(fight) return BP.Plan(fight) end   -- (its first name: buttons 3 and 4)
--- The planned row for button 2, or nil (not themed: it chooses as it always has).
-function BP.Row(b, fight)
+-- The planned row for button 1 or 2, or nil (not planned: it chooses as it always has).
+function BP.Row(b, fight, keyStep)
     local J = ns.buttons
-    if b == 2 and not (J and J.Themed and J.Themed(2)) then return nil end
-    return BP.Plan(fight)[b]
+    if b <= 2 and not (J and J.Planned and J.Planned(b)) then return nil end
+    return BP.Plan(fight, keyStep)[b]
+end
+-- (0.35.603) A planned button's row and whether any of its presses is due now (Best first: a button
+-- with nothing due goes away out of a fight, as buttons 3 and 4 do).
+function BP.RowDue(b, fight)
+    local row = BP.Row(b, fight)
+    if not row then return nil, false end
+    local _, due = BP.Plan(fight)
+    for _, slot in ipairs(BP.SLOTS) do
+        local s = row[slot]
+        if s and due and due[BP.Id(s)] then return row, true end
+    end
+    return row, false
+end
+-- (0.35.603) Best first, out of a fight: button 1's key when your rotation has nothing for it: the
+-- best of the pool, if it's due now (else nil: the button goes away, as it does). As a step the
+-- target button can set (an item gets its type).
+function BP.BestKey()
+    local J = ns.buttons
+    if not (J and J.BestFirst and J.BestFirst()) then return nil end
+    local plan, due = BP.Plan(false, false)   -- (false: the plan picks the key: what the key holds now may be the last pick)
+    local s = plan and plan[1] and plan[1].key
+    if not (s and due and due[BP.Id(s)]) then return nil end
+    if s.item and not s.type then
+        local copy = {}
+        for k, v in pairs(s) do copy[k] = v end
+        copy.type = "item"
+        s = copy
+    end
+    return s
+end
+-- (0.35.603) Best first: button 1's Shift, Ctrl, Alt and Ctrl + Shift as the target button sets them
+-- ({ shift, ctrl, alt, more }), around its key. nil: not Best first.
+function BP.TargetQueue(fight, keyStep)
+    local row = BP.Row(1, fight, keyStep)
+    if not row then return nil end
+    return { shift = row.shift, ctrl = row.ctrl, alt = row.alt, more = row.more }
 end
 
 function BP.Lines()
-    local out = { "Flow button plan (buttons 3 and 4; the target and self buttons' spells kept off them):" }
-    local okP, plan = pcall(BP.Extras, InCombatLockdown())
     local J = ns.buttons
-    for b = J and J.FIRST_EXTRA or 3, J and J.Count() or 0 do
+    local best = J and J.BestFirst and J.BestFirst()
+    local out = { best and "Flow button plan (Best first: every button, button 1's key first):"
+        or "Flow button plan (buttons 3 and 4; the target and self buttons' spells kept off them):" }
+    local okP, plan, due = pcall(BP.Plan, InCombatLockdown(), E.shown)
+    local first = 1
+    if not best then first = J and J.FIRST_EXTRA or 3 end
+    for b = first, J and J.Count() or 0 do
         local row = okP and plan[b] or {}
         local parts = {}
         for i, slot in ipairs(BP.SLOTS) do
             local s = row[slot]
-            parts[#parts + 1] = string.format("%s %s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-")
+            local mark = (s and due and due[BP.Id(s)]) and "*" or ""
+            parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", mark)
         end
         out[#out + 1] = string.format("  button %d (%s): %s", b, J.Theme(b), table.concat(parts, ", "))
     end
+    if best then out[#out + 1] = "  (* due now)" end
     return out
 end

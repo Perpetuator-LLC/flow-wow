@@ -1005,9 +1005,11 @@ local function tick(_, dt)
     local camp = BB.TakesCamp() and jobHere("recover") and pickCamp(ctx) or nil
     local s = BB.Pick(live, jobHere("buffs") and pickItem(ctx) or nil, recover, camp, pickFish(ctx), recover ~= nil and recover == liveCure)
     -- (0.35.587) Button 2 with a theme: its key is the one plan's (ButtonPlan.lua), not its own choosing.
-    if ns.buttons and ns.buttons.Themed and ns.buttons.Themed(2) and ns.buttonPlan then
-        local okR, row = pcall(ns.buttonPlan.Row, 2, false)
+    if ns.buttons and ns.buttons.Planned and ns.buttons.Planned(2) and ns.buttonPlan then
+        local okR, row, anyDue = pcall(ns.buttonPlan.RowDue, 2, false)
         s = okR and row and row.key or nil
+        -- (0.35.603) Best first: nothing of its due now: it goes away, like buttons 3 and 4.
+        if s and ns.buttons.BestFirst and ns.buttons.BestFirst() and not anyDue then s = nil end
     end
     BB.displaced = BB.Displaced(s, live, camp)
     -- Nothing due ("I don't want my self button always showing buffs: like the
@@ -1188,7 +1190,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     local care = ns.careKeys and ns.careKeys.FightKey and ns.careKeys.FightKey()
     local spell = care or BB.FightSpell(fresh(), lastCast)
     -- (0.35.587) Button 2 with a theme: the plan's fight key, on its own unit (an attack on your target).
-    if ns.buttons and ns.buttons.Themed and ns.buttons.Themed(2) and ns.buttonPlan then
+    if ns.buttons and ns.buttons.Planned and ns.buttons.Planned(2) and ns.buttonPlan then
         local okR, row = pcall(ns.buttonPlan.Row, 2, true)
         local k = okR and row and row.key
         if k and (k.spell or k.item) then

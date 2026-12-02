@@ -456,6 +456,27 @@ function J.Themed(b)
     return type(t) == "table" and t[b] ~= nil and ns:Get("buttonTheme", t[b]) ~= nil
 end
 
+-- (0.35.603) "Best first": "I want to use the button that is easiest to press the most often ... the
+-- most highest priority, what if it went to button 1 always? ... If that doesn't work, then it goes to
+-- button 2, then button 3, then button 4 ... you still use those top level, no modifier buttons first,
+-- then ... shift ... control ... alt ... control shift." One pool for every button (ButtonPlan.lua):
+-- what's due now first, button 1's key first, then each button's key, then each one's Shift, Ctrl, Alt
+-- and Ctrl + Shift; buttons after the first take what fits their theme where something does. Button
+-- 1's key is still the fight's own pick (the pull, your rotation) whenever it has one. Off by default.
+function J.BestFirst() return J.Map().bestFirst == true end
+function J.SetBestFirst(on)
+    local m = copyMap(J.Map())
+    m.bestFirst = on and true or nil
+    J.Save(m)
+end
+-- Does button b take its presses from the one plan? Buttons 3 and 4 always; button 2 with a theme of its
+-- own, or in Best first; button 1 in Best first.
+function J.Planned(b)
+    if b >= J.FIRST_EXTRA then return true end
+    if J.BestFirst() then return true end
+    return b == 2 and J.Themed(2)
+end
+
 -------------------------------------------------------------------------------
 -- Right-click any button (0.35.564)
 --
@@ -487,6 +508,14 @@ function J.MenuItems()
         tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden; point at a button for them.",
         refresh = function(it) it.checked = ns.ShowDeck() end,
         func = function() if not InCombatLockdown() then J.SetShowDeck(not ns.ShowDeck()) end end }
+    -- (0.35.603) Best first: the best thing now on button 1's key, then the others' keys, then the presses.
+    items[#items + 1] = { text = "Best first: the best on button 1, then 2, 3, 4", checked = J.BestFirst(), stay = true, disabled = fight,
+        tip = "One pool for every button. What's due now goes on button 1's key first (a buff, food, a cure: whatever it is, "
+            .. "when your rotation has nothing for the key), then on button 2's key, 3's and 4's, then on each one's Shift, Ctrl, "
+            .. "Alt and Ctrl + Shift. The other buttons take what fits their theme where something does. Rare ones (Rebirth, "
+            .. "your potion) stay on the low presses. Nothing twice. Off: each button chooses by its own jobs, as before.",
+        refresh = function(it) it.checked = J.BestFirst() end,
+        func = function() if not InCombatLockdown() then J.SetBestFirst(not J.BestFirst()) end end }
     -- (0.35.576) What buttons 3 and 4 cast: their theme (ButtonPlan.lua).
     local BP = ns.buttonPlan
     -- (0.35.587) Button 2 too: as it is (its heals, cures, food and buffs, the way it always chose), or a theme.
@@ -527,3 +556,15 @@ function J.OpenMenu(own)
 end
 -- Free undocks the self button; the other layouts dock it (the old "Dock it under Flow's icon").
 function J.DockFor(layout) return layout ~= "free" end
+
+-- (0.35.603) Best first, in Flow Settings too (Your easy key), beside the buttons' right-click menu.
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", label = "Best first",
+        note = "(the best thing now on button 1, then 2, 3, 4)",
+        tip = "One pool for every button. What's due now goes on button 1's key first (a buff, food, a cure: whatever it is, "
+            .. "when your rotation has nothing for the key), then on button 2's key, 3's and 4's, then on each one's Shift, Ctrl, "
+            .. "Alt and Ctrl + Shift. The other buttons take what fits their theme where something does. Nothing twice. "
+            .. "Off: each button chooses by its own jobs, as before.",
+        get = function() return J.BestFirst() end,
+        set = function(on) if not InCombatLockdown() then J.SetBestFirst(on) end end }
+end

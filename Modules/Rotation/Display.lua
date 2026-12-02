@@ -1086,6 +1086,12 @@ local function tick()
         local okA, a = pcall(timedActions)
         if okA and a and (a.urgent or not s) then s = a end
     end
+    -- (0.35.603) Best first: nothing from your rotation or Flow Actions, and something is due (a buff,
+    -- food, a cure...): it's button 1's, the easiest key, whatever kind it is (ButtonPlan.lua).
+    if not s and not InCombatLockdown() and ns.buttonPlan and ns.buttonPlan.BestKey then
+        local okB, b = pcall(ns.buttonPlan.BestKey)
+        if okB and b then s = b end
+    end
     E.shown = s   -- what the key does out of a fight (Cast.lua sets it)
     -- The icon shows what a press of your key casts now (ns.KeyView): in a
     -- fight, what it was set to at the pull, with the advice it can't do in

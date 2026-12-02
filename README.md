@@ -79,6 +79,11 @@ Flow for WoW is a separate project from Flow Engine.
   many, a preset per button (Target, Self, Buff, Heal, Everything), each job's button, and each
   button's two keys (click and press one: it's proposed, and saved when you click Save; right-click
   clears it). Flow Settings' Easy keys has the same two keys for buttons 1 to 4, with "Add a button".
+- **Best first** (right-click any Flow button, or Flow Settings, Your easy key): one pool for every
+  button, dealt so the easiest press gets the most use. What's due now goes on button 1's key first,
+  whatever kind it is (a buff while you walk, food, a cure), when your rotation has nothing for it. Then
+  buttons 2, 3 and 4's keys, then each one's Shift, Ctrl, Alt and Ctrl + Shift. The other buttons take
+  what fits their theme where something does; rare ones stay on the low presses; nothing twice.
 - **A third and fourth button** (Flow Buttons: how many, 3 or 4): they buff your group (a friend you
   target first, then whoever in your party lacks one) and heal your group: your heal on whoever your
   mouse is over, in a fight too ("Hover" in Flow Buttons; off: on a friend you target). Where they sit:

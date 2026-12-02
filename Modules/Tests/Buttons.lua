@@ -966,3 +966,54 @@ ns:Register("test", "buttons: in Two pairs each has its own size; the wheel size
     t:ok(not h.text:GetText():find("%%"), "the note says how, not one button's size")
     h:Hide(); f:Hide()
 end)
+
+-- 0.35.603: "Best first" ("the most highest priority, what if it went to button 1 always?") and one cure a kind.
+ns:Register("test", "best first: what's due goes on button 1's key, then the other keys, then the presses; nothing twice", function(t)
+    local BP = ns.buttonPlan
+    local function c(spell, kind, score, due, rare) return { step = { spell = spell }, kind = kind, score = score, due = due, rare = rare } end
+    local walking = {
+        c("Shred", "attack", 100, false), c("Rake", "attack", 98, false),
+        c("Healing Touch", "heal", 95, false), c("Rejuvenation", "heal", 89, false),
+        c("Mark of the Wild", "buff", 75, true), c("Thorns", "buff", 74, true),
+        c("Rebirth", "rez", 70, false, true),
+    }
+    local buttons = { { b = 1, theme = "attack" }, { b = 2, theme = "self" }, { b = 3, theme = "heal" }, { b = 4, theme = "others" } }
+    local plan, due = BP.AllocateBestFirst(walking, buttons, {})
+    t:eq(plan[1].key.spell, "Mark of the Wild", "walking along: the buff that's due is on button 1's key, though it's a buff")
+    t:eq(plan[2].key.spell, "Thorns", "the next one due: button 2's key")
+    t:eq(plan[3].key.spell, "Healing Touch", "button 3 (Heal): its theme's best")
+    t:ok(due["spell:Mark of the Wild"] and not due["spell:Shred"], "what's due is known")
+    t:eq(plan[1].more and plan[1].more.spell, "Rebirth", "rare ones stay low: Ctrl + Shift")
+    local seen, twice = {}, false
+    for b = 1, 4 do for _, s in pairs(plan[b] or {}) do if seen[s.spell] then twice = true end; seen[s.spell] = true end end
+    t:ok(not twice, "nothing twice")
+    -- The keys before any press: four keys filled before button 1's Shift.
+    local keys = 0
+    for b = 1, 4 do if plan[b].key then keys = keys + 1 end end
+    t:ok(keys == 4 and plan[1].shift ~= nil, "every key first, then the presses")
+    -- In a fight, with the key pinned to the pull's spell: the attacks come next.
+    local fighting = {
+        c("Shred", "attack", 100, true), c("Rake", "attack", 98, true), c("Claw", "attack", 97, true),
+        c("Healing Touch", "heal", 95, true), c("Bash", "utility", 73, false),
+    }
+    plan = BP.AllocateBestFirst(fighting, { { b = 1, theme = "attack", pinned = { key = { spell = "Shred" } } }, { b = 2, theme = "self" } }, {})
+    t:eq(plan[1].key.spell, "Shred", "button 1's key: the pull's own pick")
+    t:eq(plan[2].key.spell, "Rake", "button 2 (Self) has nothing of its theme: the best left, so its key isn't empty")
+    t:eq(plan[1].shift.spell, "Claw", "then button 1's Shift")
+    t:eq(plan[2].shift.spell, "Healing Touch", "then button 2's")
+end)
+
+ns:Register("test", "best first: one cure for each kind ('I got poison on 2 of them')", function(t)
+    local BP = ns.buttonPlan
+    local dispels = { { spell = "Remove Curse", types = { Curse = true } }, { spell = "Abolish Poison", types = { Poison = true } },
+        { spell = "Cure Poison", types = { Poison = true } } }
+    local all = function() return true end
+    local cures = BP.Cures(dispels, all, nil)
+    t:ok(#cures == 2 and cures[1].spell == "Remove Curse" and cures[2].spell == "Abolish Poison", "Abolish Poison, not Cure Poison too")
+    local noAbolish = BP.Cures(dispels, function(s) return s ~= "Abolish Poison" end, nil)
+    t:eq(noAbolish[2] and noAbolish[2].spell, "Cure Poison", "without Abolish Poison: Cure Poison")
+    local poisoned = BP.Cures(dispels, all, { Poison = "Venom Sting" })
+    t:ok(poisoned[2].due and not poisoned[1].due, "poisoned: the poison cure is due, the curse one isn't")
+    local J = ns.buttons
+    t:ok(type(J.BestFirst()) == "boolean" and J.Planned(3) == true, "the switch reads; buttons 3 and 4 are always planned")
+end)

@@ -51,7 +51,7 @@ end
 function K.Wanted() return cfg().care ~= false end
 -- On: the self button is on, has a key, and this isn't switched off.
 -- (0.35.587: and when you gave button 2 a theme, its presses are the plan's whatever the heal setting.)
-local function themed() return ns.buttons ~= nil and ns.buttons.Themed ~= nil and ns.buttons.Themed(2) end
+local function themed() return ns.buttons ~= nil and ns.buttons.Planned ~= nil and ns.buttons.Planned(2) end   -- (0.35.603: or Best first)
 function K.Active() return BB.On() and #BB.Keys() > 0 and (K.Wanted() or themed()) end
 
 -- The heal and the potion have left Flow's own key (0.35.207: "yes, move

@@ -635,6 +635,12 @@ end
 local timedQueue = ns.perf.Wrap("target button: queue", function(s) return ns.queue.Now(s) end)
 function C.SetLiveQueue(s)
     if not ns.queue then return end
+    -- (0.35.603) Best first: Shift, Ctrl, Alt and Ctrl + Shift from the one plan, around the key.
+    local BP = ns.buttonPlan
+    if BP and BP.TargetQueue then
+        local okB, bq = pcall(BP.TargetQueue, false, s or false)
+        if okB and bq then C:SetQueue(bq) return end
+    end
     local ok, q = pcall(timedQueue, s)
     if ok then C:SetQueue(q)
     elseif "queue: " .. tostring(q) ~= E.lastError then E.lastError, E.lastErrorAt = "queue: " .. tostring(q), GetTime(); ns:Log("rotation", E.lastError) end
@@ -642,6 +648,12 @@ end
 -- At the pull: for the spell the key was just locked to.
 function C.SetFightQueue()
     if not ns.queue then return end
+    -- (0.35.603) Best first: the fight's presses from the one plan, around the spell the key locked to.
+    local BP = ns.buttonPlan
+    if BP and BP.TargetQueue then
+        local okB, bq = pcall(BP.TargetQueue, true, lockedSpell and { spell = lockedSpell } or false)
+        if okB and bq then C:SetQueue(bq) return end
+    end
     local ok, q = pcall(ns.queue.Now, lockedSpell and { spell = lockedSpell } or nil, lockedSpell or "")
     if ok then C:SetQueue(q)
     else ns:Log("rotation", "queue at the pull: " .. tostring(q)) end

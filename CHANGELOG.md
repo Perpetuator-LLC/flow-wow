@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.603
+
+- **Best first**, a new way for Flow's buttons to choose. Turn it on from any Flow button's right-click menu,
+  or in Flow Settings, Your easy key. It's off unless you turn it on.
+  - Every button draws from one pool: attacks, heals, cures, food, your buffs, your group's buffs, utility,
+    Rebirth.
+  - What's due now goes on button 1's key first, whatever kind it is. Walking along with a buff run out,
+    the buff is on your easiest key, not on the self button. In a fight, or with your rotation's next spell,
+    button 1's key is that spell, as always.
+  - Then come buttons 2, 3 and 4's keys, then each one's Shift, Ctrl, Alt and Ctrl + Shift.
+  - Buttons after the first take what fits their theme where something does, so a situation lays out the
+    same way each time. A press nothing fits still gets the best left, so no key sits empty.
+  - Rebirth and your potion stay on the low presses. Nothing goes on two buttons.
+  - A button with nothing due goes away out of a fight, and comes back for it.
+- **One cure for each kind.** Abolish Poison and Cure Poison were both on button 3, a press wasted. Now it's
+  the best one you know of each kind (Abolish Poison), and the one for what's on you comes first.
+
 ## 0.35.602
 
 - **Every button shows its own size while you hold Ctrl**, on the button itself. Turn the mouse wheel over
