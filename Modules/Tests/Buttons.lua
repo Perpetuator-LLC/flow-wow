@@ -766,3 +766,25 @@ ns:Register("test", "improvements in chat: what one list just said isn't said ag
     t:ok(not Adv.SaidRecently("Cooking is 130", 1000), "never said")
     Adv._ForgetSaid()
 end)
+
+-- 0.35.595: the route check's TO FIX steps: The Lost Pages' chapters and the Craftsman's Writ's Yeti.
+ns:Register("test", "quests: an objective made from the quest's other steps is placed there; one to buy says so", function(t)
+    local function stop() return { key = "6504:1", points = {}, details = {} } end
+    local g = stop()
+    local spot = { map = 1440, x = 0.213, y = 0.436 }
+    local chapter = { text = "0/1 Shredder Operating Manual - Chapter 1", why = "Questie has no spot for it",
+        madeFrom = { points = { spot }, keys = { "6504:item:16650", "6504:item:16655" } } }
+    t:eq(ns.quests.Unplaced(g, 6504, 1, chapter, false, false), "made", "made from the pages")
+    t:ok(#g.points == 1 and g.points[1] == spot and g.blockedBy == nil, "on the route, where the pages are found")
+    t:ok(g.deps and #g.deps == 2 and g.deps[1] == "6504:item:16650", "after the pages")
+    g = stop()
+    local yeti = { text = "0/1 Tranquil Mechanical Yeti", why = "Questie has no spot for Tranquil Mechanical Yeti",
+        buy = "Or buy them: Tranquil Mechanical Yeti was about 47g each at the auction house when Flow last looked (about 47g for the 1 you still need)." }
+    t:eq(ns.quests.Unplaced(g, 94342, 2, yeti, false, false), "buy", "seen at the auction house")
+    t:ok(g.blockedBy:find("^Buy it at the auction house") ~= nil and g.blockedShort == "buy it", "the reason says to buy it, not 'doesn't know where'")
+    g = stop()
+    t:eq(ns.quests.Unplaced(g, 94342, 2, { text = "0/1 Tranquil Mechanical Yeti", why = "x" }, false, false), "unknown", "not seen for sale: as before")
+    -- A learned spot still comes first.
+    g = stop()
+    t:eq(ns.quests.Unplaced(g, 6504, 1, chapter, { { map = 1440, x = 0.3, y = 0.3 } }, false), "learned", "where you did it before, first")
+end)

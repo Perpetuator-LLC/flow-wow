@@ -458,7 +458,13 @@ local function questGoals(db, q, goals, opts)
             elseif verb then
                 local why = string.format("Questie has no spot for %s", tostring(what or "it"))
                 cant(string.format("objective %d (%s): %s", i, tostring(obj.text or "?"), why))
-                missing[#missing + 1] = { key = key, text = obj.text, why = why, kind = verb == "Collect" and "collect" or "use" }
+                -- (0.35.595: seen for sale at the auction house: the buy step does it, QuestBuy.lua.)
+                local buy
+                if od and od.Type == "item" and ns.questBuy and not opts.who then
+                    local okB, line = pcall(ns.questBuy.LineFor, od.Id, what, ns.questBuy.LeftOf(q.id, i))
+                    if okB and line then buy = line end
+                end
+                missing[#missing + 1] = { key = key, text = obj.text, why = why, kind = verb == "Collect" and "collect" or "use", buy = buy }
             elseif od then
                 local why = string.format("it's a kind Flow can't place (%s)", tostring(od.Type))
                 cant(string.format("objective %d (%s): a kind Flow can't place (%s)", i, tostring(obj.text or "?"), tostring(od.Type)))
@@ -554,8 +560,9 @@ local function questGoals(db, q, goals, opts)
     -- it is a step of its own where it's found, and the quest's other steps
     -- wait for it.
     local noSpotNeeds = {}   -- what it needs first that Questie can't place either (names)
+    local needKeys, needPoints = {}, {}   -- the steps getting what it needs first, and where they are (0.35.595)
     if not opts.who then
-        local needKeys = {}
+        local unplacedNeeds = {}   -- { itemId, name, key, holder } Questie has no spot for
         for _, itemId in ipairs(ns.quests.SourceItems(quest)) do
             if ns.quests.StillToGet(itemId, ns.api.Count and ns.api.Count(itemId) or 0)
                 and not (ns.questBags and ns.questBags.InBank(itemId)) then
@@ -578,15 +585,38 @@ local function questGoals(db, q, goals, opts)
                             "You need " .. name .. " before the rest of this quest can be done: it's found here. The quest's other steps come after." },
                     }
                     needKeys[#needKeys + 1] = key
+                    for _, p in ipairs(points) do needPoints[#needPoints + 1] = p end
                 elseif #points == 0 then
                     -- (It comes out of something you carry: say so. 0.35.387: Warsong
                     -- Report is in the Bundle of Reports the quest gave you.)
                     local holder = ns.quests.HeldIn(item, function(id) return ns.api.Count and ns.api.Count(id) or 0 end,
                         function(id) local it = call(db, "GetItem", id) return it and it.name end)
-                    if holder then name = string.format("%s (open %s in your bags)", name, holder) end
-                    cant(string.format("it needs %s first, and Questie has no spot for where that's found", name))
-                    noSpotNeeds[#noSpotNeeds + 1] = name
+                    unplacedNeeds[#unplacedNeeds + 1] = { itemId = itemId, name = name, key = key, holder = holder }
                 end
+            end
+        end
+        -- (0.35.595) Some of what it needs has no spot, the rest has: The Lost Pages wants twelve pages
+        -- of a manual, and Questie places two of them (Windshear Crag) and none of the other six still to
+        -- get, so its chapters said "Flow doesn't know where". The quest's other pages are found there:
+        -- Flow looks for these there too, and says that's why. (Only with no holder in your bags.)
+        local placedNeeds = #needPoints > 0
+        for _, u in ipairs(unplacedNeeds) do
+            if placedNeeds and not u.holder then
+                if not skip(u.key) then
+                    goals[#goals + 1] = {
+                        key = u.key, points = needPoints, title = title, level = quest.level, kind = "collect", area = true,
+                        target = u.name, item = u.itemId,
+                        text = (title and (title .. ": ") or "") .. "Get " .. u.name,
+                        details = { "Quest: " .. (title or "?"),
+                            "You need " .. u.name .. " before the rest of this quest can be done.",
+                            "Questie has no spot for it, but it does for the other things this quest needs: Flow looks for it where those are found. Flow learns the spot when you find it." },
+                    }
+                end
+                needKeys[#needKeys + 1] = u.key
+            else
+                local name = u.holder and string.format("%s (open %s in your bags)", u.name, u.holder) or u.name
+                cant(string.format("it needs %s first, and Questie has no spot for where that's found", name))
+                noSpotNeeds[#noSpotNeeds + 1] = name
             end
         end
         if #needKeys > 0 then
@@ -681,6 +711,9 @@ local function questGoals(db, q, goals, opts)
                     }
                     goals[#goals + 1] = g
                     m.needs = #noSpotNeeds > 0 and noSpotNeeds or nil
+                    -- (0.35.595) Made from what its other steps get (The Lost Pages' chapters, from pages):
+                    -- done where those are found, after them.
+                    m.madeFrom = (#noSpotNeeds == 0 and #needKeys > 0) and { points = needPoints, keys = needKeys } or nil
                     ns.quests.Unplaced(g, q.id, tonumber(m.key:match(":(%d+)$")), m)
                 end
             end
@@ -808,6 +841,23 @@ function ns.quests.Unplaced(g, questID, index, m, learned, dungeon)
         g.blockedBy = "From winning or losing battlegrounds: not a place on your route."
         g.blockedShort = "from battlegrounds"
         return "battleground"
+    end
+    -- (0.35.595) Made from what the quest's other steps get: done there, after them.
+    local made = m and m.madeFrom
+    if made and made.points and #made.points > 0 then
+        g.points, g.area = made.points, true
+        g.deps = g.deps or {}
+        for _, k in ipairs(made.keys or {}) do table.insert(g.deps, k) end
+        table.insert(g.details, "Made from what this quest's other steps get: done where those are found, after them.")
+        return "made"
+    end
+    -- Bought at the auction house instead (0.35.595: the Craftsman's Writ's Tranquil Mechanical Yeti
+    -- said "Flow doesn't know where" while a step to buy it waited for the gold).
+    if m and m.buy then
+        g.blockedBy = "Buy it at the auction house: its own step does it (" .. m.buy .. ")"
+        g.blockedShort = "buy it"
+        table.insert(g.details, m.buy)
+        return "buy"
     end
     -- It needs something first that nobody can place either (0.35.309: the
     -- row said "no known spot" for Stalk With The Earthmother, which waits on

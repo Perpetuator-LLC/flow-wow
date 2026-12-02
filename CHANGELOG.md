@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.595
+
+- **The Lost Pages is on your route.** Its three chapters are made from pages, and Questie places only two
+  of the pages still to get, so the chapters said "Flow doesn't know where".
+  - The other pages now get steps where the quest's placed pages are found (Windshear Crag). Their details
+    say why.
+  - The chapters come after the pages, in the same place.
+  - When you find a page somewhere else, Flow learns that spot.
+- **A quest item you can buy says so.** An objective Questie can't place, with the item seen at the auction
+  house, now reads "Buy it at the auction house" with the price, instead of "doesn't know where". Its buy
+  step does it once you have the gold. (The Craftsman's Writ's Tranquil Mechanical Yeti: about 47g.)
+
 ## 0.35.594
 
 - **The improvements aren't listed twice at login.** The "Still to do before you leave" list and the "ways
