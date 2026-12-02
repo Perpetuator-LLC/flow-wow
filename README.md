@@ -539,10 +539,12 @@ Flow for WoW is a separate project from Flow Engine.
   suggests your hiding spell before food or drink when eating doesn't undo it (Shadowmeld,
   Stealth); a druid's Prowl isn't, since eating takes you out of Cat Form. Flow learns from the
   game whether eating kept you hidden (`/flow hideeat`).
-- **Flow Meters**: two small lists, threat on your target (pets too) and damage, from the
-  game's own counts. Right-click them to choose when they show (in combat, in a group, always),
-  2, 5 or 10 players (the group's row on top), what they count (damage per second, total
-  damage, healing per second, total healing), and this fight or all fights since a reset.
+- **Flow Meters**: small lists from the game's own counts. Right-click them to choose:
+  - **Meters**: any of threat on your target (pets too), damage per second, total damage, healing per
+    second, total healing, damage taken, interrupts and deaths; one or several.
+  - **Rows of meters**: 1 (side by side) up to one above the other; 4 meters in 2 rows are a square.
+  - **People in each meter**: 2, 5 or 10 (the group's row on top).
+  - When they show (in combat, in a group, always), and this fight or all fights since a reset.
 - **Your threat on enemy nameplates**: in a group, in a fight, a small number at the right of
   each enemy's nameplate: your threat as a share of whoever it's attacking, coloured by where
   you stand (tanking: green yours, orange losing it, red lost; otherwise green, yellow from

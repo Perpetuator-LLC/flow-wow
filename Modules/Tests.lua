@@ -12506,20 +12506,24 @@ ns:Register("test", "click: the meters' menu picks DPS, total damage, HPS or tot
     t:ok(M.MODES.dps.field == "amountPerSecond" and M.MODES.damage.field == "totalAmount", "damage: per second, or in all")
     t:ok(M.MODES.hps.kind == "HealingDone" and M.MODES.healing.field == "totalAmount", "healing: per second, or in all")
     local was = ns.db.meters.mode
+    -- (0.35.605: each is a meter of its own, ticked on and off.)
+    local savedMeters = ns.db.meters.meters
     local items, seen = M.ContextItems(), 0
     for _, want in ipairs({ { "Total damage", "damage" }, { "Healing per second (HPS)", "hps" }, { "Total healing", "healing" },
                             { "Damage per second (DPS)", "dps" } }) do
         for _, it in ipairs(items) do
             if it.text == want[1] then
                 seen = seen + 1
+                local before = M.Has(want[2])
                 t:ok(pcall(it.func), "a click on " .. want[1] .. " runs")
-                t:eq(M.ModeKey(ns.db.meters.mode), want[2], "and picks it")
+                t:ok(M.Has(want[2]) ~= before or (before and #M.Meters() == 1), "and ticks it on or off")
                 if it.refresh then it.refresh(it) end
-                t:ok(it.checked, "its dot is on")
+                t:eq(it.checked, M.Has(want[2]), "its tick shows it")
             end
         end
     end
     t:eq(seen, 4, "all four are in the menu")
+    ns.db.meters.meters = savedMeters
     -- Each one reads without error (nothing recorded, or a kind this client lacks: a reason, no rows).
     for _, key in ipairs(M.MODE_ORDER) do
         t:ok(pcall(M.ReadDamage, M.MODES[key]), key .. " reads")
@@ -12550,8 +12554,8 @@ ns:Register("test", "meters: each list's heading has the Flow title bar look", f
     pcall(M.Update)
     local f = M._Frame()
     if f then
-        for _, name in ipairs({ "threat", "damage" }) do
-            local l = f[name]
+        for i, l in ipairs(f.lists or {}) do   -- (0.35.605: every meter you picked)
+            local name = tostring(l.key or i)
             t:ok(l.bar ~= nil and l.accent ~= nil, name .. ": a bar and an accent")
             t:ok(l.barColor == th.BAR, name .. ": the title bars' dark colour")
             t:ok(l.accentColor == th.arrow, name .. ": the orange accent")
@@ -12932,7 +12936,7 @@ ns:Register("test", "click: the meters' menu: show in combat, in group or always
         end
     end
     t:eq(seen, 3, "all three are there")
-    t:ok(heads.Show and heads.Rows and heads.Columns, "under Show, Rows and Columns headings")
+    t:ok(heads.Show and heads.Meters and heads.Rows and heads.People, "under Show, Meters, Rows of meters and People in each meter (0.35.605)")
     local labels = {}
     for _, it in ipairs(items) do
         if it.text == "2" or it.text == "5" or it.text == "10" then
@@ -25749,25 +25753,40 @@ ns:Register("test", "gear sets: a kept spec's set shows its state, and a deleted
     end)
 end)
 
--- 0.35.581: "pick the number of columns ... threat and DPS side by side versus on top of each other".
-ns:Register("test", "meters: columns put threat and DPS side by side, rows are people", function(t)
+-- 0.35.581 "columns", 0.35.605 "rows of meters": "you could do 2 rows, 2 columns, and have 4 meters running in a small square".
+ns:Register("test", "meters: pick any meters, one at least, laid out in rows of meters; people in each meter apart", function(t)
     local M = ns.meters
-    local where, w, h = M.Layout(2, 52, 65, 150, 2)
-    t:ok(where == "beside" and w == 302 and h == 65, "two columns: side by side, as tall as the taller")
-    where, w, h = M.Layout(1, 52, 65, 150, 2)
-    t:ok(where == "below" and w == 150 and h == 119, "one: DPS under threat, as before")
-    with(ns.db.meters, "columns", nil, function() t:eq(M.ColumnCount(), 2, "side by side unless you pick one column") end)
-    with(ns.db.meters, "columns", 1, function() t:eq(M.ColumnCount(), 1, "one column when picked") end)
+    t:eq(table.concat(M.MetersOf(nil, nil), ","), "threat,dps", "never chosen: threat and DPS, as before")
+    t:eq(table.concat(M.MetersOf(nil, "healing"), ","), "threat,healing", "the older second list's choice is kept")
+    t:eq(table.concat(M.MetersOf({ "deaths", "dps" }), ","), "dps,deaths", "in the menu's order")
+    t:eq(table.concat(M.MetersOf({ "dps" }), ","), "dps", "a single meter")
+    t:eq(M.MeterRowsOf(nil, 2, false), 1, "two, never chosen: side by side")
+    t:eq(M.MeterRowsOf(nil, 2, true), 2, "the older one column: one above the other")
+    t:eq(M.MeterRowsOf(9, 4, false), 4, "never more rows than meters")
+    t:eq(M.Across(4, 2), 2, "4 in 2 rows: 2 across, a square")
+    t:eq(M.Across(3, 2), 2, "3 in 2 rows: 2, then 1")
+    local pos, w, h = M.Place({ 50, 60, 40, 70 }, 2, 150, 2)
+    t:ok(pos[1].x == 0 and pos[1].y == 0 and pos[2].x == 152 and pos[2].y == 0, "the first row: side by side")
+    t:ok(pos[3].x == 0 and pos[3].y == -62 and pos[4].x == 152 and pos[4].y == -62, "the second under the taller of the first")
+    t:ok(w == 302 and h == 132, "the frame round them")
+    local _, w1, h1 = M.Place({ 50 }, 1, 150, 2)
+    t:ok(w1 == 150 and h1 == 50, "one meter: just it")
+    t:eq(M.RowsText(2, 4), "2 rows, 2 across", "the menu says the shape")
+    t:eq(M.RowsText(4, 4), "4 rows: one above the other", "and stacked")
+    t:eq(M.RowsText(1, 3), "1 row: side by side", "and side by side")
+    -- Ticking: never the last one off.
+    local c = ns.db.meters
+    local saved, rows = c.meters, c.meterRows
+    c.meters = { "dps" }
+    t:ok(not M.SetMeter("dps", false) and M.Has("dps"), "the last meter stays")
+    t:ok(M.SetMeter("threat", true) and M.Has("threat") and M.Meters()[1] == "threat", "another one on, in its place")
     local found
     for _, it in ipairs(M.ContextItems()) do
-        if it.text == "2: threat and DPS side by side" then
-            found = true
-            with(ns.db.meters, "columns", 1, function()
-                t:ok(pcall(it.func) and M.ColumnCount() == 2, "a click picks side by side")
-            end)
-        end
+        if it.meterRows == 2 then found = true; t:ok(pcall(it.func) and M.MeterRows() == 2, "a click on 2 rows") end
     end
-    t:ok(found, "the meters' right-click has the columns")
+    t:ok(found, "the right-click has Rows of meters")
+    c.meters, c.meterRows = saved, rows
+    pcall(M.Update)
 end)
 
 -- 0.35.585: "the Flow Talents tab on the Talents view ... and Flow Key Bindings under Spellbook show up behind the window".

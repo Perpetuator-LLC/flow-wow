@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.605
+
+- **Flow Meters: pick any meters, from one up.** Right-click the meters:
+  - **Meters**: tick the ones you want: threat, damage per second, total damage, healing per second,
+    total healing, damage taken, interrupts, deaths. One alone is fine; four at once too.
+  - **Rows of meters**: from 1 (all side by side) to one above the other. Four meters in 2 rows are a small
+    square. The menu says the shape ("2 rows, 2 across").
+  - **People in each meter**: 2, 5 or 10. This is what the menu called "Rows" before.
+
+  Your meters stay as they were (threat and the one you counted), side by side or one above the other as
+  you had them.
+
 ## 0.35.604
 
 - The small profession arrow beside the main one keeps pointing while you stand at your main step. Only

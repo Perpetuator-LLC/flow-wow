@@ -1,5 +1,5 @@
--- Flow Meters: two small lists, threat on top of damage per second, each
--- three rows tall.
+-- Flow Meters: small lists (threat, damage per second... any you pick), each
+-- a few people tall, in rows of meters you choose (0.35.605).
 --
 -- "I need to be able to see threat, so in a raid or party a small threat +
 -- DPS meter would be awesome, shown at training dummies too. By default the
@@ -24,7 +24,7 @@
 --
 -- Shown in a group, and solo while your target is a training dummy. After a
 -- fight the last numbers stay until the next one. Ctrl + drag moves them.
--- Flow menu, Flow windows: on or off, and 3, 5 or 10 rows.
+-- Flow menu, Flow windows: on or off. Right-click them: which meters, rows of meters, people in each.
 
 local _, ns = ...
 local A = ns.api
@@ -42,19 +42,7 @@ M.WIDTH = 150
 M.HEAD_H, M.HEAD_ACCENT = 12, 3   -- each list's heading bar, and its orange accent
 M.BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"   -- a plain colour: flat bars (0.35.257: "more flat")
 M.ROWS = { 3, 5, 10 }
--- (0.35.581) Columns: the meters side by side (2) or one on top of the other (1). "Pick the number of
--- columns ... threat and DPS side by side versus on top of each other. I'd prefer to have them side by side."
-M.COLUMNS = { 1, 2 }
-function M.ColumnCount()
-    local n = tonumber(ns.db and ns.db.meters and ns.db.meters.columns) or 2
-    return (n == 1) and 1 or 2
-end
--- Pure: where the DPS list goes and the frame's size. -> anchor ("below" | "beside"), width, height
-function M.Layout(columns, threatH, damageH, width, gap)
-    width, gap = width or M.WIDTH, gap or 2
-    if columns == 1 then return "below", width, threatH + damageH + gap end
-    return "beside", width * 2 + gap, math.max(threatH, damageH)
-end
+-- (0.35.581's "Columns" is Rows of meters now, 0.35.605: M.MeterRows, M.Place. A saved one column is one above the other.)
 
 ns:OnLoad(function(saved) saved.meters = saved.meters or {} end)
 local function cfg() return ns.db.meters end
@@ -172,9 +160,96 @@ M.MODE_ORDER = { "dps", "damage", "hps", "healing", "taken", "interrupts", "deat
 -- Pure: the mode a saved choice stands for (anything else: DPS).
 function M.ModeKey(saved) return M.MODES[saved] and saved or "dps" end
 function M.Mode() return M.MODES[M.ModeKey(cfg().mode)] end
+
+-------------------------------------------------------------------------------
+-- Which meters, and how they're laid out (0.35.605)
+-------------------------------------------------------------------------------
+-- "It'd be nice if we could just bring it down to a single meter ... you could do 2 rows, 2 columns,
+-- and have 4 meters running in a small square ... what we're calling the rows today are actually each
+-- table's entries ... we need to use clearer terminology ... what all meters do you want? You pick 4
+-- ... 1 row, 2 rows ... and then we have entries per meter."
+-- So, in the right-click menu: Meters (tick any number: threat and each count the game keeps), Rows
+-- of meters (1 up to how many you show: 4 in 2 rows is a square), and People in each meter. Each meter
+-- is a list as before; threat is one of them.
+M.THREAT = { title = "Threat", menu = "Threat on your target" }
+M.ALL = { "threat", "dps", "damage", "hps", "healing", "taken", "interrupts", "deaths" }
+function M.MeterDef(key) return key == "threat" and M.THREAT or M.MODES[key] end
+-- Pure: the meters shown, in M.ALL's order. saved: your ticks (a list of keys; nil: never chosen);
+-- mode: the older "second list counts" choice.
+function M.MetersOf(saved, mode)
+    local on = {}
+    if type(saved) == "table" then for _, k in ipairs(saved) do on[k] = true end end
+    if not next(on) then on.threat = true; on[M.ModeKey(mode)] = true end
+    local out = {}
+    for _, k in ipairs(M.ALL) do if on[k] and M.MeterDef(k) then out[#out + 1] = k end end
+    if #out == 0 then out[1] = "dps" end
+    return out
+end
+function M.Meters() return M.MetersOf(cfg().meters, cfg().mode) end
+function M.Has(key)
+    for _, k in ipairs(M.Meters()) do if k == key then return true end end
+    return false
+end
+-- A meter on or off (never the last one off). -> true when it changed
+function M.SetMeter(key, on)
+    if not M.MeterDef(key) then return false end
+    local list = M.Meters()
+    local set = {}
+    for _, k in ipairs(list) do set[k] = true end
+    if (set[key] or false) == (on and true or false) then return false end
+    if not on and #list <= 1 then return false end
+    set[key] = on and true or nil
+    local out = {}
+    for _, k in ipairs(M.ALL) do if set[k] then out[#out + 1] = k end end
+    cfg().meters = out
+    pcall(M.Update)
+    return true
+end
+-- (Its older name: what the second list counts. The first meter that isn't threat becomes this one.)
 function M.SetMode(key)
     cfg().mode = (M.MODES[key] and key ~= "dps") and key or nil
+    if type(cfg().meters) == "table" and M.MODES[key] then
+        local list, done = M.Meters(), false
+        for i, k in ipairs(list) do if k ~= "threat" and not done then list[i] = key; done = true end end
+        if not done then list[#list + 1] = key end
+        cfg().meters = M.MetersOf(list)
+    end
     pcall(M.Update)
+end
+-- Pure: rows of meters for n meters (saved: your choice; stacked: the older "one column" choice).
+function M.MeterRowsOf(saved, n, stacked)
+    n = math.max(1, n or 1)
+    local r = tonumber(saved) or (stacked and n or 1)
+    return math.max(1, math.min(n, math.floor(r)))
+end
+function M.MeterRows() return M.MeterRowsOf(cfg().meterRows, #M.Meters(), cfg().columns == 1) end
+-- Pure: how many across, for n meters in `rows` rows.
+function M.Across(n, rows) return math.ceil(math.max(1, n) / math.max(1, rows or 1)) end
+-- Pure: where each meter goes, left to right, then down: { { x, y } } (y down from the top, negative),
+-- and the size round them all. heights: each meter's height, in order.
+function M.Place(heights, rows, width, gap)
+    width, gap = width or M.WIDTH, gap or 2
+    local n = #heights
+    local across = M.Across(n, rows)
+    local out, rowH, y, w = {}, {}, 0, 0
+    for i = 1, n do
+        local r = math.floor((i - 1) / across) + 1
+        rowH[r] = math.max(rowH[r] or 0, heights[i] or 0)
+    end
+    local top = {}
+    for r = 1, #rowH do top[r] = y; y = y + rowH[r] + gap end
+    for i = 1, n do
+        local r, c = math.floor((i - 1) / across) + 1, (i - 1) % across
+        out[i] = { x = c * (width + gap), y = -top[r] }
+        w = math.max(w, (c + 1) * width + c * gap)
+    end
+    return out, w, math.max(0, y - gap)
+end
+-- Pure: a choice of rows in the menu, for n meters: "1 row", "2 rows, 2 across", "4 rows: one above the other".
+function M.RowsText(r, n)
+    if r == 1 then return n == 1 and "1 row" or "1 row: side by side" end
+    if r >= n then return string.format("%d rows: one above the other", r) end
+    return string.format("%d rows, %d across", r, M.Across(n, r))
 end
 
 -- The second list's figures (mode: one of M.MODES, default DPS):
@@ -505,10 +580,7 @@ local function build()
     f.bg = f:CreateTexture(nil, "BACKGROUND", nil, -1)
     f.bg:SetAllPoints()
     f.bg:SetColorTexture(0.03, 0.03, 0.05, 0.55)
-    f.threat = makeList(f, "Threat")
-    f.threat:SetPoint("TOPLEFT")
-    f.damage = makeList(f, "DPS")
-    f.damage:SetPoint("TOPLEFT", f.threat, "BOTTOMLEFT", 0, -2)
+    f.lists = {}   -- (0.35.605: each meter you picked, made by M.Update)
     f:EnableMouse(true)
     ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
         if key == "point" then cfg().point = v end end }), true)
@@ -517,8 +589,8 @@ local function build()
         GameTooltip:AddLine("Flow Meters", 1, 0.82, 0)
         GameTooltip:AddLine("Threat on your target (100% is where it turns on you) and damage or healing in this fight (per second or in all: right-click), from the game's own counts.", 1, 1, 1, true)
         GameTooltip:AddLine(M.note or "DPS: the group, then the top player (a full bar) and the rest against them. Threat: who it's on first; 100% is where it turns on you.", 0.7, 0.7, 0.7, true)
-        GameTooltip:AddLine("Ctrl + drag: move. Right-click: what it counts (damage, healing, damage taken, interrupts, deaths), rows, decimals, when it shows.", 0.6, 0.6, 0.6, true)
-        if M.ModeKey(cfg().mode) == "deaths" then GameTooltip:AddLine("Click: Flow Deaths, the play-by-play of each death.", 1, 0.82, 0, true) end
+        GameTooltip:AddLine("Ctrl + drag: move. Right-click: which meters (threat, damage, healing, damage taken, interrupts, deaths), rows of meters, people in each, decimals, when they show.", 0.6, 0.6, 0.6, true)
+        if M.Has("deaths") then GameTooltip:AddLine("Click: Flow Deaths, the play-by-play of each death.", 1, 0.82, 0, true) end
         GameTooltip:Show()
     end)
     -- Right-click: its own menu (rows, decimals, when it shows).
@@ -536,7 +608,7 @@ function M.Click(button)
         if ns.menu and ns.menu.Open then ns.menu:Open(M.ContextItems()) end
         return "menu"
     end
-    if M.ModeKey(cfg().mode) == "deaths" and ns.deaths and not IsControlKeyDown() then
+    if M.Has("deaths") and ns.deaths and not IsControlKeyDown() then
         ns.deaths:Show()
         return "deaths"
     end
@@ -550,34 +622,63 @@ function M.Update()
         return
     end
     frame = frame or build()
-    -- Players per list; the damage list has the group's row on top of them.
-    local rows = M.PlayerRows()
-    local threat, tReadable, tWhy = M.ReadThreat()
-    if threat and tReadable then threat = M.SortThreat(threat) end
-    fill(frame.threat, M.ThreatRows(threat, rows, tReadable), rows, tWhy or "nobody on its list")
-    local mode = M.Mode()
-    local damage, total, dReadable, dWhy = M.ReadDamage(mode)
-    frame.damage.head:SetText(mode.title .. (M.SpanKey(cfg().span) == "all" and " (all fights)" or ""))
-    if damage and dReadable then damage = M.Sort(damage) end
-    -- The group's total: every entry's amount per second, where readable.
-    local sum
-    if damage and dReadable then
-        sum = 0
-        for _, e in ipairs(damage) do sum = sum + (e.value or 0) end
+    -- (0.35.605) Each meter you picked, a list of its own, laid out in your rows of meters.
+    local keys = M.Meters()
+    local rows = M.PlayerRows()   -- people in each meter; a count's list has the group's row on top of them
+    frame.lists = frame.lists or {}
+    frame.threat, frame.damage = nil, nil
+    local heights, notes = {}, {}
+    local threat, tReadable, tWhy
+    local firstDamage
+    for i, key in ipairs(keys) do
+        local l = frame.lists[i]
+        if not l then l = makeList(frame, ""); frame.lists[i] = l end
+        if key == "threat" then
+            threat, tReadable, tWhy = M.ReadThreat()
+            if threat and tReadable then threat = M.SortThreat(threat) end
+            l.head:SetText(M.THREAT.title)
+            fill(l, M.ThreatRows(threat, rows, tReadable), rows, tWhy or "nobody on its list")
+            l.total:SetText("")
+            if threat and not tReadable then notes.hidden = true end
+            frame.threat = frame.threat or l
+        else
+            local mode = M.MODES[key]
+            local damage, total, dReadable, dWhy = M.ReadDamage(mode)
+            l.head:SetText(mode.title .. (M.SpanKey(cfg().span) == "all" and " (all fights)" or ""))
+            if damage and dReadable then damage = M.Sort(damage) end
+            -- The group's total: every entry's amount, where readable.
+            local sum
+            if damage and dReadable then
+                sum = 0
+                for _, e in ipairs(damage) do sum = sum + (e.value or 0) end
+            end
+            -- Row 1 the group, then the players against the top one.
+            fill(l, M.DamageRows(damage, rows + 1, sum, nil), rows + 1, dWhy or mode.empty)
+            l.total:SetText("")
+            if not dReadable then notes.hidden = true end
+            l.key = key
+            if not firstDamage then
+                firstDamage = { list = damage, total = total, readable = dReadable, why = dWhy, sum = sum }
+                frame.damage = l
+            end
+        end
+        l.key = key
+        l:Show()
+        heights[i] = l:GetHeight()
     end
-    -- Row 1 the group, then the players against the top one.
-    fill(frame.damage, M.DamageRows(damage, rows + 1, sum, nil), rows + 1, dWhy or mode.empty)
-    frame.damage.total:SetText("")
-    frame.damage:ClearAllPoints()
-    local where, w, h = M.Layout(M.ColumnCount(), frame.threat:GetHeight(), frame.damage:GetHeight())
-    if where == "beside" then frame.damage:SetPoint("TOPLEFT", frame.threat, "TOPRIGHT", 2, 0)
-    else frame.damage:SetPoint("TOPLEFT", frame.threat, "BOTTOMLEFT", 0, -2) end
-    frame:SetSize(w, h)
-    M.note = (not dReadable or (threat and not tReadable))
-        and "The game hides some of these numbers from add-ons in a fight: those rows aren't sorted by Flow." or nil
+    for i = #keys + 1, #frame.lists do frame.lists[i]:Hide() end
+    local pos, w, h = M.Place(heights, M.MeterRows(), M.WIDTH, 2)
+    for i = 1, #keys do
+        local l = frame.lists[i]
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", frame, "TOPLEFT", pos[i].x, pos[i].y)
+    end
+    frame:SetSize(math.max(w, 1), math.max(h, 1))
+    M.note = notes.hidden and "The game hides some of these numbers from add-ons in a fight: those rows aren't sorted by Flow." or nil
+    local d = firstDamage or {}
     M.state = { threat = threat and #threat or 0, threatReadable = tReadable, threatWhy = tWhy,
-                damage = damage and #damage or 0, damageReadable = dReadable, damageWhy = dWhy,
-                totalReadable = A.Safe(total) ~= nil, sum = sum, list = damage }
+                damage = d.list and #d.list or 0, damageReadable = d.readable, damageWhy = d.why,
+                totalReadable = A.Safe(d.total) ~= nil, sum = d.sum, list = d.list, meters = keys }
     if not frame:IsShown() then frame:Show() end
 end
 
@@ -624,7 +725,7 @@ function M.Lines()
     local kinds = {}
     for k in pairs((Enum and Enum.DamageMeterType) or {}) do kinds[#kinds + 1] = tostring(k) end
     table.sort(kinds)
-    out[#out + 1] = "  second list counts: " .. M.Mode().title .. "; the game's meter kinds: " .. (#kinds > 0 and table.concat(kinds, ", ") or "none")
+    out[#out + 1] = "  meters: " .. table.concat(M.Meters(), ", ") .. " in " .. M.MeterRows() .. " row(s); the game's meter kinds: " .. (#kinds > 0 and table.concat(kinds, ", ") or "none")
     local okD, list, total, readable, why = pcall(M.ReadDamage, M.Mode())
     if okD then
         out[#out + 1] = string.format("  damage now: %d entr%s, numbers %s, total %s%s", list and #list or 0, (list and #list == 1) and "y" or "ies",
@@ -670,7 +771,7 @@ ns.commands.meter = function(arg)
 end
 ns:Register("help", "meters", { order = 33, title = "Flow Meters", lines = {
     "In a group (and at a training dummy): threat on your target and damage per second, the top two and you.",
-    "/flow meter: show them all the time (again: back to groups and dummies). /flow meters on|off, /flow meters 3|5|10 (rows). Ctrl + drag moves them.",
+    "/flow meter: show them all the time (again: back to groups and dummies). /flow meters on|off, /flow meters 3|5|10 (people in each meter). Right-click them: which meters, rows of meters. Ctrl + drag moves them.",
 } })
 
 -- The meters' own menu (right-click them): rows, decimals, when they show.
@@ -683,27 +784,32 @@ function M.ContextItems()
             checked = M.WhenKey(cfg()) == w[1], refresh = function(it) it.checked = M.WhenKey(cfg()) == w[1] end,
             func = function() M.SetWhen(w[1]) end }
     end
-    -- Rows: players per list (the group's row is on top of them).
-    -- (0.35.581: said, beside "Columns": rows are people, columns are meters.)
-    items[#items + 1] = { title = true, text = "Rows |cff999999(people in each meter)|r" }
-    for _, n in ipairs(M.ROWS) do
-        items[#items + 1] = { text = M.RowsLabel(n), radio = true, stay = true,
-            checked = M.RowCount() == n, refresh = function(it) it.checked = M.RowCount() == n end,
-            func = function() cfg().rows = n; pcall(M.Update) end }
+    -- (0.35.605) Which meters: tick any number, one at least.
+    items[#items + 1] = { title = true, text = "Meters |cff999999(tick the ones you want)|r" }
+    for _, key in ipairs(M.ALL) do
+        local def = M.MeterDef(key)
+        items[#items + 1] = { text = def.menu, stay = true, meter = key,
+            checked = M.Has(key), refresh = function(it) it.checked = M.Has(key) end,
+            func = function()
+                if not M.SetMeter(key, not M.Has(key)) and M.Has(key) then ns:Print("Flow Meters: one meter at least.") end
+            end }
     end
-    items[#items + 1] = { title = true, text = "Columns |cff999999(meters side by side)|r" }
-    for _, n in ipairs(M.COLUMNS) do
-        items[#items + 1] = { text = n == 1 and "1: threat over DPS" or "2: threat and DPS side by side", radio = true, stay = true,
-            checked = M.ColumnCount() == n, refresh = function(it) it.checked = M.ColumnCount() == n end,
-            func = function() cfg().columns = n; pcall(M.Update) end }
+    -- Rows of meters: 1 (side by side) up to one above the other; 4 meters in 2 rows are a square.
+    local n = #M.Meters()
+    items[#items + 1] = { title = true, text = "Rows of meters" }
+    for r = 1, n do
+        items[#items + 1] = { text = M.RowsText(r, n), radio = true, stay = true, meterRows = r,
+            checked = M.MeterRows() == r, refresh = function(it) it.checked = M.MeterRows() == r end,
+            func = function() cfg().meterRows = r; pcall(M.Update) end }
     end
-    items[#items + 1] = { title = true, text = "Count" }
-    for _, key in ipairs(M.MODE_ORDER) do
-        items[#items + 1] = { text = M.MODES[key].menu, radio = true, stay = true,
-            checked = M.ModeKey(cfg().mode) == key, refresh = function(it) it.checked = M.ModeKey(cfg().mode) == key end,
-            func = function() M.SetMode(key) end }
+    -- People in each meter (a count's meter has the group's row on top of them).
+    items[#items + 1] = { title = true, text = "People in each meter" }
+    for _, k in ipairs(M.ROWS) do
+        items[#items + 1] = { text = M.RowsLabel(k), radio = true, stay = true,
+            checked = M.RowCount() == k, refresh = function(it) it.checked = M.RowCount() == k end,
+            func = function() cfg().rows = k; pcall(M.Update) end }
     end
-    items[#items + 1] = { rule = true }
+    items[#items + 1] = { title = true, text = "Counting" }
     for _, sp in ipairs({ { "fight", "This fight (starts again at every pull)" }, { "all", "All fights (everything since the last reset)" } }) do
         items[#items + 1] = { text = sp[2], radio = true, stay = true,
             checked = M.SpanKey(cfg().span) == sp[1], refresh = function(it) it.checked = M.SpanKey(cfg().span) == sp[1] end,
