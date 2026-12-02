@@ -1670,6 +1670,87 @@ function M.MakeWaypointRow(f)
     return w
 end
 
+-- (0.35.623) A standing line for your professions, under your waypoint's and above the route: "In these
+-- modes where we're doing professions on the side, they aren't really part of the route. I'd like to see
+-- them move to the very top, just above the current focus item ... we're looking for these herbs. It's a
+-- standing item." Shown while profession steps are on the minimap, the needle or the small arrow (on the
+-- route they're steps in the list); hidden with nothing of yours near that still raises your skill.
+-- Pure: the line's words. names: herbs or ore near you (nearest first); ranks: { [prof] = rank }; step:
+-- the small arrow's step text, if it has one.
+function M.ProfLine(names, ranks, step)
+    if step then return step end
+    if not names or #names == 0 then return nil end
+    local shown = {}
+    for i = 1, math.min(3, #names) do shown[i] = names[i] end
+    local skills = {}
+    for prof, rank in pairs(ranks or {}) do skills[#skills + 1] = string.format("%s %d", prof, rank) end
+    table.sort(skills)
+    return "Looking for: " .. table.concat(shown, ", ") .. (#names > 3 and string.format(" and %d more", #names - 3) or "")
+        .. (#skills > 0 and ("  (" .. table.concat(skills, ", ") .. ")") or "")
+end
+function M.MakeProfRow(f)
+    local w = CreateFrame("Button", nil, f)
+    w:SetHeight(ROW_H - 2)
+    w.bg = w:CreateTexture(nil, "BACKGROUND"); w.bg:SetAllPoints()
+    w.icon = w:CreateTexture(nil, "ARTWORK")
+    w.icon:SetSize(ROW_H - 6, ROW_H - 6); w.icon:SetPoint("LEFT", 2, 0)
+    w.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    w.leg = w:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    w.leg:SetPoint("RIGHT", -4, 0)
+    w.text = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    w.text:SetPoint("LEFT", w.icon, "RIGHT", 6, 0)
+    w.text:SetPoint("RIGHT", w.leg, "LEFT", -6, 0)
+    w.text:SetJustifyH("LEFT"); w.text:SetWordWrap(false)
+    w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    w:SetScript("OnClick", function(_, button)
+        local N = ns.nav
+        if button == "RightButton" then
+            if N.OpenProfMenu then N.OpenProfMenu() end
+        elseif N.profChoice and N.profChoice.goal then
+            N:OpenStop(N.profChoice.goal)
+        end
+    end)
+    w:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Your professions, on the side")
+        GameTooltip:AddLine("Not a step on the route: what you can gather near you that still raises your skill. "
+            .. (ns.nav.ProfShow() == "minimap" and "They're marked on your minimap, its pointer at the nearest."
+                or "The profession arrow points at the nearest."), 1, 1, 1, true)
+        GameTooltip:AddLine("Right-click: how profession steps show.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    w:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function w:Update()
+        local N, NB = ns.nav, ns.nearby
+        local mode = N.ProfShow and N.ProfShow() or "route"
+        if mode == "route" or not NB then self:Hide() return false end
+        local okN, near = pcall(NB.NearYou, 900, 40)
+        near = okN and near or {}
+        local names, seen, ranks = {}, {}, {}
+        for _, e in ipairs(near) do
+            if not seen[e.spot.name] then seen[e.spot.name] = true; names[#names + 1] = e.spot.name end
+        end
+        local prof = near[1] and near[1].spot.prof
+        for _, p in ipairs({ "Herbalism", "Mining" }) do
+            local rank = ns.api and ns.api.Skill and ns.api.Skill(p)
+            if rank and seen and prof and p == prof then ranks[p] = rank end
+        end
+        local step = N.profChoice and N.profChoice.goal and (N.profChoice.goal.text or N.profChoice.goal.title) or nil
+        local text = M.ProfLine(names, ranks, step)
+        if not text then self:Hide() return false end
+        local c = (prof and NB.COLOR[prof]) or { 0.35, 0.9, 0.4 }
+        self.bg:SetColorTexture(c[1], c[2], c[3], 0.12)
+        self.icon:SetTexture(prof and NB.ICON[prof] or "Interface\\Icons\\Trade_Herbalism")
+        self.text:SetText(text)
+        local d = (N.profChoice and N.profChoice.d) or (near[1] and near[1].d)
+        self.leg:SetText(d and string.format("%d yd", math.floor(d)) or "")
+        self:Show()
+        return true
+    end
+    w:Hide()
+    return w
+end
+
 -- "?" help: a small legend drawn with the same handle and (o) marker as the rows.
 local function buildHelp(f)
     local q = CreateFrame("Button", nil, f)
@@ -1935,6 +2016,7 @@ local function buildList()
     -- above the route, not a step in it. The arrow follows it (orange) until
     -- you get there or clear it; the route below carries on as it was.
     f.wp = M.MakeWaypointRow(f)
+    f.profRow = M.MakeProfRow(f)   -- (0.35.623)
 
     -- Each row: [^] handle, then the step.
     --   ^ handle    go here first: the route is re-planned from this step,
@@ -2121,12 +2203,23 @@ local function updateList()
         -- Rolled up: only the bar remains, at the top of the area.
         for i = 1, MAX_ROWS do list.rows[i]:Hide() end
         list.wp:Hide()
+        if list.profRow then list.profRow:Hide() end
         if list.more then list.more:Hide() end
         return
     end
     -- Your waypoint's line, then the route rows under it.
     local wpShown = list.wp:Update()
-    local top = -102 - (wpShown and ROW_H or 0)
+    -- (0.35.623) Then your professions' line, if they're on the side, and the route rows under both.
+    local profShown = false
+    if list.profRow then
+        local okR, shownP = pcall(list.profRow.Update, list.profRow)
+        profShown = okR and shownP or false
+        list.profRow:ClearAllPoints()
+        list.profRow:SetPoint("TOPLEFT", 8, -102 - (wpShown and ROW_H or 0))
+        list.profRow:SetPoint("TOPRIGHT", -8, -102 - (wpShown and ROW_H or 0))
+    end
+    local standing = (wpShown and 1 or 0) + (profShown and 1 or 0)
+    local top = -102 - standing * ROW_H
     for i = 1, MAX_ROWS do
         local r = list.rows[i]
         r:ClearAllPoints()
@@ -2154,7 +2247,7 @@ local function updateList()
         end
     end
     local labels = ns.nav:PlanLabels(plan)
-    local fit = math.min(MAX_ROWS, math.floor((list:GetHeight() - 108 - extra - (wpShown and ROW_H or 0)) / ROW_H))
+    local fit = math.min(MAX_ROWS, math.floor((list:GetHeight() - 108 - extra - standing * ROW_H) / ROW_H))
     -- Route steps first, then blocked steps (lock + reason), then (if
     -- ticked) hidden steps, greyed out.
     local blocked = ns.nav.blockedGoals or {}

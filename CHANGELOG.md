@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.623
+
+- **The Flow Router has a standing line for your professions**, right under your waypoint's line (when you
+  have one) and above the route. It shows "Looking for: Kingsblood, Liferoot (Herbalism 174)" in the
+  profession's colour, with its icon and how far the nearest one is. It's there while profession steps are
+  on the minimap, the needle or the small arrow, since they aren't part of the route then. With profession
+  steps on the route it goes away: they're steps in the list. A click opens the small arrow's step;
+  right-click chooses how profession steps show.
+
 ## 0.35.622
 
 - **Bags full: emptying them is the route's first step.** "Bags full: Sell at a merchant" was there, but 22nd,

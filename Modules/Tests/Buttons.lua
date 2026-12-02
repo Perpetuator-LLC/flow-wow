@@ -1386,3 +1386,21 @@ ns:Register("test", "route: full bags first; the hearthstone step knows every in
     local okO, opts = pcall(N.Options, N, {})
     t:ok(okO and type(opts) == "table", "the route's options build")
 end)
+
+-- 0.35.623: "professions on the side ... move to the very top, just above the current focus item ... we're
+-- looking for these herbs. It's a standing item."
+ns:Register("test", "Flow Router: a standing line for professions on the side, under your waypoint's", function(t)
+    local M = ns.mapOverlay
+    t:eq(M.ProfLine({ "Kingsblood", "Liferoot" }, { Herbalism = 174 }), "Looking for: Kingsblood, Liferoot  (Herbalism 174)", "what you're looking for, and your skill")
+    t:eq(M.ProfLine({ "A", "B", "C", "D", "E" }, {}), "Looking for: A, B, C and 2 more", "the nearest three, and how many more")
+    t:eq(M.ProfLine({ "A" }, {}, "Pick Liferoot: Herbalism 174 -> 210"), "Pick Liferoot: Herbalism 174 -> 210", "the small arrow's own step when it has one")
+    t:eq(M.ProfLine({}, {}), nil, "nothing near: no line")
+    local f = _G.FlowMapRoute
+    if f and f.profRow then
+        local N = ns.nav
+        with(N, "ProfShow", function() return "route" end, function()
+            t:ok(not f.profRow:Update(), "profession steps on the route: no standing line (they're in the list)")
+        end)
+        t:ok(pcall(f.profRow.Update, f.profRow), "it updates")
+    end
+end)
