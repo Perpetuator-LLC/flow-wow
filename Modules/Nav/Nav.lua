@@ -5213,7 +5213,11 @@ local function buildArrow()
         local pin = ns.PinToScreen and select(2, pcall(ns.PinToScreen, f.prof, "CENTER"))
         if type(pin) == "table" then
             ns.db.nav.profFree, ns.db.nav.profFreeAt = true, { pin[1], pin[2], pin[3], pin[4] }
-            ns:Log("nav", string.format("the small profession arrow is Free: %s %.0f, %.0f", tostring(pin[2]), pin[3] or 0, pin[4] or 0))
+            if not N.testing then
+                local s = ns.guides and ns.guides.lastSnap
+                ns:Log("nav", string.format("the small profession arrow is Free: %s %.0f, %.0f; %s; %s", tostring(pin[2]), pin[3] or 0, pin[4] or 0, tostring(drag.how),
+                    s and (s.x or s.y) and string.format("on a line: %s, %s", s.x and (s.xSrc and "the main arrow's middle" or ("the screen's " .. tostring(s.xLabel or "middle"))) or "no upright", s.y and (s.ySrc and "level with the main arrow" or "the screen's middle") or "no level") or "on no line"))
+            end
         end
         ns.db.nav.profSideAt = nil
         N.PlaceProf(f, f.prof.side)
@@ -5230,9 +5234,13 @@ local function buildArrow()
         -- arrow is (MoveGuides.lua): it jumps onto the screen's middle, thirds and quarters and the main
         -- arrow's middle, and the line shows. With the lines off, Flow moves it itself (below).
         local G = ns.guides
+        if G then G.lastSnap = nil end   -- (what this drag settles on, not the last one's)
         if G and G.On and G.On() and G.Hold then
             local okH, held = pcall(G.Hold, f.prof, function() drag.viaGuides = nil; drag.Finish() end)
             if okH and held then drag.viaGuides = true end
+            drag.how = (okH and held) and "held by the alignment lines" or ("moved by Flow (the lines didn't take it: " .. tostring(okH and "not on screen" or held) .. ")")
+        else
+            drag.how = "moved by Flow (alignment lines off)"
         end
     end)
     drag:SetScript("OnClick", function(self, button)

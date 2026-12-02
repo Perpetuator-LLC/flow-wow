@@ -384,6 +384,7 @@ function G.Release(target)
     local hd = host and host.held
     if not (hd and hd.target == target) then return false end
     local ok, s = pcall(G.HoldTick)
+    G.lastSnap = ok and s or nil   -- (0.35.613: what it settled on, for a frame with no name too: the small profession arrow)
     host.held = nil
     if ns.PinToScreen then pcall(ns.PinToScreen, target, "CENTER") end   -- (0.35.547: kept from the nearest edge)
     G.Draw(nil)

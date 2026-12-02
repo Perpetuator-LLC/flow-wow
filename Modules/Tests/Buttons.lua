@@ -1060,8 +1060,10 @@ ns:Register("test", "professions' small arrow: a move always ends; its right-cli
     local p, rel, rp = f.prof.text:GetPoint(1)
     t:ok(p == "BOTTOM" and rel == f.prof and rp == "TOP", "above the small arrow")
     -- A move that's going ends when the mouse button is up, Ctrl or not.
+    ns.nav.testing = true   -- (0.35.613: its pretend drags stay out of your log)
     f.prof.drag.moving, f.prof.drag.grab = true, { 0, 0 }
     pcall(f.prof.drag:GetScript("OnUpdate"), f.prof.drag, 0.01)
+    ns.nav.testing = nil
     t:ok(not f.prof.drag.moving, "no mouse button down: it lets go")
     cfg.profTextAbove, cfg.profFree, cfg.profFreeAt = was, free, freeAt   -- (a finished move frees it: put back)
     N.PlaceProf(f, side and true or false)
@@ -1184,7 +1186,7 @@ ns:Register("test", "small arrow: lines round Docked and Free; held by the align
             pcall(f.prof.drag:GetScript("OnMouseDown"), f.prof.drag, "LeftButton")
         end)
         t:ok(f.prof.drag.viaGuides == true, "a Ctrl + drag is held by the alignment lines")
-        pcall(f.prof.drag.Finish)
+        N.testing = true; pcall(f.prof.drag.Finish); N.testing = nil   -- (0.35.613: out of your log)
         t:ok(not f.prof.drag.moving and not f.prof.drag.viaGuides, "and let go of")
         ns.db.nav.profFree, ns.db.nav.profFreeAt = free, freeAt
         N.PlaceProf(f, side and true or false)

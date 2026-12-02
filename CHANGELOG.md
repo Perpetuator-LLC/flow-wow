@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.614
+
+- The small profession arrow's drag says in the diagnostics how it moved: held by the alignment lines,
+  or moved by Flow and why the lines didn't take it. It also says which line it settled on, if any. It
+  didn't snap for you, and nothing saved says why yet: this tells the next save.
+- The self-tests' pretend drags of the small arrow no longer write "the small profession arrow is Free" into
+  your log.
+
 ## 0.35.613
 
 - **Best first is off unless you turn it on, for everyone.** With it on, a button's presses could change
