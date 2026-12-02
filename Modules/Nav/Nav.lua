@@ -5160,47 +5160,122 @@ local function buildArrow()
     -- click on the world. Ctrl + right-click: back to where it starts.
     local drag = CreateFrame("Button", nil, f.prof)
     drag:SetAllPoints(f.prof)
-    drag:RegisterForDrag("LeftButton")
-    drag:RegisterForClicks("RightButtonUp")
+    drag:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     drag:EnableMouse(false)
     f.prof.drag = drag
-    drag:SetScript("OnDragStart", function()
-        if not (ns.MoveKeyDown() and f.prof.side) then return end
-        f.prof:SetMovable(true)
-        f.prof:StartMoving()
-    end)
-    drag:SetScript("OnDragStop", function()
-        f.prof:StopMovingOrSizing()
+    -- (0.35.607) "I control-clicked the professions arrow, and it's now stuck under my mouse. I let go,
+    -- control, it will not drop." The game's own drag let go only on a mouse-up the arrow heard, and it
+    -- stopped hearing the mouse when Ctrl went up first. Now Flow moves it itself and lets go whenever
+    -- the mouse button is up, whatever the keys, and at the start of a fight.
+    local function cursorIn(frame)
+        local x, y = GetCursorPosition()
+        local s = frame:GetEffectiveScale() or 1
+        return x / s, y / s
+    end
+    function drag.Finish()
+        if not drag.moving then return end
+        drag.moving = nil
         local hx, hy = f.prof:GetCenter()
         local fx, fy = f:GetCenter()
         if hx and fx then
             ns.db.nav.profSideAt = N.SideOffset(hx, hy, fx, fy, f.prof:GetEffectiveScale(), f:GetEffectiveScale())
             ns:Log("nav", string.format("the small profession arrow moved: %.0f, %.0f from the main arrow", ns.db.nav.profSideAt[1], ns.db.nav.profSideAt[2]))
         end
-        N.PlaceProf(f, true)
+        N.PlaceProf(f, f.prof.side)
         f.stackSig = nil
+    end
+    drag:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or not (ns.MoveKeyDown() and f.prof.side) or InCombatLockdown() then return end
+        local cx, cy = cursorIn(f)
+        local hx, hy = f.prof:GetCenter()
+        if not hx then return end
+        drag.grab = { hx - cx, hy - cy }
+        drag.moving = true
     end)
-    drag:SetScript("OnClick", function(_, button)
-        if button == "RightButton" and ns.MoveKeyDown() then
-            ns.db.nav.profSideAt = nil
-            N.PlaceProf(f, f.prof.side)
-            f.stackSig = nil
+    drag:SetScript("OnClick", function(self, button)
+        if drag.moving or InCombatLockdown() then return end
+        if button == "RightButton" then
+            if ns.MoveKeyDown() then
+                ns.db.nav.profSideAt = nil
+                N.PlaceProf(f, f.prof.side)
+                f.stackSig = nil
+            else
+                N.OpenProfMenu(self)
+            end
+        elseif not ns.MoveKeyDown() and N.profChoice then
+            N:OpenStop(N.profChoice.goal)
         end
     end)
     drag:SetScript("OnEnter", function(self)
+        if InCombatLockdown() then return end
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine("The profession arrow", 1, 0.82, 0)
-        GameTooltip:AddLine("Ctrl + drag: move it. Ctrl + right-click: back beside the main arrow.", 1, 1, 1, true)
+        if N.profChoice then N:FillTooltip(GameTooltip, N.profChoice.goal) end
+        GameTooltip:AddLine("Click: open its step. Right-click: its options. Ctrl + drag: move it. Ctrl + right-click: back beside the main arrow.", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     drag:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local held = false
     drag:SetScript("OnUpdate", function()
-        local now = ns.MoveKeyDown() and f.prof.side == true and not InCombatLockdown()
+        if drag.moving then
+            if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then
+                drag.Finish()
+            else
+                local cx, cy = cursorIn(f)
+                local fx, fy = f:GetCenter()
+                if fx then
+                    f.prof:ClearAllPoints()
+                    f.prof:SetPoint("CENTER", f, "CENTER", cx + drag.grab[1] - fx, cy + drag.grab[2] - fy)
+                end
+            end
+        end
+        -- (Beside the main arrow it takes the mouse out of a fight: click, right-click, Ctrl + drag.)
+        local now = (f.prof.side == true and not InCombatLockdown()) or drag.moving or false
         if now ~= held then held = now; drag:EnableMouse(now) end
     end)
+    ns:On("PLAYER_REGEN_DISABLED", function() pcall(drag.Finish) end)
     f:Hide()
     return f
+end
+
+-- (0.35.607) The small profession arrow's own menu (right-click it): "I'm hoping that I can right-click
+-- on it and select to put that text above it, and then I can move that to a different place on my
+-- screen". What the profession steps are on, where its words go, and its place.
+function N.ProfWordsAbove() return ns.db and ns.db.nav and ns.db.nav.profTextAbove == true end
+function N.ProfMenuItems()
+    local cfg = ns.db.nav
+    local items = { { title = true, text = "Profession steps" } }
+    for _, m in ipairs({ { "route", "On the route" }, { "under", "A faint needle under the main arrow" },
+                         { "beside", "A small arrow of their own (Ctrl + drag it anywhere)" } }) do
+        items[#items + 1] = { text = m[2], radio = true, stay = true, checked = N.ProfMode() == m[1],
+            refresh = function(it) it.checked = N.ProfMode() == m[1] end,
+            func = function() N:SetProfMode(m[1]) end }
+    end
+    items[#items + 1] = { title = true, text = "Its words" }
+    items[#items + 1] = { text = "Shown", stay = true, checked = cfg.profArrowText ~= false,
+        refresh = function(it) it.checked = cfg.profArrowText ~= false end,
+        func = function() cfg.profArrowText = (cfg.profArrowText == false) end }
+    for _, w in ipairs({ { false, "Under the small arrow" }, { true, "Above the small arrow" } }) do
+        items[#items + 1] = { text = w[2], radio = true, stay = true, checked = N.ProfWordsAbove() == w[1],
+            refresh = function(it) it.checked = N.ProfWordsAbove() == w[1] end,
+            func = function()
+                cfg.profTextAbove = w[1] or nil
+                local f = N.arrowFrame
+                if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
+            end }
+    end
+    items[#items + 1] = { text = "Put it back beside the main arrow", disabled = cfg.profSideAt == nil,
+        func = function()
+            cfg.profSideAt = nil
+            local f = N.arrowFrame
+            if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
+        end }
+    return items
+end
+function N.OpenProfMenu()
+    if InCombatLockdown() or not (ns.menu and ns.menu.Open) then return false end
+    ns.menu:Open(N.ProfMenuItems())
+    return true
 end
 
 -- (0.35.600) Pure: where the small profession arrow sits from the main one, in the main arrow's own
@@ -5422,8 +5497,14 @@ function N.PlaceProf(f, side)
         else
             h:SetPoint("CENTER", f, "CENTER", w * N.PROF_SIDE.x, ht * N.PROF_SIDE.y)
         end
-        h.text:SetPoint("TOP", h, "BOTTOM", 0, -2)
-        h.hit:SetPoint("TOP", h, "BOTTOM", 0, 0)
+        -- (0.35.607: its words under it, or above it: its right-click menu.)
+        if N.ProfWordsAbove() then
+            h.text:SetPoint("BOTTOM", h, "TOP", 0, 2)
+            h.hit:SetPoint("BOTTOM", h, "TOP", 0, 0)
+        else
+            h.text:SetPoint("TOP", h, "BOTTOM", 0, -2)
+            h.hit:SetPoint("TOP", h, "BOTTOM", 0, 0)
+        end
         local mini = N.ProfMini(h)
         if h.needle and h.needle ~= mini then h.needle:Hide() end
         h.arrow = mini

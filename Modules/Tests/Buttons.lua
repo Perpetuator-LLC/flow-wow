@@ -1036,3 +1036,31 @@ ns:Register("test", "gathering: Gather on the key only with a node in front, onc
     t:ok(X.GatherNow(true, { name = "Silverleaf" }), "something whose kind the game won't say: offered")
     t:ok(pcall(X.SoftObject), "reading what's in front of you never errors")
 end)
+
+-- 0.35.607: "it's now stuck under my mouse"; "right-click on it and select to put that text above it"
+ns:Register("test", "professions' small arrow: a move always ends; its right-click puts its words above or under it", function(t)
+    local N = ns.nav
+    local f = N.arrowFrame
+    local items = N.ProfMenuItems()
+    local above, modes
+    modes = 0
+    for _, it in ipairs(items) do
+        if it.text == "Above the small arrow" then above = it end
+        if it.radio and (it.text or ""):find("arrow") then modes = modes + 1 end
+    end
+    t:ok(above ~= nil and modes >= 3, "its menu: the kinds of arrow and where its words go")
+    if not (f and f.prof and f.prof.drag) or InCombatLockdown() then return end
+    local cfg = ns.db.nav
+    local was, side, at = cfg.profTextAbove, f.prof.side, cfg.profSideAt
+    N.PlaceProf(f, true)
+    t:ok(pcall(above.func) and N.ProfWordsAbove(), "a click puts them above")
+    local p, rel, rp = f.prof.text:GetPoint(1)
+    t:ok(p == "BOTTOM" and rel == f.prof and rp == "TOP", "above the small arrow")
+    -- A move that's going ends when the mouse button is up, Ctrl or not.
+    f.prof.drag.moving, f.prof.drag.grab = true, { 0, 0 }
+    pcall(f.prof.drag:GetScript("OnUpdate"), f.prof.drag, 0.01)
+    t:ok(not f.prof.drag.moving, "no mouse button down: it lets go")
+    cfg.profTextAbove, cfg.profSideAt = was, at
+    N.PlaceProf(f, side and true or false)
+    f.stackSig = nil
+end)

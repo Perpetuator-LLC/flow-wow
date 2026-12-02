@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.607
+
+- **The small profession arrow no longer sticks to your mouse.** Letting go of Ctrl before the mouse button
+  left it following the mouse. Flow now moves it itself, and the move ends whenever the mouse button is
+  up, whatever the keys, and at the start of a fight.
+- **Right-click the small arrow** for its own menu:
+  - what profession steps are on: the route, the needle under the main arrow, or the small arrow;
+  - its words, shown or not, above or under it;
+  - "Put it back beside the main arrow".
+
+  A click opens its step. It takes the mouse only out of a fight.
+- The Flow menu calls it "a small arrow of their own (starts beside the main arrow; Ctrl + drag it
+  anywhere)", since it can be anywhere now.
+
 ## 0.35.606
 
 - **Gather shows on your key only with a herb or vein in front of you**, where the game says so. The game's
