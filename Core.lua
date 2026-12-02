@@ -282,6 +282,47 @@ end
 ns.MOVE_KEY = "Ctrl"
 function ns.MoveKeyDown() return IsControlKeyDown() and true or false end
 
+-- (0.35.621) The mouse cursor Flow sets, always put back. "I'm right clicking, and it's actually showing
+-- the like movement icon with the arrow going left, right, and up, down ... it's kind of glitchy." A
+-- Flow frame set the move cursor (or the hand) when the mouse came over it and put it back when the mouse
+-- left; but a frame hidden under the mouse (a move handle when Ctrl goes up) is never told the mouse
+-- left, so the cursor stayed, through right-click turning too. Now: the frame that set it is kept, and
+-- the cursor goes back the moment the mouse isn't over that frame (or it's hidden), whatever happened.
+local cursorOwner
+function ns.SetFlowCursor(owner, cursor)
+    if not SetCursor then return end
+    cursorOwner = owner
+    pcall(SetCursor, cursor)
+end
+function ns.ResetFlowCursor(owner)
+    if owner and cursorOwner and owner ~= cursorOwner then return end
+    cursorOwner = nil
+    if ResetCursor then pcall(ResetCursor) end
+end
+-- Pure: put the cursor back? owner: the frame that set it (nil: none); shown, over: it's on screen and
+-- the mouse is over it.
+function ns.CursorStale(owner, shown, over)
+    return owner ~= nil and not (shown and over)
+end
+do
+    local watch, acc = CreateFrame("Frame"), 0
+    watch:SetScript("OnUpdate", function(_, dt)
+        acc = acc + dt
+        if acc < 0.1 or not cursorOwner then return end
+        acc = 0
+        local o = cursorOwner
+        local shown = o.IsVisible and o:IsVisible() or false
+        local over = shown and o.IsMouseOver and o:IsMouseOver() or false
+        if ns.CursorStale(o, shown, over) then
+            ns.ResetFlowCursor(o)
+            -- (Hidden under the mouse: the case that used to leave it behind. Noted once, counted.)
+            if not shown and ns.problems and ns.problems.Note then
+                pcall(ns.problems.Note, "cursor", "a Flow frame", "the mouse cursor it set was left behind when it was hidden: put back")
+            end
+        end
+    end)
+end
+
 -- ns:MakeMovable(frame, save, clickable): every Flow element moves the same
 -- way: hold Ctrl and drag. Position is stored in save.point. Frames that
 -- aren't clickable only take the mouse while Ctrl is held, so they never

@@ -206,7 +206,7 @@ function ns:MoveHandle(target, opts)
     h:SetScript("OnEnter", function(self)
         hovering = self; paintLit()   -- (0.35.608)
         self:Paint(true)
-        pcall(SetCursor, "UI_MOVE_CURSOR")
+        ns.SetFlowCursor(self, "UI_MOVE_CURSOR")   -- (0.35.621: put back by Core.lua whenever the mouse is off it)
         ns.Tip(self, "ANCHOR_TOP")
         -- (0.35.617) A Flow button's own tooltip, full, under the handle too: "if they hold control, we're
         -- in that mode to move, but the user can also hover over all of the things that are being
@@ -225,7 +225,7 @@ function ns:MoveHandle(target, opts)
         if hovering == self then hovering = nil end
         paintLit()
         self:Paint(false)
-        pcall(ResetCursor)
+        ns.ResetFlowCursor(self)
         GameTooltip:Hide()
     end)
     h:SetScript("OnMouseDown", function(self)

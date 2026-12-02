@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.621
+
+- **The move cursor no longer gets stuck.** With Ctrl over a Flow button, its move handle shows the
+  four-arrow cursor. Letting go of Ctrl hid the handle under the mouse, and the game never told it the mouse
+  had left, so the four-arrow cursor stayed, through right-click turning too. Now the cursor Flow sets is put
+  back the moment the mouse isn't over the frame that set it, or that frame is hidden. The route rows' hand
+  cursor is put back the same way.
+- If a cursor is ever left behind like that again, Flow puts it back and notes it in the problems list
+  (the diagnostics).
+
 ## 0.35.620
 
 - **An item vendors won't buy says what to do with it.** Flow kept such items saying only "vendors won't

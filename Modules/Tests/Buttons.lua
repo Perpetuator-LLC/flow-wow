@@ -1355,3 +1355,17 @@ ns:Register("test", "bags: an item vendors won't buy says what to do with it, fr
     t:eq(D.UnsellableAdvice({ { left = "Trinket" } }, 6790, coin), "vendors won't buy it; about 6790c at the auction house", "else its auction price")
     t:eq(D.UnsellableAdvice(nil, nil), "vendors won't buy it", "nothing known: as before")
 end)
+
+-- 0.35.621: "it's actually showing the like movement icon with the arrow going left, right, and up, down"
+ns:Register("test", "cursor: the one Flow sets goes back when the mouse leaves its frame, or the frame is hidden", function(t)
+    t:ok(not ns.CursorStale(nil, false, false), "nothing set: nothing to put back")
+    t:ok(not ns.CursorStale({}, true, true), "over the frame that set it: it stays")
+    t:ok(ns.CursorStale({}, true, false), "the mouse off it: put back")
+    t:ok(ns.CursorStale({}, false, false), "the frame hidden under the mouse (a move handle when Ctrl goes up): put back")
+    local f = CreateFrame("Frame", nil, UIParent)
+    ns.SetFlowCursor(f, "UI_MOVE_CURSOR")
+    ns.ResetFlowCursor(f)
+    t:ok(true, "set and put back by its frame")
+    ns.ResetFlowCursor({})   -- (another's: not this one's to reset)
+    f:Hide()
+end)
