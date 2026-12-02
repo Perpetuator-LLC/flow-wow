@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.628
+
+- **The world map now says how to get a flight's real route.** Flow learns the stops from the game's flight
+  map, so a flight master's routes only show (A > B > C) after you've opened a flight map once.
+  - **Until then,** pointing at a flight shows the straight line as before, with a line saying where to open a
+    flight map.
+  - **The map's flight button** says how many flight maps Flow has read routes from.
+
 ## 0.35.627
 
 - **Combo points on a nameplate no longer cover the name of the spell being cast.** While your target casts, the

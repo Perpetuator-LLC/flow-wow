@@ -25945,3 +25945,15 @@ ns:Register("test", "combo points: while your target casts they sit under the sp
     t:eq(PC.CastText(nil, isText, shown), nil, "no cast bar: none")
     t:ok(PC.ExtraDrop("health", true) + PC.TextDrop(true, nil) >= PC.CAST_DROP + PC.CAST_TEXT, "no cast bar found: below a cast bar and its name")
 end)
+
+-- 0.35.628: "It just shows from any one to all the others": until a flight map is read, the map says how to get the real routes.
+ns:Register("test", "flight map: a route whose stops aren't known says how to learn them", function(t)
+    local MF = ns.mapFlights
+    local a, b = { name = "Crossroads, The Barrens", kind = "have", cont = 1 }, { name = "Ratchet, The Barrens", kind = "have", cont = 1 }
+    local fmt = function(s) return s .. " s" end
+    local text = MF.FlightText(a, b, nil, 90, fmt, nil, nil, true)
+    t:ok(text:find("open the flight map at Crossroads once", 1, true) ~= nil, "no stops known: open its flight map: " .. text)
+    t:eq(MF.FlightText(a, b, nil, 90, fmt, { a.name, b.name }, "game", false), "Crossroads to Ratchet (direct): about 90 s", "known: no such line")
+    t:ok(MF.RoutesKnownText(0, 0):find("none read yet", 1, true) ~= nil, "none read: says so")
+    t:eq(MF.RoutesKnownText(3, 1), "Real routes read from 1 flight map (3 connections). Other flight masters' routes are worked out from those.", "how many")
+end)

@@ -291,7 +291,8 @@ function MF.Short(name) return (tostring(name or "?"):match("^([^,]+)")) end
 --   path, how: the stops on the way (FlightNet.lua FN.Path) and "game" | "guess"
 --   (0.35.625: "Zoram'gar Outpost > Crossroads > Sun Rock Retreat" instead of
 --   a straight flight the game doesn't fly).
-function MF.FlightText(a, b, flown, estimate, fmt, path, how)
+--   noStops: true when the route's stops aren't known yet (0.35.628: a second line says how to learn them).
+function MF.FlightText(a, b, flown, estimate, fmt, path, how, noStops)
     local route = MF.Short(a.name) .. " to " .. MF.Short(b.name)
     local FN = ns.flightNet
     if path and #path > 2 and FN then
@@ -307,9 +308,10 @@ function MF.FlightText(a, b, flown, estimate, fmt, path, how)
         return route .. ": you can't fly it yet (learn the flight path at " .. table.concat(need, " and ") .. " first)", false
     end
     fmt = fmt or function(s) return math.floor(s + 0.5) .. " s" end
-    if flown then return route .. ": " .. fmt(flown) .. " (your last flight)", true end
-    if estimate then return route .. ": about " .. fmt(estimate), true end
-    return route .. ": flight time not known yet", true
+    local how2 = noStops and ("\nIts stops aren't known yet: open the flight map at " .. MF.Short(a.name) .. " once and Flow shows the route the game flies.") or ""
+    if flown then return route .. ": " .. fmt(flown) .. " (your last flight)" .. how2, true end
+    if estimate then return route .. ": about " .. fmt(estimate) .. how2, true end
+    return route .. ": flight time not known yet" .. how2, true
 end
 
 -- The stops between two pins you can fly between (nil: not known).
@@ -332,7 +334,16 @@ local function flightText(a, b)
         est = ok and s or nil
     end
     local path, how = routeOf(a, b)
-    return MF.FlightText(a, b, flown, est, N and N.FormatSeconds, path, how)
+    return MF.FlightText(a, b, flown, est, N and N.FormatSeconds, path, how, path == nil)
+end
+
+-- Pure (0.35.628): how much of the network Flow has read. hops: connections; from: flight maps read.
+function MF.RoutesKnownText(hops, from)
+    if (tonumber(from) or 0) == 0 then
+        return "Real routes: none read yet. Open the flight map at any flight master once and the lines follow the routes the game flies, with every stop."
+    end
+    return string.format("Real routes read from %d flight map%s (%d connection%s). Other flight masters' routes are worked out from those.",
+        from, from == 1 and "" or "s", hops, hops == 1 and "" or "s")
 end
 
 -- Pure: what to draw from the flight master you picked (0.35.625).
@@ -792,6 +803,10 @@ function MF.Button()
             .. "Point at another: its route with every stop, and how long it takes. Click off them to clear. Right-click one: point Flow's arrow there.", 0.8, 0.8, 0.8, true)
         if on then
             GameTooltip:AddLine(string.format("On this map: %d you have, %d to learn.", MF.shown.have, MF.shown.new), 0.8, 0.8, 0.8)
+            -- (0.35.628) The routes come from the game's flight map: say how many Flow has read.
+            local FN = ns.flightNet
+            local okC, hops, from = pcall(function() return FN.Counts() end)
+            if okC then GameTooltip:AddLine(MF.RoutesKnownText(hops, from), 0.8, 0.8, 0.8, true) end
         end
         GameTooltip:AddLine("Click to " .. (on and "hide" or "show") .. " them.", 0.6, 0.6, 0.6)
         GameTooltip:Show()
