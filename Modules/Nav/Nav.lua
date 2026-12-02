@@ -4096,7 +4096,15 @@ local function chooseProf(p)
     N.profPlan = profPlan
     local s = profPlan and profPlan[1]
     if not s then return nil end
-    return { goal = s.goal, point = s.point, d = dist(p.wx, p.wy, s.point.wx, s.point.wy) }
+    -- (0.35.616) In a step's area: the nearest spot that isn't resting (picked, or seen empty), as the main
+    -- arrow does: "it keeps telling me to go to these locations with that secondary arrow, and there's
+    -- nothing at any of them". The planner's one spot stayed the same whatever you found there.
+    local pt = s.point
+    if s.goal.area and N.NearestSpot then
+        local np = N:NearestSpot(s.goal, p)
+        if np then pt = np end
+    end
+    return { goal = s.goal, point = pt, d = dist(p.wx, p.wy, pt.wx, pt.wy) }
 end
 
 -- Where the minimap dot goes. It marks the step, never you:
@@ -5389,6 +5397,8 @@ end
 ns:On("LOOT_OPENED", function()
     local p = N:PlayerPos()
     if p and current and current.goal then N.ClearSpotNear(p, current.goal) end
+    -- (0.35.616: the small arrow's step too: the herb you just picked rests there as well.)
+    if p and N.profChoice and N.profChoice.goal then N.ClearSpotNear(p, N.profChoice.goal) end
 end)
 
 -- A herb or ore spot with nothing on it (0.35.259). "The minimap showed me
@@ -5399,6 +5409,7 @@ end)
 -- without picking anything, that spot rests like a picked one and the arrow
 -- goes on to the next.
 N.EMPTY_YARDS, N.EMPTY_SECONDS = 15, 4
+N.EMPTY_REST = 900   -- (0.35.616) seconds a spot seen empty is passed over
 -- Pure: is this a step at herb or ore spots?
 function N.GatherSpots(goal)
     if not goal then return false end
@@ -5412,6 +5423,8 @@ end
 local atSpot, atSince
 local function watchSpot()
     local goal = current and current.goal
+    -- (0.35.616: or the small profession arrow's step, when the main one isn't at herbs or ore.)
+    if not N.GatherSpots(goal) then goal = N.profChoice and N.profChoice.goal end
     if not N.GatherSpots(goal) or InCombatLockdown() then atSpot = nil return end
     local p = N:PlayerPos()
     local pt, d = N:NearestSpot(goal, p)
@@ -5419,7 +5432,7 @@ local function watchSpot()
     local key, now = spotKey(pt), GetTime()
     if atSpot ~= key then atSpot, atSince = key, now return end
     if N.SpotEmpty(d, atSince, now) then
-        cleared[key] = now
+        cleared[key] = now + (N.EMPTY_REST - SPOT_REST)   -- (0.35.616: an empty one rests N.EMPTY_REST, not the 4 minutes a picked one does)
         atSpot = nil
         N.emptySpots = (N.emptySpots or 0) + 1
         ns:Log("nav", string.format("nothing at this %s spot: on to the next (%d so far this session)", tostring(goal.prof), N.emptySpots))

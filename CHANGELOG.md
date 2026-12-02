@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.616
+
+- **Flow learns herb and ore spots from what you pick.** Where a herb or vein grows comes from Questie's
+  data, and where that has no spot, Flow sent you far off, past the Kingsblood beside you. Now every node you
+  gather (the herb you loot says which) is kept as a spot for every character on the account. It's on the
+  herb step and the arrow from then on.
+- **The small profession arrow passes over spots you've picked or found empty.** It used to keep sending you
+  back to the same spot. Now it points at the nearest one that isn't resting, as the main arrow does:
+  - a spot you picked rests for 4 minutes;
+  - a spot you stood at for a few seconds with nothing there rests for 15 minutes.
+
+  This works whether the herb step is on the main arrow or the small one.
+- The diagnostics say how many spots Flow has learned, by herb.
+
 ## 0.35.615
 
 - **Best first never leaves a gap.** The buttons fill in one order: every button's key (biggest button

@@ -161,6 +161,7 @@ function D:Snapshot(reason, spread)
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
+        { "gather spots", function() if ns.gatherSpots then for _, l in ipairs(ns.gatherSpots.Lines()) do print(l) end end end },   -- (0.35.616)
         { "gathering", function()   -- (0.35.606: does the game name the herb or vein in front of you?)
             local X = ns.actions
             local o = X and X.SoftObject and X.SoftObject()

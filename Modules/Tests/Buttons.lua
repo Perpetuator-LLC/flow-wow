@@ -1223,3 +1223,25 @@ ns:Register("test", "best first: never a gap; Shift, then Ctrl, then Alt, then C
     t:ok(plan[1].shift.spell == "Spell 4" and plan[3].shift.spell == "Spell 6" and plan[1].ctrl.spell == "Spell 7", "then every Shift, then Ctrl")
     t:eq(plan[2].ctrl.spell, "Rare one", "the rare one after everything else, on the next press")
 end)
+
+-- 0.35.616: "I'm sitting right next to 2 different herbs ... Flow is not even identifying them ... it keeps
+-- telling me to go to these locations with that secondary arrow, and there's nothing at any of them."
+ns:Register("test", "gathering: spots learned from what you pick; the small arrow passes over spots picked or seen empty", function(t)
+    local GS = ns.gatherSpots
+    t:eq(GS.NodeOf({ gather = "Herbalism", node = "Kingsblood" }), "Kingsblood", "a herb says its node")
+    t:eq(GS.NodeOf({ gather = "Mining", node = "Iron Deposit" }), "Iron Deposit", "an ore too")
+    t:eq(GS.NodeOf({ name = "Linen Cloth" }), nil, "anything else: no node")
+    local toWorld = function(s) return 1, s.wx, s.wy end
+    t:ok(GS.Known({ { wx = 100, wy = 100 } }, 1, 106, 104, 10, toWorld), "within 10 yd of a kept spot: the same spot")
+    t:ok(not GS.Known({ { wx = 100, wy = 100 } }, 1, 130, 100, 10, toWorld), "further: a new one")
+    t:ok(not GS.Known({ { wx = 100, wy = 100 } }, 2, 100, 100, 10, toWorld), "another continent: a new one")
+    local was = ns.db.gatherSpots
+    ns.db.gatherSpots = { Kingsblood = { { map = 1440, x = 0.5, y = 0.5 }, { map = 1413, x = 0.2, y = 0.3 } }, Liferoot = { { map = 1440, x = 0.6, y = 0.4 } } }
+    local pts = GS.Points({ "Kingsblood", "Liferoot" }, 1440)
+    t:ok(#pts == 2 and pts[1].learned, "the ones on this map, of these herbs")
+    t:eq(#GS.Points({ "Peacebloom" }, 1440), 0, "none learned for another herb")
+    t:ok(type(GS.Lines()[1]) == "string", "the diagnostics say how many")
+    ns.db.gatherSpots = was
+    local N = ns.nav
+    t:ok(N.EMPTY_REST > 240, "a spot seen empty rests longer than a picked one")
+end)

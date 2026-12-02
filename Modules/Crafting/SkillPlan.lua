@@ -1603,6 +1603,13 @@ local function planProfession(prof, t, out)
         for name, nd in ns:Each("gatherNode") do nodes[name] = nd end
         local ids, names = SP.NodeObjects(prof, rank, nodes, ns.nearby and ns.nearby.SkillUp)
         for _, pt in ipairs((objectPoints(ids, names))) do points[#points + 1] = pt end
+        -- (0.35.616) And every spot you've gathered one of them at (GatherSpots.lua): where Questie's
+        -- data has none, the herb beside you is one now.
+        if ns.gatherSpots and here() then
+            local unique, seenName = {}, {}
+            for _, n in ipairs(names) do if not seenName[n] then seenName[n] = true; unique[#unique + 1] = n end end
+            for _, pt in ipairs(ns.gatherSpots.Points(unique, here())) do points[#points + 1] = pt end
+        end
         local tool, missing = SP:ToolGoal(prof)
         if tool then add(tool) end
         local lure = SP:LureGoal(prof)
