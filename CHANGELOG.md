@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.613
+
+- **Best first is off unless you turn it on, for everyone.** With it on, a button's presses could change
+  between fights (Prowl on button 1's Shift, where Ferocious Bite belongs). Your buttons lay out the way
+  they did before it.
+
 ## 0.35.612
 
 - **The small profession arrow snaps to the alignment lines**, as the main arrow does. While you Ctrl + drag

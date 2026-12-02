@@ -463,19 +463,13 @@ end
 -- what's due now first, button 1's key first, then each button's key, then each one's Shift, Ctrl, Alt
 -- and Ctrl + Shift; buttons after the first take what fits their theme where something does. Button
 -- 1's key is still the fight's own pick (the pull, your rotation) whenever it has one. Off by default.
--- (0.35.611) "I want this setting on for my user, but I want it off by default for everyone else": on
--- by default on a developer install (## X-Flow-Dev: 1 in Flow.toc, which a release doesn't carry), off
--- for everyone else, until you choose (then your choice, either way).
--- Pure: on? saved: your choice (nil: none yet); dev: a developer install.
-function J.BestFirstOf(saved, dev)
-    if saved == nil then return dev and true or false end
-    return saved == true
-end
-local devInstall   -- (read once: the add-on's own metadata doesn't change while it runs)
-function J.BestFirst()
-    if devInstall == nil then devInstall = (ns.diag and ns.diag.IsDev and ns.diag:IsDev()) and true or false end
-    return J.BestFirstOf(J.Map().bestFirst, devInstall)
-end
+-- (0.35.613) Off unless you turn it on, for everyone: "This reordering of the buttons is not working ...
+-- Please make sure that it's off when I reload ... in the middle of a battle, or maybe it was between
+-- battles, it switched ... I couldn't imagine if these buttons changed like that on somebody in a raid."
+-- (0.35.611 had it on by default on a developer's own copy.)
+-- Pure: on? saved: your choice (nil: none yet).
+function J.BestFirstOf(saved) return saved == true end
+function J.BestFirst() return J.BestFirstOf(J.Map().bestFirst) end
 function J.SetBestFirst(on)
     local m = copyMap(J.Map())
     m.bestFirst = on and true or false

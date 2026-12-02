@@ -1165,8 +1165,8 @@ ns:Register("test", "item tooltips without 'Flow'; best first deals from the big
         { { b = 1, theme = "attack" }, { b = 2, theme = "self" }, { b = 3, theme = "others" }, { b = 4, theme = "heal" } }, {})
     t:ok(plan[1].more and plan[1].more.spell == "Rebirth" and plan[1].alt and plan[1].alt.spell == "Revive", "rare ones on the first button's low presses, not one a button down the line")
     local J = ns.buttons
-    t:ok(J.BestFirstOf(nil, true) and not J.BestFirstOf(nil, false), "never chosen: on for a developer install, off for everyone else")
-    t:ok(not J.BestFirstOf(false, true) and J.BestFirstOf(true, false), "a choice is kept either way")
+    t:ok(not J.BestFirstOf(nil), "never chosen: off, for everyone (0.35.613)")
+    t:ok(not J.BestFirstOf(false) and J.BestFirstOf(true), "on only when you turn it on")
 end)
 
 -- 0.35.612: "the Docked and Free options should have a horizontal rule above and below it"; "the professions
