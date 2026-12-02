@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.594
+
+- **The improvements aren't listed twice at login.** The "Still to do before you leave" list and the "ways
+  to improve" list printed the same lines a second apart. Now neither list repeats in chat what the other
+  said in the last two minutes, and one with nothing left to say stays quiet. `/flow advice` always lists
+  everything.
+- The Flow menu's Nearest... has "Bank" (it was "Banker", the same name as the Flow Banker window under
+  Windows).
+
 ## 0.35.593
 
 - **Fight tuning reads how often a fight got close, not only deaths.** Flow Hub's shared fights now say how

@@ -752,3 +752,17 @@ ns:Register("test", "new spells: a form's version of a spell you have is no new 
     t:ok(#dire == 1 and dire[1] == "Dire Bear Form", "Dire Bear Form, not Bear Form inside it")
     t:eq(#AP.FormsOf({ { left = "Instant" } }, forms), 0, "no Requires line: none")
 end)
+
+-- 0.35.594: "we seem to be double printing the improvements at the start"
+ns:Register("test", "improvements in chat: what one list just said isn't said again by the other", function(t)
+    local Adv = ns.advisor
+    local a, b, c = { text = "Cooking is 130" }, { text = "Fishing is 82" }, { text = "Train Maul" }
+    local left = Adv.Unsaid({ a, b, c }, { ["Cooking is 130"] = 100, ["Fishing is 82"] = 10 }, 50)
+    t:ok(#left == 2 and left[1] == b and left[2] == c, "said at 100 (after 50): left out; said at 10: said again")
+    Adv._ForgetSaid()
+    Adv.NoteSaid({ "First Aid is 150" }, 1000)
+    t:ok(Adv.SaidRecently("First Aid is 150", 1000 + Adv.SAID_FOR - 1), "within two minutes: just said")
+    t:ok(not Adv.SaidRecently("First Aid is 150", 1000 + Adv.SAID_FOR + 1), "later: may be said again")
+    t:ok(not Adv.SaidRecently("Cooking is 130", 1000), "never said")
+    Adv._ForgetSaid()
+end)

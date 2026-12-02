@@ -684,7 +684,7 @@ function Menu:RouteItemsRaw()
     end
     section("Nearest...", {
         nearest("Repair", "repair"), nearest("Vendor (sell)", "vendor"), nearest("Flight master", "flight"),
-        nearest("Innkeeper", "inn"), nearest("Mailbox", "mail"), nearest("Banker", "bank"),
+        nearest("Innkeeper", "inn"), nearest("Mailbox", "mail"), nearest("Bank", "bank"),   -- (0.35.594: "Bank": Banker is the Flow Banker window)
     })
 
     -- Your waypoint; in a group, follow a party member (the arrow keeps

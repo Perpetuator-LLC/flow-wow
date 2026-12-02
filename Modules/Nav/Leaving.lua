@@ -59,10 +59,17 @@ function L.Check()
     local Adv = ns.advisor
     local ok, shown = pcall(function() return Adv and Adv.Shown and (Adv:Shown()) or {} end)
     local lines = L.Checklist(ok and shown or {})
+    -- (0.35.594) Not what Flow Improvements' own list just said in chat (at login they came a second apart).
+    if Adv and Adv.SaidRecently then
+        local keep = {}
+        for _, l in ipairs(lines) do if not Adv.SaidRecently(l) then keep[#keep + 1] = l end end
+        lines = keep
+    end
     if #lines == 0 then return false end
     ns:Print(string.format("your next step is in %s. Still to do before you leave %s:", N.ZoneNameOf(next), N.ZoneNameOf(here)))
     for i, l in ipairs(lines) do print("  " .. i .. ". " .. l) end
     print("  (Flow Improvements has the link to each.)")
+    if Adv and Adv.NoteSaid then Adv.NoteSaid(lines) end
     return true
 end
 function L._Forget() said = nil end   -- (tests)

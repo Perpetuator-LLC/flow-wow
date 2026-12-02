@@ -168,12 +168,44 @@ function Adv.TipMeasure()
     end
 end
 
-function Adv:Print(limit)
+-- (0.35.594) "we seem to be double printing the improvements at the start": at login the "Still to do
+-- before you leave" list (Leaving.lua) and this one said the same three lines a second apart. Whatever
+-- prints an improvement in chat notes it here; the prints Flow makes by itself (at login, at a level)
+-- leave out what was said in the last Adv.SAID_FOR seconds. /flow advice always says everything.
+Adv.SAID_FOR = 120
+local saidAt = {}   -- [improvement text] = GetTime() it was said
+function Adv.NoteSaid(texts, now)
+    now = now or GetTime()
+    for _, text in ipairs(texts or {}) do saidAt[text] = now end
+end
+-- Pure: the items not said since `since` (said: { [text] = time }).
+function Adv.Unsaid(shown, said, since)
+    local out = {}
+    for _, it in ipairs(shown or {}) do
+        local at = it.text and said[it.text]
+        if not (at and at >= since) then out[#out + 1] = it end
+    end
+    return out
+end
+function Adv.SaidRecently(text, now) local at = saidAt[text]; return at ~= nil and at >= (now or GetTime()) - Adv.SAID_FOR end
+function Adv._ForgetSaid() wipe(saidAt) end   -- (tests)
+
+-- auto: a print Flow makes by itself (leaves out what was just said; says nothing when that's all).
+function Adv:Print(limit, auto)
     local shown, hidden = self:Shown()
+    if auto then
+        shown = Adv.Unsaid(shown, saidAt, GetTime() - Adv.SAID_FOR)
+        if #shown == 0 then return end
+    end
     local more = #hidden > 0 and string.format(" |cff888888(%d hidden)|r", #hidden) or ""
     if #shown == 0 then ns:Print("nothing to improve right now |cff888888(Flow v" .. (ns.Version and ns.Version() or "?") .. ")|r." .. more) return end
     ns:Print("ways to improve |cff888888(Flow v" .. (ns.Version and ns.Version() or "?") .. ")|r:" .. more)
-    for i = 1, math.min(limit or #shown, #shown) do print("  " .. i .. ". " .. line(shown[i])) end
+    local texts = {}
+    for i = 1, math.min(limit or #shown, #shown) do
+        print("  " .. i .. ". " .. line(shown[i]))
+        texts[#texts + 1] = shown[i].text
+    end
+    Adv.NoteSaid(texts)
 end
 
 -- Pure: a spot on the minimap's rim, from its centre. width: the minimap's;
@@ -341,12 +373,12 @@ end
 ns:On("PLAYER_LOGIN", function()
     C_Timer.After(6, function()
         pcall(Adv.Refresh, Adv)
-        if #items > 0 then Adv:Print(3) end
+        if #items > 0 then Adv:Print(3, true) end
     end)
 end)
 
 ns:On("PLAYER_LEVEL_UP", function()
-    C_Timer.After(2, function() pcall(Adv.Refresh, Adv); Adv:Print(5) end)
+    C_Timer.After(2, function() pcall(Adv.Refresh, Adv); Adv:Print(5, true) end)
 end)
 
 ns.commands.advice = function(arg)
