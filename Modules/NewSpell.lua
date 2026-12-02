@@ -135,14 +135,37 @@ local function setMode(mode)
     refresh()
 end
 
--- Puts e in the first empty slot. Returns true, or false and why.
+-- (0.35.592) Pure: which form's bar a spell goes on. needs: the forms its tooltip requires; now: the
+-- form you're in. The one you're in if it can be cast there, else the first it needs; nil: the main
+-- bar (a spell for no form). "It always goes on bar 1. I went to move it and it wasn't there": in a
+-- form, the main bar shows that form's own slots, so a form's spell put in slots 1-12 can't be seen.
+function NS.FormFor(needs, now)
+    if not needs or #needs == 0 then return nil end
+    for _, f in ipairs(needs) do if f == now then return f end end
+    return needs[1]
+end
+
+-- Puts e in the first empty slot (of its form's bar, when it needs a form). Returns true, or false and why.
 local function place(e)
     if InCombatLockdown() then return false, "Not in combat: try again after the fight." end
-    local slot, bar, pos = NS.EmptySlot()
+    local AP = ns.autopush
+    local okF, needs = pcall(function() return AP and AP.SpellForms and AP.SpellForms(e.id) end)
+    local now = AP and AP.CurrentForm and AP.CurrentForm() or nil
+    local form = NS.FormFor(okF and needs or nil, now)
+    local slot, bar, pos
+    if form and AP.FormSlots and AP.BarOf then
+        local first, last = AP.FormSlots(AP.BarOf(form))
+        slot = AP.FirstEmpty(first, last, function(s) return HasAction(s) and true or false end)
+        if slot then bar, pos = "your " .. form .. " bar", slot - first + 1 end
+    end
+    if not slot then slot, bar, pos = NS.EmptySlot() end
     if not slot then return false, "Your bars are full: drag an icon onto a slot to replace one." end
     ClearCursor(); pickup(e.id); PlaceAction(slot); ClearCursor()
     e.slot = slot
-    return true, string.format("%s is on %s, slot %d.", e.name, bar, pos)
+    ns:Log("newspell", string.format("%s placed in slot %d (needs %s; you're in %s)", e.name, slot,
+        (okF and needs and #needs > 0) and table.concat(needs, ", ") or "no form", now or "no form"))
+    local seeIt = (now and not form and slot <= 12) and string.format(" (your bar out of %s: shift back to see it)", now) or ""
+    return true, string.format("%s is on %s, slot %d%s.", e.name, bar, pos, seeIt)
 end
 
 local function build()
@@ -394,9 +417,46 @@ function NS.NewNames(before, now)
     return out
 end
 
-local function offerNew(name)
+-- (0.35.592) A form's version of a spell you have: "Feral Charge" shows in your spellbook as "Feral
+-- Charge - Bear" while you're in Bear Form and "Feral Charge - Cat" in Cat Form, and each looked like
+-- a spell just learned ("now I got a 3rd spell to pop up on Flow Spells"). The game's base spell says
+-- so when the client has it; else the name: "<a spell you have> - <word>". Returns the spell you have,
+-- or nil. seen: { [name] = true }; baseName: the base spell's name from the game (nil: not known).
+function NS.FormVersionOf(name, seen, baseName)
+    if baseName and baseName ~= name and seen[baseName] then return baseName end
+    local stem = type(name) == "string" and name:match("^(.-) %- %a[%a ]*$")
+    if stem and seen[stem] then return stem end
+    return nil
+end
+-- The game's base spell for a spell ID (a form's version -> the spell itself), or nil.
+function NS.BaseName(id)
+    local fns = { C_Spell and C_Spell.GetBaseSpell, C_SpellBook and C_SpellBook.FindBaseSpellByID, FindBaseSpellByID }
+    for i = 1, 3 do
+        local f = fns[i]
+        if f then
+            local ok, base = pcall(f, id)
+            if ok and type(base) == "number" and base > 0 and base ~= id then return (ns.api.SpellInfo(base)), base end
+        end
+    end
+    return nil
+end
+
+local function offerNew(name, seen)
     local spellName, _, _, id = ns.api.SpellInfo(name)
     if not id then return end
+    local baseName, baseId = NS.BaseName(id)
+    local of = NS.FormVersionOf(spellName, seen or {}, baseName)
+    if of then
+        ns:Log("newspell", string.format("%s (%s): the form's version of %s (base %s): no card", spellName, tostring(id), of,
+            baseId and tostring(baseId) or "by its name"))
+        return
+    end
+    -- Learned while in a form: the card is for the spell itself (it becomes each form's version on a bar).
+    if baseName and baseName ~= spellName and seen and not seen[baseName] then
+        seen[baseName] = true
+        ns:Log("newspell", string.format("%s: the form's version of %s, new too: its card instead", spellName, baseName))
+        return offerNew(baseName, seen)
+    end
     local passive = (C_Spell and C_Spell.IsSpellPassive and C_Spell.IsSpellPassive(id))
         or (IsPassiveSpell and IsPassiveSpell(id)) or false
     local slot, key = NS.OnBar(id, spellName), NS.KeyFor(spellName)
@@ -479,12 +539,27 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     end)
 end)
 
+-- (0.35.592) Every spell name this character's spellbook has shown, kept (per character): a name that
+-- leaves the spellbook while you're in a form and comes back isn't new. Before, "new" was "not in the
+-- last look", so shifting forms brought the same spells back as cards.
+local function seenNames()
+    ns.db.spellbar.seen = ns.db.spellbar.seen or {}
+    return ns.db.spellbar.seen
+end
 local function checkNew()
     checkPending = false
     local now = ns.api.KnownSpells and ns.api.KnownSpells() or {}
     local nowIds = idsOf(now)
-    if not knownNames then knownNames, knownIds = now, nowIds return end   -- the first look: what you know already
-    for _, name in ipairs(NS.NewNames(knownNames, now)) do pcall(offerNew, name) end
+    local seen = seenNames()
+    if not knownNames then   -- the first look: what you know already
+        for name in pairs(now) do seen[name] = true end
+        knownNames, knownIds = now, nowIds
+        return
+    end
+    for _, name in ipairs(NS.NewNames(seen, now)) do
+        pcall(offerNew, name, seen)
+        seen[name] = true
+    end
     for _, name in ipairs(NS.RankUps(knownIds or {}, nowIds)) do pcall(upgradeBars, name) end
     knownNames, knownIds = now, nowIds
 end
@@ -519,6 +594,7 @@ ns:OnLoad(function(saved)
     saved.spellbar.muted = saved.spellbar.muted or {}
 end)
 ns:PerCharacter("spellbar.muted")   -- your spells, your bars
+ns:PerCharacter("spellbar.seen")    -- every spell name your spellbook has shown (0.35.592)
 
 ns.commands.newspell = function(arg)
     arg = (arg or ""):lower()

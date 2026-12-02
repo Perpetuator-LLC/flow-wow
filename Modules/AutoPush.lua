@@ -149,6 +149,28 @@ function AP.FormOf(lines, forms)
     end
     return best
 end
+-- Pure: every form of `forms` named in a "Requires ..." line ("Requires Cat Form, Bear Form": both),
+-- longest names first. (0.35.592, for Flow Spells' Place: the form you're in, if it's one of them.)
+function AP.FormsOf(lines, forms)
+    local out, have = {}, {}
+    for _, l in ipairs(lines or {}) do
+        local text = type(l.left) == "string" and l.left or ""
+        if text:find("^Requires ") then
+            for _, form in ipairs(forms or {}) do
+                if not have[form] and text:find(form, 1, true) then have[form] = true; out[#out + 1] = form end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return #a > #b end)
+    -- "Dire Bear Form" names "Bear Form" too: keep the longer only when the shorter is inside it.
+    local keep = {}
+    for _, f in ipairs(out) do
+        local inside = false
+        for _, k in ipairs(keep) do if k:find(f, 1, true) then inside = true end end
+        if not inside then keep[#keep + 1] = f end
+    end
+    return keep
+end
 -- Pure: the first slot of first..last that's empty (taken(slot) -> bool), or nil.
 function AP.FirstEmpty(first, last, taken)
     if not (first and last) then return nil end
@@ -197,6 +219,12 @@ local function spellLines(spellID)
     if not (ns.gear and ns.gear.TooltipLines) then return {} end
     local ok, lines = pcall(ns.gear.TooltipLines, ns.gear, "spell:" .. tostring(spellID))
     return ok and lines or {}
+end
+-- The forms a spell (ID) needs, from its tooltip; and the form you're in now (name or nil).
+function AP.SpellForms(spellID) return AP.FormsOf(spellLines(spellID), formNames()) end
+function AP.CurrentForm()
+    for _, s in ipairs(ns.api.StanceSpells and ns.api.StanceSpells() or {}) do if s.active then return s.name end end
+    return nil
 end
 
 -- Moves the spell the game just put in `slot`. -> "moved" (and where), or why not.

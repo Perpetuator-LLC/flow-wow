@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.35.592
+
+- **Buttons 3 and 4 go away when there's nothing to do**, like the target and self buttons. Out of a fight
+  each shows only when one of its presses is due:
+  - a buff, food or bandage you need, or a group buff someone lacks;
+  - a dead friend you target;
+  - an enemy you target (a fight is near: its attacks and heals).
+
+  At the pull it comes back with its fight presses. It stays up while Flow's buttons are unlocked to move,
+  or while Ctrl shows them.
+- **Feral Charge no longer pops up three times in Flow Spells.** Your spellbook shows a spell's form
+  version under its own name while you're in the form ("Feral Charge - Bear" in Bear Form, "Feral
+  Charge - Cat" in Cat Form). Flow took each for a newly learned spell, and switching forms brought the
+  cards back. Now:
+  - Flow remembers every spell your character's spellbook has shown;
+  - a form's version of a spell you have gets no card;
+  - a spell learned while in a form gets its card under the spell's own name.
+- **Place puts a form's spell on that form's bar.** Before, it always went on Action Bar 1, which in a
+  form shows that form's own buttons, so the spell seemed to vanish. A spell that needs Cat Form now goes
+  on your Cat Form bar, and a spell for Bear or Cat Form on the bar of the form you're in. A spell that
+  needs no form still goes on Action Bar 1; if you're in a form, Flow says it's your bar out of that form.
+
 ## 0.35.591
 
 - **Fight tuning starts from Flow players' shared fights.** Flow now ships what Flow Hub learned from 463

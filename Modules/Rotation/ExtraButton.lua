@@ -472,6 +472,37 @@ function X.Refresh()
     X.ApplyKeys()
 end
 
+-- (0.35.592) "the easy buttons 3 and 4 never seem to auto-hide": the plan always fills them with
+-- something to keep ready (your heals, attacks, cures, Rebirth), so they were always up. Now, like the
+-- target and self buttons, they go away out of a fight when none of their presses is due: shown for a
+-- buff, food, a bandage or a group buff that's wanted, a friend to bring back (your target, dead),
+-- or with an enemy targeted (a fight near: its attacks and heals). At the pull each comes back with its
+-- fight presses. Kept up while Flow's buttons are unlocked to move, or Ctrl shows them.
+X.STANDBY = { damage = true, heal = true, utility = true, emergency = true, rez = true, dispel = true }
+-- Pure: is any press of list (1..5, may have gaps) something to do now? hostile: an enemy targeted;
+-- deadFriend: your target is a friend to bring back.
+function X.Due(list, hostile, deadFriend)
+    if not list then return false end
+    if hostile then return next(list) ~= nil end
+    for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
+        local s = list[i]
+        if s and (s.spell or s.item) and not (s.idle or s.standby or s.faded) then
+            if s.kind == "rez" then
+                if deadFriend then return true end
+            elseif not X.STANDBY[s.kind or ""] then
+                return true
+            end
+        end
+    end
+    return false
+end
+-- The button's show or hide out of a fight (pure: due, unlocked, previewing -> shown?).
+function X.Wanted(due, unlocked, previewing) return (due or unlocked or previewing) and true or false end
+local function deadFriendTarget()
+    local yes = E.Yes
+    return UnitExists("target") and yes(UnitIsDead("target"), false) and yes(UnitIsFriend("player", "target"), false) or false
+end
+
 -- Out of a fight: what each shows and casts, four times a second.
 local ticker = CreateFrame("Frame")
 local since = 0
@@ -487,8 +518,12 @@ ticker:SetScript("OnUpdate", function(_, dt)
     local BP = ns.buttonPlan
     local okP, plan = false, nil
     if BP then okP, plan = pcall(BP.Extras, false) end
+    local hostile = ctx and ctx.hostile == true
+    local deadFriend = deadFriendTarget()
+    local unlocked = not (ns.db and ns.db.rotation and ns.db.rotation.locked)
+    local previewing = ns.buttonPreview and ns.buttonPreview.active or false
     for b, btn in pairs(btns) do
-        if shown[b] and btn:IsShown() then
+        if shown[b] then   -- (0.35.592: a hidden one too, so it comes back when something is due)
             local list
             if okP and plan then
                 list = BP.List(plan[b])
@@ -499,6 +534,11 @@ ticker:SetScript("OnUpdate", function(_, dt)
             end
             setAction(b, list)
             show(b, list)
+            local want = X.Wanted(X.Due(list, hostile, deadFriend), unlocked, previewing)
+            if want ~= btn:IsShown() then
+                btn:SetShown(want)
+                ns:Log("buttons", string.format("button %d %s", b, want and "shown: something is due" or "hidden: nothing due out of a fight"))
+            end
         end
     end
 end)
@@ -563,6 +603,10 @@ ns:On("PLAYER_REGEN_DISABLED", function()
             end
             setAction(b, list)
             show(b, list)
+            -- (0.35.592) Hidden out of the fight with nothing due: back for the fight (the last moment
+            -- the game lets a secure button show).
+            local btn = btns[b]
+            if list and next(list) and btn and not btn:IsShown() then btn:Show() end
         end
     end
 end)

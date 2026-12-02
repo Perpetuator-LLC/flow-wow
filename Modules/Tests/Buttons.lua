@@ -698,3 +698,40 @@ ns:Register("test", "heal size: the tooltip (your rank) before Flow Hub's shared
     end)
     T:ResetTooltipCache()
 end)
+
+-- 0.35.592: "the easy buttons 3 and 4 never seem to auto-hide"
+ns:Register("test", "buttons 3-4: away out of a fight when nothing is due, back for a buff, a dead friend or an enemy", function(t)
+    local X = ns.extraButtons
+    local heal = { spell = "Regrowth", kind = "heal", unit = "mouseover" }
+    local cure = { spell = "Remove Curse", kind = "dispel", unit = "player" }
+    local rez = { spell = "Revive", kind = "rez", unit = "target" }
+    t:ok(not X.Due(nil, false, false), "nothing on it")
+    t:ok(not X.Due({ heal, nil, cure, rez }, false, false), "heals, cures and a resurrection kept ready: nothing due")
+    t:ok(X.Due({ heal }, true, false), "an enemy targeted: a fight is near")
+    t:ok(X.Due({ heal, nil, rez }, false, true), "a dead friend targeted: the resurrection is due")
+    t:ok(X.Due({ heal, { spell = "Mark of the Wild", kind = "buff", unit = "party1" } }, false, false), "a group buff wanted")
+    t:ok(not X.Due({ { spell = "Thorns", kind = "buff", faded = true } }, false, false), "a buff not due yet (faded)")
+    t:ok(not X.Due({ { spell = "Regrowth", kind = "heal", idle = true } }, false, false), "the standby heal (no plan)")
+    t:ok(not X.Wanted(false, false, false), "hidden")
+    t:ok(X.Wanted(false, true, false), "kept while unlocked to move")
+    t:ok(X.Wanted(false, false, true), "kept while Ctrl shows the buttons")
+end)
+
+-- 0.35.592: Feral Charge, Feral Charge - Bear, Feral Charge - Cat ("a really weird interaction")
+ns:Register("test", "new spells: a form's version of a spell you have is no new spell; a form's spell goes on that form's bar", function(t)
+    local NS, AP = ns.newSpell, ns.autopush
+    local seen = { ["Feral Charge"] = true }
+    t:eq(NS.FormVersionOf("Feral Charge - Bear", seen, nil), "Feral Charge", "by its name")
+    t:eq(NS.FormVersionOf("Feral Charge - Cat", {}, nil), nil, "not when the spell itself is new too")
+    t:eq(NS.FormVersionOf("Charge Bear", { Growl = true }, "Growl"), "Growl", "the game's base spell")
+    t:eq(NS.FormVersionOf("Faerie Fire (Feral)", { ["Faerie Fire"] = true }, nil), nil, "a spell of its own")
+    t:eq(NS.FormFor({ "Bear Form", "Cat Form" }, "Cat Form"), "Cat Form", "in Cat Form: the Cat Form bar")
+    t:eq(NS.FormFor({ "Bear Form", "Cat Form" }, nil), "Bear Form", "out of a form: the first it needs")
+    t:eq(NS.FormFor({}, "Cat Form"), nil, "a spell for no form: the main bar")
+    local forms = { "Bear Form", "Cat Form", "Dire Bear Form" }
+    local both = AP.FormsOf({ { left = "Requires Cat Form, Bear Form" } }, forms)
+    t:eq(#both, 2, "a spell for two forms names both")
+    local dire = AP.FormsOf({ { left = "Requires Dire Bear Form" } }, forms)
+    t:ok(#dire == 1 and dire[1] == "Dire Bear Form", "Dire Bear Form, not Bear Form inside it")
+    t:eq(#AP.FormsOf({ { left = "Instant" } }, forms), 0, "no Requires line: none")
+end)
