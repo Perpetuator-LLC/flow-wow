@@ -2623,12 +2623,18 @@ function N.StackOrder(lines)
 end
 -- Pure: which side of the arrow? centerY, top: the arrow's middle and top
 -- edge, from the bottom of the screen; need: the stack's height.
-function N.StackSide(centerY, screenH, top, need, lock)
+-- (0.35.626) bottom, needBelow: the arrow's bottom edge and the height of the text below it: in the
+-- bottom half, text that would run off the bottom goes above (when it fits there): "unless it hits the
+-- edge, then it'll go the other way".
+function N.StackSide(centerY, screenH, top, need, lock, bottom, needBelow)
     -- (0.35.459: "a toggle somewhere in the settings to lock it up or lock it down".)
     -- (0.35.477: and why, for the lines' order and the log: "locked", "bottom
     -- half", "no room above", "top half".)
     if lock == "above" or lock == "below" then return lock, "locked" end
-    if centerY < screenH / 2 then return "below", "bottom half" end
+    if centerY < screenH / 2 then
+        if bottom and needBelow and bottom - needBelow < 0 and top + need <= screenH then return "above", "no room below" end
+        return "below", "bottom half"
+    end
     if top + need > screenH then return "below", "no room above" end
     return "above", "top half"
 end
@@ -2731,11 +2737,43 @@ end
 function N.StackWhyText(side, why, top, screenH, need)
     if why == "locked" then return "the arrow's text is " .. side .. " it: you locked it there (Flow Settings, On your screen)" end
     if why == "bottom half" then return "the arrow's text is below it: the arrow is in the bottom half of your screen" end
+    if why == "no room below" then return "the arrow's text is above it: the arrow is in the bottom half, but its text would run off the bottom of the screen. Drag the arrow up a little and the text goes below it" end
     if why == "no room above" then
         return string.format("the arrow's text is below it: the arrow is in the top half, but its top edge is %d from the top of the screen and the text needs %d. Drag the arrow down a little and the text goes above it",
             math.max(0, math.floor((screenH or 0) - (top or 0) + 0.5)), math.floor((need or 0) + 0.5))
     end
     return "the arrow's text is above it: the arrow is in the top half of your screen"
+end
+
+-- (0.35.626) "If you got really close to that edge, if it snapped to it, just like it snaps to center ...
+-- But if you push it just a little bit past, then the text rotates, and then the arrow will snap to."
+-- Pure: where the arrow's middle stops near the screen's top and bottom edges while you drag it (the
+-- alignment lines' magnet, MoveGuides.lua), in the screen's units:
+--   * its text on the top edge (the text above it), and, a little further up (the text below by then),
+--     the arrow itself on the edge; the same at the bottom;
+--   * locked above: no stop with the text below it at the top (it isn't), and none for the arrow on
+--     the top edge (its text would be off the screen); locked below the other way round.
+--   screenH: the screen's height; topOff, botOff: from the arrow's middle to its top and bottom edge;
+--   needAbove, needBelow: the text's height on each side; lock: N.TextSide().
+-- -> { { v = the middle's height, label, draw = where the line shows } }
+function N.EdgeSnapYs(screenH, topOff, botOff, needAbove, needBelow, lock)
+    local out = {}
+    -- (A pixel inside: exactly on the edge, rounding could flip the text the other way.)
+    local top, bottom = screenH - 1, 1
+    if lock ~= "below" and needAbove then out[#out + 1] = { v = screenH - topOff - needAbove - 1, label = "top edge (the text on it)", draw = top } end
+    if lock ~= "above" then out[#out + 1] = { v = screenH - topOff, label = "top edge", draw = top } end
+    if lock ~= "above" and needBelow then out[#out + 1] = { v = botOff + needBelow + 1, label = "bottom edge (the text on it)", draw = bottom } end
+    if lock ~= "below" then out[#out + 1] = { v = botOff, label = "bottom edge", draw = bottom } end
+    return out
+end
+-- The arrow's, for the magnet: from where its lines were last laid out.
+function N.ArrowEdgeYs(f)
+    local need = f and f.stackNeed
+    local _, cy = f:GetCenter()
+    local top, bottom = f:GetTop(), f:GetBottom()
+    if not (need and cy and top and bottom) then return nil end
+    local k = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)   -- (its units to the screen's)
+    return N.EdgeSnapYs(UIParent:GetHeight() or 768, (top - cy) * k, (cy - bottom) * k, need.above * k, need.below * k, N.TextSide())
 end
 
 -- Places the arrow's lines. Cheap when nothing changed (called a few times a second).
@@ -2752,7 +2790,12 @@ function N.LayoutLines(f)
     local _, cy = f:GetCenter()
     local scale = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     local screenH = (UIParent:GetHeight() or 768) / scale
-    local side, why = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4), N.TextSide())
+    -- (0.35.626) And for the lines below it, all of them: the bottom edge flips them too, and the edge
+    -- snap (N.EdgeSnapYs) stops the arrow with them on either edge.
+    local _, needBelow = N.StackOffsets((N.StackSplit(all, "below")), 0, N.LINE_GAP)
+    needBelow = needBelow + math.max(clear or 2, travel)
+    f.stackNeed = { above = need + (clear or 4), below = needBelow }
+    local side, why = N.StackSide(cy or 0, screenH, f:GetTop() or 0, need + (clear or 4), N.TextSide(), f:GetBottom() or 0, needBelow)
     local lines, other = N.StackSplit(all, side, why)
     -- (Why the text is where it is, in the log when it changes: "is there a
     -- setting somewhere that I have enabled that is forcing it to the bottom?")
@@ -2792,16 +2835,17 @@ function N.LayoutLines(f)
     return true
 end
 
--- Flow Settings, On your screen: the side, when you'd sooner choose it.
+-- Flow Settings, On your screen: the side, when you'd sooner choose it. (0.35.626: in the arrow's own
+-- menu they're with its look, N:ArrowMenuItems, not among the window's other ticks.)
+N.TEXT_SIDE_TIP = "Neither ticked: above the arrow in the top half of your screen, below it in the bottom half, and the other way "
+    .. "when the text would run off the screen's edge. Drag the arrow to an edge: it stops with its text on the edge, and a little further it turns and the arrow stops on the edge."
+N.TEXT_SIDES = { { "above", "The arrow's text always above it", N.TEXT_SIDE_TIP }, { "below", "The arrow's text always below it", N.TEXT_SIDE_TIP } }
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "screen", window = "arrow", label = "The arrow's text always above it",
-        tip = "Off (and the one below off): above the arrow when it's in the top half of your screen, below it in the bottom half.",
-        get = function() return N.TextSide() == "above" end,
-        set = function(on) N.SetTextSide(on and "above" or nil) end }
-    ns.settings:AddCheck{ group = "screen", window = "arrow", label = "The arrow's text always below it",
-        tip = "Off (and the one above off): above the arrow when it's in the top half of your screen, below it in the bottom half.",
-        get = function() return N.TextSide() == "below" end,
-        set = function(on) N.SetTextSide(on and "below" or nil) end }
+    for _, s in ipairs(N.TEXT_SIDES) do
+        ns.settings:AddCheck{ group = "screen", label = s[2], tip = s[3],
+            get = function() return N.TextSide() == s[1] end,
+            set = function(on) N.SetTextSide(on and s[1] or nil) end }
+    end
 end
 
 -- Travel time: yards to "~1m 20s" at the speed you are moving, or the speed
@@ -5135,6 +5179,7 @@ local function buildArrow()
         end
         if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end
+    f.FlowEdgeYs = N.ArrowEdgeYs   -- (0.35.626: the magnet stops it at the screen's top and bottom edges)
     f:SetScript("OnDragStart", function(self)
         if not ns.MoveKeyDown() or InCombatLockdown() then return end   -- (0.35.608: never moved in a fight)
         local G = ns.guides
@@ -5176,15 +5221,16 @@ local function buildArrow()
             -- shows (N:ArrowMenuItems, N.TravelMenuItems), then every Flow setting about the arrow.
             if ns.settings and ns.settings.WindowItems then
                 local look = {}
-                for _, fn in ipairs({ N.TravelMenuItems, function() return N:ArrowMenuItems() end }) do
+                for _, fn in ipairs({ N.TravelMenuItems, function() return N:ArrowMenuItems(true) end }) do
                     local okL, list = pcall(fn)
                     for _, it in ipairs(okL and type(list) == "table" and list or {}) do look[#look + 1] = it end
                 end
-                -- (0.35.610: "it should just say arrow", and the profession arrow is one of its options.)
-                local okP, prof = pcall(N.ProfMenuItems, false)
-                for _, it in ipairs(okP and prof or {}) do look[#look + 1] = it end
                 local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "arrow", "Arrow", look)
                 for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
+                -- (0.35.610: "it should just say arrow", and the profession arrow is one of its options.
+                -- 0.35.626: last, after a line, so the ones above are all about the arrow itself.)
+                local okP, prof = pcall(N.ProfMenuItems, false)
+                for _, it in ipairs(okP and prof or {}) do items[#items + 1] = it end
             end
             for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
             ns.menu:Open(items)
@@ -5372,26 +5418,37 @@ function N.SetProfFree(on)
 end
 -- Its options, flat ("I wouldn't even make it that complicated. Just show their options"): what the
 -- profession steps are on, Docked or Free, the step's name and where it goes. head: a title first.
+-- (0.35.626) In the main arrow's menu (head = false) the four choices come after a line and a grey
+-- "Profession steps", and the small arrow's own options after another line and "The small profession
+-- arrow": "the horizontal rule above the on the minimap only will make it clear that those 4 are
+-- grouped, and then the top ones are for the arrow."
 function N.ProfMenuItems(head)
     local cfg = ns.db.nav
     local items = {}
-    if head ~= false then items[1] = { title = true, text = "Profession steps" } end
-    for _, m in ipairs({ { "minimap", "On the minimap only (the herbs and ore near you)" }, { "route", "On the route" },
+    if head ~= false then items[1] = { title = true, text = "Profession steps" }
+    else
+        items[#items + 1] = { rule = true }
+        items[#items + 1] = { text = "Profession steps", disabled = true, caption = true }
+    end
+    for _, m in ipairs({ { "minimap", "On the minimap only" }, { "route", "On the route" },
                          { "under", "A faint needle under the main arrow" }, { "beside", "A small arrow of their own" } }) do
         items[#items + 1] = { text = m[2], radio = true, stay = true, checked = N.ProfShow() == m[1],
             refresh = function(it) it.checked = N.ProfShow() == m[1] end,
             func = function() N:SetProfShow(m[1]) end }
     end
     local small = function() return N.ProfShow() ~= "beside" end
+    local noName = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "under" end
     items[#items + 1] = { rule = true }   -- (0.35.612: a line above and below Docked and Free)
+    items[#items + 1] = { text = "The small profession arrow", disabled = true, caption = true }
     for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
         items[#items + 1] = { text = d[2], radio = true, stay = true, checked = N.ProfFree() == d[1], disabled = small(),
             refresh = function(it) it.checked = N.ProfFree() == d[1]; it.disabled = small() end,
             func = function() N.SetProfFree(d[1]) end }
     end
     items[#items + 1] = { rule = true }
-    items[#items + 1] = { text = "Show its step's name", stay = true, checked = cfg.profArrowText ~= false,
-        refresh = function(it) it.checked = cfg.profArrowText ~= false end,
+    -- (The needle's words too: the same switch, "Text under the faint profession arrow" before 0.35.626.)
+    items[#items + 1] = { text = "Show its step's name", stay = true, checked = cfg.profArrowText ~= false, disabled = noName(),
+        refresh = function(it) it.checked = cfg.profArrowText ~= false; it.disabled = noName() end,
         func = function() cfg.profArrowText = (cfg.profArrowText == false) end }
     for _, w in ipairs({ { false, "The name under it" }, { true, "The name above it" } }) do
         items[#items + 1] = { text = w[2], radio = true, stay = true, checked = N.ProfWordsAbove() == w[1], disabled = small(),
@@ -6294,7 +6351,10 @@ ns.perf.PartsLabel("route: gather steps", "refreshed after", 8)   -- (each cause
 -- A Flow window you can switch off (/flow nav off): the menus offer it back (Menu.lua).
 -- The Flow menu's "Arrow" section: its style (one of three), its colour,
 -- the faint profession arrow's text, and the drawer back beside it.
-function N:ArrowMenuItems()
+-- (0.35.626) inMenu: the arrow's own right-click menu, where the arrow's words go with its look
+-- ("I think all those are kind of the same. They're controlling the actual arrow"), and the faint
+-- arrow's words are with the profession arrow's options (N.ProfMenuItems), not here a second time.
+function N:ArrowMenuItems(inMenu)
     local items = {}
     for _, st in ipairs(N.ARROW_STYLES) do
         items[#items + 1] = { text = st[2], radio = true, checked = N:ArrowStyle() == st[1],
@@ -6304,8 +6364,14 @@ function N:ArrowMenuItems()
         tip = "Ticked: grey in another zone, orange to green as you close in, blue in the area. Not ticked: the route's colour.",
         func = function() N:SetArrowColorMode(N:ArrowColorMode() == "distance" and "route" or "distance") end }
     local cfg = ns.db.nav
-    -- (The faint arrow itself is a tick under "Route includes".)
-    if cfg.profArrow == true then
+    if inMenu then
+        for _, s in ipairs(N.TEXT_SIDES) do
+            items[#items + 1] = { text = s[2], stay = true, checked = N.TextSide() == s[1], tip = s[3],
+                refresh = function(it) it.checked = N.TextSide() == s[1] end,
+                func = function() N.SetTextSide(N.TextSide() ~= s[1] and s[1] or nil) end }
+        end
+    elseif cfg.profArrow == true then
+        -- (The faint arrow itself is a tick under "Route includes".)
         items[#items + 1] = { text = "Text under the faint profession arrow", checked = cfg.profArrowText ~= false,
             func = function() cfg.profArrowText = (cfg.profArrowText == false) end }
     end

@@ -26,6 +26,23 @@ end
 local rows, flyRows = {}, {}
 local ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 
+-- Pure: the mark before a row. Game fonts lack most symbols, so each is a texture.
+-- A tick for a checkbox; (0.35.626) a round radio button for one of a few choices,
+-- empty when it isn't the one ("I don't know if we can do radial buttons ... they're
+-- an either or, they're not a check mark"), so a group reads as one choice.
+Menu.TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
+Menu.RADIO_ON = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:16:32:0:16|t"
+Menu.RADIO_OFF = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:0:16:0:16|t"
+Menu.RADIO_DIM = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:0:16:0:16:110:110:110|t"
+function Menu.Mark(it)
+    if not it or it.title or it.sep or it.rule or it.section then return "" end
+    if it.radio then
+        if it.checked then return Menu.RADIO_ON end
+        return it.disabled and Menu.RADIO_DIM or Menu.RADIO_OFF
+    end
+    return it.checked and Menu.TICK or ""
+end
+
 -- One panel in Flow's menu look: the menu itself, or the pop-out beside it.
 local function panel(name)
     local f = CreateFrame("Frame", name, UIParent)
@@ -281,10 +298,7 @@ layout = function(f, list, items)
             else
                 r.text:SetText(it.text or "")
             end
-            local mark = ""
-            -- Game fonts lack most symbols, so the tick is a texture.
-            if it.checked then mark = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t" end
-            r.mark:SetText(mark)
+            r.mark:SetText(Menu.Mark(it))
             local okW, tw = pcall(r.text.GetUnboundedStringWidth or r.text.GetStringWidth, r.text)
             if okW and type(tw) == "number" and tw > widest then widest = tw end
         end

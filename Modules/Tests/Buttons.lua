@@ -1142,7 +1142,7 @@ ns:Register("test", "arrow menus: the profession arrow's options are Docked or F
         if it.title then heads = heads + 1 end
     end
     t:ok(docked and free and heads == 1, "Docked and Free, under one title: no sections in a small menu")
-    t:ok(#N.ProfMenuItems(false) == #items - 1, "without the title, for the main arrow's menu")
+    t:ok(#N.ProfMenuItems(false) == #items + 1, "for the main arrow's menu: a line and a grey heading instead of the title (0.35.626)")
     local was, at = ns.db.nav.profFree, ns.db.nav.profFreeAt
     ns.db.nav.profFreeAt = { "CENTER", "CENTER", 10, 10 }
     N.SetProfFree(false)
@@ -1180,7 +1180,7 @@ ns:Register("test", "small arrow: lines round Docked and Free; held by the align
     local N = ns.nav
     local items, at = N.ProfMenuItems(), {}
     for i, it in ipairs(items) do if it.text == "Docked: beside the main arrow" then at.docked = i end; if it.text == "Free: Ctrl + drag it anywhere" then at.free = i end end
-    t:ok(at.docked and items[at.docked - 1].rule and at.free == at.docked + 1 and items[at.free + 1].rule, "a line above Docked and below Free")
+    t:ok(at.docked and items[at.docked - 1].caption and items[at.docked - 2].rule and at.free == at.docked + 1 and items[at.free + 1].rule, "a line above Docked and below Free")
     local f = N.arrowFrame
     if f and f.prof and f.prof.drag and not InCombatLockdown() and ns.guides.On() and f.prof:IsVisible() then   -- (the lines hold only what's on screen)
         local free, freeAt, side = ns.db.nav.profFree, ns.db.nav.profFreeAt, f.prof.side
@@ -1315,7 +1315,7 @@ end)
 ns:Register("test", "professions: on the minimap only first of four; the herbs near you marked there, a pointer to the nearest", function(t)
     local N, NB = ns.nav, ns.nearby
     local items = N.ProfMenuItems()
-    t:eq(items[2] and items[2].text, "On the minimap only (the herbs and ore near you)", "on the minimap only: the first choice")
+    t:eq(items[2] and items[2].text, "On the minimap only", "on the minimap only: the first choice")
     local modes = 0
     for _, it in ipairs(items) do if it.radio and (it.text or ""):find("^On ") or (it.text or ""):find("^A ") then modes = modes + 1 end end
     t:ok(modes >= 4, "four choices")
@@ -1418,4 +1418,66 @@ ns:Register("test", "route: an urgent step (broken gear, full bags, a flight mas
         local g = FP.Goals({ { name = "Kanati Greycloud", map = 1440, x = 0.1, y = 0.3, cont = 1, wx = 0, wy = 0 } }, {}, {}, nil)
         t:ok(g[1] and g[1].urgentYards == FP.URGENT, "a flight master you don't have: first when you're near it")
     end
+end)
+
+-- 0.35.626: "There should be a horizontal rule ... those 4 need their own horizontal rule above them ...
+-- radial buttons"; "if you got really close to that edge, if it snapped to it ... push it just a little bit
+-- past, then the text rotates, and then the arrow will snap to."
+ns:Register("test", "click: the arrow's menu in groups, choices as round radio buttons; it stops at the screen's edges", function(t)
+    local M, N, G = ns.menu, ns.nav, ns.guides
+    t:eq(M.Mark({ text = "x", radio = true, checked = true }), M.RADIO_ON, "a chosen radio: the filled dot")
+    t:eq(M.Mark({ text = "x", radio = true }), M.RADIO_OFF, "one not chosen: an empty ring, so a group reads as one choice")
+    t:eq(M.Mark({ text = "x", radio = true, disabled = true }), M.RADIO_DIM, "greyed out: a grey ring")
+    t:eq(M.Mark({ text = "x", checked = true }), M.TICK, "a tick stays a tick")
+    t:eq(M.Mark({ title = true, text = "x", checked = true }), "", "a title: nothing")
+    -- The arrow's right-click menu, as a click opens it.
+    local f = N.arrowFrame
+    if f and f:GetScript("OnClick") and not InCombatLockdown() then
+        local got
+        with(M, "Open", function(_, items) got = items end, function()
+            pcall(f:GetScript("OnClick"), f, "RightButton")
+        end)
+        t:ok(type(got) == "table", "a right-click opens the menu")
+        local at, above = {}, 0
+        for i, it in ipairs(got or {}) do
+            local text = it.text or ""
+            if text == "Colour by distance" then at.colour = i end
+            if text == "The arrow's text always above it" then at.above = at.above or i; above = above + 1 end
+            if text == "Profession steps" and it.caption then at.prof = i end
+            if text == "On the minimap only" then at.minimap = i end
+            if text == "The small profession arrow" then at.small = i end
+            if text == "Text under the faint profession arrow" then at.faint = i end
+        end
+        t:ok(at.colour and at.above and at.above > at.colour and at.prof and at.above < at.prof, "the arrow's text sides with its look, before the professions")
+        t:eq(above, 1, "listed once (not again among the window's ticks)")
+        t:ok(at.prof and got[at.prof - 1].rule and at.minimap == at.prof + 1, "a line, then the four profession choices")
+        t:ok(at.small and at.small > at.minimap and got[at.small - 1].rule, "a line, then the small arrow's own")
+        t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
+    end
+    -- Its text side ticks, clicked.
+    local was = ns.db.nav.textSide
+    local row
+    for _, it in ipairs(N:ArrowMenuItems(true)) do if it.text == "The arrow's text always below it" then row = it end end
+    t:ok(row and pcall(row.func) and N.TextSide() == "below", "a click locks it below")
+    t:ok(row and pcall(row.func) and N.TextSide() == nil, "a click again: by where the arrow is")
+    N.SetTextSide(was)
+    -- The bottom edge flips the text too.
+    t:eq(N.StackSide(100, 1000, 130, 60, nil, 70, 80), "above", "bottom half, text would run off the bottom: above")
+    t:eq(select(2, N.StackSide(100, 1000, 130, 60, nil, 70, 80)), "no room below", "and why")
+    t:eq(N.StackSide(100, 1000, 130, 60, nil, 70, 50), "below", "bottom half with room: below")
+    t:eq(N.StackSide(100, 1000, 130, 60, "below", 70, 80), "below", "locked below: below")
+    -- Where it stops at the edges: 1000 high, the arrow 40 high, 40 of text above, 60 below.
+    local ys = N.EdgeSnapYs(1000, 20, 20, 40, 60, nil)
+    local v = {}
+    for _, e in ipairs(ys) do v[#v + 1] = e.v end
+    t:ok(#v == 4 and v[1] == 939 and v[2] == 980 and v[3] == 81 and v[4] == 20, "text on the top edge, the arrow on it, the same at the bottom: " .. table.concat(v, ","))
+    t:eq(#N.EdgeSnapYs(1000, 20, 20, 40, 60, "above"), 2, "locked above: its text on the top edge, the arrow on the bottom edge")
+    -- The magnet takes them: near the first, it stops there and the text stays above.
+    local _, y, s = G.Pull(1000, 934, 40, 40, { w = 2000, h = 1000 }, {}, 8, ys)
+    t:eq(y, 939, "within reach of the top edge: its text stops on it")
+    t:ok(s and s.yDraw == 999 and s.yLabel == "top edge (the text on it)", "the line shows on the edge, named")
+    t:eq(N.StackSide(939, 1000, 959, 40), "above", "there: the text above, on the edge")
+    t:eq(N.StackSide(950, 1000, 970, 40), "below", "pushed a little past: the text turns below")
+    local y2 = select(2, G.Pull(1000, 975, 40, 40, { w = 2000, h = 1000 }, {}, 8, ys))
+    t:eq(y2, 980, "and further up the arrow itself stops on the edge")
 end)

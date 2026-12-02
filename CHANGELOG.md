@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.626
+
+- **The arrow's right-click menu is in groups.**
+  - **The arrow itself:** its look (Modern, 3D, Flat lines), Colour by distance, and the text's side
+    ("always above", "always below") come together at the top.
+  - **Profession steps:** a line, then the four choices (on the minimap only, on the route, a faint needle,
+    a small arrow of their own).
+  - **The small profession arrow:** another line, then its own options. These are greyed out until you pick
+    the small arrow.
+  - The faint arrow's text isn't listed twice any more: "Show its step's name" covers the needle too.
+- **Either-or choices in Flow's menus show round radio buttons.** The one you picked is filled and the others
+  show an empty ring, so a group reads as one choice. Ticks are still ticks.
+- **The arrow stops at the screen's top and bottom edges while you Ctrl + drag it.** First its text sits on the
+  edge. Push a little further and the text turns to the other side, then the arrow itself stops on the edge.
+  A line on the edge shows while it's held there. This needs the alignment lines on (they are by default).
+- **At the bottom of the screen, the arrow's text goes above the arrow when it would run off the bottom.** It
+  already went below at the top.
+
 ## 0.35.625
 
 - **The flight lines on the world map follow the game's own routes.** Before, the map drew a straight line

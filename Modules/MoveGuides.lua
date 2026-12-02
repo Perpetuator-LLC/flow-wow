@@ -50,7 +50,7 @@ end
 -- = what it belongs to }). -> how far to move (nil: none within `snap`), the
 -- place it lines up on, and what that place belongs to (nil: the screen).
 function G.Nearest(mine, theirs, snap)
-    local best, bestAt, bestSrc, bestLabel
+    local best, bestAt, bestSrc, bestLabel, bestDraw
     for _, m in ipairs(mine or {}) do
         for _, at in ipairs(theirs or {}) do
             local v = type(at) == "table" and at.v or at
@@ -58,10 +58,11 @@ function G.Nearest(mine, theirs, snap)
             if math.abs(d) <= (snap or G.SNAP) and (not best or math.abs(d) < math.abs(best)) then
                 best, bestAt, bestSrc = d, v, type(at) == "table" and at.src or nil
                 bestLabel = type(at) == "table" and at.label or nil
+                bestDraw = type(at) == "table" and at.draw or nil   -- (0.35.626: where its line shows, when not at v)
             end
         end
     end
-    return best, bestAt, bestSrc, bestLabel
+    return best, bestAt, bestSrc, bestLabel, bestDraw
 end
 
 -- Pure: where a rectangle would settle. rect: the moving thing; screen:
@@ -73,8 +74,11 @@ end
 -- (0.35.601) "It'd be nice if we had a thirds and quarters, at least vertical, splitting the page going
 -- from left to right": upright lines at these shares of the screen's width, each named while it shows.
 G.SCREEN_X = { { 0.25, "1/4" }, { 1 / 3, "1/3" }, { 0.5, "middle" }, { 2 / 3, "2/3" }, { 0.75, "3/4" } }
-function G.Snap(rect, screen, others, snap)
+-- (0.35.626) extraYs: more level places for the thing's middle ({ v, label, draw }): the arrow's own, with its
+-- text on the screen's top or bottom edge, or itself on it (Nav.lua N.EdgeSnapYs).
+function G.Snap(rect, screen, others, snap, extraYs)
     local xs, ys = {}, { screen.h / 2 }
+    for _, e in ipairs(extraYs or {}) do ys[#ys + 1] = e end
     for _, f in ipairs(G.SCREEN_X) do xs[#xs + 1] = { v = screen.w * f[1], label = f[2] } end
     for _, o in ipairs(others or {}) do
         local ox, oy = G.Marks(o)
@@ -90,17 +94,17 @@ function G.Snap(rect, screen, others, snap)
     local mx, my = G.Marks(rect)
     if rect.middle then mx, my = { mx[2] }, { my[2] } end
     local dx, x, xSrc, xLabel = G.Nearest(mx, xs, snap)
-    local dy, y, ySrc = G.Nearest(my, ys, snap)
-    return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect, xLabel = xLabel }
+    local dy, y, ySrc, yLabel, yDraw = G.Nearest(my, ys, snap)
+    return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect, xLabel = xLabel, yLabel = yLabel, yDraw = yDraw }
 end
 
 -- Pure: the magnet (0.35.480). Where the middle of a thing you hold goes:
 -- where the mouse has it, pulled onto any line within reach.
 --   cx, cy: its middle as the mouse has it; w, h: its size
 --   -> x, y (its middle), and the line-up as G.Snap gives it (rect: where it ends up)
-function G.Pull(cx, cy, w, h, screen, others, snap)
+function G.Pull(cx, cy, w, h, screen, others, snap, extraYs)
     local rect = { l = cx - w / 2, r = cx + w / 2, b = cy - h / 2, t = cy + h / 2, middle = true }
-    local s = G.Snap(rect, screen, others, snap)
+    local s = G.Snap(rect, screen, others, snap, extraYs)
     local x, y = cx + s.dx, cy + s.dy
     s.rect = { l = x - w / 2, r = x + w / 2, b = y - h / 2, t = y + h / 2, middle = true }
     return x, y, s
@@ -279,8 +283,8 @@ function G.Draw(s)
     if s and s.y then
         local x0, x1 = 0, sw
         if s.ySrc and s.rect then x0, x1 = G.Span(s.rect.l, s.rect.r, s.ySrc.l, s.ySrc.r) end
-        host.h:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x0, s.y)
-        host.h:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", x1, s.y)
+        host.h:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x0, s.yDraw or s.y)
+        host.h:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", x1, s.yDraw or s.y)
     end
     host.v:SetShown(s ~= nil and s.x ~= nil)
     host.h:SetShown(s ~= nil and s.y ~= nil)
@@ -326,7 +330,7 @@ function G.Drop(target)
     if ns.PinToScreen then ns.PinToScreen(target, "CENTER") end   -- (0.35.547: kept from the nearest edge)
     G.last = string.format("%s settled by %.1f, %.1f (%s; %s)", tostring(target.GetName and target:GetName() or "?"), s.dx, s.dy,
         s.x and (s.xSrc and tostring(s.xSrc.name) or ("the screen's " .. (s.xLabel or "middle"))) or "no upright line",
-        s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
+        s.y and (s.ySrc and tostring(s.ySrc.name) or ("the screen's " .. (s.yLabel or "middle"))) or "no level line")
     -- (0.35.547: only a frame with a name: the self-tests' own frames have none, and their
     -- lines read as if you had moved something.)
     if ns.Log and target.GetName and target:GetName() then ns:Log("move", G.last) end
@@ -371,8 +375,15 @@ function G.HoldTick()
     local hd = host and host.held
     if not hd then return nil end
     local cx, cy = (hd.cursor or G.Cursor)()
+    -- (0.35.626) A frame may offer level lines of its own (the arrow: its text, then itself, on the
+    -- screen's top and bottom edges): target.FlowEdgeYs(target) -> { { v, label, draw } }.
+    local extra
+    if hd.target.FlowEdgeYs then
+        local okE, list = pcall(hd.target.FlowEdgeYs, hd.target)
+        extra = okE and type(list) == "table" and list or nil
+    end
     local x, y, s = G.Pull(cx + hd.ox, cy + hd.oy, hd.w, hd.h,
-        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(hd.target))
+        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(hd.target), nil, extra)
     local k = (UIParent:GetEffectiveScale() or 1) / (hd.target:GetEffectiveScale() or 1)
     hd.target:ClearAllPoints()
     hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, y * k)
@@ -392,7 +403,7 @@ function G.Release(target)
     if ok and s and (s.x or s.y) then
         G.last = string.format("%s let go on a line (%s; %s)", tostring(target.GetName and target:GetName() or "?"),
             s.x and (s.xSrc and tostring(s.xSrc.name) or ("the screen's " .. (s.xLabel or "middle"))) or "no upright line",
-            s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
+            s.y and (s.ySrc and tostring(s.ySrc.name) or ("the screen's " .. (s.yLabel or "middle"))) or "no level line")
         if ns.Log and target.GetName and target:GetName() then ns:Log("move", G.last) end
     end
     if hd.done then pcall(hd.done) end
