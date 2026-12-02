@@ -361,9 +361,12 @@ ns:Register("navGoal", "hearth", {
         local picked = true
         if zoneId and N.ZoneOn then picked = N.ZoneOn(zoneId) and true or false end
         if not picked then H.why = string.format("no step at %s: %s isn't one of your zones (Flow Router, Zones)", here.name, tostring(here.zone)) end
-        local accepted = H.AcceptedAt(hereKey)
+        local work = home and H.Work(here, home) or nil
+        -- (0.35.622) An inn Flow learned from you (H.LearnedInns): your quests there were taken before it
+        -- knew the inn, so more of your route's steps near it than near your home counts as taken here.
+        local accepted = H.AcceptedAt(hereKey) or (here.learned and work ~= nil and (work.here or 0) > (work.home or 0)) or false
         if picked and not accepted then H.why = string.format("no step at %s: you haven't accepted a quest by it", here.name) end
-        if not H.Offer(here, home, home and H.Between(home, herePts[1]) or nil, home and H.Work(here, home) or nil, picked, accepted) then return nil end
+        if not H.Offer(here, home, home and H.Between(home, herePts[1]) or nil, work, picked, accepted) then return nil end
         return { {
             key = "hearth:" .. hereKey, weight = 1.1, points = herePts,
             title = "Set hearthstone",
@@ -490,3 +493,32 @@ ns.commands.hearth = function(arg)
             .. (ns.db.hearth.off and "off" or "on") .. ". /flow hearth on|off")
     end
 end
+
+-- (0.35.622) Every innkeeper you've talked to is an inn the hearthstone step knows. "I also still have not
+-- set my Hearthstone to Ashenvale ... should we be doing that now?" Splintertree Post's innkeeper wasn't
+-- in the list above, so Ashenvale never offered the step; Flow had learned her (Places.lua) all along.
+-- Registered at login from what you've learned (and what Flow players shared), named for the zone the
+-- game gives her map; the name the game gives your home there is learned when you set it (H.Learn).
+-- Pure: the inns to add: places { [name] = { map, roles... } }, hasRole(spot, "inn"), known { [name] = true },
+-- zoneOf(map) -> zone name. -> { [key] = def }
+function H.LearnedInns(places, hasRole, known, zoneOf)
+    local out = {}
+    for name, spot in pairs(places or {}) do
+        if type(spot) == "table" and spot.map and hasRole(spot, "inn") and not known[name] then
+            local zone = zoneOf(spot.map)
+            if zone then out["learned:" .. name] = { name = name, id = spot.id, zone = zone, town = zone, learned = true } end
+        end
+    end
+    return out
+end
+ns:OnLoad(function()
+    if not (ns.places and ns.places.HasRole and C_Map and C_Map.GetMapInfo) then return end
+    local known = {}
+    for _, inn in ns:Each("innkeeper") do known[inn.name] = true end
+    local zoneOf = function(map)
+        local ok, info = pcall(C_Map.GetMapInfo, map)
+        return ok and info and info.name or nil
+    end
+    local okA, adds = pcall(H.LearnedInns, ns.db.places, ns.places.HasRole, known, zoneOf)
+    for key, def in pairs(okA and adds or {}) do pcall(ns.Register, ns, "innkeeper", key, def) end
+end)

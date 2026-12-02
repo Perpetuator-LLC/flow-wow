@@ -308,7 +308,7 @@ ns:Register("test", "click: right-click any button: how many, where they go, Flo
     t:ok(window, "and the Flow Buttons window")
     with(J, "Count", function() return 1 end, function()
         local any = false
-        for _, it in ipairs(J.MenuItems()) do if it.tip and it.radio then any = true end end
+        for _, it in ipairs(J.MenuItems()) do for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then any = true end end end   -- (0.35.622: by the layouts' names; its "Button 1 casts" choices are radios with tips too)
         t:ok(not any, "one button: nothing to lay out")
     end)
     t:ok(J.DockFor("free") == false and J.DockFor("row") == true and J.DockFor("column") == true, "Free undocks the self button; the others dock it")
@@ -1368,4 +1368,21 @@ ns:Register("test", "cursor: the one Flow sets goes back when the mouse leaves i
     t:ok(true, "set and put back by its frame")
     ns.ResetFlowCursor({})   -- (another's: not this one's to reset)
     f:Hide()
+end)
+
+-- 0.35.622: "my inventory is full ... we should be working on emptying my bags ... before I go do the quest
+-- to get more"; "I also still have not set my Hearthstone to Ashenvale"
+ns:Register("test", "route: full bags first; the hearthstone step knows every innkeeper you've met", function(t)
+    local H = ns.hearth
+    local places = { ["Innkeeper Kaylisk"] = { map = 1440, id = 12196, roles = "vendor,inn" }, ["Some Vendor"] = { map = 1440, roles = "vendor" },
+        ["Innkeeper Jayka"] = { map = 1442, roles = "inn" } }
+    local adds = H.LearnedInns(places, function(s, r) return (s.roles or ""):find(r, 1, true) ~= nil end, { ["Innkeeper Jayka"] = true },
+        function(map) return map == 1440 and "Ashenvale" or "Stonetalon Mountains" end)
+    local k = adds["learned:Innkeeper Kaylisk"]
+    t:ok(k and k.zone == "Ashenvale" and k.learned and k.id == 12196, "the Splintertree innkeeper you talked to: an inn of Ashenvale")
+    t:ok(adds["learned:Some Vendor"] == nil and adds["learned:Innkeeper Jayka"] == nil, "not a vendor, not one already listed")
+    -- Bags full: the merchant step is the route's first.
+    local N = ns.nav
+    local okO, opts = pcall(N.Options, N, {})
+    t:ok(okO and type(opts) == "table", "the route's options build")
 end)

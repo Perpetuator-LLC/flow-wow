@@ -239,8 +239,8 @@ function NB.MinimapGroups(p, yards)
     local out = {}
     for prof, list in pairs(by) do
         table.sort(list, function(a, b) return a.d < b.d end)
-        for i = #list, 41, -1 do list[i] = nil end
-        out[#out + 1] = { prof = prof, color = NB.COLOR[prof], points = list, area = true }
+        for i = #list, 121, -1 do list[i] = nil end   -- (0.35.622: every spot in view, not the nearest 40: no popping)
+        out[#out + 1] = { prof = prof, color = NB.COLOR[prof], points = list, area = true, separate = true }   -- (0.35.622: a disc each)
     end
     return out
 end

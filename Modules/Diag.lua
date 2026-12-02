@@ -162,6 +162,13 @@ function D:Snapshot(reason, spread)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
         { "gather spots", function() if ns.gatherSpots then for _, l in ipairs(ns.gatherSpots.Lines()) do print(l) end end end },   -- (0.35.616)
+        { "heal targets", function()   -- (0.35.622: who each button's heals go on, and the game's auto self cast)
+            local J = ns.buttons
+            if not J then return end
+            local parts = {}
+            for b = 1, J.Count() do parts[#parts + 1] = string.format("button %d: %s", b, tostring(J.HealUnit(b))) end
+            print("Flow: heals go on (auto: your friendly target, else you): " .. table.concat(parts, ", ") .. "; the game's auto self cast: " .. tostring(J.AutoSelfCast()))
+        end },
         { "gathering", function()   -- (0.35.606: does the game name the herb or vein in front of you?)
             local X = ns.actions
             local o = X and X.SoftObject and X.SoftObject()

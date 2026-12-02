@@ -3899,6 +3899,14 @@ function N:Options(sel)
     local present = {}
     for _, g in ipairs(goals) do present[g.key] = true end
     local first = sel.first and present[sel.first] and sel.first or nil
+    -- (0.35.622) Bags full: emptying them comes first, before anything that would loot more ("my
+    -- inventory is full ... it seems like we should be working on emptying my bags ... before I go do the
+    -- quest to get more things that I can't even put in my bag"). A step you picked yourself still wins.
+    if not first then
+        for _, g in ipairs(goals) do
+            if g.bagsFirst and not g.blockedBy and not (ns.db.nav.hidden and ns.db.nav.hidden[g.key]) then first = g.key break end
+        end
+    end
     local tour
     if sel.tour then
         tour = {}

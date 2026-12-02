@@ -293,6 +293,21 @@ local function drawAreaMini(p, goal, color, strong, yards)
     end
     if n == 0 then return end
     local edgeA, coreA = strong and 0.17 or 0.1, strong and 0.17 or 0.1
+    -- (0.35.622) Herb and ore spots: a small soft disc each, that moves with the map. "The new herbalism
+    -- areas on the map jitter around and jump around as I move around ... Can we make that look smoother,
+    -- like it's part of the mini map?" One outline round each group (below) changed shape whenever a
+    -- spot came over the minimap's edge and joined a group.
+    if goal.separate then
+        for i = 1, n do
+            local ring = {}
+            for k = 0, 11 do
+                local a = k * math.pi / 6
+                ring[#ring + 1] = { xs_[i] + r * math.cos(a), ys_[i] + r * math.sin(a) }
+            end
+            P.FillShape(ring, radius, color, edgeA + coreA)   -- (one shape each: many spots stay in the strips' budget)
+        end
+        return
+    end
     -- One smooth outline per group of spawns (like the world map's areas),
     -- not a circle per spawn: the outline wrapped around all the spawn
     -- circles of the group, filled row by row; a smaller copy of it on top
@@ -402,7 +417,7 @@ end
 -- (0.35.619) "Profession steps on the minimap only ... a dot for them that's very clear that it's there.
 -- The user hovers it ... maybe the icon is on that area." The herbs and ore near you that still raise your
 -- skill: the profession's icon on each (the nearest P.NODE_ICONS), in its colour; hover: what it is.
-P.NODE_ICONS, P.NODE_ICON_SIZE = 8, 14
+P.NODE_ICONS, P.NODE_ICON_SIZE = 24, 14   -- (0.35.622: every one in view, so none hops to another spot as you move)
 local nodeIcons = {}
 local function nodeIcon(i)
     local b = CreateFrame("Button", nil, Minimap)

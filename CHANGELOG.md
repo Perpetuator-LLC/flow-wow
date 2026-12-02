@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.622
+
+- **Bags full: emptying them is the route's first step.** "Bags full: Sell at a merchant" was there, but 22nd,
+  behind steps that loot more you couldn't carry. Now it comes first while your bags are full, unless you
+  picked a step yourself.
+- **The hearthstone step knows every innkeeper you've talked to.** Splintertree Post's innkeeper wasn't on
+  Flow's list, so Ashenvale never offered "Set hearthstone". Every innkeeper Flow has learned from you, or
+  that Flow players shared, now counts. It's offered when more of your route is near that inn than near
+  your home.
+- **The herbs on the minimap move smoothly with it.** Each spot is its own small soft disc that moves with
+  the map, with an icon on every one in view. Before, one outline was wrapped round each group of spots,
+  and it changed shape, jumping about, as spots came over the minimap's edge.
+- **Heals and the escort NPC: the diagnostics will say.** They now record who each button's heals go on,
+  and whether the game's auto self cast is on (with it on, a Flow heal goes on your friendly target, else
+  you). A heal press logs who it went on and whether your target was one you can help.
+- A self-test follows the buttons' new "Button 1 casts" choices.
+
 ## 0.35.621
 
 - **The move cursor no longer gets stuck.** With Ctrl over a Flow button, its move handle shows the

@@ -1162,8 +1162,13 @@ ns:OnLoad(function()
             if down ~= false then
                 local step = slotView[mod]
                 if step then C.NotePress(step.spell) end
-                ns:Log(mod == "shift" and "heal" or "cast", string.format("%s + key pressed: %s, hurt %.0f, in a fight %s",
-                    mod, tostring(step and (step.spell or step.item)), E.hurt or 0, tostring(InCombatLockdown())))
+                -- (0.35.622: and who it went on, and your target: "should you be able to heal the NPC that
+                -- you're escorting? I've not been able to do it". The game decides "auto": your friendly
+                -- target, else you, while its auto self cast is on.)
+                local okT, friendly = pcall(function() return UnitExists("target") and E.Yes(UnitCanAssist("player", "target"), false) end)
+                ns:Log(mod == "shift" and "heal" or "cast", string.format("%s + key pressed: %s on %s, hurt %.0f, in a fight %s; your target: %s",
+                    mod, tostring(step and (step.spell or step.item)), tostring(step and (C.UnitFor(step) or "the game's choice") or "?"),
+                    E.hurt or 0, tostring(InCombatLockdown()), (okT and friendly) and "friendly" or "not one you can help"))
                 if fight then
                     fight.mods = fight.mods or {}
                     fight.mods[mod] = (fight.mods[mod] or 0) + 1
