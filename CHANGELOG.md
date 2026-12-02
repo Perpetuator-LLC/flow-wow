@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.602
+
+- **Every button shows its own size while you hold Ctrl**, on the button itself. Turn the mouse wheel over
+  one and its size changes there. Before, a pair showed one size, of the button its note hung from.
+- **In Two pairs, button 4 has a size of its own.** Make the top one smaller than the bottom one, or the
+  other way round. A button in a column or beside the target button keeps a size of its own too, sized
+  where it sits (the wheel used to pull it off its dock). A row keeps one size for the row.
+- In Two pairs, the "drag to move · wheel over a button to resize it" note goes under the bottom button of
+  the right-hand pair, not over it.
+
 ## 0.35.601
 
 - **A group of buttons lines up by its middle.** Dragging the target button lines up the box round

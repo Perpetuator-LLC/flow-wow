@@ -91,12 +91,14 @@ function X.Place(b)
             ns.RestorePlace(btn, J().Extra(3), 220, -160)
             return true
         elseif b == 4 and btns[3] then
-            btn:SetScale(btns[3]:GetScale() or 1)
+            -- (0.35.602: a size of its own, "so you could have the top one be a little smaller than the bottom one".)
+            btn:SetScale(X.DockScale(4, btns[3]:GetScale()))
             btn:SetPoint("TOP", btns[3], "BOTTOM", 0, -((ns.buffButton and ns.buffButton.DOCK_GAP) or 17))
             return true
         end
     end
-    btn:SetScale(main:GetScale() or 1)
+    -- (0.35.602: a column or beside: each its own size, edge to edge; a row keeps the target button's.)
+    btn:SetScale(layout == "row" and (main:GetScale() or 1) or X.DockScale(b, main:GetScale()))
     if layout == "row" then
         local x = X.RowX(X.RowOrder(J().Count(), selfDocked(), deckSide()), b, X.SIZE, X.GAP)
         btn:SetPoint("TOP", main, "BOTTOM", x, -((ns.buffButton and ns.buffButton.DOCK_GAP) or 17))
@@ -109,6 +111,24 @@ function X.Place(b)
         else btn:SetPoint("LEFT", nextTo, "RIGHT", X.GAP, 0) end
     end
     return true
+end
+-- (0.35.602) A docked button's own size (button 4 under button 3 in Two pairs, a column, beside): the
+-- one you gave it with Ctrl + wheel, else the size of what it hangs from. Kept apart from its free
+-- size (Extra(b).scale).
+function X.DockScale(b, fallback)
+    local e = J().Extra(b)
+    local s = e and tonumber(e.dockScale)
+    if s then return ns.ClampScale and ns.ClampScale(s) or s end
+    return fallback or 1
+end
+-- Pure: a wheel notch on a docked button: the size it takes, and who sizes it ("own": its own size;
+-- "main": the target button's, for a row; nil: it moves on its own, the usual resize).
+function X.DockWheel(b, layout, delta, now)
+    if X.Movable(b, layout) or layout == "free" then return nil end
+    if layout == "row" then return nil, "main" end
+    local step = ns.SCALE_STEP or 0.1
+    local new = (now or 1) + ((delta or 0) > 0 and step or -step)
+    return ns.ClampScale and ns.ClampScale(new) or new, "own"
 end
 function X.PlaceAll()
     if InCombatLockdown() then return end
@@ -425,6 +445,27 @@ local function build(b)
                 if X.Movable(b, l) then return nil end
                 if l == "pairs" and b == 4 and btns[3] then return btns[3].handle end
                 return ns.cast and ns.cast.handle
+            end,
+            -- (0.35.602) A docked one keeps its place by what it hangs from: the wheel sizes it there
+            -- (the usual resize pinned it to the screen, off its dock), or, in a row, sizes the row.
+            wheel = function(delta)
+                local l = J().Layout()
+                local new, who = X.DockWheel(b, l, delta, btn:GetScale())
+                if who == "main" then
+                    local h = ns.cast and ns.cast.handle
+                    if h then h:ScaleBy(delta) end
+                    return true
+                end
+                if who ~= "own" then return false end
+                J().Extra(b).dockScale = new
+                X.Place(b)
+                if b == 3 and btns[4] then X.Place(4) end   -- (button 4 hangs from button 3)
+                return true
+            end,
+            -- In Two pairs the note goes under the pair's bottom button.
+            noteUnder = function()
+                if b == 3 and J().Layout() == "pairs" and btns[4] and btns[4]:IsShown() then return btns[4] end
+                return nil
             end })
     end
     if ns.Placed then ns.Placed(btn, function() X.Place(b) end) end

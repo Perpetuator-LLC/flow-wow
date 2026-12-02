@@ -83,6 +83,15 @@ function ns:MoveHandle(target, opts)
     h.tab:SetPoint("TOPLEFT", h.text, "TOPLEFT", -4, 2)
     h.tab:SetPoint("BOTTOMRIGHT", h.text, "BOTTOMRIGHT", 4, -2)
     h.tab:SetColorTexture(0, 0, 0, 0.3)
+    -- (0.35.602) Each button's own size, on it, while Ctrl is held: "the text, though, needs to update
+    -- for whichever one the user is actually scrolling on ... maybe each has its own like size text on
+    -- it ... It can just show all of them." (The note under a pair had the size of only the one it hung from.)
+    h.size = h:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    h.size:SetPoint("BOTTOM", h, "BOTTOM", 0, 3)
+    h.sizeTab = h:CreateTexture(nil, "ARTWORK")
+    h.sizeTab:SetPoint("TOPLEFT", h.size, "TOPLEFT", -3, 1)
+    h.sizeTab:SetPoint("BOTTOMRIGHT", h.size, "BOTTOMRIGHT", 3, -1)
+    h.sizeTab:SetColorTexture(0, 0, 0, 0.6)
 
     -- Hover: it lights up, so it's clear you can grab it.
     function h:Paint(hot)
@@ -93,7 +102,10 @@ function ns:MoveHandle(target, opts)
         self.text:SetAlpha(hot and 1 or ns.MOVE_NOTE_ALPHA)
     end
     function h:Label()
-        self.text:SetText(string.format("drag to move · wheel to resize (%d%%)", math.floor(target:GetScale() * 100 + 0.5)))
+        local pct = math.floor(target:GetScale() * 100 + 0.5)
+        -- (0.35.602: the size is on each button now; the note says how.)
+        self.text:SetText("drag to move · wheel over a button to resize it")
+        self.size:SetText(pct .. "%")
     end
     -- Show while Ctrl is held (out of combat, button on screen).
     function h:Refresh()

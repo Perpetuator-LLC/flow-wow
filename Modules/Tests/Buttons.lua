@@ -937,3 +937,32 @@ ns:Register("test", "move: a group of buttons lines up by its middle; lines at t
     s = G.Snap({ l = 730, r = 770, b = 100, t = 140 }, { w = 1000, h = 800 }, {})
     t:ok(s.x == 750 and s.xLabel == "3/4", "three quarters")
 end)
+
+-- 0.35.602: "we can control each one individually ... even in that mode" (Two pairs); each its own size text.
+ns:Register("test", "buttons: in Two pairs each has its own size; the wheel sizes the one under the mouse, and each shows its size", function(t)
+    local X = ns.extraButtons
+    local s, who = X.DockWheel(4, "pairs", 1, 1)
+    t:ok(who == "own" and math.abs(s - 1.1) < 0.001, "button 4 under button 3: a tenth bigger, its own")
+    s, who = X.DockWheel(4, "pairs", -1, 0.5)
+    t:ok(who == "own" and s == 0.5, "never under half")
+    t:eq(select(2, X.DockWheel(3, "pairs", 1, 1)), nil, "button 3 in Two pairs moves on its own: the usual resize")
+    t:eq(select(2, X.DockWheel(3, "row", 1, 1)), "main", "in a row: the row's size (the target button's)")
+    t:eq(select(2, X.DockWheel(4, "column", 1, 1)), "own", "in a column: its own")
+    t:eq(select(2, X.DockWheel(3, "free", 1, 1)), nil, "free: the usual resize")
+    local J = ns.buttons
+    local e = J.Extra(4)
+    local was = e.dockScale
+    e.dockScale = nil
+    t:eq(X.DockScale(4, 0.8), 0.8, "none of its own: the size of what it hangs from")
+    e.dockScale = 1.25
+    t:eq(X.DockScale(4, 0.8), 1.25, "its own")
+    e.dockScale = was
+    -- Each handle says its own size.
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(40, 40); f:SetPoint("CENTER"); f:SetScale(0.9)
+    local h = ns:MoveHandle(f, { name = "a test button", save = {} })
+    h:Label()
+    t:eq(h.size:GetText(), "90%", "the size on the button itself")
+    t:ok(not h.text:GetText():find("%%"), "the note says how, not one button's size")
+    h:Hide(); f:Hide()
+end)
