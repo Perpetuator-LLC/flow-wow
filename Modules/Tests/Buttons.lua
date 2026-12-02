@@ -105,7 +105,7 @@ ns:Register("test", "click: Flow Buttons: how many, a job's button, a preset, a 
     if InCombatLockdown() then return end
     local J, V = ns.buttons, ns.buttonsView
     t:eq(V.Width(2), V.LEFT + 3 * V.COL + 16, "as wide as its buttons and the nobody column")
-    t:eq(V.Title(1), "Target button", "column titles by button")
+    t:eq(V.Title(1), "Button 1", "column titles by button number (0.35.580)")
     local okO, f = pcall(V.Open, V)
     t:ok(okO and f and f:IsShown(), "Flow Buttons opens")
     if not (okO and f) then return end

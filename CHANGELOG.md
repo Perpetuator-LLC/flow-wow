@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.589
+
+- The Flow menu's Windows lists the Flow Professions window as "Profession plans", so it isn't a second
+  "Professions" beside the Route includes tick.
+- Four self-tests follow the recent changes: Professions off the route by default, Buttons under Windows,
+  spell names running away from the middle of the screen, buttons named by number.
+
 ## 0.35.588
 
 - **Well Fed comes back before it runs out**: with under a minute left and Well Fed food in your bags,

@@ -452,7 +452,7 @@ end
 --   Arrow                 its look
 --   Keys                  binding them, listing them
 --   Extras                NPCs read aloud (text-to-speech)
---   Windows               Settings, Improvements, Professions, Setup, Banker, Meters, Buttons
+--   Windows               Settings, Improvements, Profession plans, Setup, Banker, Meters, Buttons
 --
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
@@ -780,7 +780,7 @@ function Menu:RouteItemsRaw()
     end
     window("Settings", ns.commands.settings, true)
     window("Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end)
-    window("Professions", ns.commands.professions and function() ns.commands.professions("") end)
+    window("Profession plans", ns.commands.professions and function() ns.commands.professions("") end)
     window("Setup", ns.commands.setup, true)
     window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end)
     for _, it in ipairs(safe(ns.meters and ns.meters.MenuItems)) do windows[#windows + 1] = it end

@@ -3004,6 +3004,7 @@ ns:Register("test", "faint profession arrow: which steps, and when it shows", fu
     cfg.profArrow, cfg.kinds = nil, {}
     t:ok(not N:ProfPointerOn(), "never ticked: off (0.35.143: on, it took profession steps off the Flow key's route)")
     cfg.profArrow = true
+    cfg.kinds = { professions = true }   -- (0.35.589: Professions is off unless ticked since 0.35.586)
     t:ok(N:ProfPointerOn(), "on: with Professions on the route")
     cfg.kinds = { professions = false }
     t:ok(not N:ProfPointerOn(), "not with Professions unticked")
@@ -10553,9 +10554,13 @@ ns:Register("test", "click: the Flow menu's Buttons section opens Flow Buttons",
     t:ok(ok and type(items) == "table", "the menu builds")
     local found
     for _, it in ipairs(ok and items or {}) do
-        if type(it.text) == "string" and it.text:find("^Flow Buttons: how many") then found = it end
+        -- (0.35.589: since 0.35.580 it's "Buttons" under Windows, not a section of its own.)
+        for _, sub in ipairs(type(it.sub) == "table" and it.sub or {}) do
+            if sub.text == "Buttons" then found = sub end
+        end
+        if it.text == "Buttons" then found = it end
     end
-    t:ok(found ~= nil and type(found.func) == "function", "the Buttons section opens Flow Buttons")
+    t:ok(found ~= nil and type(found.func) == "function", "Windows, Buttons opens Flow Buttons")
 end)
 
 -------------------------------------------------------------------------------
@@ -11862,10 +11867,12 @@ ns:Register("test", "buttons: key binds to the right, names from the bottom left
     local icon = ns.rotation.icon
     if icon and icon.text then
         local p, rel, rp = icon.text:GetPoint(1)
+        -- (0.35.589: since 0.35.583 the name runs away from the middle of the screen: ns.TextAway.)
+        local edge = ns.TextAway(icon.side or "left")
         if icon.joined then
-            t:ok(p == "BOTTOMLEFT" and rel == icon and rp == "TOPLEFT", "docked: Flow's spell name sits on top of the icon, from its left edge")
+            t:ok(p == "BOTTOM" .. edge and rel == icon and rp == "TOP" .. edge, "docked: Flow's spell name on top of the icon, from its edge away from the middle")
         else
-            t:ok(p == "TOP" and rel == icon and rp == "BOTTOM", "on its own: Flow's spell name is under the icon, as it always was")
+            t:ok(p == "TOP" .. edge and rel == icon and rp == "BOTTOM" .. edge, "on its own: under the icon, from its edge away from the middle")
         end
     end
     t:ok(type(ns.SetCooldownFrame) == "function", "the self button can draw the same cooldown sweep")
