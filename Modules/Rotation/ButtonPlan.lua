@@ -161,12 +161,14 @@ function BP.Allocate(cands, buttons, seen)
     end
     return out
 end
--- (0.35.603) Pure: Best first (Buttons.lua J.BestFirst). The pool in one order: what's due now first
--- (c.due), then the rest, each by score. Dealt by press across the buttons: every button's key (button
--- 1's first), then every Shift, Ctrl, Alt and Ctrl + Shift. Button 1 takes the best left whatever it is;
--- the others the best left of their theme where one is, else the best left of any. Rare ones (Rebirth,
--- your potion) still go low: Ctrl + Shift, then Alt, first. Pinned slots (button 1's key while the fight
--- has a pick of its own) are kept. Nothing twice.
+-- (0.35.603) Pure: Best first (Buttons.lua J.BestFirst). Dealt by press across the buttons, biggest
+-- button first (BP.BySize): every button's key, then every Shift, then Ctrl, Alt and Ctrl + Shift.
+-- (0.35.615) "There should never be a gap. The control shift should not be filled if alt is not filled,
+-- control is not filled, shift's not filled." So nothing jumps ahead to a low press: the order is what's
+-- due (the nearest button first; a button's theme picks among it), then what isn't due, then the rare
+-- ones (Rebirth, a resurrection, your potion) when nothing else is left. A rare one that's due (Rebirth
+-- with a dead friend targeted) goes with what's due. Pinned slots (button 1's key while the fight has a
+-- pick of its own) are kept. Nothing twice.
 --   -> { [b] = row }, { [id] = true } for the steps that are due
 function BP.AllocateBestFirst(cands, buttons, seen)
     seen = seen or {}
@@ -181,6 +183,8 @@ function BP.AllocateBestFirst(cands, buttons, seen)
     table.sort(list, function(a, b)
         local da, db = a.c.due and 1 or 0, b.c.due and 1 or 0
         if da ~= db then return da > db end
+        local ra, rb = a.c.rare and 1 or 0, b.c.rare and 1 or 0
+        if ra ~= rb then return ra < rb end
         local sa, sb = a.c.score or 0, b.c.score or 0
         if sa ~= sb then return sa > sb end
         return a.i < b.i
@@ -195,35 +199,21 @@ function BP.AllocateBestFirst(cands, buttons, seen)
             if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true end
         end
     end
-    -- Rare ones: on the low presses (Ctrl + Shift, then Alt) of the first (biggest) button, then the
-    -- next's: kept close (0.35.611: "the revive ones at the lowest button ... should be in closer").
-    for _, btn in ipairs(buttons or {}) do
-        for k = #BP.SLOTS, 4, -1 do
-            local slot = BP.SLOTS[k]
-            if not out[btn.b][slot] then
-                for _, e in ipairs(list) do
-                    if e.c.rare and free(BP.Id(e.c.step)) then take(btn, slot, e.c) break end
-                end
-            end
+    -- One of the list: wantDue (true / false), of a theme (nil: any), rare ones too or not.
+    local function first(wantDue, theme, rareToo)
+        for _, e in ipairs(list) do
+            if free(BP.Id(e.c.step)) and (e.c.due and true or false) == wantDue and (rareToo or wantDue or not e.c.rare)
+                and (not theme or BP.Takes(theme, e.c.kind)) then return e.c end
         end
     end
-    -- The rest: press by press, button by button.
     for k = 1, #BP.SLOTS do
         local slot = BP.SLOTS[k]
         for n, btn in ipairs(buttons or {}) do
             if not out[btn.b][slot] then
-                local pick
-                -- (0.35.612) What's due goes out first, nearest button first; a button's theme only
-                -- chooses among what's due, then among the rest. (The diagnostics showed a heal nobody
-                -- needed on button 2's key and due attacks on presses.)
-                local function first(wantDue, theme)
-                    for _, e in ipairs(list) do
-                        if not e.c.rare and free(BP.Id(e.c.step)) and (e.c.due and true or false) == wantDue
-                            and (not theme or BP.Takes(theme, e.c.kind)) then return e.c end
-                    end
-                end
                 local theme = n > 1 and btn.theme or nil
-                pick = (theme and first(true, theme)) or first(true) or (theme and first(false, theme)) or first(false)
+                local pick = (theme and first(true, theme)) or first(true)
+                    or (theme and first(false, theme)) or first(false)
+                    or (theme and first(false, theme, true)) or first(false, nil, true)
                 if pick then take(btn, slot, pick) end
             end
         end

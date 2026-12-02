@@ -986,7 +986,8 @@ ns:Register("test", "best first: what's due goes on button 1's key, then the oth
     t:eq(plan[2].key.spell, "Thorns", "the next one due: button 2's key")
     t:eq(plan[3].key.spell, "Healing Touch", "button 3 (Heal): its theme's best")
     t:ok(due["spell:Mark of the Wild"] and not due["spell:Shred"], "what's due is known")
-    t:eq(plan[1].more and plan[1].more.spell, "Rebirth", "rare ones stay low: Ctrl + Shift")
+    -- (0.35.615: no gaps: a rare one comes after everything else, on the next empty press, not first on Ctrl + Shift.)
+    t:ok(plan[3].shift and plan[3].shift.spell == "Rebirth" and plan[1].more == nil, "rare ones last: on the next press in order, no Ctrl + Shift before Shift")
     local seen, twice = {}, false
     for b = 1, 4 do for _, s in pairs(plan[b] or {}) do if seen[s.spell] then twice = true end; seen[s.spell] = true end end
     t:ok(not twice, "nothing twice")
@@ -1165,7 +1166,7 @@ ns:Register("test", "item tooltips without 'Flow'; best first deals from the big
     local function c(spell, kind, score, rare) return { step = { spell = spell }, kind = kind, score = score, rare = rare } end
     local plan = BP.AllocateBestFirst({ c("Rebirth", "rez", 70, true), c("Revive", "rez", 40, true), c("Shred", "attack", 100) },
         { { b = 1, theme = "attack" }, { b = 2, theme = "self" }, { b = 3, theme = "others" }, { b = 4, theme = "heal" } }, {})
-    t:ok(plan[1].more and plan[1].more.spell == "Rebirth" and plan[1].alt and plan[1].alt.spell == "Revive", "rare ones on the first button's low presses, not one a button down the line")
+    t:ok(plan[1].key.spell == "Shred" and plan[2].key and plan[2].key.spell == "Rebirth" and plan[3].key and plan[3].key.spell == "Revive", "rare ones after the rest, in order, no gaps (0.35.615)")
     local J = ns.buttons
     t:ok(not J.BestFirstOf(nil), "never chosen: off, for everyone (0.35.613)")
     t:ok(not J.BestFirstOf(false) and J.BestFirstOf(true), "on only when you turn it on")
@@ -1199,4 +1200,26 @@ ns:Register("test", "small arrow: lines round Docked and Free; held by the align
     t:eq(plan[2].key.spell, "Wrath", "button 2's key: what's due (Wrath), not a heal nobody needs")
     t:eq(plan[1].shift.spell, "Moonfire", "then the presses, nearest first")
     t:eq(plan[2].shift.spell, "Rejuvenation", "and what isn't due after")
+end)
+
+-- 0.35.615: "There should never be a gap ... we fill shift first, control next, alt, then control shift."
+ns:Register("test", "best first: never a gap; Shift, then Ctrl, then Alt, then Ctrl + Shift", function(t)
+    local BP = ns.buttonPlan
+    local function c(spell, score, rare) return { step = { spell = spell }, kind = "attack", score = score, rare = rare } end
+    local cands = {}
+    for i = 1, 7 do cands[#cands + 1] = c("Spell " .. i, 100 - i) end
+    cands[#cands + 1] = c("Rare one", 50, true)
+    local buttons = { { b = 1, theme = "attack" }, { b = 2, theme = "attack" }, { b = 3, theme = "attack" } }
+    local plan = BP.AllocateBestFirst(cands, buttons, {})
+    local gap = false
+    for b = 1, 3 do
+        local seenEmpty = false
+        for _, slot in ipairs(BP.SLOTS) do
+            if not plan[b][slot] then seenEmpty = true elseif seenEmpty then gap = true end
+        end
+    end
+    t:ok(not gap, "no press filled after an empty one, on any button")
+    t:ok(plan[1].key.spell == "Spell 1" and plan[2].key.spell == "Spell 2" and plan[3].key.spell == "Spell 3", "the keys first, button by button")
+    t:ok(plan[1].shift.spell == "Spell 4" and plan[3].shift.spell == "Spell 6" and plan[1].ctrl.spell == "Spell 7", "then every Shift, then Ctrl")
+    t:eq(plan[2].ctrl.spell, "Rare one", "the rare one after everything else, on the next press")
 end)

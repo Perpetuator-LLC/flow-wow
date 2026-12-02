@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.615
+
+- **Best first never leaves a gap.** The buttons fill in one order: every button's key (biggest button
+  first), then every Shift, then Ctrl, then Alt, then Ctrl + Shift. A press is filled only once the one
+  before it is.
+- **Rare spells come last instead of jumping to the bottom.** Rebirth, a resurrection and your potion take
+  the next empty press after everything else. Before, they went straight to Ctrl + Shift and Alt, leaving
+  Shift and Ctrl empty. A rare one that's due (Rebirth with a dead friend targeted) goes with what's due.
+- Best first stays off unless you tick it: right-click any Flow button, or Flow Settings, Your easy key.
+
 ## 0.35.614
 
 - The small profession arrow's drag says in the diagnostics how it moved: held by the alignment lines,
