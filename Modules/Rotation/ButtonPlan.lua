@@ -213,16 +213,17 @@ function BP.AllocateBestFirst(cands, buttons, seen)
         for n, btn in ipairs(buttons or {}) do
             if not out[btn.b][slot] then
                 local pick
-                if n > 1 then
+                -- (0.35.612) What's due goes out first, nearest button first; a button's theme only
+                -- chooses among what's due, then among the rest. (The diagnostics showed a heal nobody
+                -- needed on button 2's key and due attacks on presses.)
+                local function first(wantDue, theme)
                     for _, e in ipairs(list) do
-                        if not e.c.rare and free(BP.Id(e.c.step)) and BP.Takes(btn.theme, e.c.kind) then pick = e.c break end
+                        if not e.c.rare and free(BP.Id(e.c.step)) and (e.c.due and true or false) == wantDue
+                            and (not theme or BP.Takes(theme, e.c.kind)) then return e.c end
                     end
                 end
-                if not pick then
-                    for _, e in ipairs(list) do
-                        if not e.c.rare and free(BP.Id(e.c.step)) then pick = e.c break end
-                    end
-                end
+                local theme = n > 1 and btn.theme or nil
+                pick = (theme and first(true, theme)) or first(true) or (theme and first(false, theme)) or first(false)
                 if pick then take(btn, slot, pick) end
             end
         end

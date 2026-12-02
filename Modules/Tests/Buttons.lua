@@ -596,7 +596,7 @@ ns:Register("test", "buttons: button 2 keeps its own way until you give it a the
     local J, BP, K = ns.buttons, ns.buttonPlan, ns.careKeys
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = J.Map()
-    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout, theme = { [3] = "heal" } }, function()
+    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout, theme = { [3] = "heal" }, bestFirst = false }, function()
         t:ok(not J.Themed(2), "no theme picked: button 2 as it always was")
         t:eq(BP.Row(2, false), nil, "and the plan leaves it alone")
     end)
@@ -1167,4 +1167,34 @@ ns:Register("test", "item tooltips without 'Flow'; best first deals from the big
     local J = ns.buttons
     t:ok(J.BestFirstOf(nil, true) and not J.BestFirstOf(nil, false), "never chosen: on for a developer install, off for everyone else")
     t:ok(not J.BestFirstOf(false, true) and J.BestFirstOf(true, false), "a choice is kept either way")
+end)
+
+-- 0.35.612: "the Docked and Free options should have a horizontal rule above and below it"; "the professions
+-- arrow should have snap"; what's due takes the keys first.
+ns:Register("test", "small arrow: lines round Docked and Free; held by the alignment lines; due spells take the keys first", function(t)
+    local N = ns.nav
+    local items, at = N.ProfMenuItems(), {}
+    for i, it in ipairs(items) do if it.text == "Docked: beside the main arrow" then at.docked = i end; if it.text == "Free: Ctrl + drag it anywhere" then at.free = i end end
+    t:ok(at.docked and items[at.docked - 1].rule and at.free == at.docked + 1 and items[at.free + 1].rule, "a line above Docked and below Free")
+    local f = N.arrowFrame
+    if f and f.prof and f.prof.drag and not InCombatLockdown() and ns.guides.On() and f.prof:IsVisible() then   -- (the lines hold only what's on screen)
+        local free, freeAt, side = ns.db.nav.profFree, ns.db.nav.profFreeAt, f.prof.side
+        N.PlaceProf(f, true)
+        with(ns, "MoveKeyDown", function() return true end, function()
+            pcall(f.prof.drag:GetScript("OnMouseDown"), f.prof.drag, "LeftButton")
+        end)
+        t:ok(f.prof.drag.viaGuides == true, "a Ctrl + drag is held by the alignment lines")
+        pcall(f.prof.drag.Finish)
+        t:ok(not f.prof.drag.moving and not f.prof.drag.viaGuides, "and let go of")
+        ns.db.nav.profFree, ns.db.nav.profFreeAt = free, freeAt
+        N.PlaceProf(f, side and true or false)
+        f.stackSig = nil
+    end
+    local BP = ns.buttonPlan
+    local function c(spell, kind, score, due) return { step = { spell = spell }, kind = kind, score = score, due = due } end
+    local plan = BP.AllocateBestFirst({ c("Wrath", "attack", 99, true), c("Moonfire", "attack", 98, true), c("Rejuvenation", "heal", 89, false) },
+        { { b = 1, theme = "attack", pinned = { key = { spell = "Attack" } } }, { b = 2, theme = "heal" } }, {})
+    t:eq(plan[2].key.spell, "Wrath", "button 2's key: what's due (Wrath), not a heal nobody needs")
+    t:eq(plan[1].shift.spell, "Moonfire", "then the presses, nearest first")
+    t:eq(plan[2].shift.spell, "Rejuvenation", "and what isn't due after")
 end)

@@ -13516,7 +13516,7 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
         local ok, items = pcall(sec.build)
         t:ok(ok and type(items) == "table", sec.title .. ": its entries build")
     end
-    t:eq(groups["The arrow"], "route", "the arrow's look: under Finding your way")
+    t:eq(groups["Arrow"], "route", "the arrow's look: under Finding your way")
     t:eq(groups["Key bindings"], nil, "key bindings aren't a second section: they're with the keys already")
     -- The page builds with them, and each button there runs.
     local f = S._Build and S._Build()
@@ -18869,7 +18869,8 @@ ns:Register("test", "self button: an item on it pushes the spell it replaced ont
         -- hurt at the reload moved this one off Shift.)
         local wasCurrent = BB.Current
         BB.Current = nil
-        local okN, calmPlan = pcall(K.Now, false)
+        local okN, calmPlan   -- (0.35.612: as button 2 chooses by itself: Best first off)
+        with(ns.buttons, "BestFirst", function() return false end, function() okN, calmPlan = pcall(K.Now, false) end)
         BB.Current = wasCurrent
         t:ok(okN and calmPlan.shift and calmPlan.shift.spell == "Test Spell 987654394", "out of one: the pushed-off spell is on the first press")
         BB.displaced = was
@@ -25831,6 +25832,9 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
     local f = N.arrowFrame
     if f and f.prof and not InCombatLockdown() then
         local was = f.prof.side
+        -- (0.35.612: Docked, its name under it: what this checks, whatever you chose.)
+        local free, above = ns.db.nav.profFree, ns.db.nav.profTextAbove
+        ns.db.nav.profFree, ns.db.nav.profTextAbove = nil, nil
         t:ok(pcall(N.PlaceProf, f, true) and f.prof.side == true, "placed beside")
         local p, rel = f.prof:GetPoint(1)
         t:ok(p == "CENTER" and rel == f and f.prof.mini and f.prof.arrow == f.prof.mini and math.abs(f.prof.mini:GetScale() - N.PROF_SIDE.scale) < 0.01,
@@ -25838,6 +25842,7 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
         local tp, trel = f.prof.text:GetPoint(1)
         t:ok(tp == "TOP" and trel == f.prof, "its words under it")
         t:ok(pcall(N.PlaceProf, f, false) and not f.prof.side and f.prof:GetScale() == 1, "and back under the main arrow")
+        ns.db.nav.profFree, ns.db.nav.profTextAbove = free, above
         if was then pcall(N.PlaceProf, f, was) end
         f.stackSig = nil
     end

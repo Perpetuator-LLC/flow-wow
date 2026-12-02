@@ -5203,6 +5203,12 @@ local function buildArrow()
     function drag.Finish()
         if not drag.moving then return end
         drag.moving = nil
+        -- (0.35.612: held by the alignment lines: let go of them first. Their release calls this again,
+        -- which returns at once: nothing is moving any more.)
+        if drag.viaGuides then
+            drag.viaGuides = nil
+            if ns.guides and ns.guides.Release then pcall(ns.guides.Release, f.prof) end
+        end
         -- (0.35.610: a drag frees it: kept where you let go on the screen, from the nearest edge.)
         local pin = ns.PinToScreen and select(2, pcall(ns.PinToScreen, f.prof, "CENTER"))
         if type(pin) == "table" then
@@ -5220,6 +5226,14 @@ local function buildArrow()
         if not hx then return end
         drag.grab = { hx - cx, hy - cy }
         drag.moving = true
+        -- (0.35.612) "The professions arrow should have snap": held by the alignment lines, as the main
+        -- arrow is (MoveGuides.lua): it jumps onto the screen's middle, thirds and quarters and the main
+        -- arrow's middle, and the line shows. With the lines off, Flow moves it itself (below).
+        local G = ns.guides
+        if G and G.On and G.On() and G.Hold then
+            local okH, held = pcall(G.Hold, f.prof, function() drag.viaGuides = nil; drag.Finish() end)
+            if okH and held then drag.viaGuides = true end
+        end
     end)
     drag:SetScript("OnClick", function(self, button)
         if drag.moving or InCombatLockdown() then return end
@@ -5247,7 +5261,7 @@ local function buildArrow()
         if drag.moving then
             if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then
                 drag.Finish()
-            else
+            elseif not drag.viaGuides then   -- (the alignment lines move it themselves)
                 local cx, cy = cursorIn(f)
                 local fx, fy = f:GetCenter()
                 if fx then
@@ -5292,11 +5306,13 @@ function N.ProfMenuItems(head)
             func = function() N:SetProfMode(m[1]) end }
     end
     local small = function() return N.ProfMode() ~= "beside" end
+    items[#items + 1] = { rule = true }   -- (0.35.612: a line above and below Docked and Free)
     for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
         items[#items + 1] = { text = d[2], radio = true, stay = true, checked = N.ProfFree() == d[1], disabled = small(),
             refresh = function(it) it.checked = N.ProfFree() == d[1]; it.disabled = small() end,
             func = function() N.SetProfFree(d[1]) end }
     end
+    items[#items + 1] = { rule = true }
     items[#items + 1] = { text = "Show its step's name", stay = true, checked = cfg.profArrowText ~= false,
         refresh = function(it) it.checked = cfg.profArrowText ~= false end,
         func = function() cfg.profArrowText = (cfg.profArrowText == false) end }

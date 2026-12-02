@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.612
+
+- **The small profession arrow snaps to the alignment lines**, as the main arrow does. While you Ctrl + drag
+  it, it jumps onto the screen's middle, its thirds and quarters, and the main arrow's middle, and the line
+  shows.
+- Its menu has a line above Docked and below Free.
+- **Best first: what's due takes the keys first.** Each button's key goes to what you need now, nearest
+  button first. A button's theme picks among what's due, then among the rest. Before, button 2's key held a
+  heal nobody needed while due attacks sat on presses.
+- Four self-tests now set what they check (Best first off, the arrow Docked with its name under it), and the
+  Arrow section's new name, so your own choices don't fail them.
+
 ## 0.35.611
 
 - **Item tooltips don't say "Flow" any more.** The lines under the thin rule are Flow's anyway, so "Flow: for
