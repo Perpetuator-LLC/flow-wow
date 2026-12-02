@@ -480,7 +480,15 @@ end
 function J.Planned(b)
     if b >= J.FIRST_EXTRA then return true end
     if J.BestFirst() then return true end
-    return b == 2 and J.Themed(2)
+    return J.Themed(b)   -- (0.35.618: button 1 too, with a theme of its own)
+end
+-- (0.35.618) What "As it is" means for a button, in words: its jobs.
+function J.AsItIs(b)
+    local names = {}
+    for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == b then names[#names + 1] = j.def.name end end
+    if #names == 0 then return "its jobs (none yet)" end
+    if #names > 3 then return string.format("its jobs (%s and %d more)", table.concat(names, ", ", 1, 2), #names - 2) end
+    return "its jobs (" .. table.concat(names, ", ") .. ")"
 end
 
 -------------------------------------------------------------------------------
@@ -522,30 +530,27 @@ function J.MenuItems()
             .. "your potion) stay on the low presses. Nothing twice. Off: each button chooses by its own jobs, as before.",
         refresh = function(it) it.checked = J.BestFirst() end,
         func = function() if not InCombatLockdown() then J.SetBestFirst(not J.BestFirst()) end end }
-    -- (0.35.576) What buttons 3 and 4 cast: their theme (ButtonPlan.lua).
+    -- (0.35.618) Every button the same settings: "They should all have the same settings. There's still
+    -- certain settings that can only be set on button 1 and button 2." Each one: what it casts (as it is,
+    -- by its jobs, or a theme from the one plan: ButtonPlan.lua), and whether its heals go on whoever your
+    -- mouse is over. (Button 1's key stays your rotation's pick in any case: a theme fills its presses.)
     local BP = ns.buttonPlan
-    -- (0.35.587) Button 2 too: as it is (its heals, cures, food and buffs, the way it always chose), or a theme.
-    if BP and count >= 2 then
-        items[#items + 1] = { title = true, text = "Button 2 casts" }
-        items[#items + 1] = { text = "As it is: heals, cures, food, your buffs", radio = true, checked = not J.Themed(2), disabled = fight, stay = true,
-            tip = "Button 2 chooses the way it always has.",
-            refresh = function(it) it.checked = not J.Themed(2) end,
-            func = function() if not InCombatLockdown() then J.SetTheme(2, nil) end end }
+    for b = 1, (BP and count or 0) do
+        items[#items + 1] = { title = true, text = string.format("Button %d casts", b) }
+        items[#items + 1] = { text = "As it is: " .. J.AsItIs(b), radio = true, checked = not J.Themed(b), disabled = fight, stay = true,
+            tip = string.format("Button %d chooses by its jobs, the way it always has.", b),
+            refresh = function(it) it.checked = not J.Themed(b) end,
+            func = function() if not InCombatLockdown() then J.SetTheme(b, nil) end end }
         for _, th in ipairs(BP.Themes()) do
-            items[#items + 1] = { text = th.def.name, tip = th.def.tip, radio = true, checked = J.Themed(2) and J.Theme(2) == th.key, disabled = fight, stay = true,
-                refresh = function(it) it.checked = J.Themed(2) and J.Theme(2) == th.key end,
-                func = function() if not InCombatLockdown() then J.SetTheme(2, th.key) end end }
+            items[#items + 1] = { text = th.def.name, tip = th.def.tip .. (b == 1 and " (Its key stays your rotation's: the theme fills Shift, Ctrl, Alt and Ctrl + Shift.)" or ""),
+                radio = true, checked = J.Themed(b) and J.Theme(b) == th.key, disabled = fight, stay = true,
+                refresh = function(it) it.checked = J.Themed(b) and J.Theme(b) == th.key end,
+                func = function() if not InCombatLockdown() then J.SetTheme(b, th.key) end end }
         end
-    end
-    if BP and count >= J.FIRST_EXTRA then
-        for b = J.FIRST_EXTRA, count do
-            items[#items + 1] = { title = true, text = string.format("Button %d casts", b) }
-            for _, th in ipairs(BP.Themes()) do
-                items[#items + 1] = { text = th.def.name, tip = th.def.tip, radio = true, checked = J.Theme(b) == th.key, disabled = fight, stay = true,
-                    refresh = function(it) it.checked = J.Theme(b) == th.key end,
-                    func = function() if not InCombatLockdown() then J.SetTheme(b, th.key) end end }
-            end
-        end
+        items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true, disabled = fight,
+            tip = "Ticked: this button's heals go on the player your mouse is over (a party frame, or the player). Not ticked: on a friendly player you target, else you.",
+            refresh = function(it) it.checked = J.Hover(b) end,
+            func = function() if not InCombatLockdown() then J.SetHover(b, not J.Hover(b)) end end }
     end
     -- (0.35.609) Every Flow setting about the buttons, a section of its own.
     if ns.settings and ns.settings.WindowItems then

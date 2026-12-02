@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.618
+
+- **Every Flow button has the same settings.** Right-click any one: each button, 1 to 4, has its own
+  "Button N casts" section:
+  - **As it is**, by its jobs (which it names), or a theme: Attack, Heal, Self, Others, Buffs and food,
+    Utility, Everything.
+  - **Heals on whoever your mouse is over**, a tick.
+
+  Button 1 had neither, and buttons 3 and 4 had no "As it is".
+- **Button 1 can take a theme too.** Its key stays your rotation's pick, so the pull, your forms and the
+  fight lock are as they were. The theme fills its Shift, Ctrl, Alt and Ctrl + Shift from the same plan as
+  the other buttons, nothing twice. As it is, it chooses the way it always has.
+- The diagnostics' button plan lists every button that takes its presses from it.
+
 ## 0.35.617
 
 - **Every Flow button has the same tooltip.** First the spell it casts (the game's own tooltip for it), then

@@ -614,7 +614,7 @@ ns:Register("test", "buttons: button 2 keeps its own way until you give it a the
     end
     local two
     with(J, "Count", function() return 2 end, function()
-        for _, it in ipairs(J.MenuItems()) do if it.text == "As it is: heals, cures, food, your buffs" then two = it end end
+        for _, it in ipairs(J.MenuItems()) do if (it.text or ""):find("^As it is: ") then two = it end end   -- (0.35.618: every button has it)
     end)
     t:ok(two ~= nil, "every button's right-click: Button 2 casts, as it is or a theme")
 end)
@@ -1280,4 +1280,30 @@ ns:Register("test", "button tooltips: every button the same: its spell, Button N
         end
     end
     GameTooltip:Hide()
+end)
+
+-- 0.35.618: "They should all have the same settings."
+ns:Register("test", "buttons: every one has the same settings: what it casts (as it is or a theme) and hover heals", function(t)
+    local J, BP = ns.buttons, ns.buttonPlan
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    local m = J.Map()
+    with(ns.db, key, { count = 4, jobs = m.jobs, layout = m.layout, bestFirst = false }, function()
+        local casts, hover = {}, 0
+        for _, it in ipairs(J.MenuItems()) do
+            local b = it.title and tonumber((it.text or ""):match("^Button (%d) casts$"))
+            if b then casts[b] = true end
+            if it.text == "Heals on whoever your mouse is over" then hover = hover + 1 end
+        end
+        t:ok(casts[1] and casts[2] and casts[3] and casts[4], "Button 1, 2, 3 and 4 casts: each in the right-click")
+        t:eq(hover, 4, "and each one's hover heals")
+        t:ok(J.AsItIs(1):find("^its jobs") ~= nil, "As it is says its jobs")
+        t:ok(not J.Planned(1), "button 1 as it is: its own way, not the plan")
+    end)
+    with(ns.db, key, { count = 4, jobs = m.jobs, layout = m.layout, bestFirst = false, theme = { [1] = "heal" } }, function()
+        t:ok(J.Themed(1) and J.Planned(1), "a theme for button 1: its presses from the plan")
+        local okP, plan = pcall(BP.Plan, false, { spell = "Claw" })
+        t:ok(okP and plan[1] and plan[1].key and plan[1].key.spell == "Claw", "its key stays the rotation's pick")
+        local q = BP.TargetQueue(false, { spell = "Claw" })
+        t:ok(q ~= nil, "and the target button's presses come from it")
+    end)
 end)

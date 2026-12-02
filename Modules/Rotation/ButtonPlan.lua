@@ -412,8 +412,9 @@ function BP.Plan(fight, keyStep)
     if not J then return {} end
     fight = fight and true or false
     local best = J.BestFirst and J.BestFirst() or false
-    if best and keyStep == nil then keyStep = BP.KeyNow() end
-    local keyId = best and keyStep and BP.Id(keyStep) or nil
+    local planned1 = best or (J.Themed and J.Themed(1)) or false   -- (0.35.618: button 1 in the plan)
+    if planned1 and keyStep == nil then keyStep = BP.KeyNow() end
+    local keyId = planned1 and keyStep and BP.Id(keyStep) or nil
     if cache.plan and cache.fight == fight and cache.best == best and cache.keyId == keyId and GetTime() - cache.at < 0.2 then return cache.plan, cache.due end
     local buttons, skip = {}, {}
     if best then
@@ -424,9 +425,16 @@ function BP.Plan(fight, keyStep)
             buttons[2] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
             skip.FlowBuffButton = true
         end
-    elseif J.Count() >= 2 and J.Themed and J.Themed(2) then
-        buttons[#buttons + 1] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
-        skip.FlowBuffButton = true
+    else
+        -- (0.35.618) Button 1 with a theme of its own: its presses from the plan, its key your rotation's.
+        if J.Themed and J.Themed(1) then
+            buttons[#buttons + 1] = { b = 1, theme = J.Theme(1), pinned = keyId and { key = keyStep } or nil }
+            skip.FlowCastButton = true
+        end
+        if J.Count() >= 2 and J.Themed and J.Themed(2) then
+            buttons[#buttons + 1] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
+            skip.FlowBuffButton = true
+        end
     end
     for b = J.FIRST_EXTRA, J.Count() do buttons[#buttons + 1] = { b = b, theme = J.Theme(b), pinned = J.Pinned and J.Pinned(b) or nil } end
     local plan, due = {}, {}
@@ -485,19 +493,20 @@ function BP.Lines()
     local J = ns.buttons
     local best = J and J.BestFirst and J.BestFirst()
     local out = { best and "Flow button plan (Best first: every button, button 1's key first):"
-        or "Flow button plan (buttons 3 and 4; the target and self buttons' spells kept off them):" }
+        or "Flow button plan (the buttons that take their presses from it; the others' spells kept off them):" }
     local okP, plan, due = pcall(BP.Plan, InCombatLockdown(), E.shown)
-    local first = 1
-    if not best then first = J and J.FIRST_EXTRA or 3 end
-    for b = first, J and J.Count() or 0 do
-        local row = okP and plan[b] or {}
-        local parts = {}
-        for i, slot in ipairs(BP.SLOTS) do
-            local s = row[slot]
-            local mark = (s and due and due[BP.Id(s)]) and "*" or ""
-            parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", mark)
+    -- (0.35.618: every button that takes its presses from the plan: buttons 3 and 4, and 1 or 2 with a theme.)
+    for b = 1, J and J.Count() or 0 do
+        if J.Planned and J.Planned(b) then
+            local row = okP and plan[b] or {}
+            local parts = {}
+            for i, slot in ipairs(BP.SLOTS) do
+                local s = row[slot]
+                local mark = (s and due and due[BP.Id(s)]) and "*" or ""
+                parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", mark)
+            end
+            out[#out + 1] = string.format("  button %d (%s): %s", b, J.Theme(b), table.concat(parts, ", "))
         end
-        out[#out + 1] = string.format("  button %d (%s): %s", b, J.Theme(b), table.concat(parts, ", "))
     end
     if best then out[#out + 1] = "  (* due now)" end
     return out
