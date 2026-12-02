@@ -788,3 +788,19 @@ ns:Register("test", "quests: an objective made from the quest's other steps is p
     g = stop()
     t:eq(ns.quests.Unplaced(g, 6504, 1, chapter, { { map = 1440, x = 0.3, y = 0.3 } }, false), "learned", "where you did it before, first")
 end)
+
+-- 0.35.596: "flow tells me Accept: Warsong Saw Blades" (Pixel's quest wants a Deadly Blunderbuss first)
+ns:Register("test", "quests: a quest taken and handed in at once for what you bring is a Bring step, held until you carry it", function(t)
+    local Q = ns.quests
+    local gun = { { id = 4369, name = "Deadly Blunderbuss" } }
+    local none = function() return 0 end
+    local s = Q.BringStep(gun, "Pixel", "Warsong Saw Blades", none, function() return nil end)
+    t:eq(s.text, "Bring Deadly Blunderbuss to Pixel: Warsong Saw Blades", "not 'Accept'")
+    t:ok(s.blockedBy and s.blockedBy:find("^needs Deadly Blunderbuss first") ~= nil, "held until you have it (the route check reads it as waiting)")
+    t:ok(s.blockedBy:find("no place to get it", 1, true) ~= nil, "and says Flow knows no place for it")
+    s = Q.BringStep(gun, "Pixel", "Warsong Saw Blades", none, function() return "Or buy them: about 12g." end)
+    t:ok(s.blockedBy:find("auction house", 1, true) ~= nil and s.details[2] == "Or buy them: about 12g.", "seen for sale: the price in its details")
+    s = Q.BringStep(gun, "Pixel", "Warsong Saw Blades", function() return 1 end, nil)
+    t:ok(s.blockedBy == nil and s.text:find("^Bring") ~= nil, "carrying it: on the route, to bring it")
+    t:eq(Q.BringStep({}, "Pixel", "Satyr Horns", none, nil), nil, "a quest that asks for nothing: a plain Accept")
+end)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.596
+
+- **Pixel's Warsong Saw Blades is "Bring Deadly Blunderbuss to Pixel", not "Accept".** You take that quest
+  and hand it in on the spot, for a Deadly Blunderbuss: without one, its Continue button stays grey. Flow
+  now holds the step back until you carry what the quest asks for, says why, and gives its auction house
+  price when it has seen one for sale. Any quest that asks for something this way works the same.
+
 ## 0.35.595
 
 - **The Lost Pages is on your route.** Its three chapters are made from pages, and Questie places only two

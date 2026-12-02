@@ -312,7 +312,17 @@ local function questGoals(db, q, goals, opts)
                         waitsFor = { id = fromId, name = from and from.name or ("quest " .. fromId) }
                     elseif offered then
                         local from = call(db, "GetQuest", offered)
-                        waitsFor = { id = offered, name = from and from.name or ("quest " .. offered), pickup = true, npc = offeredBy, level = from and from.level }
+                        -- (0.35.596) What that quest asks you to bring: Pixel's Warsong Saw Blades is taken
+                        -- and handed in at once, for a Deadly Blunderbuss ("Required items" on its first page).
+                        local asks = {}
+                        for _, o in pairs(type(from and from.ObjectiveData) == "table" and from.ObjectiveData or {}) do
+                            if o.Type == "item" and type(o.Id) == "number" then
+                                local it = call(db, "GetItem", o.Id)
+                                asks[#asks + 1] = { id = o.Id, name = it and it.name or ("item " .. o.Id) }
+                            end
+                        end
+                        waitsFor = { id = offered, name = from and from.name or ("quest " .. offered), pickup = true, npc = offeredBy,
+                            level = from and from.level, asks = asks }
                     end
                 end
                 -- Elite only if EVERY mob that drops it is elite (one elite
@@ -396,13 +406,25 @@ local function questGoals(db, q, goals, opts)
                     if #pts > 0 then
                         ns.quests.handOver = ns.quests.handOver or {}
                         ns.quests.handOver[waitsFor.id] = true
-                        goals[#goals + 1] = {
+                        local g = {
                             key = pk, weight = 0.9, level = waitsFor.level, kind = "accept",
                             npcs = giver and { giver } or nil, points = pts, title = waitsFor.name,
                             text = "Accept: " .. waitsFor.name,
                             details = { string.format("%s gives you %s for this quest, and %s needs it.", tostring(giver or "They"),
                                 tostring(what or obj.text or "it"), tostring(quest.name or q.title or "your quest")) },
                         }
+                        local okB, bring = pcall(ns.quests.BringStep, waitsFor.asks, giver, waitsFor.name,
+                            function(id) return ns.api.Count and ns.api.Count(id) or 0 end,
+                            function(id, name)
+                                local QB = ns.questBuy
+                                local okL, line = pcall(function() return QB and QB.LineFor(id, name, 1) end)
+                                return okL and line or nil
+                            end)
+                        if okB and bring then
+                            g.text, g.blockedBy, g.blockedShort = bring.text, bring.blockedBy, bring.blockedShort
+                            for _, l in ipairs(bring.details) do g.details[#g.details + 1] = l end
+                        end
+                        goals[#goals + 1] = g
                     end
                 end
             elseif waitsFor then
@@ -996,6 +1018,35 @@ function ns.quests.HandInFor(droppers, self, logIds, finishers)
         found = found or hit
     end
     return found
+end
+-- (0.35.596) Pure: the step for a quest you take and hand in at once, for things you bring: "Warsong
+-- Saw Blades shows the blunderbuss almost as a quest that needs to be accepted and Flow tells me
+-- Accept: Warsong Saw Blades". Pixel's quest has "Required items: Deadly Blunderbuss" and Continue
+-- stays grey without one. asks: { { id, name } }; giver: who; quest: its name; count(id) -> carried;
+-- buyLine(id, name) -> "Or buy them: ... at the auction house" or nil. -> { text, blockedBy,
+-- blockedShort, details } or nil (it asks for nothing: a plain Accept).
+function ns.quests.BringStep(asks, giver, quest, count, buyLine)
+    if type(asks) ~= "table" or #asks == 0 then return nil end
+    local names, lacking, details = {}, {}, {}
+    for _, a in ipairs(asks) do
+        names[#names + 1] = a.name
+        if (count(a.id) or 0) < 1 then
+            lacking[#lacking + 1] = a.name
+            local line = buyLine and buyLine(a.id, a.name)
+            if line then details[#details + 1] = line end
+        end
+    end
+    local all = ns.quests.AndList(names)
+    table.insert(details, 1, string.format("%s asks for %s: you take the quest and hand it in at once, so you need %s with you first.",
+        quest or "This quest", all, #names == 1 and "it" or "them"))
+    local out = { text = string.format("Bring %s to %s: %s", all, giver or "them", quest or "?"), details = details }
+    if #lacking > 0 then
+        local miss = ns.quests.AndList(lacking)
+        out.blockedBy = string.format("needs %s first (you carry none). %s", miss,
+            #details > 1 and "It's sold at the auction house (its details say the price)." or "Flow knows no place to get it: an auction house, or a player who makes it.")
+        out.blockedShort = "needs " .. miss
+    end
+    return out
 end
 -- Pure: the quest to take first when a friendly NPC "drops" the item but takes in
 -- none of your quests (0.35.561). "It's directing me to Pixel ... in order for me to
