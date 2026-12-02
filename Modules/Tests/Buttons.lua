@@ -804,3 +804,32 @@ ns:Register("test", "quests: a quest taken and handed in at once for what you br
     t:ok(s.blockedBy == nil and s.text:find("^Bring") ~= nil, "carrying it: on the route, to bring it")
     t:eq(Q.BringStep({}, "Pixel", "Satyr Horns", none, nil), nil, "a quest that asks for nothing: a plain Accept")
 end)
+
+-- 0.35.597: "it let me keep both the faint one underneath and the one on the side"
+ns:Register("test", "professions' arrow: one choice of three, and the arrow's place kept from the nearest edge", function(t)
+    local N, M = ns.nav, ns.menu
+    local cfg = ns.db.nav
+    local arrow, side = cfg.profArrow, cfg.profArrowSide
+    with(N, "Collect", function() end, function()
+        N:SetProfMode("beside")
+        t:ok(cfg.profArrow == true and cfg.profArrowSide == true and N.ProfMode() == "beside", "beside: the faint arrow, beside")
+        N:SetProfMode("under")
+        t:ok(cfg.profArrow == true and cfg.profArrowSide == false and N.ProfMode() == "under", "under: not beside too")
+        N:SetProfMode("route")
+        t:ok(cfg.profArrow == false and cfg.profArrowSide == false and N.ProfMode() == "route", "on the route: neither")
+        N:SetProfArrowSide(true)
+        t:eq(N.ProfMode(), "beside", "Flow Settings' 'beside' tick turns the faint arrow on with it")
+        N:SetProfArrow(false)
+        t:eq(N.ProfMode(), "route", "and the faint arrow off takes 'beside' with it")
+        local ok, items = pcall(M.KindItems)
+        local modes = 0
+        for _, it in ipairs(ok and items or {}) do if it.profMode then modes = modes + 1; t:ok(it.radio and it.minor, it.text .. ": one of a choice") end end
+        t:eq(modes, 3, "three choices under Professions")
+    end)
+    cfg.profArrow, cfg.profArrowSide = arrow, side
+    t:eq(M.SectionState({ { text = "Current quests", checked = true }, { text = "  on the route", radio = true, checked = true, minor = true } }), "on",
+        "the folded row counts the ticks, not the professions' choice")
+    t:ok(N.CornerKept({ "BOTTOMLEFT", "BOTTOMLEFT", 1039, 1114 }), "a place from the corner (the game's, after a plain drag)")
+    t:ok(not N.CornerKept({ "CENTER", "TOP", 0, -86 }), "a place from the nearest edge")
+    t:ok(type(N.ProfArrowLines()[1]) == "string", "the diagnostics say what the faint arrow is doing")
+end)

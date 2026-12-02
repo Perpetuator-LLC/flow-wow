@@ -1551,12 +1551,46 @@ end
 -- Turn the faint profession arrow on or off, and redo the route.
 function N:SetProfArrow(on)
     ns.db.nav.profArrow = on and true or false
+    if not on then ns.db.nav.profArrowSide = false end   -- (0.35.597: "beside" is a way to show the faint arrow)
     self:Collect()
 end
--- (0.35.586) The faint profession arrow beside the main one instead of under it.
+-- (0.35.586) The faint profession arrow beside the main one instead of under it. (0.35.597: turning it
+-- on turns the faint arrow on: "it let me keep both the faint one underneath and the one on the side".)
 function N:SetProfArrowSide(on)
     ns.db.nav.profArrowSide = on and true or false
     if N.arrowFrame then N.arrowFrame.stackSig = nil end
+    if on and ns.db.nav.profArrow ~= true then self:SetProfArrow(true) end
+end
+-- (0.35.597) One choice of three: "route" (steps on the one route), "under" (their own faint arrow under
+-- the main one), "beside" (their own faint arrow, down and to the right).
+function N.ProfMode()
+    local cfg = ns.db and ns.db.nav or {}
+    if cfg.profArrow ~= true then return "route" end
+    return cfg.profArrowSide == true and "beside" or "under"
+end
+-- (0.35.597) "when I pick both of those, I don't see any professions additional arrow": what the faint
+-- arrow is doing, for the diagnostics, so the next report says which part didn't happen.
+function N.ProfArrowLines()
+    local f = N.arrowFrame
+    local h = f and f.prof
+    local c = N.profChoice
+    local out = { string.format("Flow: profession arrow: %s; Professions on the route: %s; on: %s",
+        N.ProfMode(), tostring(N.Includes and N:Includes("professions")), tostring(N.ProfPointerOn and N:ProfPointerOn())) }
+    out[#out + 1] = string.format("  its own steps: %d; its next: %s", N.profGoals and #N.profGoals or 0,
+        c and string.format("%s, %d yd", tostring(c.goal and (c.goal.text or c.goal.key)), c.d or -1) or "none")
+    if h then
+        local p, rel, rp, x, y = h:GetPoint(1)
+        out[#out + 1] = string.format("  shown %s (the arrow %s); mode %s; needle %s; beside %s; at %s of %s %s %.0f, %.0f; scale %.2f",
+            tostring(h:IsShown()), tostring(f:IsShown()), tostring(h.mode), tostring(h.arrow and h.arrow:IsShown()), tostring(h.side),
+            tostring(p), rel == f and "the arrow" or tostring(rel and rel.GetName and rel:GetName()), tostring(rp), x or 0, y or 0, h:GetScale() or 0)
+    end
+    return out
+end
+function N:SetProfMode(mode)
+    ns.db.nav.profArrowSide = (mode == "beside")
+    if N.arrowFrame then N.arrowFrame.stackSig = nil end
+    local arrow = (mode == "under" or mode == "beside")
+    if (ns.db.nav.profArrow == true) ~= arrow then self:SetProfArrow(arrow) end
 end
 
 function N:Hide(key)
@@ -2496,6 +2530,20 @@ end
 -- How far the profession arrow reaches past the arrow frame's edge (it is
 -- longer than the frame), plus a little air: the texts above and below move
 -- out by this much so the arrow never runs over or under them.
+-- (0.35.597) Pure: a saved arrow place kept as a distance from the bottom-left corner (the game's
+-- own way after a plain drag), not from the nearest edge. q: { point, relativePoint, x, y }.
+function N.CornerKept(q)
+    return type(q) == "table" and q[1] == "BOTTOMLEFT" and q[2] == "BOTTOMLEFT"
+end
+-- Is the frame mostly on the screen now?
+function N.OnScreen(f)
+    local SC = ns.screenChange
+    if not (f and SC and SC.OffScreen) then return false end
+    local l, b, w, h = f:GetRect()
+    if not l then return false end
+    local s, k = f:GetEffectiveScale() or 1, UIParent:GetEffectiveScale() or 1
+    return not SC.OffScreen(l * s, b * s, w * s, h * s, (UIParent:GetWidth() or 0) * k, (UIParent:GetHeight() or 0) * k)
+end
 function N.NeedleClearance(f)
     local h = (f and f.GetHeight and f:GetHeight()) or 56
     return math.max(0, math.ceil(N.PROF_LEN / 2 - h / 2)) + 2
@@ -4925,6 +4973,15 @@ local function buildArrow()
             local q = ns.db.nav.point
             f:ClearAllPoints()
             if q then f:SetPoint(q[1], UIParent, q[2], q[3], q[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+            -- (0.35.597) A place kept from the corner (saved before): kept from the nearest edge from
+            -- now on, the first time it's on the screen.
+            if q and N.CornerKept(q) and N.OnScreen(f) and ns.PinToScreen then
+                local okP, pin = pcall(ns.PinToScreen, f, "CENTER")
+                if okP and type(pin) == "table" then
+                    ns.db.nav.point = { pin[1], pin[2], pin[3], pin[4] }
+                    ns:Log("screen", "the arrow's place is kept from the nearest edge now")
+                end
+            end
         end)
     end
     -- The faint profession needle sits under the main arrow (a lower frame
@@ -4976,8 +5033,16 @@ local function buildArrow()
     -- (0.35.480: Flow holds it itself, so it can jump onto the alignment lines
     -- while you drag: MoveGuides.lua. With the lines off, the game drags it.)
     local function savePlace()
-        local a, _, r, x, y = f:GetPoint()
-        ns.db.nav.point = { a, r, x, y }
+        -- (0.35.597) Kept from the nearest edge, as the other frames: dragged without the alignment
+        -- lines the game left it as a distance from the bottom-left corner, and on a smaller window
+        -- (Remote Desktop, 01 Dec) it sat off the top of the screen.
+        local pin = ns.PinToScreen and select(2, pcall(ns.PinToScreen, f, "CENTER"))
+        if type(pin) == "table" then
+            ns.db.nav.point = { pin[1], pin[2], pin[3], pin[4] }
+        else
+            local a, _, r, x, y = f:GetPoint()
+            ns.db.nav.point = { a, r, x, y }
+        end
         if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end
     f:SetScript("OnDragStart", function(self)
@@ -5951,7 +6016,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "route",
         label = "Profession arrow beside the main one",
         note = "(down and to its right)",
-        tip = "With the faint profession arrow on: it sits down and to the right of the main arrow, with its words under it, "
+        tip = "The faint profession arrow (ticking this turns it on) sits down and to the right of the main arrow, with its words under it, "
             .. "and the main arrow keeps its size. Off: a long faint needle under the main arrow.",
         get = function() return N.ProfSide() end,
         set = function(on) N:SetProfArrowSide(on) end,

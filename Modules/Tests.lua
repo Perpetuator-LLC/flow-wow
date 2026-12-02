@@ -3174,20 +3174,20 @@ ns:Register("test", "click: the faint profession arrow (menu switches, its text)
     local item
     for _, it in ipairs(captured or {}) do
         -- (0.35.182: one switch, under "Route includes"; it used to be in the menu twice.)
-        if it.text and it.text:find("on their own faint arrow", 1, true) then item = it end
+        if it.profMode == "under" then item = it end   -- (0.35.597: one choice of three)
     end
     t:ok(item, "menu: the faint profession arrow switch")
-    local saved = ns.db.nav.profArrow
+    local saved, savedSide = ns.db.nav.profArrow, ns.db.nav.profArrowSide
     if item then
         -- (N.Collect stood in for: the switch rebuilds the route, and two
         -- full rebuilds at every login were a hitch for nothing.)
         with(N, "Collect", function() end, function()
             local okT, errT = pcall(item.func)
             t:ok(okT, "the switch runs" .. (okT and "" or (": " .. tostring(errT))))
-            t:eq(ns.db.nav.profArrow == true, saved ~= true, "the switch flips it (off unless ticked)")
+            t:ok(ns.db.nav.profArrow == true and ns.nav.ProfMode() == "under", "the choice turns the faint arrow on, under the main one")
         end)
     end
-    ns.db.nav.profArrow = saved
+    ns.db.nav.profArrow, ns.db.nav.profArrowSide = saved, savedSide
 end)
 
 ns:Register("test", "click: the Flow Router's Route dropdown opens", function(t)
@@ -7252,7 +7252,7 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
         local any = false
         for _, k in ipairs(N.Kinds()) do any = any or N:Includes(k.key) end
         t:ok(not any, "Clear all: nothing ticked")
-        local own = by["      on their own faint arrow"]
+        local own = by["      on their own faint arrow, under the main one"]   -- (0.35.597: one choice of three)
         t:ok(own and own.disabled, "professions off: their own arrow can't be ticked")
         pcall(M.Click, by["Select all"])
         local all = true

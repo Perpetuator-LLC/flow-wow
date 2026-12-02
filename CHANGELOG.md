@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.597
+
+- **Professions' arrow is one choice of three** under Professions in the Flow menu's Route includes:
+  - on the route;
+  - on their own faint arrow, under the main one;
+  - on their own faint arrow, beside the main arrow.
+
+  It was two ticks you could have on together, though "beside" is only where the faint arrow goes.
+  Flow Settings' "Profession arrow beside the main one" now turns the faint arrow on with it. The
+  diagnostics now say what the faint arrow is doing, to find out why it didn't show with both ticked.
+- **The arrow stays on the screen when the window gets smaller.** Dragged without the alignment lines, its
+  place was kept as a distance from the screen's bottom-left corner, so a smaller window (Remote Desktop)
+  left it off the top. It's now kept from the nearest edge, like Flow's other frames, and a place saved the
+  old way is changed over the first time the arrow is on the screen.
+- Repeatable hand-ins' tip says what the tick does and doesn't: one step while you carry what they take
+  (skip or hide it to keep the items), and never a repeatable quest to accept.
+
 ## 0.35.596
 
 - **Pixel's Warsong Saw Blades is "Bring Deadly Blunderbuss to Pixel", not "Accept".** You take that quest

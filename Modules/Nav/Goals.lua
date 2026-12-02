@@ -1625,8 +1625,10 @@ ns:Register("routeKind", "newQuests", { order = 20, default = true, custom = "li
 -- nothing could turn it off.)
 ns:Register("routeKind", "repeatables", { order = 61, default = true,
     label = "Repeatable hand-ins (when you carry what they take)", short = "repeatable hand-ins",
-    tip = "One step at an NPC with repeatable hand-ins (Mangletooth's Blood Shard blessings), only while you carry or bank what they take and it's on your way. "
-        .. "Off: they're left out of your route and its lists.",
+    -- (0.35.597: says what it never does: "What I don't want it telling me to do is accept repeatable quests".)
+    tip = "On: one step at an NPC with repeatable hand-ins (Mangletooth's Blood Shard blessings), only while you carry or bank what they take and it's on your way. "
+        .. "Skip or hide it when you'd rather keep the items. Flow never asks you to accept a repeatable quest, ticked or not: "
+        .. "quests you do once (for their XP) are quests to pick up, as usual. Off: no repeatable hand-ins either.",
     match = function(g) return g.repeatable == true or (type(g.key) == "string" and g.key:find("^repeat:") ~= nil) end })
 
 ns:Register("routeKind", "training", { order = 40, default = true,

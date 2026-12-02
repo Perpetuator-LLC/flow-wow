@@ -160,6 +160,7 @@ function D:Snapshot(reason, spread)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
+        { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
         { "hide to eat", function() if c.hideeat then c.hideeat("") end end },
         { "experiments", function() if c.exp then c.exp("") end end },
         { "facts", function() if c.facts then c.facts("") end end },

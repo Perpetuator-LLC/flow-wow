@@ -154,7 +154,7 @@ end
 function Menu.SectionState(sub)
     local ticks, on = 0, 0
     for _, it in ipairs(sub) do
-        if it.radio and it.checked then return it.state or it.text end   -- (state: a shorter word for it)
+        if it.radio and it.checked and not it.minor then return it.state or it.text end   -- (state: a shorter word for it; 0.35.597: not a choice hanging off a tick, the professions' arrow)
         if it.checked ~= nil and not it.radio and not it.minor and not it.disabled then
             ticks = ticks + 1
             if it.checked then on = on + 1 end
@@ -408,27 +408,27 @@ function Menu.KindItems()
                 func = function() nav:SetKind(key, not nav:Includes(key)) end }
         end
         if key == "professions" then
-            local function sub(it)
-                it.checked = ns.db.nav.profArrow == true
-                it.disabled = not nav:Includes("professions")
+            -- (0.35.597) One choice of three, not two ticks: "it let me keep both the faint one
+            -- underneath and the one on the side ... I don't know why I can have both options enabled".
+            -- (0.35.586's "beside" is a way to show the faint arrow, not a second arrow.)
+            local MODES = {
+                { mode = "route", text = "      on the route",
+                  tip = "Profession steps are steps on the one route, where the Flow key does their steps." },
+                { mode = "under", text = "      on their own faint arrow, under the main one",
+                  tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
+                { mode = "beside", text = "      on their own faint arrow, beside the main arrow",
+                  tip = "Profession steps get a route of their own and a small faint arrow down and to the right of the main one, with its words under it. The main arrow keeps its size." },
+            }
+            for _, m in ipairs(MODES) do
+                local function sub(it)
+                    it.checked = nav.ProfMode() == m.mode
+                    it.disabled = not nav:Includes("professions")
+                end
+                local it = { text = m.text, radio = true, stay = true, minor = true, tip = m.tip, profMode = m.mode,
+                    func = function() nav:SetProfMode(m.mode) end, refresh = sub }
+                sub(it)
+                items[#items + 1] = it
             end
-            local own = { text = "      on their own faint arrow", stay = true, minor = true, func = function() nav:SetProfArrow(ns.db.nav.profArrow ~= true) end,
-                tip = "Ticked: profession steps get a route of their own and a faint arrow behind the main one, which then only takes you to the rest. "
-                    .. "Not ticked: they're steps on the one route, where the Flow key does their steps.",
-                refresh = sub }
-            sub(own)
-            items[#items + 1] = own
-            -- (0.35.586) Beside the main arrow, down and to its right, instead of under it.
-            local function subSide(it)
-                it.checked = ns.db.nav.profArrowSide == true
-                it.disabled = not (nav:Includes("professions") and ns.db.nav.profArrow == true)
-            end
-            local side = { text = "      beside the main arrow", stay = true, minor = true, func = function() nav:SetProfArrowSide(ns.db.nav.profArrowSide ~= true) end,
-                tip = "Ticked: the faint profession arrow sits down and to the right of the main one, with its words under it, and the main arrow keeps its size. "
-                    .. "Not ticked: under the main arrow, as a long faint needle.",
-                refresh = subSide }
-            subSide(side)
-            items[#items + 1] = side
         end
     end
     items[#items + 1] = { rule = true }   -- (a line above Select all, 0.35.226)
