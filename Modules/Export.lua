@@ -195,6 +195,13 @@ function X.Lines()
     for name, f in pairs(ns.db.flights or {}) do
         add("flight", { { "cont", f.cont }, { "wx", f.wx }, { "wy", f.wy }, { "name", name } })
     end
+    -- (0.35.625) The flights the game flies without a stop, read from each flight map
+    -- (FlightNet.lua): each pair once.
+    for a, row in pairs(ns.db.flightHops or {}) do
+        for b in pairs(row) do
+            if a < b and ns.db.flights and ns.db.flights[a] then add("hop", { { "a", a }, { "b", b } }) end
+        end
+    end
     local S = ns.services
     if S and S.All and p then
         local okS, list = pcall(S.All, S, "flight", X.MAX_FM)

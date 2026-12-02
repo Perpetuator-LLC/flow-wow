@@ -25862,3 +25862,68 @@ ns:Register("test", "buff items: Well Fed with under a minute left: its food com
     t:ok(not BI.RefreshSoon(math.huge), "one that never runs out: never")
     t:ok(not BI.RefreshSoon(nil), "not known: no")
 end)
+
+ns:Register("test", "flight map: routes go through the game's stops (Zoram'gar > Crossroads > Sun Rock)", function(t)
+    local FN, MF, N = ns.flightNet, ns.mapFlights, ns.nav
+    t:ok(FN and FN.Learn and FN.Path and MF.RouteLines, "the flight network is loaded")
+    if not (FN and FN.Learn and MF.RouteLines) then return end
+    local Z, X, S, T = "Zoram'gar Outpost, Ashenvale", "Crossroads, The Barrens", "Sun Rock Retreat, Stonetalon Mountains", "Thunder Bluff, Mulgore"
+    local hops, routes = {}, {}
+    -- What the flight map at Zoram'gar says: Crossroads direct, Sun Rock and Thunder Bluff by the Crossroads.
+    local new = FN.Learn(hops, routes, Z, { [X] = { Z, X }, [S] = { Z, X, S }, [T] = { Z, X, T }, Bad = { X, "Bad" } })
+    t:eq(new, 6, "three connections, each both ways")
+    t:ok(hops[X][S] and hops[S][X] and not (hops[Z] and hops[Z][S]), "no straight Zoram'gar to Sun Rock")
+    t:eq(routes[Z].Bad, nil, "a route that doesn't start here isn't kept")
+    local path, how = FN.Path(Z, S, routes, hops)
+    t:eq(FN.Line(path), "Zoram'gar Outpost > Crossroads > Sun Rock Retreat", "the game's route")
+    t:eq(how, "game", "as the game said it")
+    path, how = FN.Path(S, Z, routes, hops)
+    t:eq(FN.Line(path), "Sun Rock Retreat > Crossroads > Zoram'gar Outpost", "the other way: the same stops, reversed")
+    t:eq(how, "game", "the other way is the game's too")
+    local where = { [Z] = { cont = 1, wx = 0, wy = 0 }, [X] = { cont = 1, wx = 1000, wy = 3000 },
+                    [S] = { cont = 1, wx = -1500, wy = 2500 }, [T] = { cont = 1, wx = -1000, wy = 5000 } }
+    local function pos(name) return where[name] end
+    path, how = FN.Path(S, T, routes, hops, pos)
+    t:eq(FN.Line(path), "Sun Rock Retreat > Crossroads > Thunder Bluff", "never opened a map at Sun Rock: over the connections seen")
+    t:eq(how, "guess", "marked a guess")
+    t:eq(FN.Path(S, T, routes, hops, function(name) if name ~= X then return where[name] end end), nil,
+        "a stop you don't have: no route")
+    t:near(FN.Yards({ Z, X, S }, pos), math.sqrt(1000 ^ 2 + 3000 ^ 2) + math.sqrt(2500 ^ 2 + 500 ^ 2), 0.01, "yards along the stops")
+    t:eq(FN.Via({ Z, X }), "direct", "no stop")
+    t:eq(FN.Via({ Z, X, S }), "via Crossroads", "one stop")
+    t:eq(FN.Via({ Z, X, T, S }), "via Crossroads and Thunder Bluff", "two stops")
+    -- Learning again replaces the row (the game's answer now), keeps the connections.
+    FN.Learn(hops, routes, Z, { [X] = { Z, X } })
+    t:eq(routes[Z][S], nil, "the new answer replaces the old row")
+    t:ok(hops[X][S], "connections stay")
+    t:ok(FN.Note(Z, { [X] = { Z, X }, [S] = { Z, X, S } }, nil, 2):find("1 direct, 1 with stops (Sun Rock Retreat via Crossroads)", 1, true) ~= nil,
+        "the log line says what the game said")
+    t:ok(FN.Note(Z, nil, "no API"):find("not read (no API)", 1, true) ~= nil, "and why when it couldn't read")
+    -- What the world map draws from Zoram'gar: the stretches once each, straight lines only where no route is known.
+    local net = MF.RouteLines(Z, { X, S, T, "Splintertree Post, Ashenvale" }, function(name)
+        local p = FN.Path(Z, name, { [Z] = { [X] = { Z, X }, [S] = { Z, X, S }, [T] = { Z, X, T } } }, hops)
+        return p
+    end)
+    t:eq(#net.edges, 3, "Zoram'gar-Crossroads drawn once, then Crossroads to each")
+    t:eq(#net.straight, 1, "Splintertree: no route known, a straight line")
+    t:eq(FN.Line(net.routes[S]), "Zoram'gar Outpost > Crossroads > Sun Rock Retreat", "the route kept for pointing at Sun Rock")
+    t:eq(MF.PinAt({ a = { 0.5, 0.5 }, b = { 0.1, 0.1 } }, 505, 498, 1000, 1000, 14), "a", "pointing at a flight master picks it")
+    t:eq(MF.PinAt({ a = { 0.5, 0.5 } }, 505, 498, 1000, 1000, 14, "a"), nil, "not the one you picked")
+    -- The words of the flight, with its stops.
+    local zp, sp = { name = Z, kind = "have", cont = 1 }, { name = S, kind = "have", cont = 1 }
+    local text = MF.FlightText(zp, sp, nil, 200, function(s) return s .. " s" end, { Z, X, S }, "game")
+    t:eq(text, "Zoram'gar Outpost > Crossroads > Sun Rock Retreat: about 200 s", "the label says the stops")
+    text = MF.FlightText(zp, sp, nil, 200, function(s) return s .. " s" end, { Z, X, S }, "guess")
+    t:ok(text:find("^Likely ") ~= nil, "a guess says so: " .. text)
+    -- Flight time guessed along the stops, not the straight line.
+    local saved = { ns.db.flights, ns.db.flightTimes, ns.db.flightRate, ns.db.flightRoutes, ns.db.flightHops }
+    local ok, err = pcall(function()
+        ns.db.flights, ns.db.flightTimes, ns.db.flightRate = where, {}, nil
+        ns.db.flightRoutes, ns.db.flightHops = { [Z] = { [S] = { Z, X, S } } }, {}
+        t:near(N.FlightSeconds(Z, S), FN.Yards({ Z, X, S }, pos) / N.FLIGHT_RATE + N.FLIGHT_OVERHEAD, 0.01, "time along the stops")
+        ns.db.flightRoutes = {}
+        t:near(N.FlightSeconds(Z, S), math.sqrt(1500 ^ 2 + 2500 ^ 2) / N.FLIGHT_RATE + N.FLIGHT_OVERHEAD, 0.01, "no route known: straight")
+    end)
+    ns.db.flights, ns.db.flightTimes, ns.db.flightRate, ns.db.flightRoutes, ns.db.flightHops = saved[1], saved[2], saved[3], saved[4], saved[5]
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+end)

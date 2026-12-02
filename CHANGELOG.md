@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.625
+
+- **The flight lines on the world map follow the game's own routes.** Before, the map drew a straight line
+  between any two flight paths you have, such as Zoram'gar to Sun Rock. The game flies that one through the
+  Crossroads.
+  - **How Flow learns the routes:** each time you open a flight map, Flow reads the stops the game will make on
+    the way to every place it lists.
+  - **Click a flight master:** the map shows its flights, the way the game's flight map does.
+  - **Point at another flight master:** its whole route lights up in the route's colour, every stop included,
+    with the stops and the time above it ("Zoram'gar Outpost > Crossroads > Sun Rock Retreat: about 3 min").
+  - **A flight master whose flight map you haven't opened yet:** Flow works out its route from the flights it
+    has seen and says "Likely".
+  - **Flights with no route known yet** keep their straight line.
+- **Your next step's flight on the map follows its stops as well.** Flight times Flow hasn't timed yet are now
+  estimated along the stops, so the route judges a flight with a detour better.
+
 ## 0.35.624
 
 - **Urgent steps come first only once you're near them.** Three steps work this way, the nearest first. Further

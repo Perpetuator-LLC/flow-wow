@@ -135,7 +135,10 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    places solved once a plan, each step's nearest `T.NEAR` places tried), without the hearthstone:
    it's one use an hour and the planner prices each trip on its own. Boats and zeppelins are steps
    of their own (`Crossings.lua`); the rides out of Moonglade are `Rides.lua`. `/flow transit`
-   prints the leg.
+   prints the leg. A flight's seconds (`N.FlightSeconds`) are what it took last time, else its
+   yards along the stops the game flies (`Modules/Nav/FlightNet.lua`, 0.35.625: read from each
+   flight map you open, `ns.db.flightRoutes` per character and `ns.db.flightHops` for the account),
+   at the speed your flights have gone. The world map draws the same routes (`MapFlights.lua`).
 
 ### Route weights
 

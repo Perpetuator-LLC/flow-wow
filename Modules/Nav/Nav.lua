@@ -3182,7 +3182,8 @@ N.ZoneNameOf = zoneName
 -- you open a flight map), how long each flight took (for the whole account),
 -- and the time to a step by air when that beats going on foot.
 -- Assumes the flight masters you know on a continent connect, which is how
--- the game's flight network works for the paths you have learned.
+-- the game's flight network works for the paths you have learned; the stops
+-- on the way are read from each flight map you open (FlightNet.lua).
 -------------------------------------------------------------------------------
 
 ns:OnLoad(function(saved)
@@ -3245,7 +3246,21 @@ function N.FlightSeconds(from, to)
     if t then return t end
     local a, b = ns.db.flights[from], ns.db.flights[to]
     if not (a and b and a.cont == b.cont) then return nil end
-    return dist(a.wx, a.wy, b.wx, b.wy) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD
+    return N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD
+end
+
+-- The yards a flight covers: along its stops when Flow knows the route
+-- (FlightNet.lua, 0.35.625: Zoram'gar to Sun Rock goes by the Crossroads),
+-- else in a straight line.
+function N.FlightYards(from, to)
+    local FN = ns.flightNet
+    if FN and FN.Route then
+        local _, _, yards = FN.Route(from, to)
+        if yards then return yards end
+    end
+    local a, b = ns.db.flights[from], ns.db.flights[to]
+    if not (a and b and a.wx and b.wx) then return 0 end
+    return dist(a.wx, a.wy, b.wx, b.wy)
 end
 
 -- The known flight master nearest a spot on a continent, and how far.
@@ -3404,7 +3419,7 @@ function N.Landed(trip, elapsed)
     ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
     local a, b = ns.db.flights[trip.from], ns.db.flights[trip.to]
     if a and b and a.cont == b.cont and elapsed > N.FLIGHT_OVERHEAD then
-        local rate = dist(a.wx, a.wy, b.wx, b.wy) / (elapsed - N.FLIGHT_OVERHEAD)
+        local rate = N.FlightYards(trip.from, trip.to) / (elapsed - N.FLIGHT_OVERHEAD)
         if rate > 5 and rate < 100 then
             ns.db.flightRate = ns.db.flightRate and (ns.db.flightRate * 0.7 + rate * 0.3) or rate
         end

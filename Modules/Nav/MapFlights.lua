@@ -17,6 +17,9 @@
 -- paths), red where you can't yet. Click a second one: the flight between
 -- the two, with its time. Click a third: it takes the second's place. Click
 -- one of the two again, or anywhere on the map off them, and it clears.
+-- (0.35.625) The lines follow the game's own routes, read from each flight map
+-- you open (FlightNet.lua): pointing at a flight master draws its route with
+-- every stop (Zoram'gar > Crossroads > Sun Rock), like the game's flight map.
 -- Right-click a flight master to point Flow's arrow there.
 -- Hover one for its name and what it's for. Hidden until you click the
 -- button (the map is busy enough); the button remembers.
@@ -136,6 +139,7 @@ end
 local host          -- Flow's frame on the canvas, holding the flight's line
 local pins, nPins = {}, 0
 local flyLine
+local airLines = {}   -- (the rest of its stretches when it has stops)
 local last          -- what the last draw was of
 MF.shown = { have = 0, new = 0 }
 MF.draws = 0        -- (tests, /flow perf)
@@ -187,6 +191,7 @@ local function hideAll()
     for i = 1, nPins do pins[i]:Hide() end
     nPins = 0
     if flyLine then flyLine:Hide() end
+    for _, l in ipairs(airLines) do l:Hide() end
     if MF.HideLinks then MF.HideLinks() end
 end
 
@@ -283,8 +288,17 @@ function MF.Short(name) return (tostring(name or "?"):match("^([^,]+)")) end
 -- Pure: what a flight between two pins says. flown: its seconds the last time
 -- you flew it (nil: never); estimate: Flow's guess (nil: none); fmt(sec) -> "1 min 20 s".
 -- -> text, can
-function MF.FlightText(a, b, flown, estimate, fmt)
+--   path, how: the stops on the way (FlightNet.lua FN.Path) and "game" | "guess"
+--   (0.35.625: "Zoram'gar Outpost > Crossroads > Sun Rock Retreat" instead of
+--   a straight flight the game doesn't fly).
+function MF.FlightText(a, b, flown, estimate, fmt, path, how)
     local route = MF.Short(a.name) .. " to " .. MF.Short(b.name)
+    local FN = ns.flightNet
+    if path and #path > 2 and FN then
+        route = (how == "guess" and "Likely " or "") .. FN.Line(path)
+    elseif path and #path == 2 then
+        route = route .. " (direct)"
+    end
     if not MF.CanFly(a, b) then
         if a.cont ~= b.cont then return route .. ": not on one continent", false end
         local need = {}
@@ -298,6 +312,16 @@ function MF.FlightText(a, b, flown, estimate, fmt)
     return route .. ": flight time not known yet", true
 end
 
+-- The stops between two pins you can fly between (nil: not known).
+local function routeOf(a, b)
+    local FN = ns.flightNet
+    if not (FN and a and b and MF.CanFly(a, b)) then return nil end
+    local ok, path, how = pcall(FN.Route, a.name, b.name)
+    if ok and path then return path, how end
+    return nil
+end
+MF.RouteOf = routeOf
+
 -- The flight between two pins, in words, from what you've flown.
 local function flightText(a, b)
     local N = ns.nav
@@ -307,7 +331,49 @@ local function flightText(a, b)
         local ok, s = pcall(N.FlightSeconds, a.name, b.name)
         est = ok and s or nil
     end
-    return MF.FlightText(a, b, flown, est, N and N.FormatSeconds)
+    local path, how = routeOf(a, b)
+    return MF.FlightText(a, b, flown, est, N and N.FormatSeconds, path, how)
+end
+
+-- Pure: what to draw from the flight master you picked (0.35.625).
+--   from: its name; others: the names of the others on its continent;
+--   pathOf(name) -> the stops from `from` to it, or nil (not known, or you
+--   can't fly there).
+-- -> { edges = { { a, b, key } } (each stretch of the network once),
+--      routes = { [name] = path }, straight = { names with no route known } }
+function MF.EdgeKey(a, b) if a < b then return a .. "|" .. b end return b .. "|" .. a end
+function MF.RouteLines(from, others, pathOf)
+    local out = { edges = {}, routes = {}, straight = {} }
+    local seen = {}
+    for _, name in ipairs(others or {}) do
+        local path = name ~= from and pathOf and pathOf(name) or nil
+        if path and #path >= 2 then
+            out.routes[name] = path
+            for i = 1, #path - 1 do
+                local k = MF.EdgeKey(path[i], path[i + 1])
+                if not seen[k] then
+                    seen[k] = true
+                    out.edges[#out.edges + 1] = { path[i], path[i + 1], k }
+                end
+            end
+        elseif name ~= from then
+            out.straight[#out.straight + 1] = name
+        end
+    end
+    return out
+end
+
+-- Pure: the pin nearest a point, within reach. where: { [name] = { x, y } } in
+-- 0..1 of a canvas w x h; skip: a name not to pick. -> name or nil
+function MF.PinAt(where, px, py, w, h, reach, skip)
+    local best, bestD
+    for name, p in pairs(where or {}) do
+        if name ~= skip then
+            local d = dist(px, py, p[1] * w, p[2] * h)
+            if d <= reach and (not bestD or d < bestD) then best, bestD = name, d end
+        end
+    end
+    return best
 end
 
 local function makePin(c)
@@ -341,7 +407,7 @@ local function makePin(c)
             local text, can = flightText(from, self.pin)
             GameTooltip:AddLine(text, can and 0.4 or 1, can and 1 or 0.4, can and 0.4 or 0.4, true)
         end
-        GameTooltip:AddLine(MF.sel.from and "Click: clear the lines" or "Click: where you can fly from here, and how long each flight is (point at a line)", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(MF.sel.from and "Click: clear the lines" or "Click: the flights from here; then point at another for its route and time", 0.6, 0.6, 0.6, true)
         local W = ns.waypoint
         local on = W and W.Get and MF.WaypointOn(W:Get(), self.pin, self.mapID and self.mx and { map = self.mapID, x = self.mx, y = self.my } or nil)
         GameTooltip:AddLine(on and "Right-click: take your waypoint off it." or "Right-click: point Flow's arrow here (right-click again to take it off).", 0.6, 0.6, 0.6, true)
@@ -445,16 +511,30 @@ function MF.Draw()
     MF.DrawLinks(c, where, base)
     -- Your next step's flight: a line from where you'd take off to where you'd
     -- land (not while you're picking: the lines are yours then).
+    -- (0.35.625: along its stops when Flow knows them, as the game flies it.)
+    local nAir = 0
     if at.from and at.to and not picking then
         local col, w, h = ns.theme.route, c:GetWidth(), c:GetHeight()
-        flyLine:SetThickness(2 / M.CanvasScale())
-        flyLine:SetColorTexture(col[1], col[2], col[3], 0.75)
-        flyLine:SetStartPoint("TOPLEFT", c, at.from[1] * w, -at.from[2] * h)
-        flyLine:SetEndPoint("TOPLEFT", c, at.to[1] * w, -at.to[2] * h)
-        flyLine:Show()
-    else
-        flyLine:Hide()
+        local path = routeOf(MF.byName[air.from], MF.byName[air.to])
+        local pts = {}
+        for _, name in ipairs(path or {}) do
+            if not where[name] then pts = nil; break end
+            pts[#pts + 1] = where[name]
+        end
+        if not (pts and #pts >= 2) then pts = { at.from, at.to } end
+        for i = 1, #pts - 1 do
+            nAir = nAir + 1
+            local l = i == 1 and flyLine or airLines[i - 1]
+            if not l then l = host:CreateLine(nil, "OVERLAY"); airLines[i - 1] = l end
+            l:SetThickness(2 / M.CanvasScale())
+            l:SetColorTexture(col[1], col[2], col[3], 0.75)
+            l:SetStartPoint("TOPLEFT", c, pts[i][1] * w, -pts[i][2] * h)
+            l:SetEndPoint("TOPLEFT", c, pts[i + 1][1] * w, -pts[i + 1][2] * h)
+            l:Show()
+        end
     end
+    if nAir == 0 then flyLine:Hide() end
+    for i = math.max(nAir, 1), #airLines do airLines[i]:Hide() end
     MF.shown, MF.draws = shown, MF.draws + 1
     local note = string.format("world map %s: %d flight paths you have, %d to learn%s", tostring(mapID), shown.have, shown.new,
         air and string.format("; your next step by air, %s to %s", air.from, air.to) or "")
@@ -479,22 +559,50 @@ function MF.DrawLinks(c, where, base)
     local scale = M.CanvasScale()
     local w, h = c:GetWidth(), c:GetHeight()
     local T = ns.theme
+    -- name: the flight master a straight line goes to (the mouse picks it by
+    -- the line), nil for a stretch of the network (shared by many routes).
+    local function addLine(p, q, col, alpha, bold, name)
+        nLinks = nLinks + 1
+        local l = links[nLinks]
+        if not l then l = host:CreateLine(nil, "ARTWORK"); links[nLinks] = l end
+        l:SetDrawLayer("ARTWORK", bold and 2 or 0)
+        l:SetThickness((bold and MF.LINE_BOLD or MF.LINE_THIN) / scale)
+        l:SetColorTexture(col[1], col[2], col[3], alpha)
+        -- (Kept for the mouse: which line it's near, MF.HoverTick.)
+        l.name, l.ax, l.ay, l.bx, l.by = name, p[1] * w, p[2] * h, q[1] * w, q[2] * h
+        l:SetStartPoint("TOPLEFT", c, p[1] * w, -p[2] * h)
+        l:SetEndPoint("TOPLEFT", c, q[1] * w, -q[2] * h)
+        l:Show()
+    end
+    MF.routes = nil
     if a then
-        for name, b in pairs(where) do
+        -- (0.35.625) Like the game's flight map: the stretches the game flies
+        -- from here, green; the one you point at, its whole route with each
+        -- stop, bold in the route's colour. A flight master whose route Flow
+        -- hasn't read yet (or that you can't fly to) keeps a straight line.
+        local others = {}
+        for name in pairs(where) do
             local pin = MF.byName[name]
-            if name ~= from.name and pin and pin.cont == from.cont then
-                nLinks = nLinks + 1
-                local l = links[nLinks]
-                if not l then l = host:CreateLine(nil, "ARTWORK"); links[nLinks] = l end
-                local col = MF.CanFly(from, pin) and T.flightHave or T.flightCant
-                local chosen = name == MF.hoverTo
-                l:SetThickness((chosen and MF.LINE_BOLD or MF.LINE_THIN) / scale)
-                l:SetColorTexture(col[1], col[2], col[3], chosen and 1 or 0.8)
-                -- (Kept for the mouse: which line it's near, MF.HoverTick.)
-                l.name, l.ax, l.ay, l.bx, l.by = name, a[1] * w, a[2] * h, b[1] * w, b[2] * h
-                l:SetStartPoint("TOPLEFT", c, a[1] * w, -a[2] * h)
-                l:SetEndPoint("TOPLEFT", c, b[1] * w, -b[2] * h)
-                l:Show()
+            if name ~= from.name and pin and pin.cont == from.cont then others[#others + 1] = name end
+        end
+        table.sort(others)
+        local net = MF.RouteLines(from.name, others, function(name) return (routeOf(from, MF.byName[name])) end)
+        MF.routes = net.routes
+        local hovered = MF.hoverTo and net.routes[MF.hoverTo]
+        for _, e in ipairs(net.edges) do
+            local p, q = where[e[1]], where[e[2]]
+            if p and q then addLine(p, q, T.flightHave, 0.8, false, nil) end
+        end
+        for _, name in ipairs(net.straight) do
+            local pin = MF.byName[name]
+            local can = MF.CanFly(from, pin)
+            local chosen = name == MF.hoverTo
+            addLine(a, where[name], can and T.flightHave or T.flightCant, chosen and 1 or (can and 0.45 or 0.8), chosen, name)
+        end
+        if hovered then
+            for i = 1, #hovered - 1 do
+                local p, q = where[hovered[i]], where[hovered[i + 1]]
+                if p and q then addLine(p, q, T.route, 1, true, nil) end
             end
         end
     end
@@ -516,14 +624,15 @@ function MF.DrawLinks(c, where, base)
         local text, can = flightText(from, to)
         flightLabel.text:SetText(text)
         flightLabel.text:SetTextColor(can and 0.5 or 1, can and 1 or 0.5, can and 0.5 or 0.5)
-        flightLabel:SetSize(flightLabel.text:GetStringWidth() + 14, 20)
+        flightLabel:SetSize(flightLabel.text:GetStringWidth() + 14, math.max(20, (flightLabel.text:GetStringHeight() or 12) + 8))
         flightLabel:SetParent(c)
         flightLabel:SetFrameStrata(M.AboveMap())
         flightLabel:SetFrameLevel(base + 70)
         flightLabel:SetScale(1 / scale)
         local s = flightLabel:GetScale()
         flightLabel:ClearAllPoints()
-        flightLabel:SetPoint("CENTER", c, "TOPLEFT", (a[1] + b[1]) / 2 * w / s, -(a[2] + b[2]) / 2 * h / s)
+        -- (0.35.625: above the one you point at: the route may bend away from the middle.)
+        flightLabel:SetPoint("BOTTOM", c, "TOPLEFT", b[1] * w / s, -b[2] * h / s + MF.SIZE)
         flightLabel:Show()
         MF.lastFlight = text
     elseif flightLabel then
@@ -554,9 +663,11 @@ function MF.HoverTick()
     if not (x and left and top) then return end
     local px, py = x / es - left, top - y / es
     local lines = {}
-    for i = 1, nLinks do lines[i] = links[i] end
+    for i = 1, nLinks do if links[i].name then lines[#lines + 1] = links[i] end end
     -- (The reach is in screen pixels; the map's canvas is drawn at its own scale.)
-    local near = MF.LineAt(lines, px, py, MF.LINE_REACH * (UIParent:GetEffectiveScale() or 1) / es)
+    local reach = MF.LINE_REACH * (UIParent:GetEffectiveScale() or 1) / es
+    -- (0.35.625) A flight master you point at, or near: its route; else the straight line you are near.
+    local near = MF.PinAt(ctx.where, px, py, c:GetWidth(), c:GetHeight(), reach, MF.sel.from) or MF.LineAt(lines, px, py, reach)
     if near == MF.hoverTo then return end
     MF.hoverTo = near
     pcall(MF.DrawLinks, c, ctx.where, ctx.base)
@@ -607,7 +718,7 @@ local function stateNow()
     local _, nRoute = onRouteNow()
     return table.concat({ tostring(WorldMapFrame:GetMapID()), string.format("%.3f", M.CanvasScale()),
         math.floor(c:GetWidth()), math.floor(c:GetHeight()), tostring(ns.nav and ns.nav.flightGen or 0),
-        tostring(masters()), air and air.from or "-", air and air.to or "-", nRoute,
+        tostring(masters()), air and air.from or "-", air and air.to or "-", nRoute, tostring(ns.flightNet and ns.flightNet.gen or 0),
         tostring(MF.sel.from) .. ">" .. tostring(MF.sel.to),
         -- (0.35.489: and the route's colour, which the flight's line and its two pins wear:
         -- "on the flight paths they were still colored for the last setup".)
@@ -677,8 +788,8 @@ function MF.Button()
         GameTooltip:AddLine("Flow flight masters on the map: " .. (on and "shown" or "hidden"))
         GameTooltip:AddLine("Green: flight paths you have. Light blue: ones you don't have yet (free: talk to them once). "
             .. "Joined by a line in the route's colour: the flight your next step is quicker by.", 1, 1, 1, true)
-        GameTooltip:AddLine("Click a flight master: where you can fly from it (green) and can't yet (red). Click another: "
-            .. "the flight between them and its time. Click off them to clear. Right-click one: point Flow's arrow there.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Click a flight master: the flights from it, as the game flies them (green), and where you can't fly yet (red). "
+            .. "Point at another: its route with every stop, and how long it takes. Click off them to clear. Right-click one: point Flow's arrow there.", 0.8, 0.8, 0.8, true)
         if on then
             GameTooltip:AddLine(string.format("On this map: %d you have, %d to learn.", MF.shown.have, MF.shown.new), 0.8, 0.8, 0.8)
         end
