@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.593
+
+- **Fight tuning reads how often a fight got close, not only deaths.** Flow Hub's shared fights now say how
+  many fell below 35% health:
+  - 26 of 74 against two enemies;
+  - 8 of 14 against three or more;
+  - 18 of 339 against one.
+
+  So a druid at level 10 to 19 with no fights of their own at a size starts with heals about a third sooner
+  against two enemies, and as early as Flow allows (half the usual hits) against three or more. Against one
+  enemy, almost as usual. Your own fights move it from there.
+- **Heal sizes are known by rank.** Flow Hub's sizes are kept per rank (Healing Touch: 112 for one rank,
+  581 for another). Flow now uses the size for the rank you have before the tooltip's number, which has no
+  spell power in it. Your own heals still come first once Flow has seen one land.
+
 ## 0.35.592
 
 - **Buttons 3 and 4 go away when there's nothing to do**, like the target and self buttons. Out of a fight

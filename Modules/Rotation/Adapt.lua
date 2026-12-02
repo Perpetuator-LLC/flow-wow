@@ -59,8 +59,7 @@ function AD.For(attackers) return stats(AD.Bucket(attackers)) end
 -- A starting point from Flow players' shared fights (0.35.591): Learned\CombatLog.lua, written by Flow
 -- Hub, has for each class and level band (classes.DRUID["10-19"]) how fights against 0..4+ enemies
 -- went and how heal presses against 0..3+ ended. For bucket b: { fights, danger, casts, cut } or nil.
--- danger is the share of those fights that ended in a death (a floor: the low-health warning isn't in
--- the shared numbers); cut is the share of started cast heals that were interrupted (refused presses
+-- danger is the share of those fights where your health fell below 35% or you died; cut is the share of started cast heals that were interrupted (refused presses
 -- never started, so they don't count). learned: the table (tests pass one; nil reads the file's).
 function AD.Prior(b, cls, level, learned)
     learned = learned or ns:Get("learned", "combatlog")
@@ -81,8 +80,12 @@ function AD.Prior(b, cls, level, learned)
     local eFrom, eTo = (b == 1) and 0 or b, (b == 3) and 4 or b   -- enemies: 0-1, 2, 3-4+
     local hFrom, hTo = (b == 1) and 0 or b, b                       -- heals: 0-1, 2, 3+
     local fights, deaths = add(band.enemies, eFrom, eTo, "fights"), add(band.enemies, eFrom, eTo, "deaths")
+    -- (0.35.593) `low`: fights whose health fell below 35%, deaths included (the combat log has no
+    -- low-health warning; 35% stands in for it). Older files have only deaths: a floor.
+    local low = add(band.enemies, eFrom, eTo, "low")
+    local bad = math.max(low, deaths)
     local landed, cut = add(band.heals, hFrom, hTo, "landed"), add(band.heals, hFrom, hTo, "interrupted")
-    return { fights = fights, danger = fights > 0 and deaths / fights or nil,
+    return { fights = fights, danger = fights > 0 and bad / fights or nil,
         casts = landed + cut, cut = (landed + cut) > 0 and cut / (landed + cut) or nil }
 end
 -- Starts a bucket with no fights of its own from the prior: its averages begin at the shared

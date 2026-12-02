@@ -139,8 +139,12 @@ local tooltipCache = {}
 function T:HealAmount(spell)
     local learned = db().heals[spell]
     if learned and learned.n > 0 then return learned.avg, "learned" end
-    -- The tooltip before the shared combat log (0.35.591): Flow Hub's numbers carry no rank (Healing
-    -- Touch 532 from level 10-19 casts), while the tooltip is the rank you have.
+    -- (0.35.593) Flow Hub's size for the rank you have (healsById, by the rank's spell ID: heals as
+    -- they landed, spell power in them), before the tooltip's bare number.
+    local byRank = T.SharedRankSize(spell)
+    if byRank then return byRank, "shared, your rank" end
+    -- The tooltip before the shared size by name (0.35.591): that one mixes ranks (Healing Touch 532
+    -- was ranks of 112 and 581), while the tooltip is the rank you have.
     if tooltipCache[spell] == nil then
         local desc = ns.api.Description(spell) or ""
         desc = desc:gsub(",", "")
@@ -156,6 +160,19 @@ function T:HealAmount(spell)
 end
 
 function T:ResetTooltipCache() wipe(tooltipCache) end
+
+-- Flow Hub's size of a heal for the rank you know (the spell ID casting by name uses), or nil.
+-- learned: the table (tests pass one; nil reads Learned\CombatLog.lua); id: the rank (nil: yours).
+function T.SharedRankSize(spell, learned, id)
+    learned = learned or ns:Get("learned", "combatlog")
+    local by = learned and learned.healsById
+    if not by then return nil end
+    if not id then
+        local _, _, _, top = ns.api.SpellInfo(spell)
+        id = top
+    end
+    return id and tonumber(by[id]) or nil
+end
 
 -- Learned per spell name, from your top rank only (the rank Flow suggests
 -- and that casting by name uses). A lower rank cast from a macro is ignored.

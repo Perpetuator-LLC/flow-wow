@@ -662,6 +662,10 @@ ns:Register("test", "fight tuning: starts from Flow players' shared fights, then
     t:ok(p2 and p2.casts == 10 and math.abs(p2.cut - 0.4) < 0.001, "2: 4 of 10 started heals cut off")
     t:eq(AD.Prior(1, "DRUID", 15, learned).fights, 40, "1: no enemy and one enemy together")
     t:eq(AD.Prior(1, "DRUID", 25, learned), nil, "no shared fights for this level band: nothing")
+    -- (0.35.593) Fights that fell below 35% count as dangerous, not only deaths.
+    learned.classes.DRUID["10-19"].enemies[2].low = 7
+    t:near(AD.Prior(2, "DRUID", 15, learned).danger, 0.35, 0.001, "2: 7 of 20 fell below 35% (2 deaths among them)")
+    learned.classes.DRUID["10-19"].enemies[2].low = nil
     t:eq(AD.Prior(1, "PALADIN", 15, learned), nil, "nor for another class")
     local s = {}
     t:ok(AD.Seed(s, p3) and math.abs(AD.Scale(s) - 0.7) < 0.001, "seeded: heals sooner against 3+ at once")
@@ -684,6 +688,18 @@ ns:Register("test", "heal size: the tooltip (your rank) before Flow Hub's shared
     local T = ns.tracker
     local learned = ns:Get("learned", "combatlog")
     if not (learned and learned.heals and learned.heals["Healing Touch"]) then t:ok(true, "no shared heal sizes here"); return end
+    -- (0.35.593) Flow Hub's size for your exact rank comes first; the rest is checked without it.
+    local byRank = { healsById = { [5186] = 112, [5189] = 581 } }
+    t:eq(T.SharedRankSize("Healing Touch", byRank, 5189), 581, "your rank's shared size")
+    t:eq(T.SharedRankSize("Healing Touch", byRank, 8903), nil, "a rank nobody shared: none")
+    t:eq(T.SharedRankSize("Healing Touch", {}, 5189), nil, "an older file without sizes by rank: none")
+    with(T, "SharedRankSize", function() return 581 end, function()
+        with(ns.db.rotation, "heals", {}, function()
+            local n, from = T:HealAmount("Healing Touch")
+            t:ok(n == 581 and from == "shared, your rank", "before the tooltip")
+        end)
+    end)
+    with(T, "SharedRankSize", function() return nil end, function()
     with(ns.db.rotation, "heals", {}, function()
         with(ns.api, "Description", function() return "Heals a friendly target for 40 to 55." end, function()
             T:ResetTooltipCache()
@@ -695,6 +711,7 @@ ns:Register("test", "heal size: the tooltip (your rank) before Flow Hub's shared
             local _, from = T:HealAmount("Healing Touch")
             t:eq(from, "combat log", "no tooltip number: the shared one")
         end)
+    end)
     end)
     T:ResetTooltipCache()
 end)

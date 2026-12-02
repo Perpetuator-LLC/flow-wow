@@ -18,6 +18,12 @@ ns:Register("learned", "combatlog", {
         ["Healing Touch"] = 532,
         ["Regrowth"] = 253,
     },
+    -- The same by spell ID: each rank of a heal has its own ID (heals above mixes the ranks).
+    healsById = {
+        [5186] = 112, -- Healing Touch
+        [5189] = 581, -- Healing Touch
+        [8939] = 253, -- Regrowth
+    },
     -- Damage per second each mob deals to you.
     mobs = {
         ["Antlered Courser"] = 12.0,
@@ -103,17 +109,17 @@ ns:Register("learned", "combatlog", {
             ["10-19"] = {
                 fights = 463, installs = 1, deaths = 6, minutes = 129.1,
                 enemies = {
-                    [0] = { fights = 36, deaths = 1, hpLow = 86, dps = 52.4, idle = 53 },
-                    [1] = { fights = 339, deaths = 0, hpLow = 72, dps = 52.4, idle = 58 },
-                    [2] = { fights = 74, deaths = 2, hpLow = 50, dps = 38.1, idle = 58 },
-                    [3] = { fights = 9, deaths = 0, hpLow = 45, dps = 35.9, idle = 61 },
-                    [4] = { fights = 5, deaths = 3, hpLow = 17, dps = 34.5, idle = 53 },
+                    [0] = { fights = 36, deaths = 1, low = 2, hpLow = 86, dps = 52.4, idle = 53 },
+                    [1] = { fights = 339, deaths = 0, low = 18, hpLow = 72, dps = 52.4, idle = 58 },
+                    [2] = { fights = 74, deaths = 2, low = 26, hpLow = 50, dps = 38.1, idle = 58 },
+                    [3] = { fights = 9, deaths = 0, low = 4, hpLow = 45, dps = 35.9, idle = 61 },
+                    [4] = { fights = 5, deaths = 3, low = 4, hpLow = 17, dps = 34.5, idle = 53 },
                 },
                 forms = {
-                    aquatic = { fights = 1, deaths = 0, hpLow = 43, dps = 6.8, idle = 100 },
-                    bear = { fights = 4, deaths = 0, hpLow = 80, dps = 28.2, idle = 50 },
-                    cat = { fights = 427, deaths = 5, hpLow = 68, dps = 48.1, idle = 57 },
-                    none = { fights = 31, deaths = 1, hpLow = 70, dps = 32.0, idle = 62 },
+                    aquatic = { fights = 1, deaths = 0, low = 0, hpLow = 43, dps = 6.8, idle = 100 },
+                    bear = { fights = 4, deaths = 0, low = 0, hpLow = 80, dps = 28.2, idle = 50 },
+                    cat = { fights = 427, deaths = 5, low = 51, hpLow = 68, dps = 48.1, idle = 57 },
+                    none = { fights = 31, deaths = 1, low = 3, hpLow = 70, dps = 32.0, idle = 62 },
                 },
                 heals = {
                     [0] = { pressed = 32, hp = 73, landed = 21, interrupted = 3, refused = 8, died = 0, unfinished = 0 },
