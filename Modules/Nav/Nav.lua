@@ -3899,13 +3899,25 @@ function N:Options(sel)
     local present = {}
     for _, g in ipairs(goals) do present[g.key] = true end
     local first = sel.first and present[sel.first] and sel.first or nil
-    -- (0.35.622) Bags full: emptying them comes first, before anything that would loot more ("my
-    -- inventory is full ... it seems like we should be working on emptying my bags ... before I go do the
-    -- quest to get more things that I can't even put in my bag"). A step you picked yourself still wins.
+    -- (0.35.622) Bags full: emptying them comes first, before anything that would loot more. (0.35.624)
+    -- Any urgent step (goal.urgentYards: full bags, broken gear) comes first once you're within its reach,
+    -- the nearest of them: "It's suggesting that my bags are full so that I go sell one item ... and that I
+    -- use my Hearthstone to get there." Further off it's planned where it fits. A step you picked still wins.
     if not first then
+        local p = self:PlayerPos()
+        local best, bestD
         for _, g in ipairs(goals) do
-            if g.bagsFirst and not g.blockedBy and not (ns.db.nav.hidden and ns.db.nav.hidden[g.key]) then first = g.key break end
+            local yards = tonumber(g.urgentYards)
+            if yards and p and not g.blockedBy and not (ns.db.nav.hidden and ns.db.nav.hidden[g.key]) then
+                for _, pt in ipairs(g.points or {}) do
+                    if pt.wx and pt.cont == p.cont then
+                        local d = dist(p.wx, p.wy, pt.wx, pt.wy)
+                        if d <= yards and (not bestD or d < bestD) then best, bestD = g.key, d end
+                    end
+                end
+            end
         end
+        first = best
     end
     local tour
     if sel.tour then

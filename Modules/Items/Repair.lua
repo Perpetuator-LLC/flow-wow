@@ -11,6 +11,14 @@ local R = {}
 ns.repair = R
 
 R.THRESHOLD = 0.20   -- warn when any worn item is below this share of its durability
+-- (0.35.624) Pure: how near a repair vendor must be for the Repair step to come first: broken gear (it gives
+-- you nothing) 900 yd, under 10% 500 yd, else nil (planned where it fits).
+function R.UrgentYards(pct)
+    if not pct then return nil end
+    if pct <= 0.001 then return 900 end
+    if pct < 0.1 then return 500 end
+    return nil
+end
 local SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18 }   -- (the slots that can wear)
 local ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
@@ -81,7 +89,7 @@ local function nearest()
     if not S then return nil, false end
     local state = S:Scan()
     if state == "running" or GetTime() - nearAt > 10 then
-        nearCache, nearAt = S:Nearest("repair"), GetTime()
+        nearCache, nearAt = (S.NearestWay and S:NearestWay("repair")) or S:Nearest("repair"), GetTime()   -- (0.35.624: by the paths you've walked)
     end
     return nearCache, state == "running"
 end
@@ -113,7 +121,11 @@ ns:Register("navGoal", "repair", {
         local near = nearest()
         if not near then return nil end
         return { {
-            key = "repair", weight = 1.2, points = { { map = near.map, x = near.x, y = near.y } },
+            key = "repair", weight = st.pct <= 0.001 and 0.7 or 1.2, points = { { map = near.map, x = near.x, y = near.y } },
+            -- (0.35.624) Broken, or nearly: the route's first step once you're within reach of it, not a trip
+            -- across the map ("I don't want it to take me way out of the way ... But it is important to get that
+            -- repair done ... as I get closer, it should become my next stop").
+            urgentYards = R.UrgentYards(st.pct),
             title = "Repair",
             text = string.format("Repair: %s (worn gear at %d%%)", near.name, math.floor(st.pct * 100 + 0.5)),
             details = { "Something you wear is nearly broken: a broken item gives you nothing.",

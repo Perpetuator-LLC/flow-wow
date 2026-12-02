@@ -913,7 +913,7 @@ ns:Register("navGoal", "merchant", {
         local full = free <= 1
         return { {
             key = "merchant", optional = not full or nil, weight = full and 0.8 or 1.2, points = points,
-            bagsFirst = full or nil,   -- (0.35.622: the route's first step while your bags are full)
+            urgentYards = full and 500 or nil,   -- (0.35.624: first while your bags are full, once a merchant is within 500 yd: not a hearthstone trip to sell one item)
             title = "Merchant",
             text = string.format("%sSell %d item(s) (%s) at a merchant", full and "Bags full: " or "", count, money(value)),
             details = { free <= 3 and string.format("Your bags are nearly full (%d free).", free)

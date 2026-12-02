@@ -184,7 +184,9 @@ ns:Register("test", "buttons: a third and fourth button take buffing and healing
     -- Healing your group: on hover, or a friend you target.
     local heal = X.HealStep(3)
     if heal then
-        t:eq(heal.unit, "mouseover", "hover: on whoever your mouse is over")
+        with(J, "Hover", function() return true end, function()   -- (0.35.624: whatever you chose for button 3)
+            t:eq(X.HealStep(3).unit, "mouseover", "hover: on whoever your mouse is over")
+        end)
         with(J, "Hover", function() return false end, function()
             t:eq(X.HealStep(3).unit, J.AutoSelfCast() and "auto" or "player", "hover off: a friendly target, else you (0.35.565)")
         end)
@@ -1402,5 +1404,18 @@ ns:Register("test", "Flow Router: a standing line for professions on the side, u
             t:ok(not f.profRow:Update(), "profession steps on the route: no standing line (they're in the list)")
         end)
         t:ok(pcall(f.profRow.Update, f.profRow), "it updates")
+    end
+end)
+
+-- 0.35.624: "I don't want it to take me way out of the way ... as I get closer, it should become my next stop";
+-- "it's suggesting that my bags are full so that I go sell one item ... and that I use my Hearthstone"
+ns:Register("test", "route: an urgent step (broken gear, full bags, a flight master) comes first only within reach", function(t)
+    local R, FP = ns.repair, ns.flightPaths
+    t:eq(R.UrgentYards(0), 900, "broken gear: first within 900 yd")
+    t:eq(R.UrgentYards(0.05), 500, "nearly broken: within 500 yd")
+    t:eq(R.UrgentYards(0.3), nil, "worn: planned where it fits")
+    if FP and FP.Goals then
+        local g = FP.Goals({ { name = "Kanati Greycloud", map = 1440, x = 0.1, y = 0.3, cont = 1, wx = 0, wy = 0 } }, {}, {}, nil)
+        t:ok(g[1] and g[1].urgentYards == FP.URGENT, "a flight master you don't have: first when you're near it")
     end
 end)

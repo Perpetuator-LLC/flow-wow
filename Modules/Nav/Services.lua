@@ -217,15 +217,12 @@ function S.PickByPath(list, pathOf, penalty)
     end
     return best, bestPath
 end
-function S:GoTo(kind)
-    if not LABEL[kind] then return end
+-- (0.35.624) The nearest by the paths you've walked (S.PickByPath), for Nearest... and for the route's
+-- own Repair step. -> the place, yards along your paths (nil: no path of yours), and the scan's state.
+function S:NearestWay(kind)
     local state = self:Scan()
     local n = self:Nearest(kind)
-    if not n then
-        ns:Print(state == "running" and ("looking up " .. LABEL[kind] .. "s... try again in a few seconds.")
-            or ("Flow doesn't know a " .. LABEL[kind] .. " on this continent yet (it learns each one you use)."))
-        return
-    end
+    if not n then return nil, nil, state end
     local nav = ns.nav
     local p = nav and nav:PlayerPos()
     local along
@@ -238,6 +235,16 @@ function S:GoTo(kind)
             end)
             if best then n, along = best, py end
         end
+    end
+    return n, along, state
+end
+function S:GoTo(kind)
+    if not LABEL[kind] then return end
+    local n, along, state = self:NearestWay(kind)
+    if not n then
+        ns:Print(state == "running" and ("looking up " .. LABEL[kind] .. "s... try again in a few seconds.")
+            or ("Flow doesn't know a " .. LABEL[kind] .. " on this continent yet (it learns each one you use)."))
+        return
     end
     ns.waypoint:Set(n.map, n.x, n.y, n.name .. " (" .. LABEL[kind] .. ")")
     -- The hearthstone only when Flow's estimate says it's clearly quicker (Hearth.lua).

@@ -61,6 +61,7 @@ end
 -- path while I'm here, and I think it should" (0.35.212; it stood 440 yd
 -- off, past the 250 yd an optional step may add).
 FP.HERE = 800
+FP.URGENT = 300   -- (0.35.624) yards: a flight master you don't have this near is the next step
 function FP.IsHere(fm, here, reach)
     if not (here and fm.map and fm.map == here.map and fm.cont == here.cont and fm.wx and here.wx) then return false end
     local dx, dy = fm.wx - here.wx, fm.wy - here.wy
@@ -74,6 +75,7 @@ function FP.Goals(list, talked, known, here)
             local close = FP.IsHere(fm, here)
             out[#out + 1] = {
                 key = "flightpath:" .. fm.name, kind = "flight", optional = (not close) or nil, weight = close and 0.8 or 1,
+                urgentYards = FP.URGENT,   -- (0.35.624: within reach, it's your next step: "it's not suggesting I get the flight path first")
                 npcs = { fm.name }, points = { { map = fm.map, x = fm.x, y = fm.y } },
                 title = "Flight path", text = "Learn the flight path: " .. fm.name,
                 details = { "You don't have this flight path yet. Talk to " .. fm.name .. " once: it's free, and later trips through here are shorter for it.",

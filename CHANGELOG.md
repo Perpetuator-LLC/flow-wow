@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.624
+
+- **Urgent steps come first only once you're near them.** Three steps work this way, the nearest first. Further
+  off, each is planned where it fits, so none of them drags you across the map. Before, full bags made a
+  merchant 2,400 yards away the first step, by hearthstone, to sell one item.
+  - **Broken gear:** the Repair step comes first within 900 yards, nearly broken within 500, and it weighs
+    more on the route.
+  - **Full bags:** the merchant comes first within 500 yards.
+  - **A flight master you don't have:** within 300 yards, learning its flight path is your next step.
+- **The repair vendor is the nearest by the paths you've walked**, as Nearest... is, not one across a mountain.
+- A self-test respects your own hover choice for button 3.
+
 ## 0.35.623
 
 - **The Flow Router has a standing line for your professions**, right under your waypoint's line (when you
