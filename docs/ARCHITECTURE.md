@@ -204,6 +204,10 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   (`AD.Scale`, down to `AD.SLOWEST`), put an instant heal first (`AD.InstantFirst`) and War Stomp
   before a cast heal (`AD.StompFirst`), and give the self button's fight key the instant heal
   (`AD.InstantKey`). `/flow adapt` (`reset`); `ns.db.rotation.adapt = false` turns it off.
+  A bucket with no numbers of its own starts from Flow Hub's shared fights (`AD.Prior`, `AD.Seed`:
+  `Learned\CombatLog.lua`'s `classes[CLASS]["10-19"]`, its `enemies[0..4]` and `heals[0..3]`), counted as
+  up to `AD.MIN` fights or casts (`lentFights`, `lentCasts`). Flow Hub writes that file with
+  `flowjobs learned`; `tools\analyze-combatlog.ps1` writes the older shape (no `classes`) locally.
 
 ## Quest data
 

@@ -56,15 +56,61 @@ local function stats(b)
 end
 function AD.For(attackers) return stats(AD.Bucket(attackers)) end
 
--- Pure, on one bucket's numbers ({ fights, danger, casts, cut, stomps, stompOk }):
+-- A starting point from Flow players' shared fights (0.35.591): Learned\CombatLog.lua, written by Flow
+-- Hub, has for each class and level band (classes.DRUID["10-19"]) how fights against 0..4+ enemies
+-- went and how heal presses against 0..3+ ended. For bucket b: { fights, danger, casts, cut } or nil.
+-- danger is the share of those fights that ended in a death (a floor: the low-health warning isn't in
+-- the shared numbers); cut is the share of started cast heals that were interrupted (refused presses
+-- never started, so they don't count). learned: the table (tests pass one; nil reads the file's).
+function AD.Prior(b, cls, level, learned)
+    learned = learned or ns:Get("learned", "combatlog")
+    local c = learned and learned.classes and cls and learned.classes[cls]
+    level = tonumber(level)
+    if not (c and level and level > 0) then return nil end
+    local lo = math.floor(level / 10) * 10
+    local band = c[string.format("%d-%d", lo, lo + 9)]
+    if not band then return nil end
+    local function add(t, from, to, f)
+        local n = 0
+        for i = from, to do
+            local r = t and t[i]
+            n = n + (r and tonumber(r[f]) or 0)
+        end
+        return n
+    end
+    local eFrom, eTo = (b == 1) and 0 or b, (b == 3) and 4 or b   -- enemies: 0-1, 2, 3-4+
+    local hFrom, hTo = (b == 1) and 0 or b, b                       -- heals: 0-1, 2, 3+
+    local fights, deaths = add(band.enemies, eFrom, eTo, "fights"), add(band.enemies, eFrom, eTo, "deaths")
+    local landed, cut = add(band.heals, hFrom, hTo, "landed"), add(band.heals, hFrom, hTo, "interrupted")
+    return { fights = fights, danger = fights > 0 and deaths / fights or nil,
+        casts = landed + cut, cut = (landed + cut) > 0 and cut / (landed + cut) or nil }
+end
+-- Starts a bucket with no fights of its own from the prior: its averages begin at the shared
+-- numbers and count as up to AD.MIN fights or casts, so they act at once and your own fights move
+-- them from there. Only once per bucket, never over numbers of your own.
+function AD.Seed(s, p)
+    if not s or s.seeded then return false end
+    s.seeded = true
+    if not p then return false end
+    local did = false
+    if s.danger == nil and p.danger and (p.fights or 0) > 0 then
+        s.danger, s.lentFights, did = p.danger, math.min(p.fights, AD.MIN), true
+    end
+    if s.cut == nil and p.cut and (p.casts or 0) > 0 then
+        s.cut, s.lentCasts, did = p.cut, math.min(p.casts, AD.MIN), true
+    end
+    return did
+end
+
+-- Pure, on one bucket's numbers ({ fights, danger, casts, cut, stomps, stompOk, lentFights, lentCasts }):
 -- how much sooner to heal (1: as Flow always did; down to AD.SLOWEST).
 function AD.Scale(s)
-    if not s or (s.fights or 0) < AD.MIN then return 1 end
+    if not s or (s.fights or 0) + (s.lentFights or 0) < AD.MIN then return 1 end
     return math.max(AD.SLOWEST, math.min(1, 1 - (s.danger or 0)))
 end
 -- An instant heal first: cast heals here get cut off.
 function AD.InstantFirst(s)
-    return s ~= nil and (s.casts or 0) >= AD.MIN and (s.cut or 0) > AD.CUT
+    return s ~= nil and (s.casts or 0) + (s.lentCasts or 0) >= AD.MIN and (s.cut or 0) > AD.CUT
 end
 -- War Stomp first: cast heals get cut off, and stomping first works (tried at least AD.MIN times), or
 -- it hasn't been tried enough to tell.
@@ -125,6 +171,16 @@ local function spellName(id)
     end
     return nil
 end
+ns:On("PLAYER_ENTERING_WORLD", function()
+    if not (ns.db and AD.On() and UnitClass and UnitLevel) then return end
+    local _, cls = UnitClass("player")
+    local level = UnitLevel("player")
+    for b = 1, 3 do
+        if AD.Seed(stats(b), AD.Prior(b, cls, level)) then
+            ns:Log("adapt", string.format("fights against %s: starting from Flow players' shared fights", b == 3 and "3+" or tostring(b)))
+        end
+    end
+end)
 ns:On("PLAYER_REGEN_DISABLED", function() fight = { most = 1, danger = false, died = false } end)
 ns:On("PLAYER_DEAD", function() if fight then fight.died = true end end)
 ns:On("PLAYER_REGEN_ENABLED", function()
@@ -173,6 +229,7 @@ function AD.Lines()
         out[#out + 1] = string.format("  against %s: %d fight(s), dangerous %d%%, %d death(s); %d cast heal(s), cut off %d%%; %d after a War Stomp, landed %d%%",
             b == 3 and "3+" or tostring(b), s.fights or 0, math.floor((s.danger or 0) * 100 + 0.5), s.deaths or 0, s.casts or 0,
             math.floor((s.cut or 0) * 100 + 0.5), s.stomps or 0, math.floor((s.stompOk or 0) * 100 + 0.5))
+            .. ((s.lentFights or s.lentCasts) and " (started from Flow players' shared fights)" or "")
         out[#out + 1] = string.format("    so: heal %s; %s; %s", AD.Scale(s) < 1 and string.format("sooner (thresholds x%.2f)", AD.Scale(s)) or "as usual",
             AD.InstantFirst(s) and "an instant heal first" or "cast heals as usual", AD.StompFirst(s) and "War Stomp before a cast heal" or "no War Stomp first")
     end

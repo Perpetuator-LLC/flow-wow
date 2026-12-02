@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.591
+
+- **Fight tuning starts from Flow players' shared fights.** Flow now ships what Flow Hub learned from 463
+  shared druid fights at levels 10 to 19 (no names in it). A character with no fights of its own at a size
+  starts from those numbers instead of from nothing. For example, 3 deaths in 14 fights against 3 or more
+  enemies means it asks for heals a little sooner against big pulls from the first fight. Your own fights
+  move it from there, as before. `/flow adapt` says where a number started from the shared fights.
+- A heal's expected size comes from its tooltip (the rank you have) before the shared number, which has no
+  rank. Before this, a low-level druid would have read Healing Touch as 532.
+- The shared spell order (which spells go with your best fights) is worked out within each class.
+
 ## 0.35.590
 
 - **Fight choices tune themselves from your own fights.** Flow keeps slow averages, per character, of your

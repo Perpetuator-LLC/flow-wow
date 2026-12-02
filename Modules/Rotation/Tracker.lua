@@ -139,11 +139,8 @@ local tooltipCache = {}
 function T:HealAmount(spell)
     local learned = db().heals[spell]
     if learned and learned.n > 0 then return learned.avg, "learned" end
-    local fromLog = ns:Get("learned", "combatlog")
-    if fromLog and fromLog.heals and fromLog.heals[spell] then
-        return fromLog.heals[spell], "combat log"
-    end
-
+    -- The tooltip before the shared combat log (0.35.591): Flow Hub's numbers carry no rank (Healing
+    -- Touch 532 from level 10-19 casts), while the tooltip is the rank you have.
     if tooltipCache[spell] == nil then
         local desc = ns.api.Description(spell) or ""
         desc = desc:gsub(",", "")
@@ -151,6 +148,10 @@ function T:HealAmount(spell)
         tooltipCache[spell] = tonumber(low) or false
     end
     if tooltipCache[spell] then return tooltipCache[spell], "tooltip" end
+    local fromLog = ns:Get("learned", "combatlog")
+    if fromLog and fromLog.heals and fromLog.heals[spell] then
+        return fromLog.heals[spell], "combat log"
+    end
     return nil
 end
 

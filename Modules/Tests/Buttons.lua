@@ -646,3 +646,55 @@ ns:Register("test", "fight tuning: slow averages from your fights choose heal ti
     end)
     t:ok(type(AD.Lines()[1]) == "string", "/flow adapt shows it")
 end)
+
+-- 0.35.591: Flow Hub's shared combat logs (Learned\CombatLog.lua, classes[CLASS][band]) are a starting point.
+ns:Register("test", "fight tuning: starts from Flow players' shared fights, then your own move it", function(t)
+    local AD = ns.adapt
+    local learned = { classes = { DRUID = { ["10-19"] = {
+        enemies = { [0] = { fights = 10, deaths = 0 }, [1] = { fights = 30, deaths = 0 }, [2] = { fights = 20, deaths = 2 },
+            [3] = { fights = 6, deaths = 0 }, [4] = { fights = 4, deaths = 3 } },
+        heals = { [0] = { landed = 5, interrupted = 0 }, [1] = { landed = 15, interrupted = 0 }, [2] = { landed = 6, interrupted = 4 },
+            [3] = { landed = 1, interrupted = 1 } },
+    } } } }
+    local p3 = AD.Prior(3, "DRUID", 15, learned)
+    t:ok(p3 and p3.fights == 10 and math.abs(p3.danger - 0.3) < 0.001, "3+: enemies 3 and 4+ together, 3 deaths in 10")
+    local p2 = AD.Prior(2, "DRUID", 15, learned)
+    t:ok(p2 and p2.casts == 10 and math.abs(p2.cut - 0.4) < 0.001, "2: 4 of 10 started heals cut off")
+    t:eq(AD.Prior(1, "DRUID", 15, learned).fights, 40, "1: no enemy and one enemy together")
+    t:eq(AD.Prior(1, "DRUID", 25, learned), nil, "no shared fights for this level band: nothing")
+    t:eq(AD.Prior(1, "PALADIN", 15, learned), nil, "nor for another class")
+    local s = {}
+    t:ok(AD.Seed(s, p3) and math.abs(AD.Scale(s) - 0.7) < 0.001, "seeded: heals sooner against 3+ at once")
+    t:ok(not AD.Seed(s, p3), "only once")
+    local s2 = {}; AD.Seed(s2, p2)
+    t:ok(AD.InstantFirst(s2), "seeded: cast heals cut off 40% against two: an instant heal first at once")
+    local own = { fights = 3, danger = 0 }
+    AD.Seed(own, p3)
+    t:eq(own.danger, 0, "never over numbers of your own")
+    with(ns.db, "adapt", {}, function()
+        with(ns, "Log", function() end, function()
+            ns.db.adapt[2] = s2
+            for _ = 1, 12 do AD.HealCast(2, true, false) end
+            t:ok(not AD.InstantFirst(ns.db.adapt[2]), "then your own heals landing move it back")
+        end)
+    end)
+end)
+
+ns:Register("test", "heal size: the tooltip (your rank) before Flow Hub's shared number", function(t)
+    local T = ns.tracker
+    local learned = ns:Get("learned", "combatlog")
+    if not (learned and learned.heals and learned.heals["Healing Touch"]) then t:ok(true, "no shared heal sizes here"); return end
+    with(ns.db.rotation, "heals", {}, function()
+        with(ns.api, "Description", function() return "Heals a friendly target for 40 to 55." end, function()
+            T:ResetTooltipCache()
+            local n, from = T:HealAmount("Healing Touch")
+            t:ok(n == 40 and from == "tooltip", "the tooltip's 40, not the shared " .. tostring(learned.heals["Healing Touch"]))
+        end)
+        with(ns.api, "Description", function() return "" end, function()
+            T:ResetTooltipCache()
+            local _, from = T:HealAmount("Healing Touch")
+            t:eq(from, "combat log", "no tooltip number: the shared one")
+        end)
+    end)
+    T:ResetTooltipCache()
+end)
