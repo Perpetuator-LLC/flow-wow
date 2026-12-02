@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.601
+
+- **A group of buttons lines up by its middle.** Dragging the target button lines up the box round
+  everything that moves with it: the docked self button, and buttons 3 and 4 in a row, column or beside.
+  So the whole pair or group centres on the screen's middle, not just the top button. Button 3 in Two
+  pairs lines up with button 4.
+- **Alignment lines at thirds and quarters**: upright lines at 1/4, 1/3, the middle, 2/3 and 3/4 of the
+  screen's width, each named beside it while it shows.
+- Flow Settings, Easy keys: "Add one" and "Remove" sit in the Set key and Clear columns ("Remove the last
+  button" ran off the page); their tooltips say the rest. The heading says "your buttons' keys", not "two".
+
 ## 0.35.600
 
 - **Flow Professions is laid out again, nothing running into anything.** The suggestion at the top wraps and

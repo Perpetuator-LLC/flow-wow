@@ -15557,9 +15557,9 @@ ns:Register("test", "move: a docked partner is never lined up with; a line to an
     t:ok(lo == 86 and hi == 198, "the line runs from the one to the other and a little past, not across the screen")
     -- The arrow offers its middle only (its frame is a box you can't see).
     local arrow = { l = 480, r = 536, b = 700, t = 756, middle = true, name = "FlowNavArrow" }
-    s = G.Snap({ l = 479, r = 519, b = 300, t = 340 }, { w = 2000, h = 800 }, { arrow })
+    s = G.Snap({ l = 479, r = 519, b = 300, t = 340 }, { w = 2200, h = 800 }, { arrow })   -- (0.35.601: 2200 wide: at 2000 a quarter, 500, is a line too)
     t:ok(s.x == nil and s.dx == 0, "level with the arrow frame's left edge: nothing (only its middle counts)")
-    s = G.Snap({ l = 485, r = 525, b = 300, t = 340 }, { w = 2000, h = 800 }, { arrow })
+    s = G.Snap({ l = 485, r = 525, b = 300, t = 340 }, { w = 2200, h = 800 }, { arrow })
     t:ok(s.x == 508 and s.dx == 3 and s.xSrc == arrow, "its middle near the arrow's middle: onto it")
     -- Only what's really on screen.
     local hidden = CreateFrame("Frame", nil, UIParent)
@@ -22406,7 +22406,7 @@ ns:Register("test", "move: the arrow jumps onto the middle of the screen while y
     x, _, s = G.Pull(223, 300, 56, 56, screen, { button })
     t:eq(x, 220, "over the target button's middle: pulled onto it")
     t:ok(s.xSrc == button, "and the line runs to that button")
-    x = G.Pull(243, 300, 56, 56, screen, { button })
+    x = G.Pull(243, 300, 56, 56, { w = 1100, h = 800 }, { button })   -- (0.35.601: not 1000 wide, where a quarter, 250, is a line too)
     t:eq(x, 243, "at the button's edge: no pull (middles only)")
     local p = G.Partners("FlowNavArrow", true)
     t:ok(p[1] == "FlowCastButton" and p[2] == "FlowBuffButton", "the arrow may line up with both buttons, docked or not")

@@ -50,17 +50,18 @@ end
 -- = what it belongs to }). -> how far to move (nil: none within `snap`), the
 -- place it lines up on, and what that place belongs to (nil: the screen).
 function G.Nearest(mine, theirs, snap)
-    local best, bestAt, bestSrc
+    local best, bestAt, bestSrc, bestLabel
     for _, m in ipairs(mine or {}) do
         for _, at in ipairs(theirs or {}) do
             local v = type(at) == "table" and at.v or at
             local d = v - m
             if math.abs(d) <= (snap or G.SNAP) and (not best or math.abs(d) < math.abs(best)) then
                 best, bestAt, bestSrc = d, v, type(at) == "table" and at.src or nil
+                bestLabel = type(at) == "table" and at.label or nil
             end
         end
     end
-    return best, bestAt, bestSrc
+    return best, bestAt, bestSrc, bestLabel
 end
 
 -- Pure: where a rectangle would settle. rect: the moving thing; screen:
@@ -69,8 +70,12 @@ end
 --   -> { dx, dy (how far it moves; 0 when nothing's near), x, y (the upright
 --        and the level line's place, or nil), xSrc, ySrc (the rectangle each
 --        lines up with; nil: the middle of the screen), rect }
+-- (0.35.601) "It'd be nice if we had a thirds and quarters, at least vertical, splitting the page going
+-- from left to right": upright lines at these shares of the screen's width, each named while it shows.
+G.SCREEN_X = { { 0.25, "1/4" }, { 1 / 3, "1/3" }, { 0.5, "middle" }, { 2 / 3, "2/3" }, { 0.75, "3/4" } }
 function G.Snap(rect, screen, others, snap)
-    local xs, ys = { screen.w / 2 }, { screen.h / 2 }
+    local xs, ys = {}, { screen.h / 2 }
+    for _, f in ipairs(G.SCREEN_X) do xs[#xs + 1] = { v = screen.w * f[1], label = f[2] } end
     for _, o in ipairs(others or {}) do
         local ox, oy = G.Marks(o)
         for i = 1, 3 do
@@ -84,9 +89,9 @@ function G.Snap(rect, screen, others, snap)
     end
     local mx, my = G.Marks(rect)
     if rect.middle then mx, my = { mx[2] }, { my[2] } end
-    local dx, x, xSrc = G.Nearest(mx, xs, snap)
+    local dx, x, xSrc, xLabel = G.Nearest(mx, xs, snap)
     local dy, y, ySrc = G.Nearest(my, ys, snap)
-    return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect }
+    return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect, xLabel = xLabel }
 end
 
 -- Pure: the magnet (0.35.480). Where the middle of a thing you hold goes:
@@ -151,8 +156,55 @@ function G.Others(target)
     return out
 end
 
+-- (0.35.601) "Include the snap of the middle of the paired grouping or individual grouping for the
+-- buttons. So that way it takes the total height into consideration and centers that." What moves
+-- with the button you drag: the self button docked under the target button, buttons 3 and 4 placed
+-- from them (a row, a column, beside), button 4 under button 3 in Two pairs. Their box together is
+-- what lines up.
+-- Pure: the names that move with `dragging`. docked: the self button is docked; layout: buttons 3
+-- and 4's; count: how many buttons.
+function G.GroupNames(dragging, docked, layout, count)
+    local out = { dragging }
+    count = tonumber(count) or 2
+    local mainPair = dragging == "FlowCastButton" or (dragging == "FlowBuffButton" and docked)
+    if mainPair then
+        if docked then out[#out + 1] = dragging == "FlowCastButton" and "FlowBuffButton" or "FlowCastButton" end
+        if layout == "row" or layout == "column" or layout == "beside" then
+            for b = 3, math.min(count, 4) do out[#out + 1] = "FlowButton" .. b end
+        end
+    elseif dragging == "FlowButton3" and layout == "pairs" and count >= 4 then
+        out[#out + 1] = "FlowButton4"
+    end
+    return out
+end
+-- Pure: the box round some boxes (nil for none).
+function G.Union(rects)
+    local u
+    for _, r in ipairs(rects or {}) do
+        if r then
+            if not u then u = { l = r.l, r = r.r, b = r.b, t = r.t }
+            else u.l, u.r, u.b, u.t = math.min(u.l, r.l), math.max(u.r, r.r), math.min(u.b, r.b), math.max(u.t, r.t) end
+        end
+    end
+    return u
+end
+function G.GroupRect(target)
+    local name = target and target.GetName and target:GetName()
+    if not name then return G.RectOf(target) end
+    local BB, J = ns.buffButton, ns.buttons
+    local docked = BB and BB.Docked and BB.Docked() and true or false
+    local layout = J and J.Layout and J.Layout() or nil
+    local count = J and J.Count and J.Count() or 2
+    local rects = { G.RectOf(target) }
+    if not rects[1] then return nil end
+    for i, n in ipairs(G.GroupNames(name, docked, layout, count)) do
+        if i > 1 then rects[#rects + 1] = G.RectOf(_G[n]) end
+    end
+    return G.Union(rects)
+end
+
 function G.Now(target)
-    local rect = G.RectOf(target)
+    local rect = G.GroupRect(target)
     if not rect then return nil end
     return G.Snap(rect, { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(target))
 end
@@ -172,6 +224,10 @@ local function build()
     host.v, host.h = line(), line()
     host.v:SetWidth(G.THICK)
     host.h:SetHeight(G.THICK)
+    -- (0.35.601) Which share of the screen an upright line is: "a third", "the middle".
+    host.label = host:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    host.label:SetTextColor(c[1], c[2], c[3])
+    host.label:Hide()
     -- The outline round what a line lines up with: four thin edges, twice.
     host.box = { {}, {} }
     for _, edges in ipairs(host.box) do
@@ -228,6 +284,15 @@ function G.Draw(s)
     end
     host.v:SetShown(s ~= nil and s.x ~= nil)
     host.h:SetShown(s ~= nil and s.y ~= nil)
+    if host.label then
+        local label = s and s.x and not s.xSrc and s.xLabel or nil
+        if label then
+            host.label:ClearAllPoints()
+            host.label:SetPoint("TOPLEFT", UIParent, "TOPLEFT", s.x + 6, -60)
+            host.label:SetText(label)
+        end
+        host.label:SetShown(label ~= nil)
+    end
     local a = s and s.x and s.xSrc and not s.xSrc.middle and s.xSrc or nil
     local b = s and s.y and s.ySrc and not s.ySrc.middle and s.ySrc or nil
     if b == a then b = nil end
@@ -260,7 +325,7 @@ function G.Drop(target)
     target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x + s.dx * k, y + s.dy * k)
     if ns.PinToScreen then ns.PinToScreen(target, "CENTER") end   -- (0.35.547: kept from the nearest edge)
     G.last = string.format("%s settled by %.1f, %.1f (%s; %s)", tostring(target.GetName and target:GetName() or "?"), s.dx, s.dy,
-        s.x and (s.xSrc and tostring(s.xSrc.name) or "the screen's middle") or "no upright line",
+        s.x and (s.xSrc and tostring(s.xSrc.name) or ("the screen's " .. (s.xLabel or "middle"))) or "no upright line",
         s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
     -- (0.35.547: only a frame with a name: the self-tests' own frames have none, and their
     -- lines read as if you had moved something.)
@@ -325,7 +390,7 @@ function G.Release(target)
     host:Hide()
     if ok and s and (s.x or s.y) then
         G.last = string.format("%s let go on a line (%s; %s)", tostring(target.GetName and target:GetName() or "?"),
-            s.x and (s.xSrc and tostring(s.xSrc.name) or "the screen's middle") or "no upright line",
+            s.x and (s.xSrc and tostring(s.xSrc.name) or ("the screen's " .. (s.xLabel or "middle"))) or "no upright line",
             s.y and (s.ySrc and tostring(s.ySrc.name) or "the screen's middle") or "no level line")
         if ns.Log and target.GetName and target:GetName() then ns:Log("move", G.last) end
     end
@@ -338,7 +403,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen",
         label = "Alignment lines while you move Flow's buttons or arrow",
         note = "(Ctrl + drag)",
-        tip = "While you drag the target button or the self button, a line shows when its edge or middle is level with the middle of the screen, "
+        tip = "While you drag the target button or the self button (with the buttons that move with it: their box together), a line shows when its edge or middle is level with the middle of the screen, a third or a quarter of its width, "
             .. "with Flow's other button (when they aren't docked) or with the middle of the arrow. Let go while a line shows and it settles exactly on it. "
             .. "The arrow goes further: while you drag it, it jumps onto the line (the middle of the screen, or the middle of one of the buttons) and stays there until you pull it away.",
         get = function() return G.On() end,

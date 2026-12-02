@@ -43,7 +43,7 @@ local frame
 -- The groups, in the order they're shown. "more" only shows when a file
 -- added a tick without naming a group.
 S.GROUPS = {
-    { key = "key",    title = "Easy keys",                  note = "your two buttons' keys, and what they cast" },
+    { key = "key",    title = "Easy keys",                  note = "your buttons' keys, and what they cast" },
     { key = "group",  title = "In a group",                 note = "playing with other people" },
     { key = "route",  title = "Finding your way",           note = "the arrow, the route and the map" },
     { key = "quests", title = "Quests",                     note = "at the NPC" },
@@ -546,10 +546,20 @@ local function build(parent)
         f.slotRows[slot] = row
         f.keyNames[slot] = row.name
     end
-    f.addButton = button(f, "Add a button", 120)
+    -- (0.35.601: in the Set key / Clear columns: "Remove the last button" ran off the page.)
+    f.addButton = button(f, "Add one", 90)
     f.addButton:SetPoint("TOPLEFT", S.KEY_BUTTON_X, y - S.SLOTS * S.KEY_ROW)
-    f.removeButton = button(f, "Remove the last button", 170)
+    f.removeButton = button(f, "Remove", 80)
     f.removeButton:SetPoint("LEFT", f.addButton, "RIGHT", 8, 0)
+    for _, b in ipairs({ f.addButton, f.removeButton }) do
+        b:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(self == f.addButton and "Add a button" or "Remove the last button", 1, 0.82, 0)
+            GameTooltip:AddLine(self == f.addButton and "One more Flow button, with keys of its own (up to 4)." or "The last Flow button goes, and its keys do what they did before.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     f.buttonCount = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.buttonCount:SetPoint("TOPLEFT", 16, y - S.SLOTS * S.KEY_ROW - 4)
     y = y - S.SLOTS * S.KEY_ROW

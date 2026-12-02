@@ -915,3 +915,25 @@ ns:Register("test", "professions' small arrow moves with Ctrl + drag and keeps i
     for _, it in ipairs(ok and items or {}) do if it.text == "Setup" then setup = true end end
     t:ok(ok and not setup, "the Flow menu's Windows has no Setup (Settings opens the same)")
 end)
+
+-- 0.35.601: "include the snap of the middle of the paired grouping"; "thirds and quarters"
+ns:Register("test", "move: a group of buttons lines up by its middle; lines at thirds and quarters of the screen", function(t)
+    local G = ns.guides
+    local g = G.GroupNames("FlowCastButton", true, "row", 4)
+    t:ok(#g == 4 and g[2] == "FlowBuffButton" and g[3] == "FlowButton3" and g[4] == "FlowButton4", "the target button carries the docked self button and buttons 3 and 4 in a row")
+    t:eq(#G.GroupNames("FlowCastButton", true, "pairs", 4), 2, "Two pairs: only its own pair")
+    t:eq(#G.GroupNames("FlowCastButton", false, "free", 4), 1, "nothing docked: just itself")
+    local p = G.GroupNames("FlowButton3", true, "pairs", 4)
+    t:ok(#p == 2 and p[2] == "FlowButton4", "button 3 in Two pairs carries button 4")
+    local u = G.Union({ { l = 100, r = 140, b = 300, t = 340 }, { l = 100, r = 140, b = 240, t = 280 }, nil })
+    t:ok(u.l == 100 and u.r == 140 and u.b == 240 and u.t == 340, "their box together")
+    -- The pair's middle, not the top button's, goes onto the screen's middle.
+    local s = G.Snap({ l = 100, r = 140, b = 395, t = 515 }, { w = 1100, h = 900 }, {})
+    t:ok(s.y == 450 and s.dy == -5, "the pair's middle (455) settles on the screen's (450)")
+    s = G.Snap({ l = 330, r = 370, b = 100, t = 140 }, { w = 1000, h = 800 }, {})
+    t:ok(s.x and math.abs(s.x - 1000 / 3) < 0.01 and s.xLabel == "1/3", "a third of the way across: a line, named")
+    s = G.Snap({ l = 230, r = 270, b = 100, t = 140 }, { w = 1000, h = 800 }, {})
+    t:ok(s.x == 250 and s.xLabel == "1/4", "a quarter")
+    s = G.Snap({ l = 730, r = 770, b = 100, t = 140 }, { w = 1000, h = 800 }, {})
+    t:ok(s.x == 750 and s.xLabel == "3/4", "three quarters")
+end)
