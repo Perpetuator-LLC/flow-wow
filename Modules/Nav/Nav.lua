@@ -4682,6 +4682,21 @@ function N.PathYards(a, b)
     return length + (sd or 0) + (td or 0)
 end
 
+-- (0.35.649) Pure: is a dotted way from a to b along these points one to draw? It must end near b and be
+-- at most N.LEG_DETOUR times the straight line. "Paths going all over the place, marching ants ... I need
+-- it going from me to my next stop": the arrow's trail ran far past a step 589 yd away. -> ok, its yards
+N.LEG_DETOUR, N.LEG_END = 1.8, 120
+function N.LegSane(a, b, pts)
+    if not (a and b and a.wx and b.wx and pts and #pts > 0) then return true, 0 end
+    local len, px, py = 0, a.wx, a.wy
+    for _, p in ipairs(pts) do
+        if p.wx then len = len + dist(px, py, p.wx, p.wy); px, py = p.wx, p.wy end
+    end
+    local tail = dist(px, py, b.wx, b.wy)
+    local direct = dist(a.wx, a.wy, b.wx, b.wy)
+    return tail <= N.LEG_END and (len + tail) <= math.max(direct * N.LEG_DETOUR, direct + 60), len + tail
+end
+N.legDropped = {}   -- (a field, not a local: this file is near the 200 locals a chunk may hold)
 function N.LegVia(a, b, live)
     local out
     if not live then out = N.TrailLeg(a, b) end   -- (0.35.571: the other legs along your paths too)
@@ -4693,6 +4708,19 @@ function N.LegVia(a, b, live)
         for i = route.idx, #route.nodes, step do
             local node = route.nodes[i]
             out[#out + 1] = { cont = route.cont, wx = g.x[node], wy = g.y[node] }
+        end
+    end
+    -- (0.35.649) A trail that doesn't end at this step, or wanders far round: the straight line instead.
+    if out and #out > 0 then
+        local ok, yards = N.LegSane(a, b, out)
+        if not ok then
+            local k = tostring(b and b.wx) .. ":" .. tostring(b and b.wy)
+            if not N.legDropped[k] then
+                N.legDropped[k] = true
+                ns:Log("nav", string.format("map: the dotted way to a step %d yd off ran %d yd along trails (%s): drawn straight",
+                    math.floor(dist(a.wx, a.wy, b.wx, b.wy)), math.floor(yards or 0), live and "the arrow's trail" or "a trail"))
+            end
+            out = nil
         end
     end
     -- To someone who carries you (a flight out of Moonglade): the walk ends

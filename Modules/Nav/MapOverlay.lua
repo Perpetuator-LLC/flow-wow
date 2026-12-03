@@ -1688,6 +1688,7 @@ function M.ProfLine(names, ranks, step)
     return "Looking for: " .. table.concat(shown, ", ") .. (#names > 3 and string.format(" and %d more", #names - 3) or "")
         .. (#skills > 0 and ("  (" .. table.concat(skills, ", ") .. ")") or "")
 end
+M.PROF_PAD = 6   -- (0.35.649) pixels above the professions' line in the Flow Router
 function M.MakeProfRow(f)
     local w = CreateFrame("Button", nil, f)
     w:SetHeight(ROW_H - 2)
@@ -2215,11 +2216,13 @@ local function updateList()
         local okR, shownP = pcall(list.profRow.Update, list.profRow)
         profShown = okR and shownP or false
         list.profRow:ClearAllPoints()
-        list.profRow:SetPoint("TOPLEFT", 8, -102 - (wpShown and ROW_H or 0))
-        list.profRow:SetPoint("TOPRIGHT", -8, -102 - (wpShown and ROW_H or 0))
+        -- (0.35.649: a little room above it: the route's title above runs to two lines and touched it.)
+        local pad = profShown and M.PROF_PAD or 0
+        list.profRow:SetPoint("TOPLEFT", 8, -102 - pad - (wpShown and ROW_H or 0))
+        list.profRow:SetPoint("TOPRIGHT", -8, -102 - pad - (wpShown and ROW_H or 0))
     end
     local standing = (wpShown and 1 or 0) + (profShown and 1 or 0)
-    local top = -102 - standing * ROW_H
+    local top = -102 - (profShown and M.PROF_PAD or 0) - standing * ROW_H
     for i = 1, MAX_ROWS do
         local r = list.rows[i]
         r:ClearAllPoints()

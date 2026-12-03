@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.649
+
+- **The route's dotted line goes from you to your next step again.** It follows the trail the
+  arrow is on. When that trail didn't end at your step, or ran thousands of yards round, the
+  dots wandered all over the zone. A dotted way that doesn't end near the step, or is much
+  longer than the straight line, is now drawn straight, and Flow's log notes it.
+- **Walked paths are drawn as they were before 0.35.634.** Each join is a line, bold where you
+  walk often. The smoothed runs of 0.35.644 are gone. The new switch icon stays, and the
+  made-clean roads stay off unless you turn them on in Flow Settings.
+- **Room above the professions' line** in the Flow Router and the Flow Tracker. It touched the
+  route's title above it.
+
 ## 0.35.648
 
 - **Prowling, Ctrl + Shift + your key is Prowl, to step out of stealth.** Once you prowled,

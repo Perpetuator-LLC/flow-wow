@@ -26,7 +26,10 @@ local function db() return ns.db.tracker end
 -- (0.35.586) Where "Nearby: Peacebloom x3" goes: above your top step (unless you turn it off) or under the steps.
 function RT.NearbyAbove() return not (ns.db and ns.db.tracker and ns.db.tracker.nearbyBelow == true) end
 -- Pure: how far the steps move down for it. shown: the line is there; above: it goes above them.
-function RT.NearbyTop(shown, above) return (shown and above) and 17 or 0 end
+-- (0.35.649: and a little room above it: "a little buffer or padding above the herbalism or professions thing ...
+-- It just like is touching".)
+RT.NEARBY_PAD = 4
+function RT.NearbyTop(shown, above) return (shown and above) and (17 + RT.NEARBY_PAD) or 0 end
 -- (0.35.632) Pure: the words for the next profession step, or nil. choice: Nav's N.profChoice.
 function RT.ProfLine(choice)
     local g = choice and choice.goal
@@ -602,14 +605,14 @@ function RT:Refresh()
         nb.counts, nb.drop = counts, drop
         nb.prof = profText and profChoice or nil
         nb:ClearAllPoints()
-        local y = top > 0 and -4 or (-4 - shown * 17)
+        local y = top > 0 and (-4 - RT.NEARBY_PAD) or (-4 - shown * 17)
         nb:SetPoint("TOPLEFT", 8, y)
         nb:SetPoint("TOPRIGHT", -6, y)
         nb:Show()
     else
         nb:Hide()
     end
-    local extra = line and 17 or 0
+    local extra = line and (17 + (top > 0 and RT.NEARBY_PAD or 0)) or 0   -- (0.35.649: the room above it too)
     local note = open and ns.nav and ns.nav.zoneNote
     if note then
         frame.zone:SetText(note .. ", then the next zone")

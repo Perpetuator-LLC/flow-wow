@@ -176,25 +176,18 @@ ns:Register("test", "click: the walked paths switch draws a winding trail, on an
     end
 end)
 
--- 0.35.644: "the new paths is way worse, go back to what we originally had and see if we can just make it look
--- a little cleaner"
-ns:Register("test", "walked paths: as walked again, each run between forks one smooth line, tiny wanders left out", function(t)
-    local P = ns.mapPaths
-    -- a - b - c - d - e along a road, and f: 5 yd off c, walked once.
-    local g = { x = { 0, 20, 40, 60, 80, 40 }, y = { 0, 0, 0, 0, 0, 5 }, w = { 3, 3, 3, 3, 3, 1 },
-        adj = { { 2 }, { 1, 3 }, { 2, 4, 6 }, { 3, 5 }, { 4 }, { 3 } } }
-    local chains = P.Chains(g, P.TINY)
-    t:eq(#chains, 2, "two runs, either side of the fork (the 5 yd wander left out)")
-    local n = 0
-    for _, ch in ipairs(chains) do n = n + #ch.nodes end
-    t:eq(n, 6, "every point of the road in them (the fork in both)")
-    g.w[6] = 4
-    t:eq(#P.Chains(g, P.TINY), 3, "walked more than once: kept")
-    local ring = { x = { 0, 10, 10, 0 }, y = { 0, 0, 10, 10 }, adj = { { 2, 4 }, { 1, 3 }, { 2, 4 }, { 3, 1 } } }
-    local rc = P.Chains(ring, P.TINY)
-    t:ok(#rc == 1 and #rc[1].nodes == 5, "a ring with no fork: one run, round and back")
+-- 0.35.649: "go back to the original pathing data and how you were drawing it" and "paths going all over the place,
+-- marching ants ... I need it going from me to my next stop"
+ns:Register("test", "walked paths drawn as before; a dotted way that wanders off isn't drawn", function(t)
+    local P, N = ns.mapPaths, ns.nav
     local was = ns.db.nav.mapPathsClean
     ns.db.nav.mapPathsClean = nil
-    t:eq(P.CleanOn(), false, "the roads are off as it comes: your trails as walked")
+    t:eq(P.CleanOn(), false, "the roads are off as it comes: your trails as walked, join by join")
     ns.db.nav.mapPathsClean = was
+    local a, b = { wx = 0, wy = 0 }, { wx = 500, wy = 0 }
+    t:ok(N.LegSane(a, b, { { wx = 100, wy = 20 }, { wx = 300, wy = -20 }, { wx = 480, wy = 5 } }), "a trail that bends a little and ends at the step: drawn")
+    t:ok(not N.LegSane(a, b, { { wx = 0, wy = 2000 }, { wx = 3000, wy = 2000 }, { wx = 490, wy = 0 } }), "one that runs thousands of yards round: straight instead")
+    t:ok(not N.LegSane(a, b, { { wx = 100, wy = 0 }, { wx = 200, wy = 0 } }), "one that stops far short of the step: straight instead")
+    t:ok(N.LegSane(a, b, nil), "no trail: nothing to judge")
+    t:ok((ns.mapOverlay.PROF_PAD or 0) >= 4 and (ns.routeTracker.NEARBY_PAD or 0) >= 4, "room above the professions' line in the Flow Router and the Flow Tracker")
 end)

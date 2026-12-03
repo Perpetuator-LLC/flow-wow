@@ -25836,7 +25836,7 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
     local def = ns:Get("routeKind", "professions")
     t:ok(def and def.default == false, "Professions isn't on the route unless you tick it")
     t:ok(ns.db.nav.profNodesOnly == true, "everyone moved to nodes only once")
-    t:eq(RT.NearbyTop(true, true), 17, "the Nearby line above: the steps move down a line")
+    t:eq(RT.NearbyTop(true, true), 17 + RT.NEARBY_PAD, "the Nearby line above: the steps move down a line and a little (0.35.649)")
     t:eq(RT.NearbyTop(true, false), 0, "under the steps: they stay")
     t:eq(RT.NearbyTop(false, true), 0, "no Nearby line: nothing moves")
     with(ns.db.tracker, "nearbyBelow", nil, function() t:ok(RT.NearbyAbove(), "above unless you turn it off") end)

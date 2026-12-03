@@ -59,48 +59,6 @@ function P.Joins(g, max)
     return out
 end
 
--- (0.35.644) Pure: the network as runs between forks and ends, each one line to smooth:
--- { { nodes = { i, ... }, w = the least walked along it } }. A dead end walked once and shorter than
--- `tiny` yards is left out (a step aside to loot). Loops with no fork are one run.
-P.TINY, P.SMOOTH = 12, 2
-function P.Chains(g, tiny)
-    local adj = g.adj or {}
-    local deg = {}
-    for a, list in pairs(adj) do deg[a] = #list end
-    local function w(i) return (g.w and g.w[i]) or 1 end
-    local seen, out = {}, {}
-    local function ekey(a, b) if a < b then return a .. ":" .. b end return b .. ":" .. a end
-    local function walk(a, b)
-        local nodes, least, len = { a, b }, math.min(w(a), w(b)), 0
-        seen[ekey(a, b)] = true
-        len = len + math.sqrt((g.x[b] - g.x[a]) ^ 2 + (g.y[b] - g.y[a]) ^ 2)
-        local prev, cur = a, b
-        while (deg[cur] or 0) == 2 and cur ~= a do
-            local nxt
-            for _, v in ipairs(adj[cur]) do if v ~= prev then nxt = v end end
-            if not nxt or seen[ekey(cur, nxt)] then break end
-            seen[ekey(cur, nxt)] = true
-            len = len + math.sqrt((g.x[nxt] - g.x[cur]) ^ 2 + (g.y[nxt] - g.y[cur]) ^ 2)
-            nodes[#nodes + 1] = nxt
-            least = math.min(least, w(nxt))
-            prev, cur = cur, nxt
-        end
-        local deadEnd = (deg[a] or 0) == 1 or (deg[cur] or 0) == 1
-        if not (deadEnd and least <= 1 and len < (tiny or 0) and (deg[a] or 0) + (deg[cur] or 0) > 2) then
-            out[#out + 1] = { nodes = nodes, w = least }
-        end
-    end
-    for a, list in pairs(adj) do
-        if (deg[a] or 0) ~= 2 then
-            for _, b in ipairs(list) do if not seen[ekey(a, b)] and g.x[a] and g.x[b] then walk(a, b) end end
-        end
-    end
-    for a, list in pairs(adj) do   -- (rings: every point on them has two neighbours)
-        for _, b in ipairs(list) do if not seen[ekey(a, b)] and g.x[a] and g.x[b] then walk(a, b) end end
-    end
-    return out
-end
-
 -- Pure: is the map shown another one than the paths were drawn for?
 function P.MapChanged(drawnFor, now) return drawnFor ~= nil and now ~= nil and drawnFor ~= now end
 
@@ -237,34 +195,21 @@ function P.Draw()
     local col = ns.theme.walked or { 1, 0.95, 0.8 }
     local old = nLines
     nLines = 0
-    -- (0.35.644) "Go back to what we originally had and see if we can just make it look a little
-    -- cleaner": your trails as walked, each run between two forks drawn as one smooth line (its corners
-    -- cut, P.Chains), and the tiniest dead-end wiggles walked once left out. Nothing else is dropped.
-    local key = (proj.key or "") .. ":chains"
-    if P.chainKey ~= key then P.chainKey, P.chains = key, P.Chains(g, P.TINY) end
-    for _, ch in ipairs(P.chains) do
-        local xs, ys = {}, {}
-        local any = false
-        for _, n in ipairs(ch.nodes) do
-            local x, y = pr.x[n], pr.y[n]
-            if not x then xs = nil break end
-            xs[#xs + 1], ys[#ys + 1] = x, y
-            if inside(x, y) then any = true end
-        end
-        if xs and any and #xs > 1 then
-            if ns.pathClean and ns.pathClean.Smooth then xs, ys = ns.pathClean.Smooth(xs, ys, P.SMOOTH) end
-            local thick, alpha = P.Look(ch.w)
-            for i = 1, #xs - 1 do
-                if nLines >= P.MAX_LINES then break end
-                nLines = nLines + 1
-                local l = lines[nLines]
-                if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
-                l:SetThickness(thick / scale)
-                l:SetColorTexture(col[1], col[2], col[3], alpha)
-                l:SetStartPoint("TOPLEFT", c, xs[i] * w, -ys[i] * h)
-                l:SetEndPoint("TOPLEFT", c, xs[i + 1] * w, -ys[i + 1] * h)
-                l:Show()
-            end
+    -- (0.35.649: back to how it was before 0.35.634, "go back to the original pathing data and how you
+    -- were drawing it": each join a line, bold where walked often.)
+    for _, j in ipairs(P.Joins(g)) do
+        local ax, ay, bx, by = pr.x[j[1]], pr.y[j[1]], pr.x[j[2]], pr.y[j[2]]
+        if ax and bx and (inside(ax, ay) or inside(bx, by)) then
+            nLines = nLines + 1
+            local l = lines[nLines]
+            if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
+            local thick, alpha = P.Look(j[3])
+            l:SetThickness(thick / scale)
+            l:SetColorTexture(col[1], col[2], col[3], alpha)
+            l:SetStartPoint("TOPLEFT", c, ax * w, -ay * h)
+            l:SetEndPoint("TOPLEFT", c, bx * w, -by * h)
+            l:Show()
+            if nLines >= P.MAX_LINES then break end
         end
     end
     for i = nLines + 1, old do lines[i]:Hide() end
