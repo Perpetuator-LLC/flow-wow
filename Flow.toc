@@ -138,6 +138,7 @@ Modules\Nav\Planner.lua
 Modules\Nav\NearFirst.lua
 Modules\Nav\XpValue.lua
 Modules\Nav\MinimapPin.lua
+Modules\Nav\MinimapFrame.lua
 Modules\Nav\Goals.lua
 Modules\Nav\Overlap.lua
 Modules\Nav\Areas.lua
