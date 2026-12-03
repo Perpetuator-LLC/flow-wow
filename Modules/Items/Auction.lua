@@ -553,6 +553,13 @@ local function addLines(tt, id)
     for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all)) do
         if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
+    -- (0.35.666) Your own trades of it, under Ctrl (Ledger.lua L.ItemStats): bought, sold, posted, cost.
+    local L = ns.ledger
+    local name = ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id)
+    if L and L.ItemStats and name then
+        local okS, st = pcall(L.ItemStats, ns.db.ledger and ns.db.ledger.entries, name)
+        for _, l in ipairs(okS and L.StatsLines(st, AH.Money) or {}) do tt:AddLine("  " .. l, 0.6, 0.85, 1) end
+    end
 end
 -- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.
 -- (0.35.647: its first line on top, right under the game's Sell Price, before Flow's rule: "now they're really
@@ -628,18 +635,32 @@ function AH.BarPlace(hostW, textW)
     return room, 2
 end
 local bar, doneAt
+-- (0.35.666) In Flow's own style ("make it match our style with the yellow on the left"): the title bar's
+-- dark bar and orange accent down the left edge (ns.theme), the reading's share filling behind the words.
+AH.BAR_FADE = 1.5   -- seconds to fade out once the whole house is read ("can we make it fade away")
 local function makeBar()
     local f = CreateFrame("Frame", "FlowAuctionReadBar", UIParent)
     f:SetSize(520, 22)
     f:SetFrameStrata("HIGH")
-    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.9)
-    f.fill = f:CreateTexture(nil, "BORDER"); f.fill:SetPoint("TOPLEFT"); f.fill:SetPoint("BOTTOMLEFT")
-    local o = ns.theme and ns.theme.arrow or { 1, 0.6, 0.2 }
-    f.fill:SetColorTexture(o[1], o[2], o[3], 0.35)
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER")
+    local T = ns.theme or {}
+    local b = T.BAR or { 0.11, 0.09, 0.06, 0.92 }
+    local o = T.arrow or { 0.9, 0.62, 0 }
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetColorTexture(b[1], b[2], b[3], b[4])
+    f.fill = f:CreateTexture(nil, "BORDER"); f.fill:SetPoint("TOPLEFT", 4, 0); f.fill:SetPoint("BOTTOMLEFT", 4, 0)
+    f.fill:SetColorTexture(o[1], o[2], o[3], 0.22)
+    f.accent = f:CreateTexture(nil, "ARTWORK"); f.accent:SetPoint("TOPLEFT"); f.accent:SetPoint("BOTTOMLEFT"); f.accent:SetWidth(4)
+    f.accent:SetColorTexture(o[1], o[2], o[3], 1)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER", 2, 0)
     f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
     f:Hide()
     return f
+end
+-- Pure: the bar's alpha `since` seconds after the reading finished (1 until AH.BAR_SHOW_DONE, then fading).
+AH.BAR_SHOW_DONE = 3
+function AH.BarAlpha(since)
+    since = tonumber(since) or 0
+    if since <= AH.BAR_SHOW_DONE then return 1 end
+    return math.max(0, 1 - (since - AH.BAR_SHOW_DONE) / AH.BAR_FADE)
 end
 function AH.UpdateBar()
     local host = _G.AuctionHouseFrame
@@ -648,15 +669,19 @@ function AH.UpdateBar()
     bar = bar or makeBar()
     if not text then
         if bar:IsShown() and not doneAt then doneAt = GetTime() end
-        if doneAt and GetTime() - doneAt < 5 then
-            bar.text:SetText("Flow has read the prices: done.")
-            bar.fill:SetWidth(bar:GetWidth())
+        local a = doneAt and AH.BarAlpha(GetTime() - doneAt) or 0
+        if a > 0 then
+            bar.text:SetText("Flow has read every auction's price.")
+            bar.fill:SetWidth(math.max(1, bar:GetWidth() - 4))
+            bar:SetAlpha(a)
             return
         end
         bar:Hide()
+        bar:SetAlpha(1)
         return
     end
     doneAt = nil
+    bar:SetAlpha(1)
     local share = 0
     if full.busy and (full.n or 0) > 0 then share = full.i / full.n end
     bar.text:SetText(text)
@@ -671,7 +696,7 @@ function AH.UpdateBar()
     bar.text:SetWidth(w - 16)
     bar:ClearAllPoints()
     bar:SetPoint("BOTTOMLEFT", host, "TOPLEFT", AH.BAR_LEFT, 4)
-    bar.fill:SetWidth(math.max(1, w * math.min(1, share)))
+    bar.fill:SetWidth(math.max(1, (w - 4) * math.min(1, share)))
     bar:Show()
 end
 do

@@ -24810,6 +24810,40 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.666: the bar fades; "vs vendor sale"; your trades of an item (Ctrl, Flow Prices); your marks on top; the mailbox.
+ns:Register("test", "auctions: your trades of an item, the bar's fade, the short words, the mailbox", function(t)
+    local L, AH, P, PC = ns.ledger, ns.auction, ns.posting, ns.priceChart
+    local B = "Rusted Chain Boots"
+    local entries = {
+        { t = 1, kind = "buy", name = B, qty = 3, money = -3333 },
+        { t = 2, kind = "post", name = B, qty = 3, each = 1000 },
+        { t = 3, kind = "expired", name = B, qty = 1 },
+        { t = 4, kind = "sale", name = B, qty = 1, money = 1805, bid = 1900 },
+    }
+    local s = L.ItemStats(entries, B)
+    t:ok(s and s.bought == 3 and s.left == 2 and s.sold == 1 and s.posts == 1 and s.back == 1, "bought 3, 2 left, sold 1, posted once, 1 back")
+    t:eq(math.floor(s.buyEach + 0.5), 1111, "11s 11c each")
+    local lines = L.StatsLines(s, function(c) return c .. "c" end)
+    t:ok(lines[1]:find("You bought 3 for 3333c (1111c each); 2 still yours", 1, true) ~= nil, lines[1])
+    t:ok(lines[2]:find("sold 1 for 1805c", 1, true) ~= nil and lines[2]:find("1 back unsold", 1, true) ~= nil, lines[2])
+    t:ok(lines[3]:find("behind 1528c so far", 1, true) ~= nil, lines[3])
+    t:eq(L.ItemStats(entries, "Something Else"), nil, "never traded: nothing")
+    -- The bar: whole until shown done, then fading out.
+    t:eq(AH.BarAlpha(1), 1, "just done: still there")
+    t:ok(AH.BarAlpha(AH.BAR_SHOW_DONE + AH.BAR_FADE / 2) < 1, "then fading")
+    t:eq(AH.BarAlpha(AH.BAR_SHOW_DONE + AH.BAR_FADE + 1), 0, "then gone")
+    -- Short words.
+    t:ok(P.GainText(2300, function(c) return c .. "c" end):find("+2300c vs vendor sale", 1, true) ~= nil, "three words")
+    -- Your marks over the price dots.
+    t:ok(PC.MARK_LEVEL > PC.DOT_LEVEL, "your marks are drawn above the price dots")
+    -- The mailbox, as lines.
+    local box = { at = 100, letters = { { sender = "Auction House", subject = "Auction expired: Rusted Chain Boots", items = { { name = B, count = 1 } }, days = 29 },
+                                       { sender = "Pal", subject = "hi", items = {}, money = 0 } } }
+    local ml, total = L.MailLines(box, 200, function(c) return c .. "c" end)
+    t:ok(#ml == 2 and ml[2]:find("1 x Rusted Chain Boots", 1, true) ~= nil and total[B] == 1, "the letter with a thing in it; the empty one left out")
+    t:ok(L.MailLines(nil, 0)[1]:find("not seen yet", 1, true) ~= nil, "never opened: says so")
+end)
+
 -- 0.35.663: a mark for what's marked to destroy; the bar only for the whole house; whispers back once; what a
 -- vendor sells it for under Ctrl; vendor goods never asked or bought for much over their vendor's price.
 ns:Register("test", "bags, whispers, auctions: the 0.35.663 round", function(t)
@@ -25387,8 +25421,8 @@ ns:Register("test", "auctions: your own count and price for an item's next post"
     local more = P.WithYours({ count = 3, have = 3, each = 1000, vendor = 11 }, { count = 9 }, 0.15)
     t:eq(more.count, 3, "never more than you carry")
     t:eq(P.WithYours({ count = 2, each = 5 }, nil, 0.15).yours, nil, "nothing typed: as it was")
-    t:ok(P.GainText(150, function(c) return c .. "c" end):find("+150c more than selling to a vendor", 1, true) ~= nil, "a gain, in green")
-    t:ok(P.GainText(-30, function(c) return c .. "c" end):find("-30c less than selling to a vendor", 1, true) ~= nil, "a loss, in red: your price may be under a vendor's")
+    t:ok(P.GainText(150, function(c) return c .. "c" end):find("+150c vs vendor sale", 1, true) ~= nil, "a gain, in green")
+    t:ok(P.GainText(-30, function(c) return c .. "c" end):find("-30c vs vendor sale", 1, true) ~= nil, "a loss, in red: your price may be under a vendor's")
     with(ns.db.ah, "yours", {}, function()
         P.SetYours(2389, 1, 3500)
         t:ok(P.Yours(2389).count == 1 and P.Yours(2389).each == 3500, "kept for the item")

@@ -22,8 +22,9 @@ local _, ns = ...
 local PC = {}
 ns.priceChart = PC
 
-PC.W, PC.H = 440, 284            -- the window (0.35.530: taller, for the averages and the marks' key)
-PC.PLOT = { left = 62, right = 14, top = 104, bottom = 30 }
+PC.W, PC.H = 440, 330            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it)
+PC.PLOT = { left = 62, right = 14, top = 104, bottom = 76 }
+PC.MINE_H = 44                   -- (0.35.666) the "your trades" lines under the times
 PC.PAD = 0.12                    -- room above the highest and under the lowest, as a share of the spread
 PC.TICKS = 4                     -- time labels under the chart
 
@@ -107,6 +108,9 @@ function PC.Marks(entries, id, name)
     return out
 end
 PC.MARK_COLOR = { buy = { 0.25, 1, 0.25 }, post = { 0.7, 0.7, 0.7 }, sale = { 0.4, 0.8, 1 } }
+PC.ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"   -- (0.35.666) a round mark
+PC.MARK_LEVEL = 10                                               -- your marks: this far over the plot (the price dots: PC.DOT_LEVEL)
+PC.DOT_LEVEL = 2
 PC.MARK_WORD = { buy = "You bought", post = "You posted", sale = "Sold" }
 
 -- Pure: the average over the looks of the last `days`, and how many (nil: none).
@@ -243,6 +247,13 @@ local function build()
     f.plot.bg:SetAllPoints()
     f.plot.bg:SetColorTexture(0, 0, 0, 0.35)
     f.lines, f.dots, f.grid, f.priceLabels, f.timeLabels = {}, {}, {}, {}, {}
+    -- (0.35.666) "Maybe we have a section at the bottom that's like custom to me and what I've done in my
+    -- trading ... cost basis and profit": your trades of the item (Ledger.lua L.ItemStats).
+    f.mine = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.mine:SetPoint("BOTTOMLEFT", 10, 8); f.mine:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.mine:SetHeight(PC.MINE_H - 8)
+    f.mine:SetJustifyH("LEFT"); f.mine:SetJustifyV("BOTTOM")
+    f.mine:SetTextColor(0.6, 0.85, 1)
     return f
 end
 
@@ -260,6 +271,7 @@ local function dot(f, i)
     if not d then
         d = CreateFrame("Frame", nil, f.plot)
         d:SetSize(9, 9)
+        d:SetFrameLevel(f.plot:GetFrameLevel() + PC.DOT_LEVEL)   -- (under your marks)
         d.tex = d:CreateTexture(nil, "OVERLAY")
         d.tex:SetPoint("CENTER"); d.tex:SetSize(5, 5)
         d:EnableMouse(true)
@@ -309,6 +321,10 @@ function PC:Fill()
     end
     f.title:SetText(title)
     f.stats:SetText(stats)
+    local L = ns.ledger
+    local okS, st = pcall(function() return L and L.ItemStats and L.ItemStats(ledger and ledger.entries, nameOf(id)) end)
+    local mine = okS and L and L.StatsLines(st, money) or {}
+    f.mine:SetText(#mine > 0 and table.concat(mine, "\n") or "|cff888888You haven't traded this one yet.|r")
     local w, h = f.plot:GetWidth(), f.plot:GetHeight()
     if not w or w <= 0 then w, h = PC.W - PC.PLOT.left - PC.PLOT.right, PC.H - PC.PLOT.top - PC.PLOT.bottom end
     local all = {}
@@ -323,10 +339,18 @@ function PC:Fill()
         local d = f.marks[i]
         if m and pm then
             if not d then
+                -- (0.35.666) Above the price dots, as round marks with a dark edge: "the nice circle, you bought,
+                -- you posted, and sold ... just don't show up. I think they're just on the wrong Z index ... there's
+                -- like a square overlapping it." They were squares, under the price dots made after them.
                 d = CreateFrame("Frame", nil, f.plot)
-                d:SetSize(11, 11)
+                d:SetSize(13, 13)
+                d:SetFrameLevel(f.plot:GetFrameLevel() + PC.MARK_LEVEL)
+                d.edge = d:CreateTexture(nil, "OVERLAY", nil, 1)
+                d.edge:SetPoint("CENTER"); d.edge:SetSize(11, 11)
+                d.edge:SetTexture(PC.ROUND); d.edge:SetVertexColor(0, 0, 0, 0.9)
                 d.tex = d:CreateTexture(nil, "OVERLAY", nil, 2)
-                d.tex:SetPoint("CENTER"); d.tex:SetSize(7, 7)
+                d.tex:SetPoint("CENTER"); d.tex:SetSize(8, 8)
+                d.tex:SetTexture(PC.ROUND)
                 d:EnableMouse(true)
                 d:SetScript("OnEnter", function(self)
                     if not self.mark then return end
@@ -340,7 +364,7 @@ function PC:Fill()
                 f.marks[i] = d
             end
             local col = PC.MARK_COLOR[m.kind] or { 1, 1, 1 }
-            d.tex:SetColorTexture(col[1], col[2], col[3], 1)
+            d.tex:SetVertexColor(col[1], col[2], col[3], 1)
             d:ClearAllPoints()
             d:SetPoint("CENTER", f.plot, "BOTTOMLEFT", pm.x, pm.y)
             d.mark = m

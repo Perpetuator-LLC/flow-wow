@@ -139,6 +139,56 @@ function L.Summary(entries)
     return rows, tot
 end
 
+-- (0.35.666) Pure: your own trades of one item. "It'd be really nice if it showed me like what I bought it
+-- at, how many times I bought it, average buy price, what I've sold it at, average sell price ... cost basis
+-- and profit." entries: the ledger's; name: the item's. -> nil (none), or { bought, spent, buyEach, left,
+-- sold, net (after the cut), saleEach, posts, postedQty, askEach, back, net so far on what was bought }
+function L.ItemStats(entries, name)
+    if type(name) ~= "string" then return nil end
+    local s = { bought = 0, spent = 0, left = 0, sold = 0, net = 0, posts = 0, postedQty = 0, asked = 0, back = 0 }
+    local any = false
+    for _, e in ipairs(entries or {}) do
+        if type(e) == "table" and e.name == name then
+            local q = math.max(1, tonumber(e.qty) or 1)
+            if e.kind == "sale" then s.sold, s.net, any = s.sold + q, s.net + (tonumber(e.money) or 0), true
+            elseif e.kind == "post" then
+                s.posts, s.postedQty, s.asked, any = s.posts + 1, s.postedQty + q, s.asked + (tonumber(e.each) or 0) * q, true
+            elseif e.kind == "expired" or e.kind == "cancelled" then s.back, any = s.back + q, true end
+        end
+    end
+    local rows = L.Summary(entries)
+    for _, r in ipairs(rows) do
+        if r.name == name then
+            s.bought, s.spent, s.left, s.result, s.boughtSold, any = r.bought, r.spent, r.left, r.net, r.sold, true
+        end
+    end
+    if not any then return nil end
+    s.buyEach = s.bought > 0 and s.spent / s.bought or nil
+    s.saleEach = s.sold > 0 and s.net / s.sold or nil
+    s.askEach = s.postedQty > 0 and s.asked / s.postedQty or nil
+    return s
+end
+-- Pure: those, in a few lines. coin(copper) -> text.
+function L.StatsLines(s, coin)
+    if not s then return {} end
+    coin = coin or tostring
+    local function c(x) return coin(math.floor((x or 0) + 0.5)) end
+    local out = {}
+    if s.bought > 0 then
+        out[#out + 1] = string.format("You bought %d for %s (%s each); %d still yours", s.bought, c(s.spent), c(s.buyEach), s.left)
+    end
+    local parts = {}
+    if s.sold > 0 then parts[#parts + 1] = string.format("sold %d for %s (%s each after the cut)", s.sold, c(s.net), c(s.saleEach)) end
+    if s.posts > 0 then parts[#parts + 1] = string.format("posted %d time%s (asking %s each)", s.posts, s.posts == 1 and "" or "s", c(s.askEach)) end
+    if s.back > 0 then parts[#parts + 1] = string.format("%d back unsold", s.back) end
+    if #parts > 0 then out[#out + 1] = "You " .. table.concat(parts, ", ") end
+    if s.bought > 0 and s.result then
+        out[#out + 1] = string.format("On what you bought: %s %s so far%s", s.result >= 0 and "ahead" or "behind", c(math.abs(s.result)),
+            s.left > 0 and string.format(" (%d left, cost %s each)", s.left, c(s.buyEach)) or "")
+    end
+    return out
+end
+
 -- The summary in words. coin(copper) -> text.
 function L.Text(rows, tot, coin, nSales, nBuys)
     coin = coin or tostring
@@ -469,8 +519,66 @@ function L.ScanInbox()
     if new > 0 then ns:Log("trader", string.format("ledger: %d new auction letter(s) read from your mail", new)) end
     return new
 end
-ns:On("MAIL_INBOX_UPDATE", function() pcall(L.ScanInbox) end)
-ns:On("MAIL_SHOW", function() pcall(L.ScanInbox) end)
+-------------------------------------------------------------------------------
+-- What's waiting in your mailbox (0.35.666). "Can you see what is in my mail too? I have some items
+-- waiting there? Not looking to flood the market with our stash." Flow read only the auction house's
+-- letters for money. Now, each time the mailbox is open, it notes every letter's things (what, how many,
+-- from whom, days left), only read, never taken; /flow mail and the diagnostics say what was there.
+-------------------------------------------------------------------------------
+L.ATTACH = 16
+function L.ReadMailbox()
+    if not (GetInboxNumItems and GetInboxHeaderInfo) then return nil end
+    local okN, n = pcall(GetInboxNumItems)
+    n = okN and tonumber(A.Safe(n)) or 0
+    local letters = {}
+    for i = 1, n do
+        local okH, _, _, sender, subject, money, cod, daysLeft, hasItem = pcall(GetInboxHeaderInfo, i)
+        if okH then
+            local letter = { sender = A.Safe(sender), subject = A.Safe(subject), money = tonumber(A.Safe(money)) or 0,
+                             cod = tonumber(A.Safe(cod)) or 0, days = tonumber(A.Safe(daysLeft)), items = {} }
+            if hasItem and GetInboxItem then
+                for a = 1, (_G.ATTACHMENTS_MAX_RECEIVE or L.ATTACH) do
+                    local okI, name, itemID, _, count = pcall(GetInboxItem, i, a)
+                    name = okI and A.Safe(name) or nil
+                    if type(name) == "string" and name ~= "" then
+                        letter.items[#letter.items + 1] = { name = name, id = tonumber(A.Safe(itemID)), count = tonumber(A.Safe(count)) or 1 }
+                    end
+                end
+            end
+            letters[#letters + 1] = letter
+        end
+    end
+    store().mailbox = { at = time(), letters = letters }
+    return letters
+end
+-- Pure: the mailbox in lines. box: { at, letters }; now: time(); coin(copper) -> text.
+function L.MailLines(box, now, coin)
+    coin = coin or tostring
+    if not (box and box.letters) then return { "Flow: your mailbox: not seen yet (open a mailbox once)." } end
+    local out = { string.format("Flow: your mailbox when you last opened it (%s): %d letter(s)", ns.auction and ns.auction.Ago and ns.auction.Ago((now or 0) - (box.at or 0)) or "earlier", #box.letters) }
+    local total = {}
+    for _, l in ipairs(box.letters) do
+        local things = {}
+        for _, it in ipairs(l.items or {}) do
+            things[#things + 1] = string.format("%d x %s", it.count or 1, tostring(it.name))
+            total[it.name] = (total[it.name] or 0) + (it.count or 1)
+        end
+        if #things > 0 or (l.money or 0) > 0 then
+            out[#out + 1] = string.format("  %s%s: %s%s%s", tostring(l.sender or "?"), l.subject and (" (" .. tostring(l.subject) .. ")") or "",
+                #things > 0 and table.concat(things, ", ") or "", (l.money or 0) > 0 and ((#things > 0 and ", " or "") .. coin(l.money)) or "",
+                l.days and string.format("; %d day(s) left", math.floor(l.days)) or "")
+        end
+    end
+    if #out == 1 then out[#out + 1] = "  nothing waiting" end
+    return out, total
+end
+ns.commands.mail = function()
+    local lines = L.MailLines(store().mailbox, time(), ns.Money)
+    for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else print(l) end end
+end
+
+ns:On("MAIL_INBOX_UPDATE", function() pcall(L.ScanInbox); pcall(L.ReadMailbox) end)
+ns:On("MAIL_SHOW", function() pcall(L.ScanInbox); pcall(L.ReadMailbox) end)
 
 function L.Lines()
     local s = store()

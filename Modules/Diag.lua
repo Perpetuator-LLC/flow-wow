@@ -194,6 +194,7 @@ function D:Snapshot(reason, spread)
         { "health fade", function() if c.healthfade then c.healthfade("") end end },
         { "trader", function() if c.trader then c.trader("") end end },
         { "trades", function() if c.trades then c.trades("") end end },
+        { "mailbox", function() if c.mail then c.mail("") end end },   -- (0.35.666: Ledger.lua L.MailLines)
         { "deaths", function() if ns.deaths then for _, l in ipairs(ns.deaths.Lines()) do print(l) end end end },
         { "second key", function() if c.carekeys then c.carekeys("") end end },
         { "power bars", function() if c.powerbar then c.powerbar("") end end },

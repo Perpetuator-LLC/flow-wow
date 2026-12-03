@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.666
+
+- **The price-reading bar is in Flow's style and fades away.** It has the dark bar with the orange edge
+  on the left, like Flow's title bars. When the whole auction house is read it says so, then fades out.
+- **"+23s vs vendor sale".** Three words in Flow Auctions' Sell list, so the line fits. The note above
+  the list says what it means.
+- **Your own trades of an item, under Ctrl and in Flow Prices.** What you bought (how many, each), what
+  sold (how many, each after the cut), how often you posted it and at what, what came back unsold, and
+  how far ahead or behind you are on what you bought. Flow Prices has them in a section at the bottom.
+- **Your marks on the Flow Prices chart are on top.** The bought, posted and sold marks are round and
+  drawn over the price dots. They were squares, and a price dot could hide one.
+- **What's waiting in your mailbox.** Each time you open a mailbox Flow notes every letter's things (what,
+  how many, from whom, days left). It only reads them and never takes anything. `/flow mail` lists
+  them, and the diagnostics have them.
+
 ## 0.35.665
 
 - **The vendor-price cap is only for plain vendor armour and weapons.** 0.35.663 held every vendor

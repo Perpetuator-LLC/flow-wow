@@ -282,11 +282,12 @@ end
 -- or "-3s against a vendor" (red). coin(copper) -> text
 -- (0.35.663) "It's flagging ... 23 silver over a vendor ... is it trying to tell me that I can go buy this
 -- item for less ... or can I sell this item to a vendor at that?" The second: what posting earns over
--- selling the same to a vendor. Now it says so.
+-- selling the same to a vendor. Now it says so. (0.35.666: "the text runs off the page, how can we make it
+-- clear in 3 or 4 words?" "+23s vs vendor sale"; the row's tooltip says it in full.)
 function P.GainText(gain, coin)
     gain = math.floor((gain or 0) + 0.5)
-    if gain >= 0 then return string.format("|cff66dd66+%s more than selling to a vendor|r", coin(gain)) end
-    return string.format("|cffff6666-%s less than selling to a vendor|r", coin(-gain))
+    if gain >= 0 then return string.format("|cff66dd66+%s vs vendor sale|r", coin(gain)) end
+    return string.format("|cffff6666-%s vs vendor sale|r", coin(-gain))
 end
 -- Pure: a row with your count and price on it. ov: { count, each } (nil: as it is).
 function P.WithYours(row, ov, cut)
@@ -670,7 +671,7 @@ function P:Fill()
     local list = P.List(skipped)
     f.note:SetText(#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut)."
             .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
-        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; green: what each earns over a vendor, after the house's %d%%.%s%s", #list,
+        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s", #list,
             math.floor(P.Cut() * 100 + 0.5),
             #skipped > 0 and string.format(" %d left for a vendor (it pays more).", #skipped) or "",
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or ""))

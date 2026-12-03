@@ -509,6 +509,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **Make money at the auction house (experimental, off until you tick it)**: your Flow key takes out at the bank
   what's for the auction house, and at the auction house posts the next thing, one press an auction.
   `/flow money on | off` (also under Loot and selling in Flow Settings).
+- **Your own trades of an item**: under Ctrl on its tooltip and at the bottom of Flow Prices: what you bought it
+  at, what it sold for, what you posted, and how far ahead or behind you are on it. `/flow mail` says what was
+  waiting in your mailbox when you last opened it.
 - **Your materials in one plan**: `/flow materials` lists every material in your bags and bank, how many Flow keeps
   and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
 - **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
