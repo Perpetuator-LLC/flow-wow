@@ -3015,7 +3015,8 @@ ns:Register("test", "faint profession arrow: which steps, and when it shows", fu
     t:ok(not N:ProfPointerOn(), "not when you switched it off")
     cfg.profArrow, cfg.kinds = arrow, kinds
     local c = ns.theme.profPointer
-    t:ok(c and c[1] < 0.5 and c[2] < 0.5 and c[3] < 0.5, "dark grey")
+    local side = ns.theme.profSide
+    t:ok(c and side and c[1] == side[1] and c[2] == side[2] and c[3] == side[3], "the same violet as the small profession arrow (0.35.640)")
 end)
 
 ns:Register("test", "profession arrow: off at the main step, a faint ring at its own", function(t)
@@ -26290,4 +26291,36 @@ ns:Register("test", "bags: clams and crates opened early; the stacks worth least
     local okA, s = pcall(ns:Get("action", "bag:open").get, { fishing = false })
     t:ok(okA, "the Flow key's step runs" .. (okA and "" or (": " .. tostring(s))))
     t:ok(pcall(BR.Lines), "the diagnostics lines are made")
+end)
+
+-- 0.35.640: "a very thin circle around where it would be ... the one that the arrow is pointing at has the 8
+-- dots around it ... the dots around it just need to match the arrow color" and "every time I reload, it puts
+-- that arrow, the professions arrow, behind the main arrow" (a test took the minimap-only setting away).
+ns:Register("test", "minimap: herbs as thin rings (grey too far to tell), the target ringed in the profession violet", function(t)
+    local P, NB = ns.minimapPin, ns.nearby
+    t:eq(P.NodeLook(40, 100), "ring", "near: an open ring, the game's dot shows inside")
+    t:eq(P.NodeLook(160, 100), "far", "too far for the minimap to say: grey")
+    local spots = { { name = "Stranglekelp", prof = "Herbalism", skill = 85, cont = 1, wx = 10, wy = 0 },
+        { name = "Liferoot", prof = "Herbalism", skill = 150, cont = 1, wx = 20, wy = 0 },
+        { name = "Purple Lotus", prof = "Herbalism", skill = 210, cont = 1, wx = 30, wy = 0 } }
+    local p = { cont = 1, wx = 0, wy = 0 }
+    t:eq(#NB.Near(spots, p, { Herbalism = 260 }, 600), 2, "raising your skill: two (not the Stranglekelp)")
+    t:eq(#NB.Near(spots, p, { Herbalism = 260 }, 600, nil, true), 3, "every one you can gather: all three")
+    t:eq(#NB.Near(spots, p, { Herbalism = 179 }, 600, nil, true), 2, "not one you can't gather yet (Purple Lotus at 179)")
+    if Minimap and P.UpdateProf and ns.nav and ns.nav:PlayerPos() then
+        local me = ns.nav:PlayerPos()
+        local ok, err = pcall(P.UpdateProf, P, me, { cont = me.cont, wx = me.wx + 5, wy = me.wy }, { key = "t", text = "Test herb" })
+        t:ok(ok, "the target draws" .. (ok and "" or (": " .. tostring(err))))
+        local pin = P.ProfPin()
+        if pin then
+            t:eq(pin.look, "ring", "near: the ring of dots, the middle open")
+            t:ok(not pin.hole:IsShown(), "no dark middle hiding the game's dot")
+            local r, g, b = pin.around[1].dot:GetVertexColor()
+            local c = ns.theme.profPointer
+            t:ok(math.abs(r - c[1]) < 0.02 and math.abs(g - c[2]) < 0.02 and math.abs(b - c[3]) < 0.02, "its dots in the profession arrows' violet")
+            pin:Hide()
+        end
+    end
+    local cfg = ns.db.nav
+    t:ok(cfg.profMinimap == nil or cfg.profMinimap == true, "the minimap-only setting is a plain on or nothing")
 end)

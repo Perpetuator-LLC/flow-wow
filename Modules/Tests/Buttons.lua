@@ -811,7 +811,7 @@ end)
 ns:Register("test", "professions' arrow: one choice of three, and the arrow's place kept from the nearest edge", function(t)
     local N, M = ns.nav, ns.menu
     local cfg = ns.db.nav
-    local arrow, side = cfg.profArrow, cfg.profArrowSide
+    local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap   -- (0.35.640: and the minimap only, or every reload took it away)
     with(N, "Collect", function() end, function()
         N:SetProfMode("beside")
         t:ok(cfg.profArrow == true and cfg.profArrowSide == true and N.ProfMode() == "beside", "beside: the faint arrow, beside")
@@ -828,7 +828,7 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
         for _, it in ipairs(ok and items or {}) do if it.profMode then modes = modes + 1; t:ok(it.radio and it.minor, it.text .. ": one of a choice") end end
         t:eq(modes, 4, "four choices under Professions (0.35.632: on the minimap only too)")
     end)
-    cfg.profArrow, cfg.profArrowSide = arrow, side
+    cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = arrow, side, mini
     t:eq(M.SectionState({ { text = "Current quests", checked = true }, { text = "  on the route", radio = true, checked = true, minor = true } }), "on",
         "the folded row counts the ticks, not the professions' choice")
     t:ok(N.CornerKept({ "BOTTOMLEFT", "BOTTOMLEFT", 1039, 1114 }), "a place from the corner (the game's, after a plain drag)")

@@ -112,7 +112,7 @@ local function makePin(name)
         turn = turn or P.RING_TURN
         if self.turn ~= nil and math.abs(self.turn - turn) < 0.02 then return end
         self.turn = turn
-        for i, pt in ipairs(P.RingPoints(P.RING_DOTS, P.RING_RADIUS, turn)) do
+        for i, pt in ipairs(P.RingPoints(P.RING_DOTS, self.ringRadius or P.RING_RADIUS, turn)) do   -- (0.35.640: a pin may ring a smaller thing)
             local a = self.around[i]
             a.back:ClearAllPoints(); a.back:SetPoint("CENTER", self, "CENTER", pt[1], pt[2])
             a.dot:ClearAllPoints(); a.dot:SetPoint("CENTER", self, "CENTER", pt[1], pt[2])
@@ -438,16 +438,44 @@ function P.NodeMarks(placed, max, gap)
     return out
 end
 local nodeIcons = {}
+-- (0.35.640) "Why don't we do a very thin circle around where it would be, so then you can see if it's
+-- there or not ... the center of it is transparent ... if that dot can indicate to me like it's ... grayed
+-- out right now ... and then as I get closer it goes transparent so I can see if the dot's actually there."
+-- Each spot near you that you can gather: a thin white ring, open in the middle, so the game's own
+-- yellow dot shows inside it when one is up (and nothing does when it isn't). Further than the game
+-- shows its dots (P.NodeSeen yards): a grey disc instead, "can't tell from here".
+P.NODE_RING, P.NODE_SEGMENTS = 5, 10   -- pixels across the ring's middle; lines it's drawn with
+P.NODE_SEEN = 100                      -- yards: nearer, the game shows a herb that's up (/flow nodes seen <yd>)
+function P.NodeSeen() return tonumber(ns.db and ns.db.nav and ns.db.nav.nodeSeen) or P.NODE_SEEN end
+-- Pure: how a spot looks. d: yards away; seen: P.NodeSeen(). -> "ring" (look for the game's dot) or "far"
+function P.NodeLook(d, seen) return (d or 0) <= (seen or P.NODE_SEEN) and "ring" or "far" end
 local function nodeIcon(i)
     local b = CreateFrame("Button", nil, Minimap)
-    b:SetSize(P.NODE_ICON_SIZE, P.NODE_ICON_SIZE)
+    local size = P.NODE_RING * 2 + 4
+    b:SetSize(size, size)
     b:SetFrameLevel(Minimap:GetFrameLevel() + 4)
-    b.ring = b:CreateTexture(nil, "BACKGROUND")
-    b.ring:SetPoint("TOPLEFT", -1, 1); b.ring:SetPoint("BOTTOMRIGHT", 1, -1)
-    b.ring:SetColorTexture(0, 0, 0, 0.8)
-    b.tex = b:CreateTexture(nil, "ARTWORK")
-    b.tex:SetAllPoints()
-    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.fill = b:CreateTexture(nil, "BACKGROUND")
+    b.fill:SetPoint("CENTER")
+    b.fill:SetSize(P.NODE_RING * 2, P.NODE_RING * 2)
+    b.fill:SetTexture(P.CIRCLE)
+    b.lines = {}
+    for k = 1, P.NODE_SEGMENTS do
+        local a1, a2 = (k - 1) / P.NODE_SEGMENTS * 2 * math.pi, k / P.NODE_SEGMENTS * 2 * math.pi
+        local l = b:CreateLine(nil, "ARTWORK")
+        l:SetThickness(1.2)
+        l:SetStartPoint("CENTER", b, P.NODE_RING * math.cos(a1), P.NODE_RING * math.sin(a1))
+        l:SetEndPoint("CENTER", b, P.NODE_RING * math.cos(a2), P.NODE_RING * math.sin(a2))
+        b.lines[k] = l
+    end
+    function b:SetLook(look)
+        self.look = look
+        local far = look == "far"
+        self.fill:SetShown(far)
+        self.fill:SetVertexColor(0.35, 0.35, 0.38, 0.75)
+        for _, l in ipairs(self.lines) do
+            if far then l:SetColorTexture(0.15, 0.15, 0.18, 0.9) else l:SetColorTexture(1, 1, 1, 0.9) end
+        end
+    end
     b:SetScript("OnEnter", function(self)
         local s = self.spot
         if not s then return end
@@ -455,10 +483,14 @@ local function nodeIcon(i)
         local c = NB and NB.COLOR[s.prof] or { 1, 1, 1 }
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(s.name, c[1], c[2], c[3])
-        GameTooltip:AddLine(string.format("%s %d: still raises your skill", s.prof, s.skill or 1), 1, 1, 1)
-        GameTooltip:AddLine(string.format("About %d yd. Where it grows: whether one is up now, the game's own tracking shows.", self.d or 0), 0.7, 0.7, 0.7, true)
-        if (self.merged or 0) > 0 then GameTooltip:AddLine(string.format("And %d more spot(s) right by it.", self.merged), 0.7, 0.7, 0.7) end
+        GameTooltip:AddLine(string.format("%s %d%s", s.prof, s.skill or 1, self.skillUp and ": still raises your skill" or ""), 1, 1, 1)
+        if self.look == "far" then
+            GameTooltip:AddLine(string.format("About %d yd: too far for the minimap to show whether one is up. Nearer than %d yd the ring opens: the game's yellow dot inside it means it's there.", self.d or 0, P.NodeSeen()), 0.7, 0.7, 0.7, true)
+        else
+            GameTooltip:AddLine(string.format("About %d yd. A yellow dot inside the ring: it's there. None: someone took it, or it hasn't come back yet.", self.d or 0), 0.7, 0.7, 0.7, true)
+        end
         if s.learned then GameTooltip:AddLine("You've gathered one here before.", 0.6, 0.8, 1) end
+        if (self.merged or 0) > 0 then GameTooltip:AddLine(string.format("And %d more spot(s) right by it.", self.merged), 0.7, 0.7, 0.7) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -467,38 +499,25 @@ local function nodeIcon(i)
 end
 function P.DrawNodeIcons(p)
     local NB = ns.nearby
-    local list = (p and NB and NB.NearYou and ns.db.nav.minimapPin ~= false) and NB.NearYou(700, 40) or {}
+    local list = (p and NB and NB.AllNearYou and ns.db.nav.minimapPin ~= false) and NB.AllNearYou(700, 80) or {}
     local radius = (Minimap:GetWidth() or 0) / 2
     local placed = {}
+    local ranks = {}
     for _, e in ipairs(list) do
         local x, y = toMini(p, e.spot.wx, e.spot.wy)
         if x and (x * x + y * y) <= (radius - 8) ^ 2 then placed[#placed + 1] = { e = e, x = x, y = y } end
     end
     local marks = P.NodeMarks(placed, P.NODE_ICONS, P.NODE_GAP)
+    local seen = P.NodeSeen()
+    for prof in pairs(NB.ICON or {}) do ranks[prof] = ns.api and ns.api.Skill and select(1, ns.api.Skill(prof)) or nil end
     for n, m in ipairs(marks) do
         local e = m.e
         local b = nodeIcons[n] or nodeIcon(n)
-        local c = NB.COLOR[e.spot.prof] or { 1, 1, 1 }
-        if m.icon then
-            -- The nearest: its profession's picture, so what the dots are is plain.
-            b:SetSize(P.NODE_ICON_SIZE, P.NODE_ICON_SIZE)
-            b.tex:SetTexture(NB.ICON[e.spot.prof] or "Interface\\Icons\\INV_Misc_QuestionMark")
-            b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            b.tex:SetVertexColor(1, 1, 1, 1)
-            b.ring:SetColorTexture(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 0.9)
-        else
-            -- The rest: a small dot in its colour (0.35.637: "it's like overwhelming the map ... maybe with
-            -- some little points, like little circles of where I should go to look").
-            b:SetSize(P.NODE_DOT, P.NODE_DOT)
-            b.tex:SetTexture(P.CIRCLE)
-            b.tex:SetTexCoord(0, 1, 0, 1)
-            b.tex:SetVertexColor(c[1], c[2], c[3], 0.95)
-            b.ring:SetTexture(P.CIRCLE)
-            b.ring:SetVertexColor(0, 0, 0, 0.75)
-        end
+        b:SetLook(P.NodeLook(e.d, seen))
         b:ClearAllPoints()
         b:SetPoint("CENTER", Minimap, "CENTER", m.x, m.y)
-        b.spot, b.d, b.merged = e.spot, math.floor(e.d), m.merged
+        local rank = tonumber(ranks[e.spot.prof])
+        b.spot, b.d, b.merged, b.skillUp = e.spot, math.floor(e.d), m.merged, rank and NB.SkillUp(e.spot.skill, rank) or nil
         b:Show()
     end
     for i = #marks + 1, #nodeIcons do nodeIcons[i]:Hide() end
@@ -527,15 +546,10 @@ function P:UpdateAreas(p, goal, force)
         -- In the area, the area takes the arrow's colour (it stands in for the dot).
         drawAreaMini(p, goal, P.hereColor or ns.theme.route, hoverGoal == nil or hoverGoal == goal)
     end
-    -- Ore and herbs you can gather, where they spawn near you (Crafting/Nearby.lua).
-    if ns.nearby and p and not (ns.Lite and ns.Lite()) then
-        local zoom = Minimap:GetZoom() or 0
-        local yards = ((IsIndoors and IsIndoors()) and INDOOR or OUTDOOR)[zoom] or 466
-        for _, g in ipairs(ns.nearby.MinimapGroups(p, yards / 2 + 20)) do
-            drawAreaMini(p, g, g.color, true, ns.nearby.MINIMAP_YARDS)
-        end
-    end
-    if ns.nearby and not (ns.Lite and ns.Lite()) then pcall(P.DrawNodeIcons, p) end   -- (0.35.619: their icons)
+    -- Ore and herbs you can gather near you (Crafting/Nearby.lua): a thin ring on each spot.
+    -- (0.35.640: no clouds round them any more: "I don't think we need these areas around it. I think we
+    -- just need ... a little dot on each of the places where we know that we can get a herb from".)
+    if ns.nearby and not (ns.Lite and ns.Lite()) then pcall(P.DrawNodeIcons, p) end
     for i = nDiscs + 1, oldD do discs[i]:Hide() end
 end
 P.UpdateAreas = ns.perf.Wrap("minimap areas", P.UpdateAreas)   -- (/flow perf)
@@ -589,14 +603,21 @@ end
 
 function P.Pin() return pin end   -- (tests)
 
--- The profession step the faint arrow points at: its own dot in the
--- profession arrow's colour (plain smoked glass: no outline, no
--- centre). pt nil: no dot.
-function P:UpdateProf(p, pt, goal, color)   -- (0.35.619: color: the profession's, for the minimap-only pointer)
+-- The profession step (or herb, or vein) the profession arrow points at.
+-- (0.35.640) "The circle's black, and then the dots around it are white ... the black circle's masking
+-- [the herb] ... the one the arrow's pointing at gets those dots around it. And then the dots around it
+-- just need to match the arrow color." The same ring of 8 dots as the route's target, smaller (it rings
+-- the game's small yellow dot), in the profession arrows' violet, the middle left open so the game's own
+-- dot shows (or doesn't: then nothing's up there). At the edge: an arrow in the same colour.
+P.PROF_RING_RADIUS = 8
+function P:UpdateProf(p, pt, goal, color)   -- (color: unused since 0.35.640: one profession colour)
     if not Minimap then return end
     if not profPin then
         profPin = makePin("FlowMinimapProfPin")
         profPin:SetFrameLevel(Minimap:GetFrameLevel() + 7)   -- under the route dot
+        profPin.ringRadius = P.PROF_RING_RADIUS
+        profPin.turn = nil
+        profPin:SetTurn(P.RING_TURN)
     end
     if ns.db.nav.minimapPin == false or not (p and pt and pt.wx and pt.cont == p.cont) then profPin:Hide() return end
     local x, y, _, east, south = toMini(p, pt.wx, pt.wy)
@@ -604,13 +625,12 @@ function P:UpdateProf(p, pt, goal, color)   -- (0.35.619: color: the profession'
     local radius = Minimap:GetWidth() / 2
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - 6
-    if edge then x, y = x / d * (radius - 6), y / d * (radius - 6) end
-    local c = color or ns.theme.profPointer
-    profPin.ring:Hide()   -- no light outline: this dot is meant to be discreet
-    profPin.hole:SetVertexColor(c[1], c[2], c[3], 1)
-    profPin.dot:Hide()
-    profPin:SetSize(edge and 10 or 13, edge and 10 or 13)
-    profPin:SetAlpha(edge and 0.75 or 0.95)
+    if edge then x, y = x / d * (radius - P.ARROW_INSET), y / d * (radius - P.ARROW_INSET) end
+    local c = ns.theme.profPointer
+    profPin:SetLook(edge and "arrow" or "ring", c[1], c[2], c[3])
+    if edge then profPin:SetArrow(math.atan2(y, x)) end
+    profPin:SetSize(10, 10)
+    profPin:SetAlpha(1)
     profPin:ClearAllPoints()
     profPin:SetPoint("CENTER", Minimap, "CENTER", x, y)
     profPin.goal, profPin.yards = goal, math.floor(math.sqrt(east * east + south * south))
@@ -626,4 +646,17 @@ function P:Hide()
     for i = 1, nDiscs do discs[i]:Hide() end
     for _, b in ipairs(nodeIcons) do b:Hide() end   -- (0.35.619)
     nDiscs = 0
+end
+
+-- (0.35.640) /flow nodes seen <yards>: how near a herb or vein must be before the minimap shows whether
+-- it's up (its ring opens). The game doesn't tell add-ons; 100 is a first guess, set it to what you see.
+ns.commands.nodes = function(arg)
+    local yd = tonumber((arg or ""):match("^%s*seen%s+(%d+)"))
+    if yd then
+        ns.db.nav.nodeSeen = math.max(20, math.min(400, yd))
+        lastSig = nil
+        ns:Print(string.format("herb and ore rings open (look for the game's yellow dot) within %d yd.", ns.db.nav.nodeSeen))
+        return
+    end
+    ns:Print(string.format("herb and ore rings open within %d yd; nearer than that the minimap shows whether one is up. /flow nodes seen <yards> to change it.", P.NodeSeen()))
 end

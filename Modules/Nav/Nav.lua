@@ -5852,8 +5852,10 @@ local function updateProf(p)
         -- (0.35.619) On the minimap only: its pointer goes to the nearest herb or ore that still raises
         -- your skill, in the profession's colour ("maybe it's a profession arrow on the minimap too,
         -- showing where the next one is").
-        if not choice and N.ProfShow() == "minimap" and ns.nearby and ns.nearby.NearYou then
-            local okN, near = pcall(ns.nearby.NearYou, 900, 1)
+        -- (0.35.640: with a profession step too, when its herb is near: the ring of dots goes on that herb,
+        -- not on the step's middle, "the black circle's masking it on one that's not there".)
+        if N.ProfShow() == "minimap" and ns.nearby and ns.nearby.NearYou then
+            local okN, near = pcall(ns.nearby.NearYou, choice and 300 or 900, 1)
             local s = okN and near and near[1] and near[1].spot
             if s then
                 pt, goal, color = { wx = s.wx, wy = s.wy, cont = s.cont }, { key = "nearby:" .. s.name, text = s.name }, ns.nearby.COLOR[s.prof]

@@ -509,6 +509,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
   is free for what comes out; with nearly full bags Flow Improvements names the stacks worth least that
   Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`.
+- **Herbs and ore on the minimap**: a thin ring on each spot near you that you can gather (the game's own
+  yellow dot shows inside when one is up; grey while too far to tell, `/flow nodes seen <yd>`); the one the
+  profession pointer aims at gets a ring of eight violet dots.
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
   on the best upgrade for the spec you're levelling, or, when none is one, a gold coin on the
   one that sells for most (wearable or not).

@@ -254,11 +254,11 @@ ns:On("ZONE_CHANGED_NEW_AREA", function() last.at = -10 end)
 function NB.Forget() cache.key = nil; last.at = -10 end
 -- Pure: of these spots, the ones that still raise your skill near you, nearest first, at most `max`
 -- within `yards`: { spot, d }. ranks: { [prof] = rank }.
-function NB.Near(spots, p, ranks, yards, max)
+function NB.Near(spots, p, ranks, yards, max, any)   -- (any: every one you can gather, raising your skill or not; 0.35.640)
     local out, y2 = {}, (yards or 600) ^ 2
     for _, s in ipairs(spots or {}) do
         local rank = ranks and ranks[s.prof]
-        if s.cont == p.cont and rank and NB.SkillUp(s.skill, rank) then
+        if s.cont == p.cont and rank and (any and rank >= (s.skill or 0) or NB.SkillUp(s.skill, rank)) then
             local d = (s.wx - p.wx) ^ 2 + (s.wy - p.wy) ^ 2
             if d <= y2 then out[#out + 1] = { spot = s, d = math.sqrt(d) } end
         end
@@ -273,4 +273,13 @@ function NB.NearYou(yards, max)
     local p = ns.nav and ns.nav:PlayerPos()
     if not p then return {} end
     return NB.Near(NB.Spots(p.map), p, myRanks(), yards, max)
+end
+
+-- (0.35.640) Every herb and vein near you that you can gather, raising your skill or not: "Maybe it's only
+-- showing me the ones that give me a level up, but I'm still happy to collect the other ones."
+function NB.AllNearYou(yards, max)
+    if not (NB.Enabled() and NB.ProfsOn()) then return {} end
+    local p = ns.nav and ns.nav:PlayerPos()
+    if not p then return {} end
+    return NB.Near(NB.Spots(p.map), p, myRanks(), yards, max, true)
 end

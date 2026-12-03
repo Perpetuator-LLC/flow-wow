@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.640
+
+- **"On the minimap only" stays chosen after a reload.** One of Flow's self-tests, which run at
+  every `/reload`, tried the profession arrow's ways and put back everything but "On the
+  minimap only". So each reload brought the faint arrow back behind the main one.
+- **Herbs and ore on the minimap: a thin ring on each spot, nothing more.** The clouds around
+  them are gone. Each spot near you that you can gather (raising your skill or not) is a thin
+  white ring with an open middle, so the game's own yellow tracking dot shows inside it when
+  one is up; an empty ring means it's gone. A spot too far for the minimap to show its dot is
+  a grey disc until you're near enough. Flow guesses 100 yards; `/flow nodes seen <yards>`
+  changes it.
+- **The one the profession pointer aims at gets the ring of eight dots,** like your route's
+  target. It's smaller and in the profession arrows' colour, with the middle left open. On
+  the minimap only, it aims at the nearest herb or vein that still raises your skill. It was
+  a black disc with white dots that hid the herb under it.
+- **Both profession arrows are the same violet:** the faint needle under the main arrow
+  (dark grey before), the small arrow beside it, their lines on the world map and their
+  minimap target.
+
 ## 0.35.639
 
 - **Clams, crates and boxes get opened early.** A dozen clams take a dozen slots; their meat
