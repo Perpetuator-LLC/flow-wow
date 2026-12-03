@@ -26187,3 +26187,50 @@ ns:Register("test", "professions: a tick turns them off entirely; any of the fou
     local line = T.QuestieLine({ townsfolkConfig = { Banker = true, Innkeeper = false, ["Class Trainer"] = true }, townsfolkKnownProfessions = true })
     t:ok(line:find("Banker, Class Trainer;", 1, true) ~= nil and line:find("professions you know: on", 1, true) ~= nil, line)
 end)
+
+-- 0.35.636: "on Google Maps it pops up and says there's a more optimal route. Do you want to accept that? ...
+-- the user should be able to view both."
+ns:Register("test", "click: a quicker way while your route is held: offered, shown, taken or kept", function(t)
+    local BR, N = ns.betterRoute, ns.nav
+    local function plan(a, b, total)
+        return { { goal = { key = a, text = "Step " .. a }, cum = total / 2 }, { goal = { key = b, text = "Step " .. b }, cum = total } }
+    end
+    local held, alt = plan("1195:done", "824:done", 9000), plan("824:done", "1195:done", 8000)
+    local o = BR.Judge(held, alt, {})
+    t:ok(o and o.key == "824:done" and o.saves == 1000, "1000 yd shorter with another step first: offered")
+    t:eq(BR.Judge(held, plan("824:done", "1195:done", 8900), {}), nil, "only 100 yd: not worth a word")
+    t:eq(BR.Judge(held, plan("1195:done", "824:done", 5000), {}), nil, "the same first step: nothing to offer")
+    t:eq(BR.Judge(held, alt, { ["824:done>1195:done"] = true }), nil, "kept yours once: not offered again")
+    t:ok(BR.Words(o):find("Step 824:done first, about 1000 yd shorter", 1, true) ~= nil, BR.Words(o))
+    -- The bar's buttons, clicked.
+    local trip, saved, declined, offer = N.trip, ns.db.nav.trip, BR.declined, BR.offer
+    BR.declined = {}
+    local ok, err = pcall(function()
+        with(ns.mapOverlay, "Preview", function() end, function()   -- (the map's own drawing isn't this test's)
+        with(ns, "Print", function() end, function()
+            with(ns, "Log", function() end, function()
+                N.trip = { key = "1195:done", why = "hearthstone", till = time() + 60 }
+                BR.Set(o)
+                local f = BR.Bar()
+                t:ok(f:IsShown() and f.text:GetText():find("quicker way", 1, true) ~= nil, "the bar is up, with its words")
+                t:ok(pcall(f:GetScript("OnEnter"), f), "pointing at it lists both orders")
+                GameTooltip:Hide()
+                f.show:GetScript("OnClick")(f.show)
+                t:ok(BR.showing == true and f.show:GetText() == "Hide", "Show: drawn on the map, the button says Hide")
+                f.show:GetScript("OnClick")(f.show)
+                t:ok(not BR.showing, "Hide: put away")
+                f.keep:GetScript("OnClick")(f.keep)
+                t:ok(BR.offer == nil and BR.declined["824:done>1195:done"] and not f:IsShown(), "Keep mine: gone, and not offered again")
+                t:ok(N.trip ~= nil, "your route still held")
+                BR.Set(o)
+                f.take:GetScript("OnClick")(f.take)
+                t:ok(BR.offer == nil and N.trip == nil, "Take it: the hold ends")
+            end)
+        end)
+        end)
+    end)
+    N.trip, ns.db.nav.trip, BR.declined = trip, saved, declined
+    BR.offer = offer
+    pcall(BR.Paint)
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+end)

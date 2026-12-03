@@ -324,6 +324,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **A cast across the sea**: when your hearthstone (ready, set over there) or Teleport: Moonglade gets you
   nearer your steps than the zeppelin, the crossing step is that cast, on your Flow key.
 - **No "Set hearthstone" where you're passing through**: only in a zone ticked under the Flow Router's Zones.
+- **A trip you spent your hearthstone on stays the trip**: the step a hearthstone or flight the arrow
+  suggested was for stays first until it's done. If a quicker order turns up meanwhile, a bar under the
+  Flow Tracker offers it: Show (on the world map, beside yours), Take it, Keep mine.
 - **The minimap shows what your next step needs**: while it's at a banker, auctioneer, trainer, flight
   master, repairer, innkeeper or mailbox, Flow ticks that kind in the game's minimap tracking and unticks it
   after. A kind you ticked yourself stays on. The tick to turn it off is at the bottom of the game's

@@ -19,26 +19,32 @@
     4. graph: the middle lines become joins between forks and ends;
     5. prune: dead ends shorter than -Spur yards go (wandering off to a mob);
     6. keep: only the joins on the shortest way between two places Flow knows
-       (quest givers, vendors, flight masters, steps), or walked -Busy times or
-       more. Ways that merely connect, but that no trip between two places
-       would take, go.
+       (quest givers, vendors, flight masters, steps) no more than -Pair yards
+       apart, or walked -Busy times or more. Ways that merely connect, but that
+       no trip between two places would take, go.
+
+  This is the same recipe, with the same numbers, as the game's own
+  (Modules\Nav\PathClean.lua, 0.35.634): change one, try it here, then carry
+  the better numbers over. Its input is the same too: the trail network and
+  the walks, outdoors only (-Source network or walks for just one).
 
   It prints how many points and joins each stage leaves and writes a picture
-  (-Out, default %TEMP%\flow-pathlab.png): the trails as they are (left), the
-  middle lines after pruning (middle), what's kept (right); places in red.
-  -Source walks uses the kept walks instead of the network (once there are some).
+  (-Out, default %TEMP%\flow-pathlab.png): the trails as they are, the middle
+  lines after pruning, what's kept here, and what the game itself made
+  (ns.db.nav.clean, after it has run and you reloaded); places in red.
 #>
 param(
     [int]$Cont = 1,
-    [string]$Source = "network",
+    [string]$Source = "both",      # both (as the game), network, walks
     [string]$Center = "",          # "x,y" in world yards (Flow's wx, wy); default: where the most points are
     [double]$Size = 4000,          # yards across the picture
-    [double]$Cell = 3,             # yards per grid cell
-    [double]$Radius = 9,           # thicken: yards each side of a track
-    [double]$Hole = 2500,          # fill holes smaller than this (square yards)
-    [double]$Spur = 30,            # prune dead ends shorter than this (yards)
-    [double]$Busy = 6,             # keep joins walked at least this often, places or not
-    [double]$Reach = 80,           # a place this close to a road is on it
+    [double]$Cell = 5,             # yards per grid cell (PC.CELL)
+    [double]$Radius = 10,          # thicken: yards each side of a track (PC.RADIUS)
+    [double]$Hole = 2500,          # fill holes smaller than this, square yards (PC.HOLE)
+    [double]$Spur = 30,            # prune dead ends shorter than this, yards (PC.SPUR)
+    [double]$Busy = 6,             # keep joins walked at least this often, places or not (PC.BUSY)
+    [double]$Reach = 80,           # a place this close to a road is on it (PC.REACH)
+    [double]$Pair = 1500,          # places this near each other are joined by their shortest way (PC.PAIR)
     [int]$Px = 900,                # picture size per panel
     [string]$Out = "$env:TEMP\flow-pathlab.png",
     [string]$File = ""
@@ -85,13 +91,28 @@ public static class PathLab {
   public static void LoadNetwork(string text, int cont){
     var graphs = Section(text, "graphs");
     var g = T(graphs, (double)cont) ?? T(graphs, cont.ToString());
-    var xs = T(g,"x"); var ys = T(g,"y"); var adj = T(g,"adj"); var w = T(g,"w");
+    var xs = T(g,"x"); var ys = T(g,"y"); var adj = T(g,"adj"); var w = T(g,"w"); var ind = T(g,"indoor"); int n0 = segs.Count;
     foreach(var kv in adj){ double a=(double)kv.Key; var list = kv.Value as Dictionary<object,object>; if(list==null) continue;
-      foreach(var bv in list.Values){ double b=(double)bv; if(a<b && xs.ContainsKey(a) && xs.ContainsKey(b))
+      foreach(var bv in list.Values){ double b=(double)bv; if(a<b && xs.ContainsKey(a) && xs.ContainsKey(b) && !(ind!=null && (ind.ContainsKey(a) || ind.ContainsKey(b))))   // (outdoors only, as the game)
         segs.Add(new Seg{ ax=(double)xs[a], ay=(double)ys[a], bx=(double)xs[b], by=(double)ys[b], w=Math.Min(D(w,a,1),D(w,b,1)) }); } }
-    log.Add(string.Format("network: {0} points, {1} joins", xs.Count, segs.Count));
+    log.Add(string.Format("network: {0} points, {1} outdoor joins", xs.Count, segs.Count - n0));
   }
-  const string CODES = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+,-./;<=>?@[]^_`{|}";
+  // What the game made (ns.db.nav.clean[cont].e = { { pts = { x, y, ... }, keep } }).
+  public static List<Tuple<double[],bool>> gameClean = new List<Tuple<double[],bool>>();
+  public static void LoadClean(string text, int cont){
+    // (Another table may be called "clean" too: the one whose continents hold joins.)
+    Dictionary<object,object> c = null; int from = 0;
+    while(c == null){ int i = text.IndexOf("[\"clean\"] = {", from); if(i<0) break; s=text; p=text.IndexOf('{', i); var all = Tab();
+      var cc = T(all, (double)cont) ?? T(all, cont.ToString()); if(T(cc, "e") != null) c = cc; from = i + 1; }
+    var e = T(c, "e");
+    if(e==null){ log.Add("the game's clean paths: none saved yet"); return; }
+    foreach(var v in e.Values){ var j = v as Dictionary<object,object>; var pts = T(j, "pts"); if(pts==null) continue;
+      var arr = new double[pts.Count]; for(int i=0;i<pts.Count;i++) arr[i]=D(pts,(double)(i+1),0); object k; bool keep = j.TryGetValue("keep", out k) && k is bool && (bool)k;
+      gameClean.Add(Tuple.Create(arr, keep)); }
+    var st = T(c, "stats");
+    log.Add(string.Format("the game's clean paths: {0} joins, {1:N0} yd, {2:N0} yd kept between {3} places on a path", gameClean.Count, D(st,"yards",0), D(st,"kept",0), D(st,"onRoad",0)));
+  }
+  const string CODES ="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+,-./;<=>?@[]^_`{|}";
   public static void LoadWalks(string text, int cont){
     var walks = Section(text, "walks");
     var c = T(walks, (double)cont) ?? T(walks, cont.ToString());
@@ -100,10 +121,10 @@ public static class PathLab {
     int range = (CODES.Length-1)/2;
     foreach(var tv in tracks.Values){ var t = tv as Dictionary<object,object>; object so; if(t==null || !t.TryGetValue("s", out so)) continue;
       var str = (string)so; var m = Regex.Match(str, @"^(-?\d+),(-?\d+):(.*)$"); if(!m.Success) continue; k++;
-      double x=double.Parse(m.Groups[1].Value), y=double.Parse(m.Groups[2].Value); string rest=m.Groups[3].Value;
-      for(int i=0;i<rest.Length;){ if(rest[i]=='\''){ i++; continue; } if(i+1>=rest.Length) break;
+      double x=double.Parse(m.Groups[1].Value), y=double.Parse(m.Groups[2].Value); string rest=m.Groups[3].Value; bool indoor=false;
+      for(int i=0;i<rest.Length;){ if(rest[i]=='\''){ indoor=!indoor; i++; continue; } if(i+1>=rest.Length) break;
         double nx = x + CODES.IndexOf(rest[i]) - range, ny = y + CODES.IndexOf(rest[i+1]) - range; i+=2;
-        segs.Add(new Seg{ ax=x, ay=y, bx=nx, by=ny, w=1 }); x=nx; y=ny; n++; } }
+        if(!indoor && (nx!=x || ny!=y)) segs.Add(new Seg{ ax=x, ay=y, bx=nx, by=ny, w=1 }); x=nx; y=ny; n++; } }
     log.Add(string.Format("walks: {0} tracks, {1} steps", k, n));
   }
   // Places: Flow's learned NPCs (map-relative: placed by a fit from the export's own map->world pairs), the steps and flight masters.
@@ -146,7 +167,7 @@ public static class PathLab {
   public static List<Edge> edges; public static Dictionary<int,int> nodeAt; public static List<int> nodes;
   public static byte[] band, skel; public static float[] walkedGrid;
 
-  public static string Run(double cx, double cy, double size, double cellYd, double radius, double hole, double spur, double busy, double reach, string outPath, int px){
+  public static string Run(double cx, double cy, double size, double cellYd, double radius, double hole, double spur, double busy, double reach, double pair, string outPath, int px){
     cell = cellYd; x0 = cx + size/2; y0 = cy + size/2; W = H = (int)Math.Ceiling(size / cell);
     band = new byte[W*H]; walkedGrid = new float[W*H];
     int r = (int)Math.Ceiling(radius / cell);
@@ -217,19 +238,18 @@ public static class PathLab {
       int best=-1; double bd=reach;
       for(int k=0;k<nodes.Count;k++){ if(deg[k]==0) continue; int q=nodes[k]; double d=Math.Sqrt(Math.Pow(Wx(q/W)-pl[0],2)+Math.Pow(Wy(q%W)-pl[1],2)); if(d<bd){ bd=d; best=k; } }
       // (or the nearest point along a join: its nearer end)
-      if(best<0){ foreach(var e in edges){ if(e.gone) continue; foreach(int q in e.path){ double d=Math.Sqrt(Math.Pow(Wx(q/W)-pl[0],2)+Math.Pow(Wy(q%W)-pl[1],2)); if(d<bd){ bd=d; best = (e.path.IndexOf(q) < e.path.Count/2) ? e.a : e.b; } } } }
       if(best>=0 && !placeNode.Contains(best)) placeNode.Add(best); }
     foreach(var src in placeNode){
       var dist = new double[nodes.Count]; var via = new int[nodes.Count]; for(int k=0;k<nodes.Count;k++){ dist[k]=double.MaxValue; via[k]=-1; }
       var pq = new SortedSet<Tuple<double,int>>(); dist[src]=0; pq.Add(Tuple.Create(0.0,src));
-      while(pq.Count>0){ var t=pq.Min; pq.Remove(t); int u=t.Item2; if(t.Item1>dist[u]) continue;
+      while(pq.Count>0){ var t=pq.Min; pq.Remove(t); int u=t.Item2; if(t.Item1>dist[u] || t.Item1>pair*1.6) continue;
         foreach(int k in adjL[u]){ var e=edges[k]; int v = e.a==u ? e.b : e.a; double nd = dist[u]+cost(e); if(nd<dist[v]){ if(dist[v]<double.MaxValue) pq.Remove(Tuple.Create(dist[v],v)); dist[v]=nd; via[v]=k; pq.Add(Tuple.Create(nd,v)); } } }
-      foreach(var dst in placeNode){ int v=dst; int guard=0; while(v!=src && via[v]>=0 && guard++<100000){ var e=edges[via[v]]; e.keep=true; v = e.a==v ? e.b : e.a; } } }
+      foreach(var dst in placeNode){ if(Math.Sqrt(Math.Pow(Wx(nodes[dst]/W)-Wx(nodes[src]/W),2)+Math.Pow(Wy(nodes[dst]%W)-Wy(nodes[src]%W),2))>pair) continue; int v=dst; int guard=0; while(v!=src && via[v]>=0 && guard++<100000){ var e=edges[via[v]]; e.keep=true; v = e.a==v ? e.b : e.a; } } }
     foreach(var e in edges) if(!e.gone && e.w>=busy) e.keep=true;
     int keptE = edges.Count(e=>e.keep && !e.gone), keptCells = edges.Where(e=>e.keep&&!e.gone).Sum(e=>e.path.Count);
     double keptLen = edges.Where(e=>e.keep&&!e.gone).Sum(e=>e.len), allLen = edges.Where(e=>!e.gone).Sum(e=>e.len);
     // ---- the picture ----
-    var bmp = new Bitmap(px*3+20, px); var g = Graphics.FromImage(bmp); g.Clear(Color.Black); g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    var bmp = new Bitmap(px*4+30, px); var g = Graphics.FromImage(bmp); g.Clear(Color.Black); g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
     double k2 = px / (double)W;
     Func<double,double,PointF> P = (wx,wy) => new PointF((float)((y0-wy)/cell*k2), (float)((x0-wx)/cell*k2));
     g.SetClip(new Rectangle(0,0,px,px));
@@ -241,10 +261,17 @@ public static class PathLab {
       foreach(var e in edges){ if(e.gone) continue; if(panel==2 && !e.keep) continue;
         int lv=(int)Math.Min(255,110+30*e.w); var pen = new Pen(panel==2 ? Color.FromArgb(255,lv,lv,90) : Color.FromArgb(255,90,200,255), panel==2?2.2f:1.4f);
         var pts = e.path.Select(q=> new PointF(ox+(float)((q%W+0.5)*k2), (float)((q/W+0.5)*k2))).ToArray(); if(pts.Length>1) g.DrawLines(pen, pts); } }
-    for(int panel=0;panel<=2;panel++){ float ox=panel*(px+10); foreach(var pl in places){ var a=P(pl[0],pl[1]); g.FillEllipse(Brushes.Red, ox+a.X-2.5f, a.Y-2.5f, 5, 5); } }
+    // The fourth: what the game itself made (PathClean.lua), kept bright and the rest faint, as the world map draws it.
+    { float ox = 3*(px+10); g.SetClip(new RectangleF(ox, 0, px, px));
+      if(gameClean.Count==0) g.DrawString("the game hasn't made any yet (or not saved: reload after it ran)", new Font("Arial",11), Brushes.Gray, ox+10, 40);
+      foreach(var ge in gameClean){ var pts = new List<PointF>(); for(int i=0;i+1<ge.Item1.Length;i+=2){ var a=P(ge.Item1[i], ge.Item1[i+1]); pts.Add(new PointF(ox+a.X, a.Y)); }
+        if(pts.Count>1) g.DrawLines(ge.Item2 ? new Pen(Color.FromArgb(255,240,230,150),2.6f) : new Pen(Color.FromArgb(70,240,230,150),1.2f), pts.ToArray()); }
+      g.ResetClip(); }
+    for(int panel=0;panel<=3;panel++){ float ox=panel*(px+10); foreach(var pl in places){ var a=P(pl[0],pl[1]); if(a.X>=0 && a.X<=px) g.FillEllipse(Brushes.Red, ox+a.X-2.5f, a.Y-2.5f, 5, 5); } }
     g.DrawString("as kept now", new Font("Arial",12), Brushes.White, 4, 4);
     g.DrawString("middle lines, dead ends < " + spur + " yd gone", new Font("Arial",12), Brushes.White, px+14, 4);
-    g.DrawString("kept: shortest ways between places, and busy joins", new Font("Arial",12), Brushes.White, 2*px+24, 4);
+    g.DrawString("kept here: ways between places, busy joins", new Font("Arial",12), Brushes.White, 2*px+24, 4);
+    g.DrawString("what the game made (" + gameClean.Count + " joins)", new Font("Arial",12), Brushes.White, 3*px+34, 4);
     bmp.Save(outPath, System.Drawing.Imaging.ImageFormat.Png);
     return string.Format("area {0:N0} x {0:N0} yd around {1:N0}, {2:N0}; grid {3}x{3} of {4} yd\n", size, cx, cy, W, cell)
       + string.Format("1. thickened {0} yd each side: {1:N0} cells ({2:N0} sq yd)\n", radius, bandCells, bandCells*cell*cell)
@@ -260,9 +287,11 @@ public static class PathLab {
 "@
 
 $text = [IO.File]::ReadAllText($File)
-if ($Source -eq "walks") { [PathLab]::LoadWalks($text, $Cont) } else { [PathLab]::LoadNetwork($text, $Cont) }
+if ($Source -ne "walks") { [PathLab]::LoadNetwork($text, $Cont) }
+if ($Source -ne "network") { [PathLab]::LoadWalks($text, $Cont) }
+[PathLab]::LoadClean($text, $Cont)
 [PathLab]::LoadPlaces($text, [IO.File]::ReadAllText($diag), $Cont)
 [PathLab]::log | ForEach-Object { $_ }
 if ($Center) { $c = $Center.Split(",") | ForEach-Object { [double]$_ } } else { $c = [PathLab]::Busiest() }
-[PathLab]::Run($c[0], $c[1], $Size, $Cell, $Radius, $Hole, $Spur, $Busy, $Reach, $Out, $Px)
+[PathLab]::Run($c[0], $c[1], $Size, $Cell, $Radius, $Hole, $Spur, $Busy, $Reach, $Pair, $Out, $Px)
 "PICTURE $Out"

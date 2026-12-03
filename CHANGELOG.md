@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.636
+
+- **"A quicker way" instead of a blind hold.** Since 0.35.631 the step you spent your
+  hearthstone (or a flight) on stays first. If that stops being the best order, you could
+  be kept on the slower one for half an hour without knowing. Now Flow keeps checking the
+  order it would choose without the hold. When that order starts somewhere else and is at
+  least 300 yards shorter, a bar under the Flow Tracker says so, and Flow says it once in chat:
+  - **Show** draws the quicker order on the world map beside yours. Point at the bar to see
+    its first five steps.
+  - **Take it** switches to the quicker order.
+  - **Keep mine** stays on your route, and that offer isn't made again.
+
+  Your route doesn't change until you choose. The hold itself now lasts up to two hours.
+- **`tools\path-lab.ps1` uses the same recipe and numbers as the game,** on the same trails
+  and walks (outdoors only). A fourth panel draws what the game made, so the two can be
+  compared.
+
 ## 0.35.635
 
 - **Professions can be turned off again.** Under Route, Professions is a tick once more. Any of

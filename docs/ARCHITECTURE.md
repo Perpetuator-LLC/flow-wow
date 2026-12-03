@@ -189,6 +189,12 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   offline (`tools/path-lab.ps1`: thicken the tracks into roads, fill small holes, thin to middle
   lines, prune short dead ends, keep the shortest ways between known places; a picture of each
   stage). The diagnostics' "walks" section counts points per zone.
+- A held trip and a quicker way (`Modules/Nav/Nav.lua` `N.Commit` / `N.HeldTrip`, 0.35.631;
+  `Modules/Nav/BetterRoute.lua`, 0.35.636): the step a hearthstone or flight the arrow suggested
+  was spent on stays first (`N.trip`, saved per character, at most `N.TRIP_HOLD`). Meanwhile
+  BetterRoute plans without the hold (`N:Options({ noHold = true })`) every `BR.EVERY` seconds;
+  when that starts elsewhere and is `BR.SAVE` yards shorter, a bar under the Flow Tracker offers
+  it: Show (the map's route preview, `ns.mapOverlay:Preview`), Take it (the hold ends), Keep mine.
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

@@ -144,6 +144,7 @@ function D:Snapshot(reason, spread)
         { "areas", function() if c.areas then c.areas("") end end },
         { "overlap", function() if c.overlap then c.overlap("") end end },
         { "transit", function() if c.transit then c.transit("") end end },
+        { "quicker way", function() if ns.betterRoute then for _, l in ipairs(ns.betterRoute.Lines()) do print(l) end end end },   -- (0.35.636: BetterRoute.lua)
         { "custom route", function() if c.focus then c.focus("") end end },
         { "game pin", function() if c.gamepin then c.gamepin("") end end },
         { "menu sections", function() if c.menusections then c.menusections("") end end },

@@ -3488,7 +3488,7 @@ function N._TaxiReset(seen) N.taxiTrip, groundSeen = nil, seen and true or false
 -- step stays first until it's done, for up to N.TRIP_HOLD seconds. Picking
 -- another step yourself still wins. Both are logged ("[nav] trip: ...").
 -------------------------------------------------------------------------------
-N.TRIP_HOLD = 1800
+N.TRIP_HOLD = 7200   -- (0.35.636: two hours; a quicker way is offered meanwhile, BetterRoute.lua)
 -- Pure: the step a held trip keeps first, or nil (none, done, or too old).
 function N.HeldTrip(trip, present, now)
     if type(trip) ~= "table" or not trip.key or not (present and present[trip.key]) then return nil end
@@ -4066,7 +4066,8 @@ function N:Options(sel)
     -- done. "It was telling me to Hearth so that I could go and turn in a quest ... So I Hearthed, and
     -- then after a little bit, Flow rerouted me and said that I should go back to Ashenvale ... I just
     -- blew my Hearth." From Sun Rock, Zoram'gar was 40 yards nearer in a straight line than Thunder Bluff.
-    if not first then
+    -- (0.35.636: sel.noHold: the order Flow would pick without it, for "a quicker way" in BetterRoute.lua.)
+    if not first and not sel.noHold then
         N.trip = N.trip or ns.db.nav.trip   -- (kept over a reload)
         local held = N.HeldTrip(N.trip, present, time())
         if held then first = held
