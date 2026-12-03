@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.665
+
+- **The vendor-price cap is only for plain vendor armour and weapons.** 0.35.663 held every vendor
+  good to half again its vendor price. Thunder Bluff's vendors against 13 days of auction prices
+  say otherwise: recipes, patterns and limited stock go for 2 to 5 times their vendor price (a
+  Strong Fishing Pole, 9s at the fishing supplier, about 44s at auction). Only white and grey
+  armour and weapons, which a buyer walks to any vendor for, are still capped, in Flow Auctions and
+  Flow Trader. Fishing poles aren't.
+
 ## 0.35.664
 
 - The red X on what's marked to destroy sits out over the item's corner, like the coin and the

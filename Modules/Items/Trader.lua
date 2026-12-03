@@ -239,11 +239,13 @@ function T.Judge(row, info, opts, coin)
     -- positioning the prices much higher": listings from 94s down to 7s, and Flow bought at 7s to resell
     -- at the middle. On the auction house a vendor's goods go for up to about half again its price
     -- (T.VENDOR_X; dyes and spices, 13 days of prices), not the wall someone painted.
+    -- (0.35.665: plain armour and weapons only: recipes and limited stock do fetch 2 to 5 times.)
+    local gear = (info.class == 2 or info.class == 4) and (info.quality or 1) <= 1
     local resale = row.resale or row.usual or 0
-    if info.vendorBuy and resale > info.vendorBuy * T.VENDOR_X then
+    if gear and info.vendorBuy and resale > info.vendorBuy * T.VENDOR_X then
         return string.format("a vendor sells it for %s: it won't fetch %s", coin(info.vendorBuy), coin(resale))
     end
-    if info.vendorSold and not info.vendorBuy then
+    if gear and info.vendorSold and not info.vendorBuy then
         return "a vendor sells it, at a price Flow hasn't seen yet: it can't fetch much more than that"
     end
     local vendor = info.vendor or 0

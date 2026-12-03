@@ -329,6 +329,12 @@ end
 -- at a vendor, nil: none known). Dyes and spices go for up to about half again their vendor's price on the
 -- auction house (13 days of prices); over that, a buyer walks to the vendor.
 P.VENDOR_X = 1.5
+-- Pure (0.35.665): is it the kind the cap is for? Plain (white or grey) armour and weapons. kind: "Armor: Mail".
+function P.CappedKind(kind, quality)
+    if type(kind) ~= "string" or (tonumber(quality) or 1) > 1 then return false end
+    if kind:find("Fishing", 1, true) or kind:find("Miscellaneous", 1, true) then return false end   -- (a tool: a Strong Fishing Pole)
+    return kind:find("^Armor") ~= nil or kind:find("^Weapon") ~= nil
+end
 function P.VendorCap(each, buyBack)
     if not (each and tonumber(buyBack) and buyBack > 0) then return each end
     return math.min(each, math.floor(buyBack * P.VENDOR_X))
@@ -353,7 +359,12 @@ function P.List(skipped)
         end
         -- (0.35.663) Something a vendor sells: asked at no more than half again that vendor's price
         -- (P.VendorCap). Rusted Chain Boots at 25s, which a vendor sells for far less, never sold.
-        each = P.VendorCap(each, r.id and ns.db.prices and ns.db.prices[r.id] or nil)
+        -- (0.35.665: plain armour and weapons only, P.CappedKind. Thunder Bluff's vendors against 13 days of
+        -- prices: recipes and limited stock go for 2 to 5 times their vendor price, a Strong Fishing Pole
+        -- 9s at Sewa Mistrunner and about 44s at auction; it's vendor gear that a buyer walks to the vendor for.)
+        if P.CappedKind(r.kind, r.quality) then
+            each = P.VendorCap(each, r.id and ns.db.prices and ns.db.prices[r.id] or nil)
+        end
         -- (0.35.537) Your price for it: listed even with no price Flow saw.
         local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
         if not each and mine and mine.each then each = mine.each end
