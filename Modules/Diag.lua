@@ -121,6 +121,8 @@ function D:Snapshot(reason, spread)
         { "upgrades", function() if c.upgrades then c.upgrades() end end },   -- (0.35.629: Gear/UpgradeNotice.lua)
         { "inventory", function() if c.inventory then c.inventory("") end end },
         { "bag room", function() if c.bagroom then c.bagroom() end end },   -- (0.35.639: BagRoom.lua)
+        { "materials", function() if ns.materials then for _, l in ipairs((ns.materials.Lines())) do print(l) end end end },   -- (0.35.654: Materials.lua)
+        { "crates", function() if ns.crates then for _, l in ipairs(ns.crates.Lines()) do print(l) end end end },   -- (0.35.654: Crates.lua)
         { "prof plan", function() c.professions("plan") end },
         { "skills", function() if c.skills then c.skills("") end end },
         { "talents", function() c.talents("dump") end },

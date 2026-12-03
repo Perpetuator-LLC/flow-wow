@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.654
+
+- **A profession you haven't learned no longer hoards your herbs.** With Alchemy ticked "Keep
+  for" in Flow Professions, Flow kept every herb its whole levelling would take, skill 1 to the
+  top and a quarter over, so 127 Peacebloom and 50 Briarthorn stayed "needed". Now a profession
+  you only keep materials for keeps enough to reach skill 75. The rest is spare, for the auction
+  house or a vendor, and Flow Banker takes spare out of a full bank to sell.
+- **Your materials in one plan: `/flow materials`.** Every material in your bags and bank: how
+  many you have, how many Flow keeps and for what, and the spare with where it goes and what it
+  fetches. Flow Improvements points to it when 40 or more are spare.
+- **Waylaid Crates turn spare materials into Merchant's Favor.** Read a crate's label and it
+  says what fills it ("20 Peacebloom, 20 Silverleaf, 10 Briarthorn..."). Fill it and it
+  becomes a sealed crate with a Shipping Label, whose quest hands it in. Your Flow key now reads
+  the label, fills the crate with a bundle you have spare (more than your professions keep),
+  and reads the Shipping Label. Flow Improvements says what each crate takes.
+
 ## 0.35.653
 
 - **Flow Auctions stops underpricing.** It asked a silver under the cheapest listing and then

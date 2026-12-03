@@ -506,6 +506,10 @@ Flow for WoW is a separate project from Flow Engine.
   for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec.
 - **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.
   `/flow upgrades` lists what Flow finds now.
+- **Your materials in one plan**: `/flow materials` lists every material in your bags and bank, how many Flow keeps
+  and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
+- **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
+  Shipping Label, for a hand-in that pays Merchant's Favor.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
   is free for what comes out; with nearly full bags Flow Improvements names the stacks worth least that
   Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`.

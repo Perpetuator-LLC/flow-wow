@@ -33,7 +33,11 @@ K.ODD_KEEP = 20      -- for an extra you haven't learned (its amount isn't known
 -- Pure: what a guide's steps still take of an item from `rank` on.
 -- nil: no step takes it.
 --   faction: yours ("Horde" | "Alliance"); a step for the other side takes none
-function K.GuideNeed(itemId, rank, guide, faction)
+-- (0.35.654) upTo: no further than this skill (a profession you keep materials for but haven't learned:
+-- K.LATER_TO). "I have 98 of the [Mageroyal], 127 Peacebloom ... and I have no clue if I'm actually going
+-- to need those amounts": its whole levelling guide was kept, 1 to 300, a quarter over.
+K.LATER_TO = 75
+function K.GuideNeed(itemId, rank, guide, faction, upTo)
     local need, found = 0, false
     for _, step in ipairs((guide and guide.steps) or {}) do
         local q = step.mats and step.mats[itemId]
@@ -48,7 +52,9 @@ function K.GuideNeed(itemId, rank, guide, faction)
                 ranges = { ranges }
             end
             for _, u in ipairs(ranges) do
-                need = need + math.max(0, (u[2] or 0) - math.max(rank or 0, u[1] or 0)) * q
+                local top = u[2] or 0
+                if upTo then top = math.min(top, upTo) end
+                need = need + math.max(0, top - math.max(rank or 0, u[1] or 0)) * q
             end
         end
     end
@@ -79,12 +85,12 @@ end
 -- Pure: how many of an item one profession needs. nil: can't tell (keep all).
 --   rank, unsure: your skill (unsure: the game isn't reporting it)
 --   odd: the profession levels by gathering (K.ODD)
-function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction)
+function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction, upTo)
     local onGuide = {}
     for _, step in ipairs((guide and guide.steps) or {}) do
         if step.recipe then onGuide[step.recipe] = true end
     end
-    local g = K.GuideNeed(itemId, rank, guide, faction)
+    local g = K.GuideNeed(itemId, rank, guide, faction, upTo)
     local r, used = K.RecipeNeed(itemId, recipes, onGuide, isMaterial, odd)
     if odd then
         return (g or 0) + (used and r or K.ODD_KEEP)

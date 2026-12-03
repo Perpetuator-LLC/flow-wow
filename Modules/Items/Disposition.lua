@@ -541,7 +541,7 @@ reg("professionMaterial", 25, function(i)
     local parts = {}
     for _, prof in ipairs(order) do
         local what = found[prof]
-        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and " (you keep its materials for later)" or "")
+        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you keep its materials for later: enough to skill %d)", KA and KA.LATER_TO or 75) or "")
     end
     -- How many those professions need, where Flow can tell (0.35.457,
     -- KeepAmount.lua): what's over it is sold (D:Decide, slot by slot).
@@ -550,8 +550,10 @@ reg("professionMaterial", 25, function(i)
         cap = 0
         for _, prof in ipairs(order) do
             local rank, _, unsure = ns.api.Skill(prof)
+            -- (0.35.654) Not learned, only kept for: its first stretch (KA.LATER_TO), not all of it.
+            local upTo = (rank == nil) and KA.LATER_TO or nil
             local n = KA.Need(i.id, rank or 0, unsure, ns:Get("profGuide", prof), known[prof], D.IsMaterial, KA.ODD[prof],
-                UnitFactionGroup and UnitFactionGroup("player") or nil)
+                UnitFactionGroup and UnitFactionGroup("player") or nil, upTo)
             if n == nil then cap = nil break end
             cap = cap + n
         end

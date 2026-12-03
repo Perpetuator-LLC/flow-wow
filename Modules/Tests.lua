@@ -26529,3 +26529,31 @@ ns:Register("test", "auctions: priced 1% under in copper; what sells at once is 
     t:ok(AH.BarText(false, 0, 0, 3, 26):find("your bags' items 3 of 26", 1, true) ~= nil, "the item searches")
     t:eq(AH.BarText(false, 0, 0, 26, 26), nil, "done: nothing to say")
 end)
+
+-- 0.35.654: "I have 98 of the [Mageroyal], I have 127 peace bloom ... I have no clue if I'm actually going to need those
+-- amounts ... can it put together like an optimal holistic plan" and "What are the waylaid crates for?"
+ns:Register("test", "materials: a profession you haven't learned keeps its first stretch; crates filled with what's spare", function(t)
+    local K, CR, MT = ns.keepAmount, ns.crates, ns.materials
+    local guide = { steps = { { mats = { [2447] = 1 }, use = { 0, 60 } }, { mats = { [2447] = 2 }, use = { 60, 140 } } } }
+    t:eq(K.GuideNeed(2447, 0, guide), math.ceil((60 + 160) * K.MARGIN), "all of it: 1 to 140")
+    t:eq(K.GuideNeed(2447, 0, guide, nil, 75), math.ceil((60 + 30) * K.MARGIN), "kept for later: only to skill 75")
+    t:eq(K.Need(2447, 0, false, guide, nil, nil, false, nil, 75), math.ceil(90 * K.MARGIN), "the same through Need")
+    local lines = { { left = "Waylaid Crate: Apprentice Herbs" }, { left = "Use: Fill the crate with any bundle from the following list:" },
+        { left = "- 20 Peacebloom" }, { left = "- 20 Silverleaf" }, { left = "- 10 Briarthorn" }, { left = "Crafting Reagent" } }
+    local b = CR.Bundles(lines)
+    t:ok(#b == 3 and b[1].n == 20 and b[1].name == "Peacebloom" and b[3].name == "Briarthorn", "the crate's bundles, from its own words")
+    t:eq(CR.Kind("Waylaid Crate"), "unread", "a crate to read")
+    t:eq(CR.Kind("Waylaid Crate: Apprentice Herbs"), "fill", "a crate to fill")
+    t:eq(CR.Kind("Shipping Label"), "label", "its label")
+    t:eq(CR.Kind("Peacebloom"), nil, "anything else: nothing")
+    local spare = { Peacebloom = 7, Briarthorn = 30 }
+    local pick, n = CR.Pick(b, function(name) return spare[name] or 0 end)
+    t:ok(pick and pick.name == "Briarthorn" and n == 30, "20 Peacebloom isn't spare (7), 10 Briarthorn is (30)")
+    t:eq(CR.Pick(b, function() return 0 end), nil, "nothing spare: not filled")
+    local coin = function(c) return c .. "c" end
+    local row, sp = MT.Row({ name = "Peacebloom", bags = 27, bank = 100, keep = 60, why = "for Alchemy", action = "ah", each = 30 }, coin)
+    t:eq(sp, 67, "127 held, 60 kept: 67 spare")
+    t:ok(row:find("Peacebloom: 127 (27 in your bags, 100 in your bank); keep 60 (for Alchemy); 67 spare: the auction house (2010c)", 1, true) ~= nil, row)
+    local all = MT.Row({ name = "Silk Cloth", bags = 10, bank = 0, why = "for First Aid" }, coin)
+    t:ok(all:find("keep all", 1, true) ~= nil, "no amount known: all kept")
+end)
