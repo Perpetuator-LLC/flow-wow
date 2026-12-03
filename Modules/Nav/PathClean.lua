@@ -615,7 +615,9 @@ ns:OnLoad(function(saved)
         if InCombatLockdown() then return end
         local N = ns.nav
         local p = N and N.PlayerPos and N:PlayerPos()
-        if p then pcall(PC.Check, p.cont) end
+        -- (0.35.644: only while the map draws them: off as it comes, no work in the background.)
+        local MP = ns.mapPaths
+        if p and MP and MP.CleanOn and MP.CleanOn() then pcall(PC.Check, p.cont) end
     end)
 end)
 

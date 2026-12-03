@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.644
+
+- **Walked paths look as they did before the roads, only tidier.** The world map draws your
+  trails as walked again. Each run between two forks is one smooth line now, not a chain of
+  short straight pieces, and the tiniest dead ends you walked once (a step aside to loot)
+  are left out. Nothing else is dropped.
+- **The made-clean roads (0.35.634 to 0.35.641) are off unless you turn them on**, in Flow
+  Settings: "Draw the walked paths made clean (roads)". While they're off, Flow doesn't work
+  them out in the background either.
+
 ## 0.35.643
 
 - **The Flow menu's "Quest levels" is now "Quests".** A grey line inside it says what its

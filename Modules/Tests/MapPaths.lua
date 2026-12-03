@@ -175,3 +175,26 @@ ns:Register("test", "click: the walked paths switch draws a winding trail, on an
         t:eq(P.On(), was, "and back")
     end
 end)
+
+-- 0.35.644: "the new paths is way worse, go back to what we originally had and see if we can just make it look
+-- a little cleaner"
+ns:Register("test", "walked paths: as walked again, each run between forks one smooth line, tiny wanders left out", function(t)
+    local P = ns.mapPaths
+    -- a - b - c - d - e along a road, and f: 5 yd off c, walked once.
+    local g = { x = { 0, 20, 40, 60, 80, 40 }, y = { 0, 0, 0, 0, 0, 5 }, w = { 3, 3, 3, 3, 3, 1 },
+        adj = { { 2 }, { 1, 3 }, { 2, 4, 6 }, { 3, 5 }, { 4 }, { 3 } } }
+    local chains = P.Chains(g, P.TINY)
+    t:eq(#chains, 2, "two runs, either side of the fork (the 5 yd wander left out)")
+    local n = 0
+    for _, ch in ipairs(chains) do n = n + #ch.nodes end
+    t:eq(n, 6, "every point of the road in them (the fork in both)")
+    g.w[6] = 4
+    t:eq(#P.Chains(g, P.TINY), 3, "walked more than once: kept")
+    local ring = { x = { 0, 10, 10, 0 }, y = { 0, 0, 10, 10 }, adj = { { 2, 4 }, { 1, 3 }, { 2, 4 }, { 3, 1 } } }
+    local rc = P.Chains(ring, P.TINY)
+    t:ok(#rc == 1 and #rc[1].nodes == 5, "a ring with no fork: one run, round and back")
+    local was = ns.db.nav.mapPathsClean
+    ns.db.nav.mapPathsClean = nil
+    t:eq(P.CleanOn(), false, "the roads are off as it comes: your trails as walked")
+    ns.db.nav.mapPathsClean = was
+end)
