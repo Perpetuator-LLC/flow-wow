@@ -97,31 +97,40 @@ function PC.Build(segs, places, o)
     local nBand = 0
     for _ in pairs(band) do nBand = nBand + 1 end
     st.band = nBand
-    -- 2. fill small holes: a patch of ground the road goes all round
+    -- 2. fill small holes: a patch of ground the road goes all round. (0.35.638: a patch that runs
+    -- into ground already found open is open too: each look stopped at the size limit, and the next
+    -- one, started beside it, saw only the unlooked-at cells and took open ground for a hole.)
     local limit = floor((o.hole or PC.HOLE) / (C * C))
-    local seen, filled = {}, 0
+    local seen, outside, filled = {}, {}, 0
     local cells = {}
     for q in pairs(band) do cells[#cells + 1] = q end
+    local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
     for _, q in ipairs(cells) do
         local qi, qj = ij(q)
-        for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        for _, d in ipairs(SIDES) do
             local s0 = key(qi + d[1], qj + d[2])
             if not band[s0] and not seen[s0] then
-                local comp, stack, open = {}, { s0 }, true
+                local comp, stack, hole = {}, { s0 }, true
                 seen[s0] = true
-                while #stack > 0 do
+                while #stack > 0 and hole do
                     local u = table.remove(stack)
                     comp[#comp + 1] = u
-                    if #comp > limit then open = false break end
+                    if #comp > limit then hole = false end
                     local ui, uj = ij(u)
-                    for _, e in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+                    for _, e in ipairs(SIDES) do
                         local v = key(ui + e[1], uj + e[2])
-                        if not band[v] and not seen[v] then seen[v] = true; stack[#stack + 1] = v end
+                        if not band[v] then
+                            if outside[v] then hole = false
+                            elseif not seen[v] then seen[v] = true; stack[#stack + 1] = v end
+                        end
                     end
                     pause()
                 end
-                if open then
+                if hole then
                     for _, u in ipairs(comp) do band[u] = 1; filled = filled + 1 end
+                else
+                    for _, u in ipairs(comp) do outside[u] = true end
+                    for _, u in ipairs(stack) do outside[u] = true end
                 end
             end
         end
@@ -501,8 +510,9 @@ function PC.Places(cont)
 end
 
 -- Pure: the mark of what a continent's paths were made from; made again when it changes.
+PC.RECIPE = 2   -- (0.35.638: the hole fill fixed; paths made before are made again)
 function PC.Sig(g, walksN)
-    return string.format("%s:%d", tostring(g and g.tidy and g.tidy.at or (g and g.x and #g.x) or 0), floor((walksN or 0) / PC.REDO))
+    return string.format("r" .. PC.RECIPE .. ":%s:%d", tostring(g and g.tidy and g.tidy.at or (g and g.x and #g.x) or 0), floor((walksN or 0) / PC.REDO))
 end
 
 -------------------------------------------------------------------------------

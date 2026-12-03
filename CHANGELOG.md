@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.638
+
+- **Clean paths: open ground is no longer filled in as if it were a gap in a road.** Each look
+  for holes stopped at a size limit, and the next one, started beside it, mistook open ground
+  for a hole. On Kalimdor that filled in 23,642 cells and made thick roads with loops. The
+  paths are made again with the fix.
+- **Flow Dungeon Map says plainly that this game has no dungeon maps.** Flow asked every one
+  of the game's maps: WoW: Forever has none for dungeons, and doesn't say where you are inside
+  one. The window no longer tells you to walk in once to learn the map.
+
 ## 0.35.637
 
 - **The Lost Pages: no more steps for pages you don't need.** The quest data lists all twelve

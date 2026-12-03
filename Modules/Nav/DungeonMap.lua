@@ -139,6 +139,12 @@ end
 function DM.Note(name, m, inside, pos)
     if not name then return "You're not in a dungeon and none is on your route. /flow dungeonmap <name> shows one." end
     if not (m and m.map) then
+        -- (0.35.638) Asked of every map the game has: WoW: Forever has no dungeon maps at all, so
+        -- "walk in once" promised what can't happen (it doesn't say where you are inside, either).
+        local okG, list = pcall(DM.GameDungeons)
+        if okG and type(list) == "table" and #list == 0 then
+            return string.format("This game has no dungeon maps at all (Flow asked every one of its maps), so there's no picture of %s to show. Flow draws one from where you walk inside, if the game says where you are there.", name)
+        end
         return string.format("The game has no map of %s that Flow can find. Walk in once: Flow learns its map from where you stand.", name)
     end
     if not DM.HasArt(m) then

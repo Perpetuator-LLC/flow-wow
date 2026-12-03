@@ -11509,7 +11509,7 @@ ns:Register("test", "click: Route includes has the dungeon key's tick and its tw
     -- The Route includes section, as a list.
     local sec, inside = {}, false
     for _, it in ipairs(items) do
-        if it.title then inside = it.text == "Route includes"
+        if it.title then inside = it.text == "Route"   -- (0.35.632: was "Route includes")
         elseif it.sep then inside = false
         elseif inside then sec[#sec + 1] = it end
     end
@@ -22557,7 +22557,8 @@ ns:Register("test", "dungeon map: the picture's tiles, the bosses and the words,
     t:ok(DM.Note("Ragefire Chasm", bare, false, false):find("gives no picture", 1, true), "and the window says so")
     local broken = DM.Read(213, { info = function() error("no") end, layers = function() error("no") end, encounters = function() error("no") end })
     t:ok(not DM.HasArt(broken), "readers that fail: nothing drawn, no error")
-    t:ok(DM.Note("Ragefire Chasm", nil, false, false):find("Walk in once", 1, true), "no map found: how Flow learns it")
+    local none = DM.Note("Ragefire Chasm", nil, false, false)
+    t:ok(none:find("Walk in once", 1, true) or none:find("no dungeon maps at all", 1, true), "no map found: how Flow learns it, or that this game has none (0.35.638)")
     t:ok(DM.Note(nil):find("/flow dungeonmap <name>", 1, true), "no dungeon at all: how to ask for one")
     local noBoss = DM.Read(213, { info = api.info, layers = api.layers, textures = api.textures, encounters = function() return {} end })
     t:ok(DM.Note("Ragefire Chasm", noBoss, false, false):find("places no boss", 1, true), "a journal with nothing on this floor: said")
