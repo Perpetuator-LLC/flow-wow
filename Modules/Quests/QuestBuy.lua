@@ -82,6 +82,22 @@ function QB.LeftOf(questId, i)
     return left > 0 and left or nil
 end
 
+-- (0.35.646) What using an item does ("Bind Chapter 2"), or nil while the game hasn't sent it.
+function QB.ItemUse(id)
+    local get = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    if not (get and id) then return nil end
+    local ok, name = pcall(get, id)
+    return ok and type(name) == "string" and name or nil
+end
+-- Pure-ish: the game's objectives as { text, finished } (their values unwrapped).
+function QB.Objectives(objs)
+    local out = {}
+    for i, o in ipairs(type(objs) == "table" and objs or {}) do
+        out[i] = { text = ns.api.Safe(o.text), finished = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(o.finished, false) or false }
+    end
+    return out
+end
+
 -- Your log's item objectives that aren't done: what's still to get of each.
 function QB.Log()
     local Q, out = ns.quests, {}
@@ -98,6 +114,19 @@ function QB.Log()
                 if od and od.Type == "item" and od.Id and not done and need then
                     local item = Q:QuestieGet("GetItem", od.Id)
                     q.objectives[#q.objectives + 1] = { i = i, itemId = od.Id, name = item and item.name, left = math.max(0, need - (have or 0)) }
+                end
+            end
+            -- (0.35.646) And what the quest needs first (its "required source items": The Lost Pages'
+            -- pages), when you carry none and it isn't only for an objective you've done. "I have been out
+            -- here and killed a tremendous amount of these things, and none of them are dropping it":
+            -- Page 6 was about 1s 20c at the auction house.
+            for _, sid in ipairs(Q.SourceItems and Q.SourceItems(raw) or {}) do
+                local have = ns.api.Count and ns.api.Count(sid) or 0
+                local use = QB.ItemUse(sid)
+                local forDone = Q.ForDoneObjective and Q.ForDoneObjective(use, QB.Objectives(objs)) or false
+                if Q.StillToGet(sid, have) and not forDone then
+                    local item = Q:QuestieGet("GetItem", sid)
+                    q.objectives[#q.objectives + 1] = { i = "src" .. sid, itemId = sid, name = item and item.name, left = 1 }
                 end
             end
             if #q.objectives > 0 then out[#out + 1] = q end

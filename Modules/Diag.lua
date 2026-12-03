@@ -145,6 +145,7 @@ function D:Snapshot(reason, spread)
         { "areas", function() if c.areas then c.areas("") end end },
         { "overlap", function() if c.overlap then c.overlap("") end end },
         { "transit", function() if c.transit then c.transit("") end end },
+        { "drops seen", function() if ns.dropLog then for _, l in ipairs(ns.dropLog.Lines()) do print(l) end end end },   -- (0.35.646: DropLog.lua)
         { "quicker way", function() if ns.betterRoute then for _, l in ipairs(ns.betterRoute.Lines()) do print(l) end end end },   -- (0.35.636: BetterRoute.lua)
         { "flight routes", function() if ns.flightNet and ns.flightNet.Lines then for _, l in ipairs(ns.flightNet.Lines()) do print(l) end end end },   -- (0.35.641)
         { "custom route", function() if c.focus then c.focus("") end end },

@@ -26381,3 +26381,32 @@ ns:Register("test", "item tooltip: what the stack and your bags fetch; the short
     t:eq(#IS.BriefOf({ { text = "Stacks of 20" } }), 0, "only how it stacks: under Ctrl")
     t:eq(#IS.BriefOf({ { text = "Sold by Bob for 5c; stacks of 20" } }), 1, "where it comes from: shown")
 end)
+
+-- 0.35.646: "I have been out here and killed a tremendous amount of these things, and none of them are dropping
+-- it ... the only thing that says I can get it from is Saltspittle Warriors. Is that right?"
+ns:Register("test", "drops: your own looting counted; a page bought when it won't drop; a refused item not offered again", function(t)
+    local DL, QI = ns.dropLog, ns.questItems
+    local store = {}
+    for _ = 1, 45 do DL.Note(store, "Saltspittle Warrior", { [16649] = 0 }) end
+    DL.Note(store, "Saltspittle Warrior", { [16652] = 1 })
+    DL.Note(store, "Saltspittle Oracle", { [16650] = 1 })
+    t:eq(store["Saltspittle Warrior"].n, 46, "each corpse counted")
+    local tally = DL.Tally(store, 16650, { "Saltspittle Warrior" })
+    t:ok(tally and tally.looted == 46 and tally.got == 0 and tally.others == 1, "46 warriors, no Page 6, one other page")
+    local words = DL.Words(tally, "Saltspittle Warriors", "Page 6")
+    t:ok(words:find("46 Saltspittle Warriors, none dropped Page 6", 1, true) ~= nil and words:find("Questie may have", 1, true) ~= nil, words)
+    local some = DL.Words(DL.Tally(store, 16650, { "Saltspittle Oracle" }), "Saltspittle Oracles", "Page 6")
+    t:ok(some:find("1 of 1", 1, true) ~= nil, "one that did: said, with how often")
+    t:eq(DL.Tally(store, 16650, { "Nobody" }), nil, "none looted: nothing to say")
+    store.a, store.b = { n = 1, items = {} }, { n = 9, items = {} }
+    t:eq(DL.Trim(store, 3), 1, "kept small: the least looted goes")
+    -- The game refused a quest item: not offered until the next loot.
+    local was = QI.refused
+    QI.refused = {}
+    QI.Refused("item:16647", "Missing reagent")
+    t:ok(QI.refused[16647] ~= nil, "Page 3 refused: remembered")
+    QI.refused = was
+    local objs = ns.questBuy.Objectives({ { text = "1/1 Chapter 1", finished = true }, { text = "0/1 Chapter 2", finished = false } })
+    t:ok(objs[1].finished == true and objs[2].finished == false, "the game's objectives read for the page rule")
+    t:ok(ns.quests.ForDoneObjective("Bind Chapter 1", objs), "Page 3 binds Chapter 1, done: not offered")
+end)

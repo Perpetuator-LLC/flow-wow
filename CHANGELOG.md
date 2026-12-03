@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.646
+
+- **Flow counts what drops for you.** Every corpse you loot is counted by its name, with the
+  quest items that came off it. A step to get something now says what your own looting found
+  ("Your looting: 46 Saltspittle Warriors, none dropped Page 6 (they dropped 1 other quest
+  item)"). After 40 with none, it says Questie may have the source wrong. The diagnostics
+  list the mobs and their drops.
+- **What a quest needs first can be bought too.** Steps to buy a quest's things at the
+  auction house only covered its objectives. Now they also cover what the quest needs you
+  to carry first, like The Lost Pages' pages, when the auction house has had it (Page 6 was
+  about 1s 20c). The step to get it says the price.
+- **The Flow key no longer offers a quest item the game won't use.** It offered "Use Shredder
+  Operating Manual - Page 3" after Chapter 1 was bound, and the game said "Missing reagent".
+  A page for a chapter that's done isn't offered, and anything the game refused isn't
+  offered again until you loot something.
+
 ## 0.35.645
 
 - **An item's auction house line says what your stack fetches.** "Auction house: 33c each, 1

@@ -116,11 +116,32 @@ function QI.ItemFor(questID)
         local ok, q = pcall(Q.QuestieGet, Q, "GetQuest", questID)
         quest = ok and q or nil
     end
-    local item = QI.ItemOf(QI.Special(questID), quest, ns.api.Count, function(id) return itemSpell(id) ~= nil end)
+    -- (0.35.646) Not one the game refused since your last loot, nor one whose use only binds an objective
+    -- you've done ("Use Shredder Operating Manual - Page 3: game said: Missing reagent", Chapter 1 bound).
+    local objectives
+    if C_QuestLog and C_QuestLog.GetQuestObjectives and ns.questBuy and ns.questBuy.Objectives then
+        local okO, objs = pcall(C_QuestLog.GetQuestObjectives, questID)
+        objectives = okO and ns.questBuy.Objectives(objs) or nil
+    end
+    local item = QI.ItemOf(QI.Special(questID), quest, ns.api.Count, function(id)
+        local use = itemSpell(id)
+        if use == nil or QI.refused[id] then return false end
+        return not (objectives and ns.quests.ForDoneObjective and ns.quests.ForDoneObjective(use, objectives))
+    end)
     cache[questID] = { at = now, item = item or false }
     return item
 end
 function QI._Forget() cache = {} end   -- (tests)
+
+-- (0.35.646) Items the game wouldn't use (its words), until you next loot something.
+QI.refused = {}
+function QI.Refused(item, what)
+    local id = tonumber(tostring(item):match("(%d+)"))
+    if not id then return end
+    QI.refused[id] = tostring(what or true)
+    cache = {}
+end
+ns:On("LOOT_CLOSED", function() if next(QI.refused) then wipe(QI.refused); cache = {} end end)
 
 -- Pure: the plan with the travel step on its step's row. rows: { key,
 -- shown }; act: N.travelAct ({ kind = "spell", spell } or { kind = "hearth" });

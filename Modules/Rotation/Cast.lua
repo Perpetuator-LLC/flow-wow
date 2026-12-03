@@ -1193,7 +1193,7 @@ ns:OnLoad(function()
         -- (one press clicks twice, key down and up: log it once)
         local again = lastAction and lastAction.label == label and GetTime() - lastAction.at < 0.4
         if not fight and s and s.kind == "action" and not again then
-            lastAction = { label = label, at = GetTime() }
+            lastAction = { label = label, at = GetTime(), item = s.item }
             ns:Log("action", string.format("pressed: %s (%s %s)", tostring(lastAction.label),
                 tostring(btn:GetAttribute("type")), tostring(btn:GetAttribute("item") or btn:GetAttribute("spell"))))
         end
@@ -1234,6 +1234,9 @@ ns:On("PLAYER_REGEN_ENABLED", function() afterUntil = GetTime() + 15 end)
 local function complain(what)
     if not fight and lastAction and GetTime() - lastAction.at < 2 then
         ns:Log("action", string.format("%s: game said: %s", tostring(lastAction.label), tostring(what)))
+        -- (0.35.646) A quest item the game won't use ("Missing reagent": a page whose chapter can't be bound
+        -- yet): not offered again until you loot something.
+        if lastAction.item and ns.questItems and ns.questItems.Refused then pcall(ns.questItems.Refused, lastAction.item, what) end
         return
     end
     if not fight and GetTime() < afterUntil then ns:Log("cast", "after fight, game said: " .. tostring(what)) return end

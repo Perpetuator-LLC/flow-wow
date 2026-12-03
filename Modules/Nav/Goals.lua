@@ -621,6 +621,12 @@ local function questGoals(db, q, goals, opts)
                         details = { "Quest: " .. (title or "?"),
                             "You need " .. name .. " before the rest of this quest can be done: it's found here. The quest's other steps come after." },
                     }
+                    -- (0.35.646) And what your own looting says of it, and the auction house's price.
+                    local d = goals[#goals].details
+                    local okL, seenLine = pcall(function() return ns.dropLog and ns.dropLog.Line(itemId, targets) end)
+                    if okL and seenLine then d[#d + 1] = seenLine end
+                    local okB, buyLine = pcall(function() return ns.questBuy and ns.questBuy.LineFor(itemId, name, 1) end)
+                    if okB and buyLine then d[#d + 1] = buyLine end
                     needKeys[#needKeys + 1] = key
                     for _, p in ipairs(points) do needPoints[#needPoints + 1] = p end
                 elseif #points == 0 then
