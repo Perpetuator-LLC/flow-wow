@@ -24732,6 +24732,42 @@ ns:Register("test", "click: Flow Trader's filters switch what the table shows", 
     end
 end)
 
+-- 0.35.655: the trading plan's step 1, selling what you hold. Two Eggscilloscope Prototypes (70s each,
+-- bought when they went for 11g) came back unsold 5 times at the deal's price while the market fell to
+-- 2g; 200 Nightscape Shoulders writs would all go up at once into a market of ~17 a day.
+ns:Register("test", "auctions: an unsold resale drops the deal's price; dear things go up a few at a time", function(t)
+    local P = ns.posting
+    t:eq((P.ResaleAsk(19800, { each = 7000, resale = 100000 }, 0.05)), 100000, "never unsold: the deal's 10g still holds")
+    local ask = P.ResaleAsk(19800, { each = 7000, resale = 100000 }, 0.05, nil, true)
+    t:eq(ask, 19800, "back unsold: today's price (1g 98s), which still beats its cost")
+    ask = P.ResaleAsk(5000, { each = 7000, resale = 100000 }, 0.05, nil, true)
+    t:eq(ask, 7400, "back unsold, the market under its cost: what it cost after the cut (74s)")
+    t:eq(P.Few(200, 2100), P.FEW, "200 writs at 21s: " .. P.FEW .. " at a time")
+    t:eq(P.Few(200, 2100, { fast = 1 }), P.FEW * 2, "one that sold within minutes: twice as many")
+    t:eq(P.Few(2, 19800), 2, "two Eggscilloscopes: both")
+    t:eq(P.Few(60, 150), 60, "Wool Cloth at 1s 50c: all of it")
+    t:eq(P.Few(nil, 2100), 1, "no count: one")
+end)
+
+ns:Register("test", "materials: a gathering profession's extras aren't kept for, unless you tick it", function(t)
+    local D = ns.disposition
+    local odd = { Skinning = true, Herbalism = true }
+    local guideOf = function(r) return r == "Guide Recipe" and "Skinning" or (r == "Heavy Linen Bandage" and "First Aid") or nil end
+    t:ok(D.SkipExtra("Skinning", "Camp Chair", odd, guideOf, false), "Light Leather for a Camp Chair: not kept")
+    t:ok(D.SkipExtra("Herbalism", "Incense Candle", odd, guideOf, false), "an Incense Candle: not kept")
+    t:ok(not D.SkipExtra("Skinning", "Guide Recipe", odd, guideOf, false), "a recipe on Skinning's own guide: kept")
+    t:ok(not D.SkipExtra("First Aid", "Heavy Linen Bandage", odd, guideOf, false), "First Aid levels by making: kept")
+    t:ok(not D.SkipExtra("Skinning", "Camp Chair", odd, guideOf, true), "ticked: kept")
+    -- The tick box: off by default, and it sticks.
+    ns.db.sell = ns.db.sell or {}
+    local was = ns.db.sell.keepExtras
+    ns.db.sell.keepExtras = nil
+    t:ok(not D.KeepExtras(), "off unless you tick it")
+    ns.db.sell.keepExtras = true
+    t:ok(D.KeepExtras(), "ticked")
+    ns.db.sell.keepExtras = was
+end)
+
 -- 0.35.529: Rusted Chain Boots bought at 11s 11c each were posted at 10s, a
 -- Bent Spoon bought at 50s at 49s: Flow Auctions asked a silver under the
 -- cheapest it had seen, and those were the very ones just bought.

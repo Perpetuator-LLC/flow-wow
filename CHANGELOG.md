@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.655
+
+- **Dear things go up a few at a time.** Flow Auctions posts things worth 5 silver or more each
+  5 at a time, and the rest as those sell. A pile of 200 writs into a market of about 17 sales a
+  day only showed everyone your floor. Something that sold within minutes goes up 10 at a time.
+  Cheap cloth, leather and herbs still go up all at once, and the count box still wins.
+- **A Flow Trader buy that came back unsold goes at today's price.** Flow kept asking the price
+  the deal counted on, so two Eggscilloscope Prototypes came back unsold five times while their
+  price fell from about 11g to 2g. After one comes back unsold, Flow asks just under the
+  cheapest, as for anything else, but never less than what it cost you after the house's cut.
+- **No more leather kept for a Camp Chair.** You level Skinning and Herbalism by gathering, so
+  Flow no longer keeps materials for their extras (Camp Chair, Field Guide, Trapper's Workbench,
+  Incense Candle). They go to the auction house like any spare. To keep them, tick "Keep
+  materials for Skinning and Herbalism extras" under Loot and selling in Flow Settings.
+
 ## 0.35.654
 
 - **A profession you haven't learned no longer hoards your herbs.** With Alchemy ticked "Keep

@@ -52,7 +52,7 @@ ns:OnLoad(function(saved)
     saved.ah = saved.ah or {}
     saved.ah.posts = saved.ah.posts or {}
 end)
-local function posts() return ns.db.ah.posts end
+local function posts() return (ns.db and ns.db.ah and ns.db.ah.posts) or {} end
 local CA = C_AuctionHouse
 
 -------------------------------------------------------------------------------
@@ -210,11 +210,14 @@ end
 -- has its cut, in whole silver as P.Price asks.
 --   each: the usual ask (nil: none); h: Ledger's L.Holding (nil: not a resale buy)
 --   -> the price to ask, and "resale" when it was raised
-function P.ResaleAsk(each, h, cut, min)
+-- (0.35.655) unsold: it has come back unsold since its last sale. Then the price the deal counted on
+-- is gone (the market moved), and only what it cost you holds: two Eggscilloscope Prototypes bought
+-- at 70s, when they went for 11g, came back unsold 5 times while the market fell to 2g.
+function P.ResaleAsk(each, h, cut, min, unsold)
     if not h then return each, nil end
     local floor = 0
     if tonumber(h.each) and h.each > 0 then floor = math.ceil(h.each / (1 - (cut or P.CUT))) end
-    if tonumber(h.resale) then floor = math.max(floor, h.resale) end
+    if tonumber(h.resale) and not unsold then floor = math.max(floor, h.resale) end
     if floor >= (min or P.MIN) then floor = math.ceil(floor / 100) * 100 end
     if floor > 0 and (not each or floor > each) then return floor, "resale" end
     return each, nil
@@ -306,6 +309,19 @@ function P.SetYours(id, count, each)
     y[id] = (cur.count or cur.each) and cur or nil
 end
 
+-- Pure: how many to post at once (0.35.655). Things worth P.FEW_FROM or more each go up P.FEW at a
+-- time: the market for them is thin (Craftsman's Writ: Nightscape Shoulders, about 17 sold a day on
+-- every US realm together; you hold 200), and a pile of them only teaches the bots your floor. As
+-- those sell, the next few go up. One that sold within minutes of posting (rec.fast) goes up twice as
+-- many. Cheap things (cloth, leather, herbs) still go up all at once. Your own count (the box) wins.
+P.FEW, P.FEW_FROM = 5, 500
+function P.Few(count, each, rec)
+    count = count or 1
+    if not (tonumber(each) and each >= P.FEW_FROM) then return count end
+    local few = P.FEW * (((rec and rec.fast) or 0) > 0 and 2 or 1)
+    return math.min(count, few)
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 function P.List(skipped)
@@ -320,13 +336,14 @@ function P.List(skipped)
         local raised
         if r.action == "ah" and ns.ledger and ns.ledger.Holding then
             local okH, h = pcall(ns.ledger.Holding, r.name)
-            if okH and h then each, raised = P.ResaleAsk(each, h, cut) end
+            local rec = r.id and posts()[r.id]
+            if okH and h then each, raised = P.ResaleAsk(each, h, cut, nil, rec and (rec.expired or 0) > 0) end
         end
         -- (0.35.537) Your price for it: listed even with no price Flow saw.
         local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
         if not each and mine and mine.each then each = mine.each end
         if each and r.id and not r.bound then
-            local row = { id = r.id, name = r.name, count = r.count or 1, have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
+            local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,

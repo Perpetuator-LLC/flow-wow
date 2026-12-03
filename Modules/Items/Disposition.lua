@@ -525,7 +525,9 @@ reg("professionMaterial", 25, function(i)
         if type(rec) == "table" and type(rec.recipes) == "table" then known[prof] = rec.recipes end
     end
     for prof, recipe in pairs(ns.reagents and ns.reagents:UsedBy(i.id) or {}) do
-        if not KA or KA.RealUse(prof, recipe, i.id, known, D.GuideOf) then
+        -- (0.35.655) an extra of a gathering profession isn't kept for (D.SkipExtra)
+        if not D.SkipExtra(prof, recipe, KA and KA.ODD, D.GuideOf, D.KeepExtras())
+            and (not KA or KA.RealUse(prof, recipe, i.id, known, D.GuideOf)) then
             add(prof, type(recipe) == "string" and recipe or nil)
         end
     end
@@ -565,6 +567,26 @@ reg("professionMaterial", 25, function(i)
     local icons = D.ProfIcons(order)
     return { action = "keep", icon = icons[1] or PROF_ICON[order[1]], icons = icons, reason = table.concat(parts, "; "), keepCount = cap }
 end)
+
+-- Pure (0.35.655): is this use an extra of a profession that levels by gathering, not kept?
+-- "Light Leather, Medium Leather: for Skinning: Camp Chair, Field Guide, Trapper's Workbench ... do I
+-- really need these? Can't I just level skinning by skinning things?" You can: Skinning and Herbalism
+-- (odd) level by gathering, and what their windows list are extras nobody needs to level. So those
+-- materials go the way of any spare (the auction house) unless you tick "keep" (keepExtras). A recipe
+-- on that profession's own levelling guide is still kept for.
+--   guideOf(recipe) -> the profession whose guide has it
+function D.SkipExtra(prof, recipe, odd, guideOf, keepExtras)
+    if keepExtras or not (odd and odd[prof]) then return false end
+    if type(recipe) == "string" and guideOf and guideOf(recipe) == prof then return false end
+    return true
+end
+function D.KeepExtras() return ns.db ~= nil and ns.db.sell ~= nil and ns.db.sell.keepExtras == true end
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "loot", label = "Keep materials for Skinning and Herbalism extras",
+        tip = "A Camp Chair, a Field Guide, an Incense Candle: things those windows can make. You level Skinning and "
+            .. "Herbalism by gathering, so Flow sells their materials like any spare unless this is ticked.",
+        get = D.KeepExtras, set = function(on) ns.db.sell = ns.db.sell or {}; ns.db.sell.keepExtras = on and true or nil end }
+end
 
 -- The profession whose levelling guide has a recipe of that name (nil: none).
 local guideRecipes
