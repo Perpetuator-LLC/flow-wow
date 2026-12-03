@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.629
+
+- **An upgrade in your bags is said while you play, not only after a reload.** Flow's only
+  words about upgrades came at login, so after a `/reload` an upgrade seemed to appear from
+  nowhere. In play it only joined Flow Improvements (the "!" button pulsed only when it
+  outranked everything there), and your Flow key offered "Equip X" only with nothing else to
+  press. Now a new upgrade is said once in chat and the "!" button pulses.
+- **A kept verdict can't hide an upgrade any more.** Flow keeps what it decided about each bag
+  item until your bags change. Every half minute out of a fight it now decides everything
+  again and compares. Item details the game sends late, and your role changing (talents read
+  after login), make it decide again too. Anything that was hidden is said, and written to
+  the diagnostics. `/flow upgrades` lists what Flow finds now and what it has said.
+
 ## 0.35.628
 
 - **The world map now says how to get a flight's real route.** Flow learns the stops from the game's flight

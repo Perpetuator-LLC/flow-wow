@@ -118,6 +118,7 @@ function D:Snapshot(reason, spread)
         { "key test", function() c.key("test") end },
         { "party", function() c.party("") end },
         { "gear why", function() c.gear("why") end },
+        { "upgrades", function() if c.upgrades then c.upgrades() end end },   -- (0.35.629: Gear/UpgradeNotice.lua)
         { "inventory", function() if c.inventory then c.inventory("") end end },
         { "prof plan", function() c.professions("plan") end },
         { "skills", function() if c.skills then c.skills("") end end },

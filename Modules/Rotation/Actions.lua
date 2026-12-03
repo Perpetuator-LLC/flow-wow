@@ -850,6 +850,9 @@ local upgradeCache, upgradeAt = {}, {}
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP" }) do
     ns:On(ev, function() wipe(upgradeAt) end)
 end
+-- (0.35.629) The next ask works it out again (Gear/UpgradeNotice.lua: talents read late, item data
+-- that came after the first look, the half-minute fresh look).
+function X.ForgetUpgrades() wipe(upgradeAt) end
 function X.Upgrades(weaponsOnly)
     -- Asked ten times a second: reuse the answer until bags or gear change (or 2 s).
     local k = weaponsOnly and "w" or "all"

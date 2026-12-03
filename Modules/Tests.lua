@@ -25957,3 +25957,56 @@ ns:Register("test", "flight map: a route whose stops aren't known says how to le
     t:ok(MF.RoutesKnownText(0, 0):find("none read yet", 1, true) ~= nil, "none read: says so")
     t:eq(MF.RoutesKnownText(3, 1), "Real routes read from 1 flight map (3 connections). Other flight masters' routes are worked out from those.", "how many")
 end)
+
+-- 0.35.629: "Every time I reload, it's like got new items for me to equip, but while I'm playing ... it no longer ever pops up"
+ns:Register("test", "upgrades: a new one in your bags is said once while you play; a kept verdict can't hide one", function(t)
+    local U, X = ns.upgradeNotice, ns.actions
+    local a, b = { id = 1, name = "Belt", link = "[Belt]", diff = 3.2 }, { id = 2, name = "Gloves", link = "[Gloves]", diff = 0 }
+    t:eq(#U.New({ a }, { a, b }), 1, "one new")
+    t:eq(U.New({ a }, { a, b })[1], b, "the gloves are new")
+    t:eq(#U.New(nil, { a }), 1, "nothing before: all new")
+    t:eq(#U.New({ a, b }, { a }), 0, "one gone: nothing new")
+    t:ok(U.Text(a, "DPS"):find("+3 DPS score", 1, true) ~= nil, "says the gain: " .. U.Text(a, "DPS"))
+    t:ok(U.Text(b, "DPS"):find("empty slot", 1, true) ~= nil, "no gain: an empty slot")
+    t:ok(type(X.ForgetUpgrades) == "function" and type(ns.advisor.Pulse) == "function", "the upgrade list can be forgotten, the ! button pulsed")
+    -- Said once, then not again (Flow's own print stood in for).
+    local said, printed, hist0 = U.said, {}, U.history
+    local stats = {}
+    for k, v in pairs(U.stats) do stats[k] = v end
+    U.said, U.history = {}, {}
+    local ok, err = pcall(function()
+        with(ns, "Print", function(_, s) printed[#printed + 1] = s end, function()
+            with(ns, "Log", function() end, function()
+                t:eq(U.Say({ a }, "test"), 1, "said")
+                t:eq(U.Say({ a }, "test"), 0, "not twice")
+            end)
+        end)
+    end)
+    U.said, U.history = said, hist0
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+    t:eq(#printed, 1, "one line in chat")
+    -- The fresh look finds what the kept list didn't.
+    local kept, fresh = { a }, { a, b }
+    local saidBefore, hist = U.said, U.history
+    U.said, U.history = { [1] = 3.2 }, {}
+    local q, l = U._State(false, { a })
+    local hidden = U.stats.hidden
+    local okF, errF = pcall(function()
+        if InCombatLockdown() or UnitIsDeadOrGhost("player") then return end
+        with(X, "Upgrades", function() return kept end, function()
+            with(X, "FindUpgrades", function() return fresh end, function()
+                with(ns, "Print", function() end, function()
+                    with(ns, "Log", function() end, function()
+                        U.Fresh()
+                        t:eq(U.stats.hidden, hidden + 1, "the gloves were hidden by the kept list")
+                        t:ok(U.said[2] ~= nil, "and said")
+                    end)
+                end)
+            end)
+        end)
+    end)
+    U._State(q, l)
+    U.said, U.history = saidBefore, hist
+    for k, v in pairs(stats) do U.stats[k] = v end
+    t:ok(okF, "ran" .. (okF and "" or (": " .. tostring(errF))))
+end)

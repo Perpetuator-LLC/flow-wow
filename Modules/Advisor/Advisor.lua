@@ -327,6 +327,15 @@ local function buildButton()
     return b
 end
 
+-- (0.35.629) Pulses the advice button a few times: something new and worth a look
+-- (an upgrade that landed in your bags, Gear/UpgradeNotice.lua).
+function Adv.Pulse()
+    if not (button and button:IsShown() and button.pulse) then return false end
+    button.pulse:Play()
+    C_Timer.After(4, function() button.pulse:Stop(); button:SetAlpha(1) end)
+    return true
+end
+
 function Adv:Refresh()
     if InCombatLockdown and InCombatLockdown() then return end
     items = self:Collect()

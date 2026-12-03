@@ -501,6 +501,8 @@ Flow for WoW is a separate project from Flow Engine.
   about the same), compared with what the item would
   replace (two one-handers are judged as a pair against a two-hander), or with your gear set
   for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec.
+- **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.
+  `/flow upgrades` lists what Flow finds now.
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
   on the best upgrade for the spec you're levelling, or, when none is one, a gold coin on the
   one that sells for most (wearable or not).
