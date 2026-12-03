@@ -180,7 +180,13 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   (`ns.db.nav.graphs[cont]`: x, y, adj, t, indoor, and w = how often each point was walked) is
   joined where tracks run closer than `N.JoinRadius()` (weighted middle, indoor apart) after login and
   every `N.TIDY_EVERY` new points; `N.graphVersion[cont]` changes when it's rebuilt. MapPaths draws it
-  on the world map (a corner switch, `ns.db.nav.mapPaths`).
+  on the world map (a corner switch, `ns.db.nav.mapPaths`). A full network (6,000 points) is said
+  (`N.NoteFull`: the log, the problems list) and tidied at once.
+- Walks (`Modules/Nav/Walks.lua`, 0.35.630): every walk as walked, never tidied, apart from the
+  network: `ns.db.nav.walks[cont].tracks = { { t, s } }`, a point every `W.STEP` yards, each step two
+  characters (`W.Decode` reads a track back). The oldest go past `W.MAX_POINTS` a continent. It's
+  the raw material: anything that turns walks into paths can be run again on it, in game or
+  offline (`tools/path-lab.ps1`). The diagnostics' "walks" section counts points per zone.
 - `ns.Placed(frame, restore)` (`Modules/ScreenChange.lua`): every frame you can move says how it's put
   back. Flow puts them back after login and when the screen or UI scale changes, and tells the game
   not to keep its own copy of where they are (`SetUserPlaced(false)`; the game's copy in

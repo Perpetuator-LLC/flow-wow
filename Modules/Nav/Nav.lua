@@ -203,9 +203,22 @@ local function nearestNode(cont, x, y, radius)
     return best, bestD
 end
 
+-- (0.35.630) A full network learned nothing, without a word: until 0.35.550 Kalimdor filled up in
+-- Mulgore and the Barrens, and Stonetalon was never kept. Now it's said (the log, Flow's problems
+-- list) and the tracks are joined at once to make room.
+N.fullTold = {}
+function N.NoteFull(cont, count)
+    if N.fullTold[cont] then return end
+    N.fullTold[cont] = true
+    local text = string.format("the trail network of continent %s is full (%d points): nothing new is learned there until it's tidied", tostring(cont), count)
+    ns:Log("nav", text)
+    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "trails", "continent " .. tostring(cont), "full: " .. count .. " points") end
+    if N.ScheduleTidy then N.ScheduleTidy(cont) end
+end
+
 local function addNode(cont, x, y)
     local g, grid = graph(cont)
-    if #g.x >= MAX_NODES then return nil end
+    if #g.x >= MAX_NODES then N.NoteFull(cont, #g.x) return nil end
     local n = #g.x + 1
     g.x[n], g.y[n] = floor(x * 10) / 10, floor(y * 10) / 10
     local k = floor(x / CELL) .. ":" .. floor(y / CELL)
@@ -514,6 +527,7 @@ function N.ConvergeInPlace(cont, radius)
     local out, st = N.Converge(g, radius)
     g.x, g.y, g.adj, g.indoor, g.t, g.w = out.x, out.y, out.adj, out.indoor, out.t, out.w
     g.added = 0
+    N.fullTold[cont] = nil                 -- (room again: a full network is told again)
     g.tidy = { at = time(), before = st.before, after = st.after, radius = radius }
     grids[cont] = nil                      -- (the points' numbers changed)
     if lastCont == cont then lastNode, lastNodeAt = nil, nil end
@@ -5779,6 +5793,11 @@ local function update()
     if not p then frame:Hide() return end
     if cfg.learn then
         record(p)
+        -- (0.35.630) The walk itself, as walked, apart from the network (Walks.lua).
+        if ns.walks then
+            pcall(ns.walks.Note, p, (A.Safe(GetUnitSpeed("player")) or 0) > 0,
+                ((UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying())) and true or false, IsIndoors and IsIndoors() or false)
+        end
         -- (Gates.lua: where you cross from one map into another on foot.)
         if ns.gates then ns.gates.Track(p, (UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying()) or false) end
     end

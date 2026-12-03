@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.630
+
+- **Why the Barrens and Stonetalon have so few paths: Flow had stopped learning.** Until
+  0.35.550 a continent's trail network held 6,000 points and then learned nothing more, with
+  no word about it. Kalimdor filled up in Mulgore (walked over and over) and part of the
+  Barrens. Most of your Barrens walking and all of Stonetalon were never kept, so they can't
+  be drawn now. Since 0.35.550 the tracks are joined and there's room again, which is why
+  Ashenvale is clean and full. A full network is now said (in the log and Flow's problems
+  list) and tidied at once.
+- **Flow keeps every walk as you walked it.** The trail network is tidied where it lies, so
+  what you walked was lost after each tidy. Your walks are now kept apart from it and never
+  tidied: a point every 6 yards, about two characters each. Any better way of turning walks
+  into paths can be run on them again later. The diagnostics count both per zone, so a thin
+  zone shows at once.
+
 ## 0.35.629
 
 - **An upgrade in your bags is said while you play, not only after a reload.** Flow's only

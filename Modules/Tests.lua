@@ -26010,3 +26010,63 @@ ns:Register("test", "upgrades: a new one in your bags is said once while you pla
     for k, v in pairs(stats) do U.stats[k] = v end
     t:ok(okF, "ran" .. (okF and "" or (": " .. tostring(errF))))
 end)
+
+-- 0.35.630: "if we change the algorithm, we want to test different algorithms. So somehow keep the raw data."
+ns:Register("test", "walks: kept as walked, read back exactly, oldest dropped when full", function(t)
+    local W = ns.walks
+    t:eq(#W.CODES % 2, 1, "an odd number of codes (as many each way)")
+    t:eq(W.RANGE, 44, "44 yards each way")
+    local s = W.Start(100.4, -2000.6, false)
+    t:eq(s, "100,-2001:", "the start in whole yards")
+    local x, y = 100, -2001
+    local walk = { { 6, 0 }, { -3, 5 }, { 44, -44 }, { 0, 0 } }
+    for _, st in ipairs(walk) do
+        for _, p in ipairs(W.Steps(x, y, x + st[1], y + st[2])) do s = s .. W.Step(p[1], p[2]) end
+        x, y = x + st[1], y + st[2]
+    end
+    s = s .. W.INDOOR .. W.Step(1, 1)
+    local pts = W.Decode(s)
+    t:eq(#pts, 6, "every point back")
+    t:eq(pts[4][1], 147, "x after the long step")
+    t:eq(pts[4][2], -2040, "y after the long step")
+    t:eq(pts[6][3], true, "indoors after the mark")
+    t:eq(pts[5][3], false, "outdoors before it")
+    t:eq(W.Count(s), 6, "counted without reading")
+    local long = W.Steps(0, 0, 100, -10)
+    t:eq(#long, 3, "a 100 yd step in three")
+    local sx, sy = 0, 0
+    for _, p in ipairs(long) do sx, sy = sx + p[1], sy + p[2]; t:ok(math.abs(p[1]) <= W.RANGE and math.abs(p[2]) <= W.RANGE, "each within reach") end
+    t:eq(sx, 100, "they add up east-west")
+    t:eq(sy, -10, "and north-south")
+    t:eq(W.Decode("nonsense"), nil, "not a track")
+    t:ok(W.Breaks(true, true, 3), "a flight ends a walk")
+    t:ok(W.Breaks(false, false, 3), "another continent ends it")
+    t:ok(W.Breaks(false, true, W.JUMP + 1), "a teleport ends it")
+    t:ok(not W.Breaks(false, true, 10), "a step doesn't")
+    local c = { tracks = { { s = "0,0:" .. W.Step(1, 1) }, { s = "5,5:" .. W.Step(1, 1) .. W.Step(1, 1) }, { s = "9,9:" } }, n = 6 }
+    t:eq(W.Trim(c, 4), 1, "the oldest track went")
+    t:eq(c.n, 4, "its points with it")
+    t:eq(c.tracks[1].s:sub(1, 4), "5,5:", "the next oldest is first now")
+    local counts = W.InBoxes({ { "A", 0, 10, 0, 10 }, { "B", 5, 20, 5, 20 } }, function(fn) fn(1, 1); fn(7, 7); fn(15, 15); fn(50, 50) end)
+    t:eq(counts.A, 2, "zone A: two")
+    t:eq(counts.B, 2, "zone B: two (boxes overlap)")
+end)
+
+ns:Register("test", "trails: a full network is said, once, and tidied", function(t)
+    local N = ns.nav
+    local told, logged = N.fullTold, 0
+    N.fullTold = {}
+    local ok, err = pcall(function()
+        with(ns, "Log", function() logged = logged + 1 end, function()
+            with(N, "ScheduleTidy", function() end, function()
+                with(ns.problems, "Note", function() end, function()
+                    N.NoteFull(98765, 6000)
+                    N.NoteFull(98765, 6000)
+                end)
+            end)
+        end)
+    end)
+    N.fullTold = told
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+    t:eq(logged, 1, "said once")
+end)
