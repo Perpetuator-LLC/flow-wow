@@ -209,6 +209,18 @@ end
 
 -- Q:QuestieGet("GetQuest" | "GetNPC" | "GetItem" | "GetObject", id) -> table or nil.
 -- Questie mixes "." and ":" methods, so both call forms are tried.
+-- (0.35.648) Does Questie say an item has too many sources to show (its item blacklist: "This item is
+-- blacklisted because it has too many sources")? Then its few spots in Questie's data aren't where it
+-- drops: Shredder Operating Manual - Page 6 sent you to Saltspittle Warriors, which never drop it; it's
+-- about 1 in 100 from most of Ashenvale (Wowhead). Read only. -> true / false (nil: can't tell)
+function Q.TooManySources(itemId)
+    if not (itemId and QuestieLoader and QuestieLoader.ImportModule) then return nil end
+    local ok, corr = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieCorrections")
+    local list = ok and type(corr) == "table" and corr.questItemBlacklist or nil
+    if type(list) ~= "table" then return nil end
+    return list[itemId] == true
+end
+
 function Q:QuestieGet(fname, id)
     local db = questieDB()
     local fn = db and db[fname]

@@ -604,6 +604,32 @@ local function questGoals(db, q, goals, opts)
                 and not (ns.questBags and ns.questBags.InBank(itemId))
                 and not ns.quests.ForDoneObjective(itemUse(itemId), q.objectives) then
                 local item = call(db, "GetItem", itemId)
+                -- (0.35.648) Questie says it has too many sources to show: its few spots aren't where it
+                -- drops. "I have been out here farming for probably 20 minutes ... Are we sure?" Page 6 drops
+                -- about 1 in 100 from most mobs of the zone, never from the Saltspittle Warriors Flow named.
+                -- No spot to farm: the step says so, it comes while you do the quests around it, and the
+                -- auction house step offers it (QuestBuy.lua).
+                local key0 = prefix .. q.id .. ":item:" .. itemId
+                local tooMany = ns.quests.TooManySources and ns.quests.TooManySources(itemId) or false
+                if tooMany then
+                    local name0 = item and item.name or "what it needs"
+                    if not skip(key0) then
+                        local details = { "Quest: " .. (title or "?"),
+                            string.format("You need %s before the rest of this quest can be done.", name0),
+                            "Questie lists too many sources to place it: it drops rarely from many of the mobs around the quest. It comes while you do your other quests nearby, or buy it at the auction house." }
+                        local okB, buyLine = pcall(function() return ns.questBuy and ns.questBuy.LineFor(itemId, name0, 1) end)
+                        if okB and buyLine then details[#details + 1] = buyLine end
+                        goals[#goals + 1] = {
+                            key = key0, points = {}, title = title, level = quest.level, kind = "collect", item = itemId, target = name0,
+                            text = (title and (title .. ": ") or "") .. "Get " .. name0 .. " (drops from many mobs here)",
+                            blockedBy = "drops rarely from many mobs around here (too many to place): it comes while you quest nearby, or buy it at the auction house",
+                            blockedShort = "drops all over",
+                            details = details,
+                        }
+                    end
+                    needKeys[#needKeys + 1] = key0
+                    item = nil   -- (no spots of Questie's to farm)
+                end
                 local spawns, targets = {}, {}
                 for _, npcId in ipairs(item and item.npcDrops or {}) do
                     local dropper = npcSpawns(db, spawns, npcId)
@@ -629,7 +655,7 @@ local function questGoals(db, q, goals, opts)
                     if okB and buyLine then d[#d + 1] = buyLine end
                     needKeys[#needKeys + 1] = key
                     for _, p in ipairs(points) do needPoints[#needPoints + 1] = p end
-                elseif #points == 0 then
+                elseif #points == 0 and not tooMany then
                     -- (It comes out of something you carry: say so. 0.35.387: Warsong
                     -- Report is in the Bundle of Reports the quest gave you.)
                     local holder = ns.quests.HeldIn(item, function(id) return ns.api.Count and ns.api.Count(id) or 0 end,

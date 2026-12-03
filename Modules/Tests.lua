@@ -26431,3 +26431,22 @@ ns:Register("test", "item tooltip: the Auction Price in coins, right under the g
     local full = IT.Layout({ { key = "auction", top = true, lines = { { text = "Auction Price: X" }, { text = "  Seen 1 day ago" } } } }, true)
     t:ok(full[1].text == "Auction Price: X" and full[2].rule and full[3].text == "  Seen 1 day ago", "holding Ctrl: the rest of it below")
 end)
+
+-- 0.35.648: "once I'm in prowl, I can't get out with Flow buttons" and "the only thing that says I can get it from is
+-- Saltspittle Warriors. Is that right?" (No: Questie lists the manual's pages as having too many sources.)
+ns:Register("test", "druid: Prowl on Ctrl + Shift while prowling; pages Questie can't place aren't farmed at one spot", function(t)
+    local def = ns:Get("rotation", "DRUID")
+    local forms = def and def.formKeys and def.formKeys()
+    if forms then
+        t:eq(forms.stealth.more[1], "Prowl", "prowling: Ctrl + Shift steps out of it")
+        t:ok(forms["Cat Form"].more[1] ~= "Prowl", "in Cat Form, not prowling: as before")
+        for _, slot in ipairs({ "ctrl", "shift", "alt" }) do
+            t:ok(forms.stealth[slot][1] ~= "Prowl", slot .. ": not Prowl first (it's Ctrl + Shift's)")
+        end
+    end
+    local Q = ns.quests
+    local ok, v = pcall(Q.TooManySources, 16650)
+    t:ok(ok and (v == nil or type(v) == "boolean"), "asking Questie never fails")
+    if v ~= nil then t:eq(v, true, "Shredder Operating Manual - Page 6: too many sources, says Questie") end
+    t:eq(Q.TooManySources(nil), nil, "no item: can't tell")
+end)

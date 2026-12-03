@@ -381,9 +381,13 @@ local function druidForms()
     filled(caster, { fill.caster })
     filled(bear, { fill.bear, out })
     filled(cat, { fill.cat, out })
-    -- Prowling in Cat Form: the opener on the key, the rest as in Cat Form.
+    -- Prowling in Cat Form: the opener on the key, the rest as in Cat Form, but Ctrl + Shift is Prowl
+    -- itself, to step out of stealth (0.35.648: "once I'm in prowl, I can't get out with Flow buttons ... I
+    -- have to have it on my actual action bar to get out of it"; Rip there needed combo points stealth never has).
+    local prowlMore = { "Prowl" }
+    for _, spell in ipairs(cat.more) do if spell ~= "Prowl" then prowlMore[#prowlMore + 1] = spell end end
     local prowl = { form = "Cat Form", key = { "Ravage", "Pounce", "Shred", "Rake", "Claw" },
-                    ctrl = cat.ctrl, shift = cat.shift, alt = cat.alt, more = cat.more }
+                    ctrl = cat.ctrl, shift = cat.shift, alt = cat.alt, more = prowlMore }
     FORMS = { none = caster, ["Moonkin Form"] = caster, ["Bear Form"] = bear, ["Dire Bear Form"] = bear, ["Cat Form"] = cat,
               stealth = prowl }
     return FORMS
@@ -449,6 +453,7 @@ ns:Register("rotation", "DRUID", {
     fightKeys = function()
         local all = druidForms()
         local k = all[A.Form() or "none"] or all.none
+        if k == all["Cat Form"] and stealthed() then k = all.stealth end   -- (0.35.648: prowling: Prowl on Ctrl + Shift, to leave it)
         return { ctrl = k.ctrl, shift = k.shift, alt = k.alt, more = k.more }
     end,
 

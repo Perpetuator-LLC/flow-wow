@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.648
+
+- **Prowling, Ctrl + Shift + your key is Prowl, to step out of stealth.** Once you prowled,
+  only Prowl on your own action bar got you out of it. Rip sat on that press, and it needs
+  combo points you never have in stealth.
+- **The Lost Pages: no more farming one spot for a page that drops all over.** Flow sent you
+  to the Saltspittle Warriors for Page 6, from Questie's data. Wowhead (Classic and Forever)
+  lists 70 Ashenvale mobs that drop it, about 1 in 100 from most of them (Thistlefur
+  furbolgs, satyrs, the Cenarion Protectors). The Saltspittle Warriors aren't among them, and
+  the other Saltspittle murlocs drop it about once in a few thousand. Questie itself marks the
+  manual's pages as having too many sources to show. Now, for anything Questie marks that
+  way, the step says it drops rarely from many mobs nearby and comes while you do your other
+  quests there, or offers buying it at the auction house, with no farming spot.
+
 ## 0.35.647
 
 - **"Auction Price" sits right under the game's own "Sell Price", in the same coins.** It's the
