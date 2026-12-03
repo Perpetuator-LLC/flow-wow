@@ -427,7 +427,9 @@ function B.TakeOutRows(items, decide, rules, quest, route)
                 out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "route", reason = step, bank = true }
             elseif title then
                 out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "quest", reason = title, bank = true }
-            elseif item and (v.action == "sell" or v.action == "ah") and not B.NOT_OUT[item.classID or 0] then
+            -- (0.35.656) Something bought to resell comes out whatever its kind: an Eggscilloscope
+            -- Prototype (a quest item, which otherwise stays in the bank) sat there, unsold.
+            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or not B.NOT_OUT[item.classID or 0]) then
                 out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = count, action = v.action, reason = v.reason, bank = true,
                                   mine = v.rule == "yourChoice" or nil }
             elseif item and v.action == "keep" and v.rule == "professionMaterial" and type(v.keepCount) == "number"

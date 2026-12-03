@@ -69,10 +69,44 @@ end
 -- of it has sold. entries: { { t, kind = "buy" | "sale", name, qty, money } }
 -- (money: copper, a purchase negative).
 --   -> rows = { { name, bought, spent, sold, earned, left, net } } (the worst first), totals
+-- Pure (0.35.656): how many a purchase really was, from the "you won" letters it brought. Flow Trader
+-- wrote "bought 209 Craftsman's Writ: Nightscape Shoulders" for six writs (it added up a number the
+-- search answered for each listing), so the ledger said 200 were still to sell. The letters that
+-- came after it, for the same item, adding up to exactly what it cost, are the purchase: their
+-- count is how many. A letter counts for one purchase only, and one read twice can't make the sum
+-- come out (so a purchase without an exact match keeps its own count). list: sorted by time.
+-- -> { [entry] = corrected count }
+function L.BuyCounts(list)
+    local out, used = {}, {}
+    for i, e in ipairs(list or {}) do
+        local cost = e.kind == "buy" and -(tonumber(e.money) or 0) or 0
+        if cost > 0 and e.name then
+            local sum, n, take = 0, 0, {}
+            for j = i + 1, #list do
+                local w = list[j]
+                if w.kind == "won" and w.name == e.name and not used[j] then
+                    local m = -(tonumber(w.money) or 0)
+                    if m > 0 and sum + m <= cost then
+                        sum, n = sum + m, n + (w.qty or 1)
+                        take[#take + 1] = j
+                        if sum == cost then break end
+                    end
+                end
+            end
+            if sum == cost and n > 0 then
+                for _, j in ipairs(take) do used[j] = true end
+                if n ~= (e.qty or 1) then out[e] = n end
+            end
+        end
+    end
+    return out
+end
+
 function L.Summary(entries)
     local list = {}
     for i, e in ipairs(entries or {}) do list[i] = e end
     table.sort(list, function(a, b) return (a.t or 0) < (b.t or 0) end)
+    local counts = L.BuyCounts(list)
     local by, rows = {}, {}
     for _, e in ipairs(list) do
         local name = e.name
@@ -83,7 +117,7 @@ function L.Summary(entries)
                 by[name] = r
                 rows[#rows + 1] = r
             end
-            local q = e.qty or 1
+            local q = counts[e] or e.qty or 1
             r.bought, r.stock, r.spent = r.bought + q, r.stock + q, r.spent - (e.money or 0)
             if tonumber(e.resale) then r.resale = tonumber(e.resale) end   -- (the newest buy's: 0.35.529)
         elseif name and e.kind == "sale" and by[name] then

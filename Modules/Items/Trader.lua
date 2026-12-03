@@ -729,7 +729,14 @@ ns:On("ITEM_SEARCH_RESULTS_UPDATED", function()
     for i = 1, math.min(okN and n or 0, 40) do
         local ok, r = pcall(CA.GetItemSearchResultInfo, job.key, i)
         if ok and type(r) == "table" and r.auctionID and (r.buyoutAmount or 0) > 0 then
+            -- (0.35.656) Never more in one listing than the item stacks to: six writs were written down
+            -- as 209 (Ledger.lua L.BuyCounts mends the record from the letters). The game's number is logged.
             local qty = r.quantity or 1
+            local stack = select(8, ns.api.ItemInfo(job.id))
+            if tonumber(stack) and stack >= 1 and qty > stack then
+                ns:Log("trader", string.format("%s: a listing said %d in it; it stacks to %d", tostring(job.name), qty, stack))
+                qty = stack
+            end
             list[#list + 1] = { unit = r.buyoutAmount / qty, qty = qty, auction = r.auctionID, buyout = r.buyoutAmount }
         end
     end

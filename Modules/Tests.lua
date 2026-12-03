@@ -21179,8 +21179,9 @@ ns:Register("test", "keep amount: a material is kept as far as your professions 
     local chair = { ["Camp Chair"] = { diff = "trivial", item = 279979, reagents = { [2318] = 3, [4470] = 2 } } }
     local need, used = K.RecipeNeed(2318, chair, {}, function() return false end)
     t:ok(need == 3 and used, "a grey recipe that makes a thing of its own: one craft's worth")
-    need, used = K.RecipeNeed(2318, { Belt = { diff = "medium", item = 5, reagents = { [2318] = 6 } } }, {}, function() return false end)
-    t:ok(need == nil and used, "a recipe that still gives skill: can't tell")
+    local guessed
+    need, used, guessed = K.RecipeNeed(2318, { Belt = { diff = "medium", item = 5, reagents = { [2318] = 6 } } }, {}, function() return false end)
+    t:ok(need == 6 * K.CRAFTS_LEFT.medium and used and guessed, "a recipe that still gives skill (yellow): the crafts its colour has left, a guess (0.35.656)")
     need = K.RecipeNeed(2770, { ["Smelt Copper"] = { diff = "trivial", item = 2840, reagents = { [2770] = 1 } } }, {}, function(id) return id == 2840 end)
     t:eq(need, nil, "a recipe that makes a material (a bar): can't tell")
     need, used = K.RecipeNeed(2318, chair, { ["Camp Chair"] = true }, nil)
@@ -24766,6 +24767,47 @@ ns:Register("test", "materials: a gathering profession's extras aren't kept for,
     ns.db.sell.keepExtras = true
     t:ok(D.KeepExtras(), "ticked")
     ns.db.sell.keepExtras = was
+end)
+
+-- 0.35.656: the wrong numbers behind step 1. Six writs written down as 209; Spider's Silk kept "for First
+-- Aid: cloth"; 127 Peacebloom kept whole for a yellow Cooking recipe; an Eggscilloscope left in the bank.
+ns:Register("test", "ledger: a purchase counts what its letters say; resale buys come out of the bank", function(t)
+    local L, B = ns.ledger, ns.banker
+    local W = "Craftsman's Writ: Nightscape Shoulders"
+    local entries = { { t = 1, kind = "buy", name = W, qty = 209, money = -11430 } }
+    for i, m in ipairs({ 1282, 1175, 1295, 1400, 5000, 1278 }) do entries[#entries + 1] = { t = 2 + i, kind = "won", name = W, qty = 1, money = -m } end
+    for i = 1, 9 do entries[#entries + 1] = { t = 20 + i, kind = "sale", name = W, qty = 1, money = 951 } end
+    local rows = L.Summary(entries)
+    t:ok(rows[1] and rows[1].bought == 6 and rows[1].left == 0 and rows[1].sold == 6,
+        "six letters adding up to 1.14g: six bought, all sold, none left (" .. tostring(rows[1] and rows[1].bought) .. ")")
+    t:eq(rows[1] and rows[1].net, 6 * 951 - 11430, "and it lost what it lost")
+    -- A letter read twice can't count twice, and no exact match keeps the purchase's own count.
+    local egg = "Eggscilloscope Prototype"
+    rows = L.Summary({ { t = 1, kind = "buy", name = egg, qty = 2, money = -14000 },
+        { t = 2, kind = "won", name = egg, qty = 1, money = -9000 }, { t = 3, kind = "won", name = egg, qty = 1, money = -5000 },
+        { t = 4, kind = "won", name = egg, qty = 1, money = -5000 } })
+    t:eq(rows[1] and rows[1].bought, 2, "9g + 5g = the 14g paid: two, the third letter (read twice) left out")
+    rows = L.Summary({ { t = 1, kind = "buy", name = egg, qty = 3, money = -14000 }, { t = 2, kind = "won", name = egg, qty = 1, money = -9000 } })
+    t:eq(rows[1] and rows[1].bought, 3, "the letters don't add up: its own count stands")
+    -- In the bank: a quest item bought to resell comes out; a quest item that isn't stays.
+    local decide = function(id)
+        if id == 12286 then return { action = "ah", resale = true, reason = "bought to resell", item = { classID = 12, name = egg } } end
+        return { action = "ah", reason = "x", item = { classID = 12, name = "Some Quest Thing" } }
+    end
+    local out = B.TakeOutRows({ [12286] = 1, [99] = 1 }, decide, {}, nil, nil)
+    t:ok(#out == 1 and out[1].id == 12286, "the Eggscilloscope comes out; the other quest item stays")
+end)
+
+ns:Register("test", "keep: a profession with a levelling guide keeps only what it takes", function(t)
+    local D = ns.disposition
+    t:ok(D.HasGuide("First Aid"), "First Aid has a guide: its bandages say which cloth")
+    t:ok(D.HasGuide("Alchemy"), "Alchemy has one")
+    t:ok(not D.HasGuide("Herbalism"), "Herbalism (gathering) has none")
+    t:ok(not D.HasGuide("Nothing At All"), "an unknown name: none")
+    -- Spider's Silk (3182): not on First Aid's guide, so not kept for First Aid by kind.
+    local rule = ns:Get("disposition", "professionMaterial")
+    local v = rule.check({ id = 3182, name = "Spider's Silk", classID = 7, subclassID = 5 })
+    t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
 -- 0.35.529: Rusted Chain Boots bought at 11s 11c each were posted at 10s, a

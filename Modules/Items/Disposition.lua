@@ -536,8 +536,13 @@ reg("professionMaterial", 25, function(i)
             if step.mats and step.mats[i.id] then add(prof, step.recipe) end
         end
     end
+    -- By kind (cloth, herbs, meat) only for a profession Flow has no levelling guide for (0.35.656): one
+    -- with a guide says what it takes. "Spider's Silk, Bolt of Linen Cloth: for First Aid: cloth": no
+    -- bandage takes either, and both sat in the bank, kept.
     if i.classID == 7 and MATERIAL[i.subclassID] then
-        for _, prof in ipairs(MATERIAL[i.subclassID]) do add(prof, MATERIAL_NAME[i.subclassID]) end
+        for _, prof in ipairs(MATERIAL[i.subclassID]) do
+            if not D.HasGuide(prof) then add(prof, MATERIAL_NAME[i.subclassID]) end
+        end
     end
     if #order == 0 then return nil end
     local parts = {}
@@ -579,6 +584,10 @@ function D.SkipExtra(prof, recipe, odd, guideOf, keepExtras)
     if keepExtras or not (odd and odd[prof]) then return false end
     if type(recipe) == "string" and guideOf and guideOf(recipe) == prof then return false end
     return true
+end
+function D.HasGuide(prof)
+    local g = prof and ns:Get("profGuide", prof)
+    return type(g) == "table" and type(g.steps) == "table" and #g.steps > 0
 end
 function D.KeepExtras() return ns.db ~= nil and ns.db.sell ~= nil and ns.db.sell.keepExtras == true end
 if ns.settings and ns.settings.AddCheck then

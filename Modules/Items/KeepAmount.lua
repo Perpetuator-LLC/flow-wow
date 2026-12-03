@@ -66,20 +66,27 @@ end
 --   recipes: { [name] = { diff, item, reagents = { [itemID] = n }, partial } }
 --   onGuide: { [recipe name] = true }; isMaterial(itemID) -> it's used in other recipes
 -- -> amount (nil: can't tell), and whether any recipe takes it
+-- (0.35.656) A recipe that still gives skill was "can't tell", and so all of it was kept: 127 Peacebloom
+-- and 98 Mageroyal "for Cooking: Peace Tea / Royal Tea". Now it's the crafts its colour still has in it,
+-- roughly (K.CRAFTS_LEFT: an orange recipe has the most points left before it goes grey). The window
+-- says the colour, not where grey starts, so this is an estimate (the third answer says it was one).
+K.CRAFTS_LEFT = { optimal = 20, medium = 15, easy = 8 }
 function K.RecipeNeed(itemId, recipes, onGuide, isMaterial, odd)
-    local need, used = 0, false
+    local need, used, guessed = 0, false, false
     for name, r in pairs(recipes or {}) do
         local q = type(r) == "table" and type(r.reagents) == "table" and r.reagents[itemId] or nil
         if q and not (onGuide and onGuide[name]) then
             used = true
+            local crafts = 1
             if not odd then
-                -- It still gives skill, or makes a material, or Flow didn't read all of it: can't tell.
-                if r.partial or r.diff ~= "trivial" or not r.item or (isMaterial and isMaterial(r.item)) then return nil, true end
+                -- It makes a material (a bar: what that's for decides), or Flow didn't read all of it: can't tell.
+                if r.partial or not r.item or (isMaterial and isMaterial(r.item)) then return nil, true end
+                if r.diff ~= "trivial" then crafts, guessed = K.CRAFTS_LEFT[r.diff] or K.CRAFTS_LEFT.medium, true end
             end
-            need = need + q
+            need = need + q * crafts
         end
     end
-    return need, used
+    return need, used, guessed
 end
 
 -- Pure: how many of an item one profession needs. nil: can't tell (keep all).

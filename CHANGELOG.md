@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.656
+
+- **The trade ledger counts what you really bought.** Flow Trader wrote down six Craftsman's Writs
+  as 209, so `/flow trades` said 200 were still to sell. Flow now counts a purchase by the "you
+  won" letters that add up to what it cost. The six writs show as bought and sold. Flow Trader also
+  no longer takes one listing for more than the item stacks to.
+- **Cloth and herbs are kept only for recipes that use them.** Spider's Silk and Bolts of Linen sat
+  in the bank "for First Aid: cloth", though no bandage takes them. A profession Flow has a
+  levelling guide for (First Aid, Cooking, Alchemy, Tailoring...) now keeps only what its recipes
+  take. Keeping by kind of material is left for professions without a guide.
+- **An amount, not "keep all", for a recipe that still levels you.** 127 Peacebloom were kept whole
+  for a yellow Cooking recipe. Flow now keeps about as many crafts as the recipe's colour has left
+  (orange 20, yellow 15, green 8), and the rest is spare. The game shows the colour, not where the
+  recipe goes grey, so this is an estimate.
+- **Something bought to resell comes out of the bank.** An Eggscilloscope Prototype stayed there
+  because quest items do. Flow Banker now offers to take it out to sell.
+
 ## 0.35.655
 
 - **Dear things go up a few at a time.** Flow Auctions posts things worth 5 silver or more each
