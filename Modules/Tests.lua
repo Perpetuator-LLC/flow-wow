@@ -24857,6 +24857,10 @@ ns:Register("test", "money mode: off does nothing; on, the key takes out at the 
     MM.Set(true)
     t:ok(MM.On(), "on")
     ns.db.ah.money = was
+    -- (0.35.659) Said on arrival, so you know the key is the way.
+    t:eq(MM.Hint("house", 0, "Q"), nil, "nothing to post: nothing said")
+    t:ok(MM.Hint("house", 9, "Q"):find("press your Flow key (Q) to post 9 thing(s)", 1, true) ~= nil, "at the auction house: the key, by name, and how many")
+    t:ok(MM.Hint("bank", 3, nil):find("press your Flow key to move 3 stack(s)", 1, true) ~= nil, "at the bank, with no key bound: still said")
 end)
 
 ns:Register("test", "click: the money mode's key buttons press Move items and Post next", function(t)

@@ -86,27 +86,77 @@ function MM.ToPost()
     return #list, list[1]
 end
 
-ns:Register("action", "money:sell", { order = 2.4, get = function()
+-- What's waiting, worked out at most once a second (0.35.659: the key asks ten times a second, and the
+-- list of what to post took 12 ms a second at the auction house).
+MM.EVERY = 1
+local memo = { at = -10 }
+function MM.Now()
     local B, P = ns.banker, ns.posting
     local atBank = B and B.AtBank and B.AtBank() or false
     local atHouse = P and P.AtHouse and P.AtHouse() or false
-    if not MM.On() or not (atBank or atHouse) then return nil end
-    local out, take = 0, 0
-    if atBank then out, take = MM.BankOut() end
-    local n, first = 0, nil
-    if atHouse then n, first = MM.ToPost() end
-    local kind = MM.Next(true, InCombatLockdown(), atBank, out, atHouse, n)
+    if not (atBank or atHouse) then memo.at = -10 return nil end
+    local t = GetTime()
+    if t - memo.at >= MM.EVERY or memo.atBank ~= atBank or memo.atHouse ~= atHouse then
+        memo.at, memo.atBank, memo.atHouse = t, atBank, atHouse
+        memo.out, memo.take, memo.n, memo.first = 0, 0, 0, nil
+        if atBank then memo.out, memo.take = MM.BankOut() end
+        if atHouse then memo.n, memo.first = MM.ToPost() end
+    end
+    return memo
+end
+ns:On("BAG_UPDATE_DELAYED", function() memo.at = -10 end)
+
+-- (0.35.659) "Reloaded twice, sold some more stuff, but I don't see anything like what we discussed flow
+-- money should do." The key shows a Flow action only when your rotation has nothing to suggest (a buff,
+-- a form, a heal), so at the auction house it kept to that, and Post next stayed on Flow Auctions'
+-- button. With the switch on, standing at the bank or the auction house, selling is what you're there
+-- for: the step is urgent, and takes the key before the rotation's out-of-a-fight suggestions.
+ns:Register("action", "money:sell", { order = 2.4, get = function()
+    if not MM.On() then return nil end
+    local m = MM.Now()
+    if not m then return nil end
+    local kind = MM.Next(true, InCombatLockdown(), m.atBank, m.out, m.atHouse, m.n)
     if kind == "bank" then
-        return { type = "click", button = MM.Button("bank"), icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
-                 label = take > 0 and string.format("Flow Banker: take out %d stack(s) to sell", take) or "Flow Banker: put away what's kept" }
-    elseif kind == "post" and first then
+        return { type = "click", button = MM.Button("bank"), icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue", urgent = true,
+                 label = m.take > 0 and string.format("Flow Banker: take out %d stack(s) to sell", m.take) or "Flow Banker: put away what's kept" }
+    elseif kind == "post" and m.first then
+        local first = m.first
         local icon = ns.api and ns.api.ItemIcon and first.id and ns.api.ItemIcon(first.id) or "Interface\\Icons\\INV_Misc_Coin_01"
         local coin = ns.Money or tostring
-        return { type = "click", button = MM.Button("post"), icon = icon,
+        return { type = "click", button = MM.Button("post"), icon = icon, urgent = true,
                  label = string.format("Post %d x %s at %s each", first.count or 1, tostring(first.name), coin(first.each or 0)) }
     end
     return nil
 end })
+
+-- Pure: the line said on arrival (nil: nothing to say). keyName: the Flow key's binding (nil: none).
+function MM.Hint(where, n, keyName)
+    if (n or 0) <= 0 then return nil end
+    local key = keyName and ("your Flow key (" .. keyName .. ")") or "your Flow key"
+    if where == "bank" then
+        return string.format("Selling with your Flow key: press %s to move %d stack(s): out what's for sale, in what's kept.", key, n)
+    end
+    return string.format("Selling with your Flow key: press %s to post %d thing(s), one press each. Flow Auctions' Sell view shows the prices.", key, n)
+end
+local function keyName()
+    local C = ns.cast
+    local keys = C and C.KeysOf and ns.db.cast and C.KeysOf(ns.db.cast) or {}
+    return keys[1]
+end
+local function arrive(where)
+    if not MM.On() then return end
+    C_Timer.After(1.5, function()
+        memo.at = -10
+        local m = MM.Now()
+        if not m then return end
+        local n = where == "bank" and m.out or m.n
+        local line = MM.Hint(where, n, keyName())
+        ns:Log("money", string.format("at the %s: %d to %s", where == "bank" and "bank" or "auction house", n or 0, where == "bank" and "move" or "post"))
+        if line then ns:Print(line) end
+    end)
+end
+ns:On("BANKFRAME_OPENED", function() arrive("bank") end)
+ns:On("AUCTION_HOUSE_SHOW", function() arrive("house") end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "loot", label = "Make money at the auction house (experimental)",

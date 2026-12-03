@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.659
+
+- **"Sell with my Flow key" now takes the key.** Your Flow key showed a selling step only when your
+  rotation had nothing to suggest, so at the auction house it kept to a buff or a form and nothing
+  seemed to happen. With the switch on, at the bank or the auction house, the key moves items or posts
+  the next thing first. On arrival Flow says in chat which key to press and how many presses are
+  waiting.
+- The selling step is worked out once a second rather than ten times, so standing at the auction
+  house no longer costs frames.
+
 ## 0.35.658
 
 - **The price-reading bar no longer covers the auction house's corners.** It starts past the
