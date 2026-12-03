@@ -205,7 +205,34 @@ function B.Needed()
     -- whatever else Flow thinks of it, it is never put away while a step asks
     -- for it. The route and the Banker must not pull opposite ways.
     for id in pairs(B.RouteFetch()) do out[id] = true end
+    -- And what your profession plan takes out (0.35.660, B.ProfFetch), on the route or not.
+    for id in pairs(B.ProfFetch()) do out[id] = true end
     return out
+end
+
+-- (0.35.660) "Flow Banker is not showing me to take out items, but Flow Professions is saying to get 26
+-- silk out of the bank, so can we have a professions area in there?" Flow Banker took out only what a
+-- step on your route asked for, and the profession plan's "Get from your bank" step is on the route
+-- only with Professions ticked under Route (and never on the main route: it has its own arrow). Now
+-- the plan's own steps say what comes out, whatever the route shows.
+-- Pure: { [itemID] = { n = how many, reason = words } } from the plan's steps (SP.lastStops).
+function B.ProfFetchBy(stops)
+    local out = {}
+    for _, g in ipairs(stops or {}) do
+        local prof = g.prof or (type(g.key) == "string" and g.key:match("^bank:(.+)$")) or "your professions"
+        for id, n in pairs(type(g.fetch) == "table" and g.fetch or {}) do
+            if type(id) == "number" then
+                local e = out[id]
+                if e then e.n = e.n + (tonumber(n) or 1)
+                else out[id] = { n = tonumber(n) or 1, reason = string.format("for your %s plan", prof) } end
+            end
+        end
+    end
+    return out
+end
+function B.ProfFetch()
+    local SP = ns.skillPlan
+    return B.ProfFetchBy(SP and SP.lastStops or {})
 end
 
 -- A check on Flow itself (0.35.460): steps on your route that take out of the
@@ -326,7 +353,7 @@ end
 -- take care of ... Linen Cloth says sell, your First Aid is past it, but it
 -- doesn't take it back out of my bank. The bank needs to show that it's
 -- going to withdraw those and at the next vendor sell them."
-B.LEAVES = { sell = "vendor", ah = "auction house", de = "disenchant", quest = "your quest", route = "your route" }
+B.LEAVES = { sell = "vendor", ah = "auction house", de = "disenchant", quest = "your quest", route = "your route", prof = "your professions" }
 
 -- Pure: what steps on your route have you take out of the bank:
 -- { [itemID] = the step's words }. goals: steps with .fetch = { [itemID] = n }.
@@ -347,7 +374,7 @@ end
 -- Pure: is anything in the take-out list needed now (a step, a quest), not just for sale?
 function B.TakeUrgent(rows)
     for _, r in ipairs(rows or {}) do
-        if r.action == "route" or r.action == "quest" then return true end
+        if r.action == "route" or r.action == "quest" or r.action == "prof" then return true end
     end
     return false
 end
@@ -365,7 +392,7 @@ B.KEPT_RULES = { yourChoice = "your choice", neverSell = "you bought it back" }
 function B.SellRows(rows)
     local out, kept = {}, {}
     for _, r in ipairs(rows or {}) do
-        if type(r) == "table" and r.action ~= "quest" and r.action ~= "route" and B.LEAVES[r.action or ""] then
+        if type(r) == "table" and r.action ~= "quest" and r.action ~= "route" and r.action ~= "prof" and B.LEAVES[r.action or ""] then
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, stacks = r.stacks or 1, action = r.action, reason = r.reason,
                               mine = r.rule == "yourChoice" or nil, sell = r.sell, quality = r.quality }
         elseif type(r) == "table" and r.action == "keep" and B.KEPT_RULES[r.rule or ""] then
@@ -415,7 +442,8 @@ end
 --   route(id) -> the words of a step on your route that has you take it out
 --   ("Get from your bank: 5 Mild Spices"), or nil (0.35.353): the step's
 --   things are in the same list, so Take out does the step.
-function B.TakeOutRows(items, decide, rules, quest, route)
+--   prof(id) -> { n, reason } (0.35.660): what your profession plan takes out (B.ProfFetch), as many as it says.
+function B.TakeOutRows(items, decide, rules, quest, route, prof)
     local out = {}
     for id, count in pairs(items or {}) do
         if type(id) == "number" and type(count) == "number" and count > 0 and not (rules and rules[id] == "bank") then
@@ -423,10 +451,14 @@ function B.TakeOutRows(items, decide, rules, quest, route)
             local item = type(v) == "table" and v.item or nil
             local title = quest and quest(id) or nil
             local step = route and route(id) or nil
+            local plan = prof and prof(id) or nil
             if step then
                 out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "route", reason = step, bank = true }
             elseif title then
                 out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "quest", reason = title, bank = true }
+            elseif plan then
+                local n = math.min(count, math.max(1, plan.n or count))
+                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = n, take = n, action = "prof", reason = plan.reason, bank = true }
             -- (0.35.656) Something bought to resell comes out whatever its kind: an Eggscilloscope
             -- Prototype (a quest item, which otherwise stays in the bank) sat there, unsold.
             elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or not B.NOT_OUT[item.classID or 0]) then
@@ -567,10 +599,12 @@ function B.TakeOut(fresh)
     local rows = {}
     if D and D.DecideId then
         local fetch = B.RouteFetch()
+        local okP, planned = pcall(B.ProfFetch)
+        planned = okP and planned or {}
         rows = B.TakeOutRows(ns.db.bank and ns.db.bank.items, function(id)
             local ok, v = pcall(D.DecideId, D, id)
             return ok and v or nil
-        end, B.Rules(), ns.questBags and ns.questBags.NeededHere or nil, function(id) return fetch[id] end)
+        end, B.Rules(), ns.questBags and ns.questBags.NeededHere or nil, function(id) return fetch[id] end, function(id) return planned[id] end)
         rows = B.Unmoved(rows, B.moved, "out", contNow(), nil)
     end
     -- (0.35.467: at a bank with no auction house near, what's for the auction
@@ -705,7 +739,7 @@ end
 function B.UrgentOut()
     local out = {}
     for _, r in ipairs(B.TakeOut()) do
-        if r.id and (r.action == "route" or r.action == "quest") then out[r.id] = true end
+        if r.id and (r.action == "route" or r.action == "quest" or r.action == "prof") then out[r.id] = true end
     end
     return out
 end

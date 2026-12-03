@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.660
+
+- **Flow Banker takes out what your profession plan needs.** Flow Professions said "Get from your
+  bank: 26 Silk Cloth", but Flow Banker took out only what a step on your route asked for, and the
+  plan's step isn't there with Professions unticked under Route. Now the plan's needs show in Flow
+  Banker's Withdraw list ("26 x Silk Cloth: your professions, for your First Aid plan"). They come
+  out first with Move items (or your Flow key, when selling with it is on), as many as the plan says,
+  and aren't put back.
+
 ## 0.35.659
 
 - **"Sell with my Flow key" now takes the key.** Your Flow key showed a selling step only when your

@@ -24810,6 +24810,29 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.660: "Flow Banker is not showing me to take out items, but Flow Professions is saying to get 26 silk
+-- out of the bank."
+ns:Register("test", "banker: what your profession plan takes out comes out, on the route or not", function(t)
+    local B = ns.banker
+    local stops = {
+        { key = "bank:First Aid", fetch = { [4306] = 26 }, text = "Get from your bank: 26 Silk Cloth" },
+        { key = "bank:Cooking", fetch = { [2447] = 10 } },
+        { key = "craft:First Aid:Silk Bandage" },
+    }
+    local plan = B.ProfFetchBy(stops)
+    t:ok(plan[4306] and plan[4306].n == 26 and plan[4306].reason == "for your First Aid plan", "26 Silk Cloth, for First Aid's plan")
+    t:ok(plan[2447] and plan[2447].reason == "for your Cooking plan", "and Cooking's own")
+    local decide = function(id) return { action = "keep", rule = "professionMaterial", item = { classID = 7, name = id == 4306 and "Silk Cloth" or "Peacebloom" } } end
+    local rows = B.TakeOutRows({ [4306] = 26, [2447] = 127 }, decide, {}, nil, nil, function(id) return plan[id] end)
+    local by = {}
+    for _, r in ipairs(rows) do by[r.id] = r end
+    t:ok(by[4306] and by[4306].action == "prof" and by[4306].take == 26, "the silk comes out, all 26")
+    t:ok(by[2447] and by[2447].take == 10 and by[2447].count == 10, "of 127 Peacebloom, the 10 the plan takes")
+    t:ok(B.TakeUrgent(rows), "and it's needed now: first, as a step's are")
+    t:eq(B.LEAVES.prof, "your professions", "the Withdraw list says what it's for")
+    t:eq(#B.SellRows({ { id = 1, action = "prof" } }), 0, "not a thing to sell")
+end)
+
 -- 0.35.658: "the loading bar overlaps stuff"; "is flow money a new window or in sell view?"
 ns:Register("test", "auctions: the reading bar fits beside the window; both switches tick in Flow Auctions", function(t)
     local AH, H = ns.auction, ns.auctionHub
