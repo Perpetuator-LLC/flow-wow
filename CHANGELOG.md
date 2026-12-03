@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.669
+
+- **Your trades of an item count the fees.** Under Ctrl and at the bottom of Flow Prices:
+  - the deposits lost on auctions that came back unsold, and the house's cut on what sold;
+  - "All in": what you bought it for plus the deposits lost, against what the sales brought,
+    and how far ahead or behind that leaves you.
+  - Something you didn't buy at the auction house (looted, made, from a crate) says so, with
+    what it has brought after fees. There's no purchase to show for it.
+- **A step that takes 1 out of the bank takes 1.** A quest's "take 1 Craftsman's Writ out of your
+  bank" brought out all five: Flow Banker dropped the step's count. Now it takes what the step
+  says.
+
 ## 0.35.668
 
 - **The posting fee is in the Post buttons' tooltips.** Point at Post or Post 1 in Flow Auctions' Sell

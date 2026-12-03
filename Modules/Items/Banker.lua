@@ -372,18 +372,22 @@ B.LEAVES = { sell = "vendor", ah = "auction house", de = "disenchant", quest = "
 
 -- Pure: what steps on your route have you take out of the bank:
 -- { [itemID] = the step's words }. goals: steps with .fetch = { [itemID] = n }.
+-- (0.35.669) And how many: { [itemID] = n } as the second answer. "It had me get out the Craftsman's Writ:
+-- Tranquil Mechanical Yeti, all 5 of them. I don't really understand why." The step said "take 1 out of
+-- your bank", and the whole stack came out: the count was dropped here.
 function B.FetchBy(goals)
-    local out = {}
+    local out, counts = {}, {}
     for _, g in ipairs(goals or {}) do
-        for id in pairs(type(g.fetch) == "table" and g.fetch or {}) do
+        for id, n in pairs(type(g.fetch) == "table" and g.fetch or {}) do
+            if tonumber(n) and n > 0 then counts[id] = (counts[id] or 0) + n end
             out[id] = out[id] or tostring(g.text or g.title or "a step on your route")
         end
     end
-    return out
+    return out, counts
 end
 function B.RouteFetch()
     local N = ns.nav
-    if not (N and N.Goals) then return {} end
+    if not (N and N.Goals) then return {}, {} end
     return B.FetchBy(N:Goals() or {})
 end
 -- Pure: is anything in the take-out list needed now (a step, a quest), not just for sale?
@@ -470,10 +474,14 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
             local v = decide(id)
             local item = type(v) == "table" and v.item or nil
             local title = quest and quest(id) or nil
-            local step = route and route(id) or nil
+            local step, stepN
+            if route then step, stepN = route(id) end
             local plan = prof and prof(id) or nil
             if step then
-                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "route", reason = step, bank = true }
+                -- (0.35.669) As many as the step says (route(id)'s second answer), not the whole stack.
+                local n = (tonumber(stepN) and stepN > 0) and math.min(count, stepN) or count
+                out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = n, take = n < count and n or nil,
+                                  action = "route", reason = step, bank = true }
             elseif title then
                 out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = count, action = "quest", reason = title, bank = true }
             elseif plan then
@@ -623,13 +631,14 @@ function B.TakeOut(fresh)
     local D = ns.disposition
     local rows = {}
     if D and D.DecideId then
-        local fetch = B.RouteFetch()
+        local fetch, fetchN = B.RouteFetch()
         local okP, planned = pcall(B.ProfFetch)
         planned = okP and planned or {}
         rows = B.TakeOutRows(ns.db.bank and ns.db.bank.items, function(id)
             local ok, v = pcall(D.DecideId, D, id)
             return ok and v or nil
-        end, B.Rules(), ns.questBags and ns.questBags.NeededHere or nil, function(id) return fetch[id] end, function(id) return planned[id] end)
+        end, B.Rules(), ns.questBags and ns.questBags.NeededHere or nil, function(id) return fetch[id], fetchN and fetchN[id] end,
+            function(id) return planned[id] end)
         rows = B.Unmoved(rows, B.moved, "out", contNow(), nil)
     end
     -- (0.35.467: at a bank with no auction house near, what's for the auction

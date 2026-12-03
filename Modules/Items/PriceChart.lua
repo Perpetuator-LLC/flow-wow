@@ -22,10 +22,10 @@ local _, ns = ...
 local PC = {}
 ns.priceChart = PC
 
-PC.W, PC.H = 440, 344            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it;
-                                 -- 0.35.667: a line for how many were listed)
-PC.PLOT = { left = 62, right = 14, top = 118, bottom = 76 }
-PC.MINE_H = 44                   -- (0.35.666) the "your trades" lines under the times
+PC.W, PC.H = 460, 372            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it;
+                                 -- 0.35.667: a line for how many were listed; 0.35.669: wider and taller, for the fees)
+PC.PLOT = { left = 62, right = 14, top = 118, bottom = 104 }
+PC.MINE_H = 72                   -- (0.35.666) the "your trades" lines under the times (0.35.669: four of them)
 PC.PAD = 0.12                    -- room above the highest and under the lowest, as a share of the spread
 PC.TICKS = 4                     -- time labels under the chart
 

@@ -145,23 +145,32 @@ end
 -- sold, net (after the cut), saleEach, posts, postedQty, askEach, back, net so far on what was bought }
 function L.ItemStats(entries, name)
     if type(name) ~= "string" then return nil end
-    local s = { bought = 0, spent = 0, left = 0, sold = 0, net = 0, posts = 0, postedQty = 0, asked = 0, back = 0 }
+    -- (0.35.669) And the fees: "if it also accounted for the fees ... the total that you're into an
+    -- investment for, including the fees, so we can really make sure that we're making money".
+    -- lost: deposits on auctions that came back unsold (a sold one's deposit comes back); cut: the house's.
+    local s = { bought = 0, spent = 0, left = 0, sold = 0, net = 0, posts = 0, postedQty = 0, asked = 0, back = 0, lost = 0, cut = 0 }
     local any = false
     for _, e in ipairs(entries or {}) do
         if type(e) == "table" and e.name == name then
             local q = math.max(1, tonumber(e.qty) or 1)
-            if e.kind == "sale" then s.sold, s.net, any = s.sold + q, s.net + (tonumber(e.money) or 0), true
+            if e.kind == "sale" then
+                s.sold, s.net, s.cut, any = s.sold + q, s.net + (tonumber(e.money) or 0), s.cut + (tonumber(e.cut) or 0), true
             elseif e.kind == "post" then
                 s.posts, s.postedQty, s.asked, any = s.posts + 1, s.postedQty + q, s.asked + (tonumber(e.each) or 0) * q, true
-            elseif e.kind == "expired" or e.kind == "cancelled" then s.back, any = s.back + q, true end
+            elseif e.kind == "expired" or e.kind == "cancelled" then
+                s.back, s.lost, any = s.back + q, s.lost + (tonumber(e.deposit) or 0), true
+            end
         end
     end
     local rows = L.Summary(entries)
     for _, r in ipairs(rows) do
         if r.name == name then
-            s.bought, s.spent, s.left, s.result, s.boughtSold, any = r.bought, r.spent, r.left, r.net, r.sold, true
+            s.bought, s.spent, s.left, s.result, s.boughtSold, s.boughtEarned, any = r.bought, r.spent, r.left, r.net, r.sold, r.earned, true
         end
     end
+    -- All in: what it cost you (bought, and deposits lost); what came back; the difference.
+    s.allIn = s.spent + s.lost
+    s.profit = (s.bought > 0 and (s.boughtEarned or 0) or s.net) - s.allIn
     if not any then return nil end
     s.buyEach = s.bought > 0 and s.spent / s.bought or nil
     s.saleEach = s.sold > 0 and s.net / s.sold or nil
@@ -182,9 +191,16 @@ function L.StatsLines(s, coin)
     if s.posts > 0 then parts[#parts + 1] = string.format("posted %d time%s (asking %s each)", s.posts, s.posts == 1 and "" or "s", c(s.askEach)) end
     if s.back > 0 then parts[#parts + 1] = string.format("%d back unsold", s.back) end
     if #parts > 0 then out[#out + 1] = "You " .. table.concat(parts, ", ") end
-    if s.bought > 0 and s.result then
-        out[#out + 1] = string.format("On what you bought: %s %s so far%s", s.result >= 0 and "ahead" or "behind", c(math.abs(s.result)),
+    if s.lost > 0 or s.cut > 0 then
+        out[#out + 1] = string.format("Fees: %s in deposits lost%s, %s to the house's cut", c(s.lost), s.back > 0 and string.format(" (%d back unsold)", s.back) or "", c(s.cut))
+    end
+    if s.bought > 0 then
+        out[#out + 1] = string.format("All in: %s (bought %s + deposits lost %s); back from sales %s: %s %s so far%s", c(s.allIn), c(s.spent), c(s.lost),
+            c(s.boughtEarned), s.profit >= 0 and "ahead" or "behind", c(math.abs(s.profit)),
             s.left > 0 and string.format(" (%d left, cost %s each)", s.left, c(s.buyEach)) or "")
+    elseif s.sold > 0 or s.lost > 0 then
+        -- (Never bought here: looted, made, a crate's. "Doesn't seem to show when I bought them.")
+        out[#out + 1] = string.format("Not bought at the auction house (looted, made or given): after fees it has brought %s", c(s.profit))
     end
     return out
 end

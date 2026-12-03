@@ -24844,8 +24844,8 @@ ns:Register("test", "auctions: your trades of an item, the bar's fade, the short
     local entries = {
         { t = 1, kind = "buy", name = B, qty = 3, money = -3333 },
         { t = 2, kind = "post", name = B, qty = 3, each = 1000 },
-        { t = 3, kind = "expired", name = B, qty = 1 },
-        { t = 4, kind = "sale", name = B, qty = 1, money = 1805, bid = 1900 },
+        { t = 3, kind = "expired", name = B, qty = 1, deposit = 6 },
+        { t = 4, kind = "sale", name = B, qty = 1, money = 1805, bid = 1900, cut = 95 },
     }
     local s = L.ItemStats(entries, B)
     t:ok(s and s.bought == 3 and s.left == 2 and s.sold == 1 and s.posts == 1 and s.back == 1, "bought 3, 2 left, sold 1, posted once, 1 back")
@@ -24853,8 +24853,22 @@ ns:Register("test", "auctions: your trades of an item, the bar's fade, the short
     local lines = L.StatsLines(s, function(c) return c .. "c" end)
     t:ok(lines[1]:find("You bought 3 for 3333c (1111c each); 2 still yours", 1, true) ~= nil, lines[1])
     t:ok(lines[2]:find("sold 1 for 1805c", 1, true) ~= nil and lines[2]:find("1 back unsold", 1, true) ~= nil, lines[2])
-    t:ok(lines[3]:find("behind 1528c so far", 1, true) ~= nil, lines[3])
+    -- (0.35.669) The fees, and everything you're in for.
+    t:ok(lines[3]:find("Fees: 6c in deposits lost (1 back unsold), 95c to the house's cut", 1, true) ~= nil, lines[3])
+    t:ok(lines[4]:find("All in: 3339c (bought 3333c + deposits lost 6c); back from sales 1805c: behind 1534c so far", 1, true) ~= nil, lines[4])
     t:eq(L.ItemStats(entries, "Something Else"), nil, "never traded: nothing")
+    -- Looted, never bought: what it brought after fees.
+    local W = "Craftsman's Writ: Tranquil Mechanical Yeti"
+    lines = L.StatsLines(L.ItemStats({ { t = 1, kind = "post", name = W, qty = 2, each = 18 }, { t = 2, kind = "sale", name = W, qty = 1, money = 17, cut = 1 } }, W),
+        function(c) return c .. "c" end)
+    t:ok(lines[#lines]:find("Not bought at the auction house", 1, true) ~= nil and lines[#lines]:find("brought 17c", 1, true) ~= nil, lines[#lines])
+    -- (0.35.669) A step that takes 1 out of the bank takes 1, not the stack.
+    local BK = ns.banker
+    local _, counts = BK.FetchBy({ { text = "take 1 out", fetch = { [264142] = 1 } } })
+    t:eq(counts[264142], 1, "the step's count is kept")
+    local rows = BK.TakeOutRows({ [264142] = 4 }, function() return { action = "keep", item = { classID = 0, name = W } } end, {}, nil,
+        function(id) if id == 264142 then return "take 1 out", 1 end end)
+    t:ok(rows[1] and rows[1].count == 1 and rows[1].take == 1, "of 4 in the bank, 1 comes out")
     -- The bar: whole until shown done, then fading out.
     t:eq(AH.BarAlpha(1), 1, "just done: still there")
     t:ok(AH.BarAlpha(AH.BAR_SHOW_DONE + AH.BAR_FADE / 2) < 1, "then fading")
