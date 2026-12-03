@@ -506,6 +506,9 @@ Flow for WoW is a separate project from Flow Engine.
   for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec.
 - **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.
   `/flow upgrades` lists what Flow finds now.
+- **Make money at the auction house (experimental, off until you tick it)**: your Flow key takes out at the bank
+  what's for the auction house, and at the auction house posts the next thing, one press an auction.
+  `/flow money on | off` (also under Loot and selling in Flow Settings).
 - **Your materials in one plan**: `/flow materials` lists every material in your bags and bank, how many Flow keeps
   and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
 - **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its

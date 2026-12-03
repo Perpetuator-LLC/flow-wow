@@ -24810,6 +24810,40 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.657: "Make money at the auction house": the Flow key does the bank and the posting.
+ns:Register("test", "money mode: off does nothing; on, the key takes out at the bank and posts at the auction house", function(t)
+    local MM = ns.moneyMode
+    t:eq(MM.Next(false, false, true, 3, true, 5), nil, "off: nothing, wherever you stand")
+    t:eq(MM.Next(true, true, true, 3, false, 0), nil, "in a fight: nothing")
+    t:eq(MM.Next(true, false, true, 3, false, 0), "bank", "at the bank with stacks to move: Move items")
+    t:eq(MM.Next(true, false, true, 0, false, 0), nil, "at the bank, nothing to move: nothing")
+    t:eq(MM.Next(true, false, false, 0, true, 5), "post", "at the auction house with things to post: Post next")
+    t:eq(MM.Next(true, false, false, 0, true, 0), nil, "nothing to post: nothing")
+    -- The switch: off unless ticked, and it sticks.
+    ns.db.ah = ns.db.ah or {}
+    local was = ns.db.ah.money
+    MM.Set(false)
+    t:ok(not MM.On(), "off by default")
+    local action = ns:Get("action", "money:sell")
+    t:eq(action and action.get({}), nil, "off: the key's action stays out of it")
+    MM.Set(true)
+    t:ok(MM.On(), "on")
+    ns.db.ah.money = was
+end)
+
+ns:Register("test", "click: the money mode's key buttons press Move items and Post next", function(t)
+    local MM, H, B = ns.moneyMode, ns.auctionHub, ns.banker
+    local posted, moved = 0, 0
+    local postWas, bothWas = H.PostNext, B.Both
+    H.PostNext = function() posted = posted + 1 return true end
+    B.Both = function() moved = moved + 1 return "out" end
+    local ok1 = pcall(MM.Button("post"):GetScript("OnClick"), MM.Button("post"), "LeftButton")
+    local ok2 = pcall(MM.Button("bank"):GetScript("OnClick"), MM.Button("bank"), "LeftButton")
+    H.PostNext, B.Both = postWas, bothWas
+    t:ok(ok1 and posted == 1, "the post button posts the next thing")
+    t:ok(ok2 and moved == 1, "the bank button moves items")
+end)
+
 -- 0.35.529: Rusted Chain Boots bought at 11s 11c each were posted at 10s, a
 -- Bent Spoon bought at 50s at 49s: Flow Auctions asked a silver under the
 -- cheapest it had seen, and those were the very ones just bought.

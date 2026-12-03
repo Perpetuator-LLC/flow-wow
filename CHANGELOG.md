@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.657
+
+- **Make money at the auction house (experimental, off until you turn it on).** One switch, under
+  Loot and selling in Flow Settings or `/flow money on`. With it on, your Flow key does the
+  selling errands:
+  - at the bank it takes out what's for the auction house (and puts away what's kept);
+  - at the auction house it posts the next thing at the price Flow would ask, one press an auction.
+
+  The game takes a posting only from a press of yours, so each press is one auction. Off, Flow
+  Banker and Flow Auctions wait for your clicks as before.
+
 ## 0.35.656
 
 - **The trade ledger counts what you really bought.** Flow Trader wrote down six Craftsman's Writs
