@@ -567,7 +567,7 @@ function H:ShowPrompt(name, todo, joined)
         f:SetFrameStrata("DIALOG")
         f.bg = f:CreateTexture(nil, "BACKGROUND")
         f.bg:SetAllPoints()
-        f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
+        ns.theme:PaintGround(f.bg, 0.92)
         local top = f:CreateTexture(nil, "BORDER")
         top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2)
         local c = ns.theme.user

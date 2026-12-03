@@ -63,24 +63,130 @@ ns.theme = {
     walked = rgb("FFD23F"),       -- warm yellow: the paths you've walked, on the world map (MapPaths.lua; 0.35.570: "more of a yellow")
 }
 
+-- Panel skins: the look of Flow's own windows, chosen by the player and
+-- kept apart from the route palettes above (a palette says what route
+-- colours MEAN; a skin only says what panels look like). "classic" is
+-- Flow's shipped look and stays the default: nothing in this section
+-- changes a panel until the player picks the other skin.
+-- "modern" is the two-grey look ported from Z-Flow (its owner's art pass,
+-- 2026-12-02): window ground #17171a, cards/rows the lighter grey
+-- #2e2e34, needed/sunk rows #101013, and the game's artifact gold
+-- #e6cc80 as the one accent. Its depth is baked into texture files
+-- (Modules/Nav/Art/Modern*.tga, made by tools/make-modern-art.py) because
+-- the game draws texture files and its own fonts -- there is no CSS.
+-- The sheets and their nine-slice geometry (frame slice 48 drawn at
+-- 0.5, card slice 32 at 0.5, button cap 32 at 0.5) are Z-Flow's
+-- UI/Kit/Skin.lua plan, carried over unchanged in the data below;
+-- panels that want the frame/card/button sheets can plan from it the
+-- same way. This PR wires the title sheet and the ground sheet, which
+-- are the two every panel already draws.
+local ART = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\"
+ns.theme.SKINS = {
+    classic = {
+        bar = { 0.11, 0.09, 0.06, 0.92 },   -- the dark bar itself (also Flow's buttons on WoW's windows)
+    },
+    modern = {
+        bar = { 0.133, 0.133, 0.133, 1 },   -- #222222, the title strip's flat tone
+        accent = rgb("E6CC80"),             -- artifact gold, the skin's one accent
+        ground = { 0.09, 0.09, 0.102, 0.92 },   -- #17171a
+        surface = { 0.180, 0.180, 0.204, 1 },   -- #2e2e34, cards and rows
+        sunk = { 0.063, 0.063, 0.075, 1 },      -- #101013, needed / not-ready rows
+        art = {
+            frame = { tex = "ModernFrame", texSize = 256, slice = 48, scale = 0.5, out = 8, band = 12, radius = 10 },
+            title = { tex = "ModernTitle", texW = 256, texH = 64 },
+            card = { tex = "ModernCard", texSize = 128, slice = 32, scale = 0.5 },
+            button = { tex = "ModernButton", texW = 128, texH = 64, cap = 32, scale = 0.5, down = "ModernButtonDown" },
+            ground = { tex = "ModernGround" },
+        },
+    },
+}
+ns.theme.skin = "classic"
+ns.theme.BAR = { 0.11, 0.09, 0.06, 0.92 }   -- the current skin's bar (classic values; UseSkin rewrites)
+
+-- Weak registries so UseSkin can repaint what is already on screen, the
+-- way UsePalette recolours live references.
+ns.theme._bars = setmetatable({}, { __mode = "k" })
+ns.theme._grounds = setmetatable({}, { __mode = "k" })
+
+-- The game path of one skin art file, or nil under the classic skin.
+function ns.theme:SkinArt(what)
+    local s = self.SKINS[self.skin or "classic"]
+    if not (s and s.art and s.art[what]) then return nil end
+    return ART .. s.art[what].tex
+end
+
+function ns.theme:ModernSkin() return self.skin == "modern" end
+
+-- Paints one title bar's bg and accent for the current skin. The modern
+-- title sheet is drawn whole across the bar (it is a gradient strip
+-- with the gold hairline baked into its foot), so the accent edge is
+-- the sheet's own and the separate accent strip hides.
+local function paintBar(theme, h)
+    local s = theme.SKINS[theme.skin or "classic"] or theme.SKINS.classic
+    local titleArt = theme:SkinArt("title")
+    if titleArt then
+        h.bg:SetTexture(titleArt)
+        h.bg:SetVertexColor(1, 1, 1, 1)
+    else
+        h.bg:SetColorTexture(s.bar[1], s.bar[2], s.bar[3], s.bar[4])
+    end
+    local a = s.accent or theme.arrow
+    h.accent:SetColorTexture(a[1], a[2], a[3], 1)
+    if titleArt then h.accent:Hide() else h.accent:Show() end
+end
+
+-- Paints a panel's ground texture for the current skin, keeping the
+-- alpha the panel asked for. Under classic this is exactly the colour
+-- panels painted for themselves before (0.05, 0.05, 0.08); the call
+-- sites in the panels pass their own alpha through unchanged.
+function ns.theme:PaintGround(tex, alpha)
+    self._grounds[tex] = alpha or 0.95
+    local groundArt = self:SkinArt("ground")
+    if groundArt then
+        tex:SetTexture(groundArt)
+        tex:SetVertexColor(1, 1, 1, alpha or 0.95)
+    else
+        tex:SetColorTexture(0.05, 0.05, 0.08, alpha or 0.95)
+    end
+    return tex
+end
+
+-- Chooses the panel skin and repaints every bar and ground already
+-- drawn. Saved as ns.db.skin by SetSkin; restored on load below.
+function ns.theme:UseSkin(name)
+    local s = self.SKINS[name]
+    if s then self.skin = name else self.skin = "classic" end
+    local bar = self.SKINS.classic.bar
+    if s and s.bar then bar = s.bar end
+    self.BAR[1], self.BAR[2], self.BAR[3], self.BAR[4] = bar[1], bar[2], bar[3], bar[4]
+    for h in pairs(self._bars) do paintBar(self, h) end
+    for tex, alpha in pairs(self._grounds) do self:PaintGround(tex, alpha) end
+end
+
+function ns.theme:SetSkin(name)
+    if ns.db then
+        if name == "modern" then ns.db.skin = "modern" else ns.db.skin = nil end
+    end
+    self:UseSkin(name)
+end
+
 -- Flow's panel title bar, the brand on every Flow panel (Flow Tracker, Flow
 -- Router, Flow Seller): a dark bar with the orange accent down its left edge,
 -- an icon and the title in gold. One recipe, so the panels can't drift apart.
--- frameType "Button" when the bar is clickable. Returns the bar with
--- .bg, .accent, .icon and .text (the title).
+-- Under the modern skin the bar is the baked title sheet and the accent
+-- strip hides (see paintBar). frameType "Button" when the bar is clickable.
+-- Returns the bar with .bg, .accent, .icon and .text (the title).
 ns.theme.TITLE_H = 24
-ns.theme.BAR = { 0.11, 0.09, 0.06, 0.92 }   -- the dark bar itself (also Flow's buttons on WoW's windows)
 function ns.theme:TitleBar(parent, title, icon, frameType)
     local h = CreateFrame(frameType or "Frame", nil, parent)
     h.flowTitleBar = true
     h:SetHeight(self.TITLE_H)
     h:SetPoint("TOPLEFT"); h:SetPoint("TOPRIGHT")
     h.bg = h:CreateTexture(nil, "BACKGROUND"); h.bg:SetAllPoints()
-    h.bg:SetColorTexture(self.BAR[1], self.BAR[2], self.BAR[3], self.BAR[4])
-    local o = self.arrow
     h.accent = h:CreateTexture(nil, "BORDER")
     h.accent:SetPoint("TOPLEFT"); h.accent:SetPoint("BOTTOMLEFT"); h.accent:SetWidth(4)
-    h.accent:SetColorTexture(o[1], o[2], o[3], 1)
+    paintBar(self, h)
+    self._bars[h] = true
     h.icon = h:CreateTexture(nil, "ARTWORK")
     h.icon:SetSize(16, 16); h.icon:SetPoint("LEFT", 9, 0)
     if icon then h.icon:SetTexture(icon) end
@@ -156,6 +262,7 @@ end
 
 ns:OnLoad(function(saved)
     ns.theme:UsePalette(saved.colorblind and "colorblind" or "standard")
+    if saved.skin == "modern" then ns.theme:UseSkin("modern") else ns.theme:UseSkin("classic") end
 end)
 
 -- Step types on the route: a colour AND an icon each, so colour is never

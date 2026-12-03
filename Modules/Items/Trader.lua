@@ -812,7 +812,7 @@ local function build()
     f:SetPoint("CENTER", UIParent, "CENTER", 420, 40)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)
     f.head = ns.theme:TitleBar(f, "Flow Trader", "Interface\\Icons\\INV_Misc_Coin_02")
     f:EnableMouse(true)
     local p = ns.db.trader.point

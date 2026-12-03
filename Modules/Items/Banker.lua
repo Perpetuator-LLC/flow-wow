@@ -862,7 +862,7 @@ local function build()
     f:SetPoint("LEFT", UIParent, "LEFT", 380, 60)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)
     f.head = ns.theme:TitleBar(f, "Flow Banker", "Interface\\Icons\\INV_Misc_Bag_10")
     -- Auto-cleanup, as in the Flow Seller's header: after a deposit the game's
     -- own tidy-up runs on the bank and your bags (0.35.217).

@@ -99,7 +99,7 @@ local function buildPanel()
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    ns.theme:PaintGround(f.bg, 0.95)
     local top = f:CreateTexture(nil, "BORDER")
     top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2)
     local o = ns.theme.arrow

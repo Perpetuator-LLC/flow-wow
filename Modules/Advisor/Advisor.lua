@@ -575,7 +575,7 @@ local function buildPanel()
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("CENTER", 0, 80) end
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
+    ns.theme:PaintGround(f.bg, 0.92)
     local top = f:CreateTexture(nil, "BORDER")
     top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2)
     top:SetColorTexture(1, 0.65, 0, 0.9)

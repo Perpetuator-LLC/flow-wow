@@ -237,7 +237,7 @@ local function build()
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)
     f.head = ns.theme:TitleBar(f, "Flow Deaths", "Interface\\Icons\\Ability_Rogue_FeignDeath")
     f:EnableMouse(true)
     local p = ns.db.deaths.point
