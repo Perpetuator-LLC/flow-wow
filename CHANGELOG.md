@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.668
+
+- **The posting fee is in the Post buttons' tooltips.** Point at Post or Post 1 in Flow Auctions' Sell
+  list: "Fee (deposit): 12c for 48 h. You get it back if it sells; it's lost if it comes back unsold."
+- A self-test of the arrow's text failed when there was no room above the arrow, where Flow puts the
+  step's name nearest on purpose. The test now expects that.
+
 ## 0.35.667
 
 - **How many are listed, in Flow Prices and under Ctrl.** Each whole read of the auction house now

@@ -409,6 +409,23 @@ function P.Deposit(row, loc, commodity)
     return ok and tonumber(d) or nil
 end
 
+-- (0.35.668) The deposit for a row as it would be posted now (nil: not at an auction house, or the game won't say).
+function P.FeeFor(row)
+    if not (open and row and row.id and CA and CA.GetItemCommodityStatus) then return nil end
+    local loc = locate(row.id)
+    if not loc then return nil end
+    local okS, status = pcall(CA.GetItemCommodityStatus, loc)
+    status = okS and tonumber(status) or 0
+    if status == 0 then return nil end
+    return P.Deposit(row, loc, status == 2)
+end
+-- Pure: the fee line. deposit: copper (nil: unknown); duration: 1, 2, 3 (12, 24, 48 h); coin(copper) -> text.
+function P.FeeLine(deposit, duration, coin)
+    local hours = ({ 12, 24, 48 })[duration or 2] or 24
+    if not deposit then return string.format("Fee (deposit) for %d h: the game says it at the auction house.", hours) end
+    return string.format("Fee (deposit): %s for %d h. You get it back if it sells; it's lost if it comes back unsold.", coin(deposit), hours)
+end
+
 -- Posts one row. Only from your click, at an open auction house.
 -- -> true, or false and why.
 function P:Post(row)
@@ -558,6 +575,13 @@ local function build()
         b:SetScript("OnEnter", function(self)
             ns.Tip(self, "ANCHOR_TOP")
             GameTooltip:AddLine(tip(r), 1, 1, 1, true)
+            -- (0.35.668) What posting costs: "the tooltip ... should show what the fee is, the cost to do the post".
+            local row = r.row
+            if row then
+                local okF, fee = pcall(P.FeeFor, one and P.ForPost(row, true) or row)
+                local line = P.FeeLine(okF and fee or nil, P.Duration(), money)
+                if line then GameTooltip:AddLine(line, 0.85, 0.85, 0.6, true) end
+            end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)

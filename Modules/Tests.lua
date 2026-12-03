@@ -15173,7 +15173,11 @@ ns:Register("test", "arrow: its lines stack by length, the shortest next to the 
     local want = side == "above" and "BOTTOM" or "TOP"
     t:ok(p1 == want and p2 == want and r1 == f and r2 == f, "both lines hang from the arrow, on that side")
     local _, _, _, _, y1 = f.sub:GetPoint(1)
-    t:ok(math.abs(y1) < math.abs(y2), "the short line is nearer the arrow than the step's name")
+    -- (0.35.668) Pushed below for want of room above, the step's name comes first, next to the arrow
+    -- (N.StackSplit): this failed once right after a login that changed the screen's size.
+    local shortNear = not (side == "below" and f.stackWhy == "no room above")
+    t:ok((math.abs(y1) < math.abs(y2)) == shortNear,
+        shortNear and "the short line is nearer the arrow than the step's name" or "no room above: the step's name is nearest, then the short line")
     f.sub:SetText(long)
     f.stackSig = nil
     N.LayoutLines(f)
@@ -24808,6 +24812,16 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     local rule = ns:Get("disposition", "professionMaterial")
     local v = rule.check({ id = 3182, name = "Spider's Silk", classID = 7, subclassID = 5 })
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
+end)
+
+-- 0.35.668: "the tooltip ... should show what the fee is, the cost to do the post".
+ns:Register("test", "auctions: a Post button's tooltip says the fee", function(t)
+    local P = ns.posting
+    local coin = function(c) return c .. "c" end
+    t:ok(P.FeeLine(12, 3, coin):find("Fee (deposit): 12c for 48 h", 1, true) ~= nil, "48 hours, 12c")
+    t:ok(P.FeeLine(12, 3, coin):find("back if it sells", 1, true) ~= nil, "and what happens to it")
+    t:ok(P.FeeLine(nil, 1, coin):find("for 12 h: the game says it at the auction house", 1, true) ~= nil, "not at the house: says where")
+    t:eq(P.FeeFor(nil), nil, "no row: nothing")
 end)
 
 -- 0.35.667: "the Flow Prices chart should list how many were last seen on the market".
