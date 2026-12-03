@@ -189,7 +189,9 @@ ns:Register("bagMark", "ahLetters", { group = "action", order = 41, x = 2, y = -
 -- (0.35.663) Marked to destroy: a red X, whatever room you have. "There's no border on them yet,
 -- indicating that this should be destroyed": the yellow and red borders come only as your bags fill
 -- (BagBorder.lua); with 39 free nothing said so.
-ns:Register("bagMark", "destroy", { group = "action", order = 45, x = 2, y = -1,
+-- (0.35.664: "make them on the border instead of inside of it, just like the other icons": out over the
+-- corner, as the coin and the auctioneer sit.)
+ns:Register("bagMark", "destroy", { group = "action", order = 45, x = -2, y = 3,
     build = function(m) return letters(m, "X", 1, 0.3, 0.25) end,
     wants = function(ctx) return ctx.v.destroy == true end })
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.664
+
+- The red X on what's marked to destroy sits out over the item's corner, like the coin and the
+  auctioneer marks, instead of inside the picture.
+
 ## 0.35.663
 
 - **Marked to destroy shows at once:** a small red X in the corner, whatever room you have. The yellow

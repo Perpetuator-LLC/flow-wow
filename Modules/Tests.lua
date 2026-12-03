@@ -24816,6 +24816,8 @@ ns:Register("test", "bags, whispers, auctions: the 0.35.663 round", function(t)
     local BI, W, IS, P, T = ns.bagIcons, ns.whispers, ns.itemSource, ns.posting, ns.trader
     t:eq(BI.PickMarks(BI.MarkList(), { v = { action = "keep", destroy = true } }).action, "destroy", "marked to destroy: the red X")
     t:eq(BI.PickMarks(BI.MarkList(), { v = { action = "keep" } }).action, nil, "kept: no mark, as before")
+    local xm = ns:Get("bagMark", "destroy")
+    t:ok(xm and xm.x < 0 and xm.y > 0, "the X sits out over the corner, as the coin does (0.35.664)")
     -- Whispers: each one back in chat once.
     local list = { { t = 10, who = "A", text = "old" }, { t = 50, who = "B", text = "new" } }
     local back = W.Recent(list, 100, 15, 1000, nil, 20)
