@@ -26450,3 +26450,16 @@ ns:Register("test", "druid: Prowl on Ctrl + Shift while prowling; pages Questie 
     if v ~= nil then t:eq(v, true, "Shredder Operating Manual - Page 6: too many sources, says Questie") end
     t:eq(Q.TooManySources(nil), nil, "no item: can't tell")
 end)
+
+-- 0.35.650: "I just went there and I can only sell one thing ... I have over 60 things in my bag ... I need help
+-- cleaning these bags again."
+ns:Register("test", "selling: with nearly full bags, cheap auction house things go to the vendor too", function(t)
+    local V = ns.vendor
+    t:ok(V.TightSell(1, 225, 495), "1 free, Light Leather: 4.95s at the auction house, 2.25s from a vendor: vendor it")
+    t:ok(V.TightSell(3, 100, nil), "no auction price seen: vendor it")
+    t:ok(not V.TightSell(1, 3390, 17500), "a blue dagger worth 1.75g there, 34s here: keep it for the auction house")
+    t:ok(V.TightSell(1, 3390, 6000), "under twice the vendor's price: vendor it")
+    t:ok(not V.TightSell(10, 225, 495), "plenty of room: the auction house, as before")
+    t:ok(not V.TightSell(1, 0, 495), "a vendor won't buy it: not offered")
+    t:ok(not V.TightSell(nil, 225, 495), "room unknown: as before")
+end)

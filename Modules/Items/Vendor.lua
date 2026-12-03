@@ -38,12 +38,34 @@ local function money(c)
     return ns.Money(math.floor(c))
 end
 
+-- (0.35.650) Bags nearly full: things meant for the auction house that fetch little there go to the vendor
+-- too. "I just went there and I can only sell one thing ... I have over 60 things in my bag ... I need help
+-- cleaning these bags." Pure: should this auction house item be vendored now? free: free bag slots;
+-- vendor, ah: copper for the whole stack (ah nil: no price seen).
+V.TIGHT = 4            -- free slots or fewer
+V.SMALL_AH = 2500      -- copper a stack: worth less at the auction house than this, it's not worth the slot
+V.AH_TIMES = 2         -- or the auction house pays less than this many times the vendor
+function V.TightSell(free, vendor, ah)
+    if not (free and free <= V.TIGHT) or not vendor or vendor <= 0 then return false end
+    if not ah or ah <= 0 then return true end
+    return ah <= V.SMALL_AH or ah <= vendor * V.AH_TIMES
+end
+
 -- junk = all grey items; proposed = other items Flow would vendor (best value first).
 function V:Candidates()
     local junk, proposed, ah, de = {}, {}, 0, 0
+    local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
     D:EachBagItem(function(bag, slot, link)
         local v = D:Decide(bag, slot, link)
         if not v then return end
+        if v.action == "ah" and v.item.sellPrice > 0 and free and free <= V.TIGHT then
+            local count = stackCount(bag, slot)
+            local each = D.AuctionPrice and D:AuctionPrice(link) or nil
+            if V.TightSell(free, v.item.sellPrice * count, each and each * count) then
+                v = { action = "sell", item = v.item, reason = string.format("bags nearly full (%d free): the auction house pays %s for it, a vendor %s",
+                    free, each and money(each * count) or "an unknown price", money(v.item.sellPrice * count)) }
+            end
+        end
         if v.action == "ah" then ah = ah + 1 elseif v.action == "de" then de = de + 1 end
         if v.action == "sell" and v.item.sellPrice > 0 then
             local count, locked = stackCount(bag, slot)

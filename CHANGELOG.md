@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.650
+
+- **With nearly full bags, Flow Seller sells the cheap auction house things too.** It only
+  offered what Flow meant for a vendor, so with your bags full of things meant for the auction
+  house, it could sell one item. Now, with 4 slots free or fewer, anything a vendor buys that
+  fetches under 25 silver a stack at the auction house (or less than twice what the vendor
+  pays) goes on the sell list too: leather, herbs, pearls, clam meat. Each row says why, with
+  both prices. Things worth more at the auction house (a blue dagger worth 1.75g) stay for it.
+  The route's merchant step counts them too.
+
 ## 0.35.649
 
 - **The route's dotted line goes from you to your next step again.** It follows the trail the
