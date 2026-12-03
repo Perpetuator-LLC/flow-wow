@@ -230,13 +230,16 @@ ns:On("TAXIMAP_OPENED", function()
     -- (A moment later: the flight map fills its list as it opens.)
     local function read()
         local ok, list, here, why = pcall(FN.ReadRoutes)
-        if not ok then ns:Log("flight", "routes: error reading the flight map: " .. tostring(list)) return end
+        if not ok then local line = "routes: error reading the flight map: " .. tostring(list); ns:Log("flight", line); ns.db.flightReadLast = { at = time(), line = line } return end
         local new = 0
         if list and here then
             new = FN.Learn(ns.db.flightHops, ns.db.flightRoutes, here, list)
             FN.gen = FN.gen + 1
         end
-        ns:Log("flight", FN.Note(here, list, why, new))
+        local line = FN.Note(here, list, why, new)
+        ns:Log("flight", line)
+        -- (0.35.641) Kept for the diagnostics: the log had moved on before anyone could read it.
+        ns.db.flightReadLast = { at = time(), line = line }
     end
     if C_Timer then C_Timer.After(0.1, read) else read() end
 end)
@@ -247,4 +250,12 @@ function FN.Counts()
     for _, row in pairs(ns.db.flightHops or {}) do for _ in pairs(row) do hops = hops + 1 end end
     for _ in pairs(ns.db.flightRoutes or {}) do from = from + 1 end
     return hops / 2, from
+end
+
+-- (0.35.641) For the diagnostics: what's known of the routes, and the last flight map read.
+function FN.Lines()
+    local hops, from = FN.Counts()
+    local last = ns.db.flightReadLast
+    return { string.format("Flow: flight routes: read from %d flight map(s), %d connection(s); last read: %s", from, hops,
+        last and string.format("%s %s", date("%d %b %H:%M", last.at or 0), tostring(last.line)) or "none yet (open a flight map at a flight master)") }
 end

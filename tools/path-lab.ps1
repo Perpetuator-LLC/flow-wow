@@ -38,10 +38,10 @@ param(
     [string]$Source = "both",      # both (as the game), network, walks
     [string]$Center = "",          # "x,y" in world yards (Flow's wx, wy); default: where the most points are
     [double]$Size = 4000,          # yards across the picture
-    [double]$Cell = 5,             # yards per grid cell (PC.CELL)
-    [double]$Radius = 10,          # thicken: yards each side of a track (PC.RADIUS)
+    [double]$Cell = 4,             # yards per grid cell (PC.CELL)
+    [double]$Radius = 8,           # thicken: yards each side of a track (PC.RADIUS)
     [double]$Hole = 2500,          # fill holes smaller than this, square yards (PC.HOLE)
-    [double]$Spur = 30,            # prune dead ends shorter than this, yards (PC.SPUR)
+    [double]$Spur = 20,            # prune dead ends shorter than this, yards (PC.SPUR)
     [double]$Busy = 6,             # keep joins walked at least this often, places or not (PC.BUSY)
     [double]$Reach = 80,           # a place this close to a road is on it (PC.REACH)
     [double]$Pair = 1500,          # places this near each other are joined by their shortest way (PC.PAIR)
@@ -260,7 +260,8 @@ public static class PathLab {
       for(int q=0;q<W*H;q+=1){ if(band[q]==0) continue; int i=q/W, j=q%W; if(((i+j)&1)==0) g.FillRectangle(shadow, ox+(float)(j*k2), (float)(i*k2), (float)Math.Max(1,k2), (float)Math.Max(1,k2)); }
       foreach(var e in edges){ if(e.gone) continue; if(panel==2 && !e.keep) continue;
         int lv=(int)Math.Min(255,110+30*e.w); var pen = new Pen(panel==2 ? Color.FromArgb(255,lv,lv,90) : Color.FromArgb(255,90,200,255), panel==2?2.2f:1.4f);
-        var pts = e.path.Select(q=> new PointF(ox+(float)((q%W+0.5)*k2), (float)((q/W+0.5)*k2))).ToArray(); if(pts.Length>1) g.DrawLines(pen, pts); } }
+        var raw = e.path.Select(q=> new PointF(ox+(float)((q%W+0.5)*k2), (float)((q/W+0.5)*k2))).ToList();
+        var pts = Smooth(Simplify(raw, (float)(2.5/cell*k2)), 2).ToArray(); if(pts.Length>1) g.DrawLines(pen, pts); } }   // (as the game: PC.SIMPLE, PC.SMOOTH)
     // The fourth: what the game itself made (PathClean.lua), kept bright and the rest faint, as the world map draws it.
     { float ox = 3*(px+10); g.SetClip(new RectangleF(ox, 0, px, px));
       if(gameClean.Count==0) g.DrawString("the game hasn't made any yet (or not saved: reload after it ran)", new Font("Arial",11), Brushes.Gray, ox+10, 40);
@@ -281,6 +282,20 @@ public static class PathLab {
       + string.Format("5. dead ends under {0} yd pruned: {1}; {2} joins left, {3:N0} yd\n", spur, pruned, edges.Count(e=>!e.gone), allLen)
       + string.Format("6. places in the area {0}, on a road {1}; kept {2} joins, {3:N0} yd ({4:P0} of the length)", inside, placeNode.Count, keptE, keptLen, allLen>0?keptLen/allLen:0);
   }
+  // The game's PC.Simplify (Ramer-Douglas-Peucker) and PC.Smooth (Chaikin, ends kept), on picture points.
+  static List<PointF> Simplify(List<PointF> p, float tol){
+    if(p.Count<=2) return p; var keep=new bool[p.Count]; keep[0]=keep[p.Count-1]=true; var st=new Stack<int[]>(); st.Push(new[]{0,p.Count-1});
+    while(st.Count>0){ var s2=st.Pop(); int a=s2[0], b=s2[1]; double len=Math.Sqrt(Math.Pow(p[b].X-p[a].X,2)+Math.Pow(p[b].Y-p[a].Y,2)); double far=0; int at=-1;
+      for(int i=a+1;i<b;i++){ double d = len==0 ? Math.Sqrt(Math.Pow(p[i].X-p[a].X,2)+Math.Pow(p[i].Y-p[a].Y,2)) : Math.Abs((p[b].X-p[a].X)*(p[a].Y-p[i].Y)-(p[a].X-p[i].X)*(p[b].Y-p[a].Y))/len; if(d>far){far=d; at=i;} }
+      if(at>=0 && far>tol){ keep[at]=true; st.Push(new[]{a,at}); st.Push(new[]{at,b}); } }
+    var o=new List<PointF>(); for(int i=0;i<p.Count;i++) if(keep[i]) o.Add(p[i]); return o; }
+  static List<PointF> Smooth(List<PointF> p, int rounds){
+    for(int r=0;r<rounds;r++){ int n=p.Count; if(n<3) return p; var o=new List<PointF>{ p[0] };
+      for(int i=0;i<n-1;i++){ var a=p[i]; var b=p[i+1];
+        if(i>0) o.Add(new PointF(0.75f*a.X+0.25f*b.X, 0.75f*a.Y+0.25f*b.Y));
+        if(i<n-2) o.Add(new PointF(0.25f*a.X+0.75f*b.X, 0.25f*a.Y+0.75f*b.Y)); }
+      o.Add(p[n-1]); p=o; }
+    return p; }
   public static double[] Busiest(){ // the middle of the most walked ground: a default view
     double sx=0, sy=0, sw=0; foreach(var sg in segs){ double w=sg.w*sg.w; sx+=sg.ax*w; sy+=sg.ay*w; sw+=w; } return sw>0 ? new[]{ sx/sw, sy/sw } : new[]{ 0.0, 0.0 }; }
 }

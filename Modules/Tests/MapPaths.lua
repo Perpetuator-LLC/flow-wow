@@ -118,7 +118,7 @@ ns:Register("test", "clean paths: tracks side by side become one road, a short w
         segs[#segs + 1] = { x, 8, x + 10, 8, 1 }      -- and one beside it
         segs[#segs + 1] = { x, 600, x + 10, 600, 1 }  -- far away, nowhere near a place
     end
-    segs[#segs + 1] = { 150, 8, 150, 22, 1 }          -- a wander off to a mob
+    segs[#segs + 1] = { 150, 8, 150, 18, 1 }          -- a short wander off it (0.35.641: dead ends under 20 yd go)
     local out = PC.Build(segs, { { 0, 4 }, { 300, 4 } })
     local main, far, wander = 0, 0, false
     for _, e in ipairs(out.edges) do
@@ -140,4 +140,38 @@ ns:Register("test", "clean paths: tracks side by side become one road, a short w
     t:eq(select(2, P.CleanLook({ w = 20 })), P.OTHER_ALPHA, "not kept: faint, however walked")
     t:ok(PC.Sig({ tidy = { at = 5 } }, 299) ~= PC.Sig({ tidy = { at = 5 } }, 300), "enough new walking: made again")
     t:eq(PC.Sig({ tidy = { at = 5 } }, 10), PC.Sig({ tidy = { at = 5 } }, 20), "a few steps: not yet")
+end)
+
+-- 0.35.641: "a bit too much clean up and too blocky - can we have smooth continuous paths?"
+ns:Register("test", "clean paths: joins are smoothed, their ends kept; made again only when the trails really grow", function(t)
+    local PC = ns.pathClean
+    local xs, ys = PC.Smooth({ 0, 10, 20 }, { 0, 10, 0 }, 1)
+    t:eq(#xs, 4, "a corner cut: two points where it was")
+    t:ok(xs[1] == 0 and ys[1] == 0 and xs[#xs] == 20 and ys[#ys] == 0, "the ends stay where they were (joins still meet)")
+    t:ok(ys[2] < 10 and ys[3] < 10, "the sharp corner rounded")
+    local sx = PC.Smooth({ 0, 5 }, { 0, 0 }, 2)
+    t:eq(#sx, 2, "a straight join: as it was")
+    local g1, g2 = { x = {}, tidy = { at = 1 } }, { x = {}, tidy = { at = 2 } }
+    for i = 1, 300 do g1.x[i] = i; g2.x[i] = i end
+    g2.x[301] = 301
+    t:eq(PC.Sig(g1, 10), PC.Sig(g2, 10), "a tidy after login and one new point: not made again")
+end)
+
+-- 0.35.641: "can we also improve the pathing icon?"
+ns:Register("test", "click: the walked paths switch draws a winding trail, on and off", function(t)
+    local P = ns.mapPaths
+    local pts = P.IconTrail(14)
+    t:eq(#pts, 15, "fifteen points along the S")
+    t:ok(math.abs(pts[1][1] + 0.30) < 0.001 and math.abs(pts[15][1] - 0.30) < 0.001, "from the lower left to the upper right")
+    for _, q in ipairs(pts) do t:ok(math.abs(q[1]) <= 0.5 and math.abs(q[2]) <= 0.5, "inside the button") end
+    local b = P.Button and P.Button()
+    if b then
+        local was = P.On()
+        t:ok(pcall(b.Draw, b), "it draws")
+        t:ok(b.to:IsShown() ~= nil and b.marks[1]:IsShown() and not b.marks[2]:IsShown(), "footsteps: every other step")
+        local ok = pcall(b:GetScript("OnClick"), b)
+        t:ok(ok and P.On() ~= was, "a click switches the paths")
+        pcall(b:GetScript("OnClick"), b)
+        t:eq(P.On(), was, "and back")
+    end
 end)

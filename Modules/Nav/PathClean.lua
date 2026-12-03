@@ -31,11 +31,12 @@ local _, ns = ...
 local PC = {}
 ns.pathClean = PC
 
-PC.CELL = 5          -- yards a grid cell
-PC.RADIUS = 10       -- yards each side of a track
+PC.CELL = 4          -- yards a grid cell (0.35.641: was 5; finer, less blocky)
+PC.RADIUS = 8        -- yards each side of a track (0.35.641: was 10, which joined tracks 20 yd apart)
 PC.HOLE = 2500       -- square yards: smaller holes in a road are filled
-PC.SPUR = 30         -- yards: shorter dead ends go
-PC.SIMPLE = 3        -- yards: a bend nearer the straight line than this goes
+PC.SPUR = 20         -- yards: shorter dead ends go (0.35.641: was 30, which took real side paths)
+PC.SMOOTH = 2        -- rounds of corner cutting on each join (0.35.641: "can we have smooth continuous paths?")
+PC.SIMPLE = 2.5      -- yards: a bend nearer the straight line than this goes (the grid's steps are under it)
 PC.REACH = 80        -- yards: a place this near a path is on it
 PC.PAIR = 1500       -- yards: places this near each other are joined by their shortest way
 PC.BUSY = 6          -- walked this often: kept, places or not
@@ -314,8 +315,11 @@ function PC.Build(segs, places, o)
             local xs, ys = {}, {}
             for n, q in ipairs(e.cells) do xs[n], ys[n] = centre(q) end
             local keepIdx = PC.Simplify(xs, ys, simple)
+            local sx, sy = {}, {}
+            for _, n in ipairs(keepIdx) do sx[#sx + 1] = xs[n]; sy[#sy + 1] = ys[n] end
+            sx, sy = PC.Smooth(sx, sy, o.smooth or PC.SMOOTH)
             local pts = {}
-            for _, n in ipairs(keepIdx) do pts[#pts + 1] = xs[n]; pts[#pts + 1] = ys[n] end
+            for n = 1, #sx do pts[#pts + 1] = floor(sx[n] * 10 + 0.5) / 10; pts[#pts + 1] = floor(sy[n] * 10 + 0.5) / 10 end
             e.pts = pts
         end
         e.cells = nil
@@ -428,6 +432,25 @@ function PC.Build(segs, places, o)
     return { edges = out, stats = st }
 end
 
+-- (0.35.641) Pure: a line with its corners cut (Chaikin), `rounds` times; the ends stay where they are,
+-- so joins still meet at their forks. "Too blocky - can we have smooth continuous paths?"
+-- xs, ys -> xs, ys
+function PC.Smooth(xs, ys, rounds)
+    for _ = 1, rounds or 0 do
+        local n = #xs
+        if n < 3 then return xs, ys end
+        local nx, ny = { xs[1] }, { ys[1] }
+        for i = 1, n - 1 do
+            local ax, ay, bx, by = xs[i], ys[i], xs[i + 1], ys[i + 1]
+            if i > 1 then nx[#nx + 1], ny[#ny + 1] = 0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by end
+            if i < n - 1 then nx[#nx + 1], ny[#ny + 1] = 0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by end
+        end
+        nx[#nx + 1], ny[#ny + 1] = xs[n], ys[n]
+        xs, ys = nx, ny
+    end
+    return xs, ys
+end
+
 -- Pure: which points of a line to keep (Ramer-Douglas-Peucker), the ends always. -> { index }
 function PC.Simplify(xs, ys, tol)
     local n = #xs
@@ -510,9 +533,12 @@ function PC.Places(cont)
 end
 
 -- Pure: the mark of what a continent's paths were made from; made again when it changes.
-PC.RECIPE = 2   -- (0.35.638: the hole fill fixed; paths made before are made again)
+PC.RECIPE = 3   -- (0.35.641: finer, smoother; 0.35.638: the hole fill fixed) paths made before are made again
+PC.NET_STEP = 150   -- the trail network grown or shrunk by this many points: made again
+-- (0.35.641: by its size, not the time of its last tidy: a tidy after every login made them again
+-- at every reload, 11 s of work each time for a change of a few points.)
 function PC.Sig(g, walksN)
-    return string.format("r" .. PC.RECIPE .. ":%s:%d", tostring(g and g.tidy and g.tidy.at or (g and g.x and #g.x) or 0), floor((walksN or 0) / PC.REDO))
+    return string.format("r" .. PC.RECIPE .. ":%d:%d", floor(((g and g.x and #g.x) or 0) / PC.NET_STEP), floor((walksN or 0) / PC.REDO))
 end
 
 -------------------------------------------------------------------------------

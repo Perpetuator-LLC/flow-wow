@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.641
+
+- **Clean paths are smooth, and less is pruned.** Each path is now drawn as a smooth curve, its
+  ends still meeting at the forks; the grid it's worked out on is finer (4 yards, was 5).
+  Tracks join into one road only within 16 yards of each other (was 20), and only dead ends
+  under 20 yards go (was 30), so real side paths stay. Paths no trip between two places
+  takes are easier to see (still fainter than the bright ones). `tools\path-lab.ps1` does the
+  same.
+- **Clean paths are no longer made again at every reload.** Flow tidies your trails after
+  each login, and that alone counted as "the trails changed": 11 seconds of work each time.
+  Now they're made again when your trails really grow (150 points) or you've walked 300 new
+  points.
+- **A new icon for the walked paths switch** on the world map: a trail winding across in
+  footsteps, from a small dot to a bigger one. It was three tracks running into one line.
+- **The diagnostics keep the last flight map reading.** Whether Flow could read a flight
+  map's routes was only in the log, which had moved on before anyone looked.
+
 ## 0.35.640
 
 - **"On the minimap only" stays chosen after a reload.** One of Flow's self-tests, which run at
