@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.643
+
+- **The Flow menu's "Quest levels" is now "Quests".** A grey line inside it says what its
+  choices are: how far above you a quest may be.
+- **Herbs and ore near you that raise your skill: one you can't gather yet never counts.** It
+  couldn't reach your minimap (Flow only lists what you can gather), but the rule now says so
+  itself.
+
 ## 0.35.642
 
 - **A ring or trinket upgrade goes into the slot it beats.** Flow compares a new ring with

@@ -258,7 +258,7 @@ function NB.Near(spots, p, ranks, yards, max, any)   -- (any: every one you can 
     local out, y2 = {}, (yards or 600) ^ 2
     for _, s in ipairs(spots or {}) do
         local rank = ranks and ranks[s.prof]
-        if s.cont == p.cont and rank and (any and rank >= (s.skill or 0) or NB.SkillUp(s.skill, rank)) then
+        if s.cont == p.cont and rank and rank >= (s.skill or 0) and (any or NB.SkillUp(s.skill, rank)) then
             local d = (s.wx - p.wx) ^ 2 + (s.wy - p.wy) ^ 2
             if d <= y2 then out[#out + 1] = { spot = s, d = math.sqrt(d) } end
         end

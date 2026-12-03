@@ -270,7 +270,7 @@ default for sets of that name: the one the player set (`ns.db.gear.setDefault`, 
 
 A crossing can be a cast: `C.Casts(me)` (the hearthstone when ready and bound across the sea, the known `travelSpell`s),
 `C.BestCast` / `C.CastWins` against `C.Best`'s ride; the step then carries `goal.cast`, which `N.ShowTravel` shows and the
-Flow key casts. `ns.quests.HardAbove()` (the Flow menu's Quest levels, `ns.db.nav.questsAbove`) is how far above the player
+Flow key casts. `ns.quests.HardAbove()` (the Flow menu's Quests section, `ns.db.nav.questsAbove`) is how far above the player
 a quest may be; `H.Offer(..., picked)` gives no hearth step in a zone that isn't ticked.
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,

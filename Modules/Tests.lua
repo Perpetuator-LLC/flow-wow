@@ -3061,7 +3061,7 @@ ns:Register("test", "profession arrow: the main arrow's art, narrow and long, cl
     end
     a:SetRotation(angle); a.at = at; a:Paint()
     local c = ns.theme.profPointer
-    t:ok(c[1] < 0.2 and c[2] < 0.2 and c[3] < 0.2, "near black")
+    t:ok(c == ns.theme.profSide or (c[1] == ns.theme.profSide[1] and c[3] == ns.theme.profSide[3]), "the profession violet (0.35.640: was near black)")
     t:ok(f.prof:GetFrameLevel() < f.arrow:GetFrameLevel(), "under the main arrow")
     local clear = N.NeedleClearance(f)
     t:ok(f:GetHeight() / 2 + clear > N.PROF_LEN / 2, "the texts sit past the arrow's tip")
@@ -18099,7 +18099,7 @@ ns:Register("test", "click: Quest levels in the Flow menu sets how far above you
     -- It's a section of the Flow menu.
     local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local found = false
-    for _, it in ipairs(ok and items or {}) do if it.title and it.text == "Quest levels" then found = true end end
+    for _, it in ipairs(ok and items or {}) do if it.title and it.text == "Quests" then found = true end end   -- (0.35.643: was "Quest levels")
     t:ok(found, "the Flow menu has the section")
 end)
 
@@ -26304,8 +26304,8 @@ ns:Register("test", "minimap: herbs as thin rings (grey too far to tell), the ta
         { name = "Liferoot", prof = "Herbalism", skill = 150, cont = 1, wx = 20, wy = 0 },
         { name = "Purple Lotus", prof = "Herbalism", skill = 210, cont = 1, wx = 30, wy = 0 } }
     local p = { cont = 1, wx = 0, wy = 0 }
-    t:eq(#NB.Near(spots, p, { Herbalism = 260 }, 600), 2, "raising your skill: two (not the Stranglekelp)")
-    t:eq(#NB.Near(spots, p, { Herbalism = 260 }, 600, nil, true), 3, "every one you can gather: all three")
+    t:eq(#NB.Near(spots, p, { Herbalism = 220 }, 600), 2, "raising your skill: two (not the Stranglekelp)")
+    t:eq(#NB.Near(spots, p, { Herbalism = 220 }, 600, nil, true), 3, "every one you can gather: all three")
     t:eq(#NB.Near(spots, p, { Herbalism = 179 }, 600, nil, true), 2, "not one you can't gather yet (Purple Lotus at 179)")
     if Minimap and P.UpdateProf and ns.nav and ns.nav:PlayerPos() then
         local me = ns.nav:PlayerPos()

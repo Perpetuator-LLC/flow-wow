@@ -319,7 +319,7 @@ Flow for WoW is a separate project from Flow Engine.
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Quest levels beside steps** follow the game's own map filter (Show quest levels, Quest difficulty
   color): red and orange above you, yellow full XP, green easy, olive when the XP drops, grey for none.
-- **Quest levels**: in the Flow menu, how far above you a quest may be (your level, +1, +2 as it comes, +3,
+- **Quests** (was Quest levels): in the Flow menu, how far above you a quest may be (your level, +1, +2 as it comes, +3,
   +4, any). Quests above it aren't offered, and solo, one in your log waits off the route until you're within it.
 - **A cast across the sea**: when your hearthstone (ready, set over there) or Teleport: Moonglade gets you
   nearer your steps than the zeppelin, the crossing step is that cast, on your Flow key.
