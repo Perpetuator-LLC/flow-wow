@@ -7260,9 +7260,13 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
         local ways = {}
         for _, it in ipairs(items) do if it.profMode then ways[it.profMode] = it end end
         for _, it in ipairs(items) do if it.refresh then pcall(it.refresh, it) end end
-        t:ok(ways.minimap and ways.minimap.checked, "professions off the route: on the minimap only")
+        t:ok(ways.minimap and not ways.minimap.checked and not ways.under.checked, "professions off: none of the four chosen (0.35.635)")
         t:ok(ways.under and not ways.under.disabled, "their own arrow can still be chosen")
-        t:ok(by.professions and by.professions.label and by.professions.checked == nil, "Professions: a heading, not a tick")
+        t:ok(by.professions and by.professions.checked == false, "Professions: a tick again, off (0.35.635)")
+        pcall(M.Click, by.professions)
+        t:ok(N:Includes("professions"), "ticked: on again")
+        pcall(M.Click, by.professions)
+        t:ok(not N:Includes("professions"), "unticked: off entirely")
         pcall(M.Click, by["Select all"])
         local all = true
         for _, k in ipairs(N.Kinds()) do all = all and N:Includes(k.key) end
@@ -26161,4 +26165,25 @@ ns:Register("test", "minimap tiles: the tile under a spot, the names asked for, 
     t:ok(yes:find("richer maps can be drawn", 1, true) ~= nil, "a picture: says so")
     local no = MT.Line({ folder = "Kalimdor", col = 36, row = 32, tried = { { name = "a", set = false } } })
     t:ok(no:find("no picture for any name", 1, true) ~= nil, "none: says so")
+end)
+
+-- 0.35.635: "I should be able to completely turn them off ... if any of those 4 are selected, then it's on."
+ns:Register("test", "professions: a tick turns them off entirely; any of the four turns them on", function(t)
+    local N, NB, T = ns.nav, ns.nearby, ns.tracking
+    local on = true
+    with(N, "Includes", function(_, k) if k == "professions" then return on end return true end, function()
+        on = false
+        t:eq(N.ProfShow(), "off", "unticked: off")
+        t:ok(not NB.ProfsOn(), "no herbs or ore on the minimap")
+        t:eq(#NB.NearYou(900, 5), 0, "nor a pointer to the nearest")
+        on = true
+        t:ok(N.ProfShow() ~= "off" and NB.ProfsOn(), "ticked: one of the four")
+    end)
+    local items = N.ProfMenuItems()
+    local off
+    for _, it in ipairs(items) do if it.text == "Off: no profession steps anywhere" then off = it end end
+    t:ok(off and off.radio, "the profession arrow's own menu has Off too")
+    t:eq(T.QuestieLine(nil), "  Questie's own townsfolk icons: no Questie", "no Questie")
+    local line = T.QuestieLine({ townsfolkConfig = { Banker = true, Innkeeper = false, ["Class Trainer"] = true }, townsfolkKnownProfessions = true })
+    t:ok(line:find("Banker, Class Trainer;", 1, true) ~= nil and line:find("professions you know: on", 1, true) ~= nil, line)
 end)

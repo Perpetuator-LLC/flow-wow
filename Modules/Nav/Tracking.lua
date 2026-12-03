@@ -249,7 +249,23 @@ function T.Lines()
             m[ty.name] and " (ticked by Flow)" or "", (T.want and T.want[ty.name]) and " (your step needs it)" or "")
     end
     if #types == 0 then out[#out + 1] = "  the game lists no kinds of tracking" end
+    out[#out + 1] = T.QuestieLine(Questie and Questie.db and Questie.db.profile)
     return out
+end
+
+-- (0.35.635) "All of the tracked items are showing up, even though under the spyglass we only have
+-- repair, find herbs, and low-level quests ... if I turn off Questie, then they go away." Those map
+-- icons are Questie's townsfolk, set in Questie's own menu, not the game's tracking. Read only.
+-- Pure: profile: Questie's (nil: no Questie).
+function T.QuestieLine(profile)
+    if type(profile) ~= "table" then return "  Questie's own townsfolk icons: no Questie" end
+    local on = {}
+    for k, v in pairs(type(profile.townsfolkConfig) == "table" and profile.townsfolkConfig or {}) do
+        if v == true then on[#on + 1] = tostring(k) end
+    end
+    table.sort(on)
+    return string.format("  Questie's own townsfolk icons (its own menu, not the game's tracking): %s; trainers of the professions you know: %s",
+        #on > 0 and table.concat(on, ", ") or "none", profile.townsfolkKnownProfessions == true and "on" or "off")
 end
 ns.commands.tracking = function(arg)
     arg = (arg or ""):lower()

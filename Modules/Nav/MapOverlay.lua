@@ -1723,7 +1723,7 @@ function M.MakeProfRow(f)
     function w:Update()
         local N, NB = ns.nav, ns.nearby
         local mode = N.ProfShow and N.ProfShow() or "route"
-        if mode == "route" or not NB then self:Hide() return false end
+        if mode == "route" or mode == "off" or not NB then self:Hide() return false end   -- (0.35.635: off: nowhere)
         local okN, near = pcall(NB.NearYou, 900, 40)
         near = okN and near or {}
         local names, seen, ranks = {}, {}, {}

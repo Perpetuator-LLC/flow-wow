@@ -70,6 +70,8 @@ node("Black Lotus", "Herbalism", 300, { 176589 })
 function NB.SkillUp(skill, rank) return rank < skill + 100 end
 
 function NB.Enabled() return ns.db.nav.nearbyNodes ~= false end
+-- (0.35.635) Professions turned off (the Professions tick under Route): no herbs or ore anywhere.
+function NB.ProfsOn() return not (ns.nav and ns.nav.Includes and not ns.nav:Includes("professions")) end
 
 -- Your gathering professions: { Mining = rank, Herbalism = rank } (read at
 -- most every 5 s: the minimap asks several times a second).
@@ -206,7 +208,7 @@ function NB.Now()
     local p = ns.nav and ns.nav:PlayerPos()
     if not p then return nil end
     local ranks = myRanks()
-    local spots = NB.Spots(p.map, ranks)
+    local spots = NB.ProfsOn() and NB.Spots(p.map, ranks) or {}
     local centres = { p }
     local s = ns.nav.plan and ns.nav.plan[1]
     local pt = s and s.point
@@ -222,7 +224,7 @@ end
 -- Spots of one profession that the minimap shows (within `yards` of you),
 -- nearest 40, as goal-like point lists for the minimap clouds.
 function NB.MinimapGroups(p, yards)
-    if not (NB.Enabled() and p) then return {} end
+    if not (NB.Enabled() and NB.ProfsOn() and p) then return {} end
     local spots = NB.Spots(p.map)
     local by = {}
     local y2 = yards * yards
@@ -267,7 +269,7 @@ function NB.Near(spots, p, ranks, yards, max)
 end
 -- The herbs and ore near you that still raise your skill (for the minimap's marks and its pointer).
 function NB.NearYou(yards, max)
-    if not NB.Enabled() then return {} end
+    if not (NB.Enabled() and NB.ProfsOn()) then return {} end
     local p = ns.nav and ns.nav:PlayerPos()
     if not p then return {} end
     return NB.Near(NB.Spots(p.map), p, myRanks(), yards, max)

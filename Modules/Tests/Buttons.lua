@@ -1320,7 +1320,7 @@ ns:Register("test", "professions: on the minimap only first of four; the herbs n
     for _, it in ipairs(items) do if it.radio and (it.text or ""):find("^On ") or (it.text or ""):find("^A ") then modes = modes + 1 end end
     t:ok(modes >= 4, "four choices")
     with(N, "Includes", function() return false end, function()
-        t:eq(N.ProfShow(), "minimap", "Professions off the route: the minimap only")
+        t:eq(N.ProfShow(), "off", "Professions ticked off: off entirely (0.35.635)")
     end)
     local kinds = {}
     with(N, "Includes", function() return kinds.p == true end, function()
@@ -1445,7 +1445,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
             if text == "The arrow's text always above it" then at.above = at.above or i; above = above + 1 end
             if text == "Profession steps" and it.caption then at.prof = i end
             if it.profMode then at.ways = (at.ways or 0) + 1; at.firstWay = at.firstWay or i end
-            if text == "Professions" and it.label then at.label = i end
+            if text == "Professions" and it.kind == "professions" then at.label = i end
             if text == "The small profession arrow" then at.small = i end
             if text == "Text under the faint profession arrow" then at.faint = i end
         end
@@ -1454,7 +1454,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
         -- (0.35.632: "arrow probably doesn't need those profession steps. Those can just go into the route options.")
         t:eq(at.prof, nil, "no Profession steps heading in the arrow's menu")
         t:eq(at.small, nil, "nor the small arrow's own (its own menu has them)")
-        t:ok(at.label and at.ways == 4 and at.firstWay == at.label + 1, "under Route, Professions: its four ways right under it")
+        t:ok(at.label and at.ways == 4 and at.firstWay == at.label + 1, "under Route, the Professions tick: its four ways right under it")
         t:ok(at.firstWay and got[at.firstWay].indent and got[at.firstWay].radio, "indented radio buttons")
         t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
     end

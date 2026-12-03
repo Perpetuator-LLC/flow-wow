@@ -440,7 +440,12 @@ function Menu.KindItems()
             -- profession arrow's own menu. It was a tick with three ways, and "On the minimap only" (in
             -- the small arrow's menu) unticked it: "it unchecks profession, so I don't think it'll show
             -- it at all." Every way shows them; choosing one turns Professions on.
-            items[#items + 1] = { text = def.label, tip = def.tip, kind = key, label = true }
+            -- (0.35.635) And a tick again: "I should be able to completely turn them off ... if any of
+            -- those 4 are selected, then it's on." Off: not on the route, the minimap or the map.
+            items[#items + 1] = { text = def.label, tip = (def.tip or "") .. " Untick to turn profession steps off entirely: not on the route, the minimap or the map.",
+                kind = key, stay = true, checked = nav:Includes(key),
+                refresh = function(it) it.checked = nav:Includes(key) end,
+                func = function() nav:SetKind(key, not nav:Includes(key)) end }
             for _, m in ipairs(nav.PROF_WAYS) do
                 local function sub(it) it.checked = nav.ProfShow() == m.mode end
                 local it = { text = m.text, radio = true, stay = true, minor = true, indent = true, tip = m.tip, profMode = m.mode,

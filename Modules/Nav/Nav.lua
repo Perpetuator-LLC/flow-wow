@@ -1599,8 +1599,9 @@ N.PROF_WAYS = {
     { mode = "beside", text = "A small arrow of their own",
       tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag it anywhere; right-click it for its words above or under it. The main arrow keeps its size." },
 }
+-- (0.35.635) "off": the Professions tick off, "not part of the route or on the map".
 function N.ProfShow()
-    if not (N.Includes and N:Includes("professions")) then return "minimap" end
+    if not (N.Includes and N:Includes("professions")) then return "off" end
     return N.ProfMode()
 end
 -- (0.35.632) "I really want the minimap only, so I click that, and it removes it from the list, which it
@@ -5555,6 +5556,11 @@ function N.ProfMenuItems(head)
             refresh = function(it) it.checked = N.ProfShow() == m[1] end,
             func = function() N:SetProfShow(m[1]) end }
     end
+    -- (0.35.635) And off: none of the four ("there should be the off").
+    items[#items + 1] = { text = "Off: no profession steps anywhere", radio = true, stay = true, checked = N.ProfShow() == "off",
+        tip = "Profession steps aren't on the route, the minimap or the map. Choose one of the ways above to have them back.",
+        refresh = function(it) it.checked = N.ProfShow() == "off" end,
+        func = function() if N:Includes("professions") then N:SetKind("professions", false) end end }
     local small = function() return N.ProfShow() ~= "beside" end
     local noName = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "under" end
     items[#items + 1] = { rule = true }   -- (0.35.612: a line above and below Docked and Free)

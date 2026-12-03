@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.635
+
+- **Professions can be turned off again.** Under Route, Professions is a tick once more. Any of
+  its four ways turns it on; untick it and profession steps are off entirely: not on the route,
+  the minimap or the map, with no herbs or ore marked. The profession arrow's own menu has
+  "Off" too.
+- **Those trainer, cook and fishing icons on the map are Questie's.** Questie marks the
+  townsfolk ticked in its own menu (the Questie minimap button), not in the game's tracking
+  menu. With its "Known Professions" option on, it also marks the trainers of every
+  profession you know. The diagnostics now list what Questie shows.
+
 ## 0.35.634
 
 - **The world map draws your walked paths as clean roads.** Mulgore's tangle of tracks
