@@ -2776,6 +2776,20 @@ ns:Register("test", "Flow button: cooldown timer text", function(t)
     t:eq(B(4.25), "4.2", "buff under 10 s: tenths")
 end)
 
+ns:Register("test", "cooldowns in a row: what gets a face, and in what order", function(t)
+    local CD = ns.cooldowns
+    t:ok(type(CD) == "table", "the cooldown row is there")
+    t:eq(CD.Left(0, 0, 100), nil, "ready: no face")
+    t:eq(CD.Left(99, 1.5, 100), nil, "global cooldown only: no face")
+    t:eq(CD.Left(90, 30, 100), 20, "20 s left: a face with 20")
+    t:eq(CD.Left(10, 30, 100), nil, "finished: no face")
+    t:eq(CD.Left(nil, 30, 100), nil, "a hidden time (a fight): no read face -- the game's frame draws those")
+    local rows = CD.Order({ { spell = "Bubble", left = 300 }, { spell = "Interrupt", left = 25 }, { spell = "Lay on Hands", left = 300 } })
+    t:eq(rows[1].spell, "Interrupt", "soonest ready first")
+    t:eq(rows[2].spell, "Bubble", "a tie: by name, so the row never shuffles")
+    t:eq(rows[3].spell, "Lay on Hands", "a tie: by name (2)")
+end)
+
 ns:Register("test", "Flow button: grey when you can't cast it, red out of range", function(t)
     -- Yang: show cooldowns, and grey it out when out of mana.
     local B = ns.ButtonTint

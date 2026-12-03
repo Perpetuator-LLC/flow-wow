@@ -94,6 +94,7 @@ Modules\Items\ItemTip.lua
 Modules\Rotation\Engine.lua
 Modules\Rotation\Queue.lua
 Modules\Rotation\Display.lua
+Modules\Rotation\Cooldowns.lua
 Modules\Rotation\PowerBar.lua
 Modules\Rotation\Fuse.lua
 Modules\Rotation\HealthFade.lua
