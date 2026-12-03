@@ -120,6 +120,7 @@ function D:Snapshot(reason, spread)
         { "gear why", function() c.gear("why") end },
         { "upgrades", function() if c.upgrades then c.upgrades() end end },   -- (0.35.629: Gear/UpgradeNotice.lua)
         { "inventory", function() if c.inventory then c.inventory("") end end },
+        { "bag room", function() if c.bagroom then c.bagroom() end end },   -- (0.35.639: BagRoom.lua)
         { "prof plan", function() c.professions("plan") end },
         { "skills", function() if c.skills then c.skills("") end end },
         { "talents", function() c.talents("dump") end },

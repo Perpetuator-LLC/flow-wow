@@ -506,6 +506,9 @@ Flow for WoW is a separate project from Flow Engine.
   for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec.
 - **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.
   `/flow upgrades` lists what Flow finds now.
+- **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
+  is free for what comes out; with nearly full bags Flow Improvements names the stacks worth least that
+  Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`.
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
   on the best upgrade for the spec you're levelling, or, when none is one, a gold coin on the
   one that sells for most (wearable or not).

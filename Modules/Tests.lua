@@ -26260,3 +26260,34 @@ ns:Register("test", "minimap: herbs and ore near you are one icon and small dots
     t:eq(marks[1].merged, 1, "the one right by it merged into it")
     t:eq(#P.NodeMarks({ { e = e(1), x = 0, y = 0 }, { e = e(2), x = 50, y = 0 } }, 1, 9), 1, "no more than asked")
 end)
+
+-- 0.35.639: "I had a bunch of clams in my bag. It should have told me to open those ... this food that was too
+-- low level for me should just be destroyed ... these things can probably just be safely destroyed"
+ns:Register("test", "bags: clams and crates opened early; the stacks worth least named when bags are tight", function(t)
+    local BR = ns.bagRoom
+    t:ok(BR.Openable({ hasLoot = true }), "the game says it holds loot: open it")
+    t:ok(not BR.Openable({ hasLoot = true, isLocked = true }), "a locked box: not")
+    t:ok(BR.Openable(nil, { { left = "Waylaid Crate" }, { left = "<Right Click to Open>" } }), "its words say open: open it")
+    t:ok(not BR.Openable({ hasLoot = false }, nil), "plain things: not")
+    local opens = BR.Opens({ { id = 5523, name = "Small Barnacled Clam", count = 3, open = true },
+        { id = 5523, name = "Small Barnacled Clam", count = 2, open = true }, { id = 6790, name = "Waylaid Crate", count = 1, open = true },
+        { id = 1205, name = "Melon Juice", count = 1, open = false } })
+    t:eq(#opens, 2, "two kinds to open")
+    t:ok(opens[1].name == "Small Barnacled Clam" and opens[1].count == 5, "the clams first, all five")
+    local least = BR.LeastWorth({
+        { id = 1, name = "Melon Juice", count = 1, action = "sell", worth = 25 },
+        { id = 2, name = "Glossy Scale", count = 4, action = "ah", worth = 400 },
+        { id = 3, name = "Silk Cloth", count = 10, action = "keep", worth = 50 },
+        { id = 4, name = "Quest thing", count = 1, action = "sell", worth = 1, quest = true },
+        { id = 5, name = "Mine", count = 1, action = "sell", worth = 2 },
+        { id = 6, name = "Blue sword", count = 1, action = "ah", worth = 50000 },
+        { id = 7, name = "Feather", count = 5, action = "sell", worth = 100 } }, { [5] = true }, 3)
+    t:eq(#least, 3, "three named")
+    t:eq(least[1].name, "Melon Juice", "the outgrown drink first (worth least)")
+    t:eq(least[2].name, "Feather", "then the feathers")
+    t:eq(least[3].name, "Glossy Scale", "then the scales")
+    for _, it in ipairs(least) do t:ok(it.id ~= 3 and it.id ~= 4 and it.id ~= 5 and it.id ~= 6, "never something kept, a quest item, yours, or worth a lot") end
+    local okA, s = pcall(ns:Get("action", "bag:open").get, { fishing = false })
+    t:ok(okA, "the Flow key's step runs" .. (okA and "" or (": " .. tostring(s))))
+    t:ok(pcall(BR.Lines), "the diagnostics lines are made")
+end)

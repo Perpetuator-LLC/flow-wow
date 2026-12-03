@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.639
+
+- **Clams, crates and boxes get opened early.** A dozen clams take a dozen slots; their meat
+  is one stack. Opened once your bags are full, there's no room for the meat. Now your Flow
+  key opens anything in your bags that holds loot (the game says so, or its words say "Right
+  Click to Open") when it has nothing else to press. That's one a press, while a slot is free
+  for what comes out. Flow Improvements lists them, higher up once your bags are tight.
+  Locked boxes are left alone. Flow Settings (Loot and selling) turns it off.
+- **What to drop when your bags are nearly full.** With 4 slots free or fewer, Flow
+  Improvements names the 3 stacks worth least, cheapest first, among the things Flow would
+  part with anyway: outgrown food and drink, other classes' reagents, junk. Never a quest
+  item, something you told Flow to keep, or a stack worth more than a gold. Flow never
+  destroys anything here by itself. `/flow bagroom` shows what it sees.
+
 ## 0.35.638
 
 - **Clean paths: open ground is no longer filled in as if it were a gap in a road.** Each look
