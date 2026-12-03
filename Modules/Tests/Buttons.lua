@@ -826,7 +826,7 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
         local ok, items = pcall(M.KindItems)
         local modes = 0
         for _, it in ipairs(ok and items or {}) do if it.profMode then modes = modes + 1; t:ok(it.radio and it.minor, it.text .. ": one of a choice") end end
-        t:eq(modes, 3, "three choices under Professions")
+        t:eq(modes, 4, "four choices under Professions (0.35.632: on the minimap only too)")
     end)
     cfg.profArrow, cfg.profArrowSide = arrow, side
     t:eq(M.SectionState({ { text = "Current quests", checked = true }, { text = "  on the route", radio = true, checked = true, minor = true } }), "on",
@@ -1326,11 +1326,11 @@ ns:Register("test", "professions: on the minimap only first of four; the herbs n
     with(N, "Includes", function() return kinds.p == true end, function()
         with(N, "SetKind", function(_, k, on) if k == "professions" then kinds.p = on end end, function()
             with(N, "SetProfMode", function() end, function()
-                kinds.p = true
+                kinds.p = false
                 N:SetProfShow("minimap")
-                t:ok(kinds.p == false, "the minimap only takes Professions off the route")
+                t:ok(kinds.p == true, "the minimap only keeps Professions on (0.35.632: off the route, named in the Flow Tracker)")
                 N:SetProfShow("beside")
-                t:ok(kinds.p == true, "an arrow puts it back on")
+                t:ok(kinds.p == true, "so does an arrow")
             end)
         end)
     end)
@@ -1444,14 +1444,18 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
             if text == "Colour by distance" then at.colour = i end
             if text == "The arrow's text always above it" then at.above = at.above or i; above = above + 1 end
             if text == "Profession steps" and it.caption then at.prof = i end
-            if text == "On the minimap only" then at.minimap = i end
+            if it.profMode then at.ways = (at.ways or 0) + 1; at.firstWay = at.firstWay or i end
+            if text == "Professions" and it.label then at.label = i end
             if text == "The small profession arrow" then at.small = i end
             if text == "Text under the faint profession arrow" then at.faint = i end
         end
-        t:ok(at.colour and at.above and at.above > at.colour and at.prof and at.above < at.prof, "the arrow's text sides with its look, before the professions")
+        t:ok(at.colour and at.above and at.above > at.colour, "the arrow's text sides with its look")
         t:eq(above, 1, "listed once (not again among the window's ticks)")
-        t:ok(at.prof and got[at.prof - 1].rule and at.minimap == at.prof + 1, "a line, then the four profession choices")
-        t:ok(at.small and at.small > at.minimap and got[at.small - 1].rule, "a line, then the small arrow's own")
+        -- (0.35.632: "arrow probably doesn't need those profession steps. Those can just go into the route options.")
+        t:eq(at.prof, nil, "no Profession steps heading in the arrow's menu")
+        t:eq(at.small, nil, "nor the small arrow's own (its own menu has them)")
+        t:ok(at.label and at.ways == 4 and at.firstWay == at.label + 1, "under Route, Professions: its four ways right under it")
+        t:ok(at.firstWay and got[at.firstWay].indent and got[at.firstWay].radio, "indented radio buttons")
         t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
     end
     -- Its text side ticks, clicked.

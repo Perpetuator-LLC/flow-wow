@@ -1580,6 +1580,7 @@ end
 function N.ProfMode()
     local cfg = ns.db and ns.db.nav or {}
     if cfg.profArrow ~= true then return "route" end
+    if cfg.profMinimap == true then return "minimap" end   -- (0.35.632: off the route, no arrow of their own)
     return cfg.profArrowSide == true and "beside" or "under"
 end
 -- (0.35.619) The four ways profession steps show, the first being the default: "profession steps on
@@ -1587,15 +1588,26 @@ end
 -- Professions isn't on the route (the Route includes tick off): the herbs and ore near you are marked on
 -- the minimap (MinimapPin.lua) with a pointer to the nearest; "route", "under", "beside": on the route,
 -- on the route with the needle, the small arrow (N.ProfMode).
+-- (0.35.632) The four ways, in the profession arrow's own menu and under Route, Professions alike.
+N.PROF_WAYS = {
+    { mode = "minimap", text = "On the minimap only",
+      tip = "Off the route and no arrow: the minimap points to the next profession step (or the nearest herb or ore that raises your skill), and the Flow Tracker names it above your top step." },
+    { mode = "route", text = "On the route",
+      tip = "Profession steps are steps on the one route, where the Flow key does their steps." },
+    { mode = "under", text = "A faint needle under the main arrow",
+      tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
+    { mode = "beside", text = "A small arrow of their own",
+      tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag it anywhere; right-click it for its words above or under it. The main arrow keeps its size." },
+}
 function N.ProfShow()
     if not (N.Includes and N:Includes("professions")) then return "minimap" end
     return N.ProfMode()
 end
+-- (0.35.632) "I really want the minimap only, so I click that, and it removes it from the list, which it
+-- shouldn't. It should still be at the top, just above my next step." On the minimap only, profession
+-- steps stay Flow's steps, off the route (as with their own arrows) but with no arrow: the minimap
+-- points to the next one and the Flow Tracker names it above your top step (RouteTracker.lua).
 function N:SetProfShow(mode)
-    if mode == "minimap" then
-        if self:Includes("professions") then self:SetKind("professions", false) end
-        return
-    end
     if not self:Includes("professions") then self:SetKind("professions", true) end
     self:SetProfMode(mode)
 end
@@ -1619,9 +1631,12 @@ function N.ProfArrowLines()
 end
 function N:SetProfMode(mode)
     ns.db.nav.profArrowSide = (mode == "beside")
+    local wasMini = ns.db.nav.profMinimap == true
+    ns.db.nav.profMinimap = (mode == "minimap") or nil
     if N.arrowFrame then N.arrowFrame.stackSig = nil end
-    local arrow = (mode == "under" or mode == "beside")
-    if (ns.db.nav.profArrow == true) ~= arrow then self:SetProfArrow(arrow) end
+    local arrow = (mode == "under" or mode == "beside" or mode == "minimap")
+    if (ns.db.nav.profArrow == true) ~= arrow then self:SetProfArrow(arrow)
+    elseif wasMini ~= (mode == "minimap") then self:Collect() end
 end
 
 function N:Hide(key)
@@ -5333,10 +5348,8 @@ local function buildArrow()
                 end
                 local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "arrow", "Arrow", look)
                 for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
-                -- (0.35.610: "it should just say arrow", and the profession arrow is one of its options.
-                -- 0.35.626: last, after a line, so the ones above are all about the arrow itself.)
-                local okP, prof = pcall(N.ProfMenuItems, false)
-                for _, it in ipairs(okP and prof or {}) do items[#items + 1] = it end
+                -- (0.35.632: the profession steps' four ways are under Route, Professions, in the menu below:
+                -- "arrow probably doesn't need those profession steps. Those can just go into the route options.")
             end
             for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
             ns.menu:Open(items)
@@ -5536,9 +5549,9 @@ function N.ProfMenuItems(head)
         items[#items + 1] = { rule = true }
         items[#items + 1] = { text = "Profession steps", disabled = true, caption = true }
     end
-    for _, m in ipairs({ { "minimap", "On the minimap only" }, { "route", "On the route" },
-                         { "under", "A faint needle under the main arrow" }, { "beside", "A small arrow of their own" } }) do
-        items[#items + 1] = { text = m[2], radio = true, stay = true, checked = N.ProfShow() == m[1],
+    for _, w in ipairs(N.PROF_WAYS) do
+        local m = { w.mode, w.text }
+        items[#items + 1] = { text = m[2], tip = w.tip, radio = true, stay = true, checked = N.ProfShow() == m[1],
             refresh = function(it) it.checked = N.ProfShow() == m[1] end,
             func = function() N:SetProfShow(m[1]) end }
     end
@@ -5842,6 +5855,8 @@ local function updateProf(p)
         pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, goal, color)
     end
     if not choice then holder:Hide(); N.SetOverNeedle(frame, false) return end
+    -- (0.35.632) On the minimap only: no arrow of their own; the Flow Tracker names the step.
+    if N.ProfMode() == "minimap" then holder:Hide(); N.SetOverNeedle(frame, false) return end
     local g, pt = choice.goal, choice.point
     local name = g.text or g.title or "Profession step"
     local here = choice.d < ARRIVED * 2 or N:InArea(g, p)
@@ -6216,6 +6231,19 @@ ns:OnLoad(function(saved)
     if not saved.nav.arrowModern then
         saved.nav.arrowModern = true
         if saved.nav.arrowStyle == "3d" then saved.nav.arrowStyle = nil end
+    end
+    -- (0.35.632) "On the minimap only" was Professions taken off the route, so the steps vanished from
+    -- the Flow Tracker too. It's now a way to show them (off the route, no arrow, named above your top
+    -- step): those who had it get the new one, once.
+    if not saved.nav.profShowV then
+        saved.nav.profShowV = 1
+        local kinds = saved.nav.kinds
+        if not (kinds and kinds.professions == true) then
+            saved.nav.kinds = kinds or {}
+            saved.nav.kinds.professions = true
+            saved.nav.professions = true
+            saved.nav.profArrow, saved.nav.profMinimap, saved.nav.profArrowSide = true, true, false
+        end
     end
     if saved.nav.selectedKey then N.selection = { first = saved.nav.selectedKey } end
     ns.theme:UpdateRoute()

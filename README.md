@@ -335,7 +335,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **Crossing to another continent**: while steps of yours wait across the sea, the route gets a step
   at the zeppelin tower or dock that gets you there by the shortest trip (`/flow crossings`).
 - **Errands on a custom route**: a custom route is your quest lines in place of the quest kinds, plus the
-  errands ticked under Route includes: class trainer, weapon skills and riding; repair, selling and
+  errands ticked under Route: class trainer, weapon skills and riding; repair, selling and
   hearthstone; the bank; flight paths to learn; crossings. Professions start off. These ticks are the
   custom route's own, so your usual route's come back when you clear it.
 - **A dungeon's menu**: under Dungeons in the Flow menu each dungeon opens one menu: its name (point at it
@@ -348,9 +348,9 @@ Flow for WoW is a separate project from Flow Engine.
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
-- **Battlegrounds in Route includes**: battleground quests (in your log and to pick up) are a tick
+- **Battlegrounds in Route**: battleground quests (in your log and to pick up) are a tick
   of their own, off until you want them. Hover any quest step for the XP it gives at your level.
-- **Repeatable hand-ins in Route includes**: the one step for an NPC's repeatable hand-ins
+- **Repeatable hand-ins in Route**: the one step for an NPC's repeatable hand-ins
   (Mangletooth's Blood Shard blessings) is a tick of its own, on until you untick it.
 - **A dungeon's quests, one by one**: a dungeon's menu (Flow menu, Dungeons) lists every quest Flow
   knows for it with an icon (done, in your log, to pick up, after other quests, starts inside, not
@@ -402,7 +402,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **Corpse arrow**: when you die the arrow turns red and points to your corpse.
 - **Milestones**: class training and your mount always make the route and fit around the
   quests on the way. Flow tells you to start saving for your mount 5 levels early.
-- **Route includes**: one tick per kind of step, in the route menu (the Flow Router's "Route:"
+- **Route** (was Route includes): one tick per kind of step, in the route menu (the Flow Router's "Route:"
   dropdown, or right-click the arrow): current quests, new quests, low-level quests (every
   quest in the zones you're questing in, any level), class trainer / weapon skills / riding,
   professions (off by default: herbs and ore near you show on the minimap and above your top step in the
@@ -454,7 +454,7 @@ Flow for WoW is a separate project from Flow Engine.
   updates so it never adds lag; the rotation and the Flow key run as normal.
 - **The Flow menu**: right-click the arrow, the Flow Tracker or a step. The thing you clicked
   is shown open; under it the same sections everywhere, in one order, each a row that pops
-  out when you point at it or click it ("Order  Shortest path"): Order, Route includes, Go to
+  out when you point at it or click it ("Order  Shortest path"): Order, Route, Go to
   the nearest..., Your waypoint, Dungeons, Party, Zones, Steps, Buttons (the self
   button on or off, docked or not), Flow windows. The arrow's look and the key bindings are in
   Flow Settings.

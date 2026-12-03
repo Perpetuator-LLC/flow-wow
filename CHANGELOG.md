@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.632
+
+- **"On the minimap only" no longer makes your profession steps vanish.** It used to take
+  Professions off the route entirely, so the step left the Flow Tracker and the Professions
+  tick went off. Now the steps stay Flow's steps, off the main route and with no arrow. The
+  minimap points to the next one, and the Flow Tracker names it (violet, with its distance)
+  above your top step. If you had "On the minimap only", you get the new one.
+- **The Flow menu's "Route includes" is now "Route".** Professions is a heading there, with the
+  same four ways as the profession arrow's menu right under it: On the minimap only, On the
+  route, A faint needle under the main arrow, A small arrow of their own. Their radio buttons
+  are indented, beside their words.
+- **The arrow's right-click menu has no "Profession steps" part any more.** The four ways are
+  under Route in the same menu. The small arrow's own options stay in its own right-click
+  menu.
+
 ## 0.35.631
 
 - **A hearthstone spent on a step isn't wasted by a reroute.** The arrow said "Quicker:

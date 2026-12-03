@@ -527,7 +527,7 @@ ns:Register("test", "menu: one choice ticked per group", function(t)
         if it.radio and it.checked and not it.minor then ticked[group] = ticked[group] + 1 end
     end
     -- (What the route includes is ticks, any number of them: "route kinds" test.)
-    t:eq(ticked["Route includes"], 0, "route includes: ticks, not one choice")
+    t:eq(ticked["Route"], 0, "route: ticks, not one choice (0.35.632: was Route includes)")
     t:eq(ticked.Order, 1, "order")
     if ticked.Party then t:eq(ticked.Party, 1, "party: your route or the party route") end
 end)
@@ -3179,6 +3179,7 @@ ns:Register("test", "click: the faint profession arrow (menu switches, its text)
     end
     t:ok(item, "menu: the faint profession arrow switch")
     local saved, savedSide = ns.db.nav.profArrow, ns.db.nav.profArrowSide
+    local savedMini, savedKinds, savedProfs = ns.db.nav.profMinimap, ns.db.nav.kinds and ns.db.nav.kinds.professions, ns.db.nav.professions
     if item then
         -- (N.Collect stood in for: the switch rebuilds the route, and two
         -- full rebuilds at every login were a hitch for nothing.)
@@ -3189,6 +3190,8 @@ ns:Register("test", "click: the faint profession arrow (menu switches, its text)
         end)
     end
     ns.db.nav.profArrow, ns.db.nav.profArrowSide = saved, savedSide
+    ns.db.nav.profMinimap, ns.db.nav.professions = savedMini, savedProfs
+    if ns.db.nav.kinds then ns.db.nav.kinds.professions = savedKinds end
 end)
 
 ns:Register("test", "click: the Flow Router's Route dropdown opens", function(t)
@@ -7238,7 +7241,7 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
         for _, it in ipairs(items) do
             if it.kind or it.text then by[it.kind or it.text] = it end   -- (a line across has neither)
         end
-        t:eq(items[1].text, "Route includes", "its title")
+        t:eq(items[1].text, "Route", "its title (0.35.632: was Route includes)")
         t:ok(by.quests and by.newQuests and by.lowQuests and by.training and by.professions and by.town, "a tick for every kind")
         t:ok(by.quests.checked and not by.lowQuests.checked, "ticked as the route is (low-level quests off by default)")
         t:ok(by.quests.tip ~= nil, "each says what it is on hover")
@@ -7253,13 +7256,17 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
         local any = false
         for _, k in ipairs(N.Kinds()) do any = any or N:Includes(k.key) end
         t:ok(not any, "Clear all: nothing ticked")
-        local own = by["      on their own faint arrow, under the main one"]   -- (0.35.597: one choice of three)
-        t:ok(own and own.disabled, "professions off: their own arrow can't be ticked")
+        -- (0.35.632) Professions: a heading and its four ways, each always there to choose.
+        local ways = {}
+        for _, it in ipairs(items) do if it.profMode then ways[it.profMode] = it end end
+        for _, it in ipairs(items) do if it.refresh then pcall(it.refresh, it) end end
+        t:ok(ways.minimap and ways.minimap.checked, "professions off the route: on the minimap only")
+        t:ok(ways.under and not ways.under.disabled, "their own arrow can still be chosen")
+        t:ok(by.professions and by.professions.label and by.professions.checked == nil, "Professions: a heading, not a tick")
         pcall(M.Click, by["Select all"])
         local all = true
         for _, k in ipairs(N.Kinds()) do all = all and N:Includes(k.key) end
         t:ok(all, "Select all: everything ticked")
-        t:ok(own and not own.disabled, "professions on: their own arrow can be")
         M:Close()
     end)
     ns.focus.kindsPaused = nil
@@ -8926,7 +8933,7 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
     t:eq(loose, 0, "no entry without a section")
     t:eq(twice, nil, "no section and no entry twice")
     t:ok(titles[1] == "Order" or (titles[1] == "Custom route" and titles[2] == "Order"), "Order first (after the way out of a custom route, while you're on one)")
-    t:ok(seen.Order and seen["Route includes"] and seen["Nearest..."] and seen["Waypoint"]
+    t:ok(seen.Order and seen["Route"] and seen["Nearest..."] and seen["Waypoint"]
         and seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
     t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look, the keys and the extras are in Flow Settings now")
     t:ok(texts["Settings"] and texts["Improvements"] and texts["Buttons"] and texts["Meters"], "Flow's windows are a click away, named without \"Flow\" (0.35.580)")
@@ -26092,4 +26099,35 @@ ns:Register("test", "route: the step you spent your hearthstone on stays first u
     end)
     N.trip, ns.db.nav.trip, N.planDirty = oldTrip, oldSaved, dirty
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+end)
+
+-- 0.35.632: "I really want the minimap only ... It should still be at the top, just above my next step" and
+-- "make those radio buttons actually indented so that the gap ... is actually on the left".
+ns:Register("test", "professions: on the minimap only keeps them Flow's steps, named above your top step; the menu indents its ways", function(t)
+    local N, M, RT = ns.nav, ns.menu, ns.routeTracker
+    local cfg = ns.db.nav
+    local keep = { cfg.profArrow, cfg.profArrowSide, cfg.profMinimap }
+    with(N, "Collect", function() end, function()
+        N:SetProfMode("minimap")
+        t:ok(cfg.profArrow == true and cfg.profMinimap == true and N.ProfMode() == "minimap", "minimap: off the route, no arrow")
+        N:SetProfMode("beside")
+        t:ok(cfg.profMinimap == nil and N.ProfMode() == "beside", "an arrow: not the minimap only")
+        N:SetProfMode("route")
+        t:ok(cfg.profArrow == false and N.ProfMode() == "route", "on the route")
+    end)
+    cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = keep[1], keep[2], keep[3]
+    t:eq(#N.PROF_WAYS, 4, "four ways")
+    t:eq(N.PROF_WAYS[1].mode, "minimap", "the minimap only first")
+    t:eq(M.Indent({ indent = true }), M.INDENT, "indent: one step")
+    t:eq(M.Indent({ indent = 30 }), 30, "or as far as asked")
+    t:eq(M.Indent({}), 0, "none")
+    local clicked = false
+    t:ok(pcall(M.Click, { text = "Professions", label = true, func = function() clicked = true end }) and not clicked, "a heading does nothing when clicked")
+    if RT and RT.ProfLine then
+        t:eq(RT.ProfLine(nil), nil, "no profession step: no line")
+        local line = RT.ProfLine({ goal = { text = "Make 26 x Silk Bandage" }, d = 120.4 })
+        t:ok(line and line:find("Make 26 x Silk Bandage, 120 yd", 1, true) ~= nil, "named, with how far: " .. tostring(line))
+    else
+        t:ok(false, "the Flow Tracker's profession line")
+    end
 end)

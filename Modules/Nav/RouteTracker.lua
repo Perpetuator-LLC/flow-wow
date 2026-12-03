@@ -27,6 +27,14 @@ local function db() return ns.db.tracker end
 function RT.NearbyAbove() return not (ns.db and ns.db.tracker and ns.db.tracker.nearbyBelow == true) end
 -- Pure: how far the steps move down for it. shown: the line is there; above: it goes above them.
 function RT.NearbyTop(shown, above) return (shown and above) and 17 or 0 end
+-- (0.35.632) Pure: the words for the next profession step, or nil. choice: Nav's N.profChoice.
+function RT.ProfLine(choice)
+    local g = choice and choice.goal
+    if not g then return nil end
+    local c = ns.theme and ns.theme.profSide or { 0.71, 0.55, 1 }
+    return string.format("|cff%02x%02x%02x%s, %d yd|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255),
+        tostring(g.text or g.title or "Profession step"), math.floor((choice.d or 0) + 0.5))
+end
 
 -- Questie's own tracker on or off (Flow Settings: "Show Questie's tracker").
 -- Flips Questie's own setting the way its tracker toggle does: no reload,
@@ -411,6 +419,12 @@ local function build()
                 d.item, d.mob or "mobs here", d.quest or "?"), 1, 1, 1, true)
             GameTooltip:AddLine(" ")
         end
+        local pc = self.prof
+        if pc and pc.goal then
+            GameTooltip:AddLine("Your next profession step")
+            GameTooltip:AddLine(string.format("%s, %d yd. Off the route (Professions: on the minimap only): the minimap points to it.", tostring(pc.goal.text or pc.goal.key), math.floor((pc.d or 0) + 0.5)), 1, 1, 1, true)
+            GameTooltip:AddLine(" ")
+        end
         GameTooltip:AddLine("Your professions, while you're here")
         for _, e in ipairs(self.counts or {}) do
             GameTooltip:AddDoubleLine(string.format("|T%s:14:14|t %s", ns.nearby.ICON[e.prof] or "", e.name),
@@ -561,6 +575,12 @@ function RT:Refresh()
     -- "Nearby: Iron Deposit x3 +skill" under the steps (not part of the rail).
     local line, counts, drop
     if open and ns.nearby then line, counts, drop = ns.nearby.Now() end
+    -- (0.35.632) On the minimap only, the next profession step leads the line: "It should still be at
+    -- the top, just above my next step."
+    local NV = ns.nav
+    local profChoice = open and NV and NV.ProfMode and NV.ProfMode() == "minimap" and NV.profChoice or nil
+    local profText = RT.ProfLine(profChoice)
+    if profText then line = line and (profText .. "  |cff888888-|r  " .. line) or profText end
     local nb = frame.nearby
     -- (0.35.586) Above your top step by default: "they're kind of like secondary objectives ... maybe they
     -- show above the top focused item. We're not going to point you to them, but ... you should go to them
@@ -580,6 +600,7 @@ function RT:Refresh()
     if line then
         nb.text:SetText(line)
         nb.counts, nb.drop = counts, drop
+        nb.prof = profText and profChoice or nil
         nb:ClearAllPoints()
         local y = top > 0 and -4 or (-4 - shown * 17)
         nb:SetPoint("TOPLEFT", 8, y)

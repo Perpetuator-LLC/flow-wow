@@ -34,6 +34,13 @@ Menu.TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
 Menu.RADIO_ON = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:16:32:0:16|t"
 Menu.RADIO_OFF = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:0:16:0:16|t"
 Menu.RADIO_DIM = "|TInterface\\Buttons\\UI-RadioButton:14:14:0:0:64:16:0:16:0:16:110:110:110|t"
+-- (0.35.632) How far a row moves right: indent = true is one step (a choice under the row above).
+Menu.INDENT = 14
+function Menu.Indent(it)
+    if type(it) ~= "table" then return 0 end
+    if it.indent == true then return Menu.INDENT end
+    return tonumber(it.indent) or 0
+end
 function Menu.Mark(it)
     if not it or it.title or it.sep or it.rule or it.section then return "" end
     if it.radio then
@@ -285,8 +292,13 @@ layout = function(f, list, items)
         r.line:SetShown(isLine)
         r.text:SetShown(not isLine)
         r.mark:SetShown(not isLine)
+        -- (0.35.632) indent: a choice under another row moves right, its mark beside its words
+        -- ("the gap isn't between the radio button and the option, but ... on the left").
+        local ind = Menu.Indent(it)
+        r.mark:ClearAllPoints(); r.mark:SetPoint("LEFT", 8 + ind, 0)
+        r.text:ClearAllPoints(); r.text:SetPoint("LEFT", 24 + ind, 0); r.text:SetPoint("RIGHT", -18, 0)
         r.arrow:SetShown(it.section == true or it.opens == true)   -- (opens: the row opens a menu of its own)
-        r.hl:SetShown(not (isLine or it.title or it.disabled))
+        r.hl:SetShown(not (isLine or it.title or it.disabled or it.label))
         if not isLine then
             if it.section then
                 local state = Menu.SectionState(it.sub)
@@ -300,7 +312,7 @@ layout = function(f, list, items)
             end
             r.mark:SetText(Menu.Mark(it))
             local okW, tw = pcall(r.text.GetUnboundedStringWidth or r.text.GetStringWidth, r.text)
-            if okW and type(tw) == "number" and tw > widest then widest = tw end
+            if okW and type(tw) == "number" and tw + Menu.Indent(it) > widest then widest = tw + Menu.Indent(it) end
         end
         r.item = it
         r:SetScript("OnClick", function(self)
@@ -347,7 +359,7 @@ end
 -- function brings its own tick, text and disabled up to date, and the menu
 -- is drawn again where it is.
 function Menu.Click(it)
-    if it.sep or it.rule or it.title or it.disabled or it.section then return end
+    if it.sep or it.rule or it.title or it.disabled or it.section or it.label then return end   -- (label: a heading for the rows under it)
     if not it.stay then Menu:Close() end
     if it.func then
         local ok, err = pcall(it.func)
@@ -407,7 +419,7 @@ function Menu._Rows() return rows, flyRows end
 -- you can set several.
 function Menu.KindItems()
     local nav = ns.nav
-    local items = { { title = true, text = "Route includes" } }
+    local items = { { title = true, text = "Route" } }   -- (0.35.632: was "Route includes")
     -- On a custom route (0.35.377): your lines stand in for the quest kinds
     -- (ticked and greyed: clear the custom route to leave it), and the other
     -- kinds are the custom route's own ticks (Focus.lua).
@@ -423,34 +435,24 @@ function Menu.KindItems()
         if custom and F.Replaces(key) then
             items[#items + 1] = { text = def.label .. " (your custom route instead)", kind = key, disabled = true, checked = false,
                 tip = "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
+        elseif key == "professions" then
+            -- (0.35.632) Professions: a heading with its four ways under it, the same four as the
+            -- profession arrow's own menu. It was a tick with three ways, and "On the minimap only" (in
+            -- the small arrow's menu) unticked it: "it unchecks profession, so I don't think it'll show
+            -- it at all." Every way shows them; choosing one turns Professions on.
+            items[#items + 1] = { text = def.label, tip = def.tip, kind = key, label = true }
+            for _, m in ipairs(nav.PROF_WAYS) do
+                local function sub(it) it.checked = nav.ProfShow() == m.mode end
+                local it = { text = m.text, radio = true, stay = true, minor = true, indent = true, tip = m.tip, profMode = m.mode,
+                    func = function() nav:SetProfShow(m.mode) end, refresh = sub }
+                sub(it)
+                items[#items + 1] = it
+            end
         else
             items[#items + 1] = { text = def.label, tip = def.tip, kind = key, stay = true,
                 checked = nav:Includes(key),
                 refresh = function(it) it.checked = nav:Includes(key) end,
                 func = function() nav:SetKind(key, not nav:Includes(key)) end }
-        end
-        if key == "professions" then
-            -- (0.35.597) One choice of three, not two ticks: "it let me keep both the faint one
-            -- underneath and the one on the side ... I don't know why I can have both options enabled".
-            -- (0.35.586's "beside" is a way to show the faint arrow, not a second arrow.)
-            local MODES = {
-                { mode = "route", text = "      on the route",
-                  tip = "Profession steps are steps on the one route, where the Flow key does their steps." },
-                { mode = "under", text = "      on their own faint arrow, under the main one",
-                  tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
-                { mode = "beside", text = "      on a small arrow of their own",   -- (0.35.619: no more in brackets)
-                  tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag it anywhere; right-click it for its words above or under it. The main arrow keeps its size." },
-            }
-            for _, m in ipairs(MODES) do
-                local function sub(it)
-                    it.checked = nav.ProfMode() == m.mode
-                    it.disabled = not nav:Includes("professions")
-                end
-                local it = { text = m.text, radio = true, stay = true, minor = true, tip = m.tip, profMode = m.mode,
-                    func = function() nav:SetProfMode(m.mode) end, refresh = sub }
-                sub(it)
-                items[#items + 1] = it
-            end
         end
     end
     items[#items + 1] = { rule = true }   -- (a line above Select all, 0.35.226)
@@ -479,7 +481,7 @@ end
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Custom route", "Order", "Route includes", "Quest levels", "Nearest...", "Waypoint", "Dungeons", "Party",
+Menu.SECTIONS = { "Custom route", "Order", "Route", "Quest levels", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "Steps", "Windows" }
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
@@ -695,7 +697,7 @@ function Menu:RouteItemsRaw()
     includes[#includes + 1] = { rule = true }   -- (and above Unhide all steps)
     includes[#includes + 1] = { text = string.format("Unhide all steps (%d)", nHidden), disabled = nHidden == 0,
         func = function() ns.commands.nav("unhide") end }
-    section("Route includes", includes)
+    section("Route", includes)
     -- How far above you a quest may be (0.35.379, QuestData.lua).
     section("Quest levels", safe(ns.quests and ns.quests.AboveItems))
 
