@@ -186,7 +186,12 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   network: `ns.db.nav.walks[cont].tracks = { { t, s } }`, a point every `W.STEP` yards, each step two
   characters (`W.Decode` reads a track back). The oldest go past `W.MAX_POINTS` a continent. It's
   the raw material: anything that turns walks into paths can be run again on it, in game or
-  offline (`tools/path-lab.ps1`). The diagnostics' "walks" section counts points per zone.
+  offline (`tools/path-lab.ps1`: thicken the tracks into roads, fill small holes, thin to middle
+  lines, prune short dead ends, keep the shortest ways between known places; a picture of each
+  stage). The diagnostics' "walks" section counts points per zone.
+- Minimap tiles (`Modules/Nav/MapTiles.lua`, 0.35.633): asks the game, once a session, whether an
+  add-on can load the minimap's picture of the land under you (`World\Minimaps\<continent>\mapX_Y`,
+  `MT.TileOf`); the answer is in the diagnostics' "minimap tiles" section. Nothing is drawn from it yet.
 - `ns.Placed(frame, restore)` (`Modules/ScreenChange.lua`): every frame you can move says how it's put
   back. Flow puts them back after login and when the screen or UI scale changes, and tells the game
   not to keep its own copy of where they are (`SetUserPlaced(false)`; the game's copy in

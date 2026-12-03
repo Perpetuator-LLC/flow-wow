@@ -241,8 +241,12 @@ function DM.MapFor(name)
     local f = facts()[name]
     if f and f.map then return f.map end
     if byName[name] == nil then
-        local found = DM.api.info and DM.FindByName(name, DM.api.info) or {}
-        byName[name] = found[1] or false
+        -- (0.35.633: from the one scan of the game's dungeon maps, not a scan per name)
+        local want, best = plain(name), nil
+        for _, m in ipairs(DM.GameDungeons and DM.GameDungeons() or {}) do
+            if plain(m.name) == want and (not best or (m.kind == 4 and best.kind ~= 4)) then best = m end
+        end
+        byName[name] = best and best.id or false
     end
     return byName[name] or nil
 end
@@ -499,6 +503,38 @@ end
 ns:On("PLAYER_ENTERING_WORLD", entered)
 ns:On("ZONE_CHANGED_NEW_AREA", entered)
 
+-- (0.35.633) "I still don't see any dungeons in the dungeon map. If I click on any of those dungeons,
+-- it just shows nothing. Are these built dynamically ... Or are they supposed to be preloaded?" They're
+-- meant to be the game's own maps, found by name. Inside Wailing Caverns the game put you on no map at
+-- all. What maps does this client have for dungeons? Every map number is asked once (for the
+-- diagnostics): its kind, its name, whether it has a picture. -> { { id, name, kind, art } }
+local gameMaps
+function DM.GameDungeons(api, upTo)
+    if gameMaps and not api then return gameMaps end
+    api = api or DM.api
+    local out = {}
+    if not api.info then return out end
+    for id = 1, upTo or DM.SCAN_TO do
+        local ok, info = pcall(api.info, id)
+        -- (4 a dungeon, 5 a part of one; a map named like a dungeon of any kind counts too)
+        if ok and type(info) == "table" and (info.mapType == 4 or info.mapType == 5) then
+            local okT, tex = pcall(api.textures or function() return nil end, id, 1)
+            out[#out + 1] = { id = id, name = info.name, kind = info.mapType, art = okT and type(tex) == "table" and #tex > 0 }
+        end
+    end
+    if api == DM.api then gameMaps = out end
+    return out
+end
+-- Pure: the diagnostics line for them.
+function DM.GameDungeonsLine(list)
+    local withArt, names = 0, {}
+    for _, m in ipairs(list) do
+        if m.art then withArt = withArt + 1 end
+        if #names < 40 then names[#names + 1] = string.format("%s %d%s", tostring(m.name), m.id, m.art and "" or " (no picture)") end
+    end
+    return string.format("  the game's dungeon maps: %d, %d with a picture%s", #list, withArt, #names > 0 and (": " .. table.concat(names, ", ")) or "")
+end
+
 function DM.Lines()
     local out = {}
     local name, map = DM.Inside()
@@ -510,6 +546,14 @@ function DM.Lines()
     for n in pairs(facts()) do names[#names + 1] = n end
     table.sort(names)
     for _, n in ipairs(names) do out[#out + 1] = "  learned inside: " .. DM.FactLine(n, facts()[n]) end
+    local okG, list = pcall(DM.GameDungeons)
+    out[#out + 1] = okG and DM.GameDungeonsLine(list) or ("  the game's dungeon maps: couldn't ask (" .. tostring(list) .. ")")
+    -- Each dungeon the picker lists: found by its name or not.
+    local found, missing = 0, {}
+    for _, n in ipairs(DM.AllNames()) do
+        if DM.MapFor(n) then found = found + 1 elseif #missing < 25 then missing[#missing + 1] = n end
+    end
+    out[#out + 1] = string.format("  the picker's dungeons with a game map found by name: %d; none for: %s", found, #missing > 0 and table.concat(missing, ", ") or "-")
     if #names == 0 then out[#out + 1] = "  nothing learned yet (Flow notes what the game has when you walk into a dungeon)" end
     for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
     for _, run in ipairs(DM.RunNames()) do

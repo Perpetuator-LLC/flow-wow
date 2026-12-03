@@ -26131,3 +26131,34 @@ ns:Register("test", "professions: on the minimap only keeps them Flow's steps, n
         t:ok(false, "the Flow Tracker's profession line")
     end
 end)
+
+-- 0.35.633: "Are these built dynamically, like while we're in them? Or are they supposed to be preloaded?"
+ns:Register("test", "dungeon map: the game's dungeon maps listed once, found by name from that list", function(t)
+    local DM = ns.dungeonMap
+    local maps = { [10] = { name = "Wailing Caverns", mapType = 4 }, [11] = { name = "The Deadmines", mapType = 5 }, [12] = { name = "Durotar", mapType = 3 } }
+    local api = { info = function(id) return maps[id] end, textures = function(id) return id == 10 and { 1, 2 } or {} end }
+    local list = DM.GameDungeons(api, 20)
+    t:eq(#list, 2, "the dungeon and the part of one, not the zone")
+    t:ok(list[1].art and not list[2].art, "which have a picture")
+    local line = DM.GameDungeonsLine(list)
+    t:ok(line:find("2, 1 with a picture", 1, true) ~= nil and line:find("The Deadmines 11 (no picture)", 1, true) ~= nil, line)
+    t:ok(DM.GameDungeonsLine({}):find("0, 0 with a picture", 1, true) ~= nil, "none: says so")
+end)
+
+-- 0.35.633: "can't we also show richer zone maps ... what the mini map shows"
+ns:Register("test", "minimap tiles: the tile under a spot, the names asked for, the answer in words", function(t)
+    local MT = ns.mapTiles
+    local col, row = MT.TileOf(0, 0)
+    t:eq(col, 32, "the world's middle: column 32")
+    t:eq(row, 32, "row 32")
+    col, row = MT.TileOf(-473, -2652)   -- (the Crossroads)
+    t:eq(col, 36, "the Crossroads: column 36 (east of the middle)")
+    t:eq(row, 32, "row 32")
+    local names = MT.Names("Kalimdor", 36, 32)
+    t:eq(names[1], "World\\Minimaps\\Kalimdor\\map36_32", "the usual name first")
+    t:ok(MT.Line(nil, "test"):find("not asked", 1, true) ~= nil, "not asked: says why")
+    local yes = MT.Line({ folder = "Kalimdor", col = 36, row = 32, tried = { { name = "a", id = 123 } } })
+    t:ok(yes:find("richer maps can be drawn", 1, true) ~= nil, "a picture: says so")
+    local no = MT.Line({ folder = "Kalimdor", col = 36, row = 32, tried = { { name = "a", set = false } } })
+    t:ok(no:find("no picture for any name", 1, true) ~= nil, "none: says so")
+end)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.633
+
+- **Flow Dungeon Map: why it's empty, found out.** Its maps are meant to be the game's own,
+  found by the dungeon's name, not drawn as you go. Inside Wailing Caverns the game put you on
+  no map at all. The diagnostics now list every dungeon map this client has (and which have a
+  picture), and which dungeons in the picker have none. Looking a dungeon up also takes one
+  pass over the game's maps instead of one per dungeon.
+- **Richer zone maps: Flow asks the game first.** The minimap is drawn from square pictures
+  of the land in the game's files. Flow now asks for the one under you and says in the
+  diagnostics whether an add-on gets it. If it does, those pictures can go under Flow's
+  maps.
+- **For the curious: `tools\path-lab.ps1`** tries turning your walked trails into clean paths,
+  offline, and draws the result next to what Flow keeps now. Tracks walked side by side become
+  one road, short wanders off it go, and it keeps the shortest ways between places Flow knows.
+
 ## 0.35.632
 
 - **"On the minimap only" no longer makes your profession steps vanish.** It used to take
