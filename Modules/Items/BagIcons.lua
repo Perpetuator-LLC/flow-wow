@@ -299,6 +299,8 @@ local function paint(button, bag, slot, inBank)
     if not link or not ns.db.bags.enabled then clear(button) return end
     local v = D:Decide(bag, slot, link)
     if not v then clear(button) return end
+    -- (0.35.662) Marked to destroy: yellow as your bags fill, red when they're full (BagBorder.lua).
+    if v.destroy and not inBank and ns.bagBorder then pcall(ns.bagBorder.PaintDestroy, button, ns.bagBorder.FreeNow()) end
     local m = marks(button)
     local id = tonumber(link:match("item:(%d+)"))
     local focusItem = B.FocusItem()

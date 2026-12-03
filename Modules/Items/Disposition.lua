@@ -293,9 +293,10 @@ function D.Choice(id)
     local mine = ns.db.sell and ns.db.sell.mine
     return mine and id and mine[id] or nil
 end
--- what: "sell", "keep", or nil for Flow's own choice. True when it changed.
+-- what: "sell", "keep", "destroy" (0.35.662: a flag only, Flow never destroys), or nil for Flow's own
+-- choice. True when it changed.
 function D.SetChoice(id, what)
-    if not id or (what ~= nil and what ~= "sell" and what ~= "keep") then return false end
+    if not id or (what ~= nil and what ~= "sell" and what ~= "keep" and what ~= "destroy") then return false end
     ns.db.sell.mine = ns.db.sell.mine or {}
     if ns.db.sell.mine[id] == what then return false end
     ns.db.sell.mine[id] = what
@@ -319,6 +320,9 @@ end
 -- be: a vendor won't buy the thing).
 function D.ChoiceVerdict(mine, sellPrice, quality)
     if mine == "keep" then return { action = "keep", reason = "you chose to keep it" } end
+    -- (0.35.662) Marked to destroy: a flag. It stays in your bags (never banked); its border turns yellow as
+    -- your bags fill and red when they're full, so you know what to let go. Flow destroys nothing.
+    if mine == "destroy" then return { action = "keep", destroy = true, reason = "you marked it to destroy when you need the room" } end
     if mine == "sell" and ((sellPrice or 0) > 0 or quality == 0) then return { action = "sell", reason = "you chose to sell it" } end
     return nil
 end

@@ -407,7 +407,12 @@ B.KEPT_RULES = { yourChoice = "your choice", neverSell = "you bought it back" }
 function B.SellRows(rows)
     local out, kept = {}, {}
     for _, r in ipairs(rows or {}) do
-        if type(r) == "table" and r.action ~= "quest" and r.action ~= "route" and r.action ~= "prof" and B.LEAVES[r.action or ""] then
+        -- (0.35.662) Marked to destroy (by Flow, a leftover no vendor buys, or by you): listed, so a click can
+        -- clear the mark. Flow destroys nothing.
+        if type(r) == "table" and r.action == "keep" and r.destroy then
+            out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, stacks = r.stacks or 1, action = "destroy", reason = r.reason,
+                              mine = r.rule == "yourChoice" or nil, destroy = true, sell = r.sell, quality = r.quality }
+        elseif type(r) == "table" and r.action ~= "quest" and r.action ~= "route" and r.action ~= "prof" and B.LEAVES[r.action or ""] then
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, stacks = r.stacks or 1, action = r.action, reason = r.reason,
                               mine = r.rule == "yourChoice" or nil, sell = r.sell, quality = r.quality }
         elseif type(r) == "table" and r.action == "keep" and B.KEPT_RULES[r.rule or ""] then
@@ -652,18 +657,20 @@ function B.SellLines(bags, bank, atBank)
         return string.format("%s%s%s  |cff999999(%s: %s)|r", where, count, tostring(r.name), B.LEAVES[r.action] or tostring(r.action),
             tostring(r.reason or "no reason given"))
     end
-    local nBags, nKept = 0, 0
+    local nBags, nKept, nGone = 0, 0, 0
     for _, r in ipairs(bags or {}) do
         out[#out + 1] = line(r, "")
-        if r.kept then nKept = nKept + 1 else nBags = nBags + 1 end
+        if r.kept then nKept = nKept + 1 elseif r.destroy then nGone = nGone + 1 else nBags = nBags + 1 end
     end
     for _, r in ipairs(bank or {}) do out[#out + 1] = line(r, "|cff66ccffIn your bank:|r ") end
     local nBank = #(bank or {})
+    -- (0.35.662) What's marked to destroy, said apart: Flow never destroys it.
+    local gone = nGone > 0 and string.format(" %d marked to destroy when you need the room (their borders turn yellow, then red, as your bags fill): click one to keep it.", nGone) or ""
     if nBags + nBank == 0 then
-        if nKept > 0 then return string.format("Nothing to sell now. %d thing(s) you keep by your own choice are listed: click one to sell it after all.", nKept), out end
-        return "Nothing to sell: Flow keeps everything in your bags and your bank.", out
+        if nKept > 0 then return string.format("Nothing to sell now. %d thing(s) you keep by your own choice are listed: click one to sell it after all.%s", nKept, gone), out end
+        return "Nothing to sell: Flow keeps everything in your bags and your bank." .. gone, out
     end
-    local note = string.format("%d thing(s) in your bags the Flow Seller takes at the next vendor or auction house.", nBags)
+    local note = string.format("%d thing(s) in your bags the Flow Seller takes at the next vendor or auction house.%s", nBags, gone)
     if nBank > 0 then
         note = note .. string.format(" %d more in your bank to take out (to sell, or for a quest here): %s", nBank,
             atBank and "Take out brings them to your bags." or "at a bank, Take out brings them to your bags.")
@@ -1825,7 +1832,7 @@ function B:RowClick(rb, button)
         local row = rb.row or {}
         local D = ns.disposition
         local reset = button == "RightButton"
-        local want = B.NextSellChoice(row.kept, reset)
+        local want = B.NextSellChoice(row.kept, reset, row.destroy, row.mine, IsShiftKeyDown and IsShiftKeyDown() or false)
         -- (A thing no vendor buys can't be sold: back to Flow's own choice.)
         if want == "sell" and not row.listed and not ((row.sell or 0) > 0 or row.quality == 0) then want = nil end
         local changed = false
@@ -1840,8 +1847,12 @@ function B:RowClick(rb, button)
 end
 -- Pure: your choice after a click on a "To sell" line. mine: it's there by
 -- your own choice. Left: keep it (a thing you chose to sell: undo that).
-function B.NextSellChoice(kept, reset)
+-- (0.35.662) destroy: it's marked to destroy; mine: by you; shift: Shift held. A click on a marked one
+-- keeps it (Flow's mark) or takes your mark off; Shift-click on any other line marks it.
+function B.NextSellChoice(kept, reset, destroy, mine, shift)
     if reset then return nil end
+    if destroy then return mine and nil or "keep" end
+    if shift then return "destroy" end
     return kept and "sell" or "keep"
 end
 -- Pure: a line's tooltip.
@@ -1858,13 +1869,19 @@ function B.RowTip(view, row)
                  "Click: Deposit, where you can change it." }
     end
     if view ~= "sell" then return { "Click: its price over time (Flow Prices)" } end
+    if row and row.destroy then
+        return { row.mine and "Marked to destroy: by you." or "Marked to destroy: Flow's mark (nothing uses it, no vendor buys it).",
+                 "Flow never destroys it. Its border turns yellow as your bags fill, red when they're full: then let it go.",
+                 row.mine and "Click: take the mark off." or "Click: keep it after all." }
+    end
     if row and row.kept then
         return { row.bought and "Kept: you bought it back once." or "Kept: your choice.", "Click: sell it after all.", "Right-click: Flow's own choice." }
     end
     if row and row.mine then
         return { "Sold: your choice.", "Click: keep it instead.", "Right-click: Flow's own choice." }
     end
-    return { "Flow sells it.", "Click: keep it (it stays in this list, marked Kept).", "Right-click: Flow's own choice." }
+    return { "Flow sells it.", "Click: keep it (it stays in this list, marked Kept).", "Right-click: Flow's own choice.",
+             "Shift-click: mark it to destroy when you need the room." }
 end
 
 function B:Scroll(delta)

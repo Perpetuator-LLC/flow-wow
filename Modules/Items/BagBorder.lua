@@ -81,6 +81,42 @@ function BB.Paint(button, quality)
     return true
 end
 
+-------------------------------------------------------------------------------
+-- Marked to destroy (0.35.662). "How about we mark for destroy ... it is just a flag, we don't actually
+-- destroy and just flag items ready, and we can mark them yellow as we get close to out of room and when
+-- bags are full those borders turn red." A thing marked to destroy (a leftover nothing uses and no vendor
+-- buys, or one you marked in Flow Banker) keeps its quality's border while there's room; with BB.TIGHT
+-- free slots or fewer it's yellow, and with none, red: that's what to let go. Flow destroys nothing.
+-------------------------------------------------------------------------------
+BB.TIGHT = 4
+BB.WARN = { 1, 0.85, 0 }
+BB.FULL = { 1, 0.15, 0.1 }
+-- Pure: the colour for a marked thing with `free` bag slots (nil: the quality's own).
+function BB.DestroyColor(free)
+    if type(free) ~= "number" then return nil end
+    if free <= 0 then return BB.FULL end
+    if free <= BB.TIGHT then return BB.WARN end
+    return nil
+end
+local freeAt, freeN = -10, nil
+function BB.FreeNow()
+    if GetTime() - freeAt < 0.5 then return freeN end
+    freeAt = GetTime()
+    local ok, n = pcall(function() return ns.export and ns.export.BagsFree and ns.export.BagsFree() end)
+    freeN = ok and n or nil
+    return freeN
+end
+ns:On("BAG_UPDATE_DELAYED", function() freeAt = -10 end)
+-- Paints a marked thing's border (quality borders on or off). -> whether it did
+function BB.PaintDestroy(button, free)
+    local c = BB.DestroyColor(free)
+    if not (c and button) then return false end
+    local f = button.flowBorder or build(button)
+    for _, t in ipairs(f.edges) do t:SetVertexColor(c[1], c[2], c[3], 1) end
+    f:Show()
+    return true
+end
+
 -- The border for the item in a slot, by its link (nil: an empty slot).
 function BB.PaintLink(button, link)
     if not link then BB.Clear(button) return false end

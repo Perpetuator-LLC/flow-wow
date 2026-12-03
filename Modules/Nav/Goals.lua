@@ -1678,10 +1678,18 @@ ns:Register("routeKind", "repeatables", { order = 61, default = true,
         .. "quests you do once (for their XP) are quests to pick up, as usual. Off: no repeatable hand-ins either.",
     match = function(g) return g.repeatable == true or (type(g.key) == "string" and g.key:find("^repeat:") ~= nil) end })
 
+-- (0.35.662) And a recipe your profession plan needs from a trainer (learn:<prof>:<recipe>): "Make 26 x
+-- Silk Bandage: learn Silk Bandage first", and the step to learn it was among the profession steps, off
+-- the route since 0.35.586. One trip to a trainer you'd pass anyway, which the rest of the plan waits for.
+local function learnStep(g)
+    return type(g) == "table" and g.provider == "skillplan" and type(g.key) == "string" and g.key:find("^learn:") ~= nil
+end
+ns.nav.LearnStep = learnStep
 ns:Register("routeKind", "training", { order = 40, default = true,
-    label = "Class trainer, weapon skills, riding", short = "training",
-    tip = "Your class trainer when spells are waiting, a weapon master when a weapon in your bags would be an upgrade, and riding.",
-    match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" end })
+    label = "Trainers: class, weapon skills, riding, recipes", short = "training",
+    tip = "Your class trainer when spells are waiting, a weapon master when a weapon in your bags would be an upgrade, riding, "
+        .. "and a recipe your profession plan needs from a trainer (Silk Bandage for First Aid).",
+    match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) end })
 
 ns:Register("routeKind", "professions", { order = 50, default = false, custom = false,   -- (0.35.586: nodes only by default)
     label = "Professions", short = "professions",

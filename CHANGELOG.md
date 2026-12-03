@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.662
+
+- **The route takes you to learn a recipe your plan needs.** "Make 26 x Silk Bandage: learn Silk
+  Bandage first", and the step to learn it was among the profession steps, which are off the route
+  unless you tick Professions. Learning a recipe at a trainer now goes with the other trainers
+  (class, weapon skills, riding: on by default). The tick is now named "Trainers: class, weapon
+  skills, riding, recipes".
+- **Marked to destroy: a flag, never an action.** Flow marks a leftover quest item nothing uses and
+  no vendor buys, and you can mark anything with Shift-click in Flow Banker's Withdraw list.
+  - A marked thing stays in your bags, never banked, with its usual border while you have room.
+  - With 4 free slots or fewer its border turns **yellow**; with none, **red**: that's what to let go.
+  - Flow Banker lists what's marked. Click one to keep it after all, or to take your own mark off.
+  - Flow never destroys anything itself.
+
 ## 0.35.661
 
 - **The plan's materials wait in the bank until you can craft with them.** Flow Banker took out 26

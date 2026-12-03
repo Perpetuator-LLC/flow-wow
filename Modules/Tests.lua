@@ -24810,6 +24810,46 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.662: "Why I don't have the recipe yet" (the step to learn it was off the route), and "mark for destroy
+-- ... it is just a flag ... yellow as we get close to out of room and when bags are full those borders turn red".
+ns:Register("test", "route: learning a recipe the plan needs is a trainer step, on with trainers", function(t)
+    local N = ns.nav
+    t:ok(N.LearnStep({ provider = "skillplan", key = "learn:First Aid:Silk Bandage" }), "Learn Silk Bandage: a learn step")
+    t:ok(not N.LearnStep({ provider = "skillplan", key = "craft:First Aid:Silk Bandage" }), "making them isn't")
+    t:eq(N.KindOf({ provider = "skillplan", key = "learn:First Aid:Silk Bandage" }), "training", "it's under Trainers (on by default)")
+    t:eq(N.KindOf({ provider = "skillplan", key = "craft:First Aid:Silk Bandage" }), "professions", "the crafting stays under Professions")
+end)
+
+ns:Register("test", "bags: marked to destroy is a flag: listed in Flow Banker, never banked, yellow then red", function(t)
+    local B, D, BB = ns.banker, ns.disposition, ns.bagBorder
+    -- Your mark.
+    local v = D.ChoiceVerdict("destroy", 0, 1)
+    t:ok(v and v.action == "keep" and v.destroy, "your mark: kept, flagged")
+    -- Flow Banker's list: marked ones apart, a click takes Flow's mark off (keep) or yours (Flow's choice).
+    local rows = B.SellRows({ { id = 1, name = "Nugget Slug", action = "keep", destroy = true, rule = "leftover", reason = "left over" },
+                              { id = 2, name = "Light Leather", action = "ah", reason = "spare" } })
+    t:ok(rows[1] and rows[1].action == "destroy" and rows[1].destroy, "listed as to destroy")
+    t:eq(B.NextSellChoice(nil, false, true, false, false), "keep", "click on Flow's mark: keep it")
+    t:eq(B.NextSellChoice(nil, false, true, true, false), nil, "click on your mark: off again")
+    t:eq(B.NextSellChoice(nil, false, nil, nil, true), "destroy", "Shift-click on another line: mark it")
+    t:eq(B.NextSellChoice(nil, false), "keep", "a plain click still keeps")
+    local note = B.SellLines(rows, {}, false)
+    t:ok(note:find("1 marked to destroy", 1, true) ~= nil and note:find("1 thing(s) in your bags the Flow Seller takes", 1, true) ~= nil,
+        "the note counts them apart: " .. tostring(note))
+    -- Never put in the bank.
+    t:ok(not B.Banks({ id = 1, action = "keep", rule = "yourChoice", destroy = true, kind = "Trade Goods", reason = "x" }, {}, {}, {}), "not banked")
+    -- The border: its quality's while there's room, yellow when tight, red when full.
+    t:eq(BB.DestroyColor(10), nil, "room: its own border")
+    t:eq(BB.DestroyColor(BB.TIGHT), BB.WARN, BB.TIGHT .. " free: yellow")
+    t:eq(BB.DestroyColor(0), BB.FULL, "full: red")
+    t:eq(BB.DestroyColor(nil), nil, "not known: nothing")
+    -- SetChoice takes the mark and gives it back.
+    ns.db.sell.mine = ns.db.sell.mine or {}
+    local was = ns.db.sell.mine[999911]
+    t:ok(D.SetChoice(999911, "destroy") and D.Choice(999911) == "destroy", "marked")
+    D.SetChoice(999911, was)
+end)
+
 -- 0.35.660: "Flow Banker is not showing me to take out items, but Flow Professions is saying to get 26 silk
 -- out of the bank."
 ns:Register("test", "banker: what your profession plan takes out comes out, on the route or not", function(t)
