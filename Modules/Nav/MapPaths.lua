@@ -85,6 +85,17 @@ end
 -- Drawing
 -------------------------------------------------------------------------------
 local host, lines, nLines = nil, {}, 0
+
+-- (0.35.670) The frame level for the paths: one over the map's explored-area overlay (the lowest pins), so
+-- every other pin is drawn over them. -> level, how it was found (for the log)
+P.PIN_UNDER = "PIN_FRAME_LEVEL_MAP_EXPLORATION"
+function P.UnderPins(c)
+    local base = c and c.GetFrameLevel and c:GetFrameLevel() or 1
+    local m = WorldMapFrame and WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
+    local ok, level = pcall(function() return m and m.GetValidFrameLevel and m:GetValidFrameLevel(P.PIN_UNDER) end)
+    if ok and tonumber(level) then return level + 1, "over the explored areas, under the pins" end
+    return base + 2, "the map's own level (the game gave no pin levels)"
+end
 local proj = { key = nil, x = {}, y = {} }   -- each point on the map shown (kept until the map or the trails change)
 local function hideAll()
     for i = 1, nLines do lines[i]:Hide() end
@@ -179,8 +190,13 @@ function P.Draw()
         host:SetAllPoints(c)
         host:EnableMouse(false)
     end
-    host:SetFrameStrata(M.AboveMap())
-    host:SetFrameLevel(math.min(c:GetFrameLevel() + 1000, 9000) + 20)   -- (under the route and the flight masters)
+    -- (0.35.670) In the map's own layer, just over the explored areas and under every pin: "these paths are on
+    -- top of all the icons ... is there a way for us to get that under the icons". They were a strata above
+    -- the whole map, over the town icons, Questie's and the flight masters. (Flow's route stays on top.)
+    host:SetFrameStrata(c:GetFrameStrata())
+    local level, how = P.UnderPins(c)
+    host:SetFrameLevel(level)
+    if P.levelHow ~= how then P.levelHow = how; ns:Log("paths", string.format("drawn at frame level %d (%s; the map's canvas is %d)", level, how, c:GetFrameLevel())) end
     local clean = P.CleanOn() and ns.pathClean and ns.pathClean.Of(cont)
     if clean and clean.e and #clean.e > 0 then
         local old = nLines

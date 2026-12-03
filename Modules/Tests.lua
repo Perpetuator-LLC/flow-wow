@@ -24814,6 +24814,35 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.670: the walked paths under the map's icons.
+ns:Register("test", "map: the walked paths are drawn under the map's pins", function(t)
+    local P = ns.mapPaths
+    if not (P and P.UnderPins) then t:ok(false, "no P.UnderPins") return end
+    local fake = { GetFrameLevel = function() return 7 end }
+    local level, how = P.UnderPins(fake)
+    t:ok(type(level) == "number" and level >= 7, "a level at or over the map's canvas: " .. tostring(level) .. " (" .. tostring(how) .. ")")
+end)
+
+-- 0.35.670: "Flow is now telling me to go buy 5 more Yeti [writs]".
+ns:Register("test", "route: a quest that waits for money holds its other steps", function(t)
+    local N = ns.nav
+    local blocked = {
+        { key = "94342:2", text = "0 -> 1 Tranquil Mechanical Yeti", blockedBy = "Buy it at the auction house" },
+        { key = "qbuy:94342:2", text = "Buy 1 Tranquil Mechanical Yeti (about 29.5g)", blockedBy = "needs 29.5g (you have 7.62g)", blockedShort = "needs 29.5g", unpayable = true },
+    }
+    local kept = {
+        { key = "94342:bank", text = "take 1 writ out of your bank" },
+        { key = "qbuy:94342:1", text = "Buy 1 Craftsman's Writ (about 1c)" },
+        { key = "1234:1", text = "another quest's step" },
+    }
+    local out = N.HoldUnpayable(kept, blocked)
+    t:ok(#out == 1 and out[1].key == "1234:1", "only the other quest's step stays on the route")
+    t:ok(#blocked == 4 and blocked[3].blockedBy:find("can't be finished until you can pay", 1, true) ~= nil, "the writ steps wait, and say why: " .. tostring(blocked[3].blockedBy))
+    -- An objective that has another way (not off the route): nothing held.
+    local b2 = { { key = "qbuy:1:1", unpayable = true, blockedBy = "needs 1g" } }
+    t:eq(#N.HoldUnpayable({ { key = "1:2" } }, b2), 1, "a buy step waiting for money while its objective can still be done: nothing held")
+end)
+
 -- 0.35.668: "the tooltip ... should show what the fee is, the cost to do the post".
 ns:Register("test", "auctions: a Post button's tooltip says the fee", function(t)
     local P = ns.posting

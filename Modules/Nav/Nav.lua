@@ -774,6 +774,7 @@ function N:Collect(gathered)
     local present, kept, blockedGoals = {}, {}, {}
     for _, g in ipairs(list) do
         present[g.key] = g
+        g.unpayable = nil
         if g.cost and g.cost > money then
             if not deferred[g.key] then
                 ns:Print(string.format("skipping %s for now: it costs %s and you have %s. It comes back on the route once you can pay.",
@@ -783,6 +784,7 @@ function N:Collect(gathered)
             g.blockedBy = string.format("needs %s (you have %s)", N:Coin(g.cost), N:Coin(money))
             g.blockedShort = "needs " .. N:Coin(g.cost)
             g.blockIcon = "Interface\\MoneyFrame\\UI-GoldIcon"
+            g.unpayable = true   -- (0.35.670: N.HoldUnpayable)
         elseif deferred[g.key] then
             ns:Print((g.title or g.text or g.key) .. ": you have the money now, back on the route.")
             deferred[g.key] = nil
@@ -794,6 +796,8 @@ function N:Collect(gathered)
     -- Gone altogether (trained elsewhere, no longer needed): forget it.
     for key in pairs(deferred) do if not present[key] then deferred[key] = nil end end
     -- A quest's hand-in waits with the objective it's waiting for (0.35.387).
+    -- (0.35.670) A quest that waits for money holds its other steps (N.HoldUnpayable); then its hand-in.
+    kept = N.HoldUnpayable(kept, blockedGoals)
     kept = N.HoldTurnIns(kept, blockedGoals)
     N.blockedGoals = blockedGoals
     N.deferredGoals = blockedGoals  -- older name
@@ -1668,6 +1672,43 @@ function N.HoldTurnIns(kept, blocked)
         if held then
             g.blockedBy = "Its quest isn't finished yet, and what's left is waiting: " .. tostring(held.blockedBy or "a step of it is off your route")
             g.blockedShort = held.blockedShort or "not finished"
+            blocked[#blocked + 1] = g
+        else
+            out[#out + 1] = g
+        end
+    end
+    return out
+end
+
+-- (0.35.670) Pure: a quest that can't be finished until you can pay for something holds its other steps too.
+-- "Flow is now telling me to go buy 5 more Yeti [writs]": Craftsman's Writ: Tranquil Mechanical Yeti wants the
+-- writ in your bags and a Tranquil Mechanical Yeti (about 29.5g, the auction house the only way). With 7.62g
+-- the Yeti waited, but "take 1 writ out of your bank" and "buy a writ (1c)" stayed on the route, after you'd
+-- sold the writs. Stuck: an objective (quest:i) off the route whose buy step (qbuy:quest:i) waits for money.
+function N.HoldUnpayable(kept, blocked)
+    local buys, objs = {}, {}
+    for _, g in ipairs(blocked or {}) do
+        if type(g.key) == "string" then
+            local k = g.key:match("^qbuy:(%d+:%d+)$")
+            if k and g.unpayable then buys[k] = g end
+            local o = g.key:match("^(%d+:%d+)$")
+            if o then objs[o] = true end
+        end
+    end
+    local stuck = {}
+    for k, g in pairs(buys) do
+        if objs[k] then stuck[k:match("^(%d+)")] = g end
+    end
+    if not next(stuck) then return kept end
+    local out = {}
+    for _, g in ipairs(kept or {}) do
+        local q = type(g.key) == "string" and (g.key:match("^qbuy:(%d+):") or g.key:match("^(%d+):")) or nil
+        local w = q and stuck[q]
+        if w then
+            g.blockedBy = string.format("Its quest can't be finished until you can pay for the rest: %s (%s)",
+                tostring(w.text or w.title or w.key), tostring(w.blockedBy or "not yet"))
+            g.blockedShort = w.blockedShort or "waits"
+            g.blockIcon = w.blockIcon
             blocked[#blocked + 1] = g
         else
             out[#out + 1] = g

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.670
+
+- **A quest you can't finish yet doesn't send you shopping for its other parts.** Craftsman's Writ:
+  Tranquil Mechanical Yeti wants a Yeti (about 29.5g, at the auction house) and the writ in your bags.
+  While the Yeti waited for gold, Flow still had you take a writ out of the bank and buy one back for
+  1c after you'd sold them. A quest whose only way to finish waits for money now holds all its steps,
+  and each says why.
+- **Your walked paths are drawn under the world map's icons.** They were over everything: town icons,
+  Questie's marks, flight masters. Flow's route still draws on top.
+
 ## 0.35.669
 
 - **Your trades of an item count the fees.** Under Ctrl and at the bottom of Flow Prices:
