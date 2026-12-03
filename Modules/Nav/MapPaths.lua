@@ -106,6 +106,64 @@ local function project(g, cont, mapID)
 end
 local function inside(x, y) return x and y and x >= -0.02 and x <= 1.02 and y >= -0.02 and y <= 1.02 end
 
+-- (0.35.634) The paths made clean (PathClean.lua) instead of the trails as walked: "I would expect us
+-- to ... create the walkways ... We want the optimal paths between things." On by default; Flow
+-- Settings turns it back to the trails as walked.
+function P.CleanOn() return not (ns.db and ns.db.nav and ns.db.nav.mapPathsRaw == true) end
+P.KEPT_THICK, P.KEPT_ALPHA = 3, 0.95     -- a way between places
+P.OTHER_THICK, P.OTHER_ALPHA = 1.2, 0.22 -- a path no trip between two places takes
+-- Pure: how a clean join looks. -> thickness, opacity
+function P.CleanLook(e)
+    if e.keep then
+        local thick, alpha = P.Look(e.w)
+        return math.max(P.KEPT_THICK, thick), math.max(P.KEPT_ALPHA, alpha)
+    end
+    return P.OTHER_THICK, P.OTHER_ALPHA
+end
+local cproj = { key = nil, pts = {} }   -- each clean join's points on the map shown
+local function line()
+    nLines = nLines + 1
+    local l = lines[nLines]
+    if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
+    return l
+end
+local function drawClean(clean, cont, mapID, c, M)
+    local key = table.concat({ mapID, tostring(cont), clean.at or 0, #clean.e }, ":")
+    if cproj.key ~= key then
+        cproj.key, cproj.pts = key, {}
+        for n, e in ipairs(clean.e) do
+            local pts = {}
+            for i = 1, #e.pts, 2 do
+                local ok, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(e.pts[i], e.pts[i + 1]), mapID)
+                if ok and pos then pts[#pts + 1], pts[#pts + 2] = pos:GetXY() else pts = nil break end
+            end
+            cproj.pts[n] = pts
+        end
+    end
+    local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
+    local col = ns.theme.walked or { 1, 0.95, 0.8 }
+    -- (The faint ones first, so the ways between places lie on top.)
+    for pass = 1, 2 do
+        for n, e in ipairs(clean.e) do
+            local pts = cproj.pts[n]
+            if pts and ((pass == 2) == (e.keep == true)) then
+                local thick, alpha = P.CleanLook(e)
+                for i = 1, #pts - 3, 2 do
+                    local ax, ay, bx, by = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
+                    if (inside(ax, ay) or inside(bx, by)) and nLines < P.MAX_LINES then
+                        local l = line()
+                        l:SetThickness(thick / scale)
+                        l:SetColorTexture(col[1], col[2], col[3], alpha)
+                        l:SetStartPoint("TOPLEFT", c, ax * w, -ay * h)
+                        l:SetEndPoint("TOPLEFT", c, bx * w, -by * h)
+                        l:Show()
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- Draws the walked paths of the map shown. -> how many lines, or nil (off, or no map)
 function P.Draw()
     local M = ns.mapOverlay
@@ -122,6 +180,15 @@ function P.Draw()
     end
     host:SetFrameStrata(M.AboveMap())
     host:SetFrameLevel(math.min(c:GetFrameLevel() + 1000, 9000) + 20)   -- (under the route and the flight masters)
+    local clean = P.CleanOn() and ns.pathClean and ns.pathClean.Of(cont)
+    if clean and clean.e and #clean.e > 0 then
+        local old = nLines
+        nLines = 0
+        drawClean(clean, cont, mapID, c, M)
+        for i = nLines + 1, old do lines[i]:Hide() end
+        P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID, clean = true }
+        return nLines
+    end
     local pr = project(g, cont, mapID)
     local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
     local col = ns.theme.walked or { 1, 0.95, 0.8 }
@@ -199,6 +266,9 @@ function P.Button()
         GameTooltip:AddLine("Paths you've walked: " .. (P.On() and "shown" or "hidden"))
         GameTooltip:AddLine("Where you walk, Flow learns a line; tracks walked close together join into one path in their middle "
             .. "(the busier one pulls harder). Bold: walked often. Faint: walked once. The arrow follows these paths.", 1, 1, 1, true)
+        if P.CleanOn() then
+            GameTooltip:AddLine("Made clean: one road where tracks run side by side, wanders off it gone. Bright: the ways between places you go; faint: the rest.", 0.8, 0.8, 0.8, true)
+        end
         local cont = WorldMapFrame and P.ContOf(WorldMapFrame:GetMapID())
         local g = graphOf(cont)
         if g and g.x then
@@ -241,7 +311,8 @@ function P.Tick()
     local cont = P.ContOf(mapID)
     local g = graphOf(cont)
     local key = table.concat({ tostring(mapID), c and math.floor(c:GetWidth()) or 0, M and M.CanvasScale and string.format("%.3f", M.CanvasScale()) or 0,
-        g and #g.x or 0, (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0 }, ":")
+        g and #g.x or 0, (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0,
+        tostring(P.CleanOn()), ns.pathClean and ns.pathClean.gen or 0 }, ":")   -- (0.35.634: the clean paths, once made)
     if key == P.last then return end
     P.last = key
     P.Draw()
@@ -288,6 +359,8 @@ function P.Lines()
         end
     end
     out[#out + 1] = "  on the world map: " .. (P.On() and "shown" or "hidden") .. (P.shown and string.format(" (%d lines last drawn)", P.shown.lines) or "")
+    out[#out]   = out[#out] .. (P.CleanOn() and ", made clean" or ", as walked")
+    for _, l in ipairs(ns.pathClean and ns.pathClean.Lines() or {}) do out[#out + 1] = l end
     return out
 end
 ns.commands.paths = function(arg)
@@ -295,6 +368,14 @@ ns.commands.paths = function(arg)
     if arg == "on" or arg == "off" then
         P.Set(arg == "on")
         ns:Print("walked paths on the world map: " .. (P.On() and "shown" or "hidden"))
+        return
+    end
+    if arg == "clean" then   -- (0.35.634) make the clean paths again now
+        local N = ns.nav
+        local p = N and N:PlayerPos()
+        local PCl = ns.pathClean
+        if PCl and p and PCl.Start(p.cont, "asked for") then ns:Print("making the clean paths of this continent again: a moment.")
+        else ns:Print("already making them, or nothing walked here yet.") end
         return
     end
     if arg == "tidy" then
@@ -313,7 +394,7 @@ ns.commands.paths = function(arg)
         return
     end
     for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow paths on | off | tidy")
+    print("  /flow paths on | off | tidy | clean")
 end
 
 if ns.settings and ns.settings.AddCheck then
@@ -321,4 +402,13 @@ if ns.settings and ns.settings.AddCheck then
         tip = "The same as the third Flow switch in the world map's top left corner: every path Flow learned from your walking, "
             .. "bold where you walk often. Tracks walked close together join into one (how close: \"Walked tracks join within\").",
         get = P.On, set = P.Set }
+end
+if ns.settings and ns.settings.AddCheck then
+    -- (0.35.634) Off: the trails as walked, every track and every wander.
+    ns.settings:AddCheck{ group = "route", label = "Draw the walked paths made clean",
+        tip = "On: the world map draws your walked paths as roads: tracks side by side as one, wanders off them gone, "
+            .. "and the ways between places you go (your steps, the NPCs Flow knows, flight masters) bright; the rest faint. "
+            .. "Off: every track as you walked it. The arrow follows your trails either way. /flow paths clean makes them again now.",
+        get = P.CleanOn,
+        set = function(on) ns.db.nav.mapPathsRaw = (not on) or nil; P.last = nil; if P.On() then pcall(P.Draw) end end }
 end

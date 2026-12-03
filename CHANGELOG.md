@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.634
+
+- **The world map draws your walked paths as clean roads.** Mulgore's tangle of tracks
+  becomes a few clear paths:
+  - tracks walked side by side become one road, down its middle;
+  - short wanders off it (to a mob, a herb) go;
+  - the ways between places you go (your steps, the NPCs Flow knows, flight masters) are
+    bright, and paths no trip between two places would take are faint.
+
+  Flow works this out in the background, a little each frame, and again when your trails
+  change. Your trails themselves are kept as they are, so a better recipe can be tried later.
+  Turn it off in Flow Settings ("Draw the walked paths made clean") to see every track as
+  walked; `/flow paths clean` makes them again now. The arrow still follows your trails as
+  before.
+
 ## 0.35.633
 
 - **Flow Dungeon Map: why it's empty, found out.** Its maps are meant to be the game's own,

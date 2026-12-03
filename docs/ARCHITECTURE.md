@@ -189,6 +189,14 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   offline (`tools/path-lab.ps1`: thicken the tracks into roads, fill small holes, thin to middle
   lines, prune short dead ends, keep the shortest ways between known places; a picture of each
   stage). The diagnostics' "walks" section counts points per zone.
+- Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
+  background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
+  Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places
+  Flow knows (`PC.Places`: steps, learned NPCs, flight masters). `PC.Build` (pure) returns joins
+  `{ pts, w, len, keep }`, saved in `ns.db.nav.clean[cont]` with a mark of what it was made from
+  (`PC.Sig`: the last tidy, every `PC.REDO` walked points); `PC.Check` makes it again when that
+  changes. MapPaths draws it (kept joins bright, the rest faint) unless `ns.db.nav.mapPathsRaw`.
+  The arrow still follows the trail network itself.
 - Minimap tiles (`Modules/Nav/MapTiles.lua`, 0.35.633): asks the game, once a session, whether an
   add-on can load the minimap's picture of the land under you (`World\Minimaps\<continent>\mapX_Y`,
   `MT.TileOf`); the answer is in the diagnostics' "minimap tiles" section. Nothing is drawn from it yet.

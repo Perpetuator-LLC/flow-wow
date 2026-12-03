@@ -711,8 +711,10 @@ Flow for WoW is a separate project from Flow Engine.
   Finding your way) shows the paths Flow learned from your walking, bold where you walk often. Tracks
   walked close together join into one path in their middle (how close: "Walked tracks join within",
   8 to 40 yd), so your walks shrink to a few clean paths, which the arrow follows. The route's dotted
-  line on the map follows them too, and a path you walk often is followed even round to a gate. `/flow paths`,
-  `/flow paths tidy`.
+  line on the map follows them too, and a path you walk often is followed even round to a gate. The map draws
+  them made clean (0.35.634): one road where tracks run side by side, wanders gone, the ways between places
+  you go bright and the rest faint (Flow Settings: "Draw the walked paths made clean"). `/flow paths`,
+  `/flow paths tidy`, `/flow paths clean`.
 - **Places that survive a new screen**: Flow keeps where you put each element from the nearest edge
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.

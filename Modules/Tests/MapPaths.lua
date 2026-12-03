@@ -104,3 +104,40 @@ ns:Register("test", "paths: sure paths are followed further, and every leg on th
         end)
     end)
 end)
+
+-- 0.35.634: "expose and erode ... to create the walkways ... We want the optimal paths between things."
+ns:Register("test", "clean paths: tracks side by side become one road, a short wander goes, the way between places is kept", function(t)
+    local PC, P = ns.pathClean, ns.mapPaths
+    local idx = PC.Simplify({ 0, 50, 100 }, { 0, 0.5, 0 }, 3)
+    t:eq(#idx, 2, "a nearly straight line: its ends")
+    idx = PC.Simplify({ 0, 50, 100 }, { 0, 40, 0 }, 3)
+    t:eq(#idx, 3, "a bend: kept")
+    local segs = {}
+    for x = 0, 290, 10 do
+        segs[#segs + 1] = { x, 0, x + 10, 0, 1 }      -- one track
+        segs[#segs + 1] = { x, 8, x + 10, 8, 1 }      -- and one beside it
+        segs[#segs + 1] = { x, 600, x + 10, 600, 1 }  -- far away, nowhere near a place
+    end
+    segs[#segs + 1] = { 150, 8, 150, 22, 1 }          -- a wander off to a mob
+    local out = PC.Build(segs, { { 0, 4 }, { 300, 4 } })
+    local main, far, wander = 0, 0, false
+    for _, e in ipairs(out.edges) do
+        local y = e.pts[2]
+        if y < 100 then
+            main = main + e.len
+            t:ok(e.keep == true, "a join of the road between the two places is kept")
+            for i = 2, #e.pts, 2 do if e.pts[i] > 16 then wander = true end end
+        else
+            far = far + e.len
+            t:ok(not e.keep, "the far one isn't on a way between places")
+        end
+    end
+    t:ok(main > 240 and main < 340, "one road, about 300 yd long (not two): " .. main)
+    t:ok(far > 150, "the far track is still a path")
+    t:ok(not wander, "the wander off it is gone")
+    t:ok(out.stats.pruned >= 0 and out.stats.onRoad == 2, "both places on the road")
+    t:eq(select(2, P.CleanLook({ keep = true, w = 1 })), P.KEPT_ALPHA, "kept: bright")
+    t:eq(select(2, P.CleanLook({ w = 20 })), P.OTHER_ALPHA, "not kept: faint, however walked")
+    t:ok(PC.Sig({ tidy = { at = 5 } }, 299) ~= PC.Sig({ tidy = { at = 5 } }, 300), "enough new walking: made again")
+    t:eq(PC.Sig({ tidy = { at = 5 } }, 10), PC.Sig({ tidy = { at = 5 } }, 20), "a few steps: not yet")
+end)
