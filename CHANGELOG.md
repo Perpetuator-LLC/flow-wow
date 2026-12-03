@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.631
+
+- **A hearthstone spent on a step isn't wasted by a reroute.** The arrow said "Quicker:
+  hearthstone to Sun Rock Retreat, then fly to Thunder Bluff" for The Sacred Flame. Once you
+  landed, Flow planned again from Sun Rock, where Zoram'gar was 40 yards nearer in a straight
+  line, and sent you back to Ashenvale. Now, when you use your hearthstone (or take a flight)
+  that the arrow suggested for a step, that step stays first until it's done, for up to half
+  an hour, even over a reload. Picking another step yourself still wins.
+- **Reroutes can be read back.** Flow's log now notes each change of first step with how far
+  each step was from you, when your hearthstone was cast and what for, and when a held trip
+  ends.
+
 ## 0.35.630
 
 - **Why the Barrens and Stonetalon have so few paths: Flow had stopped learning.** Until

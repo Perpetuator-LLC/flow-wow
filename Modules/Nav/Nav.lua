@@ -3461,6 +3461,80 @@ function N.NoteTaxi(onTaxi, now, rideHere, saved)
 end
 function N._TaxiReset(seen) N.taxiTrip, groundSeen = nil, seen and true or false end   -- (tests)
 
+-------------------------------------------------------------------------------
+-- A trip you spent something on stays the trip (0.35.631)
+--
+-- The arrow said "Quicker: hearthstone to Sun Rock Retreat, then fly to
+-- Thunder Bluff" for a turn-in there. You hearthed; Flow planned again from
+-- Sun Rock, where Zoram'gar was 40 yards nearer in a straight line, and sent
+-- you back to Ashenvale: the hearthstone was spent for nothing. Now, when you
+-- use your hearthstone (or take a flight) the arrow suggested for a step, that
+-- step stays first until it's done, for up to N.TRIP_HOLD seconds. Picking
+-- another step yourself still wins. Both are logged ("[nav] trip: ...").
+-------------------------------------------------------------------------------
+N.TRIP_HOLD = 1800
+-- Pure: the step a held trip keeps first, or nil (none, done, or too old).
+function N.HeldTrip(trip, present, now)
+    if type(trip) ~= "table" or not trip.key or not (present and present[trip.key]) then return nil end
+    if not trip.till or now > trip.till then return nil end
+    return trip.key
+end
+-- Holds `key` first: why = "hearthstone" | "flight".
+function N.Commit(key, why, now)
+    if not key then return nil end
+    N.trip = { key = key, why = why, at = now, till = now + N.TRIP_HOLD }
+    ns.db.nav.trip = N.trip
+    N.planDirty = true
+    local g
+    for _, x in ipairs(goals) do if x.key == key then g = x break end end
+    ns:Log("nav", string.format("trip: %s used for %s: it stays first until it's done", why, g and g.text or key))
+    return N.trip
+end
+-- Your hearthstone: what the arrow suggested it for when the cast began.
+local hearthFor
+ns:On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+    if unit ~= "player" then return end
+    local name = A.SpellInfo and A.SpellInfo(A.Safe(spellID) or 0)
+    if name ~= "Hearthstone" then return end
+    hearthFor = (N.jump and N.jump.kind == "hearth") and N.jumpFor or nil
+    ns:Log("nav", string.format("trip: hearthstone cast begun%s", hearthFor and (" (the arrow suggested it for " .. hearthFor .. ")") or " (not suggested by the arrow)"))
+end)
+ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit ~= "player" then return end
+    local name = A.SpellInfo and A.SpellInfo(A.Safe(spellID) or 0)
+    if name ~= "Hearthstone" then return end
+    if hearthFor then N.Commit(hearthFor, "hearthstone", time()) end
+    hearthFor = nil
+end)
+-- A flight the arrow led you to: held the same way (called when a flight begins).
+function N.FlightBegun()
+    if N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time()) end
+end
+
+-- Pure: the words for a change of first step. old/new: { key, text, yards }.
+function N.FirstWords(old, new, held)
+    local function one(s) return string.format("%s (%d yd)", tostring(s.text or s.key), math.floor((s.yards or 0) + 0.5)) end
+    return string.format("first step now %s, was %s%s", one(new), old and one(old) or "nothing", held and (" (held: " .. held .. ")") or "")
+end
+local lastFirst
+-- Logs the plan's first step when it changes, with how far each is from you (straight yards).
+function N.NoteFirst(result, p)
+    local s = result[1]
+    if not (s and s.goal and s.point) then return end
+    if lastFirst and lastFirst.key == s.goal.key then return end
+    local now = { key = s.goal.key, text = s.goal.text, yards = dist(p.wx, p.wy, s.point.wx, s.point.wy) }
+    local old
+    if lastFirst then
+        old = { key = lastFirst.key, text = lastFirst.text }
+        for _, r in ipairs(result) do
+            if r.goal and r.goal.key == lastFirst.key and r.point then old.yards = dist(p.wx, p.wy, r.point.wx, r.point.wy) break end
+        end
+        old.yards = old.yards or -1
+    end
+    ns:Log("nav", N.FirstWords(old, now, N.trip and N.trip.key == s.goal.key and N.trip.why or nil))
+    lastFirst = now
+end
+
 -- On a flight you can't steer, so the arrow's two lines are the flight's.
 --   to: where it lands (nil: Flow doesn't know); left: seconds to landing
 --   (nil: not learned yet); nextText: your next step
@@ -3972,6 +4046,19 @@ function N:Options(sel)
     local present = {}
     for _, g in ipairs(goals) do present[g.key] = true end
     local first = sel.first and present[sel.first] and sel.first or nil
+    -- (0.35.631) A trip you spent your hearthstone (or a flight) on: its step stays first until it's
+    -- done. "It was telling me to Hearth so that I could go and turn in a quest ... So I Hearthed, and
+    -- then after a little bit, Flow rerouted me and said that I should go back to Ashenvale ... I just
+    -- blew my Hearth." From Sun Rock, Zoram'gar was 40 yards nearer in a straight line than Thunder Bluff.
+    if not first then
+        N.trip = N.trip or ns.db.nav.trip   -- (kept over a reload)
+        local held = N.HeldTrip(N.trip, present, time())
+        if held then first = held
+        elseif N.trip and (time() > (N.trip.till or 0) or GetTime() - (N.loadedAt or 0) > 20) then
+            ns:Log("nav", string.format("trip: %s no longer held (%s)", tostring(N.trip.key), time() > (N.trip.till or 0) and "too long ago" or "it's done"))
+            N.trip, ns.db.nav.trip = nil, nil
+        end
+    end
     -- (0.35.622) Bags full: emptying them comes first, before anything that would loot more. (0.35.624)
     -- Any urgent step (goal.urgentYards: full bags, broken gear) comes first once you're within its reach,
     -- the nearest of them: "It's suggesting that my bags are full so that I go sell one item ... and that I
@@ -4171,6 +4258,9 @@ local function choose(p)
         planAt, N.planDirty = now, false
         N.planPos = { cont = p.cont, wx = p.wx, wy = p.wy }
         N.planVersion = N.planVersion + 1
+        -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
+        -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
+        if ok and result and result[1] then pcall(N.NoteFirst, result, p) end
     end
     N.plan = plan
     if plan and plan[1] then
@@ -4487,11 +4577,13 @@ local function steer(p, choice)
         local toMaster = (gate and viaM.yards) or dist(p.wx, p.wy, fly.point.wx, fly.point.wy)
         fly.toMaster = toMaster
         N.fly, N.via = fly, nil
+        N.flyFor = choice.goal.key   -- (0.35.631: a flight taken now holds this step first, N.Commit)
         local wx, wy, how, len = steerTo(p, target, dist(p.wx, p.wy, target.wx, target.wy), choice.goal.key .. ":fly", false)
         if how == "path" then return wx, wy, "path", len end
         return wx, wy, "fly", toMaster
     elseif fly then
         N.jump = fly
+        N.jumpFor = choice.goal.key  -- (0.35.631: a hearthstone cast now holds this step first)
     end
     -- The step is in another region: by a gate you've used, never straight
     -- through the cliff. The gate is where to walk to until you're through.
@@ -5803,8 +5895,10 @@ local function update()
     end
     -- On a flight, however it started (a flight map, or a word to someone who
     -- carries you): N.taxiTrip, for the arrow's words below.
+    local wasTrip = N.taxiTrip
     N.NoteTaxi((UnitOnTaxi and UnitOnTaxi("player")) and true or false, GetTime(),
         function() return ns.rides and ns.rides.Here(p) or nil end, ns.db.nav)
+    if N.taxiTrip and not wasTrip and not N.taxiTrip.partial then pcall(N.FlightBegun) end   -- (0.35.631: a flight holds its step)
 
     -- Dead: the arrow turns red and points back to your corpse.
     if UnitIsDeadOrGhost("player") and N:ShowCorpse(p) then
@@ -6080,6 +6174,7 @@ end)
 ns:PerCharacter("nav.hidden", { adopt = function(old) return old end })
 ns:PerCharacter("nav.deferred")
 ns:PerCharacter("nav.selectedKey")
+ns:PerCharacter("nav.trip")   -- (0.35.631: the trip your hearthstone was spent on)
 -- How many steps the map and the Flow Tracker show: each character's own, so
 -- a new character always starts with "Next step only" (nothing saved = 1),
 -- simple, whatever your other characters chose.

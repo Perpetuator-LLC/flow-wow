@@ -26070,3 +26070,26 @@ ns:Register("test", "trails: a full network is said, once, and tidied", function
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
     t:eq(logged, 1, "said once")
 end)
+
+-- 0.35.631: "So I Hearthed, and then after a little bit, Flow rerouted me ... I just blew my Hearth."
+ns:Register("test", "route: the step you spent your hearthstone on stays first until it's done", function(t)
+    local N = ns.nav
+    local trip = { key = "1195:done", till = 1000 }
+    t:eq(N.HeldTrip(trip, { ["1195:done"] = true }, 900), "1195:done", "held")
+    t:eq(N.HeldTrip(trip, { ["1195:done"] = true }, 1001), nil, "too long ago")
+    t:eq(N.HeldTrip(trip, { ["824:done"] = true }, 900), nil, "done (gone from the route)")
+    t:eq(N.HeldTrip(nil, {}, 900), nil, "none")
+    local words = N.FirstWords({ key = "a", text = "Turn in: The Sacred Flame", yards = 2430 }, { key = "b", text = "Turn in: Je'neu", yards = 2390.4 }, nil)
+    t:eq(words, "first step now Turn in: Je'neu (2390 yd), was Turn in: The Sacred Flame (2430 yd)", "the reroute in words")
+    t:ok(N.FirstWords(nil, { key = "b", yards = 5 }, "hearthstone"):find("(held: hearthstone)", 1, true) ~= nil, "says it's held")
+    local oldTrip, oldSaved, dirty = N.trip, ns.db.nav.trip, N.planDirty
+    local ok, err = pcall(function()
+        with(ns, "Log", function() end, function()
+            local held = N.Commit("1195:done", "hearthstone", 5000)
+            t:eq(held.till, 5000 + N.TRIP_HOLD, "held for half an hour")
+            t:eq(ns.db.nav.trip, held, "kept over a reload")
+        end)
+    end)
+    N.trip, ns.db.nav.trip, N.planDirty = oldTrip, oldSaved, dirty
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+end)
