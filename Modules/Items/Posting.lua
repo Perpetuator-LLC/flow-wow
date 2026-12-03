@@ -280,10 +280,13 @@ function P.MoneyText(c)
 end
 -- Pure: the gain against a vendor as the row says it: "+12s over a vendor" (green)
 -- or "-3s against a vendor" (red). coin(copper) -> text
+-- (0.35.663) "It's flagging ... 23 silver over a vendor ... is it trying to tell me that I can go buy this
+-- item for less ... or can I sell this item to a vendor at that?" The second: what posting earns over
+-- selling the same to a vendor. Now it says so.
 function P.GainText(gain, coin)
     gain = math.floor((gain or 0) + 0.5)
-    if gain >= 0 then return string.format("|cff66dd66+%s over a vendor|r", coin(gain)) end
-    return string.format("|cffff6666-%s against a vendor|r", coin(-gain))
+    if gain >= 0 then return string.format("|cff66dd66+%s more than selling to a vendor|r", coin(gain)) end
+    return string.format("|cffff6666-%s less than selling to a vendor|r", coin(-gain))
 end
 -- Pure: a row with your count and price on it. ov: { count, each } (nil: as it is).
 function P.WithYours(row, ov, cut)
@@ -322,6 +325,15 @@ function P.Few(count, each, rec)
     return math.min(count, few)
 end
 
+-- Pure (0.35.663): the ask, no more than P.VENDOR_X times what a vendor sells it for (buyBack: copper each
+-- at a vendor, nil: none known). Dyes and spices go for up to about half again their vendor's price on the
+-- auction house (13 days of prices); over that, a buyer walks to the vendor.
+P.VENDOR_X = 1.5
+function P.VendorCap(each, buyBack)
+    if not (each and tonumber(buyBack) and buyBack > 0) then return each end
+    return math.min(each, math.floor(buyBack * P.VENDOR_X))
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 function P.List(skipped)
@@ -339,6 +351,9 @@ function P.List(skipped)
             local rec = r.id and posts()[r.id]
             if okH and h then each, raised = P.ResaleAsk(each, h, cut, nil, rec and (rec.expired or 0) > 0) end
         end
+        -- (0.35.663) Something a vendor sells: asked at no more than half again that vendor's price
+        -- (P.VendorCap). Rusted Chain Boots at 25s, which a vendor sells for far less, never sold.
+        each = P.VendorCap(each, r.id and ns.db.prices and ns.db.prices[r.id] or nil)
         -- (0.35.537) Your price for it: listed even with no price Flow saw.
         local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
         if not each and mine and mine.each then each = mine.each end

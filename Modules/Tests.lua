@@ -24810,6 +24810,32 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.663: a mark for what's marked to destroy; the bar only for the whole house; whispers back once; what a
+-- vendor sells it for under Ctrl; vendor goods never asked or bought for much over their vendor's price.
+ns:Register("test", "bags, whispers, auctions: the 0.35.663 round", function(t)
+    local BI, W, IS, P, T = ns.bagIcons, ns.whispers, ns.itemSource, ns.posting, ns.trader
+    t:eq(BI.PickMarks(BI.MarkList(), { v = { action = "keep", destroy = true } }).action, "destroy", "marked to destroy: the red X")
+    t:eq(BI.PickMarks(BI.MarkList(), { v = { action = "keep" } }).action, nil, "kept: no mark, as before")
+    -- Whispers: each one back in chat once.
+    local list = { { t = 10, who = "A", text = "old" }, { t = 50, who = "B", text = "new" } }
+    local back = W.Recent(list, 100, 15, 1000, nil, 20)
+    t:ok(#back == 1 and back[1].text == "new", "one already put back (at 20): only the new one")
+    t:eq(#W.Recent(list, 100, 15, 1000, nil, 60), 0, "both put back already: nothing")
+    -- What it costs at a vendor, under Ctrl.
+    local coin = function(c) return c .. "c" end
+    t:eq(IS.BuyLine({ price = 44, vendors = { { name = "Kaga" } } }, coin), "  To buy from a vendor: 44c each (Kaga)", "seen at a vendor: its price")
+    t:ok(IS.BuyLine({ vendors = { { name = "Kaga" } } }, coin):find("isn't known yet", 1, true) ~= nil, "a vendor sells it, not seen: says so")
+    t:eq(IS.BuyLine({ vendors = {} }, coin), nil, "no vendor: nothing")
+    -- Never asked or bought for much over a vendor's price.
+    t:eq(P.VendorCap(2500, 1000), 1500, "a vendor sells it for 10s: asked 15s at most")
+    t:eq(P.VendorCap(1200, 1000), 1200, "under that: as it was")
+    t:eq(P.VendorCap(2500, nil), 2500, "no vendor price known: as it was")
+    local why = T.Judge({ kind = "resell", usual = 4000, resale = 4000 }, { quality = 2, vendorBuy = 1000, vendorSold = true }, {}, coin)
+    t:ok(why and why:find("a vendor sells it for 1000c", 1, true) ~= nil, "Flow Trader: not bought to resell over a vendor's price: " .. tostring(why))
+    why = T.Judge({ kind = "resell", usual = 4000 }, { quality = 2, vendorSold = true }, {}, coin)
+    t:ok(why and why:find("hasn't seen yet", 1, true) ~= nil, "nor a vendor's thing whose price isn't seen")
+end)
+
 -- 0.35.662: "Why I don't have the recipe yet" (the step to learn it was off the route), and "mark for destroy
 -- ... it is just a flag ... yellow as we get close to out of room and when bags are full those borders turn red".
 ns:Register("test", "route: learning a recipe the plan needs is a trainer step, on with trainers", function(t)
@@ -25353,8 +25379,8 @@ ns:Register("test", "auctions: your own count and price for an item's next post"
     local more = P.WithYours({ count = 3, have = 3, each = 1000, vendor = 11 }, { count = 9 }, 0.15)
     t:eq(more.count, 3, "never more than you carry")
     t:eq(P.WithYours({ count = 2, each = 5 }, nil, 0.15).yours, nil, "nothing typed: as it was")
-    t:ok(P.GainText(150, function(c) return c .. "c" end):find("+150c over a vendor", 1, true) ~= nil, "a gain, in green")
-    t:ok(P.GainText(-30, function(c) return c .. "c" end):find("-30c against a vendor", 1, true) ~= nil, "a loss, in red: your price may be under a vendor's")
+    t:ok(P.GainText(150, function(c) return c .. "c" end):find("+150c more than selling to a vendor", 1, true) ~= nil, "a gain, in green")
+    t:ok(P.GainText(-30, function(c) return c .. "c" end):find("-30c less than selling to a vendor", 1, true) ~= nil, "a loss, in red: your price may be under a vendor's")
     with(ns.db.ah, "yours", {}, function()
         P.SetYours(2389, 1, 3500)
         t:ok(P.Yours(2389).count == 1 and P.Yours(2389).each == 3500, "kept for the item")
@@ -26760,8 +26786,8 @@ ns:Register("test", "auctions: priced 1% under in copper; what sells at once is 
     t:eq(rec.fast, 0, "sold 3 h later: about right, back to as usual")
     local many = { fast = 99 }
     t:eq(P.RaiseOf(many), P.RAISE_MAX, "never more than 25% over")
-    t:eq(AH.BarText(true, 250, 1000, 0, 0):sub(1, 47), "Flow is reading prices: every listing 25%. Safe", "the whole list's reading, and that it's safe to leave")
-    t:ok(AH.BarText(false, 0, 0, 3, 26):find("your bags' items 3 of 26", 1, true) ~= nil, "the item searches")
+    t:eq(AH.BarText(true, 250, 1000, 0, 0):sub(1, 47), "Flow is reading every auction's price: 25%. Saf", "the whole list's reading, and that it's safe to leave")
+    t:eq(AH.BarText(false, 0, 0, 3, 26), nil, "the searches for your own things after it: no bar (0.35.663)")
     t:eq(AH.BarText(false, 0, 0, 26, 26), nil, "done: nothing to say")
 end)
 

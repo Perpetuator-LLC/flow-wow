@@ -1851,7 +1851,10 @@ end
 -- keeps it (Flow's mark) or takes your mark off; Shift-click on any other line marks it.
 function B.NextSellChoice(kept, reset, destroy, mine, shift)
     if reset then return nil end
-    if destroy then return mine and nil or "keep" end
+    if destroy then
+        if mine then return nil end   -- (your own mark: off again; `mine and nil or` would always give "keep")
+        return "keep"
+    end
     if shift then return "destroy" end
     return kept and "sell" or "keep"
 end

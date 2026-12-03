@@ -186,6 +186,13 @@ ns:Register("bagMark", "ahLetters", { group = "action", order = 41, x = 2, y = -
     build = function(m) return letters(m, "AH", 0.4, 0.8, 1.0) end,
     wants = function(ctx) return ctx.v.action == "ah" end })
 
+-- (0.35.663) Marked to destroy: a red X, whatever room you have. "There's no border on them yet,
+-- indicating that this should be destroyed": the yellow and red borders come only as your bags fill
+-- (BagBorder.lua); with 39 free nothing said so.
+ns:Register("bagMark", "destroy", { group = "action", order = 45, x = 2, y = -1,
+    build = function(m) return letters(m, "X", 1, 0.3, 0.25) end,
+    wants = function(ctx) return ctx.v.destroy == true end })
+
 -- Disenchant.
 ns:Register("bagMark", "de", { group = "action", order = 50, x = 2, y = -2,
     build = function(m) return letters(m, "DE", 0.75, 0.5, 1.0) end,

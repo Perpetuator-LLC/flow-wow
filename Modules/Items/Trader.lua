@@ -189,6 +189,7 @@ end
 T.JUNK_X = 20         -- a plain thing's usual price, at most this many times the vendor's
 T.SWING = 4           -- its earlier reads: highest at most this many times the lowest
 T.SAFETY = 2          -- the gain, at least this many times what it loses if it never sells
+T.VENDOR_X = 1.5      -- (0.35.663) a thing a vendor sells: resold for at most this many times its price there
 T.MIN_VENDOR = 2000   -- copper: a vendor flip worth less isn't listed
 T.MIN_RESALE = 5000   -- copper: a resale worth less (after a lost deposit) isn't listed
 function T.MinVendor() return tonumber(ns.db and ns.db.trader and ns.db.trader.minVendor) or T.MIN_VENDOR end
@@ -233,6 +234,18 @@ function T.Judge(row, info, opts, coin)
     end
     if row.kind ~= "resell" then return nil end
     if info.quality == 0 then return "a grey thing: never bought to resell" end
+    -- (0.35.663) A vendor sells it: nobody pays much over that. "Round Buckler, our tooltip now tells me
+    -- that these things can be bought from a vendor, so we know that they're trash ... they bid us by
+    -- positioning the prices much higher": listings from 94s down to 7s, and Flow bought at 7s to resell
+    -- at the middle. On the auction house a vendor's goods go for up to about half again its price
+    -- (T.VENDOR_X; dyes and spices, 13 days of prices), not the wall someone painted.
+    local resale = row.resale or row.usual or 0
+    if info.vendorBuy and resale > info.vendorBuy * T.VENDOR_X then
+        return string.format("a vendor sells it for %s: it won't fetch %s", coin(info.vendorBuy), coin(resale))
+    end
+    if info.vendorSold and not info.vendorBuy then
+        return "a vendor sells it, at a price Flow hasn't seen yet: it can't fetch much more than that"
+    end
     local vendor = info.vendor or 0
     if info.quality == 1 and info.class ~= 7 and info.class ~= 9 and vendor > 0 and (row.usual or 0) > vendor * T.JUNK_X then
         return "a plain thing whose usual price is far over what a vendor pays: an asking price, not a market"
@@ -549,6 +562,11 @@ end
 -- vendor's price and its whole-house reads.
 function T.InfoOf(id)
     local info = { vendor = vendorPrice(id) }
+    -- (0.35.663) What a vendor sells it for (seen at a vendor), and whether one does at all.
+    info.vendorBuy = ns.db.prices and ns.db.prices[id] or nil
+    local IS = ns.itemSource
+    local okS, src = pcall(function() return IS and IS.Info and IS.Info(id) end)
+    info.vendorSold = (okS and src and #(src.vendors or {}) > 0) or info.vendorBuy ~= nil
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local ok, name, _, quality, _, _, _, _, _, _, _, _, class = pcall(get, id)
     if ok and name then info.quality, info.class = tonumber(quality), tonumber(class) end

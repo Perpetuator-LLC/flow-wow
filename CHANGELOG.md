@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.35.663
+
+- **Marked to destroy shows at once:** a small red X in the corner, whatever room you have. The yellow
+  and red borders still come as your bags fill. Clicking one of your own marks in Flow Banker now
+  takes it off (it said "keep").
+- **The price-reading bar is only for the whole auction house.** After that, Flow looks up the things
+  in your bags for a few seconds, and the bar said "your bags' items 0 of 14". It now goes away when
+  the whole house has been read, and chat says when the lookups are done.
+- **Whispers go back into chat once.** After a reload or a login, Flow puts back only the whispers it
+  hasn't put back before, so the same ones don't come back at every login. `/flow whispers` still
+  has all of them.
+- **What a vendor sells it for, under Ctrl.** An item's tooltip says "To buy from a vendor: 44c each"
+  when Flow has seen the price at a vendor (noted at every vendor you open). It says the price isn't
+  known yet when a vendor sells it but you haven't opened that vendor.
+- **Vendor goods aren't priced or bought far over a vendor's price.**
+  - Flow Auctions asks no more than half again what a vendor sells a thing for. Rusted Chain Boots at
+    25s never sold.
+  - Flow Trader no longer buys to resell anything a vendor sells for much less, nor a vendor's thing
+    whose price it hasn't seen. Those listings walking down from 94s to 7s were a trap.
+- **"Over a vendor" now says what it means:** "+23s more than selling to a vendor".
+
 ## 0.35.662
 
 - **The route takes you to learn a recipe your plan needs.** "Make 26 x Silk Bandage: learn Silk

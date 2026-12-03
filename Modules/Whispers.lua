@@ -30,6 +30,7 @@ ns:OnLoad(function(saved)
     saved.whispers.log = saved.whispers.log or {}
 end)
 ns:PerCharacter("whispers.log")   -- one character's conversations
+ns:PerCharacter("whispers.shownTo")   -- (0.35.663) put back into chat up to here
 
 local function cfg() return ns.db.whispers end
 local function log() return cfg().log end
@@ -57,14 +58,15 @@ end
 -- The whispers to put back into chat: the newest `max`, none older than
 -- `age` seconds before `now`, oldest first. upTo: none after this moment
 -- (one that came in since the reload is in the chat window already).
-function W.Recent(list, now, max, age, upTo)
+-- (0.35.663) after: none at or before this moment (put back once already: W.Replay).
+function W.Recent(list, now, max, age, upTo, after)
     local out = {}
     max, age = max or W.REPLAY, age or W.REPLAY_AGE
     for i = #(list or {}), 1, -1 do
         local e = list[i]
         if #out >= max then break end
         local t = type(e) == "table" and tonumber(e.t) or 0
-        if t >= now - age and (not upTo or t <= upTo) then table.insert(out, 1, e) end
+        if t >= now - age and (not upTo or t <= upTo) and (not after or t > after) then table.insert(out, 1, e) end
     end
     return out
 end
@@ -163,9 +165,15 @@ end
 W.replayed = 0
 local loadedAt   -- when this load began (time())
 ns:OnLoad(function() loadedAt = time() end)
+-- (0.35.663) Each whisper goes back into chat once: at the first reload or login after it came. "Every time
+-- I log into the game now, it shows me the last set of whisper messages ... if you've shown me it at least
+-- twice ... then don't show it to me anymore ... I can run flow whispers to see all of them." What's been
+-- put back is remembered (whispers.shownTo, per character); /flow whispers still has every one.
 function W.Replay(login)
     if not W.ReplayOn() then return 0 end
-    local list = W.Recent(log(), time(), nil, nil, loadedAt)
+    local c = cfg()
+    local list = W.Recent(log(), time(), nil, nil, loadedAt, c.shownTo)
+    c.shownTo = math.max(tonumber(c.shownTo) or 0, loadedAt or time())
     if #list == 0 then return 0 end
     for _, f in ipairs(W.Frames()) do
         f:AddMessage(W.ReplayHeading(#list, login), 0.6, 0.6, 0.6)

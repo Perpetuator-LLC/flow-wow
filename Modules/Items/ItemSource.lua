@@ -117,10 +117,30 @@ function IS.Info(id)
 end
 IS._Forget = function() wipe(cache) end   -- (tests)
 
+-- (0.35.663) Pure: what it costs at a vendor, a line under Ctrl. "Are we able to show the price to buy the
+-- item too, when it is sold by a vendor? Can we show that when CTRL is pressed." The price is the one Flow
+-- saw at a vendor (noted at every vendor you open); a vendor-sold thing whose vendor you haven't opened
+-- says so. nil: no vendor sells it.
+function IS.BuyLine(info, coin)
+    coin = coin or tostring
+    if info.price then
+        return string.format("  To buy from a vendor: %s each%s", coin(info.price),
+            #(info.vendors or {}) > 0 and (" (" .. tostring(info.vendors[1].name) .. ")") or "")
+    end
+    if #(info.vendors or {}) > 0 then
+        return "  To buy from a vendor: its price isn't known yet (Flow notes it when you open a vendor that sells it)"
+    end
+    return nil
+end
+
 local function addLine(tt, id)
     if not IS.On() then return end
-    local text = IS.Text(IS.Info(id), ns.Money)
+    local info = IS.Info(id)
+    local text = IS.Text(info, ns.Money)
     if text then tt:AddLine(text, 0.7, 0.85, 0.7, true) end
+    -- (Line 2: only under Ctrl, IS.BriefOf keeps line 1.)
+    local buy = text and IS.BuyLine(info, ns.Money)
+    if buy then tt:AddLine(buy, 0.7, 0.85, 0.7, true) end
 end
 IS._addLine = addLine   -- (tests)
 

@@ -607,16 +607,15 @@ end
 -------------------------------------------------------------------------------
 -- Pure: the bar's words, or nil when nothing is being read. fullI/fullN: the whole list's reading
 -- (fullN 0: none); looked/toLook: the item searches.
+-- (0.35.663) Only the whole house's reading. "After it's done scanning ... it says your bags' items 0 of 14
+-- ... that means nothing to me ... after it's done scanning, that progress bar should probably go away."
+-- The searches for your own things that follow take a few seconds and say so in chat when done.
+-- (looked, toLook: still passed, not shown.)
 function AH.BarText(fullBusy, fullI, fullN, looked, toLook)
-    local parts = {}
-    if fullBusy and (fullN or 0) > 0 then
-        parts[#parts + 1] = string.format("every listing %d%%", math.floor(100 * (fullI or 0) / fullN))
-    end
-    if (toLook or 0) > 0 and (looked or 0) < toLook then
-        parts[#parts + 1] = string.format("your bags' items %d of %d", looked or 0, toLook)
-    end
-    if #parts == 0 then return nil end
-    return "Flow is reading prices: " .. table.concat(parts, ", ") .. ". Safe to walk away: what's read is kept, the rest next time."
+    local _, _ = looked, toLook
+    if not (fullBusy and (fullN or 0) > 0) then return nil end
+    return string.format("Flow is reading every auction's price: %d%%. Safe to walk away: what's read is kept, the rest next time.",
+        math.floor(100 * (fullI or 0) / fullN))
 end
 -- Pure (0.35.658): the bar's width and lines. It starts AH.BAR_LEFT in from the window's left (past
 -- the portrait) and stays within AH.BAR_SHARE of the window's width (the Flow Auctions tab is at the
@@ -659,8 +658,7 @@ function AH.UpdateBar()
     end
     doneAt = nil
     local share = 0
-    if full.busy and (full.n or 0) > 0 then share = full.i / full.n
-    elseif (AH.toLook or 0) > 0 then share = (AH.searched or 0) / AH.toLook end
+    if full.busy and (full.n or 0) > 0 then share = full.i / full.n end
     bar.text:SetText(text)
     -- (0.35.658) "The loading bar overlaps stuff": centred over the window, its words ran wider than
     -- the bar, over the game's portrait on the left and the Flow Auctions tab on the right. Now it
