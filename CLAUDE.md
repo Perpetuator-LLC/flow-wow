@@ -3,7 +3,10 @@
 Flow is a World of Warcraft: Forever addon (Lua 5.1, interface 16001): a levelling companion
 with a rotation helper, route planner and arrow, gear scoring, bag sorting and profession
 plans. Read [README.md](README.md) for what it does and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's built.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's built. Auction-house and gold-making
+work (what's been learned, the experiments running, the data sources) is in
+[docs/TRADING.md](docs/TRADING.md): read it before changing Flow Auctions, Flow Trader or the ledger,
+and add what you learn.
 
 ## The one design rule
 
