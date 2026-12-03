@@ -465,25 +465,38 @@ end
 -- and the copper and the gold icons ... in the parentheses ... how much each ... total value in bags".
 --   price: copper each; stack: how many under the mouse (nil: not a bag slot); bags, bank: how many you
 --   have; atBank: the bank is open; icons(copper) -> coins text
-function AH.PriceLine(price, stack, bags, bank, atBank, icons)
+-- (0.35.652: "Auction:" (the word price dropped, "a little clearer"); the stack and each one's price; what
+-- all you have fetches is under Ctrl, AH.AllLine: "I don't think we should show the total number unless
+-- control is being held".)
+AH.COIN_SIZE = 14
+function AH.PriceLine(price, stack, icons)
+    if not price then return nil end
+    stack = math.max(1, tonumber(stack) or 1)
+    return "Auction: " .. icons(price * stack) .. (stack > 1 and (" (" .. icons(price) .. " each)") or "")
+end
+-- (0.35.652) Pure: the Ctrl line: all you have, in your bags and your bank, and together. nil: only what
+-- you're pointing at.
+function AH.AllLine(price, stack, bags, bank, icons)
     if not price then return nil end
     stack, bags, bank = math.max(1, tonumber(stack) or 1), tonumber(bags) or 0, tonumber(bank) or 0
-    local extra = {}
-    if stack > 1 then extra[#extra + 1] = icons(price) .. " each" end
-    if bags > stack then extra[#extra + 1] = string.format("%s for all %d in your bags", icons(price * bags), bags) end
-    if atBank and bank > 0 then extra[#extra + 1] = string.format("%s for the %d in your bank", icons(price * bank), bank) end
-    return "Auction Price: " .. icons(price * stack) .. (#extra > 0 and (" (" .. table.concat(extra, ", ") .. ")") or "")
+    if bags + bank <= stack then return nil end
+    local parts = {}
+    if bags > 0 then parts[#parts + 1] = string.format("%d in your bags %s", bags, icons(price * bags)) end
+    if bank > 0 then parts[#parts + 1] = string.format("%d in your bank %s", bank, icons(price * bank)) end
+    if bags > 0 and bank > 0 then parts[#parts + 1] = string.format("%d in all %s", bags + bank, icons(price * (bags + bank))) end
+    return "  All you have: " .. table.concat(parts, "; ")
 end
 -- (0.35.598) Pure: the auction house lines of an item's tooltip. The first is the short one (the
 -- price now); the rest show while you hold Ctrl: the range and averages of every look Flow has had,
 -- how it moved, what a vendor pays against it, and how to see the chart.
 --   price, at: the last look; points: the looks, oldest first; now: time(); vendor: copper a vendor
 --   pays (nil: none); coin(copper) -> text; stats(points), avgLine(points, now, coin), change(x): PriceChart's.
-function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, first)
+function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, first, all)
     if not price then return {} end
-    -- (0.35.647: the first line is AH.PriceLine's; when it was seen is under Ctrl.)
-    local out = { first or string.format("Auction Price: %s each", coin(price)),
-        string.format("  Seen at the auction house %s", AH.Ago((now or 0) - (at or now or 0))) }
+    -- (0.35.647: the first line is AH.PriceLine's; when it was seen is under Ctrl. 0.35.652: then all you have.)
+    local out = { first or string.format("Auction: %s each", coin(price)) }
+    if all then out[#out + 1] = all end
+    out[#out + 1] = string.format("  Seen at the auction house %s", AH.Ago((now or 0) - (at or now or 0)))
     local s = points and #points > 1 and stats and stats(points) or nil
     if s then
         out[#out + 1] = string.format("  %d looks: lowest %s, highest %s, average %s%s", s.looks, coin(s.low), coin(s.high),
@@ -522,9 +535,11 @@ local function addLines(tt, id)
         local okC, b1, b2 = pcall(ns.haveCount.Counts, id)
         if okC then bags, bank = b1 or 0, b2 or 0 end
     end
-    local atBank = ns.skillPlan and ns.skillPlan.BankOpen and ns.skillPlan.BankOpen() or false
-    local first = AH.PriceLine(price, stack, bags, bank, atBank, ns.MoneyIcons)
-    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first)) do
+    -- (0.35.652: coins the size of the game's own Sell Price line's, about.)
+    local icons = function(c) return ns.MoneyIcons(c, AH.COIN_SIZE) end
+    local first = AH.PriceLine(price, stack, icons)
+    local all = AH.AllLine(price, stack, bags, bank, icons)
+    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all)) do
         if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
 end

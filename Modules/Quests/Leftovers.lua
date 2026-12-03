@@ -400,7 +400,26 @@ function L.For(id, name, price)
         local okU, use = pcall(R.ForItem, id, related, price)
         if okU and use then return "keep", use.text, use end
     end
-    return L.Advice(related, price, UnitLevel and UnitLevel("player") or nil)
+    local what, why = L.Advice(related, price, UnitLevel and UnitLevel("player") or nil)
+    -- (0.35.652) A leftover the auction house pays clearly more for goes there, not to a vendor: "it sold
+    -- all of my Shredder operating manuals, and those things I think we're actually selling for almost a gold.
+    -- And they just sold for 62 copper each."
+    if what == "sell" and ns.auction and ns.auction.Price then
+        local okA, ah = pcall(ns.auction.Price, ns.auction, id)
+        local ahWhat, ahWhy = L.AuctionInstead(price, okA and ah or nil, why, ns.auction.Money or ns.Money)
+        if ahWhat then return ahWhat, ahWhy end
+    end
+    return what, why
+end
+
+-- (0.35.652) Pure: the auction house instead of a vendor, when it pays at least L.AH_TIMES what a vendor does
+-- (and something worth the trip). -> "ah", why; or nil
+L.AH_TIMES, L.AH_LEAST = 2, 50
+function L.AuctionInstead(vendor, ah, why, coin)
+    vendor, ah = tonumber(vendor) or 0, tonumber(ah)
+    if not ah or ah < L.AH_LEAST or ah < vendor * L.AH_TIMES then return nil end
+    local base = (tostring(why or "left over from a quest you've done")):gsub(": sell it$", "")
+    return "ah", string.format("%s; about %s each at the auction house, a vendor pays %s", base, coin(ah), coin(vendor))
 end
 
 -- The bags' answer: before the plain "quest item: keep" (and before "vendors
@@ -410,5 +429,6 @@ ns:Register("disposition", "leftover", { order = 1.5, check = function(i)
     local ok, what, why = pcall(L.For, i.id, i.name, i.sellPrice)
     if not ok or not what then return nil end
     if what == "sell" then return { action = "sell", reason = why } end
+    if what == "ah" then return { action = "ah", ahCandidate = true, reason = why } end   -- (0.35.652)
     return { action = "keep", reason = why }
 end })

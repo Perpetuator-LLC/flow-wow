@@ -26365,12 +26365,13 @@ end)
 ns:Register("test", "item tooltip: what the stack and your bags fetch; the short view without repeats", function(t)
     local AH, IT, IS = ns.auction, ns.itemTip, ns.itemSource
     local coin = function(c) return c .. "c" end
-    -- (0.35.647: the Auction Price line, as the game's Sell Price, replaced 0.35.645's "; this stack of".)
-    t:eq(AH.PriceLine(33, 15, 15, 3, false, coin), "Auction Price: 495c (33c each)", "the stack, its each; the bags not again when it's all of them")
-    t:eq(AH.PriceLine(33, 15, 18, 3, false, coin), "Auction Price: 495c (33c each, 594c for all 18 in your bags)", "two stacks in your bags: their total")
-    t:eq(AH.PriceLine(33, 15, 18, 3, true, coin), "Auction Price: 495c (33c each, 594c for all 18 in your bags, 99c for the 3 in your bank)", "at the bank: the bank's too")
-    t:eq(AH.PriceLine(33, 1, 1, 0, false, coin), "Auction Price: 33c", "one of it: just its price")
-    t:eq(AH.PriceLine(33, nil, 4, 0, false, coin), "Auction Price: 33c (132c for all 4 in your bags)", "not over a bag slot: one, and all you carry")
+    -- (0.35.652: "Auction:" with the stack and each; all you have under Ctrl, AH.AllLine.)
+    t:eq(AH.PriceLine(33, 15, coin), "Auction: 495c (33c each)", "the stack, and each")
+    t:eq(AH.PriceLine(33, 1, coin), "Auction: 33c", "one of it: just its price")
+    t:eq(AH.PriceLine(33, nil, coin), "Auction: 33c", "not over a bag slot: one")
+    t:eq(AH.AllLine(33, 15, 18, 3, coin), "  All you have: 18 in your bags 594c; 3 in your bank 99c; 21 in all 693c", "under Ctrl: bags, bank, together")
+    t:eq(AH.AllLine(33, 15, 15, 0, coin), nil, "all you have is this stack: no line")
+    t:eq(AH.AllLine(33, 1, 0, 4, coin), "  All you have: 4 in your bank 132c", "only in the bank")
     t:eq(AH.Ago(90000), "1 day ago", "not 1 days")
     t:eq(AH.Ago(200000), "2 days ago", "2 days")
     t:eq(IT.ShortDisposition("Auction house: more than your professions need (3 kept, for Skinning: Camp Chair); about 33c each at the auction house"),
@@ -26483,4 +26484,27 @@ ns:Register("test", "bags: a hand-in that frees slots comes early only when it's
     local roomy = { text = "y", weight = 1 }
     QG.MarkStep(roomy, 1, 20, 100)
     t:eq(roomy.weight, 1, "plenty of room: as it was")
+end)
+
+-- 0.35.652: "it sold all of my Shredder operating manuals, and those things I think we're actually selling for almost a
+-- gold" and "Can we keep that history buffer running and reload it when I reload?"
+ns:Register("test", "leftovers worth more at the auction house go there; chat history kept over a reload", function(t)
+    local L, CH = ns.leftovers, ns.chatHistory
+    local coin = function(c) return c .. "c" end
+    local what, why = L.AuctionInstead(62, 10300, "left over from a quest you've done: sell it", coin)
+    t:eq(what, "ah", "Page 3: about 1g there, 62c from a vendor: the auction house")
+    t:ok(why:find("about 10300c each at the auction house, a vendor pays 62c", 1, true) ~= nil and not why:find("sell it", 1, true), why)
+    t:eq(L.AuctionInstead(62, 30, "x", coin), nil, "Page 5: 30c there, less than a vendor: sold")
+    t:eq(L.AuctionInstead(62, 100, "x", coin), nil, "under twice the vendor: sold")
+    t:eq(L.AuctionInstead(0, 40, "x", coin), nil, "worth too little to post: not")
+    local list = {}
+    CH.Add(list, "/reload", 3)
+    CH.Add(list, "/flow test", 3)
+    CH.Add(list, "/reload", 3)
+    t:eq(table.concat(list, "|"), "/flow test|/reload", "the same line again moves to the end, once")
+    CH.Add(list, "  ", 3)
+    t:eq(#list, 2, "nothing typed: nothing kept")
+    CH.Add(list, "a", 3); CH.Add(list, "b", 3)
+    t:eq(table.concat(list, "|"), "/reload|a|b", "at most 3: the oldest goes")
+    t:ok(type(CH.Boxes()) == "table", "the chat boxes are found")
 end)

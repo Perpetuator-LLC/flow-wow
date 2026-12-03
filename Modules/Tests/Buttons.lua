@@ -867,7 +867,7 @@ ns:Register("test", "item tooltips: short with a Ctrl hint, everything with Ctrl
     local pts = { { at = 0, price = 80 }, { at = 100, price = 120 } }
     local stats = function() return { looks = 2, low = 80, high = 120, avg = 100, change = 0.5 } end
     local out = AH.TipLines(120, 100, pts, 160, 20, coin, stats, function() return "Average: last 7 days 100c (2 looks)." end, function() return "up 50%" end)
-    t:eq(out[1], "Auction Price: 120c each", "short: the price now (0.35.647: as the game's Sell Price)")
+    t:eq(out[1], "Auction: 120c each", "short: the price now (0.35.652: the word Auction alone)")
     t:eq(out[2], "  Seen at the auction house 1 min ago", "Ctrl: when it was seen")
     t:ok(out[3]:find("lowest 80c, highest 120c, average 100c, up 50% since the first", 1, true) ~= nil, "Ctrl: the range and how it moved")
     t:ok(out[5]:find("A vendor pays 20c (the auction house 6x that)", 1, true) ~= nil, "against a vendor")

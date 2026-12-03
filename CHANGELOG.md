@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.652
+
+- **Leftover quest items the auction house pays well for go there, not to a vendor.** When you
+  handed in The Lost Pages, the spare pages became leftovers and Flow sold them to the vendor
+  at 62c each, though Page 3 had been seen at about 1g at the auction house. A leftover now goes
+  to the auction house when it pays at least twice what a vendor does.
+- **What you typed in chat is kept over a reload.** Alt + Up in a chat box brings back your last
+  lines even after a `/reload` or a new login: the last 60, for this character. Flow Settings,
+  On your screen: "Keep what you typed in chat over a reload".
+- **The auction line reads "Auction:", with bigger coins.** It shows the stack and each one's
+  price. What all you have fetches (in your bags, in your bank, together) is under Ctrl, on a
+  line of its own.
+
 ## 0.35.651
 
 - **Full bags no longer send you across the map (and to your hearthstone) to free one slot.**
