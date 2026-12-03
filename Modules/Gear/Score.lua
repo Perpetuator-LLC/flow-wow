@@ -281,6 +281,25 @@ end
 -- main + off hand when looking at a two-hander. Empty slots score 0.
 -- Returns score, and what it was compared with (a link, or text such as
 -- "an empty slot"), for the tooltip.
+-- (0.35.642) The slot an item would replace: the weaker of its slots (an empty one first), the same
+-- one EquippedScore compares with. "It's telling me that 2 items are an upgrade, so I keep equipping it
+-- and it keeps upgrading it. But it's a ring": using a ring puts it in the first ring slot, which held
+-- the better ring; that one went to the bags and was the upgrade next. -> slot, or nil (one slot only)
+function G:WeakerSlot(item, role)
+    if not (item and item.slots and #item.slots > 1) then return nil end
+    local best, bestScore
+    for _, slot in ipairs(item.slots) do
+        local link = self:CompareLink(role, slot)
+        local s = 0
+        if link then
+            local eq = self:Describe(link)
+            s = eq and (self:Score(eq))[role] or 0
+        end
+        if not bestScore or s < bestScore then best, bestScore = slot, s end
+    end
+    return best
+end
+
 function G:EquippedScore(item, role)
     local function slotScore(slot)
         local link = self:CompareLink(role, slot)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.642
+
+- **A ring or trinket upgrade goes into the slot it beats.** Flow compares a new ring with
+  your weaker ring, but your Flow key equipped it by using it, and the game puts a used ring
+  in the first ring slot. When that slot held your better ring, the better ring went to your
+  bags, became "the upgrade" next, and the two kept swapping. Now the key puts a ring or
+  trinket straight into the slot Flow compared it with (an empty one first).
+
 ## 0.35.641
 
 - **Clean paths are smooth, and less is pruned.** Each path is now drawn as a smooth curve, its

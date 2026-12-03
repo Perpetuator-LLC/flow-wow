@@ -113,6 +113,7 @@ end
 local function describe(s)
     if not s then return "" end
     if s.type == "item" then return "/use " .. tostring(s.item) .. (s.targetSlot and (" on slot " .. s.targetSlot) or "") end
+    if s.type == "equip" then return "/equipslot " .. tostring(s.equipSlot) .. " " .. tostring(s.label) end   -- (0.35.642: a ring into its slot, by PreClick)
     if s.type == "interact" then return "Interact" end
     if s.type == "sit" then return "Sit" end
     if s.type == "wait" then return "Wait" end

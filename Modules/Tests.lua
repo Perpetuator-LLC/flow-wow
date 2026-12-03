@@ -26324,3 +26324,37 @@ ns:Register("test", "minimap: herbs as thin rings (grey too far to tell), the ta
     local cfg = ns.db.nav
     t:ok(cfg.profMinimap == nil or cfg.profMinimap == true, "the minimap-only setting is a plain on or nothing")
 end)
+
+-- 0.35.642: "it's telling me that 2 items are an upgrade, so I keep equipping it and it keeps upgrading it. But
+-- it's a ring, so maybe it's just not putting it in the right slot."
+ns:Register("test", "gear: a ring goes into the ring slot it beats, not the game's first one", function(t)
+    local G, X = ns.gear, ns.actions
+    local scores = { A = 10, B = 4 }
+    local worn = { [11] = "A", [12] = "B" }
+    local slot
+    with(G, "CompareLink", function(_, _, s) return worn[s] end, function()
+        with(G, "Describe", function(_, link) return { link = link } end, function()
+            with(G, "Score", function(_, eq) return { dps = scores[eq.link] or 0 } end, function()
+                slot = G:WeakerSlot({ slots = { 11, 12 } }, "dps")
+                t:eq(slot, 12, "the weaker ring's slot (the second)")
+                worn[12] = nil
+                t:eq(G:WeakerSlot({ slots = { 11, 12 } }, "dps"), 12, "an empty ring slot first")
+                t:eq(G:WeakerSlot({ slots = { 10 } }, "dps"), nil, "gloves: one slot, nothing to choose")
+            end)
+        end)
+    end)
+    local u = { id = 12345, link = "item:12345", name = "Test Ring", diff = 3, equipLoc = "INVTYPE_FINGER" }
+    local step
+    with(X, "Upgrades", function() return { u } end, function()
+        with(X, "SlotFor", function() return 12 end, function()
+            local ok, s = pcall(ns:Get("action", "gear:upgrade").get, { fishing = false })
+            t:ok(ok, "the step is made" .. (ok and "" or (": " .. tostring(s))))
+            step = ok and s or nil
+        end)
+    end)
+    if UnitIsDeadOrGhost("player") then return end
+    t:ok(step and step.type == "equip" and step.equipSlot == 12 and type(step.before) == "function", "the key puts it in slot 12 itself")
+    t:ok(step and step.item == nil, "and doesn't also use it (which would put it in the first slot)")
+    t:eq(ns.cast and ns.cast._describe and ns.cast._describe(step) or "/equipslot 12 " .. tostring(step and step.label),
+        "/equipslot 12 " .. tostring(step and step.label), "said as such")
+end)

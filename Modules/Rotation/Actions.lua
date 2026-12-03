@@ -1417,12 +1417,37 @@ ns:Register("action", "gear:upgrade", { order = 2, get = function(ctx)
     for _, u in ipairs(X.Upgrades()) do
         if not (ctx.fishing and WEAPON[u.equipLoc]) then
             local enemy = enemyTargeted()
-            return { type = "item", item = "item:" .. u.id, icon = itemIcon(u.id), urgent = enemy,
+            local step = { type = "item", item = "item:" .. u.id, icon = itemIcon(u.id), urgent = enemy,
                      label = (enemy and "Before the fight: equip " or "Equip ") .. u.name
                          .. (u.diff >= 0.5 and string.format(" (upgrade +%d)", math.floor(u.diff + 0.5)) or " (that slot is empty)") }
+            -- (0.35.642) A ring or trinket goes into the slot it beats, not the game's first one: the
+            -- press puts it there itself (X.EquipInto, before the key's own press, which then does nothing).
+            local slot = X.SlotFor(u)
+            if slot then step.type, step.item, step.equipSlot = "equip", nil, slot; step.before = function() X.EquipInto(u.id, slot) end end
+            return step
         end
     end
 end })
+
+-- (0.35.642) The slot a ring or trinket upgrade should go in (the weaker of its two), or nil for gear
+-- with one slot (using it puts it where it goes).
+function X.SlotFor(u)
+    local G = ns.gear
+    if not (G and G.Compare and G.WeakerSlot and u and u.link) then return nil end
+    local ok, g = pcall(G.Compare, G, u.link)
+    if not (ok and g and g.item) then return nil end
+    local okS, slot = pcall(G.WeakerSlot, G, g.item, ns:LevelingRole())
+    return okS and slot or nil
+end
+-- Puts an item from your bags into that slot (out of a fight, on your press).
+function X.EquipInto(id, slot)
+    if InCombatLockdown() or not (id and slot) then return false end
+    local equip = (C_Item and C_Item.EquipItemByName) or EquipItemByName
+    if not equip then return false end
+    local ok = pcall(equip, id, slot)
+    ns:Log("gear", string.format("equipped item %s into slot %s%s", tostring(id), tostring(slot), ok and "" or " (the game refused)"))
+    return ok
+end
 
 -- Weapons back, main hand first: left the fishing spot with the pole still
 -- on, or (fishing on the self button, 0.35.521) whenever the pole is on.
