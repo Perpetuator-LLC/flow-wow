@@ -71,6 +71,8 @@ function B.Banks(row, needed, rules, waits)
     -- you, whatever kind of thing it is (Earthroot for Gathering the Cure
     -- was on its way to the bank the day before the hand-in).
     if waits and row.id and waits[row.id] then return true, "its quest (" .. tostring(waits[row.id]) .. ") continues on another continent" end
+    -- (0.35.661) Done with, no vendor buys it: it's to destroy, not to store.
+    if row.destroy then return false, "no use left: destroy it for the slot" end
     -- (0.35.430: not what repeatable hand-ins take, a Blood Shard: it's spent at the NPC, any time.)
     if row.rule == "leftover" and type(row.reason) == "string" and row.reason:find("as often as you like", 1, true) then
         return false, "it's spent at an NPC, any time: no use in the bank"
@@ -216,12 +218,24 @@ end
 -- only with Professions ticked under Route (and never on the main route: it has its own arrow). Now
 -- the plan's own steps say what comes out, whatever the route shows.
 -- Pure: { [itemID] = { n = how many, reason = words } } from the plan's steps (SP.lastStops).
+-- (0.35.661) "It took silk out, but why? I don't have the recipe yet." Only what a craft you can make now
+-- takes comes out: a step's materials wait in the bank while it's blocked (learn the recipe first, no
+-- known forge...). A recipe kept in the bank (bankget:) is the thing you learn: it always comes.
 function B.ProfFetchBy(stops)
-    local out = {}
+    local out, usable = {}, {}
+    for _, g in ipairs(stops or {}) do
+        if not g.blockedBy and type(g.reagents) == "table" and not (type(g.key) == "string" and g.key:find("^bank:")) then
+            for k, v in pairs(g.reagents) do
+                if type(k) == "number" then usable[k] = true
+                elseif type(v) == "table" and v.id then usable[v.id] = true end
+            end
+        end
+    end
     for _, g in ipairs(stops or {}) do
         local prof = g.prof or (type(g.key) == "string" and g.key:match("^bank:(.+)$")) or "your professions"
+        local always = type(g.key) == "string" and g.key:find("^bankget:") ~= nil
         for id, n in pairs(type(g.fetch) == "table" and g.fetch or {}) do
-            if type(id) == "number" then
+            if type(id) == "number" and (always or usable[id]) then
                 local e = out[id]
                 if e then e.n = e.n + (tonumber(n) or 1)
                 else out[id] = { n = tonumber(n) or 1, reason = string.format("for your %s plan", prof) } end
@@ -353,7 +367,8 @@ end
 -- take care of ... Linen Cloth says sell, your First Aid is past it, but it
 -- doesn't take it back out of my bank. The bank needs to show that it's
 -- going to withdraw those and at the next vendor sell them."
-B.LEAVES = { sell = "vendor", ah = "auction house", de = "disenchant", quest = "your quest", route = "your route", prof = "your professions" }
+B.LEAVES = { sell = "vendor", ah = "auction house", de = "disenchant", quest = "your quest", route = "your route", prof = "your professions",
+    destroy = "to destroy" }
 
 -- Pure: what steps on your route have you take out of the bank:
 -- { [itemID] = the step's words }. goals: steps with .fetch = { [itemID] = n }.
@@ -461,7 +476,12 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
                 out[#out + 1] = { id = id, name = (item and item.name) or ("item " .. id), count = n, take = n, action = "prof", reason = plan.reason, bank = true }
             -- (0.35.656) Something bought to resell comes out whatever its kind: an Eggscilloscope
             -- Prototype (a quest item, which otherwise stays in the bank) sat there, unsold.
-            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or not B.NOT_OUT[item.classID or 0]) then
+            -- (0.35.661) A leftover quest item Flow would sell or destroy comes out too: "it left all of those
+            -- quest items in the bank that we don't need anymore" (Nugget Slug, Deepmoss Egg...). Quest items
+            -- stayed in the bank whatever Flow thought of them.
+            elseif item and v.destroy and v.rule == "leftover" then
+                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = count, action = "destroy", reason = v.reason, bank = true }
+            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or v.rule == "leftover" or not B.NOT_OUT[item.classID or 0]) then
                 out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = count, action = v.action, reason = v.reason, bank = true,
                                   mine = v.rule == "yourChoice" or nil }
             elseif item and v.action == "keep" and v.rule == "professionMaterial" and type(v.keepCount) == "number"

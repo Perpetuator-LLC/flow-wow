@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.661
+
+- **The plan's materials wait in the bank until you can craft with them.** Flow Banker took out 26
+  Silk Cloth for Silk Bandages you hadn't learned. Now only what a craft you can make now takes comes
+  out. Materials for a blocked craft (a recipe still to learn, no known forge) stay in the bank, and
+  Move items puts them back if they're already in your bags.
+- **Leftover quest items come out of the bank.** Quest items stayed in the bank whatever Flow thought
+  of them, so a Nugget Slug Flow said to destroy, or a leftover a vendor buys, sat there. Now Flow
+  Banker takes out a leftover from a quest you've done ("to destroy", or to sell), and doesn't put
+  it back. Quest items a quest still uses stay in the bank as before.
+
 ## 0.35.660
 
 - **Flow Banker takes out what your profession plan needs.** Flow Professions said "Get from your

@@ -1172,7 +1172,7 @@ function D.InventoryRows(slots)
         local r = byKey[key]
         if not r then
             r = { id = s.id, name = s.name, action = s.action, reason = s.reason, rule = s.rule, sell = s.sell,
-                  quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, count = 0, stacks = 0 }
+                  quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, destroy = s.destroy, count = 0, stacks = 0 }
             byKey[key] = r
             rows[#rows + 1] = r
         end
@@ -1262,7 +1262,7 @@ function D:Inventory()
         end
         slots[#slots + 1] = {
             id = tonumber(link:match("item:(%d+)")), name = link:match("%[(.-)%]"), count = stackOf(bag, slot),
-            action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule,
+            action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
             sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
             ah = self:AuctionPrice(link),
         }

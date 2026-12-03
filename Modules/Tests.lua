@@ -24817,7 +24817,8 @@ ns:Register("test", "banker: what your profession plan takes out comes out, on t
     local stops = {
         { key = "bank:First Aid", fetch = { [4306] = 26 }, text = "Get from your bank: 26 Silk Cloth" },
         { key = "bank:Cooking", fetch = { [2447] = 10 } },
-        { key = "craft:First Aid:Silk Bandage" },
+        { key = "craft:First Aid:Silk Bandage", reagents = { [4306] = 1 } },
+        { key = "craft:Cooking:Peace Tea", reagents = { [2447] = 1 } },
     }
     local plan = B.ProfFetchBy(stops)
     t:ok(plan[4306] and plan[4306].n == 26 and plan[4306].reason == "for your First Aid plan", "26 Silk Cloth, for First Aid's plan")
@@ -24831,6 +24832,33 @@ ns:Register("test", "banker: what your profession plan takes out comes out, on t
     t:ok(B.TakeUrgent(rows), "and it's needed now: first, as a step's are")
     t:eq(B.LEAVES.prof, "your professions", "the Withdraw list says what it's for")
     t:eq(#B.SellRows({ { id = 1, action = "prof" } }), 0, "not a thing to sell")
+    -- (0.35.661) "It took silk out, but I don't have the recipe yet": a blocked craft's materials stay in.
+    stops[3].blockedBy = "learn Silk Bandage first"
+    plan = B.ProfFetchBy(stops)
+    t:ok(plan[4306] == nil and plan[2447] ~= nil, "Silk Bandage not learned: the silk stays; the Peacebloom for a craft you can make comes")
+    plan = B.ProfFetchBy({ { key = "bankget:2556", fetch = { [2556] = 1 } } })
+    t:ok(plan[2556] ~= nil, "a recipe in the bank (to learn): always comes out")
+end)
+
+ns:Register("test", "banker: leftover quest items Flow would destroy or sell come out of the bank, and stay out", function(t)
+    local B = ns.banker
+    local decide = function(id)
+        if id == 11143 then return { action = "keep", destroy = true, rule = "leftover", reason = "left over: destroy it", item = { classID = 12, name = "Nugget Slug" } } end
+        if id == 5165 then return { action = "sell", rule = "leftover", reason = "left over: sell it", item = { classID = 12, name = "Sunscale Feather" } } end
+        if id == 10414 then return { action = "keep", rule = "leftover", reason = "one you haven't done uses it", item = { classID = 12, name = "Sample Snapjaw Shell" } } end
+        return { action = "sell", rule = "questNeeds", item = { classID = 12, name = "Quest Thing" } }
+    end
+    local rows = B.TakeOutRows({ [11143] = 1, [5165] = 2, [10414] = 1, [99] = 1 }, decide, {}, nil, nil, nil)
+    local by = {}
+    for _, r in ipairs(rows) do by[r.id] = r end
+    t:ok(by[11143] and by[11143].action == "destroy", "the Nugget Slug comes out, to destroy")
+    t:ok(by[5165] and by[5165].action == "sell", "a leftover a vendor buys comes out to sell")
+    t:ok(not by[10414], "one a quest you haven't done uses stays")
+    t:ok(not by[99], "another quest item stays, as before")
+    t:eq(B.LEAVES.destroy, "to destroy", "the Withdraw list says so")
+    -- And once in your bags it isn't put back.
+    local banks, why = B.Banks({ id = 11143, action = "keep", rule = "leftover", destroy = true, kind = "Quest", reason = "x" }, {}, {}, {})
+    t:ok(not banks and why:find("destroy", 1, true) ~= nil, "not put back: " .. tostring(why))
 end)
 
 -- 0.35.658: "the loading bar overlaps stuff"; "is flow money a new window or in sell view?"

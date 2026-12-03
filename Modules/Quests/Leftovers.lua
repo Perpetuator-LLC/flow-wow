@@ -430,5 +430,8 @@ ns:Register("disposition", "leftover", { order = 1.5, check = function(i)
     if not ok or not what then return nil end
     if what == "sell" then return { action = "sell", reason = why } end
     if what == "ah" then return { action = "ah", ahCandidate = true, reason = why } end   -- (0.35.652)
+    -- (0.35.661) Done with, and no vendor buys it: kept only until you destroy it. Flow Banker
+    -- takes it out of the bank for that, and never puts it back (destroy = true).
+    if what == "destroy" then return { action = "keep", destroy = true, reason = why } end
     return { action = "keep", reason = why }
 end })
