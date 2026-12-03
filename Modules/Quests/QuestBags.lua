@@ -271,12 +271,16 @@ end
 
 -- Pure: a finished quest's hand-in that frees slots: says so, and with
 -- nearly full bags it always makes the route's cut and is pulled forward.
-function QG.MarkStep(goal, slots, free)
+-- (0.35.651) Only within QG.NEAR yards: "it is telling me again to hearth": a hand-in 4,700 yd away in
+-- Thunder Bluff came first, and the hearthstone with it, to free one slot. Further off it's planned where
+-- it fits, as before 0.35.344. yards: from you to it (nil: not known, as before: pulled forward).
+QG.NEAR = 800
+function QG.MarkStep(goal, slots, free, yards)
     if not goal or (slots or 0) <= 0 then return false end
     goal.frees = slots
     goal.details = goal.details or {}
     goal.details[#goal.details + 1] = string.format("Handing it in frees %d bag slot(s) of its quest items.", slots)
-    if free ~= nil and free <= QG.TIGHT then
+    if free ~= nil and free <= QG.TIGHT and (yards == nil or yards <= QG.NEAR) then
         goal.keep = true   -- (Planner.lua: never cut as "too far")
         goal.weight = math.min(goal.weight or 1, 0.5)
         goal.text = (goal.text or "") .. string.format(" (frees %d bag slot%s)", slots, slots == 1 and "" or "s")
@@ -333,7 +337,23 @@ local function free() return ns.export and ns.export.BagsFree and ns.export.Bags
 
 -- A finished quest's hand-in, as the route's quest steps are made (Goals.lua).
 function QG.MarkTurnIn(goal, questId)
-    return QG.MarkStep(goal, QG.SlotsByQuest()[questId] or 0, free())
+    return QG.MarkStep(goal, QG.SlotsByQuest()[questId] or 0, free(), QG.YardsTo(goal))
+end
+-- Yards from you to a step's nearest point (nil: not known).
+function QG.YardsTo(goal)
+    local N = ns.nav
+    local p = N and N.PlayerPos and N:PlayerPos()
+    if not (p and goal and goal.points) then return nil end
+    local best
+    for _, pt in ipairs(goal.points) do
+        local wx, wy, cont = pt.wx, pt.wy, pt.cont
+        if not wx and pt.map and N.ToWorld then cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y) end
+        if wx and cont == p.cont then
+            local d = math.sqrt((wx - p.wx) ^ 2 + (wy - p.wy) ^ 2)
+            if not best or d < best then best = d end
+        end
+    end
+    return best or (math.huge)
 end
 
 -- Where each quest stands on your route: its steps by quest ID.

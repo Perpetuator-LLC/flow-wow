@@ -26463,3 +26463,24 @@ ns:Register("test", "selling: with nearly full bags, cheap auction house things 
     t:ok(not V.TightSell(1, 0, 495), "a vendor won't buy it: not offered")
     t:ok(not V.TightSell(nil, 225, 495), "room unknown: as before")
 end)
+
+-- 0.35.651: "it is telling me again to hearth and I just reloaded": a hand-in in Thunder Bluff, 4,700 yd away,
+-- came first (and the hearthstone with it) because handing it in frees one bag slot.
+ns:Register("test", "bags: a hand-in that frees slots comes early only when it's near", function(t)
+    local QG = ns.questBags
+    local far = { text = "Turn in: The Sacred Flame", weight = 1 }
+    QG.MarkStep(far, 1, 1, 4685)
+    t:eq(far.weight, 1, "4,685 yd away: planned where it fits")
+    t:ok(not far.keep and far.text:find("frees", 1, true) == nil, "and not pulled forward")
+    t:ok(far.frees == 1, "it still knows it frees a slot")
+    local near = { text = "Turn in: Troll Charm", weight = 1 }
+    QG.MarkStep(near, 2, 1, 300)
+    t:eq(near.weight, 0.5, "300 yd away: early")
+    t:ok(near.keep and near.text:find("frees 2 bag slots", 1, true) ~= nil, "and said")
+    local unknown = { text = "x", weight = 1 }
+    QG.MarkStep(unknown, 1, 1, nil)
+    t:eq(unknown.weight, 0.5, "where it is not known: as before")
+    local roomy = { text = "y", weight = 1 }
+    QG.MarkStep(roomy, 1, 20, 100)
+    t:eq(roomy.weight, 1, "plenty of room: as it was")
+end)

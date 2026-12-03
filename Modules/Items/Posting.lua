@@ -788,8 +788,16 @@ ns:Register("navGoal", "auctionhouse", {
         end
         if #points == 0 then return nil end
         local must = worth == "must"
+        -- (0.35.651) Bags full pulls it forward only when an auction house is near (as a hand-in that frees
+        -- slots, QuestBags.lua): a vendor near you takes the cheap things now (Vendor.lua V.TightSell).
+        local near = true
+        local QG = ns.questBags
+        if must and QG and QG.YardsTo then
+            local okY, yards = pcall(QG.YardsTo, { points = points })
+            near = not (okY and yards and yards > QG.NEAR * 2)
+        end
         return { {
-            key = "auctionhouse", kind = "merchant", optional = not must or nil, weight = must and 0.8 or 1.2, points = points,
+            key = "auctionhouse", kind = "merchant", optional = not must or nil, weight = (must and near) and 0.8 or 1.2, points = points,
             title = "Flow Auctions",
             text = P.TripText(stacks, value, must, ns.auction and ns.auction.Money or nil),
             details = { "Things in your bags Flow would put on the auction house (materials your professions don't need, and what's over what they do need).",

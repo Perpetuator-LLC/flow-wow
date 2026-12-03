@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.651
+
+- **Full bags no longer send you across the map (and to your hearthstone) to free one slot.**
+  With your bags nearly full, a hand-in that frees bag slots was pulled forward wherever it
+  was. So "Turn in: The Sacred Flame (frees 1 bag slot)" in Thunder Bluff, 4,700 yards away,
+  came first, with the Thunder Bluff bank and auction house after it and the hearthstone to
+  get there. Now that pull only works within 800 yards. The auction house trip of full bags
+  works the same way, within 1,600 yards; the vendor near you takes the cheap things now
+  (0.35.650). Further off, they're planned where they fit.
+
 ## 0.35.650
 
 - **With nearly full bags, Flow Seller sells the cheap auction house things too.** It only
