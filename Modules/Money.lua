@@ -32,3 +32,20 @@ function ns.Money(c)
     if places > 0 then text = text:gsub("0+$", ""):gsub("%.$", "") end
     return text .. unit
 end
+
+-- (0.35.647) Money in the game's coins, as its own "Sell Price" line shows it: 2[silver] 25[copper].
+-- (Forever has no GetCoinTextureString; the coin pictures are the game's own.)
+ns.COIN_ICONS = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
+-- Pure: copper -> "2|T..silver..|t 25|T..copper..|t" (a coin only where there's some; 0 copper for none).
+function ns.MoneyIcons(c, size)
+    c = math.floor((tonumber(c) or 0) + 0.5)
+    if c < 0 then return "-" .. ns.MoneyIcons(-c, size) end
+    size = size or 0
+    local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    local parts = {}
+    local function add(n, icon) parts[#parts + 1] = string.format("%d|T%s:%d:%d:2:0|t", n, icon, size, size) end
+    if g > 0 then add(g, ns.COIN_ICONS[1]) end
+    if s > 0 then add(s, ns.COIN_ICONS[2]) end
+    if k > 0 or #parts == 0 then add(k, ns.COIN_ICONS[3]) end
+    return table.concat(parts, " ")
+end

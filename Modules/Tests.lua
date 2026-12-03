@@ -26365,11 +26365,12 @@ end)
 ns:Register("test", "item tooltip: what the stack and your bags fetch; the short view without repeats", function(t)
     local AH, IT, IS = ns.auction, ns.itemTip, ns.itemSource
     local coin = function(c) return c .. "c" end
-    t:eq(AH.Worth(33, 15, 15, 3, false, coin), "; this stack of 15: 495c", "the stack; the bags not again when it's all of them; no bank away from it")
-    t:eq(AH.Worth(33, 15, 18, 3, false, coin), "; this stack of 15: 495c; all 18 in your bags: 594c", "more in the bags than the stack")
-    t:eq(AH.Worth(33, 15, 18, 3, true, coin), "; this stack of 15: 495c; all 18 in your bags: 594c; 3 in your bank: 99c", "at the bank: the bank's too")
-    t:eq(AH.Worth(33, 1, 1, 0, false, coin), "", "one of it: just the price")
-    t:eq(AH.Worth(33, nil, 4, 0, false, coin), "; all 4 in your bags: 132c", "not over a bag slot: what you carry")
+    -- (0.35.647: the Auction Price line, as the game's Sell Price, replaced 0.35.645's "; this stack of".)
+    t:eq(AH.PriceLine(33, 15, 15, 3, false, coin), "Auction Price: 495c (33c each)", "the stack, its each; the bags not again when it's all of them")
+    t:eq(AH.PriceLine(33, 15, 18, 3, false, coin), "Auction Price: 495c (33c each, 594c for all 18 in your bags)", "two stacks in your bags: their total")
+    t:eq(AH.PriceLine(33, 15, 18, 3, true, coin), "Auction Price: 495c (33c each, 594c for all 18 in your bags, 99c for the 3 in your bank)", "at the bank: the bank's too")
+    t:eq(AH.PriceLine(33, 1, 1, 0, false, coin), "Auction Price: 33c", "one of it: just its price")
+    t:eq(AH.PriceLine(33, nil, 4, 0, false, coin), "Auction Price: 33c (132c for all 4 in your bags)", "not over a bag slot: one, and all you carry")
     t:eq(AH.Ago(90000), "1 day ago", "not 1 days")
     t:eq(AH.Ago(200000), "2 days ago", "2 days")
     t:eq(IT.ShortDisposition("Auction house: more than your professions need (3 kept, for Skinning: Camp Chair); about 33c each at the auction house"),
@@ -26409,4 +26410,24 @@ ns:Register("test", "drops: your own looting counted; a page bought when it won'
     local objs = ns.questBuy.Objectives({ { text = "1/1 Chapter 1", finished = true }, { text = "0/1 Chapter 2", finished = false } })
     t:ok(objs[1].finished == true and objs[2].finished == false, "the game's objectives read for the page rule")
     t:ok(ns.quests.ForDoneObjective("Bind Chapter 1", objs), "Page 3 binds Chapter 1, done: not offered")
+end)
+
+-- 0.35.647: "Can we show it like the actual sell price where it has the silver and the copper and the gold icons?
+-- ... it would be nice if we moved the auction price up there, and now they're really close and we can compare them"
+ns:Register("test", "item tooltip: the Auction Price in coins, right under the game's Sell Price, then what Flow does with it", function(t)
+    local IT = ns.itemTip
+    local m = ns.MoneyIcons(22589)
+    t:ok(m:find("^2|T", 1) ~= nil and m:find("UI%-GoldIcon") and m:find(" 25|T") and m:find("UI%-SilverIcon") and m:find(" 89|T") and m:find("UI%-CopperIcon"), "2 gold 25 silver 89 copper, in coins: " .. m)
+    t:ok(not ns.MoneyIcons(225):find("GoldIcon", 1, true), "no gold coin when there's no gold")
+    t:ok(ns.MoneyIcons(0):find("^0|T") ~= nil, "nothing: 0 copper")
+    local rows = IT.Layout({
+        { key = "disposition", lines = { { text = "Auction house: more than your professions need" } } },
+        { key = "auction", top = true, lines = { { text = "Auction Price: X" }, { text = "  Seen at the auction house 1 day ago" } } },
+    }, false)
+    t:eq(rows[1].text, "Auction Price: X", "the price first, before Flow's rule")
+    t:ok(rows[2].rule, "then the rule")
+    t:eq(rows[3].text, "Auction house: more than your professions need", "then what Flow does with it")
+    t:ok(rows[#rows].hint, "when it was seen: under Ctrl")
+    local full = IT.Layout({ { key = "auction", top = true, lines = { { text = "Auction Price: X" }, { text = "  Seen 1 day ago" } } } }, true)
+    t:ok(full[1].text == "Auction Price: X" and full[2].rule and full[3].text == "  Seen 1 day ago", "holding Ctrl: the rest of it below")
 end)

@@ -458,26 +458,32 @@ function AH.Ago(seconds)
         or (math.floor(ago / 86400) == 1 and "1 day ago")   -- (0.35.645: not "1 days ago")
         or string.format("%d days ago", math.floor(ago / 86400))
 end
--- (0.35.645) Pure: what they're worth at that price: "; this stack of 15: 4.95s; all 18 in your bags:
--- 5.94s" (the bags only when more than the stack; the bank only while it's open). "The tooltip should
--- show what the entire stack will sell for in the AH, and maybe even the entire amount in my bags".
-function AH.Worth(price, stack, bags, bank, atBank, coin)
-    if not price then return "" end
-    local out = ""
-    stack, bags, bank = tonumber(stack) or 0, tonumber(bags) or 0, tonumber(bank) or 0
-    if stack > 1 then out = out .. string.format("; this stack of %d: %s", stack, coin(price * stack)) end
-    if bags > math.max(stack, 1) then out = out .. string.format("; all %d in your bags: %s", bags, coin(price * bags)) end
-    if atBank and bank > 0 then out = out .. string.format("; %d in your bank: %s", bank, coin(price * bank)) end
-    return out
+-- (0.35.647) Pure: the "Auction Price" line, worded and shown as the game's own "Sell Price" above it
+-- so the two compare at a glance: what the stack under the mouse fetches, in coins; then, in brackets,
+-- each one's price and (with more than this stack in your bags) what all in your bags fetch, and your
+-- bank's while it's open. "Instead of like 4.95 silver ... the actual sell price where it has the silver
+-- and the copper and the gold icons ... in the parentheses ... how much each ... total value in bags".
+--   price: copper each; stack: how many under the mouse (nil: not a bag slot); bags, bank: how many you
+--   have; atBank: the bank is open; icons(copper) -> coins text
+function AH.PriceLine(price, stack, bags, bank, atBank, icons)
+    if not price then return nil end
+    stack, bags, bank = math.max(1, tonumber(stack) or 1), tonumber(bags) or 0, tonumber(bank) or 0
+    local extra = {}
+    if stack > 1 then extra[#extra + 1] = icons(price) .. " each" end
+    if bags > stack then extra[#extra + 1] = string.format("%s for all %d in your bags", icons(price * bags), bags) end
+    if atBank and bank > 0 then extra[#extra + 1] = string.format("%s for the %d in your bank", icons(price * bank), bank) end
+    return "Auction Price: " .. icons(price * stack) .. (#extra > 0 and (" (" .. table.concat(extra, ", ") .. ")") or "")
 end
 -- (0.35.598) Pure: the auction house lines of an item's tooltip. The first is the short one (the
 -- price now); the rest show while you hold Ctrl: the range and averages of every look Flow has had,
 -- how it moved, what a vendor pays against it, and how to see the chart.
 --   price, at: the last look; points: the looks, oldest first; now: time(); vendor: copper a vendor
 --   pays (nil: none); coin(copper) -> text; stats(points), avgLine(points, now, coin), change(x): PriceChart's.
-function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, worth)
+function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, first)
     if not price then return {} end
-    local out = { string.format("Auction house: %s each, %s%s", coin(price), AH.Ago((now or 0) - (at or now or 0)), worth or "") }
+    -- (0.35.647: the first line is AH.PriceLine's; when it was seen is under Ctrl.)
+    local out = { first or string.format("Auction Price: %s each", coin(price)),
+        string.format("  Seen at the auction house %s", AH.Ago((now or 0) - (at or now or 0))) }
     local s = points and #points > 1 and stats and stats(points) or nil
     if s then
         out[#out + 1] = string.format("  %d looks: lowest %s, highest %s, average %s%s", s.looks, coin(s.low), coin(s.high),
@@ -517,13 +523,15 @@ local function addLines(tt, id)
         if okC then bags, bank = b1 or 0, b2 or 0 end
     end
     local atBank = ns.skillPlan and ns.skillPlan.BankOpen and ns.skillPlan.BankOpen() or false
-    local worth = AH.Worth(price, stack, bags, bank, atBank, AH.Money)
-    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, worth)) do
-        if i == 1 then tt:AddLine(l, 0.9, 0.8, 0.5) else tt:AddLine(l, 0.75, 0.7, 0.55) end
+    local first = AH.PriceLine(price, stack, bags, bank, atBank, ns.MoneyIcons)
+    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first)) do
+        if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
 end
 -- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.
-ns:Register("itemTipPart", "auction", { order = 50, write = function(tt, _, id) if id then addLines(tt, id) end end })
+-- (0.35.647: its first line on top, right under the game's Sell Price, before Flow's rule: "now they're really
+-- close and we can compare them, like sell price versus auction price".)
+ns:Register("itemTipPart", "auction", { order = 50, top = true, write = function(tt, _, id) if id then addLines(tt, id) end end })
 
 -------------------------------------------------------------------------------
 

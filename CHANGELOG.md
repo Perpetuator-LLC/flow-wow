@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.647
+
+- **"Auction Price" sits right under the game's own "Sell Price", in the same coins.** It's the
+  first of Flow's lines on an item's tooltip, above Flow's rule, so the two compare at a
+  glance: what the stack you're pointing at fetches at the auction house, in gold, silver and
+  copper, then in brackets each one's price and, with more than that stack in your bags, what
+  all of them fetch ("Auction Price: 4s 95c (33c each, 5s 94c for all 18 in your bags)"). Your
+  bank's are added while it's open. What Flow will do with the item comes right below. When
+  the price was seen is under Ctrl.
+
 ## 0.35.646
 
 - **Flow counts what drops for you.** Every corpse you loot is counted by its name, with the

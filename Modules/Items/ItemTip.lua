@@ -81,7 +81,21 @@ end
 -- line. -> { { text, r, g, b, wrap } | { rule = true } | { hint = true } }
 function IT.Layout(parts, full)
     local out, dropped, any = {}, false, false
+    -- (0.35.647) A part marked top (the auction price) puts its first line first, with the game's own
+    -- lines above Flow's rule (right under its Sell Price); the rest of it stays in its place.
+    local rest = {}
     for _, p in ipairs(parts or {}) do
+        local lines = p.lines or {}
+        if p.top and #lines > 0 then
+            out[#out + 1] = lines[1]
+            local more = {}
+            for i = 2, #lines do more[#more + 1] = lines[i] end
+            rest[#rest + 1] = { key = p.key, lines = more, brief = {} }
+        else
+            rest[#rest + 1] = p
+        end
+    end
+    for _, p in ipairs(rest) do
         local lines = p.lines or {}
         if #lines > 0 then
             if full then
@@ -179,7 +193,7 @@ function IT.Fill(tooltip, link, full)
                     local okB, b = pcall(def.brief, rec.lines)
                     brief = okB and b or nil
                 end
-                got[#got + 1] = { key = p.key, lines = rec.lines, brief = brief, shorten = def.shorten }
+                got[#got + 1] = { key = p.key, lines = rec.lines, brief = brief, shorten = def.shorten, top = def.top }
             end
         end
     end
