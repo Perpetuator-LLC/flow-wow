@@ -78,6 +78,7 @@ Modules\Items\SkillBoosters.lua
 Modules\Items\Reagents.lua
 Modules\Items\KeepAmount.lua
 Modules\Items\Disposition.lua
+Modules\Items\Goals.lua
 Modules\Items\BagIcons.lua
 Modules\Items\BagBorder.lua
 Modules\Items\Vendor.lua
