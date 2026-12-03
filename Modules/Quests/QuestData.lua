@@ -721,6 +721,40 @@ function Q.StillToGet(itemId, have)
     return itemId ~= nil and (tonumber(have) or 0) <= 0
 end
 
+-- (0.35.637) Pure: the objective a thing goes into, by what using it does: "Bind Chapter 3" goes into
+-- "1/1 Shredder Operating Manual - Chapter 3". The last two words of the use, found in exactly one
+-- objective's words (and not as the start of a longer number: "Chapter 1" isn't "Chapter 10").
+-- -> its index, or nil (no use, or no single match)
+function Q.ObjectiveOfUse(useName, objectives)
+    if type(useName) ~= "string" or type(objectives) ~= "table" then return nil end
+    local words = {}
+    for w in useName:gmatch("%S+") do words[#words + 1] = w end
+    if #words < 2 then return nil end
+    local tail = (words[#words - 1] .. " " .. words[#words]):lower()
+    local found
+    for i, o in ipairs(objectives) do
+        local t = tostring(o.text or ""):lower()
+        local s, e = t:find(tail, 1, true)
+        local hit = false
+        while s do
+            local before, after = t:sub(s - 1, s - 1), t:sub(e + 1, e + 1)
+            if not before:match("%w") and not after:match("%w") then hit = true break end
+            s, e = t:find(tail, e + 1, true)
+        end
+        if hit then
+            if found then return nil end   -- (two objectives match: can't tell)
+            found = i
+        end
+    end
+    return found
+end
+-- Pure: does a thing only go into an objective that's done already? (The Lost Pages: chapter 3 is
+-- bound, so pages 9 to 12 aren't wanted.) useName: what using it does (nil: unknown -> false).
+function Q.ForDoneObjective(useName, objectives)
+    local i = Q.ObjectiveOfUse(useName, objectives)
+    return i ~= nil and objectives[i].finished == true
+end
+
 -- Where a quest's chain stands for you: "accept" / "inlog" / "done" /
 -- "unknown" (as Q.ChainStep) and the quest to do now. For "what comes before
 -- this quest?" (a leftover item's quest that isn't on offer yet).

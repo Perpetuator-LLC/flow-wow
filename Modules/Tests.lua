@@ -26234,3 +26234,28 @@ ns:Register("test", "click: a quicker way while your route is held: offered, sho
     pcall(BR.Paint)
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+-- 0.35.637: "We already have chapter 3 done ... we should not be doing any of those later pages."
+ns:Register("test", "quests: a thing that only goes into a done objective isn't fetched (The Lost Pages)", function(t)
+    local Q = ns.quests
+    local objs = { { text = "0/1 Shredder Operating Manual - Chapter 1", finished = false },
+                   { text = "0/1 Shredder Operating Manual - Chapter 2", finished = false },
+                   { text = "1/1 Shredder Operating Manual - Chapter 3", finished = true } }
+    t:eq(Q.ObjectiveOfUse("Bind Chapter 3", objs), 3, "Bind Chapter 3: the third")
+    t:ok(Q.ForDoneObjective("Bind Chapter 3", objs), "chapter 3 is done: pages 9 to 12 aren't wanted")
+    t:ok(not Q.ForDoneObjective("Bind Chapter 1", objs), "chapter 1 isn't: page 1 still is")
+    t:ok(not Q.ForDoneObjective(nil, objs), "its use not known yet: still fetched")
+    t:eq(Q.ObjectiveOfUse("Bind Chapter 1", { { text = "0/1 Chapter 10" }, { text = "0/1 Chapter 1" } }), 2, "Chapter 1 isn't Chapter 10")
+    t:eq(Q.ObjectiveOfUse("Use Bandage", { { text = "0/5 Bandage x" }, { text = "0/2 Bandage y" } }), nil, "no single match: can't tell")
+end)
+
+-- 0.35.637: "it is also showing a lot of Stranglekelp here, and it's like overwhelming the map ... little circles"
+ns:Register("test", "minimap: herbs and ore near you are one icon and small dots, close ones as one", function(t)
+    local P = ns.minimapPin
+    local e = function(n) return { spot = { name = "Stranglekelp " .. n }, d = n } end
+    local marks = P.NodeMarks({ { e = e(1), x = 0, y = 0 }, { e = e(2), x = 3, y = 3 }, { e = e(3), x = 40, y = 0 }, { e = e(4), x = 42, y = 2 }, { e = e(5), x = 80, y = 0 } }, 24, 9)
+    t:eq(#marks, 3, "five spots, three marks")
+    t:ok(marks[1].icon and not marks[2].icon and not marks[3].icon, "the nearest an icon, the rest dots")
+    t:eq(marks[1].merged, 1, "the one right by it merged into it")
+    t:eq(#P.NodeMarks({ { e = e(1), x = 0, y = 0 }, { e = e(2), x = 50, y = 0 } }, 1, 9), 1, "no more than asked")
+end)

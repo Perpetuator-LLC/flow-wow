@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.637
+
+- **The Lost Pages: no more steps for pages you don't need.** The quest data lists all twelve
+  pages, and Flow made a step for every page you didn't carry, even when its chapter was
+  already bound. Each page's use names its chapter ("Bind Chapter 3"), so a page whose chapter
+  is done is no longer a step. With Chapter 3 bound and pages 2, 3, 4, 5, 7, 8 and 12 in your
+  bags, the steps left are Page 1 (Chapter 1) and Page 6 (Chapter 2). Questie places both at
+  Lake Falathim, so that's where Flow sends you.
+- **Herbs and ore on the minimap no longer bury it.** Only the nearest gets its profession's
+  icon; the rest are small dots in its colour, and spots right next to each other are one dot.
+  Point at one to see how many more are by it.
+
 ## 0.35.636
 
 - **"A quicker way" instead of a blind hold.** Since 0.35.631 the step you spent your

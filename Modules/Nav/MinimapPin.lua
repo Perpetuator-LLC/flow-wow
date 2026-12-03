@@ -418,6 +418,25 @@ end
 -- The user hovers it ... maybe the icon is on that area." The herbs and ore near you that still raise your
 -- skill: the profession's icon on each (the nearest P.NODE_ICONS), in its colour; hover: what it is.
 P.NODE_ICONS, P.NODE_ICON_SIZE = 24, 14   -- (0.35.622: every one in view, so none hops to another spot as you move)
+P.NODE_DOT, P.NODE_GAP = 6, 9             -- (0.35.637) the others: a dot this wide; dots closer than this (pixels) are one
+P.CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"   -- a plain round mask, tinted
+-- Pure: which marks to draw. placed: { { e (its spot and yards), x, y } }, nearest first. The nearest
+-- is an icon; each other is a dot unless it's within `gap` pixels of one already drawn (then it's merged
+-- into that one, counted). -> { { e, x, y, icon, merged } }
+function P.NodeMarks(placed, max, gap)
+    local out = {}
+    for _, m in ipairs(placed or {}) do
+        local near
+        for _, o in ipairs(out) do
+            if (o.x - m.x) ^ 2 + (o.y - m.y) ^ 2 < (gap or 0) ^ 2 then near = o break end
+        end
+        if near then near.merged = (near.merged or 0) + 1
+        elseif #out < (max or 24) then
+            out[#out + 1] = { e = m.e, x = m.x, y = m.y, icon = #out == 0, merged = 0 }
+        end
+    end
+    return out
+end
 local nodeIcons = {}
 local function nodeIcon(i)
     local b = CreateFrame("Button", nil, Minimap)
@@ -438,6 +457,7 @@ local function nodeIcon(i)
         GameTooltip:AddLine(s.name, c[1], c[2], c[3])
         GameTooltip:AddLine(string.format("%s %d: still raises your skill", s.prof, s.skill or 1), 1, 1, 1)
         GameTooltip:AddLine(string.format("About %d yd. Where it grows: whether one is up now, the game's own tracking shows.", self.d or 0), 0.7, 0.7, 0.7, true)
+        if (self.merged or 0) > 0 then GameTooltip:AddLine(string.format("And %d more spot(s) right by it.", self.merged), 0.7, 0.7, 0.7) end
         if s.learned then GameTooltip:AddLine("You've gathered one here before.", 0.6, 0.8, 1) end
         GameTooltip:Show()
     end)
@@ -449,24 +469,40 @@ function P.DrawNodeIcons(p)
     local NB = ns.nearby
     local list = (p and NB and NB.NearYou and ns.db.nav.minimapPin ~= false) and NB.NearYou(700, 40) or {}
     local radius = (Minimap:GetWidth() or 0) / 2
-    local n = 0
+    local placed = {}
     for _, e in ipairs(list) do
-        if n >= P.NODE_ICONS then break end
         local x, y = toMini(p, e.spot.wx, e.spot.wy)
-        if x and (x * x + y * y) <= (radius - 8) ^ 2 then
-            n = n + 1
-            local b = nodeIcons[n] or nodeIcon(n)
-            b.tex:SetTexture(NB.ICON[e.spot.prof] or "Interface\\Icons\\INV_Misc_QuestionMark")
-            local c = NB.COLOR[e.spot.prof] or { 1, 1, 1 }
-            b.ring:SetColorTexture(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 0.9)
-            b:ClearAllPoints()
-            b:SetPoint("CENTER", Minimap, "CENTER", x, y)
-            b.spot, b.d = e.spot, math.floor(e.d)
-            b:Show()
-        end
+        if x and (x * x + y * y) <= (radius - 8) ^ 2 then placed[#placed + 1] = { e = e, x = x, y = y } end
     end
-    for i = n + 1, #nodeIcons do nodeIcons[i]:Hide() end
-    return n
+    local marks = P.NodeMarks(placed, P.NODE_ICONS, P.NODE_GAP)
+    for n, m in ipairs(marks) do
+        local e = m.e
+        local b = nodeIcons[n] or nodeIcon(n)
+        local c = NB.COLOR[e.spot.prof] or { 1, 1, 1 }
+        if m.icon then
+            -- The nearest: its profession's picture, so what the dots are is plain.
+            b:SetSize(P.NODE_ICON_SIZE, P.NODE_ICON_SIZE)
+            b.tex:SetTexture(NB.ICON[e.spot.prof] or "Interface\\Icons\\INV_Misc_QuestionMark")
+            b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            b.tex:SetVertexColor(1, 1, 1, 1)
+            b.ring:SetColorTexture(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 0.9)
+        else
+            -- The rest: a small dot in its colour (0.35.637: "it's like overwhelming the map ... maybe with
+            -- some little points, like little circles of where I should go to look").
+            b:SetSize(P.NODE_DOT, P.NODE_DOT)
+            b.tex:SetTexture(P.CIRCLE)
+            b.tex:SetTexCoord(0, 1, 0, 1)
+            b.tex:SetVertexColor(c[1], c[2], c[3], 0.95)
+            b.ring:SetTexture(P.CIRCLE)
+            b.ring:SetVertexColor(0, 0, 0, 0.75)
+        end
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", Minimap, "CENTER", m.x, m.y)
+        b.spot, b.d, b.merged = e.spot, math.floor(e.d), m.merged
+        b:Show()
+    end
+    for i = #marks + 1, #nodeIcons do nodeIcons[i]:Hide() end
+    return #marks
 end
 P._NodeIcons = function() return nodeIcons end   -- (tests)
 

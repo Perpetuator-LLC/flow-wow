@@ -63,6 +63,17 @@ local function questLog()
     return out
 end
 
+-- (0.35.637) What using an item does, as the game names it ("Bind Chapter 1"), or nil while the game
+-- hasn't sent the item yet (asked for, so the next look has it).
+local function itemUse(id)
+    local get = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    if not (get and id) then return nil end
+    local ok, name = pcall(get, id)
+    if ok and type(name) == "string" then return name end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return nil
+end
+
 -- Questie modules use a mix of "." and ":" calls; try both.
 local function call(db, fname, id)
     local fn = db[fname]
@@ -586,8 +597,12 @@ local function questGoals(db, q, goals, opts)
     if not opts.who then
         local unplacedNeeds = {}   -- { itemId, name, key, holder } Questie has no spot for
         for _, itemId in ipairs(ns.quests.SourceItems(quest)) do
+            -- (0.35.637) Not a thing that only goes into an objective you've done: "We have chapter 3
+            -- done, so we should not be doing any of those later pages." Each page's use says its
+            -- chapter ("Bind Chapter 3"); a page whose use the game hasn't sent yet stays a step.
             if ns.quests.StillToGet(itemId, ns.api.Count and ns.api.Count(itemId) or 0)
-                and not (ns.questBags and ns.questBags.InBank(itemId)) then
+                and not (ns.questBags and ns.questBags.InBank(itemId))
+                and not ns.quests.ForDoneObjective(itemUse(itemId), q.objectives) then
                 local item = call(db, "GetItem", itemId)
                 local spawns, targets = {}, {}
                 for _, npcId in ipairs(item and item.npcDrops or {}) do
