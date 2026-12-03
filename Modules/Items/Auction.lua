@@ -401,10 +401,10 @@ function AH:ScanNew()
         local ok, err = pcall(CA.ReplicateItems)
         ns:Log("ah", "asked for the whole list: " .. (ok and "sent" or tostring(err)))
         full.asked = ok and true or false
-        if ok then ns:Print("auction house: reading every listing for prices. It takes about half a minute; Flow says when it's done. Keep the window open.") end
+        if ok then ns:Print("auction house: reading every listing for prices (about half a minute; the bar above the auction house shows how far). Walk away whenever you like: Flow keeps what it has read and reads the rest next time.") end
     end
     queue = AH:WantedAll()
-    AH.searched, AH.priced = 0, 0
+    AH.searched, AH.priced, AH.toLook = 0, 0, #queue
     if #queue > 0 then
         ns:Print(string.format("auction house: looking up prices for %d item(s) from your bags...", #queue))
         nextSearch()
@@ -436,7 +436,18 @@ ns:On("AUCTION_HOUSE_SHOW", function()
         pcall(AH.Scan, AH)
     end)
 end)
-ns:On("AUCTION_HOUSE_CLOSED", function() open = false; wipe(queue); pending = nil end)
+ns:On("AUCTION_HOUSE_CLOSED", function()
+    -- (0.35.653) Walked away in the middle of reading every listing: what was read is kept; the whole
+    -- list is read again next time (its time isn't marked as done).
+    if full.busy and full.best and next(full.best) then
+        local n = 0
+        for _ in pairs(full.best) do n = n + 1 end
+        pcall(keep, full.best)
+        ns:Log("ah", string.format("full scan left at %d of %d listings: kept %d item price(s) read so far", full.i or 0, full.n or 0, n))
+    end
+    full.busy = false
+    open = false; wipe(queue); pending = nil
+end)
 ns:On("AUCTION_ITEM_LIST_UPDATE", function()
     if not open or not classic() then return end
     pcall(readPage)   -- your own browsing counts too
@@ -587,4 +598,71 @@ ns.commands.ah = function(arg)
         if not any then print("  (empty)") end
         print("  /flow ah watch <item> [gold] | unwatch <item> | scan")
     end
+end
+
+-------------------------------------------------------------------------------
+-- (0.35.653) How far Flow's reading is, on a bar above the auction house. "When I get to an AH it is
+-- not clear a scan has started ... make it clear it is safe to walk away whenever, we can resume scan
+-- later or work with partial data, but if they care they should wait until done."
+-------------------------------------------------------------------------------
+-- Pure: the bar's words, or nil when nothing is being read. fullI/fullN: the whole list's reading
+-- (fullN 0: none); looked/toLook: the item searches.
+function AH.BarText(fullBusy, fullI, fullN, looked, toLook)
+    local parts = {}
+    if fullBusy and (fullN or 0) > 0 then
+        parts[#parts + 1] = string.format("every listing %d%%", math.floor(100 * (fullI or 0) / fullN))
+    end
+    if (toLook or 0) > 0 and (looked or 0) < toLook then
+        parts[#parts + 1] = string.format("your bags' items %d of %d", looked or 0, toLook)
+    end
+    if #parts == 0 then return nil end
+    return "Flow is reading prices: " .. table.concat(parts, ", ") .. ". Safe to walk away: what's read is kept, the rest next time."
+end
+local bar, doneAt
+local function makeBar()
+    local f = CreateFrame("Frame", "FlowAuctionReadBar", UIParent)
+    f:SetSize(520, 22)
+    f:SetFrameStrata("HIGH")
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.9)
+    f.fill = f:CreateTexture(nil, "BORDER"); f.fill:SetPoint("TOPLEFT"); f.fill:SetPoint("BOTTOMLEFT")
+    local o = ns.theme and ns.theme.arrow or { 1, 0.6, 0.2 }
+    f.fill:SetColorTexture(o[1], o[2], o[3], 0.35)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER")
+    f:Hide()
+    return f
+end
+function AH.UpdateBar()
+    local host = _G.AuctionHouseFrame
+    local text = AH.BarText(full.busy, full.i, full.n, AH.searched, AH.toLook)
+    if not (open and host and host:IsShown()) then if bar then bar:Hide() end return end
+    bar = bar or makeBar()
+    if not text then
+        if bar:IsShown() and not doneAt then doneAt = GetTime() end
+        if doneAt and GetTime() - doneAt < 5 then
+            bar.text:SetText("Flow has read the prices: done.")
+            bar.fill:SetWidth(bar:GetWidth())
+            return
+        end
+        bar:Hide()
+        return
+    end
+    doneAt = nil
+    local share = 0
+    if full.busy and (full.n or 0) > 0 then share = full.i / full.n
+    elseif (AH.toLook or 0) > 0 then share = (AH.searched or 0) / AH.toLook end
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOM", host, "TOP", 0, 4)
+    bar.text:SetText(text)
+    bar.fill:SetWidth(math.max(1, bar:GetWidth() * math.min(1, share)))
+    bar:Show()
+end
+do
+    local acc = 0
+    local d = CreateFrame("Frame")
+    d:SetScript("OnUpdate", function(_, dt)
+        acc = acc + dt
+        if acc < 0.25 then return end
+        acc = 0
+        if open or (bar and bar:IsShown()) then pcall(AH.UpdateBar) end
+    end)
 end

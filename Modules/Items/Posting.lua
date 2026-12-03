@@ -92,10 +92,20 @@ end
 -- a silver each (the game won't take copper prices).
 --   allowCopper (0.35.471): a thing worth under a silver each is asked at 5%
 --   under what Flow saw, in copper (P.AllowCopper: until the game has refused one).
-function P.Price(seen, undercut, min, allowCopper)
+-- (0.35.653) A game that takes copper prices (this one does: ns.db.ah.copper) is asked 1% under what
+-- Flow saw (at least 1c), not a silver under and then down to whole silver: Wool Cloth seen at 1s 99c
+-- went up at 1s, and sold the minute it was posted. "We were not competitive. We were just undercutting
+-- everyone significantly, or enough to trigger bots." raise: how much over that to ask (P.Raise).
+P.UNDER_SHARE = 0.01
+function P.Price(seen, undercut, min, allowCopper, raise)
     seen = tonumber(seen)
     min = min or P.MIN
     if not seen or seen <= 0 then return nil end
+    if allowCopper == true then
+        local ask = math.floor(seen - math.max(1, seen * P.UNDER_SHARE))
+        ask = math.floor(ask * (1 + (raise or 0)))
+        return math.max(1, ask)
+    end
     if seen < min then
         if not allowCopper then return nil end
         return math.max(1, math.floor(seen * P.COPPER_UNDER))
@@ -142,20 +152,37 @@ end
 
 -- Pure: one more outcome on an item's record. gain: what the auction house
 -- would have earned over the vendor for that auction (nil: unknown).
-function P.Note(rec, what, deposit, gain)
+-- (0.35.653) now: time(); sold within P.FAST seconds of its posting counts as too cheap (rec.fast, P.Raise);
+-- a slow sale takes one back.
+P.FAST, P.RAISE_STEP, P.RAISE_MAX = 900, 0.05, 0.25
+function P.Note(rec, what, deposit, gain, now)
     rec = rec or {}
     if what == "posted" then
         rec.posted = (rec.posted or 0) + 1
         rec.lastDeposit = deposit or 0
         rec.lastGain = gain
+        rec.postedAt = now or rec.postedAt
     elseif what == "expired" then
         rec.expired = (rec.expired or 0) + 1
         rec.lost = (rec.lost or 0) + (rec.lastDeposit or 0)
         if rec.lastGain and rec.lost >= rec.lastGain then rec.gaveUp = true end
     elseif what == "sold" then
         rec.expired, rec.lost, rec.gaveUp = 0, 0, nil
+        if now and rec.postedAt then
+            rec.lastSoldIn = now - rec.postedAt
+            if rec.lastSoldIn <= P.FAST then rec.fast = math.min((rec.fast or 0) + 1, P.RAISE_MAX / P.RAISE_STEP)
+            else rec.fast = math.max(0, (rec.fast or 0) - 1) end
+        end
     end
     return rec
+end
+-- Pure: how much over the usual to ask for an item, from how fast it sold before. -> share (0..P.RAISE_MAX)
+function P.RaiseOf(rec)
+    return math.min(P.RAISE_MAX, ((rec and rec.fast) or 0) * P.RAISE_STEP)
+end
+function P.Raise(id)
+    local rec = id and ns.db and ns.db.ah and ns.db.ah.posts and ns.db.ah.posts[id]
+    return P.RaiseOf(rec)
 end
 
 -------------------------------------------------------------------------------
@@ -288,7 +315,7 @@ function P.List(skipped)
     if not ok or type(rows) ~= "table" then return {} end
     local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
-        local each = (r.action == "ah") and P.Price(r.ah, nil, nil, P.AllowCopper()) or nil
+        local each = (r.action == "ah") and P.Price(r.ah, nil, nil, P.AllowCopper(), P.Raise(r.id)) or nil   -- (0.35.653: and more for what sold at once)
         -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
         local raised
         if r.action == "ah" and ns.ledger and ns.ledger.Holding then
@@ -389,7 +416,7 @@ function P:Post(row)
         end
     end
     local gain = P.Gain(row.each, row.vendor, row.count, P.Cut())
-    posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain)
+    posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain, time())
     posts()[row.id].name = row.name
     -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, row.id, row.name, row.count, row.each, deposit, row.vendor) end
@@ -405,8 +432,15 @@ ns:On("CHAT_MSG_SYSTEM", function(msg)
     if not what then return end
     for id, rec in pairs(posts()) do
         if rec.name == name then
-            posts()[id] = P.Note(rec, what)
-            ns:Log("ah", string.format("%s: %s (expired %d, deposits lost %d%s)", name, what, rec.expired or 0, rec.lost or 0, rec.gaveUp and ", given up: vendor" or ""))
+            local fastBefore = rec.fast or 0
+            posts()[id] = P.Note(rec, what, nil, nil, time())
+            ns:Log("ah", string.format("%s: %s (expired %d, deposits lost %d%s%s)", name, what, rec.expired or 0, rec.lost or 0, rec.gaveUp and ", given up: vendor" or "",
+                (what == "sold" and rec.lastSoldIn) and string.format("; sold %d min after posting", math.floor(rec.lastSoldIn / 60)) or ""))
+            -- (0.35.653) Gone the moment it was posted: too cheap. Said, and asked more next time.
+            if what == "sold" and (rec.fast or 0) > fastBefore then
+                ns:Print(string.format("%s sold %d min after you posted it: it was priced under what buyers pay. Flow asks %d%% more for it next time.",
+                    name, math.floor((rec.lastSoldIn or 0) / 60), math.floor(P.RaiseOf(rec) * 100 + 0.5)))
+            end
             if rec.gaveUp then
                 ns:Print(string.format("%s didn't sell at auction (%d time(s)): the deposits now cost more than it would earn over a vendor. Flow marks it to sell to a vendor.", name, rec.expired or 0))
                 if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end

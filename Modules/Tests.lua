@@ -21947,12 +21947,12 @@ end)
 
 ns:Register("test", "auctions: a thing marked for the auction house is offered there, also under a silver each", function(t)
     local P, D = ns.posting, ns.disposition
-    t:eq(P.Price(33, nil, nil, true), 31, "Light Leather seen at 33c: asked at 5% under, in copper")
-    t:eq(P.Price(90, nil, nil, true), 85, "Medium Leather seen at 90c: 85c")
+    t:eq(P.Price(33, nil, nil, true), 32, "Light Leather seen at 33c: a copper under (0.35.653: 1% or 1c, was 5%)")
+    t:eq(P.Price(90, nil, nil, true), 89, "Medium Leather seen at 90c: 89c")
     t:eq(P.Price(1, nil, nil, true), 1, "never under a copper")
     t:eq(P.Price(33, nil, nil, false), nil, "once the game has refused such a price: not listed")
     t:eq(P.Price(33), nil, "and not unless it's allowed")
-    t:eq(P.Price(1234, nil, nil, true), 1100, "a silver or more each: whole silver, as before")
+    t:eq(P.Price(1234, nil, nil, true), 1221, "12s 34c: 1% under, in copper (0.35.653: was rounded down to 11s)")
     t:eq(P.Price(0, nil, nil, true), nil, "no price: nothing to ask")
     -- The game's answer, learned from the first one posted.
     t:eq(P.CopperVerdict(348, 328, false, nil), true, "they left your bags: the game takes copper prices")
@@ -26507,4 +26507,25 @@ ns:Register("test", "leftovers worth more at the auction house go there; chat hi
     CH.Add(list, "a", 3); CH.Add(list, "b", 3)
     t:eq(table.concat(list, "|"), "/reload|a|b", "at most 3: the oldest goes")
     t:ok(type(CH.Boxes()) == "table", "the chat boxes are found")
+end)
+
+-- 0.35.653: "We should use this data to figure out that we probably put that item on the AH at too low of a price because
+-- it sold immediately" and "When I get to an AH it is not clear a scan has started"
+ns:Register("test", "auctions: priced 1% under in copper; what sells at once is asked more next time; the read's progress shown", function(t)
+    local P, AH = ns.posting, ns.auction
+    t:eq(P.Price(199, nil, nil, true), 197, "Wool Cloth seen at 1s 99c: 1s 97c (was 1s)")
+    t:eq(P.Price(199, nil, nil, true, 0.10), 216, "sold at once twice before: 10% more")
+    local rec = P.Note(nil, "posted", 50, 100, 1000)
+    t:eq(rec.postedAt, 1000, "when it was posted")
+    rec = P.Note(rec, "sold", nil, nil, 1120)
+    t:ok(rec.lastSoldIn == 120 and rec.fast == 1, "sold 2 min later: too cheap once")
+    t:eq(P.RaiseOf(rec), 0.05, "asked 5% more next time")
+    rec = P.Note(rec, "posted", 50, 100, 2000)
+    rec = P.Note(rec, "sold", nil, nil, 2000 + 3 * 3600)
+    t:eq(rec.fast, 0, "sold 3 h later: about right, back to as usual")
+    local many = { fast = 99 }
+    t:eq(P.RaiseOf(many), P.RAISE_MAX, "never more than 25% over")
+    t:eq(AH.BarText(true, 250, 1000, 0, 0):sub(1, 47), "Flow is reading prices: every listing 25%. Safe", "the whole list's reading, and that it's safe to leave")
+    t:ok(AH.BarText(false, 0, 0, 3, 26):find("your bags' items 3 of 26", 1, true) ~= nil, "the item searches")
+    t:eq(AH.BarText(false, 0, 0, 26, 26), nil, "done: nothing to say")
 end)

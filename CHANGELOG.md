@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.653
+
+- **Flow Auctions stops underpricing.** It asked a silver under the cheapest listing and then
+  rounded down to whole silver, so Wool Cloth seen at 1s 99c went up at 1s and sold the minute
+  it was posted, to someone reselling it. This auction house takes copper prices, so Flow now
+  asks 1% under the cheapest (at least 1c), in copper.
+- **What sells at once is asked more next time.** Flow notes when each thing was posted and
+  when it sold. Sold within 15 minutes means it was too cheap: Flow says so in chat and asks
+  5% more for it next time, up to 25%. A slow sale brings it back down. The log has how many
+  minutes each sale took.
+- **A bar above the auction house shows how far Flow's price reading is**: every listing, then
+  your bags' items. It says it's safe to walk away. If you leave in the middle, the prices read
+  so far are kept and the rest are read next time.
+
 ## 0.35.652
 
 - **Leftover quest items the auction house pays well for go there, not to a vendor.** When you
