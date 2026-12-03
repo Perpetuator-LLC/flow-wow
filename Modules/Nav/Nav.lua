@@ -5904,8 +5904,13 @@ local function updateProf(p)
     local mode = N.ProfArrowMode(N.arrivedSpot and not side, here, b and facing)
     holder.mode = mode
     if holder.ring then holder.ring:SetShown(mode == "ring") end
+    -- Its bearing is its own, and it is kept current in every mode: at the
+    -- profession step (the ring) and, under the main arrow, at the main
+    -- step's point, the arrow itself stays hidden as it does today, but its
+    -- heading is never the main arrow's and never a stale one, so the moment
+    -- it shows again it is already pointing at its own step.
+    if b and facing then holder.arrow:SetRotation(-(b + facing)) end
     if mode == "arrow" then
-        holder.arrow:SetRotation(-(b + facing))
         holder.arrow:Show()
         N.SetOverNeedle(frame, not side)   -- (beside it: the main arrow keeps its size)
     else
