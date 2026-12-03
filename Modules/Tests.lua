@@ -24810,6 +24810,34 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.658: "the loading bar overlaps stuff"; "is flow money a new window or in sell view?"
+ns:Register("test", "auctions: the reading bar fits beside the window; both switches tick in Flow Auctions", function(t)
+    local AH, H = ns.auction, ns.auctionHub
+    local w, lines = AH.BarPlace(1000, 300)
+    t:ok(w == 324 and lines == 1, "short words: as wide as them, one line (" .. w .. ")")
+    w, lines = AH.BarPlace(1000, 700)
+    t:ok(w == 1000 * AH.BAR_SHARE and lines == 2, "long words: no wider than its share of the window, two lines")
+    t:ok(AH.BAR_LEFT + 1000 * AH.BAR_SHARE < 1000 * 0.85, "and it ends before the window's last stretch (the Flow Auctions tab)")
+    t:eq((AH.BarPlace(0, 10)), AH.BAR_MIN, "no window width known: its least")
+    -- Click test: each tick, on the Summary, flips its switch and back (quietly: no chat line).
+    H.quiet = true
+    local wasOpen, wasView = H.IsOpen(), H.view
+    H:Show("sum")
+    local f = H._FrameForTests and H._FrameForTests() or nil
+    t:ok(f and f.checks and #f.checks == 2, "the Summary has two ticks")
+    for _, b in ipairs(f and f.checks or {}) do
+        local was = b.def.get()
+        b:SetChecked(not was)
+        local ok = pcall(b:GetScript("OnClick"), b, "LeftButton")
+        t:ok(ok and b.def.get() == (not was), b.def.label .. ": a click flips it")
+        b:SetChecked(was)
+        pcall(b:GetScript("OnClick"), b, "LeftButton")
+        t:eq(b.def.get(), was, b.def.label .. ": and back")
+    end
+    if wasOpen then H:Show(wasView) else H:Hide() end
+    H.quiet = nil
+end)
+
 -- 0.35.657: "Make money at the auction house": the Flow key does the bank and the posting.
 ns:Register("test", "money mode: off does nothing; on, the key takes out at the bank and posts at the auction house", function(t)
     local MM = ns.moneyMode

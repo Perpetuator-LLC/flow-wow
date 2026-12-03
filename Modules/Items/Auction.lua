@@ -618,6 +618,16 @@ function AH.BarText(fullBusy, fullI, fullN, looked, toLook)
     if #parts == 0 then return nil end
     return "Flow is reading prices: " .. table.concat(parts, ", ") .. ". Safe to walk away: what's read is kept, the rest next time."
 end
+-- Pure (0.35.658): the bar's width and lines. It starts AH.BAR_LEFT in from the window's left (past
+-- the portrait) and stays within AH.BAR_SHARE of the window's width (the Flow Auctions tab is at the
+-- right end); words wider than that wrap. hostW, textW: pixels. -> width, lines
+AH.BAR_LEFT, AH.BAR_SHARE, AH.BAR_MIN = 80, 0.62, 200
+function AH.BarPlace(hostW, textW)
+    local room = math.max(AH.BAR_MIN, (hostW or 0) * AH.BAR_SHARE)
+    local want = (textW or 0) + 24
+    if want <= room then return math.max(AH.BAR_MIN, want), 1 end
+    return room, 2
+end
 local bar, doneAt
 local function makeBar()
     local f = CreateFrame("Frame", "FlowAuctionReadBar", UIParent)
@@ -628,6 +638,7 @@ local function makeBar()
     local o = ns.theme and ns.theme.arrow or { 1, 0.6, 0.2 }
     f.fill:SetColorTexture(o[1], o[2], o[3], 0.35)
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER")
+    f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
     f:Hide()
     return f
 end
@@ -650,10 +661,19 @@ function AH.UpdateBar()
     local share = 0
     if full.busy and (full.n or 0) > 0 then share = full.i / full.n
     elseif (AH.toLook or 0) > 0 then share = (AH.searched or 0) / AH.toLook end
-    bar:ClearAllPoints()
-    bar:SetPoint("BOTTOM", host, "TOP", 0, 4)
     bar.text:SetText(text)
-    bar.fill:SetWidth(math.max(1, bar:GetWidth() * math.min(1, share)))
+    -- (0.35.658) "The loading bar overlaps stuff": centred over the window, its words ran wider than
+    -- the bar, over the game's portrait on the left and the Flow Auctions tab on the right. Now it
+    -- starts past the portrait, is as wide as its words, and wraps into two lines rather than reach
+    -- the tab (AH.BarPlace).
+    local okW, hostW = pcall(host.GetWidth, host)
+    local okT, textW = pcall(bar.text.GetUnboundedStringWidth or bar.text.GetStringWidth, bar.text)   -- (unwrapped)
+    local w, lines = AH.BarPlace(okW and hostW or 0, okT and textW or 0)
+    bar:SetSize(w, lines > 1 and 34 or 22)
+    bar.text:SetWidth(w - 16)
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", host, "TOPLEFT", AH.BAR_LEFT, 4)
+    bar.fill:SetWidth(math.max(1, w * math.min(1, share)))
     bar:Show()
 end
 do

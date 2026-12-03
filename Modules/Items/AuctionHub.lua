@@ -32,6 +32,7 @@ H.VIEWS = {
 }
 H.view = "sum"
 H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
+H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
 
 -- Pure: the Summary's lines.
 --   sell: P.List's rows ({ count, each }); deals: the Trader's ({ gain, cost });
@@ -130,8 +131,49 @@ local function build()
     f.status:SetPoint("RIGHT", f.next, "LEFT", -8, 0)
     f.status:SetJustifyH("LEFT")
     f.status:SetWordWrap(false)
+    -- (0.35.658) Both switches where they're used. "We had /flow trader on, is that different? ... is flow
+    -- money a new window or in sell view?" Two commands with alike names, and neither on a window.
+    f.checks = {}
+    for i, c in ipairs(H.CHECKS) do
+        local b = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+        b:SetSize(22, 22)
+        if i == 1 then b:SetPoint("BOTTOMLEFT", 8, 32) else b:SetPoint("LEFT", f.checks[i - 1].label, "RIGHT", 16, 0) end
+        b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.label:SetPoint("LEFT", b, "RIGHT", 2, 0)
+        b.label:SetText(c.label)
+        b.def = c
+        b:SetScript("OnClick", function(self) H.SetCheck(self.def, self:GetChecked() and true or false) end)
+        b:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self.def.label, 1, 0.82, 0)
+            GameTooltip:AddLine(self.def.tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.checks[i] = b
+    end
     f:Hide()
     return f
+end
+
+-- The Summary's two switches: selling with your Flow key (MoneyMode.lua) and Flow Trader's deals.
+H.CHECKS = {
+    { key = "sell", label = "Sell with my Flow key (experimental)", command = "/flow money on | off",
+      tip = "Your Flow key takes out what's for the auction house at the bank, and here posts the next thing at Flow's price, "
+          .. "one press an auction. Off: Post next and Flow Banker wait for your clicks.",
+      get = function() return ns.moneyMode ~= nil and ns.moneyMode.On() end,
+      set = function(on) if ns.moneyMode then ns.moneyMode.Set(on) end end },
+    { key = "buy", label = "Find deals to buy", command = "/flow trader on | off",
+      tip = "Flow Trader says in chat when the auction house has something worth buying to resell, and the Buy view lists it. "
+          .. "It never buys by itself: each purchase is your click there.",
+      get = function() return ns.trader ~= nil and ns.trader.On() end,
+      set = function(on) ns.db.trader = ns.db.trader or {}; ns.db.trader.off = (not on) or nil end },
+}
+function H.SetCheck(def, on)
+    if not def then return end
+    def.set(on)
+    if not H.quiet then ns:Print(string.format("%s: %s (%s)", def.label, def.get() and "on" or "off", def.command)) end
+    if frame and frame:IsShown() then H:Fill() end
 end
 
 -- A list's own title bar and close button, on or off (0.35.471: "it's just
@@ -196,10 +238,14 @@ function H:Fill()
         if key == H.view then tb.text:SetTextColor(1, 0.82, 0) else tb.text:SetTextColor(0.6, 0.6, 0.6) end
     end
     local summary = H.view == "sum"
-    f:SetHeight(summary and (56 + H.LINES * 26) or 48)
+    f:SetHeight(summary and (56 + H.LINES * 26 + H.CHECKS_H) or 48)
     for _, l in ipairs(f.lines) do l:SetShown(summary) end
     f.next:SetShown(summary)
     f.status:SetShown(summary)
+    for _, b in ipairs(f.checks or {}) do
+        b:SetShown(summary)
+        b:SetChecked(b.def.get() and true or false)
+    end
     if H.view == "sell" then
         if P and P.Open then pcall(P.Open, P) end
         pf = P and P._Frame and P._Frame() or nil
@@ -252,6 +298,7 @@ function H:Hide()
     if frame then frame:Hide() end
 end
 function H.IsOpen() return frame ~= nil and frame:IsShown() end
+function H._FrameForTests() return frame end
 function H:Toggle()
     if H.IsOpen() then H:Hide() else H:Show("sum") end
 end

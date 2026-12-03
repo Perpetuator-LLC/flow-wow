@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.658
+
+- **The price-reading bar no longer covers the auction house's corners.** It starts past the
+  portrait, is only as wide as its words, and wraps onto two lines rather than run over the Flow
+  Auctions tab.
+- **Both auction switches are ticks in Flow Auctions.** The Summary view now has "Sell with my Flow
+  key (experimental)" (`/flow money`) and "Find deals to buy" (`/flow trader`), each with a tooltip
+  saying what it does. Selling and buying are separate switches, and neither one buys anything for
+  you.
+
 ## 0.35.657
 
 - **Make money at the auction house (experimental, off until you turn it on).** One switch, under
