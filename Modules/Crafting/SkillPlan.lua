@@ -1302,6 +1302,7 @@ local function rereadBank()
 end
 ns:On("BANKFRAME_OPENED", function() bankOpen = true; C_Timer.After(0.3, rereadBank) end)
 ns:On("BANKFRAME_CLOSED", function() bankOpen = false end)
+SP.BankOpen = function() return bankOpen end   -- (0.35.645: the item tooltip says your bank's worth while it's open)
 for _, ev in ipairs({ "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED" }) do
     ns:On(ev, function() if bankOpen then rereadBank() end end)
 end

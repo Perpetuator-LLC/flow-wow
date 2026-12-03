@@ -26358,3 +26358,26 @@ ns:Register("test", "gear: a ring goes into the ring slot it beats, not the game
     t:eq(ns.cast and ns.cast._describe and ns.cast._describe(step) or "/equipslot 12 " .. tostring(step and step.label),
         "/equipslot 12 " .. tostring(step and step.label), "said as such")
 end)
+
+-- 0.35.645: "the tooltip should show what the entire stack will sell for in the AH, and maybe even the entire
+-- amount in my bags, probably don't need it to include bank AH value unless at the bank and/or decide what should
+-- move to the CTRL detailed view"
+ns:Register("test", "item tooltip: what the stack and your bags fetch; the short view without repeats", function(t)
+    local AH, IT, IS = ns.auction, ns.itemTip, ns.itemSource
+    local coin = function(c) return c .. "c" end
+    t:eq(AH.Worth(33, 15, 15, 3, false, coin), "; this stack of 15: 495c", "the stack; the bags not again when it's all of them; no bank away from it")
+    t:eq(AH.Worth(33, 15, 18, 3, false, coin), "; this stack of 15: 495c; all 18 in your bags: 594c", "more in the bags than the stack")
+    t:eq(AH.Worth(33, 15, 18, 3, true, coin), "; this stack of 15: 495c; all 18 in your bags: 594c; 3 in your bank: 99c", "at the bank: the bank's too")
+    t:eq(AH.Worth(33, 1, 1, 0, false, coin), "", "one of it: just the price")
+    t:eq(AH.Worth(33, nil, 4, 0, false, coin), "; all 4 in your bags: 132c", "not over a bag slot: what you carry")
+    t:eq(AH.Ago(90000), "1 day ago", "not 1 days")
+    t:eq(AH.Ago(200000), "2 days ago", "2 days")
+    t:eq(IT.ShortDisposition("Auction house: more than your professions need (3 kept, for Skinning: Camp Chair); about 33c each at the auction house"),
+        "Auction house: more than your professions need", "what Flow does and why, short: the price is the auction house line's")
+    local rows = IT.Layout({ { key = "disposition", lines = { { text = "Sell: junk (grey); about 5c each at the auction house" } }, shorten = IT.ShortDisposition } }, false)
+    t:ok(rows[2] and rows[2].text == "Sell: junk" and rows[#rows].hint, "short: cut down, with Hold Ctrl for the rest")
+    local full = IT.Layout({ { key = "disposition", lines = { { text = "Sell: junk (grey)" } }, shorten = IT.ShortDisposition } }, true)
+    t:eq(full[2].text, "Sell: junk (grey)", "holding Ctrl: all of it")
+    t:eq(#IS.BriefOf({ { text = "Stacks of 20" } }), 0, "only how it stacks: under Ctrl")
+    t:eq(#IS.BriefOf({ { text = "Sold by Bob for 5c; stacks of 20" } }), 1, "where it comes from: shown")
+end)

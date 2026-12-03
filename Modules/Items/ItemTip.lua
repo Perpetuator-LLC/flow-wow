@@ -35,6 +35,16 @@ IT.RULE = "|TInterface\\Buttons\\WHITE8X8:1:190:0:0:8:8:0:8:0:8:70:70:70|t"
 IT.HINT = "Hold Ctrl for details"
 -- Where the older "itemTip" registrations go among the parts.
 IT.ORDER = { disposition = 10, questFor = 15, skillBoosters = 16, hearthPin = 60 }
+-- (0.35.645) A part's short line, cut down when Ctrl isn't held. What Flow does with an item says its
+-- reason, then the details and the price again ("more than your professions need (3 kept, for
+-- Skinning: Camp Chair); about 33c each at the auction house"): short, just what and why; the price
+-- is the auction house line's, the rest is under Ctrl.
+function IT.ShortDisposition(text)
+    if type(text) ~= "string" then return text end
+    local t = text:gsub(";%s*about [^;]- at the auction house", ""):gsub("%s*%b()", "")
+    return t
+end
+IT.SHORTEN = { disposition = IT.ShortDisposition }
 
 function IT.Short() return not (ns.db and ns.db.itemTip and ns.db.itemTip.short == false) end
 
@@ -81,7 +91,21 @@ function IT.Layout(parts, full)
                 if not any then out[#out + 1] = { rule = true } end
                 local keep = p.brief or { 1 }
                 local kept = {}
-                for _, i in ipairs(keep) do if lines[i] and not kept[i] then kept[i] = true; out[#out + 1] = lines[i] end end
+                for _, i in ipairs(keep) do
+                    if lines[i] and not kept[i] then
+                        kept[i] = true
+                        local l = lines[i]
+                        -- (0.35.645: a part may cut its short line down; the whole of it is under Ctrl.)
+                        if p.shorten and type(l.text) == "string" then
+                            local okS, s = pcall(p.shorten, l.text)
+                            if okS and type(s) == "string" and s ~= l.text then
+                                l = { text = s, r = l.r, g = l.g, b = l.b, wrap = l.wrap, right = l.right, rr = l.rr, rg = l.rg, rb = l.rb }
+                                dropped = true
+                            end
+                        end
+                        out[#out + 1] = l
+                    end
+                end
                 for i = 1, #lines do if not kept[i] then dropped = true end end
             end
             any = true
@@ -109,7 +133,8 @@ local function parts()
     local list = {}
     for key, def in ns:Each("itemTipPart") do list[#list + 1] = { key = key, def = def } end
     for key, fn in ns:Each("itemTip") do
-        list[#list + 1] = { key = key, def = { order = IT.ORDER[key] or 20, write = function(tt, link) return fn(tt, link) end, quiet = true } }
+        list[#list + 1] = { key = key, def = { order = IT.ORDER[key] or 20, write = function(tt, link) return fn(tt, link) end, quiet = true,
+            shorten = IT.SHORTEN[key] } }
     end
     table.sort(list, function(a, b)
         local oa, ob = a.def.order or 50, b.def.order or 50
@@ -154,7 +179,7 @@ function IT.Fill(tooltip, link, full)
                     local okB, b = pcall(def.brief, rec.lines)
                     brief = okB and b or nil
                 end
-                got[#got + 1] = { key = p.key, lines = rec.lines, brief = brief }
+                got[#got + 1] = { key = p.key, lines = rec.lines, brief = brief, shorten = def.shorten }
             end
         end
     end

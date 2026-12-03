@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.645
+
+- **An item's auction house line says what your stack fetches.** "Auction house: 33c each, 1
+  day ago; this stack of 15: 4.95s; all 18 in your bags: 5.94s". The bags' total only shows
+  when you carry more than the stack you're pointing at, and the bank's only while your bank
+  is open.
+- **The short item tooltip (without Ctrl) has less in it.** What Flow does with an item says
+  what and why ("Auction house: more than your professions need"); which recipe keeps how
+  many, and the price again, are under Ctrl. So is the line that only says how it stacks
+  ("Stacks of 20").
+- **"1 day ago", not "1 days ago".**
+- **Reading a flight map's routes: the game's answer is kept in detail.** The two flight maps
+  read so far gave Flow no routes at all. Next time, the diagnostics say how many places the
+  map had, how many routes the game gave, and an example of one that didn't add up.
+
 ## 0.35.644
 
 - **Walked paths look as they did before the roads, only tidier.** The world map draws your

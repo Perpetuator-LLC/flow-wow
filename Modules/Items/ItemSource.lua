@@ -125,7 +125,9 @@ end
 IS._addLine = addLine   -- (tests)
 
 -- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.
-ns:Register("itemTipPart", "source", { order = 40, write = function(tt, _, id) if id then addLine(tt, id) end end })
+ns:Register("itemTipPart", "source", { order = 40, write = function(tt, _, id) if id then addLine(tt, id) end end,
+    -- (0.35.645) Only how it stacks ("Stacks of 20"): under Ctrl, not in the short tooltip.
+    brief = function(lines) return IS.BriefOf(lines) end })
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
@@ -140,4 +142,11 @@ if ns.settings and ns.settings.AddCheck then
             ns.db.settings.itemSource = on and true or false
         end,
     })
+end
+
+-- (0.35.645) Pure: the source part's short lines: none when all it says is how the item stacks.
+function IS.BriefOf(lines)
+    local t = lines and lines[1] and lines[1].text or ""
+    if t:find("^Stacks of %d+$") or t == "Doesn't stack" then return {} end
+    return { 1 }
 end

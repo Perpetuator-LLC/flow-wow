@@ -455,16 +455,29 @@ function AH.Ago(seconds)
     local ago = math.max(0, seconds or 0)
     return ago < 3600 and string.format("%d min ago", math.floor(ago / 60))
         or ago < 86400 and string.format("%d h ago", math.floor(ago / 3600))
+        or (math.floor(ago / 86400) == 1 and "1 day ago")   -- (0.35.645: not "1 days ago")
         or string.format("%d days ago", math.floor(ago / 86400))
+end
+-- (0.35.645) Pure: what they're worth at that price: "; this stack of 15: 4.95s; all 18 in your bags:
+-- 5.94s" (the bags only when more than the stack; the bank only while it's open). "The tooltip should
+-- show what the entire stack will sell for in the AH, and maybe even the entire amount in my bags".
+function AH.Worth(price, stack, bags, bank, atBank, coin)
+    if not price then return "" end
+    local out = ""
+    stack, bags, bank = tonumber(stack) or 0, tonumber(bags) or 0, tonumber(bank) or 0
+    if stack > 1 then out = out .. string.format("; this stack of %d: %s", stack, coin(price * stack)) end
+    if bags > math.max(stack, 1) then out = out .. string.format("; all %d in your bags: %s", bags, coin(price * bags)) end
+    if atBank and bank > 0 then out = out .. string.format("; %d in your bank: %s", bank, coin(price * bank)) end
+    return out
 end
 -- (0.35.598) Pure: the auction house lines of an item's tooltip. The first is the short one (the
 -- price now); the rest show while you hold Ctrl: the range and averages of every look Flow has had,
 -- how it moved, what a vendor pays against it, and how to see the chart.
 --   price, at: the last look; points: the looks, oldest first; now: time(); vendor: copper a vendor
 --   pays (nil: none); coin(copper) -> text; stats(points), avgLine(points, now, coin), change(x): PriceChart's.
-function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change)
+function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, worth)
     if not price then return {} end
-    local out = { string.format("Auction house: %s each, %s", coin(price), AH.Ago((now or 0) - (at or now or 0))) }
+    local out = { string.format("Auction house: %s each, %s%s", coin(price), AH.Ago((now or 0) - (at or now or 0)), worth or "") }
     local s = points and #points > 1 and stats and stats(points) or nil
     if s then
         out[#out + 1] = string.format("  %d looks: lowest %s, highest %s, average %s%s", s.looks, coin(s.low), coin(s.high),
@@ -490,7 +503,22 @@ local function addLines(tt, id)
         local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(ns.api.ItemInfo, id)
         if ok and name then vendor = tonumber(sell) end
     end
-    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText)) do
+    -- (0.35.645) The stack under the mouse (a bag slot), all you carry, and your bank's while it's open.
+    local stack
+    local real = tt.flowReal or tt
+    local okO, owner = pcall(function() return real.GetOwner and real:GetOwner() end)
+    if okO and owner and owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
+        local okI, info = pcall(function() return C_Container.GetContainerItemInfo(owner:GetBagID(), owner:GetID()) end)
+        if okI and type(info) == "table" and info.itemID == id then stack = info.stackCount end
+    end
+    local bags, bank = 0, 0
+    if ns.haveCount and ns.haveCount.Counts then
+        local okC, b1, b2 = pcall(ns.haveCount.Counts, id)
+        if okC then bags, bank = b1 or 0, b2 or 0 end
+    end
+    local atBank = ns.skillPlan and ns.skillPlan.BankOpen and ns.skillPlan.BankOpen() or false
+    local worth = AH.Worth(price, stack, bags, bank, atBank, AH.Money)
+    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, worth)) do
         if i == 1 then tt:AddLine(l, 0.9, 0.8, 0.5) else tt:AddLine(l, 0.75, 0.7, 0.55) end
     end
 end

@@ -189,23 +189,39 @@ function FN.ReadRoutes()
     if not here then return nil, nil, "the flight master you're at isn't on the map" end
     if not (GetNumRoutes and TaxiGetNodeSlot) then return nil, here, "this client has no GetNumRoutes / TaxiGetNodeSlot" end
     local out, bad = {}, 0
+    -- (0.35.645) What the game answered, for the diagnostics: the two flight maps read so far gave no
+    -- routes at all, and the log had moved on before the reason could be read.
+    local seen = { places = 0, routes = 0, example = nil }
     for slot, name in pairs(names) do
         if name ~= here then
+            seen.places = seen.places + 1
             local ok, n = pcall(GetNumRoutes, slot)
             n = ok and tonumber(n) or 0
             if n > 0 then
+                seen.routes = seen.routes + 1
                 local path = { here }
+                local hops = {}
                 for hop = 1, n do
                     local ok2, s = pcall(TaxiGetNodeSlot, slot, hop, true)
+                    hops[#hops + 1] = tostring(ok2 and s)
                     local stop = ok2 and s and names[s]
                     if not stop then path = nil; break end
                     path[#path + 1] = stop
                 end
-                if path and path[#path] == name then out[name] = path else bad = bad + 1 end
+                if path and path[#path] == name then out[name] = path else
+                    bad = bad + 1
+                    seen.example = seen.example or string.format("%s (slot %s): %d hop(s), the game named slots %s", tostring(name), tostring(slot), n, table.concat(hops, ","))
+                end
+            elseif not seen.zero then
+                seen.zero = string.format("%s (slot %s): GetNumRoutes said %s", tostring(name), tostring(slot), ok and tostring(n) or "an error")
             end
         end
     end
-    return out, here, bad > 0 and (bad .. " route(s) the game's stops didn't add up for") or nil
+    FN.lastSeen = seen
+    local why = string.format("%d place(s) on the map, %d with a route from the game%s%s", seen.places, seen.routes,
+        bad > 0 and string.format("; %d didn't add up, e.g. %s", bad, seen.example) or "",
+        (seen.routes == 0 and seen.zero) and ("; e.g. " .. seen.zero) or "")
+    return out, here, why
 end
 
 -- Pure: the log line of one reading.
