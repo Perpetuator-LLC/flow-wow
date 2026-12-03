@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.667
+
+- **How many are listed, in Flow Prices and under Ctrl.** Each whole read of the auction house now
+  notes how many of each item were listed and in how many auctions, with the read before
+  ("41 listed in 12 auctions, 5 min ago; 35 at the read before"). It's the first step to telling
+  what actually sells.
+
 ## 0.35.666
 
 - **The price-reading bar is in Flow's style and fades away.** It has the dark bar with the orange edge

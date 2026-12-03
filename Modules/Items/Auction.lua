@@ -100,6 +100,23 @@ function AH:Price(id)
     return e and e.price, e and e.at
 end
 
+-- (0.35.667) Pure: notes how many were listed at a whole read, keeping the read before.
+--   e: an item's entry; qty: how many in all; auctions: in how many listings; now: time()
+function AH.NoteSupply(e, qty, auctions, now)
+    if type(e) ~= "table" then return e end
+    if e.qty then e.qtyPrev, e.auctionsPrev, e.qtyPrevAt = e.qty, e.auctions, e.qtyAt end
+    e.qty, e.auctions, e.qtyAt = qty, auctions, now
+    return e
+end
+-- Pure: "41 listed in 12 auctions at the last full read (35 the read before)", or nil.
+function AH.SupplyLine(e, now, ago)
+    if type(e) ~= "table" or not e.qty then return nil end
+    ago = ago or AH.Ago
+    local prev = e.qtyPrev and string.format("; %d at the read before%s", e.qtyPrev, e.qtyPrevAt and (" (" .. ago((now or 0) - e.qtyPrevAt) .. ")") or "") or ""
+    return string.format("%d listed in %d auction%s, %s%s", e.qty, e.auctions or 0, (e.auctions or 0) == 1 and "" or "s",
+        ago((now or 0) - (e.qtyAt or now or 0)), prev)
+end
+
 -- Every price Flow has for this realm and faction: { [itemID] = { price, at } }.
 function AH:Prices() return store() end
 
@@ -261,6 +278,7 @@ local function readFull()
         if ok and id and buyout and buyout > 0 and count and count > 0 then
             local unit = buyout / count
             if not full.best[id] or unit < full.best[id] then full.best[id] = unit end
+            if full.qty then full.qty[id], full.auctions[id] = (full.qty[id] or 0) + count, (full.auctions[id] or 0) + 1 end
             -- (Flow Trader looks at every listing for a deal: Trader.lua.)
             if ns.trader then ns.trader.ReadListing(id, count, buyout) end
             -- (0.35.532: anything else that follows a read: the "auctionRead" registry.)
@@ -288,6 +306,9 @@ local function readFull()
             if type(e) == "table" then
                 e.f = e.f or {}
                 AH.AddPoint(e.f, math.floor(unit), now)
+                -- (0.35.667) How many were listed, and in how many auctions, at this whole read (and the
+                -- read before): "the Flow Prices chart should list how many were last seen on the market".
+                if full.qty and full.qty[id] then AH.NoteSupply(e, full.qty[id], full.auctions[id], now) end
             end
         end
     end
@@ -307,7 +328,7 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     local ok, n = pcall(CA.GetNumReplicateItems)
     if not ok or type(n) ~= "number" or n <= 0 then return end
     full.asked = false
-    full.busy, full.i, full.n, full.best = true, 0, n, {}
+    full.busy, full.i, full.n, full.best, full.qty, full.auctions = true, 0, n, {}, {}, {}   -- (0.35.667: how many, and in how many listings)
     full.saidAt = GetTime()
     if ns.trader then pcall(ns.trader.ReadStart) end
     for _, r in ns:Each("auctionRead") do
@@ -553,6 +574,9 @@ local function addLines(tt, id)
     for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all)) do
         if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
+    -- (0.35.667) How many were listed at the last whole read, under Ctrl.
+    local sup = AH.SupplyLine(store()[id], time())
+    if sup then tt:AddLine("  Listed: " .. sup, 0.75, 0.7, 0.55) end
     -- (0.35.666) Your own trades of it, under Ctrl (Ledger.lua L.ItemStats): bought, sold, posted, cost.
     local L = ns.ledger
     local name = ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id)

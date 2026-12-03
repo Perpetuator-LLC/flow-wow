@@ -24810,6 +24810,19 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.667: "the Flow Prices chart should list how many were last seen on the market".
+ns:Register("test", "auctions: how many were listed at the last whole read, and the read before", function(t)
+    local AH = ns.auction
+    local e = {}
+    AH.NoteSupply(e, 35, 9, 1000)
+    t:ok(e.qty == 35 and e.auctions == 9 and e.qtyPrev == nil, "the first read: 35 in 9 auctions")
+    AH.NoteSupply(e, 41, 12, 5000)
+    t:ok(e.qty == 41 and e.qtyPrev == 35 and e.qtyPrevAt == 1000, "the next: 41, and the 35 before kept")
+    local line = AH.SupplyLine(e, 5000 + 120, function(s) return s .. "s ago" end)
+    t:eq(line, "41 listed in 12 auctions, 120s ago; 35 at the read before (4120s ago)", "in words")
+    t:eq(AH.SupplyLine({}, 0), nil, "no whole read yet: nothing")
+end)
+
 -- 0.35.666: the bar fades; "vs vendor sale"; your trades of an item (Ctrl, Flow Prices); your marks on top; the mailbox.
 ns:Register("test", "auctions: your trades of an item, the bar's fade, the short words, the mailbox", function(t)
     local L, AH, P, PC = ns.ledger, ns.auction, ns.posting, ns.priceChart

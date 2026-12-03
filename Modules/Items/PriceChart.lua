@@ -22,8 +22,9 @@ local _, ns = ...
 local PC = {}
 ns.priceChart = PC
 
-PC.W, PC.H = 440, 330            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it)
-PC.PLOT = { left = 62, right = 14, top = 104, bottom = 76 }
+PC.W, PC.H = 440, 344            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it;
+                                 -- 0.35.667: a line for how many were listed)
+PC.PLOT = { left = 62, right = 14, top = 118, bottom = 76 }
 PC.MINE_H = 44                   -- (0.35.666) the "your trades" lines under the times
 PC.PAD = 0.12                    -- room above the highest and under the lowest, as a share of the spread
 PC.TICKS = 4                     -- time labels under the chart
@@ -312,6 +313,9 @@ function PC:Fill()
     end
     local points = PC.Points(e)
     local title, stats = PC.Words(id, points, time())
+    -- (0.35.667) How many were listed at the last whole read.
+    local okSup, sup = pcall(function() return AH and AH.SupplyLine and AH.SupplyLine(e, time()) end)
+    if okSup and sup then stats = stats .. "\nListed: " .. sup end
     -- (0.35.530) Your own buys, posts and sales of it, on the same axes.
     local ledger = ns.db and ns.db.ledger
     local okM, marks = pcall(PC.Marks, ledger and ledger.entries, id, nameOf(id))
