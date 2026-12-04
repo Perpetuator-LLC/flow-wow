@@ -27243,3 +27243,27 @@ ns:Register("test", "buttons 3 and 4: the cooldown sweep and the held modifier, 
         t:ok(btn.sweep ~= nil and btn.modTag ~= nil, "button " .. b .. " has its sweep and its modifier line")
     end
 end)
+
+-- 0.35.689: "clicking on a step ... it should tell me what dungeon it's for ... let's make sure I have
+-- all the quests now."
+ns:Register("test", "step card: a (D) step names its dungeon and which of its quests you have", function(t)
+    local D, N = ns.dungeons, ns.nav
+    local topOf = function(id) return ({ [6563] = 48 })[id] end
+    t:eq(D.TopOfGoal({ key = "6563:1" }, topOf), 48, "an objective of a dungeon quest: its dungeon")
+    t:eq(D.TopOfGoal({ key = "pickup:6563" }, topOf), 48, "its pickup too")
+    t:eq(D.TopOfGoal({ key = "dungeon:48:" }, topOf), 48, "the dungeon run's entrance step")
+    t:eq(D.TopOfGoal({ key = "216:1" }, topOf), nil, "not a dungeon's quest: none")
+    local names = { [1] = "The Essence of Aku'Mai", [2] = "Amongst the Ruins", [3] = "Knowledge in the Deeps", [4] = "Researching the Corruption" }
+    local runs = { { ready = { 1, 2 }, pickups = { 3 }, inside = {}, leadIns = { { id = 4 } }, next = 1, done = 0 } }
+    local lines = D.StepNoteLines("Blackfathom Deeps", runs, function(id) return names[id] end)
+    local all = table.concat(lines, "\n")
+    t:ok(lines[1]:find("Blackfathom Deeps", 1, true) ~= nil, "it says which dungeon")
+    t:ok(all:find("In your log (2)", 1, true) ~= nil and all:find("Amongst the Ruins", 1, true) ~= nil, "what you have")
+    t:ok(all:find("Not picked up yet (1)", 1, true) ~= nil and all:find("Knowledge in the Deeps", 1, true) ~= nil, "what you're missing")
+    t:ok(all:find("Lead-ins to do first (1)", 1, true) ~= nil, "and what must come first")
+    t:ok(all:find("1 for a later level", 1, true) ~= nil, "and what's for later")
+    local full = D.StepNoteLines("Blackfathom Deeps", { { ready = { 1 }, pickups = {}, inside = {}, leadIns = {}, next = 0, done = 2 } }, function(id) return names[id] end)
+    t:ok(table.concat(full, "\n"):find("every quest for it you can take now", 1, true) ~= nil, "nothing missing: says you have them all")
+    t:eq(#D.StepNoteLines(nil, runs, function() end), 0, "no dungeon: no lines")
+    t:ok(type(N.StepNotes({ key = "216:1" })) == "table", "the card asks every note without failing")
+end)

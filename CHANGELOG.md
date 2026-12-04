@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.689
+
+- **A dungeon step says which dungeon, and whether you have its quests.** Click (or point at) any step
+  marked (D) and its card names the dungeon ("Dungeon: Blackfathom Deeps"), then its quests: in your
+  log, not picked up yet, lead-ins to do first, given inside, for a later level, done. When nothing's
+  missing it says "You have every quest for it you can take now", so you can go in.
+
 ## 0.35.688
 
 - **Buttons 3 and 4 look and answer like button 2.** After a cast, the game's cooldown sweep runs round

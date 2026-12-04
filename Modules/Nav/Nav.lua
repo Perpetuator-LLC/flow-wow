@@ -4017,6 +4017,23 @@ function N.FooterLines(footer)
     end
     return out
 end
+-- The lines the "stepNote" registrations have for a step ({ order, lines = fn(goal) -> { lines } or nil }),
+-- by order, with a blank line before them. One that fails is left out.
+function N.StepNotes(goal)
+    local notes = {}
+    for key, def in ns:Each("stepNote") do notes[#notes + 1] = { key = key, def = def } end
+    table.sort(notes, function(a, b) return (a.def.order or 50) < (b.def.order or 50) end)
+    local out = {}
+    for _, n in ipairs(notes) do
+        local ok, lines = pcall(n.def.lines, goal)
+        if ok and type(lines) == "table" and #lines > 0 then
+            out[#out + 1] = " "
+            for _, l in ipairs(lines) do out[#out + 1] = tostring(l) end
+        end
+    end
+    return out
+end
+
 function N:FillTooltip(tt, goal, footer)
     local kind = ns.theme.kinds[self:StopKind(goal)]
     local icon = kind and string.format("|T%s:16:16|t ", kind.icon) or ""
@@ -4039,6 +4056,9 @@ function N:FillTooltip(tt, goal, footer)
     if pt and pt.wx and pt.cont and N:Inside(pt.cont, pt.wx, pt.wy) then
         tt:AddLine("Inside (cave or building): the arrow takes you through the entrance.", 0.6, 0.8, 1, true)
     end
+    -- (0.35.689) What other parts of Flow know about this step (registry "stepNote": the dungeon
+    -- it's for and its quests, Dungeons.lua).
+    for _, l in ipairs(N.StepNotes(goal)) do tt:AddLine(l, 0.85, 0.85, 0.85, true) end
     local id = tonumber(goal.key:match("^(%d+):")) or tonumber(goal.key:match("^pickup:(%d+)$"))
     if id then
         local objs = C_QuestLog and C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)

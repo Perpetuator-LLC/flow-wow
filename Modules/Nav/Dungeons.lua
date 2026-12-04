@@ -1111,6 +1111,74 @@ function D.Of(questID)
     return d and d.name or nil
 end
 
+-- (0.35.689) The dungeon a step is for: its key in the dungeon list, or nil. A dungeon run's own steps
+-- ("dungeon:<dungeon>:<wing>") and any step of a quest filed under a dungeon.
+function D.TopOfGoal(goal, topOf)
+    if type(goal) ~= "table" or type(goal.key) ~= "string" then return nil end
+    local top = goal.key:match("^dungeon:([^:]+)")
+    if top then return tonumber(top) or top end
+    local qid = tonumber(goal.key:match("^pickup:(%d+)$") or goal.key:match("^(%d+):"))
+    return qid and (topOf or function(id) return dungeonOfId[id] end)(qid) or nil
+end
+
+-- Pure (0.35.689): the step card's lines for a dungeon. "When I'm clicking on a step ... it should
+-- tell me what dungeon it's for ... I'm right next to that dungeon, it's telling me to go in: let's make
+-- sure I have all the quests now." name: the dungeon's; runs: its runs (D.CutRuns' shape, one a wing);
+-- nameOf(id) -> a quest's name.
+D.NOTE_MAX = 4   -- quests named on a line; the rest counted
+function D.StepNoteLines(name, runs, nameOf)
+    if not name then return {} end
+    local out = { "|cffffd200Dungeon:|r " .. name }
+    if not (runs and #runs > 0) then return out end
+    local function names(ids)
+        local list = {}
+        for i, id in ipairs(ids) do
+            if i > D.NOTE_MAX then list[#list + 1] = string.format("and %d more", #ids - D.NOTE_MAX) break end
+            list[#list + 1] = tostring(nameOf(id) or ("quest " .. tostring(id)))
+        end
+        return table.concat(list, ", ")
+    end
+    local ready, pick, inside, lead, later, done = {}, {}, {}, {}, 0, 0
+    for _, run in ipairs(runs) do
+        for _, id in ipairs(run.ready or {}) do ready[#ready + 1] = id end
+        for _, id in ipairs(run.pickups or {}) do pick[#pick + 1] = id end
+        for _, id in ipairs(run.inside or {}) do inside[#inside + 1] = id end
+        for _, st in ipairs(run.leadIns or {}) do lead[#lead + 1] = st.id end
+        later = later + (run.next or 0)
+        done = done + (run.done or 0)
+    end
+    if #ready > 0 then out[#out + 1] = string.format("|cff66ff66In your log (%d):|r %s", #ready, names(ready)) end
+    if #pick > 0 then out[#out + 1] = string.format("|cffff9933Not picked up yet (%d):|r %s", #pick, names(pick)) end
+    if #lead > 0 then out[#out + 1] = string.format("|cffff9933Lead-ins to do first (%d):|r %s", #lead, names(lead)) end
+    if #inside > 0 then out[#out + 1] = string.format("Given inside (%d): %s", #inside, names(inside)) end
+    if #pick == 0 and #lead == 0 then
+        out[#out + 1] = "|cff66ff66You have every quest for it you can take now.|r"
+    else
+        out[#out + 1] = "Flow menu, Dungeons: the dungeon run gathers them before you go in."
+    end
+    if later > 0 or done > 0 then
+        out[#out + 1] = string.format("|cff999999%s%s%s|r", later > 0 and string.format("%d for a later level", later) or "",
+            (later > 0 and done > 0) and "; " or "", done > 0 and string.format("%d done", done) or "")
+    end
+    return out
+end
+
+-- The runs (every wing, at your level, lower, or finished) of one dungeon.
+function D:RunsOf(top)
+    local out = {}
+    for _, list in ipairs({ self:Runs() or {}, D.finished or {}, self:LowRuns() or {}, D.lowFinished or {} }) do
+        for _, run in ipairs(list) do if run.dungeon == top then out[#out + 1] = run end end
+    end
+    return out
+end
+
+ns:Register("stepNote", "dungeon", { order = 20, lines = function(goal)
+    local top = D.TopOfGoal(goal)
+    local d = top and dungeons and dungeons[top]
+    if not d then return nil end
+    return D.StepNoteLines(d.name, D:RunsOf(top), function(id) local q = quest(id) return q and q.name end)
+end })
+
 -- "(D)" on every dungeon step (0.35.521: "Can we have the dungeon steps have
 -- a (D) somewhere?"): a dungeon run's pickups and its entrance, and any step
 -- for a quest filed under a dungeon (its pickup, its objectives, its hand-in),
