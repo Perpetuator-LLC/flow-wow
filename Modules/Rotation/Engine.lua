@@ -1273,10 +1273,21 @@ end
 local groupCache   -- { at, s }: reading 40 people's buffs 10 times a second is too much
 function E:GroupBuff(ctx, def, now)
     local list = def and def.groupBuffs
-    if E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(),
-        not (list and list.canCast) or (list.canCast() and true or false)) then return nil end
     -- (The self-tests pass a time of their own: nothing of theirs is logged.)
     local testing = now ~= nil
+    local held = E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(),
+        not (list and list.canCast) or (list.canCast() and true or false))
+    -- (0.35.690) "I'm in a group, and it's not showing me to do the buffs on the team": why not, once
+    -- each time the reason changes, in a real group. A fight or an enemy targeted come and go all the
+    -- time and say nothing new.
+    if held and not testing and IsInGroup and IsInGroup() and held ~= "you're in a fight" and held ~= "an enemy is targeted"
+        and held ~= E.lastGroupHeld then
+        E.lastGroupHeld = held
+        ns:Log("group", "group buffs held: " .. held)
+    elseif not held then
+        E.lastGroupHeld = nil
+    end
+    if held then return nil end
     now = now or GetTime()
     if groupCache and now - groupCache.at < 1 then return groupCache.s end
     local units = E.GroupUnits()

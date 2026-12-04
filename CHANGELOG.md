@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.691
+
+- **Why Flow isn't buffing your group, in its log.** Your buffs for others (Mark of the Wild on each
+  party member missing it) are on Flow's key, out of a fight, when nothing else is to press; in a
+  city or inn, or in a form that can't cast them, Flow holds them. It said nothing when it did; now
+  each reason is noted once ("group buffs held: you're in a form that can't cast them") so a report
+  like "it's not showing me the team's buffs" can be answered from the diagnostics.
+
 ## 0.35.690
 
 - **What your clicks cast, by the cursor.** Holding Shift, Ctrl or Alt over a party, player or target
