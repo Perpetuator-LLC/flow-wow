@@ -524,7 +524,7 @@ local function build()
     if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("LEFT", UIParent, "LEFT", 40, -120) end
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)
     f.head = ns.theme:TitleBar(f, "Flow Auctions", "Interface\\Icons\\INV_Misc_Coin_01")
     f:EnableMouse(true)
     ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)

@@ -221,7 +221,7 @@ local function build()
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)
     f.head = ns.theme:TitleBar(f, "Flow Prices", "Interface\\Icons\\INV_Misc_Coin_01")
     f:EnableMouse(true)
     local p = cfg().chartPoint

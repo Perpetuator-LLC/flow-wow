@@ -254,7 +254,7 @@ local function build()
     f:SetFrameStrata("HIGH")
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)
     -- Flow's title bar (Theme.lua), the same as the Flow Tracker's and Flow
     -- Router's: a coin for the seller. It opens and closes the drawer. It stays
     -- on screen at every vendor, collapsed when there's nothing to sell, so you

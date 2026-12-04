@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.673
+
+- **A modern look for Flow's panels**, if you want it: dark charcoal with lighter grey cards and a
+  gold title line. Turn it on in Flow Setup ("Modern panel skin"). Off, Flow looks as it always has.
+  (Thanks, YourBIMpossible: branch muse-pr-modern-skin.)
+
 ## 0.35.672
 
 - **Cooldowns in a row** (off until you turn it on: Flow Settings, Your easy key). A small face for

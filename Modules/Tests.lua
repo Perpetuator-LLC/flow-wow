@@ -3391,6 +3391,28 @@ ns:Register("test", "brand: Flow Tracker, Router and Seller share one title bar"
     if not (MerchantFrame and MerchantFrame:IsShown()) then seller:Hide() end
 end)
 
+ns:Register("test", "brand: the modern skin is opt-in and repaints live", function(t)
+    local th = ns.theme
+    local was = th.skin
+    t:eq(was == "modern", th:ModernSkin(), "skin word and ModernSkin agree")
+    local seller = ns.vendor:Panel()
+    local h = seller.head
+    th:UseSkin("classic")
+    t:eq(th:SkinArt("title"), nil, "classic: no skin art, panels as shipped")
+    t:ok(h.accent:IsShown(), "classic: the accent strip shows")
+    th:UseSkin("modern")
+    t:eq(th:SkinArt("title"), "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\ModernTitle",
+        "modern: the title sheet is the bar's art")
+    t:eq(th.SKINS.modern.surface[2], 0.180, "modern: card grey is #2e2e34's green channel")
+    t:ok(not h.accent:IsShown(), "modern: the accent strip hides (the sheet carries the gold line)")
+    t:eq(seller.bg:GetTexture(), "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\ModernGround",
+        "modern: the panel ground is the baked sheet")
+    th:UseSkin("bogus")
+    t:eq(th.skin, "classic", "an unknown skin word falls back to classic")
+    th:UseSkin(was)
+    if not (MerchantFrame and MerchantFrame:IsShown()) then seller:Hide() end
+end)
+
 ns:Register("test", "intro: FLOW's dark backing fades out to its edges", function(t)
     local B = ns.intro.BACKING
     local middle = 1 - (1 - B.alpha) ^ B.layers   -- every oval overlaps at the centre

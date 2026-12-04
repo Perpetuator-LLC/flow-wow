@@ -204,6 +204,16 @@ ns:Register("setupItem", "colorblind", {
     suggested = false, default = false,
 })
 
+ns:Register("setupItem", "modernSkin", {
+    order = 76, label = "Modern panel skin (two-grey)",
+    why = "Flow's panels in dark charcoal with lighter grey cards and an artifact-gold title line, drawn from baked textures (Modules/Nav/Art/Modern*.tga). Off is Flow's shipped look; panels already open repaint where they stand.",
+    isOn = function() return ns.theme:ModernSkin() end,
+    set = function(on)
+        if on then ns.theme:SetSkin("modern") else ns.theme:SetSkin("classic") end
+    end,
+    suggested = false, default = false,
+})
+
 ns:Register("setupItem", "combatLog", {
     order = 80, label = "Combat log file every session",
     why = "Lets Claude analyse your fights and tune Flow's rotation (tools\\analyze-combatlog.ps1).",
@@ -268,7 +278,7 @@ local function build()
     tinsert(UISpecialFrames, "FlowSetup")
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    ns.theme:PaintGround(f.bg, 0.95)
     local top = f:CreateTexture(nil, "BORDER")
     top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2)
     top:SetColorTexture(1, 0.82, 0.25, 0.9)
