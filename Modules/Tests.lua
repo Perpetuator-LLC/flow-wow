@@ -23943,6 +23943,10 @@ ns:Register("test", "minimap: with no arrow of the game's at the edge, Flow draw
     t:ok(not GP.Drawn("keep", true, true, false), "Flow's pin, but the game tracks a quest: no arrow of the game's")
     t:ok(not GP.Drawn("leave", true, true, true), "a pin of your own: not Flow's")
     t:ok(not GP.Drawn("keep", false, true, true) and not GP.Drawn("set", true, false, true), "off, or no step: none")
+    t:ok(not GP.Drawn("keep", true, true, true, false), "the pin on another map than yours: no arrow of the game's, Flow draws its own")
+    t:ok(GP.Drawn("keep", true, true, true, true), "on your map: the game's arrow")
+    t:eq(GP.SameMap(1440, 1456), false, "Ashenvale pin, you in Thunder Bluff: not the same map")
+    t:eq(GP.SameMap(1440, nil), nil, "your map unknown: can't tell")
     local ok, tr = pcall(GP.Tracking)
     t:ok(ok and (tr == nil or type(tr) == "boolean"), "asking the game what it tracks runs")
     -- The pin itself wears each look.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.681
+
+- **Flow's arrow on the minimap's rim when the game draws none.** With your step outside the zone
+  you're in, the game puts no blue arrow on the minimap for it, and Flow's ring of dots stood round
+  nothing at the rim. Flow now draws its own arrow there, in the arrow's colour, as the profession
+  arrow does. The ring still goes round the game's arrow when it's there (a step in your zone).
+  If you ever see two arrows at the rim, say so: the game drew one after all.
+
 ## 0.35.680
 
 - **Flow reads your mailbox less while you empty it.** It read every letter again each time you took

@@ -70,8 +70,23 @@ end
 -- Flow's, on that step, AND the game is tracking that pin: with a quest
 -- picked on the map instead, the game draws no arrow for the pin (0.35.509).
 --   what: GP.Decide's answer; tracking: the game says it tracks the pin (nil: it can't be asked)
-function GP.Drawn(what, on, hasStep, tracking)
-    return (what == "keep" or what == "set") and on == true and hasStep == true and tracking ~= false
+--   sameMap: the pin is on the map you're on (nil: can't be told). (0.35.681) "There's no waypoint
+--   set, so it should collapse to an arrow": the ring stood round nothing at the minimap's rim, the
+--   pin on a step in Ashenvale while the player was in Thunder Bluff (2026-12-03). Seen once: the
+--   game drew no arrow for a pin outside the zone you're in. Each change is logged ([nav] game
+--   arrow ...) so a pin elsewhere that the game does draw shows up (two arrows on the minimap).
+function GP.Drawn(what, on, hasStep, tracking, sameMap)
+    return (what == "keep" or what == "set") and on == true and hasStep == true and tracking ~= false and sameMap ~= false
+end
+-- Pure: is the pin's map the one you're on? nil when either isn't known.
+function GP.SameMap(pinMap, youMap)
+    if not (pinMap and youMap) then return nil end
+    return pinMap == youMap
+end
+local function playerMap()
+    if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+    local ok, m = pcall(C_Map.GetBestMapForUnit, "player")
+    return ok and ns.api.Safe(m) or nil
 end
 -- Is the game tracking its pin? nil: this game can't be asked.
 function GP.Tracking()
@@ -108,7 +123,16 @@ function GP.Tick()
     end
     local what = GP.Decide(GP.On(), step, GP.Pin(), ours())
     -- (A pin just set is tracked by the lines below: asked only for one that was there.)
-    GP.shown = GP.Drawn(what, GP.On(), step ~= nil, what == "keep" and GP.Tracking() or nil)
+    local you = playerMap()
+    local same = GP.SameMap(step and step.map, you)
+    local tracking = what == "keep" and GP.Tracking() or nil
+    GP.shown = GP.Drawn(what, GP.On(), step ~= nil, tracking, same)
+    local state = string.format("%s (pin on map %s, you on map %s, tracking %s)", GP.shown and "yes" or "no",
+        tostring(step and step.map), tostring(you), tostring(tracking))
+    if GP.shown ~= GP.lastShown and (what == "keep" or what == "set") then
+        ns:Log("nav", "game arrow counted as drawn on the minimap: " .. state)
+    end
+    GP.lastShown, GP.state = GP.shown, state
     if what == "leave" then
         if ours() then setOurs(nil) end
     elseif what == "set" then
@@ -159,6 +183,7 @@ function GP.Lines()
         out[#out + 1] = string.format("  above/below probe: %d look(s); the game's marker was a frame in %d, measurable in %d",
             HP.seen.looks or 0, HP.seen.frame or 0, HP.seen.measured or 0)
     end
+    out[#out + 1] = "  the game's arrow counted as drawn on the minimap: " .. tostring(GP.state or "not looked yet")
     out[#out + 1] = "  /flow gamepin on | off. On: look at the minimap and the marker in the world near a step that's above or below you."
     return out
 end
