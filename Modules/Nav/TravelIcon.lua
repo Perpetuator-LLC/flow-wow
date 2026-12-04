@@ -14,7 +14,7 @@
 -- arrow's own ("... cast Teleport: Moonglade", "Hearthstone (the Crossroads)
 -- is about 4 min quicker").
 --
--- Walking instead: Flow menu, Arrow, "Walk there instead" drops the icon for
+-- Walking instead: Flow menu, Arrow, "Walk to this step" (a tick) drops the icon for
 -- that step (the arrow is the arrow again); the same entry brings it back.
 -- Since 0.35.224 your Flow key and a button on the Flow Tracker cast it too
 -- (the end of this file).
@@ -141,18 +141,26 @@ end
 
 -- The Flow menu's entry (under Arrow), only while there's something to skip
 -- or to bring back.
+-- (0.35.683) A tick with the same short words either way. "There's a button to disable the
+-- Hearthstone, but it doesn't flip to enable, and the text runs off of the button": Flow Settings
+-- shows this entry too, as a button it finds again by its words, and the words changed after a click
+-- ("Walk there instead (hide "Use your hearthstone (Sun Rock Retreat)" for this step)" became "Show
+-- ... again"), so the second click found nothing; and they were too long for the button.
+N.WALK_LABEL = "Walk to this step (no teleport or hearthstone)"
+N.travelText = {}   -- [stop key] = what the arrow offered ("Use your hearthstone (Sun Rock Retreat)")
 function N.TravelMenuItems()
     local key = N.travelKey
     if not key then return {} end
-    if N.travelSkip[key] then
-        return { { text = "Show the teleport or hearthstone for this step again",
-            func = function() N.SetTravelSkip(key, false) end } }
-    end
+    local skipped = N.travelSkip[key] == true
     local act = N.travelAct
-    if not act then return {} end
-    return { { text = "Walk there instead (hide \"" .. act.text .. "\" for this step)",
-        tip = "The arrow goes back to pointing the way on foot for this step. Flow still plans the route as if you'd travel that way.",
-        func = function() N.SetTravelSkip(key, true) end } }
+    if not (skipped or act) then return {} end
+    if act and act.text then N.travelText[key] = act.text end
+    local what = N.travelText[key] or "the teleport or hearthstone"
+    return { { text = N.WALK_LABEL, checked = skipped, stay = true,
+        refresh = function(it) it.checked = N.travelSkip[key] == true end,
+        tip = "Ticked: the arrow points the way on foot for this step instead of \"" .. what .. "\". Untick to bring it back. "
+            .. "Flow still plans the route as if you'd travel that way.",
+        func = function() N.SetTravelSkip(key, not N.travelSkip[key]) end } }
 end
 
 -------------------------------------------------------------------------------
@@ -165,7 +173,7 @@ end
 -- hearthstone) that the arrow shows. Both are ten-second casts: moving
 -- stops them, so a slip of the finger costs nothing. The same press is a
 -- button on that step's row of the Flow Tracker (QuestItems.lua).
--- "Walk there instead" (Flow menu, Arrow) takes it off both for that step.
+-- "Walk to this step" (Flow menu, Arrow) takes it off both for that step.
 -- "The Flow key casts your teleport or hearthstone" in Flow Settings
 -- (Finding your way) turns both off.
 
@@ -192,10 +200,10 @@ ns:Register("action", "travel:go", { order = 80, get = function(ctx)
     if act.kind == "spell" then
         local _, tex = ns.api.SpellInfo(act.spell)
         return { type = "spell", spell = act.spell, unit = "player", icon = tex, label = act.text,
-                 reason = "Your next step is a cast away: " .. act.spell .. " takes you there. (Flow menu, Arrow: walk there instead.)" }
+                 reason = "Your next step is a cast away: " .. act.spell .. " takes you there. (Flow menu, Arrow: tick Walk to this step.)" }
     end
     return { type = "item", item = "item:6948", icon = ns.api.ItemIcon and ns.api.ItemIcon(6948) or nil, label = act.text,
-             reason = "Your hearthstone is clearly the quicker way to your next step. (Flow menu, Arrow: walk there instead.)" }
+             reason = "Your hearthstone is clearly the quicker way to your next step. (Flow menu, Arrow: tick Walk to this step.)" }
 end })
 
 if ns.settings and ns.settings.AddCheck then

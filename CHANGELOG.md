@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.683
+
+- **"Walk to this step (no teleport or hearthstone)" is a tick.** In the Flow menu's Arrow section and in
+  Flow Settings it was a button whose words ran off its edge, and in Flow Settings it didn't flip
+  back after a click. Now it's a tick with the same short words either way: ticked, the arrow points
+  the way on foot for that step; untick it for the teleport or hearthstone again. Its tooltip says
+  which one ("Use your hearthstone (Sun Rock Retreat)").
+- A self-test of the mailbox's wait was off by a rounding hair; fixed.
+
 ## 0.35.682
 
 - **Clean map** (Flow Setup, and Flow Settings, Finding your way): Questie's townsfolk icons (trainers,

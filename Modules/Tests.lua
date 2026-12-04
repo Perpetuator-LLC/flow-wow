@@ -11468,13 +11468,18 @@ ns:Register("test", "click: 'Walk there instead' in the Flow menu drops the trav
     N.travelSkip = {}
     N.travelAct, N.travelKey = { kind = "spell", spell = "Teleport: Moonglade", text = "Cast Teleport: Moonglade" }, "flowtest:1"
     local items = N.TravelMenuItems()
-    t:ok(#items == 1 and items[1].text:find("Walk there instead", 1, true) ~= nil, "the menu offers walking: " .. tostring(items[1] and items[1].text))
+    t:ok(#items == 1 and items[1].text == N.WALK_LABEL and items[1].checked == false, "the menu offers walking, unticked: " .. tostring(items[1] and items[1].text))
+    t:ok(#N.WALK_LABEL <= 48, "short enough for a row in Flow Settings")
     local ok, err = pcall(items[1].func)
     t:ok(ok and N.travelSkip["flowtest:1"] == true, "a click remembers it for that step" .. (ok and "" or (": " .. tostring(err))))
+    N.travelAct = nil   -- (as the arrow does once you walk: no travel action for the step)
     items = N.TravelMenuItems()
-    t:ok(#items == 1 and items[1].text:find("again", 1, true) ~= nil, "then the menu offers it back")
-    pcall(items[1].func)
-    t:eq(N.travelSkip["flowtest:1"], nil, "and that brings it back")
+    t:ok(#items == 1 and items[1].text == N.WALK_LABEL and items[1].checked == true, "then the same words, ticked")
+    -- Flow Settings finds the entry again by its words, as it does at each click.
+    local again = ns.settings.FindMenuItem(N.TravelMenuItems(), N.WALK_LABEL)
+    t:ok(again ~= nil, "Flow Settings still finds it after the click")
+    pcall(again.func)
+    t:eq(N.travelSkip["flowtest:1"], nil, "and a second click brings the teleport back")
     N.travelAct, N.travelKey = nil, nil
     t:eq(#N.TravelMenuItems(), 0, "no step like that: no entry")
     -- On the real arrow, with a step that's a cast away: the icon shows and goes again.
@@ -27126,7 +27131,7 @@ end)
 ns:Register("test", "mail: read once the inbox updates settle; an error at the mailbox is written down", function(t)
     local L = ns.ledger
     t:ok(not L.MailSettled(100, 100.3), "an update a moment ago: not yet")
-    t:ok(L.MailSettled(100, 100 + L.MAIL_SETTLE), "quiet for a while: read it")
+    t:ok(L.MailSettled(100, 101), "quiet for a while: read it")
     local line = L.MailErrorLine("Internal mail database error", 50, 49.5, 49.9)
     t:ok(line:find("Internal mail database error", 1, true) ~= nil, "the game's words are kept")
     t:ok(line:find("0.5 s", 1, true) ~= nil and line:find("0.1 s", 1, true) ~= nil, "with how long after Flow's read and the last update")
