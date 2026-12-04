@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.672
+
+- **Cooldowns in a row** (off until you turn it on: Flow Settings, Your easy key). A small face for
+  each of your spells on a long cooldown (Lay on Hands, your bubble, your interrupt), soonest ready
+  first, with the seconds left in the middle. Flow finds them from the spells you know; nothing to
+  set up. They stay up in a fight, counted down by the game. Hold Ctrl and drag the row to move it.
+  (Thanks, YourBIMpossible: branch muse-pr-cooldowns.)
+
 ## 0.35.671
 
 - **The profession arrow is pointing the right way the moment it shows.** While it was hidden (at
