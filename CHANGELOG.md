@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.676
+
+- **Flow knows what each dungeon and raid boss can drop** (item numbers for 32 instances, made from
+  AllTheThings' MIT-licensed lists; the notice is in THIRD_PARTY.md). Nothing shows it yet: it's the
+  ground for dungeon loot help to come.
+  (Thanks, YourBIMpossible: branch muse-pr-bosslootdata.)
+
 ## 0.35.675
 
 - **Keep a number of something for later:** `/flow goal add <item> <count>`. Flow holds that many
