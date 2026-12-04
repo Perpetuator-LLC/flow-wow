@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.699
+
+- **Buttons 3 and 4 get the glint round their edge**, as buttons 1 and 2 have it, each at its own
+  pace so no two run in step. (It's only for looks, and Flow Settings, On your screen turns it off
+  for all four.)
+- **"SHIFT +" over buttons 3 and 4 lines up with the key.** On the right of the screen it ran from
+  the key's left edge over the button; it now ends where the key ends, next to the button.
+
 ## 0.35.698
 
 - **No violet dots without a profession arrow.** With professions "On the minimap only" (no arrow of

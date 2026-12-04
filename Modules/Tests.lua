@@ -27294,6 +27294,41 @@ ns:Register("test", "buttons 3 and 4: the cooldown sweep and the held modifier, 
     end
 end)
 
+-- 0.35.699: "The glowing marching ants ... are just completely missing from the right group ... the
+-- modifiers ... overrun the buttons when they're on the right side ... right aligned with the left side
+-- of the button."
+ns:Register("test", "buttons 3 and 4: the glint runs round them; SHIFT + lines up on the button's side", function(t)
+    local S, X = ns.sheen, ns.extraButtons
+    local hosts = {}
+    for _, n in ipairs(S.HOSTS) do hosts[n] = true end
+    t:ok(hosts.FlowButton3 and hosts.FlowButton4, "buttons 3 and 4 get the glint")
+    t:ok(hosts.FlowRotationIcon and hosts.FlowBuffButton, "and buttons 1 and 2 keep it")
+    local runs = {}
+    for _, n in ipairs(S.HOSTS) do
+        local back, shift, run = S.LaneFor(n, false, nil)
+        t:ok(type(run) == "number" and run > 0 and type(shift) == "number", n .. ": a lane of its own")
+        if S.EXTRA[n] then t:eq(back, false, n .. ": clockwise") end
+        runs[#runs + 1] = string.format("%.2f:%.2f", run, shift)
+    end
+    local seen, same = {}, false
+    for _, r in ipairs(runs) do if seen[r] then same = true end seen[r] = true end
+    t:ok(not same, "no two of them keep step")
+    t:eq(X.ModTagPoint("right"), "RIGHT", "on the right of the screen: ends where the key ends, by the button")
+    t:eq(X.ModTagPoint("left"), "LEFT", "on the left: starts where the key starts")
+    -- A stand-in button laid out for the right side: the tag's right edge meets the key's.
+    local btn = CreateFrame("Frame", nil, UIParent)
+    btn:SetSize(40, 40); btn:SetPoint("CENTER")
+    btn.keyText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    btn.modTag = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    X.PlaceDeck(btn, "right", "alone")
+    local point, rel, relPoint = btn.modTag:GetPoint(1)
+    t:ok(point == "BOTTOMRIGHT" and rel == btn.keyText and relPoint == "TOPRIGHT", "right side: SHIFT + right-aligned over the key")
+    X.PlaceDeck(btn, "left", "alone")
+    point, rel, relPoint = btn.modTag:GetPoint(1)
+    t:ok(point == "BOTTOMLEFT" and rel == btn.keyText and relPoint == "TOPLEFT", "left side: left-aligned")
+    btn:Hide()
+end)
+
 -- 0.35.689: "clicking on a step ... it should tell me what dungeon it's for ... let's make sure I have
 -- all the quests now."
 ns:Register("test", "step card: a (D) step names its dungeon and which of its quests you have", function(t)

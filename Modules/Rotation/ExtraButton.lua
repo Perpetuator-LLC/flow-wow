@@ -339,6 +339,8 @@ local function show(b, list)
         if on and ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end
     end
 end
+-- Pure: which edge "SHIFT +" keeps in line with the key: the one nearest the button.
+function X.ModTagPoint(side) return side == "right" and "RIGHT" or "LEFT" end
 -- Lays out a button's small icons (side: "left" or "right", the way they run; mode: X.DeckMode).
 function X.PlaceDeck(btn, side, mode)
     -- (0.35.584) Its key beside it, toward the middle of the screen (the other side from its small
@@ -347,6 +349,15 @@ function X.PlaceDeck(btn, side, mode)
         btn.keyText:ClearAllPoints()
         if side == "right" then btn.keyText:SetPoint("RIGHT", btn, "LEFT", -6, 0)
         else btn.keyText:SetPoint("LEFT", btn, "RIGHT", 6, 0) end
+    end
+    -- (0.35.699) "SHIFT +" over the key lines up with the key on the button's side: "they overrun the
+    -- buttons when they're on the right side ... they should be right aligned with the left side of
+    -- the button." Left of the button it ends where the key ends; right of it, it starts where the key does.
+    if btn.modTag and btn.keyText then
+        local point = X.ModTagPoint(side)
+        btn.modTag:ClearAllPoints()
+        btn.modTag:SetPoint("BOTTOM" .. point, btn.keyText, "TOP" .. point, 0, 2)
+        if btn.modTag.SetJustifyH then btn.modTag:SetJustifyH(point) end
     end
     local prev
     for i, p in ipairs(btn.presses or {}) do

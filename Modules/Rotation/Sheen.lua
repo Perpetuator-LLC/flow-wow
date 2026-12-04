@@ -31,7 +31,21 @@ function S.RunFor(isSelf) return isSelf and S.SELF_RUN or S.RUN end
 S.REST = 6        -- seconds of nothing between trips
 S.LENGTH = 16     -- pixels: the streak
 S.ALPHA = 0.55
-S.HOSTS = { "FlowRotationIcon", "FlowBuffButton" }
+S.HOSTS = { "FlowRotationIcon", "FlowBuffButton", "FlowButton3", "FlowButton4" }
+-- (0.35.699) "The glowing marching ants ... are just completely missing from the right group, but the
+-- left group has them." Buttons 3 and 4 (ExtraButton.lua) get the glint too, each at a speed and a
+-- start of its own so no two of the four keep step; they aren't docked to anything, so they always
+-- run clockwise.
+S.EXTRA = { FlowButton3 = { run = 2.85, shift = 0.25 }, FlowButton4 = { run = 3.35, shift = 0.75 } }
+-- Pure: a host's lane. -> back (runs the other way), shift (share of a trip it starts ahead), run (seconds)
+function S.LaneFor(name, docked, lane)
+    local x = S.EXTRA[name]
+    if x then return false, x.shift, x.run end
+    local isSelf = name == S.HOSTS[2]
+    local back, shift = false, isSelf and 0.5 or 0
+    if lane then back, shift = lane(isSelf, docked) end
+    return back, shift, S.RunFor(isSelf)
+end
 
 function S.On() return not (ns.db and ns.db.rotation and ns.db.rotation.sheen == false) end
 
@@ -141,11 +155,8 @@ driver:SetScript("OnUpdate", function(_, dt)
                     -- other way and the two start together; else the self button's is behind.)
                     local BB, FU = ns.buffButton, ns.fuse
                     local docked = BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false
-                    local isSelf = name == S.HOSTS[2]
-                    local back, shift = false, isSelf and 0.5 or 0
-                    if FU and FU.Lane then back, shift = FU.Lane(isSelf, docked) end
+                    local back, shift, run = S.LaneFor(name, docked, FU and FU.Lane)
                     f.back = back
-                    local run = S.RunFor(isSelf)
                     local side, off, strength = S.At(now - S.epoch + shift * run, f:GetWidth(), f:GetHeight(), run)
                     if side then place(f, side, off, strength) else f.streak:Hide() end
                 end
@@ -161,15 +172,15 @@ ns.commands.sheen = function(arg)
         ns.db.rotation = ns.db.rotation or {}
         ns.db.rotation.sheen = (arg == "on")
     end
-    ns:Print("the glint round the target and self buttons' edges: " .. (S.On() and "on" or "off") .. " (/flow sheen on|off)")
+    ns:Print("the glint round the Flow buttons' edges: " .. (S.On() and "on" or "off") .. " (/flow sheen on|off)")
 end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        window = "buttons", label = "A glint round the target and self buttons' edges",
+        window = "buttons", label = "A glint round the Flow buttons' edges",
         note = "(only for looks)",
-        tip = "A short lighter streak runs once round the coloured edge of the target button and the self button, then rests a few seconds. It's only for looks: it never means a spell is ready.",
+        tip = "A short lighter streak runs once round the coloured edge of each Flow button, then rests a few seconds. It's only for looks: it never means a spell is ready.",
         get = function() return S.On() end,
         set = function(on)
             ns.db.rotation = ns.db.rotation or {}
