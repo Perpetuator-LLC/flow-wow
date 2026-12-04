@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.675
+
+- **Keep a number of something for later:** `/flow goal add <item> <count>`. Flow holds that many
+  back from selling and from Flow Banker's sell rows, from your bags first and then the bank; the
+  rest is judged as usual. `/flow goal list` shows them, `/flow goal remove <item>` stops one.
+  Each character has its own list.
+  (Thanks, YourBIMpossible: branch muse-pr-sell-ticks.)
+
 ## 0.35.674
 
 - **Flow's own minimap frame:** a two-grey ring with a gold pinstripe and the compass letters, in

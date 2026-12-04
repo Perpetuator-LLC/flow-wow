@@ -26966,3 +26966,41 @@ ns:Register("test", "materials: a profession you haven't learned keeps its first
     local all = MT.Row({ name = "Silk Cloth", bags = 10, bank = 0, why = "for First Aid" }, coin)
     t:ok(all:find("keep all", 1, true) ~= nil, "no amount known: all kept")
 end)
+
+-------------------------------------------------------------------------------
+-- Item goals (ported from Z-Flow): what you ask Flow to keep for later is
+-- held back from selling, by the goalHeld disposition rule.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "item goals: a goal holds its count back, and only its count", function(t)
+    local G = ns.itemGoals
+    -- Reading a saved list.
+    t:eq(G.WantOf({ { id = 2589, count = 20 } }, 2589), 20, "a goal wants its count")
+    t:eq(G.WantOf({ { id = 2589, count = 20 }, { id = 2589, count = 5 } }, 2589), 25, "two goals for one item add up")
+    t:eq(G.WantOf({ { id = 2589, count = 20 } }, 2592), nil, "no goal for it: nothing wanted")
+    t:eq(G.WantOf({ { id = 2589 }, { count = 3 }, "junk" }, 2589), nil, "entries that can't be read want nothing")
+    t:eq(G.WantOf(nil, 2589), nil, "no list: nothing wanted")
+    local clean, dropped = G.Clean({ { id = 2592, count = 4 }, { id = 2589, count = 20 }, { id = 2592, count = 1 }, { id = 2589, count = 0 }, {} })
+    t:eq(#clean, 2, "clean: one entry per item")
+    t:eq(clean[1].id, 2589, "clean: by item ID")
+    t:eq(clean[2].count, 5, "clean: counts add")
+    t:eq(dropped, 2, "clean: the unreadable are counted")
+    -- Naming an item in the word.
+    t:eq(G.ParseItem("|Hitem:2589:0:0:0:0:0:0:0|h[Linen Cloth]|h"), 2589, "a link names its item")
+    t:eq(G.ParseItem("2589"), 2589, "a bare ID names its item")
+    t:eq(G.ParseItem("Linen Cloth"), nil, "a name alone doesn't")
+    -- The saved list itself, restored afterwards.
+    local was = ns.db.goals
+    ns.db.goals = {}
+    t:ok(G.Set(2589, 20), "a goal is set")
+    t:eq(G.Want(2589), 20, "and read back")
+    t:ok(not G.Set(2589, 20), "setting the same goal again changes nothing")
+    t:ok(G.Set(2589, 30), "a second set changes the count")
+    t:eq(G.Want(2589), 30, "the new count stands")
+    t:ok(not G.Set(2589, 0), "a count of none is not a goal")
+    t:ok(G.Remove(2589), "a goal is removed")
+    t:eq(G.Want(2589), nil, "and wants nothing after")
+    t:ok(not G.Remove(2589), "removing twice changes nothing")
+    ns.db.goals = was
+    t:ok(ns.db.goals == was, "(your own goals are back)")
+end)

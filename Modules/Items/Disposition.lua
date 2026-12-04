@@ -335,6 +335,16 @@ local function reg(key, order, check) ns:Register("disposition", key, { order = 
 
 -- Your own choice comes first.
 reg("yourChoice", 0.5, function(i)
+    -- Two things a sell choice never sells (ported from Z-Flow's port of
+    -- this rule, where the guards were added): a quest item (the quest
+    -- rule, order 5, says why instead), and what a goal of yours holds
+    -- (the goalHeld rule, order 4, Items/Goals.lua, says how much is held).
+    -- A keep choice is untouched: it already keeps.
+    if D.Choice(i.id) == "sell" then
+        if i.classID == 12 then return nil end
+        local G = ns.itemGoals
+        if G and G.Want and G.Want(i.id) then return nil end
+    end
     return D.ChoiceVerdict(D.Choice(i.id), i.sellPrice, i.quality)
 end)
 
