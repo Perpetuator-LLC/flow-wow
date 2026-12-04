@@ -27357,3 +27357,13 @@ ns:Register("test", "group buffs: a buff button isn't held by your target, takes
     t:ok(lines[2] ~= nil and lines[2]:find("Thorns", 1, true) == nil, "not for them: not listed")
     t:ok(all:find("out of reach", 1, true) ~= nil, "out of reach, said so")
 end)
+
+-- 0.35.695: "Every time I hit map, it's opening the map of the continent, not of the zone."
+ns:Register("test", "map: each opening noted with why the game picked that map", function(t)
+    local O = ns.mapOpen
+    local kind = function(m) return ({ [1414] = "continent", [1442] = "zone", [1456] = "zone" })[m] end
+    t:ok(O.OpenedLine(1442, 1442, nil, kind):find("your own map", 1, true) ~= nil, "your zone: your own map")
+    t:ok(O.OpenedLine(1414, nil, 1456, kind):find("didn't say which map you're on", 1, true) ~= nil, "no map for you: the game fell back")
+    t:ok(O.OpenedLine(1456, 1442, 1456, kind):find("the game's pin", 1, true) ~= nil, "the pin's map: said so")
+    t:ok(O.OpenedLine(1414, 1442, 1456, kind):find("(continent)", 1, true) ~= nil, "and what kind of map it opened on")
+end)

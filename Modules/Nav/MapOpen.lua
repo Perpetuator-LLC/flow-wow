@@ -424,7 +424,50 @@ function O.Lines()
         .. (O.lastExpand and ("; last: " .. O.lastExpand) or "")
     if O.lastTurn then out[#out + 1] = O.lastTurn end
     if O.lastNav then out[#out + 1] = O.lastNav end
+    if O.lastOpened then out[#out + 1] = "last opened: " .. O.lastOpened end
     local bar = WorldMapFrame and WorldMapFrame.NavBar
     out[#out + 1] = "the map's bar of parent maps: " .. ((bar and type(bar.navList) == "table") and (#bar.navList .. " button(s)") or "no list of buttons")
     return out
 end
+
+-------------------------------------------------------------------------------
+-- (0.35.695) "Every time I hit map, it's opening the map of the continent, not of the zone." Flow
+-- never chooses which map the world map shows (it calls none of the map's own functions: they taint
+-- it). The game picks the map you're on; when it doesn't know where you are, it falls back to the
+-- continent. Which of those happened isn't known from outside the game, so each time the map opens
+-- Flow notes what it opened on, what the game says you're on, and where the game's pin is.
+-------------------------------------------------------------------------------
+-- Pure: the note. shown, you, pin: map numbers (nil: none); kind(map) -> "continent" | "zone" | ...
+function O.OpenedLine(shown, you, pin, kind)
+    kind = kind or function() return nil end
+    local why
+    if shown and you and shown == you then why = "your own map"
+    elseif not you then why = "the game didn't say which map you're on, so it fell back"
+    elseif pin and shown == pin then why = "the map of the game's pin, not yours"
+    else why = "another map than yours" end
+    return string.format("the world map opened on %s (%s), you on %s, the pin on %s: %s",
+        tostring(shown), tostring(kind(shown) or "?"), tostring(you), tostring(pin), why)
+end
+local KINDS = { [0] = "cosmic", [1] = "world", [2] = "continent", [3] = "zone", [4] = "dungeon", [5] = "micro", [6] = "orphan" }
+local function kindOf(map)
+    if not (map and C_Map and C_Map.GetMapInfo) then return nil end
+    local ok, info = pcall(C_Map.GetMapInfo, map)
+    return ok and info and KINDS[info.mapType] or nil
+end
+local wasShown = false
+local watch = CreateFrame("Frame")
+local acc = 0
+watch:SetScript("OnUpdate", function(_, dt)
+    acc = acc + dt
+    if acc < 0.2 then return end
+    acc = 0
+    local shown = WorldMapFrame and WorldMapFrame:IsShown() or false
+    if shown and not wasShown then
+        local okS, map = pcall(function() return WorldMapFrame:GetMapID() end)
+        local you = C_Map and C_Map.GetBestMapForUnit and ns.api.Safe(C_Map.GetBestMapForUnit("player")) or nil
+        local pin = ns.gamePin and ns.gamePin.Pin and ns.gamePin.Pin()
+        O.lastOpened = O.OpenedLine(okS and map or nil, you, pin and pin.map, kindOf)
+        ns:Log("map", O.lastOpened)
+    end
+    wasShown = shown
+end)

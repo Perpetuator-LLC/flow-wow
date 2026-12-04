@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.695
+
+- **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the
+  game does: the map you're on, or the continent when it doesn't know). Each time you open it, Flow
+  now notes which map it opened on, the one the game says you're on, and where its pin is, so the
+  next "it opened the continent again" says why.
+- A self-test hovered buttons 3 and 4 even while they were hidden (nothing due), where no tooltip
+  shows; it now hovers only the buttons that are up.
+
 ## 0.35.694
 
 - **The button with your buffs buffs your group too.** Its key and presses take your own buffs and

@@ -1276,7 +1276,8 @@ ns:Register("test", "button tooltips: every button the same: its spell, Button N
     -- Every button shows it.
     for b, name in ipairs({ "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }) do
         local f = _G[name]
-        if f and f:GetScript("OnEnter") then
+        -- (0.35.695: a hidden button shows no tooltip; buttons 3 and 4 hide when nothing's due.)
+        if f and f:IsShown() and f:GetScript("OnEnter") then
             local ok = pcall(f:GetScript("OnEnter"), f)
             t:ok(ok and GameTooltip:IsShown(), "hovering button " .. b .. " shows its tooltip")
             pcall(f:GetScript("OnLeave"), f)
