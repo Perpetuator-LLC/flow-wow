@@ -82,6 +82,7 @@ ns:Register("test", "edit mode: what counts as something you see, and where it's
     t:eq(places["Cooldowns in a row"], "Flow buttons", "the cooldowns row is listed")
     t:eq(places["Minimap frame"], "Minimap", "the minimap ring is listed")
     t:eq(places["Best first"], nil, "a behaviour tick on the buttons is not listed")
+    t:eq(places["Faint profession arrow"], nil, "the profession arrow moves steps off the main route: not here")
 end)
 
 ns:Register("test", "edit mode: everything on, pick what stays, Done keeps it and Put back undoes it", function(t)

@@ -6660,7 +6660,7 @@ ns:Register("window", "arrow", { name = "Flow Arrow", order = 10,
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route",
-        label = "Faint profession arrow", editMode = true,
+        label = "Faint profession arrow",
         note = "(with Professions on the route)",
         tip = "Profession steps (training, skill-ups) get their own route and a faint dark grey arrow behind "
             .. "the main one, with their name above it. The main arrow then only takes you to quests. "
