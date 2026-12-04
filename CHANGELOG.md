@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.692
+
+- **Flow Dungeon Map draws a plan of the dungeon** where the game has none (WoW: Forever gives add-ons
+  no dungeon maps, and doesn't say where you are inside). From where things stand inside (Questie's
+  data, read in the game): the bosses as numbered skulls in the order you meet them, gold marks for
+  what your quests need in there (Blackfathom's sapphires, the Fathom Core...), and ! for who gives a
+  quest inside. Under it, the guide: the bosses in order, and your quests here with what each needs.
+  Point at any mark for what it is. `/flow dungeonmap` (inside a dungeon: that one). Tips for each
+  fight come next, starting with Blackfathom Deeps.
+
 ## 0.35.691
 
 - **Why Flow isn't buffing your group, in its log.** Your buffs for others (Mark of the Wild on each

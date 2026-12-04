@@ -27291,3 +27291,34 @@ ns:Register("test", "click hint: what each mouse button casts with the keys you 
     t:ok(#rows == 1 and rows[1].text == "Mark of the Wild", "Ctrl + Shift: only what's bound to both")
     t:eq(#CH.Rows(bindings, { ALT = true }, modsOf, function(id) return names[id] end), 0, "Alt: nothing bound, no card")
 end)
+
+-- 0.35.692: "include the guides that show where to go and what to do, and where the bosses are in the map".
+ns:Register("test", "dungeon plan: bosses in order and your quests, drawn from where things stand", function(t)
+    local DM = ns.dungeonMap
+    local spawns = {
+        npc = { [4887] = { [719] = { { 40, 30 } } }, [4831] = { [719] = { { 60, 50 } } }, [4829] = { [999] = { { 1, 1 } } },
+                [6729] = { [719] = { { 50, 20 } } } },
+        object = { [21128] = { [719] = { { 45, 35 }, { 46, 36 }, { -1, -1 } } } },
+    }
+    local names = { npc = { [4887] = "Ghamoo-ra", [4831] = "Lady Sarevess", [4829] = "Aku'mai", [6729] = "Argent Guard Thaelrid" },
+                    object = { [21128] = "Sapphire" } }
+    local src = { areas = { [719] = true }, bosses = { 4887, 4831, 4829 },
+        quests = { { id = 6563, name = "The Essence of Aku'Mai", needs = { { kind = "object", id = 21128, what = "Sapphire of Aku'Mai" } } },
+                   { id = 1198, name = "In Search of Thaelrid", needs = {}, giver = 6729, giverName = "Argent Guard Thaelrid" } },
+        spawns = function(kind, id) return spawns[kind][id] end, name = function(kind, id) return names[kind][id] end }
+    local points, area, bosses = DM.PlanFrom(src)
+    t:eq(area, 719, "the dungeon's map")
+    t:eq(#bosses, 3, "every boss listed")
+    t:ok(bosses[1].name == "Ghamoo-ra" and bosses[2].name == "Lady Sarevess", "in the order you meet them")
+    t:ok(bosses[3].placed == false, "a boss Questie places elsewhere: listed, not placed")
+    local kinds = {}
+    for _, p in ipairs(points) do kinds[p.kind] = (kinds[p.kind] or 0) + 1 end
+    t:ok(kinds.boss == 2 and kinds.need == 2 and kinds.giver == 1, "two bosses, two sapphire spots (a bad spot left out), one giver inside")
+    local at = DM.PlanLayout(points, 600, 400, 24)
+    local x, y = at(40, 30)
+    t:ok(x >= 24 and y >= 24 and x <= 576 and y <= 376, "points fit the canvas")
+    local all = table.concat(DM.GuideLines(bosses, points, src.quests), "\n")
+    t:ok(all:find("1 Ghamoo-ra, 2 Lady Sarevess, 3 Aku'mai (not placed)", 1, true) ~= nil, "the guide lists the bosses in order: " .. all)
+    t:ok(all:find("Sapphire of Aku'Mai", 1, true) ~= nil and all:find("given inside, by Argent Guard Thaelrid", 1, true) ~= nil, "and your quests here")
+    t:eq(#DM.BossesOf({ [719] = true }), 8, "Blackfathom Deeps: eight bosses in the boss list")
+end)

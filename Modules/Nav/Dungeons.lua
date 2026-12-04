@@ -1163,6 +1163,14 @@ function D.StepNoteLines(name, runs, nameOf)
     return out
 end
 
+-- (0.35.692, DungeonPlan.lua) A dungeon by its name: its areas ({ [areaID] = true }) and key, or nil.
+function D.AreasOf(name)
+    for key, d in pairs(dungeons or {}) do
+        if d.name == name then return d.areas, key end
+    end
+    return nil
+end
+
 -- The runs (every wing, at your level, lower, or finished) of one dungeon.
 function D:RunsOf(top)
     local out = {}

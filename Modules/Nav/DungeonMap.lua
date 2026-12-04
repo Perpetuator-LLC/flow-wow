@@ -427,15 +427,29 @@ function DM:ShowMap(name, map)
             p:Show()
         end
     end
+    -- (0.35.692) No picture from the game: Flow's plan of it (DungeonPlan.lua), bosses in order and your
+    -- quests inside, with the guide under it.
+    local planned, guide = false, nil
+    if name and not DM.HasArt(m) and DM.DrawPlan then
+        local okP, drew, lines = pcall(DM.DrawPlan, f, name)
+        if okP then planned, guide = drew, lines end
+        if okP and drew then
+            f.note:SetText("Flow's plan of " .. name .. ": the game has no map of it. Skulls are the bosses in the order you meet them; gold marks, what your quests need; !, who gives a quest inside.")
+        end
+    elseif f.planMarks then
+        for _, b in ipairs(f.planMarks) do b:Hide() end
+    end
     -- (0.35.498) No picture from the game: Flow's own, from where you've walked in it.
-    if name and not DM.HasArt(m) and DM.DrawWalked then
+    if name and not planned and not DM.HasArt(m) and DM.DrawWalked then
         local okW, drew, n = pcall(DM.DrawWalked, f, name)
         local trail = DM.Trails and DM.Trails()[name]
         -- (Flow's picture: its own words. None yet: what the game said, and what walking in will do.)
         if okW and drew then f.note:SetText(DM.WalkNote(name, n, trail and trail.tries, trail and trail.said))
         else f.note:SetText((f.note:GetText() or "") .. " " .. DM.WalkHint(trail and trail.tries, trail and trail.said)) end
     end
-    f.bosses:SetText(m and DM.BossLine(m.bosses) or "")
+    f.bosses:SetText((guide and #guide > 0 and table.concat(guide, "\n")) or (m and DM.BossLine(m.bosses)) or "")
+    -- (The guide can run to several lines: the window grows to hold them.)
+    f:SetHeight(DM.MAX_H + 118 + math.max(0, (f.bosses:GetStringHeight() or 0) - 14))
     -- The floors (when there's more than one).
     local floors = m and m.floors or {}
     for i, b in ipairs(f.floors) do
