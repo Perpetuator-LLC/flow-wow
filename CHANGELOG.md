@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.671
+
+- **The profession arrow is pointing the right way the moment it shows.** While it was hidden (at
+  its own step, or under the main arrow) it kept its old heading, so it showed up pointing
+  somewhere stale for a moment. It now follows its own step all the time.
+  (Thanks, YourBIMpossible: branch muse-pr-prof-arrow-rule.)
+
 ## 0.35.670
 
 - **A quest you can't finish yet doesn't send you shopping for its other parts.** Craftsman's Writ:
