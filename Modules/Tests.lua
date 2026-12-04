@@ -27181,3 +27181,27 @@ ns:Register("test", "professions: on the minimap only, nothing of them on the wo
     t:ok(M.ProfOnWorldMap(true, "under"), "the faint needle: its path on the world map")
     t:ok(not M.ProfOnWorldMap(false, "route"), "on the route: drawn as route steps, not this path")
 end)
+
+-- 0.35.685: "my Flow route did not tell me to use the flight path from Sun Rock Retreat to do Troll Charm".
+ns:Register("test", "transit: a walk you've learned is long can make a flight the way; a 52-minute flight isn't kept", function(t)
+    local T, N = ns.transit, ns.nav
+    -- Sun Rock Retreat to Troll Charm in Ashenvale, Zoram'gar the flight master near it (world yards).
+    local p = { cont = 1, wx = 966.6, wy = 1040.3 }
+    local pt = { cont = 1, wx = 3300.7, wy = -703.0 }
+    local places = { { name = "Sun Rock", cont = 1, wx = 966.6, wy = 1040.3 }, { name = "Zoram'gar", cont = 1, wx = 3374.7, wy = 997.0 } }
+    local function fly(a, b)
+        local A, B
+        for _, m in ipairs(places) do if m.name == a then A = m end if m.name == b then B = m end end
+        return math.sqrt((A.wx - B.wx) ^ 2 + (A.wy - B.wy) ^ 2) / 24 + 10
+    end
+    t:eq(T.Plan(p, pt, places, 9.1, fly, nil, nil, nil, nil), nil, "the straight line over the mountains: flying saves too little")
+    local function long(a, b, d) if a == p and b == pt then return d * 1.5 end return d end
+    local way = T.Plan(p, pt, places, 9.1, fly, nil, nil, nil, long)
+    t:ok(way and way.kind == "fly" and way.from == "Sun Rock" and way.to == "Zoram'gar", "learned to be half as long again on foot: fly to Zoram'gar")
+    t:ok(T.lastBest ~= nil, "the choice is kept for the log")
+    local line = T.ChoiceLine(320, { kind = "fly", from = "Sun Rock", to = "Zoram'gar", sec = 297 }, 0.8, nil, false)
+    t:ok(line:find("93%%", 1) ~= nil and line:find("under 80%%", 1) ~= nil and line:find("walking", 1, true) ~= nil, "the log line says why: " .. line)
+    t:ok(not N.FlightTimeFits(3142, 110), "52 minutes for a 2-minute flight: not a flight")
+    t:ok(N.FlightTimeFits(130, 110), "a little slower than guessed: kept")
+    t:ok(N.FlightTimeFits(500, nil), "nothing to compare with: kept")
+end)

@@ -3357,11 +3357,19 @@ end
 -- Seconds a flight takes: what it took last time, else a guess from the
 -- straight distance at the rate your flights have gone.
 function N.FlightSeconds(from, to)
-    local t = ns.db.flightTimes and ns.db.flightTimes[from .. ">" .. to]
-    if t then return t end
     local a, b = ns.db.flights[from], ns.db.flights[to]
-    if not (a and b and a.cont == b.cont) then return nil end
-    return N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD
+    local guess = (a and b and a.cont == b.cont) and (N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD) or nil
+    local t = ns.db.flightTimes and ns.db.flightTimes[from .. ">" .. to]
+    if t and N.FlightTimeFits(t, guess) then return t end
+    return guess
+end
+-- (0.35.685) Pure: is a flight time Flow saw believable next to its guess? Ratchet to the Crossroads was
+-- kept as 3142 s (52 minutes: a logout on the way, or a landing missed): such a time made every way
+-- through that flight look hopeless. More than three times the guess and two minutes is not a flight.
+function N.FlightTimeFits(sec, guess)
+    if type(sec) ~= "number" or sec <= 0 then return false end
+    if type(guess) ~= "number" then return true end
+    return sec <= guess * 3 + 120
 end
 
 -- The yards a flight covers: along its stops when Flow knows the route
@@ -3605,8 +3613,14 @@ end
 -- Landed: remember how long it took, and learn how fast flights go.
 function N.Landed(trip, elapsed)
     if not (trip and trip.to and not trip.partial and elapsed and elapsed > 5) then return end
-    ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
     local a, b = ns.db.flights[trip.from], ns.db.flights[trip.to]
+    local guess = (a and b and a.cont == b.cont) and (N.FlightYards(trip.from, trip.to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD) or nil
+    if not N.FlightTimeFits(elapsed, guess) then
+        ns:Log("nav", string.format("flight %s to %s: %d s isn't a flight (about %d s expected), not kept", tostring(trip.from), tostring(trip.to),
+            math.floor(elapsed), math.floor(guess or 0)))
+        return
+    end
+    ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
     if a and b and a.cont == b.cont and elapsed > N.FLIGHT_OVERHEAD then
         local rate = N.FlightYards(trip.from, trip.to) / (elapsed - N.FLIGHT_OVERHEAD)
         if rate > 5 and rate < 100 then

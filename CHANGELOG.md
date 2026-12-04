@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.685
+
+- **Walk or fly is judged by how your walks really go.** From Sun Rock Retreat to Troll Charm in
+  Ashenvale, Flow priced the walk as the straight line over the mountains (about 5 min) against
+  flying to Zoram'gar and walking on (about 5 min), so flying didn't save enough to be offered. The
+  arrow's choice now uses what your own trips between those places took, as the route's order
+  already did, and each choice is noted ("walk or fly: on foot ...; quickest other way: fly Sun Rock
+  Retreat to Zoram'gar Outpost ... (93% of the walk; Flow takes it under 80%)") so a wrong one can be
+  found.
+- **A flight time that isn't a flight is ignored.** Ratchet to the Crossroads had been kept as 52
+  minutes (a logout on the way, or a landing missed), which made any way through it look hopeless.
+  Flow no longer keeps such a time, and passes over one it kept before.
+- **Flow reads the routes on the flight map again.** Every flight map read so far "didn't add up":
+  the game numbers its places in another order than Flow assumed. Flow now tries each numbering the
+  game offers and keeps the one under which the routes add up, so it learns which flights stop on
+  the way. Open a flight master's map once to teach it.
+
 ## 0.35.684
 
 - **"On the minimap only" means the minimap only.** With profession steps set that way, the world map
