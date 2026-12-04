@@ -27004,3 +27004,63 @@ ns:Register("test", "item goals: a goal holds its count back, and only its count
     ns.db.goals = was
     t:ok(ns.db.goals == was, "(your own goals are back)")
 end)
+
+ns:Register("test", "merge fixes: a quest item you chose to sell is sold; a goal still holds it", function(t)
+    local rule = ns:Get("disposition", "yourChoice")
+    local D, G = ns.disposition, ns.itemGoals
+    local id = 9990001   -- no real item: nothing of yours is touched
+    local wasChoice, wasGoals = D.Choice(id), ns.db.goals
+    ns.db.goals = {}
+    D.SetChoice(id, "sell")
+    local item = { id = id, classID = 12, sellPrice = 5, quality = 1 }
+    local v = rule.check(item)
+    t:eq(v and v.action, "sell", "a quest item marked to sell is sold (a leftover writ leaves your bags)")
+    G.Set(id, 2)
+    local banked = { id = id, classID = 12, sellPrice = 5, quality = 1, away = true }   -- in the bank (none known there)
+    v = rule.check(banked)
+    t:eq(v and v.action, "keep", "what a goal holds isn't sold by a choice")
+    t:eq(v and v.keepCount, 2, "the goal says how many it holds")
+    D.SetChoice(id, "destroy")
+    v = rule.check(banked)
+    t:ok(v and v.action == "keep" and not v.destroy, "nor flagged to destroy")
+    t:eq(ns:Get("disposition", "goalHeld").order < ns:Get("disposition", "leftover").order, true,
+        "a goal comes before a quest's leftovers are let go")
+    -- Flow Banker takes out only what's over a goal.
+    local rows = ns.banker.TakeOutRows({ [id] = 30 }, function()
+        return { action = "sell", rule = "yourChoice", reason = "you chose to sell it", item = { name = "Test", classID = 7 } }
+    end)
+    t:eq(rows[1] and rows[1].count, 28, "30 in the bank, a goal of 2: 28 come out")
+    rows = ns.banker.TakeOutRows({ [id] = 2 }, function()
+        return { action = "sell", rule = "yourChoice", reason = "you chose to sell it", item = { name = "Test", classID = 7 } }
+    end)
+    t:eq(#rows, 0, "no more than the goal: nothing comes out")
+    ns.db.goals = wasGoals
+    D.SetChoice(id, wasChoice)
+    t:eq(D.Choice(id), wasChoice, "(your choice is back)")
+end)
+
+ns:Register("test", "merge fixes: a goal's copies are kept in the bank first", function(t)
+    local G = ns.itemGoals
+    t:eq(G.HeldOf(20, 30, 0), 20, "nothing banked: the bags hold the goal")
+    t:eq(G.HeldOf(20, 30, 15), 5, "15 banked: the bags hold the other 5")
+    t:eq(G.HeldOf(20, 30, 40), 0, "the bank covers it: the bags hold none")
+    t:eq(G.HeldOf(20, 3, 0), 3, "no more than you have")
+end)
+
+ns:Register("test", "merge fixes: only a spell with a cooldown of its own gets a face from a cast", function(t)
+    local CD = ns.cooldowns
+    t:ok(CD.HasOwnCooldown(180000), "a 3-minute cooldown: yes")
+    t:ok(not CD.HasOwnCooldown(0), "Holy Light (none): no")
+    t:ok(not CD.HasOwnCooldown(1500), "the global cooldown only: no")
+    t:ok(not CD.HasOwnCooldown(nil), "unknown: no")
+end)
+
+ns:Register("test", "merge fixes: Flow's minimap frame is off until you turn it on", function(t)
+    local M = ns.minimapFrame
+    local was = ns.db.nav.minimapFrame
+    ns.db.nav.minimapFrame = nil
+    t:ok(not M.Enabled(), "a player who never chose keeps the game's own minimap border")
+    ns.db.nav.minimapFrame = true
+    t:ok(M.Enabled(), "turned on: Flow's frame")
+    ns.db.nav.minimapFrame = was
+end)

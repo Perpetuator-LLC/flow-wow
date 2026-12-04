@@ -477,6 +477,10 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
             local step, stepN
             if route then step, stepN = route(id) end
             local plan = prof and prof(id) or nil
+            -- What a goal of yours (/flow goal, Goals.lua) holds stays in the bank: only the
+            -- copies over it come out to be sold or let go. (The bank holds a goal's copies first.)
+            local goal = ns.itemGoals and ns.itemGoals.Want and ns.itemGoals.Want(id) or 0
+            local spare = math.max(0, count - goal)
             if step then
                 -- (0.35.669) As many as the step says (route(id)'s second answer), not the whole stack.
                 local n = (tonumber(stepN) and stepN > 0) and math.min(count, stepN) or count
@@ -492,11 +496,13 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
             -- (0.35.661) A leftover quest item Flow would sell or destroy comes out too: "it left all of those
             -- quest items in the bank that we don't need anymore" (Nugget Slug, Deepmoss Egg...). Quest items
             -- stayed in the bank whatever Flow thought of them.
-            elseif item and v.destroy and v.rule == "leftover" then
-                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = count, action = "destroy", reason = v.reason, bank = true }
-            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or v.rule == "leftover" or not B.NOT_OUT[item.classID or 0]) then
-                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = count, action = v.action, reason = v.reason, bank = true,
-                                  mine = v.rule == "yourChoice" or nil }
+            elseif item and v.destroy and v.rule == "leftover" and spare > 0 then
+                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
+                                  action = "destroy", reason = v.reason, bank = true }
+            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or v.rule == "leftover" or not B.NOT_OUT[item.classID or 0])
+                and spare > 0 then
+                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
+                                  action = v.action, reason = v.reason, bank = true, mine = v.rule == "yourChoice" or nil }
             elseif item and v.action == "keep" and v.rule == "professionMaterial" and type(v.keepCount) == "number"
                 and #(v.reasons or {}) <= 1 and count > v.keepCount and not B.NOT_OUT[item.classID or 0] then
                 -- More than your professions need (0.35.457, KeepAmount.lua): the

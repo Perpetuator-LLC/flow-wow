@@ -77,6 +77,15 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 Never run a contributor's scripts (`tools/*.py` and the like) while reviewing. Read them.
 
+**Branches with no pull request.** A contributor may cut branches for us on their fork without
+opening pull requests (YourBIMpossible's `muse-pr-*`, 0.35.671 to 0.35.677, cut from their own
+fork, which had grown into a separate add-on). Add the fork as a remote (`git remote add z
+https://github.com/YourBIMpossible/flow-wow.git`), list its branches newest first
+(`git branch -r --list 'z/*' --sort=-committerdate`), and merge only the ones based on our
+recent `main` (`git merge-base flow-0.10 z/<branch>`), never the fork's own main line. Steps 4
+to 11 are the same; the thanks line names the branch. Note each head (`git rev-parse`) before
+you start: they get pushed to mid-merge too.
+
 ## What review keeps finding
 
 The same things, pull request after pull request. Checking for them first saves most of the

@@ -218,7 +218,9 @@ function D:Decide(bag, slot, link)
     -- A material kept for a profession, and for nothing else, has an amount
     -- (0.35.457): the slots over it go to the auction house.
     if v.rule == "professionMaterial" and type(v.keepCount) == "number" and #(v.reasons or {}) <= 1 and D.OverSlots then
-        local ok, over = pcall(D.OverSlots, item.id, v.keepCount)
+        -- (A goal's copies are on top of the professions' amount: /flow goal, Goals.lua.)
+        local goal = ns.itemGoals and ns.itemGoals.Want and ns.itemGoals.Want(item.id) or 0
+        local ok, over = pcall(D.OverSlots, item.id, v.keepCount + goal)
         if ok and over[bag .. ":" .. slot] then
             local unsold
             local P = ns.posting
@@ -335,17 +337,19 @@ local function reg(key, order, check) ns:Register("disposition", key, { order = 
 
 -- Your own choice comes first.
 reg("yourChoice", 0.5, function(i)
-    -- Two things a sell choice never sells (ported from Z-Flow's port of
-    -- this rule, where the guards were added): a quest item (the quest
-    -- rule, order 5, says why instead), and what a goal of yours holds
-    -- (the goalHeld rule, order 4, Items/Goals.lua, says how much is held).
-    -- A keep choice is untouched: it already keeps.
-    if D.Choice(i.id) == "sell" then
-        if i.classID == 12 then return nil end
+    -- What a goal of yours holds (/flow goal, Items/Goals.lua) is never sold
+    -- or flagged to destroy by a choice: the goalHeld rule (order 4) says how
+    -- much is held. A quest item you chose to sell is sold: that's how a
+    -- quest's leftovers (a writ you won't use) leave your bags. A keep choice
+    -- is untouched: it already keeps.
+    -- Only the copies the goal holds: the ones over it follow your choice.
+    local c = D.Choice(i.id)
+    if c == "sell" or c == "destroy" then
         local G = ns.itemGoals
-        if G and G.Want and G.Want(i.id) then return nil end
+        local held = G and G.Verdict and G.Verdict(i)
+        if held then return held end
     end
-    return D.ChoiceVerdict(D.Choice(i.id), i.sellPrice, i.quality)
+    return D.ChoiceVerdict(c, i.sellPrice, i.quality)
 end)
 
 -- You bought it back after Flow sold it once: never sell it again.

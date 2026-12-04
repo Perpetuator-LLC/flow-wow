@@ -89,6 +89,7 @@ local seen = {}        -- [name] = { start, dur }: the last real read of its coo
 local casts = {}       -- [name] = when you cast it (for spells first seen cooling in a fight)
 
 local function rescanKnown()
+    if not CD.On() then known = {}; return end   -- (off: no spellbook reads at all)
     local set = {}
     if A.KnownSpells then
         local ok, got = pcall(A.KnownSpells)
@@ -108,8 +109,17 @@ end
 --     if the game draws one.
 local function scan(now)
     local timed, timedSet = {}, {}
-    for _, name in ipairs(known) do
-        local start, dur = A.CooldownRaw(name)
+    -- In a fight the game hides every cooldown's time, so reading the whole
+    -- spellbook five times a second would read nothing: only what Flow last
+    -- saw cooling is carried, from memory.
+    local names = known
+    if InCombatLockdown and InCombatLockdown() then
+        names = {}
+        for name in pairs(seen) do names[#names + 1] = name end
+    end
+    for _, name in ipairs(names) do
+        local start, dur
+        if names == known then start, dur = A.CooldownRaw(name) end
         local left = CD.Left(start, dur, now)
         if left then
             seen[name] = { start = start, dur = dur }
@@ -169,6 +179,8 @@ local function build()
     f:SetSize(CD.SIZE, CD.SIZE)
     f:SetFrameStrata("MEDIUM")   -- (under the game's own windows, like Flow's icon)
     ns.RestorePlace(f, cfg(), 66, -160)   -- right of Flow's icon's home spot
+    -- Put back with Flow's other buttons after login and when the screen or UI scale changes.
+    if ns.Placed then ns.Placed(f, function() ns.RestorePlace(f, cfg(), 66, -160) end) end
     for i = 1, CD.MAX_FACES do
         faces[i] = buildFace(f)
         if i == 1 then faces[i]:SetPoint("LEFT", f, "LEFT", 0, 0)
@@ -268,17 +280,36 @@ end)
 ns:On("SPELLS_CHANGED", rescanKnown)
 ns:On("LEARNED_SPELL_IN_SKILL_LINE", rescanKnown)
 ns:On("PLAYER_ENTERING_WORLD", function() rescanKnown(); tick() end)
-ns:On("PLAYER_REGEN_ENABLED", tick)   -- times can be read again: exact seconds come back
-ns:On("SPELL_UPDATE_COOLDOWN", tick)
+ns:On("PLAYER_REGEN_ENABLED", function()   -- times can be read again: exact seconds come back
+    casts = {}
+    tick()
+end)
+-- (No look on SPELL_UPDATE_COOLDOWN: it fires several times a cast, and the
+-- 0.2 s look already follows it.)
 
--- A cast in a fight, of a spell Flow has never seen cooling: remember
--- it, so its face can be tried from the game's own sweep (see the head
--- note). Out of a fight the next look reads its cooldown plainly and
--- the mark is never needed.
+-- Pure: whether a spell's own cooldown (milliseconds, as the game gives it)
+-- is longer than the global one, i.e. worth a face. Unknown: no.
+function CD.HasOwnCooldown(baseMs)
+    return type(baseMs) == "number" and baseMs > CD.GCD * 1000
+end
+
+-- A cast in a fight, of a spell with a cooldown of its own that Flow has
+-- never seen cooling: remember it, so its face can be tried from the game's
+-- own sweep (see the head note). A spell with no cooldown of its own (Holy
+-- Light, a seal) is never marked: in a fight the game can't tell Flow it
+-- isn't cooling, and it would stand as a blank face.
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
-    if unit ~= "player" or type(spellID) ~= "number" then return end
-    local name = A.SpellInfo(spellID)
-    if name and not seen[name] then casts[name] = GetTime() end
+    if unit ~= "player" or not CD.On() then return end
+    local id = ns.api.Safe(spellID)
+    if type(id) ~= "number" then return end
+    local base
+    if GetSpellBaseCooldown then
+        local ok, ms = pcall(GetSpellBaseCooldown, id)
+        if ok then base = ns.api.Safe(ms) end
+    end
+    if not CD.HasOwnCooldown(base) then return end
+    local name = ns.api.Safe(A.SpellInfo(id))
+    if type(name) == "string" and not seen[name] then casts[name] = GetTime() end
 end)
 
 if ns.settings and ns.settings.AddCheck then
@@ -295,6 +326,7 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return CD.On() end,
         set = function(on)
             if on then cfg().enabled = true else cfg().enabled = false end
+            rescanKnown()
             tick()
         end,
     })

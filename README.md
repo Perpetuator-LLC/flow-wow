@@ -55,6 +55,8 @@ Flow for WoW is a separate project from Flow Engine.
   Rake), then goes on to your usual attacks.
 - **Combo points on the nameplate**: a five-part bar under your target's health bar, in the
   game's own combo colour (`/flow combo`).
+- **Cooldowns in a row** (off until you tick it, under Your easy key): a face for each of your
+  spells on a long cooldown, soonest ready first, with the seconds left (`/flow cooldowns`).
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen
@@ -512,6 +514,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **Your own trades of an item**: under Ctrl on its tooltip and at the bottom of Flow Prices: what you bought it
   at, what it sold for, what you posted, and how far ahead or behind you are on it. `/flow mail` says what was
   waiting in your mailbox when you last opened it.
+- **Keep a number of something for later**: `/flow goal add <item> <count>` holds that many back from selling,
+  from Flow Banker's sell rows and from a quest's leftovers (in the bank first); `/flow goal list`, `/flow goal
+  remove <item>`. Each character has its own list.
 - **Your materials in one plan**: `/flow materials` lists every material in your bags and bank, how many Flow keeps
   and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
 - **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
@@ -758,7 +763,7 @@ Flow for WoW is a separate project from Flow Engine.
 `/flow dungeons`, `/flow zones`, `/flow threat`, `/flow meters`, `/flow selfbutton`, `/flow selfkey`,
 `/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow keepsets`,
 `/flow legs`, `/flow trader`, `/flow hop`, `/flow where`, `/flow price <item>`, `/flow combo`,
-`/flow height`, `/flow audioreset` (WoW silent after your
+`/flow goal`, `/flow cooldowns`, `/flow height`, `/flow audioreset` (WoW silent after your
 speakers came back from a sleeping screen or Remote Desktop).
 
 ## For developers

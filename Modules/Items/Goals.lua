@@ -12,14 +12,14 @@
 -- (ZFlow/Items/Resources.lua + Reservations.lua), and the disposition rule
 -- "held" keeps the granted count. Flow has no claims engine, so the port
 -- keeps the shape Flow already uses for a counted keep (Items/KeepAmount.lua,
--- 0.35.457): a disposition rule ("goalHeld", order 4, where Z-Flow's "held"
--- sits) that speaks for the slots the goal covers, in bag order, and says
+-- 0.35.457): a disposition rule ("goalHeld", order 1.2; Z-Flow's "held" is at
+-- 4) that speaks for the slots the goal covers, in bag order, and says
 -- nothing about the rest, so the rules after it decide what's over the goal
 -- exactly as they decide anything else. The bank is covered the same way,
 -- through the by-ID verdicts (D:DecideId) the Banker already asks for.
 --
--- What a goal holds is counted from your bags first; the bank covers the
--- rest (Z-Flow's grants take from the bags, then the bank). A stack that
+-- What a goal holds is counted from your bank first; the bags hold the
+-- rest (as every kept amount in Flow: KeepAmount's KeptInBags). A stack that
 -- crosses the goal's count stays whole, as with KeepAmount's surplus slots:
 -- a stack is never split by a verdict.
 --
@@ -168,26 +168,31 @@ function G.Bank(id)
     return nil
 end
 
--- How many of `id` the goals hold in your bags: the want, or what you have,
--- whichever is less. nil when there is no goal for it, or the bags can't be
--- counted (then nothing may be sold on the strength of it either: the rule
--- below keeps the item, as Z-Flow keeps what it can't count).
+-- Pure: how many a goal holds in your bags. The bank holds a goal's copies
+-- first, as with every kept amount in Flow (KeepAmount's KeptInBags): the
+-- bags hold only what the bank doesn't cover. (Counting the bags first made
+-- Flow Banker bank the held bag copies and then offer the banked ones out.)
+function G.HeldOf(want, bags, bank)
+    return math.min(bags or 0, math.max(0, (want or 0) - (bank or 0)))
+end
+
+-- How many of `id` the goals hold in your bags. nil when there is no goal
+-- for it, or the bags can't be counted.
 function G.HeldInBags(id)
     local want = G.Want(id)
     if not want then return nil end
     local bags = G.Bags(id)
     if bags == nil then return nil end
-    return math.min(want, bags)
+    return G.HeldOf(want, bags, G.Bank(id))
 end
 
 local CC = C_Container
 local function stackOf(bag, slot)
     if CC and CC.GetContainerItemInfo then
         local info = CC.GetContainerItemInfo(bag, slot)
-        return info and info.stackCount or 1
+        return info and tonumber(ns.api.Safe(info.stackCount)) or 1
     end
-    local _, count = GetContainerItemInfo(bag, slot)
-    return count or 1
+    return 1
 end
 
 -- Is this bag slot one of the held ones? Slots are counted in bag order
@@ -214,8 +219,8 @@ function G.SlotHeld(id, bag, slot)
     return found
 end
 
--- The disposition rule. Order 4, where Z-Flow's "held" sits: after your
--- choice and the profession tools, before quest items.
+-- The disposition rule. Order 1.2: after your choice (which it still
+-- guards, see yourChoice) and before a quest's leftovers are sold.
 local function goalVerdict(i)
     if not i.id then return nil end
     local want = G.Want(i.id)
@@ -225,14 +230,19 @@ local function goalVerdict(i)
         -- In your bank, decided by ID (D:DecideId): kept while the bags
         -- alone don't cover the goal. The bags not countable: kept, as
         -- Z-Flow keeps what it can't count.
-        local bags = G.Bags(i.id)
-        if bags == nil or want > bags then return { action = "keep", reason = reason } end
+        -- (The bank holds a goal's copies first: kept while the bank has no
+        -- more than the goal. Over it, the other rules judge the stack, and
+        -- Flow Banker takes out only what's over the goal.)
+        local bank = G.Bank(i.id)
+        if bank == nil or bank <= want then return { action = "keep", reason = reason, keepCount = want } end
         return nil
     end
     if G.SlotHeld(i.id, i.bag, i.slot) then return { action = "keep", reason = reason } end
     return nil
 end
-ns:Register("disposition", "goalHeld", { order = 4, check = goalVerdict })
+-- Order 1.2: before a quest's leftovers (1.5) are sold or flagged, so a goal
+-- holds those too. (Every rule from 1 to 3 keeps anyway.)
+ns:Register("disposition", "goalHeld", { order = 1.2, check = goalVerdict })
 -- (For the tests, and any other caller that wants the verdict directly.)
 G.Verdict = goalVerdict
 
@@ -241,7 +251,7 @@ G.Verdict = goalVerdict
 -------------------------------------------------------------------------------
 
 local function itemName(id)
-    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local get = ns.api and ns.api.ItemInfo
     if not get then return nil end
     local ok, name = pcall(get, id)
     if ok and type(name) == "string" and name ~= "" then return name end

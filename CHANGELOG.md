@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.677
+
+Fixes from the review of YourBIMpossible's six branches (0.35.671 to 0.35.676):
+- **A quest item you chose to sell is sold.** The goals branch stopped every sell choice on a quest
+  item, which would have kept leftover writs in your bags for good.
+- **A goal keeps only its own count, and in the bank first**, as every kept amount in Flow does.
+  Copies over a goal follow your choice and Flow's rules, and Flow Banker takes out only those. A
+  goal also holds a quest's leftovers, and a profession's amount is kept on top of a goal, not out of it.
+- **Flow's minimap frame is off until you turn it on** (Flow Settings, Finding your way). It no
+  longer hides the frame that holds the minimap's buttons, and its compass letters move only
+  when you turn, not on every frame.
+- **Cooldowns in a row:** a spell with no cooldown of its own (Holy Light, a seal) no longer leaves
+  a blank face after you cast it in a fight. The row doesn't read your spellbook during fights or
+  while it's off, and it goes back in place when the screen or UI scale changes.
+- **Modern skin:** switching back to the classic look no longer leaves panels a little see-through.
+
 ## 0.35.676
 
 - **Flow knows what each dungeon and raid boss can drop** (item numbers for 32 instances, made from

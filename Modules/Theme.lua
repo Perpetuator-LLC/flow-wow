@@ -146,6 +146,8 @@ function ns.theme:PaintGround(tex, alpha)
         tex:SetTexture(groundArt)
         tex:SetVertexColor(1, 1, 1, alpha or 0.95)
     else
+        -- (the modern skin tinted it; back to plain, or the ground would be drawn see-through)
+        tex:SetVertexColor(1, 1, 1, 1)
         tex:SetColorTexture(0.05, 0.05, 0.08, alpha or 0.95)
     end
     return tex

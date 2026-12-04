@@ -206,7 +206,7 @@ ns:Register("setupItem", "colorblind", {
 
 ns:Register("setupItem", "modernSkin", {
     order = 76, label = "Modern panel skin (two-grey)",
-    why = "Flow's panels in dark charcoal with lighter grey cards and an artifact-gold title line, drawn from baked textures (Modules/Nav/Art/Modern*.tga). Off is Flow's shipped look; panels already open repaint where they stand.",
+    why = "Flow's panels in dark charcoal with lighter grey cards and an artifact-gold title line. Off is Flow's shipped look; panels already open repaint where they stand.",
     isOn = function() return ns.theme:ModernSkin() end,
     set = function(on)
         if on then ns.theme:SetSkin("modern") else ns.theme:SetSkin("classic") end

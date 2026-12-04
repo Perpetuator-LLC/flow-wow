@@ -21,7 +21,6 @@ local STOCK = {
     "MinimapBorder",
     "MinimapBorderTop",
     "MinimapNorthTag",
-    "MinimapBackdrop",
     "MinimapCompassTexture",
     "MinimapCompassTextureUnderlay",
 }
@@ -50,11 +49,11 @@ local applied = false
 local squareNow = false
 
 local function enabled()
-    if ns.db and ns.db.nav and ns.db.nav.minimapFrame == false then
-        return false
-    end
-    return true
+    -- Off until you turn it on: it replaces the game's own minimap border,
+    -- and nothing should change on a player's screen unasked.
+    return ns.db and ns.db.nav and ns.db.nav.minimapFrame == true or false
 end
+M.Enabled = enabled   -- (for the self-test)
 
 local function isSquare()
     if GetMinimapShape then
@@ -98,7 +97,13 @@ local function build()
         fs:SetTextColor(M.GOLD[1], M.GOLD[2], M.GOLD[3], 1)
         letters[i] = fs
     end
-    letterFrame:SetScript("OnUpdate", function()
+    -- Twenty times a second at most, and the letters move only when the
+    -- facing (rotating minimap) or the size changed: not every frame.
+    local wait = 0
+    letterFrame:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait - (elapsed or 0)
+        if wait > 0 then return end
+        wait = M.LETTER_TICK
         M:PlaceLetters()
     end)
     return true
@@ -106,7 +111,9 @@ end
 
 -- Place the four letters on the band. Screen place for a bearing b:
 -- x = sin(b), y = cos(b) (north up, clockwise), times the band radius.
-function M:PlaceLetters()
+M.LETTER_TICK = 0.05
+local placedAt   -- "facing:half" the letters were last placed for
+function M:PlaceLetters(force)
     if not applied or not letterFrame then
         return
     end
@@ -121,6 +128,9 @@ function M:PlaceLetters()
         end
     end
     local half = (Minimap:GetWidth() + M.OUTSET) / 2
+    local key = string.format("%.3f:%.1f", facing, half)
+    if key == placedAt and not force then return end
+    placedAt = key
     local r = half * M.LETTER_SHARE
     for i, card in ipairs(CARDINALS) do
         local b = card.bearing - facing
@@ -183,7 +193,7 @@ function M:Refresh()
     if letterFrame then
         letterFrame:Show()
     end
-    M:PlaceLetters()
+    M:PlaceLetters(true)
 end
 
 -- Re-check the shape (another add-on may have made the minimap square)
