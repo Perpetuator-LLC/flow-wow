@@ -21054,13 +21054,14 @@ ns:Register("test", "banker: Find looks in your bags and your bank and says wher
     t:ok(pcall(B._BagSearchChanged, nil), "the bag search note copes with no search box")
 end)
 
-ns:Register("test", "minimap: at the edge, with the game's arrow there too, Flow's mark is the same ring of eight over it", function(t)
+ns:Register("test", "minimap: at the edge Flow's own arrow (0.35.700); the ring of eight in view and its turn", function(t)
     local P = ns.minimapPin
     -- (0.35.452: the ring, as in view. 0.35.449 and 0.35.451 had four marks of their own there.)
     t:eq(P.Look(false, false), "ring", "in view: the ring of eight, as before")
     t:eq(P.Look(false, true), "ring", "in view with the game's pin: the ring still")
     t:eq(P.Look(true, false), "arrow", "at the edge with no arrow of the game's: Flow's own")
-    t:eq(P.Look(true, true), "ring", "at the edge with the game's arrow: the same ring")
+    -- (0.35.700: the game said its arrow was there and drew none: at the rim it's always Flow's arrow.)
+    t:eq(P.Look(true, true), "arrow", "at the edge even when the game says its arrow is there: Flow's own")
     t:eq(P.Inset(false), P.EDGE_INSET, "the dot sits at the rim")
     t:eq(P.Inset(true), P.ARROW_INSET, "the ring sits further in, where the game's arrow is")
     t:ok(P.ARROW_INSET > P.EDGE_INSET, "which is further from the rim")
@@ -23968,8 +23969,9 @@ end)
 ns:Register("test", "minimap: with no arrow of the game's at the edge, Flow draws its own", function(t)
     local P, GP = ns.minimapPin, ns.gamePin
     t:eq(P.Look(true, false), "arrow", "at the edge, no arrow of the game's: Flow's arrow")
-    t:eq(P.Look(true, true), "ring", "at the edge with the game's arrow: the ring round it")
+    t:eq(P.Look(true, true), "arrow", "at the edge, the game's arrow said to be there: still Flow's (0.35.700)")
     t:eq(P.Look(false, false), "ring", "in view: the ring, as before")
+    t:eq(P.Look(false, true), "ring", "in view with the game's pin: the ring round its marker")
     t:near(P.ArrowTurn(math.pi / 2), 0, 0.0001, "a step straight up: the arrow as it's drawn")
     t:near(P.ArrowTurn(0), -math.pi / 2, 0.0001, "a step to the east: a quarter turn clockwise")
     -- The game draws its arrow only while it tracks the pin.

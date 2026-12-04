@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.700
+
+- **At the minimap's edge, always an arrow.** Flow drew its ring of dots at the rim where the game's
+  own waypoint arrow should be, because the game said its pin was set and tracked. Sometimes the game
+  draws no arrow there anyway, and an add-on can't see whether it did, so the dots stood round
+  nothing. At the rim it's now always Flow's own arrow, in the same spot (over the game's when that
+  shows too). With the step in view, the dots still ring the game's marker.
+
 ## 0.35.699
 
 - **Buttons 3 and 4 get the glint round their edge**, as buttons 1 and 2 have it, each at its own

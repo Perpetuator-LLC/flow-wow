@@ -53,9 +53,16 @@ P.EDGE_INSET, P.ARROW_INSET = 6, 15
 -- arrow, pointing the way, where the game's would be. It was a solid dot;
 -- and the ring showed round nothing whenever the game's pin was Flow's but
 -- the game was tracking something else: GamePin.lua GP.Drawn.)
-function P.Look(edge, gamePin)
+-- (0.35.700) "Right now I have the dots that should go around the arrow, but there's no in-game arrow
+-- ... it was an arrow and then it switched to the dots." The game said its pin was on the step, on
+-- your map and tracked (2026-12-04, Stonetalon, about 470 yd off), and still drew no arrow at the rim.
+-- Whether it does can't be read by an add-on (the minimap's marks aren't frames), and guessing it went
+-- wrong three ways (0.35.509, 0.35.681, now). So at the rim it's always Flow's own arrow, where the
+-- game's would sit: over the game's when that's drawn too, the only pointer when it isn't. In view the
+-- ring stays round the game's marker. (gamePin is kept for the callers; it no longer changes the look.)
+function P.Look(edge, _)
     if not edge then return "ring" end
-    return gamePin and "ring" or "arrow"
+    return "arrow"
 end
 P.ARROW_TEXTURE = "Interface\\Minimap\\MinimapArrow"
 P.ARROW_SIZE = 22
