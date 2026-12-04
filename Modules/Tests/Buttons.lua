@@ -836,6 +836,52 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
     t:ok(type(N.ProfArrowLines()[1]) == "string", "the diagnostics say what the faint arrow is doing")
 end)
 
+-- From the "On the minimap only" default every player has, Flow Settings' ticks drew no arrow.
+ns:Register("test", "professions' arrow: Flow Settings' ticks turn it on from the minimap-only default", function(t)
+    local N = ns.nav
+    local cfg = ns.db.nav
+    local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap
+    local rows = {}
+    for _, def in ipairs(ns.settings.extraChecks or {}) do
+        if def.label == "Faint profession arrow" then rows.faint = def end
+        if def.label == "Profession arrow beside the main one" then rows.beside = def end
+    end
+    t:ok(rows.faint ~= nil and rows.beside ~= nil, "both profession-arrow ticks are in Flow Settings")
+    if not (rows.faint and rows.beside) then return end
+    local included = false
+    local includes = function(_, kind) return kind == "professions" and included end
+    local setKind = function(_, kind, on) if kind == "professions" then included = on end end
+    with(N, "Collect", function() end, function()
+        with(N, "Includes", includes, function()
+            with(N, "SetKind", setKind, function()
+                -- The default after the 0.35.632 migration, with Professions off the route.
+                cfg.profArrow, cfg.profMinimap, cfg.profArrowSide = true, true, false
+                t:ok(not rows.faint.get() and not rows.beside.get(), "the default: neither tick shows as ticked")
+                rows.faint.set(true)
+                t:eq(N.ProfShow(), "under", "ticking 'Faint profession arrow' draws the needle under the main arrow")
+                t:ok(included, "and puts Professions on the route, as the menu's choice does")
+                t:ok(rows.faint.get() and not rows.beside.get(), "the tick shows what is drawn")
+                rows.beside.set(true)
+                t:eq(N.ProfShow(), "beside", "ticking 'beside' moves it beside the main arrow")
+                t:ok(rows.faint.get() and rows.beside.get(), "both ticks show")
+                rows.beside.set(false)
+                t:eq(N.ProfShow(), "under", "unticking 'beside' puts it back under")
+                rows.faint.set(false)
+                t:eq(N.ProfShow(), "minimap", "unticking the faint arrow goes back to the minimap-only default")
+                t:ok(not rows.faint.get(), "and the tick shows it")
+                -- 'beside' straight from the default turns the arrow on with it.
+                rows.beside.set(true)
+                t:eq(N.ProfShow(), "beside", "ticking 'beside' from the default draws the small arrow")
+                rows.faint.set(false)
+                cfg.profArrow, cfg.profMinimap, cfg.profArrowSide = false, nil, false
+                rows.faint.set(false)
+                t:eq(N.ProfShow(), "route", "unticking with no arrow showing leaves 'on the route' alone")
+            end)
+        end)
+    end)
+    cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = arrow, side, mini
+end)
+
 -- 0.35.598: "just say hold control for details ... separated with some horizontal rules"
 ns:Register("test", "item tooltips: short with a Ctrl hint, everything with Ctrl, a rule between parts", function(t)
     local IT, AH = ns.itemTip, ns.auction
