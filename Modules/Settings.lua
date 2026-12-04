@@ -831,6 +831,10 @@ local function build(parent)
             "The area of the step the arrow points at, on the minimap (and the step you hover in the Flow Tracker).",
             function() return ns.db.nav.minimapAreas ~= false end,
             function(on) ns.db.nav.minimapAreas = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
+        _, y = check(f, y, "Minimap frame", nil,
+            "Flow's own frame around the minimap: a two-grey metal ring with a gold pinstripe and the compass letters in the game's font, replacing the stock gold border. The letters turn with a rotating minimap. Off: the stock frame comes back exactly as it was.",
+            function() return ns.db.nav.minimapFrame ~= false end,
+            function(on) ns.db.nav.minimapFrame = on; if ns.minimapFrame then ns.minimapFrame:Refresh() end end)
         _, y = check(f, y, "Profession nodes near you", "(minimap clouds, Flow Tracker line)",
             "Where ore and herbs your professions can gather spawn around you and your next step: tan (ore) and green (herb) clouds on the minimap, and \"Nearby: Iron Deposit x3\" under the Flow Tracker's steps (+skill when it still raises your skill).",
             function() return ns.db.nav.nearbyNodes ~= false end,

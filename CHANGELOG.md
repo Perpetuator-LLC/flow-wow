@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.674
+
+- **Flow's own minimap frame:** a two-grey ring with a gold pinstripe and the compass letters, in
+  place of the game's gold border (Flow Settings, Finding your way, "Minimap frame"). The letters
+  turn with a rotating minimap. Off brings the game's frame back exactly as it was.
+  (Thanks, YourBIMpossible: branch muse-pr-minimap-frame.)
+
 ## 0.35.673
 
 - **A modern look for Flow's panels**, if you want it: dark charcoal with lighter grey cards and a
