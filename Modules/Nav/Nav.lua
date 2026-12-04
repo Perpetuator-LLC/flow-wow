@@ -5304,10 +5304,12 @@ function N:ShowStop(goal, anchor)
     card:SetHeight(card.hero:GetHeight() + N.TextHeight(card) + 48)
     card:ClearAllPoints()
     local saved = ns.db.nav.cardPoint
+    -- Opened from the windowed world map (a pin, a Flow Router row): just above or below the map.
+    local byMap = not saved and ns.mapTips and select(2, pcall(ns.mapTips.Place, card, anchor)) == true
     if saved then
         card:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])   -- where you dragged it
     -- Where WoW shows its tooltips (Edit Mode / interface options), else:
-    elseif not ns.PlaceAtTipSpot(card, anchor or UIParent) then
+    elseif not byMap and not ns.PlaceAtTipSpot(card, anchor or UIParent) then
         if anchor and anchor.GetRight then
             -- Beside what you clicked, on whichever side has room.
             local right = anchor:GetRight() and anchor:GetRight() * anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()

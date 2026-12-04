@@ -258,6 +258,8 @@ function ns.Tip(owner, anchor, tooltip)
     else
         tooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
     end
+    -- Something on a windowed world map: just above or below the map, not over it (Nav/MapTips.lua).
+    if ns.mapTips then pcall(ns.mapTips.Place, tooltip, owner) end
     return tooltip
 end
 

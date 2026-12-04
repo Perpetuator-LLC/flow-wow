@@ -5625,6 +5625,36 @@ ns:Register("test", "tooltips and cards open where WoW shows its tooltips", func
     owner:Hide()
 end)
 
+ns:Register("test", "map tips: tooltips for things on a windowed map open just above or below it", function(t)
+    local MT = ns.mapTips
+    t:ok(MT ~= nil, "the module loaded")
+    if not MT then return end
+    t:eq(MT.FullScreen(1900, 2000, nil), true, "a map as wide as the screen is full screen")
+    t:eq(MT.FullScreen(1200, 2000, nil), false, "a smaller one is a window")
+    t:eq(MT.FullScreen(1900, 2000, false), false, "the map's own word wins over its width")
+    t:eq(MT.Side(1000, 500, 1100), "below", "a map near the top: under it")
+    t:eq(MT.Side(500, 100, 1100), "above", "a map near the bottom: over it")
+    t:eq(select(1, MT.Points("below")), "TOPLEFT", "under: the tooltip's top meets the map's bottom")
+    -- A stand-in map (Flow's own frame, not the game's), a pin on it, and one elsewhere.
+    local map = CreateFrame("Frame", nil, UIParent)
+    map:SetSize(UIParent:GetWidth() * 0.4, UIParent:GetHeight() * 0.45)
+    map:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -60)
+    map:Show()
+    local pin = CreateFrame("Frame", nil, CreateFrame("Frame", nil, map))
+    local away = CreateFrame("Frame", nil, UIParent)
+    t:eq(MT.Spot(pin, map), "below", "a pin on a map near the top: its tooltip goes under the map")
+    t:eq(MT.Spot(away, map), nil, "something not on the map: left alone")
+    local card = CreateFrame("Frame", nil, UIParent)
+    t:ok(MT.Place(card, pin, map), "a card opened from the map is placed")
+    local point, rel, relPoint = card:GetPoint(1)
+    t:ok(point == "TOPLEFT" and rel == map and relPoint == "BOTTOMLEFT", "just under the map")
+    map:SetSize(UIParent:GetWidth(), UIParent:GetHeight() * 0.9)
+    t:eq(MT.Spot(pin, map), nil, "a full-screen map: opens where it did")
+    map:Hide()
+    t:eq(MT.Spot(pin, map), nil, "a closed map: nothing to avoid")
+    card:Hide(); away:Hide()
+end)
+
 ns:Register("test", "herbs in Kalimdor count for Herbalism steps; heals count for less", function(t)
     local SP = ns.skillPlan
     local nodes = { Peacebloom = { prof = "Herbalism", skill = 1, objects = { 1618, 3724 } },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.696
+
+- **Tooltips no longer cover the world map.** When the map is a window, Flow's tooltips for things
+  on it (its step pins, the Flow Router's rows) and the step card you open from them sit just under
+  the map, or just over it when there's more room above. On a full-screen map they open where they
+  did. A step card you dragged somewhere stays there.
+
 ## 0.35.695
 
 - **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the

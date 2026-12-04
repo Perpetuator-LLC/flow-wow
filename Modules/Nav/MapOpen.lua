@@ -425,6 +425,7 @@ function O.Lines()
     if O.lastTurn then out[#out + 1] = O.lastTurn end
     if O.lastNav then out[#out + 1] = O.lastNav end
     if O.lastOpened then out[#out + 1] = "last opened: " .. O.lastOpened end
+    if ns.mapTips and ns.mapTips.last then out[#out + 1] = "a tooltip from the map last opened " .. ns.mapTips.last .. " it" end
     local bar = WorldMapFrame and WorldMapFrame.NavBar
     out[#out + 1] = "the map's bar of parent maps: " .. ((bar and type(bar.navList) == "table") and (#bar.navList .. " button(s)") or "no list of buttons")
     return out
