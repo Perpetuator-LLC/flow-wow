@@ -308,8 +308,8 @@ local function build()
         if down then return end
         local after, link = self.after, self.link
         local kind, before, questArg, stepMap, follow = self.kind, self.before, self.questArg, self.stepMap, self.follow
-        if self.quest then O.lastTurn = O.TurnText(self.quest, self.zoneBefore, mapZone()) end
-        if self.navName then O.lastNav = O.NavText(self.navName, self.zoneBefore, mapZone()) end
+        if self.quest then O.lastTurn = O.TurnText(self.quest, self.zoneBefore, mapZone()); O.navAt = GetTime() end
+        if self.navName then O.lastNav = O.NavText(self.navName, self.zoneBefore, mapZone()); O.navAt = GetTime() end
         look(link, false)
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
         O.Disarm()
@@ -425,6 +425,7 @@ function O.Lines()
     if O.lastTurn then out[#out + 1] = O.lastTurn end
     if O.lastNav then out[#out + 1] = O.lastNav end
     if O.lastOpened then out[#out + 1] = "last opened: " .. O.lastOpened end
+    if O.lastTurned then out[#out + 1] = string.format("turned while open %d time(s); last: %s", O.turns or 0, O.lastTurned) end
     if ns.mapTips and ns.mapTips.last then out[#out + 1] = "a tooltip from the map last opened " .. ns.mapTips.last .. " it" end
     local bar = WorldMapFrame and WorldMapFrame.NavBar
     out[#out + 1] = "the map's bar of parent maps: " .. ((bar and type(bar.navList) == "table") and (#bar.navList .. " button(s)") or "no list of buttons")
@@ -455,7 +456,36 @@ local function kindOf(map)
     local ok, info = pcall(C_Map.GetMapInfo, map)
     return ok and info and KINDS[info.mapType] or nil
 end
-local wasShown = false
+-- (0.35.697) The note above showed the map opening on your own zone both times, and a look at the
+-- screen four seconds later found it on Mulgore (you in Stonetalon). So it turns after it opens, and
+-- Flow didn't turn it (its one way, a click passed to the map's bar, is logged as "a click passed").
+-- Each turn while the map is open is now noted with what the mouse was over at that moment: the map
+-- itself (you clicked or scrolled it), something else (another add-on or the game), or nothing.
+-- Pure: the note. from, to: map numbers; mouse: the frame's name under the mouse (nil: none).
+function O.TurnedLine(from, to, mouse, kind, recentFlow)
+    kind = kind or function() return nil end
+    local who
+    if recentFlow then who = "Flow passed a click to the map's bar just before"
+    elseif not mouse then who = "the mouse was over nothing: not a click of yours"
+    elseif mouse:find("WorldMapFrame", 1, true) or mouse:find("Canvas", 1, true) then who = "the mouse was over the map (" .. mouse .. "): a click or a scroll of yours, likely"
+    else who = "the mouse was over " .. mouse .. ": not the map itself" end
+    return string.format("the world map turned from %s (%s) to %s (%s) while open: %s",
+        tostring(from), tostring(kind(from) or "?"), tostring(to), tostring(kind(to) or "?"), who)
+end
+local function mouseName()
+    local f
+    if GetMouseFoci then
+        local ok, foci = pcall(GetMouseFoci)
+        f = ok and type(foci) == "table" and foci[1] or nil
+    elseif GetMouseFocus then
+        local ok, one = pcall(GetMouseFocus)
+        f = ok and one or nil
+    end
+    if not f or f == WorldFrame then return nil end
+    local ok, name = pcall(function() return f.GetDebugName and f:GetDebugName() or f:GetName() end)
+    return ok and name or "a frame with no name"
+end
+local wasShown, shownMap = false, nil
 local watch = CreateFrame("Frame")
 local acc = 0
 watch:SetScript("OnUpdate", function(_, dt)
@@ -463,12 +493,19 @@ watch:SetScript("OnUpdate", function(_, dt)
     if acc < 0.2 then return end
     acc = 0
     local shown = WorldMapFrame and WorldMapFrame:IsShown() or false
+    local okS, map = false, nil
+    if shown then okS, map = pcall(function() return WorldMapFrame:GetMapID() end) end
+    map = okS and map or nil
     if shown and not wasShown then
-        local okS, map = pcall(function() return WorldMapFrame:GetMapID() end)
         local you = C_Map and C_Map.GetBestMapForUnit and ns.api.Safe(C_Map.GetBestMapForUnit("player")) or nil
         local pin = ns.gamePin and ns.gamePin.Pin and ns.gamePin.Pin()
-        O.lastOpened = O.OpenedLine(okS and map or nil, you, pin and pin.map, kindOf)
+        O.lastOpened = O.OpenedLine(map, you, pin and pin.map, kindOf)
         ns:Log("map", O.lastOpened)
+    elseif shown and map and shownMap and map ~= shownMap then
+        O.lastTurned = O.TurnedLine(shownMap, map, mouseName(), kindOf, O.navAt and GetTime() - O.navAt < 1)
+        O.turns = (O.turns or 0) + 1
+        if O.turns <= 30 then ns:Log("map", O.lastTurned) end
     end
+    shownMap = shown and map or nil
     wasShown = shown
 end)

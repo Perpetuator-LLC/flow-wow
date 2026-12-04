@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.697
+
+- **The world map turning by itself, noted.** It opens on your own zone (both times you tried), but
+  was found on Mulgore a few seconds later. Each time the map changes while it's open, Flow now
+  notes from which map to which and what your mouse was over at that moment, so the next time
+  says whether it was a click on the map, another add-on or the game.
+
 ## 0.35.696
 
 - **Tooltips no longer cover the world map.** When the map is a window, Flow's tooltips for things

@@ -27396,4 +27396,10 @@ ns:Register("test", "map: each opening noted with why the game picked that map",
     t:ok(O.OpenedLine(1414, nil, 1456, kind):find("didn't say which map you're on", 1, true) ~= nil, "no map for you: the game fell back")
     t:ok(O.OpenedLine(1456, 1442, 1456, kind):find("the game's pin", 1, true) ~= nil, "the pin's map: said so")
     t:ok(O.OpenedLine(1414, 1442, 1456, kind):find("(continent)", 1, true) ~= nil, "and what kind of map it opened on")
+    -- (0.35.697) A turn while the map is open, and who did it.
+    t:ok(O.TurnedLine(1442, 1414, "WorldMapFrame.ScrollContainer", kind):find("a click or a scroll of yours", 1, true) ~= nil, "the mouse on the map: likely you")
+    t:ok(O.TurnedLine(1442, 1412, nil, kind):find("not a click of yours", 1, true) ~= nil, "the mouse on nothing: not you")
+    t:ok(O.TurnedLine(1442, 1412, "QuestieFrame", kind):find("not the map itself", 1, true) ~= nil, "the mouse elsewhere: named")
+    t:ok(O.TurnedLine(1442, 1414, "WorldMapFrame.NavBar", kind, true):find("Flow passed a click", 1, true) ~= nil, "Flow's own pass: said so first")
+    t:ok(O.TurnedLine(1442, 1414, nil, kind):find("from 1442 (", 1, true) ~= nil, "both maps named")
 end)
