@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.678
+
+- **A cleaner route on the world map**, if you want it (Flow Settings, Finding your way, "Clean trail on
+  the world map"): still dashes for the path instead of drifting dots, each step a numbered disc, and an
+  X on the step you're heading to. Point at a disc for everything its label said. The route itself is
+  the same.
+  (Thanks, YourBIMpossible: branch muse-pr-map-trail.)
+
 ## 0.35.677
 
 Fixes from the review of YourBIMpossible's six branches (0.35.671 to 0.35.676):

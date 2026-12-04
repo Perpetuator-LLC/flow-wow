@@ -1124,6 +1124,50 @@ ns:Register("test", "map: the step you're heading to has a white ring, the rest 
     if WorldMapFrame:IsShown() then ns.mapOverlay:Redraw() end
 end)
 
+ns:Register("test", "map trail: dashes, the X, and the number in the disc", function(t)
+    local MT = ns.mapTrail
+    if not MT then t:ok(false, "map trail loaded") return end
+    -- Off unless turned on (a new look is opt-in).
+    local saved = ns.db.nav.cleanTrail
+    ns.db.nav.cleanTrail = nil
+    t:ok(not MT.On(), "off by default")
+    MT.SetOn(true)
+    t:ok(MT.On(), "on when the tick is set")
+    MT.SetOn(false)
+    t:ok(not MT.On(), "off again")
+    ns.db.nav.cleanTrail = saved
+    -- Dashes: a leg of 0.1 of the map is dash, gap, dash, gap, dash, gap
+    -- and a last short dash cut at the leg's end (0.02 on, 0.012 off).
+    local d = MT.Dash(0, 0, 0.1, 0)
+    t:eq(#d, 4, "four dashes on a 0.1 leg, the last one short")
+    t:ok(math.abs(d[1][1] - 0) < 1e-9 and math.abs(d[1][3] - 0.02) < 1e-9, "first dash: the full dash from the start")
+    t:ok(math.abs(d[2][1] - 0.032) < 1e-9, "second dash starts after the gap")
+    t:ok(math.abs(d[4][3] - 0.1) < 1e-9, "last dash ends at the leg's end")
+    t:eq(#MT.Dash(0.5, 0.5, 0.51, 0.5), 1, "a leg shorter than a dash is one dash")
+    t:eq(#MT.Dash(0.5, 0.5, 0.5, 0.5), 0, "a leg of no length is none")
+    -- The X: two strokes through the point, X_HALF a side.
+    local x = MT.X(0.5, 0.5)
+    t:eq(#x, 2, "two strokes")
+    t:ok(math.abs(x[1][1] - (0.5 - MT.X_HALF)) < 1e-9 and math.abs(x[1][4] - (0.5 + MT.X_HALF)) < 1e-9, "one stroke corner to corner")
+    t:ok(math.abs(x[2][2] - (0.5 + MT.X_HALF)) < 1e-9 and math.abs(x[2][4] - (0.5 - MT.X_HALF)) < 1e-9, "the other stroke back")
+    -- The number in the disc, out of the label the pin was given.
+    t:eq(MT.Number("|TInterface\\Icons\\INV:12:12|t3 [9]"), "3", "icon, number, level: the number")
+    t:eq(MT.Number("!2 [8]"), "2", "a pickup: its number, not its level")
+    t:eq(MT.Number("12 [60]"), "12", "two digits")
+    t:eq(MT.Number("Your waypoint"), nil, "no number in the words: none on the disc")
+    -- A leg's colour: a live leg wears the arrow's colour when the arrow
+    -- points its way; a plain leg keeps its own.
+    local savedCol, savedWp = ns.nav.arrowColor, ns.nav.arrowWaypoint
+    ns.nav.arrowColor, ns.nav.arrowWaypoint = { 0.2, 0.4, 0.6 }, false
+    local live = MT.LegColor({ live = false, color = { 1, 0, 0 } })
+    t:ok(live[1] == 0.2 and live[2] == 0.4 and live[3] == 0.6, "the leg to your next step: the arrow's colour")
+    local plain = MT.LegColor({ color = { 1, 0, 0 } })
+    t:ok(plain[1] == 1 and plain[2] == 0, "a later leg: its own colour")
+    local wp = MT.LegColor({ live = false, color = { 1, 0, 0 } })
+    t:ok(wp[1] == 1, "the arrow points at your waypoint, not this leg: its own colour")
+    ns.nav.arrowColor, ns.nav.arrowWaypoint = savedCol, savedWp
+end)
+
 ns:Register("test", "map: the 0.5 s tick only redraws when something changed", function(t)
     local M = ns.mapOverlay
     local canvas = { GetWidth = function() return 1000 end, GetHeight = function() return 700 end }
