@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.684
+
+- **"On the minimap only" means the minimap only.** With profession steps set that way, the world map
+  still drew their dotted path and a mark on the next one. Now it shows nothing of them: they're on
+  your minimap and named in the Flow Tracker. (A small arrow of their own, or the faint needle, still
+  draws their path on the world map.)
+
 ## 0.35.683
 
 - **"Walk to this step (no teleport or hearthstone)" is a tick.** In the Flow menu's Arrow section and in

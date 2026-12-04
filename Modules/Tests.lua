@@ -27173,3 +27173,11 @@ ns:Register("test", "clean map: Questie's townsfolk icons off, and back exactly 
     C.Profile, C.Redraw, ns.db.cleanMap = wasProfile, wasRedraw, wasStore
     t:ok(ns.db.cleanMap == wasStore, "(your clean map setting is back)")
 end)
+
+ns:Register("test", "professions: on the minimap only, nothing of them on the world map", function(t)
+    local M = ns.mapOverlay
+    t:ok(not M.ProfOnWorldMap(true, "minimap"), "on the minimap only: no profession path or pin on the world map")
+    t:ok(M.ProfOnWorldMap(true, "beside"), "a small arrow of their own: its path on the world map")
+    t:ok(M.ProfOnWorldMap(true, "under"), "the faint needle: its path on the world map")
+    t:ok(not M.ProfOnWorldMap(false, "route"), "on the route: drawn as route steps, not this path")
+end)

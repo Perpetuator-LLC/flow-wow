@@ -1150,8 +1150,16 @@ function M.ProfStops(plan, max)
     end
     return out
 end
+-- Pure: does the world map draw the profession path? Not on "On the minimap only" (0.35.684: "when we
+-- select 'minimap only' for professions, I don't even want it on the main map"), nor with no profession
+-- arrow at all (then they're steps on the route, drawn as such).
+function M.ProfOnWorldMap(pointerOn, mode)
+    return pointerOn == true and mode ~= "minimap"
+end
 local function drawProf(c, mapID)
-    local stops = (ns.nav.ProfPointerOn and ns.nav:ProfPointerOn()) and M.ProfStops(ns.nav.profPlan) or {}
+    local N = ns.nav
+    local on = M.ProfOnWorldMap(N.ProfPointerOn and N:ProfPointerOn() or false, N.ProfShow and N.ProfShow() or nil)
+    local stops = on and M.ProfStops(N.profPlan) or {}
     local col = theme().profPointer
     local px, py = toMap(ns.nav:PlayerPos(), mapID)
     local first
