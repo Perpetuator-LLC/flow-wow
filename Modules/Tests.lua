@@ -27224,3 +27224,22 @@ ns:Register("test", "transit: the walk-or-fly line when walking is simply quicke
     T.Plan(p, pt, { { name = "A", cont = 1, wx = 5000, wy = 0 }, { name = "B", cont = 1, wx = 6000, wy = 0 } }, 9, function() return 30 end)
     t:ok(T.lastWalkSec ~= nil and math.abs(T.lastWalkSec - 20) < 0.01, "the walk's time is kept even when walking wins")
 end)
+
+-- 0.35.688: "on buttons 3 and 4 we don't have the nice sparkle walking around it; it doesn't show the
+-- modifier when pressed ... just at least be consistent."
+ns:Register("test", "buttons 3 and 4: the cooldown sweep and the held modifier, as button 2", function(t)
+    local X = ns.extraButtons
+    t:eq(X.HeldText("shift"), "SHIFT +", "Shift held: SHIFT + above the key")
+    t:eq(X.HeldText("more"), "C+S +", "Ctrl + Shift held: C+S +")
+    t:eq(X.HeldText(nil), nil, "nothing held: no words")
+    -- A stand-in button (Flow's own drawing; nothing of the game's touched).
+    local shownTag, text = nil, nil
+    local fake = { modTag = { SetText = function(_, s) text = s end, SetShown = function(_, on) shownTag = on end } }
+    X.PaintHeld(fake, "ctrl", nil)
+    t:ok(shownTag == true and text == "CTRL +", "the words show while it's held")
+    X.PaintHeld(fake, nil, nil)
+    t:ok(shownTag == false, "and go when it's let go")
+    for b, btn in pairs(X._Buttons() or {}) do
+        t:ok(btn.sweep ~= nil and btn.modTag ~= nil, "button " .. b .. " has its sweep and its modifier line")
+    end
+end)

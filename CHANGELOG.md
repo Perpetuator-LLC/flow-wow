@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.688
+
+- **Buttons 3 and 4 look and answer like button 2.** After a cast, the game's cooldown sweep runs round
+  them (the bright edge that travels the border), in a fight too; and holding Shift, Ctrl, Alt or
+  Ctrl + Shift puts "SHIFT +" (and so on) above their key while their picture shows what that press
+  casts.
+
 ## 0.35.687
 
 - The walk-or-fly note in Flow's log said "on foot ; no other way known" when walking was simply

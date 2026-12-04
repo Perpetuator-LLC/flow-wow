@@ -316,8 +316,10 @@ local function show(b, list)
     btn.flowStep, btn.flowSteps = s, list
     -- (0.35.584: a modifier held: that press's picture, so the redraw doesn't undo it.)
     local Q = ns.queue
-    local hi = X.HeldIndex and X.HeldIndex(Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()))
+    local heldMod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
+    local hi = X.HeldIndex and X.HeldIndex(heldMod)
     btn.icon:SetTexture(stepIcon((hi and list and list[hi]) or s) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    X.PaintHeld(btn, heldMod, (hi and list and list[hi]) or s)
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
     local k = J().KeyOf(b, 1)
@@ -392,9 +394,21 @@ local function build(b)
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
     btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    -- (0.35.688) As button 2 has them: "on buttons 3 and 4 we don't have the nice sparkle walking
+    -- around it; it doesn't show the modifier when pressed ... just at least be consistent." The
+    -- game's cooldown sweep (its bright edge runs round the button after a cast), and "SHIFT +"
+    -- above the key while a modifier is held.
+    btn.sweep = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+    btn.sweep:SetAllPoints()
+    if btn.sweep.SetHideCountdownNumbers then btn.sweep:SetHideCountdownNumbers(true) end
     btn.keyText = btn:CreateFontString(nil, "OVERLAY")
     btn.keyText:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
     btn.keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2)
+    btn.modTag = btn:CreateFontString(nil, "OVERLAY")
+    btn.modTag:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
+    btn.modTag:SetPoint("BOTTOMLEFT", btn.keyText, "TOPLEFT", 0, 2)
+    btn.modTag:SetTextColor(0.4, 1, 0.4)
+    btn.modTag:Hide()
     -- (0.35.583) The presses' icons as the target button has them (Shift, Ctrl, Alt, Ctrl + Shift),
     -- placed by X.PlaceDeck.
     btn.presses = {}
@@ -589,11 +603,28 @@ end)
 -- changes, so it works in a fight too. Pure: the list index for a held modifier (nil: none).
 X.HELD_INDEX = { shift = 2, ctrl = 3, alt = 4, more = 5 }
 function X.HeldIndex(mod) return mod and X.HELD_INDEX[mod] or nil end
+-- Pure: the words above the key while a modifier is held ("SHIFT +"), or nil.
+X.HELD_LABEL = { shift = "SHIFT", ctrl = "CTRL", alt = "ALT", more = "C+S" }
+function X.HeldText(mod) return mod and X.HELD_LABEL[mod] and (X.HELD_LABEL[mod] .. " +") or nil end
+-- (0.35.688) The held modifier above the key, and the cooldown sweep of what the press casts now.
+function X.PaintHeld(btn, mod, step)
+    if not btn then return end
+    local text = X.HeldText(mod)
+    if btn.modTag then
+        btn.modTag:SetText(text or "")
+        btn.modTag:SetShown(text ~= nil)
+    end
+    if btn.sweep then
+        if step and (step.spell or step.item) and ns.SetCooldownFrame then pcall(ns.SetCooldownFrame, btn.sweep, step)
+        else pcall(btn.sweep.SetCooldown, btn.sweep, 0, 0) end
+    end
+end
 local heldWas = {}
 local heldDriver = CreateFrame("Frame")
-local heldAcc = 0
+local heldAcc, sweepAcc = 0, 0
 heldDriver:SetScript("OnUpdate", function(_, dt)
     heldAcc = heldAcc + dt
+    sweepAcc = sweepAcc + dt
     if heldAcc < 0.05 then return end
     heldAcc = 0
     local Q = ns.queue
@@ -612,9 +643,14 @@ heldDriver:SetScript("OnUpdate", function(_, dt)
                     btn.icon:SetTexture(stepIcon(btn.flowStep) or "Interface\\Icons\\INV_Misc_QuestionMark")
                     btn.icon:SetDesaturated(false)
                 end
+                X.PaintHeld(btn, s and mod or nil, s or btn.flowStep)
+            elseif sweepAcc >= 0.25 then
+                -- (In a fight the four-a-second redraw stops: the sweep is kept up here, as button 2's is.)
+                X.PaintHeld(btn, s and mod or nil, s or btn.flowStep)
             end
         end
     end
+    if sweepAcc >= 0.25 then sweepAcc = 0 end
 end)
 
 -- Pure: what a button keeps at the pull: its heals (they still matter in a fight), in order;
