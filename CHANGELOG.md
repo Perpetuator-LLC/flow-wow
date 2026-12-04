@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.687
+
+- The walk-or-fly note in Flow's log said "on foot ; no other way known" when walking was simply
+  quickest; it now says how long the walk is, and it's noted once a place instead of every few
+  seconds while a step's nearest spot shifts.
+
 ## 0.35.686
 
 - **Button 2's key works while the button is hidden.** With nothing due and no enemy targeted (your

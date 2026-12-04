@@ -187,7 +187,7 @@ function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot)
     if onFoot and walkYd then walkYd = onFoot(p, pt, walkYd) end
     local walkSec = walkYd and (walkYd / speed) or huge
     local ways = T.Edges(p, pt, places, speed, flightSec, walkYd, extra, onFoot)
-    T.lastBest = nil
+    T.lastBest, T.lastWalkSec = nil, walkSec
     for _ = 1, 2 do
         local total, path = T.Shortest(ways, T.YOU, T.STEP)
         if not total then return nil end
@@ -337,7 +337,7 @@ end
 function T.ChoiceLine(walkSec, best, saves, fmt, taken)
     fmt = fmt or function(s) return string.format("%d s", math.floor(s)) end
     saves = saves or T.SAVES
-    if not best then return string.format("walk or fly: on foot %s; no other way known", fmt(walkSec or 0)) end
+    if not best then return string.format("walk or fly: on foot %s, the quickest way (nothing else comes close)", fmt(walkSec or 0)) end
     local what = best.kind == "fly" and string.format("fly %s to %s", tostring(best.from), tostring(best.to)) or tostring(best.kind)
     local share = (walkSec and walkSec > 0) and math.floor(best.sec / walkSec * 100 + 0.5) or 0
     return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s",
@@ -347,11 +347,12 @@ end
 -- Logged once a step's spot.
 function T.NoteChoice(pt, way, best)
     if not (pt and pt.wx) then return end
-    local key = string.format("%d:%d", math.floor(pt.wx), math.floor(pt.wy))
+    -- (Once a place, 100 yards across: a step that moves as you do, the nearest of a mob's spots, isn't a new choice.)
+    local key = string.format("%d:%d", math.floor(pt.wx / 100), math.floor(pt.wy / 100))
     if key == T.notedAt then return end
     T.notedAt = key
     local N = ns.nav
-    local walkSec = (way and way.walkSec) or (best and best.walkSec)
+    local walkSec = (way and way.walkSec) or (best and best.walkSec) or T.lastWalkSec
     T.lastChoice = T.ChoiceLine(walkSec, best, nil, N and N.FormatSeconds, way ~= nil)
     ns:Log("nav", T.lastChoice)
 end

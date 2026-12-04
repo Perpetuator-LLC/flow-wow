@@ -27215,3 +27215,12 @@ ns:Register("test", "self button: hidden with nothing due, its key still casts y
     t:eq(BB.HiddenKey(nil, "player"), nil, "a key with no heal: nothing to keep")
     t:eq(BB.WhenIdle(false, false), "hide", "(the picture still goes away when nothing is due)")
 end)
+
+ns:Register("test", "transit: the walk-or-fly line when walking is simply quickest says how long", function(t)
+    local T = ns.transit
+    local line = T.ChoiceLine(20, nil, 0.8, nil, false)
+    t:ok(line:find("on foot 20 s", 1, true) ~= nil and line:find("quickest", 1, true) ~= nil, "says the walk's time: " .. line)
+    local p, pt = { cont = 1, wx = 0, wy = 0 }, { cont = 1, wx = 180, wy = 0 }
+    T.Plan(p, pt, { { name = "A", cont = 1, wx = 5000, wy = 0 }, { name = "B", cont = 1, wx = 6000, wy = 0 } }, 9, function() return 30 end)
+    t:ok(T.lastWalkSec ~= nil and math.abs(T.lastWalkSec - 20) < 0.01, "the walk's time is kept even when walking wins")
+end)
