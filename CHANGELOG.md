@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.701
+
+- **Bigger arrows at the minimap's edge.** The arrow for your next step is three times its old size
+  and the violet profession arrow twice, nearer the size of the game's own. Each sits a little further
+  in from the rim so its tip stays inside.
+
 ## 0.35.700
 
 - **At the minimap's edge, always an arrow.** Flow drew its ring of dots at the rim where the game's

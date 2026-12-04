@@ -66,6 +66,14 @@ function P.Look(edge, _)
 end
 P.ARROW_TEXTURE = "Interface\\Minimap\\MinimapArrow"
 P.ARROW_SIZE = 22
+-- (0.35.701) "The professions arrow should be 2x its current size and the main arrow 3-4x (try to match
+-- the same size as the default WoW arrow)." The picture has a wide clear margin, so the arrow you see is
+-- about half of it: the main one three times the old size, the profession one twice.
+P.MAIN_ARROW_SIZE = P.ARROW_SIZE * 3
+P.PROF_ARROW_SIZE = P.ARROW_SIZE * 2
+-- Pure: how far in from the rim an arrow of this size sits, so its tip stays inside the minimap's edge
+-- (the arrow drawn is about 0.35 of the picture each side of its middle). Never nearer than P.ARROW_INSET.
+function P.ArrowInset(size) return math.max(P.ARROW_INSET or 15, math.floor((size or P.ARROW_SIZE) * 0.35 + 0.5)) end
 -- Pure: how far to turn the arrow's picture (it points up) to point along
 -- `angle` (radians, 0 = east, counter-clockwise).
 function P.ArrowTurn(angle) return (angle or 0) - math.pi / 2 end
@@ -132,6 +140,10 @@ local function makePin(name)
     pin.arrow:SetPoint("CENTER")
     if pin.arrow.SetDesaturated then pin.arrow:SetDesaturated(true) end   -- (grey, so the route's colour shows true)
     pin.arrow:Hide()
+    function pin:SetArrowSize(size)
+        self.arrowSize = size
+        self.arrow:SetSize(size, size)
+    end
     function pin:SetArrow(angle)
         if self.arrowAngle ~= nil and math.abs(self.arrowAngle - angle) < 0.02 then return end
         self.arrowAngle = angle
@@ -160,7 +172,7 @@ local function makePin(name)
     pin:Hide()
     return pin
 end
-local function build() pin = makePin("FlowMinimapPin") end
+local function build() pin = makePin("FlowMinimapPin"); pin:SetArrowSize(P.MAIN_ARROW_SIZE) end
 P._MakePin = makePin   -- (tests)
 
 local function indoors()
@@ -593,7 +605,7 @@ function P:Update(p, pt, goal, col, here)
     local look = P.Look(edge, gamePin)
     if edge then
         -- (Flow's own arrow sits where the game's would.)
-        local inset = (look == "arrow") and P.ARROW_INSET or P.Inset(gamePin)
+        local inset = (look == "arrow") and P.ArrowInset(P.MAIN_ARROW_SIZE) or P.Inset(gamePin)
         x, y = x / d * (radius - inset), y / d * (radius - inset)
     end
     -- No arrow colour given: your waypoint, or a party member you follow, green.
@@ -636,7 +648,7 @@ end
 function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.35.640: one profession colour)
     if not Minimap then return end
     if not profPin then
-        profPin = makePin("FlowMinimapProfPin")
+        profPin = makePin("FlowMinimapProfPin"); profPin:SetArrowSize(P.PROF_ARROW_SIZE)
         profPin:SetFrameLevel(Minimap:GetFrameLevel() + 7)   -- under the route dot
         profPin.ringRadius = P.PROF_RING_RADIUS
         profPin.turn = nil
@@ -650,7 +662,7 @@ function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.3
     local edge = d > radius - 6
     local look = P.ProfLook(edge, not noArrow)
     if not look then profPin:Hide() return end
-    if edge then x, y = x / d * (radius - P.ARROW_INSET), y / d * (radius - P.ARROW_INSET) end
+    if edge then local inset = P.ArrowInset(P.PROF_ARROW_SIZE); x, y = x / d * (radius - inset), y / d * (radius - inset) end
     local c = ns.theme.profPointer
     profPin:SetLook(look, c[1], c[2], c[3])
     if edge then profPin:SetArrow(math.atan2(y, x)) end
