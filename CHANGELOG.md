@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **An item goal keeps its items when Flow can't count your bags.** Before, a stack in your bags
+  that a goal wanted could be offered for sale if Flow couldn't read your bags at that moment. It's
+  now kept, the same as a goal's copies in the bank already were.
+
 ## 0.35.695
 
 - **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the

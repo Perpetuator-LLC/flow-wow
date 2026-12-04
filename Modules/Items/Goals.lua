@@ -237,7 +237,9 @@ local function goalVerdict(i)
         if bank == nil or bank <= want then return { action = "keep", reason = reason, keepCount = want } end
         return nil
     end
-    if G.SlotHeld(i.id, i.bag, i.slot) then return { action = "keep", reason = reason } end
+    -- Kept unless the slot is known to be over the goal: when the bags can't be counted (SlotHeld nil),
+    -- the stack is kept, the same as the bank above, rather than offered for sale.
+    if G.SlotHeld(i.id, i.bag, i.slot) ~= false then return { action = "keep", reason = reason } end
     return nil
 end
 -- Order 1.2: before a quest's leftovers (1.5) are sold or flagged, so a goal
