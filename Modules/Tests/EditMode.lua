@@ -22,7 +22,7 @@ local function fakes(state)
     return list
 end
 
--- Run fn with edit mode's saved state, Print, Draw and the fight check stubbed; all put back after.
+-- Run fn with edit mode's saved state, Print, Draw, the timer and the fight check stubbed; all put back after.
 local function sandbox(fight, fn)
     local E = ns.editMode
     local wasSaved, wasActive = ns.db.editMode, E.active
@@ -31,7 +31,7 @@ local function sandbox(fight, fn)
     local ok, err = pcall(function()
         with(ns.editMode, "InFight", function() return fight.on end, function()
             with(ns, "Print", function() end, function()
-                with(E, "Draw", nil, fn)
+                with(E, "Draw", nil, function() with(E, "Later", function() end, fn) end)
             end)
         end)
     end)
@@ -82,6 +82,16 @@ ns:Register("test", "edit mode: what counts as something you see, and where it's
     t:eq(places["Cooldowns in a row"], "Flow buttons", "the cooldowns row is listed")
     t:eq(places["Minimap frame"], "Minimap", "the minimap ring is listed")
     t:eq(places["Best first"], nil, "a behaviour tick on the buttons is not listed")
+    -- "Did you just remove the option to show the profession arrow or the secondary arrow from the edit mode?
+    -- That is exactly the opposite of what I'm asking for."
+    t:eq(places["Faint profession arrow"], "Arrow", "the second (profession) arrow is listed, under Arrow")
+    local profEntry
+    for _, e in ipairs(real) do if e.label == "Faint profession arrow" then profEntry = e end end
+    t:eq(type(profEntry and profEntry.frame), "function", "it gets a box over its own part of the arrow")
+    local part = {}
+    t:eq(E.FrameOf({ frame = function() return part end }), part, "a frame given by a function: that frame")
+    t:eq(E.FrameOf({ frame = function() error("not built yet") end }), nil, "a function that fails: no box")
+    t:eq(E.Place({ editPlace = "Arrow", editMode = true, get = get, set = set }), "Arrow", "editPlace puts a tick under a place")
 end)
 
 ns:Register("test", "edit mode: everything on, pick what stays, Done keeps it and Put back undoes it", function(t)

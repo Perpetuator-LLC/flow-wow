@@ -17,8 +17,9 @@
 --     Flow's buttons are secure frames and can't be shown or hidden then.
 -- The features are the ticks Flow already has (nothing new is saved per feature):
 --   * Flow's windows (registry "window": the arrow, the tracker, the target button)
---   * every tick added with ns.settings:AddCheck that opts in: `frame = "<global name>"` (what it
---     draws; edit mode boxes it) or `editMode = true` (something you see with no one frame).
+--   * every tick added with ns.settings:AddCheck that opts in: `frame = "<global name>"` or a
+--     function returning a frame with no name (what it draws; edit mode boxes it), or
+--     `editMode = true` (something you see with no one frame).
 --     Behaviour ticks never opt in, so edit mode can't flip how Flow acts. Listed under the tick's
 --     window (arrow, tracker or buttons), else "On your screen".
 --   * a few ticks drawn by Flow Settings itself (E.EXTRAS: the minimap's)
@@ -64,6 +65,10 @@ E.EXTRAS = {
 function E.Place(def)
     if type(def) ~= "table" or not def.get or not def.set then return nil end
     if not def.frame and def.editMode ~= true then return nil end
+    -- editPlace: listed under a place without joining that window's own menu (the profession arrow).
+    for _, p in ipairs(E.PLACES) do
+        if def.editPlace == p then return p end
+    end
     local w = def.window
     if type(w) == "string" and E.WINDOW_PLACES[w] then return E.WINDOW_PLACES[w] end
     if type(w) == "table" then
@@ -155,6 +160,8 @@ end
 
 -- In a fight? (Its own function, so the self-tests can stand in for the game's.)
 function E.InFight() return InCombatLockdown() end
+-- Run fn a moment later (its own function, so the self-tests can stand in for the game's timer).
+function E.Later(sec, fn) C_Timer.After(sec, fn) end
 
 E.active = false
 local entries = {}
@@ -197,6 +204,9 @@ function E.Begin()
         if not undo[e.id] then pcall(e.set, true) end
     end
     draw()
+    -- Some features show a moment after they're turned on (the profession arrow waits for its
+    -- route): draw again then, so they get their box too.
+    pcall(E.Later, 0.5, draw)
     return true
 end
 
@@ -427,6 +437,20 @@ local function row(i)
     return r
 end
 
+-- The frame a feature's box goes over: a global name, or a function for a frame with no name
+-- (the small profession arrow is a part of the arrow's frame). nil: no box, a row in the panel only.
+function E.FrameOf(e)
+    if type(e) ~= "table" then return nil end
+    local f = e.frame
+    if type(f) == "function" then
+        local ok, got = pcall(f)
+        if ok and type(got) == "table" then return got end
+        return nil
+    end
+    if type(f) == "string" then return _G[f] end
+    return nil
+end
+
 -- Draw the boxes and the panel for the features as they are now.
 function E.Draw()
     if not E.active then return end
@@ -436,7 +460,7 @@ function E.Draw()
     local undo = saved().undo or {}
     local nb, nr, y, place = 0, 0, 0, nil
     for _, e in ipairs(entries) do
-        local target = e.frame and _G[e.frame]
+        local target = E.FrameOf(e)
         -- One box a frame (the minimap's three ticks share the panel's rows, not three boxes).
         if target and target.GetLeft and target:GetLeft() and e.place ~= "Minimap" then
             nb = nb + 1

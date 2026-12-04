@@ -6661,6 +6661,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route",
         label = "Faint profession arrow", editMode = true,
+        editPlace = "Arrow", frame = function() return N.arrowFrame and N.arrowFrame.prof end,   -- edit mode: its own box
         note = "(with Professions on the route)",
         tip = "Profession steps (training, skill-ups) get their own route and a faint dark grey arrow behind "
             .. "the main one, with their name above it. The main arrow then only takes you to quests. "
