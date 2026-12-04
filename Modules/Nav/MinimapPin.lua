@@ -68,9 +68,10 @@ P.ARROW_TEXTURE = "Interface\\Minimap\\MinimapArrow"
 P.ARROW_SIZE = 22
 -- (0.35.701) "The professions arrow should be 2x its current size and the main arrow 3-4x (try to match
 -- the same size as the default WoW arrow)." The picture has a wide clear margin, so the arrow you see is
--- about half of it: the main one three times the old size, the profession one twice.
-P.MAIN_ARROW_SIZE = P.ARROW_SIZE * 3
-P.PROF_ARROW_SIZE = P.ARROW_SIZE * 2
+-- about half of it. (0.35.702: "make the main arrow 48 units and the professions 36": 66 and 44 were
+-- too big.)
+P.MAIN_ARROW_SIZE = 48
+P.PROF_ARROW_SIZE = 36
 -- Pure: how far in from the rim an arrow of this size sits, so its tip stays inside the minimap's edge
 -- (the arrow drawn is about 0.35 of the picture each side of its middle). Never nearer than P.ARROW_INSET.
 function P.ArrowInset(size) return math.max(P.ARROW_INSET or 15, math.floor((size or P.ARROW_SIZE) * 0.35 + 0.5)) end

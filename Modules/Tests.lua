@@ -23971,8 +23971,9 @@ ns:Register("test", "minimap: with no arrow of the game's at the edge, Flow draw
     t:eq(P.Look(true, false), "arrow", "at the edge, no arrow of the game's: Flow's arrow")
     t:eq(P.Look(true, true), "arrow", "at the edge, the game's arrow said to be there: still Flow's (0.35.700)")
     -- (0.35.701) "The professions arrow should be 2x its current size and the main arrow 3-4x."
-    t:eq(P.MAIN_ARROW_SIZE, P.ARROW_SIZE * 3, "the main arrow: three times the old size")
-    t:eq(P.PROF_ARROW_SIZE, P.ARROW_SIZE * 2, "the profession arrow: twice")
+    -- (0.35.702: "make the main arrow 48 units and the professions 36".)
+    t:eq(P.MAIN_ARROW_SIZE, 48, "the main arrow: 48")
+    t:eq(P.PROF_ARROW_SIZE, 36, "the profession arrow: 36")
     t:ok(P.ArrowInset(P.MAIN_ARROW_SIZE) > P.ArrowInset(P.PROF_ARROW_SIZE), "the bigger arrow sits further in from the rim")
     t:eq(P.ArrowInset(P.ARROW_SIZE), P.ARROW_INSET, "the old size: where it was")
     if Minimap and P.Update and ns.nav and ns.nav:PlayerPos() then

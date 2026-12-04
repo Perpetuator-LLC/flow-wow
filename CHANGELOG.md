@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.702
+
+- The arrows at the minimap's edge a little smaller than in 0.35.701: your next step's 48 across, the
+  violet profession arrow 36.
+
 ## 0.35.701
 
 - **Bigger arrows at the minimap's edge.** The arrow for your next step is three times its old size
