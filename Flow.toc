@@ -170,6 +170,7 @@ Modules\Nav\Party.lua
 Modules\Nav\PartyHelp.lua
 Modules\Nav\Follow.lua
 Modules\Quests\QuestShare.lua
+Modules\Nav\BossLootData.lua
 Modules\Nav\Dungeons.lua
 Modules\Nav\DungeonMap.lua
 Modules\Nav\DungeonWalk.lua
