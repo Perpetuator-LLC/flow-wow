@@ -282,7 +282,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        label = "Your threat on enemy nameplates",
+        label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
         tip = "A small number at the right of each enemy's nameplate: your threat as a share of whoever it's attacking. "
             .. "Tanking, green means it's on you, orange that you're losing it, red that it's on someone else. "

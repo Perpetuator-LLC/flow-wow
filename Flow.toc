@@ -225,6 +225,7 @@ Modules\Gear\SetIcons.lua
 Modules\Gear\SetCopies.lua
 Modules\ClickCheck.lua
 Modules\ClickHint.lua
+Modules\EditMode.lua
 
 # Classes: each folder registers its own data, spells and rotation.
 # Adding a class = adding a folder and listing its files here.
@@ -245,3 +246,4 @@ Modules\Tests.lua
 Modules\Tests\Class.lua
 Modules\Tests\Buttons.lua
 Modules\Tests\MapPaths.lua
+Modules\Tests\EditMode.lua

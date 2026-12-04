@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Edit mode: everything Flow can show, on at once, and you pick what stays.** `/flow edit`, or the
+  arrow's right-click menu, What Flow shows, Edit mode. Out of a fight, every Flow window and on-screen
+  feature turns on, with a box over each one on screen (blue: it stays, grey: it goes) and a Show / Hide
+  button on it; a panel lists them all, the ones not on screen right now too, marked "(was off)" where
+  they were. Done keeps what you picked; Put back returns everything to how it was. A fight starting, a
+  /reload or a logout before Done also puts things back (after the fight: Flow's buttons can't change in
+  one). The same features are ticks under What Flow shows in the arrow's menu. Nothing new is saved per
+  feature: they are the ticks Flow Settings already has.
+
 ## 0.35.695
 
 - **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the

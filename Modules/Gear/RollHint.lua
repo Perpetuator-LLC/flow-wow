@@ -216,7 +216,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "group",
-        label = "Roll hints: Need or Greed on loot rolls",
+        label = "Roll hints: Need or Greed on loot rolls", editMode = true,
         tip = "When a roll comes up, Flow writes on the roll window whether the item is an upgrade for you (Need) or not (Greed), "
             .. "by the same scores as the icons in your bags. It never rolls for you.",
         get = function() return R.On() end,

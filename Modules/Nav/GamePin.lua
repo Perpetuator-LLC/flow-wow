@@ -203,7 +203,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route",
-        window = "arrow", label = "The game's own marker on your next step",
+        window = "arrow", label = "The game's own marker on your next step", editMode = true,
         note = "(with its up and down arrows)",
         tip = "Flow hands the game your next step as its map pin, so the game draws its own marker for it in the world and on the minimap, with the little arrows that say above or below. "
             .. "A pin you set yourself is never replaced. Off: Flow's own marks only.",

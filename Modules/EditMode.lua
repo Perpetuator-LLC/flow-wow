@@ -1,0 +1,483 @@
+-------------------------------------------------------------------------------
+-- Flow - EditMode.lua
+-- Flow edit mode: everything Flow can show, on at once, and you pick what stays.
+--
+-- "an option to turn everything on temporarily, see what's available to you and say leave this on or
+-- turn off these things that are on, instead of having to go through checkbox by checkbox";
+-- "a graphical option similar to edit mode ... turn on every graphical feature and then we can click
+-- show or hide"; "The visibility options should show up in the right click menu from the arrow".
+--
+-- How it works (the game's own Edit Mode and the bar mods do the same):
+--   * Out of a fight only. Entering remembers each feature as it was, then turns every one on.
+--   * A box over each Flow window or button that's on screen, with its name and a Show / Hide button
+--     (blue: it stays, grey: it goes); a panel lists every feature, the ones not on screen now too.
+--   * Done keeps what you picked. Put back returns everything to how it was before.
+--   * Anything else that ends it -- a fight starting, a /reload, logging out -- puts things back, like
+--     the game's Edit Mode drops changes you didn't save. In a fight that waits for the fight to end:
+--     Flow's buttons are secure frames and can't be shown or hidden then.
+-- The features are the ticks Flow already has (nothing new is saved per feature):
+--   * Flow's windows (registry "window": the arrow, the tracker, the target button)
+--   * every tick added with ns.settings:AddCheck that opts in: `frame = "<global name>"` (what it
+--     draws; edit mode boxes it) or `editMode = true` (something you see with no one frame).
+--     Behaviour ticks never opt in, so edit mode can't flip how Flow acts. Listed under the tick's
+--     window (arrow, tracker or buttons), else "On your screen".
+--   * a few ticks drawn by Flow Settings itself (E.EXTRAS: the minimap's)
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local E = {}
+ns.editMode = E
+
+-- The frame each Flow window draws (registry "window" key -> global name).
+E.WINDOW_FRAMES = { arrow = "FlowNavArrow", tracker = "FlowTracker", easybutton = "FlowCastButton" }
+-- The windows whose right-click menus have their own ticks (S.InWindow), and where those go here.
+E.WINDOW_PLACES = { arrow = "Arrow", tracker = "Flow Tracker", buttons = "Flow buttons" }
+E.PLACES = { "Windows", "Arrow", "Flow Tracker", "Flow buttons", "On your screen", "Minimap" }
+E.MIN_BOX = 40   -- a smaller frame gets a box this size, so it can be found and clicked
+
+-- Ticks drawn by Flow Settings itself (Settings.lua, rows.route): the same get and set.
+E.EXTRAS = {
+    { label = "Minimap frame", place = "Minimap", frame = "Minimap",
+      tip = "Flow's own ring round the minimap, with the compass letters. Off: the game's own border.",
+      get = function() return ns.db.nav.minimapFrame == true end,
+      set = function(on)
+          ns.db.nav.minimapFrame = on
+          if ns.minimapFrame then ns.minimapFrame:Refresh() end
+      end },
+    { label = "Step areas on the minimap", place = "Minimap", frame = "Minimap",
+      tip = "The area of the step the arrow points at, on the minimap.",
+      get = function() return ns.db.nav.minimapAreas ~= false end,
+      set = function(on)
+          ns.db.nav.minimapAreas = on
+          if ns.minimapPin then ns.minimapPin:Hide() end
+      end },
+    { label = "Profession nodes near you", place = "Minimap", frame = "Minimap",
+      tip = "Ore and herb clouds on the minimap, and \"Nearby\" under the Flow Tracker's steps.",
+      get = function() return ns.db.nav.nearbyNodes ~= false end,
+      set = function(on)
+          ns.db.nav.nearbyNodes = on
+          if ns.minimapPin then ns.minimapPin:Hide() end
+      end },
+}
+
+-- Pure: where an added tick belongs here, or nil when it isn't something you see.
+function E.Place(def)
+    if type(def) ~= "table" or not def.get or not def.set then return nil end
+    if not def.frame and def.editMode ~= true then return nil end
+    local w = def.window
+    if type(w) == "string" and E.WINDOW_PLACES[w] then return E.WINDOW_PLACES[w] end
+    if type(w) == "table" then
+        for _, x in ipairs(w) do
+            if E.WINDOW_PLACES[x] then return E.WINDOW_PLACES[x] end
+        end
+    end
+    return "On your screen"
+end
+
+-- Pure: the features, in E.PLACES order.
+--   windows: { { key, name, order, hidden, show, hide } }; defs: the added ticks; extras: E.EXTRAS
+-- Each: { id, label, tip, place, frame (global name or nil), get, set }. A label met twice in one
+-- place is listed once.
+function E.Entries(windows, defs, extras)
+    local out, seen = {}, {}
+    local function add(e)
+        e.id = e.place .. ": " .. e.label
+        if not seen[e.id] then
+            seen[e.id] = true
+            out[#out + 1] = e
+        end
+    end
+    local wins = {}
+    for _, w in ipairs(windows or {}) do wins[#wins + 1] = w end
+    table.sort(wins, function(a, b) return (a.order or 50) < (b.order or 50) end)
+    for _, w in ipairs(wins) do
+        if w.hidden and w.show and w.hide then
+            add({ label = "Show the " .. tostring(w.name), place = "Windows", frame = E.WINDOW_FRAMES[w.key],
+                tip = "Off hides it. While it's hidden, every Flow menu offers to show it again.",
+                get = function()
+                    local ok, h = pcall(w.hidden)
+                    return not (ok and h)
+                end,
+                set = function(on)
+                    if on then pcall(w.show) else pcall(w.hide) end
+                end })
+        end
+    end
+    for _, def in ipairs(defs or {}) do
+        local place = E.Place(def)
+        if place then
+            add({ label = tostring(def.label), tip = def.tip, place = place, frame = def.frame,
+                get = def.get, set = def.set })
+        end
+    end
+    for _, x in ipairs(extras or {}) do
+        add({ label = x.label, tip = x.tip, place = x.place, frame = x.frame, get = x.get, set = x.set })
+    end
+    local rank = {}
+    for i, p in ipairs(E.PLACES) do rank[p] = i end
+    local order = {}
+    for i, e in ipairs(out) do order[e] = i end
+    table.sort(out, function(a, b)
+        local ra, rb = rank[a.place] or 99, rank[b.place] or 99
+        if ra ~= rb then return ra < rb end
+        return order[a] < order[b]
+    end)
+    return out
+end
+
+-- The features as Flow has them now.
+function E.Build()
+    local windows = {}
+    for key, w in ns:Each("window") do
+        windows[#windows + 1] = { key = key, name = w.name, order = w.order, hidden = w.hidden, show = w.show, hide = w.hide }
+    end
+    local defs = ns.settings and ns.settings.extraChecks
+    return E.Entries(windows, defs, E.EXTRAS)
+end
+
+-- Is a feature on? (A get that errors counts as off.)
+function E.IsOn(e)
+    local ok, on = pcall(e.get)
+    if ok and on then return true end
+    return false
+end
+
+-- Pure: the features to turn back, from what they were (undo: id -> on) and what they are now
+-- (now: id -> on). Only the ones that differ, in the order of `entries`.
+function E.ToPutBack(entries, undo, now)
+    local out = {}
+    for _, e in ipairs(entries or {}) do
+        local was = undo and undo[e.id]
+        if was ~= nil and now[e.id] ~= was then out[#out + 1] = { entry = e, on = was } end
+    end
+    return out
+end
+
+-- In a fight? (Its own function, so the self-tests can stand in for the game's.)
+function E.InFight() return InCombatLockdown() end
+
+E.active = false
+local entries = {}
+local waiting = false   -- a put-back waiting for the fight to end
+
+local function saved()
+    ns.db.editMode = ns.db.editMode or {}
+    return ns.db.editMode
+end
+
+local function draw()
+    if E.Draw then pcall(E.Draw) end
+end
+local function undraw()
+    if E.overlay then pcall(E.overlay.Hide, E.overlay) end
+end
+
+-- Turn a feature on or off (out of a fight).
+function E.Choose(e, on)
+    if E.InFight() then return false end
+    local ok = pcall(e.set, on == true)
+    draw()
+    return ok
+end
+
+-- Enter: remember each feature, turn them all on, show the boxes and the panel.
+function E.Begin()
+    if E.active then return true end
+    if E.InFight() then
+        ns:Print("edit mode can't open in a fight (Flow's buttons can't change then). Try again after it.")
+        return false
+    end
+    entries = E.Build()
+    local undo = {}
+    for _, e in ipairs(entries) do undo[e.id] = E.IsOn(e) end
+    -- Saved first: if the game closes before Done, the next login puts these back.
+    saved().undo = undo
+    E.active = true
+    for _, e in ipairs(entries) do
+        if not undo[e.id] then pcall(e.set, true) end
+    end
+    draw()
+    return true
+end
+
+-- Put everything back as it was before edit mode (now, or when the fight ends).
+function E.Restore()
+    local undo = saved().undo
+    if not undo then return 0 end
+    if E.InFight() then
+        waiting = true
+        return 0
+    end
+    local list = E.Build()
+    local now = {}
+    for _, e in ipairs(list) do now[e.id] = E.IsOn(e) end
+    local back = E.ToPutBack(list, undo, now)
+    for _, b in ipairs(back) do pcall(b.entry.set, b.on) end
+    saved().undo = nil
+    waiting = false
+    return #back
+end
+
+-- Done: keep what you picked.
+function E.Done()
+    if not E.active then return end
+    E.active = false
+    saved().undo = nil
+    undraw()
+    ns:Print("edit mode: your choices are kept.")
+end
+
+-- Put back: everything as it was before edit mode.
+function E.PutBack()
+    if not E.active then return end
+    E.active = false
+    undraw()
+    E.Restore()
+    ns:Print("edit mode: everything is back as it was.")
+end
+
+-- A fight starting closes it (the last safe moment: lockdown starts after this event). What was
+-- turned on is put back once the fight ends.
+function E.OnCombat()
+    if not E.active then return end
+    E.active = false
+    undraw()
+    waiting = true
+    ns:Print("a fight started: edit mode closed. What it turned on goes back when the fight ends.")
+end
+function E.OnPeace()
+    if waiting then E.Restore() end
+end
+ns:On("PLAYER_REGEN_DISABLED", function() E.OnCombat() end)
+ns:On("PLAYER_REGEN_ENABLED", function() E.OnPeace() end)
+-- Closed by a /reload or a logout before Done: put back (after the rest of Flow is up).
+ns:On("PLAYER_LOGIN", function()
+    if not (ns.db and ns.db.editMode and ns.db.editMode.undo) then return end
+    C_Timer.After(2, function() E.Restore() end)
+end)
+
+-------------------------------------------------------------------------------
+-- The menu rows: in the arrow's right-click menu (Nav.lua), and anywhere else.
+-------------------------------------------------------------------------------
+
+-- skip: a place left out (the arrow's menu lists the Arrow's own ticks just above).
+function E.MenuItems(skip)
+    local items = { { title = true, text = "What Flow shows" } }
+    items[#items + 1] = { text = "Edit mode: show everything, pick what stays",
+        tip = "Turns on everything Flow can show, with a box over each window and button: click Hide on what you "
+            .. "don't want. Done keeps it; Put back returns everything to how it was. Not in a fight. Also /flow edit.",
+        func = function() E.Begin() end }
+    for _, e in ipairs(E.Build()) do
+        if e.place ~= skip then
+            items[#items + 1] = { text = e.label, tip = e.tip, stay = true, setting = "editmode",
+                checked = E.IsOn(e),
+                refresh = function(it) it.checked = E.IsOn(e) end,
+                func = function() pcall(e.set, not E.IsOn(e)) end }
+        end
+    end
+    return items
+end
+
+-------------------------------------------------------------------------------
+-- What you see: the boxes and the panel.
+-------------------------------------------------------------------------------
+
+local SHOWN = { 0.20, 0.62, 1.00 }   -- blue: it stays
+local HIDDEN = { 0.45, 0.47, 0.50 }  -- grey: it goes
+
+local function edge(f, color)
+    f.edges = f.edges or {}
+    if #f.edges == 0 then
+        for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+                               { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+            local t = f:CreateTexture(nil, "BORDER")
+            t:SetPoint(pts[1]); t:SetPoint(pts[2])
+            if i <= 2 then t:SetHeight(2) else t:SetWidth(2) end
+            f.edges[i] = t
+        end
+    end
+    for _, t in ipairs(f.edges) do t:SetColorTexture(color[1], color[2], color[3], 1) end
+end
+
+local function tipFor(owner, e, on)
+    ns.Tip(owner, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(e.label, 1, 1, 1)
+    if on then
+        GameTooltip:AddLine("On: it stays when you press Done. Click Hide to turn it off.", 0.6, 0.85, 1, true)
+    else
+        GameTooltip:AddLine("Off: it goes when you press Done. Click Show to keep it.", 0.8, 0.8, 0.8, true)
+    end
+    if e.tip then GameTooltip:AddLine(e.tip, 0.8, 0.8, 0.8, true) end
+    GameTooltip:Show()
+end
+
+-- One Show / Hide button a box or row, made once; each draw sets the feature it turns (self.entry).
+local function toggleButton(parent)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(58, 20)
+    b:SetScript("OnClick", function(self) E.Choose(self.entry, not E.IsOn(self.entry)) end)
+    b:SetScript("OnEnter", function(self) tipFor(self, self.entry, E.IsOn(self.entry)) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+local function setToggle(b, e, on)
+    b.entry = e
+    if on then b:SetText("Hide") else b:SetText("Show") end
+    b:Show()
+end
+
+local boxes, rows = {}, {}
+
+local function box(i, e, target)
+    local b = boxes[i]
+    if not b then
+        b = CreateFrame("Frame", nil, E.overlay)
+        b:SetFrameStrata("DIALOG")
+        b.fill = b:CreateTexture(nil, "BACKGROUND")
+        b.fill:SetAllPoints()
+        b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        b.name:SetPoint("BOTTOM", b, "TOP", 0, 3)
+        b.button = toggleButton(b)
+        b.button:SetPoint("TOP", b, "BOTTOM", 0, -2)
+        boxes[i] = b
+    end
+    b:ClearAllPoints()
+    local w, h = target:GetWidth() or 0, target:GetHeight() or 0
+    if w < E.MIN_BOX or h < E.MIN_BOX then
+        b:SetPoint("CENTER", target, "CENTER")
+        b:SetSize(math.max(w, E.MIN_BOX), math.max(h, E.MIN_BOX))
+    else
+        b:SetAllPoints(target)
+    end
+    local on = E.IsOn(e)
+    local c = HIDDEN
+    if on then c = SHOWN end
+    b.fill:SetColorTexture(c[1], c[2], c[3], 0.18)
+    edge(b, c)
+    b.name:SetText(e.label)
+    setToggle(b.button, e, on)
+    b:Show()
+end
+
+local function buildOverlay()
+    local o = CreateFrame("Frame", "FlowEditMode", UIParent)
+    o:SetAllPoints(UIParent)
+    o:SetFrameStrata("DIALOG")
+    o.tint = o:CreateTexture(nil, "BACKGROUND")
+    o.tint:SetAllPoints()
+    o.tint:SetColorTexture(0, 0, 0, 0.25)
+    local p = CreateFrame("Frame", "FlowEditModePanel", o)
+    p:SetSize(380, 470)
+    p:SetPoint("TOP", UIParent, "TOP", 0, -90)
+    p:SetFrameStrata("FULLSCREEN_DIALOG")
+    p:EnableMouse(true)
+    p:SetMovable(true)
+    p:SetClampedToScreen(true)
+    p:RegisterForDrag("LeftButton")
+    p:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    p:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    local T = ns.theme
+    p.bg = p:CreateTexture(nil, "BACKGROUND")
+    p.bg:SetAllPoints()
+    p.bg:SetColorTexture(T.BAR[1], T.BAR[2], T.BAR[3], 0.97)
+    edge(p, SHOWN)
+    p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    p.title:SetPoint("TOPLEFT", 14, -12)
+    p.title:SetText("Flow edit mode")
+    p.note = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.note:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -6)
+    p.note:SetPoint("RIGHT", -14, 0)
+    p.note:SetJustifyH("LEFT")
+    p.note:SetText("Everything Flow can show is on. Blue boxes stay, grey ones go: click Hide or Show, on a box or "
+        .. "here. Some only show when they have something to do. Done keeps it; Put back returns everything to how it was.")
+    p.scroll = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
+    p.scroll:SetPoint("TOPLEFT", 12, -86)
+    p.scroll:SetPoint("BOTTOMRIGHT", -32, 44)
+    p.list = CreateFrame("Frame", nil, p.scroll)
+    p.list:SetSize(330, 10)
+    p.scroll:SetScrollChild(p.list)
+    p.done = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    p.done:SetSize(110, 24)
+    p.done:SetPoint("BOTTOMRIGHT", -14, 12)
+    p.done:SetText("Done")
+    p.done:SetScript("OnClick", function() E.Done() end)
+    p.back = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    p.back:SetSize(110, 24)
+    p.back:SetPoint("RIGHT", p.done, "LEFT", -8, 0)
+    p.back:SetText("Put back")
+    p.back:SetScript("OnClick", function() E.PutBack() end)
+    o.panel = p
+    return o
+end
+
+local function row(i)
+    local r = rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, E.overlay.panel.list)
+    r:SetSize(330, 22)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.text:SetPoint("LEFT", 4, 0)
+    r.text:SetPoint("RIGHT", -66, 0)
+    r.text:SetJustifyH("LEFT")
+    r.text:SetWordWrap(false)
+    r.button = toggleButton(r)
+    r.button:SetPoint("RIGHT", 0, 0)
+    rows[i] = r
+    return r
+end
+
+-- Draw the boxes and the panel for the features as they are now.
+function E.Draw()
+    if not E.active then return end
+    E.overlay = E.overlay or buildOverlay()
+    for _, b in ipairs(boxes) do b:Hide() end
+    for _, r in ipairs(rows) do r:Hide() end
+    local undo = saved().undo or {}
+    local nb, nr, y, place = 0, 0, 0, nil
+    for _, e in ipairs(entries) do
+        local target = e.frame and _G[e.frame]
+        -- One box a frame (the minimap's three ticks share the panel's rows, not three boxes).
+        if target and target.GetLeft and target:GetLeft() and e.place ~= "Minimap" then
+            nb = nb + 1
+            box(nb, e, target)
+        end
+        if e.place ~= place then
+            place = e.place
+            nr = nr + 1
+            local h = row(nr)
+            h.button:Hide()
+            h:SetPoint("TOPLEFT", 0, -y)
+            h.text:SetText("|cffffd100" .. place .. "|r")
+            h:Show()
+            y = y + 22
+        end
+        nr = nr + 1
+        local r = row(nr)
+        local words = e.label
+        if undo[e.id] == false then words = words .. " |cff888888(was off)|r" end
+        r.text:SetText(words)
+        setToggle(r.button, e, E.IsOn(e))
+        r:SetPoint("TOPLEFT", 0, -y)
+        r:Show()
+        y = y + 22
+    end
+    E.overlay.panel.list:SetHeight(math.max(y, 10))
+    E.overlay:Show()
+end
+
+-------------------------------------------------------------------------------
+-- /flow edit, and /flow help.
+-------------------------------------------------------------------------------
+
+ns.commands = ns.commands or {}
+ns.commands.edit = function(arg)
+    if arg == "done" then E.Done()
+    elseif arg == "back" then E.PutBack()
+    else E.Begin() end
+end
+
+ns:Register("help", "editmode", { order = 12.5, title = "Edit mode: pick what Flow shows", lines = {
+    "/flow edit: everything Flow can show turns on, with a box over each window and button. Click Hide on what you don't want.",
+    "Done keeps it; Put back (or /flow edit back) returns everything to how it was. Also in the arrow's right-click menu: What Flow shows.",
+} })

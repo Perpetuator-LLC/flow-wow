@@ -288,7 +288,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen",
-        label = "Gear set icons on your bags",
+        label = "Gear set icons on your bags", editMode = true,
         note = "(beside the Flow Banker tab)",
         tip = "An icon for each of the game's equipment sets on top of your bag window, left of the Flow Banker tab: hover for its name, click to put it on (out of a fight). "
             .. "The one you're wearing has a gold edge. Off: no icons; your sets are untouched.",
