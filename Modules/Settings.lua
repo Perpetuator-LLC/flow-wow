@@ -820,6 +820,10 @@ local function build(parent)
             "The dots of the path on the world map drift slowly from each step toward the next, so you can see which way the route goes. Off: they stand still. (The game moves them; it costs Flow nothing while they drift.)",
             function() return ns.db.nav.pathMotion ~= false end,
             function(on) ns.db.nav.pathMotion = on; if ns.mapOverlay then ns.mapOverlay.PathChanged() end end)
+        _, y = check(f, y, "Clean trail on the world map", "(dashes and numbered discs)",
+            "The route on the world map drawn the Z-Flow way: the path as still dashes instead of drifting dots, each step a numbered disc (its number inside it) instead of a dot with words beside it, and a gold X on the step you're heading to. The route itself -- which steps, in which order, by which gates -- is worked out exactly as before, and a disc's tooltip says everything its label did. While it's on, \"Path moves along the route\" has nothing to move; \"Path opacity\" still sets how strongly the dashes draw.",
+            function() return ns.mapTrail and ns.mapTrail.On() end,
+            function(on) if ns.mapTrail then ns.mapTrail.SetOn(on) end end)
         -- (0.35.550) Walked tracks joining into paths: Nav.lua N.Converge.
         f.pathJoin, y = slider(f, y, "Walked tracks join within",
             "Tracks you've walked closer than this become one path, in their middle (the busier one pulls harder), so your walks turn into a few clean paths. Smaller keeps side-by-side paths apart; larger joins more. Applied from the next tidy (after login, or /flow paths tidy).",

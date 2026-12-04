@@ -6,6 +6,10 @@
 --     green line and (o) of its own. /flow settings has a colour-blind palette.
 --   The step you're heading to (route step 1) has a white ring, the rest black.
 --   Click a step: open it. The ^ in the Flow Router: go there first.
+--   The "Clean trail" look (MapTrail.lua, a Flow Settings tick) draws this
+--   same route the Z-Flow way instead: dashes for the legs, numbered discs
+--   for the steps, a gold X on the step you're heading to. Nothing about
+--   the route changes -- only how the legs and pins below are drawn.
 
 local _, ns = ...
 local M = {}
@@ -31,6 +35,12 @@ local hoverSolo = false
 local focusKey, focusUntil = nil, 0   -- a step opened from the tracker / arrow menu
 
 local function theme() return ns.theme end
+
+-- The clean-trail look (MapTrail.lua): Z-Flow's drawing of this same
+-- route -- dashes for legs, numbered discs for pins, a gold X on the
+-- step you're heading to. Read at draw time (MapTrail loads after this
+-- file); the route itself is worked out exactly the same either way.
+local function trailOn() return ns.mapTrail ~= nil and ns.mapTrail.On() end
 
 -- "Point the arrow here": your own waypoint at this step (the arrow goes there
 -- first; the planned route stays as it is and carries on after).
@@ -153,6 +163,23 @@ local function pin(c, x, y, label, color, stop, top, target)
         p.bg:SetTexture(CIRCLE)
         p.text = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         p.text:SetPoint("LEFT", p, "RIGHT", 3, 0)
+        -- The clean-trail look's face: the step's number inside the disc,
+        -- and the gold X's two strokes over the step you're heading to.
+        p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        p.num:SetPoint("CENTER", p, "CENTER", 0, 0)
+        p.num:Hide()
+        p.xl1 = p:CreateLine(nil, "ARTWORK")
+        p.xl1:SetThickness(2.5)
+        p.xl1:SetColorTexture(0xE6 / 255, 0x9F / 255, 0, 1)   -- the X's gold (MapTrail.X_COLOR)
+        p.xl1:SetStartPoint("TOPLEFT", p, 0, 0)
+        p.xl1:SetEndPoint("BOTTOMRIGHT", p, 0, 0)
+        p.xl1:Hide()
+        p.xl2 = p:CreateLine(nil, "ARTWORK")
+        p.xl2:SetThickness(2.5)
+        p.xl2:SetColorTexture(0xE6 / 255, 0x9F / 255, 0, 1)
+        p.xl2:SetStartPoint("TOPRIGHT", p, 0, 0)
+        p.xl2:SetEndPoint("BOTTOMLEFT", p, 0, 0)
+        p.xl2:Hide()
         -- Like a row in the Flow Router list: hover = the step's details (and
         -- it's highlighted), click = open it, right-click = menu. Previewing
         -- and changing the route is only the ^ handle in the list.
@@ -161,10 +188,15 @@ local function pin(c, x, y, label, color, stop, top, target)
             hoverSolo = false
             ns.Tip(self, "ANCHOR_RIGHT")
             ns.nav:ClickCursor(true)
+            -- A disc wears no words beside it: its label (the step's type
+            -- icon, number and quest level) heads its tooltip instead, so
+            -- pointing at a disc says everything pointing at a pin did.
+            if trailOn() and self.full then GameTooltip:AddLine(self.full) end
             ns.nav:FillTooltip(GameTooltip, self.stop.goal, "Click: open it. Right-click: menu. (^ in the Flow Router: go here next, a Custom route.)")
             GameTooltip:Show()
             -- Highlight in place (redrawing would move the point under the mouse).
-            self:SetSize(M.HOVER_SIZE, M.HOVER_SIZE); self.edge:SetVertexColor(1, 1, 1, 1)
+            if trailOn() then self:SetSize(ns.mapTrail.DISC, ns.mapTrail.DISC) else self:SetSize(M.HOVER_SIZE, M.HOVER_SIZE) end
+            self.edge:SetVertexColor(1, 1, 1, 1)
             self:SetFrameLevel(self:GetFrameLevel() + 100)
             pcall(M.Brighten, self.order)
         end)
@@ -173,7 +205,9 @@ local function pin(c, x, y, label, color, stop, top, target)
             hoverKey = nil
             pcall(M.Brighten, nil)
             GameTooltip:Hide()
-            if self.isTarget then
+            if trailOn() then
+                self:SetSize(ns.mapTrail.DISC, ns.mapTrail.DISC); self.edge:SetVertexColor(0, 0, 0, 0.9)
+            elseif self.isTarget then
                 self:SetSize(M.TARGET_SIZE, M.TARGET_SIZE)                   -- faint white ring: where you're heading
                 self.edge:SetVertexColor(1, 1, 1, M.TARGET_RING_ALPHA)
             else
@@ -238,6 +272,28 @@ local function pin(c, x, y, label, color, stop, top, target)
         -- Its dot wears the arrow's colour (kept up on the map tick).
         targetPin = p
         color = arrowColor(false) or color
+    end
+    if trailOn() then
+        -- A numbered disc instead of a labelled dot: the disc at DISC
+        -- across with its number inside it, a black ring, no words beside
+        -- it (the declutter pass doesn't run in this look), and -- on the
+        -- step you're heading to -- the gold X over it. The disc wears
+        -- the colour this pin was given, as the dot did.
+        local D = ns.mapTrail.DISC
+        p:SetSize(D, D)
+        p.edge:ClearAllPoints(); p.edge:SetPoint("TOPLEFT", -2, 2); p.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+        p.edge:SetVertexColor(0, 0, 0, 0.9)
+        p.hole:Hide()
+        p.bg:ClearAllPoints(); p.bg:SetAllPoints()
+        p.text:Hide()
+        if p.leader then p.leader:Hide() end   -- (a leader left by the labelled look)
+        p.num:SetText(ns.mapTrail.Number(label) or "")
+        p.num:Show()
+        if target and not top then p.xl1:Show(); p.xl2:Show() else p.xl1:Hide(); p.xl2:Hide() end
+    else
+        p.num:Hide()
+        p.xl1:Hide(); p.xl2:Hide()
+        p.text:Show()
     end
     p.bg:SetVertexColor(color[1], color[2], color[3], 1)
     p.liveCol = colKey(color)
@@ -425,7 +481,9 @@ function M.Brighten(id)
         local want = M.LegHot(leg, id) and M.HOT_ALPHA or base
         if leg.alpha ~= want then leg.base, leg.alpha, any = base, want, true end
     end
-    if any then pcall(drawDots) end
+    if any then
+        if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
+    end
     return any
 end
 M._Legs = function() return legs end
@@ -437,10 +495,24 @@ end
 
 -- "Path opacity" or "Path moves" changed: the trail is drawn again if the map is open.
 function M.PathChanged()
-    if WorldMapFrame and WorldMapFrame:IsShown() then pcall(drawDots) end
+    if WorldMapFrame and WorldMapFrame:IsShown() then
+        if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
+    end
 end
 -- Timed apart from the redraws so /flow perf shows it.
 local drawDotsTimed = ns.perf.Wrap("world map (route dots)", drawDots)
+
+-- The legs, drawn: the drifting dots, or -- the clean-trail look on --
+-- MapTrail's still dashes over these same legs (and its dashes hidden
+-- again when the look is off, so the two never draw at once).
+local function drawTrail()
+    if trailOn() then
+        if ns.mapTrail then ns.mapTrail.Draw(canvas(), legs) end
+    else
+        if ns.mapTrail then ns.mapTrail:Hide() end
+        drawDots()
+    end
+end
 
 -- The step you moved to the front (the ^ handle, "Go here first"). The route
 -- is planned from it, so it's step 1 and wears the (o) like any first step;
@@ -1033,7 +1105,9 @@ local function drawWaypoint(c, mapID)
     wpPin:SetScale(1 / canvasScale())
     wpPin.ring:SetVertexColor(col[1], col[2], col[3], 1)
     wpPin.dot:SetVertexColor(col[1], col[2], col[3], 1)
-    wpPin.text:SetText("|cff" .. col.hex .. "Your waypoint|r")
+    -- The clean-trail look: the waypoint is its solid green line and the
+    -- ring, with no words beside it (its tooltip still says what it is).
+    if trailOn() then wpPin.text:SetText("") else wpPin.text:SetText("|cff" .. col.hex .. "Your waypoint|r") end
     local s = wpPin:GetScale()
     wpPin:ClearAllPoints()
     wpPin:SetPoint("CENTER", c, "TOPLEFT", x * c:GetWidth() / s, -y * c:GetHeight() / s)
@@ -1101,7 +1175,11 @@ local function drawProf(c, mapID)
     profPin.dot:Hide()
     local g = first[3] or {}
     profPin.label = g.text or g.title
-    profPin.text:SetText("|cff" .. ns.theme.muted.hex .. (profPin.label or "Profession") .. "|r")   -- (the theme's muted grey)
+    if trailOn() then
+        profPin.text:SetText("")   -- (the clean-trail look: no words beside the mark; its tooltip still names it)
+    else
+        profPin.text:SetText("|cff" .. ns.theme.muted.hex .. (profPin.label or "Profession") .. "|r")   -- (the theme's muted grey)
+    end
     local sc = profPin:GetScale()
     profPin:ClearAllPoints()
     profPin:SetPoint("CENTER", c, "TOPLEFT", first[1] * c:GetWidth() / sc, -first[2] * c:GetHeight() / sc)
@@ -2588,7 +2666,7 @@ local function groupPin(c, x, y, order, g, plan, color)
     p.bg:SetVertexColor(color[1], color[2], color[3], 1)
     local name = zoneNameOf(g.zone)
     p.num:SetText(order)
-    p.text:SetText(M.GroupLabel(name, g.n))
+    if trailOn() then p.text:SetText("") else p.text:SetText(M.GroupLabel(name, g.n)) end   -- (the clean-trail look: the zone's name is in the mark's tooltip)
     local texts = {}
     for _, i in ipairs(g.steps) do
         local goal = plan[i] and plan[i].goal
@@ -2692,6 +2770,7 @@ local function fullDraw()
         local overview = M.IsOverview(info and info.mapType, M.OverviewOn(), Enum and Enum.UIMapType and Enum.UIMapType.Continent)
             and not wayOnly and not previewKey and not soloAt
         if overview then order = {} end
+        if trailOn() then order = {} end   -- (the clean-trail look draws no area patches)
         for _, i in ipairs(order) do
             local g = plan[i].goal
             -- Only the patch the route goes to; the step you point at shows
@@ -2741,11 +2820,11 @@ local function fullDraw()
     end
     for i = nLines + 1, oldLines do lines[i]:Hide() end
     for i = nPins + 1, oldPins do pins[i]:Hide() end
-    pcall(declutter)   -- labels push apart
+    if not trailOn() then pcall(declutter) end   -- labels push apart (a disc has no label to place)
     for i = nBlobs + 1, oldBlobs do blobs[i]:Hide() end
     for i = nGroups + 1, math.max(oldGroups, #groupPins) do if groupPins[i] then groupPins[i]:Hide() end end
     shapes = shapesNext   -- area shapes not drawn this time are dropped
-    drawDots()
+    drawTrail()
     updateList()
 end
 
@@ -2776,7 +2855,13 @@ local function keepUp()
     if ck ~= links.col or wk ~= links.wcol or rk ~= links.rcol then
         links.col, links.wcol, links.rcol, recolor = ck, wk, rk, true
     end
-    if moved or recolor then drawDotsTimed() end
+    if moved or recolor then
+        -- The dashes are plain lines, not dots the tick can slide along:
+        -- in the clean-trail look, you moving or the arrow changing
+        -- colour means drawing it all again (M:Tick does, on this true).
+        if trailOn() then return true end
+        drawDotsTimed()
+    end
     updateList()
     return false
 end
@@ -2893,7 +2978,7 @@ ns.commands.map = function(arg)
             for i = 1, nBlobs do blobs[i]:Hide() end
             if list then list:Hide() end
             legs, links.n = {}, 0
-            drawDots()   -- no legs: the dots go too
+            drawTrail()   -- no legs: the dots (or dashes) go too
             for k in pairs(last) do last[k] = nil end
         end
         ns:Print("route on the world map " .. arg)

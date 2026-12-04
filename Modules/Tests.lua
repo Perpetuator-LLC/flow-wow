@@ -1124,6 +1124,50 @@ ns:Register("test", "map: the step you're heading to has a white ring, the rest 
     if WorldMapFrame:IsShown() then ns.mapOverlay:Redraw() end
 end)
 
+ns:Register("test", "map trail: dashes, the X, and the number in the disc", function(t)
+    local MT = ns.mapTrail
+    if not MT then t:ok(false, "map trail loaded") return end
+    -- Off unless turned on (a new look is opt-in).
+    local saved = ns.db.nav.cleanTrail
+    ns.db.nav.cleanTrail = nil
+    t:ok(not MT.On(), "off by default")
+    MT.SetOn(true)
+    t:ok(MT.On(), "on when the tick is set")
+    MT.SetOn(false)
+    t:ok(not MT.On(), "off again")
+    ns.db.nav.cleanTrail = saved
+    -- Dashes: a leg of 0.1 of the map is dash, gap, dash, gap, dash, gap
+    -- and a last short dash cut at the leg's end (0.02 on, 0.012 off).
+    local d = MT.Dash(0, 0, 0.1, 0)
+    t:eq(#d, 4, "four dashes on a 0.1 leg, the last one short")
+    t:ok(math.abs(d[1][1] - 0) < 1e-9 and math.abs(d[1][3] - 0.02) < 1e-9, "first dash: the full dash from the start")
+    t:ok(math.abs(d[2][1] - 0.032) < 1e-9, "second dash starts after the gap")
+    t:ok(math.abs(d[4][3] - 0.1) < 1e-9, "last dash ends at the leg's end")
+    t:eq(#MT.Dash(0.5, 0.5, 0.51, 0.5), 1, "a leg shorter than a dash is one dash")
+    t:eq(#MT.Dash(0.5, 0.5, 0.5, 0.5), 0, "a leg of no length is none")
+    -- The X: two strokes through the point, X_HALF a side.
+    local x = MT.X(0.5, 0.5)
+    t:eq(#x, 2, "two strokes")
+    t:ok(math.abs(x[1][1] - (0.5 - MT.X_HALF)) < 1e-9 and math.abs(x[1][4] - (0.5 + MT.X_HALF)) < 1e-9, "one stroke corner to corner")
+    t:ok(math.abs(x[2][2] - (0.5 + MT.X_HALF)) < 1e-9 and math.abs(x[2][4] - (0.5 - MT.X_HALF)) < 1e-9, "the other stroke back")
+    -- The number in the disc, out of the label the pin was given.
+    t:eq(MT.Number("|TInterface\\Icons\\INV:12:12|t3 [9]"), "3", "icon, number, level: the number")
+    t:eq(MT.Number("!2 [8]"), "2", "a pickup: its number, not its level")
+    t:eq(MT.Number("12 [60]"), "12", "two digits")
+    t:eq(MT.Number("Your waypoint"), nil, "no number in the words: none on the disc")
+    -- A leg's colour: a live leg wears the arrow's colour when the arrow
+    -- points its way; a plain leg keeps its own.
+    local savedCol, savedWp = ns.nav.arrowColor, ns.nav.arrowWaypoint
+    ns.nav.arrowColor, ns.nav.arrowWaypoint = { 0.2, 0.4, 0.6 }, false
+    local live = MT.LegColor({ live = false, color = { 1, 0, 0 } })
+    t:ok(live[1] == 0.2 and live[2] == 0.4 and live[3] == 0.6, "the leg to your next step: the arrow's colour")
+    local plain = MT.LegColor({ color = { 1, 0, 0 } })
+    t:ok(plain[1] == 1 and plain[2] == 0, "a later leg: its own colour")
+    local wp = MT.LegColor({ live = false, color = { 1, 0, 0 } })
+    t:ok(wp[1] == 1, "the arrow points at your waypoint, not this leg: its own colour")
+    ns.nav.arrowColor, ns.nav.arrowWaypoint = savedCol, savedWp
+end)
+
 ns:Register("test", "map: the 0.5 s tick only redraws when something changed", function(t)
     local M = ns.mapOverlay
     local canvas = { GetWidth = function() return 1000 end, GetHeight = function() return 700 end }
@@ -24814,6 +24858,35 @@ ns:Register("test", "keep: a profession with a levelling guide keeps only what i
     t:ok(not (v and v.reason and v.reason:find("First Aid: cloth", 1, true)), "Spider's Silk isn't 'for First Aid: cloth': " .. tostring(v and v.reason))
 end)
 
+-- 0.35.670: the walked paths under the map's icons.
+ns:Register("test", "map: the walked paths are drawn under the map's pins", function(t)
+    local P = ns.mapPaths
+    if not (P and P.UnderPins) then t:ok(false, "no P.UnderPins") return end
+    local fake = { GetFrameLevel = function() return 7 end }
+    local level, how = P.UnderPins(fake)
+    t:ok(type(level) == "number" and level >= 7, "a level at or over the map's canvas: " .. tostring(level) .. " (" .. tostring(how) .. ")")
+end)
+
+-- 0.35.670: "Flow is now telling me to go buy 5 more Yeti [writs]".
+ns:Register("test", "route: a quest that waits for money holds its other steps", function(t)
+    local N = ns.nav
+    local blocked = {
+        { key = "94342:2", text = "0 -> 1 Tranquil Mechanical Yeti", blockedBy = "Buy it at the auction house" },
+        { key = "qbuy:94342:2", text = "Buy 1 Tranquil Mechanical Yeti (about 29.5g)", blockedBy = "needs 29.5g (you have 7.62g)", blockedShort = "needs 29.5g", unpayable = true },
+    }
+    local kept = {
+        { key = "94342:bank", text = "take 1 writ out of your bank" },
+        { key = "qbuy:94342:1", text = "Buy 1 Craftsman's Writ (about 1c)" },
+        { key = "1234:1", text = "another quest's step" },
+    }
+    local out = N.HoldUnpayable(kept, blocked)
+    t:ok(#out == 1 and out[1].key == "1234:1", "only the other quest's step stays on the route")
+    t:ok(#blocked == 4 and blocked[3].blockedBy:find("can't be finished until you can pay", 1, true) ~= nil, "the writ steps wait, and say why: " .. tostring(blocked[3].blockedBy))
+    -- An objective that has another way (not off the route): nothing held.
+    local b2 = { { key = "qbuy:1:1", unpayable = true, blockedBy = "needs 1g" } }
+    t:eq(#N.HoldUnpayable({ { key = "1:2" } }, b2), 1, "a buy step waiting for money while its objective can still be done: nothing held")
+end)
+
 -- 0.35.668: "the tooltip ... should show what the fee is, the cost to do the post".
 ns:Register("test", "auctions: a Post button's tooltip says the fee", function(t)
     local P = ns.posting
@@ -24844,8 +24917,8 @@ ns:Register("test", "auctions: your trades of an item, the bar's fade, the short
     local entries = {
         { t = 1, kind = "buy", name = B, qty = 3, money = -3333 },
         { t = 2, kind = "post", name = B, qty = 3, each = 1000 },
-        { t = 3, kind = "expired", name = B, qty = 1 },
-        { t = 4, kind = "sale", name = B, qty = 1, money = 1805, bid = 1900 },
+        { t = 3, kind = "expired", name = B, qty = 1, deposit = 6 },
+        { t = 4, kind = "sale", name = B, qty = 1, money = 1805, bid = 1900, cut = 95 },
     }
     local s = L.ItemStats(entries, B)
     t:ok(s and s.bought == 3 and s.left == 2 and s.sold == 1 and s.posts == 1 and s.back == 1, "bought 3, 2 left, sold 1, posted once, 1 back")
@@ -24853,8 +24926,22 @@ ns:Register("test", "auctions: your trades of an item, the bar's fade, the short
     local lines = L.StatsLines(s, function(c) return c .. "c" end)
     t:ok(lines[1]:find("You bought 3 for 3333c (1111c each); 2 still yours", 1, true) ~= nil, lines[1])
     t:ok(lines[2]:find("sold 1 for 1805c", 1, true) ~= nil and lines[2]:find("1 back unsold", 1, true) ~= nil, lines[2])
-    t:ok(lines[3]:find("behind 1528c so far", 1, true) ~= nil, lines[3])
+    -- (0.35.669) The fees, and everything you're in for.
+    t:ok(lines[3]:find("Fees: 6c in deposits lost (1 back unsold), 95c to the house's cut", 1, true) ~= nil, lines[3])
+    t:ok(lines[4]:find("All in: 3339c (bought 3333c + deposits lost 6c); back from sales 1805c: behind 1534c so far", 1, true) ~= nil, lines[4])
     t:eq(L.ItemStats(entries, "Something Else"), nil, "never traded: nothing")
+    -- Looted, never bought: what it brought after fees.
+    local W = "Craftsman's Writ: Tranquil Mechanical Yeti"
+    lines = L.StatsLines(L.ItemStats({ { t = 1, kind = "post", name = W, qty = 2, each = 18 }, { t = 2, kind = "sale", name = W, qty = 1, money = 17, cut = 1 } }, W),
+        function(c) return c .. "c" end)
+    t:ok(lines[#lines]:find("Not bought at the auction house", 1, true) ~= nil and lines[#lines]:find("brought 17c", 1, true) ~= nil, lines[#lines])
+    -- (0.35.669) A step that takes 1 out of the bank takes 1, not the stack.
+    local BK = ns.banker
+    local _, counts = BK.FetchBy({ { text = "take 1 out", fetch = { [264142] = 1 } } })
+    t:eq(counts[264142], 1, "the step's count is kept")
+    local rows = BK.TakeOutRows({ [264142] = 4 }, function() return { action = "keep", item = { classID = 0, name = W } } end, {}, nil,
+        function(id) if id == 264142 then return "take 1 out", 1 end end)
+    t:ok(rows[1] and rows[1].count == 1 and rows[1].take == 1, "of 4 in the bank, 1 comes out")
     -- The bar: whole until shown done, then fading out.
     t:eq(AH.BarAlpha(1), 1, "just done: still there")
     t:ok(AH.BarAlpha(AH.BAR_SHOW_DONE + AH.BAR_FADE / 2) < 1, "then fading")
