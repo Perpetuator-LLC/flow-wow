@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`/flow help` lists Cooldowns in a row.** It names `/flow cooldowns` and where the tick is: Flow
+  Settings (Easy keys), or a Flow button's right-click menu.
+
 ## 0.35.695
 
 - **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the
