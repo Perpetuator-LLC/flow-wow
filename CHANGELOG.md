@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.693
+
+- **The dungeon guide says what each boss does, in the game's words.** Under the bosses in Flow Dungeon
+  Map's plan, each boss the game's own Dungeon Journal describes gets its first sentence. Whether WoW:
+  Forever fills the journal for these dungeons isn't known yet: the diagnostics now say how many
+  bosses it gave and how many with words. Flow writes no fight tips from memory.
+
 ## 0.35.692
 
 - **Flow Dungeon Map draws a plan of the dungeon** where the game has none (WoW: Forever gives add-ons

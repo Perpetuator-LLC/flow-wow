@@ -106,12 +106,17 @@ end
 
 -- Pure: the guide under the plan. bosses: PlanFrom's; points: its points; quests: src.quests.
 -- -> lines
-function DM.GuideLines(bosses, points, quests)
+function DM.GuideLines(bosses, points, quests, journal)
     local out = {}
     if #(bosses or {}) > 0 then
         local names = {}
         for _, b in ipairs(bosses) do names[#names + 1] = string.format("%d %s%s", b.order, b.name, b.placed and "" or " (not placed)") end
         out[#out + 1] = "|cffffd200Bosses, in the order you meet them:|r " .. table.concat(names, ", ")
+        -- (The game's Dungeon Journal, where it says something of a boss: its first sentence.)
+        for _, b in ipairs(bosses) do
+            local says = journal and journal[b.name]
+            if says then out[#out + 1] = string.format("  %d. %s: %s", b.order, b.name, says) end
+        end
     end
     local mine = {}
     for _, q in ipairs(quests or {}) do
@@ -142,16 +147,46 @@ local function ask(fn, id, field)
 end
 
 -- The bosses of a dungeon, in order: BossLootData's list for an instance in one of its areas.
+-- -> { npcID, ... }, the instance's number (the game's Dungeon Journal's)
 function DM.BossesOf(areas)
     local data = ns.BossLootData
     for _, inst in ipairs(data and data.instances or {}) do
         if inst.area and areas[inst.area] then
             local out = {}
             for _, b in ipairs(inst.bosses or {}) do if b.npcs and b.npcs[1] then out[#out + 1] = b.npcs[1] end end
-            return out
+            return out, inst.id
         end
     end
     return {}
+end
+
+-- Pure: a journal description cut to its first sentence (at most `max` letters).
+function DM.FirstSentence(text, max)
+    if type(text) ~= "string" or text == "" then return nil end
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+", " ")
+    local s = text:match("^(.-[%.!?])%s") or text
+    max = max or 160
+    if #s > max then s = s:sub(1, max - 3) .. "..." end
+    return s
+end
+
+-- (0.35.692) What the game's own Dungeon Journal says of each boss: { [name] = text }, and how many it
+-- gave. Fight tips in the game's words, not Flow's memory; whether WoW: Forever fills the journal for
+-- these dungeons isn't known from outside the game, so the count goes to the diagnostics.
+function DM.JournalOf(instanceID)
+    local out, n = {}, 0
+    if not (instanceID and EJ_GetEncounterInfoByIndex) then return out, nil end
+    for i = 1, 20 do
+        local ok, name, desc = pcall(EJ_GetEncounterInfoByIndex, i, instanceID)
+        if not (ok and name) then break end
+        name = ns.api.Safe(name)
+        local text = DM.FirstSentence(ns.api.Safe(desc))
+        if type(name) == "string" then
+            n = n + 1
+            if text then out[name] = text end
+        end
+    end
+    return out, n
 end
 
 -- What one quest needs inside, from its objectives: { { kind, id, what } }.
@@ -175,6 +210,8 @@ function DM.PlanSource(name)
     if not (db and D and D.AreasOf) then return nil end
     local areas, key = D.AreasOf(name)
     if not areas then return nil end
+    local bossIds, instanceID = DM.BossesOf(areas)
+    local journal, journalCount = DM.JournalOf(instanceID)
     local quests, seen = {}, {}
     for _, run in ipairs(D.RunsOf and D:RunsOf(key) or {}) do
         for _, list in ipairs({ run.ready or {}, run.pickups or {}, run.inside or {} }) do
@@ -192,7 +229,7 @@ function DM.PlanSource(name)
         end
     end
     return {
-        areas = areas, bosses = DM.BossesOf(areas), quests = quests,
+        areas = areas, bosses = bossIds, quests = quests, instance = instanceID, journal = journal, journalCount = journalCount,
         spawns = function(kind, id)
             return kind == "object" and ask(db.QueryObjectSingle, id, "spawns") or ask(db.QueryNPCSingle, id, "spawns")
         end,
@@ -234,7 +271,12 @@ function DM.DrawPlan(f, name)
     local src = DM.PlanSource(name)
     if not src then return false, {} end
     local points, _, bosses = DM.PlanFrom(src)
-    local guide = DM.GuideLines(bosses, points, src.quests)
+    local guide = DM.GuideLines(bosses, points, src.quests, src.journal)
+    local withText = 0
+    for _ in pairs(src.journal or {}) do withText = withText + 1 end
+    DM.planSeen = string.format("plan of %s: %d mark(s), %d boss(es); the game's Dungeon Journal (instance %s): %s", tostring(name), #points, #bosses,
+        tostring(src.instance), src.journalCount and string.format("%d boss(es), %d with words", src.journalCount, withText) or "not readable")
+    ns:Log("dmap", DM.planSeen)
     if #points == 0 then return false, guide end
     f.canvas:SetSize(DM.MAX_W, DM.MAX_H)
     local at = DM.PlanLayout(points, DM.MAX_W, DM.MAX_H)

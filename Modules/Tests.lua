@@ -27322,3 +27322,15 @@ ns:Register("test", "dungeon plan: bosses in order and your quests, drawn from w
     t:ok(all:find("Sapphire of Aku'Mai", 1, true) ~= nil and all:find("given inside, by Argent Guard Thaelrid", 1, true) ~= nil, "and your quests here")
     t:eq(#DM.BossesOf({ [719] = true }), 8, "Blackfathom Deeps: eight bosses in the boss list")
 end)
+
+ns:Register("test", "dungeon plan: the game's journal words for a boss go under the boss list, cut short", function(t)
+    local DM = ns.dungeonMap
+    t:eq(DM.FirstSentence("A giant turtle. It hits hard and has armor.", 160), "A giant turtle.", "the first sentence")
+    t:eq(DM.FirstSentence("", 160), nil, "no words: none")
+    t:eq(#DM.FirstSentence(string.rep("a", 300), 50), 50, "a long one is cut")
+    local lines = DM.GuideLines({ { order = 1, name = "Ghamoo-ra", placed = true }, { order = 2, name = "Lady Sarevess", placed = true } },
+        {}, {}, { ["Ghamoo-ra"] = "A giant turtle." })
+    local all = table.concat(lines, "\n")
+    t:ok(all:find("1. Ghamoo-ra: A giant turtle.", 1, true) ~= nil, "a boss the journal speaks of: its words")
+    t:ok(all:find("2. Lady Sarevess:", 1, true) == nil, "one it doesn't: no line")
+end)

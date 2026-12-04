@@ -559,6 +559,7 @@ function DM.Lines()
     local out = {}
     local name, map = DM.Inside()
     out[#out + 1] = string.format("Flow Dungeon Map: %s", name and string.format("you're in %s, on map %s", name, tostring(map)) or "you're not in a dungeon")
+    out[#out + 1] = "  the plan (DungeonPlan.lua): " .. tostring(DM.planSeen or "not drawn this session")
     out[#out + 1] = string.format("  the game's readers: map info %s, map art %s, floors %s, bosses on a map %s, a boss's name %s",
         DM.api.info and "yes" or "NO", (DM.api.layers and DM.api.textures) and "yes" or "NO", DM.api.members and "yes" or "NO",
         DM.api.encounters and "yes" or "NO", DM.api.encounterName and "yes" or "NO")
