@@ -7,6 +7,10 @@
   already did. **Ctrl + right-drag pulls the second piece away** on its own (the small arrow, or the
   self button), and **Ctrl + right-click docks it back**. Once apart, Ctrl + drag moves it by itself.
   Their tooltips say so.
+- **The self button comes out of the Flow button and goes back into it.** With the self button off,
+  Ctrl + right-drag on the Flow button turns it on and pulls it out under the mouse: your buffs (and,
+  with a key of its own, your heals and cures out of a fight) move onto it. Drop it back on the Flow button and it's off
+  again: all of that goes back to the Flow button. The switch in the settings still works the same.
 
 ## 0.35.695
 

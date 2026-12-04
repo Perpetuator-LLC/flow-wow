@@ -1564,3 +1564,64 @@ ns:Register("test", "click: Ctrl + right-press on the docked self button undocks
     end)
     pcall(BB.Place)
 end)
+
+-- (Unreleased) "Ctrl + right-click drag turns on the buff button, and dragging it back on top of the flow
+-- button turns it off."
+ns:Register("test", "moving: the self button is pulled out of the Flow button and dropped back on it", function(t)
+    t:ok(ns.InsideRect(5, 5, 0, 0, 10, 10), "a point in the box: dropped on it")
+    t:ok(ns.InsideRect(0, 10, 0, 0, 10, 10), "on its edge: still on it")
+    t:ok(not ns.InsideRect(11, 5, 0, 0, 10, 10), "past its right edge: not on it")
+    t:ok(not ns.InsideRect(5, -1, 0, 0, 10, 10), "under it: not on it")
+    t:ok(not ns.InsideRect(nil, 5, 0, 0, 10, 10), "no point: not on it")
+    t:ok(ns.PullTip(false):find("drop it on the Flow button", 1, true), "apart, its tooltip says dropping it on the Flow button turns it off")
+    t:ok(ns.SPAWN_TIP:find("Right-drag", 1, true) and ns.SPAWN_TIP:find("self button", 1, true), "the Flow button's line says right-drag pulls it out")
+end)
+
+ns:Register("test", "click: Ctrl + right-drag on the Flow button pulls the self button out; dropped on it, it's off", function(t)
+    local C, BB = ns.cast, ns.buffButton
+    local h, sh = C and C.handle, BB and BB.handle
+    if not (h and sh and h.opts and sh.opts and sh.opts.pair) or InCombatLockdown() then return end
+    local pulled, other = 0, { begun = 0, done = 0 }
+    function other:BeginDrag() self.begun = self.begun + 1; return true end
+    function other:Finish() self.done = self.done + 1 end
+    local spawn = { ready = function() return true end, out = function() pulled = pulled + 1; return other end }
+    local cx, cy, down = 100, 100, true
+    with(h.opts, "spawn", spawn, function()
+        with(ns, "MoveKeyDown", function() return true end, function()
+            with(ns, "CursorAt", function() return cx, cy end, function()
+                with(ns, "MouseHeld", function() return down end, function()
+                    pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+                    t:ok(h.spawnPress ~= nil and pulled == 0, "a Ctrl + right-press on the Flow button waits to see if it's a drag")
+                    pcall(h.SpawnWatch, h, 0.01)
+                    t:eq(pulled, 0, "not moved yet: the self button stays off")
+                    cx = 120
+                    pcall(h.SpawnWatch, h, 0.01)
+                    t:eq(pulled, 1, "moved: the self button is turned on and pulled out")
+                    t:ok(other.begun == 1 and h.via == other, "and this drag moves it")
+                    pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+                    t:ok(other.done == 1 and h.via == nil, "let go: it stays where it was dropped")
+                    cx, pulled = 100, 0
+                    pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+                    down = false
+                    pcall(h.SpawnWatch, h, 0.01)
+                    t:ok(pulled == 0 and h.spawnPress == nil, "a right-click without a drag: nothing turned on")
+                end)
+            end)
+        end)
+    end)
+    -- Dropped, free, over the Flow button: turned off, its spot not saved.
+    local off, saved = 0, 0
+    local pair = { docked = function() return false end, dock = function() return true end,
+        merge = { onto = function() return _G.FlowCastButton end, off = function() off = off + 1 end } }
+    with(sh.opts, "pair", pair, function()
+        with(ns, "DroppedOn", function() return true end, function()
+            with(sh, "Save", function() saved = saved + 1 end, function()
+                sh.moving = true
+                pcall(sh.Finish, sh)
+            end)
+        end)
+    end)
+    t:ok(off == 1 and saved == 0, "dropped on the Flow button: turned off, its spot not kept")
+    t:ok(not sh.moving, "and nothing moving")
+    pcall(BB.Place)
+end)

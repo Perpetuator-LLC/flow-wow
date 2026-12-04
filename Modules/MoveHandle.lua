@@ -45,6 +45,10 @@ end
 --   and so the pair, 0.35.315), or nil.
 -- opts.pair: { docked = fn, dock = fn(on) -> true when done } for a button that docks to
 --   another (the self button): Ctrl + right-drag pulls it away, Ctrl + right-click docks it.
+--   pair.merge: { onto = fn() -> frame, off = fn() }: let go of it, free, over that frame (Flow's
+--   button) and it's turned off: its work goes back to that button.
+-- opts.spawn: { ready = fn() -> true while the second button is off, out = fn() -> its handle } on the
+--   first button (Flow's): Ctrl + right-drag on it turns the second one on and pulls it out under the mouse.
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
@@ -57,7 +61,26 @@ end
 -- Pure: the line a handle's tooltip adds on pulling it apart. docked: it hangs from Flow's button now.
 function ns.PullTip(docked)
     if docked then return "Drag: move both buttons · right-drag: pull this one away" end
-    return "Right-click: back under the Flow button"
+    return "Right-click: back under the Flow button · drop it on the Flow button: turn it off"
+end
+-- The mouse, through ns so a test can stand in for it (a test must not swap the game's own functions).
+function ns.CursorAt() return GetCursorPosition() end
+function ns.MouseHeld(button) return IsMouseButtonDown(button) and true or false end
+-- Pure: the line Flow's button adds while the self button is off.
+ns.SPAWN_TIP = "Right-drag: pull out the self button (your buffs, heals and cures go on it)"
+-- Pure: is the point (x, y) inside the box with its bottom-left at (l, b), w wide and h high?
+function ns.InsideRect(x, y, l, b, w, h)
+    if not (x and y and l and b and w and h) then return false end
+    return x >= l and x <= l + w and y >= b and y <= b + h
+end
+-- Is frame's centre over onto (both on screen)? In screen units, whatever their sizes.
+function ns.DroppedOn(frame, onto)
+    if not (frame and onto and onto:IsVisible()) then return false end
+    local x, y = frame:GetCenter()
+    local l, b, w, h = onto:GetRect()
+    if not (x and l) then return false end
+    local e1, e2 = frame:GetEffectiveScale() or 1, onto:GetEffectiveScale() or 1
+    return ns.InsideRect(x * e1, y * e1, l * e2, b * e2, w * e2, h * e2)
 end
 local handles = {}
 -- (0.35.608) "When we hold control ... not show like any of the special stuff, just make it show like
@@ -175,6 +198,14 @@ function ns:MoveHandle(target, opts)
         self.moving = false
         stats.dragging = nil; paintLit()
         target:StopMovingOrSizing()
+        -- (Unreleased) "Dragging it back on top of the flow button turns it off."
+        local merge = opts.pair and opts.pair.merge
+        if merge and not opts.pair.docked() and ns.DroppedOn(target, merge.onto()) then
+            if ns.guides then pcall(ns.guides.Drop, target) end   -- (only to put the lines away)
+            merge.off()
+            stats.lastSaved = (opts.name or "?") .. " turned off at " .. date("%H:%M:%S")
+            return
+        end
         -- (Alignment lines, MoveGuides.lua: it settles on the line that shows.)
         if ns.guides then pcall(ns.guides.Drop, target) end
         self:Save()
@@ -227,6 +258,7 @@ function ns:MoveHandle(target, opts)
             pcall(opts.tip, GameTooltip)
             GameTooltip:AddLine("Drag: move it · mouse wheel: resize it", 0.6, 0.6, 0.6)
             if opts.pair then GameTooltip:AddLine(ns.PullTip(opts.pair.docked()), 0.6, 0.6, 0.6) end
+            if opts.spawn and opts.spawn.ready() then GameTooltip:AddLine(ns.SPAWN_TIP, 0.6, 0.6, 0.6) end
         else
             GameTooltip:AddLine("Move or resize " .. (opts.name or "this button"), 1, 1, 1)
             GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
@@ -284,8 +316,33 @@ function ns:MoveHandle(target, opts)
         end
         opts.pair.dock(true)
     end
+    -- (Unreleased) "Ctrl + right-click drag turns on the buff button." opts.spawn (Flow's button): a
+    -- right-press while the self button is off waits; once the mouse has moved past ns.PULL_START the
+    -- self button is turned on, under the mouse, and this drag moves it. Let go first: nothing happens.
+    function h:SpawnWatch(_, _)
+        local p = self.spawnPress
+        if not p or InCombatLockdown() or not ns.MouseHeld("RightButton") then
+            self.spawnPress = nil
+            self:SetScript("OnUpdate", nil)
+            return
+        end
+        local cx, cy = ns.CursorAt()
+        local s = UIParent:GetEffectiveScale() or 1
+        if not ns.PulledFar((cx - p.x) / s, (cy - p.y) / s) then return end
+        self.spawnPress = nil
+        self:SetScript("OnUpdate", nil)
+        local other = opts.spawn.out()
+        if other and other:BeginDrag() then self.via = other end
+    end
     h:SetScript("OnMouseDown", function(self, button)
         if button == "RightButton" and opts.pair then self:Pull() return end
+        if button == "RightButton" and opts.spawn and opts.spawn.ready() then
+            if InCombatLockdown() or not ns.MoveKeyDown() then return end
+            local cx, cy = ns.CursorAt()
+            self.spawnPress = { x = cx, y = cy }
+            self:SetScript("OnUpdate", self.SpawnWatch)
+            return
+        end
         -- Docked: a drag on the self button moves Flow's button, which it hangs from.
         local via = opts.dragVia and opts.dragVia()
         if via and via ~= self then
@@ -297,6 +354,7 @@ function ns:MoveHandle(target, opts)
     end)
     h:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" and self.pull then self:PullDone() return end
+        if self.spawnPress then self.spawnPress = nil; self:SetScript("OnUpdate", nil) return end
         local via = self.via
         if via then self.via = nil; via:Finish() return end
         self:Finish()
@@ -386,7 +444,12 @@ do
     end)
 end
 ns:On("PLAYER_REGEN_DISABLED", function()
-    for _, h in ipairs(handles) do h:Finish(); h.moving = false; h.via = nil; h:Hide() end
+    for _, h in ipairs(handles) do
+        if h.via then h.via:Finish() end
+        h:Finish(); h.moving = false; h.via = nil
+        h.spawnPress = nil; h:SetScript("OnUpdate", nil)
+        h:Hide()
+    end
 end)
 
 -- The diagnostics' "moving buttons" lines.

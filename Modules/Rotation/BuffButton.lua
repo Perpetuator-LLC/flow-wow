@@ -732,6 +732,39 @@ function BB.SetDock(on)
     return true
 end
 function BB.Shown() return btn ~= nil and btn:IsShown() end
+-- (Unreleased) "When I drag by control right click off of the flow button, that is going to turn on the
+-- self or buff button ... and dragging it back on top of the flow button turns it off." The switch in
+-- the settings is still there; these two do the same as it.
+-- Can it be pulled out of Flow's button now? (Off, built, out of a fight.)
+function BB.CanPullOut()
+    return btn ~= nil and not BB.On() and not InCombatLockdown()
+end
+-- Turn it on, free, its centre under the mouse; its move handle (to drag it on from there), or nil.
+function BB.PullOut()
+    if not BB.CanPullOut() then return nil end
+    BB.Set(true)
+    cfg().dock = false
+    BB.Place()
+    if not btn:IsShown() then btn:Show() end
+    local cx, cy = GetCursorPosition()
+    local e = btn:GetEffectiveScale() or 1
+    btn:ClearAllPoints()
+    btn:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx / e, cy / e)
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+    return BB.handle
+end
+-- Turn it off (dropped on Flow's button): its work goes back to Flow's button. Next time it's turned
+-- on it sits as your button layout says (docked unless the layout is Free).
+function BB.PutAway()
+    if InCombatLockdown() then return false end
+    local J = ns.buttons
+    local dock = true
+    if J and J.DockFor and J.Layout then dock = J.DockFor(J.Layout()) end
+    cfg().dock = dock
+    BB.Set(false)
+    if btn and btn:IsShown() then btn:Hide() end
+    return true
+end
 -- What the button shows now (the step), or nil. (CareKeys.lua: nothing twice.)
 function BB.Current() return current end
 
@@ -808,7 +841,9 @@ local function build()
         dragVia = function() return BB.Docked() and ns.cast and ns.cast.handle or nil end,
         wheel = function(delta) return BB.DockWheel(delta) end,
         -- (Unreleased: Ctrl + right-drag pulls it away from Flow's button; Ctrl + right-click docks it again.)
-        pair = { docked = function() return BB.Docked() end, dock = function(on) return BB.SetDock(on) end } }) end
+        -- (Unreleased: let go of it, free, over Flow's button and it's turned off.)
+        pair = { docked = function() return BB.Docked() end, dock = function(on) return BB.SetDock(on) end,
+            merge = { onto = function() return _G.FlowCastButton end, off = function() return BB.PutAway() end } } }) end
     btn:Hide()
 end
 
