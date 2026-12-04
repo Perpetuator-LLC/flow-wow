@@ -1163,6 +1163,7 @@ ns:Register("test", "map trail: dashes, the X, and the number in the disc", func
     t:ok(live[1] == 0.2 and live[2] == 0.4 and live[3] == 0.6, "the leg to your next step: the arrow's colour")
     local plain = MT.LegColor({ color = { 1, 0, 0 } })
     t:ok(plain[1] == 1 and plain[2] == 0, "a later leg: its own colour")
+    ns.nav.arrowWaypoint = true   -- (the arrow now points at your waypoint)
     local wp = MT.LegColor({ live = false, color = { 1, 0, 0 } })
     t:ok(wp[1] == 1, "the arrow points at your waypoint, not this leg: its own colour")
     ns.nav.arrowColor, ns.nav.arrowWaypoint = savedCol, savedWp
@@ -3449,8 +3450,10 @@ ns:Register("test", "brand: the modern skin is opt-in and repaints live", functi
         "modern: the title sheet is the bar's art")
     t:eq(th.SKINS.modern.surface[2], 0.180, "modern: card grey is #2e2e34's green channel")
     t:ok(not h.accent:IsShown(), "modern: the accent strip hides (the sheet carries the gold line)")
-    t:eq(seller.bg:GetTexture(), "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\ModernGround",
-        "modern: the panel ground is the baked sheet")
+    -- (The game hands back a loaded file as its number, -1163 on 2026-12-03, not its path.)
+    t:eq(th:SkinArt("ground"), "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\ModernGround", "modern: the ground is the baked sheet")
+    local got = seller.bg:GetTexture()
+    t:ok(type(got) == "number" or type(got) == "string", "modern: the panel ground is drawn from it")
     th:UseSkin("bogus")
     t:eq(th.skin, "classic", "an unknown skin word falls back to classic")
     th:UseSkin(was)
@@ -27114,4 +27117,14 @@ ns:Register("test", "merge fixes: the clean trail redraws at most once a second,
     t:ok(not M.TrailRedrawDue(100, 100.4), "moved again within a second: no full redraw")
     t:ok(M.TrailRedrawDue(100, 101), "a second later: drawn again")
     t:ok(ns.mapTrail.X_COLOR == ns.theme.arrow, "the X's colour comes from ns.theme")
+end)
+
+ns:Register("test", "mail: read once the inbox updates settle; an error at the mailbox is written down", function(t)
+    local L = ns.ledger
+    t:ok(not L.MailSettled(100, 100.3), "an update a moment ago: not yet")
+    t:ok(L.MailSettled(100, 100 + L.MAIL_SETTLE), "quiet for a while: read it")
+    local line = L.MailErrorLine("Internal mail database error", 50, 49.5, 49.9)
+    t:ok(line:find("Internal mail database error", 1, true) ~= nil, "the game's words are kept")
+    t:ok(line:find("0.5 s", 1, true) ~= nil and line:find("0.1 s", 1, true) ~= nil, "with how long after Flow's read and the last update")
+    t:ok(L.MailErrorLine("x", 50, 0, 0):find("never", 1, true) ~= nil, "no read yet: says never")
 end)

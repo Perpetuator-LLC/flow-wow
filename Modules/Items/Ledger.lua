@@ -593,8 +593,60 @@ ns.commands.mail = function()
     for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else print(l) end end
 end
 
-ns:On("MAIL_INBOX_UPDATE", function() pcall(L.ScanInbox); pcall(L.ReadMailbox) end)
-ns:On("MAIL_SHOW", function() pcall(L.ScanInbox); pcall(L.ReadMailbox) end)
+-- (0.35.680) "I got a mail database error pulling stuff out of the mailbox." Flow only reads the
+-- mailbox, but it read every letter and every attachment again on each inbox update, and the game
+-- sends one for every thing you take. Now it reads once when the mailbox opens and once more when
+-- the updates have settled (L.MAIL_SETTLE seconds without one). Whether Flow's reads had anything
+-- to do with the error isn't known yet: each error the game shows while the mailbox is open is
+-- written down with what Flow did just before it ([mail] lines, the problems list).
+L.MAIL_SETTLE = 0.8
+local mail = { open = false, lastUpdate = 0, lastRead = 0, reads = 0, waiting = false }
+L._mail = mail   -- (tests)
+-- Pure: whether the inbox updates have settled long enough to read it again.
+function L.MailSettled(lastUpdate, now) return (now or 0) - (lastUpdate or 0) >= L.MAIL_SETTLE end
+local function readMail(why)
+    if not mail.open then return end
+    pcall(L.ScanInbox); pcall(L.ReadMailbox)
+    mail.lastRead, mail.reads = GetTime(), mail.reads + 1
+    ns:Log("mail", string.format("Flow read your mailbox (%s), read %d this visit", why, mail.reads))
+end
+local function readWhenSettled()
+    if mail.waiting then return end
+    mail.waiting = true
+    local function check()
+        if not mail.open then mail.waiting = false return end
+        if L.MailSettled(mail.lastUpdate, GetTime()) then
+            mail.waiting = false
+            readMail("updates settled")
+        else
+            C_Timer.After(L.MAIL_SETTLE, check)
+        end
+    end
+    C_Timer.After(L.MAIL_SETTLE, check)
+end
+ns:On("MAIL_SHOW", function()
+    mail.open, mail.reads = true, 0
+    readMail("opened")
+end)
+ns:On("MAIL_INBOX_UPDATE", function()
+    mail.lastUpdate = GetTime()
+    readWhenSettled()
+end)
+ns:On("MAIL_CLOSED", function() mail.open = false end)
+-- Pure: the line written down for an error shown while the mailbox is open.
+function L.MailErrorLine(msg, now, lastRead, lastUpdate)
+    local function ago(t) return (t and t > 0) and string.format("%.1f s", now - t) or "never" end
+    return string.format("the game said \"%s\" at the mailbox; Flow last read it %s before, the last inbox update was %s before",
+        tostring(msg), ago(lastRead), ago(lastUpdate))
+end
+ns:On("UI_ERROR_MESSAGE", function(_, msg)
+    if not mail.open then return end
+    local text = A.Safe(msg)
+    if type(text) ~= "string" then return end
+    local line = L.MailErrorLine(text, GetTime(), mail.lastRead, mail.lastUpdate)
+    ns:Log("mail", line)
+    if ns.problems and ns.problems.Note then ns.problems.Note("mail", "mailbox", "the game said \"" .. text .. "\" at the mailbox") end
+end)
 
 function L.Lines()
     local s = store()

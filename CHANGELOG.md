@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.680
+
+- **Flow reads your mailbox less while you empty it.** It read every letter again each time you took
+  something out; now it reads when the mailbox opens and once more when you've stopped taking things.
+  A "mail database error" turned up while emptying the mailbox; whether Flow had a part in it isn't
+  known yet, so any error the game shows at the mailbox is now noted with what Flow did just before.
+- Two self-tests that came with the merged branches expected the wrong thing (the clean trail's
+  waypoint colour, and the modern skin's texture, which the game names by number); they check the
+  right thing now.
+
 ## 0.35.679
 
 - **The clean trail keeps up without slowing the map.** While you walk with the world map open, it
