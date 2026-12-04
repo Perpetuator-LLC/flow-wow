@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The Clean trail tick switches the whole map look.** Turning "Clean trail on the world map" on
+  with the map open now removes the drifting dots; before, they stayed up, frozen, beside the dashes.
+  Turning it off removes the dashes and discs. Before, they stayed until the map was closed.
+  The tick showed twice in Flow Settings; it now shows once.
+
 ## 0.35.695
 
 - **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the
