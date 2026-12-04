@@ -27132,3 +27132,39 @@ ns:Register("test", "mail: read once the inbox updates settle; an error at the m
     t:ok(line:find("0.5 s", 1, true) ~= nil and line:find("0.1 s", 1, true) ~= nil, "with how long after Flow's read and the last update")
     t:ok(L.MailErrorLine("x", 50, 0, 0):find("never", 1, true) ~= nil, "no read yet: says never")
 end)
+
+ns:Register("test", "clean map: Questie's townsfolk icons off, and back exactly as they were", function(t)
+    local C = ns.cleanMap
+    -- Pure parts.
+    local prof = { townsfolkConfig = { ["Banker"] = true, ["Flight Master"] = true, ["Repair"] = false }, townsfolkKnownProfessions = true,
+                   showAvailableQuests = true }
+    local copy = C.Copy(prof)
+    t:eq(C.CountOn(copy), 3, "two kinds and your known professions: three on")
+    C.Apply(prof, nil, true)
+    t:eq(C.CountOn(C.Copy(prof)), 0, "cleared: nothing on")
+    t:eq(prof.showAvailableQuests, true, "Questie's quest marks untouched")
+    C.Apply(prof, copy)
+    t:eq(prof.townsfolkConfig["Banker"], true, "put back: Banker on")
+    t:eq(prof.townsfolkConfig["Repair"], false, "put back: Repair still off")
+    t:eq(prof.townsfolkKnownProfessions, true, "put back: known professions on")
+    t:eq(C.ProfileName(nil), "Default", "no Questie: its shared profile's name")
+    t:eq(C.ProfileName({ GetCurrentProfile = function() return "Alt" end }), "Alt", "Questie's own profile name")
+    -- The switch, on a stand-in Questie profile (Flow's own functions stood in; your Questie untouched).
+    local fake = { townsfolkConfig = { ["Class Trainer"] = true, ["Auctioneer"] = true }, townsfolkKnownProfessions = false }
+    local wasProfile, wasRedraw, wasStore = C.Profile, C.Redraw, ns.db.cleanMap
+    local redraws = 0
+    C.Profile = function() return fake end
+    C.Redraw = function() redraws = redraws + 1 return "done" end
+    ns.db.cleanMap = {}
+    local row = ns:Get("setupItem", "cleanMap")
+    local ok = pcall(row.set, true)   -- (as Flow Setup's tick does)
+    t:ok(ok and C.On(), "click: Flow Setup's tick turns the clean map on")
+    t:eq(C.CountOn(C.Copy(fake)), 0, "Questie's townsfolk icons all off")
+    C.Set(true)
+    t:eq(C.CountOn(ns.db.cleanMap.byProfile[C.ProfileName(Questie and Questie.db)].saved), 2, "on twice: your choices kept, not the cleared ones")
+    C.Set(false)
+    t:ok(fake.townsfolkConfig["Class Trainer"] == true and fake.townsfolkConfig["Auctioneer"] == true, "off: back as they were")
+    t:ok(redraws >= 2, "Questie's icons drawn again each time")
+    C.Profile, C.Redraw, ns.db.cleanMap = wasProfile, wasRedraw, wasStore
+    t:ok(ns.db.cleanMap == wasStore, "(your clean map setting is back)")
+end)

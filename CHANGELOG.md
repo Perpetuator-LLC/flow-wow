@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.682
+
+- **Clean map** (Flow Setup, and Flow Settings, Finding your way): Questie's townsfolk icons (trainers,
+  bankers, flight masters, your professions' trainers...) go off, and Flow shows the kind your next
+  step needs on the minimap, as it already does. Flow keeps a copy of your Questie choices first:
+  turn Clean map off and they come back exactly as they were. Questie's quest marks aren't touched,
+  and a kind you tick in Questie's menu afterwards stays on. `/flow cleanmap defaults` gives you
+  Questie's icons as Questie ships them.
+
 ## 0.35.681
 
 - **Flow's arrow on the minimap's rim when the game draws none.** With your step outside the zone

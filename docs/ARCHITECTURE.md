@@ -323,6 +323,11 @@ with `cost`); the price is the test that the item can be bought. Setting `ns.db.
   They support Forever's classic content. **Never copy their data into this repo:** they have
   no clean licence (treat as all rights reserved). Reading them at runtime as an optional
   dependency is fine, and other guide addons such as Guidelime do the same.
+  Flow also changes a few of Questie's own settings, always the switch Questie's menu flips and
+  always reversibly: its tracker (`RT.SetQuestieTracker`), its "!" for drops (Setup), and its
+  townsfolk icons (`Modules/Nav/CleanMap.lua`: "Clean map" keeps a copy of your choices, by Questie
+  profile name and account-wide since Questie's profile is shared, then turns them off and redraws
+  through `QuestieMenu:OnLogin(true)`; off puts the copy back).
 - **LibQuestDB-1.0** (MIT, covers some Forever-only quests): placeholder until its API is
   confirmed in game.
 - Route files from RestedXP (CC BY-NC-SA), Guidelime (all rights reserved) and similar guides

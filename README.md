@@ -335,6 +335,9 @@ Flow for WoW is a separate project from Flow Engine.
   master, repairer, innkeeper or mailbox, Flow ticks that kind in the game's minimap tracking and unticks it
   after. A kind you ticked yourself stays on. The tick to turn it off is at the bottom of the game's
   tracking menu and in Flow Settings.
+- **Clean map** (Flow Setup, Flow Settings): Questie's townsfolk icons off, so the map shows only what your
+  step needs. Your Questie choices are kept and come back when you turn it off (`/flow cleanmap`,
+  `/flow cleanmap defaults` for Questie's own).
 - **Where your hearthstone goes**: point at your Hearthstone with the map open and a red dot marks the inn
   it's set to; its tooltip names the place.
 - **Quest journal**: Flow notes every quest you take and hand in and every level, with the time, the
@@ -765,7 +768,7 @@ Flow for WoW is a separate project from Flow Engine.
 `/flow dungeons`, `/flow zones`, `/flow threat`, `/flow meters`, `/flow selfbutton`, `/flow selfkey`,
 `/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow keepsets`,
 `/flow legs`, `/flow trader`, `/flow hop`, `/flow where`, `/flow price <item>`, `/flow combo`,
-`/flow goal`, `/flow cooldowns`, `/flow height`, `/flow audioreset` (WoW silent after your
+`/flow goal`, `/flow cooldowns`, `/flow cleanmap`, `/flow height`, `/flow audioreset` (WoW silent after your
 speakers came back from a sleeping screen or Remote Desktop).
 
 ## For developers
