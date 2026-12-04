@@ -1185,11 +1185,12 @@ ns:Register("test", "small arrow: lines round Docked and Free; held by the align
     local f = N.arrowFrame
     if f and f.prof and f.prof.drag and not InCombatLockdown() and ns.guides.On() and f.prof:IsVisible() then   -- (the lines hold only what's on screen)
         local free, freeAt, side = ns.db.nav.profFree, ns.db.nav.profFreeAt, f.prof.side
+        ns.db.nav.profFree = true   -- (Free: a Ctrl + drag moves it alone. Docked, it moves both arrows.)
         N.PlaceProf(f, true)
         with(ns, "MoveKeyDown", function() return true end, function()
             pcall(f.prof.drag:GetScript("OnMouseDown"), f.prof.drag, "LeftButton")
         end)
-        t:ok(f.prof.drag.viaGuides == true, "a Ctrl + drag is held by the alignment lines")
+        t:ok(f.prof.drag.viaGuides == true, "a Ctrl + drag on the Free arrow is held by the alignment lines")
         N.testing = true; pcall(f.prof.drag.Finish); N.testing = nil   -- (0.35.613: out of your log)
         t:ok(not f.prof.drag.moving and not f.prof.drag.viaGuides, "and let go of")
         ns.db.nav.profFree, ns.db.nav.profFreeAt = free, freeAt
@@ -1486,4 +1487,80 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
     t:eq(N.StackSide(950, 1000, 970, 40), "below", "pushed a little past: the text turns below")
     local y2 = select(2, G.Pull(1000, 975, 40, 40, { w = 2000, h = 1000 }, {}, 8, ys))
     t:eq(y2, 980, "and further up the arrow itself stops on the edge")
+end)
+
+-- (Unreleased) "I would like everything to move when you do that. The only time the secondary element, the
+-- buffs button being the profession, would be if you had to hold control and right-click to drag the
+-- secondary item away from the primary element."
+ns:Register("test", "moving: Ctrl + drag moves the group, Ctrl + right-drag pulls the second piece away", function(t)
+    local N = ns.nav
+    t:eq(N.ProfDragWhat("LeftButton", false), "group", "docked small arrow, Ctrl + drag: both arrows move")
+    t:eq(N.ProfDragWhat("LeftButton", true), "alone", "Free, Ctrl + drag: it moves alone")
+    t:eq(N.ProfDragWhat("RightButton", false), "pull", "docked, Ctrl + right-press: pulled away if dragged")
+    t:eq(N.ProfDragWhat("RightButton", true), "pull", "Free, Ctrl + right-press: a click docks it, a drag moves it")
+    t:eq(N.ProfDragWhat("MiddleButton", false), nil, "another button: nothing")
+    t:ok(not ns.PulledFar(0, 0), "no movement: a click")
+    t:ok(not ns.PulledFar(2, 3), "a slip of the hand: still a click")
+    t:ok(ns.PulledFar(4, 0) and ns.PulledFar(0, -5) and ns.PulledFar(3, 3), "a few points: a drag")
+    t:ok(N.ProfMoveTip(false):find("move both arrows", 1, true) and N.ProfMoveTip(false):find("right-drag", 1, true), "docked: its tooltip says both move, right-drag pulls it away")
+    t:ok(N.ProfMoveTip(true):find("right-click: back beside", 1, true), "Free: its tooltip says how to dock it")
+    t:ok(ns.PullTip(true):find("both buttons", 1, true) and ns.PullTip(true):find("right-drag", 1, true), "the docked self button: drag both, right-drag pulls it")
+    t:ok(ns.PullTip(false):find("Right-click", 1, true), "apart: right-click docks it")
+end)
+
+ns:Register("test", "click: Ctrl + drag on the docked small arrow moves the main arrow; Ctrl + right-click docks it", function(t)
+    local N = ns.nav
+    local f = N.arrowFrame
+    if not (f and f.prof and f.prof.drag) or InCombatLockdown() then return end
+    local drag = f.prof.drag
+    local cfg = ns.db.nav
+    local free, freeAt, side, point = cfg.profFree, cfg.profFreeAt, f.prof.side, cfg.point
+    cfg.profFree, cfg.profFreeAt = nil, nil
+    N.PlaceProf(f, true)
+    N.testing = true
+    with(ns, "MoveKeyDown", function() return true end, function()
+        pcall(drag:GetScript("OnMouseDown"), drag, "LeftButton")
+        t:ok(drag.group == true and not drag.moving, "a Ctrl + press on the docked small arrow takes the main arrow")
+        pcall(drag:GetScript("OnClick"), drag, "LeftButton")
+        pcall(drag:GetScript("OnUpdate"), drag, 0.01)   -- (no mouse button down: let go)
+        t:ok(not drag.group, "let go: done")
+        t:ok(not N.ProfFree(), "and the small arrow is still docked")
+        pcall(drag:GetScript("OnMouseDown"), drag, "RightButton")
+        t:ok(drag.press ~= nil and not drag.moving, "a Ctrl + right-press waits to see if it's a drag")
+        cfg.profFree = true
+        pcall(drag:GetScript("OnClick"), drag, "RightButton")
+        pcall(drag:GetScript("OnUpdate"), drag, 0.01)
+        t:ok(not N.ProfFree(), "let go without moving: a click, docked again")
+        t:ok(drag.press == nil and not drag.moving, "and nothing moving")
+    end)
+    N.testing = nil
+    cfg.profFree, cfg.profFreeAt, cfg.point = free, freeAt, point
+    if type(point) == "table" then f:ClearAllPoints(); pcall(f.SetPoint, f, point[1], UIParent, point[2], point[3], point[4]) end
+    N.PlaceProf(f, side and true or false)
+    f.stackSig = nil
+end)
+
+ns:Register("test", "click: Ctrl + right-press on the docked self button undocks it; let go without moving and it docks again", function(t)
+    local BB = ns.buffButton
+    local h = BB and BB.handle
+    if not (h and h.opts and h.opts.pair) or InCombatLockdown() then return end
+    local docked, calls = true, {}
+    local pair = { docked = function() return docked end, dock = function(on) docked = on; calls[#calls + 1] = on; return true end }
+    with(h.opts, "pair", pair, function()
+        with(ns, "MoveKeyDown", function() return true end, function()
+            pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+            t:eq(calls[1], false, "the right-press undocks it")
+            t:ok(h.pull ~= nil and h.pull.wasDocked == true, "and it's being pulled")
+            pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+            t:eq(calls[2], true, "let go without moving: docked again")
+            t:ok(h.pull == nil and not h.moving, "nothing moving")
+            calls = {}
+            docked = false
+            pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+            t:eq(#calls, 0, "apart already: a right-press doesn't undock again")
+            pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+            t:eq(calls[1], true, "Ctrl + right-click on it apart: docked")
+        end)
+    end)
+    pcall(BB.Place)
 end)

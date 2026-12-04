@@ -43,9 +43,21 @@ end
 -- opts.dragVia: function returning another handle that a drag on this one
 --   moves instead (the docked self button: dragging it moves Flow's button,
 --   and so the pair, 0.35.315), or nil.
+-- opts.pair: { docked = fn, dock = fn(on) -> true when done } for a button that docks to
+--   another (the self button): Ctrl + right-drag pulls it away, Ctrl + right-click docks it.
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
+end
+-- Pure: has the mouse gone far enough (screen units) for a press to be a drag, not a click?
+ns.PULL_START = 4
+function ns.PulledFar(dx, dy)
+    return (dx or 0) * (dx or 0) + (dy or 0) * (dy or 0) >= ns.PULL_START * ns.PULL_START
+end
+-- Pure: the line a handle's tooltip adds on pulling it apart. docked: it hangs from Flow's button now.
+function ns.PullTip(docked)
+    if docked then return "Drag: move both buttons · right-drag: pull this one away" end
+    return "Right-click: back under the Flow button"
 end
 local handles = {}
 -- (0.35.608) "When we hold control ... not show like any of the special stuff, just make it show like
@@ -214,6 +226,7 @@ function ns:MoveHandle(target, opts)
         if opts.tip then
             pcall(opts.tip, GameTooltip)
             GameTooltip:AddLine("Drag: move it · mouse wheel: resize it", 0.6, 0.6, 0.6)
+            if opts.pair then GameTooltip:AddLine(ns.PullTip(opts.pair.docked()), 0.6, 0.6, 0.6) end
         else
             GameTooltip:AddLine("Move or resize " .. (opts.name or "this button"), 1, 1, 1)
             GameTooltip:AddLine("Ctrl: drag to move, mouse wheel to resize.", 0.7, 0.7, 0.7)
@@ -228,7 +241,51 @@ function ns:MoveHandle(target, opts)
         ns.ResetFlowCursor(self)
         GameTooltip:Hide()
     end)
-    h:SetScript("OnMouseDown", function(self)
+    -- (Unreleased) "I would like everything to move when you do that. The only time the secondary element
+    -- ... would be if you had to hold control and right-click to drag the secondary item away from the
+    -- primary element." opts.pair (the self button): { docked = fn, dock = fn(on) }. A right-press on it
+    -- undocks it at once, under the mouse, and moves it alone; let go without moving and it's docked again.
+    function h:Pull()
+        local pair = opts.pair
+        if not pair or InCombatLockdown() or not ns.MoveKeyDown() then return false end
+        local wasDocked = pair.docked() and true or false
+        local x, y = target:GetCenter()
+        local e = target:GetEffectiveScale() or 1
+        if wasDocked then
+            if not pair.dock(false) then return false end
+            -- (Undocked it goes to its own spot: put it back under the mouse first, so it moves from there.)
+            if x then
+                local e2 = target:GetEffectiveScale() or 1
+                target:ClearAllPoints()
+                target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * e / e2, y * e / e2)
+            end
+        end
+        local cx, cy = GetCursorPosition()
+        self.pull = { wasDocked = wasDocked, x = cx, y = cy }
+        self:BeginDrag()
+        return true
+    end
+    -- The right button up: moved, it stays where you let go (undocked); not moved, it's docked again.
+    function h:PullDone()
+        local p = self.pull
+        if not p then return end
+        self.pull = nil
+        local cx, cy = GetCursorPosition()
+        local s = UIParent:GetEffectiveScale() or 1
+        if ns.PulledFar((cx - p.x) / s, (cy - p.y) / s) then
+            self:Finish()
+            return
+        end
+        if self.moving then
+            self.moving = false
+            stats.dragging = nil; paintLit()
+            target:StopMovingOrSizing()
+            if ns.guides then pcall(ns.guides.Drop, target) end   -- (only to put the lines away)
+        end
+        opts.pair.dock(true)
+    end
+    h:SetScript("OnMouseDown", function(self, button)
+        if button == "RightButton" and opts.pair then self:Pull() return end
         -- Docked: a drag on the self button moves Flow's button, which it hangs from.
         local via = opts.dragVia and opts.dragVia()
         if via and via ~= self then
@@ -238,7 +295,8 @@ function ns:MoveHandle(target, opts)
         if opts.fixed and opts.fixed() then return end
         self:BeginDrag()
     end)
-    h:SetScript("OnMouseUp", function(self)
+    h:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" and self.pull then self:PullDone() return end
         local via = self.via
         if via then self.via = nil; via:Finish() return end
         self:Finish()

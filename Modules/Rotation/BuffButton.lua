@@ -806,7 +806,9 @@ local function build()
     if ns.MoveHandle then BB.handle = ns:MoveHandle(btn, { name = "button 2", save = cfg, tip = function(tt) ns.buttonTip.Fill(tt, 2, true) end,
         fixed = function() return BB.Docked() end, quiet = function() return BB.Docked() end,
         dragVia = function() return BB.Docked() and ns.cast and ns.cast.handle or nil end,
-        wheel = function(delta) return BB.DockWheel(delta) end }) end
+        wheel = function(delta) return BB.DockWheel(delta) end,
+        -- (Unreleased: Ctrl + right-drag pulls it away from Flow's button; Ctrl + right-click docks it again.)
+        pair = { docked = function() return BB.Docked() end, dock = function(on) return BB.SetDock(on) end } }) end
     btn:Hide()
 end
 

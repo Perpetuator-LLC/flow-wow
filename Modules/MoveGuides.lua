@@ -241,7 +241,7 @@ local function build()
     host:SetScript("OnUpdate", function(self)
         if self.held then
             -- (The button came up somewhere the release wasn't heard: let go.)
-            if IsMouseButtonDown and not self.held.cursor and not IsMouseButtonDown("LeftButton") then G.Release(self.held.target) return end
+            if IsMouseButtonDown and not self.held.cursor and not IsMouseButtonDown(self.held.button) then G.Release(self.held.target) return end
             pcall(G.HoldTick)
             return
         end
@@ -358,15 +358,16 @@ function G.Cursor()
 end
 -- You take hold of a frame. done(): called at the release (save its place).
 -- false: the lines are off, or it isn't on screen (drag it the game's way).
--- (cursor: where the mouse is, for tests.)
-function G.Hold(target, done, cursor)
+-- (cursor: where the mouse is, for tests. button: the mouse button that holds it, "LeftButton" if
+-- nil; the small profession arrow is pulled away with the right one.)
+function G.Hold(target, done, cursor, button)
     if not G.On() then return false end
     local r = G.RectOf(target)
     if not r then return false end
     local cx, cy = (cursor or G.Cursor)()
     host = host or build()
     host.target = nil
-    host.held = { target = target, done = done, cursor = cursor, ox = (r.l + r.r) / 2 - cx, oy = (r.b + r.t) / 2 - cy, w = r.r - r.l, h = r.t - r.b }
+    host.held = { target = target, done = done, cursor = cursor, button = button or "LeftButton", ox = (r.l + r.r) / 2 - cx, oy = (r.b + r.t) / 2 - cy, w = r.r - r.l, h = r.t - r.b }
     host:Show()
     return true
 end

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **One way to move things: Ctrl + drag moves the whole group.** Docked, the small profession arrow
+  and the main arrow move as one, whichever you take hold of; the self button and the Flow button
+  already did. **Ctrl + right-drag pulls the second piece away** on its own (the small arrow, or the
+  self button), and **Ctrl + right-click docks it back**. Once apart, Ctrl + drag moves it by itself.
+  Their tooltips say so.
+
 ## 0.35.695
 
 - **Why the map opens on the continent, noted.** Flow never picks which map the world map shows (the
