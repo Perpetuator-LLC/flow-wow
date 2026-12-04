@@ -27205,3 +27205,13 @@ ns:Register("test", "transit: a walk you've learned is long can make a flight th
     t:ok(N.FlightTimeFits(130, 110), "a little slower than guessed: kept")
     t:ok(N.FlightTimeFits(500, nil), "nothing to compare with: kept")
 end)
+
+-- 0.35.686: "button 2 after the target dies switches from heal to nothing when it is not visible;
+-- pressing the hotkey for the easy button should still work".
+ns:Register("test", "self button: hidden with nothing due, its key still casts your heal", function(t)
+    local BB = ns.buffButton
+    local s = BB.HiddenKey({ spell = "Regrowth" }, "player")
+    t:ok(s and s.spell == "Regrowth" and s.unit == "player", "hidden: the key keeps Regrowth on you")
+    t:eq(BB.HiddenKey(nil, "player"), nil, "a key with no heal: nothing to keep")
+    t:eq(BB.WhenIdle(false, false), "hide", "(the picture still goes away when nothing is due)")
+end)

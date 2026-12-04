@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.686
+
+- **Button 2's key works while the button is hidden.** With nothing due and no enemy targeted (your
+  target just died), the button went away and so did what its key cast: pressing it did nothing. Now
+  only the picture goes away; the key still casts your heal.
+
 ## 0.35.685
 
 - **Walk or fly is judged by how your walks really go.** From Sun Rock Retreat to Troll Charm in
