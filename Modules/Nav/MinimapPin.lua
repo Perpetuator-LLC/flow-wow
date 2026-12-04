@@ -446,6 +446,7 @@ local nodeIcons = {}
 -- shows its dots (P.NodeSeen yards): a grey disc instead, "can't tell from here".
 P.NODE_RING, P.NODE_SEGMENTS = 5, 10   -- pixels across the ring's middle; lines it's drawn with
 P.NODE_SEEN = 100                      -- yards: nearer, the game shows a herb that's up (/flow nodes seen <yd>)
+P.NODE_FAR_ALPHA = 0.3                 -- the grey middle, too far to tell: thin enough for the game's dot to show through
 function P.NodeSeen() return tonumber(ns.db and ns.db.nav and ns.db.nav.nodeSeen) or P.NODE_SEEN end
 -- Pure: how a spot looks. d: yards away; seen: P.NodeSeen(). -> "ring" (look for the game's dot) or "far"
 function P.NodeLook(d, seen) return (d or 0) <= (seen or P.NODE_SEEN) and "ring" or "far" end
@@ -467,11 +468,15 @@ local function nodeIcon(i)
         l:SetEndPoint("CENTER", b, P.NODE_RING * math.cos(a2), P.NODE_RING * math.sin(a2))
         b.lines[k] = l
     end
+    -- (0.35.698) "Just in case we get that calculation wrong, it'd be cool if the yellow dot would appear on
+    -- top of that gray circle." The game draws its yellow dots in the minimap itself, under every add-on
+    -- frame, so nothing can lift them over Flow's. The grey middle is see-through instead (it was 75%
+    -- solid): a herb that's up shows through it even when Flow guessed it was too far to tell.
     function b:SetLook(look)
         self.look = look
         local far = look == "far"
         self.fill:SetShown(far)
-        self.fill:SetVertexColor(0.35, 0.35, 0.38, 0.75)
+        self.fill:SetVertexColor(0.35, 0.35, 0.38, P.NODE_FAR_ALPHA)
         for _, l in ipairs(self.lines) do
             if far then l:SetColorTexture(0.15, 0.15, 0.18, 0.9) else l:SetColorTexture(1, 1, 1, 0.9) end
         end
@@ -610,7 +615,18 @@ function P.Pin() return pin end   -- (tests)
 -- the game's small yellow dot), in the profession arrows' violet, the middle left open so the game's own
 -- dot shows (or doesn't: then nothing's up there). At the edge: an arrow in the same colour.
 P.PROF_RING_RADIUS = 8
-function P:UpdateProf(p, pt, goal, color)   -- (color: unused since 0.35.640: one profession colour)
+-- (0.35.698) "If I don't have any of the professions arrows on, I don't think we should put the dots around
+-- the circle ... it's really confusing the user if they don't have the arrow on." The violet ring says "this
+-- is the one the arrow points at"; with no arrow of their own (On the minimap only) there's nothing it
+-- belongs to, and every herb near you already has its own thin ring. Then a spot in view gets none; one
+-- past the minimap's edge still gets the violet arrow on the rim, the only pointer that mode has.
+-- Pure: edge: past the minimap's edge; arrowOn: a profession arrow of their own is showing.
+-- -> "arrow", "ring" or nil (draw nothing).
+function P.ProfLook(edge, arrowOn)
+    if edge then return "arrow" end
+    return arrowOn and "ring" or nil
+end
+function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.35.640: one profession colour)
     if not Minimap then return end
     if not profPin then
         profPin = makePin("FlowMinimapProfPin")
@@ -625,9 +641,11 @@ function P:UpdateProf(p, pt, goal, color)   -- (color: unused since 0.35.640: on
     local radius = Minimap:GetWidth() / 2
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - 6
+    local look = P.ProfLook(edge, not noArrow)
+    if not look then profPin:Hide() return end
     if edge then x, y = x / d * (radius - P.ARROW_INSET), y / d * (radius - P.ARROW_INSET) end
     local c = ns.theme.profPointer
-    profPin:SetLook(edge and "arrow" or "ring", c[1], c[2], c[3])
+    profPin:SetLook(look, c[1], c[2], c[3])
     if edge then profPin:SetArrow(math.atan2(y, x)) end
     profPin:SetSize(10, 10)
     profPin:SetAlpha(1)

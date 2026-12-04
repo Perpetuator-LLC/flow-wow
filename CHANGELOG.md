@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.698
+
+- **No violet dots without a profession arrow.** With professions "On the minimap only" (no arrow of
+  their own), the nearest herb or vein no longer gets the violet ring of dots: nothing pointed at it,
+  and every spot near you already has its own thin ring. A profession step past the minimap's edge
+  still gets the violet arrow on the rim. With a profession arrow on, the spot it points at is ringed
+  as before.
+- **The grey "too far to tell" circle is see-through.** The game draws its yellow herb and ore dots
+  under every add-on's marks, so Flow can't lift them on top; the grey middle is now faint enough
+  that a yellow dot shows through it, even where Flow guessed you were too far to tell.
+
 ## 0.35.697
 
 - **The world map turning by itself, noted.** It opens on your own zone (both times you tried), but

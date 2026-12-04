@@ -5966,7 +5966,8 @@ local function updateProf(p)
                 pt, goal, color = { wx = s.wx, wy = s.wy, cont = s.cont }, { key = "nearby:" .. s.name, text = s.name }, ns.nearby.COLOR[s.prof]
             end
         end
-        pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, goal, color)
+        -- (0.35.698) On the minimap only there's no arrow: no violet ring on a spot in view.
+        pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, goal, color, N.ProfMode() == "minimap")
     end
     if not choice then holder:Hide(); N.SetOverNeedle(frame, false) return end
     -- (0.35.632) On the minimap only: no arrow of their own; the Flow Tracker names the step.

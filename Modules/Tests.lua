@@ -26813,7 +26813,27 @@ ns:Register("test", "minimap: herbs as thin rings (grey too far to tell), the ta
             local r, g, b = pin.around[1].dot:GetVertexColor()
             local c = ns.theme.profPointer
             t:ok(math.abs(r - c[1]) < 0.02 and math.abs(g - c[2]) < 0.02 and math.abs(b - c[3]) < 0.02, "its dots in the profession arrows' violet")
+            -- (0.35.698) No profession arrow (On the minimap only): no violet ring on a spot in view.
+            pcall(P.UpdateProf, P, me, { cont = me.cont, wx = me.wx + 5, wy = me.wy }, { key = "t", text = "Test herb" }, nil, true)
+            t:ok(not pin:IsShown(), "no arrow of their own: no violet dots in view")
             pin:Hide()
+        end
+    end
+    -- (0.35.698) The violet ring only goes with an arrow; past the edge the rim arrow stays.
+    t:eq(P.ProfLook(false, true), "ring", "an arrow points at it: ringed")
+    t:eq(P.ProfLook(false, false), nil, "no arrow: nothing on a spot in view")
+    t:eq(P.ProfLook(true, false), "arrow", "past the edge: the rim arrow, the only pointer that mode has")
+    -- The grey "too far to tell" middle lets the game's yellow dot show through.
+    t:ok(P.NODE_FAR_ALPHA <= 0.4, "the grey middle is see-through")
+    if Minimap and P.DrawNodeIcons then
+        local icons = P._NodeIcons()
+        local b = icons[1]
+        if b then
+            local was = b.look
+            b:SetLook("far")
+            local _, _, _, a = b.fill:GetVertexColor()
+            t:ok(a and a <= 0.4, "a far spot's grey disc is see-through (" .. tostring(a) .. ")")
+            b:SetLook(was or "ring")
         end
     end
     local cfg = ns.db.nav
