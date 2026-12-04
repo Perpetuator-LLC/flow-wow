@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 0.35.106
+## Version: 0.35.668
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -13,9 +13,15 @@
 # Core: event bus, registries, slash command
 Core.lua
 Modules\Theme.lua
+Modules\Money.lua
+Modules\MoveHandle.lua
+Modules\ScreenChange.lua
 Modules\Diag.lua
+Modules\Problems.lua
+Modules\CopyBox.lua
 Modules\Perf.lua
 Modules\Menu.lua
+Modules\Pulse.lua
 Modules\Reveal.lua
 
 # Learned from your combat log files (written by tools/analyze-combatlog.ps1)
@@ -24,6 +30,9 @@ Learned\CombatLog.lua
 Learned\ClaudeInbox.lua
 # NPC spots Flow players shared (written by tools/share-places.ps1)
 Learned\Places.lua
+# Game facts Flow players shared (written by tools/share-facts.ps1)
+Learned\Facts.lua
+Modules\Facts.lua
 
 # Shared helpers
 Modules\Rotation\Compat.lua
@@ -32,20 +41,30 @@ Modules\Fight\FightTypes.lua
 
 # Features
 Modules\Help.lua
+Modules\TabComplete.lua
 Modules\Splash.lua
 Modules\Settings.lua
 Modules\Chat.lua
+Modules\Whispers.lua
+Modules\ChatHistory.lua
 Modules\Camera.lua
+Modules\Sound.lua
 Modules\Setup.lua
+Modules\MoveGuides.lua
 Modules\BindMode.lua
 Modules\AutoPush.lua
 Modules\NewSpell.lua
 Modules\Hearth.lua
 Modules\Spec.lua
+Modules\Talents.lua
 Modules\Professions.lua
 Modules\Trainer.lua
 Modules\QuestMarks.lua
 Modules\Quests\QuestData.lua
+Modules\Quests\QuestNeeds.lua
+Modules\Quests\LearnedSpots.lua
+Modules\Quests\Leftovers.lua
+Modules\Quests\ClassQuests.lua
 Modules\Quests\AutoTurnIn.lua
 Modules\Gear\Analyzers.lua
 Modules\Gear\Score.lua
@@ -53,46 +72,152 @@ Modules\Gear\WeaponSkills.lua
 Modules\Gear\Sets.lua
 Modules\Gear\SpecBadge.lua
 Modules\Gear\QuestRewards.lua
+Modules\Gear\MerchantMarks.lua
+Modules\Gear\RollHint.lua
 Modules\Items\SkillBoosters.lua
 Modules\Items\Reagents.lua
+Modules\Items\KeepAmount.lua
 Modules\Items\Disposition.lua
 Modules\Items\BagIcons.lua
+Modules\Items\BagBorder.lua
 Modules\Items\Vendor.lua
 Modules\Items\LootFilter.lua
+Modules\Items\LootRoom.lua
+Modules\Items\BagRoom.lua
+Modules\Items\Crates.lua
+Modules\Items\Materials.lua
+Modules\Items\VendorTalk.lua
 Modules\Items\Auction.lua
+Modules\Items\HaveCount.lua
+Modules\Items\ItemSource.lua
+Modules\Items\ItemTip.lua
 Modules\Rotation\Engine.lua
+Modules\Rotation\Queue.lua
 Modules\Rotation\Display.lua
+Modules\Rotation\PowerBar.lua
+Modules\Rotation\Fuse.lua
+Modules\Rotation\HealthFade.lua
+Modules\Rotation\ButtonTip.lua
 Modules\Rotation\Cast.lua
+Modules\Rotation\Audit.lua
 Modules\Rotation\Actions.lua
 Modules\Rotation\BuffItems.lua
+Modules\Rotation\Buttons.lua
+Modules\ButtonsView.lua
+Modules\Rotation\BuffButton.lua
+Modules\Rotation\ExtraButton.lua
+Modules\Rotation\ButtonPlan.lua
+Modules\Rotation\ButtonPreview.lua
+Modules\Rotation\Adapt.lua
+Modules\Rotation\CareKeys.lua
+Modules\Rotation\GroupTip.lua
+Modules\Rotation\ClickSlots.lua
+Modules\Rotation\CastEdge.lua
+Modules\Rotation\Sheen.lua
+Modules\ErrorBand.lua
+Modules\Rotation\FormSpells.lua
+Modules\Rotation\HideToEat.lua
+Modules\Meters.lua
+Modules\Deaths.lua
+Modules\PlateThreat.lua
+Modules\PlateCombo.lua
 Modules\Fight\Profiler.lua
+Modules\Fight\Choices.lua
 Modules\CombatLogFile.lua
 Modules\Nav\Nav.lua
+Modules\Nav\FlightNet.lua
+Modules\Nav\Walks.lua
+Modules\Nav\Gates.lua
+Modules\Nav\TravelSpells.lua
+Modules\Nav\Rides.lua
+Modules\Nav\Transit.lua
+Modules\Nav\TravelIcon.lua
+Modules\Nav\QuestItems.lua
 Modules\Nav\Places.lua
 Modules\Nav\Planner.lua
+Modules\Nav\NearFirst.lua
 Modules\Nav\XpValue.lua
 Modules\Nav\MinimapPin.lua
 Modules\Nav\Goals.lua
+Modules\Nav\Overlap.lua
+Modules\Nav\Areas.lua
+Modules\Nav\Needs.lua
 Modules\Nav\Mounts.lua
 Modules\Crafting\Guides.lua
+Modules\Crafting\GuidesCrafting.lua
 Modules\Crafting\Recipes.lua
 Modules\Crafting\SkillPlan.lua
+Modules\Crafting\CraftPlan.lua
+Modules\Quests\QuestBuy.lua
+Modules\Quests\DropLog.lua
+Modules\Quests\QuestBags.lua
+Modules\Quests\QuestDump.lua
+Modules\Quests\QuestGivers.lua
+Modules\Quests\Repeatables.lua
+Modules\Quests\Journal.lua
+Modules\Quests\QuestLevels.lua
 Modules\Crafting\CraftHint.lua
 Modules\Crafting\Nearby.lua
+Modules\Crafting\GatherSpots.lua
 Modules\Crafting\CraftBar.lua
+Modules\Crafting\Batch.lua
 Modules\Nav\Waypoint.lua
 Modules\Nav\Services.lua
+Modules\Nav\FlightPaths.lua
+Modules\Nav\TaxiMark.lua
+Modules\Items\Repair.lua
 Modules\Nav\Party.lua
 Modules\Nav\PartyHelp.lua
 Modules\Nav\Follow.lua
 Modules\Quests\QuestShare.lua
+Modules\Nav\Dungeons.lua
+Modules\Data\BossLootData.lua
+Modules\Nav\DungeonMap.lua
+Modules\Nav\DungeonWalk.lua
+Modules\Nav\DungeonQuests.lua
 Modules\Invites.lua
 Modules\AskClaude.lua
 Modules\Bonus.lua
 Modules\Nav\MapOverlay.lua
+Modules\Nav\MapFlights.lua
+Modules\Nav\MapPaths.lua
+Modules\Nav\PathClean.lua
+Modules\Nav\MapTiles.lua
+Modules\Nav\MapZoneLevels.lua
+Modules\Nav\MapZoneFish.lua
+Modules\Nav\RouterDock.lua
+Modules\Nav\MapOpen.lua
 Modules\Nav\RouteTracker.lua
+Modules\Nav\Focus.lua
+Modules\Nav\BetterRoute.lua
+Modules\Nav\Crossings.lua
+Modules\Nav\Tracking.lua
+Modules\Nav\HearthPin.lua
 Modules\Advisor\Advisor.lua
 Modules\Advisor\Builtins.lua
+Modules\Gear\UpgradeNotice.lua
+Modules\Nav\Leaving.lua
+Modules\Nav\WhereNext.lua
+Modules\Nav\AreaHop.lua
+Modules\Nav\Legs.lua
+Modules\Nav\HeightProbe.lua
+Modules\Nav\GamePin.lua
+Modules\Nav\ZoneNotice.lua
+Modules\Items\Banker.lua
+Modules\Report.lua
+Modules\Items\Posting.lua
+Modules\Items\Trader.lua
+Modules\Items\Ledger.lua
+Modules\Items\Experiments.lua
+Modules\Items\AuctionHub.lua
+Modules\Items\MoneyMode.lua
+Modules\Items\PriceChart.lua
+Modules\GameButtons.lua
+Modules\Gear\KeepSets.lua
+Modules\Gear\SetRecipes.lua
+Modules\Gear\SetIcons.lua
+Modules\Gear\SetCopies.lua
+Modules\ClickCheck.lua
 
 # Classes: each folder registers its own data, spells and rotation.
 # Adding a class = adding a folder and listing its files here.
@@ -103,5 +228,13 @@ Classes\Druid\Data.lua
 Classes\Druid\Spells.lua
 Classes\Druid\Rotation.lua
 
+# Your character and Flow's route, as lines a script can read (tools\route-check.ps1)
+Modules\Export.lua
+# Share what Flow learns, if you say yes (Flow Hub's uploader sends it)
+Modules\Share.lua
+
 # Self-tests (/flow test; also saved in the diagnostics on every /reload)
 Modules\Tests.lua
+Modules\Tests\Class.lua
+Modules\Tests\Buttons.lua
+Modules\Tests\MapPaths.lua
