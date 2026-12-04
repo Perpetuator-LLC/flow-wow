@@ -170,13 +170,14 @@ local function pin(c, x, y, label, color, stop, top, target)
         p.num:Hide()
         p.xl1 = p:CreateLine(nil, "ARTWORK")
         p.xl1:SetThickness(2.5)
-        p.xl1:SetColorTexture(0xE6 / 255, 0x9F / 255, 0, 1)   -- the X's gold (MapTrail.X_COLOR)
+        local xc = ns.theme.arrow   -- the X: Flow's accent (MapTrail.X_COLOR)
+        p.xl1:SetColorTexture(xc[1], xc[2], xc[3], 1)
         p.xl1:SetStartPoint("TOPLEFT", p, 0, 0)
         p.xl1:SetEndPoint("BOTTOMRIGHT", p, 0, 0)
         p.xl1:Hide()
         p.xl2 = p:CreateLine(nil, "ARTWORK")
         p.xl2:SetThickness(2.5)
-        p.xl2:SetColorTexture(0xE6 / 255, 0x9F / 255, 0, 1)
+        p.xl2:SetColorTexture(xc[1], xc[2], xc[3], 1)
         p.xl2:SetStartPoint("TOPRIGHT", p, 0, 0)
         p.xl2:SetEndPoint("BOTTOMLEFT", p, 0, 0)
         p.xl2:Hide()
@@ -2836,6 +2837,10 @@ function M:Redraw() fullDraw() end
 -- is it all drawn again; otherwise only the lines from you follow you and
 -- the Flow Router's rows refresh. Returns true when a full redraw is due
 -- (M:Tick does it, so the two are timed apart in /flow perf).
+M.TRAIL_REDRAW = 1   -- seconds between full redraws of the clean trail as you move
+local lastTrailRedraw = 0
+-- Pure: whether the clean trail is due a full redraw.
+function M.TrailRedrawDue(last, now) return (now or 0) - (last or 0) >= M.TRAIL_REDRAW end
 local function keepUp()
     local c = canvas()
     if not (c and WorldMapFrame:IsShown() and ns.nav and ns.db.nav.mapRoute ~= false) then return false end
@@ -2859,7 +2864,14 @@ local function keepUp()
         -- The dashes are plain lines, not dots the tick can slide along:
         -- in the clean-trail look, you moving or the arrow changing
         -- colour means drawing it all again (M:Tick does, on this true).
-        if trailOn() then return true end
+        -- At most once a second: a full redraw is the whole plan, its pins and
+        -- every leg, too much to do each time you take a step.
+        if trailOn() then
+            local now = GetTime()
+            if M.TrailRedrawDue(lastTrailRedraw, now) then lastTrailRedraw = now; return true end
+            updateList()
+            return false
+        end
         drawDotsTimed()
     end
     updateList()

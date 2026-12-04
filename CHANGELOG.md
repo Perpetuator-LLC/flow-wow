@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.679
+
+- **The clean trail keeps up without slowing the map.** While you walk with the world map open, it
+  is drawn again at most once a second instead of at every step. Its X takes Flow's accent colour
+  from the theme.
+
 ## 0.35.678
 
 - **A cleaner route on the world map**, if you want it (Flow Settings, Finding your way, "Clean trail on

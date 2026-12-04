@@ -27108,3 +27108,10 @@ ns:Register("test", "merge fixes: Flow's minimap frame is off until you turn it 
     t:ok(M.Enabled(), "turned on: Flow's frame")
     ns.db.nav.minimapFrame = was
 end)
+
+ns:Register("test", "merge fixes: the clean trail redraws at most once a second, its X in Flow's accent", function(t)
+    local M = ns.mapOverlay
+    t:ok(not M.TrailRedrawDue(100, 100.4), "moved again within a second: no full redraw")
+    t:ok(M.TrailRedrawDue(100, 101), "a second later: drawn again")
+    t:ok(ns.mapTrail.X_COLOR == ns.theme.arrow, "the X's colour comes from ns.theme")
+end)
