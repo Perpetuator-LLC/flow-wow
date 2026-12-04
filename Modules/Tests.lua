@@ -27267,3 +27267,27 @@ ns:Register("test", "step card: a (D) step names its dungeon and which of its qu
     t:eq(#D.StepNoteLines(nil, runs, function() end), 0, "no dungeon: no lines")
     t:ok(type(N.StepNotes({ key = "216:1" })) == "table", "the card asks every note without failing")
 end)
+
+-- 0.35.690: "when I'm holding Control, can it show me what the left mouse button and the right mouse
+-- button will do ... LMB and RMB and then the spell next to it, right next to the cursor."
+ns:Register("test", "click hint: what each mouse button casts with the keys you hold", function(t)
+    local CH = ns.clickHint
+    t:ok(CH.ModSet("CTRL-SHIFT-").CTRL and CH.ModSet("CTRL-SHIFT-").SHIFT, "the game's words read as keys")
+    local mods = { [2] = "CTRL-", [1] = "SHIFT-", [3] = "SHIFT-CTRL-" }
+    local bindings = {
+        { type = 1, actionID = 8936, button = "BUTTON1", modifiers = 2 },   -- Ctrl + left: Regrowth
+        { type = 1, actionID = 774, button = "BUTTON2", modifiers = 2 },    -- Ctrl + right: Rejuvenation
+        { type = 1, actionID = 5185, button = "BUTTON1", modifiers = 1 },   -- Shift + left: Healing Touch
+        { type = 1, actionID = 1126, button = "BUTTON1", modifiers = 3 },   -- Ctrl + Shift + left
+        { type = 3, actionID = 1, button = "BUTTON1", modifiers = 0 },      -- plain left: Target
+    }
+    local names = { [8936] = "Regrowth", [774] = "Rejuvenation", [5185] = "Healing Touch", [1126] = "Mark of the Wild" }
+    local function modsOf(m) return CH.ModSet(mods[m]) end
+    local rows = CH.Rows(bindings, { CTRL = true }, modsOf, function(id) return names[id] end, function() return nil end)
+    t:eq(#rows, 2, "Ctrl held: two buttons")
+    t:ok(rows[1].button == "LMB" and rows[1].text == "Regrowth", "LMB Regrowth first")
+    t:ok(rows[2].button == "RMB" and rows[2].text == "Rejuvenation", "then RMB Rejuvenation")
+    rows = CH.Rows(bindings, { CTRL = true, SHIFT = true }, modsOf, function(id) return names[id] end, function() return nil end)
+    t:ok(#rows == 1 and rows[1].text == "Mark of the Wild", "Ctrl + Shift: only what's bound to both")
+    t:eq(#CH.Rows(bindings, { ALT = true }, modsOf, function(id) return names[id] end), 0, "Alt: nothing bound, no card")
+end)

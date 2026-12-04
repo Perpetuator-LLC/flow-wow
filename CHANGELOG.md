@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.690
+
+- **What your clicks cast, by the cursor.** Holding Shift, Ctrl or Alt over a party, player or target
+  frame, a small card beside the cursor says what each mouse button casts with those keys, from the
+  game's Click Bindings: "LMB Regrowth", "RMB Rejuvenation". It goes when you let go or move off the
+  frame. Flow Settings, In a group, turns it off.
+
 ## 0.35.689
 
 - **A dungeon step says which dungeon, and whether you have its quests.** Click (or point at) any step

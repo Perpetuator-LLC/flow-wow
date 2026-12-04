@@ -136,6 +136,8 @@ Flow for WoW is a separate project from Flow Engine.
   friend targeted: it casts your resurrection. A quest's item at its step: it uses it.
   A living friendly player targeted (in your group or not): your buffs for others, then a
   heal when they're hurt or in a fight, with mana to spare.
+  Click healing (the game's Click Bindings): hold Shift, Ctrl or Alt over a party frame and a
+  card by the cursor says what each mouse button casts ("LMB Regrowth", "RMB Rejuvenation").
   Crafting: campfire, open the profession, make exactly enough; by an anvil, forge or cooking
   fire with something to make, it opens Blacksmithing, Smelting or Cooking. Things to learn in your bags
   (recipes, scrolls): it learns them. About to fight (a kill step, or just
