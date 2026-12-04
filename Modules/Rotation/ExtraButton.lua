@@ -440,6 +440,16 @@ local function build(b)
             if J().Where("healOthers") == b then
                 more[#more + 1] = J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you."
             end
+            -- (0.35.694) A button that buffs your group: each person's buffs, so "it isn't buffing them"
+            -- can be told from "they have a stronger one".
+            local theme = ns:Get("buttonTheme", J().Theme(b))
+            if theme and (theme.takes == nil or theme.takes.group) and E.GroupShort then
+                local okS, lines = pcall(E.GroupShort, E, E.Definition and E:Definition())
+                if okS and #lines > 0 then
+                    more[#more + 1] = "Your group's buffs:"
+                    for _, l in ipairs(lines) do more[#more + 1] = "  " .. l end
+                end
+            end
             local k = J().KeyOf(b, 1)
             return { step = btn.flowStep, presses = { shift = steps[2], ctrl = steps[3], alt = steps[4], more = steps[5] },
                      key = k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or k, more = more,

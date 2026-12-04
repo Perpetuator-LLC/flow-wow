@@ -36,8 +36,10 @@ local THEMES = {
         tip = "Your target: attacks, the interrupt, the next spells of your rotation." } },
     { "heal",       { order = 20, name = "Heal",         takes = { heal = true, emergency = true, bandage = true },
         tip = "Heals (on a friendly target, else you), your healthstone or potion, a bandage." } },
-    { "self",       { order = 30, name = "Self",         takes = { cure = true, food = true, buff = true, bandage = true, emergency = true },
-        tip = "You: cures, eating and drinking, your buffs." } },
+    -- (0.35.694) Your buffs and your group's on one button: "buff me and buff the group, just all, not
+    -- one: whatever button has buffs." Nothing twice, so the first button that takes buffs gets them.
+    { "self",       { order = 30, name = "Self",         takes = { cure = true, food = true, buff = true, group = true, bandage = true, emergency = true },
+        tip = "You: cures, eating and drinking, your buffs and your group's." } },
     { "others",     { order = 40, name = "Others",       takes = { group = true, heal = true, rez = true },
         tip = "Your group and friends: their buffs, heals on them, bringing them back." } },
     { "buffs",      { order = 50, name = "Buffs and food", takes = { buff = true, group = true, food = true },
@@ -48,6 +50,12 @@ local THEMES = {
         tip = "Whatever matters most now, of every kind." } },
 }
 for _, t in ipairs(THEMES) do ns:Register("buttonTheme", t[1], t[2]) end
+
+-- Pure (0.35.694): the situation as a buff button sees it: an enemy targeted doesn't hold a buff for a friend.
+function BP.BuffCtx(ctx)
+    if type(ctx) ~= "table" or not ctx.hostile then return ctx end
+    return setmetatable({ hostile = false }, { __index = ctx })
+end
 function BP.Themes()
     local out = {}
     for key, def in ns:Each("buttonTheme") do out[#out + 1] = { key = key, def = def } end
@@ -359,7 +367,10 @@ function BP.Candidates(fight)
         if def and ctx and XB and XB._Asking then
             XB._Asking(true)
             local okF, f = pcall(E.FriendTarget, E, ctx, def)
-            local okG, g = pcall(E.GroupBuff, E, ctx, def)
+            -- (0.35.694) Not held for an enemy you've targeted: that's Flow's key keeping itself for the
+            -- fight. A button that buffs casts on the person, whatever you target ("I'm in a group, and
+            -- it's not showing me to do the buffs on the team": the next pull was always targeted).
+            local okG, g = pcall(E.GroupBuff, E, BP.BuffCtx(ctx), def)
             XB._Asking(nil)
             add(okF and f or nil, "group", 78, nil, true)
             add(okG and g or nil, "group", 76, nil, true)

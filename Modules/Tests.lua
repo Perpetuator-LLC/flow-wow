@@ -27334,3 +27334,26 @@ ns:Register("test", "dungeon plan: the game's journal words for a boss go under 
     t:ok(all:find("1. Ghamoo-ra: A giant turtle.", 1, true) ~= nil, "a boss the journal speaks of: its words")
     t:ok(all:find("2. Lady Sarevess:", 1, true) == nil, "one it doesn't: no line")
 end)
+
+-- 0.35.694: "it'd be nice if one of the Flow buttons suggested buffs ... buff me and buff the group,
+-- just all, not one, whatever button has buffs"; "there was a stronger buff on some of the members".
+ns:Register("test", "group buffs: a buff button isn't held by your target, takes your group's buffs, and says who has what", function(t)
+    local BP, E = ns.buttonPlan, ns.rotation
+    local ctx = { hostile = true, inCombat = false, level = 29 }
+    local seen = BP.BuffCtx(ctx)
+    t:eq(seen.hostile, false, "an enemy targeted: a buff button still buffs your friends")
+    t:eq(seen.level, 29, "the rest of the situation as it is")
+    t:eq(ctx.hostile, true, "(Flow's key still sees the enemy)")
+    t:eq(E.GroupHeld({}, nil, seen, false, true), nil, "nothing holds the buffs then")
+    t:ok(ns:Get("buttonTheme", "self").takes.group == true, "the button with your buffs takes your group's too")
+    local lines = E.GroupShortLines({
+        { name = "Kenpapi", states = { { spell = "Mark of the Wild", state = "missing" }, { spell = "Thorns", state = "missing" } } },
+        { name = "Kra", states = { { spell = "Mark of the Wild", state = "has a more powerful one (the game refused yours)" }, { spell = "Thorns", state = "not for them" } } },
+        { name = "Manadelvey", states = { { spell = "Mark of the Wild", state = "missing, can't cast now (range, mana or sight)" } } },
+    })
+    local all = table.concat(lines, "\n")
+    t:ok(all:find("Kenpapi: Mark of the Wild", 1, true) ~= nil and all:find("missing", 1, true) ~= nil, "who's missing what")
+    t:ok(all:find("Kra: Mark of the Wild", 1, true) ~= nil and all:find("has a stronger one", 1, true) ~= nil, "a stronger one, said so")
+    t:ok(lines[2] ~= nil and lines[2]:find("Thorns", 1, true) == nil, "not for them: not listed")
+    t:ok(all:find("out of reach", 1, true) ~= nil, "out of reach, said so")
+end)

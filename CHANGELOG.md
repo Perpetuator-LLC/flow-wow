@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.694
+
+- **The button with your buffs buffs your group too.** Its key and presses take your own buffs and
+  your party's (Mark of the Wild, Thorns on whoever lacks them), one button for all of it. Flow had
+  been holding your group's buffs whenever an enemy was targeted, which in a dungeon is always (the
+  next pull); that hold is for Flow's own key, which keeps itself for the fight. A buff button casts
+  on the person whatever you target.
+- **Its tooltip says who has what** (hold Ctrl): "Kenpapi: Mark of the Wild missing, Thorns missing",
+  "Kra: Mark of the Wild has a stronger one" (the game refused yours: a more powerful one is on them),
+  "out of reach" for someone too far or out of sight.
+
 ## 0.35.693
 
 - **The dungeon guide says what each boss does, in the game's words.** Under the bosses in Flow Dungeon

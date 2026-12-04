@@ -1257,17 +1257,57 @@ function E:GroupWhy(ctx, def)
     local now = GetTime()
     for _, u in ipairs(units) do
         for _, rule in ipairs(list) do
-            local state
-            if not self:Knows(rule.spell) then state = "you don't know it"
-            elseif not rule.who(u) then state = "not for them"
-            elseif E.Bounced(u, rule.spell, now) then state = "has a more powerful one (the game refused yours)"
-            elseif E.GroupCovered(u, rule, now) then state = "has it"
-            elseif not self:Ready(rule.spell, u.unit) then state = "missing, can't cast now (range, mana or sight)"
-            else state = "MISSING: Flow's key gives it" end
+            local state = self:GroupState(u, rule, now)
+            if state == "missing" then state = "MISSING: Flow's key gives it" end
             out[#out + 1] = string.format("  %s (%s, %s) %s: %s", tostring(u.name), tostring(u.class), tostring(u.kind), rule.spell, state)
         end
     end
     return out
+end
+
+-- One person and one of your buffs for others: "missing", or why not (in words).
+function E:GroupState(u, rule, now)
+    if not self:Knows(rule.spell) then return "you don't know it" end
+    if not rule.who(u) then return "not for them" end
+    if E.Bounced(u, rule.spell, now) then return "has a more powerful one (the game refused yours)" end
+    if E.GroupCovered(u, rule, now) then return "has it" end
+    if not self:Ready(rule.spell, u.unit) then return "missing, can't cast now (range, mana or sight)" end
+    return "missing"
+end
+
+-- (0.35.694) For the button that buffs your group, under its tooltip: each person and your buffs for
+-- them, short. "There was a stronger buff on some of the members, so it wasn't exactly clear why":
+-- "has a stronger one" is the game's own answer (it refused your cast: "a more powerful spell is
+-- already active"), and "has it" counts the stronger kinds a rule names (Gift of the Wild for Mark).
+-- Pure: lines from { { name, states = { { spell, state } } } }.
+function E.GroupShortLines(people)
+    local out = {}
+    for _, p in ipairs(people or {}) do
+        local parts = {}
+        for _, s in ipairs(p.states or {}) do
+            if s.state ~= "not for them" and s.state ~= "you don't know it" then
+                local word = (s.state == "missing" and "|cffff9933missing|r")
+                    or (s.state == "has it" and "|cff66ff66has it|r")
+                    or (s.state:find("more powerful", 1, true) and "|cff66ff66has a stronger one|r")
+                    or "|cffaaaaaaout of reach|r"
+                parts[#parts + 1] = s.spell .. " " .. word
+            end
+        end
+        if #parts > 0 then out[#out + 1] = tostring(p.name) .. ": " .. table.concat(parts, ", ") end
+    end
+    return out
+end
+function E:GroupShort(def)
+    if not (IsInGroup and IsInGroup()) then return {} end
+    local list = def and def.groupBuffs
+    if not list then return {} end
+    local now, people = GetTime(), {}
+    for _, u in ipairs(E.GroupUnits()) do
+        local states = {}
+        for _, rule in ipairs(list) do states[#states + 1] = { spell = rule.spell, state = self:GroupState(u, rule, now) } end
+        people[#people + 1] = { name = u.name, states = states }
+    end
+    return E.GroupShortLines(people)
 end
 
 local groupCache   -- { at, s }: reading 40 people's buffs 10 times a second is too much
