@@ -574,6 +574,10 @@ function X.Due(list, hostile, deadFriend)
         if s and (s.spell or s.item) and not (s.idle or s.standby or s.faded) then
             if s.kind == "rez" then
                 if deadFriend then return true end
+            elseif s.kind == "dispel" then
+                -- (0.35.737) A poison or curse on you: the button with its cure shows, so you can press
+                -- it ("I had poison on me, and then I got out of combat and all of my buttons disappeared").
+                if s.onYou then return true end
             elseif not X.STANDBY[s.kind or ""] then
                 return true
             end

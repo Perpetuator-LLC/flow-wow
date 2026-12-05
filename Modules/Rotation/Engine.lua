@@ -1546,15 +1546,37 @@ end
 
 -- Debuff types on a unit, from the game: { Curse = "Curse of Weakness", ... },
 -- or nil if the game won't say (hidden in a fight on some clients).
+-- (0.35.737) What reading your poisons and curses gave, for the diagnostics: "I had poison on me, and
+-- then I got out of combat and all of my buttons disappeared." Was it seen at all? E.debuffRead.
+E.debuffRead = { ok = 0, failed = 0, hidden = 0 }
 local function debuffTypes(unit)
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
     local out = {}
+    local mine = unit == "player"
     for i = 1, 40 do
         local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
-        if not ok then return nil end
+        if not ok then
+            if mine then E.debuffRead.failed = E.debuffRead.failed + 1 end
+            return nil
+        end
         if not a then break end
         local kind = A.Safe(a.dispelName)
+        -- (A kind the game hides: Safe gives nil for something that's there. Tested in a pcall: a hidden
+        -- value can't be compared.)
+        if mine and kind == nil then
+            local okH, there = pcall(function() return a.dispelName ~= nil end)
+            if not okH or there then E.debuffRead.hidden = E.debuffRead.hidden + 1 end
+        end
         if kind and kind ~= "" and not out[kind] then out[kind] = A.Safe(a.name) or kind end
+    end
+    if mine then
+        E.debuffRead.ok = E.debuffRead.ok + 1
+        local kinds = {}
+        for kind in pairs(out) do kinds[#kinds + 1] = kind end
+        if #kinds > 0 then
+            table.sort(kinds)
+            E.debuffRead.lastSeen, E.debuffRead.lastAt = table.concat(kinds, ", "), date("%H:%M:%S")
+        end
     end
     return out
 end

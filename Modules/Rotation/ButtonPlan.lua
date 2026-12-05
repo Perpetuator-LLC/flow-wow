@@ -353,7 +353,8 @@ function BP.Candidates(fight)
         -- Cures: one for each kind of thing (0.35.603), the one for what's on you now first.
         local okT, onYou = pcall(function() return E._debuffTypes and E._debuffTypes("player") end)
         for i, d in ipairs(BP.Cures(def and def.dispels, knows, okT and onYou or nil)) do
-            add({ spell = d.spell, kind = "dispel", unit = "player" }, "cure", (d.due and 86 or 60) - i, nil, d.due)
+            -- (0.35.737: onYou: a button holding it shows for it out of a fight, X.Due.)
+            add({ spell = d.spell, kind = "dispel", unit = "player", onYou = d.due or nil }, "cure", (d.due and 86 or 60) - i, nil, d.due)
         end
         -- You: food, drink and bandages, your buffs and buff items (the self button's reading).
         local BB = ns.buffButton
@@ -403,17 +404,24 @@ BP.NOT_PRESSED = {
     ["Basic Campfire"] = true, ["Survey"] = true,
 }
 -- Pure: the spells to fill empty presses with: what you know and would press, your class's own
--- first (its rotation's lists, in their order), then the rest by name. known: { [name] = true }.
+-- first (its buffs and heals, in their order), then the rest by name. known: { [name] = true }.
+-- (0.35.737) Never a cure (one for each kind of thing is chosen with the cures: Cure Poison came back
+-- here beside Abolish Poison, "Cure Poison shows up 2 times") nor a shapeshift: a form on Shift + F
+-- changed you when you didn't mean to ("pressing Shift F still turns me into a bear"), and the forms
+-- moved from press to press as a cure came and went.
 function BP.OtherSpells(known, def)
     local out, seen = {}, {}
+    for _, d in ipairs(type(def) == "table" and type(def.dispels) == "table" and def.dispels or {}) do
+        if type(d) == "table" and d.spell then seen[d.spell] = true end
+    end
     local function take(spell)
         if type(spell) == "string" and known[spell] and not seen[spell] and not BP.NOT_PRESSED[spell]
-            and not spell:find("^Find ") and not spell:find("^Track ") then
+            and not BP.IsForm(spell) and not spell:find("^Find ") and not spell:find("^Track ") then
             seen[spell] = true
             out[#out + 1] = spell
         end
     end
-    for _, field in ipairs({ "buffs", "hots", "heals", "dispels", "forms" }) do
+    for _, field in ipairs({ "buffs", "hots", "heals" }) do
         for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do
             take(type(v) == "table" and (v.spell or v[1]) or v)
         end
@@ -425,6 +433,11 @@ function BP.OtherSpells(known, def)
     table.sort(rest)
     for _, spell in ipairs(rest) do take(spell) end
     return out
+end
+-- Pure: a shapeshift (Bear Form, Cat Form, Travel Form, Aquatic Form, Moonkin Form, Ghost Wolf...).
+BP.FORMS = { ["Ghost Wolf"] = true, ["Shadowform"] = true, ["Stealth"] = true, ["Prowl"] = true }
+function BP.IsForm(spell)
+    return type(spell) == "string" and (spell:find(" Form$") ~= nil or BP.FORMS[spell] == true)
 end
 -- Who an other spell goes on: a friendly target else you for your class's buffs and heals, and
 -- nothing for the rest (the game picks, as when you press it on your bar).
@@ -581,5 +594,11 @@ function BP.Lines()
         end
     end
     if best then out[#out + 1] = "  (* due now)" end
+    -- (0.35.737) Whether Flow can see a poison or curse on you: the button with its cure shows only then.
+    local r = E.debuffRead
+    if r then
+        out[#out + 1] = string.format("  poisons and curses on you: read %d time(s), the game refused %d, its kind hidden %d; last seen: %s",
+            r.ok or 0, r.failed or 0, r.hidden or 0, r.lastSeen and (r.lastSeen .. " at " .. tostring(r.lastAt)) or "none this session")
+    end
     return out
 end

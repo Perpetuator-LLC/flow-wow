@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.737
+
+- **Shift + F no longer turns you into a bear.** The spells that fill buttons 3 and 4's empty presses no longer include your forms. A form there changed your shape when you didn't mean to, and the forms moved from press to press as a cure came and went.
+- **A cure shows once.** Flow picks one cure for each kind of thing (Abolish Poison for poison, Remove Curse for curses); the filling had added Cure Poison as well.
+- **Poisoned or cursed after a fight, the button with the cure shows**, so you can press it. It went away with everything else. The diagnostics now say whether the game lets Flow see a poison or curse on you.
+
 ## 0.35.736
 
 - **Holding Shift, Ctrl, Alt or Ctrl + Shift shows that press on every Flow button, and letting go shows the key again.** Button 1 now shows its held press even with nothing targeted (it showed its own spell instead). Button 4's "CTRL +" no longer flashes on a press with nothing on it. Button 2 goes straight back to its own spell when you let go (it could keep showing the press, Rejuvenation for Regrowth), and holding a modifier no longer lights it up or starts its sparks.

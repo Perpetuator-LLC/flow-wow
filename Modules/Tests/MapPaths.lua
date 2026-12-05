@@ -1091,3 +1091,16 @@ ns:Register("test", "click: Flow buttons: a held modifier shows its press everyw
     t:ok(not dup, "nothing twice")
     t:ok(not X.Due({ { spell = "S1", kind = "other", standby = true } }, false, false), "a filled press alone never makes a button show")
 end)
+
+ns:Register("test", "button plan: empty presses never get a form or a second cure; a cure for what's on you shows its button", function(t)
+    local BP, X = ns.buttonPlan, ns.extraButtons
+    local known = { ["Bear Form"] = true, ["Cat Form"] = true, ["Aquatic Form"] = true, ["Dire Bear Form"] = true,
+                    ["Cure Poison"] = true, ["Abolish Poison"] = true, ["Barkskin"] = true, ["Prowl"] = true }
+    local def = { dispels = { { spell = "Abolish Poison", types = { Poison = true } }, { spell = "Cure Poison", types = { Poison = true } } } }
+    t:eq(table.concat(BP.OtherSpells(known, def), ","), "Barkskin", "no forms (Shift + F turned you into a bear), no cures (Cure Poison twice)")
+    t:ok(BP.IsForm("Bear Form") and BP.IsForm("Travel Form") and BP.IsForm("Prowl") and not BP.IsForm("Barkskin"), "what counts as a form")
+    -- A cure for a poison on you makes its button show out of a fight; one held for later doesn't.
+    t:ok(X.Due({ { spell = "Abolish Poison", kind = "dispel", onYou = true } }, false, false), "poisoned: the button with the cure shows")
+    t:ok(not X.Due({ { spell = "Abolish Poison", kind = "dispel" } }, false, false), "nothing on you: it doesn't show for the cure")
+    t:ok(type(BP.Lines()[#BP.Lines()]) == "string" and BP.Lines()[#BP.Lines()]:find("poisons and curses", 1, true) ~= nil, "the diagnostics say whether Flow can see a poison on you")
+end)
