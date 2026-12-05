@@ -386,6 +386,10 @@ Flow for WoW is a separate project from Flow Engine.
   you take it before that step, so one visit does both (`/flow overlap`).
 - **Clear quality borders in your bags**: a solid edge round every bag item in its quality's colour,
   grey and white too (`/flow bagborders`).
+- **What a kept thing is for, marked in your bags**: library books (who takes them: WoW: Forever's
+  librarians reward every 10, 20 and 25), your class's reagents (Maple Seed: Rebirth's icon), gear that
+  raises a profession you have (+2 Herbalism), food, drink, bandages and potions, each with a small mark,
+  and anything else you use says what using it does.
 - **Bags full at a corpse**: a red button by the loot window destroys the cheapest grey stack you
   carry (it names it) and takes what's on the corpse, so it can be skinned. With Skinning, junk is
   taken from a corpse you can skin even with "Leave junk behind" on.

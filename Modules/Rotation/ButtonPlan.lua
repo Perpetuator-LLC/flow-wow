@@ -340,8 +340,12 @@ function BP.Candidates(fight)
     -- (0.35.582) Utility: what a fight needs when it goes wrong. "I need to cast an interrupt ... War
     -- Stomp and Bash, and then if I'm trying to get away, I can use Entangling Roots or Nature's Grasp
     -- ... hibernate ... soothe." The ones you know, in this order.
+    -- (0.35.740) Not a form's own ability (Bash, Bear Form's): "when I hit Bash, it just tells me that I'm in the
+    -- wrong form." A heal takes you out of a form by itself; nothing takes you into one, so Bash on button 3
+    -- did nothing as yourself. In Bear Form it's on button 1's presses (the form's keys).
+    local formOnly = BP.FormOnly(def)
     for i, u in ipairs(BP.UTILITY) do
-        if knows(u.spell) then add({ spell = u.spell, kind = "utility", unit = u.unit }, "utility", 74 - i, u.rare) end
+        if knows(u.spell) and not formOnly[u.spell] then add({ spell = u.spell, kind = "utility", unit = u.unit }, "utility", 74 - i, u.rare) end
     end
     -- Bringing a friend back: Rebirth (in a fight too) on your target; out of one, your resurrection.
     if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true, deadFriend) end

@@ -1156,3 +1156,44 @@ ns:Register("test", "cultivation: what the game says about it is in the diagnost
     t:ok(ok and type(lines) == "table" and lines[1]:find("Cultivation", 1, true) ~= nil, "the diagnostics line" .. (ok and "" or (": " .. tostring(lines))))
     t:ok(type(ns.commands.cultivation) == "function", "/flow cultivation")
 end)
+
+ns:Register("test", "bags: library books, your reagents, profession gear and consumables say what they're for; each button count keeps its setup", function(t)
+    local BP, J = ns.bagPurpose, ns.buttons
+    t:ok(BP ~= nil, "BagPurpose.lua loaded (listed in Flow.toc)")
+    if not BP then return end
+    -- Library books: by the game's own words; never destroyed.
+    t:ok(BP.IsLibraryBook({ { left = "Closely guarded shamanistic secrets of the Grimtotem clan. A fine addition to any library's collection." } }), "a library book")
+    t:ok(not BP.IsLibraryBook({ { left = "Use: Melt the key at a forge for 3 Bronze Bars." } }), "not a library book")
+    t:ok(BP.BookText("Horde"):find("Owen Thadd", 1, true) and BP.BookText("Horde"):find("never destroy", 1, true), "Horde: Owen Thadd, kept")
+    t:ok(BP.BookText(nil):find("your faction's librarian", 1, true) ~= nil, "faction not known: your librarian")
+    -- Reagents of your class: the spell they're for.
+    t:eq(BP.REAGENT_SPELL["Maple Seed"], "Rebirth", "Maple Seed: Rebirth")
+    t:eq(BP.ReagentText("Rebirth", true), "a reagent for Rebirth", "a spell you know")
+    t:eq(BP.ReagentText("Rebirth", false), "a reagent for Rebirth (once you learn it)", "one you'll learn")
+    -- Gear for a profession.
+    local prof, n = BP.ProfessionBoost({ { left = "Equip: Increased Herbalism +2." } })
+    t:ok(prof == "Herbalism" and n == 2, "Apothecary Gloves: +2 Herbalism")
+    t:eq(BP.ProfessionBoost({ { left = "Equip: Increases your spell damage by 4." } }), nil, "an ordinary stat: none")
+    t:ok(BP.PROF_ICON.Herbalism ~= nil, "with Herbalism's mark")
+    -- Consumables: what each is.
+    t:eq(BP.ConsumableKind(5, "drink"), "drink", "a drink")
+    t:eq(BP.ConsumableKind(5, nil), "food", "food")
+    t:eq(BP.ConsumableKind(7), "bandage", "a bandage")
+    t:eq(BP.ConsumableKind(1), "potion", "a potion")
+    t:eq(BP.ConsumableKind(8), nil, "something else: none")
+    t:eq(BP.UseText({ { left = "Clearcutter Key" }, { left = "Use: Melt the key at a forge for 3 Bronze Bars." } }), "Melt the key at a forge for 3 Bronze Bars.", "what using it does")
+    -- Each button count keeps its own setup.
+    local four = { count = 4, jobs = { fight = 1, heal = 2, buffs = 3, group = 4 }, theme = { [3] = "self", [4] = "others" } }
+    local two = J.WithCountKept(four, 2)
+    t:eq(two.count, 2, "two buttons")
+    t:ok(two.byCount and two.byCount[4] and two.byCount[4].jobs.group == 4, "the four-button setup kept")
+    two.jobs.heal = 1   -- (a change made with two)
+    local back = J.WithCountKept(two, 4)
+    t:ok(back.count == 4 and back.jobs.buffs == 3 and back.jobs.group == 4 and back.theme[4] == "others", "back to four: as you left it")
+    t:ok(back.byCount[2] and back.byCount[2].jobs.heal == 1, "and the two-button setup kept too")
+    local fresh = J.WithCountKept({ count = 1, jobs = { fight = 1 } }, 3)
+    t:eq(fresh.count, 3, "a count you never had: dealt out as before")
+    -- Bash (Bear Form's own) isn't one of the plan's utility spells.
+    local only = ns.buttonPlan.FormOnly({ formKeys = function() return { none = { key = "Wrath" }, ["Bear Form"] = { key = "Maul", shift = { "Bash" } } } end }, {})
+    t:ok(only.Bash, "Bash: Bear Form's only")
+end)

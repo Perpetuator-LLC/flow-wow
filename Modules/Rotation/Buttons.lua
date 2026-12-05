@@ -233,7 +233,38 @@ function J.Save(map)
     ns.db[J.Shared() and "buttonsAll" or "buttons"] = map
     J.Mirror()
 end
-function J.SetCount(n) J.Save(J.WithCount(J.Map(), n)) end
+-- (0.35.740) Each count keeps its own setup: "if I change the number of buttons, I hope it's preserving
+-- my options ... if I change the settings on button 4, it should remember those. If I go to 2-button
+-- configuration, it should keep that as a separate setting." Going from 4 to 2 moved buttons 3 and 4's
+-- jobs onto button 1, and going back to 4 dealt them out fresh. Now the setup you leave is kept under its
+-- count (map.byCount), and a count you've had before comes back as you left it. Keys stay as they were.
+local function copyList(t)
+    if type(t) ~= "table" then return nil end
+    local out = {}
+    for k, v in pairs(t) do out[k] = v end
+    return out
+end
+-- Pure: the map for n buttons, from one with map.count: the setup kept for n if there is one, else as
+-- J.WithCount deals it; the setup being left is kept for its count.
+function J.WithCountKept(map, n)
+    n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
+    local was = (map and map.count) or 1
+    local kept = map and type(map.byCount) == "table" and map.byCount[n] or nil
+    local out
+    if n ~= was and type(kept) == "table" and type(kept.jobs) == "table" then
+        out = copyMap(map)
+        out.count = n
+        out.jobs = copyList(kept.jobs)
+        out.theme = copyList(kept.theme)
+    else
+        out = J.WithCount(map, n)
+    end
+    out.byCount = {}
+    for c, s in pairs(map and type(map.byCount) == "table" and map.byCount or {}) do out.byCount[c] = s end
+    out.byCount[was] = { jobs = copyList(map and map.jobs or {}), theme = copyList(map and map.theme) }
+    return out
+end
+function J.SetCount(n) J.Save(J.WithCountKept(J.Map(), n)) end
 function J.SetJob(job, b) J.Save(J.WithJob(J.Map(), job, b)) end
 function J.SetPreset(b, preset) J.Save(J.WithPreset(J.Map(), b, preset)) end
 -- The same buttons on every character (on: this character's map becomes everyone's).

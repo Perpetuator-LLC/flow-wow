@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.740
+
+- **Your bags say what a kept thing is for, with a small mark.** Library books (Geomancy: The Stone-Cold Truth, Fury of the Land and the like) say who takes them: WoW: Forever's librarians (Horde: Owen Thadd, Undercity's Magic Quarter; Alliance: Garion Wendell, Stormwind's Wizard's Sanctum) give a reward for every 10, 20 and 25. Your class's reagents show the spell they're for (Maple Seed: Rebirth). Gear that raises a profession you have shows it (Apothecary Gloves: +2 Herbalism). Food, drink, bandages and potions each have a mark, and anything else you use says what it does (Clearcutter Key: melt it at a forge for 3 Bronze Bars).
+- **Changing how many Flow buttons you have keeps each setup.** Going from 4 to 2 and back gives you your 4-button jobs and themes as you left them, and the 2-button setup is kept too. It used to move buttons 3 and 4's jobs onto button 1 and deal them out fresh on the way back.
+- **Bash is off button 3.** It works only in Bear Form, and nothing takes you into a form, so pressing it as yourself said you were in the wrong form. In Bear Form it's on button 1's presses.
+
 ## 0.35.739
 
 - **Flow learns what Cultivation does before it suggests it.** On WoW: Forever the tauren's Cultivation is a spell you cast (in classic it was a passive bonus to Herbalism). Flow now reads its words, cast time and cooldown from the game, and each time you cast it notes what was in front of you, the cooldown it then shows, and how many times you gathered in the minute after. `/flow cultivation` and the diagnostics show it. Once that's known, the Flow key can offer it at a herb when it's ready.
