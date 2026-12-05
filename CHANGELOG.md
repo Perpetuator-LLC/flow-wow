@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.709
+
+- **The arrow says where to fly.** Standing at a flight master, a step quicker by air read only
+  "2188 yd ~3m 29s by air". Now it says "by air: talk to the flight master, fly to Crossroads, The
+  Barrens", and elsewhere "(fly Thunder Bluff to Crossroads)". (The flight map still rings the flight
+  master to pick.)
+- The arrows at the minimap's edge smaller again: your next step's 30 across, the profession arrow 20.
+
 ## 0.35.708
 
 - **Held steps fold away in the Flow Router.** The grey steps at the bottom fold into one line per kind:

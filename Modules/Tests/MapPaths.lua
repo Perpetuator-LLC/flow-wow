@@ -348,3 +348,15 @@ ns:Register("test", "router: held steps fold by kind; the arrow keeps a flight i
     t:eq(RW.HowChange({ key = "s", how = "entrance", prev = "gate", at = 10 }, "s", "gate", 12), "flip", "back to the way before within seconds: a flip")
     t:eq(RW.HowChange({ key = "s", how = "path", prev = "direct", at = 10 }, "s", "direct", 60), "change", "much later: just a change")
 end)
+
+-- 0.35.709: "it doesn't tell me where to fly!?" (at Tal, Thunder Bluff's wind rider master: "2188 yd ~3m 29s by air").
+ns:Register("test", "arrow: a step quicker by air names the flight, and at the flight master says to talk to them", function(t)
+    local N = ns.nav
+    local air = { sec = 209, from = "Thunder Bluff, Mulgore", to = "Crossroads, The Barrens" }
+    local at = N.AirWords(air, true)
+    t:ok(at:find("by air: talk to the flight master, fly to Crossroads, The Barrens", 1, true) ~= nil, "at the flight master: " .. at)
+    local away = N.AirWords(air, false)
+    t:ok(away:find("(fly Thunder Bluff, Mulgore to Crossroads, The Barrens)", 1, true) ~= nil, "on the way: from where to where: " .. away)
+    t:ok(N.AirWords({ sec = 60 }, true):find("by air", 1, true) ~= nil, "no destination known: as before")
+    t:ok(N.AT_MASTER >= 20 and N.AT_MASTER <= 60, "at the flight master: within talking distance")
+end)

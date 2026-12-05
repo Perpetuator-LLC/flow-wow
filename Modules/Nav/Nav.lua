@@ -3766,6 +3766,18 @@ end
 -- (Each step's text is kept a second: the arrow, its drawer and the
 -- profession arrow ask ten times a second each.)
 local travelCache = setmetatable({}, { __mode = "k" })
+-- (0.35.709) "It doesn't tell me where to fly!?" At Tal, Thunder Bluff's wind rider master, the arrow said
+-- "2188 yd ~3m 29s by air" and nothing more: on the way there it says "to the flight master: fly ... to
+-- ...", but standing at the flight master that leg is done and the plain line took over, whose "by air"
+-- never named the flight. Now it does; at the flight master it says to talk to them.
+N.AT_MASTER = 40   -- yards: this near the flight master you fly from, you're at them
+-- Pure: the words for a step quicker by air. air: { sec, from, to }; at: you're at the flight master.
+function N.AirWords(air, at)
+    local t = " " .. N.FormatSeconds(air.sec or 0) .. " by air"
+    if not air.to then return t end
+    if at then return t .. string.format(": talk to the flight master, fly to %s", tostring(air.to)) end
+    return t .. string.format(" (fly %s to %s)", tostring(air.from or "?"), tostring(air.to))
+end
 function N.TravelText(p, pt, yd)
     local now = GetTime()
     local c = pt and travelCache[pt]
@@ -3784,7 +3796,11 @@ function N.TravelTextNow(p, pt, yd)
         return string.format(" %s (landing at %s in %s)", N.FormatSeconds(left + walk), landing, N.FormatSeconds(left))
     end
     local air = N.AirRoute(p, pt, yd, speed)
-    if air then return " " .. N.FormatSeconds(air.sec) .. " by air" end
+    if air then
+        local node = ns.db.flights and ns.db.flights[air.from]
+        local at = node and p and node.cont == p.cont and node.wx and dist(p.wx, p.wy, node.wx, node.wy) <= N.AT_MASTER
+        return N.AirWords(air, at)
+    end
     local out = N.TravelSuffix(yd, speed)
     local okZ, zyd, zname = pcall(N.NextZone, p, pt)
     if okZ and zyd and zname and zyd < (yd or 0) then
