@@ -524,7 +524,7 @@ local function nodeIcon(i)
 end
 function P.DrawNodeIcons(p)
     local NB = ns.nearby
-    local list = (p and NB and NB.AllNearYou and ns.db.nav.minimapPin ~= false) and NB.AllNearYou(700, 80) or {}
+    local list = (p and NB and NB.AllNearYou and ns.db.nav.minimapPin ~= false and not P.OnFlight()) and NB.AllNearYou(700, 80) or {}
     local radius = (Minimap:GetWidth() or 0) / 2
     local placed = {}
     local ranks = {}
@@ -546,9 +546,59 @@ function P.DrawNodeIcons(p)
         b:Show()
     end
     for i = #marks + 1, #nodeIcons do nodeIcons[i]:Hide() end
+    P.nodesShown = #marks
     return #marks
 end
 P._NodeIcons = function() return nodeIcons end   -- (tests)
+
+-- (0.35.704) "The circles that we add to the minimap do not redraw at the same rate that the actual yellow
+-- dots do ... it looks funny when the user flies ... if drawn on a point shouldn't they all move together?"
+-- The game draws its dots inside the minimap's own picture, every frame; an add-on can only lay frames over
+-- it and move them itself, and these were moved with the rest of Flow's marks: five times a second, once
+-- you'd gone a couple of yards. Now each ring is moved every frame from its own spot (the spots themselves
+-- are still found five times a second), and on a flight path they're hidden: nothing to gather up there.
+-- Pure: where a ring goes, or nil when it's past the edge. x, y: its place from the middle; radius: the minimap's.
+function P.NodeFollow(x, y, radius)
+    if not (x and y and radius) then return nil end
+    if x * x + y * y > (radius - 8) ^ 2 then return nil end
+    return x, y
+end
+function P.OnFlight() return UnitOnTaxi ~= nil and UnitOnTaxi("player") and true or false end
+local followSig
+function P.FollowNodes(p)
+    if not (p and Minimap) then return 0 end
+    local sig = string.format("%.1f:%.1f:%.3f:%s", p.wx or 0, p.wy or 0,
+        (GetCVar and GetCVar("rotateMinimap") == "1") and (ns.api.Safe(GetPlayerFacing and GetPlayerFacing()) or 0) or 0, tostring(Minimap:GetZoom()))
+    if sig == followSig then return 0 end
+    followSig = sig
+    local radius, moved = (Minimap:GetWidth() or 0) / 2, 0
+    for _, b in ipairs(nodeIcons) do
+        if b:IsShown() and b.spot then
+            local mx, my = toMini(p, b.spot.wx, b.spot.wy)
+            local x, y = P.NodeFollow(mx, my, radius)
+            if x then
+                b:ClearAllPoints()
+                b:SetPoint("CENTER", Minimap, "CENTER", x, y)
+                b:SetAlpha(1)
+                moved = moved + 1
+            else
+                b:SetAlpha(0)
+            end
+        end
+    end
+    return moved
+end
+local follower = CreateFrame("Frame")
+follower:SetScript("OnUpdate", function()
+    if (P.nodesShown or 0) == 0 or not ns.nav then return end
+    if P.OnFlight() then
+        for _, b in ipairs(nodeIcons) do b:Hide() end
+        P.nodesShown = 0
+        return
+    end
+    local ok, p = pcall(ns.nav.PlayerPos, ns.nav)
+    if ok and p then pcall(P.FollowNodes, p) end
+end)
 
 function P:UpdateAreas(p, goal, force)
     if not Minimap then return end
@@ -683,6 +733,7 @@ function P:Hide()
     lastSig = nil   -- draw again next time
     for i = 1, nDiscs do discs[i]:Hide() end
     for _, b in ipairs(nodeIcons) do b:Hide() end   -- (0.35.619)
+    P.nodesShown = 0
     nDiscs = 0
 end
 

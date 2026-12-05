@@ -196,6 +196,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   BetterRoute plans without the hold (`N:Options({ noHold = true })`) every `BR.EVERY` seconds;
   when that starts elsewhere and is `BR.SAVE` yards shorter, a bar under the Flow Tracker offers
   it: Show (the map's route preview, `ns.mapOverlay:Preview`), Take it (the hold ends), Keep mine.
+- Arrived, and every change kept (`Modules/Nav/RouteWatch.lua`, 0.35.704): within `RW.NEAR` yards of
+  the step the route has you heading to, `N:Options` keeps it first until it's done or you're over
+  `RW.FAR` away (after a step you picked, a held trip and an urgent step). Each change of first step
+  (`N.NoteFirst` -> `RW.Changed`) is kept with the time, level, route length and what held it, in
+  the diagnostics' "route changes"; going back and forth twice is noted in the problems list.
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

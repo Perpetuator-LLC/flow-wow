@@ -191,3 +191,43 @@ ns:Register("test", "walked paths drawn as before; a dotted way that wanders off
     t:ok(N.LegSane(a, b, nil), "no trail: nothing to judge")
     t:ok((ns.mapOverlay.PROF_PAD or 0) >= 4 and (ns.routeTracker.NEARBY_PAD or 0) >= 4, "room above the professions' line in the Flow Router and the Flow Tracker")
 end)
+
+-- 0.35.704: "as soon as I land, it's telling me to take off and go to the Kolkar of Desolace quest ... we
+-- can't change it on them ... Can you monitor this ... so you can debug what's going on in the future?"
+ns:Register("test", "route: the step you've arrived at stays first; every change of first step is kept", function(t)
+    local RW = ns.routeWatch
+    t:ok(RW ~= nil, "the module loaded")
+    if not RW then return end
+    local present = { train = true, kolkar = true }
+    local cur = { key = "train", cont = 1, wx = 0, wy = 0 }
+    t:eq(RW.Hold(cur, nil, present, { cont = 1, wx = 300, wy = 0 }), "train", "300 yd from the trainer you flew in to: it stays first")
+    t:eq(RW.Hold(cur, nil, present, { cont = 1, wx = 600, wy = 0 }), nil, "600 yd off and not held yet: the route may change")
+    t:eq(RW.Hold(cur, "train", present, { cont = 1, wx = 600, wy = 0 }), "train", "already held: still held at 600 yd")
+    t:eq(RW.Hold(cur, "train", present, { cont = 1, wx = 1000, wy = 0 }), nil, "walked well away: let go")
+    t:eq(RW.Hold(cur, "train", { kolkar = true }, { cont = 1, wx = 10, wy = 0 }), nil, "done (off the route): let go")
+    t:eq(RW.Hold(cur, nil, present, { cont = 0, wx = 0, wy = 0 }), nil, "another continent: nothing held")
+    -- Flips: back to the step before, soon after.
+    local h = { { t = 100, from = "train", to = "kolkar" } }
+    t:ok(RW.IsFlip(h, { t = 150, from = "kolkar", to = "train" }), "train -> kolkar -> train within a minute: a flip")
+    t:ok(not RW.IsFlip(h, { t = 1000, from = "kolkar", to = "train" }), "a quarter of an hour later: not a flip")
+    t:ok(not RW.IsFlip(h, { t = 150, from = "kolkar", to = "hearth" }), "on to a third step: not a flip")
+    local line = RW.Line({ t = 0, from = "a", fromText = "Accept: The Kolkar of Desolace", to = "b", toText = "Train 10 spell(s)",
+        level = 30, steps = 18, zone = "Thunder Bluff", yards = 381, why = "arrived" }, function() return "12:00:00" end)
+    t:ok(line:find("Train 10 spell(s)  <-  Accept: The Kolkar", 1, true) ~= nil, "the line: the new first step, then the one before")
+    t:ok(line:find("level 30", 1, true) and line:find("18 step(s)", 1, true) and line:find("held: arrived", 1, true), "with the level, the route's length and what held it: " .. line)
+    -- The record itself, put back as it was.
+    local was, flips = RW.history, RW.flips
+    RW.history, RW.flips = {}, 0
+    RW.Changed({ key = "x", text = "X" }, { key = "y", text = "Y", yards = 10 }, 5, nil, 100)
+    RW.Changed({ key = "y", text = "Y" }, { key = "x", text = "X", yards = 10 }, 5, nil, 120)
+    t:eq(#RW.history, 2, "both changes kept")
+    t:ok(RW.history[2].flip == true and RW.flips == 1, "the second is a flip")
+    t:ok(RW.Lines()[1]:find("changed 2 time(s)", 1, true) ~= nil, "the diagnostics say how many")
+    RW.history, RW.flips = was, flips
+    -- The minimap's herb rings: moved every frame, hidden past the edge.
+    local P = ns.minimapPin
+    local x, y = P.NodeFollow(10, 20, 70)
+    t:ok(x == 10 and y == 20, "a ring inside the minimap: where its spot is")
+    t:eq(P.NodeFollow(80, 0, 70), nil, "past the edge: not drawn")
+    t:eq(type(P.OnFlight()), "boolean", "on a flight path: asked of the game")
+end)

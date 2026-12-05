@@ -3596,7 +3596,13 @@ function N.NoteFirst(result, p)
         end
         old.yards = old.yards or -1
     end
-    ns:Log("nav", N.FirstWords(old, now, N.trip and N.trip.key == s.goal.key and N.trip.why or nil))
+    local held = N.trip and N.trip.key == s.goal.key and N.trip.why or nil
+    local RW = ns.routeWatch
+    if not held and RW and RW.held == s.goal.key then held = "arrived" end
+    if not held and N.selection and N.selection.first == s.goal.key then held = "you picked it" end
+    ns:Log("nav", N.FirstWords(old, now, held))
+    -- (0.35.704) Every change kept for the diagnostics, flips back and forth noted (RouteWatch.lua).
+    if RW then pcall(RW.Changed, old, now, #result, held) end
     lastFirst = now
 end
 
@@ -4170,6 +4176,12 @@ function N:Options(sel)
             end
         end
         first = best
+    end
+    -- (0.35.704) Arrived at the step you were heading to: it stays first until it's done, so a ding
+    -- (and the new quests it brings) can't send you off mid-errand (RouteWatch.lua).
+    if not first and not sel.noHold and ns.routeWatch then
+        local okA, key = pcall(ns.routeWatch.Arrived, present, self:PlayerPos())
+        if okA and key and not (sel.tour and not sel.tour[key]) then first = key end   -- (a Custom route keeps to its own steps)
     end
     local tour
     if sel.tour then

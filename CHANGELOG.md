@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.704
+
+- **Arrived means staying put.** Once you're within 450 yards of the step the route sent you to, it
+  stays your first step until it's done, as long as you stay within 900 yards. Dinging (and the new
+  quests that come with it) no longer sends you off mid-errand, such as from Thunder Bluff's trainer
+  to Desolace and back. A step you pick yourself, a hearthstone or flight trip, and full bags still
+  come first.
+- **Every change of the route's first step is kept** for the diagnostics, with the time, your level,
+  the route's length and what held it, and going back and forth between two steps is noted by itself.
+- **The herb and ore rings on the minimap keep up with you.** They're moved every frame now, as the
+  game's yellow dots are (they were moved five times a second), and they're hidden on a flight path.
+
 ## 0.35.703
 
 - **The zone card off the map too.** The card with the zone's name, level range and fishing skill sat
