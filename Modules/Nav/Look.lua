@@ -131,6 +131,58 @@ ns:On("VIGNETTES_UPDATED", function() pcall(vignettes) end)
 -- The button: targets the name, then pulls it
 -------------------------------------------------------------------------------
 local btn, build   -- (build: below; declared here, L.Apply calls it)
+-- Pure: the key as the buttons show one ("F12", "S-F12"), or "" for none.
+function L.KeyText(key)
+    if type(key) ~= "string" or key == "" then return "" end
+    if ns.cast and ns.cast.ShortKey then
+        local ok, s = pcall(ns.cast.ShortKey, key)
+        if ok and type(s) == "string" then return s end
+    end
+    return key
+end
+-- Pure: the tooltip's rows. names; key; mode ("target" | "pull"); full: Ctrl held. -> { text }
+function L.TipRows(names, key, mode, full)
+    local rows = { "Flow Look" .. ((key and key ~= "") and (" · " .. key) or "") }
+    rows[#rows + 1] = mode == "pull" and "Press: your pull spell on your target." or ("Press: target " .. tostring(names and names[1] or "?") .. ".")
+    if not full then
+        rows[#rows + 1] = "Hold Ctrl for more"
+        return rows
+    end
+    rows[#rows + 1] = "Watching for: " .. table.concat(names or {}, ", ")
+    rows[#rows + 1] = "Spam it: the first press targets it, and once it's your target (out of a fight) the next casts your pull spell on it."
+    rows[#rows + 1] = "Flow can't put a skull on it (the game keeps raid marks to its own UI): /tm 8 in a macro of yours does."
+    rows[#rows + 1] = "/flow look key <KEY> for a key; /flow look off to stop."
+    return rows
+end
+-- The tooltip (again when Ctrl goes down or up over it).
+function L.Tip(owner)
+    local d = db() or {}
+    ns.Tip(owner, "ANCHOR_BOTTOM")
+    local mode = (btn and btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
+    for i, r in ipairs(L.TipRows(d.names, d.key, mode, IsControlKeyDown and IsControlKeyDown() or false)) do
+        if i == 1 then GameTooltip:AddLine(r, 1, 0.82, 0) else GameTooltip:AddLine(r, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, true) end
+    end
+    GameTooltip:Show()
+end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if (key == "LCTRL" or key == "RCTRL") and btn and GameTooltip:IsShown() and GameTooltip:IsOwned(btn) then pcall(L.Tip, btn) end
+end)
+-- Where the button goes, in UIParent's own units from its bottom left: under the arrow's middle, or
+-- near the top middle of the screen when there's no arrow. -> x, y (the button's top)
+function L.Below(arrow, parent)
+    local pw, ph = parent:GetWidth(), parent:GetHeight()
+    local ok, cx, bottom = false, nil, nil
+    if arrow and arrow.GetCenter then
+        ok = pcall(function()
+            cx = arrow:GetCenter()
+            bottom = arrow:GetBottom()
+            local s = (arrow:GetEffectiveScale() or 1) / (parent:GetEffectiveScale() or 1)
+            cx, bottom = cx and cx * s, bottom and bottom * s
+        end)
+    end
+    if ok and cx and bottom then return cx, bottom - 24 end
+    return pw / 2, ph - 140
+end
 local function pullSpell()
     local E = ns.rotation
     local def = E and E.Definition and E:Definition()
@@ -176,6 +228,7 @@ function L.Apply()
         btn.key = key
         ClearOverrideBindings(btn)
         if key and key ~= "" then SetOverrideBindingClick(btn, true, key, btn:GetName(), "LeftButton") end
+        if btn.keyText then btn.keyText:SetText(L.KeyText(key)) end
     end
     if not btn:IsShown() then btn:Show() end
 end
@@ -188,8 +241,11 @@ build = function()
     btn:SetSize(L.SIZE, L.SIZE)
     btn:SetFrameStrata("MEDIUM")
     btn:RegisterForClicks("AnyUp", "AnyDown")
-    local arrow = _G.FlowNavArrow
-    if arrow then btn:SetPoint("TOP", arrow, "BOTTOM", 0, -24) else btn:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+    -- (0.35.743) Placed on the screen under where the arrow is, never anchored to it: a secure button
+    -- anchored to the arrow makes the arrow protected too, and in a fight the game blocked its Show()
+    -- ("An action was blocked in combat because of taint from Flow - FlowNavArrow:Show()").
+    local x, y = L.Below(_G.FlowNavArrow, UIParent)
+    btn:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
     btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -199,15 +255,13 @@ build = function()
     edge:SetColorTexture(c[1], c[2], c[3], 1)
     btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     btn.text:SetPoint("TOP", btn, "BOTTOM", 0, -3)
-    btn:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Flow Look", 1, 0.82, 0)
-        local d = db()
-        GameTooltip:AddLine("Watching for: " .. table.concat(d and d.names or {}, ", "), 1, 1, 1, true)
-        GameTooltip:AddLine("Press: target it. Once it's your target (out of a fight): your pull spell on it.", 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("/flow look off to stop; /flow look key <KEY> for a key.", 0.6, 0.6, 0.6, true)
-        GameTooltip:Show()
-    end)
+    -- (0.35.743) Its key beside it, as Flow's other buttons show theirs: "I bound F12 to my look key,
+    -- but it doesn't show it."
+    btn.keyText = btn:CreateFontString(nil, "OVERLAY")
+    btn.keyText:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
+    btn.keyText:SetPoint("LEFT", btn, "RIGHT", 6, 0)
+    btn.keyText:SetText(L.KeyText(db() and db().key))
+    btn:SetScript("OnEnter", function(self) L.Tip(self) end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- (Before the click: the target changes during it, and PLAYER_TARGET_CHANGED comes before PostClick.)
     btn:HookScript("PreClick", function()
@@ -226,13 +280,12 @@ ns:On("PLAYER_TARGET_CHANGED", function()
     tname = okT and A.Safe(tname) or nil
     if L.Match(tname, d.names) then
         if L.pressedAt and GetTime() - L.pressedAt < 1 then L.seen.targeted = L.seen.targeted + 1 end
+        -- (0.35.743) No skull from Flow: on Forever a raid mark set from add-on code is blocked ("has been
+        -- blocked from an action only available to the Blizzard UI": the player's own /run SetRaidTarget
+        -- macro got it), and a blocked call brings up the game's warning even inside a pcall. The game's
+        -- own /tm 8 in a macro of yours is the way; Flow only counts whether it's marked.
         local okI, idx = pcall(GetRaidTargetIndex, "target")
-        if not (okI and A.Safe(idx)) and SetRaidTarget then
-            local okM = pcall(SetRaidTarget, "target", L.SKULL)
-            local okA, now = pcall(GetRaidTargetIndex, "target")
-            if okM and okA and A.Safe(now) == L.SKULL then L.seen.marked = L.seen.marked + 1
-            else L.seen.markFailed = L.seen.markFailed + 1 end
-        end
+        if okI and A.Safe(idx) == L.SKULL then L.seen.marked = L.seen.marked + 1 end
     end
     pcall(L.Apply)
 end)
@@ -280,8 +333,8 @@ function L.Lines()
     local out = { string.format("Flow Look: watching for %s; key %s", #(d.names or {}) > 0 and table.concat(d.names, ", ") or "nothing", tostring(d.key or "none")) }
     out[#out + 1] = string.format("  seen this session: %d by nameplate, %d on the minimap; the game's rare marks readable: %s",
         s.plates, s.vignettes, tostring(C_VignetteInfo ~= nil and C_VignetteInfo.GetVignettes ~= nil))
-    out[#out + 1] = string.format("  button presses %d; targeted by name after a press %d; skull put on %d, refused %d",
-        s.presses, s.targeted, s.marked, s.markFailed)
+    out[#out + 1] = string.format("  button presses %d; targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
+        s.presses, s.targeted, s.marked)
     return out
 end
 

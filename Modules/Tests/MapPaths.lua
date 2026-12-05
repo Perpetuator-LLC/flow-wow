@@ -1236,3 +1236,38 @@ ns:Register("test", "clicks: each click binding names its rank, and a lower one 
     local plain = table.concat(CC.Report(binds, function() return "Healing Touch" end), "\n")
     t:ok(not plain:find("Rank", 1, true), "no rank reader: as before")
 end)
+
+ns:Register("test", "taint: Flow Look's button isn't anchored to the arrow; it shows its key; a short tooltip, more with Ctrl", function(t)
+    local L, CC = ns.look, ns.clickCheck
+    local b = _G.FlowLookButton
+    if b then
+        for i = 1, b:GetNumPoints() do
+            local _, rel = b:GetPoint(i)
+            t:ok(rel ~= _G.FlowNavArrow, "point " .. i .. ": not on the arrow (a secure button anchored to it made the arrow's Show() blocked in a fight)")
+        end
+        t:ok(b.keyText ~= nil, "a place for its key")
+    else
+        t:ok(true, "(Flow Look's button not built)")
+    end
+    -- Placed under the arrow's middle, in the parent's own units.
+    local parent = { GetWidth = function() return 2000 end, GetHeight = function() return 1200 end, GetEffectiveScale = function() return 1 end }
+    local arrow = { GetCenter = function() return 1000, 1100 end, GetBottom = function() return 1050 end, GetEffectiveScale = function() return 1 end }
+    local x, y = L.Below(arrow, parent)
+    t:ok(x == 1000 and y == 1026, "under the arrow")
+    x, y = L.Below(nil, parent)
+    t:ok(x == 1000 and y == 1060, "no arrow: near the top middle")
+    t:eq(L.KeyText(nil), "", "no key: nothing")
+    t:ok(L.KeyText("F12"):find("F12", 1, true) ~= nil, "F12 shown")
+    local short = table.concat(L.TipRows({ "Echeyakee" }, "F12", "target", false), "\n")
+    t:ok(short:find("Flow Look · F12", 1, true) and short:find("Press: target Echeyakee", 1, true) and short:find("Hold Ctrl", 1, true), "short: the key and what a press does")
+    local full = table.concat(L.TipRows({ "Echeyakee" }, "F12", "pull", true), "\n")
+    t:ok(full:find("pull spell", 1, true) and full:find("/tm 8", 1, true) and not full:find("Hold Ctrl", 1, true), "Ctrl: everything, and how to mark it yourself")
+    -- Click bindings whose rank the game doesn't name: the spell's number against your best rank's.
+    t:eq(CC.IdNote(774, 5, 774), " (spell 774: your best rank, Rank 5)", "the best rank's own number")
+    t:eq(CC.IdNote(774, 5, 25299), " (spell 774; your best, Rank 5, is spell 25299)", "another number")
+    t:eq(CC.IdNote(774, nil, nil), " (spell 774)", "best not known: its number")
+    local binds = { { type = 1, actionID = 774, button = "BUTTON1", modifiers = 1 } }
+    local report = table.concat(CC.Report(binds, function() return "Rejuvenation" end, function() return "Shift + " end,
+        function() return nil end, function() return 5, 25299 end), "\n")
+    t:ok(report:find("spell 774; your best, Rank 5, is spell 25299", 1, true) and report:find("may be a lower rank", 1, true), "flagged by its number")
+end)

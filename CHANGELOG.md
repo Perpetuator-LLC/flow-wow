@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.743
+
+- **Fixed: the arrow was blocked in fights since Flow Look** ("Flow has been blocked from an action only available to the Blizzard UI"). Flow Look's button was anchored to the arrow, which made the arrow protected too; it's placed under the arrow now, not tied to it.
+- **Flow Look puts no skull on anything.** The game keeps raid marks to its own UI on Forever (your own /run macro was blocked the same way); `/tm 8` in a macro of yours marks your target.
+- **Flow Look's button shows its key** beside it, as Flow's other buttons do, and its tooltip is short, with more while you hold Ctrl.
+- **`/flow clicks` shows a spell's number when the game names no rank**, next to your best rank's, and flags a click binding that may hold a lower rank.
+
 ## 0.35.742
 
 - **`/flow clicks` names the rank each click binding casts.** The game's Click Bindings keep a spell by its rank and don't show which. Now each line says it ("Ctrl + Left button: casts Healing Touch (Rank 2: you know Rank 5)"), a lower rank is flagged, and it says how to fix it: drag the top rank from your spellbook onto it, or bind a macro that casts the spell by name (a name always casts your best rank). A lower rank that wasn't a Flow press now says it was probably a click binding.

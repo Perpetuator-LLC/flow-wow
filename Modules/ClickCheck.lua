@@ -93,7 +93,13 @@ function CC.RankNote(cast, best)
     if type(best) == "number" and cast < best then return string.format(" (Rank %d: you know Rank %d)", cast, best) end
     return string.format(" (Rank %d%s)", cast, type(best) == "number" and ", your best" or "")
 end
-CC.RANK_FIX = "A click binding keeps the rank it was given. In Click Bindings drag the top rank from your spellbook onto it "
+-- Pure: the words when the game names no rank: the spell's number, and your best rank's when it differs.
+function CC.IdNote(id, best, bestId)
+    if not bestId then return id and string.format(" (spell %s)", tostring(id)) or "" end
+    if id == bestId then return string.format(" (spell %s: your best rank%s)", tostring(id), best and (", Rank " .. best) or "") end
+    return string.format(" (spell %s; your best, Rank %s, is spell %d)", tostring(id), tostring(best), bestId)
+end
+CC.RANK_FIX ="A click binding keeps the rank it was given. In Click Bindings drag the top rank from your spellbook onto it "
     .. "(the spellbook's Rank line says which is which). If it won't take, make a macro that casts the spell by name, "
     .. "/cast [@mouseover] Healing Touch, and bind the macro there instead: a name always casts your best rank."
 
@@ -115,10 +121,19 @@ function CC.Report(bindings, spellName, modText, rankOf, bestOf)
         local note = ""
         if b.type == TYPE.SPELL and rankOf then
             local cast = rankOf(b.actionID)
-            local best = bestOf and spellName and bestOf(spellName(b.actionID)) or nil
+            local best, bestId
+            if bestOf and spellName then best, bestId = bestOf(spellName(b.actionID)) end
             note = CC.RankNote(cast, best)
             if type(cast) == "number" and type(best) == "number" and cast < best then
                 lower[#lower + 1] = string.format("%s casts %s Rank %d; you know Rank %d.", press, tostring(spellName(b.actionID)), cast, best)
+            elseif cast == nil then
+                -- (0.35.743) The game names no rank for the spell the binding holds ("it doesn't show the
+                -- levels still"): its number against your best rank's says whether it's that one.
+                note = CC.IdNote(b.actionID, best, bestId)
+                if bestId and b.actionID ~= bestId then
+                    lower[#lower + 1] = string.format("%s casts %s as spell %s, not your best rank's (Rank %s, spell %d): it may be a lower rank.",
+                        press, tostring(spellName(b.actionID)), tostring(b.actionID), tostring(best), bestId)
+                end
             end
         end
         out[#out + 1] = string.format("%s: %s%s", press, CC.What(b, spellName), note)
@@ -174,7 +189,8 @@ end
 -- The best rank of it in your spellbook (Ranks.lua reads it).
 local function bestOf(name)
     local b = ns.ranks and ns.ranks.book and name and ns.ranks.book[name]
-    return b and b.n or nil
+    if not b then return nil end
+    return b.n, b.id
 end
 CC._rankOf = rankOf   -- (tests)
 
