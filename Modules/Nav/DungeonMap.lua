@@ -506,6 +506,85 @@ end
 DM._Frame = function() return frame end
 
 -------------------------------------------------------------------------------
+-- (0.35.718) "How do I open the dungeon maps? Can we just add a tab ... styled like all the other ones on
+-- top of the map? It just says dungeons or something like that." It opened only with /flow dungeonmap. Now
+-- a round button in the world map's top left corner, in the column with Flow's other map switches (the
+-- route, flight masters, walked paths: MapOverlay.lua M.PlaceCorner), made the same way. Click: Flow
+-- Dungeon Map for the dungeon you're in or your next run (else the list); right-click: the list.
+-------------------------------------------------------------------------------
+DM.MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
+local mapButton
+function DM.MapButton()
+    if mapButton then return mapButton end
+    if not WorldMapFrame then return nil end
+    local b = CreateFrame("Button", "FlowMapDungeonsButton", WorldMapFrame)
+    b:SetSize(32, 32)
+    b:SetFrameStrata("HIGH")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
+    b.edge = {}
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetTexture(DM.MAP_ICON)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- (Round, as the corner's other buttons are: the game's round mask where this client has it.)
+    if b.icon.AddMaskTexture and b.CreateMaskTexture then
+        local okM, mask = pcall(b.CreateMaskTexture, b)
+        if okM and mask then
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(b.icon)
+            pcall(b.icon.AddMaskTexture, b.icon, mask)
+        end
+    end
+    if ns.theme.HoverGlow then ns.theme:HoverGlow(b) end
+    function b:Draw()
+        local open = frame ~= nil and frame:IsShown()
+        local look = ns.theme.ToggleLook(open, self:IsMouseOver(), ns.theme.route)
+        self.look = look
+        local M = ns.mapOverlay
+        if M and M.PaintToggle then M.PaintToggle(self, look) end
+        local w = self:GetWidth() or 32
+        self.icon:ClearAllPoints()
+        self.icon:SetPoint("CENTER", self, "CENTER", w / 32, 0)   -- (on the round ground, as the others)
+        self.icon:SetSize(w * 0.62, w * 0.62)
+        self.icon:SetDesaturated(not open and not self:IsMouseOver())
+        self.icon:SetAlpha(open and 1 or 0.85)
+    end
+    b:SetScript("OnClick", function(self, mouse)
+        if mouse == "RightButton" then DM:OpenPicker() else DM:Toggle() end
+        self:Draw()
+    end)
+    b:SetScript("OnEnter", function(self)
+        self:Draw()
+        ns.Tip(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("Dungeons: Flow Dungeon Map")
+        GameTooltip:AddLine("Click: the map of the dungeon you're in, or of your next dungeon run (else the list). "
+            .. "Right-click: every dungeon. Where the game has no map, Flow draws a plan with the bosses in order and the guide.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
+    mapButton = b
+    return b
+end
+-- While the map is open: the button in its place, and its look kept up as the window opens and shuts.
+DM.MAP_SLOT = 4   -- the corner's column: route (1), flight masters (2), walked paths (3), dungeons
+function DM.MapTick()
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+    local b = DM.MapButton()
+    local M = ns.mapOverlay
+    if b and not b.placed and M and M.PlaceCorner then b.placed = M.PlaceCorner(b, DM.MAP_SLOT) end
+    if b then b:Draw() end
+end
+do
+    local watch, acc = CreateFrame("Frame"), 0
+    watch:SetScript("OnUpdate", function(_, dt)
+        acc = acc + dt
+        if acc < 0.5 then return end
+        acc = 0
+        pcall(DM.MapTick)
+    end)
+end
+
+-------------------------------------------------------------------------------
 -- Learning, the command, the diagnostics
 -------------------------------------------------------------------------------
 ns:OnLoad(function(saved) saved.dungeonMaps = saved.dungeonMaps or {} end)
@@ -604,6 +683,7 @@ ns.commands.dungeonmap = function(arg)
     DM:Toggle(arg)
 end
 ns:Register("help", "dungeonmap", { order = 39, title = "Flow Dungeon Map", lines = {
+    "The world map's Dungeons button (top left, with Flow's other map buttons) opens it; right-click it for every dungeon.",
     "/flow dungeonmap - the game's map of the dungeon you're in (or the run on your route), each floor on a button, with the bosses the game places on it as skulls.",
     "/flow dungeonmap <name> shows another dungeon's. A dungeon's menu (the arrow's menu, Dungeons) has it too. The window's Dungeons button lists every dungeon.",
     "You're marked only when the game says where you are inside; many dungeons don't. /flow dungeonmap print lists what the game has.",

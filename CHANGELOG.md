@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.718
+
+- **A Dungeons button on the world map.** Flow Dungeon Map opened only with `/flow dungeonmap`. Now a
+  round button in the map's top left corner, under Flow's other map buttons and made the same way,
+  opens it: the dungeon you're in, or your next dungeon run, else the list. Right-click it for every
+  dungeon.
+
 ## 0.35.717
 
 - **Your threat on nameplates sits on a badge**, like the level number beside it, and the badge's

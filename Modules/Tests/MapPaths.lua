@@ -403,3 +403,27 @@ ns:Register("test", "threat on nameplates: a badge behind the number, coloured b
     f:Hide()
     t:ok(P.Lines()[3] and P.Lines()[3]:find("the badge:", 1, true) ~= nil, "the diagnostics say what the badge copies")
 end)
+
+-- 0.35.718: "How do I open the dungeon maps? Can we just add a tab ... styled like all the other ones on top of the map?"
+ns:Register("test", "click: the world map's Dungeons button opens Flow Dungeon Map; right-click lists them", function(t)
+    local DM, M = ns.dungeonMap, ns.mapOverlay
+    t:ok(DM and DM.MapButton, "the button's maker is there")
+    if not (DM and DM.MapButton and WorldMapFrame) or InCombatLockdown() then return end
+    local b = DM.MapButton()
+    t:ok(b ~= nil and b:GetName() == "FlowMapDungeonsButton", "the button, named as Flow's others")
+    t:eq(DM.MAP_SLOT, 4, "fourth in the corner's column, after the route, flight masters and walked paths")
+    local toggled, picked = 0, 0
+    with(DM, "Toggle", function() toggled = toggled + 1 end, function()
+        with(DM, "OpenPicker", function() picked = picked + 1 end, function()
+            local okL = pcall(b:GetScript("OnClick"), b, "LeftButton")
+            local okR = pcall(b:GetScript("OnClick"), b, "RightButton")
+            t:ok(okL and toggled == 1 and picked == 0, "click: opens Flow Dungeon Map")
+            t:ok(okR and picked == 1, "right-click: the list of dungeons")
+        end)
+    end)
+    local okD = pcall(b.Draw, b)
+    t:ok(okD and b.look ~= nil, "drawn with the same look as the other map switches")
+    t:ok(pcall(b:GetScript("OnEnter"), b), "its tooltip")
+    GameTooltip:Hide()
+    t:ok(M and M.PlaceCorners and pcall(M.PlaceCorners), "the corner's column places it with the others")
+end)
