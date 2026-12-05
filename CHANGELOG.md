@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.732
+
+- **Flow Auctions' buttons name the item, in its colour, with the price in coins.** Post next reads "Post
+  [Heavy Leather] x5  12s 50c", with the gold, silver and copper icons; Buy next and Buy for my route the
+  same. Shift or Ctrl + click a button to put the item's link in chat; that click never posts or buys.
+- The buttons are wider, so "Buy for my route (none)" no longer runs off its edge; long words are cut at
+  the edge instead.
+- The item lit up in your bags while you point at a button now has a plain yellow border instead of a
+  pale glow.
+
 ## 0.35.731
 
 - **The route stops swapping its first step as you walk past a flight master.** Optional steps such as

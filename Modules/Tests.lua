@@ -22148,7 +22148,9 @@ ns:Register("test", "click: the auction house has one Flow tab, with a Summary, 
     if hf then
         -- (0.35.724: Post next is on the bar, in every view; the Summary's bottom button buys for your route.)
         t:ok(hf.postBar:IsShown() and not hf.postBar:IsEnabled(), "away from an auction house Post next is greyed")
-        t:ok(hf.next:IsShown() and not hf.next:IsEnabled() and (hf.next:GetText() or ""):find("Buy for my route", 1, true) ~= nil, "and so is Buy for my route")
+        -- (0.35.732: with something to buy it names the item: "Buy [Deadly Blunderbuss] ...".)
+        local nt = hf.next:GetText() or ""
+        t:ok(hf.next:IsShown() and not hf.next:IsEnabled() and (nt:find("Buy for my route", 1, true) or nt:find("^Buy ")) ~= nil, "and so is Buy for my route: " .. nt)
         t:ok((hf.lines[1]:GetText() or ""):find("To sell", 1, true) ~= nil, "the Summary's lines are drawn")
         local okP, did = pcall(H.PostNext, H)
         t:ok(okP and did ~= true, "and Post next posts nothing there" .. (okP and "" or (": " .. tostring(did))))

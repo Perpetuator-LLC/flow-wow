@@ -33,7 +33,37 @@ H.VIEWS = {
 H.view = "sum"
 H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
-H.BUTTON_W = 130            -- (0.35.730) the buttons on the Summary's rows and the bar
+H.BUTTON_W = 250            -- (0.35.730) the buttons on the Summary's rows and the bar (0.35.732: was 130,
+                            -- "Buy for my route (none)" ran off it; now each also names its item and price)
+
+-- (0.35.732) "On the buttons, it would be nice if it display the name, a proper wow item link with color
+-- and all that can be CTRL clicked into chat, and the price with the gold silver copper icons."
+H.COIN = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
+-- Pure: copper as the game writes money: "1[g] 20[s] 5[c]" with the coin icons (parts that are 0 left out).
+function H.Coins(copper)
+    copper = math.max(0, math.floor(tonumber(copper) or 0))
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local out = {}
+    local function add(n, i) out[#out + 1] = n .. "|T" .. H.COIN[i] .. ":0:0:2:0|t" end
+    if g > 0 then add(g, 1) end
+    if s > 0 then add(s, 2) end
+    if c > 0 or #out == 0 then add(c, 3) end
+    return table.concat(out, " ")
+end
+-- Pure: a button's words with its item. verb: "Post", "Buy", or the step a purchase is at ("Pay 1g");
+-- row: the item ({ name, count, each | cost | price }); link: its link (nil: its name in white).
+function H.ItemLabel(kind, verb, row, link)
+    local name = link or ("|cffffffff[" .. tostring(row.name or "?") .. "]|r")
+    if kind == "post" then
+        local n = row.count or 1
+        return string.format("%s %s%s  %s", verb, name, n > 1 and (" x" .. n) or "", row.each and H.Coins(row.each) or "")
+    end
+    local cost = row.cost or row.price or row.each
+    return string.format("%s %s  %s", verb, name, cost and H.Coins(cost) or "")
+end
+-- Pure: what a modified click on a button does: "link" (Shift or Ctrl: the item's link into chat) or nil
+-- (a plain click: the button's own job). A modified click never posts or buys.
+function H.ClickKind(shift, ctrl) return (shift or ctrl) and "link" or nil end
 
 -- Pure: the Summary's lines.
 --   sell: P.List's rows ({ count, each }); deals: the Trader's ({ gain, cost });
@@ -47,8 +77,9 @@ function H.SumLines(sell, deals, needs, atHouse, money)
         total = total + (r.each or 0) * (r.count or 1)
     end
     if n > 0 then
+        -- (0.35.732: shorter, the buttons being wider: the button itself names the next one.)
         out[#out + 1] = string.format("|cff66ccffTo sell:|r %d thing(s) from your bags, about %s in all. %s", n, money(math.floor(total)),
-            atHouse and "Post next lists them one click at a time; Sell shows each." or "At an auction house, Post next lists them.")
+            atHouse and "Post next: one click each." or "Post next, at an auction house.")
     else
         out[#out + 1] = "|cff66ccffTo sell:|r nothing in your bags is for the auction house."
     end
@@ -58,14 +89,14 @@ function H.SumLines(sell, deals, needs, atHouse, money)
         gain, cost = gain + (r.gain or 0), cost + (r.cost or 0)
     end
     if d > 0 then
-        out[#out + 1] = string.format("|cffffd100To buy:|r %d listing(s) worth buying at Flow's last read: %s to spend, about +%s. Buy shows each; every purchase is your click there.",
+        out[#out + 1] = string.format("|cffffd100To buy:|r %d listing(s) worth buying: %s to spend, about +%s. Each is your click.",
             d, money(math.floor(cost)), money(math.floor(gain)))
     else
         out[#out + 1] = "|cffffd100To buy:|r no listing worth buying at Flow's last read."
     end
     -- (0.35.730: always a line, so Buy for my route always has its row.)
     if #(needs or {}) > 0 then
-        out[#out + 1] = string.format("|cff33e64dFor your route:|r %d thing(s) a step needs can be bought here (Buy lists them first).", #needs)
+        out[#out + 1] = string.format("|cff33e64dFor your route:|r %d thing(s) a step needs can be bought here.", #needs)
     else
         out[#out + 1] = "|cff33e64dFor your route:|r nothing a step needs is bought here."
     end
@@ -135,7 +166,18 @@ local function build()
         b:SetSize(width, 18)
         b:SetText(label)
         b.flowKind = kind
-        b:SetScript("OnClick", onClick)
+        -- (0.35.732) Long words are cut at the button's edge, never spill past it.
+        local fs = b:GetFontString()
+        if fs then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", 6, 0); fs:SetPoint("RIGHT", -6, 0)
+            fs:SetWordWrap(false)
+        end
+        -- (0.35.732) Shift or Ctrl + click: the item's link into your chat line, as anywhere in the game.
+        b.flowAct = onClick
+        b:SetScript("OnClick", function(self)
+            H.Click(self, IsShiftKeyDown and IsShiftKeyDown() or false, IsControlKeyDown and IsControlKeyDown() or false)
+        end)
         b:SetScript("OnEnter", function(self)
             ns.Tip(self, "ANCHOR_TOP")
             GameTooltip:AddLine(tipTitle, 1, 0.82, 0)
@@ -359,6 +401,30 @@ function H.BuyWords(row, label, ok, first)
     if label == "Buy" then return first, ok and true or false end
     return label, ok and true or false
 end
+-- An item's link in its quality's colour (nil while the game loads it: then its name).
+function H.LinkOf(id)
+    local T = ns.trader
+    if T and T.LinkOf then return T.LinkOf(id) end
+    return nil
+end
+-- A link into the chat line: into the one being typed, else a new one opened with it.
+function H.InsertLink(link)
+    if not link then return false end
+    if ChatEdit_InsertLink and ChatEdit_InsertLink(link) then return true end
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(link) return true end
+    return false
+end
+-- A click on one of the buttons. shift, ctrl: the keys held. -> what it did ("link", "act", or nil)
+function H.Click(btn, shift, ctrl)
+    if H.ClickKind(shift, ctrl) == "link" then
+        local row = H.NextRow(btn.flowKind)
+        local link = row and (H.LinkOf(row.id) or row.link)
+        return (link and H.InsertLink(link)) and "link" or nil
+    end
+    if btn.flowAct then btn.flowAct() return "act" end
+    return nil
+end
+
 -- The bar's buttons and the Summary's, as things stand.
 function H.PaintButtons()
     local f = frame
@@ -368,14 +434,17 @@ function H.PaintButtons()
     local okS, sell = pcall(function() return P and P.List and P.List() or {} end)
     local n = okS and #sell or 0
     f.postBar:SetEnabled(atHouse and n > 0)
-    f.postBar:SetText(n > 0 and string.format("Post next (%d)", n) or "Post next")
+    local first = H.NextToPost(okS and sell or {})
+    -- (0.35.732) The item it lists, as a link in its colour, and the price in coins.
+    f.postBar:SetText(first and H.ItemLabel("post", "Post", first, H.LinkOf(first.id)) or "Post next")
     local has = (T and T.Has) and select(2, pcall(T.Has)) or {}
     if type(has) ~= "table" then has = {} end
-    local function paint(btn, list, first)
+    local function paint(btn, list, idle)
         local row = H.BuyRow(T and T.job, list)
         local label, ok = "Buy", has.search
         if row and T and T.Button then label, ok = T.Button(T.job, row.id, has) end
-        local words, can = H.BuyWords(row, label, ok, first)
+        local words, can = H.BuyWords(row, label, ok, idle)
+        if row then words = H.ItemLabel("buy", label == "Buy" and "Buy" or label, row, H.LinkOf(row.id)) end
         btn:SetText(words)
         btn:SetEnabled(atHouse and can)
     end

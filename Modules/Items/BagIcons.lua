@@ -412,7 +412,31 @@ end
 
 -- (0.35.730) One item lit up in your bags: what Flow Auctions' Post next (or a buy button) is about to
 -- do, while you point at it. A gold frame round each slot holding it; nil clears them.
-B.LIGHT = { 1, 0.82, 0, 1 }
+-- (0.35.732) "I see the highlight, can we make the border yellow?" It was the action bar's glow, added
+-- on (blended), which came out pale over a bright icon. Now a plain yellow border, B.LIGHT_EDGE thick.
+B.LIGHT = { 1, 0.9, 0.1, 1 }
+B.LIGHT_EDGE = 2
+-- Four edges round a slot, shown and hidden together.
+local function border(button)
+    local edges = {}
+    local e = B.LIGHT_EDGE
+    for i = 1, 4 do
+        local t = button:CreateTexture(nil, "OVERLAY", nil, 7)
+        if i == 1 then t:SetPoint("TOPLEFT"); t:SetPoint("TOPRIGHT"); t:SetHeight(e)
+        elseif i == 2 then t:SetPoint("BOTTOMLEFT"); t:SetPoint("BOTTOMRIGHT"); t:SetHeight(e)
+        elseif i == 3 then t:SetPoint("TOPLEFT"); t:SetPoint("BOTTOMLEFT"); t:SetWidth(e)
+        else t:SetPoint("TOPRIGHT"); t:SetPoint("BOTTOMRIGHT"); t:SetWidth(e) end
+        edges[i] = t
+    end
+    return {
+        edges = edges,
+        SetVertexColor = function(_, r, g, b, a) for _, t in ipairs(edges) do t:SetColorTexture(r, g, b, a) end end,
+        Show = function() for _, t in ipairs(edges) do t:Show() end end,
+        Hide = function() for _, t in ipairs(edges) do t:Hide() end end,
+        IsShown = function() return edges[1]:IsShown() end,
+    }
+end
+B._Border = border   -- (tests)
 local lit = {}
 -- Pure: the item ID in a link ("|Hitem:2318:..." -> 2318), or nil.
 function B.IdOf(link)
@@ -426,15 +450,7 @@ function B.Highlight(id)
     local n = 0
     eachButton(function(button, bag, slot)
         if B.IdOf(getLink and getLink(bag, slot)) == id then
-            if not button.flowLight then
-                local t = button:CreateTexture(nil, "OVERLAY", nil, 7)
-                t:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-                t:SetBlendMode("ADD")
-                t:SetPoint("CENTER")
-                local w = button:GetWidth() or 37
-                t:SetSize(w * 1.8, w * 1.8)
-                button.flowLight = t
-            end
+            if not button.flowLight then button.flowLight = border(button) end
             local c = B.LIGHT
             button.flowLight:SetVertexColor(c[1], c[2], c[3], c[4])
             button.flowLight:Show()

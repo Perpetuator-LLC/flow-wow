@@ -857,3 +857,63 @@ ns:Register("test", "route: optional steps keep their place, the arrow's straigh
         t:ok(keptPlan.optionalKept and keptPlan.optionalKept.opt, "and the plan says which optional steps it kept")
     end
 end)
+
+-- 0.35.732: "make the border yellow ... on the buttons ... the name, a proper wow item link with color ...
+-- that can be CTRL clicked into chat, and the price with the gold silver copper icons"; "Buy for my
+-- route (none)" ran off its button.
+ns:Register("test", "click: Flow Auctions' buttons name the item as a link with its price in coins; Shift or Ctrl puts the link in chat", function(t)
+    local H = ns.auctionHub
+    local c = H.Coins(12345)
+    t:ok(c:find("^1|T[^|]*GoldIcon") and c:find(" 23|T[^|]*SilverIcon") and c:find(" 45|T[^|]*CopperIcon"), "1g 23s 45c with the coin icons: " .. c)
+    t:ok(not H.Coins(1200):find("Gold", 1, true) and not H.Coins(1200):find("Copper", 1, true), "12s: only the silver (no 0g, no 0c)")
+    t:ok(H.Coins(0):find("^0|T[^|]*CopperIcon"), "nothing: 0 copper")
+    local link = "|cff1eff00|Hitem:4234::::::::30:::::::|h[Heavy Leather]|h|r"
+    local w = H.ItemLabel("post", "Post", { name = "Heavy Leather", count = 5, each = 1250 }, link)
+    t:ok(w:find("Post " .. link, 1, true) and w:find(" x5", 1, true) and w:find("12|T", 1, true) and w:find("50|T", 1, true), "Post names the item as its link, how many, and the price: " .. w)
+    w = H.ItemLabel("buy", "Buy", { name = "Deadly Blunderbuss", cost = 9000 }, nil)
+    t:ok(w:find("Buy |cffffffff[Deadly Blunderbuss]|r", 1, true) and w:find("90|T", 1, true), "no link yet: the name in brackets, and the price")
+    t:eq(H.ClickKind(true, false), "link", "Shift + click: the link into chat")
+    t:eq(H.ClickKind(false, true), "link", "Ctrl + click: the same")
+    t:eq(H.ClickKind(false, false), nil, "a plain click: the button's own job")
+    t:ok(H.BUTTON_W >= 200, "wide enough for \"Buy for my route (none)\" and an item")
+    -- The click: a modified one only puts the link in chat (never posts); a plain one acts.
+    local acted, inserted = 0, {}
+    local nextWas, insWas, linkWas = H.NextRow, H.InsertLink, H.LinkOf
+    H.NextRow = function() return { id = 4234, name = "Heavy Leather" } end
+    H.LinkOf = function() return link end
+    H.InsertLink = function(l) inserted[#inserted + 1] = l return true end
+    local btn = { flowKind = "post", flowAct = function() acted = acted + 1 end }
+    local ok1, r1 = pcall(H.Click, btn, true, false)
+    local ok2, r2 = pcall(H.Click, btn, false, true)
+    local ok3, r3 = pcall(H.Click, btn, false, false)
+    H.NextRow, H.InsertLink, H.LinkOf = nextWas, insWas, linkWas
+    t:ok(ok1 and r1 == "link" and ok2 and r2 == "link" and inserted[1] == link and #inserted == 2, "Shift and Ctrl + click: the link goes into chat")
+    t:ok(ok3 and r3 == "act" and acted == 1, "only the plain click posts")
+    -- The window's buttons cut long words at their edge.
+    local hubWas, view = H.IsOpen(), H.view
+    local okS = pcall(H.Show, H, "sum")
+    local f = H._Frame()
+    if okS and f then
+        local fs = f.next:GetFontString()
+        t:ok(fs and fs:GetNumPoints() >= 2 and not fs:CanWordWrap(), "Buy for my route's words stay inside the button")
+        t:near(f.next:GetWidth(), H.BUTTON_W, 1, "and the button is the wider size")
+    end
+    if hubWas then pcall(H.Show, H, view) else pcall(H.Hide, H) end
+    H.view = view
+    -- The bag slot's light: a yellow border, four edges.
+    local B = ns.bagIcons
+    t:ok(B.LIGHT[1] == 1 and B.LIGHT[2] >= 0.8 and B.LIGHT[3] < 0.3, "the light is yellow")
+    local host = CreateFrame("Button", nil, UIParent)
+    host:SetSize(37, 37)
+    local okB, bd = pcall(B._Border, host)
+    t:ok(okB and bd and #bd.edges == 4, "a border of four edges round the slot")
+    if okB and bd then
+        bd:SetVertexColor(1, 0.9, 0.1, 1)
+        bd:Hide()
+        t:ok(not bd:IsShown(), "hidden")
+        bd:Show()
+        t:ok(bd:IsShown(), "and shown")
+        bd:Hide()
+    end
+    host:Hide()
+end)
