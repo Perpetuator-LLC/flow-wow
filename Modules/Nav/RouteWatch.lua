@@ -122,12 +122,30 @@ function RW.HowChange(last, key, how, now, secs)
     return "change"
 end
 local lastHow, howLogged = nil, {}
+-- (0.35.723) The arrow's flips, by step and the two ways: { text, a, b, count, first, last }, at most RW.HOW_KEEP.
+RW.HOW_KEEP = 10
+RW.howHist = RW.howHist or {}
+-- Pure-ish: count one flip in hist (the two ways in either order are one pair).
+function RW.CountHowFlip(hist, text, a, b, now)
+    local x, y = tostring(a), tostring(b)
+    if x > y then x, y = y, x end
+    for _, e in ipairs(hist) do
+        if e.text == text and e.a == x and e.b == y then e.count, e.last = e.count + 1, now return e end
+    end
+    local e = { text = text, a = x, b = y, count = 1, first = now, last = now }
+    hist[#hist + 1] = e
+    while #hist > RW.HOW_KEEP do table.remove(hist, 1) end
+    return e
+end
+function RW.NoteHowFlip(text, a, b, now) return RW.CountHowFlip(RW.howHist, tostring(text), a, b, now) end
 function RW.NoteHow(key, text, how, now)
     if not key then return nil end
     local c = RW.HowChange(lastHow, key, how, now)
     if c == "same" then return c end
     if c == "flip" then
         RW.howFlips = RW.howFlips + 1
+        -- (0.35.723) Kept in the record itself, by step and pair: the log line scrolled out of the 60 kept.
+        pcall(RW.NoteHowFlip, text or key, lastHow.how, how, time())
         local pair = key .. ":" .. table.concat({ tostring(lastHow.how), tostring(how) }, "/")
         if not howLogged[pair] then
             howLogged[pair] = true
@@ -207,6 +225,10 @@ end
 function RW.Lines()
     local out = { string.format("Flow: the route's first step changed %d time(s) this session (the last %d below), %d of them back to the one before; the arrow's way flipped %d time(s); arrived and held: %s",
         #RW.history, math.min(#RW.history, RW.KEEP), RW.flips, RW.howFlips or 0, tostring(RW.heldText or RW.held or "nothing")) }
+    for _, e in ipairs(RW.howHist or {}) do
+        out[#out + 1] = string.format("  ARROW %s: its way flipped between %s and %s, %d time(s), %s to %s", tostring(e.text), e.a, e.b, e.count,
+            date and date("%H:%M:%S", e.first) or tostring(e.first), date and date("%H:%M:%S", e.last) or tostring(e.last))
+    end
     for _, e in ipairs(RW.history) do
         out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)
         local more = RW.MoreLine(e)

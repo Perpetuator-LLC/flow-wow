@@ -584,3 +584,22 @@ ns:Register("test", "quests: the repeatable mark on steps and bag items, both ma
     end
     t:ok(QI.Lines()[1]:find("repeatable quest mark", 1, true) ~= nil, "/flow questicons says which it uses")
 end)
+
+-- 0.35.723: an arrow flip's log line scrolled out of the 60 kept; the record keeps it by step and pair.
+ns:Register("test", "route: the arrow's flips are kept in the record by step and its two ways", function(t)
+    local RW = ns.routeWatch
+    local hist = {}
+    RW.CountHowFlip(hist, "Accept: The Kolkar of Desolace", "gate", "entrance", 100)
+    local e = RW.CountHowFlip(hist, "Accept: The Kolkar of Desolace", "entrance", "gate", 130)
+    t:ok(#hist == 1 and e.count == 2 and e.first == 100 and e.last == 130, "the same two ways, either order: one line, counted twice")
+    RW.CountHowFlip(hist, "Another step", "path", "direct", 140)
+    t:eq(#hist, 2, "another step: a line of its own")
+    for i = 1, RW.HOW_KEEP + 3 do RW.CountHowFlip(hist, "step " .. i, "a", "b", 200 + i) end
+    t:eq(#hist, RW.HOW_KEEP, "at most the last " .. RW.HOW_KEEP)
+    local was = RW.howHist
+    RW.howHist = { { text = "Test step", a = "entrance", b = "gate", count = 3, first = 0, last = 60 } }
+    local found
+    for _, l in ipairs(RW.Lines()) do if l:find("ARROW Test step: its way flipped between entrance and gate, 3 time(s)", 1, true) then found = true end end
+    t:ok(found, "the diagnostics' route changes say it")
+    RW.howHist = was
+end)

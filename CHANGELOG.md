@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.723
+
+- The route's change record (diagnostics) keeps each time the arrow's way flipped for a step, with the
+  step and its two ways and how often, so a flip can be read back after the log has moved on.
+
 ## 0.35.722
 
 - **The repeatable quest mark.** A repeatable quest's steps in the Flow Router and the Flow Tracker show
