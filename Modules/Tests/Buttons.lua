@@ -1705,3 +1705,27 @@ ns:Register("test", "click: Ctrl + right-drag on the Flow button pulls the self 
     end)
     for k, v in pairs(keep) do st[k] = v end
 end)
+
+-- 0.35.727: "My click casting seems to be casting lower level spells, not my current level spells."
+ns:Register("test", "spell ranks: the best rank in the book, a lower one that went off is told, and what a click was set to", function(t)
+    local R = ns.ranks
+    t:eq(R.RankOf("Rank 5"), 5, "the rank from the book's words")
+    t:eq(R.RankOf(""), nil, "no rank: nothing")
+    t:eq(R.RankOf(nil), nil, "no words: nothing")
+    local book = R.BookFrom({ { name = "Regrowth", id = 8936, sub = "Rank 1" }, { name = "Regrowth", id = 8941, sub = "Rank 4" },
+        { name = "Regrowth", id = 8939, sub = "Rank 2" }, { name = "Bear Form", id = 5487, sub = "" } })
+    t:ok(book.Regrowth and book.Regrowth.n == 4 and book.Regrowth.id == 8941 and book.Regrowth.ranks == 3, "the best of three ranks")
+    t:eq(book["Bear Form"], nil, "a spell without ranks isn't checked")
+    t:ok(R.Lower(2, 4), "Rank 2 when you know 4: lower")
+    t:ok(not R.Lower(4, 4) and not R.Lower(nil, 4), "the best, or not known: not lower")
+    t:eq(R.Words("Regrowth", 2, 4, "a click"), "Regrowth went off at Rank 2; you know Rank 4 (a click)", "the words")
+    local was = R.from
+    R.Clicked("a click on an icon beside Flow's key", "Regrowth")
+    t:ok(R.from and R.from.set == "Regrowth" and R.from.at, "a click remembers what it was set to")
+    R.from = was
+    local okR = pcall(R.Read)
+    t:ok(okR, "reading the spellbook doesn't fail")
+    local okL, lines = pcall(R.Lines)
+    t:ok(okL and lines[1]:find("spell ranks", 1, true), "/flow ranks has its lines")
+    t:ok(type(ns.commands.ranks) == "function", "and its command")
+end)

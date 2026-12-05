@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.727
+
+- **Which rank of a spell your Flow buttons cast is now checked.** Flow's buttons and the icons beside
+  your key cast spells by name, and the game picks the rank. Flow now notes when a lower rank than the
+  best you know goes off (and whether it came from a Flow click), and when a spell's name stands for a
+  lower rank than your best. `/flow ranks` shows it; the next diagnostics say which, so the fix can be
+  the right one.
+
 ## 0.35.726
 
 - **On a flight, the arrow is a flight icon.** While you're on a flight path the arrow's place shows a

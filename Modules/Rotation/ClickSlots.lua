@@ -121,6 +121,10 @@ local function build(btn, icon)
             end
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- (0.35.727) What a click was set to, for the rank check (Ranks.lua).
+        b:HookScript("PostClick", function(self)
+            if ns.ranks then ns.ranks.Clicked("a click on an icon beside Flow's key", self:GetAttribute("spell")) end
+        end)
         b.text = ""
         b:Hide()
         S.buttons[slot] = b
