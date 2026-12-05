@@ -22125,7 +22125,7 @@ ns:Register("test", "click: the auction house has one Flow tab, with a Summary, 
     t:ok(lines[2]:find("your click", 1, true) ~= nil, "and that every purchase is your own click")
     t:ok(lines[3]:find("2 thing(s) a step needs", 1, true) ~= nil, "what your route needs from here")
     lines, n, d = H.SumLines({}, {}, {}, false, money)
-    t:ok(n == 0 and d == 0 and #lines == 2 and lines[1]:find("nothing in your bags", 1, true) ~= nil and lines[2]:find("no listing worth buying", 1, true) ~= nil, "nothing either way: it says so")
+    t:ok(n == 0 and d == 0 and #lines == 3 and lines[1]:find("nothing in your bags", 1, true) ~= nil and lines[2]:find("no listing worth buying", 1, true) ~= nil, "nothing either way: it says so (and the route's row is still there, 0.35.730)")
     t:eq(H.NextToPost(sell), sell[1], "Post next takes the first of the list (the dearest)")
     t:eq(H.NextToPost({}), nil, "nothing to list: nothing")
     t:eq(H.VIEWS[1].key, "sum", "it opens on the Summary")

@@ -410,6 +410,41 @@ local function eachButton(fn)
     end
 end
 
+-- (0.35.730) One item lit up in your bags: what Flow Auctions' Post next (or a buy button) is about to
+-- do, while you point at it. A gold frame round each slot holding it; nil clears them.
+B.LIGHT = { 1, 0.82, 0, 1 }
+local lit = {}
+-- Pure: the item ID in a link ("|Hitem:2318:..." -> 2318), or nil.
+function B.IdOf(link)
+    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+end
+function B.Highlight(id)
+    for b in pairs(lit) do if b.flowLight then b.flowLight:Hide() end end
+    wipe(lit)
+    if not id then return 0 end
+    local getLink = C_Container and C_Container.GetContainerItemLink or GetContainerItemLink
+    local n = 0
+    eachButton(function(button, bag, slot)
+        if B.IdOf(getLink and getLink(bag, slot)) == id then
+            if not button.flowLight then
+                local t = button:CreateTexture(nil, "OVERLAY", nil, 7)
+                t:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+                t:SetBlendMode("ADD")
+                t:SetPoint("CENTER")
+                local w = button:GetWidth() or 37
+                t:SetSize(w * 1.8, w * 1.8)
+                button.flowLight = t
+            end
+            local c = B.LIGHT
+            button.flowLight:SetVertexColor(c[1], c[2], c[3], c[4])
+            button.flowLight:Show()
+            lit[button] = true
+            n = n + 1
+        end
+    end)
+    return n
+end
+
 -------------------------------------------------------------------------------
 -- The bank (0.35.464). "All of the Flow icons for if the item should be
 -- auctioned or is a quest item or if it's for professions and if it should be

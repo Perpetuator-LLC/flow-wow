@@ -782,3 +782,42 @@ ns:Register("test", "drops: not drawn on the map (kept for the route), and the o
     local okL, lines = pcall(D.Lines)
     t:ok(okL and lines[1]:find("falling", 1, true), "the diagnostics say whether the game tells Flow you fall")
 end)
+
+-- 0.35.730: "right across on the right side from 2 sell should be post next ... buy next ... buy from my
+-- route"; the Buy tab beside the others; "highlighted what we were about to sell".
+ns:Register("test", "click: Flow Auctions' buttons on the Summary's rows, the tabs side by side, the next item named and lit", function(t)
+    local H = ns.auctionHub
+    local money = function(c) return c .. "c" end
+    t:eq(H.NextWords("post", { count = 5, name = "Medium Leather", each = 120 }, money), "Next: 5 x Medium Leather at 120c each", "Post next names what it lists")
+    t:eq(H.NextWords("route", { name = "Deadly Blunderbuss", cost = 900 }, money), "Next: Deadly Blunderbuss, 900c", "a buy button names what it buys")
+    t:eq(H.NextWords("deal", nil, money), "Next: nothing", "nothing next: it says so")
+    t:eq(ns.bagIcons.IdOf("|cffffffff|Hitem:2318::::::::30:::::::|h[Light Leather]|h|r"), 2318, "a bag slot's item from its link")
+    t:eq(ns.bagIcons.IdOf(nil), nil, "an empty slot: nothing")
+    local okL, n = pcall(ns.bagIcons.Highlight, nil)
+    t:ok(okL and n == 0, "clearing the light works with nothing lit")
+    local hubWas, view = H.IsOpen(), H.view
+    local okS = pcall(H.Show, H, "sum")
+    local f = H._Frame()
+    if okS and f then
+        local _, rel1, _, _, y1 = f.postBar:GetPoint(1)
+        local _, _, _, _, y2 = f.buyBar:GetPoint(1)
+        local _, _, _, _, y3 = f.next:GetPoint(1)
+        t:ok(rel1 == f and y1 > y2 and y2 > y3, "Summary: Post next, Buy next and Buy for my route one under the other, at the rows' right ends")
+        t:ok(f.next:IsShown(), "Buy for my route shows on the Summary")
+        local _, relB = f.tabs.buy:GetPoint(1)
+        t:ok(relB == f.tabs.sell, "the Buy tab sits right after Sell")
+        -- Pointing at a button: its tooltip names the next thing, and moving off clears the light.
+        local okE = pcall(f.postBar:GetScript("OnEnter"), f.postBar)
+        local said = false
+        for i = 1, GameTooltip:NumLines() do
+            local fs = _G["GameTooltipTextLeft" .. i]
+            if fs and (fs:GetText() or ""):find("^Next:") then said = true end
+        end
+        t:ok(okE and said, "pointing at Post next says what's next")
+        pcall(f.postBar:GetScript("OnLeave"), f.postBar)
+        pcall(H.Show, H, "sell")
+        t:ok(not f.next:IsShown() and f.postBar:IsShown() and f.buyBar:IsShown(), "on Sell: Post next and Buy next on the bar, the route's button stays on the Summary")
+    end
+    if hubWas then pcall(H.Show, H, view) else pcall(H.Hide, H) end
+    H.view = view
+end)

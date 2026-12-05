@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.730
+
+- **Flow Auctions' buttons sit on the Summary's rows.** Post next is at the end of the "To sell" row, Buy
+  next at the end of "To buy", and Buy for my route at the end of "For your route". On the Sell and Buy
+  views, Post next and Buy next are at the right end of the bar. The Summary, Sell and Buy tabs are side
+  by side again.
+- **Pointing at a button names the next thing it does** ("Next: 5 x Medium Leather at 12s each") and
+  lights that item up in your bags.
+
 ## 0.35.729
 
 - **Button 2's heals stay put, and Healing Touch never drops off.** In a big pull Flow used to swap

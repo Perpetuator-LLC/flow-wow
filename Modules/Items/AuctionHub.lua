@@ -33,6 +33,7 @@ H.VIEWS = {
 H.view = "sum"
 H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
+H.BUTTON_W = 130            -- (0.35.730) the buttons on the Summary's rows and the bar
 
 -- Pure: the Summary's lines.
 --   sell: P.List's rows ({ count, each }); deals: the Trader's ({ gain, cost });
@@ -62,10 +63,27 @@ function H.SumLines(sell, deals, needs, atHouse, money)
     else
         out[#out + 1] = "|cffffd100To buy:|r no listing worth buying at Flow's last read."
     end
+    -- (0.35.730: always a line, so Buy for my route always has its row.)
     if #(needs or {}) > 0 then
         out[#out + 1] = string.format("|cff33e64dFor your route:|r %d thing(s) a step needs can be bought here (Buy lists them first).", #needs)
+    else
+        out[#out + 1] = "|cff33e64dFor your route:|r nothing a step needs is bought here."
     end
     return out, n, d
+end
+
+-- (0.35.730) "It'd be kind of cool if in our bags that it highlighted what we were about to sell ... and
+-- then buy from the route. Maybe if that showed." Pointing at a button names the next thing it does, and
+-- the bags light it up. Pure: the words. row: P.List's or Flow Trader's row; money: a formatter.
+function H.NextWords(kind, row, money)
+    money = money or ns.Money
+    if not row then return "Next: nothing" end
+    if kind == "post" then
+        return string.format("Next: %d x %s%s", row.count or 1, tostring(row.name or "?"),
+            row.each and (" at " .. money(math.floor(row.each)) .. " each") or "")
+    end
+    local cost = row.cost or row.price or row.each
+    return string.format("Next: %s%s", tostring(row.name or "?"), cost and (", " .. money(math.floor(cost))) or "")
 end
 
 -- Pure: the next thing "Post next" lists: the first row (the dearest), or nil.
@@ -111,52 +129,48 @@ local function build()
     -- for as part of my route." Post next was only on the Summary: on Sell or Buy it was gone. Now the
     -- bar carries both, whatever the view: Summary, Sell, [Post next] on the left; Buy, [Buy next] on the
     -- right. The Summary's bottom button buys what your route needs.
-    local function barButton(label, width, onClick, tipTitle, tipText)
+    -- (0.35.730) Each button names the next thing it does, and the bags light that item up while you point.
+    local function barButton(label, width, onClick, tipTitle, tipText, kind)
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         b:SetSize(width, 18)
         b:SetText(label)
+        b.flowKind = kind
         b:SetScript("OnClick", onClick)
         b:SetScript("OnEnter", function(self)
             ns.Tip(self, "ANCHOR_TOP")
             GameTooltip:AddLine(tipTitle, 1, 0.82, 0)
+            local row = H.NextRow(self.flowKind)
+            GameTooltip:AddLine(H.NextWords(self.flowKind, row, ns.auction and ns.auction.Money or nil), 0.4, 1, 0.4)
             GameTooltip:AddLine(tipText, 1, 1, 1, true)
             GameTooltip:Show()
+            H.Light(row and row.id or nil)
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide(); H.Light(nil) end)
         return b
     end
+    -- (0.35.730) "I don't like how the Flow Auctions Buy tab now is on the far right": the three views
+    -- side by side again.
     f.tabs.sum:SetPoint("TOPLEFT", 8, -27)
     f.tabs.sell:SetPoint("LEFT", f.tabs.sum, "RIGHT", 14, 0)
-    f.postBar = barButton("Post next", 90, function() H:PostNext() end, "Post next",
-        "Lists the next thing from your bags at the price Flow would ask, the dearest first. One click an auction: the game takes a posting only from a click of yours.")
-    f.postBar:SetPoint("LEFT", f.tabs.sell, "RIGHT", 8, 0)
-    f.buyBar = barButton("Buy next", 110, function() H:BuyNext("deal") end, "Buy next",
-        "The best deal at Flow's last read, a click a step: look it up, buy, pay. Nothing is bought without your click, and never more than your share of gold for trading.")
-    f.buyBar:SetPoint("TOPRIGHT", -10, -26)
-    f.tabs.buy:SetPoint("RIGHT", f.buyBar, "LEFT", -8, 0)
+    f.tabs.buy:SetPoint("LEFT", f.tabs.sell, "RIGHT", 14, 0)
+    f.postBar = barButton("Post next", H.BUTTON_W, function() H:PostNext() end, "Post next",
+        "Lists the next thing from your bags at the price Flow would ask, the dearest first. One click an auction: the game takes a posting only from a click of yours.", "post")
+    f.buyBar = barButton("Buy next", H.BUTTON_W, function() H:BuyNext("deal") end, "Buy next",
+        "The best deal at Flow's last read, a click a step: look it up, buy, pay. Nothing is bought without your click, and never more than your share of gold for trading.", "deal")
     f.lines = {}
     for i = 1, H.LINES do
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", 10, -50 - (i - 1) * 26)
-        l:SetPoint("TOPRIGHT", -10, -50 - (i - 1) * 26)
+        l:SetPoint("TOPRIGHT", -(H.BUTTON_W + 20), -50 - (i - 1) * 26)   -- (room for the row's button)
         l:SetJustifyH("LEFT")
         f.lines[i] = l
     end
-    -- (0.35.724) The Summary's bottom button: what a step of your route needs, bought here (a click a step).
-    f.next = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.next:SetSize(170, 22)
-    f.next:SetPoint("BOTTOMRIGHT", -10, 8)
-    f.next:SetScript("OnClick", function() H:BuyNext("route") end)
-    f.next:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Buy for my route", 1, 0.82, 0)
-        GameTooltip:AddLine("What a step of your route needs from the auction house (the Deadly Blunderbuss for Warsong Supplies, say), at no more than Flow reckons it's worth. A click a step: look it up, buy, pay.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    f.next:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (0.35.724) What a step of your route needs, bought here (a click a step). On its Summary row (0.35.730).
+    f.next = barButton("Buy for my route", H.BUTTON_W, function() H:BuyNext("route") end, "Buy for my route",
+        "What a step of your route needs from the auction house (the Deadly Blunderbuss for Warsong Supplies, say), at no more than Flow reckons it's worth. A click a step: look it up, buy, pay.", "route")
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("BOTTOMLEFT", 10, 12)
-    f.status:SetPoint("RIGHT", f.next, "LEFT", -8, 0)
+    f.status:SetPoint("RIGHT", f, "BOTTOMRIGHT", -10, 12)
     f.status:SetJustifyH("LEFT")
     f.status:SetWordWrap(false)
     -- (0.35.658) Both switches where they're used. "We had /flow trader on, is that different? ... is flow
@@ -258,6 +272,43 @@ local function dock(show, hide)
     end
 end
 
+-- (0.35.730) "There's 3 rows on the summary ... right across on the right side from 2 sell should be post
+-- next. And on the right from 2 buy should be buy next. And then ... buy from my route should be on the
+-- right of my route." On the Summary each button sits at the end of its row; on Sell and Buy, Post next
+-- and Buy next are at the bar's right end, so they're there whatever you're doing.
+function H.Place(f, summary)
+    for _, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:ClearAllPoints() end
+    if summary then
+        for i, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -50 - (i - 1) * 26 + 4) end
+        f.next:Show()
+    else
+        f.buyBar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -26)
+        f.postBar:SetPoint("RIGHT", f.buyBar, "LEFT", -6, 0)
+        f.next:Hide()
+    end
+end
+
+-- The row a button would act on now. kind: "post", "deal" or "route".
+function H.NextRow(kind)
+    local P, T = ns.posting, ns.trader
+    if kind == "post" then
+        local ok, list = pcall(function() return P and P.List and P.List() or {} end)
+        return H.NextToPost(ok and list or {})
+    end
+    if not T then return nil end
+    local list = T.deals or {}
+    if kind == "route" then
+        local ok, needs = pcall(function() return T.Needs and T.Needs() or {} end)
+        list = ok and needs or {}
+    end
+    return H.BuyRow(T.job, list)
+end
+-- Lights the item up in your bags (nil: none).
+function H.Light(id)
+    local B = ns.bagIcons
+    if B and B.Highlight then pcall(B.Highlight, id) end
+end
+
 function H:Fill()
     local f = frame
     if not f then return end
@@ -268,7 +319,7 @@ function H:Fill()
     local summary = H.view == "sum"
     f:SetHeight(summary and (56 + H.LINES * 26 + H.CHECKS_H) or 48)
     for _, l in ipairs(f.lines) do l:SetShown(summary) end
-    f.next:SetShown(summary)
+    H.Place(f, summary)
     f.status:SetShown(summary)
     for _, b in ipairs(f.checks or {}) do
         b:SetShown(summary)
@@ -373,6 +424,7 @@ function H:Show(view)
     H:Fill()
 end
 function H:Hide()
+    H.Light(nil)
     local _, _, pf, tf = parts()
     -- (Put away with their own titles back on: opened by themselves they're whole windows.)
     if pf then pf:Hide(); H.Bare(pf, false) end
