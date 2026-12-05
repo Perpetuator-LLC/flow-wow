@@ -462,6 +462,7 @@ local function questGoals(db, q, goals, opts)
                         left = obj.need and math.max(0, obj.need - (obj.have or 0)) or nil,
                         -- (The item it collects: a step to get a thing that lies in your bank isn't one, QuestBags.lua.)
                         item = (od.Type == "item") and od.Id or nil,
+                        moreMobs = ns.quests.MoreMobs(mobs, verb == "Collect"),   -- (hold Ctrl over the step: every mob)
                         kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or "use",
                         text = whose .. (elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText),
                         details = (function()
@@ -841,6 +842,18 @@ end
 
 --   mobs: { { name, min, max, rate } }; drops: it's an item they drop.
 ns.quests.MOB_LINES = 6
+-- Pure: the mobs past the first MOB_LINES (the step's tooltip says "- and 4
+-- more"), for holding Ctrl over it (0.35.735: Ctrl is Flow's one key for
+-- more). nil when they all fit.
+function ns.quests.MoreMobs(mobs, drops)
+    local seen, n = {}, 0
+    for _, m in ipairs(mobs or {}) do
+        if m.name and not seen[m.name] then seen[m.name] = true; n = n + 1 end
+    end
+    if n <= ns.quests.MOB_LINES then return nil end
+    local rest = ns.quests.MobLines(mobs, drops, 9999, ns.quests.MOB_LINES)
+    return #rest > 0 and rest or nil
+end
 -- Pure: the "drops from" heading and its lines, the heading only when there
 -- are lines under it (0.35.412: Counterattack!'s banner comes from a warlord
 -- the quest data doesn't list, and the step read "Piece of Krom'zar's Banner
@@ -852,7 +865,7 @@ function ns.quests.DropLines(what, lines)
     for _, l in ipairs(lines or {}) do out[#out + 1] = l end
     return out
 end
-function ns.quests.MobLines(mobs, drops, max)
+function ns.quests.MobLines(mobs, drops, max, from)
     local list, seen = {}, {}
     for _, m in ipairs(mobs or {}) do
         if m.name and not seen[m.name] then
@@ -884,7 +897,7 @@ function ns.quests.MobLines(mobs, drops, max)
         elseif drops then
             rate = ": chance not known"
         end
-        if level ~= "" or rate ~= "" then out[#out + 1] = "- " .. m.name .. level .. rate end
+        if (level ~= "" or rate ~= "") and not (from and i <= from) then out[#out + 1] = "- " .. m.name .. level .. rate end
     end
     return out
 end

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.735
+
+- **The red trail in and out of a step on the world map stays red.** It lit for a moment and then went out: half a second after you point at a step the map draws it again on top, and that copy forgot which step it was.
+- **Shift-click a step on the world map to share it in chat**, as with the game's own map pin: the spot as a map pin link, with the step's words after it. A plain click still opens it, right-click still gives the menu.
+- **Ctrl is Flow's one key for more.** Hold Ctrl over a step (on the map, in the Flow Router, on the tracker) for every mob and its drop rate where the list said "- and 4 more", and the quest's words in full; the tooltip says "Hold Ctrl for details" when there's more. The zone card's fish list on the continent map now opens with Ctrl too (it was Shift).
+
 ## 0.35.734
 
 - **A quest that moves you as you take it now gets its step where it put you.** Test of Faith lifts you onto a mountain top in Thousand Needles to leap from the planks, and Flow had no place for the leap, so it sent you on to the next quest while you stood in the middle of this one. Now, when you take a quest and are somewhere else within seconds (not on a flight, not casting a hearthstone), that quest's steps Flow can't place go right where you landed, at the top of your route. And a step whose quest-log line is blank says "do what your quest log says" instead of nothing.

@@ -182,6 +182,57 @@ local function setReach(p)
     M.lastReach, M.lastDrawn = p.reach, p:GetWidth()
 end
 M._setReach = setReach   -- (tests)
+
+-- Shift-click a step's point: it's shared in chat, as Shift-clicking the
+-- game's own map pin does (0.35.735: "regular click does the thing, Shift-
+-- click, we'll share it"). The link is the game's map pin link for that
+-- spot, with the step's words after it. Ctrl stays Flow's key for "more".
+M.PIN_WORDS = MAP_PIN_HYPERLINK or "Map Pin Location"   -- (the game's own words for its pin link)
+M.STEP_FOOTER = "Click: open it. Shift-click: share it in chat. Right-click: menu. (^ in the Flow Router: go here next, a Custom route.)"
+-- Pure: what a click on a step's point does: "share", "menu" or "open".
+function M.PinClickKind(button, shift)
+    if shift then return "share" end
+    return button == "RightButton" and "menu" or "open"
+end
+-- Pure: words without the codes chat won't take (colours, icons, links).
+function M.Plain(s)
+    s = tostring(s or "")
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|H.-|h(.-)|h", "%1")
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+-- Pure: the chat text for a spot on a map: the game's map pin link, then the words.
+function M.ShareText(mapID, x, y, words)
+    if not (mapID and x and y) then return nil end
+    local link = string.format("|cffffff00|Hworldmap:%d:%d:%d|h[%s]|h|r", mapID,
+        math.floor(x * 10000 + 0.5), math.floor(y * 10000 + 0.5), M.PIN_WORDS)
+    words = M.Plain(words)
+    if words ~= "" then link = link .. " " .. words end
+    return link
+end
+-- Into the chat line you're typing, or a new one.
+function M.InsertChat(text)
+    if not text then return false end
+    if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return true end
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(text); return true end
+    return false
+end
+function M.Share(p)
+    local g = p and p.stop and p.stop.goal
+    local mapID = WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+    local text = g and M.ShareText(mapID, p.fx, p.fy, g.text or g.title)
+    return M.InsertChat(text)
+end
+-- A step point's tooltip; again when Ctrl goes down or up, so holding it
+-- shows the details at once (every mob and its drop rate, the quest's words).
+local function stepTip(self)
+    ns.Tip(self, "ANCHOR_RIGHT")
+    -- A disc wears no words beside it: its label (the step's type icon,
+    -- number and quest level) heads its tooltip instead, so pointing at a
+    -- disc says everything pointing at a pin did.
+    ns.nav:FillTooltip(GameTooltip, self.stop.goal, M.STEP_FOOTER, (trailOn() and self.full) or nil)
+    GameTooltip:Show()
+end
+M._stepTip = stepTip   -- (tests)
 -- top: the step under your mouse (bigger, in the hover colour, on top).
 -- Pure: a checkpoint's label without its quest level ("3 [9]" -> "3"), plain or coloured (QuestLevels.lua).
 function M.ShortLabel(label)
@@ -235,19 +286,13 @@ local function pin(c, x, y, label, color, stop, top, target)
         p:SetScript("OnEnter", function(self)
             hoverKey = self.stop.goal.key
             hoverSolo = false
-            ns.Tip(self, "ANCHOR_RIGHT")
             ns.nav:ClickCursor(true)
-            -- A disc wears no words beside it: its label (the step's type
-            -- icon, number and quest level) heads its tooltip instead, so
-            -- pointing at a disc says everything pointing at a pin did.
-            if trailOn() and self.full then GameTooltip:AddLine(self.full) end
-            ns.nav:FillTooltip(GameTooltip, self.stop.goal, "Click: open it. Right-click: menu. (^ in the Flow Router: go here next, a Custom route.)")
-            GameTooltip:Show()
+            stepTip(self)
             -- Highlight in place (redrawing would move the point under the mouse).
             if trailOn() then self:SetSize(ns.mapTrail.DISC, ns.mapTrail.DISC) else self:SetSize(M.HOVER_SIZE, M.HOVER_SIZE) end
             setReach(self)
             self.edge:SetVertexColor(1, 1, 1, 1)
-            self:SetFrameLevel(self:GetFrameLevel() + 100)
+            if not self.raised then self:SetFrameLevel(self:GetFrameLevel() + 100); self.raised = true end
             pcall(M.Brighten, self.order)
         end)
         p:SetScript("OnLeave", function(self)
@@ -264,11 +309,16 @@ local function pin(c, x, y, label, color, stop, top, target)
                 self:SetSize(11, 11); self.edge:SetVertexColor(0, 0, 0, 0.9)
             end
             setReach(self)
-            self:SetFrameLevel(math.max(1, self:GetFrameLevel() - 100))
+            -- (Only what OnEnter raised: a redraw since then has set its level afresh.)
+            if self.raised then self:SetFrameLevel(math.max(1, self:GetFrameLevel() - 100)); self.raised = nil end
         end)
         p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         p:SetScript("OnClick", function(self, button)
             local g = self.stop.goal
+            if M.PinClickKind(button, IsShiftKeyDown and IsShiftKeyDown() or false) == "share" then
+                M.Share(self)
+                return
+            end
             if button == "RightButton" then
                 local items = {
                     { title = true, text = g.text or g.title or "This step" },
@@ -287,6 +337,7 @@ local function pin(c, x, y, label, color, stop, top, target)
         pins[nPins] = p
     end
     p.stop = stop
+    p.fx, p.fy, p.raised = x, y, nil   -- (where it is on the map shown: Shift-click shares it)
     p:SetAlpha(1)
     p.isTarget, p.color = (target and not top) and true or false, color
     p:SetParent(c)
@@ -652,6 +703,23 @@ local function blobEnter(self)
     ns.nav:FillTooltip(GameTooltip, self.goal, "Click: open it. Right-click: menu.")
     GameTooltip:Show()
 end
+-- Ctrl pressed or let go over a step (its point or its area): its tooltip
+-- again, with or without the details.
+function M.CtrlChanged()
+    if not (GameTooltip and GameTooltip:IsShown()) then return false end
+    for i = 1, nPins do
+        local p = pins[i]
+        if p and p:IsShown() and p.stop and GameTooltip:IsOwned(p) then stepTip(p); return true end
+    end
+    for i = 1, nBlobs do
+        local b = blobs[i]
+        if b and b:IsShown() and GameTooltip:IsOwned(b) then blobEnter(b); return true end
+    end
+    return false
+end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if key == "LCTRL" or key == "RCTRL" then pcall(M.CtrlChanged) end
+end)
 local function blobLeave(self)
     for i = 1, nBlobs do
         local b = blobs[i]
@@ -984,7 +1052,7 @@ local function drawSolo(c, mapID, plan, at, T)
         local icon = kind and string.format("|T%s:12:12|t", kind.icon) or ""
         if e.j == at then
             pin(c, e.x, e.y, icon .. labels[e.j], T.hover, e.s, true)
-            pins[nPins].order = 0
+            pins[nPins].order = e.j   -- (its own number, so the trail in and out stays red)
         else
             pin(c, e.x, e.y, icon .. labels[e.j], T.route, e.s)
             pins[nPins].order = e.j
@@ -1136,7 +1204,7 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
                 local kind = ns.theme.kinds[ns.nav:StopKind(s.goal)]
                 local icon = kind and string.format("|T%s:12:12|t", kind.icon) or ""
                 if pointed then
-                    hovered = { x, y, icon .. labels[i], s }
+                    hovered = { x, y, icon .. labels[i], s, i }
                 else
                     pin(c, x, y, icon .. labels[i], color, s, nil, i == 1 and not pinsOnly)
                     pins[nPins].order = i
@@ -1147,7 +1215,7 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
     -- The step you're pointing at (here or in the list) goes on top of everything.
     if hovered then
         pin(c, hovered[1], hovered[2], hovered[3], pinsOnly and color or theme().hover, hovered[4], true)
-        pins[nPins].order = 0
+        pins[nPins].order = hovered[5]   -- (its own number: 0 turned the red trail in and out off at the next redraw, 0.35.735)
     end
 end
 

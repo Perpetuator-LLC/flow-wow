@@ -4111,7 +4111,17 @@ function N.StepNotes(goal)
     return out
 end
 
-function N:FillTooltip(tt, goal, footer)
+-- Ctrl is Flow's one key for "more" (0.35.735: "I don't want there to be
+-- Shift and Ctrl for Flow stuff ... Ctrl on the steps, holding it can show
+-- more information, and Shift-clicking them can share them"), as on item
+-- tooltips (ItemTip.lua). Its own function so a test can stand in for it.
+function N.MoreHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
+N.MORE_HINT = "Hold Ctrl for details"
+N.QUEST_TEXT_SHORT = 260   -- the quest's words, cut here unless Ctrl is held
+-- head: a line above the rest (the map's disc puts its label there).
+function N:FillTooltip(tt, goal, footer, head)
+    if head then tt:AddLine(head) end
+    local more, hidden = N.MoreHeld(), false
     local kind = ns.theme.kinds[self:StopKind(goal)]
     local icon = kind and string.format("|T%s:16:16|t ", kind.icon) or ""
     local title = goal.title or goal.text or "?"
@@ -4150,7 +4160,9 @@ function N:FillTooltip(tt, goal, footer)
         end
         local text = questText(id)
         if text then
-            if #text > 260 then text = text:sub(1, 257) .. "..." end
+            if #text > N.QUEST_TEXT_SHORT and not more then
+                text, hidden = text:sub(1, N.QUEST_TEXT_SHORT - 3) .. "...", true
+            end
             tt:AddLine(" ")
             tt:AddLine(text, 0.7, 0.7, 0.7, true)
         end
@@ -4160,9 +4172,17 @@ function N:FillTooltip(tt, goal, footer)
         if not d:find("^Quest: ") and not d:find("^Objective: ") then
             if first then tt:AddLine(" "); first = false end
             if d:find("^XP: ") then tt:AddLine(d, 0.64, 0.21, 0.93, true)
+            elseif goal.moreMobs and d:find("^%- and %d+ more$") then
+                -- The rest of the mobs and their drop rates, with Ctrl.
+                if more then
+                    for _, l in ipairs(goal.moreMobs) do tt:AddLine(l, 0.8, 0.8, 0.8) end
+                else
+                    tt:AddLine(d, 0.8, 0.8, 0.8); hidden = true
+                end
             else tt:AddLine(d, 0.8, 0.8, 0.8, N.WrapLine(d)) end
         end
     end
+    if hidden then tt:AddLine(N.MORE_HINT, 0.5, 0.5, 0.5) end
     if footer then
         tt:AddLine(" ")
         for _, hint in ipairs(N.FooterLines(footer)) do tt:AddLine(hint, 0.55, 0.55, 0.55, N.WrapLine(hint)) end

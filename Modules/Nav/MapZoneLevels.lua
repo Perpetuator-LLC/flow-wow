@@ -18,8 +18,8 @@
 -- Classic fishing tables give it; "130 (205)" means most waters need 130 and
 -- some need 205. Keyed by the map's own zone ID (locale-proof).
 --
--- Holding Shift adds what the zone's waters give and how often ("I think
--- your shift idea's probably the best"); a grey "Shift" after the fishing
+-- Holding Ctrl adds what the zone's waters give and how often (it was Shift until
+-- 0.35.735: Ctrl is Flow's one key for more); a grey "Ctrl" after the fishing
 -- line says so. Catches: Wowhead's Classic zone fishing records, as each
 -- item's share of the recorded catches (MapZoneFish.lua); open water and
 -- pools together, any skill.
@@ -114,7 +114,7 @@ function ZL.FishList(zoneID, nameOf)
     return rows, f[1] < ZL.FEW
 end
 
-function ZL.FishOpen() return IsShiftKeyDown and IsShiftKeyDown() or false end
+function ZL.FishOpen() return IsControlKeyDown and IsControlKeyDown() or false end   -- (Ctrl: Flow's key for more)
 
 -------------------------------------------------------------------------------
 -- The card.
@@ -145,12 +145,12 @@ local function makeCard()
     end
     f.fish:SetTextColor(unpack(ZL.FISH_COLOR))
     f.name:SetTextColor(1, 1, 1)
-    -- "Shift" after the fishing line, when there's a list to show.
+    -- "Ctrl" after the fishing line, when there's a list to show.
     f.hint = f:CreateFontString(nil, "ARTWORK")
     f.hint:SetFont(STANDARD_TEXT_FONT, ZL.LIST_SIZE - 1, "OUTLINE")
     f.hint:SetShadowOffset(1, -1)
     f.hint:SetTextColor(0.5, 0.5, 0.5)
-    f.hint:SetText("Shift")
+    f.hint:SetText("Ctrl")
     f.hint:SetPoint("BOTTOMLEFT", f.fish, "BOTTOMRIGHT", 6, 0)
     f.rows = {}
     f.few = f:CreateFontString(nil, "ARTWORK")
@@ -348,7 +348,7 @@ end)
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", label = "Zone info when hovering the world map",
         tip = "On the continent map, the zone under the cursor shows, in the map's top left corner, its name, level range (coloured against "
-            .. "your level) and the fishing skill its waters need. Hold Shift for the fish its waters give, and how often.",
+            .. "your level) and the fishing skill its waters need. Hold Ctrl for the fish its waters give, and how often.",
         get = ZL.On, set = ZL.Set }
     ns.settings:AddCheck{ group = "route", label = "World map: your zone's info without hovering",
         tip = "With nothing hovered, the card shows the zone you're in, on the continent map "

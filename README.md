@@ -330,7 +330,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **Trips Flow learns**: each trip from one step to the next is timed, your quickest is kept, and
   the route is ordered by those times instead of the straight line (`/flow legs`).
 - **Zone info on the world map**: hover a zone on a continent map for its name, level range (coloured
-  against your level) and the fishing skill its waters need; hold Shift for the fish and how often.
+  against your level) and the fishing skill its waters need; hold Ctrl for the fish and how often.
 - **Clean trail on the world map** (off until you tick it, Flow Settings, Finding your way): the route as
   still dashes, each step a numbered disc, an X on the step you're heading to.
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
@@ -454,7 +454,7 @@ Flow for WoW is a separate project from Flow Engine.
   the next step, so you see which way the route goes, and "Path opacity" in the settings makes
   the trail stronger or fainter. The stretch from you follows the way the arrow takes (a
   trail you've walked, a gate, a cave's entrance), not a straight line; numbered waypoints with quest levels (`3 [9]`) and pickups
-  (`!2`); labels push each other apart so they don't overlap. Quest areas are drawn as clouds
+  (`!2`); labels push each other apart so they don't overlap. Point at a step to light it and the trail in and out of it red; hold Ctrl over it for every mob and its drop rate; Shift-click it to share the spot in chat. Quest areas are drawn as clouds
   with borders; the minimap shows your current step's area the same way. On the minimap the
   step in view is ringed with small dots, the middle left clear for the game's own icon and its
   above/below arrow. Hover a step in the Flow Router and the map shows that step alone.

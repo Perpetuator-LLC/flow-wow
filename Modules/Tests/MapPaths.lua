@@ -961,3 +961,64 @@ ns:Register("test", "quests: a quest that moves you as you take it has its unpla
     t:eq(ns.quests.Words(nil, "x"), "x", "missing: the fallback")
     t:eq(ns.quests.Words("Alien Egg: 0/1", "x"), "Alien Egg: 0 -> 1", "words: as they were")
 end)
+
+ns:Register("test", "click: a map step: Shift-click shares it in chat; Ctrl shows every mob; the hovered step keeps its red trail", function(t)
+    local M, N = ns.mapOverlay, ns.nav
+    t:eq(M.PinClickKind("LeftButton", true), "share", "Shift-click: share")
+    t:eq(M.PinClickKind("RightButton", true), "share", "Shift + right-click: share too")
+    t:eq(M.PinClickKind("LeftButton", false), "open", "a click: open it")
+    t:eq(M.PinClickKind("RightButton", false), "menu", "right-click: the menu")
+    local s = M.ShareText(1441, 0.539, 0.415, "|T:12|tTest of Faith: |cffffffffleap|r")
+    t:ok(s and s:find("|Hworldmap:1441:5390:4150|h", 1, true) ~= nil, "the game's map pin link for that spot")
+    t:ok(s and s:find("Test of Faith: leap$") ~= nil, "then the step's words, without codes chat refuses")
+    t:eq(M.ShareText(nil, 0.5, 0.5, "x"), nil, "no map: nothing")
+    -- Shift-click on a real point puts the text in chat (stand in for Flow's own InsertChat).
+    local c = WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
+    if c then
+        local p = M._pin(c, 0.4, 0.4, "1", ns.theme.route, { goal = { key = "test:share", text = "A step" } }, nil, false)
+        local sent
+        local saved = M.InsertChat
+        M.InsertChat = function(text) sent = text; return true end
+        local shiftWas = M.PinClickKind
+        M.PinClickKind = function() return "share" end
+        local ok, err = pcall(p:GetScript("OnClick"), p, "LeftButton")
+        M.InsertChat, M.PinClickKind = saved, shiftWas
+        t:ok(ok, "the click ran" .. (ok and "" or (": " .. tostring(err))))
+        t:ok(sent and sent:find("A step$") ~= nil, "the step went to chat")
+        p:Hide()
+    end
+    -- Ctrl: the mobs past the first six, in place of "- and N more".
+    local mobs = {}
+    for i = 1, 9 do mobs[i] = { name = "Mob" .. i, min = 20, max = 21, rate = 50 - i } end
+    local more = ns.quests.MoreMobs(mobs, true)
+    t:eq(more and #more, 3, "three more past the six")
+    t:eq(ns.quests.MoreMobs({ mobs[1], mobs[2] }, true), nil, "all fit: nothing more")
+    local goal = { key = "test:more", title = "Q", text = "Q: Collect 0/5", details = ns.quests.MobLines(mobs, true), moreMobs = more }
+    local function lines(ctrl)
+        local savedMore = N.MoreHeld
+        N.MoreHeld = function() return ctrl end
+        local tt = CreateFrame("GameTooltip", "FlowTestMoreTip", UIParent, "GameTooltipTemplate")
+        tt:SetOwner(UIParent, "ANCHOR_NONE")
+        pcall(N.FillTooltip, N, tt, goal)
+        N.MoreHeld = savedMore
+        local out = {}
+        for i = 1, tt:NumLines() do
+            local fs = _G["FlowTestMoreTipTextLeft" .. i]
+            out[#out + 1] = fs and fs:GetText() or ""
+        end
+        tt:Hide()
+        return table.concat(out, "\n")
+    end
+    local short, long = lines(false), lines(true)
+    t:ok(short:find("- and 3 more", 1, true) and short:find(N.MORE_HINT, 1, true), "without Ctrl: '- and 3 more' and the hint")
+    t:ok(long:find("Mob9", 1, true) and not long:find("- and 3 more", 1, true), "with Ctrl: every mob")
+    t:ok(not long:find(N.MORE_HINT, 1, true), "and no hint")
+    -- The hovered step drawn on top keeps its own number, so its trail stays red.
+    if c then
+        local p = M._pin(c, 0.5, 0.5, "2", ns.theme.hover, { goal = { key = "test:top" } }, true)
+        t:ok(p.top, "drawn on top")
+        p:Hide()
+    end
+    t:ok(M.LegHot({ from = 1, to = 2 }, 2) and not M.LegHot({ from = 1, to = 2 }, 0), "a leg is hot for its step's number, never for 0")
+    if WorldMapFrame:IsShown() then M:Redraw() end
+end)
