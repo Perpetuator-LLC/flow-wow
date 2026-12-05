@@ -251,3 +251,28 @@ ns:Register("test", "route: a step that just became first stays first a minute",
     -- The tests that read the usual ticks don't read a Custom route's.
     t:ok(ns.focus and ns.focus.KindsOn ~= nil, "the custom route's ticks can be paused for a test")
 end)
+
+-- 0.35.706: the record said the route went 18 steps, 17, 18, 17 with the first step flipping, but not which
+-- step came and went, nor what Flow had asked to put first.
+ns:Register("test", "route: a change of first step says what came and went and what was asked first", function(t)
+    local RW = ns.routeWatch
+    local added, removed = RW.Diff({ a = "A", b = "B" }, { a = "A", c = "C" })
+    t:ok(#added == 1 and added[1] == "C" and #removed == 1 and removed[1] == "B", "C came in, B went")
+    added, removed = RW.Diff(nil, { a = "A" })
+    t:ok(#added == 0 and #removed == 0, "the first plan: nothing to compare with")
+    local more = RW.MoreLine({ added = { "Turn in: X" }, removed = {}, forced = "hearth:tb", forcedBy = "arrived", ignored = true })
+    t:ok(more:find("came in: Turn in: X", 1, true) and more:find("ASKED FOR ANOTHER FIRST: hearth:tb (arrived)", 1, true), "said on its second line: " .. tostring(more))
+    t:eq(RW.MoreLine({}), nil, "nothing to say: no second line")
+    -- Changed takes them in, and flags a plan that didn't start with the step asked for (put back after).
+    local was, flips, sk, s, pk, f, ld = RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff
+    RW.history, RW.flips, RW.planKeys = {}, 0, { a = "A" }
+    RW.NotePlan({ { goal = { key = "a", text = "A" } }, { goal = { key = "k", text = "Kolkar" } } })
+    RW.Forced("a", "arrived")
+    local note = ns.problems and ns.problems.Note   -- (a test's flag is no problem of yours)
+    if note then ns.problems.Note = function() end end
+    local e = RW.Changed({ key = "a", text = "A" }, { key = "k", text = "Kolkar" }, 2, nil, 9000)
+    if note then ns.problems.Note = note end
+    t:ok(e.added and e.added[1] == "Kolkar", "the step that came in is on the change")
+    t:ok(e.forced == "a" and e.ignored == true, "asked for A first, started with Kolkar: flagged")
+    RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff = was, flips, sk, s, pk, f, ld
+end)

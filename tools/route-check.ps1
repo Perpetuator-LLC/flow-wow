@@ -250,6 +250,10 @@ if ($unplaced.Count -gt 0) {
             elseif ($b -match "doesn't know where .* comes from|doesn't know who sells") { 'TO FIX: no source known for the item' }
             elseif ($b -match ' first$|^needs |^buy |^learn |^use ') { 'waits for another step (expected)' }
             elseif ($b -match '^first: ') { 'waits for a step that is off the route (expected)' }
+            # (0.35.706) Held back by design: an elite or a quest above your level comes back by itself, and its
+            # turn-in waits for it.
+            elseif ($b -match '^elite, hard to solo|^level \d+ quest: back on the route') { 'held back until you level or group (expected)' }
+            elseif ($b -match "^Its quest isn't finished yet, and what's left is waiting") { 'turn-in waiting for its quest (expected)' }
             else { 'CHECK: other reason' }
         Write-Output ("{0}: {1} [{2}] - {3}" -f $class, $g.text, $g.key, $b)
     }

@@ -4139,10 +4139,12 @@ end
 
 -- The constraints for planning, dropping any that refer to finished goals.
 function N:Options(sel)
+    local main = sel == nil   -- (0.35.706: the route's own plan, not a preview: what it forces first is recorded)
     sel = sel or self.selection or {}
     local present = {}
     for _, g in ipairs(goals) do present[g.key] = true end
     local first = sel.first and present[sel.first] and sel.first or nil
+    local by = first and "you picked it" or nil
     -- (0.35.631) A trip you spent your hearthstone (or a flight) on: its step stays first until it's
     -- done. "It was telling me to Hearth so that I could go and turn in a quest ... So I Hearthed, and
     -- then after a little bit, Flow rerouted me and said that I should go back to Ashenvale ... I just
@@ -4151,7 +4153,7 @@ function N:Options(sel)
     if not first and not sel.noHold then
         N.trip = N.trip or ns.db.nav.trip   -- (kept over a reload)
         local held = N.HeldTrip(N.trip, present, time())
-        if held then first = held
+        if held then first, by = held, N.trip.why or "trip"
         elseif N.trip and (time() > (N.trip.till or 0) or GetTime() - (N.loadedAt or 0) > 20) then
             ns:Log("nav", string.format("trip: %s no longer held (%s)", tostring(N.trip.key), time() > (N.trip.till or 0) and "too long ago" or "it's done"))
             N.trip, ns.db.nav.trip = nil, nil
@@ -4176,19 +4178,21 @@ function N:Options(sel)
             end
         end
         first = best
+        if best then by = "urgent" end
     end
     -- (0.35.704) Arrived at the step you were heading to: it stays first until it's done, so a ding
     -- (and the new quests it brings) can't send you off mid-errand (RouteWatch.lua).
     if not first and not sel.noHold and ns.routeWatch then
         local okA, key = pcall(ns.routeWatch.Arrived, present, self:PlayerPos())
-        if okA and key and not (sel.tour and not sel.tour[key]) then first = key end   -- (a Custom route keeps to its own steps)
+        if okA and key and not (sel.tour and not sel.tour[key]) then first, by = key, "arrived" end   -- (a Custom route keeps to its own steps)
     end
     -- (0.35.705) A step that only just became first stays first a minute: two steps that cost about the
     -- same no longer swap at each replan ("short to long, short to long").
     if not first and not sel.noHold and ns.routeWatch and ns.routeWatch.Settled then
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
-        if okS and key and not (sel.tour and not sel.tour[key]) then first = key end
+        if okS and key and not (sel.tour and not sel.tour[key]) then first, by = key, "settling" end
     end
+    if main and ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(first, by) end
     local tour
     if sel.tour then
         tour = {}
@@ -4370,6 +4374,8 @@ local function choose(p)
         N.planVersion = N.planVersion + 1
         -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
         -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
+        -- (0.35.706: which steps came and went since the plan before, for the change's record.)
+        if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and result[1] then pcall(N.NoteFirst, result, p) end
     end
     N.plan = plan

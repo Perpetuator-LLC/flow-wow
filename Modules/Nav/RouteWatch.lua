@@ -83,6 +83,32 @@ function RW.Settled(present, now)
     return RW.Settle(key, RW.since, present, now or time())
 end
 
+-- (0.35.706) "Are you getting all of this strangeness?" The record showed the first step going back and
+-- forth every 30 s while the route went 18 steps, 17, 18, 17: one step came and went and took the order
+-- with it, and which one wasn't said. Nor was what Flow had asked to put first. Now each plan's steps are
+-- compared with the last plan's (RW.NotePlan), and N:Options says what it forced first and why
+-- (RW.Forced); a change of first step carries both, and a plan that didn't start with the step asked for
+-- is a problem of its own.
+-- Pure: what came and went between two plans. before, after: { key = text }. -> added, removed (texts, sorted)
+function RW.Diff(before, after)
+    local added, removed = {}, {}
+    for k, text in pairs(after or {}) do if before and not before[k] then added[#added + 1] = text end end
+    for k, text in pairs(before or {}) do if not (after and after[k]) then removed[#removed + 1] = text end end
+    table.sort(added); table.sort(removed)
+    return added, removed
+end
+function RW.NotePlan(result)
+    local now = {}
+    for _, s in ipairs(result or {}) do
+        if s.goal and s.goal.key then now[s.goal.key] = tostring(s.goal.text or s.goal.key) end
+    end
+    local added, removed = RW.Diff(RW.planKeys, now)
+    if #added > 0 or #removed > 0 then RW.lastDiff = { added = added, removed = removed } end
+    RW.planKeys = now
+end
+-- From N:Options: the step it put first and why ("you picked it", "trip", "urgent", "arrived", "settling").
+function RW.Forced(key, by) RW.forced = key and { key = key, by = by } or nil end
+
 -- Pure: is this change a flip back? history: earlier changes, newest last; e: this one. -> true/false
 function RW.IsFlip(history, e, secs)
     local prev = history and history[#history]
@@ -99,6 +125,18 @@ function RW.Line(e, clock)
         e.yards and string.format(", %d yd away", e.yards) or "", e.why and ("; held: " .. e.why) or "")
 end
 
+-- Pure: the second line of a change: what came and went, what was asked for first. nil: nothing to say.
+function RW.MoreLine(e)
+    local parts = {}
+    local function list(t) return #t > 3 and (table.concat({ t[1], t[2], t[3] }, "; ") .. string.format(" and %d more", #t - 3)) or table.concat(t, "; ") end
+    if e.added and #e.added > 0 then parts[#parts + 1] = "came in: " .. list(e.added) end
+    if e.removed and #e.removed > 0 then parts[#parts + 1] = "went: " .. list(e.removed) end
+    if e.forced then
+        parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
+    end
+    return #parts > 0 and table.concat(parts, " | ") or nil
+end
+
 -- Called by Nav.lua (N.NoteFirst) when the first step changes.
 function RW.Changed(old, new, steps, why, now)
     if not (new and new.key) then return nil end
@@ -106,6 +144,17 @@ function RW.Changed(old, new, steps, why, now)
     local zone = GetZoneText and GetZoneText() or nil
     local e = { t = now or time(), from = old and old.key, fromText = old and old.text, to = new.key, toText = new.text,
                 level = level, steps = steps, why = why, zone = zone, yards = new.yards and math.floor(new.yards + 0.5) }
+    -- What came and went since the plan before, and what Flow asked to put first.
+    if RW.lastDiff then e.added, e.removed, RW.lastDiff = RW.lastDiff.added, RW.lastDiff.removed, nil end
+    if RW.forced then
+        e.forced, e.forcedBy = RW.forced.key, RW.forced.by
+        if RW.forced.key ~= new.key then
+            e.ignored = true
+            if ns.problems and ns.problems.Note then
+                ns.problems.Note("route", "planner", "the route was asked to start with one step (" .. tostring(RW.forced.by) .. ") and started with another")
+            end
+        end
+    end
     local h = RW.history
     if RW.IsFlip(h, e) then
         e.flip = true
@@ -123,6 +172,10 @@ end
 function RW.Lines()
     local out = { string.format("Flow: the route's first step changed %d time(s) this session (the last %d below), %d of them back to the one before; arrived and held: %s",
         #RW.history, math.min(#RW.history, RW.KEEP), RW.flips, tostring(RW.heldText or RW.held or "nothing")) }
-    for _, e in ipairs(RW.history) do out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e) end
+    for _, e in ipairs(RW.history) do
+        out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)
+        local more = RW.MoreLine(e)
+        if more then out[#out + 1] = "      " .. more end
+    end
     return out
 end

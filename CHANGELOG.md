@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.706
+
+- **The route's change record says more.** Each change of first step now also says which steps came
+  in or went out since the plan before, and which step Flow asked to put first and why (you picked it,
+  a trip, full bags, arrived, settling). A plan that didn't start with the step asked for is noted as
+  a problem by itself. (In Thunder Bluff the route went 18 steps, 17, 18, 17 every 30 seconds, with
+  the first step flipping each time; the next record names the step that came and went.)
+- The route check (`tools\route-check.ps1`) counts elites, quests above your level and their
+  turn-ins as held back on purpose, instead of asking for them to be checked.
+
 ## 0.35.705
 
 - **The arrow stops flipping between two steps.** When two next steps cost about the same, the route
