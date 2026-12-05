@@ -53,7 +53,8 @@ end
 -- fight for 0.3 s; advice Moonfire".
 function Au.Line(r)
     local fight = r.combat and (r.sinceFight and string.format("in a fight for %.1f s", r.sinceFight) or "in a fight") or "not in a fight"
-    return string.format("%s icon %s, key set to %s, cast %s; %s%s%s%s", r.at or "?", tostring(r.icon), tostring(r.set),
+    return string.format("%s%s icon %s, key set to %s%s, cast %s; %s%s%s%s", r.at or "?", r.b and (" button " .. r.b .. ":") or "",
+        tostring(r.icon), tostring(r.set), r.unit and (" on " .. tostring(r.unit)) or "",
         tostring(r.cast or "nothing"), fight, r.advice and ("; advice " .. r.advice) or "",
         r.lockedTo and ("; locked to " .. r.lockedTo) or "", r.shot and "; screenshot" or "")
 end
@@ -70,6 +71,13 @@ function Au.Report(data)
         total, n.ok or 0, n.key or 0, n.other or 0, n.nothing or 0)
     out[2] = string.format("the icon and the key disagreed at %d press(es)%s", data.disagreed or 0,
         (data.disagreed or 0) > 0 and ":" or " (the key casts what the icon shows).")
+    -- (0.35.729) Buttons 2, 3 and 4: their own tally.
+    local o = data.others or {}
+    local ot = (o.ok or 0) + (o.key or 0) + (o.other or 0) + (o.nothing or 0)
+    if ot > 0 then
+        table.insert(out, 2, string.format("buttons 2-4: %d presses: %d cast what the icon showed, %d what the press was set to while the icon showed another, %d something else, %d nothing",
+            ot, o.ok or 0, o.key or 0, o.other or 0, o.nothing or 0))
+    end
     for i = #(data.list or {}), math.max(1, #(data.list or {}) - 11), -1 do out[#out + 1] = "  " .. Au.Line(data.list[i]) end
     return out
 end
@@ -126,10 +134,102 @@ function Au.Press(icon, set, inCombat, sinceFight, lockedTo)
     end
 end
 
+-------------------------------------------------------------------------------
+-- Buttons 2, 3 and 4 (0.35.729)
+-------------------------------------------------------------------------------
+-- "Sometimes it shows me ... I'm going to cast like a buff, and it does a heal, or I'm going to cast a
+-- heal, and then it does a buff ... It needs to be guaranteed to be working." The audit only watched
+-- Flow's key. Now every press of the other buttons is judged the same way: what its icon showed for
+-- that press, what the press was set to cast and on whom, and what the game sent. A disagreement is
+-- kept (with a screenshot, as for the key) and noted in Flow's problems list.
+Au.OTHERS = { FlowBuffButton = 2, FlowButton3 = 3, FlowButton4 = 4 }
+Au.REPEAT = 0.3       -- a second PostClick this soon is the same press (key down and key up)
+local other, sent = nil, nil
+
+-- Pure: the press of button 2 a click name stands for ("careshift" -> "shift"), or nil (the key itself).
+function Au.CareSlot(button, names)
+    for slot, name in pairs(names or {}) do if name == button then return slot end end
+    return nil
+end
+
+local function settleOther(cast)
+    if not other then return end
+    local d = db()
+    d.others = d.others or {}
+    local kind = Au.Judge(other, cast)
+    d.others[kind] = (d.others[kind] or 0) + 1
+    if other.kept then other.kept.cast = cast end
+    if kind == "other" or (kind == "key" and other.icon ~= nil) then
+        local r = other.kept or { at = date("%H:%M:%S"), icon = other.icon, set = other.set, b = other.b, unit = other.unit, combat = other.combat }
+        r.cast = cast
+        if not other.kept then r.shot = shoot() or nil; keep(r) end
+        ns:Log("press", "button " .. other.b .. ": " .. Au.Line(r))
+        if ns.problems and ns.problems.Note then
+            pcall(ns.problems.Note, "press", "button " .. other.b, "it showed one thing and cast another (see the press audit)")
+        end
+    end
+    other = nil
+end
+
+-- What a press of one of these buttons showed and was set to. btn: the button; button: the click's name.
+local function pressOf(btn, b, button)
+    local get = SecureButton_GetModifiedAttribute
+    local function attr(name) if get then return get(btn, name, button) end return btn:GetAttribute(name) end
+    local set, unit = attr("spell") or attr("item"), attr("unit")
+    local s
+    if b == 2 then
+        local K, BB = ns.careKeys, ns.buffButton
+        local slot = K and Au.CareSlot(button, K.BUTTON)
+        if slot and K.HeldStep then s = K.HeldStep(slot) elseif BB and BB.Current then s = BB.Current() end
+    else
+        local X, Q = ns.extraButtons, ns.queue
+        local mod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
+        local i = X and X.HeldIndex and X.HeldIndex(mod)
+        s = (i and btn.flowSteps and btn.flowSteps[i]) or btn.flowStep
+    end
+    return { icon = s and (s.spell or s.item) or nil, set = set, unit = unit or (s and s.unit) }
+end
+
+local function onClick(btn, button)
+    local b = Au.OTHERS[btn:GetName() or ""]
+    if not b or button == "RightButton" then return end
+    local now = GetTime()
+    if other and other.b == b and now - other.t < Au.REPEAT then return end
+    if other then settleOther(nil) end
+    local okP, p = pcall(pressOf, btn, b, button)
+    if not okP then return end
+    other = { t = now, b = b, icon = p.icon, set = p.set, unit = p.unit, combat = InCombatLockdown() and true or false }
+    if not Au.Agree(p.icon, p.set) then
+        local r = { at = date("%H:%M:%S"), icon = p.icon, set = p.set, b = b, unit = p.unit, combat = other.combat }
+        r.shot = shoot() or nil
+        keep(r)
+        other.kept = r
+    end
+    -- (The game sends the cast during the click, before PostClick: take it if it just came.)
+    if sent and now - sent.t <= Au.REPEAT then settleOther(sent.spell) end
+end
+
+local hooked = {}
+local function hookAll()
+    for name in pairs(Au.OTHERS) do
+        local btn = _G[name]
+        if btn and not hooked[name] and btn.HookScript then
+            hooked[name] = true
+            btn:HookScript("PostClick", onClick)
+        end
+    end
+end
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(5, hookAll) end
+
 ns:On("UNIT_SPELLCAST_SENT", function(unit, _, _, spellID)
-    if unit ~= "player" or not last then return end
+    if unit ~= "player" then return end
+    local spell = (A.SpellInfo(A.Safe(spellID) or 0))
+    sent = { t = GetTime(), spell = spell }
+    if other and GetTime() - other.t <= Au.WINDOW then settleOther(spell)
+    elseif other then settleOther(nil) end
+    if not last then return end
     if GetTime() - last.t > Au.WINDOW then settle(nil) return end
-    settle((A.SpellInfo(A.Safe(spellID) or 0)))
+    settle(spell)
 end)
 
 ns:OnLoad(function(saved)

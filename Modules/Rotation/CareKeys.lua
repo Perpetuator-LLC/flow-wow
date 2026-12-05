@@ -109,6 +109,20 @@ function K.Plan(o)
     elseif o.cures and o.cures[1] then
         plan.more = { spell = o.cures[1], kind = "dispel", unit = "player", reason = "Your cure, on you" }
     end
+    -- (0.35.729) Every heal you know has a press. "Healing Touch just disappears from my bars. That's
+    -- unacceptable": with Rejuvenation on the key (it's your only heal over time), Ctrl found no other
+    -- heal over time and stayed empty, Shift took Regrowth, and Healing Touch had nowhere to go. A heal
+    -- left over takes the first empty press, Shift and Ctrl first.
+    local left = {}
+    for _, list in ipairs({ o.heals or {}, o.hots or {} }) do
+        for _, spell in ipairs(list) do
+            if not used[spell] then left[#left + 1] = spell; used[spell] = true end
+        end
+    end
+    for _, slot in ipairs({ "shift", "ctrl", "alt", "more" }) do
+        if #left == 0 then break end
+        if not plan[slot] then plan[slot] = heal(table.remove(left, 1), "Your other heal, on you") end
+    end
     return plan
 end
 
@@ -201,8 +215,9 @@ function K.Now(fight)
         if type(rule) == "table" and rule.spell and knows(rule.spell) then cures[#cures + 1] = rule.spell end
     end
     local quick = C and C.HealFor and C.HealFor(def, knows, function(spell) return select(3, A.SpellInfo(spell)) end) or heals[1]
-    -- (0.35.590) Big pulls cut your cast heals off (Adapt.lua): the instant one on the key for the fight.
-    if fight and ns.adapt and ns.adapt.InstantKey and ns.adapt.InstantKey() and hots[1] then quick = hots[1] end
+    -- (0.35.729) No longer: "the instant one on the key for the fight" when big pulls cut cast heals off
+    -- (0.35.590, Adapt.lua). It swapped the key and its presses at the pull, the moment you reach for
+    -- them: "that change seems to keep happening, and it's at really bad times". The presses stay put.
     local emergency
     if BI and BI.EmergencyCarry then
         local ok, it = pcall(BI.EmergencyCarry)
@@ -452,8 +467,34 @@ function K.Apply(fight)
         slotStep[slot] = kind and plan[slot] or nil
     end
     if changed or keysText() ~= boundKey or boundSet == nil then bind() end
+    -- (0.35.729) Every change of what the presses cast, and why, in the log: "if you can detect that or
+    -- how we can start to monitor that, so that we know what's causing it".
+    local now = K.Summary(plan)
+    if now ~= K.lastSummary then
+        if K.lastSummary then
+            ns:Log("buttons", string.format("button 2's presses now %s (were %s)%s", now, K.lastSummary, K.WhyMoved(fight, K.shifted, K.closedUp)))
+        end
+        K.lastSummary = now
+    end
     paint()
     return true
+end
+
+-- Pure: what the key and each press cast, in a line.
+function K.Summary(plan)
+    local parts = {}
+    for _, slot in ipairs({ "key", "shift", "ctrl", "alt", "more" }) do
+        local s = type(plan) == "table" and plan[slot] or nil
+        parts[#parts + 1] = (slot == "key" and "key" or K.NAME[slot]) .. " " .. tostring(s and (s.spell or s.item) or "-")
+    end
+    return table.concat(parts, ", ")
+end
+-- Pure: why they moved, as far as Flow knows.
+function K.WhyMoved(fight, shifted, closedUp)
+    if shifted then return ": an item took the button, " .. tostring(shifted) .. " moved onto the first press" end
+    if closedUp then return ": the button shows " .. tostring(closedUp) .. ", so its press closed up" end
+    if fight then return ": the pull (the presses as they are in every fight)" end
+    return ""
 end
 
 -- The button was moved to the other half of the screen (or docked to a

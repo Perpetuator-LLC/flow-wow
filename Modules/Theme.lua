@@ -61,7 +61,6 @@ ns.theme = {
     profPointer = rgb("B48CFF"),
     profSide = rgb("B48CFF"),     -- violet: the small profession arrow beside the main one (0.35.599), apart from the main arrow's orange-to-green and blue
     walked = rgb("FFD23F"),       -- warm yellow: the paths you've walked, on the world map (MapPaths.lua; 0.35.570: "more of a yellow")
-    drop = rgb("FF7333"),         -- orange-red: a drop's arrowhead on the world map, down the cliff (Drops.lua, 0.35.728)
 }
 
 -- Panel skins: the look of Flow's own windows, chosen by the player and

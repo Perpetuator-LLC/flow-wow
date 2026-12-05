@@ -236,7 +236,8 @@ function AD.Lines()
         out[#out + 1] = string.format("    so: heal %s; %s; %s", AD.Scale(s) < 1 and string.format("sooner (thresholds x%.2f)", AD.Scale(s)) or "as usual",
             AD.InstantFirst(s) and "an instant heal first" or "cast heals as usual", AD.StompFirst(s) and "War Stomp before a cast heal" or "no War Stomp first")
     end
-    out[#out + 1] = "  the self button's heal key in a fight: " .. (AD.InstantKey() and "the instant one (big pulls cut your cast heals off)" or "the quick one, as usual")
+    -- (0.35.729: the key no longer swaps to it at the pull; the presses stay put. Said here as advice.)
+    out[#out + 1] = "  big pulls cut your cast heals off: " .. (AD.InstantKey() and "yes, reach for your instant heal first (its press stays where it is)" or "no")
     return out
 end
 ns.commands.adapt = function(arg)

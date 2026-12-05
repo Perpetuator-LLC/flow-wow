@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.729
+
+- **Button 2's heals stay put, and Healing Touch never drops off.** In a big pull Flow used to swap
+  Rejuvenation onto button 2's key at the pull, and with that Healing Touch lost its press. The key no
+  longer swaps, and every heal you know always has a press (a heal left over takes the next empty one).
+  Each change of what button 2's presses cast is now in the log, with why.
+- **A buff on a friendly player you target goes on them.** With a friendly player targeted (in your
+  group or not, in a city too) who lacks one of your buffs, the button that shows your buffs casts it
+  on them, not you. Once they have it, it's your own buff, or its refresh, again.
+- **Buttons 2, 3 and 4 are in the press audit.** Every press records what its icon showed, what it was
+  set to cast and on whom, and what the game cast. A press that showed one thing and cast another is
+  kept (`/flow audit`) and noted in Flow's problems list.
+- Drops are no longer drawn on the world map: they only steer the route.
+- Threat badges no longer cause a blocked "arithmetic on a secret value" error every half second.
+
 ## 0.35.728
 
 - **Drops: the arrow won't send you back up a cliff you fell off.** When you fall for a second or more

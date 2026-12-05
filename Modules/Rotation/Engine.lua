@@ -1443,7 +1443,11 @@ end
 local friendCache   -- { guid, at, s }: asked ten times a second
 function E:FriendTarget(ctx, def, now)
     if ns.db.rotation.friendTarget == false or not def then return nil end
-    if ctx.inCombat or ctx.hostile or E.Resting() then return nil end
+    if ctx.inCombat or ctx.hostile then return nil end
+    -- (0.35.729) In a city or an inn too, but only your buffs: you picked this person ("I'll target a
+    -- friendly character that's not in my group and I want to cast ... a buff"). No heals there: a heal
+    -- over time on everyone you click in town is too much.
+    local resting = E.Resting() and true or false
     local list = def.groupBuffs
     if list and list.canCast and not list.canCast() then return nil end   -- (a druid in a form casts neither)
     local Yes = E.Yes
@@ -1477,7 +1481,7 @@ function E:FriendTarget(ctx, def, now)
     local direct = ns.cast and ((ns.cast.AnyHeal and ns.cast:AnyHeal()) or (ns.cast.HealSpell and ns.cast:HealSpell()))
     if direct and self:Ready(direct, "target") then heal.direct = direct end
     local share, cant = E.ManaShare(), E.CantAfford(def)
-    local pick = E.FriendStep(f, buffs, heal, E.CanSpare(share, cant, E.FRIEND_MANA), E.CanSpare(share, cant, E.FRIEND_HEAL_MANA))
+    local pick = E.FriendStep(f, buffs, heal, E.CanSpare(share, cant, E.FRIEND_MANA), (not resting) and E.CanSpare(share, cant, E.FRIEND_HEAL_MANA))
     local s
     if pick then
         s = { spell = pick.spell, kind = pick.kind, unit = "target", target = name, guid = guid,
@@ -1487,6 +1491,47 @@ function E:FriendTarget(ctx, def, now)
     return s
 end
 function E.ClearFriendCache() friendCache = nil end
+
+-- (0.35.729) Your buffs, when a friendly player is targeted. "I'll target a friendly character that's
+-- not in my group and I want to cast ... a buff, and it shows up in my easy buttons and I hit it and it
+-- just keeps casting on me over and over ... it should still allow it to cast on me as a refresh, but
+-- if I have a friendly targeted, it should cast a buff on them." The button that shows your buffs
+-- (BuffButton.lua) cast them on you whoever you targeted, and kept offering the refresh. Now a buff you
+-- can give others (def.groupBuffs) that your target lacks goes on them; once they have it, the button
+-- is yours again (your own buff, or its refresh).
+-- Pure: step: your own buff now (nil: none); missing: your buffs for others the target lacks and you
+-- can cast on them, in order; name: theirs. -> the step to show
+function E.BuffForFriend(step, missing, name)
+    if type(missing) ~= "table" or #missing == 0 then return step end
+    local spell = missing[1]
+    for _, m in ipairs(missing) do if step and m == step.spell then spell = m end end   -- (the same buff, if it's one)
+    return { spell = spell, kind = "buff", unit = "target", target = name,
+             reason = string.format("%s for %s (your target): they don't have it. Once they do, it's yours to refresh", spell, tostring(name or "your target")) }
+end
+-- Your target, if it's a friendly player you could buff now (not you). -> { unit, guid, name } or nil
+function E.FriendlyPlayer()
+    local Yes = E.Yes
+    if InCombatLockdown() then return nil end
+    if not (Yes(UnitExists("target"), false) and Yes(UnitIsPlayer("target"), false)) then return nil end
+    if Yes(UnitIsUnit("target", "player"), false) or not Yes(UnitIsFriend("player", "target"), false)
+        or Yes(UnitIsDeadOrGhost("target"), false) or not Yes(UnitIsConnected("target"), true) then return nil end
+    return { unit = "target", guid = A.Safe(UnitGUID("target")), name = A.Safe(UnitName("target")) or "your target" }
+end
+function E:BuffForTarget(step, def, now)
+    if ns.db.rotation.friendTarget == false or not def then return step end
+    local list = def.groupBuffs
+    if not list or (list.canCast and not list.canCast()) then return step end
+    local u = E.FriendlyPlayer()
+    if not u then return step end
+    now = now or GetTime()
+    local missing = {}
+    for _, rule in ipairs(list) do
+        if self:Knows(rule.spell) and not E.GroupCovered(u, rule, now) and self:Ready(rule.spell, "target") then
+            missing[#missing + 1] = rule.spell
+        end
+    end
+    return E.BuffForFriend(step, missing, u.name)
+end
 
 -------------------------------------------------------------------------------
 -- Removing curses, poisons, diseases and magic

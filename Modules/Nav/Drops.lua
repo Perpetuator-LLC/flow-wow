@@ -25,8 +25,9 @@
 -- unless you landed in water). Going down a short drop is allowed: it's often
 -- the quicker way. A fall from before 0.35.728 wasn't seen, so each drop is
 -- learned the next time anyone walks off it.
--- On the world map (with the walked paths shown) a drop is a small arrowhead
--- pointing down it. The diagnostics ("drops") list them, say whether this
+-- Not drawn anywhere (0.35.729: "I don't think we should draw arrows on the
+-- path ... we do need to have that directional information in our pathing
+-- internally. I don't think we need to expose it."). The diagnostics ("drops") list them, say whether this
 -- client can tell Flow you're falling, and count the stretches walked many
 -- times one way and never back: evidence to check against the drops later,
 -- not a rule.
@@ -260,64 +261,6 @@ ns:OnLoad(function(saved)
         pcall(D.Tick)
     end)
 end)
-
--------------------------------------------------------------------------------
--- On the world map: an arrowhead down each drop (drawn with the walked paths)
--------------------------------------------------------------------------------
-D.HEAD = 9          -- pixels of the arrowhead's wings (at the map's own scale)
-D.HEAD_THICK = 2.5
-
--- Pure: the lines of an arrow from (ax, ay) to (bx, by) in pixels: the shaft
--- and two wings at the bottom end. -> { { x1, y1, x2, y2 } x3 } or nil
-function D.Arrow(ax, ay, bx, by, head)
-    local dx, dy = bx - ax, by - ay
-    local len = sqrt(dx * dx + dy * dy)
-    if len < 0.01 then return nil end
-    local ux, uy = dx / len, dy / len
-    head = head or D.HEAD
-    if len < head * 1.5 then   -- (a short drop on a big map: drawn at least this long, round its middle)
-        local mx, my, half = (ax + bx) / 2, (ay + by) / 2, head * 0.75
-        ax, ay, bx, by = mx - ux * half, my - uy * half, mx + ux * half, my + uy * half
-    end
-    local c, s = 0.866, 0.5   -- wings 30 degrees off the shaft
-    local w1x, w1y = -(ux * c - uy * s), -(uy * c + ux * s)
-    local w2x, w2y = -(ux * c + uy * s), -(uy * c - ux * s)
-    return { { ax, ay, bx, by }, { bx, by, bx + w1x * head, by + w1y * head }, { bx, by, bx + w2x * head, by + w2y * head } }
-end
-
-local mapLines, nMap = {}, 0
-function D.Draw(host, canvas, mapID, cont, scale)
-    for i = 1, nMap do mapLines[i]:Hide() end
-    nMap = 0
-    local l = list(cont)
-    if not (host and canvas and l and #l > 0 and C_Map and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return 0 end
-    local w, h = canvas:GetWidth(), canvas:GetHeight()
-    scale = scale or 1
-    local col = ns.theme.drop or { 1, 0.45, 0.2 }
-    for _, d in ipairs(l) do
-        local ok1, _, p1 = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(d[1], d[2]), mapID)
-        local ok2, _, p2 = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(d[3], d[4]), mapID)
-        if ok1 and ok2 and p1 and p2 then
-            local ax, ay = p1:GetXY()
-            local bx, by = p2:GetXY()
-            if ax >= 0 and ax <= 1 and ay >= 0 and ay <= 1 then
-                local arrow = D.Arrow(ax * w, ay * h, bx * w, by * h, D.HEAD / scale)
-                for _, seg in ipairs(arrow or {}) do
-                    nMap = nMap + 1
-                    local ln = mapLines[nMap]
-                    if not ln then ln = host:CreateLine(nil, "OVERLAY"); mapLines[nMap] = ln end
-                    ln:SetThickness(D.HEAD_THICK / scale)
-                    ln:SetColorTexture(col[1], col[2], col[3], 0.95)
-                    ln:SetStartPoint("TOPLEFT", canvas, seg[1], -seg[2])
-                    ln:SetEndPoint("TOPLEFT", canvas, seg[3], -seg[4])
-                    ln:Show()
-                end
-            end
-        end
-    end
-    return nMap
-end
-function D.HideMap() for i = 1, nMap do mapLines[i]:Hide() end nMap = 0 end
 
 -------------------------------------------------------------------------------
 -- The diagnostics

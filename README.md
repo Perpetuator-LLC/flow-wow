@@ -758,8 +758,8 @@ Flow for WoW is a separate project from Flow Engine.
   "Draw the walked paths made clean (roads)" draws them as roads instead (tracks side by side as one). `/flow paths`,
   `/flow paths tidy`, `/flow paths clean`.
 - **Drops (one-way ground)**: a fall of a second or more (off a cliff or a ledge) is remembered as a
-  drop, and the arrow never leads you back up it, nor down one long enough to hurt. With the walked
-  paths shown, the world map marks each drop with an arrowhead pointing down it. `/flow drops`.
+  drop, and the arrow never leads you back up it, nor down one long enough to hurt.
+  Nothing is drawn for it: it only steers the route. `/flow drops`.
 - **Places that survive a new screen**: Flow keeps where you put each element from the nearest edge
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.

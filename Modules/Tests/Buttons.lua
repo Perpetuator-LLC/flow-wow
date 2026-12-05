@@ -639,7 +639,7 @@ ns:Register("test", "fight tuning: slow averages from your fights choose heal ti
     with(ns.db, "adapt", {}, function()
         with(ns, "Log", function() end, function()
             for _ = 1, 6 do AD.HealCast(2, false, false) end
-            t:ok(AD.InstantFirst(ns.db.adapt[2]) and AD.InstantKey(), "six cast heals cut off against two: the instant heal first, and on the self button's key")
+            t:ok(AD.InstantFirst(ns.db.adapt[2]) and AD.InstantKey(), "six cast heals cut off against two: the instant heal first (advice only since 0.35.729: the key no longer swaps)")
             AD.Fight(3, true, true)
             t:ok(ns.db.adapt[3].fights == 1 and ns.db.adapt[3].deaths == 1 and ns.db.adapt[3].danger == 1, "a fight against three that killed you: counted")
             for _ = 1, 40 do AD.HealCast(2, true, false) end
@@ -1728,4 +1728,50 @@ ns:Register("test", "spell ranks: the best rank in the book, a lower one that we
     local okL, lines = pcall(R.Lines)
     t:ok(okL and lines[1]:find("spell ranks", 1, true), "/flow ranks has its lines")
     t:ok(type(ns.commands.ranks) == "function", "and its command")
+end)
+
+-- 0.35.729: "Healing Touch just disappears from my bars. That's unacceptable."
+ns:Register("test", "button 2: every heal you know has a press, whichever is on the key; changes are logged", function(t)
+    local K = ns.careKeys
+    local o = { heals = { "Regrowth", "Healing Touch", "Rejuvenation" }, hots = { "Rejuvenation" }, emergency = "item:929", bandage = "item:6450" }
+    o.quick = "Rejuvenation"   -- (what big pulls used to put on the key)
+    local plan = K.Plan(o)
+    local seen = {}
+    for _, slot in ipairs({ "key", "shift", "ctrl", "alt", "more" }) do local s = plan[slot]; if s and s.spell then seen[s.spell] = slot end end
+    t:ok(seen.Rejuvenation and seen.Regrowth and seen["Healing Touch"], "Rejuvenation on the key: Regrowth and Healing Touch still have presses")
+    t:eq(plan.alt and plan.alt.item, "item:929", "your potion stays on Alt")
+    t:eq(plan.more and plan.more.item, "item:6450", "your bandage stays on Ctrl + Shift")
+    o.quick = "Regrowth"
+    plan = K.Plan(o)
+    t:ok(plan.key.spell == "Regrowth" and plan.shift.spell == "Healing Touch" and plan.ctrl.spell == "Rejuvenation", "as usual: Regrowth, Shift Healing Touch, Ctrl Rejuvenation")
+    -- Four heals and no items: the fourth takes Alt rather than dropping off.
+    plan = K.Plan({ quick = "A", heals = { "A", "B", "C" }, hots = { "D" } })
+    t:ok(plan.key.spell == "A" and plan.ctrl.spell == "D" and plan.shift.spell == "B" and plan.alt and plan.alt.spell == "C", "a heal left over takes the next empty press")
+    t:eq(K.Summary({ key = { spell = "Regrowth" }, shift = { spell = "Healing Touch" } }), "key Regrowth, Shift Healing Touch, Ctrl -, Alt -, Ctrl + Shift -", "the presses in a line, for the log")
+    t:ok(K.WhyMoved(false, "Thorns", nil):find("item took the button", 1, true) ~= nil, "why they moved, in words")
+end)
+
+-- 0.35.729: "if I have a friendly targeted, it should cast a buff on them".
+ns:Register("test", "buffs: a friendly player who lacks your buff gets it; once they have it, the refresh is yours", function(t)
+    local E = ns.rotation
+    local mine = { spell = "Mark of the Wild", kind = "buff", reason = "Still on you" }
+    local s = E.BuffForFriend(mine, { "Mark of the Wild", "Thorns" }, "Arthas")
+    t:ok(s.unit == "target" and s.spell == "Mark of the Wild" and s.target == "Arthas", "the same buff, on them")
+    t:ok(s.reason:find("Arthas", 1, true) ~= nil, "and it says who")
+    s = E.BuffForFriend(nil, { "Thorns" }, "Arthas")
+    t:ok(s and s.spell == "Thorns" and s.unit == "target", "nothing of yours due: what they lack")
+    t:eq(E.BuffForFriend(mine, {}, "Arthas"), mine, "they have everything: your own buff, on you")
+    t:eq(E.BuffForFriend(nil, nil, nil), nil, "no friend: nothing")
+end)
+
+-- 0.35.729: "sometimes it shows me ... a buff, and it does a heal".
+ns:Register("test", "press audit: buttons 2, 3 and 4 are judged too", function(t)
+    local Au = ns.audit
+    t:eq(Au.CareSlot("careshift", { shift = "careshift", ctrl = "carectrl" }), "shift", "button 2's Shift press from its click name")
+    t:eq(Au.CareSlot("LeftButton", { shift = "careshift" }), nil, "the key itself")
+    t:ok(Au.OTHERS.FlowBuffButton == 2 and Au.OTHERS.FlowButton3 == 3 and Au.OTHERS.FlowButton4 == 4, "the three buttons")
+    local line = Au.Line({ at = "12:00:00", b = 2, icon = "Rejuvenation", set = "Regrowth", unit = "player", cast = "Regrowth" })
+    t:ok(line:find("button 2:", 1, true) and line:find("on player", 1, true), "a kept line says which button and on whom: " .. line)
+    local r = Au.Report({ counts = { ok = 1 }, others = { ok = 3, other = 1 }, list = {} })
+    t:ok(table.concat(r, "\n"):find("buttons 2-4: 4 presses", 1, true) ~= nil, "their own tally in /flow audit")
 end)

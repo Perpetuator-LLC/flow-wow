@@ -196,8 +196,8 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `ns.db.nav.drops[cont] = { { tx, ty, bx, by, secs, n, t, water } }` (top, bottom, the longest fall,
   times seen; the same cliff again is merged, `D.Merge`). The trail search (`astar` in Nav.lua) asks
   `D.EdgeTest(cont)` (nil when the continent has none) and skips a join that goes up a drop or down one
-  of `D.HURT` seconds or more (`D.Blocks`, through a grid of cells). MapPaths draws an arrowhead down
-  each (`D.Draw`). The diagnostics' "drops" section and `/flow drops` list them, say whether the client
+  of `D.HURT` seconds or more (`D.Blocks`, through a grid of cells). Nothing is drawn (0.35.729: kept for routing only).
+  The diagnostics' "drops" section and `/flow drops` list them, say whether the client
   has `IsFalling`, and count stretches walked `D.ONEWAY_LEAST` times one way and never back
   (`D.OneWay`): evidence only, not a rule.
 - A held trip and a quicker way (`Modules/Nav/Nav.lua` `N.Commit` / `N.HeldTrip`, 0.35.631;

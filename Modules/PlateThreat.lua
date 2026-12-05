@@ -300,9 +300,14 @@ function P.PaintBadge(f, key)
     local c = P.BADGE[P.BadgeKey(key)] or P.BADGE.none
     f.bg:SetVertexColor(c[1], c[2], c[3], c[4])
     f.text:SetTextColor(1, 1, 1)
-    local w = f.text:GetStringWidth() or 0
+    -- (0.35.729) The width of a hidden number is hidden too: arithmetic on it was blocked ("an attempt to
+    -- perform arithmetic on a secret value was blocked because of taint from Flow", taint.log, every
+    -- half second). Unwrapped first; when the game won't say, room for three digits.
+    local w = ns.api.Safe(f.text:GetStringWidth())
+    if type(w) ~= "number" then w = P.HIDDEN_WIDTH end
     f:SetWidth(math.max(14, w + 4))
 end
+P.HIDDEN_WIDTH = 20
 
 local function hide(unit)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)

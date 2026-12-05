@@ -343,7 +343,13 @@ function E:Choose()
     if ctx then
         local okB, b
         if buffs then okB, b = pcall(pickBuff, def, ctx) end
-        liveBuff, liveAt = okB and b or nil, GetTime()
+        b = okB and b or nil
+        -- (0.35.729) A friendly player targeted who lacks one of your buffs: it goes on them (Engine.lua).
+        if buffs and not ctx.inCombat and E.BuffForTarget then
+            local okT, t = pcall(E.BuffForTarget, E, b, def)
+            if okT then b = t end
+        end
+        liveBuff, liveAt = b, GetTime()
         -- Hurt: this button's part of healing up. Yours altogether (the split):
         -- the whole order, heal spell included, and a drink.
         local okR, rec

@@ -401,7 +401,10 @@ ns:Register("test", "threat on nameplates: a badge behind the number, coloured b
     t:ok(tr > 0.95 and tg > 0.95 and tb > 0.95, "white words on it")
     t:ok(f:GetWidth() >= 14, "as wide as its words")
     f:Hide()
-    t:ok(P.Lines()[3] and P.Lines()[3]:find("the badge:", 1, true) ~= nil, "the diagnostics say what the badge copies")
+    -- (0.35.729: any line: a "last error" line comes before it when there was one.)
+    t:ok(table.concat(P.Lines(), "\n"):find("the badge:", 1, true) ~= nil, "the diagnostics say what the badge copies")
+    -- (0.35.729) A width the game hides: no arithmetic on it, room for three digits.
+    t:ok(type(P.HIDDEN_WIDTH) == "number" and P.HIDDEN_WIDTH >= 14, "a hidden number gets a set width")
 end)
 
 -- 0.35.718: "How do I open the dungeon maps? Can we just add a tab ... styled like all the other ones on top of the map?"
@@ -763,14 +766,12 @@ ns:Register("test", "drops: the arrow's trail search goes round a cliff instead 
     D.gen = D.gen + 1
 end)
 
-ns:Register("test", "drops: an arrowhead down each drop, and the one-way count from walks", function(t)
+ns:Register("test", "drops: not drawn on the map (kept for the route), and the one-way count from walks", function(t)
     local D = ns.drops
-    local a = D.Arrow(0, 0, 100, 0, 10)
-    t:ok(a and #a == 3 and a[1][3] == 100, "a shaft to the bottom and two wings")
-    t:ok(a[2][3] < 100 and a[3][3] < 100 and a[2][4] * a[3][4] < 0, "the wings point back up, one each side")
-    local s = D.Arrow(0, 0, 2, 0, 10)
-    t:ok(s and math.abs((s[1][3] - s[1][1]) - 15) < 0.01, "a short drop on a big map: drawn long enough to see")
-    t:eq(D.Arrow(5, 5, 5, 5, 10), nil, "no length: nothing")
+    -- (0.35.729) "I don't think we need the arrows or anything like that, but we do need to have that
+    -- directional information in our pathing internally."
+    t:eq(D.Draw, nil, "no arrowheads on the world map")
+    t:ok(type(D.Blocks) == "function", "the route still knows the way down")
     local pts = function(x0, x1) local out = {} for x = x0, x1, (x1 > x0) and 6 or -6 do out[#out + 1] = { x, 6 } end return out end
     local tracks = { pts(0, 60), pts(0, 60), pts(0, 60), pts(0, 60), pts(100, 160), pts(160, 100), pts(100, 160), pts(160, 100) }
     local one, busy, top = D.OneWay(tracks, 12, 4)
