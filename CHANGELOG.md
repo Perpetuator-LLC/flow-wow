@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.739
+
+- **Flow learns what Cultivation does before it suggests it.** On WoW: Forever the tauren's Cultivation is a spell you cast (in classic it was a passive bonus to Herbalism). Flow now reads its words, cast time and cooldown from the game, and each time you cast it notes what was in front of you, the cooldown it then shows, and how many times you gathered in the minute after. `/flow cultivation` and the diagnostics show it. Once that's known, the Flow key can offer it at a herb when it's ready.
+
 ## 0.35.738
 
 - **Holding Shift over buttons 3 and 4 no longer brings up the click-casting card.** The card is for party and player frames; Flow's buttons carry a unit for their heals, so it took them for one.

@@ -174,6 +174,7 @@ function D:Snapshot(reason, spread)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
         { "gather spots", function() if ns.gatherSpots then for _, l in ipairs(ns.gatherSpots.Lines()) do print(l) end end end },   -- (0.35.616)
+        { "cultivation", function() if ns.cultivation then for _, l in ipairs(ns.cultivation.Lines()) do print(l) end end end },   -- (0.35.739: Cultivation.lua)
         { "heal targets", function()   -- (0.35.622: who each button's heals go on, and the game's auto self cast)
             local J = ns.buttons
             if not J then return end

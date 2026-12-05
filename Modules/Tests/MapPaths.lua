@@ -1138,3 +1138,21 @@ ns:Register("test", "hearth: the stone is weighed at your own speed", function(t
     t:eq(H.Speed({ TravelSpeed = function() return nil end, RUN_SPEED = 7 }), 7, "not known: a run")
     t:eq(H.Speed(nil), 7, "no nav: 7 yd a second")
 end)
+
+ns:Register("test", "cultivation: what the game says about it is in the diagnostics, and each use is kept", function(t)
+    local CU = ns.cultivation
+    t:ok(CU ~= nil, "Cultivation.lua loaded (listed in Flow.toc)")
+    if not CU then return end
+    local list = {}
+    for i = 1, 8 do CU.Note(list, { n = i }, 6) end
+    t:eq(#list, 6, "the last six uses kept")
+    t:eq(list[1].n, 3, "the oldest dropped first")
+    t:eq(CU.Span(nil), "not known", "nothing said: not known")
+    t:eq(CU.Span(0), "none", "no cooldown")
+    t:eq(CU.Span(45), "45 s", "seconds")
+    t:eq(CU.Span(300), "5 min", "minutes")
+    t:eq(CU.Span(5400), "1 h 30 min", "hours")
+    local ok, lines = pcall(CU.Lines)
+    t:ok(ok and type(lines) == "table" and lines[1]:find("Cultivation", 1, true) ~= nil, "the diagnostics line" .. (ok and "" or (": " .. tostring(lines))))
+    t:ok(type(ns.commands.cultivation) == "function", "/flow cultivation")
+end)
