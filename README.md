@@ -411,6 +411,10 @@ Flow for WoW is a separate project from Flow Engine.
 - **Flights on the way**: when flying is quicker than walking to your next step, the arrow leads
   to the flight master and says where to fly (`/flow transit` shows the way it worked out).
 - **Where next**: `/flow where` lists the same zones in chat, the most XP first.
+- **Flow Look** (`/flow look Name[, Name]`): watch for a rare, a boss or a quest NPC by name. When its
+  nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
+  arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it, then casts your pull
+  spell on it; a skull goes on it. `/flow look off` stops.
 - **Your own waypoint** (Ctrl or Alt-click the map, `/way 45.2 63.1`, or "Point the arrow
   here") isn't a step on the route: the arrow turns green and points there along a green line
   on the map, then goes back to the route when you arrive or clear it.

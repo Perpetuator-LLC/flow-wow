@@ -1197,3 +1197,25 @@ ns:Register("test", "bags: library books, your reagents, profession gear and con
     local only = ns.buttonPlan.FormOnly({ formKeys = function() return { none = { key = "Wrath" }, ["Bear Form"] = { key = "Maul", shift = { "Bash" } } } end }, {})
     t:ok(only.Bash, "Bash: Bear Form's only")
 end)
+
+ns:Register("test", "click: Flow Look: names parsed and matched, one alert in 30 s, the button targets then pulls", function(t)
+    local L = ns.look
+    t:ok(L ~= nil, "Look.lua loaded (listed in Flow.toc)")
+    if not L then return end
+    t:eq(table.concat(L.Parse(" Rak'shiri ,  Echeyakee;Lorgus Jett "), "|"), "Rak'shiri|Echeyakee|Lorgus Jett", "names split and trimmed")
+    t:eq(#L.Parse(" , "), 0, "nothing typed: none")
+    t:eq(L.Match("Echeyakee", { "echey" }), "echey", "a part of the name, any case")
+    t:eq(L.Match("Savannah Patriarch", { "Echeyakee" }), nil, "another mob: no")
+    t:eq(L.Match(nil, { "x" }), nil, "a hidden name: no")
+    t:ok(L.ShouldAlert(nil, 100) and not L.ShouldAlert(90, 100) and L.ShouldAlert(60, 100), "once, then again after 30 s")
+    t:eq(L.Mode("Echeyakee", { "Echeyakee" }, true, false), "pull", "it's your target: the pull")
+    t:eq(L.Mode("Echeyakee", { "Echeyakee" }, true, true), "target", "in a fight: the button can't change")
+    t:eq(L.Mode("Savannah Patriarch", { "Echeyakee" }, true, false), "target", "another target: target the name")
+    local what = L.Command("off"); t:eq(what, "off", "/flow look off")
+    local v
+    what, v = L.Command("key ctrl-f"); t:ok(what == "key" and v == "CTRL-F", "/flow look key")
+    what, v = L.Command("Echeyakee, Rak'shiri"); t:ok(what == "watch" and #v == 2, "/flow look names")
+    t:eq((L.Command("")), "list", "/flow look alone: what it watches")
+    t:ok(type(L.Lines()[1]) == "string", "in the diagnostics")
+    t:ok(type(ns.commands.look) == "function", "/flow look")
+end)

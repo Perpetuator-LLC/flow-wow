@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.741
+
+- **Flow Look: watch for a rare, a boss or a quest NPC by name.** Type `/flow look Name` (several names with commas; part of a name is enough). When its nameplate or the game's rare mark on your minimap shows, you hear a raid warning, get a line in chat, and the arrow points at it. A button under the arrow targets it; once it's your target, the same button casts your pull spell on it, and a skull goes on it. `/flow look key <KEY>` gives the button a key, and `/flow look off` stops. The diagnostics say whether the game let the button target by name and Flow set the skull, both still to be seen on Forever.
+
 ## 0.35.740
 
 - **Your bags say what a kept thing is for, with a small mark.** Library books (Geomancy: The Stone-Cold Truth, Fury of the Land and the like) say who takes them: WoW: Forever's librarians (Horde: Owen Thadd, Undercity's Magic Quarter; Alliance: Garion Wendell, Stormwind's Wizard's Sanctum) give a reward for every 10, 20 and 25. Your class's reagents show the spell they're for (Maple Seed: Rebirth). Gear that raises a profession you have shows it (Apothecary Gloves: +2 Herbalism). Food, drink, bandages and potions each have a mark, and anything else you use says what it does (Clearcutter Key: melt it at a forge for 3 Bronze Bars).
