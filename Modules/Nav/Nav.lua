@@ -3256,6 +3256,10 @@ function N:FormatStop(i, goal, label)
     if goal.key:find("^%d+:%d+$") then
         icon = "|TInterface\\GossipFrame\\ActiveQuestIcon:13:13:0:0:16:16:0:16:0:16:150:150:150|t" .. icon
     end
+    -- (0.35.722) A repeatable quest's step: the repeatable mark instead of the quest's (Flow Router and
+    -- Flow Tracker alike: both use this line). QuestIcons.lua.
+    local QI = ns.questIcons
+    if QI and select(2, pcall(QI.StepRepeats, goal)) == true then icon = QI.Inline(13) .. " " end
     local numColor = (i == 1) and ns.theme.route.hex or "999999"
     local textColor = kind and kind.color.hex or "ffffff"
     -- A step in another zone, waiting until this zone is done: says where.

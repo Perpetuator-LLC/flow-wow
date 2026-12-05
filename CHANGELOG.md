@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.722
+
+- **The repeatable quest mark.** A repeatable quest's steps in the Flow Router and the Flow Tracker show
+  the game's blue repeatable mark (the one with the circling arrows, where this client has it; else the
+  quest mark in blue) instead of the yellow one.
+- **On your bag items too:** a quest item only a repeatable hand-in still takes shows the blue mark; one a
+  quest you have also wants shows the yellow and the blue together, so you know to keep it for the real
+  quest; once that's done, only the blue stays. `/flow questicons` says which picture it uses.
+
 ## 0.35.721
 
 - **No more swapping two pieces back and forth.** What Flow had you take off for an upgrade it suggested

@@ -219,6 +219,23 @@ function B.KindLayout(n)
     for i = 1, n do out[i] = { size = size, x = -(i - 1) * step } end
     return out
 end
+-- (0.35.722) A mark is a texture path (as ever), or { atlas = name } (the game's own picture: the
+-- repeatable quest's), or { file, color } (a picture tinted: the quest mark in blue). QuestIcons.lua.
+function B.PaintMark(t, mark)
+    if type(mark) == "table" then
+        if mark.atlas and t.SetAtlas and pcall(t.SetAtlas, t, mark.atlas) then
+            t:SetVertexColor(1, 1, 1, 1)
+            return "atlas"
+        end
+        t:SetTexture(mark.file or "Interface\\GossipFrame\\AvailableQuestIcon")
+        local c = mark.color or { 1, 1, 1 }
+        t:SetVertexColor(c[1], c[2], c[3], 1)
+        return "file"
+    end
+    t:SetTexture(mark)
+    t:SetVertexColor(1, 1, 1, 1)
+    return "file"
+end
 ns:Register("bagMark", "what", { group = "kind", order = 10,
     build = function(m)
         local f = CreateFrame("Frame", nil, m)
@@ -237,7 +254,7 @@ ns:Register("bagMark", "what", { group = "kind", order = 10,
         for i, t in ipairs(f.icons) do
             local l = lay[i]
             if l and list[i] then
-                t:SetTexture(list[i])
+                B.PaintMark(t, list[i])
                 t:SetSize(l.size, l.size)
                 t:ClearAllPoints()
                 t:SetPoint("TOPRIGHT", f, "TOPRIGHT", l.x, 0)

@@ -462,17 +462,24 @@ reg("professionTool", 3, function(i)
 end)
 
 -- Quest items (classID 12).
+-- (0.35.722) A quest's item that a repeatable hand-in takes too: the yellow mark and the blue one, so you
+-- know a real quest still wants it; once that's done, only the blue (Leftovers.lua). QuestIcons.lua.
+local function questMarks(i, why)
+    local QI = ns.questIcons
+    local both = QI and i.id and QI.ItemRepeats(i.id, i.sellPrice)
+    if both then return { action = "keep", reason = why .. "; a repeatable hand-in takes it too", icon = D.ICON_QUEST, icons = QI.BagMarks(true, true) } end
+    return { action = "keep", reason = why, icon = D.ICON_QUEST }
+end
 reg("quest", 5, function(i)
-    if i.classID == 12 then return { action = "keep", reason = "quest item", icon = D.ICON_QUEST } end
+    if i.classID == 12 then return questMarks(i, "quest item") end
 end)
 
 -- Needed by a quest you're on, or one coming up within a few levels.
 reg("questNeeds", 6, function(i)
     local need = ns.quests and ns.quests.QuestItems and ns.quests:QuestItems()[i.id]
     if need then
-        return { action = "keep", icon = D.ICON_QUEST,
-            reason = need.inLog and ("for your quest: " .. (need.quest or "?"))
-                or string.format("for an upcoming quest: %s (level %d)", need.quest or "?", need.level or 0) }
+        return questMarks(i, need.inLog and ("for your quest: " .. (need.quest or "?"))
+                or string.format("for an upcoming quest: %s (level %d)", need.quest or "?", need.level or 0))
     end
 end)
 

@@ -547,3 +547,40 @@ ns:Register("test", "gear: a swap Flow suggested isn't suggested back; map: a ho
     for i = #legs, 1, -1 do legs[i] = nil end
     for i, l in ipairs(kept) do legs[i] = l end
 end)
+
+-- 0.35.722: "start showing the repeatable quest symbol ... in the Flow Router ... the Flow Tracker ... and on the
+-- icons in my inventory ... if it's in both ... show both the yellow and the blue."
+ns:Register("test", "quests: the repeatable mark on steps and bag items, both marks for an item both use", function(t)
+    local QI, B = ns.questIcons, ns.bagIcons
+    t:ok(QI ~= nil, "the module loaded")
+    if not QI then return end
+    -- The game's own picture when it has one, else the quest mark in blue.
+    t:eq(QI.PickAtlas({ "a", "b", "c" }, function(n) return n == "b" end), "b", "the first picture the game knows")
+    t:eq(QI.PickAtlas({ "a" }, function() return false end), nil, "none: nil")
+    t:ok(QI.InlineOf({ atlas = "quest-recurring-available" }, 13):find("|A:quest-recurring-available:13:13|a", 1, true) ~= nil, "in a line: the game's picture")
+    t:ok(QI.InlineOf({ file = QI.QUEST, color = QI.BLUE }, 13):find(":89:166:255|t", 1, true) ~= nil, "or the quest mark, tinted blue")
+    local m = QI.Repeat()
+    t:ok(type(m) == "table" and (m.atlas or m.file), "a mark either way")
+    -- Steps.
+    local rep = function(q) return q == 7 end
+    t:ok(QI.StepRepeats({ key = "repeat:Mangletooth", repeatable = true }, rep), "the repeatables' own step")
+    t:ok(QI.StepRepeats({ key = "7:1" }, rep), "a step of a repeatable quest")
+    t:ok(QI.StepRepeats({ key = "pickup:7" }, rep), "picking a repeatable up")
+    t:ok(not QI.StepRepeats({ key = "8:1" }, rep), "a plain quest's step: not")
+    -- Bag items: yellow, blue, or both.
+    local both = QI.BagMarks(true, true, { atlas = "x" })
+    t:ok(#both == 2 and both[1] == QI.QUEST and both[2].atlas == "x", "a real quest and a repeatable: yellow, then blue")
+    t:eq(#QI.BagMarks(false, true, { atlas = "x" }), 1, "only the repeatable: blue alone")
+    t:eq(#QI.BagMarks(true, false), 1, "only the quest: yellow alone")
+    -- Painted on a bag slot's texture.
+    if B and B.PaintMark then
+        local f = CreateFrame("Frame")
+        local tex = f:CreateTexture()
+        t:eq(B.PaintMark(tex, QI.QUEST), "file", "a path: as before")
+        B.PaintMark(tex, { file = QI.QUEST, color = QI.BLUE })
+        local r, _, b = tex:GetVertexColor()
+        t:ok(b > 0.9 and r < 0.5, "a tinted mark: blue")
+        t:ok(pcall(B.PaintMark, tex, m), "the repeatable mark paints")
+    end
+    t:ok(QI.Lines()[1]:find("repeatable quest mark", 1, true) ~= nil, "/flow questicons says which it uses")
+end)

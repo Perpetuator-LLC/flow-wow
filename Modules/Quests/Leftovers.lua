@@ -426,8 +426,11 @@ end
 -- won't buy it"), so a leftover reads the same there as in Flow Improvements.
 ns:Register("disposition", "leftover", { order = 1.5, check = function(i)
     if i.classID ~= 12 or not i.id then return nil end
-    local ok, what, why = pcall(L.For, i.id, i.name, i.sellPrice)
+    local ok, what, why, use = pcall(L.For, i.id, i.name, i.sellPrice)
     if not ok or not what then return nil end
+    -- (0.35.722) Only a repeatable hand-in uses it now: the blue repeatable mark (QuestIcons.lua).
+    local QI = ns.questIcons
+    if use and QI then return { action = "keep", reason = why, icon = QI.Repeat(), icons = QI.BagMarks(false, true) } end
     if what == "sell" then return { action = "sell", reason = why } end
     if what == "ah" then return { action = "ah", ahCandidate = true, reason = why } end   -- (0.35.652)
     -- (0.35.661) Done with, and no vendor buys it: kept only until you destroy it. Flow Banker
