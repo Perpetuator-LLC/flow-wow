@@ -734,7 +734,7 @@ if ns.settings and ns.settings.AddCheck then
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck({ group = "route", window = "tracker", label = "Nearby herbs and ore above your top step",
+    ns.settings:AddCheck({ group = "route", window = "tracker", label = "Nearby herbs and ore above your top step", editMode = true,
         note = "(in the Flow Tracker)",
         tip = "The Flow Tracker's \"Nearby\" line (herbs, ore and quest drops near you and your next step) above your top step, "
             .. "where you see it with it: things to pick up on the way, not steps. Off: under the steps.",

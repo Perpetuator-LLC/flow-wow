@@ -5541,6 +5541,13 @@ local function buildArrow()
                 -- (0.35.632: the profession steps' four ways are under Route, Professions, in the menu below:
                 -- "arrow probably doesn't need those profession steps. Those can just go into the route options.")
             end
+            -- What Flow shows: edit mode, and every Flow window and on-screen feature as a tick (EditMode.lua;
+            -- the Arrow's own are just above). "The visibility options should show up in the right click menu
+            -- from the arrow."
+            if ns.editMode and ns.editMode.MenuItems then
+                local okE, shows = pcall(ns.editMode.MenuItems, "Arrow")
+                for _, it in ipairs(okE and shows or {}) do items[#items + 1] = it end
+            end
             for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
             ns.menu:Open(items)
         elseif panel and panel:IsShown() then
@@ -6742,7 +6749,8 @@ ns:Register("window", "arrow", { name = "Flow Arrow", order = 10,
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route",
-        label = "Faint profession arrow",
+        label = "Faint profession arrow", editMode = true,
+        editPlace = "Arrow", frame = function() return N.arrowFrame and N.arrowFrame.prof end,   -- edit mode: its own box
         note = "(puts Professions on the route)",
         tip = "Profession steps (training, skill-ups) get their own route and a faint dark grey arrow behind "
             .. "the main one, with their name above it. The main arrow then only takes you to quests. "

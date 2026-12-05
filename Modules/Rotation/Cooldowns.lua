@@ -315,7 +315,7 @@ end)
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        window = "buttons", label = "Cooldowns in a row",
+        window = "buttons", label = "Cooldowns in a row", frame = "FlowCooldowns",
         note = "(your long waits, counted down where you can see them)",
         tip = "A row of faces, one for each of your spells on its own cooldown -- Lay on Hands, your bubble, your "
             .. "interrupt -- soonest ready first, with the seconds left in the middle and the game's sweep over the "

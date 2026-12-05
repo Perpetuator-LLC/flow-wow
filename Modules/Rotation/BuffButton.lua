@@ -1262,7 +1262,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        label = "Self button beside Flow's icon",
+        label = "Self button beside Flow's icon", frame = "FlowBuffButton",
         note = "(own key: /flow buffkey <key>)",
         tip = "Your buffs (auras, aspects, blessings, party buffs), weapon stones and oils, your bandage and "
             .. "food after a fight, and the campfire steps (place, sit) go on a "
@@ -1281,7 +1281,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key",
-        window = "buttons", label = "Self button always shows my next buff",
+        window = "buttons", label = "Self button always shows my next buff", editMode = true,
         note = "(off: only when something is due)",
         tip = "Off: the self button shows up when a buff, a stone, a bandage or food is due, and with an enemy targeted it "
             .. "shows your heal; otherwise it stays away, like Flow's icon. On: it is always there, with the buff that runs out first and its time left.",
