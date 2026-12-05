@@ -116,6 +116,71 @@ ns:On("QUEST_TURNED_IN", function(questID)
     end
 end)
 
+-- A quest that moves you the moment you take it (0.35.734). Test of Faith
+-- lifts you onto a mountain top in Thousand Needles, to leap from the planks;
+-- Questie has no place for the leap and the quest log's line for it is blank,
+-- so Flow sent you to the next quest while you stood in the middle of this
+-- one ("I'm on this quest, it teleported me up here, and Flow says go
+-- somewhere else"). Now: a quest taken, and within seconds you're somewhere
+-- else, faster than any mount and not on a flight or casting (a hearthstone):
+-- the quest brought you, so its objectives Flow can't place are done here.
+-- Kept for this session only (a wrong guess mustn't be learned for good);
+-- the objective done here is then learned the usual way, above.
+LS.BROUGHT_SECS = 15    -- seconds after taking the quest
+LS.BROUGHT_YARDS = 150  -- at least this far
+LS.BROUGHT_SPEED = 40   -- yards a second: faster than any mount (the fastest ride is about 14)
+LS.brought = {}         -- [questID] = { map, x, y, cont, wx, wy }
+-- Pure: was the player moved by something other than walking or riding?
+-- before, now: positions { cont, wx, wy }; dt: seconds between them.
+function LS.Teleported(before, now, dt, travelling)
+    if travelling or not (before and now and dt) or dt > LS.BROUGHT_SECS then return false end
+    if before.cont ~= now.cont then return true end
+    if not (before.wx and now.wx) then return false end
+    local d = math.sqrt((now.wx - before.wx) ^ 2 + (now.wy - before.wy) ^ 2)
+    return d >= LS.BROUGHT_YARDS and d / math.max(dt, 0.5) >= LS.BROUGHT_SPEED
+end
+-- The spots of a quest that brought you, as Points gives them (or nil).
+function LS.BroughtPoints(questID)
+    local p = LS.brought[questID]
+    if not p then return nil end
+    return { { map = p.map, x = p.x, y = p.y } }
+end
+function LS.Busy()
+    if UnitOnTaxi and UnitOnTaxi("player") then return true end
+    local cast = UnitCastingInfo and ns.api.Safe(UnitCastingInfo("player"))
+    local chan = UnitChannelInfo and ns.api.Safe(UnitChannelInfo("player"))
+    return cast ~= nil or chan ~= nil
+end
+-- Watches the seconds after a quest is taken.
+function LS.Watch(questID)
+    if not (questID and C_Timer and C_Timer.NewTicker and ns.nav and ns.nav.PlayerPos) then return end
+    local last, t0, busy = ns.nav:PlayerPos(), GetTime(), false
+    if not last then return end
+    local ticker
+    ticker = C_Timer.NewTicker(0.5, function()
+        local ok = pcall(function()
+            busy = busy or LS.Busy()
+            local now = ns.nav:PlayerPos()
+            local dt = GetTime() - t0
+            if dt > LS.BROUGHT_SECS then ticker:Cancel() return end
+            if now and LS.Teleported(last, now, 0.5, busy) then
+                LS.brought[questID] = { map = now.map, x = now.x, y = now.y, cont = now.cont, wx = now.wx, wy = now.wy }
+                ns:Log("spots", string.format("quest %d brought you to map %d %.1f, %.1f: its unplaced objectives are here", questID, now.map, now.x * 100, now.y * 100))
+                if ns.nav.RequestCollect then ns.nav.RequestCollect("a quest brought you somewhere") end
+                ticker:Cancel()
+                return
+            end
+            last = now or last
+        end)
+        if not ok then ticker:Cancel() end
+    end)
+end
+ns:On("QUEST_ACCEPTED", function(a, b)
+    -- (Older clients send the log index first and the quest's ID second.)
+    local id = ns.api.Safe(b) or ns.api.Safe(a)
+    if type(id) == "number" then pcall(LS.Watch, id) end
+end)
+
 function LS.Lines()
     local out, n = {}, 0
     for id, q in pairs(ns.db.learnedSpots or {}) do
@@ -130,6 +195,9 @@ function LS.Lines()
         end
     end
     table.sort(out)
+    for id, p in pairs(LS.brought) do
+        out[#out + 1] = string.format("quest %s brought you to map %s %.1f, %.1f (this session)", tostring(id), tostring(p.map), p.x * 100, p.y * 100)
+    end
     table.insert(out, 1, string.format("Flow has learned %d quest spot(s) from where you did them", n))
     return out
 end

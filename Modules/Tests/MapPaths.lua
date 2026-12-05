@@ -935,3 +935,29 @@ ns:Register("test", "map: a step's point answers the mouse from as far as the ga
     p:Hide()
     if WorldMapFrame:IsShown() then M:Redraw() end
 end)
+
+ns:Register("test", "quests: a quest that moves you as you take it has its unplaced objective where it put you", function(t)
+    local LS = ns.learnedSpots
+    local a = { cont = 1, wx = 0, wy = 0 }
+    t:ok(LS.Teleported(a, { cont = 1, wx = 600, wy = 0 }, 0.5, false), "600 yd in half a second: moved by the quest")
+    t:ok(not LS.Teleported(a, { cont = 1, wx = 7, wy = 0 }, 0.5, false), "a few steps: walking")
+    t:ok(not LS.Teleported(a, { cont = 1, wx = 600, wy = 0 }, 0.5, true), "on a flight or casting (a hearthstone): not the quest")
+    t:ok(not LS.Teleported(a, { cont = 1, wx = 160, wy = 0 }, 14, false), "far but slowly (riding): not the quest")
+    t:ok(LS.Teleported(a, { cont = 0, wx = 5, wy = 5 }, 1, false), "another continent within seconds: moved")
+    t:ok(not LS.Teleported(a, { cont = 0, wx = 5, wy = 5 }, 20, false), "too long after taking it: not counted")
+    -- The step goes where it put you, ahead of anything else.
+    local g = { details = {} }
+    t:eq(ns.quests.Unplaced(g, 1149, 1, { text = "", why = "Questie has no data for it" }, false, false, { { map = 1441, x = 0.54, y = 0.41 } }), "brought", "placed where the quest put you")
+    t:ok(g.points and g.points[1].map == 1441 and not g.blockedBy, "on the route, not blocked")
+    g = { details = {} }
+    t:eq(ns.quests.Unplaced(g, 1149, 1, { text = "", why = "x" }, false, false, false), "unknown", "not brought: as before")
+    local saved = LS.brought[-7]
+    LS.brought[-7] = { map = 1441, x = 0.5, y = 0.5 }
+    t:eq(#(LS.BroughtPoints(-7) or {}), 1, "the session's spot is what Points-style lookups get")
+    LS.brought[-7] = saved
+    t:eq(LS.BroughtPoints(-8), nil, "a quest that didn't move you: none")
+    -- A blank objective line still says something.
+    t:eq(ns.quests.Words("", "do what your quest log says"), "do what your quest log says", "blank: the fallback")
+    t:eq(ns.quests.Words(nil, "x"), "x", "missing: the fallback")
+    t:eq(ns.quests.Words("Alien Egg: 0/1", "x"), "Alien Egg: 0 -> 1", "words: as they were")
+end)

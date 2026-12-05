@@ -755,7 +755,7 @@ local function questGoals(db, q, goals, opts)
             for _ = 1, #missing do table.insert(turnIn.deps, key) end
             if not skip(key) then
                 local d = { "Quest: " .. (title or "?") }
-                for _, m in ipairs(missing) do d[#d + 1] = "Objective: " .. (ns.ProgressText(m.text) or "?") end
+                for _, m in ipairs(missing) do d[#d + 1] = "Objective: " .. ns.quests.Words(m.text, "see your quest log") end
                 d[#d + 1] = wp and "Flow's quest data has no place for this: the arrow goes to the game's own marker for the quest."
                     or (atFinisher and ("The quest says it's done by " .. tostring(who) .. ": the arrow goes there.")
                         or "The quest data doesn't say where each objective is done, but it marks these spots for the quest: the arrow goes to the nearest.")
@@ -766,7 +766,7 @@ local function questGoals(db, q, goals, opts)
                 goals[#goals + 1] = {
                     key = key, points = wp and { wp } or extra, title = title, level = quest.level, kind = "use", area = true,
                     deps = #first > 0 and first or nil,
-                    text = (title and (title .. ": ") or "") .. (ns.ProgressText(missing[1].text) or "see your quest log"),
+                    text = (title and (title .. ": ") or "") .. ns.quests.Words(missing[1].text, "see your quest log"),
                     details = d,
                 }
             end
@@ -775,8 +775,8 @@ local function questGoals(db, q, goals, opts)
                 if not skip(m.key) then
                     local g = {
                         key = m.key, points = {}, title = title, level = quest.level, kind = m.kind,
-                        text = (title and (title .. ": ") or "") .. (ns.ProgressText(m.text) or "an objective"),
-                        details = { "Quest: " .. (title or "?"), "Objective: " .. (ns.ProgressText(m.text) or "?") },
+                        text = (title and (title .. ": ") or "") .. ns.quests.Words(m.text, "do what your quest log says"),
+                        details = { "Quest: " .. (title or "?"), "Objective: " .. ns.quests.Words(m.text, "see your quest log") },
                     }
                     goals[#goals + 1] = g
                     m.needs = #noSpotNeeds > 0 and noSpotNeeds or nil
@@ -889,11 +889,28 @@ function ns.quests.MobLines(mobs, drops, max)
     return out
 end
 
+-- Pure: an objective's words for a step, or the fallback when the game gives
+-- none (0.35.734: Test of Faith's leap has a blank line, and its step read
+-- "Test of Faith: " with nothing after it).
+function ns.quests.Words(text, fallback)
+    local s = ns.ProgressText(text)
+    if type(s) ~= "string" or not s:find("%S") then return fallback end
+    return s
+end
+
 -- A step the quest data doesn't place: where you did it before (LearnedSpots),
 -- else off the route with the reason: inside a dungeon, a battleground's
 -- reward, or simply not known. index: the objective's; m: { text, why }.
 -- Pure but for the two lookups, which the tests can pass in.
-function ns.quests.Unplaced(g, questID, index, m, learned, dungeon)
+function ns.quests.Unplaced(g, questID, index, m, learned, dungeon, brought)
+    -- (0.35.734) The quest moved you as you took it (Test of Faith's mountain
+    -- top): its objective is where it put you. LearnedSpots.lua.
+    if brought == nil and ns.learnedSpots and ns.learnedSpots.BroughtPoints then brought = ns.learnedSpots.BroughtPoints(questID) end
+    if brought and #brought > 0 then
+        g.points, g.area = brought, nil
+        table.insert(g.details, "Taking this quest brought you here: it's done here. Your quest log says how.")
+        return "brought"
+    end
     if learned == nil and ns.learnedSpots and index then learned = ns.learnedSpots.Points(questID, index) end
     if learned and #learned > 0 then
         g.points, g.area = learned, true

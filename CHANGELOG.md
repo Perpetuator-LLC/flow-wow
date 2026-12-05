@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.734
+
+- **A quest that moves you as you take it now gets its step where it put you.** Test of Faith lifts you onto a mountain top in Thousand Needles to leap from the planks, and Flow had no place for the leap, so it sent you on to the next quest while you stood in the middle of this one. Now, when you take a quest and are somewhere else within seconds (not on a flight, not casting a hearthstone), that quest's steps Flow can't place go right where you landed, at the top of your route. And a step whose quest-log line is blank says "do what your quest log says" instead of nothing.
+
 ## 0.35.733
 
 - **A step on the world map answers your mouse sooner.** Its point is drawn as small as before, but it turns red and shows its tooltip as soon as your mouse comes near it: from as far away as the game's own map pin answers, when one sits on the step, so you no longer get only the "Map Pin Sharing" tooltip until you're right on top of the dot. The diagnostics say how far it reaches and how big the game's pin is.
