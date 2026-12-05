@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.726
+
+- **On a flight, the arrow is a flight icon.** While you're on a flight path the arrow's place shows a
+  wind rider (a gryphon for the Alliance) and the arrow goes. Nothing offers your hearthstone or a
+  teleport until you land: not the arrow, the Flow key, the Flow Tracker or the Flow menu. Landed, the
+  arrow is back.
+- A self-test of the button tooltips no longer fails when it runs as you log out or reload.
+
 ## 0.35.725
 
 - **An experiment's items are held for the plan.** Once an item is in an experiment that's running,

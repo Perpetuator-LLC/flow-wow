@@ -11570,6 +11570,39 @@ ns:Register("test", "arrow: a step a cast or a hearthstone away shows that inste
     t:ok(N.TRAVEL_ARROW_SCALE < 1, "the arrow stays, smaller")
 end)
 
+-- 0.35.726: "I think the arrow should change to a flight icon and not show the hearth during that time."
+ns:Register("test", "arrow: on a flight, a flight icon in its place and no hearthstone or teleport offered", function(t)
+    local N = ns.nav
+    local a = N.TravelAction(nil, 240, "Thunder Bluff", false, true)
+    t:ok(a and a.kind == "flight", "on a flight with the hearthstone quicker: the flight, not the stone")
+    a = N.TravelAction("Teleport: Moonglade", nil, nil, true, true)
+    t:ok(a and a.kind == "flight", "and over a teleport, and a step you chose to walk to")
+    t:eq(N.TravelAction(nil, 240, "Thunder Bluff", false, false).kind, "hearth", "landed: the stone again")
+    t:ok(N.FlightIcon("Horde"):find("Wyvern", 1, true) and N.FlightIcon("Alliance"):find("Gryphon", 1, true), "a wind rider or a gryphon")
+    t:ok(N.FlightIcon(nil) ~= nil, "a faction not known: still an icon")
+    t:ok(not N.TravelOnKey(a, "k", "k", false, false, true, 1), "the Flow key uses nothing on a flight")
+    local was, key = N.travelAct, N.travelKey
+    N.travelAct, N.travelKey = a, "flowtest:fly"
+    t:ok(not N.TravelOnTracker(), "no button on the Flow Tracker")
+    t:eq(#N.TravelMenuItems(), 0, "no 'Walk to this step' in the Flow menu")
+    N.travelAct, N.travelKey = was, key
+    -- On the real arrow: the flight icon, the arrow gone; landed, the arrow back.
+    local frame = N.arrowFrame
+    if frame and frame.arrow and not InCombatLockdown() then
+        local onFlight, port, skip = N.OnFlight, N.port, N.travelSkip
+        N.port, N.travelSkip = nil, {}
+        N.OnFlight = function() return true end
+        local ok, shown = pcall(N.ShowTravel, frame, "flowtest:fly", nil, 100)
+        t:ok(ok and shown and shown.kind == "flight" and frame.travel and frame.travel:IsShown(), "the flight icon stands where the arrow was" .. (ok and "" or (": " .. tostring(shown))))
+        t:near(frame.arrow:GetAlpha(), 0, 0.01, "the arrow is hidden on the flight")
+        N.OnFlight = function() return false end
+        pcall(N.ShowTravel, frame, "flowtest:fly", nil, 100)
+        t:near(frame.arrow:GetAlpha(), 1, 0.01, "landed: the arrow is back")
+        N.OnFlight, N.port, N.travelSkip = onFlight, port, skip
+        N.travelAct, N.travelKey = was, key   -- (the arrow's next update draws the real step again)
+    end
+end)
+
 ns:Register("test", "click: 'Walk there instead' in the Flow menu drops the travel icon for that step", function(t)
     local N = ns.nav
     local act, key, skip = N.travelAct, N.travelKey, N.travelSkip

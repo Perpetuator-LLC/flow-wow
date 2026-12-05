@@ -33,11 +33,24 @@ local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 N.TRAVEL_ARROW_SCALE = 0.5
 N.travelSkip = {}   -- [stop key] = true: you chose to walk to it (this session)
 
+-- (0.35.726) "I think the arrow should change to a flight icon and not show the hearth during
+-- that time." On a flight path you can't steer, cast or use your hearthstone, yet the arrow kept
+-- offering the stone for the step after landing. On a flight the arrow's place is a flight icon
+-- (a wind rider or a gryphon), the arrow beside it goes, and nothing is offered (not on the
+-- arrow, the Flow key, the Flow Tracker or the Flow menu) until you land.
+N.FLIGHT_ICONS = { Horde = "Interface\\Icons\\Ability_Mount_Wyvern_01", Alliance = "Interface\\Icons\\Ability_Mount_Gryphon_01" }
+function N.FlightIcon(faction) return N.FLIGHT_ICONS[faction] or N.FLIGHT_ICONS.Horde end
+function N.OnFlight()
+    return UnitOnTaxi and ns.rotation.Yes(UnitOnTaxi("player"), false) and true or false
+end
+
 -- Pure: what to show in the arrow's place. port: the travel spell that
 -- reaches the step (nil: none); saving: seconds the hearthstone saves (nil:
--- not clearly quicker); bind: where it's set; skipped: you chose to walk.
---   -> { kind = "spell" | "hearth", spell, text } or nil
-function N.TravelAction(port, saving, bind, skipped)
+-- not clearly quicker); bind: where it's set; skipped: you chose to walk;
+-- flying: on a flight path (that comes before everything).
+--   -> { kind = "spell" | "hearth" | "flight", spell, text } or nil
+function N.TravelAction(port, saving, bind, skipped, flying)
+    if flying then return { kind = "flight", text = "On a flight" } end
     if skipped then return nil end
     if port then return { kind = "spell", spell = port, text = "Cast " .. port } end
     if saving then
@@ -52,6 +65,7 @@ local function iconOf(act)
         local _, tex = ns.api.SpellInfo(act.spell)
         return tex or "Interface\\Icons\\INV_Misc_QuestionMark"
     end
+    if act.kind == "flight" then return N.FlightIcon(UnitFactionGroup and UnitFactionGroup("player")) end
     return (ns.api.ItemIcon and ns.api.ItemIcon(6948)) or HEARTH_ICON
 end
 
@@ -99,10 +113,12 @@ end
 -- Called at each arrow update with the step it leads to. frame: the arrow's.
 function N.ShowTravel(frame, key, pt, yards)
     if not (frame and frame.arrow) then return nil end
-    local saving, bind = hearthSaving(key, pt, yards)
-    local act = N.TravelAction(N.port, saving, bind, N.travelSkip[key])
+    local flying = N.OnFlight()
+    local saving, bind
+    if not flying then saving, bind = hearthSaving(key, pt, yards) end
+    local act = N.TravelAction(N.port, saving, bind, N.travelSkip[key], flying)
     -- A crossing done by a cast (0.35.379, Crossings.lua): the step is the cast.
-    local cast = ns.crossings and ns.crossings.CastOf and ns.crossings.CastOf(key)
+    local cast = not flying and ns.crossings and ns.crossings.CastOf and ns.crossings.CastOf(key)
     if cast and not N.travelSkip[key] then act = cast end
     N.travelAct, N.travelKey = act, key
     local arrow = frame.arrow
@@ -110,6 +126,7 @@ function N.ShowTravel(frame, key, pt, yards)
         if frame.travel and frame.travel:IsShown() then
             frame.travel:Hide()
             arrow:SetScale(1)
+            arrow:SetAlpha(1)
             arrow:ClearAllPoints()
             arrow:SetPoint("CENTER")
         end
@@ -129,6 +146,8 @@ function N.ShowTravel(frame, key, pt, yards)
         arrow:ClearAllPoints()
         arrow:SetPoint("LEFT", t, "RIGHT", 6, 0)
     end
+    -- On a flight there's no way on foot to show: the arrow goes, back when you land.
+    arrow:SetAlpha(act.kind == "flight" and 0 or 1)
     return act
 end
 
@@ -153,6 +172,7 @@ function N.TravelMenuItems()
     if not key then return {} end
     local skipped = N.travelSkip[key] == true
     local act = N.travelAct
+    if act and act.kind == "flight" then return {} end   -- (nothing to walk instead of, on a flight)
     if not (skipped or act) then return {} end
     if act and act.text then N.travelText[key] = act.text end
     local what = N.travelText[key] or "the teleport or hearthstone"
@@ -178,12 +198,12 @@ end
 -- (Finding your way) turns both off.
 
 function N.TravelKeyOn() return not (ns.db.actions and ns.db.actions.travel == false) end
-function N.TravelOnTracker() return N.TravelKeyOn() and N.travelAct ~= nil end
+function N.TravelOnTracker() return N.TravelKeyOn() and N.travelAct ~= nil and N.travelAct.kind ~= "flight" end
 
 -- Pure: does the key take it now? act: N.travelAct; goalKey: the step the
 -- key's context is about; travelKey: the step the travel step is for.
 function N.TravelOnKey(act, goalKey, travelKey, enemy, inCombat, on, stones)
-    if on == false or not act or inCombat or enemy then return false end
+    if on == false or not act or inCombat or enemy or act.kind == "flight" then return false end
     if not goalKey or goalKey ~= travelKey then return false end
     if act.kind == "hearth" and (stones or 0) <= 0 then return false end
     return true

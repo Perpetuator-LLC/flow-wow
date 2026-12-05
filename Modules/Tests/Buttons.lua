@@ -1325,8 +1325,13 @@ ns:Register("test", "button tooltips: every button the same: its spell, Button N
         local f = _G[name]
         -- (0.35.695: a hidden button shows no tooltip; buttons 3 and 4 hide when nothing's due.)
         if f and f:IsShown() and f:GetScript("OnEnter") then
+            GameTooltip:ClearLines()
             local ok = pcall(f:GetScript("OnEnter"), f)
-            t:ok(ok and GameTooltip:IsShown(), "hovering button " .. b .. " shows its tooltip")
+            -- (0.35.726) What Flow does: fills the tooltip and shows it for this button. Not
+            -- GameTooltip:IsShown(): the self-tests run in the logout snapshot too, where the game
+            -- may not show a tooltip at all (the same code passed in one save and failed in the next).
+            local lines = GameTooltip.NumLines and GameTooltip:NumLines() or 0
+            t:ok(ok and ns.buttonTip.owner == f and lines > 0, "hovering button " .. b .. " shows its tooltip (" .. tostring(lines) .. " lines)")
             pcall(f:GetScript("OnLeave"), f)
         end
     end
