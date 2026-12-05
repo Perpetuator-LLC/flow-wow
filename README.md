@@ -148,7 +148,7 @@ Flow for WoW is a separate project from Flow Engine.
   your Fishing Pole, puts on your best lure, casts, then reels in when the bobber splashes; at a
   mining or herb step it turns on Find Minerals / Find Herbs and gathers; when you leave it puts
   your weapons back. A tauren's Cultivation (a cast on WoW: Forever) is watched first: `/flow cultivation`
-  says what the game tells of it (its words, cast and cooldown) and what each use did, before the key offers it at a herb. Upgrades in your bags: it equips them (first, when you target an enemy).
+  says what the game tells of it (its words, cast and cooldown) and what each use did; with a herb in front of you and it ready, the key casts it (a copy to gather too, every 15 minutes, once per herb). Upgrades in your bags: it equips them (first, when you target an enemy).
   A kill you have targeted: it loots it, then skins it when the game says it's skinnable and
   you have Skinning (or gathers from it, where Herbalism, Mining or Engineering can). A dead
   friend targeted: it casts your resurrection. A quest's item at its step: it uses it.

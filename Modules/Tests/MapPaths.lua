@@ -1327,3 +1327,20 @@ ns:Register("test", "click: Flow Look opens with /flow look, moves with Ctrl, it
     t:ok(not b or b.handle ~= nil, "it has a move handle (Ctrl + drag)")
     t:ok(not b or b:GetAttribute("*type2") == "macro", "right-click never targets")
 end)
+
+ns:Register("test", "cultivation: the Flow key offers it at a herb in front of you when it's ready, once per herb", function(t)
+    local CU = ns.cultivation
+    t:ok(CU.IsHerb("Briarthorn") and CU.IsHerb("Khadgar's Whisker"), "the game's herbs")
+    t:ok(not CU.IsHerb("Copper Vein") and not CU.IsHerb("Battered Chest"), "not a vein or a chest")
+    t:ok(CU.IsHerb("Some New Herb", { ["Some New Herb"] = {} }), "a herb you've gathered: by its name")
+    t:ok(not CU.IsHerb("Rich Thorium Vein", { ["Rich Thorium Vein"] = {} }), "a vein you've mined: not a herb")
+    local herb = { guid = "GameObject-1", name = "Kingsblood", object = true }
+    t:ok(CU.Offer(true, 0, herb, {}, nil), "known, ready, a herb in front: offered")
+    t:ok(not CU.Offer(true, 300, herb, {}, nil), "cooling down: not")
+    t:ok(not CU.Offer(true, nil, herb, {}, nil), "cooldown not known: not")
+    t:ok(not CU.Offer(false, 0, herb, {}, nil), "not known: not")
+    t:ok(not CU.Offer(true, 0, herb, { ["GameObject-1"] = true }, nil), "that herb cultivated already: not (once each)")
+    t:ok(not CU.Offer(true, 0, nil, {}, nil), "nothing in front: not")
+    t:ok(not CU.Offer(true, 0, { name = "Kingsblood" }, {}, nil), "something that isn't an object (a unit): not")
+    t:ok(ns:Get("action", "gather:cultivate") ~= nil, "it's one of the Flow key's actions")
+end)

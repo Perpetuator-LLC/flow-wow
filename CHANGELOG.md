@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.747
+
+- **The Flow key offers Cultivation at a herb.** With a herb right in front of you, Cultivation ready (every 15 minutes) and you out of a fight, the key casts it: "Cultivation: copy this Briarthorn (then gather both)". The copy can be gathered without Herbalism skill, and the game allows one cultivation per herb, so Flow never offers it twice for the same herb. Like every Flow Action, it waits while your rotation has something to press.
+
 ## 0.35.746
 
 - **`/flow look` opens Flow Look.** Right-click its button to type what to look for (a part of a name is enough, or tick "Exact name only"), set its key by pressing it, stop looking, or put it away. `/flow look off` puts it away too.

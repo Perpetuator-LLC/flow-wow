@@ -12,7 +12,7 @@
 --   * its own words, cast time and cooldown (the game's spell data), read at login;
 --   * each time you cast it: what was in front of you (the game's soft target), the cooldown it then
 --     shows, and how many gathers you made in the minute after (a copy should make that two).
--- The diagnostics carry it all ("cultivation"); then the Flow key can offer it at a herb when it's ready.
+-- The diagnostics carry it all ("cultivation"), and since 0.35.747 the Flow key casts it at a herb when it's ready (below).
 -- Kept per character (its uses) and nothing about you: a spell, a herb's name, seconds.
 -------------------------------------------------------------------------------
 
@@ -107,6 +107,56 @@ ns:On("UNIT_SPELLCAST_START", function(unit, _, spellID)
     if not CU.GATHER[name or ""] then return end
     if GetTime() - (open.t or 0) > CU.AFTER then open = nil return end
     open.gathers = (open.gathers or 0) + 1
+end)
+
+-------------------------------------------------------------------------------
+-- The Flow key offers it at a herb (0.35.747)
+-------------------------------------------------------------------------------
+-- What the game said (0.35.739's look): "Cultivate a nearby herb, growing a duplicate you can harvest
+-- without requiring Herbalism skill. Each herb may only be cultivated once." Instant, 15 minutes'
+-- cooldown. So: with a herb in front of you (the game's soft target names it), Cultivation known and
+-- ready, and that herb not cultivated yet, the Flow key casts it ("Cultivation: copy this Briarthorn");
+-- then Gather takes both. Out of a fight only, and only when your rotation has nothing to press (as
+-- every Flow Action).
+-- The herbs' names (the game's own; a name you've gathered is added from GatherSpots.lua).
+CU.HERBS = {}
+for _, n in ipairs({ "Peacebloom", "Silverleaf", "Earthroot", "Mageroyal", "Briarthorn", "Stranglekelp", "Bruiseweed",
+    "Wild Steelbloom", "Grave Moss", "Kingsblood", "Liferoot", "Fadeleaf", "Goldthorn", "Khadgar's Whisker",
+    "Wintersbite", "Firebloom", "Purple Lotus", "Arthas' Tears", "Sungrass", "Blindweed", "Ghost Mushroom",
+    "Gromsblood", "Golden Sansam", "Dreamfoil", "Mountain Silversage", "Plaguebloom", "Icecap", "Black Lotus" }) do
+    CU.HERBS[n] = true
+end
+CU.cultivated = {}   -- [guid] = true: herbs cultivated this session (once each)
+-- Pure: is a node in front a herb? name: what the game calls it; learned: { [name] = ... } you've gathered.
+function CU.IsHerb(name, learned)
+    if type(name) ~= "string" or name == "" then return false end
+    if CU.HERBS[name] then return true end
+    return type(learned) == "table" and learned[name] ~= nil and not name:find("Vein") and not name:find("Deposit")
+end
+-- Pure: offer it now? known: the spell; left: seconds of cooldown left (nil: not known); obj: the soft
+-- target ({ guid, name, object }); done: { [guid] = true } cultivated; learned: gathered names.
+function CU.Offer(known, left, obj, done, learned)
+    if not known or left == nil or left > 0 then return false end
+    if not (obj and obj.object and CU.IsHerb(obj.name, learned)) then return false end
+    return not (obj.guid and done and done[obj.guid])
+end
+ns:Register("action", "gather:cultivate", { order = 59, get = function()
+    local X = ns.actions
+    local obj = X and X.SoftObject and X.SoftObject()
+    if not (obj and obj.object) then return nil end
+    local f = CU.Facts()
+    if not CU.Offer(f.known, f.left, obj, CU.cultivated, ns.db and ns.db.gatherSpots) then return nil end
+    return { type = "spell", spell = CU.SPELL, icon = select(2, A.SpellInfo(CU.SPELL)),
+             label = "Cultivation: copy this " .. tostring(obj.name) .. " (then gather both)",
+             reason = "A copy of the herb in front of you that you can gather without Herbalism skill; ready every 15 minutes, once per herb." }
+end })
+-- Cast: that herb is done (the game allows one cultivation each).
+ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit ~= "player" then return end
+    if A.Safe(A.SpellInfo(A.Safe(spellID) or 0)) ~= CU.SPELL then return end
+    local X = ns.actions
+    local o = X and X.SoftObject and X.SoftObject()
+    if o and o.guid then CU.cultivated[o.guid] = true end
 end)
 
 -- The diagnostics.
