@@ -821,8 +821,23 @@ function P.Together(order, groupOf, depsOf)
     return order
 end
 
+-- Pure: can `first` go first? It's among the stops, and nothing it waits for is still among them.
+function P.FirstReady(first, stops)
+    local keys, mine = {}, nil
+    for _, s in ipairs(stops or NONE) do
+        keys[s.key] = true
+        if s.key == first then mine = s end
+    end
+    if not mine then return false end
+    for _, dep in ipairs(mine.goal and mine.goal.deps or NONE) do
+        if keys[dep] and dep ~= first then return false end
+    end
+    return true
+end
+
 -- Returns the trip: { { goal, point, leg, cum }, ..., dropped = { text } }
 function P:Plan(p, goals, opts)
+    P.firstRefused = nil   -- (this plan's own, below)
     OPT = {}   -- (a copy: the area rule adds to it)
     for k, v in pairs(opts or {}) do OPT[k] = v end
     OPT.near = nil
@@ -830,6 +845,14 @@ function P:Plan(p, goals, opts)
     local stops = candidates(p, goals)
     if #stops == 0 then return nil end
     if OPT.groups ~= false and P.GroupsOn() then expand(p, stops) end
+    -- (0.35.719) A step asked to go first that still waits for another step on the route (or isn't on
+    -- it): no step could ever be "ready", and the greedy pass fell back to whichever was listed first:
+    -- "the route was asked to start with one step (arrived) and started with another", six times in a
+    -- session. Then it isn't forced, and the route is planned as it would be without it.
+    if OPT.first and not P.FirstReady(OPT.first, stops) then
+        P.firstRefused = { key = OPT.first, at = GetTime and GetTime() or 0 }
+        OPT.first = nil
+    end
     local order = build(p, stops)
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.

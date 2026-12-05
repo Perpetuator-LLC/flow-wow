@@ -639,8 +639,19 @@ function L.MailErrorLine(msg, now, lastRead, lastUpdate)
     return string.format("the game said \"%s\" at the mailbox; Flow last read it %s before, the last inbox update was %s before",
         tostring(msg), ago(lastRead), ago(lastUpdate))
 end
+-- (0.35.719) "Not enough rage" x293, "Ability is not ready yet" x335 ... all "at the mailbox": the mailbox
+-- counted as open from MAIL_SHOW until MAIL_CLOSED, and when the game didn't send that one, every error
+-- after (the fights included) was written down as the mailbox's. Now only while its window is showing,
+-- and not in a fight.
+-- Pure: is an error the mailbox's? open: Flow saw it open; shown: its window is on screen (nil: unknown);
+-- fighting: you're in a fight.
+function L.MailErrorCounts(open, shown, fighting)
+    return open == true and shown ~= false and not fighting
+end
 ns:On("UI_ERROR_MESSAGE", function(_, msg)
-    if not mail.open then return end
+    local shown = MailFrame and MailFrame.IsShown and MailFrame:IsShown() or nil
+    if MailFrame and not shown then mail.open = false end   -- (closed without the game saying)
+    if not L.MailErrorCounts(mail.open, shown, InCombatLockdown()) then return end
     local text = A.Safe(msg)
     if type(text) ~= "string" then return end
     local line = L.MailErrorLine(text, GetTime(), mail.lastRead, mail.lastUpdate)

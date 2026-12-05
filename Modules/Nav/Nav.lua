@@ -3497,6 +3497,9 @@ function N.AirRoute(p, pt, walkYd, speed)
     local now = GetTime()
     local use = N.HoldAir(airHeld, key, way, now)
     if way then airHeld.key, airHeld.way, airHeld.at = key, way, now end
+    -- (0.35.719) Held only while its flight master is still one Flow knows (a self-test emptied the list
+    -- and still got the flight it held).
+    if use and use ~= way and not (ns.db.flights and use.from and ns.db.flights[use.from]) then use = nil end
     return use
 end
 function airRouteNow(p, pt, walkYd, speed)

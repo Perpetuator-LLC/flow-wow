@@ -416,9 +416,9 @@ ns:Register("test", "click: the world map's Dungeons button opens Flow Dungeon M
     with(DM, "Toggle", function() toggled = toggled + 1 end, function()
         with(DM, "OpenPicker", function() picked = picked + 1 end, function()
             local okL = pcall(b:GetScript("OnClick"), b, "LeftButton")
-            local okR = pcall(b:GetScript("OnClick"), b, "RightButton")
             t:ok(okL and toggled == 1 and picked == 0, "click: opens Flow Dungeon Map")
-            t:ok(okR and picked == 1, "right-click: the list of dungeons")
+            local okR = pcall(b:GetScript("OnClick"), b, "RightButton")
+            t:ok(okR and picked == 1 and toggled == 1, "right-click: the list of dungeons")
         end)
     end)
     local okD = pcall(b.Draw, b)
@@ -426,4 +426,30 @@ ns:Register("test", "click: the world map's Dungeons button opens Flow Dungeon M
     t:ok(pcall(b:GetScript("OnEnter"), b), "its tooltip")
     GameTooltip:Hide()
     t:ok(M and M.PlaceCorners and pcall(M.PlaceCorners), "the corner's column places it with the others")
+end)
+
+-- 0.35.719: "the route was asked to start with one step (arrived) and started with another" x6; mailbox
+-- errors counted from fights; the air test got a flight held from a flight master no longer known.
+ns:Register("test", "route: a step that waits for another isn't forced first; the mailbox's errors are its own", function(t)
+    local P, L = ns.planner, ns.ledger
+    local a = { key = "a", goal = { key = "a" } }
+    local b = { key = "b", goal = { key = "b", deps = { "a" } } }
+    t:ok(P.FirstReady("a", { a, b }), "nothing in its way: it may go first")
+    t:ok(not P.FirstReady("b", { a, b }), "it waits for a step still on the route: not first")
+    t:ok(P.FirstReady("b", { b }), "what it waited for is done: first")
+    t:ok(not P.FirstReady("c", { a, b }), "not on the route at all: not forced")
+    -- The whole plan: asked to put the waiting one first, it plans as without the ask (a first, then b).
+    local goals = { { key = "a", points = { { cont = 0, wx = 100, wy = 0 } } },
+                    { key = "b", deps = { "a" }, points = { { cont = 0, wx = 50, wy = 0 } } } }
+    local plan = P:Plan({ cont = 0, wx = 0, wy = 0 }, goals, { first = "b" })
+    t:ok(plan and plan[1] and plan[1].goal.key == "a", "planned with what it waits for first")
+    t:ok(P.firstRefused and P.firstRefused.key == "b", "and the planner says it set the ask aside")
+    P:Plan({ cont = 0, wx = 0, wy = 0 }, goals, {})
+    t:eq(P.firstRefused, nil, "a plan with no ask: nothing set aside")
+    if L and L.MailErrorCounts then
+        t:ok(L.MailErrorCounts(true, true, false), "the mailbox open on screen: its error")
+        t:ok(not L.MailErrorCounts(true, false, false), "its window gone (closed without a word): not its error")
+        t:ok(not L.MailErrorCounts(true, true, true), "in a fight: the fight's, not the mailbox's")
+        t:ok(not L.MailErrorCounts(false, true, false), "never opened: not its error")
+    end
 end)

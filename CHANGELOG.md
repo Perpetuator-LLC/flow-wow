@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.719
+
+- **No more random first steps.** When the step Flow keeps first (you'd arrived at it, a trip, full
+  bags) still waited for another step on the route, the planner could find no step ready and took
+  whichever was listed first. Now it plans as it would without the ask, and the route's record says
+  it set the ask aside.
+- **The mailbox's errors are only the mailbox's.** After the mail window shut without the game saying
+  so, every error after it, the fights' "Not enough rage" and "Ability is not ready yet" included, was
+  noted as the mailbox's (hundreds of times). Now only while its window is on screen, out of a fight.
+- Two self-tests fixed: one held a flight from a flight master it had just forgotten (a held flight now
+  needs its flight master), the other checked the Dungeons button's click only after the right-click.
+
 ## 0.35.718
 
 - **A Dungeons button on the world map.** Flow Dungeon Map opened only with `/flow dungeonmap`. Now a
