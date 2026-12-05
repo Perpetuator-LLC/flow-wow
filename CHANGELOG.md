@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.710
+
+- **The profession arrow ticks in Flow Settings work.** `Faint profession arrow` and `Profession arrow
+  beside the main one` (Finding your way) drew nothing for anyone on the default way ("On the minimap
+  only"), and the first showed as ticked anyway. They now make the same choice as the Flow menu's
+  Route includes > Professions rows: ticking one puts Professions on the route and draws the arrow,
+  unticking goes back to the minimap only. `/flow nav profarrow on|off` does the same.
+  (Thanks, BIMpossible: pull request 42.)
+
 ## 0.35.709
 
 - **The arrow says where to fly.** Standing at a flight master, a step quicker by air read only

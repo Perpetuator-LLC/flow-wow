@@ -1643,6 +1643,25 @@ function N:SetProfMode(mode)
     if (ns.db.nav.profArrow == true) ~= arrow then self:SetProfArrow(arrow)
     elseif wasMini ~= (mode == "minimap") then self:Collect() end
 end
+-- Flow Settings' two profession-arrow ticks and /flow nav profarrow set profArrow alone, and
+-- the "On the minimap only" default (profMinimap, set for everyone at 0.35.632) wins over it, so ticking
+-- them drew no arrow. They now pick one of the Flow menu's four ways, as its Professions rows do.
+-- True when profession steps have an arrow of their own (the faint needle or the small arrow beside).
+function N.ProfArrowShown()
+    local mode = N.ProfShow()
+    return mode == "under" or mode == "beside"
+end
+-- On: the needle under the main arrow, or the small arrow beside it. Off: back to the minimap only
+-- (the default); off with no arrow showing leaves the choice as it is.
+function N:SetProfArrowShown(on, beside)
+    if not on then
+        if N.ProfArrowShown() then self:SetProfShow("minimap") end
+    elseif beside then
+        self:SetProfShow("beside")
+    else
+        self:SetProfShow("under")
+    end
+end
 
 function N:Hide(key)
     if not key then return end
@@ -6498,9 +6517,10 @@ ns.commands.nav = function(arg)
         ns:Print("navigation arrow " .. arg)
     elseif arg:find("^profarrow") then
         local v = arg:match("^profarrow%s+(%a+)")
-        if v == "on" or v == "off" then N:SetProfArrow(v == "on") end
-        ns:Print("faint profession arrow: " .. (cfg.profArrow == true and "on" or "off")
-            .. (N:ProfPointerOn() and "" or " (shows with Professions ticked in the route menu)"))
+        if v == "on" or v == "off" then N:SetProfArrowShown(v == "on", N.ProfShow() == "beside") end
+        local state = "off (professions: " .. N.ProfShow() .. ")"
+        if N.ProfArrowShown() then state = "on" end
+        ns:Print("faint profession arrow: " .. state)
     elseif arg:find("^professions") then
         local v = arg:match("^professions%s+(%a+)")
         N:SetKind("professions", v ~= "off")
@@ -6723,12 +6743,13 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "route",
         label = "Faint profession arrow",
-        note = "(with Professions on the route)",
+        note = "(puts Professions on the route)",
         tip = "Profession steps (training, skill-ups) get their own route and a faint dark grey arrow behind "
             .. "the main one, with their name above it. The main arrow then only takes you to quests. "
-            .. "Off (default): profession steps stay on the main arrow's route, where the Flow key does their steps.",
-        get = function() return ns.db.nav.profArrow == true end,
-        set = function(on) N:SetProfArrow(on) end,
+            .. "Off (default): profession steps are shown on the minimap only, and the Flow Tracker names the next one. "
+            .. "The same choice as the Flow menu, Route includes, Professions.",
+        get = function() return N.ProfArrowShown() end,
+        set = function(on) N:SetProfArrowShown(on, N.ProfShow() == "beside") end,
     })
     ns.settings:AddCheck({
         group = "route",
@@ -6736,8 +6757,8 @@ if ns.settings and ns.settings.AddCheck then
         note = "(down and to its right)",
         tip = "The faint profession arrow (ticking this turns it on) sits down and to the right of the main arrow, with its words under it, "
             .. "and the main arrow keeps its size. Off: a long faint needle under the main arrow.",
-        get = function() return N.ProfSide() end,
-        set = function(on) N:SetProfArrowSide(on) end,
+        get = function() return N.ProfShow() == "beside" end,
+        set = function(on) N:SetProfArrowShown(true, on) end,
     })
     ns.settings:AddCheck({
         group = "route",
