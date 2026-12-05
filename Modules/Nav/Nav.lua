@@ -4183,6 +4183,12 @@ function N:Options(sel)
         local okA, key = pcall(ns.routeWatch.Arrived, present, self:PlayerPos())
         if okA and key and not (sel.tour and not sel.tour[key]) then first = key end   -- (a Custom route keeps to its own steps)
     end
+    -- (0.35.705) A step that only just became first stays first a minute: two steps that cost about the
+    -- same no longer swap at each replan ("short to long, short to long").
+    if not first and not sel.noHold and ns.routeWatch and ns.routeWatch.Settled then
+        local okS, key = pcall(ns.routeWatch.Settled, present, time())
+        if okS and key and not (sel.tour and not sel.tour[key]) then first = key end
+    end
     local tour
     if sel.tour then
         tour = {}

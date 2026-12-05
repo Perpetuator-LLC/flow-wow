@@ -78,6 +78,12 @@ Write-Output ("{0}, level {1} {2}, {3}: at {4:N1}, {5:N1} on map {6}; order: {7}
 Write-Output ("quests in your log: {0}; steps Flow knows: {1} ({2} on the route); hearthstone: {3}{4}" -f `
     $quests.Count, $goals.Count, $plan.Count, $you.hearth, $(if ((Num $you.hearthleft) -eq 0) { ' (ready)' } elseif ($null -ne (Num $you.hearthleft)) { " (ready in $([int]((Num $you.hearthleft) / 60)) min)" } else { '' }))
 
+# (0.35.705) On a Custom route Flow collects only its own steps: the rest of the route isn't exported, and
+# every other quest would read "no step at all".
+if ($opt.order -eq 'custom') {
+    Write-Output "On a Custom route: Flow collects only its own steps, so the rest of your route isn't in this export."
+    Write-Output "Clear the Custom route (the bar under the Flow Tracker) and /reload to compare the whole route."
+}
 if ($plan.Count -eq 0) { Write-Output "Flow has no route right now: nothing to compare."; exit 0 }
 
 # --- the steps to compare: Flow's first N, with a place on your continent -----
@@ -214,6 +220,7 @@ if ($null -ne $hx -and $you.hcont -eq $cont -and (Num $you.hearthleft) -eq 0) {
 Write-Output ""
 Write-Output "--- What isn't on the route ---"
 $missing = 0
+if ($opt.order -eq 'custom') { Write-Output "(skipped for your quests: on a Custom route the others aren't collected, so they'd all read 'no step')"; $quests = @() }
 foreach ($q in $quests) {
     $onRoute = @($plan | Where-Object { $_.key -like ($q.id + ':*') }).Count
     if ($onRoute -eq 0) {

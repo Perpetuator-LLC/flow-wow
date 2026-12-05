@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.705
+
+- **The arrow stops flipping between two steps.** When two next steps cost about the same, the route
+  swapped them at each replan and the arrow's words went short, long, short, long. A step that's just
+  become first now stays first for a minute, unless it's done (a step you pick still wins at once).
+- Three self-tests read your own Custom route's ticks and failed while you had one on; they read the
+  usual ticks now. The route check (`tools\route-check.ps1`) says when the export was taken on a
+  Custom route, instead of listing every quest as having no step.
+
 ## 0.35.704
 
 - **Arrived means staying put.** Once you're within 450 yards of the step the route sent you to, it

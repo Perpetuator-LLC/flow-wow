@@ -231,3 +231,23 @@ ns:Register("test", "route: the step you've arrived at stays first; every change
     t:eq(P.NodeFollow(80, 0, 70), nil, "past the edge: not drawn")
     t:eq(type(P.OnFlight()), "boolean", "on a flight path: asked of the game")
 end)
+
+-- 0.35.705: "The arrows kept popping between two next steps ... it should stay that way for a while. Kind
+-- of like a buffer or a debounce." Also: three self-tests read your own Custom route's ticks.
+ns:Register("test", "route: a step that just became first stays first a minute", function(t)
+    local RW = ns.routeWatch
+    local present = { a = true, b = true }
+    t:eq(RW.Settle("a", 1000, present, 1030), "a", "first for 30 s: it stays first")
+    t:eq(RW.Settle("a", 1000, present, 1000 + RW.SETTLE + 1), nil, "after a minute: the route may change")
+    t:eq(RW.Settle("a", 1000, { b = true }, 1010), nil, "done (off the route): the next one at once")
+    t:eq(RW.Settle(nil, 1000, present, 1010), nil, "nothing first yet: nothing kept")
+    t:ok(RW.SETTLE >= 30 and RW.SETTLE <= 120, "a while, not for good")
+    -- RW.Changed marks when it became first; the record is put back as it was.
+    local was, flips, sk, s = RW.history, RW.flips, RW.sinceKey, RW.since
+    RW.history, RW.flips = {}, 0
+    RW.Changed({ key = "a" }, { key = "b", text = "B" }, 3, nil, 5000)
+    t:ok(RW.sinceKey == "b" and RW.since == 5000, "the new first step and when")
+    RW.history, RW.flips, RW.sinceKey, RW.since = was, flips, sk, s
+    -- The tests that read the usual ticks don't read a Custom route's.
+    t:ok(ns.focus and ns.focus.KindsOn ~= nil, "the custom route's ticks can be paused for a test")
+end)

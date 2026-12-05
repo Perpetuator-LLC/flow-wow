@@ -201,6 +201,7 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `RW.FAR` away (after a step you picked, a held trip and an urgent step). Each change of first step
   (`N.NoteFirst` -> `RW.Changed`) is kept with the time, level, route length and what held it, in
   the diagnostics' "route changes"; going back and forth twice is noted in the problems list.
+  A step that just became first stays first `RW.SETTLE` seconds (`RW.Settled`, 0.35.705) unless it's done.
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

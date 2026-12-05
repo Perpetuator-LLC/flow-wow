@@ -61,6 +61,28 @@ function RW.Arrived(present, p)
     return key
 end
 
+-- (0.35.705) "The arrows kept popping between two next steps ... the text would go from short to long,
+-- short to long ... it should just point to the area, not be bouncing like that and thrashing, and it
+-- should stay that way for a while. Kind of like a buffer or a debounce." Two steps that cost nearly the
+-- same swap places at each replan. Now a step that's just become first stays first for RW.SETTLE seconds,
+-- unless it's done (off the route); a step you pick, a held trip, full bags and arriving come before this.
+RW.SETTLE = 60
+-- Pure: the step kept first because it only just became first, or nil. cur: its key; since: when it
+-- became first (time()); present: the route's keys.
+function RW.Settle(cur, since, present, now, secs)
+    if not (cur and since and present and present[cur]) then return nil end
+    if (now or 0) - since < (secs or RW.SETTLE) then return cur end
+    return nil
+end
+-- From N:Options: the step first now, if it became first under RW.SETTLE seconds ago.
+function RW.Settled(present, now)
+    local N = ns.nav
+    local c = N and N.current
+    local key = c and c.goal and c.goal.key
+    if key ~= RW.sinceKey then return nil end   -- (the first step as RW.Changed last saw it)
+    return RW.Settle(key, RW.since, present, now or time())
+end
+
 -- Pure: is this change a flip back? history: earlier changes, newest last; e: this one. -> true/false
 function RW.IsFlip(history, e, secs)
     local prev = history and history[#history]
@@ -94,6 +116,7 @@ function RW.Changed(old, new, steps, why, now)
     end
     h[#h + 1] = e
     while #h > RW.KEEP do table.remove(h, 1) end
+    RW.sinceKey, RW.since = new.key, e.t   -- (RW.Settled keeps it first for a while)
     return e
 end
 

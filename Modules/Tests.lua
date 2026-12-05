@@ -1353,6 +1353,8 @@ ns:Register("test", "route: low-level quests ticked keeps grey quests and ignore
     -- (The old Completionist route; /flow nav quests|optimal|complete still set the ticks.)
     local db, N = ns.db.nav, ns.nav
     local kinds, mode = db.kinds, db.mode
+    -- (0.35.705: your usual ticks, even while a custom route of yours has its own: it failed with one on.)
+    with(ns.focus, "kindsPaused", true, function()
     with(N, "Collect", function() end, function()
         db.kinds = { lowQuests = true }
         t:ok(not ns.xpValue:On(), "XP doesn't reorder a route with low-level quests on it")
@@ -1365,6 +1367,7 @@ ns:Register("test", "route: low-level quests ticked keeps grey quests and ignore
         N:SetMode("quests")
         t:ok(N:Includes("quests") and not N:Includes("newQuests") and not N:Includes("professions"), "quests: your log only")
         t:eq(N:Mode(), "quests", "quests")
+    end)
     end)
     db.kinds, db.mode = kinds, mode
     ns.nav:Collect()
@@ -3061,6 +3064,8 @@ ns:Register("test", "faint profession arrow: which steps, and when it shows", fu
     t:ok(#quest == 1 and #prof == 0, "only profession steps left: they stay on the main arrow")
     local cfg = ns.db.nav
     local arrow, kinds = cfg.profArrow, cfg.kinds
+    local paused = ns.focus and ns.focus.kindsPaused
+    if ns.focus then ns.focus.kindsPaused = true end   -- (0.35.705: your usual ticks, even on a custom route of yours)
     cfg.profArrow, cfg.kinds = nil, {}
     t:ok(not N:ProfPointerOn(), "never ticked: off (0.35.143: on, it took profession steps off the Flow key's route)")
     cfg.profArrow = true
@@ -3073,6 +3078,7 @@ ns:Register("test", "faint profession arrow: which steps, and when it shows", fu
     cfg.kinds, cfg.profArrow = {}, false
     t:ok(not N:ProfPointerOn(), "not when you switched it off")
     cfg.profArrow, cfg.kinds = arrow, kinds
+    if ns.focus then ns.focus.kindsPaused = paused end
     local c = ns.theme.profPointer
     local side = ns.theme.profSide
     t:ok(c and side and c[1] == side[1] and c[2] == side[2] and c[3] == side[3], "the same violet as the small profession arrow (0.35.640)")
@@ -25959,7 +25965,8 @@ ns:Register("test", "arrow: the dungeon run's line only on the dungeon route; a 
     with(ns.db.nav, "focus", { { title = "Cure Poison", quest = 987654001 }, { title = "Other", quest = 987654002 } }, function()
         local okR = pcall(items[2].func)
         removed = ns.db.nav.focus
-        t:ok(okR and #removed == 1 and removed[1].title == "Other", "Take out: that line goes, the rest stays")
+        -- (0.35.705: by its quest, not its title: with a custom route of yours active, titles are filled from the quest data.)
+        t:ok(okR and #removed == 1 and removed[1].quest == 987654002, "Take out: that line goes, the rest stays")
     end)
     -- The lines on the arrow, as they'd show.
     if not (_G.FlowNavArrow and not InCombatLockdown()) then return end
