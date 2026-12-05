@@ -134,6 +134,54 @@ M.TARGET_RING_ALPHA = 0.45
 -- The step you point at: was 18, a red blot over its neighbours ("make the
 -- red dot smaller, so it looks like it fills the centre of the point").
 M.HOVER_SIZE = 12
+-- How near the mouse must come for a step's point to answer (0.35.733). The
+-- point is drawn small, but it answers across HIT_SIZE (in the pin's own
+-- units), or across the game's own waypoint pin when one is on the map and is
+-- bigger: "the map pin's tooltip shows up when I'm a little outside your dot,
+-- yours only when I'm right on it". Now Flow's step turns red and shows its
+-- tooltip as soon as the game's pin would.
+M.HIT_SIZE = 30
+-- Pure: the hit-rect inset (negative: outward) that makes a frame size across
+-- answer across want. Never shrinks it.
+function M.HitInset(size, want)
+    size, want = tonumber(size), tonumber(want)
+    if not (size and want) or want <= size then return 0 end
+    return -(want - size) / 2
+end
+-- The game's waypoint pin on the world map: how wide it is on screen, or nil
+-- when there's none. Looked up at most twice a second (a redraw places every
+-- pin, and walking the map's pins for each would be wasted work).
+local gamePinAt, gamePinSeen = -1, nil
+function M.GamePinScreen()
+    local now = GetTime()
+    if now - gamePinAt < 0.5 then return gamePinSeen end
+    gamePinAt, gamePinSeen = now, nil
+    local fm = WorldMapFrame
+    if not (fm and fm.EnumerateAllPins and fm:IsShown()) then return nil end
+    pcall(function()
+        for p in fm:EnumerateAllPins() do
+            local t = p.pinTemplate
+            if type(t) == "string" and t:find("Waypoint") and p:IsShown() then
+                gamePinSeen = p:GetWidth() * p:GetEffectiveScale()
+                M.gamePinTemplate, M.gamePinLast = t, gamePinSeen   -- (the diagnostics: the last one seen)
+                return
+            end
+        end
+    end)
+    return gamePinSeen
+end
+-- Widen what a step's point answers to (its look stays the same size).
+local function setReach(p)
+    local want = M.HIT_SIZE
+    local screen = M.GamePinScreen()
+    local es = p:GetEffectiveScale()
+    if screen and es and es > 0 then want = math.max(want, screen / es) end
+    local i = M.HitInset(p:GetWidth(), want)
+    p:SetHitRectInsets(i, i, i, i)
+    p.reach = math.max(p:GetWidth(), want)
+    M.lastReach, M.lastDrawn = p.reach, p:GetWidth()
+end
+M._setReach = setReach   -- (tests)
 -- top: the step under your mouse (bigger, in the hover colour, on top).
 -- Pure: a checkpoint's label without its quest level ("3 [9]" -> "3"), plain or coloured (QuestLevels.lua).
 function M.ShortLabel(label)
@@ -197,6 +245,7 @@ local function pin(c, x, y, label, color, stop, top, target)
             GameTooltip:Show()
             -- Highlight in place (redrawing would move the point under the mouse).
             if trailOn() then self:SetSize(ns.mapTrail.DISC, ns.mapTrail.DISC) else self:SetSize(M.HOVER_SIZE, M.HOVER_SIZE) end
+            setReach(self)
             self.edge:SetVertexColor(1, 1, 1, 1)
             self:SetFrameLevel(self:GetFrameLevel() + 100)
             pcall(M.Brighten, self.order)
@@ -214,6 +263,7 @@ local function pin(c, x, y, label, color, stop, top, target)
             else
                 self:SetSize(11, 11); self.edge:SetVertexColor(0, 0, 0, 0.9)
             end
+            setReach(self)
             self:SetFrameLevel(math.max(1, self:GetFrameLevel() - 100))
         end)
         p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -302,6 +352,7 @@ local function pin(c, x, y, label, color, stop, top, target)
     p.full, p.short = label, M.ShortLabel(label)   -- "3 [9]" and "3" (for the declutter)
     p.top = top and true or false
     p:Show()
+    setReach(p)
     return p
 end
 M._pin = pin   -- (tests)
@@ -3193,6 +3244,9 @@ function M.Lines()
         names[#names + 1] = string.format("%s (%d x %d at %d, %d)", tostring(f.name), f.w, f.h, f.left, f.top)
     end
     out[#out + 1] = "  other buttons in the map's top left corner: " .. (#names > 0 and table.concat(names, "; ") or "none found (or the map hasn't been open)")
+    out[#out + 1] = string.format("  a step's point answers the mouse %s across (drawn %s); the game's waypoint pin: %s",
+        M.lastReach and string.format("%.0f", M.lastReach) or "?", M.lastDrawn and string.format("%.0f", M.lastDrawn) or "?",
+        M.gamePinLast and string.format("%.0f px on screen (%s)", M.gamePinLast, tostring(M.gamePinTemplate)) or "none seen on the map")
     out[#out + 1] = string.format("  map drawing failed %d time(s) this session%s", M.errors,
         M.lastError and (": last at " .. tostring(M.lastErrorAt) .. ", " .. M.lastError) or "")
     return out

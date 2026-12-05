@@ -917,3 +917,21 @@ ns:Register("test", "click: Flow Auctions' buttons name the item as a link with 
     end
     host:Hide()
 end)
+
+ns:Register("test", "map: a step's point answers the mouse from as far as the game's waypoint pin does", function(t)
+    local M = ns.mapOverlay
+    t:eq(M.HitInset(22, 30), -4, "a 22 point answering across 30 reaches 4 further each side")
+    t:eq(M.HitInset(30, 22), 0, "never smaller than it's drawn")
+    t:eq(M.HitInset(nil, 30), 0, "no size: left alone")
+    t:ok(M.HIT_SIZE > 22, "it answers wider than the biggest drawn point")
+    local c = WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
+    if not c then t:ok(true, "(no map canvas)") return end
+    local stop = { goal = { key = "test:reach", text = "test" } }
+    local p = M._pin(c, 0.5, 0.5, "1", ns.theme.route, stop, nil, false)
+    local l, r, top, b = p:GetHitRectInsets()
+    t:ok(l < 0 and r < 0 and top < 0 and b < 0, "its hit area reaches past the drawn point")
+    t:ok(p.reach and p.reach >= M.HIT_SIZE - 0.01, "answers across at least HIT_SIZE")
+    t:near(p:GetWidth() - 2 * l, p.reach, 0.01, "and the reach is what the insets give")
+    p:Hide()
+    if WorldMapFrame:IsShown() then M:Redraw() end
+end)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.733
+
+- **A step on the world map answers your mouse sooner.** Its point is drawn as small as before, but it turns red and shows its tooltip as soon as your mouse comes near it: from as far away as the game's own map pin answers, when one sits on the step, so you no longer get only the "Map Pin Sharing" tooltip until you're right on top of the dot. The diagnostics say how far it reaches and how big the game's pin is.
+
 ## 0.35.732
 
 - **Flow Auctions' buttons name the item, in its colour, with the price in coins.** Post next reads "Post
