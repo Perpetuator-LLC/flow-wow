@@ -516,8 +516,11 @@ end
 -- "Clean trail on the world map" turned on or off: everything is drawn again if the map is open, as the
 -- look changes the pins and labels too, not only the path. (PathChanged drew only the dots, so turning
 -- the look off left the dashes and discs up.)
+-- (0.35.716) Is the world map open? Its own function, so a test can stand in for it: standing in for
+-- WorldMapFrame:IsShown (a test of PR 43 did) writes a key on the game's own frame and taints the map.
+function M.MapOpen() return WorldMapFrame ~= nil and WorldMapFrame:IsShown() and true or false end
 function M.LookChanged()
-    if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
+    if M.MapOpen() then pcall(M.Redraw, M) end
 end
 -- Timed apart from the redraws so /flow perf shows it.
 local drawDotsTimed = ns.perf.Wrap("world map (route dots)", drawDots)

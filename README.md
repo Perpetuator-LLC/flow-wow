@@ -97,6 +97,10 @@ Flow for WoW is a separate project from Flow Engine.
 - **Hold Ctrl to see and move every Flow button**: out of a fight every button shows, the real ones, even
   one with nothing to do now (button 1 with what its key casts at the pull); Ctrl + drag moves, Ctrl + wheel
   sizes; let go and the idle ones go again a moment later.
+- **Flow Edit Mode** (`/flow edit`, or the arrow's right-click menu, What Flow shows): everything Flow can
+  show turns on at once with a box over each; click Hide on what you don't want. Done keeps it, Put back
+  returns everything to how it was. Ctrl + right-drag pulls the self button out of the Flow button (and
+  drops it back in).
 - **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
   button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
   "Hover" for a button in Flow Buttons and its heals go on whoever your mouse is over instead.

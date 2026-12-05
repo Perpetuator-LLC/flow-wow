@@ -172,6 +172,7 @@ function ns:MoveHandle(target, opts)
             self:Show()
             self:SetAlpha(ns.MoveLit() and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button)
         elseif not (self.moving or self.via) then   -- (mid-drag it stays, so the release lands on it)
+            self.spawnPress = nil; self:SetScript("OnUpdate", nil)   -- (0.35.716: a press left waiting could pull later)
             self:Hide()
         end
     end
@@ -193,16 +194,19 @@ function ns:MoveHandle(target, opts)
     end
     -- A drag still going when a fight starts is finished at the start of the
     -- fight (still allowed then); a release during the fight does nothing.
-    function h:Finish()
+    -- (0.35.716) atFight: finished because a fight began: no drop-to-turn-off then (the player didn't let go).
+    function h:Finish(atFight)
         if not self.moving or InCombatLockdown() then return end
         self.moving = false
         stats.dragging = nil; paintLit()
         target:StopMovingOrSizing()
         -- (Unreleased) "Dragging it back on top of the flow button turns it off."
         local merge = opts.pair and opts.pair.merge
-        if merge and not opts.pair.docked() and ns.DroppedOn(target, merge.onto()) then
+        -- (0.35.716) The drop only turns the self button off when it may (BB.PutAway says no with buttons 3 and
+        -- 4 up); otherwise the drag ends as any other, where you let go.
+        if merge and not atFight and not opts.pair.docked() and ns.DroppedOn(target, merge.onto()) and merge.off() ~= false then
             if ns.guides then pcall(ns.guides.Drop, target) end   -- (only to put the lines away)
-            merge.off()
+            if ns.screenChange then ns.screenChange.AfterDrag(target) end   -- (0.35.716: the game keeps no copy of its place)
             stats.lastSaved = (opts.name or "?") .. " turned off at " .. date("%H:%M:%S")
             return
         end
@@ -300,6 +304,7 @@ function ns:MoveHandle(target, opts)
     -- The right button up: moved, it stays where you let go (undocked); not moved, it's docked again.
     function h:PullDone()
         local p = self.pull
+        if InCombatLockdown() then self.pull = nil return end   -- (0.35.716)
         if not p then return end
         self.pull = nil
         local cx, cy = GetCursorPosition()
@@ -313,6 +318,7 @@ function ns:MoveHandle(target, opts)
             stats.dragging = nil; paintLit()
             target:StopMovingOrSizing()
             if ns.guides then pcall(ns.guides.Drop, target) end   -- (only to put the lines away)
+            if ns.screenChange then ns.screenChange.AfterDrag(target) end   -- (0.35.716: the game keeps no copy of its place)
         end
         opts.pair.dock(true)
     end
@@ -445,8 +451,9 @@ do
 end
 ns:On("PLAYER_REGEN_DISABLED", function()
     for _, h in ipairs(handles) do
-        if h.via then h.via:Finish() end
-        h:Finish(); h.moving = false; h.via = nil
+        h.pull = nil
+        if h.via then h.via:Finish(true) end
+        h:Finish(true); h.moving = false; h.via = nil
         h.spawnPress = nil; h:SetScript("OnUpdate", nil)
         h:Hide()
     end

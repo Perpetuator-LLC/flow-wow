@@ -44,7 +44,9 @@ $tex = $LASTEXITCODE
 # functions instead, or pass the values in.
 $taint = 0
 $luaFiles = Get-ChildItem -Path (Join-Path $root 'Modules'), (Join-Path $root 'Classes') -Recurse -Filter *.lua
-foreach ($s in ($luaFiles | Select-String -Pattern 'with\(\s*_G\s*,')) {
+# (0.35.716) The game's frames and C_ tables too: a test of pull request 43 stood in for
+# WorldMapFrame:IsShown, which writes a key on the game's own map frame.
+foreach ($s in ($luaFiles | Select-String -Pattern 'with\(\s*(_G|[A-Z][A-Za-z0-9]*(Frame|Button|Tooltip)|Minimap|UIParent|C_[A-Za-z]+)\s*,')) {
     "{0}:{1}: a test swaps a game global (taints it): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
     $taint = 1
 }

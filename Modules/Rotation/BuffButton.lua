@@ -758,6 +758,12 @@ end
 function BB.PutAway()
     if InCombatLockdown() then return false end
     local J = ns.buttons
+    -- (0.35.716, review of pull request 47) Not with buttons 3 and 4 up: turning the self button off sets the
+    -- count to one and would take them (and their jobs) away on a drag that happened to end over button 1.
+    if J and J.Count and J.Count() > 2 then
+        ns:Print("Flow buttons: with buttons 3 and 4 up, button 2 stays (Flow Buttons sets how many).")
+        return false
+    end
     local dock = true
     if J and J.DockFor and J.Layout then dock = J.DockFor(J.Layout()) end
     cfg().dock = dock

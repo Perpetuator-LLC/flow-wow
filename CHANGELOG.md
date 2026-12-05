@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.716
+
+Fixes from the review of pull requests 42 to 47:
+
+- **Edit mode remembers per character.** What it puts back after a logout in the middle was kept for
+  the whole account, so logging into another character put the first one's settings back on it.
+  Opening edit mode right after logging in no longer writes over a put-back still waiting.
+- **Flow Edit Mode** has Flow's own title bar and colours, and the Flow Tracker's "Nearby herbs and
+  ore above your top step" is no longer in it (turning it off moves that line, it doesn't hide it).
+- **Dropping button 2 on button 1** no longer turns it off while you have buttons 3 and 4: that took
+  them away too. A fight starting in the middle of a drag no longer counts as a drop, and a Ctrl +
+  right-click on the self button leaves the game no copy of its place (which then overruled Flow's).
+- A test of the world map's clean-trail tick stood in for the map frame's own function, which can
+  taint the map for the session; it stands in for Flow's own now, and lint refuses the other kind.
+
 ## 0.35.715
 
 - **One way to move things: Ctrl + drag moves the whole group.** Docked, the small profession arrow

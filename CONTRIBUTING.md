@@ -88,6 +88,9 @@ fixes after the merge (the full list, with the version each one bit in, is in
 - **Tests don't depend on you**: not on being out of a fight, alive, on an English client, or
   on your own route ticks. Pass values in, and put back everything the test changes, including
   anything a module remembers between calls.
+- **Tests stand in for Flow's functions, never the game's**: not a global (`with(_G, ...)`) and not a
+  method on one of the game's frames (`with(WorldMapFrame, "IsShown", ...)`): either taints it for the
+  session. Give Flow a small function that asks the game, and stand in for that. Lint refuses both.
 - **Anything clickable has a click test**, colours come from `ns.theme`, and a new view is
   named "Flow <Name>".
 - **Skill numbers and item facts are checked**, not remembered: wrong data sends the route to

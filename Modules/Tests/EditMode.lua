@@ -24,6 +24,8 @@ end
 
 -- Run fn with edit mode's saved state, Print, Draw, the timer and the fight check stubbed; all put back after.
 local function sandbox(fight, fn)
+    -- (0.35.716) Not while you have edit mode open: its list and boxes are yours then.
+    if ns.editMode.active then return end
     local E = ns.editMode
     local wasSaved, wasActive = ns.db.editMode, E.active
     ns.db.editMode = nil
@@ -192,4 +194,52 @@ ns:Register("test", "click: the arrow's right-click menu has What Flow shows, an
         with(E, "Begin", function() began = began + 1 end, function() if row then row.func() end end)
         t:eq(began, 1, "clicking it opens edit mode")
     end
+end)
+
+-- (0.35.716, review of pull request 46) The panel's buttons and /flow edit, clicked as a player would.
+ns:Register("test", "click: edit mode: Done, Put back, a row's Show/Hide and /flow edit", function(t)
+    local E = ns.editMode
+    if E.active then t:ok(true, "(edit mode is open: not tested now)") return end
+    local state = { a = false, b = true, c = false }
+    local wasSaved = ns.db.editMode
+    ns.db.editMode = {}
+    local ok, err = pcall(function()
+        with(E, "InFight", function() return false end, function()
+        with(ns, "Print", function() end, function()
+        with(E, "Later", function() end, function()
+        with(E, "Build", function() return fakes(state) end, function()
+            t:ok(E.Begin(), "edit mode opens")
+            t:ok(state.a and state.b and state.c, "everything on")
+            local p = E.overlay and E.overlay.panel
+            t:ok(p ~= nil and p.bar ~= nil, "its panel, with Flow's title bar")
+            if not p then return end
+            -- A row's Show/Hide: the first button found in the list turns its feature off.
+            local clicked
+            for _, r in ipairs({ p.list:GetChildren() }) do
+                if not clicked and r.button and r.button:IsShown() and r.button.entry then
+                    local id = r.button.entry.label
+                    local okC = pcall(r.button:GetScript("OnClick"), r.button)
+                    t:ok(okC and state[id] == false, "a row's Hide turns its feature off (" .. tostring(id) .. ")")
+                    clicked = true
+                end
+            end
+            t:ok(clicked, "a row has a Show/Hide button")
+            local okD = pcall(p.done:GetScript("OnClick"), p.done)
+            t:ok(okD and not E.active and state.b, "Done: closed, and what you kept stays")
+            -- Put back: everything as it was before.
+            state.a, state.b, state.c = false, true, false
+            E.Begin()
+            local okB = pcall(p.back:GetScript("OnClick"), p.back)
+            t:ok(okB and not E.active and state.a == false and state.b == true and state.c == false, "Put back: as before")
+            -- /flow edit opens it, /flow edit done closes it.
+            local okE = pcall(ns.commands.edit, "")
+            t:ok(okE and E.active, "/flow edit opens it")
+            pcall(ns.commands.edit, "done")
+            t:ok(not E.active, "/flow edit done closes it")
+        end) end) end) end)
+    end)
+    if E.active then E.active = false end
+    if E.overlay then E.overlay:Hide() end
+    ns.db.editMode = wasSaved
+    if not ok then error(err, 0) end
 end)

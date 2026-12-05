@@ -1175,7 +1175,7 @@ ns:Register("test", "click: map trail: the Clean trail tick swaps dots and dashe
     -- The tick draws the whole map again (pins and discs too), not only the path.
     local redraws = 0
     with(M, "Redraw", function() redraws = redraws + 1 end, function()
-    with(WorldMapFrame, "IsShown", function() return true end, function()
+    with(M, "MapOpen", function() return true end, function()   -- (0.35.716: Flow's own, not the game's frame)
     with(ns.db.nav, "cleanTrail", ns.db.nav.cleanTrail, function()
         MT.SetOn(true)
         t:eq(redraws, 1, "turning it on draws the map again")

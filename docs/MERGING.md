@@ -100,7 +100,9 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | A new option that doesn't follow the group it joins (a radio button among ticks) | The route's "includes" are ticks since 0.35.157; settings are grouped by use since 0.35.170. |
 | An item matched by its ID only | Forever's IDs differ from classic's. By ID or by name (0.35.169: the enchanting rods). |
 | A test that depends on the player (in a fight, dead, their route ticks, their language) or leaves something behind | It fails for the next player, or at the next run. Pass values in; put back what you change (0.35.170: the press audit test counted its own leftover). |
-| A test that stands in for a game global (`with(_G, ...)`) | Taints it for the session and blocks the Flow key. Lint refuses it. |
+| A test that stands in for a game global or a game frame's method (`with(_G, ...)`, `with(WorldMapFrame, "IsShown", ...)`) | Taints it for the session and blocks the Flow key or the map. Stand in for a Flow function that asks instead (`M.MapOpen`, 0.35.716). Lint refuses both. |
+| Saved data a feature puts back later (edit mode's list) kept account-wide | A logout mid-way and a login on another character puts one's back on the other: `ns:PerCharacter` (0.35.716). |
+| A gesture that turns something off as a side effect (dropping button 2 on button 1) | It must refuse when it would take more with it (buttons 3 and 4), and a fight starting mid-drag is not a drop (0.35.716). |
 | Hard-coded colours, a title bar built by hand | `ns.theme`, `ns.theme:TitleBar`. |
 | A click test whose stand-in returns fewer values than the real function | It passes while the real click fails: `B.MakeNext(B.CurrentRows())` handed on three values and every press of Make errored (0.35.408). Stand-ins return what the real one returns. |
 | Something clickable with no click test | CLAUDE.md, "Every change": call its OnClick in a `pcall`. |

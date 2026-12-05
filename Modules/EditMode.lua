@@ -167,6 +167,10 @@ E.active = false
 local entries = {}
 local waiting = false   -- a put-back waiting for the fight to end
 
+-- (0.35.716, review of pull request 46) What edit mode puts back is per character: some of it is (the
+-- game pin, the buttons), and a logout in edit mode then a login on another character put one's back on the other.
+ns:OnLoad(function(db) db.editMode = db.editMode or {} end)
+ns:PerCharacter("editMode")
 local function saved()
     ns.db.editMode = ns.db.editMode or {}
     return ns.db.editMode
@@ -194,6 +198,9 @@ function E.Begin()
         ns:Print("edit mode can't open in a fight (Flow's buttons can't change then). Try again after it.")
         return false
     end
+    -- (0.35.716) A put-back still waiting from the last session (closed before Done): first, so this
+    -- edit mode's own list doesn't write over it.
+    if saved().undo and E.Restore then pcall(E.Restore) end
     entries = E.Build()
     local undo = {}
     for _, e in ipairs(entries) do undo[e.id] = E.IsOn(e) end
@@ -292,8 +299,8 @@ end
 -- What you see: the boxes and the panel.
 -------------------------------------------------------------------------------
 
-local SHOWN = { 0.20, 0.62, 1.00 }   -- blue: it stays
-local HIDDEN = { 0.45, 0.47, 0.50 }  -- grey: it goes
+local SHOWN = ns.theme.GLOW   -- blue: it stays (the theme's, 0.35.716)
+local HIDDEN = { ns.theme.OFF_GREY, ns.theme.OFF_GREY, ns.theme.OFF_GREY }  -- grey: it goes
 
 local function edge(f, color)
     f.edges = f.edges or {}
@@ -392,11 +399,11 @@ local function buildOverlay()
     p.bg:SetAllPoints()
     p.bg:SetColorTexture(T.BAR[1], T.BAR[2], T.BAR[3], 0.97)
     edge(p, SHOWN)
-    p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    p.title:SetPoint("TOPLEFT", 14, -12)
-    p.title:SetText("Flow edit mode")
+    -- (0.35.716) Flow's own title bar, as every Flow panel has (CLAUDE.md, Style).
+    p.bar = T:TitleBar(p, "Flow Edit Mode")
+    p.title = p.bar.text
     p.note = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    p.note:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -6)
+    p.note:SetPoint("TOPLEFT", p.bar, "BOTTOMLEFT", 14, -8)
     p.note:SetPoint("RIGHT", -14, 0)
     p.note:SetJustifyH("LEFT")
     p.note:SetText("Everything Flow can show is on. Blue boxes stay, grey ones go: click Hide or Show, on a box or "

@@ -223,6 +223,10 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   tick in its group; `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
+  (0.35.714) `editMode = true` lists a tick in Flow Edit Mode (`Modules/EditMode.lua`, `/flow edit`): every
+  Flow feature on at once, a box over each (`frame`: a global name or a function returning the frame;
+  `editPlace`: the panel section), Show or Hide each, Done keeps it, Put back returns it. Only ticks
+  whose off hides something belong there.
 - `ns.buttonTip` (`Modules/Rotation/ButtonTip.lua`): one tooltip for every Flow button. A button says
   what it casts (`BT.Register(b, fn)` -> `{ step, presses, key, locked, notes, more, menu }`); `BT.Show`
   lays it out: the spell's own tooltip, "Button N · key", why; holding Ctrl (or over its move handle,

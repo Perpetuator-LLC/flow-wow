@@ -1590,6 +1590,8 @@ ns:Register("test", "click: Ctrl + right-press on the docked self button undocks
     local BB = ns.buffButton
     local h = BB and BB.handle
     if not (h and h.opts and h.opts.pair) or InCombatLockdown() then return end
+    local st = ns.moveStats or {}
+    local keep = { drags = st.drags, lastDrag = st.lastDrag, saved = st.saved, lastSaved = st.lastSaved }   -- (0.35.716: put back after)
     local docked, calls = true, {}
     local pair = { docked = function() return docked end, dock = function(on) docked = on; calls[#calls + 1] = on; return true end }
     with(h.opts, "pair", pair, function()
@@ -1609,6 +1611,9 @@ ns:Register("test", "click: Ctrl + right-press on the docked self button undocks
         end)
     end)
     pcall(BB.Place)
+    for k, v in pairs(keep) do st[k] = v end
+    local fb = _G.FlowBuffButton
+    if fb and ns.screenChange and ns.screenChange.AfterDrag then pcall(ns.screenChange.AfterDrag, fb) end   -- (the game keeps no copy)
 end)
 
 -- (Unreleased) "Ctrl + right-click drag turns on the buff button, and dragging it back on top of the flow
@@ -1627,6 +1632,8 @@ ns:Register("test", "click: Ctrl + right-drag on the Flow button pulls the self 
     local C, BB = ns.cast, ns.buffButton
     local h, sh = C and C.handle, BB and BB.handle
     if not (h and sh and h.opts and sh.opts and sh.opts.pair) or InCombatLockdown() then return end
+    local st = ns.moveStats or {}
+    local keep = { drags = st.drags, lastDrag = st.lastDrag, saved = st.saved, lastSaved = st.lastSaved }   -- (0.35.716: put back after)
     local pulled, other = 0, { begun = 0, done = 0 }
     function other:BeginDrag() self.begun = self.begun + 1; return true end
     function other:Finish() self.done = self.done + 1 end
@@ -1670,4 +1677,26 @@ ns:Register("test", "click: Ctrl + right-drag on the Flow button pulls the self 
     t:ok(off == 1 and saved == 0, "dropped on the Flow button: turned off, its spot not kept")
     t:ok(not sh.moving, "and nothing moving")
     pcall(BB.Place)
+    for k, v in pairs(keep) do st[k] = v end
+    local fb = _G.FlowBuffButton
+    if fb and ns.screenChange and ns.screenChange.AfterDrag then pcall(ns.screenChange.AfterDrag, fb) end   -- (the game keeps no copy)
+    -- (0.35.716, review) A fight starting mid-drag isn't a drop; with buttons 3 and 4 up, button 2 isn't put away.
+    local off2, saved2 = 0, 0
+    local pair2 = { docked = function() return false end, dock = function() return true end,
+        merge = { onto = function() return _G.FlowCastButton end, off = function() off2 = off2 + 1 end } }
+    with(sh.opts, "pair", pair2, function()
+        with(ns, "DroppedOn", function() return true end, function()
+            with(sh, "Save", function() saved2 = saved2 + 1 end, function()
+                sh.moving = true
+                pcall(sh.Finish, sh, true)
+            end)
+        end)
+    end)
+    t:ok(off2 == 0 and saved2 == 1, "a fight began mid-drag over the Flow button: not turned off, its spot kept")
+    with(ns.buttons, "Count", function() return 4 end, function()
+        with(ns, "Print", function() end, function()
+            t:eq(BB.PutAway(), false, "four buttons: dropping button 2 on button 1 doesn't put it away")
+        end)
+    end)
+    for k, v in pairs(keep) do st[k] = v end
 end)
