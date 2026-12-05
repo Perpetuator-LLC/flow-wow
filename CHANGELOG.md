@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.754
+
+- **A mob's tooltip says what it drops for your quests, and how often.** Point at a Sparkleshell Snapper and it reads "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it", the quest data's chance for that very mob. Hold Ctrl for what your own looting has shown ("5 of them, none dropped it yet") and which other mobs drop it.
+
 ## 0.35.753
 
 - **In a fight, buttons 3 and 4 hold your cures.** At the pull they were left out, and the presses held Teleport: Moonglade and Cultivation while you were poisoned. The spells that fill empty presses no longer include travel (teleports, portals), tracking, summoning, Cultivation (the Flow key offers it at a herb) or Feral Charge (Bear Form only).

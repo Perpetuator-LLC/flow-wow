@@ -1492,3 +1492,27 @@ ns:Register("test", "fights: cures on buttons 3 and 4, no travel or Cultivation 
     local items = L.MenuItems({ names = { "Sparkle" } })
     t:ok(items[2].text:find("Change what to look for (now: Sparkle)", 1, true) ~= nil, "the menu says it changes it: " .. tostring(items[2].text))
 end)
+
+ns:Register("test", "drop tip: a mob's tooltip says what it drops for your quests and how often; Ctrl adds your looting", function(t)
+    local DT = ns.dropTip
+    t:ok(DT ~= nil, "DropTip.lua loaded (listed in Flow.toc)")
+    if not DT then return end
+    t:eq(DT.NpcId("Creature-0-4372-1-30-4143-0000123456"), 4143, "the mob's number from its GUID")
+    t:eq(DT.NpcId("Player-4372-0ABCDEF"), nil, "a player: none")
+    t:eq(DT.NpcId(nil), nil, "a hidden GUID: none")
+    local goals = {
+        { item = 5795, npcs = { "Sparkleshell Tortoise", "Sparkleshell Snapper", "Sparkleshell Borer" }, title = "Hardened Shells", text = "Hardened Shells: 0 -> 9 Hardened Tortoise Shell", target = "Hardened Tortoise Shell" },
+        { item = 1, npcs = { "Saltstone Basilisk" }, title = "Other" },
+    }
+    local steps = DT.StepsFor(goals, "Sparkleshell Snapper")
+    t:eq(#steps, 1, "the Snapper drops for one of your steps")
+    t:eq(#DT.StepsFor(goals, "Salt Flats Vulture"), 0, "a vulture: nothing")
+    local rows = DT.Rows(steps, function(item, npc) return (item == 5795 and npc == 4143) and 18 or nil end, 4143, false, nil, function() return "Hardened Tortoise Shell" end)
+    t:ok(rows[1]:find("Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it", 1, true) ~= nil, "its line: " .. tostring(rows[1]))
+    t:eq(rows[#rows], "Hold Ctrl for details", "and the hint")
+    rows = DT.Rows(steps, function() return nil end, 4143, true, function() return { looted = 5, got = 0 } end, nil)
+    local text = table.concat(rows, "|")
+    t:ok(text:find("chance not known", 1, true) and text:find("Your looting: 5 of them, none dropped it yet", 1, true) and text:find("Also from: Sparkleshell Tortoise", 1, true), "Ctrl: your looting and the other mobs: " .. text)
+    t:eq(DT.Pct(2.5), "2.5%", "a small chance")
+    t:eq(DT.Pct(18.4), "18%", "a bigger one")
+end)

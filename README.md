@@ -390,6 +390,8 @@ Flow for WoW is a separate project from Flow Engine.
 - **Quests done in the same place are picked up first**: when a quest you could pick up is done
   where a step of your route is (the same mobs, the same field) and its giver is close, Flow has
   you take it before that step, so one visit does both (`/flow overlap`).
+- **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",
+  the quest data's chance for that very mob; hold Ctrl for what your looting has shown and which other mobs drop it.
 - **Clear quality borders in your bags**: a solid edge round every bag item in its quality's colour,
   grey and white too (`/flow bagborders`).
 - **What a kept thing is for, marked in your bags**: library books (who takes them: WoW: Forever's
