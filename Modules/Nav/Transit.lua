@@ -544,6 +544,9 @@ function T.Lines()
     if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
     local speed = N.TravelSpeed()
     out[#out + 1] = string.format("  to your next step: %d yd in a straight line, at %.1f yd a second", cur.d or 0, speed)
+    -- (0.35.738) The walk the hearthstone is weighed against: along your paths when they join (TravelIcon.lua).
+    local walk = ns.nav.HearthWalk and ns.nav.HearthWalk()
+    if walk then out[#out + 1] = string.format("  the walk the hearthstone is weighed against: %d yd (your paths, or the straight line); it must save %d s and a quarter of the trip", walk, (ns.hearth and ns.hearth.MIN_SAVE) or 0) end
     p.region, cur.point.region = regionOf(p.map), regionOf(cur.point.map)
     local total, path = T.Shortest(T.Edges(p, cur.point, places, speed, N.FlightSeconds, T.OnFoot(p, cur.point, cur.d), T.JumpWays(places, jumps), T.OnFoot), T.YOU, T.STEP)
     if not total then out[#out + 1] = "  no way found (another continent?)"; return out end

@@ -76,11 +76,31 @@ local function hearthSaving(key, pt, yards)
     saves.key, saves.at, saves.saving, saves.bind = key, now, nil, nil
     local H = ns.hearth
     if H and H.Saves and pt and pt.map and pt.x then
-        local ok, saving, bind = pcall(H.Saves, H, pt.map, pt.x, pt.y, yards)
+        local okW, walk = pcall(N.WalkYards, pt, yards)
+        saves.walk = okW and walk or yards
+        local ok, saving, bind = pcall(H.Saves, H, pt.map, pt.x, pt.y, saves.walk)
         if ok then saves.saving, saves.bind = saving, bind end
     end
     return saves.saving, saves.bind
 end
+-- (0.35.738) How far the walk really is: along the paths you've walked when they join you to the step,
+-- never less than the straight line. "I'm being told to head back to Freewind Post ... I can just
+-- hearth there, and I'm wondering why Flow's not telling me." The straight line to Freewind (562 yd)
+-- made the hearthstone only 1 min 18 s quicker, under the 2 minutes it must save; the way up to the
+-- Post winds round the mesa.
+function N.WalkYards(pt, yards)
+    local here = N.PlayerPos and N:PlayerPos()
+    local cont, wx, wy
+    if N.ToWorld then cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y) end
+    local path = (here and cont and wx and N.PathYards) and N.PathYards(here, { cont = cont, wx = wx, wy = wy }) or nil
+    return N.LongerWalk(yards, path)
+end
+-- Pure: the walk to use: the path's length when it's known and longer than the straight line.
+function N.LongerWalk(straight, path)
+    if type(path) == "number" and (type(straight) ~= "number" or path > straight) then return path end
+    return straight
+end
+function N.HearthWalk() return saves.walk end   -- (the diagnostics)
 
 local function build(frame)
     local t = CreateFrame("Frame", nil, frame)

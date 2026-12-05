@@ -305,7 +305,7 @@ function H:Advice(map, x, y, directYd)
         local c2, bx, by = nav:ToWorld(map, x, y)
         if not (c1 and c2 and c1 == c2 and ax and bx) then return nil end
         local bindYd = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
-        return H.AdviceText(H.Compare(directYd, bindYd, H:CooldownLeft(), nav.RUN_SPEED or 7), bind)
+        return H.AdviceText(H.Compare(directYd, bindYd, H:CooldownLeft(), H.Speed(nav)), bind)
     end)
     return ok and text or nil
 end
@@ -315,6 +315,13 @@ end
 -- where it's set; nil otherwise. tools\route-check.ps1 found a 2,100 yd walk
 -- back to Thunder Bluff with the stone set there and ready: the estimate was
 -- only in the arrow's panel, which you have to open to see.
+-- (0.35.738) Your own speed, as the travel estimate in the diagnostics has it (Transit.lua): the last
+-- you moved at (a run, a slow walk, Travel Form), else a run.
+function H.Speed(nav)
+    local s = nav and nav.TravelSpeed and nav.TravelSpeed()
+    if type(s) == "number" and s > 0 then return s end
+    return (nav and nav.RUN_SPEED) or 7
+end
 function H:Saves(map, x, y, directYd)
     local ok, saving, bind = pcall(function()
         local nav = ns.nav
@@ -323,7 +330,7 @@ function H:Saves(map, x, y, directYd)
         local c1, ax, ay = nav:ToWorld(p.map, p.x, p.y)
         local c2, bx, by = nav:ToWorld(map, x, y)
         if not (c1 and c2 and c1 == c2 and ax and bx) then return nil end
-        local c = H.Compare(directYd, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2), H:CooldownLeft(), nav.RUN_SPEED or 7)
+        local c = H.Compare(directYd, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2), H:CooldownLeft(), H.Speed(nav))
         if c and c.better then return c.saving, where end
         return nil
     end)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.738
+
+- **Holding Shift over buttons 3 and 4 no longer brings up the click-casting card.** The card is for party and player frames; Flow's buttons carry a unit for their heals, so it took them for one.
+- **Buttons 3 and 4's filled presses only hold what works as yourself.** Bear Form's own abilities (Challenging Roar on F, Demoralizing Roar on Ctrl + F) did nothing out of Bear Form; button 1 has them, form by form.
+- **The hearthstone is weighed against the real walk.** The arrow offers it when it saves 2 minutes, and it measured the walk in a straight line at a run: back to Freewind Post that came to about 1 min 20 s, though the way up winds round the mesa. Now it goes by the paths you've walked, when they join you to the step, and your own speed. The diagnostics say which walk it used.
+
 ## 0.35.737
 
 - **Shift + F no longer turns you into a bear.** The spells that fill buttons 3 and 4's empty presses no longer include your forms. A form there changed your shape when you didn't mean to, and the forms moved from press to press as a cure came and went.

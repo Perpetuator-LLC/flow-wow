@@ -1069,9 +1069,9 @@ ns:Register("test", "click: Flow buttons: a held modifier shows its press everyw
     t:ok(text:find("Ctrl + E: Rejuvenation", 1, true) and text:find("Let go: Regrowth", 1, true), "Ctrl held: the Ctrl press heads it, then the key's own")
     t:eq(BT.Held(info, "alt"), nil, "a press with nothing on it: the key's own tooltip")
     -- Every spell you can cast fills presses nothing else wants, in a fixed order.
-    local known = { ["Barkskin"] = true, ["Attack"] = true, ["Find Herbs"] = true, ["Fishing"] = true, ["Thorns"] = true, ["Dash"] = true }
-    local list = BP.OtherSpells(known, { buffs = { "Thorns" } })
-    t:eq(table.concat(list, ","), "Thorns,Barkskin,Dash", "the class's buffs first, then the rest by name; no swing, tracking or professions")
+    local known = { ["Barkskin"] = true, ["Attack"] = true, ["Find Herbs"] = true, ["Fishing"] = true, ["Thorns"] = true, ["Hurricane"] = true }
+    local list = BP.OtherSpells(known, { buffs = { "Thorns" } }, {})
+    t:eq(table.concat(list, ","), "Thorns,Barkskin,Hurricane", "the class's buffs first, then the rest by name; no swing, tracking or professions")
     t:eq(BP.OtherUnit("Thorns", { buffs = { "Thorns" } }), "auto", "a buff: a friendly target, else you")
     t:eq(BP.OtherUnit("Dash", { buffs = { "Thorns" } }), nil, "the rest: as on your bar")
     local cands = { { step = { spell = "Revive", kind = "rez" }, kind = "rez", score = 40, rare = true },
@@ -1097,10 +1097,44 @@ ns:Register("test", "button plan: empty presses never get a form or a second cur
     local known = { ["Bear Form"] = true, ["Cat Form"] = true, ["Aquatic Form"] = true, ["Dire Bear Form"] = true,
                     ["Cure Poison"] = true, ["Abolish Poison"] = true, ["Barkskin"] = true, ["Prowl"] = true }
     local def = { dispels = { { spell = "Abolish Poison", types = { Poison = true } }, { spell = "Cure Poison", types = { Poison = true } } } }
-    t:eq(table.concat(BP.OtherSpells(known, def), ","), "Barkskin", "no forms (Shift + F turned you into a bear), no cures (Cure Poison twice)")
+    t:eq(table.concat(BP.OtherSpells(known, def, {}), ","), "Barkskin", "no forms (Shift + F turned you into a bear), no cures (Cure Poison twice)")
     t:ok(BP.IsForm("Bear Form") and BP.IsForm("Travel Form") and BP.IsForm("Prowl") and not BP.IsForm("Barkskin"), "what counts as a form")
     -- A cure for a poison on you makes its button show out of a fight; one held for later doesn't.
     t:ok(X.Due({ { spell = "Abolish Poison", kind = "dispel", onYou = true } }, false, false), "poisoned: the button with the cure shows")
     t:ok(not X.Due({ { spell = "Abolish Poison", kind = "dispel" } }, false, false), "nothing on you: it doesn't show for the cure")
     t:ok(type(BP.Lines()[#BP.Lines()]) == "string" and BP.Lines()[#BP.Lines()]:find("poisons and curses", 1, true) ~= nil, "the diagnostics say whether Flow can see a poison on you")
+end)
+
+ns:Register("test", "buttons: no form abilities in filled presses; no click card over Flow's buttons; the hearthstone weighs the real walk", function(t)
+    local BP, CH, N = ns.buttonPlan, ns.clickHint, ns.nav
+    -- A form's own abilities (Challenging Roar, Demoralizing Roar) stay off the filled presses.
+    local def = { formKeys = function()
+        local caster = { key = "Wrath", ctrl = { "Moonfire" } }
+        return { none = caster, ["Moonkin Form"] = caster, ["Bear Form"] = { key = "Maul", ctrl = { "Demoralizing Roar", "Moonfire" }, more = { "Challenging Roar" } } }
+    end }
+    local only = BP.FormOnly(def, {})
+    t:ok(only["Maul"] and only["Demoralizing Roar"] and only["Challenging Roar"], "Bear Form's own: form only")
+    t:ok(not only["Moonfire"] and not only["Wrath"], "what you cast as yourself too: not")
+    local known = { ["Challenging Roar"] = true, ["Demoralizing Roar"] = true, ["Cultivation"] = true, ["Barkskin"] = true }
+    t:eq(table.concat(BP.OtherSpells(known, def, {}), ","), "Barkskin,Cultivation", "only what works as yourself fills a press")
+    -- The click-casting card: party and player frames, never Flow's own buttons.
+    t:eq(CH.UnitOf("FlowButton4", "player"), nil, "button 4: no card")
+    t:eq(CH.UnitOf("PartyMemberFrame1", "party1"), "party1", "a party frame: the card")
+    t:eq(CH.UnitOf(nil, "target"), "target", "a frame with no name: by its unit")
+    t:eq(CH.UnitOf("PlayerFrame", nil), nil, "no unit: none")
+    -- The hearthstone is weighed against the walk along your paths when it's longer.
+    t:eq(N.LongerWalk(562, 840), 840, "the way up the mesa: the path's length")
+    t:eq(N.LongerWalk(562, 400), 562, "never less than the straight line")
+    t:eq(N.LongerWalk(562, nil), 562, "no path known: the straight line")
+    local c = ns.hearth.Compare(840, 40, 0, 5.5)
+    t:ok(c and c.better, "840 yd at 5.5 yd a second against 20 s of stone and 40 yd: the stone is offered")
+    c = ns.hearth.Compare(562, 40, 0, 7)
+    t:ok(c and not c.better, "the straight 562 yd at a run: not enough (as before)")
+end)
+
+ns:Register("test", "hearth: the stone is weighed at your own speed", function(t)
+    local H = ns.hearth
+    t:eq(H.Speed({ TravelSpeed = function() return 5.5 end, RUN_SPEED = 7 }), 5.5, "the speed you last moved at")
+    t:eq(H.Speed({ TravelSpeed = function() return nil end, RUN_SPEED = 7 }), 7, "not known: a run")
+    t:eq(H.Speed(nil), 7, "no nav: 7 yd a second")
 end)

@@ -77,9 +77,16 @@ local function unitUnderMouse()
         f = ok and one or nil
     end
     if not f then return nil end
+    local okN, name = pcall(function() return f.GetName and f:GetName() end)
     local ok, unit = pcall(function() return (f.GetAttribute and f:GetAttribute("unit")) or f.unit end)
     unit = ok and ns.api.Safe(unit) or nil
+    return CH.UnitOf(okN and name or nil, unit)
+end
+-- Pure: the unit a frame under the mouse stands for, or nil. Flow's own buttons are never one (0.35.738:
+-- buttons 3 and 4 carry a unit for their heals, so holding Shift over them brought up the click card).
+function CH.UnitOf(name, unit)
     if type(unit) ~= "string" or unit == "" then return nil end
+    if type(name) == "string" and name:find("^Flow") then return nil end
     return unit
 end
 

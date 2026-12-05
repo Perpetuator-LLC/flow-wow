@@ -409,11 +409,14 @@ BP.NOT_PRESSED = {
 -- here beside Abolish Poison, "Cure Poison shows up 2 times") nor a shapeshift: a form on Shift + F
 -- changed you when you didn't mean to ("pressing Shift F still turns me into a bear"), and the forms
 -- moved from press to press as a cure came and went.
-function BP.OtherSpells(known, def)
+function BP.OtherSpells(known, def, abilities)
     local out, seen = {}, {}
     for _, d in ipairs(type(def) == "table" and type(def.dispels) == "table" and def.dispels or {}) do
         if type(d) == "table" and d.spell then seen[d.spell] = true end
     end
+    -- (0.35.738) Nor a form's own ability: Challenging Roar on F and Demoralizing Roar on Ctrl + F did
+    -- nothing as yourself (button 1 has them, form by form).
+    for spell in pairs(BP.FormOnly(def, abilities)) do seen[spell] = true end
     local function take(spell)
         if type(spell) == "string" and known[spell] and not seen[spell] and not BP.NOT_PRESSED[spell]
             and not BP.IsForm(spell) and not spell:find("^Find ") and not spell:find("^Track ") then
@@ -432,6 +435,34 @@ function BP.OtherSpells(known, def)
     end
     table.sort(rest)
     for _, spell in ipairs(rest) do take(spell) end
+    return out
+end
+-- Pure: the spells only a form can cast: those on a form's own keys (def.formKeys: Bear Form's Maul,
+-- Cat Form's Claw) that you don't also cast as yourself (its "none" keys), and the class list's
+-- form abilities. -> { [spell] = true }
+local function spellsOf(keys, into)
+    for _, v in pairs(type(keys) == "table" and keys or {}) do
+        if type(v) == "string" then into[v] = true
+        elseif type(v) == "table" then for _, s in ipairs(v) do if type(s) == "string" then into[s] = true end end end
+    end
+    return into
+end
+function BP.FormOnly(def, abilities)
+    local out = {}
+    local okF, forms = false, nil
+    if type(def) == "table" and type(def.formKeys) == "function" then okF, forms = pcall(def.formKeys) end
+    if okF and type(forms) == "table" then
+        local own = spellsOf(forms.none, {})
+        for name, keys in pairs(forms) do
+            if name ~= "none" and keys ~= forms.none then
+                for spell in pairs(spellsOf(keys, {})) do if not own[spell] then out[spell] = true end end
+            end
+        end
+    end
+    local FS = ns.formSpells
+    local okA, abil = true, abilities
+    if abil == nil then okA, abil = pcall(function() return FS and FS.FormAbilities and FS.FormAbilities() end) end
+    for spell in pairs(okA and type(abil) == "table" and abil or {}) do out[spell] = true end
     return out
 end
 -- Pure: a shapeshift (Bear Form, Cat Form, Travel Form, Aquatic Form, Moonkin Form, Ghost Wolf...).
