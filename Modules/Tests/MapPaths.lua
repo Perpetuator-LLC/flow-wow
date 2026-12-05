@@ -603,3 +603,41 @@ ns:Register("test", "route: the arrow's flips are kept in the record by step and
     t:ok(found, "the diagnostics' route changes say it")
     RW.howHist = was
 end)
+
+-- 0.35.724: "put post next next to sell, and a buy next next to buy on the far right ... and on the bottom one
+-- for as part of my route."
+ns:Register("test", "click: Flow Auctions: Post next and Buy next on the bar in every view, Buy for my route at the bottom", function(t)
+    local H, T = ns.auctionHub, ns.trader
+    local a, b = { id = 1, name = "A" }, { id = 2, name = "B" }
+    t:eq(H.BuyRow(nil, { a, b }), a, "nothing being bought: the first")
+    t:eq(H.BuyRow({ id = 2 }, { a, b }), b, "half bought: that one, until it's done")
+    t:eq(H.BuyRow({ id = 9 }, { a, b }), a, "buying something of the other list: this list's first")
+    t:eq(H.BuyRow(nil, {}), nil, "an empty list: none")
+    local w, ok = H.BuyWords(a, "Buy", true, "Buy next")
+    t:ok(w == "Buy next" and ok, "idle: its own words")
+    w = H.BuyWords(a, "Pay 1g", true, "Buy next")
+    t:eq(w, "Pay 1g", "mid-purchase: the step's words")
+    w, ok = H.BuyWords(nil, "Buy", true, "Buy for my route")
+    t:ok(w:find("(none)", 1, true) and not ok, "nothing to buy: greyed")
+    -- The window: the bar's buttons stay in every view; the clicks go to Flow Trader and Posting.
+    local hubWas, view = H.IsOpen(), H.view
+    local okS = pcall(H.Show, H, "buy")
+    local f = H._Frame()
+    t:ok(okS and f and f.postBar:IsShown() and f.buyBar:IsShown(), "on the Buy view: Post next and Buy next both there")
+    if f then
+        local posted, clicked = 0, {}
+        local postWas, clickWas, dealsWas, needsWas = H.PostNext, T.Click, T.deals, T.Needs
+        H.PostNext = function() posted = posted + 1 return true end
+        T.Click = function(_, row) clicked[#clicked + 1] = row.name return true end
+        T.deals = { { id = 10, name = "Deal" } }
+        T.Needs = function() return { { id = 20, name = "Deadly Blunderbuss", kind = "route" } } end
+        pcall(f.postBar:GetScript("OnClick"), f.postBar)
+        pcall(f.buyBar:GetScript("OnClick"), f.buyBar)
+        pcall(f.next:GetScript("OnClick"), f.next)
+        H.PostNext, T.Click, T.deals, T.Needs = postWas, clickWas, dealsWas, needsWas
+        t:eq(posted, 1, "click: Post next posts")
+        t:ok(clicked[1] == "Deal" and clicked[2] == "Deadly Blunderbuss", "click: Buy next takes the deal, Buy for my route the route's need")
+    end
+    if hubWas then pcall(H.Show, H, view) else pcall(H.Hide, H) end
+    H.view = view
+end)

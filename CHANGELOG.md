@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.724
+
+- **Flow Auctions keeps its buttons in every view.** Post next was only on the Summary, so on Sell or
+  Buy the selling just stopped. Now the bar carries them whatever the view: Summary, Sell and **Post
+  next** (with how many are left) on the left; Buy and **Buy next** on the right, a click a step (look
+  up, buy, pay) for the best deal. At the bottom of the Summary, **Buy for my route** buys what a step
+  of your route needs from the auction house, the same way.
+
 ## 0.35.723
 
 - The route's change record (diagnostics) keeps each time the arrow's way flipped for a step, with the

@@ -63,6 +63,38 @@ between sessions. (Started 2026-12-02.)
 To read the results: `tools\read-diag.ps1` after a reload (the experiments, the trades and the
 mailbox are in it), and the next day's public prices for how many sold across the region.
 
+### Results (read 2026-12-04)
+
+| Experiment | Result |
+|---|---|
+| `vendorflip` Formula: Enchant 2H Weapon - Lesser Intellect | Sold in 19.9 h for 17.8s after the cut, bought at 5.26s: **+12.5s**. Confirmed. |
+| `heavykit` Pattern: Mystic Heavy Armor Kit | Sold in 19.8 h for 23.7s, bought at ~19s: +4.7s. Few listed, someone paid over the cheapest. |
+| `wall` Pattern: Mystic Medium Armor Kit | The offer just under the cheapest sold in 19.8 h (9.31s, bought 4.76s: +4.5s); the two "anchors" at 29.9s came back unsold. **Anchoring didn't help**: drop it. |
+
+- **A good flip gets copied.** The formula sold at 19-24s on 2-3 Dec; on 4 Dec there were 55 listed at
+  9.96s from 55 sellers. Still about +4s each after the cut at 9.96s, but thin, and it'll go thinner.
+  Rule: rotate between flips, and before buying check how many are listed (over ~10 at under 2x the
+  vendor's price: skip it this time).
+- **Gathering is the steady earner**: +9.72g over vendoring across 116 sales (4 Dec). Best: Medium,
+  Light and Pristine Leather, Stranglekelp, Earthroot, Wild Steelbloom, Coal, Spider's Silk, Clam Meat,
+  Shredder Operating Manual pages (12: 19s for 2), a Journeyman Textiles crate (20.9s).
+- **Still losing**: Hi-Explosive Bomb (5 unsold, -37.5s in deposits), plain vendor gear (Tanned Leather
+  Belt 15 unsold, Round Buckler 26 unsold), Eggscilloscope Prototype (19 unsold). Don't post these.
+
+## The routine (from 2026-12-04)
+
+What we keep doing because it pays, and how each next idea is tested:
+1. **Every town visit**: post what you gathered (leather, herbs, cloth, ore, crates, manual pages) with
+   Post next (Flow Auctions' bar, 0.35.724). This is most of the profit, and costs nothing but clicks.
+2. **One vendor flip at a time**: a limited-stock recipe or pattern from a city vendor, bought only when
+   few are listed; posted just under the cheapest. Record it as an experiment (`/flow exp`) and stop
+   once it's crowded.
+3. **One new test a week**, small (under 50s at risk), with a written hypothesis: the next candidates are
+   other cities' limited vendor recipes (Orgrimmar, Undercity) and the cooking materials that sold well
+   (Clam Meat at 5x the vendor).
+4. **Read the results** after the next reload (`/flow exp`, `/flow trades`) and write them here: keep what
+   paid, drop what didn't, try the next one a little better.
+
 ## Next
 
 - **What actually sells.** Each whole read now keeps how many were listed. Next: compare reads
