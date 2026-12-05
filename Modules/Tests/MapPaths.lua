@@ -821,3 +821,39 @@ ns:Register("test", "click: Flow Auctions' buttons on the Summary's rows, the ta
     if hubWas then pcall(H.Show, H, view) else pcall(H.Hide, H) end
     H.view = view
 end)
+
+-- 0.35.731: the route's steadiness: optional steps keep their place, the arrow's way has give, and why
+-- it flipped is kept.
+ns:Register("test", "route: optional steps keep their place, the arrow's straight/trail choice has give, flips say why", function(t)
+    local P, N, RW = ns.planner, ns.nav, ns.routeWatch
+    t:ok(P.OptionalLimit(250, true) > 250 and P.OptionalLimit(250, false) < 250, "on the route: more room to stay; off it: less to come back")
+    t:ok(P.OptionalLimit(250, true) / P.OptionalLimit(250, false) >= 1.5, "a wide enough gap that walking on doesn't flip it")
+    t:ok(N.CloseEnough(79, false) and not N.CloseEnough(100, false), "straight at the step under 80 yd")
+    t:ok(N.CloseEnough(100, true) and not N.CloseEnough(130, true), "and once straight, until 120 yd")
+    t:ok(N.TRAIL_OFF_SECS >= 60 and N.TRAIL_KEEP > 1, "a trail turned down stays down; one followed keeps a little give")
+    local hist = {}
+    RW.CountHowFlip(hist, "Wind Rider", "path", "direct", 1, "direct: close by")
+    RW.CountHowFlip(hist, "Wind Rider", "direct", "path", 2, "path: a trail you've walked")
+    RW.CountHowFlip(hist, "Wind Rider", "path", "direct", 3, "direct: close by")
+    t:eq(#hist, 1, "one pair, either way round")
+    t:eq(RW.WhyWords(hist[1].whys), "direct: close by x2, path: a trail you've walked x1", "the reasons, most first")
+    t:eq(RW.WhyWords(nil), nil, "no reasons: nothing")
+    local line = RW.MoreLine({ forced = "1089:1", forcedBy = "arrived", ignored = true, forcedAt = 3 })
+    t:ok(line:find("ASKED FOR ANOTHER FIRST", 1, true) and line:find("step 3 of the plan", 1, true), "an overruled first step says where it went: " .. line)
+    line = RW.MoreLine({ forced = "1089:1", forcedBy = "arrived", ignored = true, forcedAt = false })
+    t:ok(line:find("wasn't on the plan at all", 1, true) ~= nil, "or that it wasn't on the plan")
+    -- A real plan: an optional step a little over the limit stays when it was on the last plan.
+    local goals = {
+        { key = "a", text = "a", points = { { cont = 1, wx = 0, wy = 1000 } } },
+        { key = "opt", text = "opt", optional = true, points = { { cont = 1, wx = 383, wy = 500 } } },   -- (about 260 yd off the way)
+    }
+    local here = { cont = 1, wx = 0, wy = 0 }
+    local okA, plainPlan = pcall(P.Plan, P, here, goals, {})
+    local okB, keptPlan = pcall(P.Plan, P, here, goals, { kept = { opt = true } })
+    local function has(plan, key) for _, e in ipairs(plan or {}) do if e.goal.key == key then return true end end return false end
+    t:ok(okA and okB, "both plans made")
+    if okA and okB then
+        t:ok(not has(plainPlan, "opt") and has(keptPlan, "opt"), "a step ~260 yd off the way: dropped as new, kept when it was already on the route")
+        t:ok(keptPlan.optionalKept and keptPlan.optionalKept.opt, "and the plan says which optional steps it kept")
+    end
+end)

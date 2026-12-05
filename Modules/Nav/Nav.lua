@@ -4344,7 +4344,9 @@ function N:Options(sel)
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
              ride = ns.rides and ns.rides.PlanRide() or nil,
              -- (Trips you've made, and how long they took: Legs.lua.)
-             legs = ns.legs and ns.legs.PlanLegs() or nil }
+             legs = ns.legs and ns.legs.PlanLegs() or nil,
+             -- (0.35.731: the optional steps on the route now keep their place a little longer: P.OptionalLimit.)
+             kept = N.optionalKept }
 end
 
 -- A plan as if you had picked this step (for previews on the map / advice list).
@@ -4447,6 +4449,7 @@ local function choose(p)
         -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
         -- (0.35.706: which steps came and went since the plan before, for the change's record.)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
+        if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
         if ok and result and result[1] then pcall(N.NoteFirst, result, p) end
     end
     N.plan = plan
@@ -4646,9 +4649,27 @@ function N.TrailsOn() return ns.db.nav.arrowPaths ~= false end
 -- you've walked, by a cave's entrance, or straight. key: what the trail is
 -- for (a step, or the gate on the way to it), so it's planned again when
 -- that changes.
+-- (0.35.731) Why the arrow took the way it did (N.howWhy), for the route record: "Stop the Screeching:
+-- its way flipped between direct and path, 4 times" said nothing of why. And each place the choice could
+-- bounce got some give: close to the step it goes straight under N.NEAR_IN yards and stays straight until
+-- N.NEAR_OUT; a trail being followed, planned again after a stray step, is kept while it's up to
+-- N.TRAIL_KEEP times the usual limit; a trail turned down for its heading stays down N.TRAIL_OFF_SECS.
+N.NEAR_IN, N.NEAR_OUT = 80, 120
+N.TRAIL_KEEP = 1.25
+N.TRAIL_OFF_SECS = 120
+N.howWhy = nil
+-- Pure: straight because it's close? d: yards; wasNear: it was straight for being close a moment ago.
+function N.CloseEnough(d, wasNear)
+    return d < (wasNear and N.NEAR_OUT or N.NEAR_IN)
+end
+local nearKey
 local function steerTo(p, pt, direct, key, inside)
-    if not inside and not N.TrailsOn() then route = nil return pt.wx, pt.wy, "direct", direct end
-    if direct < 80 and not inside then route = nil return pt.wx, pt.wy, "direct", direct end
+    if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
+    if not inside and N.CloseEnough(direct, nearKey == key) then
+        route, nearKey, N.howWhy = nil, key, "close by"
+        return pt.wx, pt.wy, "direct", direct
+    end
+    nearKey = nil
 
     local now = GetTime()
     local stale = not route or route.goalKey ~= key or route.cont ~= p.cont
@@ -4660,21 +4681,27 @@ local function steerTo(p, pt, direct, key, inside)
     end
     if stale and now - lastRouteAt > 1 then
         lastRouteAt = now
+        local had = route ~= nil and route.goalKey == key   -- (following one for this step: it keeps a little give)
         route = nil
         local s = not (trailOff.key == key and now < trailOff.till) and nearestNode(p.cont, p.wx, p.wy, 40) or nil
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
+        N.howWhy = (trailOff.key == key and now < trailOff.till) and "the trail led off at a wide angle"
+            or (not s and "no trail near you") or (not t and "no trail near the step") or "no trail to it"
         if s and t and s ~= t then
             local nodes, length = astar(p.cont, s, t)
             local sure = nodes and N.SurePath(nodes, graph(p.cont).w)
-            if nodes and N.TrailWorthIt(length + (td or 0), direct, inside, sure) then
+            local trail = length and (length + (td or 0)) or nil
+            if nodes and N.TrailWorthIt(had and trail / N.TRAIL_KEEP or trail, direct, inside, sure) then
                 route = { goalKey = key, cont = p.cont, nodes = nodes, idx = 1,
-                          length = length + (td or 0), sure = sure }
+                          length = trail, sure = sure }
+            elseif nodes then
+                N.howWhy = string.format("the trail is too long (%d yd against %d straight)", trail, direct)
             end
         end
     end
     if not route then
         local e = inside and entranceNear(p.cont, pt.wx, pt.wy)
-        if e and dist(p.wx, p.wy, e.wx, e.wy) > ARRIVED then return e.wx, e.wy, "entrance", direct end
+        if e and dist(p.wx, p.wy, e.wx, e.wy) > ARRIVED then N.howWhy = "the way in" return e.wx, e.wy, "entrance", direct end
         return pt.wx, pt.wy, "direct", direct
     end
 
@@ -4693,6 +4720,7 @@ local function steerTo(p, pt, direct, key, inside)
         n = route.nodes[route.idx]
     end
     if route.idx >= #route.nodes and dist(p.wx, p.wy, g.x[n], g.y[n]) < ARRIVED then
+        N.howWhy = "the trail ends here"
         return pt.wx, pt.wy, "direct", direct   -- end of known trail: head straight in
     end
     -- Lead forward: the furthest trail point within LOOKAHEAD yards.
@@ -4711,10 +4739,12 @@ local function steerTo(p, pt, direct, key, inside)
             ns:Log("nav", string.format("a trail to %s (%d yd, %d straight) leads off at a wide angle: pointing straight at it",
                 tostring(key), route.length or 0, direct or 0))
         end
-        trailOff.key, trailOff.till = key, now + 15
+        trailOff.key, trailOff.till = key, now + N.TRAIL_OFF_SECS
         route = nil
+        N.howWhy = "the trail led off at a wide angle"
         return pt.wx, pt.wy, "direct", direct
     end
+    N.howWhy = "a trail you've walked"
     return g.x[n], g.y[n], "path", route.length
 end
 
@@ -6239,7 +6269,7 @@ local function update()
 
     local wx, wy, how, length = steer(p, choice)
     -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
-    if ns.routeWatch and ns.routeWatch.NoteHow then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime()) end
+    if ns.routeWatch and ns.routeWatch.NoteHow then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy) end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.
     local hop

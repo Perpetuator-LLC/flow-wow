@@ -585,7 +585,22 @@ local function improve(p, order)
 end
 P._cost = function(p, order) nearPt, nearD = {}, {}; return cost(p, order) end   -- (tests)
 
--- Drop optional steps that add more than OPTIONAL_DETOUR yards.
+-- (0.35.731) An optional step on the route keeps its place until it costs clearly more; one off it comes
+-- back only when it clearly costs less. In Thousand Needles "Learn the flight path: Brakkar" and "...:
+-- Shyn" came and went with every few steps you walked (their detour hovered round the limit), and each
+-- time the route's first step changed with them (7 changes, the route record). Pure: the yards an
+-- optional step may add. kept: it was on the route's last plan.
+P.OPTIONAL_KEEP, P.OPTIONAL_JOIN = 1.6, 0.8
+function P.OptionalLimit(base, kept)
+    return base * (kept and P.OPTIONAL_KEEP or P.OPTIONAL_JOIN)
+end
+-- (A plan with nothing to go by, the first or a preview: the limit as it always was.)
+local function limitFor(key)
+    if not OPT.kept then return OPTIONAL_DETOUR end
+    return P.OptionalLimit(OPTIONAL_DETOUR, OPT.kept[key] == true)
+end
+
+-- Drop optional steps that add more than their limit (limitFor: OPTIONAL_DETOUR as it stood).
 local function prune(p, order)
     local dropped = {}
     local i = 1
@@ -599,7 +614,7 @@ local function prune(p, order)
             local with, without = 0, 0
             for _, l in ipairs(withLegs) do with = with + l end
             for _, l in ipairs(withoutLegs) do without = without + l end
-            if with - without > OPTIONAL_DETOUR and valid(o) then
+            if with - without > limitFor(s.key) and valid(o) then
                 dropped[#dropped + 1] = s.goal.text or s.goal.title or s.key
                 order = o
             else
@@ -889,9 +904,10 @@ function P:Plan(p, goals, opts)
     -- One line a step, at its first visit; its later visits ride on it
     -- (entry.visits) and on plan.hops, the groups in the order they're
     -- planned (the arrow leads from one to the next: AreaHop.lua).
-    local plan, cum, seen = { dropped = dropped, hops = {} }, 0, {}
+    local plan, cum, seen = { dropped = dropped, hops = {}, optionalKept = {} }, 0, {}
     for i, s in ipairs(order) do
         cum = cum + legs[i]
+        if s.goal.optional then plan.optionalKept[s.key] = true end   -- (0.35.731: for the next plan's limitFor)
         local e = seen[s.key]
         if not e then
             e = { goal = s.goal, point = pts[i], leg = legs[i], cum = cum }
@@ -902,6 +918,14 @@ function P:Plan(p, goals, opts)
             e.visits[#e.visits + 1] = pts[i]
         end
         if s.visit then plan.hops[#plan.hops + 1] = { key = s.key, wx = s.gx, wy = s.gy, visit = s.visit } end
+    end
+    -- (0.35.731) "The route was asked to start with one step and started with another" (12 times, no case
+    -- left in the record to read): where the asked-for step ended up in this plan, for the route record.
+    P.firstAt = nil
+    if OPT.first then
+        local at
+        for i, e in ipairs(plan) do if e.goal and e.goal.key == OPT.first then at = i break end end
+        P.firstAt = { key = OPT.first, at = at, dropped = (not at) and #(dropped or NONE) or nil }
     end
     nearPt, nearD = {}, {}
     return plan

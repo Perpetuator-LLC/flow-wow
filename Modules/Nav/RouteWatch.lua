@@ -126,26 +126,43 @@ local lastHow, howLogged = nil, {}
 RW.HOW_KEEP = 10
 RW.howHist = RW.howHist or {}
 -- Pure-ish: count one flip in hist (the two ways in either order are one pair).
-function RW.CountHowFlip(hist, text, a, b, now)
+-- (0.35.731) why: what made the arrow take the way it flipped to ("close by", "the trail led off at a wide
+-- angle", N.howWhy in Nav.lua), counted per reason: e.whys = { ["direct: close by"] = 3 }.
+function RW.CountHowFlip(hist, text, a, b, now, why)
     local x, y = tostring(a), tostring(b)
     if x > y then x, y = y, x end
+    local function addWhy(e)
+        if why then e.whys = e.whys or {}; e.whys[why] = (e.whys[why] or 0) + 1 end
+        return e
+    end
     for _, e in ipairs(hist) do
-        if e.text == text and e.a == x and e.b == y then e.count, e.last = e.count + 1, now return e end
+        if e.text == text and e.a == x and e.b == y then e.count, e.last = e.count + 1, now return addWhy(e) end
     end
     local e = { text = text, a = x, b = y, count = 1, first = now, last = now }
     hist[#hist + 1] = e
     while #hist > RW.HOW_KEEP do table.remove(hist, 1) end
-    return e
+    return addWhy(e)
 end
-function RW.NoteHowFlip(text, a, b, now) return RW.CountHowFlip(RW.howHist, tostring(text), a, b, now) end
-function RW.NoteHow(key, text, how, now)
+-- Pure: a flip's reasons, most first ("direct: close by x3, path: a trail you've walked x2"), or nil.
+function RW.WhyWords(whys)
+    if type(whys) ~= "table" then return nil end
+    local list = {}
+    for w, n in pairs(whys) do list[#list + 1] = { w = w, n = n } end
+    if #list == 0 then return nil end
+    table.sort(list, function(p, q) if p.n ~= q.n then return p.n > q.n end return p.w < q.w end)
+    local parts = {}
+    for _, e in ipairs(list) do parts[#parts + 1] = e.w .. " x" .. e.n end
+    return table.concat(parts, ", ")
+end
+function RW.NoteHowFlip(text, a, b, now, why) return RW.CountHowFlip(RW.howHist, tostring(text), a, b, now, why) end
+function RW.NoteHow(key, text, how, now, why)
     if not key then return nil end
     local c = RW.HowChange(lastHow, key, how, now)
     if c == "same" then return c end
     if c == "flip" then
         RW.howFlips = RW.howFlips + 1
         -- (0.35.723) Kept in the record itself, by step and pair: the log line scrolled out of the 60 kept.
-        pcall(RW.NoteHowFlip, text or key, lastHow.how, how, time())
+        pcall(RW.NoteHowFlip, text or key, lastHow.how, how, time(), why and (tostring(how) .. ": " .. why) or nil)
         local pair = key .. ":" .. table.concat({ tostring(lastHow.how), tostring(how) }, "/")
         if not howLogged[pair] then
             howLogged[pair] = true
@@ -182,6 +199,8 @@ function RW.MoreLine(e)
     if e.forced then
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
             .. (e.waits and ", but it waits for another step: planned without it" or "")
+            .. ((e.ignored and e.forcedAt) and string.format(", it was step %d of the plan", e.forcedAt) or "")
+            .. ((e.ignored and e.forcedAt == false) and ", and it wasn't on the plan at all" or "")
     end
     return #parts > 0 and table.concat(parts, " | ") or nil
 end
@@ -203,6 +222,9 @@ function RW.Changed(old, new, steps, why, now)
             e.waits = true   -- (0.35.719: it waits for another step: planned without it, Planner.lua P.FirstReady)
         elseif RW.forced.key ~= new.key then
             e.ignored = true
+            -- (0.35.731) Where it went instead: step N of the plan, or not on it at all.
+            local fa = PL and PL.firstAt
+            if fa and fa.key == RW.forced.key then e.forcedAt = fa.at or false end
             if ns.problems and ns.problems.Note then
                 ns.problems.Note("route", "planner", "the route was asked to start with one step (" .. tostring(RW.forced.by) .. ") and started with another")
             end
@@ -226,8 +248,10 @@ function RW.Lines()
     local out = { string.format("Flow: the route's first step changed %d time(s) this session (the last %d below), %d of them back to the one before; the arrow's way flipped %d time(s); arrived and held: %s",
         #RW.history, math.min(#RW.history, RW.KEEP), RW.flips, RW.howFlips or 0, tostring(RW.heldText or RW.held or "nothing")) }
     for _, e in ipairs(RW.howHist or {}) do
-        out[#out + 1] = string.format("  ARROW %s: its way flipped between %s and %s, %d time(s), %s to %s", tostring(e.text), e.a, e.b, e.count,
-            date and date("%H:%M:%S", e.first) or tostring(e.first), date and date("%H:%M:%S", e.last) or tostring(e.last))
+        local why = RW.WhyWords(e.whys)
+        out[#out + 1] = string.format("  ARROW %s: its way flipped between %s and %s, %d time(s), %s to %s%s", tostring(e.text), e.a, e.b, e.count,
+            date and date("%H:%M:%S", e.first) or tostring(e.first), date and date("%H:%M:%S", e.last) or tostring(e.last),
+            why and ("; why: " .. why) or "")
     end
     for _, e in ipairs(RW.history) do
         out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)

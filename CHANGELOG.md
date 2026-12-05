@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.731
+
+- **The route stops swapping its first step as you walk past a flight master.** Optional steps such as
+  "Learn the flight path" kept joining and leaving the route every few steps (their detour hovered around
+  the limit), and the first step changed with them. Now one on your route keeps its place until it costs
+  clearly more, and one off it comes back only when it costs clearly less.
+- **The arrow switches between straight and your walked trails less.** Close to a step it goes
+  straight under 80 yards and stays straight until 120. A trail you're following keeps a little leeway
+  when it's planned again, and a trail turned down for leading off at a wide angle stays down for two
+  minutes, not 15 seconds. The route record now says why each flip happened.
+- When the route starts with another step than the one it was asked to, the route record now says where
+  that step went.
+
 ## 0.35.730
 
 - **Flow Auctions' buttons sit on the Summary's rows.** Post next is at the end of the "To sell" row, Buy
