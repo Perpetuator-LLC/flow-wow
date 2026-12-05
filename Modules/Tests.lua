@@ -1169,6 +1169,50 @@ ns:Register("test", "map trail: dashes, the X, and the number in the disc", func
     ns.nav.arrowColor, ns.nav.arrowWaypoint = savedCol, savedWp
 end)
 
+ns:Register("test", "click: map trail: the Clean trail tick swaps dots and dashes, and shows once in Flow Settings", function(t)
+    local MT, M = ns.mapTrail, ns.mapOverlay
+    if not (MT and M) then t:ok(false, "map trail loaded") return end
+    -- The tick draws the whole map again (pins and discs too), not only the path.
+    local redraws = 0
+    with(M, "Redraw", function() redraws = redraws + 1 end, function()
+    with(WorldMapFrame, "IsShown", function() return true end, function()
+    with(ns.db.nav, "cleanTrail", ns.db.nav.cleanTrail, function()
+        MT.SetOn(true)
+        t:eq(redraws, 1, "turning it on draws the map again")
+        MT.SetOn(false)
+        t:eq(redraws, 2, "and turning it off")
+    end)
+    end)
+    end)
+    -- One look at a time: dots with it off, dashes with it on, never both.
+    local legs = M._Legs()
+    local kept = {}
+    for i, l in ipairs(legs) do kept[i] = l end
+    for i = #legs, 1, -1 do legs[i] = nil end
+    legs[1] = { 0.1, 0.1, 0.4, 0.4, color = { 1, 1, 1 }, alpha = 0.45, from = 1, to = 2 }
+    with(ns.db.nav, "cleanTrail", false, function()
+        pcall(M._DrawTrail)
+        t:eq(MT._count(), 0, "off: no dashes")
+        local dotsOff = M._DotCount()
+        ns.db.nav.cleanTrail = true
+        pcall(M._DrawTrail)
+        t:eq(M._DotCount(), 0, "on: the dots drawn before are gone")
+        if dotsOff > 0 then t:ok(MT._count() > 0, "on: dashes instead") end
+        ns.db.nav.cleanTrail = false
+        pcall(M._DrawTrail)
+        t:eq(MT._count(), 0, "off again: the dashes are gone")
+    end)
+    for i = #legs, 1, -1 do legs[i] = nil end
+    for i, l in ipairs(kept) do legs[i] = l end
+    if WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
+    -- The row is Flow Settings' own (Settings.lua); MapTrail no longer adds a second copy.
+    local extra = 0
+    for _, row in ipairs(ns.settings.extraChecks or {}) do
+        if type(row.label) == "string" and row.label:find("Clean trail", 1, true) then extra = extra + 1 end
+    end
+    t:eq(extra, 0, "no second Clean trail row")
+end)
+
 ns:Register("test", "map: the 0.5 s tick only redraws when something changed", function(t)
     local M = ns.mapOverlay
     local canvas = { GetWidth = function() return 1000 end, GetHeight = function() return 700 end }

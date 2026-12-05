@@ -71,7 +71,7 @@ function MT.On()
 end
 function MT.SetOn(on)
     if on then ns.db.nav.cleanTrail = true else ns.db.nav.cleanTrail = false end
-    if ns.mapOverlay and ns.mapOverlay.PathChanged then ns.mapOverlay.PathChanged() end
+    if ns.mapOverlay and ns.mapOverlay.LookChanged then ns.mapOverlay.LookChanged() end
 end
 
 -- A line split into dashes (pure; Z-Flow's MRL.Dash, ported as-is): dashes
@@ -201,16 +201,5 @@ function MT:Hide()
 end
 MT._count = function() return nDash end   -- (tests)
 
--- The setting's row (Flow Settings, the route group), registered the way
--- the other modules register theirs.
-if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", label = "Clean trail on the world map (dashes and numbered discs)",
-        tip = "The route on the world map drawn the Z-Flow way: the path as still dashes instead of drifting dots, "
-            .. "each step a numbered disc (its number inside it) instead of a dot with words beside it, and a gold X "
-            .. "on the step you're heading to. The route itself -- which steps, in which order, by which gates -- "
-            .. "is worked out exactly as before, and a disc's tooltip says everything its label did. Off (the "
-            .. "usual): Flow's dotted path and labels. While it's on, \"Path moves along the route\" has nothing "
-            .. "to move; \"Path opacity\" still sets how strongly the dashes draw.",
-        get = function() return MT.On() end,
-        set = function(on) MT.SetOn(on) end }
-end
+-- The setting's row is in Flow Settings' "Finding your way", beside "Path moves along the route"
+-- (Settings.lua). It was also registered here, so it showed twice.

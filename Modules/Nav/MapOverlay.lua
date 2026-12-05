@@ -466,6 +466,19 @@ local function drawDots()
     for i = nDots + 1, old do dots[i]:Hide(); dots[i].on = false; drift(dots[i]) end
 end
 
+-- Every dot off the map: the clean-trail look draws dashes over the same legs instead, and before this
+-- the dots drawn while it was off stayed up, frozen, beside the dashes until /reload.
+local function hideDots()
+    for i = 1, nDots do dots[i]:Hide(); dots[i].on = false; drift(dots[i]) end
+    nDots = 0
+end
+-- (tests) How many dots are up.
+M._DotCount = function()
+    local n = 0
+    for i = 1, #dots do if dots[i].on then n = n + 1 end end
+    return n
+end
+
 -- Pointing at a step's point (or a zone's mark): the trail into it and out of
 -- it shows stronger (0.35.503: "if I'm hovering on the 3, those two should
 -- become more prominent"). Only the dots are drawn again: the point under the
@@ -500,6 +513,12 @@ function M.PathChanged()
         if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
     end
 end
+-- "Clean trail on the world map" turned on or off: everything is drawn again if the map is open, as the
+-- look changes the pins and labels too, not only the path. (PathChanged drew only the dots, so turning
+-- the look off left the dashes and discs up.)
+function M.LookChanged()
+    if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
+end
 -- Timed apart from the redraws so /flow perf shows it.
 local drawDotsTimed = ns.perf.Wrap("world map (route dots)", drawDots)
 
@@ -508,12 +527,14 @@ local drawDotsTimed = ns.perf.Wrap("world map (route dots)", drawDots)
 -- again when the look is off, so the two never draw at once).
 local function drawTrail()
     if trailOn() then
+        hideDots()
         if ns.mapTrail then ns.mapTrail.Draw(canvas(), legs) end
     else
         if ns.mapTrail then ns.mapTrail:Hide() end
         drawDots()
     end
 end
+M._DrawTrail = drawTrail   -- (tests)
 
 -- The step you moved to the front (the ^ handle, "Go here first"). The route
 -- is planned from it, so it's step 1 and wears the (o) like any first step;
