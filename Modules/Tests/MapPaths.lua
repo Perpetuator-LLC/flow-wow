@@ -641,3 +641,37 @@ ns:Register("test", "click: Flow Auctions: Post next and Buy next on the bar in 
     if hubWas then pcall(H.Show, H, view) else pcall(H.Hide, H) end
     H.view = view
 end)
+
+-- 0.35.725: "I sold a couple things without doing our plan ... disable the auto sell on those items ... so it knows not
+-- to delete it because it's now part of a line that we're working."
+ns:Register("test", "experiments: an experiment's items are held for the plan, at its price if it has one", function(t)
+    local X, P, D = ns.experiments, ns.posting, ns.disposition
+    local list = {
+        leatherball = { items = { ["Pattern: Heavy Leather Ball"] = { role = "test", id = 18731, price = 4999 } } },
+        old = { ended = 1, items = { ["Linen Cloth"] = { role = "test", id = 2589 } } },
+        held = { items = { ["Bruiseweed"] = { role = "control", id = 2453 } } },
+    }
+    local h = X.HeldIn(list, 18731)
+    t:ok(h and h.exp == "leatherball" and h.price == 4999, "by its ID: held, with the plan's price")
+    t:ok(X.HeldIn(list, nil, "Bruiseweed") and X.HeldIn(list, nil, "Bruiseweed").price == nil, "by its name; no price: held all the same")
+    t:eq(X.HeldIn(list, 2589), nil, "an experiment that ended holds nothing")
+    local item, price = X.SplitPrice("[Pattern: Heavy Leather Ball] at 49.99s", P.ParseMoney)
+    t:ok(item == "[Pattern: Heavy Leather Ball]" and price == 4999, "'<item> at 49.99s': the item and its price")
+    item, price = X.SplitPrice("Bruiseweed", P.ParseMoney)
+    t:ok(item == "Bruiseweed" and price == nil, "no price given: just the item")
+    -- The bags' answer, through the rule itself (the experiments put back after).
+    local s = ns.db.exps
+    local was = s and s.list
+    ns.db.exps = ns.db.exps or {}
+    ns.db.exps.list = list
+    local rule = ns:Get("disposition", "experiment")
+    local v1 = rule and rule.check({ id = 18731, name = "Pattern: Heavy Leather Ball" })
+    local v2 = rule and rule.check({ id = 2453, name = "Bruiseweed" })
+    local v3 = rule and rule.check({ id = 2589, name = "Linen Cloth" })
+    ns.db.exps.list = was
+    t:ok(v1 and v1.action == "ah" and v1.reason:find("plan's price", 1, true) ~= nil, "with a price: for the auction house, at the plan's price")
+    t:ok(v2 and v2.action == "keep" and v2.reason:find("won't sell or post", 1, true), "without one: kept, never sold or posted")
+    t:eq(v3, nil, "not in a running experiment: the usual rules")
+    t:ok(rule and rule.order < 1, "it comes before every other rule but your own choice")
+    if D and D.Invalidate then pcall(D.Invalidate, D) end
+end)

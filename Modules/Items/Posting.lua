@@ -369,6 +369,13 @@ function P.List(skipped)
         -- (0.35.537) Your price for it: listed even with no price Flow saw.
         local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
         if not each and mine and mine.each then each = mine.each end
+        -- (0.35.725) An experiment's item: at the plan's price, or not at all (posting it is yours).
+        local X = ns.experiments
+        local held = X and X.Held and X.Held(r.id, r.name)
+        if held then
+            each = held.price
+            mine = held.price and { each = held.price } or nil
+        end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil }

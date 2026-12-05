@@ -106,9 +106,9 @@ listing at about half (49.99s) sells within 48 hours. Bought at 20s: +27s after 
 If it comes back unsold, repost at 35s (the region's usual price): still +13s.
 
 **How:** buy one from Tamar (Leatherworking Supplies, Orgrimmar); `/flow exp start leatherball | walled at
-1g, one at half sells within 48h`; `/flow exp add leatherball test` + shift-click it; post it **yourself** in
-the game's window at 49.99s for 48 hours (Flow Auctions would ask just under the wall, 99.97s). The
-experiment records game-window posts too.
+1g, one at half sells within 48h`; `/flow exp add leatherball test` + shift-click it + ` at 49.99s`; then
+Post next lists it at 49.99s (since 0.35.725 an experiment's item is held: no vendor sale, no posting at
+Flow's own price). Posting it yourself in the game's window works too; the experiment records both.
 
 ## The routine (from 2026-12-04)
 

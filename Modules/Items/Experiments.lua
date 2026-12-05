@@ -26,7 +26,8 @@
 -- what went between two reads: "2 gone at 50s between 10:12 and 10:40".
 --   /flow exp                       the experiments and their results
 --   /flow exp start <name> | <hypothesis>
---   /flow exp add <name> test|control <item>   (shift-click the item, or its name)
+--   /flow exp add <name> test|control <item> [at <price>]   (shift-click the item, or its name)
+--   /flow exp price <name> <price> <item>   (0.35.725: the plan's price: Post next lists it at that)
 --   /flow exp watch <item>   /flow exp unwatch <item>
 --   /flow exp end <name>     /flow exp forget <name>
 -------------------------------------------------------------------------------
@@ -66,6 +67,43 @@ function X.ExpOf(list, itemName)
     end
     return nil
 end
+
+-- (0.35.725) "I sold a couple things without doing our plan. So maybe when the plan is started, disable the
+-- auto sell on those items ... so it knows not to delete it because it's now part of a line we're working."
+-- An item in an experiment that's running is held: never sold to a vendor, destroyed, or posted by Flow at
+-- its own price. With a planned price (/flow exp add ... at 49.99s, or /flow exp price) Post next lists it
+-- at exactly that; without one Flow leaves the posting to you.
+-- Pure: an item's hold. list: the experiments; id, name: the item's. -> { exp, role, price } or nil
+function X.HeldIn(list, id, name)
+    for expName, e in pairs(list or {}) do
+        if not e.ended then
+            for itemName, it in pairs(e.items or {}) do
+                if (id and it.id == id) or (name and itemName == name) then
+                    return { exp = expName, role = it.role, price = tonumber(it.price) }
+                end
+            end
+        end
+    end
+    return nil
+end
+function X.Held(id, name) return X.HeldIn(store().list, id, name) end
+-- Pure: an "<item> at <price>" tail split off. parse(text) -> copper or nil. -> item, price (nil: none)
+function X.SplitPrice(text, parse)
+    local item, p = tostring(text or ""):match("^(.-)%s+at%s+(%S+)%s*$")
+    local price = p and parse and parse(p) or nil
+    if item and price then return item, price end
+    return text, nil
+end
+-- The bags' answer for an experiment's item, ahead of every other rule but your own choice.
+ns:Register("disposition", "experiment", { order = 0.55, check = function(i)
+    local h = X.Held(i.id, i.name)
+    if not h then return nil end
+    if h.price then
+        return { action = "ah", reason = string.format("experiment %s (%s): Post next lists it at %s, the plan's price", h.exp, h.role or "test", money(h.price)) }
+    end
+    return { action = "keep", reason = string.format("experiment %s (%s): Flow won't sell or post it; post it yourself, or give it a price: /flow exp price %s <price> <item>",
+        h.exp, h.role or "test", h.exp) }
+end })
 
 -- Pure: anchors and offers. posts: one item's posts -> each post gets .kind.
 function X.Classify(posts)
@@ -481,12 +519,26 @@ function X.Command(arg)
     elseif cmd == "add" then
         local name, role, item = rest:match("^(%S+)%s+(%a+)%s+(.+)$")
         role = role and role:lower()
-        if not (name and s.list[name] and (role == "test" or role == "control")) then return "/flow exp add <name> test|control <item> (start the experiment first)" end
+        if not (name and s.list[name] and (role == "test" or role == "control")) then return "/flow exp add <name> test|control <item> [at <price>] (start the experiment first)" end
+        local price
+        item, price = X.SplitPrice(item, ns.posting and ns.posting.ParseMoney)
         local id, itemName = itemArg(item)
         if not itemName then return "Flow doesn't know that item: shift-click it into the line, or type its name once you've seen it." end
-        s.list[name].items[itemName] = { role = role, id = id }
+        s.list[name].items[itemName] = { role = role, id = id, price = price }
         if id then s.watch[id] = s.watch[id] or { name = itemName, reads = {} } end
-        return string.format("%s is a %s item of %s: its posts are kept with it, and its listings watched at each read.", itemName, role, name)
+        return string.format("%s is a %s item of %s: its posts are kept with it, and its listings watched at each read. %s", itemName, role, name,
+            price and string.format("Held for the plan: Post next lists it at %s, and nothing sells it to a vendor.", money(price))
+                or "Held for the plan: Flow won't sell or post it (give it a price with /flow exp price, or post it yourself).")
+    elseif cmd == "price" then
+        -- /flow exp price <name> <price> <item>: the plan's price for an item already in it.
+        local name, p, item = rest:match("^(%S+)%s+(%S+)%s+(.+)$")
+        local price = p and ns.posting and ns.posting.ParseMoney and ns.posting.ParseMoney(p)
+        if not (name and s.list[name] and price) then return "/flow exp price <name> <price> <item>, e.g. /flow exp price leatherball 49.99s (shift-click the item)" end
+        local id, itemName = itemArg(item)
+        local it = itemName and s.list[name].items[itemName]
+        if not it then return string.format("that item isn't in %s: add it first (/flow exp add %s test <item> at <price>)", name, name) end
+        it.price, it.id = price, it.id or id
+        return string.format("%s in %s: Post next lists it at %s.", itemName, name, money(price))
     elseif cmd == "watch" or cmd == "unwatch" then
         local id, itemName = itemArg(rest)
         if not id then return "Flow doesn't know that item: shift-click it into the line." end
@@ -507,6 +559,8 @@ function X.Command(arg)
     return nil
 end
 ns.commands.exp = function(arg)
+    -- (0.35.725) What's held changes with an add, a price or an end: the bags decide again.
+    if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
     if (arg or ""):lower():match("^%s*vendor") then
         for i, l in ipairs(X.VendorLines()) do if i == 1 then ns:Print(l) else print(l) end end
         return
@@ -516,7 +570,8 @@ ns.commands.exp = function(arg)
     for i, l in ipairs(X.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
 ns:Register("help", "exp", { order = 61.5, title = "Auction experiments", lines = {
-    "/flow exp start <name> | <hypothesis> - an experiment; /flow exp add <name> test|control <item> its items.",
+    "/flow exp start <name> | <hypothesis> - an experiment; /flow exp add <name> test|control <item> [at <price>] its items.",
+    "An experiment's items are held for the plan: never sold to a vendor or destroyed. With a price (at 49.99s, or /flow exp price <name> <price> <item>) Post next lists them at exactly that; without one, you post them.",
     "Every post of its items is kept (Flow Auctions' and the game's own window), as an anchor (3 times the cheapest post or more) or an offer, with what came of it: sold (and in how many hours), back unsold, still up.",
     "/flow exp watch <item> keeps an item's listings at each read: how many at each price, from how many sellers, and what went between reads. /flow exp lists it all (also in the diagnostics).",
     "/flow exp vendor (a vendor open): what it sells for a silver or less where the auction house is empty or held far above its cost: experiment candidates.",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.725
+
+- **An experiment's items are held for the plan.** Once an item is in an experiment that's running,
+  nothing sells it to a vendor or destroys it, and Flow Auctions doesn't post it at its own price. Give
+  it the plan's price (`/flow exp add leatherball test <item> at 49.99s`, or later `/flow exp price
+  leatherball 49.99s <item>`) and Post next lists it at exactly that; without one, the posting is yours.
+  Ending the experiment lets it go back to the usual rules.
+
 ## 0.35.724
 
 - **Flow Auctions keeps its buttons in every view.** Post next was only on the Summary, so on Sell or
