@@ -209,8 +209,52 @@ function B.Needed()
     for id in pairs(B.RouteFetch()) do out[id] = true end
     -- And what your profession plan takes out (0.35.660, B.ProfFetch), on the route or not.
     for id in pairs(B.ProfFetch()) do out[id] = true end
+    -- And what a quest's step had you take out, while that quest is in your log (0.35.707, B.TakenOut).
+    local okT, kept = pcall(B.TakenOut, all)
+    for id in pairs(okT and kept or {}) do out[id] = true end
     return out
 end
+
+-- (0.35.707) "When I first got to Thunder Bluff, it told me to take out the logging rope and the Warsong
+-- oil because I needed them for turn-ins. And now it just told me you need to go to the bank and put them
+-- back in." The route's "take ... out of your bank" step (Nav/Goals.lua, <quest>:bank) goes the moment the
+-- things are in your bags, and with it the only reason Flow had to keep them out: as trade goods they
+-- were "kept for later", which is the bank. Now what a quest's step had you take out is remembered, with
+-- its quest, and stays with you until that quest leaves your log (handed in or dropped).
+-- Pure: remember what the steps take out. taken: { [itemID] = questID } (changed in place); goals: steps.
+function B.NoteTaken(taken, goals)
+    for _, g in ipairs(goals or {}) do
+        local qid = type(g.key) == "string" and tonumber(g.key:match("^(%d+):bank$"))
+        if qid and type(g.fetch) == "table" then
+            for id in pairs(g.fetch) do if type(id) == "number" then taken[id] = qid end end
+        end
+    end
+    return taken
+end
+-- Pure: what stays out: the remembered things whose quest is still in your log; the rest is forgotten.
+-- inLog(questID) -> true / false / nil (nil: can't tell: kept).
+function B.KeptOut(taken, inLog)
+    local out = {}
+    for id, qid in pairs(taken or {}) do
+        local yes = inLog and inLog(qid)
+        if yes == false then taken[id] = nil else out[id] = qid end
+    end
+    return out
+end
+local function questInLog(qid)
+    if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
+        local ok, i = pcall(C_QuestLog.GetLogIndexForQuestID, qid)
+        if ok then return (ns.api.Safe(i) or 0) > 0 end
+    end
+    return nil
+end
+function B.TakenOut(goals)
+    if not ns.db.banker then return {} end
+    ns.db.banker.takenFor = ns.db.banker.takenFor or {}
+    B.NoteTaken(ns.db.banker.takenFor, goals)
+    return B.KeptOut(ns.db.banker.takenFor, questInLog)
+end
+ns:PerCharacter("banker.takenFor")
 
 -- (0.35.660) "Flow Banker is not showing me to take out items, but Flow Professions is saying to get 26
 -- silk out of the bank, so can we have a professions area in there?" Flow Banker took out only what a

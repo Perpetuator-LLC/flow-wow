@@ -276,3 +276,24 @@ ns:Register("test", "route: a change of first step says what came and went and w
     t:ok(e.forced == "a" and e.ignored == true, "asked for A first, started with Kolkar: flagged")
     RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff = was, flips, sk, s, pk, f, ld
 end)
+
+-- 0.35.707: "it told me to take out the logging rope and the Warsong oil because I needed them for
+-- turn-ins. And now it just told me ... go to the bank and put them back in."
+ns:Register("test", "banker: what a quest's step had you take out stays out while the quest is in your log", function(t)
+    local B = ns.banker
+    t:ok(B and B.NoteTaken and B.KeptOut, "the banker remembers what it had you take out")
+    if not (B and B.NoteTaken) then return end
+    local rope, oil = 987650001, 987650002
+    local taken = B.NoteTaken({}, { { key = "6571:bank", fetch = { [rope] = 1, [oil] = 1 } }, { key = "6571:done" }, { key = "bank:Mining", fetch = { [5] = 1 } } })
+    t:ok(taken[rope] == 6571 and taken[oil] == 6571, "the rope and the oil, for Warsong Supplies")
+    t:eq(taken[5], nil, "a profession's bank step isn't a quest's")
+    local kept = B.KeptOut(taken, function() return true end)
+    t:ok(kept[rope] and kept[oil], "the quest is in your log: they stay out")
+    local row = { id = rope, action = "keep", kind = "Trade Goods", rule = "professionMaterial" }
+    t:ok(B.Banks(row, {}) == true, "without that, trade goods go to the bank (what happened)")
+    t:ok(B.Banks(row, kept) == false, "with it, the Banker leaves them with you")
+    kept = B.KeptOut(taken, function() return nil end)
+    t:ok(kept[rope] ~= nil, "the log can't be read: kept, not forgotten")
+    kept = B.KeptOut(taken, function() return false end)
+    t:ok(next(kept) == nil and next(taken) == nil, "handed in or dropped: forgotten, and back to the usual rules")
+end)

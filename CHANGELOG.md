@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.707
+
+- **What the route has you take out of the bank stays out.** Flow told you to take the Logging Rope
+  and Warsong Oil out for Warsong Supplies, then the Flow Banker said to put them back: once they were
+  in your bags the "take them out" step was gone, and as trade goods they counted as kept for later.
+  Now Flow remembers what a quest's step had you take out, and the Banker leaves it with you until
+  that quest is handed in or dropped.
+
 ## 0.35.706
 
 - **The route's change record says more.** Each change of first step now also says which steps came
