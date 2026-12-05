@@ -5653,6 +5653,18 @@ ns:Register("test", "map tips: tooltips for things on a windowed map open just a
     map:Hide()
     t:eq(MT.Spot(pin, map), nil, "a closed map: nothing to avoid")
     card:Hide(); away:Hide()
+    -- (0.35.703) "Tooltip still on map": the zone card (name, levels, fishing) goes the same way.
+    local ZL = ns.mapZoneLevels
+    map:SetSize(UIParent:GetWidth() * 0.4, UIParent:GetHeight() * 0.45)
+    map:Show()
+    local zone = CreateFrame("Frame", nil, map)
+    zone:SetSize(120, 60)
+    t:eq(ZL.Place(zone, map), "below", "a windowed map near the top: the zone card goes under it")
+    local zp, zrel, zrelPoint = zone:GetPoint(1)
+    t:ok(zp == "TOPLEFT" and zrel == map and zrelPoint == "BOTTOMLEFT", "just under the map, not in its corner")
+    map:SetSize(UIParent:GetWidth(), UIParent:GetHeight() * 0.9)
+    t:eq(ZL.Place(zone, map), "corner", "a full-screen map: the card keeps the map's corner")
+    zone:Hide(); map:Hide()
 end)
 
 ns:Register("test", "herbs in Kalimdor count for Herbalism steps; heals count for less", function(t)

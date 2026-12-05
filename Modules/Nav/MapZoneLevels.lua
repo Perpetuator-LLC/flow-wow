@@ -250,7 +250,19 @@ local function layout(c, zoneID)
     card:SetSize(math.ceil(w) + 20, math.ceil(h + 9))
 end
 
--- Always in the map's top left corner, clear of the zones you're looking at.
+-- (0.35.703) "Tooltip still on map": with the map a window, the card goes just under it (or over it,
+-- where there's more room: Nav/MapTips.lua), off the zones you're looking at. A full-screen map has no
+-- outside: there it keeps the map's top left corner, right of the round buttons (0.35.504).
+-- map: the world map (tests pass their own frame). -> "below", "above" or "corner"
+function ZL.Place(f, map)
+    map = map or WorldMapFrame
+    f:ClearAllPoints()
+    local MT = ns.mapTips
+    if MT and select(2, pcall(MT.Place, f, f, map)) == true then return MT.last end
+    local MO = ns.mapOverlay
+    f:SetPoint("TOPLEFT", map.ScrollContainer or map, "TOPLEFT", math.max(12, ((MO and MO.cornerRight) or 0) + 8), -12)
+    return "corner"
+end
 local function showCard(c, zoneID)
     card = card or makeCard()
     if card.key ~= cardKey(zoneID) then
@@ -258,10 +270,7 @@ local function showCard(c, zoneID)
         card.key = cardKey(zoneID)
     end
     shownFor = zoneID
-    card:ClearAllPoints()
-    -- (0.35.504: right of the round buttons in that corner; it lay over them.)
-    local MO = ns.mapOverlay
-    card:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer, "TOPLEFT", math.max(12, ((MO and MO.cornerRight) or 0) + 8), -12)
+    ZL.Place(card)
     card:Show()
 end
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.703
+
+- **The zone card off the map too.** The card with the zone's name, level range and fishing skill sat
+  in the world map's top left corner, over the map. With the map a window it now sits just under it
+  (or over it, where there's more room), like Flow's tooltips since 0.35.696. On a full-screen map it
+  keeps the corner.
+
 ## 0.35.702
 
 - The arrows at the minimap's edge a little smaller than in 0.35.701: your next step's 48 across, the
