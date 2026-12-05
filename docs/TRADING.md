@@ -81,6 +81,35 @@ mailbox are in it), and the next day's public prices for how many sold across th
 - **Still losing**: Hi-Explosive Bomb (5 unsold, -37.5s in deposits), plain vendor gear (Tanned Leather
   Belt 15 unsold, Round Buckler 26 unsold), Eggscilloscope Prototype (19 unsold). Don't post these.
 
+## Experiment: `leatherball` (picked 2026-12-04)
+
+Orgrimmar's supply vendors, read from Wowhead Forever (stock 1 = limited), against the region's public
+prices (2026-12-04) and Flow's own reads of the realm:
+
+| Item (vendor) | Vendor | Region avg sale | Sold/day | Realm now | Verdict |
+|---|---|---|---|---|---|
+| Pattern: Heavy Leather Ball (Tamar) | 20s | 37.4s | 3.7 | 26 listed, all at 99.98s+ (28.9-35.9s ones gone) | **picked** |
+| Recipe: Free Action Potion (Kor'geld) | 18s | 22.8s | 10.7 | 68 listed, from 30.7s | crowded: skip |
+| Formula: Enchant 2H Weapon - Lesser Intellect (Kithas) | 4.73s | 12.4s | 8.2 | 55 at 9.96s | crowded |
+| Pattern: Blue Overalls (Borya) | 3.55s | 7.6s | 4.6 | from 7.99s | small (+4s): a later test |
+| Recipe: Elixir of Superior Defense (Kor'geld) | 1.3g | 1.66g | 6.4 | from 1.56g | over the 50s risk limit |
+| Schematic: Thorium Widget (Sovik) | 1.26g | 1.61g | 2.7 | from 1.79g | over the limit |
+| Pattern: Lavender / Pink Mageweave Shirt (Borya) | 35.6s | 63-66s | 1.5 | from 99.99s | slow sellers (rate 0.16) |
+
+Also limited: Formula: Enchant Chest - Minor Intellect (3s, sells ~4.8s), Pattern: Blue Linen Vest
+(1.77s, ~5.7s), Pattern: Red Woolen Bag (4.44s, ~7s), Schematic: Red Firework (18.9s, 0.5 a day).
+Unlimited at Tamar: Pattern: Mystic / Forceful Medium Armor Kit at 5.29s (Mahu in Thunder Bluff sells
+the Mystic one for 4.76s; it sold at 9.31s).
+
+**Hypothesis:** when a reseller has bought up a recipe's cheap listings and walled it at ~1g, one
+listing at about half (49.99s) sells within 48 hours. Bought at 20s: +27s after the cut if it does.
+If it comes back unsold, repost at 35s (the region's usual price): still +13s.
+
+**How:** buy one from Tamar (Leatherworking Supplies, Orgrimmar); `/flow exp start leatherball | walled at
+1g, one at half sells within 48h`; `/flow exp add leatherball test` + shift-click it; post it **yourself** in
+the game's window at 49.99s for 48 hours (Flow Auctions would ask just under the wall, 99.97s). The
+experiment records game-window posts too.
+
 ## The routine (from 2026-12-04)
 
 What we keep doing because it pays, and how each next idea is tested:
