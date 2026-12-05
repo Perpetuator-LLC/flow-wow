@@ -27265,6 +27265,31 @@ ns:Register("test", "merge fixes: only a spell with a cooldown of its own gets a
     t:ok(not CD.HasOwnCooldown(nil), "unknown: no")
 end)
 
+ns:Register("test", "item goals: a goal's item is kept, not sold, when the bags can't be counted", function(t)
+    local G, rule = ns.itemGoals, ns:Get("disposition", "goalHeld")
+    local id = 9990002   -- no real item: nothing of yours is touched
+    with(ns.db, "goals", {}, function()
+        G.Set(id, 5)
+        local item = { id = id, bag = 0, slot = 1, sellPrice = 5, quality = 1 }
+        with(G, "SlotHeld", function() return nil end, function()
+            local v = rule.check(item)
+            t:eq(v and v.action, "keep", "the bags can't be counted: kept")
+        end)
+        with(G, "SlotHeld", function() return true end, function()
+            local v = rule.check(item)
+            t:eq(v and v.action, "keep", "a held slot: kept")
+        end)
+        with(G, "SlotHeld", function() return false end, function()
+            t:eq(rule.check(item), nil, "a slot over the goal: the other rules judge it")
+        end)
+        with(G, "Bags", function() return nil end, function()
+            local v = rule.check(item)
+            t:eq(v and v.action, "keep", "through the real count: bags unreadable, kept")
+        end)
+    end)
+    t:eq(rule.check({ id = id, bag = 0, slot = 1 }), nil, "(no goal any more: the rule says nothing)")
+end)
+
 ns:Register("test", "merge fixes: Flow's minimap frame is off until you turn it on", function(t)
     local M = ns.minimapFrame
     local was = ns.db.nav.minimapFrame

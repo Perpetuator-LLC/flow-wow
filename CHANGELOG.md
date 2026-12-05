@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.713
+
+- **An item goal keeps its items when Flow can't count your bags.** Before, a stack in your bags
+  that a goal wanted could be offered for sale if Flow couldn't read your bags at that moment. It's
+  now kept, the same as a goal's copies in the bank already were.
+  (Thanks, BIMpossible: pull request 45.)
+
 ## 0.35.712
 
 - **`/flow help` lists Cooldowns in a row.** It names `/flow cooldowns` and where the tick is: Flow
