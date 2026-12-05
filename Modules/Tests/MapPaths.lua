@@ -1022,3 +1022,72 @@ ns:Register("test", "click: a map step: Shift-click shares it in chat; Ctrl show
     t:ok(M.LegHot({ from = 1, to = 2 }, 2) and not M.LegHot({ from = 1, to = 2 }, 0), "a leg is hot for its step's number, never for 0")
     if WorldMapFrame:IsShown() then M:Redraw() end
 end)
+
+ns:Register("test", "click: Flow buttons: a held modifier shows its press everywhere, the tag never flashes, every small icon has a tooltip, empty presses fill", function(t)
+    local Q, X, BB, BP, BT = ns.queue, ns.extraButtons, ns.buffButton, ns.buttonPlan, ns.buttonTip
+    -- Button 1: Ctrl held with nothing to press shows the Ctrl press, as buttons 2-4 do.
+    local slots = { ctrl = { spell = "Entangling Roots" } }
+    local v, m = Q.ModView(nil, slots, "ctrl", false)
+    t:ok(v and v.spell == "Entangling Roots" and m == "ctrl", "button 1, nothing targeted: the Ctrl press shows")
+    t:ok(Q.ModView(nil, slots, "shift", false) == nil, "a press with nothing on it: nothing swaps in")
+    -- Buttons 3 and 4: "CTRL +" only for a press that casts something (both redraws agree).
+    t:eq(X.HeldTagMod("ctrl", nil), nil, "Ctrl on an empty press: no tag")
+    t:eq(X.HeldTagMod("ctrl", { spell = "Rebirth" }), "ctrl", "Ctrl on a press with a spell: the tag")
+    t:eq(X.HeldTagMod(nil, { spell = "Rebirth" }), nil, "nothing held: no tag")
+    -- Button 2: holding a modifier doesn't light it up out of a fight.
+    t:eq(BB.HeldBright(false, false), false, "faded key: the held press stays faded (no sparks from Ctrl)")
+    t:eq(BB.HeldBright(true, false), true, "bright key: bright")
+    t:eq(BB.HeldBright(nil, true), true, "in a fight: shown full, as before")
+    -- Buttons 3 and 4's small icons: a tooltip on hover.
+    local btns = X._Buttons and X._Buttons() or {}
+    local btn = btns[3] or btns[4]
+    if btn and btn.presses and btn.presses[2] then
+        local p = btn.presses[2]
+        local saved = btn.flowSteps
+        btn.flowSteps = { { spell = "Rejuvenation" }, { spell = "Regrowth" }, { spell = "Healing Touch", reason = "test" } }
+        local ok, err = pcall(p:GetScript("OnEnter"), p)
+        t:ok(ok, "the hover ran" .. (ok and "" or (": " .. tostring(err))))
+        t:ok(GameTooltip:IsShown() and GameTooltip:IsOwned(p), "its tooltip shows")
+        local found = false
+        for i = 1, GameTooltip:NumLines() do
+            local fs = _G["GameTooltipTextLeft" .. i]
+            if fs and (fs:GetText() or ""):find("CTRL + button", 1, true) then found = true end
+        end
+        t:ok(found, "it names the press (CTRL + button N's key)")
+        GameTooltip:Hide()
+        btn.flowSteps = saved
+    else
+        t:ok(true, "(buttons 3 and 4 not built)")
+    end
+    t:eq(X.PressTip(UIParent, nil, 1, 3), false, "a press with nothing on it: no tooltip")
+    -- The tooltip follows the held press, and names the key's own spell after it.
+    local info = { step = { spell = "Regrowth" }, presses = { ctrl = { spell = "Rejuvenation" } }, key = "E" }
+    info.held = BT.Held(info, "ctrl")
+    local text = {}
+    for _, r in ipairs(BT.Rows(2, info, false)) do if r[1] then text[#text + 1] = r[1] end end
+    text = table.concat(text, "\n")
+    t:ok(text:find("Ctrl + E: Rejuvenation", 1, true) and text:find("Let go: Regrowth", 1, true), "Ctrl held: the Ctrl press heads it, then the key's own")
+    t:eq(BT.Held(info, "alt"), nil, "a press with nothing on it: the key's own tooltip")
+    -- Every spell you can cast fills presses nothing else wants, in a fixed order.
+    local known = { ["Barkskin"] = true, ["Attack"] = true, ["Find Herbs"] = true, ["Fishing"] = true, ["Thorns"] = true, ["Dash"] = true }
+    local list = BP.OtherSpells(known, { buffs = { "Thorns" } })
+    t:eq(table.concat(list, ","), "Thorns,Barkskin,Dash", "the class's buffs first, then the rest by name; no swing, tracking or professions")
+    t:eq(BP.OtherUnit("Thorns", { buffs = { "Thorns" } }), "auto", "a buff: a friendly target, else you")
+    t:eq(BP.OtherUnit("Dash", { buffs = { "Thorns" } }), nil, "the rest: as on your bar")
+    local cands = { { step = { spell = "Revive", kind = "rez" }, kind = "rez", score = 40, rare = true },
+                    { step = { spell = "Rebirth", kind = "rez" }, kind = "rez", score = 70, rare = true } }
+    for i, spell in ipairs({ "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8" }) do
+        cands[#cands + 1] = { step = { spell = spell, kind = "other", standby = true }, kind = "other", score = 20 - i * 0.01 }
+    end
+    local plan = BP.Allocate(cands, { { b = 3, theme = "self" }, { b = 4, theme = "others" } }, {})
+    local n, seen, dup = 0, {}, false
+    for _, b in ipairs({ 3, 4 }) do
+        for _, slot in ipairs(BP.SLOTS) do
+            local s = plan[b] and plan[b][slot]
+            if s then n = n + 1; if seen[s.spell] then dup = true end; seen[s.spell] = true end
+        end
+    end
+    t:eq(n, 10, "buttons 3 and 4: all ten presses filled")
+    t:ok(not dup, "nothing twice")
+    t:ok(not X.Due({ { spell = "S1", kind = "other", standby = true } }, false, false), "a filled press alone never makes a button show")
+end)

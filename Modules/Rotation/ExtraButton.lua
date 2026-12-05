@@ -318,8 +318,11 @@ local function show(b, list)
     local Q = ns.queue
     local heldMod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
     local hi = X.HeldIndex and X.HeldIndex(heldMod)
-    btn.icon:SetTexture(stepIcon((hi and list and list[hi]) or s) or "Interface\\Icons\\INV_Misc_QuestionMark")
-    X.PaintHeld(btn, heldMod, (hi and list and list[hi]) or s)
+    local heldStep = hi and list and list[hi] or nil
+    btn.icon:SetTexture(stepIcon(heldStep or s) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    -- (0.35.736) "CTRL +" only when that press casts something, as the held-key watcher below
+    -- decides: the two disagreed on a press with nothing on it, and button 4's flashed.
+    X.PaintHeld(btn, X.HeldTagMod(heldMod, heldStep), heldStep or s)
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
     local k = J().KeyOf(b, 1)
@@ -435,6 +438,12 @@ local function build(b)
         p.mod:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(sz * 0.3)), "OUTLINE")
         p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1)
         p.mod:SetText(X.LABELS[i])
+        -- (0.35.736) Hover: what that press casts, as button 1's small icons say it ("if I hover over
+        -- the other ones, I don't get the tooltip").
+        p.press = i
+        p:EnableMouse(true)
+        p:SetScript("OnEnter", function(self) X.PressTip(self, btn.flowSteps and btn.flowSteps[self.press + 1], self.press, b) end)
+        p:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p:Hide()
         btn.presses[i] = p
     end
@@ -627,6 +636,29 @@ function X.HeldIndex(mod) return mod and X.HELD_INDEX[mod] or nil end
 -- Pure: the words above the key while a modifier is held ("SHIFT +"), or nil.
 X.HELD_LABEL = { shift = "SHIFT", ctrl = "CTRL", alt = "ALT", more = "C+S" }
 function X.HeldText(mod) return mod and X.HELD_LABEL[mod] and (X.HELD_LABEL[mod] .. " +") or nil end
+-- Pure: the press's name in a tooltip ("CTRL + SHIFT" for the fifth).
+X.PRESS_WORDS = { "SHIFT", "CTRL", "ALT", "CTRL + SHIFT" }
+function X.PressWords(i) return X.PRESS_WORDS[i] end
+-- A small icon's tooltip: the spell's (or item's) own, the press that casts it, and why.
+function X.PressTip(owner, s, i, b)
+    if not (owner and s) then return false end
+    ns.Tip(owner, "ANCHOR_BOTTOM")
+    local A = ns.api
+    local id = s.spell and A and A.SpellInfo and select(4, A.SpellInfo(s.spell))
+    local item = s.item and tonumber(tostring(s.item):match("(%d+)"))
+    if id and GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(id); GameTooltip:AddLine(" ")
+    elseif item and GameTooltip.SetItemByID then GameTooltip:SetItemByID(item); GameTooltip:AddLine(" ") end
+    local held = X.PressWords(i) or "?"
+    local name = ns.buttonTip and ns.buttonTip.Name and ns.buttonTip.Name(s) or tostring(s.spell or s.item)
+    GameTooltip:AddLine(string.format("%s + button %d's key: %s%s", held, b or 0, tostring(name),
+        ns.buttonTip and ns.buttonTip.On and ns.buttonTip.On(s) or ""), 1, 0.82, 0)
+    if s.reason then GameTooltip:AddLine(s.reason, 1, 1, 1, true) end
+    GameTooltip:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
+    return true
+end
+-- Pure: the modifier to name above the key: the one held, if that press casts something.
+function X.HeldTagMod(mod, step) return (mod and step) and mod or nil end
 -- (0.35.688) The held modifier above the key, and the cooldown sweep of what the press casts now.
 function X.PaintHeld(btn, mod, step)
     if not btn then return end
@@ -664,10 +696,10 @@ heldDriver:SetScript("OnUpdate", function(_, dt)
                     btn.icon:SetTexture(stepIcon(btn.flowStep) or "Interface\\Icons\\INV_Misc_QuestionMark")
                     btn.icon:SetDesaturated(false)
                 end
-                X.PaintHeld(btn, s and mod or nil, s or btn.flowStep)
+                X.PaintHeld(btn, X.HeldTagMod(mod, s), s or btn.flowStep)
             elseif sweepAcc >= 0.25 then
                 -- (In a fight the four-a-second redraw stops: the sweep is kept up here, as button 2's is.)
-                X.PaintHeld(btn, s and mod or nil, s or btn.flowStep)
+                X.PaintHeld(btn, X.HeldTagMod(mod, s), s or btn.flowStep)
             end
         end
     end

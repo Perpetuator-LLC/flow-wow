@@ -59,7 +59,16 @@ function BT.Rows(b, info, full)
     local s = info.step
     rows[#rows + 1] = { rule = true }
     add(string.format("Button %d%s", b, (info.key and info.key ~= "") and (" · " .. info.key) or ""), 0.6, 0.6, 0.6)
-    if s then
+    -- (0.35.736) A modifier held: what that press casts heads it (its own tooltip is above), and the
+    -- key's own spell is named after it: "if I'm holding the modifier, it shows that modifier. If I
+    -- let go, it goes back to the default button."
+    local held = info.held
+    if held and held.step then
+        local key = (info.key and info.key ~= "") and info.key or "key"
+        add(string.format("%s + %s: %s%s", BT.PressName(held.mod), key, BT.Name(held.step) or "?", BT.On(held.step)), 0.4, 1, 0.4)
+        if held.step.reason then add(held.step.reason, 1, 1, 1) end
+        if s then add("Let go: " .. (BT.Name(s) or "?") .. BT.On(s), 0.8, 0.8, 0.8) end
+    elseif s then
         if not info.ownTip then add(BT.Name(s) .. BT.On(s), 1, 0.82, 0) end
         if s.reason then add(s.reason, 1, 1, 1) end
     else
@@ -95,14 +104,33 @@ function BT.Rows(b, info, full)
     return rows
 end
 
+-- Pure: a press's name ("Ctrl", "Ctrl + Shift").
+function BT.PressName(mod)
+    for _, p in ipairs(BT.PRESSES) do if p[1] == mod then return p[2] end end
+    return tostring(mod)
+end
+-- Pure: the press held over a button, as info.held ({ mod, step }), or nil (none held, or it casts nothing).
+function BT.Held(info, mod)
+    local s = mod and type(info) == "table" and info.presses and info.presses[mod]
+    return s and { mod = mod, step = s } or nil
+end
+-- What's held now (Queue.lua's reading: one modifier, or Ctrl + Shift together). Its own function so a
+-- test can stand in for it.
+function BT.HeldNow()
+    local Q = ns.queue
+    if not (Q and Q.HeldMod) then return nil end
+    return Q.HeldMod(IsControlKeyDown and IsControlKeyDown() or false, IsShiftKeyDown and IsShiftKeyDown() or false,
+        IsAltKeyDown and IsAltKeyDown() or false)
+end
 -- Fills a tooltip for button b (full: every press; nil: by Ctrl).
 function BT.Fill(tt, b, full)
     local fn = providers[b]
     local okI, info = pcall(function() return fn and fn() end)
     info = okI and info or {}
     if full == nil then full = IsControlKeyDown and IsControlKeyDown() or false end
-    -- The spell's own tooltip first: it's what the button casts.
-    local s = info.step
+    info.held = BT.Held(info, BT.HeldNow())
+    -- The spell's own tooltip first: it's what the button casts (or, a modifier held, what that press casts).
+    local s = info.held and info.held.step or info.step
     local A = ns.api
     local id = s and s.spell and A and A.SpellInfo and select(4, A.SpellInfo(s.spell))
     local item = s and s.item and tonumber(tostring(s.item):match("(%d+)"))
@@ -127,9 +155,11 @@ function BT.Hide(owner)
     if BT.owner == owner then BT.owner, BT.b = nil, nil end
     GameTooltip:Hide()
 end
--- Ctrl pressed or let go over a button: drawn again, short or full.
+-- A modifier pressed or let go over a button: drawn again (Ctrl: short or full; any of them: the press
+-- that heads it).
+BT.MOD_KEYS = { LCTRL = true, RCTRL = true, LSHIFT = true, RSHIFT = true, LALT = true, RALT = true }
 ns:On("MODIFIER_STATE_CHANGED", function(key)
-    if key ~= "LCTRL" and key ~= "RCTRL" then return end
+    if not BT.MOD_KEYS[key] then return end
     local owner = BT.owner
     if owner and GameTooltip:IsShown() and GameTooltip:GetOwner() == owner then
         pcall(BT.Show, owner, BT.b)

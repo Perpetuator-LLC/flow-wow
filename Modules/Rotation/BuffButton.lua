@@ -1009,9 +1009,12 @@ local function tick(_, dt)
     end
     -- A modifier held: the icon becomes what that press casts ("holding
     -- modifiers should update the self button as well", 0.35.228).
+    -- (0.35.736) Only the picture changes: it stays as bright (and its sparks as they were) as the
+    -- key itself. Holding Ctrl lit the button up and ran its sparks, so they came and went with Ctrl.
     local heldStep = ns.careKeys and ns.careKeys.HeldStep and ns.careKeys.HeldStep() or nil
     if heldStep and btn:IsShown() then
-        paint(heldStep, true)
+        paint(heldStep, BB.HeldBright(BB.lastBright, InCombatLockdown()))
+        BB.heldShown = true
         return
     end
     -- (0.35.567: your buffs only when they're this button's job: on button 3 or 4 they show there.)
@@ -1089,6 +1092,14 @@ local function tick(_, dt)
             end
             if BB.sitting then BB.sitting = false; applyKey() end
             setKeyInteract(false)
+            -- (0.35.736) A modifier just let go while the button still shows (Ctrl keeps it up to move it
+            -- for a moment): the key's own spell again, never the press that was held ("if I let go, it's
+            -- supposed to be Regrowth, and it just keeps it as Rejuvenation").
+            if BB.heldShown then
+                BB.heldShown = nil
+                BB.lastBright = false
+                paint(keep or BB.Idle(), false)
+            end
             if btn:IsShown() and not (ns.buttonPreview and ns.buttonPreview.active) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
             return
         end
@@ -1099,8 +1110,16 @@ local function tick(_, dt)
     local sit = s and s.type == "sit" or false
     if sit ~= (BB.sitting or false) then BB.sitting = sit; applyKey() end
     setKeyInteract(s and s.type == "interact")
-    paint(current, s ~= nil and not current.faded)
+    BB.lastBright = s ~= nil and not current.faded
+    BB.heldShown = nil
+    paint(current, BB.lastBright)
     if not btn:IsShown() then btn:Show() end
+end
+-- Pure (0.35.736): how bright the button is while a modifier is held: as the key was. In a fight
+-- the key is drawn bright when Flow wants it, and a held press is shown full, as it always was.
+function BB.HeldBright(lastBright, inCombat)
+    if inCombat then return true end
+    return lastBright == true
 end
 
 ns:OnLoad(function()

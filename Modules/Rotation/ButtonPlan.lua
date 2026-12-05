@@ -134,8 +134,10 @@ function BP.Allocate(cands, buttons, seen)
     for _, btn in ipairs(buttons or {}) do
         local mine = out[btn.b]
         local attacks = btn.theme == "attack" or btn.theme == "everything" or btn.theme == nil
-        -- (Plain ones from Shift down, then rare ones from Ctrl + Shift up: Rebirth stays low.)
-        for k = 2, #BP.SLOTS do
+        -- (Plain ones from the key down, then rare ones from Ctrl + Shift up: Rebirth stays low.)
+        -- (0.35.736: from the key, not Shift. An empty key took its Shift's spell below, which left
+        -- Shift empty while spells were still to be had: a gap in the middle of the presses.)
+        for k = 1, #BP.SLOTS do
             local slot = BP.SLOTS[k]
             if not mine[slot] then
                 for _, e in ipairs(list) do
@@ -376,7 +378,63 @@ function BP.Candidates(fight)
             add(okG and g or nil, "group", 76, nil, true)
         end
     end
+    -- (0.35.736) Every other spell you can cast, last: "build out all the spells that I can cast and
+    -- populate the 20 ... on button 4 it just has Revive and Rebirth." They fill presses nothing else
+    -- wants, in a fixed order, so a press keeps its spell from one moment to the next.
+    local have = {}
+    for _, c in ipairs(out) do local id = BP.Id(c.step); if id then have[id] = true end end
+    local okK, list = pcall(BP.OtherSpells, E.KnownSpells and E:KnownSpells() or {}, def)
+    for i, spell in ipairs(okK and list or {}) do
+        if not have["spell:" .. spell] then
+            -- (standby: a press to have, never a reason for the button to show by itself)
+            add({ spell = spell, kind = "other", unit = BP.OtherUnit(spell, def), standby = true }, "other", 20 - i * 0.01, nil, false)
+        end
+    end
     return out
+end
+
+-- Not for a button: what isn't a spell you'd press in play (your swing, tracking, professions).
+BP.NOT_PRESSED = {
+    ["Attack"] = true, ["Auto Attack"] = true, ["Auto Shot"] = true, ["Shoot"] = true,
+    ["Alchemy"] = true, ["Blacksmithing"] = true, ["Enchanting"] = true, ["Engineering"] = true,
+    ["Leatherworking"] = true, ["Tailoring"] = true, ["Jewelcrafting"] = true, ["Inscription"] = true,
+    ["Mining"] = true, ["Smelting"] = true, ["Skinning"] = true, ["Herbalism"] = true, ["Fishing"] = true,
+    ["Cooking"] = true, ["First Aid"] = true, ["Disenchant"] = true, ["Prospecting"] = true,
+    ["Basic Campfire"] = true, ["Survey"] = true,
+}
+-- Pure: the spells to fill empty presses with: what you know and would press, your class's own
+-- first (its rotation's lists, in their order), then the rest by name. known: { [name] = true }.
+function BP.OtherSpells(known, def)
+    local out, seen = {}, {}
+    local function take(spell)
+        if type(spell) == "string" and known[spell] and not seen[spell] and not BP.NOT_PRESSED[spell]
+            and not spell:find("^Find ") and not spell:find("^Track ") then
+            seen[spell] = true
+            out[#out + 1] = spell
+        end
+    end
+    for _, field in ipairs({ "buffs", "hots", "heals", "dispels", "forms" }) do
+        for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do
+            take(type(v) == "table" and (v.spell or v[1]) or v)
+        end
+    end
+    local rest = {}
+    for spell in pairs(known or {}) do
+        if not seen[spell] then rest[#rest + 1] = spell end
+    end
+    table.sort(rest)
+    for _, spell in ipairs(rest) do take(spell) end
+    return out
+end
+-- Who an other spell goes on: a friendly target else you for your class's buffs and heals, and
+-- nothing for the rest (the game picks, as when you press it on your bar).
+function BP.OtherUnit(spell, def)
+    for _, field in ipairs({ "buffs", "hots", "heals" }) do
+        for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do
+            if (type(v) == "table" and (v.spell or v[1]) or v) == spell then return "auto" end
+        end
+    end
+    return nil
 end
 
 -- What the target and self buttons already cast (read from their secure attributes), so
@@ -385,11 +443,14 @@ BP.READ = {
     FlowCastButton = { "", "-ctrl", "-heal", "-emerg", "-more" },
     FlowBuffButton = { "", "-careshift", "-carectrl", "-carealt", "-caremore" },
 }
+-- (0.35.736) Hidden or shown alike: a hidden button's key still casts what it holds. Read only while
+-- they showed, buttons 3 and 4 changed with your target: nothing targeted (button 1 hidden) gave them
+-- Bash, War Stomp and Entangling Roots, an enemy targeted (button 1 shown) took them away again.
 function BP.OnOthers(skip)
     local seen = {}
     for name, suffixes in pairs(BP.READ) do
         local btn = _G[name]
-        if btn and btn:IsShown() and not (skip and skip[name]) then
+        if btn and not (skip and skip[name]) then
             for _, suf in ipairs(suffixes) do
                 local spell = btn:GetAttribute(suf == "" and "spell" or ("*spell" .. suf))
                 local item = btn:GetAttribute(suf == "" and "item" or ("*item" .. suf))

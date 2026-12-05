@@ -5393,7 +5393,7 @@ ns:Register("test", "queue: four things on one key (Ctrl, Shift, Alt)", function
     t:eq(m, "ctrl", "and it says which modifier")
     t:eq(v.label, "CTRL + key: Moonfire", "labelled")
     v, m = Q.ModView(nil, slots, "shift", false)
-    t:ok(v == nil and m == nil, "nothing to press, not in a fight: nothing swaps in")
+    t:ok(v and v.spell == slots.shift.spell and m == "shift", "nothing to press, not in a fight: the held press still swaps in (0.35.736: modifier held, show its spell)")
     v, m = Q.ModView(wrath, slots, nil, true)
     t:ok(v == wrath and m == nil, "no modifier: the key's spell")
     -- When the three icons show.

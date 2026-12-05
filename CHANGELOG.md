@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.736
+
+- **Holding Shift, Ctrl, Alt or Ctrl + Shift shows that press on every Flow button, and letting go shows the key again.** Button 1 now shows its held press even with nothing targeted (it showed its own spell instead). Button 4's "CTRL +" no longer flashes on a press with nothing on it. Button 2 goes straight back to its own spell when you let go (it could keep showing the press, Rejuvenation for Regrowth), and holding a modifier no longer lights it up or starts its sparks.
+- **Every small icon has a tooltip.** Buttons 3 and 4's didn't. And a button's tooltip follows the key you hold: the held press's spell first, then "Let go:" and the key's own.
+- **Buttons 3 and 4 fill every press with spells you can cast**, and stop changing with your target. Presses nothing else wants get your other spells (your class's buffs first, then the rest by name), so button 4 is no longer just Revive and Rebirth. Those presses never make a button show by themselves. Buttons 3 and 4 used to leave off buttons 1 and 2's spells only while those showed, so what they held changed as you targeted a friend, an enemy or nothing.
+
 ## 0.35.735
 
 - **The red trail in and out of a step on the world map stays red.** It lit for a moment and then went out: half a second after you point at a step the map draws it again on top, and that copy forgot which step it was.

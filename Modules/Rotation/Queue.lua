@@ -265,12 +265,15 @@ function Q.HeldMod(ctrl, shift, alt)
     return (ctrl and "ctrl") or (shift and "shift") or "alt"
 end
 
--- Holding a modifier: the big icon becomes that slot's step (while the key
--- would do anything at all: in a fight, or with something to press).
+-- Holding a modifier: the big icon becomes that slot's step, whatever you
+-- target and whether or not the key has anything of its own to press
+-- (0.35.736: "Modifiers pushed, show the spell. Modifiers not pushed, show
+-- the default one." With nothing targeted, Ctrl showed the key's own spell on
+-- button 1 while buttons 2-4 showed their Ctrl presses).
 -- Returns the view and the modifier that swapped in (nil: none).
-function Q.ModView(view, slots, mod, inCombat)
+function Q.ModView(view, slots, mod)
     local step = mod and slots and slots[mod]
-    if not (step and (view or inCombat)) then return view, nil end
+    if not step then return view, nil end
     local out = { kind = step.kind, mod = mod }
     for k, v in pairs(step) do out[k] = v end
     -- (words: its plain name, for the line over the icon; label: with the press, for tooltips.)
