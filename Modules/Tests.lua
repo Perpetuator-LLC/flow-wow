@@ -27112,13 +27112,15 @@ end)
 -- cleaning these bags again."
 ns:Register("test", "selling: with nearly full bags, cheap auction house things go to the vendor too", function(t)
     local V = ns.vendor
-    t:ok(V.TightSell(1, 225, 495), "1 free, Light Leather: 4.95s at the auction house, 2.25s from a vendor: vendor it")
+    t:ok(not V.TightSell(1, 225, 495), "1 free, Light Leather: 4.95s at the auction house, 2.25s from a vendor: the auction house (0.35.751: it pays twice)")
     t:ok(V.TightSell(3, 100, nil), "no auction price seen: vendor it")
     t:ok(not V.TightSell(1, 3390, 17500), "a blue dagger worth 1.75g there, 34s here: keep it for the auction house")
-    t:ok(V.TightSell(1, 3390, 6000), "under twice the vendor's price: vendor it")
+    t:ok(V.TightSell(1, 3390, 4000), "the auction house barely pays more after its cut: vendor it")
     t:ok(not V.TightSell(10, 225, 495), "plenty of room: the auction house, as before")
     t:ok(not V.TightSell(1, 0, 495), "a vendor won't buy it: not offered")
     t:ok(not V.TightSell(nil, 225, 495), "room unknown: as before")
+    t:ok(not V.TightSell(1, 60, 458), "two Kingsblood: 4.58s there, 60c here: kept for the auction house (0.35.751)")
+    t:ok(V.TightSell(1, 60, 150), "a stack worth 1.5s there: not worth a listing, vendor it")
 end)
 
 -- 0.35.651: "it is telling me again to hearth and I just reloaded": a hand-in in Thunder Bluff, 4,700 yd away,

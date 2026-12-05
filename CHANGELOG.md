@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.751
+
+- **With bags nearly full, crafting materials go to the vendor much less.** A stack the auction house pays 25s or less for used to be vendored; two Kingsblood (about 2.29s each there, 30c at a vendor) went for 60c. Now only what the auction house barely pays more for after its cut, or a stack worth under 2s there, is vendored. The rest waits for the auction house.
+- **Each item the vendor takes is in the log with why**, so a sale can be checked afterwards.
+- **"Bags nearly full" says why each quest item can wait in the bank**: "Logging Rope, Warsong Oil (Warsong Supplies: its next step is across the sea)", "2 x Sapphire of Aku'Mai (no quest in your log uses it)". It said "nothing to do on this continent" for all of them, though Warsong Supplies is handed in in Ashenvale; what's left of it is in Stranglethorn.
+
 ## 0.35.750
 
 - **Holding Shift, Alt or Ctrl + Shift shows every Flow button too**, as Ctrl did, each showing what that press casts, so you see the heal you're about to cast with Shift. Out of a fight, Flow can't show a hidden button during one; it stays up a moment after you let go. Not while you're typing in chat. Moving them stays Ctrl + drag.

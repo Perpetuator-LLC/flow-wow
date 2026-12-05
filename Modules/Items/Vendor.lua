@@ -42,13 +42,19 @@ end
 -- too. "I just went there and I can only sell one thing ... I have over 60 things in my bag ... I need help
 -- cleaning these bags." Pure: should this auction house item be vendored now? free: free bag slots;
 -- vendor, ah: copper for the whole stack (ah nil: no price seen).
+-- (0.35.751) "It sold Sharp Claw, Wool Cloth, Kingsblood, Heavy Hide, Wild Steelbloom, Medium Hide ...
+-- I'm pretty sure we can get a lot more on the auction house." It did: a whole stack worth under 25s
+-- there went to the vendor, so two Kingsblood (about 2.29s each there, 30c at a vendor) were sold for
+-- 60c. Now only what the auction house barely pays more for, after its 5% cut, or a stack worth less
+-- than a listing is worth (2s) goes to the vendor; the rest waits for the auction house (or your bank).
 V.TIGHT = 4            -- free slots or fewer
-V.SMALL_AH = 2500      -- copper a stack: worth less at the auction house than this, it's not worth the slot
-V.AH_TIMES = 2         -- or the auction house pays less than this many times the vendor
+V.SMALL_AH = 200       -- copper a stack at the auction house: less is not worth listing
+V.AH_TIMES = 1.25      -- or the auction house, after its cut, pays no more than this many times the vendor
+V.AH_CUT = 0.05
 function V.TightSell(free, vendor, ah)
     if not (free and free <= V.TIGHT) or not vendor or vendor <= 0 then return false end
     if not ah or ah <= 0 then return true end
-    return ah <= V.SMALL_AH or ah <= vendor * V.AH_TIMES
+    return ah <= V.SMALL_AH or ah * (1 - V.AH_CUT) <= vendor * V.AH_TIMES
 end
 
 -- junk = all grey items; proposed = other items Flow would vendor (best value first).
@@ -779,6 +785,15 @@ finish = function(q, stopped)
     end
     ns:Log("sell", string.format("sold %d junk, then %d of yours%s%s%s", nJunk, nOwn,
         (q.failed or 0) > 0 and string.format("; %d didn't go", q.failed) or "", stopped and "; the vendor closed" or "", V.SoldNames(q.sold)))
+    -- (0.35.751) And why each went: "it sold Wool Cloth and Silk Cloth ... can you verify?" The names alone
+    -- couldn't say which rule sold them.
+    local said = 0
+    for _, e in ipairs(q.sold) do
+        if not e.junk and said < 15 then
+            said = said + 1
+            ns:Log("sell", "  sold " .. tostring(e.link and e.link:match("%[(.-)%]") or e.id or "?") .. ": " .. tostring(e.reason or "no reason kept"))
+        end
+    end
     D:Invalidate()
     V:Cleanup(#q.sold)   -- Auto-cleanup: tidy your bags after the sale
     if canSell() then V:Refresh() end

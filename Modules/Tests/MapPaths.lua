@@ -1419,3 +1419,18 @@ ns:Register("test", "buttons: holding Shift, Alt, Ctrl or Ctrl + Shift shows eve
     t:ok(not PV.AnyHeld(false, true, false, true), "Shift while typing in chat: they don't")
     t:ok(ns.MoveKeyDown ~= nil, "moving still asks for Ctrl alone (ns.MoveKeyDown)")
 end)
+
+ns:Register("test", "bags nearly full: each banked quest item says why it can wait (next step across the sea, or no quest uses it)", function(t)
+    local QG = ns.questBags
+    local list = {
+        { title = "Warsong Supplies", quest = 6571, slots = 2, items = { "1 x Logging Rope", "1 x Warsong Oil" } },
+        { title = "Sapphire of Aku'Mai", slots = 1, items = { "2 x Sapphire of Aku'Mai" } },
+    }
+    local text = QG.BankNames(list, 3)
+    t:ok(text:find("Logging Rope, Warsong Oil (Warsong Supplies: its next step is across the sea)", 1, true) ~= nil, "a quest's: its next step across the sea: " .. text)
+    t:ok(text:find("2 x Sapphire of Aku'Mai (no quest in your log uses it)", 1, true) ~= nil, "a leftover: no quest uses it")
+    local adv = QG.Advice({ slots = 3, turnin = {}, bank = list, sell = {}, finish = {}, stuck = {} }, 2)
+    local bank
+    for _, a in ipairs(adv) do if a.what == "bank" then bank = a.text end end
+    t:ok(bank and not bank:find("on this continent", 1, true) and bank:find("can't use around here yet", 1, true), "no more 'nothing to do on this continent'")
+end)

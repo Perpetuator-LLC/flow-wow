@@ -240,6 +240,26 @@ function QG.ItemNames(list, max)
     return table.concat(parts, "; ") .. (more > 0 and string.format(" and %d more", more) or "")
 end
 
+-- Pure (0.35.751): the bank's items, each with why it can wait there. "5 slots hold quest items that have
+-- nothing to do on this continent: Logging Rope, Warsong Oil for Warsong Supplies ... 2 x Sapphire of
+-- Aku'Mai ... I'm pretty sure those are on this continent." Warsong Supplies is handed in in Ashenvale;
+-- what's left of it (the Axe Shipment) is in Stranglethorn, across the sea. And the Sapphires belong to
+-- no quest in your log at all. So each says which: "(Warsong Supplies: its next step is across the sea)",
+-- "(no quest in your log uses it)".
+function QG.BankNames(list, max)
+    local parts = {}
+    for i = 1, math.min(max or 3, #list) do
+        local e = list[i]
+        local items = {}
+        for _, label in ipairs(e.items or {}) do items[#items + 1] = (tostring(label):gsub("^1 x ", "")) end
+        local what = #items > 0 and table.concat(items, ", ") or tostring(e.title)
+        local why = e.quest and (tostring(e.title) .. ": its next step is across the sea") or "no quest in your log uses it"
+        parts[#parts + 1] = string.format("%s (%s)", what, why)
+    end
+    local more = #list - #parts
+    return table.concat(parts, "; ") .. (more > 0 and string.format(" and %d more", more) or "")
+end
+
 -- Pure: what Flow Improvements says: nothing with room to spare.
 function QG.Advice(plan, free)
     local out = {}
@@ -259,8 +279,8 @@ function QG.Advice(plan, free)
         -- (0.35.442: it says where they are and what clears them. "I just don't know how I
         -- clear those. Are they in my bags and my bank?")
         out[#out + 1] = { importance = tight - 5, improves = { "Bag space" }, urgency = urgency, what = "bank",
-            text = string.format("Bags nearly full: %d slot(s) in your bags hold quest items with nothing to do on this continent: %s. Put them in your bank (Flow Banker lists them there), or hand the quest in across the sea",
-                QG.Slots(plan.bank), QG.ItemNames(plan.bank, 3)) }
+            text = string.format("Bags nearly full: %d slot(s) hold quest items you can't use around here yet. Put them in your bank (Flow Banker lists them there): %s",
+                QG.Slots(plan.bank), QG.BankNames(plan.bank, 3)) }
     end
     if #plan.sell > 0 then
         out[#out + 1] = { importance = tight - 10, improves = { "Bag space" }, urgency = urgency,
