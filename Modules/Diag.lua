@@ -168,6 +168,7 @@ function D:Snapshot(reason, spread)
         { "set copies", function() if c.sets then c.sets("") end end },
         { "paths", function() if c.paths then c.paths("") end end },   -- (0.35.553: walked paths, MapPaths.lua)
         { "walks", function() if ns.walks then for _, l in ipairs(ns.walks.Lines()) do print(l) end end end },   -- (0.35.630: Walks.lua)
+        { "drops", function() if ns.drops then for _, l in ipairs(ns.drops.Lines()) do print(l) end end end },   -- (0.35.728: Drops.lua)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)

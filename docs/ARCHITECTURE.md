@@ -190,6 +190,16 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   offline (`tools/path-lab.ps1`: thicken the tracks into roads, fill small holes, thin to middle
   lines, prune short dead ends, keep the shortest ways between known places; a picture of each
   stage). The diagnostics' "walks" section counts points per zone.
+- Drops (`Modules/Nav/Drops.lua`, 0.35.728): ground you can go down but not back up. The game gives
+  no height, so a fall gives a cliff away: `IsFalling` is looked at every `D.TICK` seconds, and a fall
+  of `D.SECS` or more (not on a flight, not starting in water) is kept as
+  `ns.db.nav.drops[cont] = { { tx, ty, bx, by, secs, n, t, water } }` (top, bottom, the longest fall,
+  times seen; the same cliff again is merged, `D.Merge`). The trail search (`astar` in Nav.lua) asks
+  `D.EdgeTest(cont)` (nil when the continent has none) and skips a join that goes up a drop or down one
+  of `D.HURT` seconds or more (`D.Blocks`, through a grid of cells). MapPaths draws an arrowhead down
+  each (`D.Draw`). The diagnostics' "drops" section and `/flow drops` list them, say whether the client
+  has `IsFalling`, and count stretches walked `D.ONEWAY_LEAST` times one way and never back
+  (`D.OneWay`): evidence only, not a rule.
 - A held trip and a quicker way (`Modules/Nav/Nav.lua` `N.Commit` / `N.HeldTrip`, 0.35.631;
   `Modules/Nav/BetterRoute.lua`, 0.35.636): the step a hearthstone or flight the arrow suggested
   was spent on stays first (`N.trip`, saved per character, at most `N.TRIP_HOLD`). Meanwhile

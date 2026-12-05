@@ -410,7 +410,8 @@ local function apiReport(arg)
     print("  low-health warning: " .. (low == nil and "not readable" or tostring(low))
         .. ", stunned etc: " .. tostring(ns.api and ns.api.LossOfControl and ns.api.LossOfControl() or "no")
         .. ", auto attack on: " .. tostring(ns.api and ns.api.Swinging and ns.api.Swinging()))
-    print("  C_Spell: " .. has(C_Spell) .. ", C_SpellBook: " .. has(C_SpellBook) .. ", C_Container: " .. has(C_Container))
+    print("  C_Spell: " .. has(C_Spell) .. ", C_SpellBook: " .. has(C_SpellBook) .. ", C_Container: " .. has(C_Container)
+        .. ", falling (IsFalling, for drops): " .. has(IsFalling))
     -- Anything this client says about height (is the next step above or below
     -- you?): the names in the game's map and navigation tables that sound like it.
     do

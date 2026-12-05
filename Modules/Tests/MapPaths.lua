@@ -675,3 +675,109 @@ ns:Register("test", "experiments: an experiment's items are held for the plan, a
     t:ok(rule and rule.order < 1, "it comes before every other rule but your own choice")
     if D and D.Invalidate then pcall(D.Invalidate, D) end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.728: drops, ground you can go down but not back up (Nav/Drops.lua).
+-- "I just went off of the cliff of the mountain, and that is like a one-way direction."
+-------------------------------------------------------------------------------
+
+ns:Register("test", "drops: a join up a cliff you fell down isn't taken; down is, unless it hurts", function(t)
+    local D = ns.drops
+    -- A drop from (0, 0) at the top to (10, 0) at the bottom, a short fall.
+    local drop = { 0, 0, 10, 0, 1.2, 1, 0 }
+    t:eq(D.Blocks(12, 0, -2, 0, drop), "up", "back up the cliff: not taken")
+    t:eq(D.Blocks(-2, 0, 12, 0, drop), nil, "down it: allowed (a short drop is often the quicker way)")
+    t:eq(D.Blocks(14, 3, -3, -2, drop), "up", "up it at a slant: still not taken")
+    t:eq(D.Blocks(5, -10, 5, 10, drop), nil, "across it, along the cliff's foot: untouched")
+    t:eq(D.Blocks(12, 30, -2, 30, drop), nil, "a join 30 yards away: untouched")
+    local long = { 0, 0, 10, 0, 2.4, 1, 0 }
+    t:eq(D.Blocks(-2, 0, 12, 0, long), "hurts", "down a fall that hurts: not taken")
+    t:eq(D.Blocks(12, 0, -2, 0, long), "up", "and not up it either")
+    local water = { 0, 0, 10, 0, 2.4, 1, 0, true }
+    t:eq(D.Blocks(-2, 0, 12, 0, water), nil, "a long fall into water doesn't hurt: down is fine")
+    t:eq(D.Blocks(12, 0, -2, 0, { 0, 0, 1, 0, 1.5, 1, 0 }), nil, "straight down (no ground between): no way to tell up from down, nothing blocked")
+    -- The lookup the search uses gives the same answers.
+    local cells = D.Grid({ drop })
+    t:ok(not D.Allowed(cells, 12, 0, -2, 0), "the search's lookup: up is refused")
+    t:ok(D.Allowed(cells, -2, 0, 12, 0), "down is allowed")
+    t:ok(D.Allowed(cells, 500, 500, 520, 500), "far from any drop: allowed")
+    t:ok(not D.Allowed(cells, 150, 0, -100, 0), "a long join over the cliff is caught too")
+end)
+
+ns:Register("test", "drops: a fall of a second or more is kept; jumps, flights and swims aren't", function(t)
+    local D = ns.drops
+    local at = function(x, y) return { cont = 1, wx = x, wy = y } end
+    local st = {}
+    t:eq(D.Look(st, true, 100, at(0, 0), false, false), nil, "falling starts: nothing yet")
+    t:eq(D.Look(st, true, 100.5, at(4, 0), false, false), nil, "still falling: the start is kept")
+    local f = D.Look(st, false, 101.4, at(9, 0), false, false)
+    t:ok(f and f.tx == 0 and f.bx == 9 and math.abs(f.secs - 1.4) < 0.01, "landed after 1.4 s: a drop from where it started to where you landed")
+    t:eq(st.at, nil, "and the watcher is ready for the next")
+    D.Look(st, true, 200, at(0, 0), false, false)
+    t:eq(D.Look(st, false, 200.6, at(3, 0), false, false), nil, "a jump (0.6 s): not a drop")
+    D.Look(st, true, 300, at(0, 0), false, false)
+    t:eq(D.Look(st, false, 302, at(9, 0), true, false), nil, "on a flight or flying: nothing")
+    t:eq(D.Look(st, true, 400, at(0, 0), false, true), nil, "falling while swimming: never starts")
+    t:eq(st.at, nil, "(nothing started)")
+    D.Look(st, true, 500, at(0, 0), false, false)
+    t:eq(D.Look(st, false, 502, { cont = 0, wx = 9, wy = 0 }, false, false), nil, "landed on another continent: nothing")
+    D.Look(st, true, 600, at(0, 0), false, false)
+    local w = D.Look(st, false, 603, at(9, 0), false, true)
+    t:ok(w and w.water, "landed in water: kept, as into water")
+end)
+
+ns:Register("test", "drops: the same cliff again is one drop, seen twice; the oldest go past the cap", function(t)
+    local D = ns.drops
+    local list = {}
+    local d1, new1 = D.Merge(list, { 0, 0, 10, 0, 1.2 }, 1000, 3)
+    t:ok(new1 and #list == 1 and d1[6] == 1, "a first fall: a new drop")
+    local d2, new2 = D.Merge(list, { 3, 2, 12, -3, 1.6 }, 2000, 3)
+    t:ok(not new2 and d2 == d1 and d1[6] == 2 and d1[5] == 1.6 and d1[7] == 2000, "the same cliff a few yards over: the same drop, seen twice, the longer fall")
+    D.Merge(list, { 100, 0, 110, 0, 1.1 }, 3000, 3)
+    D.Merge(list, { 200, 0, 210, 0, 1.1 }, 4000, 3)
+    t:eq(#list, 3, "elsewhere: new drops")
+    D.Merge(list, { 300, 0, 310, 0, 1.1 }, 5000, 3)
+    t:ok(#list == 3 and list[1][1] == 100, "past the cap: the oldest goes")
+    local wet = {}
+    local d = D.Merge(wet, { 0, 0, 10, 0, 2.5, true }, 1, 3)
+    t:ok(d[8] == true, "into water: noted")
+    D.Merge(wet, { 0, 0, 10, 0, 2.5 }, 2, 3)
+    t:eq(d[8], nil, "landed on dry ground there later: it can hurt after all")
+end)
+
+ns:Register("test", "drops: the arrow's trail search goes round a cliff instead of up it", function(t)
+    local N, D = ns.nav, ns.drops
+    local cont = "flowtest-drops"
+    local graphs, all = ns.db.nav.graphs, ns.db.nav.drops
+    -- Below the cliff (1) to above it (2) straight up, or the long way round by 3 and 4.
+    graphs[cont] = { x = { 20, 0, 20, 0 }, y = { 0, 0, 60, 60 }, adj = { { 2, 3 }, { 1, 4 }, { 1, 4 }, { 2, 3 } } }
+    local okA, path = pcall(N._astar, cont, 1, 2)
+    t:ok(okA and path and #path == 2, "no drop known: straight up (" .. tostring(okA and path and #path or path) .. " points)")
+    all[cont] = { { 0, 0, 20, 0, 1.3, 1, 0 } }   -- you once fell from 2 down to 1
+    D.gen = D.gen + 1
+    local okB, path2 = pcall(N._astar, cont, 1, 2)
+    t:ok(okB and path2 and #path2 == 4 and path2[2] == 3, "a drop there: round by the long way (" .. tostring(okB and path2 and table.concat(path2, ",") or path2) .. ")")
+    local okC, path3 = pcall(N._astar, cont, 2, 1)
+    t:ok(okC and path3 and #path3 == 2, "and down it is still the short way")
+    graphs[cont], all[cont] = nil, nil
+    D.gen = D.gen + 1
+end)
+
+ns:Register("test", "drops: an arrowhead down each drop, and the one-way count from walks", function(t)
+    local D = ns.drops
+    local a = D.Arrow(0, 0, 100, 0, 10)
+    t:ok(a and #a == 3 and a[1][3] == 100, "a shaft to the bottom and two wings")
+    t:ok(a[2][3] < 100 and a[3][3] < 100 and a[2][4] * a[3][4] < 0, "the wings point back up, one each side")
+    local s = D.Arrow(0, 0, 2, 0, 10)
+    t:ok(s and math.abs((s[1][3] - s[1][1]) - 15) < 0.01, "a short drop on a big map: drawn long enough to see")
+    t:eq(D.Arrow(5, 5, 5, 5, 10), nil, "no length: nothing")
+    local pts = function(x0, x1) local out = {} for x = x0, x1, (x1 > x0) and 6 or -6 do out[#out + 1] = { x, 6 } end return out end
+    local tracks = { pts(0, 60), pts(0, 60), pts(0, 60), pts(0, 60), pts(100, 160), pts(160, 100), pts(100, 160), pts(160, 100) }
+    local one, busy, top = D.OneWay(tracks, 12, 4)
+    t:ok(busy >= 8 and one >= 4, "four times out and never back: one way (" .. one .. " of " .. busy .. ")")
+    t:ok(top[1] and top[1][2] == 4, "the most walked first")
+    local both = D.OneWay({ pts(100, 160), pts(160, 100), pts(100, 160), pts(160, 100) }, 12, 4)
+    t:eq(both, 0, "walked both ways: not one way")
+    local okL, lines = pcall(D.Lines)
+    t:ok(okL and lines[1]:find("falling", 1, true), "the diagnostics say whether the game tells Flow you fall")
+end)

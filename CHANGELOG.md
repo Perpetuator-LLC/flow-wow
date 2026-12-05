@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.728
+
+- **Drops: the arrow won't send you back up a cliff you fell off.** When you fall for a second or more
+  (off a cliff or a ledge), Flow remembers it as a drop. The arrow's trail never leads back up it, and
+  never down one long enough to hurt (a fall into water doesn't count as hurting). Going down a short
+  drop is still allowed: it's often the quick way. With the walked paths shown, the world map marks each
+  drop with an orange arrowhead pointing down it. Cliffs you fell off before this aren't known yet: each
+  one is learned the next time you walk off it. `/flow drops` lists them.
+
 ## 0.35.727
 
 - **Which rank of a spell your Flow buttons cast is now checked.** Flow's buttons and the icons beside

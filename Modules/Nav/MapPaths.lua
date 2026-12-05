@@ -100,8 +100,13 @@ local proj = { key = nil, x = {}, y = {} }   -- each point on the map shown (kep
 local function hideAll()
     for i = 1, nLines do lines[i]:Hide() end
     nLines = 0
+    if ns.drops and ns.drops.HideMap then ns.drops.HideMap() end
 end
 P._HideAll = hideAll
+-- (0.35.728) The drops (Drops.lua) drawn with the paths: an arrowhead down each cliff you fell off.
+local function drawDrops(c, mapID, cont, M)
+    if host and ns.drops and ns.drops.Draw then pcall(ns.drops.Draw, host, c, mapID, cont, M.CanvasScale()) end
+end
 
 -- Each point's place on the map (0..1, or beyond it), worked out once per map and network.
 local function project(g, cont, mapID)
@@ -203,6 +208,7 @@ function P.Draw()
         nLines = 0
         drawClean(clean, cont, mapID, c, M)
         for i = nLines + 1, old do lines[i]:Hide() end
+        drawDrops(c, mapID, cont, M)
         P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID, clean = true }
         return nLines
     end
@@ -229,6 +235,7 @@ function P.Draw()
         end
     end
     for i = nLines + 1, old do lines[i]:Hide() end
+    drawDrops(c, mapID, cont, M)
     P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID }
     return nLines
 end
@@ -350,7 +357,8 @@ function P.Tick()
     local g = graphOf(cont)
     local key = table.concat({ tostring(mapID), c and math.floor(c:GetWidth()) or 0, M and M.CanvasScale and string.format("%.3f", M.CanvasScale()) or 0,
         g and #g.x or 0, (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0,
-        tostring(P.CleanOn()), ns.pathClean and ns.pathClean.gen or 0 }, ":")   -- (0.35.634: the clean paths, once made)
+        tostring(P.CleanOn()), ns.pathClean and ns.pathClean.gen or 0,   -- (0.35.634: the clean paths, once made)
+        ns.drops and ns.drops.gen or 0 }, ":")   -- (0.35.728: a new drop)
     if key == P.last then return end
     P.last = key
     P.Draw()

@@ -604,6 +604,9 @@ local function astar(cont, s, t)
     -- took you. The guess to the end is the straight line at the best a timed
     -- stretch can count, so the search stays exact.)
     heapPush(open, s, dist(g.x[s], g.y[s], tx, ty) * N.COST_MIN)
+    -- (0.35.728) A join up a cliff you once fell down (or down one that would hurt) isn't taken
+    -- (Drops.lua). Nil when the continent has no drop: nothing more to check.
+    local allowed = ns.drops and ns.drops.EdgeTest and ns.drops.EdgeTest(cont)
     local steps = 0
     while #open > 0 do
         steps = steps + 1
@@ -622,7 +625,8 @@ local function astar(cont, s, t)
             closed[cur] = true
             for _, nb in ipairs(g.adj[cur] or {}) do
                 local ng = gScore[cur] + N.EdgeCost(dist(g.x[cur], g.y[cur], g.x[nb], g.y[nb]), edgeTime(g, cur, nb))
-                if not gScore[nb] or ng < gScore[nb] then
+                if allowed and not closed[nb] and not allowed(g.x[cur], g.y[cur], g.x[nb], g.y[nb]) then ng = nil end
+                if ng and (not gScore[nb] or ng < gScore[nb]) then
                     gScore[nb] = ng
                     came[nb] = cur
                     heapPush(open, nb, ng + dist(g.x[nb], g.y[nb], tx, ty) * N.COST_MIN)
@@ -632,6 +636,7 @@ local function astar(cont, s, t)
     end
     return nil
 end
+N._astar = astar   -- (tests)
 
 -------------------------------------------------------------------------------
 -- Goals
