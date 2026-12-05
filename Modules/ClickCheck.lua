@@ -83,8 +83,23 @@ end
 CC.FIX = "Fix it in the game's Click Bindings (the button at the top of your spellbook): give \"Target\" the left "
     .. "button and \"Open menu\" the right button again, or press Reset to Default there."
 
--- The report, as lines. modText(modifiers) -> "Shift + " (or "").
-function CC.Report(bindings, spellName, modText)
+-- (0.35.742) Which rank a click casts. "I'm just not getting my highest level skills casting when I do my
+-- click casting. Is there a way for me to view the spell level in click binding? ... I'm dragging and
+-- dropping the highest levels. It's not doing anything." The game's Click Bindings keep a spell by its
+-- rank (its own spell number) and don't show which. Pure: the words after its name. cast, best: rank
+-- numbers (nil: not known).
+function CC.RankNote(cast, best)
+    if type(cast) ~= "number" then return "" end
+    if type(best) == "number" and cast < best then return string.format(" (Rank %d: you know Rank %d)", cast, best) end
+    return string.format(" (Rank %d%s)", cast, type(best) == "number" and ", your best" or "")
+end
+CC.RANK_FIX = "A click binding keeps the rank it was given. In Click Bindings drag the top rank from your spellbook onto it "
+    .. "(the spellbook's Rank line says which is which). If it won't take, make a macro that casts the spell by name, "
+    .. "/cast [@mouseover] Healing Touch, and bind the macro there instead: a name always casts your best rank."
+
+-- The report, as lines. modText(modifiers) -> "Shift + " (or ""); rankOf(spellID) -> rank number;
+-- bestOf(name) -> the best rank you know (both optional).
+function CC.Report(bindings, spellName, modText, rankOf, bestOf)
     local out = {}
     if bindings == nil then
         out[1] = "this client has no click casting for Flow to read."
@@ -94,13 +109,25 @@ function CC.Report(bindings, spellName, modText)
         out[1] = "no click bindings listed (the game's defaults: left button targets, right button opens the menu)."
         return out
     end
+    local lower = {}
     for _, b in ipairs(bindings) do
-        out[#out + 1] = string.format("%s%s: %s", modText and modText(b.modifiers or 0) or "",
-            BUTTON_NAME[CC.Button(b.button)] or tostring(b.button), CC.What(b, spellName))
+        local press = string.format("%s%s", modText and modText(b.modifiers or 0) or "", BUTTON_NAME[CC.Button(b.button)] or tostring(b.button))
+        local note = ""
+        if b.type == TYPE.SPELL and rankOf then
+            local cast = rankOf(b.actionID)
+            local best = bestOf and spellName and bestOf(spellName(b.actionID)) or nil
+            note = CC.RankNote(cast, best)
+            if type(cast) == "number" and type(best) == "number" and cast < best then
+                lower[#lower + 1] = string.format("%s casts %s Rank %d; you know Rank %d.", press, tostring(spellName(b.actionID)), cast, best)
+            end
+        end
+        out[#out + 1] = string.format("%s: %s%s", press, CC.What(b, spellName), note)
     end
     local problems = CC.Problems(bindings)
     for _, p in ipairs(problems) do out[#out + 1] = "!! " .. p end
     if #problems > 0 then out[#out + 1] = CC.FIX end
+    for _, p in ipairs(lower) do out[#out + 1] = "!! " .. p end
+    if #lower > 0 then out[#out + 1] = CC.RANK_FIX end
     return out
 end
 
@@ -131,9 +158,29 @@ end
 
 local function spellName(id) return (ns.api.SpellInfo(id or 0)) end
 
+-- The rank a spell number is ("Rank 2" -> 2), from the game's sub text.
+local function rankOf(id)
+    if not id then return nil end
+    local sub
+    if C_Spell and C_Spell.GetSpellSubtext then
+        local ok, s = pcall(C_Spell.GetSpellSubtext, id)
+        sub = ok and ns.api.Safe(s) or nil
+    elseif GetSpellSubtext then
+        local ok, s = pcall(GetSpellSubtext, id)
+        sub = ok and ns.api.Safe(s) or nil
+    end
+    return type(sub) == "string" and tonumber(sub:match("(%d+)")) or nil
+end
+-- The best rank of it in your spellbook (Ranks.lua reads it).
+local function bestOf(name)
+    local b = ns.ranks and ns.ranks.book and name and ns.ranks.book[name]
+    return b and b.n or nil
+end
+CC._rankOf = rankOf   -- (tests)
+
 ns.commands.clicks = function()
     ns:Print("clicks on unit frames (party, player, target):")
-    for _, line in ipairs(CC.Report(CC.Read(), spellName, modText)) do print("  " .. line) end
+    for _, line in ipairs(CC.Report(CC.Read(), spellName, modText, rankOf, bestOf)) do print("  " .. line) end
 end
 
 -- What's under the mouse right now, the frame that would get the click

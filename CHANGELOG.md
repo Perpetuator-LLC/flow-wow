@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.742
+
+- **`/flow clicks` names the rank each click binding casts.** The game's Click Bindings keep a spell by its rank and don't show which. Now each line says it ("Ctrl + Left button: casts Healing Touch (Rank 2: you know Rank 5)"), a lower rank is flagged, and it says how to fix it: drag the top rank from your spellbook onto it, or bind a macro that casts the spell by name (a name always casts your best rank). A lower rank that wasn't a Flow press now says it was probably a click binding.
+
 ## 0.35.741
 
 - **Flow Look: watch for a rare, a boss or a quest NPC by name.** Type `/flow look Name` (several names with commas; part of a name is enough). When its nameplate or the game's rare mark on your minimap shows, you hear a raid warning, get a line in chat, and the arrow points at it. A button under the arrow targets it; once it's your target, the same button casts your pull spell on it, and a skull goes on it. `/flow look key <KEY>` gives the button a key, and `/flow look off` stops. The diagnostics say whether the game let the button target by name and Flow set the skull, both still to be seen on Forever.

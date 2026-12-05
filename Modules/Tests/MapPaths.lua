@@ -1219,3 +1219,20 @@ ns:Register("test", "click: Flow Look: names parsed and matched, one alert in 30
     t:ok(type(L.Lines()[1]) == "string", "in the diagnostics")
     t:ok(type(ns.commands.look) == "function", "/flow look")
 end)
+
+ns:Register("test", "clicks: each click binding names its rank, and a lower one says how to fix it", function(t)
+    local CC = ns.clickCheck
+    t:eq(CC.RankNote(2, 5), " (Rank 2: you know Rank 5)", "a lower rank")
+    t:eq(CC.RankNote(5, 5), " (Rank 5, your best)", "the best")
+    t:eq(CC.RankNote(3, nil), " (Rank 3)", "best not known")
+    t:eq(CC.RankNote(nil, 5), "", "rank not known: nothing")
+    local binds = { { type = 3, actionID = 1, button = "BUTTON1", modifiers = 0 }, { type = 3, actionID = 2, button = "BUTTON2", modifiers = 0 },
+                    { type = 1, actionID = 5188, button = "BUTTON1", modifiers = 2 } }
+    local report = table.concat(CC.Report(binds, function() return "Healing Touch" end, function(m) return m == 0 and "" or "Ctrl + " end,
+        function() return 2 end, function() return 5 end), "\n")
+    t:ok(report:find("Ctrl + Left button: casts Healing Touch (Rank 2: you know Rank 5)", 1, true) ~= nil, "the binding names its rank")
+    t:ok(report:find("!! Ctrl + Left button casts Healing Touch Rank 2; you know Rank 5.", 1, true) ~= nil, "and it's flagged")
+    t:ok(report:find("/cast [@mouseover]", 1, true) ~= nil, "with how to fix it (a macro by name)")
+    local plain = table.concat(CC.Report(binds, function() return "Healing Touch" end), "\n")
+    t:ok(not plain:find("Rank", 1, true), "no rank reader: as before")
+end)
