@@ -109,6 +109,36 @@ end
 -- From N:Options: the step it put first and why ("you picked it", "trip", "urgent", "arrived", "settling").
 function RW.Forced(key, by) RW.forced = key and { key = key, by = by } or nil end
 
+-- (0.35.708) The arrow's way for one step ("direct", "path", "gate", "entrance", "fly", "ride", "hop")
+-- going back and forth, as its second line did in Thunder Bluff: each change is counted, a change back
+-- within RW.HOW_SECS is a flip, and the flips are logged (once per step and pair) and noted as a problem.
+RW.HOW_SECS = 10
+RW.howFlips = RW.howFlips or 0
+-- Pure: a change of way. last: { key, how, prev, at }; -> "same", "new" (another step), "change", "flip"
+function RW.HowChange(last, key, how, now, secs)
+    if not (last and last.key == key) then return "new" end
+    if last.how == how then return "same" end
+    if last.prev == how and now - (last.at or 0) <= (secs or RW.HOW_SECS) then return "flip" end
+    return "change"
+end
+local lastHow, howLogged = nil, {}
+function RW.NoteHow(key, text, how, now)
+    if not key then return nil end
+    local c = RW.HowChange(lastHow, key, how, now)
+    if c == "same" then return c end
+    if c == "flip" then
+        RW.howFlips = RW.howFlips + 1
+        local pair = key .. ":" .. table.concat({ tostring(lastHow.how), tostring(how) }, "/")
+        if not howLogged[pair] then
+            howLogged[pair] = true
+            ns:Log("nav", string.format("the arrow's way for %s flipped between %s and %s", tostring(text or key), tostring(lastHow.how), tostring(how)))
+            if ns.problems and ns.problems.Note then ns.problems.Note("route", "arrow", "the arrow's way for one step flipped back and forth (see the log)") end
+        end
+    end
+    lastHow = { key = key, how = how, prev = c ~= "new" and lastHow.how or nil, at = now }
+    return c
+end
+
 -- Pure: is this change a flip back? history: earlier changes, newest last; e: this one. -> true/false
 function RW.IsFlip(history, e, secs)
     local prev = history and history[#history]
@@ -170,8 +200,8 @@ function RW.Changed(old, new, steps, why, now)
 end
 
 function RW.Lines()
-    local out = { string.format("Flow: the route's first step changed %d time(s) this session (the last %d below), %d of them back to the one before; arrived and held: %s",
-        #RW.history, math.min(#RW.history, RW.KEEP), RW.flips, tostring(RW.heldText or RW.held or "nothing")) }
+    local out = { string.format("Flow: the route's first step changed %d time(s) this session (the last %d below), %d of them back to the one before; the arrow's way flipped %d time(s); arrived and held: %s",
+        #RW.history, math.min(#RW.history, RW.KEEP), RW.flips, RW.howFlips or 0, tostring(RW.heldText or RW.held or "nothing")) }
     for _, e in ipairs(RW.history) do
         out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)
         local more = RW.MoreLine(e)

@@ -3456,7 +3456,31 @@ end
 
 -- By air to a point from where you are: { sec, from, to } when walking to a
 -- flight master, flying and walking on beats walking `walkYd` at `speed`.
+-- (0.35.708) "The arrow is thrashing again": its second line went "(it's inside: entrance first)",
+-- "(to the flight master: fly Thunder Bluff to Crossroads, 101 yd)", back and forth, for the same step.
+-- Whether a flight saves enough is weighed with your last speed (N.TravelSpeed), and stepping about a
+-- tent changes it, so the answer flipped at the line, and with it the way the arrow took. Now a flight
+-- chosen for a place is kept N.AIR_HOLD seconds, and only then weighed again.
+N.AIR_HOLD = 10
+local airHeld = { key = nil, way = nil, at = 0 }
+-- Pure: keep the flight chosen a moment ago? held: { key, way, at }; key: the place's key; fresh: the
+-- answer now (nil: no flight). -> the way to use
+function N.HoldAir(held, key, fresh, now, secs)
+    if fresh then return fresh end
+    if held and held.key == key and held.way and now - (held.at or 0) < (secs or N.AIR_HOLD) then return held.way end
+    return nil
+end
+local airRouteNow
 function N.AirRoute(p, pt, walkYd, speed)
+    local way = airRouteNow(p, pt, walkYd, speed)
+    if not (pt and pt.wx) then return way end
+    local key = string.format("%s:%d:%d", tostring(pt.cont), math.floor(pt.wx / 10), math.floor(pt.wy / 10))
+    local now = GetTime()
+    local use = N.HoldAir(airHeld, key, way, now)
+    if way then airHeld.key, airHeld.way, airHeld.at = key, way, now end
+    return use
+end
+function airRouteNow(p, pt, walkYd, speed)
     if not (p and pt and pt.wx and p.cont == pt.cont and walkYd) then return nil end
     speed = speed or N.TravelSpeed()
     -- (0.35.422: the quickest pair of flight masters, found over the leg's own
@@ -6107,6 +6131,8 @@ local function update()
     end
 
     local wx, wy, how, length = steer(p, choice)
+    -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
+    if ns.routeWatch and ns.routeWatch.NoteHow then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime()) end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.
     local hop

@@ -297,3 +297,54 @@ ns:Register("test", "banker: what a quest's step had you take out stays out whil
     kept = B.KeptOut(taken, function() return false end)
     t:ok(next(kept) == nil and next(taken) == nil, "handed in or dropped: forgotten, and back to the usual rules")
 end)
+
+-- 0.35.708: "Is there anything we can do about these gray quests at the bottom?" and "THE ARROW IS thrashing
+-- again": its second line went "(it's inside: entrance first)" / "(to the flight master: fly ...)".
+ns:Register("test", "router: held steps fold by kind; the arrow keeps a flight it chose a moment", function(t)
+    local M, N, RW = ns.mapOverlay, ns.nav, ns.routeWatch
+    local dun1 = { key = "1:1", text = "Rig Wars", blockedBy = "Inside Gnomeregan: a dungeon, so it isn't on your route." }
+    local dun2 = { key = "2:1", text = "Book of Ur", blockedBy = "Inside Shadowfang Keep: a dungeon, so it isn't on your route." }
+    local lvl = { key = "3:1", text = "Thieves", blockedBy = "level 36 quest: back on the route at level 34 (or in a group)" }
+    local eli = { key = "4:1", text = "Gizmo", blockedBy = "elite, hard to solo: back on the route at level 33 (or in a group)" }
+    local tin = { key = "4:done", text = "Turn in: Gizmo", blockedBy = "Its quest isn't finished yet, and what's left is waiting: elite" }
+    local item = { key = "pickup:6581", text = "Bring Deadly Blunderbuss", blockedBy = "needs Deadly Blunderbuss first (you carry none)." }
+    t:eq(M.FoldOf(dun1), "dungeon", "inside a dungeon: the dungeons' fold")
+    t:eq(M.FoldOf(lvl), "level", "above your level: the level fold")
+    t:eq(M.FoldOf(eli), "level", "an elite: the same")
+    t:eq(M.FoldOf(tin), "turnin", "a turn-in waiting for its quest: the turn-ins' fold")
+    t:eq(M.FoldOf(item), nil, "an item to get: a row of its own")
+    local list = M.FoldBlocked({ dun1, item, lvl, dun2, eli, tin }, {})
+    t:eq(#list, 4, "six held steps: one row and three folds")
+    t:ok(list[1].blocked == item, "the one you can act on first")
+    t:ok(list[2].fold == "dungeon" and #list[2].steps == 2, "then the dungeons")
+    local text, right = M.FoldWords("dungeon", list[2].steps, false)
+    t:ok(text:find("2 steps in 2 dungeons", 1, true) and right:find("Flow menu, Dungeons", 1, true), "the dungeons' line: " .. text)
+    local _, rightL = M.FoldWords("level", { lvl, eli }, false)
+    t:ok(rightL:find("at level 33-34", 1, true) ~= nil, "the level fold says when they come back: " .. rightL)
+    list = M.FoldBlocked({ dun1, dun2, item }, { dungeon = true })
+    t:ok(#list == 4 and list[3].folded and list[4].folded, "opened: its steps under its line")
+    -- A click on a fold's line opens it (the rows as they're built in the Flow Router).
+    local rows = M._ListRows and M._ListRows()
+    local row = rows and rows[1]
+    if row and row:GetScript("OnClick") then
+        local was = M.openFolds.dungeon
+        local keep = { row.fold, row.foldSteps }
+        row.fold, row.foldSteps = "dungeon", { dun1 }
+        local ok = pcall(row:GetScript("OnClick"), row, "LeftButton")
+        t:ok(ok and M.openFolds.dungeon == (not was or nil), "click: the fold opens (or closes)")
+        M.openFolds.dungeon = was
+        row.fold, row.foldSteps = keep[1], keep[2]
+        if M._updateList then pcall(M._updateList) end
+    end
+    -- The flight held a moment.
+    local way = { kind = "fly", from = "Thunder Bluff", to = "Crossroads" }
+    t:eq(N.HoldAir(nil, "k", way, 100), way, "a flight now: that one")
+    t:eq(N.HoldAir({ key = "k", way = way, at = 100 }, "k", nil, 105), way, "no flight 5 s later: the one before is kept")
+    t:eq(N.HoldAir({ key = "k", way = way, at = 100 }, "k", nil, 100 + N.AIR_HOLD + 1), nil, "after the hold: weighed again")
+    t:eq(N.HoldAir({ key = "k", way = way, at = 100 }, "other", nil, 105), nil, "another place: not that flight")
+    -- The arrow's way: a change back soon is a flip.
+    t:eq(RW.HowChange(nil, "s", "gate", 0), "new", "first look: new")
+    t:eq(RW.HowChange({ key = "s", how = "gate" }, "s", "gate", 1), "same", "the same way: nothing")
+    t:eq(RW.HowChange({ key = "s", how = "entrance", prev = "gate", at = 10 }, "s", "gate", 12), "flip", "back to the way before within seconds: a flip")
+    t:eq(RW.HowChange({ key = "s", how = "path", prev = "direct", at = 10 }, "s", "direct", 60), "change", "much later: just a change")
+end)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.708
+
+- **Held steps fold away in the Flow Router.** The grey steps at the bottom fold into one line per kind:
+  "8 steps in 7 dungeons" (Flow menu, Dungeons), "5 steps until you level or group" (with the level
+  they come back at) and "4 turn-ins waiting for their quest". Click a line to list its steps; hover
+  it for them all. A step you can do something about now (an item to get) keeps its own row, first.
+- **The arrow's second line no longer flips.** It went "(it's inside: entrance first)", "(to the
+  flight master: fly ...)", back and forth, for the same step: whether the flight saved enough was
+  weighed with your last speed, which changes as you step about. A flight it chose is now kept for
+  10 seconds before it's weighed again, and a way that still flips is noted in the diagnostics.
+
 ## 0.35.707
 
 - **What the route has you take out of the bank stays out.** Flow told you to take the Logging Rope

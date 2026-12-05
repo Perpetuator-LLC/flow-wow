@@ -2172,6 +2172,17 @@ local function buildList()
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         r:SetScript("OnEnter", function(self)
+            if self.fold then
+                ns.Tip(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine((M.FoldWords(self.fold, self.foldSteps or {}, M.openFolds[self.fold])), 1, 1, 1)
+                for k, g in ipairs(self.foldSteps or {}) do
+                    if k > 12 then GameTooltip:AddLine(string.format("and %d more", #self.foldSteps - 12), 0.6, 0.6, 0.6) break end
+                    GameTooltip:AddLine((g.text or g.title or "?") .. "  |cffff7070" .. tostring(ns.nav.ShortBlocked(g)) .. "|r", 0.7, 0.7, 0.7)
+                end
+                GameTooltip:AddLine(M.openFolds[self.fold] and "Click: fold them away." or "Click: list them.", 0.4, 0.8, 1)
+                GameTooltip:Show()
+                return
+            end
             local g = self.blocked or self.goal
             if not g then return end
             ns.Tip(self, "ANCHOR_RIGHT")
@@ -2192,6 +2203,12 @@ local function buildList()
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetScript("OnClick", function(self, button)
             M:Preview(nil)
+            if self.fold then   -- (0.35.708) open or close the fold
+                M.openFolds[self.fold] = not M.openFolds[self.fold] or nil
+                GameTooltip:Hide()
+                if M._updateList then M._updateList() end
+                return
+            end
             local g = self.blocked or self.goal
             if self.isHidden then
                 ns.nav:Unhide(self.key)        -- either click brings it back
@@ -2222,6 +2239,73 @@ local function buildList()
         f.rows[i] = r
     end
     return f
+end
+
+-- (0.35.708) "Is there anything we can do about these gray quests at the bottom?" 18 steps held off the
+-- route, one row each: 8 inside dungeons, 5 until a level or a group, 4 turn-ins waiting for those, 1 that
+-- needs an item. Now the ones of a kind fold into one line that opens on a click; a step you can do
+-- something about now (an item to get) keeps its own row, above them.
+M.FOLDS = {
+    { kind = "dungeon", match = { "^Inside ", "^Handed in inside " } },
+    { kind = "level", match = { "^elite, hard to solo", "^level %d+ quest" } },
+    { kind = "turnin", match = { "^Its quest isn't finished yet" } },
+}
+M.openFolds = M.openFolds or {}
+-- Pure: which fold a held step goes in, or nil (its own row).
+function M.FoldOf(goal)
+    local why = type(goal) == "table" and goal.blockedBy
+    if type(why) ~= "string" then return nil end
+    for _, f in ipairs(M.FOLDS) do
+        for _, pat in ipairs(f.match) do if why:find(pat) then return f.kind end end
+    end
+    return nil
+end
+-- Pure: a fold's line. kind; steps: its held steps. -> text, right-hand words
+function M.FoldWords(kind, steps, open)
+    local n = #steps
+    local sign = open and "|cffffd200-|r " or "|cffffd200+|r "
+    if kind == "dungeon" then
+        local names, count = {}, 0
+        for _, g in ipairs(steps) do
+            local name = tostring(g.blockedBy or ""):match("^Inside ([^:]+):") or tostring(g.blockedBy or ""):match("^Handed in inside ([^:]+):")
+            if name and not names[name] then names[name] = true; count = count + 1 end
+        end
+        return sign .. string.format("|cff9a9a9a%d step%s in %d dungeon%s|r", n, n == 1 and "" or "s", count, count == 1 and "" or "s"),
+               "|cffff7070Flow menu, Dungeons|r"
+    elseif kind == "level" then
+        local lo, hi
+        for _, g in ipairs(steps) do
+            local lv = tonumber(tostring(g.blockedBy or ""):match("at level (%d+)"))
+            if lv then lo, hi = math.min(lo or lv, lv), math.max(hi or lv, lv) end
+        end
+        local at = lo and (lo == hi and string.format("at level %d", lo) or string.format("at level %d-%d", lo, hi)) or "later"
+        return sign .. string.format("|cff9a9a9a%d step%s until you level or group|r", n, n == 1 and "" or "s"), "|cffff7070" .. at .. "|r"
+    end
+    return sign .. string.format("|cff9a9a9a%d turn-in%s waiting for their quest|r", n, n == 1 and "" or "s"), "|cffff7070click to show|r"
+end
+-- Pure: the held part of the list. blocked: the held steps; open: { [kind] = true }.
+-- -> entries: { blocked = goal } for a row of its own or an opened fold's step, { fold = kind, steps } for a fold's line
+function M.FoldBlocked(blocked, open)
+    local out, byKind = {}, {}
+    for _, b in ipairs(blocked or {}) do
+        local kind = M.FoldOf(b)
+        if kind then
+            byKind[kind] = byKind[kind] or {}
+            table.insert(byKind[kind], b)
+        else
+            out[#out + 1] = { blocked = b }
+        end
+    end
+    for _, f in ipairs(M.FOLDS) do
+        local steps = byKind[f.kind]
+        if steps then
+            out[#out + 1] = { fold = f.kind, steps = steps }
+            if open and open[f.kind] then
+                for _, b in ipairs(steps) do out[#out + 1] = { blocked = b, folded = true } end
+            end
+        end
+    end
+    return out
 end
 
 -- A locked step's reason in the Router's list: as wide as its words, never
@@ -2347,7 +2431,7 @@ local function updateList()
     -- can't push them out of sight.
     local entries = {}
     for i, s in ipairs(plan) do entries[#entries + 1] = { stop = s, i = i } end
-    for _, b in ipairs(blocked) do entries[#entries + 1] = { blocked = b } end
+    for _, e in ipairs(M.FoldBlocked(blocked, M.openFolds)) do entries[#entries + 1] = e end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
     for _, a in ipairs(away) do entries[#entries + 1] = { away = a } end
@@ -2377,7 +2461,19 @@ local function updateList()
     local gameQuest = M.GameQuest()
     for i = 1, MAX_ROWS do
         local r, e = list.rows[i], entries[i + off]
-        if e and i <= fit and e.stop then
+        r.fold, r.foldSteps = nil, nil
+        if e and i <= fit and e.fold then
+            -- (0.35.708) A fold's line: click opens or closes it.
+            r.key, r.isHidden, r.blocked, r.goal = "fold:" .. e.fold, false, nil, nil
+            r.fold, r.foldSteps = e.fold, e.steps
+            r.go:Hide()
+            local text, right = M.FoldWords(e.fold, e.steps, M.openFolds[e.fold])
+            r.text:SetText(text)
+            r.leg:SetWidth(0)
+            r.leg:SetText(right)
+            r.leg:SetWidth(M.ReasonWidth(r.leg.GetUnboundedStringWidth and r.leg:GetUnboundedStringWidth() or r.leg:GetStringWidth()))
+            r:Show()
+        elseif e and i <= fit and e.stop then
             local s = e.stop
             r.key, r.isHidden, r.blocked = s.goal.key, false, nil
             r.goal = s.goal
@@ -2396,7 +2492,7 @@ local function updateList()
             r.key, r.isHidden, r.blocked, r.goal = b.key, false, b, b
             r.go:Hide()
             local text, why = ns.nav:FormatBlocked(b)
-            r.text:SetText(text)
+            r.text:SetText(e.folded and ("   " .. text) or text)   -- (a step of an opened fold, set in under its line)
             -- (Never wider than the row has room for: the rest is in its tooltip.)
             r.leg:SetWidth(0)
             r.leg:SetText(why)
