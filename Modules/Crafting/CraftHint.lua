@@ -339,6 +339,33 @@ local function build()
             ns:Print("Couldn't find " .. g.recipe .. " in this profession window.")
         end
     end)
+    -- (0.35.720) What you aim for: keep pace, use what you carry, push to the cap (CraftAim.lua).
+    panel.aimBtn = CreateFrame("Button", nil, goal)
+    panel.aimBtn:SetSize(GOAL_WIDTH - 16, 14)
+    panel.aimBtn.label = panel.aimBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    panel.aimBtn.label:SetPoint("LEFT")
+    panel.aimBtn.label:SetJustifyH("LEFT")
+    local aimHl = panel.aimBtn:CreateTexture(nil, "HIGHLIGHT")
+    aimHl:SetAllPoints()
+    aimHl:SetColorTexture(1, 1, 1, 0.08)
+    panel.aimBtn:SetScript("OnClick", function()
+        local CA = ns.craftAim
+        if not (CA and panel.prof and ns.menu and ns.menu.Open) then return end
+        ns.menu:Open(CA.MenuItems(panel.prof, function() pcall(H.Refresh, H) end))
+    end)
+    panel.aimBtn:SetScript("OnEnter", function(self)
+        local CA = ns.craftAim
+        if not (CA and panel.prof) then return end
+        tipUnderGoal(self)
+        GameTooltip:AddLine("What Flow aims for in " .. panel.prof, 1, 1, 1)
+        for _, x in ipairs(CA.AIMS) do
+            local on = x.key == CA.Get(panel.prof)
+            GameTooltip:AddLine((on and "> " or "") .. x.text .. ": " .. x.tip, on and 0.6 or 0.8, on and 0.9 or 0.8, on and 1 or 0.8, true)
+        end
+        GameTooltip:Show()
+    end)
+    panel.aimBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    panel.aimBtn:Hide()
     panel:EnableMouse(true)
     goal:EnableMouse(true)
     goal:SetScript("OnEnter", function(self) if panel.goal then tooltip(self, panel.goal) end end)
@@ -403,6 +430,11 @@ local function layoutGoal(matLines)
     panel.mats:SetText(table.concat(matLines, "\n"))
     local h = 7 + panel.text:GetStringHeight() + 3 + panel.sub:GetStringHeight() + 4
     if #matLines > 0 then h = h + panel.mats:GetStringHeight() + 4 end
+    if panel.aimBtn and panel.aimBtn:IsShown() then
+        panel.aimBtn:ClearAllPoints()
+        panel.aimBtn:SetPoint("TOPLEFT", goal, "TOPLEFT", 8, -(h + 2))
+        h = h + 18
+    end
     goal:SetHeight(math.max(36, h + 6))
 end
 
@@ -490,12 +522,20 @@ function H:Refresh()
     local known = prof and ns.recipes and ns.recipes:Known(prof) or nil
     local cheap = (known and SPm and SPm.CheapSkillUps) and H.CheapRows(SPm.CheapSkillUps(known), 3) or {}
     local nowRows = (known and SPm and SPm.MakeNowSkillUps) and H.MakeNowRows(SPm.MakeNowSkillUps(known), 3) or {}
-    if not (frame and (g or waiting or #upLines > 0 or #cheap > 0 or #nowRows > 0)) then
+    -- (0.35.720) Past your level's skill (no plan step left, or its target reached): the box stays and
+    -- says what more crafting gives, by the aim you picked (CraftAim.lua).
+    local rank0 = prof and A.Skill(prof)
+    local reachedStep = g and not g.extra and rank0 and g.target and rank0 >= g.target
+    local past = (prof and not waiting and (not g or reachedStep) and ns.craftAim)
+        and select(2, pcall(ns.craftAim.View, prof, known, itemName)) or nil
+    if type(past) ~= "table" then past = nil end
+    if not (frame and (g or waiting or past or #upLines > 0 or #cheap > 0 or #nowRows > 0)) then
         hideAll()
         return
     end
     if not panel then build() end
     panel.goal = g
+    panel.prof = prof
     panel.makeNow = 0
     panel:ClearAllPoints()
     panel:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
@@ -512,6 +552,15 @@ function H:Refresh()
         matLines = H.MaterialLines(waiting, waiting.makeCount)
         panel.btn:SetText("Make 0")
         panel.btn:Disable()
+    elseif past then
+        panel.text:SetText(past.title)
+        panel.sub:SetText(past.sub or "")
+        matLines = past.lines or {}
+        local n = past.count or 0
+        panel.goal = past.recipe and { recipe = past.recipe, makeCount = n + (made[past.recipe] or 0), details = past.lines, past = true } or nil
+        panel.makeNow = n
+        panel.btn:SetText("Make " .. n)
+        panel.btn:SetEnabled(n > 0)
     elseif not g then
         panel.text:SetText("Flow: nothing to make here for your skill right now.")
         local nextStop = H.NextStop()
@@ -542,7 +591,13 @@ function H:Refresh()
     -- The goal box only with a goal (or one waiting for materials): without
     -- one it said "nothing to make here" with a dead "Make 0", right beside
     -- a list of what you can make now (review of pull request 18).
-    local hasGoal = (g or waiting) and true or false
+    local hasGoal = (g or waiting or past) and true or false
+    -- (0.35.720) What you aim for, on a profession Flow plans: its button under the goal's words.
+    local guide = prof and ns:Get("profGuide", prof)
+    panel.aimBtn:SetShown(hasGoal and ns.craftAim ~= nil and guide ~= nil and guide.kind == "craft")
+    if panel.aimBtn:IsShown() then
+        panel.aimBtn.label:SetText("Aim: " .. ns.craftAim.Text(ns.craftAim.Get(prof)) .. "  |cff888888(click to change)|r")
+    end
     if hasGoal then layoutGoal(matLines); goal:Show() else goal:Hide() end
     -- A window too narrow for both boxes side by side (the old profession
     -- window): the lists go under the goal box instead of over it.
@@ -561,7 +616,16 @@ local function checkReached()
         if rank and t.target and rank >= t.target and crafting and announced[prof] ~= t.target then
             announced[prof] = t.target
             local nextStop = H.NextStop()
-            local msg = string.format("Flow: %s is %d. That's enough for now, stop crafting.", prof, rank)
+            -- (0.35.720) By what you aim for: with materials in your bags and "Use what I carry", go on.
+            local CA = ns.craftAim
+            local more = 0
+            if CA then
+                local known = ns.recipes and ns.recipes:Known(prof)
+                local okV, v = pcall(CA.View, prof, known, itemName)
+                more = okV and type(v) == "table" and v.count or 0
+            end
+            local msg = CA and CA.ReachedWords(prof, rank, CA.Get(prof), more)
+                or string.format("Flow: %s is %d. That's enough for now, stop crafting.", prof, rank)
             ns:Print(msg .. (nextStop and ("  Next: " .. nextStop) or ""))
             if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 0.25, 1, 0.25) end
             if SOUNDKIT and SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01 then pcall(PlaySound, SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01) end

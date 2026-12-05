@@ -698,6 +698,13 @@ function SP:Targets()
                     end
                 end
             end
+            -- (0.35.720) "Push to the cap" (CraftAim.lua): the target is your training cap, and the plan
+            -- keeps going there (gathering and buying included).
+            local aim = ns.craftAim and ns.craftAim.Get(p.name)
+            local _, cap = A.Skill(p.name)
+            if g and g.kind == "craft" and rank and not out[p.name] and aim == "cap" and type(cap) == "number" and cap > rank then
+                out[p.name] = { target = cap, optional = true, aim = "cap" }
+            end
             if g and g.kind == "craft" and rank and not out[p.name] then
                 if rank + 10 < want then
                     out[p.name] = { target = want, optional = true }

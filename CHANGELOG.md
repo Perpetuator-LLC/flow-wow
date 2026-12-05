@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.720
+
+- **Past your goal, the profession window says what more gives.** Once a crafting profession was right
+  for your level the goal box disappeared, though more crafting isn't wasted: points made now aren't
+  needed later. Now it stays: "Cooking 177: 2 ahead of your level (175). Your bags make 6 more
+  Curiously Tasty Omelets: about 3 points (yellow)", with a Make button, up to your training cap, what
+  the materials cost a point, and which step of your plan also wants them.
+- **Pick what Flow aims for**, per profession (the Aim line in that box): keep pace with your level
+  (stop at your level's skill, as before), use what you carry (the default: keep making from your bags
+  while it gives points, never buying for it), or push to the cap (your training cap, with the route
+  planning the materials).
+
 ## 0.35.719
 
 - **No more random first steps.** When the step Flow keeps first (you'd arrived at it, a trip, full

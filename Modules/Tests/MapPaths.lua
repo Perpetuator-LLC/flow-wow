@@ -453,3 +453,61 @@ ns:Register("test", "route: a step that waits for another isn't forced first; th
         t:ok(not L.MailErrorCounts(false, true, false), "never opened: not its error")
     end
 end)
+
+-- 0.35.720: "once we hit the goal it disappears but I keep making stuff ... can it explain if it makes sense to
+-- continue after the goal ... or let the user choose in some way? Today we are maximizing what?"
+ns:Register("test", "crafting past the goal: what more gives, and the aim you pick", function(t)
+    local CA = ns.craftAim
+    t:ok(CA ~= nil, "the module loaded")
+    if not CA then return end
+    local best = { recipe = "Curiously Tasty Omelet", count = 6, chance = 0.6, diff = "medium", reagents = { [3685] = 1 } }
+    -- Use what I carry (the default).
+    local v = CA.Past({ prof = "Cooking", rank = 177, cap = 225, pace = 175, aim = "carry", best = best, perPoint = 300,
+        elsewhere = { [3685] = "Fillet of Frenzy" }, nameOf = function() return "Raptor Egg" end })
+    t:ok(v.title:find("Cooking 177: 2 ahead of your level (175)", 1, true) ~= nil, "where you stand: " .. v.title)
+    t:ok(v.recipe == "Curiously Tasty Omelet" and v.count == 6, "make 6 from your bags")
+    t:ok(v.sub:find("about 3 points (yellow)", 1, true) and v.sub:find("aren't needed later", 1, true), "what it gives: " .. v.sub)
+    local all = table.concat(v.lines, " | ")
+    t:ok(all:find("a point", 1, true) and all:find("Raptor Egg also goes into Fillet of Frenzy", 1, true), "its cost a point, and what else wants the eggs")
+    -- Keep pace: optional, said so.
+    v = CA.Past({ prof = "Cooking", rank = 175, cap = 225, pace = 175, aim = "pace", best = best })
+    t:ok(v.title:find("right for your level", 1, true) and v.sub:find("Optional", 1, true), "keep pace: more is optional")
+    -- The training cap stops it.
+    t:eq(CA.ToCap(6, 0.6, 148, 150), 4, "2 points to the cap at 60%: 4 crafts")
+    t:eq(CA.ToCap(6, 1, 150, 150), 0, "at the cap: none")
+    v = CA.Past({ prof = "Cooking", rank = 150, cap = 150, pace = 140, aim = "carry", best = best })
+    t:ok(v.recipe == nil and v.sub:find("training cap (150)", 1, true), "at the cap: train first, nothing to make")
+    v = CA.Past({ prof = "Cooking", rank = 180, cap = 225, pace = 175, aim = "carry" })
+    t:ok(v.recipe == nil and v.sub:find("Nothing in your bags", 1, true), "nothing in the bags gives a point: said so")
+    -- What else wants the materials.
+    local else1 = CA.WantedElsewhere({ [1] = 2 }, { { recipe = "A", reagents = { [1] = 1 } }, { recipe = "B", reagents = { [2] = 1 } } }, "Mine")
+    t:ok(else1[1] == "A" and else1[2] == nil, "the plan's other recipe that takes the same material")
+    -- The words when the goal is reached, by aim.
+    t:ok(CA.ReachedWords("Cooking", 175, "carry", 6):find("carry on", 1, true) ~= nil, "use what I carry, with more in the bags: carry on")
+    t:ok(CA.ReachedWords("Cooking", 175, "carry", 0):find("stop crafting", 1, true) ~= nil, "nothing left to make: stop")
+    t:ok(CA.ReachedWords("Cooking", 175, "pace", 6):find("stop crafting", 1, true) ~= nil, "keep pace: stop")
+    -- The aim: per profession, the default until you pick, and the menu's rows set it (put back after).
+    local saved = ns.db.crafting and ns.db.crafting.aim
+    ns.db.crafting = ns.db.crafting or {}
+    ns.db.crafting.aim = {}
+    t:eq(CA.Get("Cooking"), "carry", "nothing picked: use what I carry")
+    local items = CA.MenuItems("Cooking")
+    local cap
+    for _, it in ipairs(items) do if it.text == "Push to the cap" then cap = it end end
+    t:ok(cap and pcall(cap.func) and CA.Get("Cooking") == "cap", "click: Push to the cap is now the aim")
+    t:eq(CA.Get("Tailoring"), "carry", "another profession keeps its own")
+    ns.db.crafting.aim = saved
+    -- The goal box's aim button opens that menu.
+    local H = ns.craftHint
+    local p = H and H.Panel and H.Panel()
+    if p and p.aimBtn then
+        local opened
+        with(ns.menu, "Open", function(_, list) opened = list end, function()
+            local was = p.prof
+            p.prof = "Cooking"
+            pcall(p.aimBtn:GetScript("OnClick"), p.aimBtn)
+            p.prof = was
+        end)
+        t:ok(type(opened) == "table" and #opened == 4, "click: the aim button opens the three choices")
+    end
+end)

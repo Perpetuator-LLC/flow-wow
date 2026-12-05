@@ -1,0 +1,176 @@
+-------------------------------------------------------------------------------
+-- Flow - Crafting/CraftAim.lua
+-- Past your goal: what more crafting would give, and what you aim for (0.35.720).
+--
+-- "When I'm leveling a skill it shows estimated, once we hit the goal it disappears but I keep making
+-- stuff ... instead of it just disappearing can it explain if it makes sense to continue after the goal
+-- ... or if we have the mats should it just run through our mats or let the user choose in some way?
+-- Today we are maximizing what?"
+--
+-- Flow keeps a crafting profession at the skill that fits your level (SkillPlan.lua SP.Pace), the
+-- cheapest way, and stopped there with "more would be wasted". It isn't wasted: points made now are
+-- points not needed later. More only costs you when the recipe has gone grey, at your training cap,
+-- or when the materials are worth more elsewhere (sold, or needed by the plan's next step).
+--
+-- Now each crafting profession has an aim, yours to pick (in the profession window's goal box):
+--   pace   Keep pace with my level: stop at your level's skill (what Flow did before)
+--   carry  Use what I carry (the default): past your level's skill, keep making from your bags while
+--          a recipe still gives points, up to your training cap; never buy more for it
+--   cap    Push to the cap: aim for your training cap, gathering and buying planned for it
+-- Past the goal the box stays and says where you stand, what your bags still make and for how many
+-- points, what that costs a point, and what else wants those materials.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local CA = {}
+ns.craftAim = CA
+
+CA.AIMS = {
+    { key = "pace", text = "Keep pace with my level",
+      tip = "Stop at the skill that fits your level. Cheapest: more waits until your level asks for it." },
+    { key = "carry", text = "Use what I carry",
+      tip = "Past your level's skill, keep making from what's in your bags while a recipe still gives points, up to your training cap. Nothing is bought for it." },
+    { key = "cap", text = "Push to the cap",
+      tip = "Aim for your training cap (Journeyman 150, Expert 225 ...): the route plans gathering and buying for it." },
+}
+CA.DEFAULT = "carry"
+
+ns:OnLoad(function(db)
+    db.crafting = db.crafting or {}
+    db.crafting.aim = db.crafting.aim or {}
+end)
+ns:PerCharacter("crafting.aim")
+
+local function aims() return ns.db and ns.db.crafting and ns.db.crafting.aim or {} end
+function CA.Get(prof)
+    local a = prof and aims()[prof]
+    for _, x in ipairs(CA.AIMS) do if x.key == a then return a end end
+    return CA.DEFAULT
+end
+function CA.Text(key)
+    for _, x in ipairs(CA.AIMS) do if x.key == key then return x.text end end
+    return key
+end
+function CA.Set(prof, key)
+    if not (prof and ns.db and ns.db.crafting) then return false end
+    ns.db.crafting.aim = ns.db.crafting.aim or {}
+    ns.db.crafting.aim[prof] = key
+    -- The plan follows (a cap to reach adds steps; back to pace drops them).
+    if ns.nav then
+        ns.nav.planDirty = true
+        if ns.nav.RequestCollect then pcall(ns.nav.RequestCollect, "crafting aim") elseif ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+    end
+    ns:Log("crafting", string.format("%s: aim now %s", prof, CA.Text(key)))
+    return true
+end
+
+-- The aim's menu rows (the goal box's button opens them): one ticked.
+function CA.MenuItems(prof, after)
+    local now = CA.Get(prof)
+    local items = { { title = true, text = (prof or "This profession") .. ": what to aim for" } }
+    for _, x in ipairs(CA.AIMS) do
+        items[#items + 1] = { text = x.text, checked = (x.key == now), tipLines = { x.text, x.tip },
+            func = function() CA.Set(prof, x.key); if after then pcall(after) end end }
+    end
+    return items
+end
+
+-- Pure: how many of the best recipe your bags make stop at the training cap.
+-- n: how many the bags make; chance: a point per craft (0..1); rank, cap: the skill and its cap.
+function CA.ToCap(n, chance, rank, cap)
+    if not (n and n > 0 and chance and chance > 0) then return 0 end
+    if not (rank and cap) or cap <= rank then return (cap and rank and cap <= rank) and 0 or n end
+    return math.min(n, math.ceil((cap - rank) / chance))
+end
+
+-- Pure: what else wants this recipe's materials: { [itemID] = the other recipe } from the plan's steps.
+function CA.WantedElsewhere(reagents, stops, recipe)
+    local out = {}
+    for _, s in ipairs(stops or {}) do
+        if s.recipe and s.recipe ~= recipe and type(s.reagents) == "table" then
+            for id in pairs(s.reagents) do
+                if reagents and reagents[id] and not out[id] then out[id] = s.recipe end
+            end
+        end
+    end
+    return out
+end
+
+-- Pure: the goal box past (or short of) your level's skill.
+--   v: { prof, rank, cap, pace, aim, best = { recipe, count, chance, diff, reagents } or nil,
+--        perPoint (copper a point, nil: unpriced), elsewhere = { [itemID] = recipe }, nameOf(itemID) }
+-- -> { title, sub, recipe, count, lines } (recipe nil: nothing to make)
+local DIFF = { optimal = "orange", medium = "yellow", easy = "green" }
+function CA.Past(v)
+    local prof, rank, cap, pace = v.prof or "?", v.rank or 0, v.cap, v.pace or 0
+    local out = { lines = {} }
+    local ahead = rank - pace
+    if ahead > 0 then out.title = string.format("%s %d: %d ahead of your level (%d)", prof, rank, ahead, pace)
+    elseif ahead == 0 then out.title = string.format("%s %d: right for your level", prof, rank)
+    else out.title = string.format("%s %d: your level's skill is %d", prof, rank, pace) end
+    if cap and rank >= cap then
+        out.sub = string.format("At your training cap (%d): train for more before it can climb.", cap)
+        return out
+    end
+    local b = v.best
+    if not b then
+        out.sub = "Nothing in your bags gives a point now."
+        if v.aim == "cap" and cap then out.sub = out.sub .. string.format(" Flow plans the materials to reach %d.", cap) end
+        return out
+    end
+    local n = CA.ToCap(b.count, b.chance, rank, cap)
+    local pts = math.floor(n * (b.chance or 0) + 1e-9)
+    out.recipe, out.count = b.recipe, n
+    local what = string.format("Your bags make %d more %s: about %d point%s (%s)", n, b.recipe, pts, pts == 1 and "" or "s", DIFF[b.diff] or b.diff or "?")
+    if v.aim == "pace" then
+        out.sub = what .. ". Optional: your level doesn't ask for more yet."
+    elseif v.aim == "cap" then
+        out.sub = what .. string.format(". Aiming for %d, your training cap.", cap or 0)
+    else
+        out.sub = what .. ". Points made now aren't needed later."
+    end
+    if cap and n < b.count then
+        out.lines[#out.lines + 1] = string.format("%d is your training cap: %d would pass it, so %d.", cap, b.count, n)
+    end
+    if v.perPoint and v.perPoint > 0 and ns.Money then
+        out.lines[#out.lines + 1] = string.format("Their materials cost about %s a point (auction prices Flow has seen).", ns.Money(math.ceil(v.perPoint)))
+    end
+    for id, other in pairs(v.elsewhere or {}) do
+        local name = v.nameOf and v.nameOf(id) or ("item " .. tostring(id))
+        out.lines[#out.lines + 1] = string.format("%s also goes into %s, a step of your plan.", name, other)
+    end
+    out.lines[#out.lines + 1] = "Points come less often as the recipe turns yellow, then green; grey gives none."
+    return out
+end
+
+-- The view for an open profession window (CraftHint.lua): nil for a profession Flow doesn't plan.
+function CA.View(prof, known, nameOf)
+    local SP = ns.skillPlan
+    local g = prof and ns:Get("profGuide", prof)
+    if not (SP and g and g.kind == "craft") then return nil end
+    local rank, cap = ns.api.Skill(prof)
+    if type(rank) ~= "number" then return nil end
+    local level = UnitLevel and ns.api.Safe(UnitLevel("player")) or 1
+    local pace = SP.Pace(prof, level or 1)
+    local best = SP.MakeNowSkillUps and SP.MakeNowSkillUps(known or {})[1] or nil
+    local perPoint
+    if best and SP.CheapSkillUps then
+        for _, c in ipairs(SP.CheapSkillUps({ [best.recipe] = (known or {})[best.recipe] })) do
+            if c.recipe == best.recipe and not c.unpriced then perPoint = c.perPoint end
+        end
+    end
+    local elsewhere = best and CA.WantedElsewhere(best.reagents, SP.lastStops, best.recipe) or {}
+    return CA.Past({ prof = prof, rank = rank, cap = (type(cap) == "number" and cap > 0) and cap or nil, pace = pace,
+        aim = CA.Get(prof), best = best, perPoint = perPoint, elsewhere = elsewhere, nameOf = nameOf })
+end
+
+-- When the skill reaches its target while you craft: the words, by aim. carryMore: what the bags still
+-- make for points (0: nothing).
+function CA.ReachedWords(prof, rank, aim, carryMore)
+    if aim == "carry" and (carryMore or 0) > 0 then
+        return string.format("Flow: %s is %d, right for your level. Your bags make %d more for skill: carry on, or stop (the box under the window says what it gives).",
+            prof, rank, carryMore)
+    end
+    if aim == "cap" then return string.format("Flow: %s is %d, your training cap. Train for more.", prof, rank) end
+    return string.format("Flow: %s is %d. That's enough for now, stop crafting.", prof, rank)
+end

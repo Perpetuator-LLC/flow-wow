@@ -116,6 +116,10 @@ Flow for WoW is a separate project from Flow Engine.
   next buff or person.
 - **Craft the right amount**: on the profession window, Flow says how many to make to reach your
   target, with a Make N button for exactly that many, and tells you when to stop.
+- **Past your goal**: once a crafting profession is right for your level, the profession window still
+  says what your bags make for more points (to your training cap), what that costs a point and what
+  else wants those materials. Its Aim button picks per profession: keep pace with your level, use what
+  you carry (the default), or push to the training cap (the route then plans the materials).
 - **`/flow report`**: a short problem report to copy out of the game (version, class and level,
   Flow's checks on itself, failed self-tests). Nothing is sent, and it never has your name or realm.
 - **A plan of the dungeon, and its guide**: where the game has no map of a dungeon (on WoW: Forever,
