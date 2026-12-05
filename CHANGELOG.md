@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.745
+
+- **How to ask for a feature or report a problem is now at the top of the README**: a GitHub issue (a short form for each), with `/flow report` in game to copy into it.
+
 ## 0.35.744
 
 - **The Flow Router's Zones list shows each zone's own levels, as the map does** (Ashenvale 18-30, not 19-60), and its rows are shorter: "Thousand Needles 25-35: 12 steps, 13 to pick up · here - suggested". A zone on another continent says which at the end of its row.

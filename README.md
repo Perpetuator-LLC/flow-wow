@@ -9,6 +9,11 @@ existing code.
 
 Flow for WoW is a separate project from Flow Engine.
 
+> **Have an idea, or found a problem?** [Open a GitHub issue](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose):
+> there's a short form for a **feature idea** and one for a **bug**. In game, `/flow report` makes a
+> report you can copy into it (Flow's version, your class and level, its own checks; never your
+> name, realm or gold). Pull requests are welcome too: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Features
 
 ### Combat
