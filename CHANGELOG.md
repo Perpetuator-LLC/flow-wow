@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.715
+
+- **One way to move things: Ctrl + drag moves the whole group.** Docked, the small profession arrow
+  and the main arrow move as one, whichever you take hold of; the self button and the Flow button
+  already did. **Ctrl + right-drag pulls the second piece away** on its own (the small arrow, or the
+  self button), and **Ctrl + right-click docks it back**. Once apart, Ctrl + drag moves it by itself.
+  Their tooltips say so.
+- **The self button comes out of the Flow button and goes back into it.** With the self button off,
+  Ctrl + right-drag on the Flow button turns it on and pulls it out under the mouse: your buffs (and,
+  with a key of its own, your heals and cures out of a fight) move onto it. Drop it back on the Flow button and it's off
+  again: all of that goes back to the Flow button. The switch in the settings still works the same.
+  (Thanks, BIMpossible: pull request 47.)
+
 ## 0.35.714
 
 - **Edit mode: everything Flow can show, on at once, and you pick what stays.** `/flow edit`, or the

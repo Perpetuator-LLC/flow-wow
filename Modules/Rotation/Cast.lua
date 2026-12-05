@@ -466,7 +466,10 @@ local function build(cfg)
     C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
         also = function() return { E.icon } end,
         -- Docked: the one note goes under the self button too (0.35.247).
-        noteUnder = function() return C.NoteUnder() end })
+        noteUnder = function() return C.NoteUnder() end,
+        -- (Unreleased) Ctrl + right-drag on it, while the self button is off: turns that on and pulls it out.
+        spawn = { ready = function() local BB = ns.buffButton return BB ~= nil and BB.CanPullOut ~= nil and BB.CanPullOut() end,
+                  out = function() local BB = ns.buffButton if BB and BB.PullOut then return BB.PullOut() end return nil end } })
 end
 
 -------------------------------------------------------------------------------

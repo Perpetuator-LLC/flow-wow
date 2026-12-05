@@ -1601,7 +1601,7 @@ N.PROF_WAYS = {
     { mode = "under", text = "A faint needle under the main arrow",
       tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
     { mode = "beside", text = "A small arrow of their own",
-      tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag it anywhere; right-click it for its words above or under it. The main arrow keeps its size." },
+      tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag moves both arrows; Ctrl + right-drag pulls it away on its own; right-click it for its words above or under it. The main arrow keeps its size." },
 }
 -- (0.35.635) "off": the Professions tick off, "not part of the route or on the map".
 function N.ProfShow()
@@ -5617,6 +5617,8 @@ local function buildArrow()
     -- moves like every Flow element, Ctrl + drag, and keeps its place next to the main arrow (it goes
     -- where the main arrow goes). It takes the mouse only while Ctrl is held, so it never blocks a
     -- click on the world. Ctrl + right-click: back to where it starts.
+    -- (Unreleased: docked, a Ctrl + drag on it moves both arrows; a Ctrl + right-drag pulls it away on its
+    -- own: N.ProfDragWhat.)
     local drag = CreateFrame("Button", nil, f.prof)
     drag:SetAllPoints(f.prof)
     drag:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -5654,12 +5656,13 @@ local function buildArrow()
         N.PlaceProf(f, f.prof.side)
         f.stackSig = nil
     end
-    drag:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" or not (ns.MoveKeyDown() and f.prof.side) or InCombatLockdown() then return end
+    -- It alone moves: held by the mouse button that took it (the right one pulls it away).
+    local function moveAlone(button)
         local cx, cy = cursorIn(f)
         local hx, hy = f.prof:GetCenter()
         if not hx then return end
         drag.grab = { hx - cx, hy - cy }
+        drag.button = button
         drag.moving = true
         -- (0.35.612) "The professions arrow should have snap": held by the alignment lines, as the main
         -- arrow is (MoveGuides.lua): it jumps onto the screen's middle, thirds and quarters and the main
@@ -5667,15 +5670,35 @@ local function buildArrow()
         local G = ns.guides
         if G then G.lastSnap = nil end   -- (what this drag settles on, not the last one's)
         if G and G.On and G.On() and G.Hold then
-            local okH, held = pcall(G.Hold, f.prof, function() drag.viaGuides = nil; drag.Finish() end)
+            local okH, held = pcall(G.Hold, f.prof, function() drag.viaGuides = nil; drag.Finish() end, nil, button)
             if okH and held then drag.viaGuides = true end
             drag.how = (okH and held) and "held by the alignment lines" or ("moved by Flow (the lines didn't take it: " .. tostring(okH and "not on screen" or held) .. ")")
         else
             drag.how = "moved by Flow (alignment lines off)"
         end
+    end
+    -- The two arrows move as one: the main arrow's own Ctrl + drag (it carries the docked small one).
+    local function groupDone()
+        if not drag.group then return end
+        drag.group = nil
+        pcall(f:GetScript("OnDragStop"), f)
+    end
+    drag:SetScript("OnMouseDown", function(_, button)
+        if not (ns.MoveKeyDown() and f.prof.side) or InCombatLockdown() then return end
+        local what = N.ProfDragWhat(button, N.ProfFree())
+        if what == "group" then
+            drag.group = true
+            pcall(f:GetScript("OnDragStart"), f)
+        elseif what == "alone" then
+            moveAlone(button)
+        elseif what == "pull" then
+            -- (A right-press is a click, back beside the main arrow, until the mouse goes a few points.)
+            local cx, cy = cursorIn(f)
+            drag.press = { button = button, x = cx, y = cy }
+        end
     end)
     drag:SetScript("OnClick", function(self, button)
-        if drag.moving or InCombatLockdown() then return end
+        if drag.moving or drag.group or InCombatLockdown() then return end
         if button == "RightButton" then
             if ns.MoveKeyDown() then
                 N.SetProfFree(false)   -- (Ctrl + right-click: Docked again, beside the main arrow)
@@ -5691,14 +5714,27 @@ local function buildArrow()
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine("The profession arrow", 1, 0.82, 0)
         if N.profChoice then N:FillTooltip(GameTooltip, N.profChoice.goal) end
-        GameTooltip:AddLine("Click: open its step. Right-click: its options. Ctrl + drag: move it. Ctrl + right-click: back beside the main arrow.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine(N.ProfMoveTip(N.ProfFree()), 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     drag:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local held = false
     drag:SetScript("OnUpdate", function()
+        if drag.group and (InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown("LeftButton"))) then groupDone() end
+        local press = drag.press
+        if press then
+            if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown(press.button)) then
+                drag.press = nil   -- (let go where it was: a click, which OnClick has had)
+            else
+                local cx, cy = cursorIn(f)
+                if ns.PulledFar(cx - press.x, cy - press.y) then
+                    drag.press = nil
+                    moveAlone(press.button)
+                end
+            end
+        end
         if drag.moving then
-            if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then
+            if InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown(drag.button or "LeftButton")) then
                 drag.Finish()
             elseif not drag.viaGuides then   -- (the alignment lines move it themselves)
                 local cx, cy = cursorIn(f)
@@ -5713,7 +5749,7 @@ local function buildArrow()
         local now = (f.prof.side == true and not InCombatLockdown()) or drag.moving or false
         if now ~= held then held = now; drag:EnableMouse(now) end
     end)
-    ns:On("PLAYER_REGEN_DISABLED", function() pcall(drag.Finish) end)
+    ns:On("PLAYER_REGEN_DISABLED", function() drag.press = nil; pcall(groupDone); pcall(drag.Finish) end)
     f:Hide()
     return f
 end
@@ -5726,6 +5762,23 @@ function N.ProfWordsAbove() return ns.db and ns.db.nav and ns.db.nav.profTextAbo
 -- of option ... use that same terminology". Docked: beside the main arrow, moving with it. Free: where you
 -- put it on the screen ("I'd like to be able to get that arrow to break apart"). A Ctrl + drag frees it.
 function N.ProfFree() return ns.db and ns.db.nav and ns.db.nav.profFree == true end
+-- (Unreleased) One rule for moving: "I would like everything to move when you do that. The only time the
+-- secondary element ... would be if you had to hold control and right-click to drag the secondary item away
+-- from the primary element." Pure: what a Ctrl + press on the small arrow does. button: the mouse button;
+-- free: it's Free already. -> "group" (the main arrow moves, and it with it), "alone" (it moves by itself),
+-- "pull" (a right-press: a drag pulls it away, a click docks it again), or nil.
+function N.ProfDragWhat(button, free)
+    if button == "RightButton" then return "pull" end
+    if button ~= "LeftButton" then return nil end
+    if free then return "alone" end
+    return "group"
+end
+-- Pure: the small arrow's line on how it moves. free: it's Free.
+function N.ProfMoveTip(free)
+    local move = "Ctrl + drag: move both arrows. Ctrl + right-drag: pull this one away."
+    if free then move = "Ctrl + drag: move it. Ctrl + right-click: back beside the main arrow." end
+    return "Click: open its step. Right-click: its options. " .. move
+end
 function N.SetProfFree(on)
     ns.db.nav.profFree = on and true or nil
     if not on then ns.db.nav.profFreeAt = nil end
