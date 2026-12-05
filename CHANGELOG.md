@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.750
+
+- **Holding Shift, Alt or Ctrl + Shift shows every Flow button too**, as Ctrl did, each showing what that press casts, so you see the heal you're about to cast with Shift. Out of a fight, Flow can't show a hidden button during one; it stays up a moment after you let go. Not while you're typing in chat. Moving them stays Ctrl + drag.
+
 ## 0.35.749
 
 - **Flow Look counts every press.** 0.35.748 counted only a key's down half, so with the game set to act when you let a key go, its presses went uncounted and unanswered.

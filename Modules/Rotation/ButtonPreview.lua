@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Rotation/ButtonPreview.lua
--- Hold Ctrl: all your Flow buttons, as they are (0.35.577; real ones since 0.35.584).
+-- Hold Ctrl (since 0.35.750 any modifier): all your Flow buttons, as they are (0.35.577; real ones since 0.35.584).
 --
 -- "It'd be nice if there was a way to pull up the Flow easy buttons ...
 -- holds Control ... drag and drop wherever." Then (0.35.584): "Control is
@@ -32,13 +32,25 @@ function PV.Showing(down, upFor)
     return upFor ~= nil and upFor < PV.LINGER
 end
 
+-- Pure (0.35.750): are any of the modifiers held, and you're not typing (Shift for a capital letter in
+-- chat doesn't bring the buttons up)?
+function PV.AnyHeld(ctrl, shift, alt, typing)
+    if typing then return false end
+    return (ctrl or shift or alt) and true or false
+end
+-- Is a text box taking your keys (chat, a search box)?
+function PV.Typing()
+    local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    return f ~= nil
+end
+
 -- What button 1 shows while it would be hidden: what its key casts at the pull.
 function PV.TargetStep()
     local E = ns.rotation
     local def = E and E.Definition and E:Definition()
     local ok, spell = pcall(function() return def and def.pullLock and def.pullLock(nil, E) end)
     if not (ok and spell) then return nil end
-    return { spell = spell, kind = "damage", reason = "What your key casts at the pull (shown while you hold Ctrl)", preview = true }
+    return { spell = spell, kind = "damage", reason = "What your key casts at the pull (shown while you hold a modifier)", preview = true }
 end
 
 PV.active = false
@@ -65,7 +77,9 @@ driver:SetScript("OnUpdate", function(_, dt)
         if PV.active then finish() end
         return
     end
-    local down = PV.On() and ns.MoveKeyDown and ns.MoveKeyDown()
+    -- (0.35.750) Any modifier, not only Ctrl: "I'm using Shift to cast a heal and I don't know if I'm doing
+    -- the right one because it doesn't show." Moving stays Ctrl's (the handles show only with Ctrl).
+    local down = PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())
     if down then
         upFor = nil
         if not PV.active then begin() end
@@ -77,9 +91,9 @@ end)
 PV._Begin, PV._Finish = begin, finish   -- (tests)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", window = "buttons", label = "Hold Ctrl: show all your Flow buttons",
-        note = "(even one with nothing to do now; Ctrl + drag moves it)",
-        tip = "Out of a fight, while you hold Ctrl every Flow button shows, the real ones: the target button with what its key casts at the pull, "
+    ns.settings:AddCheck{ group = "key", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
+        note = "(even one with nothing to do now, showing what that key casts; Ctrl + drag moves it)",
+        tip = "Out of a fight, while you hold Ctrl, Shift, Alt or Ctrl + Shift every Flow button shows, each with what that press casts, the real ones: the target button with what its key casts at the pull, "
             .. "the self button with its next buff. Ctrl + drag moves a button, Ctrl + wheel sizes it. Let go and a button with nothing to do goes again a moment later.",
         get = function() return PV.On() end,
         set = function(on) ns.db.buttonsPreview = on and true or false end }

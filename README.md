@@ -99,7 +99,7 @@ Flow for WoW is a separate project from Flow Engine.
   button's own (the fight, gathering, fishing): your heal, cures, eating and drinking, your buffs,
   the group's. Like the target and self buttons, the key casts the first of its jobs' steps and
   Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown as small icons under the button.
-- **Hold Ctrl to see and move every Flow button**: out of a fight every button shows, the real ones, even
+- **Hold Ctrl, Shift or Alt to see every Flow button** (and Ctrl to move them): out of a fight every button shows, each with what that press casts, the real ones, even
   one with nothing to do now (button 1 with what its key casts at the pull); Ctrl + drag moves, Ctrl + wheel
   sizes; let go and the idle ones go again a moment later.
 - **Flow Edit Mode** (`/flow edit`, or the arrow's right-click menu, What Flow shows): everything Flow can

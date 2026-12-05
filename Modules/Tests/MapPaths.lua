@@ -1408,3 +1408,14 @@ ns:Register("test", "Flow Look: each press counted once (down, up or both), and 
     t:ok(type(L.SafeApply) == "function" and L.SafeApply() ~= nil, "setting the button: through SafeApply, errors kept")
     t:ok(type(L.Lines()[1]) == "string", "in the diagnostics")
 end)
+
+ns:Register("test", "buttons: holding Shift, Alt, Ctrl or Ctrl + Shift shows every Flow button (not while typing); moving stays Ctrl's", function(t)
+    local PV = ns.buttonPreview
+    t:ok(PV.AnyHeld(false, true, false, false), "Shift: the buttons show (a Shift heal: you see it)")
+    t:ok(PV.AnyHeld(false, false, true, false), "Alt: they show")
+    t:ok(PV.AnyHeld(true, false, false, false), "Ctrl: as before")
+    t:ok(PV.AnyHeld(true, true, false, false), "Ctrl + Shift: they show")
+    t:ok(not PV.AnyHeld(false, false, false, false), "nothing held: they don't")
+    t:ok(not PV.AnyHeld(false, true, false, true), "Shift while typing in chat: they don't")
+    t:ok(ns.MoveKeyDown ~= nil, "moving still asks for Ctrl alone (ns.MoveKeyDown)")
+end)
