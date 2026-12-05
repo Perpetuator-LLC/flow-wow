@@ -1434,3 +1434,34 @@ ns:Register("test", "bags nearly full: each banked quest item says why it can wa
     for _, a in ipairs(adv) do if a.what == "bank" then bank = a.text end end
     t:ok(bank and not bank:find("on this continent", 1, true) and bank:find("can't use around here yet", 1, true), "no more 'nothing to do on this continent'")
 end)
+
+ns:Register("test", "click: Flow Seller: small button text stays small; crafting items to make room are offered with their prices, never sold by themselves", function(t)
+    local V = ns.vendor
+    -- Small text that stays small on hover.
+    local b = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
+    V.SmallText(b)
+    t:ok(b:GetNormalFontObject() == GameFontHighlightSmall, "normal: small white")
+    t:ok(b:GetHighlightFontObject() == GameFontNormalSmall, "pointed at: small yellow (not the large font)")
+    b:Hide()
+    -- The make-room offer's words.
+    local line = V.RoomLine("Kingsblood", 2, 60, 458)
+    t:ok(line:find("Kingsblood x2: a vendor", 1, true) and line:find("the auction house about", 1, true) and line:find("give up about", 1, true), "each: vendor, auction house, what you'd give up: " .. line)
+    t:ok(V.RoomLine("Sharp Claw", 1, 40, nil):find("no auction house price seen", 1, true) ~= nil, "no price seen: says so")
+    local room = { { name = "Kingsblood", count = 2, price = 60, ah = 458 }, { name = "Heavy Leather", count = 5, price = 750, ah = 1180 } }
+    local vendor, ah, lose = V.RoomTotals(room)
+    t:eq(vendor, 810, "a vendor pays in all")
+    t:eq(ah, 1638, "the auction house about")
+    t:ok(lose > 0, "what you'd give up")
+    t:ok(V.RoomButtonText(2, vendor, ah):find("Also sell 2 crafting items to make room", 1, true) ~= nil, "the button's words")
+    -- Its tooltip, as a hover shows it.
+    local okP, f = pcall(V.Panel, V)
+    if okP and f and f.room then
+        f.room.room = room
+        local ok, err = pcall(f.room:GetScript("OnEnter"), f.room)
+        t:ok(ok and GameTooltip:IsShown(), "the hover shows the list" .. (ok and "" or (": " .. tostring(err))))
+        GameTooltip:Hide()
+        t:ok(f.room:GetNormalFontObject() == GameFontHighlightSmall, "and its text is small")
+    else
+        t:ok(true, "(Flow Seller not built)")
+    end
+end)

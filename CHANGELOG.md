@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.752
+
+- **Flow never sends crafting materials to the vendor by itself.** With your bags nearly full, the Flow Seller instead offers "Also sell N crafting items to make room". Its tooltip lists each item with what a vendor pays, what the auction house paid when Flow last looked, and what you'd give up; nothing goes unless you click.
+- **The Flow Seller's Sell and Buy back buttons keep their small text.** Pointing at one turned it into large yellow text that stayed; now it's small and white, small yellow while you point at it.
+
 ## 0.35.751
 
 - **With bags nearly full, crafting materials go to the vendor much less.** A stack the auction house pays 25s or less for used to be vendored; two Kingsblood (about 2.29s each there, 30c at a vendor) went for 60c. Now only what the auction house barely pays more for after its cut, or a stack worth under 2s there, is vendored. The rest waits for the auction house.

@@ -57,19 +57,53 @@ function V.TightSell(free, vendor, ah)
     return ah <= V.SMALL_AH or ah * (1 - V.AH_CUT) <= vendor * V.AH_TIMES
 end
 
--- junk = all grey items; proposed = other items Flow would vendor (best value first).
+-- (0.35.752) A button's text small and staying small: its own fonts set (normal white, yellow while
+-- pointed at, grey when off), not only the text's (the button put its large fonts back on hover).
+function V.SmallText(b)
+    if not b then return end
+    if b.SetNormalFontObject then b:SetNormalFontObject("GameFontHighlightSmall") end
+    if b.SetHighlightFontObject then b:SetHighlightFontObject("GameFontNormalSmall") end
+    if b.SetDisabledFontObject then b:SetDisabledFontObject("GameFontDisableSmall") end
+    local fs = b.GetFontString and b:GetFontString()
+    if fs then fs:SetFontObject("GameFontHighlightSmall") end
+end
+
+-- (0.35.752) Pure: the words for a "make room" item: its vendor price, the auction house's, and what
+-- you'd give up. vendor, ah: copper for the stack (ah nil: no price seen).
+function V.RoomLine(name, count, vendor, ah)
+    local head = string.format("%s%s: a vendor %s", tostring(name), (count or 1) > 1 and (" x" .. count) or "", money(vendor or 0))
+    if not ah then return head .. ", no auction house price seen" end
+    local lose = math.max(0, ah * (1 - V.AH_CUT) - (vendor or 0))
+    return string.format("%s, the auction house about %s (you'd give up about %s)", head, money(ah), money(lose))
+end
+-- Pure: the "make room" list's totals. -> vendor, ah (only those with a price), given up.
+function V.RoomTotals(room)
+    local vendor, ah, lose = 0, 0, 0
+    for _, e in ipairs(room or {}) do
+        vendor = vendor + (e.price or 0)
+        if e.ah then ah = ah + e.ah; lose = lose + math.max(0, e.ah * (1 - V.AH_CUT) - (e.price or 0)) end
+    end
+    return vendor, ah, lose
+end
+
+-- junk = all grey items; proposed = other items Flow would vendor (best value first); room (0.35.752):
+-- auction house items that could go to the vendor to make room, offered, never sold by themselves.
+-- "That needs to not happen again. That can cost a lot of money. If you're going to do something like
+-- that, it needs to ask the user ... a button that says also sell crafting items to make room ... show
+-- them ... here's what you're going to get from the vendor, here's what you'd get on the auction house."
 function V:Candidates()
-    local junk, proposed, ah, de = {}, {}, 0, 0
+    local junk, proposed, ah, de, room = {}, {}, 0, 0, {}
     local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
     D:EachBagItem(function(bag, slot, link)
         local v = D:Decide(bag, slot, link)
         if not v then return end
         if v.action == "ah" and v.item.sellPrice > 0 and free and free <= V.TIGHT then
-            local count = stackCount(bag, slot)
+            local count, locked = stackCount(bag, slot)
             local each = D.AuctionPrice and D:AuctionPrice(link) or nil
-            if V.TightSell(free, v.item.sellPrice * count, each and each * count) then
-                v = { action = "sell", item = v.item, reason = string.format("bags nearly full (%d free): the auction house pays %s for it, a vendor %s",
-                    free, each and money(each * count) or "an unknown price", money(v.item.sellPrice * count)) }
+            if not locked and V.TightSell(free, v.item.sellPrice * count, each and each * count) then
+                room[#room + 1] = { bag = bag, slot = slot, link = link, id = v.item.id, count = count,
+                    name = link and link:match("%[(.-)%]") or tostring(v.item.id), price = v.item.sellPrice * count, ah = each and each * count or nil,
+                    reason = "you chose to sell it to make room (the auction house pays more)" }
             end
         end
         if v.action == "ah" then ah = ah + 1 elseif v.action == "de" then de = de + 1 end
@@ -84,7 +118,8 @@ function V:Candidates()
         end
     end)
     table.sort(proposed, function(a, b) return a.price > b.price end)
-    return junk, proposed, ah, de
+    table.sort(room, function(a, b) return (a.ah or 0) - a.price < (b.ah or 0) - b.price end)   -- (the least given up first)
+    return junk, proposed, ah, de, room
 end
 
 local function buybackIndex(link)
@@ -239,7 +274,11 @@ local function makeRow(parent)
     r.btn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
     r.btn:SetSize(68, 18)
     r.btn:SetPoint("RIGHT")
-    r.btn:GetFontString():SetFontObject("GameFontHighlightSmall")
+    -- (0.35.752) Small white text that stays small: "they start out as small white text, and then when I
+    -- hover it goes to large yellow text, and it never goes back." Only the text's font was set, and the
+    -- button put its own (large) fonts back on hover. Its own fonts are small now: white, yellow while
+    -- pointed at, grey when it can't be pressed.
+    V.SmallText(r.btn)
     -- Gear: the same spec badge as in your bags (Gear/SpecBadge.lua).
     r.specs = ns:SpecBadge(r, 9)
     r.specs:SetPoint("LEFT", r, "LEFT", 176, 0)
@@ -360,6 +399,25 @@ local function build()
         GameTooltip:Show()
     end)
     f.overrides:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (0.35.752) Bags nearly full: crafting materials the auction house pays more for are offered here,
+    -- never sold by themselves. Its tooltip lists each with the vendor's price, the auction house's and
+    -- what you'd give up.
+    f.room = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.room:SetSize(380, 20)
+    V.SmallText(f.room)
+    f.room:SetScript("OnClick", function() V:SellRoom() end)
+    f.room:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Also sell crafting items to make room", 1, 0.82, 0)
+        GameTooltip:AddLine("Your bags are nearly full. These would fetch more at the auction house; sold here they make room now.", 1, 1, 1, true)
+        for _, e in ipairs(self.room or {}) do GameTooltip:AddLine(V.RoomLine(e.name, e.count, e.price, e.ah), 0.85, 0.85, 0.85, true) end
+        local vendor, ah, lose = V.RoomTotals(self.room)
+        GameTooltip:AddLine(string.format("A vendor pays %s in all; the auction house about %s. You'd give up about %s.", money(vendor), money(ah), money(lose)), 1, 0.6, 0.3, true)
+        GameTooltip:AddLine("Nothing is sold unless you click. Bought back here, Flow won't sell it again.", 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    f.room:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.room:Hide()
     f.close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.close:SetSize(80, 24)
     f.close:SetPoint("BOTTOMRIGHT", -10, 10)
@@ -371,7 +429,7 @@ end
 
 function V:Refresh()
     if not panel or not canSell() then return end
-    local junk, proposed, ah, de = self:Candidates()
+    local junk, proposed, ah, de, room = self:Candidates()
     local f = panel
 
     -- Collapsed (just the header) when there's nothing to sell or buy back,
@@ -394,6 +452,7 @@ function V:Refresh()
     if V._tabSoon then V._tabSoon() end                  -- (and shows whether the panel is open)
     if collapsed then
         for _, p in ipairs(parts) do p:Hide() end
+        f.room:Hide()
         -- Collapsed to its tab on your bags (0.35.466), like Flow Banker's. With
         -- your bags shut there's no tab to click: then the title bar stays.
         if V.TabShowing() then
@@ -499,7 +558,20 @@ function V:Refresh()
     local held = V.HeldNote(#sold, #proposed, BATCH)
     f.footer:SetText((held and ("|cffffd100" .. held .. "|r\n") or "")
         .. (#kept > 0 and ("Kept: " .. table.concat(kept, ", ") .. ". ") or "") .. "Hover an item to see why.")
-    y = y - (f.footer:GetStringHeight() + 44)
+    y = y - (f.footer:GetStringHeight() + 6)
+    -- (0.35.752) The "make room" offer, under the footer, only while your bags are tight and there's something.
+    f.room.room = room
+    if room and #room > 0 and not running then
+        local vendor, ahTotal = V.RoomTotals(room)
+        f.room:ClearAllPoints()
+        f.room:SetPoint("TOPLEFT", 10, y)
+        f.room:SetText(V.RoomButtonText(#room, vendor, ahTotal))
+        f.room:Show()
+        y = y - 26
+    else
+        f.room:Hide()
+    end
+    y = y - 38
     f:SetHeight(-y)
 
     local anything = (junkOn and #junk > 0) or #proposed > 0
@@ -577,6 +649,21 @@ function V:SellAll()
     if not canSell() then return end
     local junk, proposed = self:Candidates()
     V.Sell(V.SellOrder(junk, proposed, ns.db.sell.junkAll ~= false, BATCH), nil, true)
+    V:Refresh()
+end
+
+-- (0.35.752) Pure: the "make room" button's words.
+function V.RoomButtonText(n, vendor, ah)
+    return string.format("Also sell %d crafting item%s to make room: %s here%s", n, n == 1 and "" or "s", money(vendor or 0),
+        (ah and ah > 0) and (", about " .. money(ah) .. " at the auction house") or "")
+end
+-- Sells the "make room" list: only from your click on its button.
+function V:SellRoom()
+    if not canSell() then return end
+    local _, _, _, _, room = self:Candidates()
+    if #room == 0 then return end
+    ns:Log("sell", string.format("you chose to sell %d crafting item(s) to make room", #room))
+    V.Sell(room, nil, true)
     V:Refresh()
 end
 

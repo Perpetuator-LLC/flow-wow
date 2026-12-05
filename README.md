@@ -700,7 +700,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **Flow Seller**: at a vendor Flow auto-sells grey junk and everything else it marks "sell"
   (outgrown gear, food and drink you've outgrown...), 12 a visit, the size of the buyback tab.
   One item at a time, all the junk first, so your own items are the last sold and the ones the
-  buyback tab keeps; "Buy back" lists only what the vendor still holds.
+  buyback tab keeps; "Buy back" lists only what the vendor still holds. With your bags nearly full it offers
+  "Also sell N crafting items to make room" (its tooltip: each item's vendor and auction house price, and what you'd
+  give up); it never sells those by itself.
   It never sells profession tools or materials you need. Green gear and better materials go
   to the auction house only on a price Flow has seen that beats the vendor after the cut and
   the listing fee; with none known they're vendored (rare gear is always held). Ammunition
