@@ -130,6 +130,8 @@ MT._arrowColor = arrowColor   -- (tests)
 -- wears the arrow's colour when the arrow points its way, else the
 -- leg's own colour -- drawDots' rule, unchanged.
 function MT.LegColor(leg)
+    -- (0.35.721) Its step pointed at on the map: the hover red, as the dots (MapOverlay.lua M.LegColor).
+    if leg.hot then return ns.theme.hover end
     if leg.live ~= nil then
         local col = arrowColor(leg.live)
         if col then return col end

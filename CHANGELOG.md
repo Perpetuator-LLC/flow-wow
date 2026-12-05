@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.721
+
+- **No more swapping two pieces back and forth.** What Flow had you take off for an upgrade it suggested
+  isn't suggested back for 10 minutes (the Flow key and Flow Improvements alike). Why the two vests
+  kept trading places isn't known yet: when it happens, Flow now logs both items' scores for every role,
+  your form and the role it judged by, and notes it in the problems list.
+- **Point at a step on the map and its trail turns red**: the way in and the way out, like the step's
+  own dot (dots and the clean trail's dashes alike). Pointing at a Flow Router row is as before.
+
 ## 0.35.720
 
 - **Past your goal, the profession window says what more gives.** Once a crafting profession was right

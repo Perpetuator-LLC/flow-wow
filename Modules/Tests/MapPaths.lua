@@ -511,3 +511,39 @@ ns:Register("test", "crafting past the goal: what more gives, and the aim you pi
         t:ok(type(opened) == "table" and #opened == 4, "click: the aim button opens the three choices")
     end
 end)
+
+-- 0.35.721: "Flow was telling me to put on the two vests I have right now ... a loop" and "hover over the dots ...
+-- see the in and out just kind of change to the red, just like that dot is the red."
+ns:Register("test", "gear: a swap Flow suggested isn't suggested back; map: a hovered step's trail turns red", function(t)
+    local X, M, MT = ns.actions, ns.mapOverlay, ns.mapTrail
+    local replaced = { [101] = { by = 202, at = 1000, slot = 5 } }
+    t:ok(X.SwapLoop(replaced, 101, 1060), "the vest Flow had you take off a minute ago: not suggested back")
+    t:ok(not X.SwapLoop(replaced, 101, 1000 + X.SWAP_HOLD + 1), "after the hold: judged again")
+    t:ok(not X.SwapLoop(replaced, 303, 1060), "another item: as before")
+    -- The hover red, on a leg into or out of the step pointed at.
+    local hover = ns.theme.hover
+    t:ok(M.LegColor({ hot = true, color = { 0, 0, 1 } }) == hover, "the dots: a hovered step's legs in the hover red")
+    t:ok(M.LegColor({ color = { 0, 0, 1 } })[3] == 1, "the rest: their own colour")
+    t:ok(MT and MT.LegColor({ hot = true, color = { 0, 0, 1 } }) == hover, "the dashes (clean trail): the same red")
+    -- Brighten marks them; a redraw that makes the legs again gets it back (ApplyHot); leaving clears it.
+    local legs = M._Legs()
+    local kept = {}
+    for i, l in ipairs(legs) do kept[i] = l end
+    for i = #legs, 1, -1 do legs[i] = nil end
+    legs[1] = { 0, 0, 1, 1, from = 1, to = 2, alpha = 0.5, color = { 1, 1, 1 } }
+    legs[2] = { 0, 0, 1, 1, from = 2, to = 3, alpha = 0.5, color = { 1, 1, 1 } }
+    legs[3] = { 0, 0, 1, 1, from = 3, to = 4, alpha = 0.5, color = { 1, 1, 1 } }
+    local wasOpen, wasRedraw = M.MapOpen, M.Redraw
+    M.Redraw = function() end   -- (Flow's own: a real redraw would make the legs again from your route)
+    M.MapOpen = function() return false end
+    pcall(M.Brighten, 2)
+    t:ok(legs[1].hot and legs[2].hot and not legs[3].hot, "pointing at step 2: the leg in and the leg out")
+    legs[1].hot, legs[1].alpha = nil, 0.5   -- (as a redraw would make it again)
+    M.ApplyHot()
+    t:ok(legs[1].hot == true, "after a redraw: still red")
+    pcall(M.Brighten, nil)
+    t:ok(not legs[1].hot and not legs[2].hot and M.hotId == nil, "the mouse leaves: back to their colour")
+    M.MapOpen, M.Redraw = wasOpen, wasRedraw
+    for i = #legs, 1, -1 do legs[i] = nil end
+    for i, l in ipairs(kept) do legs[i] = l end
+end)

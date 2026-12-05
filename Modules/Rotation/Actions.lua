@@ -861,11 +861,60 @@ function X.Upgrades(weaponsOnly)
     upgradeCache[k], upgradeAt[k] = list, GetTime()
     return list
 end
+-------------------------------------------------------------------------------
+-- (0.35.721) "I got stuck in another loop where Flow was telling me to put on the two vests I have ...
+-- for the bear form when I had the bear set on." Why it flipped isn't known yet (the saved session didn't
+-- hold it). So: what Flow had you take off for an upgrade it suggested isn't suggested back for
+-- X.SWAP_HOLD seconds, and when it would have been, Flow logs both items' scores for every role, your
+-- form and the role it used, and notes it in the problems list, so the next one says why.
+-------------------------------------------------------------------------------
+X.SWAP_HOLD = 600
+X.replaced = X.replaced or {}   -- [itemID taken off] = { by = itemID put on, at = GetTime(), slot }
+local worn = {}                 -- [slot] = itemID, as last seen
+-- Pure: is putting `id` back a loop? replaced: X.replaced; now: GetTime().
+function X.SwapLoop(replaced, id, now, hold)
+    local r = replaced and id and replaced[id]
+    return r ~= nil and (now - (r.at or 0)) < (hold or X.SWAP_HOLD)
+end
+ns:On("PLAYER_EQUIPMENT_CHANGED", function(slot)
+    if type(slot) ~= "number" or not GetInventoryItemID then return end
+    local now = GetInventoryItemID("player", slot)
+    local before = worn[slot]
+    worn[slot] = now
+    -- Put on what Flow's key suggested: what came off is remembered.
+    if now and before and now ~= before and X.lastSuggest == now then
+        X.replaced[before] = { by = now, at = GetTime(), slot = slot }
+    end
+end)
+ns:On("PLAYER_ENTERING_WORLD", function()
+    if not GetInventoryItemID then return end
+    for s = 1, 19 do worn[s] = GetInventoryItemID("player", s) end
+end)
+local loopLogged = {}
+local function noteLoop(id, link, G)
+    local r = X.replaced[id]
+    local key = tostring(id) .. ":" .. tostring(r and r.by)
+    if loopLogged[key] then return end
+    loopLogged[key] = true
+    local scores = {}
+    for _, role in ipairs({ "dps", "tank", "heal" }) do
+        local ok, g = pcall(G.Compare, G, link)
+        scores[#scores + 1] = string.format("%s %+.1f", role, ok and g and g.diffs and g.diffs[role] or 0)
+    end
+    local form = GetShapeshiftFormID and GetShapeshiftFormID() or 0
+    ns:Log("gear", string.format("swap loop held: Flow had you take off item %s for item %s %.0f s ago, and would suggest it back (role %s, form %s; against what you wear now: %s)",
+        tostring(id), tostring(r and r.by), GetTime() - (r and r.at or 0), tostring(ns:LevelingRole()), tostring(form), table.concat(scores, ", ")))
+    if ns.problems and ns.problems.Note then
+        ns.problems.Note("gear", "swap loop", "Flow suggested putting back gear it had just had you take off (see the log)")
+    end
+end
+
 function X.FindUpgrades(weaponsOnly)
     local D, G = ns.disposition, ns.gear
     if not (D and G and D.EachBagItem) then return {} end
     local role = ns:LevelingRole()
     local out = {}
+    local nowT = GetTime()
     D:EachBagItem(function(bag, slot, link)
         local ok, v = pcall(D.Decide, D, bag, slot, link)
         if not (ok and v and v.action == "equip") then return end
@@ -873,6 +922,7 @@ function X.FindUpgrades(weaponsOnly)
         local loc = g and g.item and g.item.equipLoc
         if not (g and g.canUse) or (weaponsOnly and not WEAPON[loc]) then return end
         local id = tonumber(link:match("item:(%d+)"))
+        if id and X.SwapLoop(X.replaced, id, nowT) then pcall(noteLoop, id, link, G) return end
         if id and not X.IsPole(id) then
             out[#out + 1] = { id = id, link = link, diff = g.diffs[role] or 0, equipLoc = loc,
                               name = link:match("%[(.-)%]") or "it" }
@@ -1417,6 +1467,7 @@ ns:Register("action", "gear:upgrade", { order = 2, get = function(ctx)
     for _, u in ipairs(X.Upgrades()) do
         if not (ctx.fishing and WEAPON[u.equipLoc]) then
             local enemy = enemyTargeted()
+            X.lastSuggest = u.id   -- (0.35.721: what comes off when it goes on is remembered, X.SwapLoop)
             local step = { type = "item", item = "item:" .. u.id, icon = itemIcon(u.id), urgent = enemy,
                      label = (enemy and "Before the fight: equip " or "Equip ") .. u.name
                          .. (u.diff >= 0.5 and string.format(" (upgrade +%d)", math.floor(u.diff + 0.5)) or " (that slot is empty)") }

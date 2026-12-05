@@ -226,9 +226,13 @@ ns:Register("advisor", "gear", {
         -- Only advise about items you actually have. (An empty slot with
         -- nothing to put in it isn't actionable; an item in your bags for an
         -- empty slot shows up below as an upgrade.)
+        local XA = ns.actions
         for _, link in ipairs(bagLinks()) do
             local c = ns.gear:Compare(link)
-            if c and c.canUse and c.item.minLevel <= level and c.diffs[role] >= 0.5 then
+            -- (0.35.721) Not what Flow just had you take off for an upgrade (a swap loop, Actions.lua).
+            local id = tonumber(link:match("item:(%d+)"))
+            local looped = XA and XA.SwapLoop and XA.SwapLoop(XA.replaced, id, GetTime())
+            if c and c.canUse and not looped and c.item.minLevel <= level and c.diffs[role] >= 0.5 then
                 out[#out + 1] = { importance = 90,
                     text = string.format("Equip %s from your bags (+%d %s score)", link,
                         c.diffs[role] + 0.5, ns.ROLE_LABEL[role]),

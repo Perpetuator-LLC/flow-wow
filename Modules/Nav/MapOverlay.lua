@@ -444,7 +444,7 @@ local function drawDots()
         local x1, y1, x2, y2 = leg[1] * w, -leg[2] * h, leg[3] * w, -leg[4] * h
         local dx, dy = x2 - x1, y2 - y1
         local len = math.sqrt(dx * dx + dy * dy)
-        local col = (leg.live ~= nil and arrowColor(leg.live)) or leg.color
+        local col = M.LegColor(leg)
         local a = M.LegAlpha(leg.alpha, strength)
         if len > 0 then
             local ux, uy = dx / len, dy / len
@@ -484,16 +484,31 @@ end
 -- become more prominent"). Only the dots are drawn again: the point under the
 -- mouse stays where it is.
 M.HOT_ALPHA = 1.6
+-- A leg's colour: the hover red while its step is pointed at on the map (0.35.721), else the arrow's colour
+-- when the arrow points its way, else its own. (Both looks use it: the dots here, the dashes in MapTrail.lua.)
+function M.LegColor(leg)
+    if leg.hot then return theme().hover end
+    if leg.live ~= nil then
+        local col = arrowColor(leg.live)
+        if col then return col end
+    end
+    return leg.color
+end
 -- Pure: is this stretch of the trail one that comes into or leaves id?
 function M.LegHot(leg, id)
     return id ~= nil and id ~= 0 and leg ~= nil and (leg.to == id or leg.from == id)
 end
+-- (0.35.721) "If I hover over the dots ... it would be nice to see the in and out just kind of change to the
+-- red, just like that dot is the red." Pointing at a step's point on the map (not a Flow Router row: that
+-- stays as it is) turns the trail into it and out of it the hover red too (leg.hot, M.LegColor).
 function M.Brighten(id)
+    M.hotId = id   -- (kept: a redraw builds the legs again, M.ApplyHot puts it back on them)
     local any = false
     for _, leg in ipairs(legs) do
         local base = leg.base or leg.alpha
-        local want = M.LegHot(leg, id) and M.HOT_ALPHA or base
-        if leg.alpha ~= want then leg.base, leg.alpha, any = base, want, true end
+        local hot = M.LegHot(leg, id)
+        local want = hot and M.HOT_ALPHA or base
+        if leg.alpha ~= want or (leg.hot or false) ~= hot then leg.base, leg.alpha, leg.hot, any = base, want, hot or nil, true end
     end
     if any then
         if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
@@ -528,7 +543,19 @@ local drawDotsTimed = ns.perf.Wrap("world map (route dots)", drawDots)
 -- The legs, drawn: the drifting dots, or -- the clean-trail look on --
 -- MapTrail's still dashes over these same legs (and its dashes hidden
 -- again when the look is off, so the two never draw at once).
+-- The step pointed at (M.Brighten), on the legs as they are now: a redraw made them again.
+function M.ApplyHot()
+    local id = M.hotId
+    if not id then return end
+    for _, leg in ipairs(legs) do
+        if M.LegHot(leg, id) and not leg.hot then
+            leg.base = leg.base or leg.alpha
+            leg.alpha, leg.hot = M.HOT_ALPHA, true
+        end
+    end
+end
 local function drawTrail()
+    pcall(M.ApplyHot)
     if trailOn() then
         hideDots()
         if ns.mapTrail then ns.mapTrail.Draw(canvas(), legs) end
