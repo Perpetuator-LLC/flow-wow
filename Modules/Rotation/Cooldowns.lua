@@ -353,3 +353,7 @@ end
 ns.commands.cooldowns = function()
     for i, l in ipairs(CD.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
+ns:Register("help", "cooldowns", { order = 47.5, title = "Cooldowns in a row", lines = {
+    "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
+    "Turn it on in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons.",
+} })

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.712
+
+- **`/flow help` lists Cooldowns in a row.** It names `/flow cooldowns` and where the tick is: Flow
+  Settings (Easy keys), or a Flow button's right-click menu.
+  (Thanks, BIMpossible: pull request 44.)
+
 ## 0.35.711
 
 - **The Clean trail tick switches the whole map look.** Turning "Clean trail on the world map" on

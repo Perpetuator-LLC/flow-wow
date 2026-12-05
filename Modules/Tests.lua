@@ -2868,6 +2868,22 @@ ns:Register("test", "Flow button: cooldown timer text", function(t)
     t:eq(B(4.25), "4.2", "buff under 10 s: tenths")
 end)
 
+ns:Register("test", "cooldowns in a row: /flow help names its command, and the buttons' menu has its tick", function(t)
+    local h = ns:Get("help", "cooldowns")
+    t:ok(type(h) == "table" and type(h.lines) == "table", "a help entry")
+    local named = false
+    for _, l in ipairs(h and h.lines or {}) do
+        if l:find("/flow cooldowns", 1, true) then named = true end
+    end
+    t:ok(named, "it names /flow cooldowns")
+    t:ok(type(ns.commands.cooldowns) == "function", "and the command is there")
+    local inMenu = false
+    for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
+        if it.text == "Cooldowns in a row" then inMenu = true end
+    end
+    t:ok(inMenu, "the tick is in the buttons' right-click menu")
+end)
+
 ns:Register("test", "cooldowns in a row: what gets a face, and in what order", function(t)
     local CD = ns.cooldowns
     t:ok(type(CD) == "table", "the cooldown row is there")
