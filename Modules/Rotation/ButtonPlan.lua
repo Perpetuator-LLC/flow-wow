@@ -349,17 +349,21 @@ function BP.Candidates(fight)
     end
     -- Bringing a friend back: Rebirth (in a fight too) on your target; out of one, your resurrection.
     if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true, deadFriend) end
-    if not fight then
-        local X = ns.actions
-        local _, class = UnitClass("player")
-        local res = X and X.ResSpell and X.ResSpell(class, knows)
-        if res then add({ spell = res, kind = "rez", unit = "target" }, "rez", deadFriend and 99 or 40, not deadFriend, deadFriend) end
-        -- Cures: one for each kind of thing (0.35.603), the one for what's on you now first.
+    -- Cures: one for each kind of thing (0.35.603), the one for what's on you now first.
+    -- (0.35.753) In a fight too: "I have poison, and I have no recommendation for Cure Poison or Abolish
+    -- Poison" (buttons 3 and 4 at the pull held Teleport: Moonglade and Cultivation instead).
+    do
         local okT, onYou = pcall(function() return E._debuffTypes and E._debuffTypes("player") end)
         for i, d in ipairs(BP.Cures(def and def.dispels, knows, okT and onYou or nil)) do
             -- (0.35.737: onYou: a button holding it shows for it out of a fight, X.Due.)
             add({ spell = d.spell, kind = "dispel", unit = "player", onYou = d.due or nil }, "cure", (d.due and 86 or 60) - i, nil, d.due)
         end
+    end
+    if not fight then
+        local X = ns.actions
+        local _, class = UnitClass("player")
+        local res = X and X.ResSpell and X.ResSpell(class, knows)
+        if res then add({ spell = res, kind = "rez", unit = "target" }, "rez", deadFriend and 99 or 40, not deadFriend, deadFriend) end
         -- You: food, drink and bandages, your buffs and buff items (the self button's reading).
         local BB = ns.buffButton
         local okJ, js = pcall(function() return BB and BB.JobSteps and BB.JobSteps() end)
@@ -407,6 +411,20 @@ BP.NOT_PRESSED = {
     ["Cooking"] = true, ["First Aid"] = true, ["Disenchant"] = true, ["Prospecting"] = true,
     ["Basic Campfire"] = true, ["Survey"] = true,
 }
+-- (0.35.753) Never a filler: travel (Teleport: Moonglade), tracking, summoning, Cultivation (the Flow key
+-- offers it at a herb), and abilities only one form has that its keys don't list (Feral Charge, a talent:
+-- Bear Form). "It's recommending Moonglade Portal ... It even has Cultivate there ... there should be
+-- spells that, if I'm going into an attack, are applicable."
+BP.NOT_FILLER = { ["Cultivation"] = true, ["Feral Charge"] = true, ["Feral Charge (Bear)"] = true, ["Feral Charge (Cat)"] = true,
+    ["Hearthstone"] = true, ["Astral Recall"] = true }
+function BP.NotFiller(spell)
+    if type(spell) ~= "string" then return true end
+    if BP.NOT_FILLER[spell] then return true end
+    for _, p in ipairs({ "^Find ", "^Track ", "^Teleport", "^Portal", "^Summon ", "^Sense " }) do
+        if spell:find(p) then return true end
+    end
+    return false
+end
 -- Pure: the spells to fill empty presses with: what you know and would press, your class's own
 -- first (its buffs and heals, in their order), then the rest by name. known: { [name] = true }.
 -- (0.35.737) Never a cure (one for each kind of thing is chosen with the cures: Cure Poison came back
@@ -423,7 +441,7 @@ function BP.OtherSpells(known, def, abilities)
     for spell in pairs(BP.FormOnly(def, abilities)) do seen[spell] = true end
     local function take(spell)
         if type(spell) == "string" and known[spell] and not seen[spell] and not BP.NOT_PRESSED[spell]
-            and not BP.IsForm(spell) and not spell:find("^Find ") and not spell:find("^Track ") then
+            and not BP.IsForm(spell) and not BP.NotFiller(spell) then
             seen[spell] = true
             out[#out + 1] = spell
         end

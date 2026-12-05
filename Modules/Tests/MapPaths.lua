@@ -1305,7 +1305,7 @@ ns:Register("test", "click: Flow Look opens with /flow look, moves with Ctrl, it
     local text = {}
     for _, it in ipairs(items) do text[#text + 1] = tostring(it.text) end
     text = table.concat(text, "|")
-    t:ok(text:find("Look for: Echeyakee", 1, true) and text:find("Exact name only", 1, true) and text:find("F12", 1, true) and text:find("Stop looking", 1, true), "the menu: the name, exact, the key, stop: " .. text)
+    t:ok(text:find("Change what to look for (now: Echeyakee)", 1, true) and text:find("Exact name only", 1, true) and text:find("F12", 1, true) and text:find("Stop looking", 1, true), "the menu: the name, exact, the key, stop: " .. text)
     local exactItem
     for _, it in ipairs(items) do if it.text == "Exact name only" then exactItem = it end end
     t:ok(exactItem and exactItem.checked == true, "the exact tick shows")
@@ -1464,4 +1464,31 @@ ns:Register("test", "click: Flow Seller: small button text stays small; crafting
     else
         t:ok(true, "(Flow Seller not built)")
     end
+end)
+
+ns:Register("test", "fights: cures on buttons 3 and 4, no travel or Cultivation filler; Flow Look tags from range and sees what's on screen", function(t)
+    local BP, L = ns.buttonPlan, ns.look
+    -- Fillers: nothing for travel, tracking or Cultivation, nor Feral Charge (Bear Form's).
+    t:ok(BP.NotFiller("Teleport: Moonglade") and BP.NotFiller("Cultivation") and BP.NotFiller("Feral Charge") and BP.NotFiller("Track Humanoids"), "never a filler")
+    t:ok(not BP.NotFiller("Barkskin") and not BP.NotFiller("Tranquility"), "a spell for a fight: a filler")
+    local list = BP.OtherSpells({ ["Teleport: Moonglade"] = true, ["Cultivation"] = true, ["Barkskin"] = true }, {}, {})
+    t:eq(table.concat(list, ","), "Barkskin", "only what helps")
+    -- Cures are candidates at the pull too.
+    local okC, cands = pcall(BP.Candidates, true)
+    t:ok(okC, "the pull's candidates" .. (okC and "" or (": " .. tostring(cands))))
+    local E = ns.rotation
+    local def = E and E.Definition and E:Definition()
+    if okC and def and def.dispels and E:Knows(def.dispels[1] and def.dispels[1].spell or "") then
+        local cure = false
+        for _, c in ipairs(cands) do if c.kind == "cure" then cure = true end end
+        t:ok(cure, "a cure is among them in a fight")
+    end
+    -- Flow Look's tag: a ranged instant, the first known and usable.
+    t:eq(L.PickTag(function(s) return s == "Moonfire" or s == "Faerie Fire" end, function() return true end), "Faerie Fire", "Faerie Fire before Moonfire")
+    t:eq(L.PickTag(function(s) return s == "Faerie Fire" or s == "Moonfire" end, function(s) return s == "Moonfire" end), "Moonfire", "one that can't be cast now (a form): the next")
+    t:eq(L.PickTag(function(s) return s == "Faerie Fire (Feral)" end, function() return true end), "Faerie Fire (Feral)", "in a form: the feral one")
+    t:eq(L.PickTag(function() return false end, function() return true end), nil, "none: the pull spell")
+    t:ok(type(L.ScanPlates) == "function" and L.ScanPlates() ~= nil, "the nameplates already on screen are looked at")
+    local items = L.MenuItems({ names = { "Sparkle" } })
+    t:ok(items[2].text:find("Change what to look for (now: Sparkle)", 1, true) ~= nil, "the menu says it changes it: " .. tostring(items[2].text))
 end)

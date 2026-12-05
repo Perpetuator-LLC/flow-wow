@@ -105,7 +105,9 @@ function L.FirstPlate(plates)
     end
     return best
 end
-ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
+-- A nameplate (unit), seen: one of the names? (0.35.753: also for the nameplates already on screen when
+-- you set a name, and your target: "If I target it, it still doesn't flash or let me know.")
+function L.SeePlate(unit, where)
     local d = db()
     if not (d and #(d.names or {}) > 0 and unit) then return end
     local okN, name = pcall(UnitName, unit)
@@ -116,11 +118,23 @@ ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     local hit = L.Match(name, d.names, d.exact)
     if hit then
         L.seen.plates = L.seen.plates + 1
-        L.plates[unit] = name
-        alert(name, "its nameplate")
+        if unit:find("^nameplate") then L.plates[unit] = name end
+        alert(name, where or "its nameplate")
         if not InCombatLockdown() then L.SafeApply() end
     end
-end)
+end
+ns:On("NAME_PLATE_UNIT_ADDED", function(unit) L.SeePlate(unit) end)
+-- Every nameplate on screen now (a name just set; the ones already there never "appear").
+function L.ScanPlates()
+    if not (C_NamePlate and C_NamePlate.GetNamePlates) then return 0 end
+    local ok, list = pcall(C_NamePlate.GetNamePlates)
+    local n = 0
+    for _, plate in ipairs(ok and list or {}) do
+        local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+        if type(unit) == "string" then n = n + 1; L.SeePlate(unit) end
+    end
+    return n
+end
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     if unit and L.plates[unit] then
         L.plates[unit] = nil
@@ -210,6 +224,28 @@ function L.Below(arrow, parent)
     if ok and cx and bottom then return cx, bottom - 24 end
     return pw / 2, ph - 140
 end
+-- (0.35.753) What tags it: a ranged, instant spell, from as far as it reaches. "I want it to be a ranged
+-- attack ... Faerie Fire will tag the mob for me, and that's 30-yard distance instant cast ... Moonfire
+-- ... much better than Shred, which I have to be within melee range." The first you know and can cast
+-- in the shape you're in, every class's (a hit or a debuff tags a mob alike); your pull spell if none.
+L.TAG = { "Faerie Fire (Feral)", "Faerie Fire", "Moonfire", "Shadow Word: Pain", "Corruption", "Arcane Shot",
+    "Serpent Sting", "Earth Shock", "Frost Shock", "Fire Blast", "Exorcism", "Judgement", "Throw", "Shoot" }
+-- Pure: the first of the list known and usable now. knows(spell), usable(spell) -> true/false.
+function L.PickTag(knows, usable)
+    for _, spell in ipairs(L.TAG) do
+        if knows(spell) and usable(spell) then return spell end
+    end
+    return nil
+end
+function L.TagSpell()
+    local E = ns.rotation
+    if not (E and E.Knows) then return nil end
+    return L.PickTag(function(s) return E:Knows(s) end, function(s)
+        local ok, can, noPower = pcall(A.Usable, s)
+        return ok and (E.Yes and E.Yes(can, false) or can == true or noPower == true)
+    end)
+end
+ns:On("UPDATE_SHAPESHIFT_FORM", function() if not InCombatLockdown() then L.SafeApply() end end)   -- (a form changes what tags)
 local function pullSpell()
     local E = ns.rotation
     local def = E and E.Definition and E:Definition()
@@ -304,7 +340,7 @@ function L.Apply()
     tname = okT and A.Safe(tname) or nil
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
     local mode = L.Mode(tname, names, canAttack, false, d.exact)
-    local spell = mode == "pull" and pullSpell() or nil
+    local spell = mode == "pull" and (L.TagSpell() or pullSpell()) or nil
     local plate = L.FirstPlate(L.plates)
     local sig = (spell and ("pull:" .. spell)) or ("target:" .. (plate or names[1]))
     if sig ~= btn.sig then
@@ -416,7 +452,9 @@ function L.MenuItems(d)
     d = d or {}
     local names = d.names or {}
     local items = { { title = true, text = "Flow Look" } }
-    items[#items + 1] = { text = #names > 0 and ("Look for: " .. table.concat(names, ", ") .. "...") or "Look for a name...", func = function() L.OpenAsk() end }
+    -- (0.35.753) "When I right click, it says look for Sparkle. It's not clear that clicking that is going to
+    -- let me edit it." It says what it does, and what it looks for now.
+    items[#items + 1] = { text = #names > 0 and ("Change what to look for (now: " .. table.concat(names, ", ") .. ")...") or "Set what to look for...", func = function() L.OpenAsk() end }
     items[#items + 1] = { text = "Exact name only", checked = d.exact == true, func = function()
         local dd = db()
         if dd then dd.exact = not dd.exact or nil end
@@ -547,7 +585,7 @@ local function buildAsk()
         f:Hide()
         if #d.names > 0 then
             ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. d.key .. " presses it") or "") .. ".")
-            pcall(vignettes)
+            pcall(vignettes); pcall(L.ScanPlates)
         end
         L.SafeApply()
     end
@@ -612,6 +650,7 @@ ns:On("PLAYER_TARGET_CHANGED", function()
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
     if L.Match(tname, d.names, d.exact) then
+        alert(tname, "your target")   -- (0.35.753: targeting it yourself says so too, once in 30 s)
         if L.pressedAt and GetTime() - L.pressedAt < 1 then L.seen.targeted = L.seen.targeted + 1 end
         -- (0.35.743) No skull from Flow: on Forever a raid mark set from add-on code is blocked ("has been
         -- blocked from an action only available to the Blizzard UI": the player's own /run SetRaidTarget
@@ -654,7 +693,7 @@ ns.commands.look = function(arg)
     elseif what == "watch" then
         d.names, d.shown = v, true
         ns:Print("Flow Look: looking for " .. table.concat(v, ", ") .. ". A sound when one shows; its button targets it" .. (d.key and (", or press " .. d.key) or "") .. ".")
-        pcall(vignettes)
+        pcall(vignettes); pcall(L.ScanPlates)
     else
         -- (0.35.746) "/flow look" on its own opens it: the button, and the window to type a name in when it looks for none.
         d.shown = true

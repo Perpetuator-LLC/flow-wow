@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.753
+
+- **In a fight, buttons 3 and 4 hold your cures.** At the pull they were left out, and the presses held Teleport: Moonglade and Cultivation while you were poisoned. The spells that fill empty presses no longer include travel (teleports, portals), tracking, summoning, Cultivation (the Flow key offers it at a herb) or Feral Charge (Bear Form only).
+- **Flow Look tags from range**: its second press casts the first ranged instant spell you can cast in the shape you're in (Faerie Fire (Feral) in a form, else Faerie Fire or Moonfire; other classes' alike), not Claw or Shred.
+- **Flow Look sees what's already on screen** when you set a name (it only noticed nameplates that appeared afterwards), and says so when you target one yourself.
+- **Flow Look's menu says "Change what to look for (now: Sparkle)..."** instead of "Look for: Sparkle...", which didn't read like something to click.
+
 ## 0.35.752
 
 - **Flow never sends crafting materials to the vendor by itself.** With your bags nearly full, the Flow Seller instead offers "Also sell N crafting items to make room". Its tooltip lists each item with what a vendor pays, what the auction house paid when Flow last looked, and what you'd give up; nothing goes unless you click.
