@@ -1271,3 +1271,17 @@ ns:Register("test", "taint: Flow Look's button isn't anchored to the arrow; it s
         function() return nil end, function() return 5, 25299 end), "\n")
     t:ok(report:find("spell 774; your best, Rank 5, is spell 25299", 1, true) and report:find("may be a lower rank", 1, true), "flagged by its number")
 end)
+
+ns:Register("test", "zones list: the zone's own levels, 'left' for quests not at your level, and another continent named", function(t)
+    local N = ns.nav
+    local ash = { name = "Ashenvale", here = false, range = { 18, 30 }, every = { quests = 12, min = 19, max = 60 }, cont = "Kalimdor", myCont = "Kalimdor" }
+    t:eq(N.ZoneChoiceText(ash), "Ashenvale 18-30: 12 left, none at your level now", "Ashenvale: the map's 18-30, not 19-60")
+    local tip = table.concat(N.ZoneChoiceTip(ash), "|")
+    t:ok(tip:find("levels 18-30", 1, true) and tip:find("12 quests you haven't done here (levels 19-60)", 1, true), "its tooltip: the zone's levels, and what 'left' means")
+    local hills = { name = "Hillsbrad Foothills", range = { 20, 30 }, where = { quests = 18, min = 28, max = 34, suggested = true }, cont = "Eastern Kingdoms", myCont = "Kalimdor" }
+    local row = N.ZoneChoiceText(hills)
+    t:ok(row:find("Hillsbrad Foothills 20-30: 18 to pick up", 1, true) and row:find("Eastern Kingdoms", 1, true), "another continent: named at the end")
+    local tn = { name = "Thousand Needles", here = true, range = { 25, 35 }, route = { steps = 12 }, where = { quests = 13 }, cont = "Kalimdor", myCont = "Kalimdor" }
+    row = N.ZoneChoiceText(tn)
+    t:ok(row:find("Thousand Needles 25-35: 12 steps, 13 to pick up · here", 1, true) and not row:find("Kalimdor", 1, true), "your continent: not named; 'here' short")
+end)

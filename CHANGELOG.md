@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.744
+
+- **The Flow Router's Zones list shows each zone's own levels, as the map does** (Ashenvale 18-30, not 19-60), and its rows are shorter: "Thousand Needles 25-35: 12 steps, 13 to pick up · here - suggested". A zone on another continent says which at the end of its row.
+- **"12 quests, not yet at your level" now reads "12 left, none at your level now".** Those are the quests you haven't done in the zone at any level (too low, too high, or waiting on another quest), not twelve above you; the row's tooltip says so.
+
 ## 0.35.743
 
 - **Fixed: the arrow was blocked in fights since Flow Look** ("Flow has been blocked from an action only available to the Blizzard UI"). Flow Look's button was anchored to the arrow, which made the arrow protected too; it's placed under the arrow now, not tied to it.

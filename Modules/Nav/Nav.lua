@@ -1284,22 +1284,54 @@ function N.ZoneChoicesNow()
     local W = ns.whereNext
     local where = W and W.ByZone and W.ByZone() or {}
     local every = W and W.EveryByZone and W.EveryByZone() or {}
-    return N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every), here
+    local list = N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every)
+    -- (0.35.744) Each row's own level range (the map's, MapZoneLevels.lua) and its continent.
+    local ZL = ns.mapZoneLevels
+    local mine = here and N.ContinentName(here)
+    for _, c in ipairs(list) do
+        local z = ZL and ZL.ZONES and ZL.ZONES[c.zone]
+        if z and z[2] then c.range = { z[2], z[3] } end
+        c.cont, c.myCont = N.ContinentName(c.zone), mine
+    end
+    return list, here
+end
+-- The continent a zone's map is on, by the game's map tree ("Kalimdor"), or nil.
+function N.ContinentName(map)
+    if not (map and C_Map and C_Map.GetMapInfo) then return nil end
+    local m, guard = map, 0
+    while m and guard < 8 do
+        local ok, info = pcall(C_Map.GetMapInfo, m)
+        if not (ok and type(info) == "table") then return nil end
+        if info.mapType == 2 then return info.name end   -- (Enum.UIMapType.Continent)
+        m, guard = info.parentMapID, guard + 1
+    end
+    return nil
 end
 
--- Pure: a zone's row: "Ashenvale: levels 18-24, 22 to pick up - suggested".
+-- Pure: a zone's row: "Ashenvale 18-30: 22 to pick up - suggested".
+-- (0.35.744) "When I go into the route ... under zone, it says that Ashenvale is level 19 to 60 ... we
+-- have it right on the map." With nothing at your level there, the row took its levels from every
+-- quest you hadn't done in the zone, a level-60 one too, and called all twelve "not yet at your level"
+-- (they're the ones left at any level). Now: the zone's own range when Flow has it (c.range, as the
+-- map shows it), else the quests'; "12 left, none at your level now"; "here" and the continent (only
+-- when it isn't yours) at the end, short, so the row doesn't grow.
 function N.ZoneChoiceText(c)
     local w, r = c.where, c.route
     local e = (not (w or r)) and c.every or nil   -- (only its levels from every zone: nothing at yours)
-    local lo = math.min(w and w.min or 999, r and r.min or 999, e and e.min or 999)
-    local hi = math.max(w and w.max or 0, r and r.max or 0, e and e.max or 0)
+    local lo, hi
+    if c.range then lo, hi = c.range[1], c.range[2]
+    else
+        lo = math.min(w and w.min or 999, r and r.min or 999, e and e.min or 999)
+        hi = math.max(w and w.max or 0, r and r.max or 0, e and e.max or 0)
+    end
     local parts = {}
-    if lo <= hi then parts[#parts + 1] = lo == hi and ("level " .. lo) or string.format("levels %d-%d", lo, hi) end
     if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s", r.steps, r.steps == 1 and "" or "s") end
     if w and w.quests > 0 then parts[#parts + 1] = string.format("%d to pick up", w.quests) end
-    if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d quest%s, not yet at your level", e.quests, e.quests == 1 and "" or "s") end
-    local text = tostring(c.name) .. (#parts > 0 and (": " .. table.concat(parts, ", ")) or "")
-    if c.here then text = text .. " (you're here)" end
+    if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d left, none at your level now", e.quests) end
+    local text = tostring(c.name) .. ((lo and hi and lo <= hi) and (" " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))) or "")
+    if #parts > 0 then text = text .. ": " .. table.concat(parts, ", ") end
+    if c.here then text = text .. " · here" end
+    if c.cont and c.myCont and c.cont ~= c.myCont then text = text .. " |cff999999· " .. c.cont .. "|r" end
     if w and w.suggested then text = text .. " |cffffd100- suggested|r" end
     return text
 end
@@ -1307,9 +1339,17 @@ end
 -- Pure: a zone's tooltip: its name, then short lines (what's on your route
 -- there, what you could pick up, how it levels: WhereNext.lua).
 function N.ZoneChoiceTip(c)
-    local lines = { tostring(c.name) }
+    local lines = { tostring(c.name) .. (c.cont and (" (" .. c.cont .. ")") or "") }
     local w, r = c.where, c.route
+    if c.range then lines[#lines + 1] = string.format("The zone: levels %d-%d", c.range[1], c.range[2]) end
     if w and w.suggested then lines[#lines + 1] = "|cffffd100Suggested: " .. tostring(w.why) .. "|r" end
+    -- (0.35.744) What "left" means: quests you haven't done there, at any level, none you can pick up now
+    -- (too low or high, or waiting on another quest first).
+    local e = (not (w or r)) and c.every or nil
+    if e and (e.quests or 0) > 0 then
+        lines[#lines + 1] = string.format("%d quest%s you haven't done here (levels %s-%s): none to pick up at your level now (too high or low, or waiting on another quest).",
+            e.quests, e.quests == 1 and "" or "s", tostring(e.min), tostring(e.max))
+    end
     if r and r.steps > 0 then
         local levels = r.min and (r.min == r.max and string.format(", level %d", r.min) or string.format(", levels %d-%d", r.min, r.max)) or ""
         lines[#lines + 1] = string.format("Your route here: %d step%s%s%s", r.steps, r.steps == 1 and "" or "s",
