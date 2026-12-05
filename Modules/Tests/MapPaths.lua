@@ -1390,3 +1390,21 @@ ns:Register("test", "Flow Look targets the nameplate in sight, says quietly how 
         dispels = { { spell = "Remove Curse" }, { spell = "Cure Poison" } } }, function(s) return s ~= "Cure Poison" end)
     t:eq(table.concat(spells, ","), "Regrowth,Healing Touch,Rejuvenation,Remove Curse", "your heals and cures, once each, only those you know")
 end)
+
+ns:Register("test", "Flow Look: each press counted once (down, up or both), and each press recorded for the diagnostics", function(t)
+    local L = ns.look
+    local saved = L.lastDown
+    L.lastDown = nil
+    t:ok(L.OnePress("LeftButton", true, 100), "a key's down half: counted")
+    t:ok(not L.OnePress("LeftButton", false, 100.1), "its up half: not again")
+    t:ok(L.OnePress("LeftButton", false, 105), "a click only on the way up (no down before it): counted")
+    t:ok(L.OnePress("LeftButton", nil, 106), "a mouse click: counted")
+    t:ok(not L.OnePress("RightButton", true, 107), "a right-click: the menu, not a press")
+    L.lastDown = saved
+    local line = L.PressLine({ at = "16:05:02", type = "target", unit = "nameplate3", combat = false, before = nil, after = "Saltstone Crystalhide" })
+    t:ok(line:find("set to target nameplate3 (out of a fight)", 1, true) and line:find("-> Saltstone Crystalhide", 1, true) and line:find("the game said nothing", 1, true), "a press in words: " .. line)
+    line = L.PressLine({ at = "16:05:03", type = "spell", spell = "Wrath", unit = "target", combat = false, cast = "Wrath", err = "Out of range." })
+    t:ok(line:find("set to spell Wrath on target", 1, true) and line:find("cast Wrath", 1, true) and line:find("\"Out of range.\"", 1, true), "with its cast and the game's error")
+    t:ok(type(L.SafeApply) == "function" and L.SafeApply() ~= nil, "setting the button: through SafeApply, errors kept")
+    t:ok(type(L.Lines()[1]) == "string", "in the diagnostics")
+end)

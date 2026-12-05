@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.749
+
+- **Flow Look counts every press.** 0.35.748 counted only a key's down half, so with the game set to act when you let a key go, its presses went uncounted and unanswered.
+- **Flow Look records what each press did.** For the last 8 presses, the diagnostics say what the button was set to (target a nameplate, target by name, cast your pull spell), whether you were in a fight, your target before and after, the cast the game sent, and any error it showed. An error while setting the button is kept too, instead of vanishing. This is to find out why a press "does nothing" from what the game says, not by guessing.
+
 ## 0.35.748
 
 - **Click healing casts your best rank: `/flow clicks macros`.** The game's Click Bindings keep the rank they were given, and Flow can't read or change them (the game shows it only Target and Open menu). This makes a macro for each of your heals and cures ("F Healing Touch", "F Rejuvenation"...) that casts by name, so always your best rank, on whoever your mouse is over. Put them in Click Bindings in place of the spells once; they keep up as you learn new ranks.

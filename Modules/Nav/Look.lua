@@ -118,13 +118,13 @@ ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
         L.seen.plates = L.seen.plates + 1
         L.plates[unit] = name
         alert(name, "its nameplate")
-        if not InCombatLockdown() then pcall(L.Apply) end
+        if not InCombatLockdown() then L.SafeApply() end
     end
 end)
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     if unit and L.plates[unit] then
         L.plates[unit] = nil
-        if not InCombatLockdown() then pcall(L.Apply) end
+        if not InCombatLockdown() then L.SafeApply() end
     end
 end)
 
@@ -215,6 +215,65 @@ local function pullSpell()
     local def = E and E.Definition and E:Definition()
     local ok, spell = pcall(function() return def and def.pullLock and def.pullLock(nil, E) end)
     return ok and spell or nil
+end
+-- (0.35.749) One press, counted once: a key held down and let go can click on the way down, on the way
+-- up, or both (the game's "cast on key down" setting decides). 0.35.748 counted only the down half, and
+-- a press that clicks only on the way up wasn't counted at all. -> true for the click to count.
+L.lastDown = nil
+function L.OnePress(button, down, now)
+    if button == "RightButton" then return false end
+    if down == false and L.lastDown and now - L.lastDown < 1 then return false end   -- (its down half was counted)
+    if down then L.lastDown = now end
+    return true
+end
+
+-- (0.35.749) What each press was set to do and what the game made of it: "I pushed a button and nothing
+-- happens." Its action and unit at the press, a fight or not, your target before and after, a cast the
+-- game sent, and any error it showed (out of range, no target...). The last few go in the diagnostics.
+L.KEEP_PRESSES = 8
+L.presses = {}
+function L.StartPress(b)
+    local get = SecureButton_GetModifiedAttribute
+    local function attr(name) if get then return get(b, name, "LeftButton") end return b:GetAttribute(name) end
+    local okT, tname = pcall(UnitName, "target")
+    L.current = { at = date("%H:%M:%S"), t = GetTime(), combat = InCombatLockdown() and true or false,
+                  type = attr("type"), unit = attr("unit"), spell = attr("spell"), before = okT and A.Safe(tname) or nil }
+end
+function L.FinishPress()
+    local c = L.current
+    if not c then return end
+    L.current = nil
+    local okT, tname = pcall(UnitName, "target")
+    c.after = okT and A.Safe(tname) or nil
+    L.presses[#L.presses + 1] = c
+    while #L.presses > L.KEEP_PRESSES do table.remove(L.presses, 1) end
+end
+-- Pure: a press in words.
+function L.PressLine(c)
+    return string.format("%s: set to %s %s%s (%s); target %s -> %s; cast %s; the game said %s", tostring(c.at),
+        tostring(c.type or "nothing"), tostring(c.spell or c.unit or "-"), (c.spell and c.unit) and (" on " .. tostring(c.unit)) or "",
+        c.combat and "in a fight" or "out of a fight", tostring(c.before or "none"), tostring(c.after or "none"),
+        tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing")
+end
+ns:On("UI_ERROR_MESSAGE", function(_, message)
+    local c = L.current
+    if c and GetTime() - c.t < 0.6 then c.err = A.Safe(message) or c.err end
+end)
+ns:On("UNIT_SPELLCAST_SENT", function(unit, _, _, spellID)
+    local c = L.current
+    if unit == "player" and c and GetTime() - c.t < 0.6 then c.cast = A.Safe(A.SpellInfo(A.Safe(spellID) or 0)) end
+end)
+
+-- (0.35.749) Every call of L.Apply goes through here: an error used to vanish in a pcall, and the button
+-- kept doing what it did before without a word. Now it's kept for the diagnostics and Flow's problems.
+function L.SafeApply()
+    local ok, err = pcall(L.Apply)
+    if not ok then
+        L.applyError = tostring(err)
+        ns:Log("look", "setting the button: " .. L.applyError)
+        if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "look", "Flow Look", "setting its button failed (see the diagnostics)") end
+    end
+    return ok
 end
 -- Sets what the button does (out of a fight only: it's a secure button).
 function L.Apply()
@@ -321,21 +380,26 @@ build = function()
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- (Before the click: the target changes during it, and PLAYER_TARGET_CHANGED comes before PostClick.)
     btn:HookScript("PreClick", function(_, button, down)
-        if button == "RightButton" or down == false then return end   -- (a key press clicks on its way down and up: one press)
+        L.counted = L.OnePress(button, down, GetTime())
+        if not L.counted then return end
         L.seen.presses = L.seen.presses + 1
         L.pressedAt = GetTime()
         if L.lastSeenAt and GetTime() - L.lastSeenAt < L.ALERT_AGAIN then L.seen.inView = (L.seen.inView or 0) + 1 end
+        pcall(L.StartPress, btn)
     end)
     btn:HookScript("PostClick", function(self, button, down)
         if button == "RightButton" then
             if not down then pcall(L.Menu, self) end
             return
         end
-        if down == false then return end
+        if not L.counted then return end
         -- (0.35.748) "There's no indicator that it actually triggered ... I don't want it spamming ... after
         -- every 10 or so, still no target found." A moment after the press: found, or another try, said
         -- quietly on the button and, the first time and every 10th, in the middle of the screen.
-        if C_Timer and C_Timer.After then C_Timer.After(0.2, function() pcall(L.AfterPress) end) end
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.2, function() pcall(L.AfterPress) end)
+            C_Timer.After(0.6, function() pcall(L.FinishPress) end)
+        end
     end)
     btn:Hide()
     return btn
@@ -356,7 +420,7 @@ function L.MenuItems(d)
     items[#items + 1] = { text = "Exact name only", checked = d.exact == true, func = function()
         local dd = db()
         if dd then dd.exact = not dd.exact or nil end
-        pcall(L.Apply)
+        L.SafeApply()
     end }
     items[#items + 1] = { text = "Key: " .. ((d.key and d.key ~= "") and L.KeyText(d.key) or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
@@ -485,7 +549,7 @@ local function buildAsk()
             ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. d.key .. " presses it") or "") .. ".")
             pcall(vignettes)
         end
-        pcall(L.Apply)
+        L.SafeApply()
     end
     box:SetScript("OnEnterPressed", save)
     box:SetScript("OnEscapePressed", function() f:Hide() end)
@@ -556,9 +620,9 @@ ns:On("PLAYER_TARGET_CHANGED", function()
         local okI, idx = pcall(GetRaidTargetIndex, "target")
         if okI and A.Safe(idx) == L.SKULL then L.seen.marked = L.seen.marked + 1 end
     end
-    pcall(L.Apply)
+    L.SafeApply()
 end)
-ns:On("PLAYER_REGEN_ENABLED", function() pcall(L.Apply) end)
+ns:On("PLAYER_REGEN_ENABLED", function() L.SafeApply() end)
 
 -------------------------------------------------------------------------------
 -- /flow look
@@ -599,7 +663,7 @@ ns.commands.look = function(arg)
     end
     if InCombatLockdown() then ns:Print("Flow Look: its button changes after this fight.") end
     build()
-    pcall(L.Apply)
+    L.SafeApply()
 end
 
 function L.Lines()
@@ -611,6 +675,8 @@ function L.Lines()
     -- (0.35.746) Presses while it was in view tell "the game won't target by name" from "it wasn't there".
     out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
+    if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
+    for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     return out
 end
 
@@ -622,5 +688,5 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
 
 ns:OnLoad(function()
     build()
-    if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(L.Apply) end) end
+    if C_Timer and C_Timer.After then C_Timer.After(2, function() L.SafeApply() end) end
 end)
