@@ -194,9 +194,69 @@ local function bestOf(name)
 end
 CC._rankOf = rankOf   -- (tests)
 
-ns.commands.clicks = function()
+-------------------------------------------------------------------------------
+-- Macros for your click bindings: your best rank always (0.35.748)
+-------------------------------------------------------------------------------
+-- "We absolutely have to get this fixed ... I couldn't heal my teammates correctly because it kept
+-- casting the lower one." A click binding keeps the rank it was given, and on Forever the game's list
+-- doesn't even show Flow which spells you bound (only Target and Open menu): Flow can neither read nor
+-- change them. A macro that casts a spell by its name always casts your best rank, and keeps doing so as
+-- you learn new ones. So Flow makes one for each of your heals and cures (per character: "F Healing
+-- Touch", on whoever your mouse is over, else your target, else you), and you put them in the game's
+-- Click Bindings in place of the spells, once.
+-- Pure: a macro's name (the game takes 16 letters) and its words.
+function CC.MacroName(spell) return ("F " .. tostring(spell)):sub(1, 16) end
+function CC.MacroBody(spell)
+    return "#showtooltip " .. spell .. "\n/cast [@mouseover,help,nodead][help,nodead][@player] " .. spell
+end
+-- Pure: the spells to make them for: your class's heals, heals over time and cures that you know, once each.
+function CC.MacroSpells(def, knows)
+    local out, seen = {}, {}
+    local function add(spell)
+        if type(spell) == "string" and not seen[spell] and knows(spell) then seen[spell] = true; out[#out + 1] = spell end
+    end
+    for _, field in ipairs({ "heals", "hots" }) do
+        for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do add(type(v) == "table" and (v.spell or v[1]) or v) end
+    end
+    for _, d in ipairs(type(def) == "table" and type(def.dispels) == "table" and def.dispels or {}) do add(type(d) == "table" and d.spell or nil) end
+    return out
+end
+-- Makes (or brings up to date) the macros. -> made, updated, failed (lists of names), why (or nil)
+function CC.MakeMacros()
+    if InCombatLockdown() then return {}, {}, {}, "after this fight" end
+    if not (CreateMacro and EditMacro and GetMacroIndexByName) then return {}, {}, {}, "this client can't make macros" end
+    local E = ns.rotation
+    local def = E and E.Definition and E:Definition()
+    local made, updated, failed = {}, {}, {}
+    for _, spell in ipairs(CC.MacroSpells(def, function(s) return E and E.Knows and E:Knows(s) or false end)) do
+        local name, body = CC.MacroName(spell), CC.MacroBody(spell)
+        local okI, idx = pcall(GetMacroIndexByName, name)
+        idx = okI and tonumber(idx) or 0
+        if idx > 0 then
+            if pcall(EditMacro, idx, name, "INV_Misc_QuestionMark", body) then updated[#updated + 1] = name else failed[#failed + 1] = name end
+        else
+            local okC, newIdx = pcall(CreateMacro, name, "INV_Misc_QuestionMark", body, true)
+            if okC and newIdx then made[#made + 1] = name else failed[#failed + 1] = name end
+        end
+    end
+    return made, updated, failed, nil
+end
+CC.MACRO_HOW = "Open the game's Key Bindings, Click Casting, and drag each \"F ...\" macro (the macro window's character tab, /macro) "
+    .. "onto the click it replaces. They cast your best rank, on whoever your mouse is over."
+
+ns.commands.clicks = function(arg)
+    if tostring(arg or ""):lower():match("^macros?$") then
+        local made, updated, failed, why = CC.MakeMacros()
+        if why then ns:Print("Flow: no macros made: " .. why .. ".") return end
+        ns:Print(string.format("Flow: click macros: %d made, %d brought up to date%s.", #made, #updated,
+            #failed > 0 and (", " .. #failed .. " couldn't be made (your character's macros full?): " .. table.concat(failed, ", ")) or ""))
+        for _, n in ipairs(made) do print("  " .. n) end
+        print("  " .. CC.MACRO_HOW)
+        return
+    end
     ns:Print("clicks on unit frames (party, player, target):")
     for _, line in ipairs(CC.Report(CC.Read(), spellName, modText, rankOf, bestOf)) do print("  " .. line) end
+    print("  Click bindings cast a lower rank? /flow clicks macros makes macros that always cast your best rank.")
 end
 
 -- What's under the mouse right now, the frame that would get the click

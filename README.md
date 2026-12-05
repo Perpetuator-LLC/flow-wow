@@ -155,7 +155,8 @@ Flow for WoW is a separate project from Flow Engine.
   A living friendly player targeted (in your group or not): your buffs for others, then a
   heal when they're hurt or in a fight, with mana to spare.
   Click healing (the game's Click Bindings): hold Shift, Ctrl or Alt over a party frame and a
-  card by the cursor says what each mouse button casts ("LMB Regrowth", "RMB Rejuvenation").
+  card by the cursor says what each mouse button casts ("LMB Regrowth", "RMB Rejuvenation"). A click binding keeps
+  the rank it was given: `/flow clicks macros` makes macros ("F Healing Touch") that always cast your best rank, to put there.
   Crafting: campfire, open the profession, make exactly enough; by an anvil, forge or cooking
   fire with something to make, it opens Blacksmithing, Smelting or Cooking. Things to learn in your bags
   (recipes, scrolls): it learns them. About to fight (a kill step, or just

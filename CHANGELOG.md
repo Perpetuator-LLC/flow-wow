@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.748
+
+- **Click healing casts your best rank: `/flow clicks macros`.** The game's Click Bindings keep the rank they were given, and Flow can't read or change them (the game shows it only Target and Open menu). This makes a macro for each of your heals and cures ("F Healing Touch", "F Rejuvenation"...) that casts by name, so always your best rank, on whoever your mouse is over. Put them in Click Bindings in place of the spells once; they keep up as you learn new ranks.
+- **Flow Look targets the mob by its nameplate when it's in sight.** Targeting by the typed name did nothing on Forever. Pressing tells you how it goes: the button says "Looking for Saltstone... (7)", and the middle of the screen says it the first time and every 10th, then "Saltstone Basilisk is your target" once.
+- **Flow Look's window**: type the key ("F12") or press it in the key box (Backspace clears it). Up (or Alt + Up) in the name box brings back the names you looked for that hold what you've typed; Down goes the other way.
+
 ## 0.35.747
 
 - **The Flow key offers Cultivation at a herb.** With a herb right in front of you, Cultivation ready (every 15 minutes) and you out of a fight, the key casts it: "Cultivation: copy this Briarthorn (then gather both)". The copy can be gathered without Herbalism skill, and the game allows one cultivation per herb, so Flow never offers it twice for the same herb. Like every Flow Action, it waits while your rotation has something to press.

@@ -92,15 +92,39 @@ local function alert(name, where, map, x, y)
 end
 
 -- A nameplate came into view.
+-- (0.35.748) The matching nameplates in view: [unit] = name. The button targets one of them by its
+-- nameplate (the game's own unit, as a click on the nameplate would): targeting by the typed name did
+-- nothing on Forever (166 presses, none targeted).
+L.plates = {}
+-- Pure: the nameplate to target: the first by its unit's name (nameplate1 before nameplate12), or nil.
+function L.FirstPlate(plates)
+    local best
+    for unit in pairs(plates or {}) do
+        local n, b = tonumber(unit:match("(%d+)$")) or 0, best and (tonumber(best:match("(%d+)$")) or 0)
+        if not best or n < b then best = unit end
+    end
+    return best
+end
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     local d = db()
     if not (d and #(d.names or {}) > 0 and unit) then return end
     local okN, name = pcall(UnitName, unit)
     name = okN and A.Safe(name) or nil
+    -- (Whether the game lets Flow read nameplates' names at all: the diagnostics.)
+    L.seen.platesAll = (L.seen.platesAll or 0) + 1
+    if name then L.seen.platesNamed = (L.seen.platesNamed or 0) + 1 end
     local hit = L.Match(name, d.names, d.exact)
     if hit then
         L.seen.plates = L.seen.plates + 1
+        L.plates[unit] = name
         alert(name, "its nameplate")
+        if not InCombatLockdown() then pcall(L.Apply) end
+    end
+end)
+ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
+    if unit and L.plates[unit] then
+        L.plates[unit] = nil
+        if not InCombatLockdown() then pcall(L.Apply) end
     end
 end)
 
@@ -222,7 +246,8 @@ function L.Apply()
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
     local mode = L.Mode(tname, names, canAttack, false, d.exact)
     local spell = mode == "pull" and pullSpell() or nil
-    local sig = (spell and ("pull:" .. spell)) or ("target:" .. names[1])
+    local plate = L.FirstPlate(L.plates)
+    local sig = (spell and ("pull:" .. spell)) or ("target:" .. (plate or names[1]))
     if sig ~= btn.sig then
         btn.sig = sig
         for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
@@ -234,9 +259,9 @@ function L.Apply()
             btn.text:SetText("Pull " .. tostring(tname))
         else
             btn:SetAttribute("type", "target")
-            btn:SetAttribute("unit", names[1])
+            btn:SetAttribute("unit", plate or names[1])   -- (its nameplate when one is in view: 0.35.748)
             btn.icon:SetTexture("Interface\\Icons\\Ability_Hunter_SniperShot")
-            btn.text:SetText("Target " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or ""))
+            btn.text:SetText((plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
         end
     end
     local key = d.key
@@ -295,14 +320,22 @@ build = function()
     btn:SetScript("OnEnter", function(self) L.Tip(self) end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- (Before the click: the target changes during it, and PLAYER_TARGET_CHANGED comes before PostClick.)
-    btn:HookScript("PreClick", function(_, button)
-        if button == "RightButton" then return end
+    btn:HookScript("PreClick", function(_, button, down)
+        if button == "RightButton" or down == false then return end   -- (a key press clicks on its way down and up: one press)
         L.seen.presses = L.seen.presses + 1
         L.pressedAt = GetTime()
         if L.lastSeenAt and GetTime() - L.lastSeenAt < L.ALERT_AGAIN then L.seen.inView = (L.seen.inView or 0) + 1 end
     end)
     btn:HookScript("PostClick", function(self, button, down)
-        if button == "RightButton" and not down then pcall(L.Menu, self) end
+        if button == "RightButton" then
+            if not down then pcall(L.Menu, self) end
+            return
+        end
+        if down == false then return end
+        -- (0.35.748) "There's no indicator that it actually triggered ... I don't want it spamming ... after
+        -- every 10 or so, still no target found." A moment after the press: found, or another try, said
+        -- quietly on the button and, the first time and every 10th, in the middle of the screen.
+        if C_Timer and C_Timer.After then C_Timer.After(0.2, function() pcall(L.AfterPress) end) end
     end)
     btn:Hide()
     return btn
@@ -343,6 +376,44 @@ function L.KeyFrom(key, ctrl, shift, alt)
     return (alt and "ALT-" or "") .. (ctrl and "CTRL-" or "") .. (shift and "SHIFT-" or "") .. key
 end
 
+-- Pure (0.35.748): a key pressed in the key box, as a binding, or nil to let it type: a function key, a
+-- number-pad key and the like, or any key with Ctrl or Alt ("CTRL-F"); Shift only with those (Shift +
+-- a letter types it capitalised: "F12" is typed with Shift). Backspace and Delete: "" (no key).
+L.TYPING = { ENTER = true, TAB = true, ESCAPE = true, LEFT = true, RIGHT = true, SPACE = true }
+function L.PressedKey(key, ctrl, shift, alt)
+    if type(key) ~= "string" or L.MOD_KEYS[key] or L.TYPING[key] then return nil end
+    if key == "BACKSPACE" or key == "DELETE" then return "" end
+    local special = #key > 1
+    if not special and not ctrl and not alt then return nil end
+    return (alt and "ALT-" or "") .. (ctrl and "CTRL-" or "") .. ((shift and (special or ctrl or alt)) and "SHIFT-" or "") .. key:upper()
+end
+-- Pure: what was typed in the key box, as a binding ("ctrl - f" -> "CTRL-F"); "" for none.
+function L.TypedKey(text)
+    local k = tostring(text or ""):upper():gsub("%s+", ""):gsub("CONTROL%-", "CTRL-")
+    return k
+end
+-- Pure: the names you looked for before, newest last, at most L.HISTORY_MAX (one moved to the end when used again).
+L.HISTORY_MAX = 10
+function L.AddHistory(list, entry)
+    local out = {}
+    for _, e in ipairs(list or {}) do if e ~= entry then out[#out + 1] = e end end
+    out[#out + 1] = entry
+    while #out > L.HISTORY_MAX do table.remove(out, 1) end
+    return out
+end
+-- Pure: the next of them holding `from` (any case; "" holds all), from position `at` (nil: start),
+-- dir -1 older (Up), 1 newer (Down). -> text, its position; nil when there's none further.
+function L.History(list, from, at, dir)
+    list = list or {}
+    local want = tostring(from or ""):lower()
+    local i = at or (dir < 0 and #list + 1 or 0)
+    while true do
+        i = i + dir
+        if i < 1 or i > #list then return nil end
+        if list[i]:lower():find(want, 1, true) then return list[i], i end
+    end
+end
+
 local ask
 local function buildAsk()
     if ask then return ask end
@@ -372,35 +443,43 @@ local function buildAsk()
     exactText:SetPoint("LEFT", exact, "RIGHT", 2, 0)
     exactText:SetText("Exact name only")
     f.exact = exact
-    -- The key: click, then press the key you want (Escape: none).
-    local keyBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    keyBtn:SetSize(130, 22)
-    keyBtn:SetPoint("TOPRIGHT", -12, -74)
-    f.keyBtn = keyBtn
-    local function keyLabel() keyBtn:SetText(f.waiting and "Press a key..." or ("Key: " .. ((f.key and f.key ~= "") and L.KeyText(f.key) or "none"))) end
-    f.keyLabel = keyLabel
-    keyBtn:SetScript("OnClick", function()
-        if InCombatLockdown() then return end
-        f.waiting = true
-        keyLabel()
-        f:EnableKeyboard(true)
-        box:ClearFocus()
+    -- (0.35.748) The key: "Press a key ... I hit F12 and nothing happens." A box now: type it ("F12",
+    -- "ctrl-f"), or press it while the box has the cursor (F12, Shift + F...); Backspace clears it.
+    local keyLabelText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    keyLabelText:SetPoint("TOPLEFT", 160, -78)
+    keyLabelText:SetText("Key:")
+    local keyBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    keyBox:SetSize(95, 20)
+    keyBox:SetPoint("LEFT", keyLabelText, "RIGHT", 8, 0)
+    keyBox:SetAutoFocus(false)
+    f.keyBox = keyBox
+    keyBox:SetScript("OnKeyDown", function(self, key)
+        local bind = L.PressedKey(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
+        if bind == "" then self:SetText(""); self.bound = nil
+        elseif bind then self:SetText(bind); self.bound = bind end
     end)
-    f:SetScript("OnKeyDown", function(self, key)
-        if not self.waiting then return end
-        local k = L.KeyFrom(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
-        if k == nil then return end
-        self.key, self.waiting = k, nil
-        self:EnableKeyboard(false)
-        keyLabel()
+    -- (A Shift + letter still types its letter after the key was taken: put the key back.)
+    keyBox:SetScript("OnChar", function(self) if self.bound then self:SetText(self.bound) end end)
+    keyBox:SetScript("OnTextChanged", function(self, user) if user and self.bound and self:GetText() ~= self.bound then self.bound = nil end end)
+    -- (0.35.748) "Type the substring and then you hit Alt up": Up (or Alt + Up) brings back the latest
+    -- names you looked for that hold what you've typed; Down goes the other way.
+    box:SetScript("OnKeyDown", function(self, key)
+        if key ~= "UP" and key ~= "DOWN" then return end
+        local d = db() or {}
+        if f.histFrom == nil then f.histFrom, f.histAt = self:GetText(), nil end
+        local text, at = L.History(d.history, f.histFrom, f.histAt, key == "UP" and -1 or 1)
+        if text then f.histAt = at; self:SetText(text); self:SetCursorPosition(#text) end
     end)
+    box:SetScript("OnTextChanged", function(_, user) if user then f.histFrom, f.histAt = nil, nil end end)
     local function save()
         local d = db()
         if not d then return end
         d.names = L.Parse(box:GetText())
         d.exact = f.exact:GetChecked() and true or nil
-        d.key = (f.key and f.key ~= "") and f.key or nil
+        local k = L.TypedKey(keyBox:GetText())
+        d.key = (k and k ~= "") and k or nil
         d.shown = true
+        if #d.names > 0 then d.history = L.AddHistory(d.history, table.concat(d.names, ", ")) end
         f:Hide()
         if #d.names > 0 then
             ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. d.key .. " presses it") or "") .. ".")
@@ -416,22 +495,50 @@ local function buildAsk()
     local cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     cancel:SetSize(90, 22); cancel:SetPoint("RIGHT", ok, "LEFT", -6, 0); cancel:SetText("Cancel")
     cancel:SetScript("OnClick", function() f:Hide() end)
-    f:SetScript("OnHide", function(self) self.waiting = nil; self:EnableKeyboard(false) end)
+    f:SetScript("OnHide", function(self) self.histFrom, self.histAt = nil, nil end)
     f:Hide()
     ask = f
     return f
 end
--- Opens the Flow Look window, filled with what it looks for now. keyFirst: waiting for the key at once.
+-- Opens the Flow Look window, filled with what it looks for now. keyFirst: the cursor in the key box.
 function L.OpenAsk(keyFirst)
     local f = buildAsk()
     local d = db() or {}
     f.box:SetText(table.concat(d.names or {}, ", "))
     f.exact:SetChecked(d.exact == true)
-    f.key, f.waiting = d.key, nil
-    f.keyLabel()
+    f.keyBox:SetText(d.key or ""); f.keyBox.bound = nil
     f:Show()
-    if keyFirst and not InCombatLockdown() then f.keyBtn:Click() else f.box:SetFocus() end
+    if keyFirst then f.keyBox:SetFocus() else f.box:SetFocus() end
     return f
+end
+
+-- Pure: what a press came to. tries: presses since the last find; found: the name, if your target
+-- is one. -> the button's line, and the screen's line (the first try and every L.SAY_EVERY; nil otherwise)
+L.SAY_EVERY = 10
+function L.PressWords(tries, found, looking, mode)
+    if found then
+        local next = mode == "pull" and "press again to pull it" or "got it"
+        return "Got " .. found .. ": " .. next, "Flow Look: " .. found .. " is your target."
+    end
+    local line = string.format("Looking for %s... (%d)", tostring(looking or "?"), tries)
+    local say = (tries == 1 or tries % L.SAY_EVERY == 0)
+        and string.format("Flow Look: no %s in reach yet (%d %s)", tostring(looking or "?"), tries, tries == 1 and "try" or "tries") or nil
+    return line, say
+end
+L.tries = 0
+function L.AfterPress()
+    local d = db()
+    if not (btn and d and #(d.names or {}) > 0) then return end
+    local okT, tname = pcall(UnitName, "target")
+    tname = okT and A.Safe(tname) or nil
+    local found = L.Match(tname, d.names, d.exact) and tname or nil
+    if found then L.tries = 0 else L.tries = L.tries + 1 end
+    local mode = (btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
+    local line, say = L.PressWords(L.tries, found, d.names[1], mode)
+    if found and L.lastFound == found then say = nil end   -- (said once, not at every press)
+    L.lastFound = found
+    btn.text:SetText(line)
+    if say and UIErrorsFrame and UIErrorsFrame.AddMessage then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, say, 1, 0.82, 0) end
 end
 
 -- Your target changed: is it the name? Then the skull, and the button turns to the pull.
@@ -499,8 +606,8 @@ function L.Lines()
     local d = db() or { names = {} }
     local s = L.seen
     local out = { string.format("Flow Look: %s; watching for %s%s; key %s", d.shown and "shown" or "put away", #(d.names or {}) > 0 and table.concat(d.names, ", ") or "nothing", d.exact and " (exact)" or "", tostring(d.key or "none")) }
-    out[#out + 1] = string.format("  seen this session: %d by nameplate, %d on the minimap; the game's rare marks readable: %s",
-        s.plates, s.vignettes, tostring(C_VignetteInfo ~= nil and C_VignetteInfo.GetVignettes ~= nil))
+    out[#out + 1] = string.format("  seen this session: %d by nameplate (of %d nameplates looked at, %d with a name the game let Flow read), %d on the minimap; the game's rare marks readable: %s; in sight now: %s",
+        s.plates, s.platesAll or 0, s.platesNamed or 0, s.vignettes, tostring(C_VignetteInfo ~= nil and C_VignetteInfo.GetVignettes ~= nil), tostring(L.FirstPlate(L.plates) or "none"))
     -- (0.35.746) Presses while it was in view tell "the game won't target by name" from "it wasn't there".
     out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
@@ -508,7 +615,7 @@ function L.Lines()
 end
 
 ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)", lines = {
-    "/flow look: opens it. Right-click it: look for a name (a part is enough, or tick Exact name only), set its key, stop.",
+    "/flow look: opens it. Right-click it: look for a name (a part is enough, or tick Exact name only; Up brings back names you looked for), its key (type it or press it), stop.",
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
     "Spam its button: it targets the name, then casts your pull spell on it. Ctrl + drag moves it. /flow look off puts it away.",
 } })

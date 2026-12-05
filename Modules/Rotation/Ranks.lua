@@ -140,7 +140,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     ns:Log("cast", R.Words(name, n, b.n, from))
     if ns.problems and ns.problems.Note then
         -- (0.35.742: not a Flow press: most likely a click binding, which keeps the rank it was given.)
-        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, from and " (a Flow click)" or " (not a Flow press: a click binding? /flow clicks names each one's rank)"))
+        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, from and " (a Flow click)" or " (not a Flow press: a click binding? /flow clicks macros makes macros that cast your best rank)"))
     end
 end)
 
