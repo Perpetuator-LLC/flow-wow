@@ -360,3 +360,46 @@ ns:Register("test", "arrow: a step quicker by air names the flight, and at the f
     t:ok(N.AirWords({ sec = 60 }, true):find("by air", 1, true) ~= nil, "no destination known: as before")
     t:ok(N.AT_MASTER >= 20 and N.AT_MASTER <= 60, "at the flight master: within talking distance")
 end)
+
+-- 0.35.717: "a background that looks just like the level number ... behind our threat numbers ... change colour to
+-- represent if, like, you're a tank, you're going to lose aggro, or if you're DPS, you're going to pull aggro."
+ns:Register("test", "threat on nameplates: a badge behind the number, coloured by where you stand", function(t)
+    local P = ns.plateThreat
+    -- Tanking.
+    t:eq(P.BadgeKey(P.Look(P.State(3, true), 100, true)), "none", "tank, it's on you: no colour")
+    t:eq(P.BadgeKey(P.Look(P.State(2, true), 100, true)), "orange", "tank, losing it: orange")
+    t:eq(P.BadgeKey(P.Look(P.State(1, true), 80, true)), "yellow", "tank, nearly yours: yellow")
+    t:eq(P.BadgeKey(P.Look(P.State(0, true), 40, true)), "red", "tank, on someone else: red")
+    -- Anyone else, by the share.
+    t:eq(P.BadgeKey(P.Look(P.State(0, false), 30, false)), "none", "dps well under: no colour")
+    t:eq(P.BadgeKey(P.Look(P.State(0, false), 60, false)), "yellow", "dps at 60%: yellow")
+    t:eq(P.BadgeKey(P.Look(P.State(1, false), 95, false)), "orange", "dps at 95%: about to pull, orange")
+    local key, flash = P.Look(P.State(3, false), 100, false)
+    t:ok(P.BadgeKey(key) == "red" and flash, "dps, it's on you: red, flashing")
+    t:eq(P.BadgeKey(P.Look(P.State(nil, false), nil, false)), "none", "hidden by the game: no colour")
+    -- The level number's own picture, found on a stand-in plate (Flow's own tables, nothing of the game's).
+    local function region(kind, extra) local r = extra or {}; r.GetObjectType = function() return kind end; return r end
+    local tex = region("Texture", { GetTexture = function() return "Interface\\Tooltips\\Nameplate-Border" end,
+        GetTexCoord = function() return 0, 0, 0, 1, 1, 0, 1, 1 end })
+    local lvl = region("FontString", { GetText = function() return "24" end })
+    local levelFrame = { GetName = function() return "LevelFrame" end, regions = { lvl, tex }, children = {} }
+    local root = { regions = {}, children = { levelFrame } }
+    local regionsOf = function(f) return unpack(f.regions) end
+    local childrenOf = function(f) return unpack(f.children) end
+    local look = P.FindLevelLook(root, "24", regionsOf, childrenOf)
+    t:ok(look and look.texture == "Interface\\Tooltips\\Nameplate-Border" and look.from == "LevelFrame", "the picture behind the level number is found")
+    t:eq(P.FindLevelLook(root, "30", regionsOf, childrenOf), nil, "another level's number: not this one")
+    -- Painted: the badge takes the colour, the number stays white and the badge fits it.
+    local f = CreateFrame("Frame", nil, UIParent)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.text:SetText("95%")
+    P.PaintBadge(f, "high")
+    local r, g = f.bg:GetVertexColor()
+    t:ok(math.abs(r - P.BADGE.orange[1]) < 0.02 and math.abs(g - P.BADGE.orange[2]) < 0.02, "an orange badge")
+    local tr, tg, tb = f.text:GetTextColor()
+    t:ok(tr > 0.95 and tg > 0.95 and tb > 0.95, "white words on it")
+    t:ok(f:GetWidth() >= 14, "as wide as its words")
+    f:Hide()
+    t:ok(P.Lines()[3] and P.Lines()[3]:find("the badge:", 1, true) ~= nil, "the diagnostics say what the badge copies")
+end)

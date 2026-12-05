@@ -197,17 +197,111 @@ end
 -------------------------------------------------------------------------------
 local plates = {}   -- [unit] = true: the nameplates on screen
 
-local function labelFor(plate)
+-------------------------------------------------------------------------------
+-- (0.35.717) "Put a background that looks just like the level number on the default WoW game, but
+-- behind our threat numbers, and then just have that thing change colour to represent if, like, you're
+-- a tank, you're going to lose aggro, or if you're DPS, you're going to pull aggro." The number sits on
+-- a small badge; the badge's colour is the warning, the number stays white to read on it.
+--   tanking: none while it's on you, orange when you're losing it, yellow when it's nearly yours, red
+--            when it's on someone else
+--   anyone else: none well under, yellow from P.MID, orange from P.HIGH (about to pull), red (flashing)
+--            when it's on you
+-- The badge is the nameplate's own level picture when Flow finds one (P.LevelLook: the texture behind
+-- the plate's level number, copied), else a small dark tooltip-style badge; the diagnostics say which.
+-------------------------------------------------------------------------------
+P.BADGE = {
+    none    = { 0.05, 0.05, 0.06, 0.80 },   -- (the level number's own dark)
+    yellow  = { 0.80, 0.68, 0.05, 0.90 },
+    orange  = { 0.90, 0.42, 0.02, 0.92 },
+    red     = { 0.85, 0.08, 0.08, 0.95 },
+}
+-- Pure: the badge's colour for a look (P.Look's key). -> one of P.BADGE's keys
+function P.BadgeKey(key)
+    if key == "losing" or key == "high" then return "orange" end
+    if key == "pulling" or key == "mid" then return "yellow" end
+    if key == "lost" or key == "danger" or key == "over" then return "red" end
+    return "none"   -- safe, calm, low, hidden
+end
+P.levelLook = nil   -- what was found on a plate: { texture | atlas, coords, from } (diagnostics)
+-- Pure-ish: the picture behind the plate's level number, or nil. regionsOf(frame) -> its regions;
+-- childrenOf(frame) -> its child frames; level: the unit's level as text.
+function P.FindLevelLook(root, level, regionsOf, childrenOf)
+    if not (root and level) then return nil end
+    local function walk(f, depth)
+        if not f or depth > 3 then return nil end
+        local texts, texs = {}, {}
+        for _, r in ipairs({ regionsOf(f) }) do
+            local okT, kind = pcall(r.GetObjectType, r)
+            if okT and kind == "FontString" then texts[#texts + 1] = r
+            elseif okT and kind == "Texture" then texs[#texs + 1] = r end
+        end
+        for _, t in ipairs(texts) do
+            local okX, s = pcall(t.GetText, t)
+            if okX and type(s) == "string" and (s == level or s == "??") then
+                for _, tx in ipairs(texs) do
+                    local okA, atlas = pcall(function() return tx.GetAtlas and tx:GetAtlas() end)
+                    local okF, file = pcall(tx.GetTexture, tx)
+                    if (okA and atlas) or (okF and file) then
+                        local okC, a, b, c, d, e, g, h, i = pcall(tx.GetTexCoord, tx)
+                        return { atlas = okA and atlas or nil, texture = (not (okA and atlas)) and file or nil,
+                                 coords = okC and { a, b, c, d, e, g, h, i } or nil, from = f.GetName and f:GetName() or "a plate part" }
+                    end
+                end
+            end
+        end
+        for _, child in ipairs({ childrenOf(f) }) do
+            local got = walk(child, depth + 1)
+            if got then return got end
+        end
+        return nil
+    end
+    return walk(root, 0)
+end
+local function levelLookFor(plate, unit)
+    if P.levelLook ~= nil then return P.levelLook or nil end
+    local level = UnitLevel and A.Safe(UnitLevel(unit))
+    local ok, got = pcall(P.FindLevelLook, plate.UnitFrame or plate, level and tostring(level) or nil,
+        function(f) return f:GetRegions() end, function(f) return f:GetChildren() end)
+    if ok and got then P.levelLook = got
+    elseif ok then P.levelLook = false end   -- (looked: none; the dark badge it is)
+    return ok and got or nil
+end
+
+local function labelFor(plate, unit)
     if plate.FlowThreat then return plate.FlowThreat end
-    local f = CreateFrame("Frame", nil, plate)
-    f:SetSize(1, 12)
+    local f = CreateFrame("Frame", nil, plate, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(1, 14)
     f:SetPoint("LEFT", plate, "RIGHT", 2, P.RAISE)   -- (clear of the level beside the name)
     f:SetFrameLevel(plate:GetFrameLevel() + 10)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetPoint("TOPLEFT", -3, 2); f.bg:SetPoint("BOTTOMRIGHT", 3, -2)
+    local look = levelLookFor(plate, unit)
+    if look and look.atlas and f.bg.SetAtlas then
+        f.bg:SetAtlas(look.atlas)
+    elseif look and look.texture then
+        f.bg:SetTexture(look.texture)
+        if look.coords and #look.coords == 8 then f.bg:SetTexCoord(unpack(look.coords)) end
+    else
+        f.bg:SetColorTexture(1, 1, 1, 1)   -- (tinted below)
+        if f.SetBackdrop then
+            f:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8,
+                            insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+            f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+        end
+    end
     f.text = f:CreateFontString(nil, "OVERLAY")
     f.text:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
-    f.text:SetPoint("LEFT", f, "LEFT", 0, 0)
+    f.text:SetPoint("LEFT", f, "LEFT", 2, 0)
     plate.FlowThreat = f
     return f
+end
+-- The badge's colour and width for its words.
+function P.PaintBadge(f, key)
+    local c = P.BADGE[P.BadgeKey(key)] or P.BADGE.none
+    f.bg:SetVertexColor(c[1], c[2], c[3], c[4])
+    f.text:SetTextColor(1, 1, 1)
+    local w = f.text:GetStringWidth() or 0
+    f:SetWidth(math.max(14, w + 4))
 end
 
 local function hide(unit)
@@ -225,14 +319,13 @@ local function update(unit, wanted, tank)
         if plate.FlowThreat then plate.FlowThreat:Hide() end
         return
     end
-    local f = labelFor(plate)
+    local f = labelFor(plate, unit)
     f.text:SetText(r.text)
     local key, flash = P.Look(r.state, r.value, tank)
-    local c = P.COLORS[key] or P.COLORS.hidden
-    f.text:SetTextColor(c[1], c[2], c[3])
+    P.PaintBadge(f, key)   -- (0.35.717: the badge's colour says it; the number stays white)
     if flash ~= f.flashing and ns.pulse then
         f.flashing = flash
-        if flash then ns.pulse.Add(f.text) else ns.pulse.Remove(f.text); f.text:SetAlpha(1) end
+        if flash then ns.pulse.Add(f) else ns.pulse.Remove(f); f:SetAlpha(1) end
     end
     f:Show()
     P.shown = P.shown + 1
@@ -284,9 +377,9 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen",
         label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
-        tip = "A small number at the right of each enemy's nameplate: your threat as a share of whoever it's attacking. "
-            .. "Tanking, green means it's on you, orange that you're losing it, red that it's on someone else. "
-            .. "Otherwise red means it's on you and yellow that you're about to take it. Enemy nameplates must be on (V).",
+        tip = "A small number on a badge at the right of each enemy's nameplate: your threat as a share of whoever it's attacking. "
+            .. "The badge's colour says where you stand. Tanking: plain while it's on you, orange when you're losing it, yellow when it's nearly yours, red when it's on someone else. "
+            .. "Otherwise: yellow from 50%, orange from 90% (you're about to pull it), red and flashing when it's on you. Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
     })
@@ -300,6 +393,11 @@ function P.Lines()
     out[#out + 1] = "  threat call: " .. (UnitDetailedThreatSituation and "there" or "missing")
         .. "; last number: " .. (P.lastState and (P.lastState .. (P.lastHidden and ", hidden by the game" or ", readable")) or "none yet")
     if P.lastError then out[#out + 1] = "  last error: " .. P.lastError end
+    -- (0.35.717) What the badge behind the number copies.
+    local L = P.levelLook
+    out[#out + 1] = "  the badge: " .. (L == nil and "not drawn yet"
+        or L == false and "the plates' level number has no picture of its own found: Flow's dark badge"
+        or string.format("the level number's own picture (%s, from %s)", tostring(L.atlas or L.texture), tostring(L.from)))
     return out
 end
 ns.commands.threat = function(arg)

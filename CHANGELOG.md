@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.717
+
+- **Your threat on nameplates sits on a badge**, like the level number beside it, and the badge's
+  colour is the warning (the number stays white). Tanking: plain while it's on you, orange when you're
+  losing it, yellow when it's nearly yours, red when it's on someone else. Anyone else: yellow from
+  50%, orange from 90% (you're about to pull it), red and flashing when it's on you. Flow copies the
+  nameplate's own level picture when it finds one; `/flow threat` says which it used.
+
 ## 0.35.716
 
 Fixes from the review of pull requests 42 to 47:
