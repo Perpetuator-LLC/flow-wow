@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.746
+
+- **`/flow look` opens Flow Look.** Right-click its button to type what to look for (a part of a name is enough, or tick "Exact name only"), set its key by pressing it, stop looking, or put it away. `/flow look off` puts it away too.
+- **Ctrl + drag moves Flow Look's button**, and Ctrl + mouse wheel resizes it, as with Flow's other buttons. A right-click never targets.
+- Spam it: it targets the name (nothing happens while it isn't there), and once it's your target, out of a fight, the next press casts your pull spell on it. The diagnostics now say how many presses came while the name was in view, to tell "the game won't target by name" from "it wasn't there".
+
 ## 0.35.745
 
 - **How to ask for a feature or report a problem is now at the top of the README**: a GitHub issue (a short form for each), with `/flow report` in game to copy into it.

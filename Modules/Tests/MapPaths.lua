@@ -1285,3 +1285,45 @@ ns:Register("test", "zones list: the zone's own levels, 'left' for quests not at
     row = N.ZoneChoiceText(tn)
     t:ok(row:find("Thousand Needles 25-35: 12 steps, 13 to pick up · here", 1, true) and not row:find("Kalimdor", 1, true), "your continent: not named; 'here' short")
 end)
+
+ns:Register("test", "click: Flow Look opens with /flow look, moves with Ctrl, its right-click menu and window set the name, exact match and key", function(t)
+    local L = ns.look
+    -- Exact match or a part of the name.
+    t:eq(L.Match("Sandstone Gargoyle", { "sandstone" }), "sandstone", "a part of the name (the default)")
+    t:eq(L.Match("Sandstone Gargoyle", { "sandstone" }, true), nil, "exact: a part isn't enough")
+    t:eq(L.Match("Echeyakee", { "echeyakee" }, true), "echeyakee", "exact: the whole name, any case")
+    -- Keys as bindings.
+    t:eq(L.KeyFrom("F12", false, false, false), "F12", "a key")
+    t:eq(L.KeyFrom("F", true, true, false), "CTRL-SHIFT-F", "with its modifiers")
+    t:eq(L.KeyFrom("LSHIFT", false, true, false), nil, "a modifier alone: wait for the key")
+    t:eq(L.KeyFrom("ESCAPE"), "", "Escape: no key")
+    -- /flow look stop keeps it out; off puts it away.
+    t:eq((L.Command("stop")), "stop", "/flow look stop")
+    t:eq((L.Command("off")), "off", "/flow look off")
+    -- The menu.
+    local items = L.MenuItems({ names = { "Echeyakee" }, exact = true, key = "F12" })
+    local text = {}
+    for _, it in ipairs(items) do text[#text + 1] = tostring(it.text) end
+    text = table.concat(text, "|")
+    t:ok(text:find("Look for: Echeyakee", 1, true) and text:find("Exact name only", 1, true) and text:find("F12", 1, true) and text:find("Stop looking", 1, true), "the menu: the name, exact, the key, stop: " .. text)
+    local exactItem
+    for _, it in ipairs(items) do if it.text == "Exact name only" then exactItem = it end end
+    t:ok(exactItem and exactItem.checked == true, "the exact tick shows")
+    -- The tick toggles the saved choice (restored after).
+    local d = ns.db.look
+    local was = d.exact
+    local ok, err = pcall(exactItem.func)
+    t:ok(ok, "the tick ran" .. (ok and "" or (": " .. tostring(err))))
+    t:eq(d.exact, (not was) or nil, "and changed the choice")
+    d.exact = was
+    -- The window: opens filled with what it looks for, then closes.
+    local savedNames = d.names
+    d.names = { "Echeyakee" }
+    local okA, f = pcall(L.OpenAsk)
+    t:ok(okA and f and f:IsShown() and f.box:GetText() == "Echeyakee", "the Flow Look window opens with the name")
+    if okA and f then f:Hide() end
+    d.names = savedNames
+    local b = _G.FlowLookButton
+    t:ok(not b or b.handle ~= nil, "it has a move handle (Ctrl + drag)")
+    t:ok(not b or b:GetAttribute("*type2") == "macro", "right-click never targets")
+end)

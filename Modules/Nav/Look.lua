@@ -53,11 +53,13 @@ function L.Parse(text)
     return out
 end
 -- The watched name a unit's name matches (a part of it, ignoring case), or nil.
-function L.Match(unitName, names)
+-- (0.35.746) exact: the whole name only (any case), as the right-click menu's tick asks.
+function L.Match(unitName, names, exact)
     if type(unitName) ~= "string" or unitName == "" then return nil end
     local low = unitName:lower()
     for _, n in ipairs(names or {}) do
-        if low:find(n:lower(), 1, true) then return n end
+        local want = n:lower()
+        if (exact and low == want) or (not exact and low:find(want, 1, true)) then return n end
     end
     return nil
 end
@@ -67,8 +69,8 @@ function L.ShouldAlert(last, now)
 end
 -- What the button does: "pull" (that mob is your target and can be attacked, out of a fight), else
 -- "target" (the first watched name).
-function L.Mode(targetName, names, canAttack, inCombat)
-    if not inCombat and canAttack and L.Match(targetName, names) then return "pull" end
+function L.Mode(targetName, names, canAttack, inCombat, exact)
+    if not inCombat and canAttack and L.Match(targetName, names, exact) then return "pull" end
     return "target"
 end
 
@@ -77,6 +79,7 @@ end
 -------------------------------------------------------------------------------
 local lastAlert = {}
 local function alert(name, where, map, x, y)
+    L.lastSeenAt = GetTime()   -- (presses while it's in view: the diagnostics)
     local now = GetTime()
     if not L.ShouldAlert(lastAlert[name], now) then return false end
     lastAlert[name] = now
@@ -94,7 +97,7 @@ ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     if not (d and #(d.names or {}) > 0 and unit) then return end
     local okN, name = pcall(UnitName, unit)
     name = okN and A.Safe(name) or nil
-    local hit = L.Match(name, d.names)
+    local hit = L.Match(name, d.names, d.exact)
     if hit then
         L.seen.plates = L.seen.plates + 1
         alert(name, "its nameplate")
@@ -111,7 +114,7 @@ local function vignettes()
     for _, guid in ipairs(list) do
         local okI, info = pcall(C_VignetteInfo.GetVignetteInfo, guid)
         local name = okI and type(info) == "table" and A.Safe(info.name) or nil
-        local hit = L.Match(name, d.names)
+        local hit = L.Match(name, d.names, d.exact)
         if hit then
             L.seen.vignettes = L.seen.vignettes + 1
             local x, y
@@ -197,14 +200,27 @@ function L.Apply()
     local d = db()
     local names = d and d.names or {}
     if #names == 0 then
-        if btn:IsShown() then btn:Hide() end
-        ClearOverrideBindings(btn)
+        -- (0.35.746) "/flow look should open it": shown with nothing to look for yet, it does nothing
+        -- when pressed and says to right-click it; "/flow look off" puts it away.
+        if not (d and d.shown) then
+            if btn:IsShown() then btn:Hide() end
+            ClearOverrideBindings(btn)
+            btn.key = nil
+            return
+        end
+        if btn.sig ~= "none" then
+            btn.sig = "none"
+            for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
+            btn.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+            btn.text:SetText("Right-click: look for a name")
+        end
+        if not btn:IsShown() then btn:Show() end
         return
     end
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
-    local mode = L.Mode(tname, names, canAttack, false)
+    local mode = L.Mode(tname, names, canAttack, false, d.exact)
     local spell = mode == "pull" and pullSpell() or nil
     local sig = (spell and ("pull:" .. spell)) or ("target:" .. names[1])
     if sig ~= btn.sig then
@@ -241,11 +257,26 @@ build = function()
     btn:SetSize(L.SIZE, L.SIZE)
     btn:SetFrameStrata("MEDIUM")
     btn:RegisterForClicks("AnyUp", "AnyDown")
+    -- (0.35.746) Right-click never targets: it opens Flow Look's menu (as Flow's other buttons do).
+    btn:SetAttribute("*type2", "macro")
     -- (0.35.743) Placed on the screen under where the arrow is, never anchored to it: a secure button
     -- anchored to the arrow makes the arrow protected too, and in a fight the game blocked its Show()
     -- ("An action was blocked in combat because of taint from Flow - FlowNavArrow:Show()").
-    local x, y = L.Below(_G.FlowNavArrow, UIParent)
-    btn:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
+    -- (0.35.746) Where you Ctrl-dragged it, once you have.
+    local d = db()
+    if d and d.point and ns.RestorePlace then ns.RestorePlace(btn, d)
+    else
+        local x, y = L.Below(_G.FlowNavArrow, UIParent)
+        btn:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y)
+    end
+    -- Ctrl + drag moves it, Ctrl + mouse wheel resizes it (MoveHandle.lua), as every Flow button.
+    if ns.MoveHandle then
+        btn.handle = ns:MoveHandle(btn, { name = "Flow Look", save = function() return db() end,
+            tip = function(tt)
+                local dd = db() or {}
+                for i, r in ipairs(L.TipRows(dd.names, dd.key, "target", true)) do tt:AddLine(r, i == 1 and 1 or 0.8, i == 1 and 0.82 or 0.8, i == 1 and 0 or 0.8, i > 1) end
+            end })
+    end
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
     btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -264,12 +295,143 @@ build = function()
     btn:SetScript("OnEnter", function(self) L.Tip(self) end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- (Before the click: the target changes during it, and PLAYER_TARGET_CHANGED comes before PostClick.)
-    btn:HookScript("PreClick", function()
+    btn:HookScript("PreClick", function(_, button)
+        if button == "RightButton" then return end
         L.seen.presses = L.seen.presses + 1
         L.pressedAt = GetTime()
+        if L.lastSeenAt and GetTime() - L.lastSeenAt < L.ALERT_AGAIN then L.seen.inView = (L.seen.inView or 0) + 1 end
+    end)
+    btn:HookScript("PostClick", function(self, button, down)
+        if button == "RightButton" and not down then pcall(L.Menu, self) end
     end)
     btn:Hide()
     return btn
+end
+
+-------------------------------------------------------------------------------
+-- Right-click: the menu, and the Flow Look window to type a name in (0.35.746)
+-------------------------------------------------------------------------------
+-- "If the user runs /flow look, it should open it. And then they can right click and like set a target
+-- and type in a substring ... maybe there's a check mark for exact matches, but I think we just default
+-- to non-exact substring matching. And then it shows the keybind."
+-- Pure but for the saved data: the menu's entries.
+function L.MenuItems(d)
+    d = d or {}
+    local names = d.names or {}
+    local items = { { title = true, text = "Flow Look" } }
+    items[#items + 1] = { text = #names > 0 and ("Look for: " .. table.concat(names, ", ") .. "...") or "Look for a name...", func = function() L.OpenAsk() end }
+    items[#items + 1] = { text = "Exact name only", checked = d.exact == true, func = function()
+        local dd = db()
+        if dd then dd.exact = not dd.exact or nil end
+        pcall(L.Apply)
+    end }
+    items[#items + 1] = { text = "Key: " .. ((d.key and d.key ~= "") and L.KeyText(d.key) or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
+    if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
+    items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
+    return items
+end
+function L.Menu()
+    if ns.menu and ns.menu.Open then ns.menu:Open(L.MenuItems(db())) end
+end
+
+-- Pure: a pressed key with the modifiers held, as a binding ("CTRL-SHIFT-F12"); nil for a modifier
+-- alone. Escape: "" (no key).
+L.MOD_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true }
+function L.KeyFrom(key, ctrl, shift, alt)
+    if type(key) ~= "string" or L.MOD_KEYS[key] then return nil end
+    if key == "ESCAPE" then return "" end
+    return (alt and "ALT-" or "") .. (ctrl and "CTRL-" or "") .. (shift and "SHIFT-" or "") .. key
+end
+
+local ask
+local function buildAsk()
+    if ask then return ask end
+    local f = CreateFrame("Frame", "FlowLookAsk", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(300, 150)
+    f:SetPoint("CENTER", 0, 120)
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+    if f.SetBackdrop then
+        f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                        tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+    end
+    if ns.theme and ns.theme.TitleBar then ns.theme:TitleBar(f, "Flow Look", "Interface\\Icons\\Ability_Hunter_SniperShot") end
+    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("TOPLEFT", 12, -34)
+    label:SetText("A name, or part of one (commas for more):")
+    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    box:SetSize(270, 20)
+    box:SetPoint("TOPLEFT", 16, -50)
+    box:SetAutoFocus(true)
+    f.box = box
+    local exact = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    exact:SetSize(22, 22)
+    exact:SetPoint("TOPLEFT", 10, -74)
+    local exactText = exact:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    exactText:SetPoint("LEFT", exact, "RIGHT", 2, 0)
+    exactText:SetText("Exact name only")
+    f.exact = exact
+    -- The key: click, then press the key you want (Escape: none).
+    local keyBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    keyBtn:SetSize(130, 22)
+    keyBtn:SetPoint("TOPRIGHT", -12, -74)
+    f.keyBtn = keyBtn
+    local function keyLabel() keyBtn:SetText(f.waiting and "Press a key..." or ("Key: " .. ((f.key and f.key ~= "") and L.KeyText(f.key) or "none"))) end
+    f.keyLabel = keyLabel
+    keyBtn:SetScript("OnClick", function()
+        if InCombatLockdown() then return end
+        f.waiting = true
+        keyLabel()
+        f:EnableKeyboard(true)
+        box:ClearFocus()
+    end)
+    f:SetScript("OnKeyDown", function(self, key)
+        if not self.waiting then return end
+        local k = L.KeyFrom(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
+        if k == nil then return end
+        self.key, self.waiting = k, nil
+        self:EnableKeyboard(false)
+        keyLabel()
+    end)
+    local function save()
+        local d = db()
+        if not d then return end
+        d.names = L.Parse(box:GetText())
+        d.exact = f.exact:GetChecked() and true or nil
+        d.key = (f.key and f.key ~= "") and f.key or nil
+        d.shown = true
+        f:Hide()
+        if #d.names > 0 then
+            ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. d.key .. " presses it") or "") .. ".")
+            pcall(vignettes)
+        end
+        pcall(L.Apply)
+    end
+    box:SetScript("OnEnterPressed", save)
+    box:SetScript("OnEscapePressed", function() f:Hide() end)
+    local ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    ok:SetSize(90, 22); ok:SetPoint("BOTTOMRIGHT", -12, 10); ok:SetText("Look")
+    ok:SetScript("OnClick", save)
+    local cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    cancel:SetSize(90, 22); cancel:SetPoint("RIGHT", ok, "LEFT", -6, 0); cancel:SetText("Cancel")
+    cancel:SetScript("OnClick", function() f:Hide() end)
+    f:SetScript("OnHide", function(self) self.waiting = nil; self:EnableKeyboard(false) end)
+    f:Hide()
+    ask = f
+    return f
+end
+-- Opens the Flow Look window, filled with what it looks for now. keyFirst: waiting for the key at once.
+function L.OpenAsk(keyFirst)
+    local f = buildAsk()
+    local d = db() or {}
+    f.box:SetText(table.concat(d.names or {}, ", "))
+    f.exact:SetChecked(d.exact == true)
+    f.key, f.waiting = d.key, nil
+    f.keyLabel()
+    f:Show()
+    if keyFirst and not InCombatLockdown() then f.keyBtn:Click() else f.box:SetFocus() end
+    return f
 end
 
 -- Your target changed: is it the name? Then the skull, and the button turns to the pull.
@@ -278,7 +440,7 @@ ns:On("PLAYER_TARGET_CHANGED", function()
     if not (d and #(d.names or {}) > 0) then return end
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
-    if L.Match(tname, d.names) then
+    if L.Match(tname, d.names, d.exact) then
         if L.pressedAt and GetTime() - L.pressedAt < 1 then L.seen.targeted = L.seen.targeted + 1 end
         -- (0.35.743) No skull from Flow: on Forever a raid mark set from add-on code is blocked ("has been
         -- blocked from an action only available to the Blizzard UI": the player's own /run SetRaidTarget
@@ -299,7 +461,8 @@ function L.Command(arg)
     local a = tostring(arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local low = a:lower()
     if low == "" then return "list" end
-    if low == "off" or low == "stop" then return "off" end
+    if low == "off" then return "off" end
+    if low == "stop" then return "stop" end
     local key = a:match("^[Kk][Ee][Yy]%s+(%S+)$")
     if key then return "key", key:upper() end
     return "watch", L.Parse(a)
@@ -309,18 +472,23 @@ ns.commands.look = function(arg)
     if not d then return end
     local what, v = L.Command(arg)
     if what == "off" then
+        d.names, d.shown = {}, nil
+        ns:Print("Flow Look: put away. /flow look brings it back.")
+    elseif what == "stop" then
         d.names = {}
-        ns:Print("Flow Look: stopped.")
+        ns:Print("Flow Look: looking for nothing now. Right-click it to look for a name.")
     elseif what == "key" then
         d.key = v
-        ns:Print("Flow Look: " .. v .. " presses its button while you watch for a name.")
+        ns:Print("Flow Look: " .. v .. " presses its button.")
     elseif what == "watch" then
-        d.names = v
-        ns:Print("Flow Look: watching for " .. table.concat(v, ", ") .. ". A sound when one shows; its button (under the arrow) targets it" .. (d.key and (", or press " .. d.key) or "") .. ".")
+        d.names, d.shown = v, true
+        ns:Print("Flow Look: looking for " .. table.concat(v, ", ") .. ". A sound when one shows; its button targets it" .. (d.key and (", or press " .. d.key) or "") .. ".")
         pcall(vignettes)
     else
-        ns:Print("Flow Look: " .. (#(d.names or {}) > 0 and ("watching for " .. table.concat(d.names, ", ")) or "watching for nothing")
-            .. ". /flow look Name[, Name], /flow look off, /flow look key <KEY>")
+        -- (0.35.746) "/flow look" on its own opens it: the button, and the window to type a name in when it looks for none.
+        d.shown = true
+        if #(d.names or {}) == 0 then pcall(L.OpenAsk)
+        else ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. ". Right-click it to change; /flow look off puts it away.") end
     end
     if InCombatLockdown() then ns:Print("Flow Look: its button changes after this fight.") end
     build()
@@ -330,18 +498,19 @@ end
 function L.Lines()
     local d = db() or { names = {} }
     local s = L.seen
-    local out = { string.format("Flow Look: watching for %s; key %s", #(d.names or {}) > 0 and table.concat(d.names, ", ") or "nothing", tostring(d.key or "none")) }
+    local out = { string.format("Flow Look: %s; watching for %s%s; key %s", d.shown and "shown" or "put away", #(d.names or {}) > 0 and table.concat(d.names, ", ") or "nothing", d.exact and " (exact)" or "", tostring(d.key or "none")) }
     out[#out + 1] = string.format("  seen this session: %d by nameplate, %d on the minimap; the game's rare marks readable: %s",
         s.plates, s.vignettes, tostring(C_VignetteInfo ~= nil and C_VignetteInfo.GetVignettes ~= nil))
-    out[#out + 1] = string.format("  button presses %d; targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
-        s.presses, s.targeted, s.marked)
+    -- (0.35.746) Presses while it was in view tell "the game won't target by name" from "it wasn't there".
+    out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
+        s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
     return out
 end
 
 ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)", lines = {
-    "/flow look Name[, Name]: a sound and a line when it shows (its nameplate, or the game's rare mark), the arrow points at it.",
-    "Its button under the arrow targets it, then casts your pull spell on it; a skull goes on it.",
-    "/flow look key <KEY>: a key for the button. /flow look off: stop.",
+    "/flow look: opens it. Right-click it: look for a name (a part is enough, or tick Exact name only), set its key, stop.",
+    "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
+    "Spam its button: it targets the name, then casts your pull spell on it. Ctrl + drag moves it. /flow look off puts it away.",
 } })
 
 ns:OnLoad(function()
