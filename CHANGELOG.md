@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.757
+
+- **Flow Look's key runs a macro, so it really targets.** The game refuses an add-on's own button every way of reaching a mob you haven't targeted: by name, by nameplate, and a spell cast at the nameplate (every press recorded, out of a fight: nothing happened, and the game said nothing). A macro of yours is run by the game itself, as yours on your bar is. So Flow keeps one, "Flow Look" (this character's), and your key runs it. While looking, it targets the name, and puts your old target back when there's none in reach. Once your target is it and nobody else's, the next press casts your ranged tag spell on it. Flow keeps the macro's lines up to date between fights; the diagnostics show them. A click on the button itself only checks; use its key.
+
 ## 0.35.756
 
 - **`/flow speed`: how fast you kill each mob.** Every fight now keeps the mob's level, and Flow works out your time per kill for each mob near your level ("Sparkleshell Tortoise (30, -1): 14 s a kill, 6 fights") and by how many levels the mob was above you ("+2: 24 s"). Only one-mob fights you won count. Also in the diagnostics. This is the first step towards a route that sends you to the mobs you kill fastest: it only measures for now, and changes nothing.

@@ -203,7 +203,7 @@ end
 -- Pure: the tooltip's rows. names; key; mode ("target" | "pull"); full: Ctrl held. -> { text }
 function L.TipRows(names, key, mode, full)
     local rows = { "Flow Look" .. ((key and key ~= "") and (" · " .. key) or "") }
-    rows[#rows + 1] = mode == "pull" and "Press: your pull spell on your target." or ("Press: target " .. tostring(names and names[1] or "?") .. ".")
+    rows[#rows + 1] = (mode == "pull" or mode == "tag") and "Its key: the tag spell on your target." or ("Its key: target " .. tostring(names and names[1] or "?") .. " (a macro of yours, \"Flow Look\", does it: the game lets a macro target, not an add-on).")
     if not full then
         rows[#rows + 1] = "Hold Ctrl for more"
         return rows
@@ -319,6 +319,46 @@ ns:On("UNIT_SPELLCAST_SENT", function(unit, _, _, spellID)
     if unit == "player" and c and GetTime() - c.t < 0.6 then c.cast = A.Safe(A.SpellInfo(A.Safe(spellID) or 0)) end
 end)
 
+-- (0.35.757) The macro the key runs (this character's): its name, and its lines. Pure.
+--   target: click this button (Flow counts the press), clear your target, target the first name (each
+--           other name only if none was found: [noexists]), and put your old target back if none was.
+--   tag:    click this button, then the tag spell on your target, only while it's an enemy and alive.
+L.MACRO = "Flow Look"
+function L.MacroBody(mode, names, exact, tag)
+    local lines = { "/click FlowLookButton" }
+    if mode == "tag" and tag then
+        lines[#lines + 1] = "/cast [@target,harm,nodead] " .. tag
+    else
+        local cmd = exact and "/targetexact " or "/target "
+        lines[#lines + 1] = "/cleartarget"
+        for i, n in ipairs(names or {}) do
+            lines[#lines + 1] = (i == 1) and (cmd .. n) or (cmd .. "[noexists] " .. n)
+        end
+        lines[#lines + 1] = "/targetlasttarget [noexists]"
+    end
+    return table.concat(lines, "\n")
+end
+-- Makes the macro, or rewrites it when its lines change (out of a fight: the game allows it only then).
+-- -> true while there is one to run. Its last error is kept for the diagnostics.
+function L.EnsureMacro(body)
+    if InCombatLockdown() then return L.macroOk == true end
+    if not (CreateMacro and EditMacro and GetMacroIndexByName) then L.macroOk, L.macroError = false, "this client can't make macros"; return false end
+    if body == L.macroBody and L.macroOk then return true end
+    local okI, idx = pcall(GetMacroIndexByName, L.MACRO)
+    idx = okI and tonumber(idx) or 0
+    local ok, err
+    if idx > 0 then ok, err = pcall(EditMacro, idx, L.MACRO, "INV_Misc_QuestionMark", body)
+    else
+        ok, err = pcall(CreateMacro, L.MACRO, "INV_Misc_QuestionMark", body, true)
+        if ok and not err then ok, err = false, "your character's macros are full" end
+    end
+    L.macroOk = ok and true or false
+    L.macroError = (not ok) and tostring(err) or nil
+    if ok then L.macroBody = body end
+    if not ok then ns:Log("look", "the Flow Look macro: " .. tostring(L.macroError)) end
+    return L.macroOk
+end
+
 -- (0.35.749) Every call of L.Apply goes through here: an error used to vanish in a pcall, and the button
 -- kept doing what it did before without a word. Now it's kept for the diagnostics and Flow's problems.
 function L.SafeApply()
@@ -352,51 +392,51 @@ function L.Apply()
             btn.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
             btn.text:SetText("Right-click: look for a name")
         end
+        if btn.key then ClearOverrideBindings(btn); btn.key = nil end   -- (nothing to look for: the key is free)
         if not btn:IsShown() then btn:Show() end
         return
     end
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
+    -- (0.35.757) A macro does the work. "I can build a macro and put it on my bar today that works. So why
+    -- can't we just do that in mod?" The game refuses an add-on's own button every way of reaching a mob it
+    -- doesn't have targeted: by the typed name, by its nameplate, and a spell cast at the nameplate (each
+    -- press recorded, out of a fight: nothing happened, and the game said nothing). A macro of yours is run
+    -- by the game itself. So Flow keeps one ("Flow Look", this character's), and the key runs it:
+    --   * looking: it targets the name (or puts your old target back when there's none in reach);
+    --   * your target is it, and nobody else's: the next press casts the tag spell on it.
+    -- Its first line clicks this button (Flow counts the press and says how it went); the button itself
+    -- does nothing else.
+    local found = L.Match(tname, names, d.exact)
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
-    -- (0.35.755) Not someone else's: "it's already tagged by someone else ... only cast on untagged ... we
-    -- don't want to hit someone else's mob." Your target tapped by another: not pulled.
-    if canAttack and L.Tapped("target") then canAttack = false end
-    local mode = L.Mode(tname, names, canAttack, false, d.exact)
-    local spell = mode == "pull" and (L.TagSpell() or pullSpell()) or nil
-    -- (0.35.755) The game won't let Flow's button target a mob, by its name or by its nameplate: 31 presses
-    -- set to "target nameplate1" out of a fight, with one in sight, and the game did nothing and said
-    -- nothing. So with one in sight (and nobody else's), the press casts the tag spell straight on its
-    -- nameplate: tagged without being your target first.
-    local plate = L.FreePlate(L.plates, L.Tapped)
-    local tag = (not spell and plate) and L.TagSpell() or nil
-    local sig = (spell and ("pull:" .. spell)) or (tag and ("tag:" .. tag .. "@" .. plate)) or ("target:" .. (plate or names[1]))
+    local free = found and canAttack and not L.Tapped("target")
+    local tag = free and (L.TagSpell() or pullSpell()) or nil
+    local mode = tag and "tag" or "target"
+    local body = L.MacroBody(mode, names, d.exact, tag)
+    local macroOk = L.EnsureMacro(body)
+    local sig = mode .. ":" .. (tag or names[1])
     if sig ~= btn.sig then
         btn.sig = sig
         for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
-        if spell then
-            btn:SetAttribute("type", "spell")
-            btn:SetAttribute("spell", spell)
-            btn:SetAttribute("unit", "target")
-            btn.icon:SetTexture(select(2, A.SpellInfo(spell)) or L.ICON)
-            btn.text:SetText("Pull " .. tostring(tname))
-        elseif tag then
-            btn:SetAttribute("type", "spell")
-            btn:SetAttribute("spell", tag)
-            btn:SetAttribute("unit", plate)
+        local plate = L.FreePlate(L.plates, L.Tapped)
+        if tag then
             btn.icon:SetTexture(select(2, A.SpellInfo(tag)) or L.ICON)
-            btn.text:SetText("Tag " .. tostring(L.plates[plate]) .. ": " .. tag)
+            btn.text:SetText("Tag " .. tostring(tname) .. ": " .. tag)
         else
-            btn:SetAttribute("type", "target")
-            btn:SetAttribute("unit", plate or names[1])   -- (its nameplate when one is in view: 0.35.748)
             btn.icon:SetTexture(L.ICON)
             btn.text:SetText((plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
         end
     end
+    -- The key runs the macro (while it can be made; else it clicks the button, as before).
     local key = d.key
-    if key ~= btn.key then
-        btn.key = key
+    local want = (key and key ~= "") and (key .. (macroOk and "|macro" or "|click")) or nil
+    if want ~= btn.key then
+        btn.key = want
         ClearOverrideBindings(btn)
-        if key and key ~= "" then SetOverrideBindingClick(btn, true, key, btn:GetName(), "LeftButton") end
+        if key and key ~= "" then
+            if macroOk and SetOverrideBindingMacro then SetOverrideBindingMacro(btn, true, key, L.MACRO)
+            else SetOverrideBindingClick(btn, true, key, btn:GetName(), "LeftButton") end
+        end
         if btn.keyText then btn.keyText:SetText(L.KeyText(key)) end
     end
     if not btn:IsShown() then btn:Show() end
@@ -765,6 +805,8 @@ function L.Lines()
     out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
     if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
+    out[#out + 1] = string.format("  its macro (\"%s\", the key runs it): %s%s", L.MACRO, L.macroOk and "made" or "not made", L.macroError and (" (" .. L.macroError .. ")") or "")
+    if L.macroBody then out[#out + 1] = "  its lines: " .. (L.macroBody:gsub("\n", " | ")) end
     for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     return out
 end

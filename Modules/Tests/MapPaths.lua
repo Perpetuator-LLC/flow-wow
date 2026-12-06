@@ -1259,7 +1259,7 @@ ns:Register("test", "taint: Flow Look's button isn't anchored to the arrow; it s
     t:eq(L.KeyText(nil), "", "no key: nothing")
     t:ok(L.KeyText("F12"):find("F12", 1, true) ~= nil, "F12 shown")
     local short = table.concat(L.TipRows({ "Echeyakee" }, "F12", "target", false), "\n")
-    t:ok(short:find("Flow Look · F12", 1, true) and short:find("Press: target Echeyakee", 1, true) and short:find("Hold Ctrl", 1, true), "short: the key and what a press does")
+    t:ok(short:find("Flow Look · F12", 1, true) and short:find("Its key: target Echeyakee", 1, true) and short:find("Hold Ctrl", 1, true), "short: the key and what a press does")
     local full = table.concat(L.TipRows({ "Echeyakee" }, "F12", "pull", true), "\n")
     t:ok(full:find("pull spell", 1, true) and full:find("/tm 8", 1, true) and not full:find("Hold Ctrl", 1, true), "Ctrl: everything, and how to mark it yourself")
     -- Click bindings whose rank the game doesn't name: the spell's number against your best rank's.
@@ -1567,4 +1567,14 @@ ns:Register("test", "speed: time per kill by mob and by how many levels it was a
     t:eq(S.GapText(2), "+2", "two above")
     t:ok(not S.Counts({ killed = true, targetLevel = 30, level = 31, duration = 1 }, 31), "a one-shot doesn't count")
     t:ok(type(S.Lines()[1]) == "string" and type(ns.commands.speed) == "function", "/flow speed and the diagnostics")
+end)
+
+ns:Register("test", "Flow Look's key runs a macro of yours: target the name (old target back if none), then the tag spell on it", function(t)
+    local L = ns.look
+    local body = L.MacroBody("target", { "Sparkle", "Scorpid Reaver" }, false)
+    t:eq(body, "/click FlowLookButton\n/cleartarget\n/target Sparkle\n/target [noexists] Scorpid Reaver\n/targetlasttarget [noexists]", "looking: target it, the next name only if none, your old target back if nothing")
+    t:ok(L.MacroBody("target", { "Echeyakee" }, true):find("/targetexact Echeyakee", 1, true) ~= nil, "exact: /targetexact")
+    t:eq(L.MacroBody("tag", { "Sparkle" }, false, "Faerie Fire"), "/click FlowLookButton\n/cast [@target,harm,nodead] Faerie Fire", "your target is it: the tag spell, only on a live enemy")
+    t:eq(L.MACRO, "Flow Look", "its name")
+    t:ok(type(L.EnsureMacro) == "function", "made and kept up to date out of a fight")
 end)
