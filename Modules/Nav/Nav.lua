@@ -4498,7 +4498,12 @@ local function choose(p)
         local shared = ns.partyHelp and ns.partyHelp.SharedPlan and ns.partyHelp:SharedPlan(p, goals)
         local ok, result
         if shared then ok, result = true, shared
-        else ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, N:Options()) end
+        else
+            -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
+            local opts = N:Options()
+            if opts and not opts.first and plan and plan[1] and plan[1].goal then opts.keep = plan[1].goal.key end
+            ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, opts)
+        end
         plan = ok and result or nil
         if not ok then N.lastError = "planner: " .. tostring(result) end
         if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.763
+
+- **The arrow no longer swaps your next step for a far one that saves a few yards.** Heading into Ratchet for Wharfmaster Dizzywig, the route jumped to Blackfathom Deeps and then to Brakkar's flight path in Ashenvale, so the arrow left the flight master for somewhere else. A far step at the edge of what Flow plans comes and goes as you move, and each time it came back, an order that was only a little shorter took over. Now the step you're heading to stays first unless another order makes the trip clearly shorter (15% and 200 yards). The log says when it kept one and what the other would have saved.
+
 ## 0.35.762
 
 - **The click card shows what a macro casts**, with its icon ("LMB Healing Touch" for the F Healing Touch macro), instead of "a macro" with a question mark. `/flow clicks` names the macro and its spell too.

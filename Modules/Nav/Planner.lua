@@ -850,6 +850,33 @@ function P.FirstReady(first, stops)
     return true
 end
 
+-- (0.35.763) The step first now stays first unless another order is clearly quicker.
+-- "The map arrow keeps showing us where we're going, and then when we get close to it, it changes
+-- it ... it was telling us to go there and then do a flight ... before we even got into the town, it
+-- had changed the arrow again." Wharfmaster Dizzywig in Ratchet had been first for four minutes; then
+-- Blackfathom Deeps (6067 yd) came onto the route and went first, left again 27 s later, and Brakkar's
+-- flight path (6527 yd) did the same a minute on. A far step at the edge of what's planned comes and
+-- goes as you move, and each time it came, the order that was a few yards shorter took over. The
+-- minute's settling (RouteWatch.lua) only keeps a step that has just become first.
+-- Pure: keep the old first step? newCost: the best order's cost; keptCost: the cost with the old step
+-- first (same units: weighted yards).
+P.KEEP_FRAC = 0.15    -- a new first step must make the trip this much shorter...
+P.KEEP_YARDS = 200    -- ...and this many yards more
+function P.KeepFirst(newCost, keptCost, frac, yards)
+    if type(newCost) ~= "number" or type(keptCost) ~= "number" then return false end
+    return keptCost <= newCost * (1 + (frac or P.KEEP_FRAC)) + (yards or P.KEEP_YARDS)
+end
+-- Pure: the words for the diagnostics. s: P.steady.
+function P.SteadyWords(s)
+    if type(s) ~= "table" then return nil end
+    local saves = math.floor((s.keptCost or 0) - (s.newCost or 0) + 0.5)
+    if s.kept then
+        return string.format("kept %s first: %s first would save only %d yd of %d (a change needs %d%% and %d yd)",
+            tostring(s.keptText), tostring(s.newText), saves, math.floor((s.keptCost or 0) + 0.5), math.floor(P.KEEP_FRAC * 100 + 0.5), P.KEEP_YARDS)
+    end
+    return string.format("%s first now, over %s: it saves %d yd of %d", tostring(s.newText), tostring(s.keptText), saves, math.floor((s.keptCost or 0) + 0.5))
+end
+
 -- Returns the trip: { { goal, point, leg, cum }, ..., dropped = { text } }
 function P:Plan(p, goals, opts)
     P.firstRefused = nil   -- (this plan's own, below)
@@ -869,6 +896,27 @@ function P:Plan(p, goals, opts)
         OPT.first = nil
     end
     local order = build(p, stops)
+    -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
+    -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
+    local keptFirst
+    if OPT.keep and not OPT.first and order[1] and order[1].key ~= OPT.keep and P.FirstReady(OPT.keep, stops) then
+        local newCost = cost(p, order)
+        OPT.first = OPT.keep
+        local alt = build(p, stops)
+        local keptCost = cost(p, alt)
+        local keep = alt[1] and alt[1].key == OPT.keep and valid(alt) and P.KeepFirst(newCost, keptCost)
+        local keptText
+        for _, s in ipairs(alt) do if s.key == OPT.keep then keptText = s.goal and s.goal.text break end end
+        local steady = { kept = keep and true or false, key = OPT.keep, keptText = keptText or OPT.keep,
+            newKey = order[1].key, newText = order[1].goal and order[1].goal.text or order[1].key,
+            newCost = newCost, keptCost = keptCost }
+        if not (P.steady and P.steady.key == steady.key and P.steady.newKey == steady.newKey and P.steady.kept == steady.kept) then
+            ns:Log("nav", "steady: " .. tostring(P.SteadyWords(steady)))
+        end
+        P.steady = steady
+        if keep then order, keptFirst = alt, true
+        else OPT.first = nil end
+    end
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.
     local areaFirst = OPT.areaFirst
@@ -922,6 +970,7 @@ function P:Plan(p, goals, opts)
     -- (0.35.731) "The route was asked to start with one step and started with another" (12 times, no case
     -- left in the record to read): where the asked-for step ended up in this plan, for the route record.
     P.firstAt = nil
+    if keptFirst then OPT.first = nil end   -- (kept by P.KeepFirst, not asked for)
     if OPT.first then
         local at
         for i, e in ipairs(plan) do if e.goal and e.goal.key == OPT.first then at = i break end end

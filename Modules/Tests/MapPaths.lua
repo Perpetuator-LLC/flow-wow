@@ -1652,3 +1652,25 @@ ns:Register("test", "click card: a macro shows the spell it casts; drink: what t
     t:ok(state == "can cast" or state == "not enough mana" or state == "can't cast" or state == "hidden" or state == "unknown", "what the game says of a heal: " .. tostring(state))
     t:ok(E:DrinkWhy({}):find("this session, looked", 1, true) ~= nil, "the drink line says what it saw this session")
 end)
+
+ns:Register("test", "planner: the step first now stays first unless another order is clearly quicker", function(t)
+    local P = ns.planner
+    local function goal(key, x) return { key = key, text = key, points = { { cont = 0, wx = x, wy = 0 } } } end
+    local p = { cont = 0, wx = 0, wy = 0 }
+    t:ok(P.KeepFirst(1000, 1100) and P.KeepFirst(1000, 1350), "a few yards (or 15% and 200 yd) shorter: the old first step stays")
+    t:ok(not P.KeepFirst(1000, 1400), "clearly shorter: the new one goes first")
+    t:ok(not P.KeepFirst(nil, 100), "nothing to compare: not kept")
+    -- Behind you 100 yd, or ahead 120 yd: the one behind is a little shorter overall.
+    local plan = P:Plan(p, { goal("behind", -100), goal("ahead", 120) }, { areaFirst = false })
+    t:eq(plan and plan[1].goal.key, "behind", "with nothing first before: the shorter order")
+    plan = P:Plan(p, { goal("behind", -100), goal("ahead", 120) }, { areaFirst = false, keep = "ahead" })
+    t:eq(plan and plan[1].goal.key, "ahead", "the step first in the last plan stays first: 20 yd isn't worth turning the arrow")
+    t:ok(P.steady and P.steady.kept and P.SteadyWords(P.steady):find("would save only 20 yd", 1, true) ~= nil,
+        "the log says why: " .. tostring(P.SteadyWords(P.steady)))
+    plan = P:Plan(p, { goal("behind", -100), goal("ahead", 3000) }, { areaFirst = false, keep = "ahead" })
+    t:eq(plan and plan[1].goal.key, "behind", "a far step first is let go when the near one saves a lot")
+    t:eq(P.firstAt, nil, "a kept step isn't recorded as one asked for")
+    plan = P:Plan(p, { goal("behind", -100), goal("ahead", 120) }, { areaFirst = false, keep = "done already" })
+    t:eq(plan and plan[1].goal.key, "behind", "the old step gone from the route: nothing to keep")
+    P.steady = nil
+end)
