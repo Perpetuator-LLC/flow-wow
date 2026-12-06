@@ -1826,3 +1826,12 @@ ns:Register("test", "tests: a developer install runs them at a reload once a ver
     t:ok(Due({ version = "0.35.770", failed = 0 }, "0.35.770", true), "/flow test reload: again")
     t:ok(type(ns.tests.Version()) == "string", "the version is read: " .. tostring(ns.tests.Version()))
 end)
+
+ns:Register("test", "diagnostics: how long loading took, part by part", function(t)
+    local D = ns.diag
+    local line = D.LoadLine({ start = 1000, files = 1400, saved = 3600, setup = 3700, world = 5000 }, 7595)
+    t:ok(line:find("files 400 ms", 1, true) and line:find("saved data 2200 ms", 1, true) and line:find("setting up 100 ms", 1, true), "each part: " .. line)
+    t:ok(line:find("7595 items", 1, true) ~= nil, "with how many prices are kept")
+    t:ok(D.LoadLine(nil):find("not measured", 1, true) ~= nil, "nothing measured: says so")
+    t:ok(ns.loadClock and ns.loadClock.start and ns.loadClock.files and ns.loadClock.files >= ns.loadClock.start, "this session's files were timed")
+end)

@@ -6,6 +6,10 @@ local ADDON_NAME, ns = ...
 
 ns.name = ADDON_NAME
 ns.modules = {}
+-- (0.35.771) How long loading takes, for the diagnostics' "loading" line: this is the first file run;
+-- Modules/LoadEnd.lua (the last in Flow.toc) marks the end of the files, ADDON_LOADED the end of the
+-- game reading the saved data, and the first PLAYER_ENTERING_WORLD the world.
+ns.loadClock = { start = debugprofilestop and debugprofilestop() or nil }
 
 -------------------------------------------------------------------------------
 -- Registries: the extension points. New classes, specs, fight types, metrics,
@@ -210,6 +214,7 @@ end
 
 ns:On("ADDON_LOADED", function(name)
     if name ~= ADDON_NAME then return end
+    if ns.loadClock and debugprofilestop then ns.loadClock.saved = debugprofilestop() end   -- (0.35.771)
     ns.freshInstall = (FlowDB == nil)   -- first time with Flow (Reveal.lua: a gentle start)
     FlowDB = FlowDB or {}
     FlowCharDB = FlowCharDB or {}
@@ -222,6 +227,7 @@ ns:On("ADDON_LOADED", function(name)
             print("|cffff5555Flow load error|r: " .. tostring(err))
         end
     end
+    if ns.loadClock and debugprofilestop then ns.loadClock.setup = debugprofilestop() end
 end)
 
 ns:On("PLAYER_LOGIN", function()

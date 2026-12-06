@@ -103,6 +103,7 @@ function D:Snapshot(reason, spread)
         -- frame 1.08 times the size Flow gave it; this says whether the scale or the
         -- window changed.
         { "screen", function() for _, l in ipairs(D.ScreenLines()) do print(l) end end },
+        { "loading", function() print(D.LoadLine(ns.loadClock, ns.auction and ns.auction.Known and ns.auction:Known() or nil)) end },   -- (0.35.771)
         { "problems", function() if ns.problems then for _, l in ipairs(ns.problems.Lines()) do print(l) end end end },
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },
@@ -366,6 +367,16 @@ ns:On("ADDON_ACTION_BLOCKED", onBlocked("BLOCKED"))
 ns:On("ADDON_ACTION_FORBIDDEN", onBlocked("FORBIDDEN"))
 D._onBlocked = onBlocked  -- (tests)
 
+-- (0.35.771) Pure: how long this session's loading took. c: ns.loadClock ({ start, files, saved, setup, world },
+-- milliseconds); prices: how many items have a price (the largest part of the saved data). "Reloading
+-- feels like it's taking a very long time": so the next change is judged by numbers, not by feel.
+function D.LoadLine(c, prices)
+    if type(c) ~= "table" or not c.start then return "Flow: loading: not measured (this client has no debugprofilestop)" end
+    local function ms(a, b) return (a and b) and string.format("%.0f ms", b - a) or "?" end
+    return string.format("Flow: loading: Flow's files %s; the game reading Flow's saved data %s; Flow setting up %s; then to the world %s%s",
+        ms(c.start, c.files), ms(c.files, c.saved), ms(c.saved, c.setup), ms(c.setup, c.world),
+        prices and string.format(" (prices kept for %d items)", prices) or "")
+end
 function D:IsDev()
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local ok, v = pcall(meta, "Flow", "X-Flow-Dev")

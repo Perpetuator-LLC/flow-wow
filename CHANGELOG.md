@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.771
+
+- **The diagnostics say how long loading took**: Flow's own files, the game reading Flow's saved data, Flow setting up, and the rest of the way into the world, so changes that make reloads quicker can be measured.
+
 ## 0.35.770
 
 - **Faster reloads on a developer install: the self-tests run once a version.** They had grown to 7.8 seconds of every reload. Now they run at a reload only when this version of Flow hasn't been tested yet, or the last run had a failure; otherwise the diagnostics repeat the last run's result. `/flow test` still runs them any time, and `/flow test reload` runs them at the next reload. (A release never ran them by itself.)
