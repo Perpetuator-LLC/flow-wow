@@ -42,11 +42,30 @@ end
 -- (it sent what the key was set to, which the icon didn't show), "other"
 -- (something else), "nothing" (no cast followed: the game refused it, or you
 -- were mid-cast).
-function Au.Judge(press, cast)
+-- (0.35.760) useOf(item) -> the spell an item casts (a Silk Bandage casts "First Aid"): an item pressed
+-- that sent its own spell is "ok", not "something else" (button 2: "icon item:6450, cast First Aid").
+-- refused: the game said no to the press itself ("Not enough mana"): a cast that follows is another
+-- key's, not this one's ("icon Healing Touch, cast Wrath": your next press, not this).
+function Au.Judge(press, cast, useOf)
     if not cast then return "nothing" end
     if press.icon == nil or cast == press.icon then return "ok" end
     if cast == press.set then return "key" end
+    if useOf then
+        local u = (press.icon and useOf(press.icon)) or (press.set and useOf(press.set))
+        if u and u == cast then return "ok" end
+    end
+    if press.refused then return "nothing" end
     return "other"
+end
+-- The spell an item casts when used ("item:6450" -> "First Aid"), or nil.
+function Au.ItemUse(item)
+    local id = type(item) == "string" and tonumber(item:match("^item:(%d+)")) or (type(item) == "number" and item) or nil
+    if not id then return nil end
+    local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    if not f then return nil end
+    local ok, name = pcall(f, id)
+    name = ok and A.Safe(name) or nil
+    return type(name) == "string" and name or nil
 end
 
 -- One kept line: "00:12:31 icon Moonfire, key set to Wrath, cast Wrath; in a
@@ -105,7 +124,7 @@ end
 local function settle(cast)
     if not last then return end
     local d = db()
-    local kind = Au.Judge(last, cast)
+    local kind = Au.Judge(last, cast, Au.ItemUse)
     d.counts[kind] = (d.counts[kind] or 0) + 1
     if last.kept then last.kept.cast = cast end
     last = nil
@@ -156,7 +175,7 @@ local function settleOther(cast)
     if not other then return end
     local d = db()
     d.others = d.others or {}
-    local kind = Au.Judge(other, cast)
+    local kind = Au.Judge(other, cast, Au.ItemUse)
     d.others[kind] = (d.others[kind] or 0) + 1
     if other.kept then other.kept.cast = cast end
     if kind == "other" or (kind == "key" and other.icon ~= nil) then
@@ -274,3 +293,14 @@ ns:Register("help", "audit", { order = 48, title = "Press audit", lines = {
     "/flow audit: how often your key cast what the icon showed, and each press where the two disagreed (a screenshot is taken then).",
     "/flow mark [note]: note the moment something looked wrong, with a screenshot, for the diagnostics.",
 } })
+
+-- (0.35.760) The game refused the press itself ("Not enough mana", "Out of range"): a cast that follows
+-- within the window is another key's, so the press is "nothing", not "something else".
+Au.REFUSE_SECS = 0.4
+ns:On("UI_ERROR_MESSAGE", function(_, message)
+    local now = GetTime()
+    local text = A.Safe(message)
+    for _, p in ipairs({ last, other }) do
+        if p and now - (p.t or 0) <= Au.REFUSE_SECS and not p.refused then p.refused = text or true end
+    end
+end)

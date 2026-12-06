@@ -1615,3 +1615,13 @@ ns:Register("test", "click: Flow Seller stands under the vendor window, Close fo
         if bf then bf:Hide() end
     end
 end)
+
+ns:Register("test", "press audit: an item that casts its own spell agrees; a press the game refused doesn't take the next key's cast", function(t)
+    local Au = ns.audit
+    local useOf = function(item) return item == "item:6450" and "First Aid" or nil end
+    t:eq(Au.Judge({ icon = "item:6450", set = "item:6450" }, "First Aid", useOf), "ok", "Silk Bandage casts First Aid: it agrees")
+    t:eq(Au.Judge({ icon = "Healing Touch", set = "Healing Touch", refused = "Not enough mana" }, "Wrath", useOf), "nothing", "refused, then Wrath from another key: nothing, not something else")
+    t:eq(Au.Judge({ icon = "Healing Touch", set = "Healing Touch" }, "Wrath", useOf), "other", "not refused: still something else")
+    t:eq(Au.Judge({ icon = "Healing Touch", set = "Healing Touch" }, "Healing Touch"), "ok", "as before without useOf")
+    t:ok(Au.ItemUse(nil) == nil and Au.ItemUse("Regrowth") == nil, "not an item: no use spell")
+end)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.760
+
+- **Fewer false alarms in the press audit.** An item that casts its own spell (a Silk Bandage casts "First Aid") counts as what the button showed. A press the game refused ("Not enough mana") no longer takes the blame for the next key's cast, as when Healing Touch on button 2 was refused and your Wrath followed.
+
 ## 0.35.759
 
 - **The Flow Seller stands under the vendor window** again, folded to its title bar or open (a click on the title bar; Close folds it). It no longer has a tab on your bags.
