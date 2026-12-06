@@ -1543,3 +1543,28 @@ ns:Register("test", "click: Flow Look tags the one in sight from its nameplate, 
     t:ok(prof and not old, "Professions, not Profession plans")
     t:ok(tips >= 2, "Banker, Buttons and Settings say what they are")
 end)
+
+ns:Register("test", "speed: time per kill by mob and by how many levels it was above you, from one-mob kills near your level", function(t)
+    local S = ns.fightSpeed
+    t:ok(S ~= nil, "Speed.lua loaded (listed in Flow.toc)")
+    if not S then return end
+    local fights = {
+        { killed = true, targetLevel = 30, targetName = "Sparkleshell Tortoise", level = 31, duration = 12, maxAttackers = 1 },
+        { killed = true, targetLevel = 30, targetName = "Sparkleshell Tortoise", level = 31, duration = 16, maxAttackers = 1 },
+        { killed = true, targetLevel = 33, targetName = "Sparkleshell Snapper", level = 31, duration = 30, maxAttackers = 1 },
+        { killed = true, targetLevel = 33, targetName = "Sparkleshell Snapper", level = 31, duration = 40, maxAttackers = 3 },   -- (three on you: not counted)
+        { killed = false, targetLevel = 30, targetName = "Sparkleshell Tortoise", level = 31, duration = 50 },                   -- (not killed)
+        { killed = true, targetLevel = 20, targetName = "Old Mob", level = 22, duration = 9 },                                     -- (levels ago)
+        { killed = true, targetName = "No Level", level = 31, duration = 9 },                                                      -- (before levels were kept)
+    }
+    local mobs = S.ByMob(fights, 31)
+    t:eq(#mobs, 2, "two mobs count")
+    t:ok(mobs[1].name == "Sparkleshell Tortoise" and mobs[1].n == 2 and mobs[1].secs == 14 and mobs[1].gap == -1, "the Tortoise: 14 s, 2 fights, a level below")
+    t:ok(mobs[2].name == "Sparkleshell Snapper" and mobs[2].secs == 30 and mobs[2].gap == 2, "the Snapper: 30 s, two above")
+    local gaps = S.ByGap(fights, 31)
+    t:ok(#gaps == 2 and gaps[1].gap == -1 and gaps[2].gap == 2, "by gap: -1 and +2")
+    t:eq(S.GapText(0), "your level", "your level")
+    t:eq(S.GapText(2), "+2", "two above")
+    t:ok(not S.Counts({ killed = true, targetLevel = 30, level = 31, duration = 1 }, 31), "a one-shot doesn't count")
+    t:ok(type(S.Lines()[1]) == "string" and type(ns.commands.speed) == "function", "/flow speed and the diagnostics")
+end)

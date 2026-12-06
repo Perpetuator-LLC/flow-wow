@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.756
+
+- **`/flow speed`: how fast you kill each mob.** Every fight now keeps the mob's level, and Flow works out your time per kill for each mob near your level ("Sparkleshell Tortoise (30, -1): 14 s a kill, 6 fights") and by how many levels the mob was above you ("+2: 24 s"). Only one-mob fights you won count. Also in the diagnostics. This is the first step towards a route that sends you to the mobs you kill fastest: it only measures for now, and changes nothing.
+
 ## 0.35.755
 
 - **Flow Look tags the mob in sight from its nameplate.** The game won't let an add-on's button target a mob, by name or by nameplate (31 presses with a Sparkleshell in sight: nothing happened, and the game said nothing). Now, with one in sight and you out of a fight, the press casts your ranged tag spell (Faerie Fire) straight on it, and the button says "Tagged Sparkleshell Tortoise: Faerie Fire".
