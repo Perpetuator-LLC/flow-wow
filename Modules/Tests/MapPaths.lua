@@ -1711,11 +1711,23 @@ ns:Register("test", "travel: a flight the game says you can't take is never plan
     local okRun, err = pcall(function()
         ns.db.flights = { ["Flow Test Bay"] = { cont = 0, wx = -14450, wy = 500 }, ["Flow Test City"] = { cont = 0, wx = 1570, wy = 270 } }
         ns.db.flightReach = {}
-        t:ok(N.FlightSeconds("Flow Test Bay", "Flow Test City") ~= nil, "nothing said yet: a flight is guessed, as before")
+        -- (0.35.767) Nothing said yet, and no flight path of yours in between: no flight guessed.
+        t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "15,000 yd and nothing between: no flight guessed (Booty Bay to The Sepulcher)")
+        ns.db.flightReach = { ["Flow Test Bay"] = { ["Flow Test City"] = true } }
+        t:ok(N.FlightSeconds("Flow Test Bay", "Flow Test City") ~= nil, "the game said yes: a flight, however far")
         ns.db.flightReach = all
         t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "the game said no: no flight")
     end)
     ns.db.flightReach, ns.db.flights = savedReach, savedFlights
+    -- Groups of joined flight paths: a chain of short hops joins; a gap doesn't; a flight you took does.
+    local known = { A = { cont = 0, wx = 0, wy = 0 }, B = { cont = 0, wx = 4000, wy = 0 }, C = { cont = 0, wx = 8000, wy = 0 },
+                    D = { cont = 0, wx = 20000, wy = 0 }, E = { cont = 1, wx = 100, wy = 0 } }
+    local g = N.FlightGroups(known, 6000)
+    t:ok(g.A == g.C, "A to C by B: joined")
+    t:ok(g.A ~= g.D, "D, 12,000 yd past C: not joined")
+    t:ok(g.A ~= g.E, "another continent: never")
+    g = N.FlightGroups(known, 6000, function(a, b) return (a == "C" and b == "D") or (a == "D" and b == "C") end)
+    t:ok(g.A == g.D, "a flight you've taken (C to D) joins them")
     t:ok(okRun, "ran: " .. tostring(err))
     -- The zeppelin as a way: from Stranglethorn to a step by Undercity, no flight paths.
     local docks, rides = T.ShuttleWays({ { key = "test", how = "zeppelin", sec = 240,

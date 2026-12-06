@@ -3448,6 +3448,57 @@ function N.CanFly(all, from, to)
     if back and back[from] ~= nil then return back[from] end
     return nil
 end
+-- (0.35.767) Before a flight map has said anything: a flight between two flight paths you have is taken
+-- as possible only when a chain of flight paths you have joins them, each at most N.HOP yards from the
+-- next (or a flight you've taken, or one a flight map said you can take). "Notice the map, straight to
+-- UC": in Booty Bay, with only Undercity and The Sepulcher known in the Eastern Kingdoms, 15,000 yards
+-- off, the arrow still said "fly from Booty Bay to The Sepulcher" (the game flies only through paths you
+-- have). A real flight's hops are a few thousand yards.
+N.HOP = 6000
+-- Pure: which group of joined flight paths each one is in. known: { [name] = { cont, wx, wy } };
+-- linked(a, b) -> true for a pair joined whatever the distance. -> { [name] = group number }
+function N.FlightGroups(known, hop, linked)
+    local names = {}
+    for name, f in pairs(known or {}) do if type(f) == "table" and f.wx then names[#names + 1] = name end end
+    table.sort(names)
+    local group, n = {}, 0
+    hop = hop or N.HOP
+    for _, start in ipairs(names) do
+        if not group[start] then
+            n = n + 1
+            group[start] = n
+            local queue, i = { start }, 1
+            while queue[i] do
+                local a = queue[i]; i = i + 1
+                local fa = known[a]
+                for _, b in ipairs(names) do
+                    if not group[b] then
+                        local fb = known[b]
+                        local near = fa.cont == fb.cont and dist(fa.wx, fa.wy, fb.wx, fb.wy) <= hop
+                        if near or (linked and fa.cont == fb.cont and linked(a, b)) then group[b] = n; queue[#queue + 1] = b end
+                    end
+                end
+            end
+        end
+    end
+    return group
+end
+local groupsKept = { key = nil, at = -100, groups = nil }
+function N.FlightJoined(from, to)
+    local db = ns.db
+    local key = tostring(db.flights) .. ":" .. tostring(db.flightReach) .. ":" .. tostring(N.flightGen or 0)
+    local now = GetTime and GetTime() or 0
+    if groupsKept.key ~= key or now - groupsKept.at > 30 then
+        local times, reach = db.flightTimes or {}, db.flightReach
+        groupsKept.groups = N.FlightGroups(db.flights, N.HOP, function(a, b)
+            return times[a .. ">" .. b] ~= nil or times[b .. ">" .. a] ~= nil or N.CanFly(reach, a, b) == true
+        end)
+        groupsKept.key, groupsKept.at = key, now
+    end
+    local g = groupsKept.groups
+    return g[from] ~= nil and g[from] == g[to]
+end
+
 -- Pure: the known flight paths the game says you can't fly to from `here`, sorted (for the log).
 function N.CantReach(all, here, known)
     local out = {}
@@ -3471,7 +3522,9 @@ end
 -- Seconds a flight takes: what it took last time, else a guess from the
 -- straight distance at the rate your flights have gone.
 function N.FlightSeconds(from, to)
-    if N.CanFly(ns.db.flightReach, from, to) == false then return nil end   -- (0.35.765: the game said no)
+    local said = N.CanFly(ns.db.flightReach, from, to)
+    if said == false then return nil end   -- (0.35.765: the game said no)
+    if said == nil and not N.FlightJoined(from, to) then return nil end   -- (0.35.767: nothing joins them)
     local a, b = ns.db.flights[from], ns.db.flights[to]
     local guess = (a and b and a.cont == b.cont) and (N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD) or nil
     local t = ns.db.flightTimes and ns.db.flightTimes[from .. ">" .. to]

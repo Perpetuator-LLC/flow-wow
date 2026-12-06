@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.767
+
+- **No flight across the continent that you can't take.** In Booty Bay the map drew a straight line to the Undercity and the arrow said "fly from Booty Bay to The Sepulcher": Flow took any two flight paths you have on one continent to connect, until a flight map said otherwise. The game only flies you through flight paths you have, so now Flow counts a flight only when a chain of yours joins the two ends (none more than 6,000 yards from the next), you've flown it before, or a flight map said you can. From Booty Bay, with nothing of yours nearer than Silverpine, the way north is the Grom'gol zeppelin or on foot.
+
 ## 0.35.766
 
 - **Flow Improvements: a Waylaid Crate says what it takes again.** "Journeyman Herbs takes one of: ." listed nothing: the game puts the crate's whole list on one tooltip line, and Flow read only one bundle a line. It now reads "10 Stranglekelp, 10 Bruiseweed, ...", and your Flow key fills the crate when one of them is spare.
