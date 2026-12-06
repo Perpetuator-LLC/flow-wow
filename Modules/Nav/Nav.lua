@@ -3387,10 +3387,14 @@ N.AIR_SAVES = 0.8
 function N.ReadTaxiNodes()
     local map = GetTaxiMapID and GetTaxiMapID()
     local nodes, here = {}, nil
+    -- (0.35.765) reach: [name] = true / false, what the game says of each place on this map: can you
+    -- fly there from here? N.LearnReach keeps it for N.CanFly.
+    local canReach = {}
     if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and map then
         local st = Enum and Enum.FlightPathState
         for _, n in ipairs(C_TaxiMap.GetAllTaxiNodes(map) or {}) do
             local reach = not (st and n.state == st.Unreachable)
+            if n.name then canReach[n.name] = reach end
             if reach and n.name and n.position then
                 -- (A vector on most clients; a plain { x, y } table on Forever.)
                 local pos, x, y = n.position
@@ -3402,6 +3406,8 @@ function N.ReadTaxiNodes()
     elseif NumTaxiNodes and TaxiNodeGetType then
         for i = 1, NumTaxiNodes() do
             local kind = TaxiNodeGetType(i)
+            local nm = TaxiNodeName(i)
+            if nm then canReach[nm] = (kind == "CURRENT" or kind == "REACHABLE") end
             if kind == "CURRENT" or kind == "REACHABLE" then
                 local x, y = TaxiNodePosition(i)
                 nodes[#nodes + 1] = { name = TaxiNodeName(i), x = x, y = y }
@@ -3409,7 +3415,47 @@ function N.ReadTaxiNodes()
             end
         end
     end
-    return nodes, here, map
+    return nodes, here, map, canReach
+end
+
+-- (0.35.765) What the game said, at each flight map you opened, of where you can fly from there.
+-- "It's telling me to go from Booty Bay all the way up to Undercity ... I can't fly up there. I don't
+-- even have the flight path." The arrow said "fly from Booty Bay to Undercity, Tirisfal": Flow took any
+-- two flight paths you have on one continent to connect, and the game's own routes were never read
+-- (FlightNet.lua: "0 connection(s)"). The flight map says it per place, so that's kept:
+--   ns.db.flightReach[from][to] = true (you can fly there from `from`) / false (the game says no).
+ns:OnLoad(function(saved) saved.flightReach = saved.flightReach or {} end)
+ns:PerCharacter("flightReach")
+-- Pure: keep one flight map's answer (the row of `here` replaced). -> how many known places it says you can't reach
+function N.LearnReach(all, here, reach, known)
+    if not (type(all) == "table" and here and type(reach) == "table") then return 0 end
+    local row, no = {}, 0
+    for name, yes in pairs(reach) do
+        if name ~= here then
+            row[name] = yes and true or false
+            if not yes and known and known[name] then no = no + 1 end
+        end
+    end
+    all[here] = row
+    return no
+end
+-- Pure: can you fly from one flight master to another? true / false as the game said (at either end),
+-- nil when Flow hasn't been told (then it's taken that you can, as before).
+function N.CanFly(all, from, to)
+    local row = all and all[from]
+    if row and row[to] ~= nil then return row[to] end
+    local back = all and all[to]
+    if back and back[from] ~= nil then return back[from] end
+    return nil
+end
+-- Pure: the known flight paths the game says you can't fly to from `here`, sorted (for the log).
+function N.CantReach(all, here, known)
+    local out = {}
+    for name, yes in pairs(all and all[here] or {}) do
+        if yes == false and known and known[name] then out[#out + 1] = name end
+    end
+    table.sort(out)
+    return out
 end
 
 -- Remembers the flight masters this character can fly to, in world yards.
@@ -3425,6 +3471,7 @@ end
 -- Seconds a flight takes: what it took last time, else a guess from the
 -- straight distance at the rate your flights have gone.
 function N.FlightSeconds(from, to)
+    if N.CanFly(ns.db.flightReach, from, to) == false then return nil end   -- (0.35.765: the game said no)
     local a, b = ns.db.flights[from], ns.db.flights[to]
     local guess = (a and b and a.cont == b.cont) and (N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD) or nil
     local t = ns.db.flightTimes and ns.db.flightTimes[from .. ">" .. to]
@@ -3576,10 +3623,17 @@ end
 N.taxiTrip = nil
 local taxiHere   -- the flight master whose map is open
 ns:On("TAXIMAP_OPENED", function()
-    local ok, nodes, here, map = pcall(N.ReadTaxiNodes)
+    local ok, nodes, here, map, reach = pcall(N.ReadTaxiNodes)
     if not ok then return end
     taxiHere = here
     if map then N.LearnTaxiNodes(nodes, map) end
+    if here and reach then
+        N.LearnReach(ns.db.flightReach, here, reach, ns.db.flights)
+        local no = N.CantReach(ns.db.flightReach, here, ns.db.flights)
+        ns:Log("flight", string.format("flight map at %s: %d place(s); flight paths you have that the game says you can't fly to from here: %s",
+            tostring(here), (function() local c = 0 for _ in pairs(reach) do c = c + 1 end return c end)(), #no > 0 and table.concat(no, ", ") or "none"))
+        N.flightGen = (N.flightGen or 0) + 1
+    end
 end)
 if hooksecurefunc and TakeTaxiNode then
     hooksecurefunc("TakeTaxiNode", function(i)
@@ -4851,7 +4905,8 @@ local function steer(p, choice)
     N.fly, N.jump = nil, nil
     local TR = ns.transit
     local fly = TR and TR.Way(p, pt, direct) or nil
-    if fly and fly.kind == "fly" and fly.point then
+    -- (0.35.765: or to a zeppelin tower on this continent, Grom'gol to Undercity: the same, with its own words.)
+    if fly and (fly.kind == "fly" or fly.kind == "ride") and fly.point then
         local target = fly.point
         local viaM = ns.gates and target.map and ns.gates.Via(p, target) or nil
         local gate = viaM and viaM.points and viaM.points[1]
@@ -5060,6 +5115,10 @@ end
 
 -- One line for the arrow's panel: how it's taking you there.
 function N.HowText(how, via, ride, fly)
+    if fly and fly.kind == "ride" then   -- (0.35.765)
+        return string.format("Quicker by %s: the arrow takes you to its tower at %s. Ride to %s; the arrow goes on from there.",
+            tostring(fly.name or "zeppelin"), tostring(fly.from), tostring(fly.to))
+    end
     if fly then
         return string.format("Quicker by air: the arrow takes you to the flight master at %s. Fly to %s; the arrow goes on from there.",
             tostring(fly.from), tostring(fly.to))

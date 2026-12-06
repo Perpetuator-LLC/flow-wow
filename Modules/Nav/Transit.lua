@@ -40,8 +40,11 @@
 -- by the nearest flight masters. Your hearthstone isn't in that: it's one use
 -- an hour, and the planner prices each trip on its own.
 --
--- Not here: boats and zeppelins (they're steps of their own, Crossings.lua),
--- and the rides out of Moonglade (Rides.lua).
+-- Not here: boats and zeppelins to another continent (they're steps of their
+-- own, Crossings.lua), and the rides out of Moonglade (Rides.lua). A crossing
+-- that stays on one continent (Grom'gol to Undercity, 0.35.765) is a way here:
+-- its two towers are places (dock = true) you walk to and from, and the ride
+-- between them is a way of its own (T.Shuttles).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -141,7 +144,7 @@ function T.Edges(p, pt, places, speed, flightSec, walkYd, extra, onFoot)
         if on then on = foot(m, pt, on) end
         if on then ways[#ways + 1] = { a = m.name, b = T.STEP, kind = "walk", sec = on / speed } end
         for _, n in ipairs(places) do
-            if n ~= m and not n.landing then
+            if n ~= m and not n.landing and not n.dock and not m.dock then
                 if not m.landing then
                     local sec = n.cont == m.cont and flightSec(m.name, n.name)
                     if type(sec) == "number" then ways[#ways + 1] = { a = m.name, b = n.name, kind = "fly", sec = sec } end
@@ -153,8 +156,43 @@ function T.Edges(p, pt, places, speed, flightSec, walkYd, extra, onFoot)
             end
         end
     end
+    -- (0.35.765) A zeppelin tower: walked to from a flight master or where a cast lands, and from it on
+    -- foot to a flight master (the ride itself comes in `extra`, T.ShuttleWays).
+    for _, m in ipairs(places or {}) do
+        if m.dock then
+            for _, n in ipairs(places) do
+                if n ~= m and not n.dock then
+                    local d = walkIn({ cont = n.cont, wx = n.wx, wy = n.wy, region = n.walled }, m)
+                    if d then ways[#ways + 1] = { a = n.name, b = m.name, kind = "walk", sec = d / speed } end
+                    if not n.landing then
+                        local d2 = walkIn({ cont = m.cont, wx = m.wx, wy = m.wy, region = m.walled }, n)
+                        if d2 then ways[#ways + 1] = { a = m.name, b = n.name, kind = "walk", sec = d2 / speed } end
+                    end
+                end
+            end
+        end
+    end
     for _, w in ipairs(extra or {}) do ways[#ways + 1] = w end
     return ways
+end
+
+-- Pure (0.35.765): the zeppelins on one continent as places and ways.
+--   list: { { key, how, sec, a = { name, place, cont, wx, wy, walled }, b = ... } } (the ends on the map already)
+--   -> places ({ name = "@ride:key:a", dock = true, ... }), ways (the rides, both directions)
+function T.ShuttleWays(list)
+    local places, ways = {}, {}
+    for _, s in ipairs(list or {}) do
+        local a, b = s.a, s.b
+        if a and b and a.wx and b.wx and a.cont == b.cont then
+            local na, nb = "@ride:" .. s.key .. ":a", "@ride:" .. s.key .. ":b"
+            places[#places + 1] = { name = na, cont = a.cont, wx = a.wx, wy = a.wy, walled = a.walled, dock = true, title = a.name, place = a.place }
+            places[#places + 1] = { name = nb, cont = b.cont, wx = b.wx, wy = b.wy, walled = b.walled, dock = true, title = b.name, place = b.place }
+            local sec = tonumber(s.sec) or 240
+            ways[#ways + 1] = { a = na, b = nb, kind = "ride", sec = sec, name = s.how or "zeppelin", from = a.name, to = b.name }
+            ways[#ways + 1] = { a = nb, b = na, kind = "ride", sec = sec, name = s.how or "zeppelin", from = b.name, to = a.name }
+        end
+    end
+    return places, ways
 end
 
 -- Pure: the casts as ways.
@@ -194,7 +232,9 @@ function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot)
         local first, from, to, hearth
         for _, w in ipairs(path) do
             if w.kind ~= "walk" then first = first or w end
-            if w.kind == "fly" then from = from or w.a; to = w.b end
+            -- (0.35.765) A zeppelin first: where it goes from and to (the arrow leads to its tower).
+            if w == first and w.kind == "ride" then from, to = w.from, w.to end
+            if w.kind == "fly" and first.kind ~= "ride" then from = from or w.a; to = w.b end
             if w.kind == "hearth" then hearth = true end
         end
         if not first then return nil end
@@ -206,9 +246,10 @@ function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot)
             ways = kept
         else
             -- (0.35.685: kept for the log, taken or not: "it didn't tell me to fly from Sun Rock".)
-            T.lastBest = { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to }
+            T.lastBest = { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to, name = first.name }
             if total >= walkSec * (saves or T.SAVES) then return nil end
-            return { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to, hops = path }
+            return { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to, hops = path,
+                     dock = first.kind == "ride" and first.a or nil, name = first.name }
         end
     end
     return nil
@@ -227,6 +268,7 @@ function T.Say(way)
         else
             flush()
             if w.kind == "hearth" then parts[#parts + 1] = "hearthstone to " .. tostring(w.name or "your inn")
+            elseif w.kind == "ride" then parts[#parts + 1] = string.format("%s from %s to %s", tostring(w.name or "zeppelin"), tostring(w.from), tostring(w.to))
             elseif w.kind == "cast" then parts[#parts + 1] = "cast " .. tostring(w.name or "your travel spell") end
         end
     end
@@ -238,6 +280,11 @@ end
 function T.Text(way, yards)
     if not way then return "" end
     yards = math.floor((yards or 0) + 0.5)
+    if way.kind == "ride" then   -- (0.35.765)
+        local what = tostring(way.name or "zeppelin")
+        if yards <= T.AT then return string.format("Take the %s to %s", what, tostring(way.to)) end
+        return string.format("%d yd to the %s at %s: ride to %s", yards, what, tostring(way.from), tostring(way.to))
+    end
     if yards <= T.AT then return string.format("Talk to the flight master: fly to %s", tostring(way.to)) end
     return string.format("%d yd to the flight master: fly from %s to %s", yards, tostring(way.from), tostring(way.to))
 end
@@ -250,6 +297,10 @@ function T.Hint(way, fmtSeconds)
     if way.kind == "fly" then
         return string.format("Quicker by air (%s%s): the arrow takes you to the flight master at %s. Fly to %s.",
             fmtSeconds(way.sec), walk, tostring(way.from), tostring(way.to))
+    end
+    if way.kind == "ride" then   -- (0.35.765)
+        return string.format("Quicker by %s (%s%s): the arrow takes you to its tower at %s. Ride to %s, then: %s.",
+            tostring(way.name or "zeppelin"), fmtSeconds(way.sec), walk, tostring(way.from), tostring(way.to), T.Say(way))
     end
     return string.format("Quicker (%s%s): %s. Your call: Flow never casts it for you.", fmtSeconds(way.sec), walk, T.Say(way))
 end
@@ -306,6 +357,25 @@ function T.Spells()
     return places, jumps
 end
 
+-- (0.35.765) The zeppelins and boats that stay on one continent, from the crossings you may take
+-- (Crossings.lua, C.List: your faction's, their ends corrected from your own trips). -> places, ways
+function T.Shuttles()
+    local C = ns.crossings
+    if not (C and C.List) then return {}, {} end
+    local ok, all = pcall(C.List)
+    local list = {}
+    for _, e in ipairs(ok and all or {}) do
+        local cr = e.cr
+        if e.a and e.b and e.a.cont == e.b.cont and cr and cr.a and cr.b then
+            local function spot(at, def)
+                return { name = def.name, place = def.place, cont = at.cont, wx = at.wx, wy = at.wy, walled = regionOf(def.map) }
+            end
+            list[#list + 1] = { key = e.key, how = cr.how, sec = cr.sec, a = spot(e.a, cr.a), b = spot(e.b, cr.b) }
+        end
+    end
+    return T.ShuttleWays(list)
+end
+
 -- Your hearthstone: the inn it's set to and the cast, when Flow knows the inn
 -- and the game says how long is left on it. -> place, jump; or nil and why.
 function T.Hearth()
@@ -338,7 +408,9 @@ function T.ChoiceLine(walkSec, best, saves, fmt, taken)
     fmt = fmt or function(s) return string.format("%d s", math.floor(s)) end
     saves = saves or T.SAVES
     if not best then return string.format("walk or fly: on foot %s, the quickest way (nothing else comes close)", fmt(walkSec or 0)) end
-    local what = best.kind == "fly" and string.format("fly %s to %s", tostring(best.from), tostring(best.to)) or tostring(best.kind)
+    local what = (best.kind == "fly" and string.format("fly %s to %s", tostring(best.from), tostring(best.to)))
+        or (best.kind == "ride" and string.format("%s %s to %s", tostring(best.name or "zeppelin"), tostring(best.from), tostring(best.to)))
+        or tostring(best.kind)
     local share = (walkSec and walkSec > 0) and math.floor(best.sec / walkSec * 100 + 0.5) or 0
     return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s",
         fmt(walkSec or 0), what, fmt(best.sec), share, math.floor(saves * 100 + 0.5), taken and "taken" or "walking")
@@ -368,6 +440,8 @@ function T.Now(p, pt, walkYd, speed)
     for _, l in ipairs(landings) do places[#places + 1] = l end
     local inn, cast = T.Hearth()
     if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
+    local docks, rides = T.Shuttles()   -- (0.35.765: the zeppelin from Grom'gol to Undercity)
+    for _, d in ipairs(docks) do places[#places + 1] = d end
     if #places < 2 and #jumps == 0 then return nil end
     p.region, pt.region = regionOf(p.map), regionOf(pt.map)
     -- A flight master inside a walled place you're outside of: by its gate, when Flow knows one.
@@ -378,11 +452,14 @@ function T.Now(p, pt, walkYd, speed)
             m.fromYou = (via and via.points and via.points[1] and via.yards) or false
         end
     end
-    local way = T.Plan(p, pt, places, speed or N.TravelSpeed(), N.FlightSeconds, walkYd, nil, T.JumpWays(places, jumps), T.OnFoot)
+    local extra = T.JumpWays(places, jumps)
+    for _, r in ipairs(rides) do extra[#extra + 1] = r end
+    local way = T.Plan(p, pt, places, speed or N.TravelSpeed(), N.FlightSeconds, walkYd, nil, extra, T.OnFoot)
     T.NoteChoice(pt, way, T.lastBest)
-    if way and way.kind == "fly" then
+    if way and (way.kind == "fly" or way.kind == "ride") then
+        local at = way.kind == "ride" and way.dock or way.from
         for _, m in ipairs(places) do
-            if m.name == way.from then way.point = { cont = m.cont, wx = m.wx, wy = m.wy, map = m.walled } end
+            if m.name == at then way.point = { cont = m.cont, wx = m.wx, wy = m.wy, map = m.walled } end
         end
     end
     return way
@@ -408,7 +485,7 @@ end
 -- Pure: the quickest seconds between every pair of places (flights, the walk
 -- from where a cast lands to a flight master, and casts from anywhere).
 --   -> D, where D[i][j] is seconds from places[i] to places[j] (math.huge: no way)
-function T.Hubs(places, speed, flightSec, jumps)
+function T.Hubs(places, speed, flightSec, jumps, rides)
     local n, D = #places, {}
     local index = {}
     for i, m in ipairs(places) do index[m.name] = i end
@@ -418,7 +495,10 @@ function T.Hubs(places, speed, flightSec, jumps)
             local o, sec = places[j], huge
             if i == j then sec = 0
             elseif not o.landing then
-                if not m.landing then
+                if m.dock or o.dock then   -- (0.35.765) on foot to or from a zeppelin tower
+                    local d = walkIn({ cont = m.cont, wx = m.wx, wy = m.wy, region = m.walled }, o)
+                    if d then sec = d / speed end
+                elseif not m.landing then
                     local f = o.cont == m.cont and flightSec(m.name, o.name)
                     if type(f) == "number" then sec = f end
                 elseif m.onward ~= false then
@@ -429,6 +509,10 @@ function T.Hubs(places, speed, flightSec, jumps)
             row[j] = sec
         end
         D[i] = row
+    end
+    for _, r in ipairs(rides or {}) do   -- (0.35.765) the zeppelin rides
+        local i, j = index[r.a], index[r.b]
+        if i and j and r.sec < D[i][j] then D[i][j] = r.sec end
     end
     for _, jmp in ipairs(jumps or {}) do
         local j = jmp.from == "any" and index[jmp.to]
@@ -497,9 +581,11 @@ function T.PlanCost()
     local masters = #places
     local landings, jumps = T.Spells()
     for _, l in ipairs(landings) do places[#places + 1] = l end
-    if masters < 2 and #jumps == 0 then return nil end
+    local docks, rides = T.Shuttles()   -- (0.35.765)
+    for _, d in ipairs(docks) do places[#places + 1] = d end
+    if masters < 2 and #jumps == 0 and #rides == 0 then return nil end
     local speed = N.TravelSpeed()
-    local D = T.Hubs(places, speed, N.FlightSeconds, jumps)
+    local D = T.Hubs(places, speed, N.FlightSeconds, jumps, rides)
     local index = {}
     for i, m in ipairs(places) do index[m.name] = i end
     local casts = {}
@@ -539,16 +625,34 @@ function T.Lines()
     local inn, cast, left = T.Hearth()
     local out = { string.format("Flow: travel: %d flight master(s), %d travel spell(s); hearthstone: %s", masters, #landings,
         inn and (tostring(cast.name) .. (left > 0 and string.format(", %s left", N.FormatSeconds(left)) or ", ready")) or ("not counted (" .. tostring(cast) .. ")")) }
+    -- (0.35.765) Flights the game said no to, at the flight maps you opened (Nav.lua, N.LearnReach).
+    local reach, known = ns.db and ns.db.flightReach, ns.db and ns.db.flights
+    local nos = {}
+    for from in pairs(reach or {}) do
+        local no = N.CantReach and N.CantReach(reach, from, known) or {}
+        if #no > 0 then nos[#nos + 1] = string.format("from %s: %s", tostring(from), table.concat(no, ", ")) end
+    end
+    table.sort(nos)
+    out[#out + 1] = "  flights the game says you can't take: " .. (#nos > 0 and table.concat(nos, "; ") or "none seen (each flight map you open says)")
     if not (cur and cur.point and p) then out[#out + 1] = "  no next step to travel to"; return out end
     for _, l in ipairs(landings) do places[#places + 1] = l end
     if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
+    local docks, rides = T.Shuttles()
+    for _, d in ipairs(docks) do places[#places + 1] = d end
+    if #rides > 0 then
+        local names = {}
+        for i = 1, #rides, 2 do names[#names + 1] = string.format("%s %s <-> %s", tostring(rides[i].name), tostring(rides[i].from), tostring(rides[i].to)) end
+        out[#out + 1] = "  on this continent too: " .. table.concat(names, ", ")
+    end
     local speed = N.TravelSpeed()
     out[#out + 1] = string.format("  to your next step: %d yd in a straight line, at %.1f yd a second", cur.d or 0, speed)
     -- (0.35.738) The walk the hearthstone is weighed against: along your paths when they join (TravelIcon.lua).
     local walk = ns.nav.HearthWalk and ns.nav.HearthWalk()
     if walk then out[#out + 1] = string.format("  the walk the hearthstone is weighed against: %d yd (your paths, or the straight line); it must save %d s and a quarter of the trip", walk, (ns.hearth and ns.hearth.MIN_SAVE) or 0) end
     p.region, cur.point.region = regionOf(p.map), regionOf(cur.point.map)
-    local total, path = T.Shortest(T.Edges(p, cur.point, places, speed, N.FlightSeconds, T.OnFoot(p, cur.point, cur.d), T.JumpWays(places, jumps), T.OnFoot), T.YOU, T.STEP)
+    local extra = T.JumpWays(places, jumps)
+    for _, r in ipairs(rides) do extra[#extra + 1] = r end
+    local total, path = T.Shortest(T.Edges(p, cur.point, places, speed, N.FlightSeconds, T.OnFoot(p, cur.point, cur.d), extra, T.OnFoot), T.YOU, T.STEP)
     if not total then out[#out + 1] = "  no way found (another continent?)"; return out end
     for _, w in ipairs(path) do
         out[#out + 1] = string.format("  %s: %s -> %s, %s", w.kind, w.a == T.YOU and "you" or tostring(w.a),
@@ -557,6 +661,7 @@ function T.Lines()
     out[#out + 1] = string.format("  in all %s; on foot %s", N.FormatSeconds(total), N.FormatSeconds((T.OnFoot(p, cur.point, cur.d) or 0) / speed))
     local way = T.Now(p, cur.point, cur.d)
     out[#out + 1] = (way and way.kind == "fly" and ("  the arrow: to the flight master at " .. tostring(way.from) .. ", then fly to " .. tostring(way.to)))
+        or (way and way.kind == "ride" and ("  the arrow: to the " .. tostring(way.name) .. " at " .. tostring(way.from) .. ", then: " .. T.Say(way)))
         or (way and ("  the arrow's line: quicker: " .. T.Say(way)))
         or "  the arrow: straight to the step (nothing saves enough)"
     if T.lastChoice then out[#out + 1] = "  last choice: " .. T.lastChoice end

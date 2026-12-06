@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.765
+
+- **The Grom'gol zeppelin to Undercity is a way to travel.** From Stranglethorn, Flow now weighs walking to Grom'gol and taking the zeppelin, and when that's quicker the arrow leads to the tower and says so ("400 yd to the zeppelin at Grom'gol: ride to Undercity"). It's kept with the other boats and zeppelins; a zeppelin that stays on one continent is never a step of its own.
+- **No more flights the game won't let you take.** In Booty Bay the arrow said "fly from Booty Bay to Undercity", because Flow took any two flight paths you have on one continent to connect. Now each flight map you open tells Flow where you can fly from there, and a flight it says you can't take is never planned. Open Booty Bay's flight map once and Flow knows. The diagnostics list the flights the game said no to.
+
 ## 0.35.764
 
 - **No more flight paths to learn across the continent.** Off the boat in Booty Bay, after learning the flight path there, the route sent you to learn Bagruk's in Searing Gorge and then Gorkas' in the Hinterlands. A flight path to learn is now a step only when its flight master is within 2,000 yards of you. The further ones come onto your route as you get near them. The diagnostics list the paths on your route, what a flight there would cost, and the ones left out as too far.

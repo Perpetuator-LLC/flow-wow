@@ -1693,3 +1693,53 @@ ns:Register("test", "flight paths: a flight master across the continent is never
     t:eq(#FP.tooFar, 0, "(nothing listed)")
     t:ok(type(FP.Lines()[1]) == "string", "the diagnostics line builds")
 end)
+
+ns:Register("test", "travel: a flight the game says you can't take is never planned; the Grom'gol zeppelin to Undercity is a way", function(t)
+    local N, T, C = ns.nav, ns.transit, ns.crossings
+    -- What a flight map said: from Booty Bay, Undercity isn't reachable; Grom'gol is.
+    local all = {}
+    local no = N.LearnReach(all, "Flow Test Bay", { ["Flow Test Bay"] = true, ["Flow Test City"] = false, ["Flow Test Camp"] = true },
+        { ["Flow Test City"] = { cont = 0 } })
+    t:eq(no, 1, "one flight path you have that the game says you can't reach from here")
+    t:eq(N.CanFly(all, "Flow Test Bay", "Flow Test City"), false, "Booty Bay to Undercity: the game said no")
+    t:eq(N.CanFly(all, "Flow Test City", "Flow Test Bay"), false, "and the other way (read at Booty Bay)")
+    t:eq(N.CanFly(all, "Flow Test Bay", "Flow Test Camp"), true, "Booty Bay to Grom'gol: yes")
+    t:eq(N.CanFly(all, "Flow Test Camp", "Flow Test Far"), nil, "never told: not known (taken as before)")
+    t:eq(table.concat(N.CantReach(all, "Flow Test Bay", { ["Flow Test City"] = {} }), ","), "Flow Test City", "for the log")
+    -- N.FlightSeconds goes by it (saved data restored).
+    local savedReach, savedFlights = ns.db.flightReach, ns.db.flights
+    local okRun, err = pcall(function()
+        ns.db.flights = { ["Flow Test Bay"] = { cont = 0, wx = -14450, wy = 500 }, ["Flow Test City"] = { cont = 0, wx = 1570, wy = 270 } }
+        ns.db.flightReach = {}
+        t:ok(N.FlightSeconds("Flow Test Bay", "Flow Test City") ~= nil, "nothing said yet: a flight is guessed, as before")
+        ns.db.flightReach = all
+        t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "the game said no: no flight")
+    end)
+    ns.db.flightReach, ns.db.flights = savedReach, savedFlights
+    t:ok(okRun, "ran: " .. tostring(err))
+    -- The zeppelin as a way: from Stranglethorn to a step by Undercity, no flight paths.
+    local docks, rides = T.ShuttleWays({ { key = "test", how = "zeppelin", sec = 240,
+        a = { name = "Grom'gol", cont = 0, wx = -12400, wy = 150 }, b = { name = "Undercity", cont = 0, wx = 1800, wy = 250 } } })
+    t:eq(#docks, 2, "its two towers are places")
+    t:eq(#rides, 2, "a ride each way")
+    local p, pt = { cont = 0, wx = -12000, wy = 0 }, { cont = 0, wx = 1700, wy = 300 }
+    local way = T.Plan(p, pt, docks, 7, function() return nil end, nil, nil, rides)
+    t:ok(way and way.kind == "ride", "the zeppelin beats walking the continent: " .. tostring(way and way.kind))
+    t:ok(way and way.from == "Grom'gol" and way.to == "Undercity" and way.dock == "@ride:test:a", "from Grom'gol to Undercity, the arrow to its tower")
+    t:eq(T.Text(way, 400), "400 yd to the zeppelin at Grom'gol: ride to Undercity", "the arrow's line")
+    t:eq(T.Text(way, 5), "Take the zeppelin to Undercity", "at the tower")
+    t:ok(T.Say(way):find("zeppelin from Grom'gol to Undercity", 1, true) ~= nil, "in words: " .. tostring(T.Say(way)))
+    t:eq(T.Plan(p, { cont = 0, wx = -11900, wy = 0 }, docks, 7, function() return nil end, nil, nil, rides), nil, "a step close by: walk")
+    -- The planner's trip costs know it too.
+    local D = T.Hubs(docks, 7, function() return nil end, {}, rides)
+    t:eq(D[1][2], 240, "tower to tower: the ride")
+    -- Crossings: a zeppelin that stays on one continent is never a step to another.
+    local list = { { key = "gromgol-uc", cr = { a = { name = "Grom'gol" }, b = { name = "Undercity" } },
+        a = { cont = 0, wx = -12400, wy = 150 }, b = { cont = 0, wx = 1800, wy = 250 } } }
+    t:eq(C.Best(list, { cont = 0, wx = -12000, wy = 0 }, { { cont = 1, wx = 0, wy = 0 } }), nil, "not a crossing to Kalimdor")
+    t:ok(ns:Get("crossing", "gromgol-uc") ~= nil, "Grom'gol to Undercity is registered with the other crossings")
+    if UnitFactionGroup and UnitFactionGroup("player") == "Horde" then
+        local d2 = T.Shuttles()
+        t:ok(#d2 >= 2, "a Horde character has its towers in the travel planner")
+    end
+end)

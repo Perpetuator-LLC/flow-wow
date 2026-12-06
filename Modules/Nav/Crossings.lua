@@ -60,6 +60,16 @@ ns:Register("crossing", "auberdine-menethil", { how = "boat", faction = "Allianc
     a = { name = "Auberdine", place = "the dock at Auberdine", map = 1439, x = 32.4, y = 43.8 },
     b = { name = "Menethil Harbor", place = "the dock at Menethil Harbor", map = 1437, x = 4.6, y = 57.1 } })
 
+-- (0.35.765) A crossing can stay on one continent: then it isn't a step (C.Best only takes one that
+-- lands on another continent) but a way of the travel planner (Transit.lua, T.Shuttles). "It's telling
+-- me to go from Booty Bay all the way up to Undercity ... Isn't there a place I need to pick up a
+-- zeppelin in the middle of that?" Grom'gol's other tower goes to Undercity.
+--   sec (optional): the ride and the usual wait for it, for the travel planner. A guess: Classic's
+--   runs take about two minutes, one leaving every few.
+ns:Register("crossing", "gromgol-uc", { how = "zeppelin", faction = "Horde", sec = 240,
+    a = { name = "Grom'gol", place = "the zeppelin tower at Grom'gol Base Camp", map = 1434, x = 31.6, y = 29.1 },
+    b = { name = "Undercity", place = "the zeppelin tower outside Undercity", map = 1420, x = 61.6, y = 59.2 } })
+
 function C.On() return not (ns.db and ns.db.nav and ns.db.nav.crossings == false) end
 
 local function dist(ax, ay, bx, by)
