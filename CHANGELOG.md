@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.776
+
+- **No "set your hearthstone here" when you're only passing through.** In the Undercity to hand in a quest and pick up a dungeon's, Flow offered to set your hearthstone there. Now an inn counts as one you're questing from only when a quest you took by it has objectives round it (within about 1,500 yards, on your route): a dungeon's quest, a hand-in or a quest whose next part is elsewhere means you're passing through. Your quest steps count for an inn only round it too, so steps across the Eastern Kingdoms no longer make the Undercity look like home. When there's no step, Flow's hearthstone line says why.
+- The Flow menu's self-test for the Profession steps tick follows its new name.
+
 ## 0.35.775
 
 - **The route sticks with a step you rode a zeppelin or boat for.** Once you land, that step stays first until it's done, as one you took a flight or used your hearthstone for already did. (Off the Grom'gol zeppelin at the Undercity, the route had turned to the zeppelin to Orgrimmar.)

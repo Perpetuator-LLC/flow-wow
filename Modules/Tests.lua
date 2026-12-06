@@ -19037,7 +19037,7 @@ ns:Register("test", "hearthstone: the step comes when you accept quests by an in
     t:eq(H.NearestInn({ { key = "crossroads", yards = 900 } }), nil, "no inn within reach: for none")
     t:eq(H.NearestInn({ { key = "x" } }), nil, "can't tell how far: none")
     local was = ns.db.hearth.accepted
-    ns.db.hearth.accepted = { taurajo = 2 }
+    ns.db.hearth.accepted = { taurajo = { [871] = true }, crossroads = 2 }   -- (0.35.776: by quest number; a bare count no longer tells)
     t:ok(H.AcceptedAt("taurajo") and not H.AcceptedAt("crossroads") and not H.AcceptedAt(nil), "what's been accepted where is kept by inn")
     ns.db.hearth.accepted = was
     t:ok(pcall(H.Line), "the diagnostics line builds")

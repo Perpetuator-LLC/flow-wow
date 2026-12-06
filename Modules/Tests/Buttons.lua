@@ -1499,7 +1499,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
             if text == "The arrow's text always above it" then at.above = at.above or i; above = above + 1 end
             if text == "Profession steps" and it.caption then at.prof = i end
             if it.profMode then at.ways = (at.ways or 0) + 1; at.firstWay = at.firstWay or i end
-            if text == "Professions" and it.kind == "professions" then at.label = i end
+            if text == "Profession steps" and it.kind == "professions" then at.label = i end   -- (0.35.773: was "Professions")
             if text == "The small profession arrow" then at.small = i end
             if text == "Text under the faint profession arrow" then at.faint = i end
         end
@@ -1508,7 +1508,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
         -- (0.35.632: "arrow probably doesn't need those profession steps. Those can just go into the route options.")
         t:eq(at.prof, nil, "no Profession steps heading in the arrow's menu")
         t:eq(at.small, nil, "nor the small arrow's own (its own menu has them)")
-        t:ok(at.label and at.ways == 4 and at.firstWay == at.label + 1, "under Route, the Professions tick: its four ways right under it")
+        t:ok(at.label and at.ways == 4 and at.firstWay == at.label + 1, "under Route, the Profession steps tick: its four ways right under it")
         t:ok(at.firstWay and got[at.firstWay].indent and got[at.firstWay].radio, "indented radio buttons")
         t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
     end

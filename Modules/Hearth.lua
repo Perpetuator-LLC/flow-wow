@@ -167,12 +167,17 @@ end
 -- hearthstone." Every step of yours in Stonetalon was on another continent
 -- from Undercity, so none was counted for either inn, and with nothing
 -- counted "a city beats a village" offered Undercity over Sun Rock Retreat.)
-function H.Nearer(goals, here, home, dist)
+-- (0.35.776) near: a step counts for this inn only within this many yards of it ("we're just turning in
+-- these quests and we're out of here": at the Undercity, with your home in Kalimdor, every objective in the
+-- Eastern Kingdoms was "nearer this inn", Alterac's and Tarren Mill's too). Questing from an inn is round it.
+H.WORK_NEAR = 1500
+function H.Nearer(goals, here, home, dist, near)
     local out = { here = 0, home = 0 }
     for _, g in ipairs(goals or {}) do
         local pt = type(g.key) == "string" and g.key:find("^%d+:") and g.points and g.points[1]
         if pt then
             local a, b = dist(here, pt), dist(home, pt)
+            if a and a > (near or H.WORK_NEAR) then a = nil end
             if a and b then
                 if a < b then out.here = out.here + 1 elseif b < a then out.home = out.home + 1 end
             elseif a then out.here = out.here + 1
@@ -371,8 +376,13 @@ ns:Register("navGoal", "hearth", {
         local work = home and H.Work(here, home) or nil
         -- (0.35.622) An inn Flow learned from you (H.LearnedInns): your quests there were taken before it
         -- knew the inn, so more of your route's steps near it than near your home counts as taken here.
-        local accepted = H.AcceptedAt(hereKey) or (here.learned and work ~= nil and (work.here or 0) > (work.home or 0)) or false
-        if picked and not accepted then H.why = string.format("no step at %s: you haven't accepted a quest by it", here.name) end
+        -- (0.35.776) Only a quest taken here with an objective round this inn says you're questing from it.
+        local okG, goalsNow = pcall(N.Goals, N)
+        local questing = function(id) return H.QuestingNear(okG and goalsNow or {}, id, here, H.Between) end
+        local accepted = H.AcceptedAt(hereKey, questing) or (here.learned and work ~= nil and (work.here or 0) > (work.home or 0)) or false
+        if picked and not accepted then
+            H.why = string.format("no step at %s: no quest you took by it has objectives round it (a dungeon's, a hand-in, or elsewhere: you're passing through)", here.name)
+        end
         if not H.Offer(here, home, home and H.Between(home, herePts[1]) or nil, work, picked, accepted) then return nil end
         return { {
             key = "hearth:" .. hereKey, weight = 1.1, points = herePts,
@@ -451,12 +461,43 @@ function H.NearestInn(inns, reach)
     end
     return best and best.key or nil
 end
-function H.AcceptedAt(key)
-    local a = ns.db and ns.db.hearth and ns.db.hearth.accepted
-    return key ~= nil and a ~= nil and (a[key] or 0) > 0
+-- (0.35.776) "Even if we accept a quest or two ... is it part of a chain? Are we doing a dungeon set? How do
+-- we differentiate that?" Going, Going, Guano!, taken in the Undercity, made it an inn you were "questing
+-- from", though its objectives are inside Razorfen Downs. Now the quests taken by an inn are kept by
+-- number, and only one with an objective round the inn (on your route, not a hand-in, not locked: H.Counts;
+-- within H.WORK_NEAR yards) says you're questing from there. A dungeon's, a chain's next part elsewhere, a
+-- quest to hand in: passing through. questing(id) -> true for such a quest (nil: any counts).
+function H.AcceptedAt(key, questing)
+    local a = key ~= nil and ns.db and ns.db.hearth and ns.db.hearth.accepted and ns.db.hearth.accepted[key]
+    if type(a) ~= "table" then return false end   -- (a bare count, from before 0.35.776: can't tell which quests)
+    for id in pairs(a) do if not questing or questing(id) then return true end end
+    return false
+end
+-- Pure: has quest `id` an objective within `near` yards of the inn? goals: the route's steps; innPt: the inn (as dist takes it);
+-- dist(innPt, pt) -> yards or nil.
+function H.QuestingNear(goals, id, innPt, dist, near)
+    local prefix = tostring(id) .. ":"
+    for _, g in ipairs(goals or {}) do
+        if type(g.key) == "string" and g.key:sub(1, #prefix) == prefix and H.Counts(g, nil) then
+            for _, pt in ipairs(g.points or {}) do
+                local d = dist(innPt, pt)
+                if d and d <= (near or H.WORK_NEAR) then return true end
+            end
+        end
+    end
+    return false
+end
+-- The quest a QUEST_ACCEPTED is about: its number (the event gives the log line and the number, or one of them).
+function H.AcceptedId(a, b)
+    if tonumber(b) then return tonumber(b) end
+    local n = tonumber(a)
+    if not n then return nil end
+    if n > 100 then return n end
+    local ok, _, _, _, _, _, _, _, id = pcall(GetQuestLogTitle or function() end, n)
+    return ok and tonumber(id) or nil
 end
 -- You accepted a quest: noted for the inn you're by. -> its key, or nil
-function H.NoteAccept()
+function H.NoteAccept(questId)
     if not (ns.db and ns.db.hearth and ns.places) then return nil end
     local inns = {}
     for key, inn in ns:Each("innkeeper") do
@@ -466,12 +507,14 @@ function H.NoteAccept()
     local key = H.NearestInn(inns)
     if not key then return nil end
     ns.db.hearth.accepted = ns.db.hearth.accepted or {}
-    ns.db.hearth.accepted[key] = (ns.db.hearth.accepted[key] or 0) + 1
+    if type(ns.db.hearth.accepted[key]) ~= "table" then ns.db.hearth.accepted[key] = {} end   -- (0.35.776: by quest)
+    if questId then ns.db.hearth.accepted[key][questId] = true end
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a quest accepted by an inn") end
     return key
 end
-ns:On("QUEST_ACCEPTED", function()
-    if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(H.NoteAccept) end) end
+ns:On("QUEST_ACCEPTED", function(a, b)
+    local id = H.AcceptedId(a, b)
+    if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(H.NoteAccept, id) end) end
 end)
 ns:PerCharacter("hearth.accepted")
 

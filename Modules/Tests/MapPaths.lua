@@ -1948,3 +1948,31 @@ ns:Register("test", "route: a broken promise is caught, given a theme and counte
     t:eq(C.RideState(ride, { cont = 0, wx = 1850, wy = 260 }, 100 + C.RIDE_MAX + 1), nil, "long after: not this ride")
     t:eq(C.NearestTo({ { key = "a", points = { { cont = 1, wx = 0, wy = 0 } } }, { key = "b", points = { { cont = 1, wx = 50, wy = 0 } } } }, { cont = 1, wx = 40, wy = 0 }), "b", "the step nearest the landing")
 end)
+
+ns:Register("test", "hearthstone: passing through a city (a hand-in, a dungeon's quest) isn't questing from it", function(t)
+    local H = ns.hearth
+    local inn = "the Undercity's inn"
+    local dist = function(i, pt) return i == inn and pt.d or nil end
+    local goals = {
+        { key = "1102:1", points = { { d = 400 } } },                         -- a quest with an objective round the inn
+        { key = "2962:1", points = { { d = 300 } }, blockedBy = "inside a dungeon" },   -- Going, Going, Guano!: inside Razorfen Downs
+        { key = "5000:done", points = { { d = 50 } } },                       -- a hand-in by the inn
+        { key = "6000:1", points = { { d = 6000 } } },                        -- Alterac, far off
+    }
+    t:ok(H.QuestingNear(goals, 1102, inn, dist), "an objective round the inn: questing from here")
+    t:ok(not H.QuestingNear(goals, 2962, inn, dist), "a dungeon's quest: passing through")
+    t:ok(not H.QuestingNear(goals, 5000, inn, dist), "a hand-in: passing through")
+    t:ok(not H.QuestingNear(goals, 6000, inn, dist), "objectives far off: passing through")
+    -- Accepted by an inn: only such a quest counts.
+    local was = ns.db.hearth.accepted
+    ns.db.hearth.accepted = { uc = { [2962] = true, [5000] = true } }
+    t:ok(not H.AcceptedAt("uc", function(id) return H.QuestingNear(goals, id, inn, dist) end), "took only a dungeon's quest and a hand-in here: no hearthstone step")
+    ns.db.hearth.accepted.uc[1102] = true
+    t:ok(H.AcceptedAt("uc", function(id) return H.QuestingNear(goals, id, inn, dist) end), "and one to quest round it: there is")
+    ns.db.hearth.accepted = was
+    -- Steps far from the inn don't count for it.
+    local n = H.Nearer({ { key = "6000:1", points = { { d = 6000 } } }, { key = "1102:1", points = { { d = 400 } } } }, inn, "home", dist)
+    t:ok(n.here == 1 and n.home == 0, "Alterac from the Undercity: not round it")
+    t:eq(H.AcceptedId(nil, 2962), 2962, "the quest's number from the event")
+    t:eq(H.AcceptedId(2962), 2962, "or as its only word")
+end)
