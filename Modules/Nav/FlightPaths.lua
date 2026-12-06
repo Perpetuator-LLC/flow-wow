@@ -67,20 +67,38 @@ function FP.IsHere(fm, here, reach)
     local dx, dy = fm.wx - here.wx, fm.wy - here.wy
     return dx * dx + dy * dy <= (reach or FP.HERE) ^ 2
 end
+-- (0.35.764) Only a flight master within FP.REACH yards of you: "I just landed in Booty Bay ... I
+-- learned that, and then it's telling me now to go learn the flight path Bagruk. This thing is like way
+-- up in Searing Gorge ... then it tells me to learn the flight path at Gorkas. That's way up in the
+-- Hinterlands. That's what's on my shortest route right now." A path to learn is worth a few steps off
+-- your way, never a trip across the continent; the ones further off come onto the route as you near them.
+-- Pure: yards from you when it's past the reach, else nil (nil too when either place isn't known).
+FP.REACH = 2000
+function FP.TooFar(fm, here, reach)
+    if not (here and here.wx and fm and fm.wx) then return nil end
+    if fm.cont ~= here.cont then return 99999 end
+    local d = math.sqrt((fm.wx - here.wx) ^ 2 + (fm.wy - here.wy) ^ 2)
+    return d > (reach or FP.REACH) and math.floor(d + 0.5) or nil
+end
 function FP.Goals(list, talked, known, here)
     local out, seen = {}, {}
+    FP.tooFar = {}   -- ("Bagruk 5210 yd": the diagnostics' flight line)
     for _, fm in ipairs(list or {}) do
         if fm.name and not seen[fm.name] and not FP.Learned(fm, talked, known) then
             seen[fm.name] = true
-            local close = FP.IsHere(fm, here)
-            out[#out + 1] = {
-                key = "flightpath:" .. fm.name, kind = "flight", optional = (not close) or nil, weight = close and 0.8 or 1,
-                urgentYards = FP.URGENT,   -- (0.35.624: within reach, it's your next step: "it's not suggesting I get the flight path first")
-                npcs = { fm.name }, points = { { map = fm.map, x = fm.x, y = fm.y } },
-                title = "Flight path", text = "Learn the flight path: " .. fm.name,
-                details = { "You don't have this flight path yet. Talk to " .. fm.name .. " once: it's free, and later trips through here are shorter for it.",
-                            "Only on the route while it's close to the way you're going anyway." },
-            }
+            local far = FP.TooFar(fm, here)
+            if far then FP.tooFar[#FP.tooFar + 1] = string.format("%s %d yd", fm.name, far) end
+            local close = not far and FP.IsHere(fm, here)
+            if not far then
+                out[#out + 1] = {
+                    key = "flightpath:" .. fm.name, kind = "flight", optional = (not close) or nil, weight = close and 0.8 or 1,
+                    urgentYards = FP.URGENT,   -- (0.35.624: within reach, it's your next step: "it's not suggesting I get the flight path first")
+                    npcs = { fm.name }, points = { { map = fm.map, x = fm.x, y = fm.y } },
+                    title = "Flight path", text = "Learn the flight path: " .. fm.name,
+                    details = { "You don't have this flight path yet. Talk to " .. fm.name .. " once: it's free, and later trips through here are shorter for it.",
+                                "Only on the route while it's close to the way you're going anyway." },
+                }
+            end
         end
     end
     return out
@@ -110,6 +128,7 @@ ns:Register("navGoal", "flightpath", {
         if not ok then return nil end
         -- (Without the druids' own flyers in Moonglade: FP.NotRides.)
         list = FP.NotRides(list, function(name) return ns:Get("ride", name) ~= nil end)
+        cache.list = list   -- (FP.Lines)
         cache.at, cache.goals = now, FP.Goals(list, ns.db.flightTalked, ns.db.flights, ns.nav and ns.nav:PlayerPos() or nil)
         return cache.goals
     end,
@@ -174,3 +193,23 @@ ns:On("MERCHANT_SHOW", talkedTo)
 ns:On("QUEST_GREETING", talkedTo)
 
 function FP._Forget() cache.goals = nil end   -- (tests)
+
+-- (0.35.764) The diagnostics' line: the paths to learn on the route, those left out as too far, and
+-- for each step what the planner's "by flight" cost makes of it from where you are (Nav.TravelYards),
+-- so a far step that still came first can be read back.
+function FP.Lines()
+    local N = ns.nav
+    local p = N and N.PlayerPos and N:PlayerPos()
+    local out = { string.format("Flow: flight paths to learn: %d on the route (within %d yd of you)", #(cache.goals or {}), FP.REACH) }
+    for _, g in ipairs(cache.goals or {}) do
+        local pt = g.points and g.points[1]
+        local cont, wx, wy
+        if pt and N and N.ToWorld then cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y) end
+        local yd = (p and wx and cont == p.cont) and math.floor(math.sqrt((wx - p.wx) ^ 2 + (wy - p.wy) ^ 2) + 0.5) or nil
+        local air = (p and wx and N.TravelYards) and N.TravelYards(p, { cont = cont, wx = wx, wy = wy }) or nil
+        out[#out + 1] = string.format("  %s: %s, %s%s", tostring(g.text), yd and (yd .. " yd") or "where unknown",
+            g.optional and "only when on the way" or "a step of its own", air and string.format(", by flight %d yd", math.floor(air + 0.5)) or "")
+    end
+    if FP.tooFar and #FP.tooFar > 0 then out[#out + 1] = "  too far to be a step: " .. table.concat(FP.tooFar, ", ") end
+    return out
+end

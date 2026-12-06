@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.764
+
+- **No more flight paths to learn across the continent.** Off the boat in Booty Bay, after learning the flight path there, the route sent you to learn Bagruk's in Searing Gorge and then Gorkas' in the Hinterlands. A flight path to learn is now a step only when its flight master is within 2,000 yards of you. The further ones come onto your route as you get near them. The diagnostics list the paths on your route, what a flight there would cost, and the ones left out as too far.
+
 ## 0.35.763
 
 - **The arrow no longer swaps your next step for a far one that saves a few yards.** Heading into Ratchet for Wharfmaster Dizzywig, the route jumped to Blackfathom Deeps and then to Brakkar's flight path in Ashenvale, so the arrow left the flight master for somewhere else. A far step at the edge of what Flow plans comes and goes as you move, and each time it came back, an order that was only a little shorter took over. Now the step you're heading to stays first unless another order makes the trip clearly shorter (15% and 200 yards). The log says when it kept one and what the other would have saved.

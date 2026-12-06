@@ -1674,3 +1674,22 @@ ns:Register("test", "planner: the step first now stays first unless another orde
     t:eq(plan and plan[1].goal.key, "behind", "the old step gone from the route: nothing to keep")
     P.steady = nil
 end)
+
+ns:Register("test", "flight paths: a flight master across the continent is never a step (Booty Bay to Searing Gorge)", function(t)
+    local FP = ns.flightPaths
+    local here = { map = 210, cont = 0, wx = -14300, wy = 450 }
+    local bay = { name = "Flow Test Bay Rider", map = 210, x = 0.27, y = 0.77, cont = 0, wx = -14450, wy = 500 }
+    local gorge = { name = "Flow Test Gorge Rider", map = 32, x = 0.35, y = 0.3, cont = 0, wx = -6500, wy = -1100 }
+    local isle = { name = "Flow Test Isle Rider", map = 1, x = 0.5, y = 0.5, cont = 1, wx = -14400, wy = 500 }
+    t:eq(FP.TooFar(bay, here), nil, "158 yd off: in reach")
+    t:ok((FP.TooFar(gorge, here) or 0) > 7000, "Searing Gorge from Booty Bay: too far, with the yards")
+    t:ok(FP.TooFar(isle, here) ~= nil, "another continent: too far")
+    t:eq(FP.TooFar(gorge, nil), nil, "where you are isn't known: not judged")
+    local goals = FP.Goals({ bay, gorge, isle }, {}, {}, here)
+    t:eq(#goals, 1, "only the one in reach is a step")
+    t:eq(goals[1] and goals[1].key, "flightpath:Flow Test Bay Rider", "the Booty Bay one")
+    t:ok(FP.tooFar and #FP.tooFar == 2 and FP.tooFar[1]:find("Gorge Rider", 1, true) ~= nil, "the far ones are listed for the diagnostics")
+    t:eq(#FP.Goals({ gorge }, { ["Flow Test Gorge Rider"] = true }, {}, here), 0, "a learned one isn't listed as too far either")
+    t:eq(#FP.tooFar, 0, "(nothing listed)")
+    t:ok(type(FP.Lines()[1]) == "string", "the diagnostics line builds")
+end)
