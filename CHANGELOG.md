@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.781
+
+- **What a held quest needs first waits with it.** Goblin Sponsorship's blueprints are held until level 35, and now so is getting Cozzle's Key for them, instead of the key being a step on its own.
+
 ## 0.35.780
 
 - **A quest's objectives are held together.** When one part of a quest is held off the route for your level (a level-36 quest at 32), the rest of it waits too, since you can't hand it in until then. Before, To Steal From Thieves held Kenata's head until level 34 but still sent you across Arathi for Marcel's and Fardel's. The Flow Router says what each one waits for.

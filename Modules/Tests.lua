@@ -3813,6 +3813,11 @@ ns:Register("test", "route: a quest's objectives are held together", function(t)
     t:eq(goals[5].blockedShort, "at level 34", "the short words")
     t:ok(goals[4].blockedBy == nil, "another quest's pickup made on the way isn't touched")
     t:ok(goals[1].blockedBy == nil, "nor a step before this quest's")
+    -- Goblin Sponsorship: the blueprints are held at 35, so getting Cozzle's Key waits too.
+    local gob = { { key = "1182:1", target = "Fuel Regulator Blueprints", heldAt = 35, blockedBy = "level 37 quest: back on the route at level 35 (or in a group)" },
+                  { key = "1182:item:5851", target = "Cozzle's Key" } }
+    t:eq(ns.quests.HoldTogether(gob, 1, "1182:"), 1, "what it needs first is held with it")
+    t:eq(gob[2].blockedShort, "at level 35", "until the same level")
     local free = { { key = "5:1" }, { key = "5:2" } }
     t:eq(ns.quests.HoldTogether(free, 1, "5:"), 0, "nothing held: nothing changes")
     t:ok(free[1].blockedBy == nil and free[2].blockedBy == nil, "both stay on the route")

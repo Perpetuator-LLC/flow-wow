@@ -509,7 +509,6 @@ local function questGoals(db, q, goals, opts)
             end
         end
     end
-    ns.quests.HoldTogether(goals, firstGoal, prefix .. q.id .. ":")
     -- What the quest asks for is in your bank (0.35.398). "I have a bunch of
     -- quest items in my bank ... it keeps telling me to come out here to do
     -- these quests, and I don't need to. Those should have been taken out of
@@ -703,6 +702,8 @@ local function questGoals(db, q, goals, opts)
             end
         end
     end
+    -- (0.35.780: one held objective holds the rest, and the things it needs first.)
+    ns.quests.HoldTogether(goals, firstGoal, prefix .. q.id .. ":")
     -- Objectives Flow couldn't place still belong on your route ("I don't see
     -- Thunderhorn Cleansing in my route but I have it", 0.35.174): at the
     -- game's own marker for the quest where it has one, else listed with the
@@ -820,12 +821,15 @@ function ns.quests.IsSpread(spots) return (spots or 0) >= ns.quests.SPREAD_SPOTS
 -- the route sent you across Arathi for two heads you couldn't hand in without
 -- the third. While any objective of a quest is held, so are the rest: the
 -- quest can't be handed in until then anyway. Pure: goals[from..] are one
--- quest's steps; only keys "<keyPrefix><objective>" count (not another
--- quest's pickup made on the way); held ones carry heldAt.
+-- quest's steps; only keys "<keyPrefix><objective>" and "<keyPrefix>item:<id>"
+-- (a thing it needs first: Cozzle's Key for Goblin Sponsorship's blueprints)
+-- count, not another quest's pickup made on the way; held ones carry heldAt.
 function ns.quests.HoldTogether(goals, from, keyPrefix)
     local function mine(g)
-        return keyPrefix == nil or (type(g.key) == "string" and g.key:sub(1, #keyPrefix) == keyPrefix
-            and g.key:sub(#keyPrefix + 1):match("^%d+$") ~= nil)
+        if keyPrefix == nil then return true end
+        if type(g.key) ~= "string" or g.key:sub(1, #keyPrefix) ~= keyPrefix then return false end
+        local rest = g.key:sub(#keyPrefix + 1)
+        return rest:match("^%d+$") ~= nil or rest:match("^item:%d+$") ~= nil
     end
     local at, by
     for k = from or 1, #(goals or {}) do
