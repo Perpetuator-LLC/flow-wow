@@ -6,7 +6,7 @@
 - **Flow Look leaves someone else's mob alone**: one tagged by another player, or dead, is never tagged or pulled.
 - **Flow Look's count starts again after 5 seconds without a press**, instead of counting up for ever.
 - **Windows, in Flow's menus, lists Look**, and each entry says what it is when you point at it. "Profession plans" is now "Professions".
-- Fixed the developer check for texture paths with a single backslash (`toolseck-paths.ps1`): its pattern never matched anything.
+- Fixed the developer check for texture paths with a single backslash (`tools/check-paths.ps1`): its pattern never matched anything.
 
 ## 0.35.754
 
