@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.768
+
+- **The Grom'gol zeppelin is a step on your route.** When the quickest way to your next step starts with the zeppelin to Undercity, the route gets "Zeppelin to Undercity" at Grom'gol's tower, with its own circle on the map, a line in the Flow Router and the arrow leading there. It leaves the route once you've landed. (Before, only the arrow went to the tower, and the route showed no step there.)
+
 ## 0.35.767
 
 - **No flight across the continent that you can't take.** In Booty Bay the map drew a straight line to the Undercity and the arrow said "fly from Booty Bay to The Sepulcher": Flow took any two flight paths you have on one continent to connect, until a flight map said otherwise. The game only flies you through flight paths you have, so now Flow counts a flight only when a chain of yours joins the two ends (none more than 6,000 yards from the next), you've flown it before, or a flight map said you can. From Booty Bay, with nothing of yours nearer than Silverpine, the way north is the Grom'gol zeppelin or on foot.

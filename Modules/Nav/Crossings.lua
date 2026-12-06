@@ -60,8 +60,9 @@ ns:Register("crossing", "auberdine-menethil", { how = "boat", faction = "Allianc
     a = { name = "Auberdine", place = "the dock at Auberdine", map = 1439, x = 32.4, y = 43.8 },
     b = { name = "Menethil Harbor", place = "the dock at Menethil Harbor", map = 1437, x = 4.6, y = 57.1 } })
 
--- (0.35.765) A crossing can stay on one continent: then it isn't a step (C.Best only takes one that
--- lands on another continent) but a way of the travel planner (Transit.lua, T.Shuttles). "It's telling
+-- (0.35.765) A crossing can stay on one continent: then it's never the way to another continent (C.Best
+-- only takes one that lands on another), but a way of the travel planner (Transit.lua, T.Shuttles), and
+-- a step while the way to your next step starts with it (C.RideStep, 0.35.768). "It's telling
 -- me to go from Booty Bay all the way up to Undercity ... Isn't there a place I need to pick up a
 -- zeppelin in the middle of that?" Grom'gol's other tower goes to Undercity.
 --   sec (optional): the ride and the usual wait for it, for the travel planner. A guess: Classic's
@@ -395,10 +396,58 @@ ns:Register("navGoal", "crossing", {
                 }
             end
         end
+        -- (0.35.768) A zeppelin on this continent that the way to your next step starts with: a step at its tower.
+        local okR, ride = pcall(C.RideStep, me)
+        if okR and ride then goals[#goals + 1] = ride end
         C.last = goals
         return goals
     end,
 })
+
+-- (0.35.768) "Can we draw a dot and actually give it a step to get on the zeppelin there? It looks like
+-- the line goes there. I just don't see it stopping there with a step circle." The travel planner
+-- (Transit.lua) led the arrow to Grom'gol's tower for the Undercity, but the route had no step there.
+-- Now, while the quickest way to the route's next step starts with a zeppelin or boat that stays on this
+-- continent, the route gets "Zeppelin to Undercity" at its tower. It goes once the ride is no longer the
+-- way (you've landed, or the next step changed). Walking to the tower first is the short order, so the
+-- planner puts it first by itself.
+-- Pure: the step. key: the crossing's; cr: its registry entry; from, to: the ends (cr.a / cr.b) in the
+-- direction you'd ride; spot: the tower in world yards ({ cont, wx, wy }); target: the step it's for.
+function C.RideGoal(key, cr, from, to, spot, target)
+    local how = tostring(cr.how or "zeppelin")
+    local sx, sy = C.Share(from.x, from.y)
+    local forText = target and tostring(target.text or target.title or target.key) or "your next step"
+    return {
+        key = "ride:" .. key, kind = "merchant", crossing = key, weight = 1,
+        points = { { cont = spot.cont, wx = spot.wx, wy = spot.wy, map = from.map, x = sx, y = sy } },
+        title = "Crossing", text = string.format("%s to %s", how:sub(1, 1):upper() .. how:sub(2), tostring(to.name)),
+        details = { string.format("Board at %s; it lands at %s. It comes by every few minutes.", tostring(from.place or from.name), tostring(to.place or to.name)),
+                    string.format("Quicker than walking to your next step: %s.", forText),
+                    "It leaves the route once you've landed." },
+        forStep = target and target.key or nil,
+    }
+end
+-- Pure: the crossing and the end you board at, from the travel planner's tower name ("@ride:gromgol-uc:a").
+function C.RideOf(dock)
+    local key, side = tostring(dock or ""):match("^@ride:(.+):([ab])$")
+    return key, side
+end
+function C.RideStep(me)
+    local N, T = ns.nav, ns.transit
+    if not (N and T and T.Way and N.plan and me) then return nil end
+    local target
+    for _, e in ipairs(N.plan) do
+        local k = e.goal and e.goal.key
+        if type(k) == "string" and not k:find("^ride:") then target = e break end
+    end
+    if not (target and target.point and target.point.wx and target.point.cont == me.cont) then return nil end
+    local ok, way = pcall(T.Way, me, target.point)
+    if not (ok and way and way.kind == "ride" and way.dock and way.point) then return nil end
+    local key, side = C.RideOf(way.dock)
+    local cr = key and ns:Get("crossing", key)
+    if not (cr and cr.a and cr.b) then return nil end
+    return C.RideGoal(key, cr, cr[side], cr[side == "a" and "b" or "a"], way.point, target.goal)
+end
 -- The casts that cross from where you are: your hearthstone (ready, bound on
 -- another continent) and the travel spells you know that land on one.
 function C.Casts(me)

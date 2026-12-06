@@ -299,7 +299,8 @@ a zeppelin or boat between two continents. Its `navGoal` gives one step a contin
 (`C.Waiting`, `C.Best`: shortest from you to the boarding place plus from the landing to the nearest of them);
 `C.Learn` corrects both ends from a real trip (`ns.db.nav.crossingEnds`).
 A crossing whose two ends are on one continent (Grom'gol to Undercity, optional `sec`: the ride and the wait) is never a
-step (`C.Best` takes only one that lands on another continent); the travel planner takes it instead (`T.Shuttles`: its
+crossing to another continent (`C.Best` takes only one that lands on another continent); it's a step (`ride:<key>`, `C.RideStep`)
+only while the quickest way to the route's next step starts with it, and the travel planner takes it (`T.Shuttles`: its
 towers are `dock` places, the ride a way of kind `"ride"`, and the arrow leads to the tower). Flights go by what the game
 said at each flight map you opened (`N.LearnReach`, `ns.db.flightReach[from][to]`, per character; `N.CanFly`): a flight
 it said you can't take is never planned (`N.FlightSeconds` returns nil), one it never said anything of is taken as possible.
