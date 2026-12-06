@@ -10,6 +10,15 @@
 local _, ns = ...
 local Menu = {}
 ns.menu = Menu
+-- (0.35.755) What each of Flow's windows is, for its entry under Windows (pointed at).
+Menu.WINDOW_TIPS = {
+    Settings = "Flow Settings: every option, grouped by when you'd use it.",
+    Improvements = "Flow Improvements: what would help most now, best first: gear, bag room, skills, quests to hand in.",
+    Professions = "Flow Professions: what to make next to skill up, what it takes, and where to get it.",
+    Banker = "Flow Banker: what goes in and out of your bank, and what to sell. It opens at the bank by itself.",
+    Buttons = "Flow Buttons: how many Flow buttons you have, their keys, and what each one does.",
+    Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and its button tags it from range.",
+}
 
 local ROW_H, PAD, W = 18, 6, 230
 local frame, catcher, fly
@@ -481,7 +490,7 @@ end
 --   Arrow                 its look
 --   Keys                  binding them, listing them
 --   Extras                NPCs read aloud (text-to-speech)
---   Windows               Settings, Improvements, Profession plans, Banker, Meters, Buttons
+--   Windows               Settings, Improvements, Professions, Banker, Meters, Buttons, Look
 --
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
@@ -807,16 +816,19 @@ function Menu:RouteItemsRaw()
     -- Buttons ... and honestly, get rid of Flow on all those ... it should say improvements,
     -- professions, setup, banker, meters, and buttons." The section is Windows; Buttons is one of them.)
     local windows = {}
-    local function window(label, open, noCombat)
-        if open then windows[#windows + 1] = { text = label, disabled = noCombat and InCombatLockdown() or nil, func = open } end
+    -- (0.35.755) Each says what it is when pointed at ("explain what is Buttons, what is Banker"), Profession
+    -- plans is Professions, and Flow Look is one of them.
+    local function window(label, open, noCombat, tip)
+        if open then windows[#windows + 1] = { text = label, disabled = noCombat and InCombatLockdown() or nil, func = open, tip = tip } end
     end
-    window("Settings", ns.commands.settings, true)
-    window("Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end)
-    window("Profession plans", ns.commands.professions and function() ns.commands.professions("") end)
+    window("Settings", ns.commands.settings, true, Menu.WINDOW_TIPS.Settings)
+    window("Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end, nil, Menu.WINDOW_TIPS.Improvements)
+    window("Professions", ns.commands.professions and function() ns.commands.professions("") end, nil, Menu.WINDOW_TIPS.Professions)
     -- (0.35.600: no "Setup": it opens Flow Settings too, at Suggested WoW settings. "I think they go to the same thing.")
-    window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end)
+    window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end, nil, Menu.WINDOW_TIPS.Banker)
     for _, it in ipairs(safe(ns.meters and ns.meters.MenuItems)) do windows[#windows + 1] = it end
-    window("Buttons", ns.buttonsView and function() ns.buttonsView:Open() end, true)
+    window("Buttons", ns.buttonsView and function() ns.buttonsView:Open() end, true, Menu.WINDOW_TIPS.Buttons)
+    window("Look", ns.commands.look and function() ns.commands.look("") end, nil, Menu.WINDOW_TIPS.Look)
     section("Windows", windows)
     return items
 end

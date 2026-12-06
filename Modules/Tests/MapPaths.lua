@@ -1516,3 +1516,30 @@ ns:Register("test", "drop tip: a mob's tooltip says what it drops for your quest
     t:eq(DT.Pct(2.5), "2.5%", "a small chance")
     t:eq(DT.Pct(18.4), "18%", "a bigger one")
 end)
+
+ns:Register("test", "click: Flow Look tags the one in sight from its nameplate, skips someone else's, its count rests; Windows lists Look and says what each is", function(t)
+    local L = ns.look
+    -- Someone else's: skipped.
+    t:eq(L.FreePlate({ nameplate2 = "A", nameplate5 = "B" }, function(u) return u == "nameplate2" end), "nameplate5", "the first that isn't someone else's")
+    t:eq(L.FreePlate({ nameplate2 = "A" }, function() return true end), nil, "all someone else's: none")
+    t:eq(L.FreePlate({ nameplate9 = "A", nameplate3 = "B" }, nil), "nameplate3", "none tapped: the first by number")
+    t:ok(L.Tapped(nil) == false, "no unit: not tapped")
+    -- The count starts again after a pause.
+    t:eq(L.NextTries(7, false, 100, 102), 8, "pressing on: it counts up")
+    t:eq(L.NextTries(7, false, 100, 110), 1, "after a pause: back to 1")
+    t:eq(L.NextTries(7, true, 100, 101), 0, "found: back to 0")
+    t:eq(L.NextTries(nil, false, nil, 5), 1, "the first press: 1")
+    -- Windows in the menu: Look, Professions (not Profession plans), each with what it is.
+    local ok, items = pcall(ns.menu.RouteItems, ns.menu)
+    t:ok(ok, "the menu builds" .. (ok and "" or (": " .. tostring(items))))
+    local look, prof, old, tips = nil, nil, nil, 0
+    for _, it in ipairs(ok and items or {}) do
+        if it.text == "Look" then look = it end
+        if it.text == "Professions" then prof = it end
+        if it.text == "Profession plans" then old = it end
+        if it.tip and (it.text == "Banker" or it.text == "Buttons" or it.text == "Settings") then tips = tips + 1 end
+    end
+    t:ok(look and look.tip and look.tip:find("Flow Look", 1, true), "Windows: Look, with what it is")
+    t:ok(prof and not old, "Professions, not Profession plans")
+    t:ok(tips >= 2, "Banker, Buttons and Settings say what they are")
+end)

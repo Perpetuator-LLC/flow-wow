@@ -30,6 +30,7 @@ local L = {}
 ns.look = L
 
 L.ALERT_AGAIN = 30   -- seconds before the same name is announced again
+L.ICON = "Interface\\Icons\\Ability_Hunter_SniperShot"
 L.SKULL = 8
 L.SIZE = 36
 
@@ -96,6 +97,24 @@ end
 -- nameplate (the game's own unit, as a click on the nameplate would): targeting by the typed name did
 -- nothing on Forever (166 presses, none targeted).
 L.plates = {}
+-- (0.35.755) Someone else's mob (tagged by another player) or a dead one: never tagged or pulled.
+function L.Tapped(unit)
+    if not unit then return false end
+    local okT, tapped = pcall(UnitIsTapDenied, unit)
+    local okD, dead = pcall(UnitIsDead, unit)
+    return (okT and A.Safe(tapped) == true) or (okD and A.Safe(dead) == true) or false
+end
+-- Pure: the first nameplate (by number) that isn't someone else's (isTapped(unit) -> true), or nil.
+function L.FreePlate(plates, isTapped)
+    local best, bestN
+    for unit in pairs(plates or {}) do
+        if not (isTapped and isTapped(unit)) then
+            local n = tonumber(unit:match("(%d+)$")) or 0
+            if not best or n < bestN then best, bestN = unit, n end
+        end
+    end
+    return best
+end
 -- Pure: the nameplate to target: the first by its unit's name (nameplate1 before nameplate12), or nil.
 function L.FirstPlate(plates)
     local best
@@ -339,10 +358,18 @@ function L.Apply()
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
+    -- (0.35.755) Not someone else's: "it's already tagged by someone else ... only cast on untagged ... we
+    -- don't want to hit someone else's mob." Your target tapped by another: not pulled.
+    if canAttack and L.Tapped("target") then canAttack = false end
     local mode = L.Mode(tname, names, canAttack, false, d.exact)
     local spell = mode == "pull" and (L.TagSpell() or pullSpell()) or nil
-    local plate = L.FirstPlate(L.plates)
-    local sig = (spell and ("pull:" .. spell)) or ("target:" .. (plate or names[1]))
+    -- (0.35.755) The game won't let Flow's button target a mob, by its name or by its nameplate: 31 presses
+    -- set to "target nameplate1" out of a fight, with one in sight, and the game did nothing and said
+    -- nothing. So with one in sight (and nobody else's), the press casts the tag spell straight on its
+    -- nameplate: tagged without being your target first.
+    local plate = L.FreePlate(L.plates, L.Tapped)
+    local tag = (not spell and plate) and L.TagSpell() or nil
+    local sig = (spell and ("pull:" .. spell)) or (tag and ("tag:" .. tag .. "@" .. plate)) or ("target:" .. (plate or names[1]))
     if sig ~= btn.sig then
         btn.sig = sig
         for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
@@ -350,12 +377,18 @@ function L.Apply()
             btn:SetAttribute("type", "spell")
             btn:SetAttribute("spell", spell)
             btn:SetAttribute("unit", "target")
-            btn.icon:SetTexture(select(2, A.SpellInfo(spell)) or "Interface\\Icons\\Ability_Hunter_SniperShot")
+            btn.icon:SetTexture(select(2, A.SpellInfo(spell)) or L.ICON)
             btn.text:SetText("Pull " .. tostring(tname))
+        elseif tag then
+            btn:SetAttribute("type", "spell")
+            btn:SetAttribute("spell", tag)
+            btn:SetAttribute("unit", plate)
+            btn.icon:SetTexture(select(2, A.SpellInfo(tag)) or L.ICON)
+            btn.text:SetText("Tag " .. tostring(L.plates[plate]) .. ": " .. tag)
         else
             btn:SetAttribute("type", "target")
             btn:SetAttribute("unit", plate or names[1])   -- (its nameplate when one is in view: 0.35.748)
-            btn.icon:SetTexture("Interface\\Icons\\Ability_Hunter_SniperShot")
+            btn.icon:SetTexture(L.ICON)
             btn.text:SetText((plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
         end
     end
@@ -628,17 +661,34 @@ function L.PressWords(tries, found, looking, mode)
     return line, say
 end
 L.tries = 0
+L.PAUSE = 5   -- seconds without a press: the count starts again
+-- Pure: the try count after a press. found: it's your target now; last: the time of the press before.
+function L.NextTries(tries, found, last, now)
+    if found then return 0 end
+    if not last or now - last > L.PAUSE then return 1 end
+    return (tries or 0) + 1
+end
 function L.AfterPress()
     local d = db()
     if not (btn and d and #(d.names or {}) > 0) then return end
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
     local found = L.Match(tname, d.names, d.exact) and tname or nil
-    if found then L.tries = 0 else L.tries = L.tries + 1 end
+    -- (0.35.755) "It should reset that count after a few seconds of no action. It just keeps counting up."
+    L.tries = L.NextTries(L.tries, found, L.lastTryAt, GetTime())
+    L.lastTryAt = GetTime()
     local mode = (btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
     local line, say = L.PressWords(L.tries, found, d.names[1], mode)
     if found and L.lastFound == found then say = nil end   -- (said once, not at every press)
     L.lastFound = found
+    -- (0.35.755) The tag cast on its nameplate: it isn't your target, but it's tagged.
+    local c = L.current
+    if not found and c and c.cast and btn.sig and btn.sig:find("^tag:") then
+        local who = btn.sig:match("@(.+)$")
+        line = string.format("Tagged %s: %s", tostring(who and L.plates[who] or d.names[1]), c.cast)
+        say = (L.lastTagged ~= who) and ("Flow Look: " .. c.cast .. " on " .. tostring(who and L.plates[who] or d.names[1])) or nil
+        L.lastTagged, L.tries = who, 0
+    end
     btn.text:SetText(line)
     if say and UIErrorsFrame and UIErrorsFrame.AddMessage then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, say, 1, 0.82, 0) end
 end

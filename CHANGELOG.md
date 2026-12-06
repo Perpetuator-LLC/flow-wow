@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.755
+
+- **Flow Look tags the mob in sight from its nameplate.** The game won't let an add-on's button target a mob, by name or by nameplate (31 presses with a Sparkleshell in sight: nothing happened, and the game said nothing). Now, with one in sight and you out of a fight, the press casts your ranged tag spell (Faerie Fire) straight on it, and the button says "Tagged Sparkleshell Tortoise: Faerie Fire".
+- **Flow Look leaves someone else's mob alone**: one tagged by another player, or dead, is never tagged or pulled.
+- **Flow Look's count starts again after 5 seconds without a press**, instead of counting up for ever.
+- **Windows, in Flow's menus, lists Look**, and each entry says what it is when you point at it. "Profession plans" is now "Professions".
+- Fixed the developer check for texture paths with a single backslash (`toolseck-paths.ps1`): its pattern never matched anything.
+
 ## 0.35.754
 
 - **A mob's tooltip says what it drops for your quests, and how often.** Point at a Sparkleshell Snapper and it reads "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it", the quest data's chance for that very mob. Hold Ctrl for what your own looting has shown ("5 of them, none dropped it yet") and which other mobs drop it.
