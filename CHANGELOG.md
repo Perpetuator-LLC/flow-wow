@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.766
+
+- **Flow Improvements: a Waylaid Crate says what it takes again.** "Journeyman Herbs takes one of: ." listed nothing: the game puts the crate's whole list on one tooltip line, and Flow read only one bundle a line. It now reads "10 Stranglekelp, 10 Bruiseweed, ...", and your Flow key fills the crate when one of them is spare.
+- **A spell that's red at the trainer because it's a talent says so.** "Insect Swarm: after something first" now reads "after you take its talent (the trainer shows it red until then)". When Flow can't tell why a spell is red, it says it may be a talent or a quest.
+
 ## 0.35.765
 
 - **The Grom'gol zeppelin to Undercity is a way to travel.** From Stranglethorn, Flow now weighs walking to Grom'gol and taking the zeppelin, and when that's quicker the arrow leads to the tower and says so ("400 yd to the zeppelin at Grom'gol: ride to Undercity"). It's kept with the other boats and zeppelins; a zeppelin that stays on one continent is never a step of its own.

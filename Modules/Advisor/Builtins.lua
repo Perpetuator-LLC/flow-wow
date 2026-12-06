@@ -49,11 +49,22 @@ function T.TrainerLacks(spell, services, seenAt, level)
     return true
 end
 
-function T.WaitsFor(needs, known, category, level, seenAt)
+-- Pure (0.35.766): is this spell one of your talents? nodes: ns.talents.Read() ({ name, rank }). -> "untaken" | "taken" | nil
+function T.TalentState(name, nodes)
+    for _, n in ipairs(nodes or {}) do
+        if n.name == name then return (tonumber(n.rank) or 0) > 0 and "taken" or "untaken" end
+    end
+    return nil
+end
+-- (0.35.766) talent: "untaken" when the spell is a talent of yours you haven't taken (T.TalentState):
+-- "Insect Swarm: after something first (it was red at the trainer)" said nothing. It's a Balance
+-- talent; the trainer shows it red until you take it.
+function T.WaitsFor(needs, known, category, level, seenAt, talent)
     if needs and not known[needs] then return needs end
     if needs then return nil end   -- (you have what it needs now)
     if category == "unavailable" and (level or 0) > 0 and seenAt and level <= seenAt then
-        return "something first (it was red at the trainer)"
+        if talent == "untaken" then return "you take its talent (the trainer shows it red until then)" end
+        return "something Flow can't tell: it was red at the trainer at your level (a talent or a quest)"
     end
     return nil
 end
@@ -65,6 +76,8 @@ ns:Register("advisor", "trainer", {
         local out, listed = {}, {}
         local level = UnitLevel("player")
         local known = ns.rotation:KnownSpells()
+        local okT, talentNodes = pcall(function() return ns.talents and ns.talents.Read and (ns.talents.Read()) end)
+        talentNodes = okT and talentNodes or nil
 
         -- 1. The real list from your last class-trainer visit.
         for _, s in ipairs(ns.db.trainer.services or {}) do
@@ -85,7 +98,7 @@ ns:Register("advisor", "trainer", {
             -- Waits for another spell first (Demoralizing Roar: Bear Form, from
             -- a class quest), or was red at the trainer for something other
             -- than your level: listed as waiting, not "go train" (0.35.142).
-            local waitFor = T.WaitsFor(info and info.needs, known, s.category, s.level, ns.db.trainer.seenAt)
+            local waitFor = T.WaitsFor(info and info.needs, known, s.category, s.level, ns.db.trainer.seenAt, T.TalentState(s.name, talentNodes))
             if learnable and waitFor and not known[s.name] then
                 out[#out + 1] = {
                     importance = 40,

@@ -24,13 +24,19 @@ local CR = {}
 ns.crates = CR
 
 -- Pure: the bundles a crate's words list: "- 20 Peacebloom" -> { { n = 20, name = "Peacebloom" } }.
+-- (0.35.766) The game gives the whole list as one tooltip line, its parts joined by line breaks ("Fill the
+-- crate with any bundle from the following ... - 10 Stranglekelp - 10 Bruiseweed ...", one break before
+-- each "-"), so each line is split first: Flow Improvements said "Journeyman Herbs takes one of: ."
+-- with nothing after it.
 function CR.Bundles(lines)
     local out, listing = {}, false
     for _, l in ipairs(lines or {}) do
-        local text = type(l.left) == "string" and l.left or (type(l.text) == "string" and l.text or "")
-        if text:find("Fill the crate", 1, true) then listing = true end
-        local n, name = text:match("^%s*%-%s*(%d+)%s+(.-)%s*$")
-        if listing and n then out[#out + 1] = { n = tonumber(n), name = name } end
+        local whole = type(l.left) == "string" and l.left or (type(l.text) == "string" and l.text or "")
+        for text in whole:gmatch("[^\r\n]+") do
+            if text:find("Fill the crate", 1, true) then listing = true end
+            local n, name = text:match("^%s*%-%s*(%d+)%s+(.-)%s*$")
+            if listing and n then out[#out + 1] = { n = tonumber(n), name = name } end
+        end
     end
     return out
 end
@@ -147,7 +153,8 @@ ns:Register("advisor", "crates", {
                 out[#out + 1] = { importance = e.pick and 55 or 30, improves = { "Bags" },
                     text = e.pick and string.format("Fill %s with %d %s (you have %d spare): it becomes a crate to hand in for Merchant's Favor. Your Flow key does it.",
                         e.name, e.pick.n, e.pick.name, e.spare or 0)
-                        or string.format("%s takes one of: %s. You have none of those spare yet.", e.name, table.concat(list, ", ")) }
+                        or (#list > 0 and string.format("%s takes one of: %s. You have none of those spare yet.", e.name, table.concat(list, ", ")))
+                        or string.format("%s: Flow couldn't read what it takes from its tooltip (the diagnostics have the words).", e.name) }
             elseif e.kind == "unread" then
                 out[#out + 1] = { importance = 45, improves = { "Bags" },
                     text = "Read the Waylaid Crate's label (your Flow key does): it says which materials fill it, for a hand-in that pays Merchant's Favor." }

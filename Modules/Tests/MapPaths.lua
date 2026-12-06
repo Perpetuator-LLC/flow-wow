@@ -1743,3 +1743,22 @@ ns:Register("test", "travel: a flight the game says you can't take is never plan
         t:ok(#d2 >= 2, "a Horde character has its towers in the travel planner")
     end
 end)
+
+ns:Register("test", "Flow Improvements: a spell red at the trainer for its talent says so; a crate's list on one tooltip line is read", function(t)
+    local T, CR = ns.trainerAdvice, ns.crates
+    local nodes = { { name = "Insect Swarm", rank = 0 }, { name = "Nature's Grasp", rank = 1 } }
+    t:eq(T.TalentState("Insect Swarm", nodes), "untaken", "a talent you haven't taken")
+    t:eq(T.TalentState("Nature's Grasp", nodes), "taken", "one you have")
+    t:eq(T.TalentState("Wrath", nodes), nil, "not a talent")
+    local w = T.WaitsFor(nil, {}, "unavailable", 30, 32, "untaken")
+    t:ok(w and w:find("its talent", 1, true) ~= nil, "Insect Swarm: after you take its talent: " .. tostring(w))
+    w = T.WaitsFor(nil, {}, "unavailable", 30, 32, nil)
+    t:ok(w and w:find("something first", 1, true) == nil and w:find("a talent or a quest", 1, true) ~= nil, "otherwise it says what it may be: " .. tostring(w))
+    -- The crate's words, as the game gives them: one line with breaks in it.
+    local b = CR.Bundles({ { left = "Use: Fill the crate with any bundle from the following \r\n- 10 Stranglekelp\r\n- 10 Bruiseweed\r\n- 10 Kingsblood" } })
+    t:eq(#b, 3, "three bundles from one line")
+    t:ok(b[1] and b[1].n == 10 and b[1].name == "Stranglekelp", "10 Stranglekelp")
+    t:ok(b[3] and b[3].name == "Kingsblood", "the last one too, without the line break")
+    b = CR.Bundles({ { left = "Fill the crate with any bundle from the following" }, { left = "- 20 Peacebloom" } })
+    t:ok(#b == 1 and b[1].name == "Peacebloom", "one bundle a line, as before")
+end)
