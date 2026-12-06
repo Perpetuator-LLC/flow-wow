@@ -3796,6 +3796,28 @@ ns:Register("test", "quests: new ones are accepted only in your zones", function
     t:ok(Z.ByHand(99, nil), "nothing to ask: yours")
 end)
 
+ns:Register("test", "route: a quest's objectives are held together", function(t)
+    -- 0.35.780: To Steal From Thieves wants three heads; Kenata's was held at
+    -- level 34 while Marcel's and Fardel's went on the route, across Arathi.
+    local goals = {
+        { key = "999:done" },
+        { key = "1164:1", target = "Kenata Dabyrie", heldAt = 34, blockedBy = "level 36 quest: back on the route at level 34 (or in a group)" },
+        { key = "1164:2", target = "Marcel Dabyrie" },
+        { key = "pickup:77" },
+        { key = "1164:3", target = "Fardel Dabyrie" },
+    }
+    t:eq(ns.quests.HoldTogether(goals, 2, "1164:"), 2, "the other two heads are held too")
+    t:eq(goals[3].heldAt, 34, "until the same level")
+    t:ok(goals[3].blockedBy and goals[3].blockedBy:find("Kenata Dabyrie", 1, true) ~= nil, "saying what it waits for: " .. tostring(goals[3].blockedBy))
+    t:ok(goals[3].blockedBy:find("level 36 quest", 1, true) ~= nil, "and why")
+    t:eq(goals[5].blockedShort, "at level 34", "the short words")
+    t:ok(goals[4].blockedBy == nil, "another quest's pickup made on the way isn't touched")
+    t:ok(goals[1].blockedBy == nil, "nor a step before this quest's")
+    local free = { { key = "5:1" }, { key = "5:2" } }
+    t:eq(ns.quests.HoldTogether(free, 1, "5:"), 0, "nothing held: nothing changes")
+    t:ok(free[1].blockedBy == nil and free[2].blockedBy == nil, "both stay on the route")
+end)
+
 ns:Register("test", "party help: quest progress is shared and read back", function(t)
     local H = ns.partyHelp
     local prog = {

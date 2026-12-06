@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.780
+
+- **A quest's objectives are held together.** When one part of a quest is held off the route for your level (a level-36 quest at 32), the rest of it waits too, since you can't hand it in until then. Before, To Steal From Thieves held Kenata's head until level 34 but still sent you across Arathi for Marcel's and Fardel's. The Flow Router says what each one waits for.
+
 ## 0.35.779
 
 - **Quests are accepted for you only in your zones.** Flow still turns in finished quests anywhere, but in a zone you haven't ticked (Flow Router, Route, Zones) it leaves new quests to you, and says so once. Take one yourself and the "Quest here" bar comes up straight away; press it and the zone is ticked, and from then on its quests are accepted for you. A quest your route itself sends you to pick up there (a class quest in a city) is still taken.

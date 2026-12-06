@@ -244,6 +244,7 @@ local function questGoals(db, q, goals, opts)
     if q.complete then return end
     local inBank = {}   -- objectives whose things lie in your bank: { id, name, n }
     local heldAway = 0  -- of those, the ones Flow Banker parked for a hand-in across the sea
+    local firstGoal = #goals + 1   -- (this quest's objective steps start here: HoldTogether)
     for i, obj in ipairs(q.objectives) do
         local od = quest.ObjectiveData and quest.ObjectiveData[i]
         -- "Raise your X skill to N": planned by SkillPlan.lua (gather,
@@ -488,6 +489,7 @@ local function questGoals(db, q, goals, opts)
                         blockedBy = held and string.format("%s: back on the route at level %d (or in a group)",
                             elite and "elite, hard to solo" or string.format("level %d quest", quest.level), held) or nil,
                         blockedShort = held and ("at level " .. held) or nil,
+                        heldAt = held,
                     }
                 end
             elseif verb then
@@ -507,6 +509,7 @@ local function questGoals(db, q, goals, opts)
             end
         end
     end
+    ns.quests.HoldTogether(goals, firstGoal, prefix .. q.id .. ":")
     -- What the quest asks for is in your bank (0.35.398). "I have a bunch of
     -- quest items in my bank ... it keeps telling me to come out here to do
     -- these quests, and I don't need to. Those should have been taken out of
@@ -808,6 +811,41 @@ end
 ns.quests.SPREAD_SPOTS = 20     -- this many spots or more: spread out
 ns.quests.SPREAD_WEIGHT = 1.3
 function ns.quests.IsSpread(spots) return (spots or 0) >= ns.quests.SPREAD_SPOTS end
+
+-- One quest's objective steps are held together (0.35.780). "It has these
+-- quests for me over in Arathi Highlands ... level 36 ... 4 levels above me.
+-- I don't want to go in there." To Steal From Thieves wants three heads: the
+-- level rule held Kenata's (her level unknown, so the quest's 36 counted) and
+-- let Marcel's and Fardel's onto the route (their own levels near yours), so
+-- the route sent you across Arathi for two heads you couldn't hand in without
+-- the third. While any objective of a quest is held, so are the rest: the
+-- quest can't be handed in until then anyway. Pure: goals[from..] are one
+-- quest's steps; only keys "<keyPrefix><objective>" count (not another
+-- quest's pickup made on the way); held ones carry heldAt.
+function ns.quests.HoldTogether(goals, from, keyPrefix)
+    local function mine(g)
+        return keyPrefix == nil or (type(g.key) == "string" and g.key:sub(1, #keyPrefix) == keyPrefix
+            and g.key:sub(#keyPrefix + 1):match("^%d+$") ~= nil)
+    end
+    local at, by
+    for k = from or 1, #(goals or {}) do
+        local g = goals[k]
+        if mine(g) and g.heldAt and g.heldAt > (at or 0) then at, by = g.heldAt, g end
+    end
+    if not at then return 0 end
+    local n = 0
+    for k = from or 1, #goals do
+        local g = goals[k]
+        if mine(g) and not g.heldAt and not g.blockedBy then
+            g.heldAt = at
+            g.blockedBy = string.format("the quest waits for %s (%s), so this waits too: back on the route at level %d (or in a group)",
+                tostring(by.target or "another objective"), tostring(by.blockedBy):match("^([^:]+)") or "held", at)
+            g.blockedShort = "at level " .. at
+            n = n + 1
+        end
+    end
+    return n
+end
 
 -- How often a mob drops an item, in percent, or nil (the quest data's own
 -- figure: QuestieDB.GetItemDroprate -> { rate, source }).
