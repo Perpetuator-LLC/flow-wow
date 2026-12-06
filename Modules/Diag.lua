@@ -103,7 +103,10 @@ function D:Snapshot(reason, spread)
         -- frame 1.08 times the size Flow gave it; this says whether the scale or the
         -- window changed.
         { "screen", function() for _, l in ipairs(D.ScreenLines()) do print(l) end end },
-        { "loading", function() print(D.LoadLine(ns.loadClock, ns.auction and ns.auction.Known and ns.auction:Known() or nil)) end },   -- (0.35.771)
+        { "loading", function()   -- (0.35.771; the price history's line: 0.35.772)
+            print(D.LoadLine(ns.loadClock, ns.auction and ns.auction.Known and ns.auction:Known() or nil))
+            if ns.auction and ns.auction.HistoryLine then print(ns.auction.HistoryLine()) end
+        end },
         { "problems", function() if ns.problems then for _, l in ipairs(ns.problems.Lines()) do print(l) end end end },
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },

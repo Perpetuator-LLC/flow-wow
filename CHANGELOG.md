@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.772
+
+- **Quicker reloads: the auction price history is read only when it's needed.** Flow's saved data was 17.5 MB, 14.6 MB of it auction prices, and the game read and wrote all of it at every reload. Now the history lives in a second add-on, **FlowPrices**, that Flow loads only at the auction house, in Flow Prices, Flow Trader or Flow Banker's prices, or on an item tooltip with Ctrl held. Flow's own data keeps just the latest price of each item, for bag icons and the Flow Seller. The first time, a few seconds after login, the history moves over by itself.
+- **The price history is slimmer.** Each item's prices were kept twice (an older list and the history); now once, up to 32 points an item. And the copy kept under your realm's name from before the game stopped giving Flow its name is merged into the one in use.
+- The release zip has two folders now, **Flow** and **FlowPrices**: install both (the CurseForge app does). Without FlowPrices, Flow keeps the history in its own data, as before.
+
 ## 0.35.771
 
 - **The diagnostics say how long loading took**: Flow's own files, the game reading Flow's saved data, Flow setting up, and the rest of the way into the world, so changes that make reloads quicker can be measured.

@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Flow (price history)
+## Notes: Flow's auction-house price history. Flow loads it only when you use the auction house or a Flow price view, so a reload doesn't read and write it.
+## Author: Sooth
+## Version: 1
+## X-License: GPL-3.0
+## Dependencies: Flow
+## LoadOnDemand: 1
+## SavedVariables: FlowPricesDB
+FlowPrices.lua

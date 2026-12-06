@@ -4588,9 +4588,10 @@ ns:Register("test", "auction house: prices, money and the watch list", function(
     AH.Record(prices, 2589, 120.7, 1000)
     local e = AH.Record(prices, 2589, 95, 2000)
     t:eq(e.price, 95, "latest price kept")
-    t:eq(#e.looks, 2, "with its history")
-    for i = 1, 20 do AH.Record(prices, 2589, i, 3000 + i) end
-    t:ok(#prices[2589].looks <= 8, "history stays short")
+    t:eq(#e.h, 4, "with its history (0.35.772: in h only)")
+    t:eq(e.looks, nil, "no second copy of the looks")
+    for i = 1, 80 do AH.Record(prices, 2589, i, 3000 + i * 1000) end
+    t:ok(#prices[2589].h / 2 <= AH.HIST_MAX, "history stays short")
 end)
 
 ns:Register("test", "route: finish this zone before leaving it", function(t)
@@ -14617,10 +14618,10 @@ ns:Register("test", "auction: each visit adds a point to an item's price history
     local ordered = true
     for i = 3, #long - 1, 2 do if long[i] <= long[i - 2] then ordered = false end end
     t:ok(ordered, "still oldest first")
-    -- Record keeps the looks it always kept, and starts the history from them.
+    -- An old entry's looks start the history (0.35.772: and aren't kept a second time).
     local prices = { [2447] = { looks = { { price = 300, at = 9000 }, { price = 200, at = 2000 } }, price = 300, at = 9000 } }
     local e = AH.Record(prices, 2447, 350.7, 20000)
-    t:ok(e.price == 350 and e.looks[1].price == 350, "the newest look, as before")
+    t:ok(e.price == 350 and e.looks == nil, "the newest look, and the old copy gone")
     t:eq(#e.h, 6, "the older looks begin the history")
     t:ok(e.h[1] == 2000 and e.h[2] == 200 and e.h[5] == 20000 and e.h[6] == 350, "oldest first, the new one last")
     t:ok(type(AH.ItemId) == "function" and AH.ItemId("item:2447") == 2447, "an item from its link")

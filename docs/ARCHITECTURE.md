@@ -277,6 +277,17 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 item tooltip; `K:Build(role)` makes the game's equipment set for a role (puts on what's better from the bags,
 saves, switches back).
 
+Where prices are kept (0.35.772, `Modules/Items/Auction.lua`): the latest price and time per item in FlowDB
+(`ns.db.ah.now[realm] = { p = { [id] = copper }, t = { [id] = time } }`, read by `AH:Price(id)` and `AH:Known()`, never
+loading anything), and the history (`h`, `f`, how many were listed) in `FlowPricesDB.prices[realm][id]`, the saved data
+of the `FlowPrices` add-on (`FlowPrices/`, `## LoadOnDemand: 1`). `AH.LoadHistory(why)` loads it once a session, at the
+auction house, `AH:Prices()` (Flow Prices, Flow Trader, Flow Banker's prices, experiments) and a tooltip with Ctrl held;
+never after `PLAYER_LOGOUT` began (`ns.loggingOut`, Core.lua), so a reload doesn't read or write it. `AH:Prices(true)` and
+`AH.Entry(id)` don't load: without the history they answer from the latest prices. The first load moves what FlowDB
+still holds (`AH.Fold`: older copies of your faction merged into the realm the game names now, `looks` dropped,
+histories thinned to `AH.HIST_MAX`). Without the FlowPrices add-on the history stays in `ns.db.ah.prices`, as before.
+The diagnostics' "loading" section times Flow's files, the saved data and setting up, and says where the history is.
+
 `Modules/Items/Trader.lua` (`ns.trader`, the Flow Trader view): Auction.lua's full read hands it every listing
 (`T.ReadStart` / `T.ReadListing` / `T.ReadDone`); `T.Listing` and `T.Deals` (pure) find listings under the vendor's
 price or at half the item's usual price (`T.Usual`, from the price history). A purchase is a job of clicks:

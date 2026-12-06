@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Builds a release zip of the Flow addon: dist\Flow-<version>.zip, containing a
-  single Flow\ folder ready to upload to CurseForge (or unzip into Interface\AddOns).
+  Flow\ folder and a FlowPrices\ folder (0.35.772: the price history, loaded on demand),
+  ready to upload to CurseForge (or unzip into Interface\AddOns).
 
   Leaves out developer files (docs, tools, .git) and replaces the generated
   Learned\CombatLog.lua (your personal combat data) with an empty one.
@@ -60,6 +61,10 @@ ns:Register("learned", "combatlog", {
 Copy-Item (Join-Path $root 'Learned\Places.lua') (Join-Path $out 'Learned\Places.lua')
 Copy-Item (Join-Path $root 'Learned\Facts.lua') (Join-Path $out 'Learned\Facts.lua')
 
+# (0.35.772) The price history's own add-on, beside Flow (loaded on demand: Modules\Items\Auction.lua).
+$prices = Join-Path $stage 'FlowPrices'
+Copy-Item (Join-Path $root 'FlowPrices') $prices -Recurse
+
 $zip = Join-Path $dist "Flow-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 # Build the zip by hand: Windows PowerShell's Compress-Archive writes "\" in
@@ -67,9 +72,12 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
 try {
-    Get-ChildItem $out -Recurse -File | ForEach-Object {
-        $rel = 'Flow/' + $_.FullName.Substring($out.Length + 1).Replace('\', '/')
-        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $rel) | Out-Null
+    foreach ($folder in @($out, $prices)) {
+        $name = Split-Path $folder -Leaf
+        Get-ChildItem $folder -Recurse -File | ForEach-Object {
+            $rel = $name + '/' + $_.FullName.Substring($folder.Length + 1).Replace('\', '/')
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $rel) | Out-Null
+        }
     }
 } finally { $archive.Dispose() }
 Remove-Item $stage -Recurse -Force

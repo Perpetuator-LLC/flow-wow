@@ -30,7 +30,8 @@ registry first, or add one.
 | `Modules/Gear/`, `Modules/Items/` | Gear scores per role, bag icons, selling, keep reasons. |
 | `Modules/Advisor/` | The advice list. |
 | `Modules/Tests.lua` | Self-tests. |
-| `tools/` | PowerShell: read the in-game diagnostics, look at the game's window, analyse combat logs, package a release, render the CurseForge graphics, save the day's public auction prices (`save-prices.ps1`), try ways of turning walked trails into paths offline (`path-lab.ps1`). |
+| `FlowPrices/` | A second add-on, loaded on demand: only its saved data, the auction price history (`FlowPricesDB`, 0.35.772). `Modules/Items/Auction.lua` loads it at the auction house and Flow's price views, never at a reload; Flow's own data keeps the latest price per item. Linked into the game by `tools\link-dev.ps1`, zipped beside `Flow/` by `package.ps1`. |
+| `tools/` | PowerShell: read the in-game diagnostics, look at the game's window, analyse combat logs, package a release, link a developer install (`link-dev.ps1`), render the CurseForge graphics, save the day's public auction prices (`save-prices.ps1`), try ways of turning walked trails into paths offline (`path-lab.ps1`). |
 
 ## Testing: there is no Lua interpreter, tests run in the game
 

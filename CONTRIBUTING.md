@@ -12,6 +12,9 @@ contributions are a new file or a new registration.
    ```
    mklink /J "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\Flow" "C:\path\to\flow-wow"
    ```
+   Or let `powershell -ExecutionPolicy Bypass -File tools\link-dev.ps1` make it. It also links
+   `Interface\AddOns\FlowPrices` to the repo's `FlowPrices\` folder (0.35.772: the price history's own
+   add-on, loaded on demand). Without that second link Flow keeps the price history in its own saved data.
 3. In game: `/console scriptErrors 1`, `/reload`, then `/flow test`. Everything should pass.
 4. After a `/reload`, read what Flow saw (tests, logs, diagnostics) from outside the game:
    ```

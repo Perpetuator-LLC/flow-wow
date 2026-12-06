@@ -16,14 +16,197 @@ local _, ns = ...
 local AH = {}
 ns.auction = AH
 
-local KEEP = 8            -- looks kept per item
 local queue, pending = {}, nil
 local open = false
 
-local function store()
-    local realm = (GetRealmName and GetRealmName() or "?") .. "-" .. (UnitFactionGroup and UnitFactionGroup("player") or "?")
-    ns.db.ah.prices[realm] = ns.db.ah.prices[realm] or {}
-    return ns.db.ah.prices[realm]
+-------------------------------------------------------------------------------
+-- Where prices are kept (0.35.772)
+--
+-- "Reloading feels like it's taking a very long time ... Is there ways to just read what we need when we
+-- need it?" Flow's saved data was 17.5 MB, 14.6 MB of it this price history, read and written at every
+-- reload whether or not you went near an auction house. Each item's looks were also kept twice (`looks`,
+-- from before 0.35.301, and `h`), and 3.3 MB sat under the realm's name from before the game started
+-- giving Flow an empty one ("-Horde" since 19 November).
+--
+-- So now:
+--   * the latest price and when, per item: in Flow's own saved data, two plain lists
+--     (ns.db.ah.now[realm] = { p = { [id] = copper }, t = { [id] = time } }): bag icons, the Flow Seller,
+--     keep or sell, the tooltip's price line. Small, always there.
+--   * the history (h, f, how many were listed): in FlowPricesDB, the saved data of a second add-on,
+--     FlowPrices (its own folder, "## LoadOnDemand: 1"). The game reads and writes it only in a session
+--     where Flow loaded it: at the auction house, Flow Prices, Flow Trader, Flow Banker's prices, a
+--     tooltip with Ctrl held. Never while you log out or reload.
+--   * once, the first time: the history in FlowDB moves there (the old copies merged in, `looks` gone).
+-- Without the FlowPrices add-on (not installed, or turned off) the history stays in FlowDB, as before.
+-------------------------------------------------------------------------------
+AH.HISTORY_ADDON = "FlowPrices"
+-- The realm and faction prices are kept under ("-Horde" when the game names no realm).
+local function realmKey()
+    local r = GetRealmName and GetRealmName() or ""
+    if r == "" and GetNormalizedRealmName then r = GetNormalizedRealmName() or "" end
+    local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
+    return r .. "-" .. faction, faction
+end
+AH.RealmKey = realmKey
+
+-- The latest prices (always loaded).
+local function latest()
+    local key = realmKey()
+    ns.db.ah.now = ns.db.ah.now or {}
+    local l = ns.db.ah.now[key]
+    if not l then l = { p = {}, t = {} }; ns.db.ah.now[key] = l end
+    return l
+end
+local knownCount
+local function noteLatest(id, price, at)
+    local l = latest()
+    if l.p[id] == nil then knownCount = nil end
+    l.p[id], l.t[id] = price, at
+end
+
+-- Pure: a history of { at, price, ... } thinned to `max` points the way AH.AddPoint keeps it.
+function AH.Trim(h, max)
+    if type(h) ~= "table" then return h end
+    max = max or AH.HIST_MAX
+    if #h / 2 <= max then return h end
+    local out = {}
+    for i = 1, #h - 1, 2 do AH.AddPoint(out, h[i + 1], h[i], max, 0) end
+    return out
+end
+-- Pure: two histories as one: every point by time (one visit's looks still one), thinned.
+function AH.MergePoints(a, b, max)
+    if type(a) ~= "table" or #a < 2 then return b and AH.Trim(b, max) or a end
+    if type(b) ~= "table" or #b < 2 then return AH.Trim(a, max) end
+    local pts = {}
+    for _, h in ipairs({ a, b }) do
+        for i = 1, #h - 1, 2 do if tonumber(h[i]) and tonumber(h[i + 1]) then pts[#pts + 1] = { h[i], h[i + 1] } end end
+    end
+    table.sort(pts, function(x, y) return x[1] < y[1] end)
+    local out = {}
+    for _, p in ipairs(pts) do AH.AddPoint(out, p[2], p[1], max) end
+    return out
+end
+-- Pure: one item's entry kept in the history, from an old one: `looks` gone (its looks start `h` when
+-- there's no `h` yet), the histories thinned to AH.HIST_MAX. -> the same table
+function AH.Slim(e)
+    if type(e) ~= "table" then return e end
+    if not e.h and type(e.looks) == "table" then
+        e.h = {}
+        for i = #e.looks, 1, -1 do
+            local l = e.looks[i]
+            if type(l) == "table" and tonumber(l.at) and tonumber(l.price) then AH.AddPoint(e.h, l.price, l.at) end
+        end
+    end
+    e.looks = nil
+    if e.h then e.h = AH.Trim(e.h) end
+    if e.f then e.f = AH.Trim(e.f) end
+    return e
+end
+-- Pure: two entries for one item as one (the newer price stands; histories merged). -> the kept entry
+function AH.MergeEntry(into, e)
+    if type(e) ~= "table" then return into end
+    AH.Slim(e)
+    if type(into) ~= "table" then return e end
+    AH.Slim(into)
+    local newer = (tonumber(e.at) or 0) > (tonumber(into.at) or 0)
+    into.h = AH.MergePoints(into.h, e.h)
+    into.f = AH.MergePoints(into.f, e.f)
+    if newer then into.price, into.at = e.price, e.at end
+    if (tonumber(e.qtyAt) or 0) > (tonumber(into.qtyAt) or 0) then
+        into.qty, into.auctions, into.qtyAt, into.qtyPrev, into.auctionsPrev, into.qtyPrevAt =
+            e.qty, e.auctions, e.qtyAt, e.qtyPrev, e.auctionsPrev, e.qtyPrevAt
+    end
+    return into
+end
+-- Pure: every realm's prices folded into `dest` ({ [realm] = { [id] = entry } }): those of your faction
+-- under `key` (the realm the game names now), others' as they were. from: the same shape; it's emptied.
+-- -> how many items were moved
+function AH.Fold(dest, from, key, faction)
+    local n = 0
+    for realm, items in pairs(from or {}) do
+        if type(items) == "table" then
+            local to = (realm:sub(-#faction - 1) == "-" .. faction) and key or realm
+            dest[to] = dest[to] or {}
+            local d = dest[to]
+            for id, e in pairs(items) do d[id] = AH.MergeEntry(d[id], e); n = n + 1 end
+        end
+        from[realm] = nil
+    end
+    return n
+end
+
+-- The history, when it's loaded (nil: not this session).
+AH.hist, AH.where = nil, nil
+-- Loads the history (the FlowPrices add-on), once a session, never while you log out. -> the store, or nil
+function AH.LoadHistory(why)
+    if AH.hist then return AH.hist end
+    if ns.loggingOut then return nil end
+    local key, faction = realmKey()
+    local clock = debugprofilestop or function() return 0 end
+    local t0 = clock()
+    local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+    local okL, loaded, reason = false, nil, nil
+    if load then okL, loaded, reason = pcall(load, AH.HISTORY_ADDON) end
+    local root
+    if okL and loaded then
+        FlowPricesDB = FlowPricesDB or {}
+        FlowPricesDB.prices = FlowPricesDB.prices or {}
+        root = FlowPricesDB.prices
+        AH.where = "the FlowPrices add-on"
+    else
+        ns.db.ah.prices = ns.db.ah.prices or {}
+        root = ns.db.ah.prices
+        AH.where = "Flow's own saved data (the FlowPrices add-on " .. tostring(okL and (reason or "didn't load") or "couldn't be asked") .. ")"
+    end
+    -- What FlowDB still holds moves in (once), and older copies of your faction's join this realm's.
+    local moved = 0
+    if root ~= ns.db.ah.prices and type(ns.db.ah.prices) == "table" then
+        moved = AH.Fold(root, ns.db.ah.prices, key, faction)
+        ns.db.ah.prices = nil
+    end
+    local others = {}
+    for realm, items in pairs(root) do
+        if realm ~= key and realm:sub(-#faction - 1) == "-" .. faction then others[realm] = items end
+    end
+    if next(others) then
+        for realm in pairs(others) do root[realm] = nil end
+        moved = moved + AH.Fold(root, others, key, faction)
+    end
+    root[key] = root[key] or {}
+    AH.hist = root[key]
+    -- The latest prices from it (the first time, and whatever a session without them missed).
+    local l = latest()
+    for id, e in pairs(AH.hist) do
+        if type(e) == "table" and e.price and (l.t[id] == nil or (tonumber(e.at) or 0) > l.t[id]) then l.p[id], l.t[id] = e.price, e.at end
+    end
+    knownCount = nil
+    AH.loadMs = clock() - t0
+    ns:Log("ah", string.format("price history loaded (%s) from %s in %.0f ms%s", tostring(why or "?"), AH.where, AH.loadMs,
+        moved > 0 and string.format("; %d item(s) moved in", moved) or ""))
+    return AH.hist
+end
+-- The history to read: loaded (asked for now, unless `noLoad`), else what's known without it: a view of
+-- the latest prices ({ [id] = { price, at } }), kept for the session, never saved.
+local view
+local function history(why, noLoad)
+    if AH.hist then return AH.hist end
+    if not noLoad then
+        local ok, h = pcall(AH.LoadHistory, why)
+        if ok and h then return h end
+    end
+    if not view then
+        view = {}
+        local l = latest()
+        for id, p in pairs(l.p) do view[id] = { price = p, at = l.t[id] } end
+    end
+    return view
+end
+-- Where prices are written: the history (loaded for it), and the latest list.
+local function record(prices, id, unit, now)
+    local e = AH.Record(prices, id, unit, now)
+    noteLatest(id, e.price, e.at)
+    if view and prices ~= view then view[id] = { price = e.price, at = e.at } end
+    return e
 end
 
 -- Copper -> "1.2g": Flow's short money text (Money.lua), the same everywhere.
@@ -48,7 +231,7 @@ end
 -- The price history behind Flow Prices (PriceChart.lua, 0.35.301): one point
 -- a visit to the auction house, oldest first, kept flat to stay small in the
 -- saved file: { at, price, at, price, ... }.
-AH.HIST_MAX = 48      -- points kept an item
+AH.HIST_MAX = 32      -- points kept an item (0.35.772: 48 before; the older half is thinned, so it still reaches back)
 AH.SAME_LOOK = 600    -- seconds: looks this close together are one visit (its cheapest counts)
 -- Pure: adds a look to a history. Within one visit the cheapest price stands;
 -- past `max` points every other one of the older half goes, so a long history
@@ -74,30 +257,21 @@ function AH.AddPoint(h, price, at, max, same)
     return h
 end
 
--- Remember a look: cheapest per-unit buyout now. looks = { { price, at } }
--- (the last few, newest first), h = the history above.
+-- Remember a look: cheapest per-unit buyout now, into h (the history above). (0.35.772: the last few looks
+-- aren't kept a second time, `looks`; an old entry's start the history, AH.Slim.)
 function AH.Record(prices, id, unit, now)
-    local e = prices[id] or { looks = {} }
+    local e = prices[id] or {}
     prices[id] = e
-    e.looks = e.looks or {}
-    if not e.h then
-        -- (Looks from before 0.35.301 start the history.)
-        e.h = {}
-        for i = #e.looks, 1, -1 do
-            local l = e.looks[i]
-            if type(l) == "table" and tonumber(l.at) and tonumber(l.price) then AH.AddPoint(e.h, l.price, l.at) end
-        end
-    end
+    if e.looks or not e.h then AH.Slim(e); e.h = e.h or {} end
     AH.AddPoint(e.h, math.floor(unit), now)
-    table.insert(e.looks, 1, { price = math.floor(unit), at = now })
-    for i = #e.looks, KEEP + 1, -1 do e.looks[i] = nil end
     e.price, e.at = math.floor(unit), now
     return e
 end
 
 function AH:Price(id)
-    local e = id and store()[id]
-    return e and e.price, e and e.at
+    if not id then return nil end
+    local l = latest()
+    return l.p[id], l.t[id]
 end
 
 -- (0.35.667) Pure: notes how many were listed at a whole read, keeping the read before.
@@ -117,13 +291,37 @@ function AH.SupplyLine(e, now, ago)
         ago((now or 0) - (e.qtyAt or now or 0)), prev)
 end
 
--- Every price Flow has for this realm and faction: { [itemID] = { price, at } }.
-function AH:Prices() return store() end
+-- Every price Flow has for this realm and faction: { [itemID] = { price, at, h, f, ... } }. Loads the
+-- history (0.35.772); noLoad: only what's loaded already, else the latest prices ({ price, at } each).
+function AH:Prices(noLoad) return history("a list of prices", noLoad) end
+-- The diagnostics' line (0.35.772): was the history loaded this session, from where, how long it took.
+function AH.HistoryLine()
+    local l = ns.db and ns.db.ah and ns.db.ah.now and ns.db.ah.now[realmKey()]
+    local n = 0
+    for _ in pairs(l and l.p or {}) do n = n + 1 end
+    local old = 0
+    for _, items in pairs(ns.db and ns.db.ah and ns.db.ah.prices or {}) do if type(items) == "table" then for _ in pairs(items) do old = old + 1 end end end
+    return string.format("Flow: prices: the latest for %d item(s) in Flow's saved data; the history %s%s", n,
+        AH.hist and string.format("loaded this session from %s in %.0f ms", tostring(AH.where), AH.loadMs or 0) or "not loaded this session (the auction house, Flow Prices, Flow Trader or Ctrl on a tooltip loads it)",
+        old > 0 and string.format("; %d item(s) still in Flow's saved data, to move", old) or "")
+end
+-- One item's entry: the history's when it's loaded (or `load`), else { price, at } from the latest list.
+function AH.Entry(id, load)
+    if not id then return nil end
+    if AH.hist or load then
+        local h = history("an item's price history", not load)
+        if h[id] then return h[id] end
+    end
+    local p, at = AH:Price(id)
+    return p and { price = p, at = at } or nil
+end
 
 -- How many items Flow has a price for, on this realm and faction.
 function AH:Known()
+    if knownCount then return knownCount end
     local n = 0
-    for _ in pairs(store()) do n = n + 1 end
+    for _ in pairs(latest().p) do n = n + 1 end
+    knownCount = n
     return n
 end
 
@@ -164,9 +362,9 @@ local function readPage()
             if not best[id] or unit < best[id] then best[id] = unit end
         end
     end
-    local prices, now = store(), time()
+    local prices, now = history("the auction house"), time()
     for id, unit in pairs(best) do
-        AH.Record(prices, id, unit, now)
+        record(prices, id, unit, now)
         alertIfCheap(id, unit)
     end
     -- New prices can change "auction it" vs "sell it" (Flow Seller, bag icons).
@@ -249,9 +447,9 @@ function AH.NewCalls()
 end
 
 local function keep(best)
-    local prices, now, n = store(), time(), 0
+    local prices, now, n = history("the auction house"), time(), 0
     for id, unit in pairs(best) do
-        AH.Record(prices, id, unit, now)
+        record(prices, id, unit, now)
         alertIfCheap(id, unit)
         n = n + 1
     end
@@ -300,7 +498,7 @@ local function readFull()
     -- other history (e.h) also takes a page of a search, where the cheapest on the page is
     -- whatever is there. Flow Trader's "usual price" goes by this one.
     do
-        local prices, now = store(), time()
+        local prices, now = history("the auction house"), time()
         for id, unit in pairs(full.best) do
             local e = prices[id]
             if type(e) == "table" then
@@ -451,6 +649,7 @@ function AH.ScanDue(last, now, every)
 end
 ns:On("AUCTION_HOUSE_SHOW", function()
     open = true
+    pcall(AH.LoadHistory, "the auction house")   -- (0.35.772: the history, for this session)
     C_Timer.After(1, function()
         if not open or not AH.ScanDue(ns.db.ah.lastScan, time()) then return end
         ns.db.ah.lastScan = time()
@@ -548,7 +747,9 @@ local function addLines(tt, id)
     local price, at = AH:Price(id)
     if not price then return end
     local PC = ns.priceChart
-    local points = PC and PC.Points and PC.Points(store()[id]) or nil
+    -- (0.35.772) The history only when it's loaded, or with Ctrl held (out of a fight): a tooltip never loads it otherwise.
+    local entry = AH.Entry(id, IsControlKeyDown and IsControlKeyDown() and not (InCombatLockdown and InCombatLockdown()))
+    local points = PC and PC.Points and PC.Points(entry) or nil
     local vendor
     if ns.api and ns.api.ItemInfo then
         local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(ns.api.ItemInfo, id)
@@ -575,7 +776,7 @@ local function addLines(tt, id)
         if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
     -- (0.35.667) How many were listed at the last whole read, under Ctrl.
-    local sup = AH.SupplyLine(store()[id], time())
+    local sup = AH.SupplyLine(entry, time())
     if sup then tt:AddLine("  Listed: " .. sup, 0.75, 0.7, 0.55) end
     -- (0.35.666) Your own trades of it, under Ctrl (Ledger.lua L.ItemStats): bought, sold, posted, cost.
     local L = ns.ledger
@@ -594,8 +795,29 @@ ns:Register("itemTipPart", "auction", { order = 50, top = true, write = function
 
 ns:OnLoad(function(saved)
     saved.ah = saved.ah or {}
-    saved.ah.prices = saved.ah.prices or {}
     saved.ah.watch = saved.ah.watch or {}
+end)
+-- (0.35.772) The history still in FlowDB (from before, or a session without the FlowPrices add-on) moves
+-- into it once, a few seconds after login and out of a fight: that session reads and writes it all once,
+-- the reloads after it don't. Until then the latest prices come from it too.
+ns:On("PLAYER_LOGIN", function()
+    local old = ns.db.ah.prices
+    if not (type(old) == "table" and next(old)) then return end
+    -- (Right away, the latest prices from it, so bag icons and the Flow Seller have them meanwhile.)
+    local here = old[realmKey()]
+    if type(here) == "table" then
+        local l = latest()
+        for id, e in pairs(here) do
+            if type(e) == "table" and e.price and l.p[id] == nil then l.p[id], l.t[id] = e.price, e.at end
+        end
+        knownCount = nil
+    end
+    local function go()
+        if InCombatLockdown and InCombatLockdown() then C_Timer.After(5, go) return end
+        local ok, h = pcall(AH.LoadHistory, "moving the price history out of Flow's saved data")
+        if ok and h and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    end
+    if C_Timer then C_Timer.After(6, go) else go() end
 end)
 
 ns.commands.ah = function(arg)

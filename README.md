@@ -836,7 +836,8 @@ talk to Claude from inside the game and get updates by themselves:
   walk through the same steps by itself and says where Flow's order differs, what the
   hearthstone would save and what has no step at all.
 - **Dev install:** the game's `Interface\AddOns\Flow` is a junction to this repo, so `/reload`
-  picks up changes.
+  picks up changes; `Interface\AddOns\FlowPrices` is one to its `FlowPrices\` folder (the price
+  history, loaded on demand). `tools\link-dev.ps1` makes both.
 - **`/reload` is enough, always (people and AI assistants: don't ask for a game restart).**
   WoW: Forever loads everything again on `/reload`: changed files, new files and the changed
   `Flow.toc`. Older WoW clients needed a restart for a new file; this one doesn't. Checked on

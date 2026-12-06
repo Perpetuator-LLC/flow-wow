@@ -1,0 +1,8 @@
+-------------------------------------------------------------------------------
+-- FlowPrices: the saved data of Flow's auction-house price history (Flow 0.35.772).
+--
+-- Nothing runs here. This add-on exists so its saved data (FlowPricesDB) is read and written only in a
+-- session where Flow asked for it ("## LoadOnDemand: 1"): at the auction house, Flow Prices, Flow Trader,
+-- Flow Banker's prices, an item tooltip with Ctrl held. A reload without any of them doesn't touch it.
+-- Flow's Modules/Items/Auction.lua (AH.LoadHistory) loads it and keeps the data in it.
+-------------------------------------------------------------------------------

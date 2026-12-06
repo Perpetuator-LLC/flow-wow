@@ -68,6 +68,8 @@ function ns:On(event, fn)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
+    -- (0.35.772) Logging out or reloading: nothing may load more saved data now (the price history, Auction.lua).
+    if event == "PLAYER_LOGOUT" then ns.loggingOut = true end
     for _, fn in ipairs(handlers[event] or {}) do
         local ok, err = pcall(fn, ...)
         if not ok then

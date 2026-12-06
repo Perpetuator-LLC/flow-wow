@@ -1835,3 +1835,40 @@ ns:Register("test", "diagnostics: how long loading took, part by part", function
     t:ok(D.LoadLine(nil):find("not measured", 1, true) ~= nil, "nothing measured: says so")
     t:ok(ns.loadClock and ns.loadClock.start and ns.loadClock.files and ns.loadClock.files >= ns.loadClock.start, "this session's files were timed")
 end)
+
+ns:Register("test", "prices: the history is slimmed, old copies merged, and it moves out of Flow's saved data", function(t)
+    local AH = ns.auction
+    -- Slim: the old `looks` start the history, then go.
+    local e = AH.Slim({ price = 300, at = 9000, looks = { { price = 300, at = 9000 }, { price = 200, at = 2000 } } })
+    t:ok(e.looks == nil and e.h and #e.h == 4 and e.h[1] == 2000, "looks into h, oldest first, then gone")
+    -- Trim: a long history thinned to the cap, still reaching back.
+    local long = {}
+    for i = 1, 100 do long[#long + 1] = i * 1000; long[#long + 1] = i end
+    local trimmed = AH.Trim(long, 32)
+    t:ok(#trimmed / 2 <= 32 and trimmed[1] == 1000 and trimmed[#trimmed] == 100, "at most 32 points, first and last kept")
+    -- Merge: two copies of one item (the realm's old name and "-Horde").
+    local old = { price = 100, at = 5000, h = { 1000, 90, 5000, 100 } }
+    local new = { price = 150, at = 90000, h = { 60000, 140, 90000, 150 }, f = { 90000, 150 }, qty = 4, auctions = 2, qtyAt = 90000 }
+    local m = AH.MergeEntry(old, new)
+    t:ok(m.price == 150 and m.at == 90000, "the newer price stands")
+    t:ok(#m.h == 8 and m.h[1] == 1000 and m.h[7] == 90000, "both histories, by time")
+    t:ok(m.f and m.qty == 4, "what only one had is kept")
+    -- Fold: every store of your faction under the realm the game names now; others' left as they were.
+    local dest = { ["-Horde"] = { [2589] = { price = 120, at = 80000, h = { 80000, 120 } } } }
+    local from = { ["Old Realm-Horde"] = { [2589] = { price = 99, at = 1000, looks = { { price = 99, at = 1000 } } }, [2447] = { price = 5, at = 1000 } },
+                   ["Old Realm-Alliance"] = { [2447] = { price = 7, at = 1000 } } }
+    local n = AH.Fold(dest, from, "-Horde", "Horde")
+    t:eq(n, 3, "three entries moved")
+    t:ok(dest["-Horde"][2589].price == 120 and #dest["-Horde"][2589].h == 4, "Linen Cloth: one entry, both histories")
+    t:ok(dest["-Horde"][2447] and dest["Old Realm-Alliance"] and dest["Old Realm-Alliance"][2447].price == 7, "the other faction's kept apart")
+    t:eq(next(from), nil, "what it came from is emptied")
+    -- The latest price is read without the history.
+    t:ok(type(AH.RealmKey()) == "string" and AH.RealmKey():find("-", 1, true) ~= nil, "a realm key: " .. tostring(AH.RealmKey()))
+    t:ok(type(AH:Known()) == "number", "how many prices: " .. tostring(AH:Known()))
+    t:eq(AH.Entry(nil), nil, "no item: nothing")
+end)
+
+ns:Register("test", "prices: the diagnostics say where the history is", function(t)
+    local line = ns.auction.HistoryLine()
+    t:ok(line:find("the latest for", 1, true) ~= nil and line:find("history", 1, true) ~= nil, line)
+end)
