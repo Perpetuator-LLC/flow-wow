@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.779
+
+- **Quests are accepted for you only in your zones.** Flow still turns in finished quests anywhere, but in a zone you haven't ticked (Flow Router, Route, Zones) it leaves new quests to you, and says so once. Take one yourself and the "Quest here" bar comes up straight away; press it and the zone is ticked, and from then on its quests are accepted for you. A quest your route itself sends you to pick up there (a class quest in a city) is still taken.
+
 ## 0.35.778
 
 - **A city you tick is a hub, not a place you quest.** Its class quests come onto your route (and may take you there), marked "(class quest)". The next part of a chain, a breadcrumb and a profession's quest from that city join only while another step of yours takes you there anyway (a hand-in, an objective, a trainer, the bank, a flight path), marked "(while you're here)". The rest of a city's quests (deliveries, tours, reputation) stay off the route. So you can keep all the cities ticked without them flooding it.

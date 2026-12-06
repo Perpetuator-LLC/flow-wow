@@ -28,6 +28,11 @@
 --   * The note only comes up once you've accepted a quest in that zone (this
 --     session): that's you questing there, not travelling through.
 --   * Never while you're on a custom route: you're on a mission.
+-- 0.35.779: Flow no longer accepts quests for you in a zone you haven't
+-- picked (AutoTurnIn.lua, AT.MayTakeHere), so the quest you take there is
+-- your own choice: the note comes up at once for it (no Z.SETTLE wait), and
+-- Quest here ticks the zone, after which Flow accepts its quests for you.
+-- A quest Flow took itself (a pickup on your route) doesn't count.
 -- Setting: "Say when you're in a zone you haven't picked" (Finding your way).
 
 local _, ns = ...
@@ -229,7 +234,7 @@ function Z.Check()
     local settled = Z.Settled(GetTime() - (Z.enteredAt or GetTime()))
     local accepted = here ~= nil and Z.accepted[here] == true
     local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
-    if settled and Z.Wanted(here, on, choice, Z.Declined(here) and here or nil, busy(), accepted, custom) then Z.Show(here, choice) else Z.Hide() end
+    if (settled or accepted) and Z.Wanted(here, on, choice, Z.Declined(here) and here or nil, busy(), accepted, custom) then Z.Show(here, choice) else Z.Hide() end
 end
 
 -- The zones you've accepted a quest in since you logged in.
@@ -239,7 +244,12 @@ function Z.Accepted(zone)
     Z.accepted[zone] = true
     return true
 end
-ns:On("QUEST_ACCEPTED", function()
+-- Pure: was this accept yours? (Not one Flow took itself: byFlow(id).)
+function Z.ByHand(id, byFlow) return not (byFlow and byFlow(id)) end
+ns:On("QUEST_ACCEPTED", function(a, b)
+    local id = b or a   -- (questLogIndex, questID on classic clients; questID alone on later ones)
+    local AT = ns.autoTurnIn
+    if not Z.ByHand(id, AT and AT.ByFlow) then return end
     local N = ns.nav
     local p = N and N.PlayerPos and N:PlayerPos()
     local here = p and N.ZoneOf and N.ZoneOf(p.map)

@@ -12,6 +12,7 @@
 -- other way (an item that starts one) is accepted too. Not with your quest
 -- log full, and not quests another player offers (QuestShare.lua does your
 -- party's). Hold Shift to do it yourself. /flow accept on|off.
+-- 0.35.779: only in the zones you've ticked (AT.MayTakeHere, below).
 
 local _, ns = ...
 local AT = {}
@@ -23,14 +24,80 @@ function AT.AcceptEnabled()
     return true
 end
 
--- The first new quest worth opening in an NPC's list
--- ({ { id, trivial, repeatable }, ... }): its position and id, or nil.
--- Grey (trivial) and repeatable quests are left to you.
-function AT.PickAvailable(list)
-    for i, q in ipairs(list or {}) do
-        if not q.trivial and not q.repeatable then return i, q.id end
+-- Only in your zones (0.35.779). "I turned it in, and I automatically
+-- accepted quests. ... If they don't have that area selected, then we don't
+-- accept quests. And then if the user accepts the quest in that area, that's
+-- when [we ask] do you want a quest in this area? And if yes, then we check
+-- the checkbox ... and now they start automatically accepting." So in a zone
+-- you haven't ticked (Flow Router, Route, Zones) Flow still turns in, but
+-- leaves new quests to you; the one you take by hand brings up the zone note
+-- (ZoneNotice.lua), whose Quest here ticks the zone, and from then on they're
+-- accepted for you. A quest your route itself sends you to pick up there (a
+-- class quest in a city) is still taken: that's a step of yours. Before any
+-- zones are picked every zone counts, as before.
+--   zoneOn: the zone you're in is one of yours (nil: can't tell);
+--   onRoute: the quest is a pickup step on your route.
+function AT.ZoneAllows(zoneOn, onRoute)
+    return (zoneOn ~= false or onRoute == true) and true or false
+end
+-- Pure: is quest `id` a pickup step of `plan` ({ { goal = { key } } })?
+function AT.PickupOnRoute(plan, id)
+    if type(id) ~= "number" then return false end
+    local want = "pickup:" .. id
+    for _, s in ipairs(plan or {}) do
+        if s.goal and s.goal.key == want then return true end
+    end
+    return false
+end
+-- The zone you're in, and whether it's one of yours (nil, nil: can't tell).
+function AT.HereZone()
+    local N = ns.nav
+    local p = N and N.PlayerPos and N:PlayerPos()
+    local here = p and N.ZoneOf and N.ZoneOf(p.map)
+    if not (here and N.ZoneOn) then return nil, nil end
+    return here, N.ZoneOn(here) and true or false
+end
+-- May Flow take quest `id` here? why: the words when it may not.
+function AT.MayTakeHere(id)
+    local here, on = AT.HereZone()
+    local route = AT.PickupOnRoute(ns.nav and ns.nav.plan, id)
+    if AT.ZoneAllows(on, route) then return true end
+    local N = ns.nav
+    return false, tostring(N and N.ZoneNameOf and N.ZoneNameOf(here) or here) .. " isn't one of your zones"
+end
+-- The quests Flow accepted itself, so taking one doesn't count as yours
+-- (ZoneNotice.lua asks about a zone only after you take one by hand).
+AT.byFlow = {}
+function AT.ByFlow(id) return id ~= nil and AT.byFlow[id] == true end
+local toldZone
+local function leftForZone(title, why)
+    ns:Log("quests", "auto accept: left to you (" .. why .. "): " .. tostring(title))
+    if toldZone ~= why then
+        toldZone = why
+        ns:Print(why .. ", so Flow leaves its new quests to you (turn-ins still happen). Take one and Flow asks if you want to quest here.")
     end
 end
+
+-- The first new quest worth opening in an NPC's list
+-- ({ { id, trivial, repeatable }, ... }): its position and id, or nil.
+-- Grey (trivial) and repeatable quests are left to you. allow(q), when
+-- given, must say yes too (0.35.779: only in your zones, AT.MayTakeHere);
+-- the third value is the first worth taking that it said no to, and why.
+function AT.PickAvailable(list, allow)
+    local refused, why
+    for i, q in ipairs(list or {}) do
+        if not q.trivial and not q.repeatable then
+            local ok, w = true, nil
+            if allow then ok, w = allow(q) end
+            if ok then return i, q.id end
+            if not refused then refused, why = q, w end
+        end
+    end
+    return nil, nil, refused, why
+end
+-- Gossip lists give quest ids; older lists only places (no id), so only the zone can say.
+local function allowById(q) return AT.MayTakeHere(q.id) end
+local function allowByPlace() return AT.MayTakeHere(nil) end
 
 -- Accept the quest on screen? Only when it's on, not one another player
 -- offers, and with room in your quest log (nil: can't tell, go ahead).
@@ -129,16 +196,18 @@ local function gossipNew(G)
             list[#list + 1] = { id = q.questID, title = q.title, trivial = q.isTrivial,
                                 repeatable = AT.RepeatNow(q.questID, q.repeatable or (q.frequency and q.frequency > 0)) }
         end
-        local i, id = AT.PickAvailable(list)
-        if id then logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id) end
+        local i, id, refused, why = AT.PickAvailable(list, allowById)
+        if id then logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
+        elseif refused then leftForZone(refused.title, why) end
     elseif GetGossipAvailableQuests and SelectGossipAvailableQuest then
         -- Older clients: name, level, trivial, frequency, repeatable, legendary, ignored (7 per quest).
         local raw, list = { GetGossipAvailableQuests() }, {}
         for k = 1, #raw, 7 do
             list[#list + 1] = { id = (k + 6) / 7, title = raw[k], trivial = raw[k + 2], repeatable = raw[k + 4] }
         end
-        local i = AT.PickAvailable(list)
-        if i then logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i) end
+        local i, _, refused, why = AT.PickAvailable(list, allowByPlace)
+        if i then logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i)
+        elseif refused then leftForZone(refused.title, why) end
     end
 end
 ns:On("GOSSIP_SHOW", function()
@@ -166,8 +235,9 @@ ns:On("QUEST_GREETING", function()
         list[#list + 1] = { id = i, title = GetAvailableTitle(i), trivial = trivial,
                             repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
     end
-    local i = AT.PickAvailable(list)
-    if i then logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i) end
+    local i, _, refused, why = AT.PickAvailable(list, allowByPlace)
+    if i then logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i)
+    elseif refused then leftForZone(refused.title, why) end
 end)
 
 -- A quest offered to you (from an NPC, or an item that starts one): accept it.
@@ -176,7 +246,11 @@ ns:On("QUEST_DETAIL", function()
     if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer, freeSlots()) then return end
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
     if leftRepeat() then return end
+    local id = GetQuestID and GetQuestID()
+    local may, why = AT.MayTakeHere(id)
+    if not may then leftForZone(GetTitleText and GetTitleText(), why) return end
     logAccept("accepted " .. tostring(GetTitleText and GetTitleText()))
+    if id then AT.byFlow[id] = true end
     AcceptQuest()
 end)
 
