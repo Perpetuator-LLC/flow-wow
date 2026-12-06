@@ -1578,3 +1578,15 @@ ns:Register("test", "Flow Look's key runs a macro of yours: target the name (old
     t:eq(L.MACRO, "Flow Look", "its name")
     t:ok(type(L.EnsureMacro) == "function", "made and kept up to date out of a fight")
 end)
+
+ns:Register("test", "drop tip with Ctrl: each mob that drops it, its levels and chance, best first, the lowest level marked, your looting of each", function(t)
+    local DT = ns.dropTip
+    local droppers = { { name = "Scorpid Terror", min = 33, max = 34, rate = 25 }, { name = "Scorpid Reaver", min = 31, max = 32, rate = 12 },
+                       { name = "Vile Stinger", min = 32, max = 32, rate = nil } }
+    local lines = DT.DropperLines(droppers, function(name) return name == "Scorpid Reaver" and { looted = 16, got = 2 } or nil end)
+    local text = table.concat(lines, "|")
+    t:ok(lines[2]:find("Scorpid Terror (33-34): 25%", 1, true) and lines[2]:find("best chance", 1, true), "the best chance first, marked: " .. tostring(lines[2]))
+    t:ok(text:find("Scorpid Reaver (31-32): 12%, your 2 of 16 (lowest level)", 1, true) ~= nil, "the lowest level marked, with your looting")
+    t:ok(text:find("Vile Stinger (32): chance not known", 1, true) ~= nil, "a chance not known: last")
+    t:eq(#DT.DropperLines(nil), 0, "none known: no lines")
+end)

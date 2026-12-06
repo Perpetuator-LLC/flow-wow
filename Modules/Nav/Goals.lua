@@ -463,6 +463,7 @@ local function questGoals(db, q, goals, opts)
                         -- (The item it collects: a step to get a thing that lies in your bank isn't one, QuestBags.lua.)
                         item = (od.Type == "item") and od.Id or nil,
                         moreMobs = ns.quests.MoreMobs(mobs, verb == "Collect"),   -- (hold Ctrl over the step: every mob)
+                        droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
                         kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or "use",
                         text = whose .. (elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText),
                         details = (function()

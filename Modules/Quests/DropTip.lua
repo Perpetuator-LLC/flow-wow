@@ -51,6 +51,33 @@ function DT.Progress(g)
     local text = tostring(g.text or "")
     return text:match("(%d+ %-> %d+)") or text:match("(%d+/%d+)")
 end
+-- Pure (0.35.758): one line for each mob that drops it, the best chance first (then the lowest level):
+-- "  Scorpid Reaver (31-32): 12%, your 2 of 16". droppers: { { name, min, max, rate } } (Goals.lua);
+-- tallyOf(name) -> { looted, got } or nil. With several, the best chance and the lowest level are marked.
+function DT.DropperLines(droppers, tallyOf)
+    local list = {}
+    for _, m in ipairs(droppers or {}) do if m.name then list[#list + 1] = m end end
+    if #list == 0 then return {} end
+    table.sort(list, function(a, b)
+        local ra, rb = a.rate or -1, b.rate or -1
+        if ra ~= rb then return ra > rb end
+        return (a.min or 99) < (b.min or 99)
+    end)
+    local lowest
+    for _, m in ipairs(list) do if m.min and (not lowest or m.min < lowest) then lowest = m.min end end
+    local out = { "  Dropped by, best chance first:" }
+    for i, m in ipairs(list) do
+        if i > DT.OTHERS + 2 then out[#out + 1] = string.format("  and %d more", #list - i + 1); break end
+        local lv = m.min and ((m.max and m.max > m.min) and string.format(" (%d-%d)", m.min, m.max) or string.format(" (%d)", m.min)) or ""
+        local marks = {}
+        if #list > 1 and i == 1 and m.rate then marks[#marks + 1] = "best chance" end
+        if #list > 1 and m.min and m.min == lowest then marks[#marks + 1] = "lowest level" end
+        local t = tallyOf and tallyOf(m.name)
+        local yours = t and string.format(", your %d of %d", t.got, t.looted) or ""
+        out[#out + 1] = string.format("    %s%s: %s%s%s", m.name, lv, DT.Pct(m.rate), yours, #marks > 0 and (" (" .. table.concat(marks, ", ") .. ")") or "")
+    end
+    return out
+end
 -- Pure: the rows. steps: DT.StepsFor's; rateOf(itemId, npcId); npcId: this mob's; full: Ctrl held;
 -- tally(itemId, droppers) -> { looted, got } or nil (your looting); nameOf(itemId).
 function DT.Rows(steps, rateOf, npcId, full, tally, nameOf)
@@ -66,11 +93,19 @@ function DT.Rows(steps, rateOf, npcId, full, tally, nameOf)
                 rows[#rows + 1] = t.got > 0 and string.format("  Your looting: %d of %d dropped it (about 1 in %d)", t.got, t.looted, math.max(1, math.floor(t.looted / t.got + 0.5)))
                     or string.format("  Your looting: %d of them, none dropped it yet", t.looted)
             end
-            -- The other mobs that drop it.
-            local others = {}
-            for _, n in ipairs(g.npcs or {}) do others[#others + 1] = n end
-            if #others > 1 then
-                rows[#rows + 1] = "  Also from: " .. table.concat(others, ", ", 1, math.min(#others, DT.OTHERS)) .. (#others > DT.OTHERS and string.format(" and %d more", #others - DT.OTHERS) or "")
+            -- (0.35.758) Every mob that drops it, with its levels and its chance, the best chance first, and
+            -- what your looting of each has shown: "the different levels of those mobs probably have
+            -- different drop rates. If it doesn't matter, I want to pick the lowest. If it does, the one
+            -- that gives me the highest drop rate."
+            for _, line in ipairs(DT.DropperLines(g.droppers, tally and function(name) return tally(g.item, { name }) end or nil)) do
+                rows[#rows + 1] = line
+            end
+            if not g.droppers then
+                local others = {}
+                for _, n in ipairs(g.npcs or {}) do others[#others + 1] = n end
+                if #others > 1 then
+                    rows[#rows + 1] = "  Also from: " .. table.concat(others, ", ", 1, math.min(#others, DT.OTHERS)) .. (#others > DT.OTHERS and string.format(" and %d more", #others - DT.OTHERS) or "")
+                end
             end
         end
     end

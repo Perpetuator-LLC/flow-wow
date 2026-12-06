@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.758
+
+- **Holding Ctrl over a quest mob lists every mob that drops the item, with its levels and its chance**, the best chance first. The best chance and the lowest level are marked, with your own looting of each: "Scorpid Reaver (31-32): 12%, your 2 of 16 (lowest level)". So you can tell whether the higher-level mob is worth it.
+
 ## 0.35.757
 
 - **Flow Look's key runs a macro, so it really targets.** The game refuses an add-on's own button every way of reaching a mob you haven't targeted: by name, by nameplate, and a spell cast at the nameplate (every press recorded, out of a fight: nothing happened, and the game said nothing). A macro of yours is run by the game itself, as yours on your bar is. So Flow keeps one, "Flow Look" (this character's), and your key runs it. While looking, it targets the name, and puts your old target back when there's none in reach. Once your target is it and nobody else's, the next press casts your ranged tag spell on it. Flow keeps the macro's lines up to date between fights; the diagnostics show them. A click on the button itself only checks; use its key.
