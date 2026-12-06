@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.770
+
+- **Faster reloads on a developer install: the self-tests run once a version.** They had grown to 7.8 seconds of every reload. Now they run at a reload only when this version of Flow hasn't been tested yet, or the last run had a failure; otherwise the diagnostics repeat the last run's result. `/flow test` still runs them any time, and `/flow test reload` runs them at the next reload. (A release never ran them by itself.)
+
 ## 0.35.769
 
 - **The zeppelin's step now comes before the step it's for.** "Zeppelin to Undercity" was on the route 11th, after the Silverpine and Alterac steps it's the way to, while the arrow already led to the tower. Now the step it's for waits for it: the tower is your next step after anything left in Stranglethorn on the way.

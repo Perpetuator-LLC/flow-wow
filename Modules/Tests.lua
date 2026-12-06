@@ -91,6 +91,12 @@ end
 ns.commands.test = function(arg)
     -- /flow test login on|off: a developer install's run 8 s after login.
     local login = (arg or ""):lower():match("^login%s*(%a*)$")
+    -- (0.35.770) /flow test reload: run them at the next reload even if this version passed already.
+    if (arg or ""):lower() == "reload" then
+        ns.db.tests.forceNext = true
+        ns:Print("self-tests: they'll run at your next /reload (a developer install runs them once a version otherwise).")
+        return
+    end
     if login then
         if login == "on" or login == "off" then ns.db.tests.atLogin = (login == "on") or nil end
         ns:Print("self-tests after login: " .. (ns.tests.AtLogin() and "on (developer installs only; they make the first seconds stutter)" or "off") .. ". /flow test login on|off")
@@ -104,7 +110,10 @@ ns.commands.test = function(arg)
         ns:Print("tests: not run in a fight (they open windows and set the key, which the game doesn't allow in one). Try again after it.")
         return
     end
+    local clock = debugprofilestop or function() return GetTime() * 1000 end
+    local t0 = clock()
     local passed, failed, checks, out = run(arg)
+    if not arg or arg == "" then pcall(ns.tests.Keep, passed, failed, checks, out, clock() - t0) end   -- (0.35.770: a whole run)
     local head = string.format("tests: %d passed, %d failed (%d checks)", passed, failed, checks)
     ns:Print(head)
     for _, l in ipairs(out) do print(l) end
@@ -134,6 +143,31 @@ function ns.tests.Auto(when, isDev, atLogin, lite)
     return atLogin == true and not lite
 end
 function ns.tests.AtLogin() return ns.db and ns.db.tests and ns.db.tests.atLogin == true end
+
+-- (0.35.770) Once a version at reload. "Reloading feels like it's taking a very long time": of the 8.3 s
+-- the diagnostics took at a reload, the self-tests were 7.8 s, every reload, with the same code. Now a
+-- developer install runs them at a reload only when this version hasn't been tested yet, or the last run
+-- had a failure (it may have been the moment: a flight, a fight), or /flow test asked for the next run
+-- (/flow test reload). Each change is a new version, so new code is still tested at its first reload.
+-- Pure: last: ns.db.tests.last ({ version, failed }); version: this one's; force: asked for. -> run them?
+function ns.tests.Due(last, version, force)
+    if force then return true end
+    if type(last) ~= "table" or last.version ~= version then return true end
+    return (tonumber(last.failed) or 0) > 0
+end
+function ns.tests.Version()
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = pcall(function() return get and get("Flow", "Version") end)
+    return ok and v or "?"
+end
+-- Kept so a reload that doesn't run them can still say how the last run went (its failures, not every line).
+function ns.tests.Keep(passed, failed, checks, out, ms)
+    local fails = {}
+    for i, l in ipairs(out or {}) do if i <= 40 then fails[i] = l end end
+    ns.db.tests.last = { version = ns.tests.Version(), at = date("%d %b %H:%M"), passed = passed, failed = failed,
+                         checks = checks, out = fails, ms = ms }
+    ns.db.tests.forceNext = nil
+end
 ns:OnLoad(function(saved) saved.tests = saved.tests or {} end)
 
 ns:On("PLAYER_LOGIN", function()

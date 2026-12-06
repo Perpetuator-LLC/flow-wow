@@ -230,7 +230,16 @@ function D:Snapshot(reason, spread)
                 print(string.format("(run at %s, %.0f ms) tests: %d passed, %d failed (%d checks)",
                     r.at, r.ms, r.passed, r.failed, r.checks))
                 for _, l in ipairs(r.out) do print(l) end
-            elseif ns.tests and ns.tests.Auto(spread and "login" or "logout", D:IsDev(), false, false) then c.test("")
+            elseif ns.tests and ns.tests.Auto(spread and "login" or "logout", D:IsDev(), false, false) then
+                -- (0.35.770) Once a version: this one passed already, so the last run is told, not run again.
+                local last = ns.db.tests and ns.db.tests.last
+                if ns.tests.Due and not ns.tests.Due(last, ns.tests.Version(), ns.db.tests and ns.db.tests.forceNext) then
+                    print(string.format("(not run again: Flow %s was tested at %s, %.0f ms) tests: %d passed, %d failed (%d checks). /flow test reload runs them at the next reload.",
+                        tostring(last.version), tostring(last.at), tonumber(last.ms) or 0, last.passed or 0, last.failed or 0, last.checks or 0))
+                    for _, l in ipairs(last.out or {}) do print(l) end
+                else
+                    c.test("")
+                end
             else
                 -- (Not here: after login they'd stall the game for seconds, and a
                 -- release never runs them by itself. Tests.lua, 0.35.373.)

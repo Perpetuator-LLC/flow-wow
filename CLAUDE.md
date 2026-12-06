@@ -37,7 +37,8 @@ registry first, or add one.
 - Add a test for every behaviour you change: `ns:Register("test", "area: what it checks", function(t) ... end)`
   in `Modules/Tests.lua`, using `t:ok(cond, msg)`, `t:eq(a, b, msg)`, `t:near(a, b, tol, msg)`.
   Restore any saved data you change inside a test.
-- Tests run on every `/reload` and with `/flow test`. The results are saved with the
+- Tests run at a `/reload` once a version (again after a failure, or after `/flow test reload`;
+  0.35.770: they had grown to 7.8 s of every reload) and with `/flow test`. The results are saved with the
   diagnostics snapshot, which you can read without asking the player to copy anything:
   `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`. It finds the WoW folder and
   account by itself (override with `FLOW_WOW_DIR` / `FLOW_WOW_ACCOUNT`).
@@ -274,8 +275,8 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 
 1. Code + a test in `Modules/Tests.lua`. For anything the player clicks (a button, a menu, a
    dropdown), add a **click test**: call its OnClick script in a `pcall` the way a click would,
-   and check what should appear did (see "click:" tests). Self-tests run at every `/reload` and
-   logout on a developer install (with the diagnostics), never by themselves on a release, and
+   and check what should appear did (see "click:" tests). Self-tests run at a `/reload` and
+   logout on a developer install once a version (0.35.770) (with the diagnostics), never by themselves on a release, and
    not after login unless `/flow test login on` (0.35.373: they are about 3 s of work and made
    the first seconds after login stutter). So a broken button shows in the next diagnostics.
    Anything that builds a menu goes through `ns.menu:RouteItems()`-style safe builders: one

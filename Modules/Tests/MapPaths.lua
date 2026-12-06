@@ -1816,3 +1816,13 @@ ns:Register("test", "route: the zeppelin's step comes before the step it's the w
     t:ok(at["ride:gromgol-uc"] and at["far:done"] and at["ride:gromgol-uc"] < at["far:done"], "the tower before the step it's for")
     t:ok(at["near"] and at["near"] < at["ride:gromgol-uc"], "what's on the way first")
 end)
+
+ns:Register("test", "tests: a developer install runs them at a reload once a version, again after a failure or when asked", function(t)
+    local Due = ns.tests.Due
+    t:ok(Due(nil, "0.35.770"), "never run: run")
+    t:ok(Due({ version = "0.35.769", failed = 0 }, "0.35.770"), "a new version: run")
+    t:ok(not Due({ version = "0.35.770", failed = 0 }, "0.35.770"), "this version passed: not again")
+    t:ok(Due({ version = "0.35.770", failed = 2 }, "0.35.770"), "it had failures: again")
+    t:ok(Due({ version = "0.35.770", failed = 0 }, "0.35.770", true), "/flow test reload: again")
+    t:ok(type(ns.tests.Version()) == "string", "the version is read: " .. tostring(ns.tests.Version()))
+end)
