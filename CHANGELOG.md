@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.782
+
+- **Clicking a zone's numbered mark on a continent's map opens that zone**, as clicking the zone itself does. The big marks used to swallow the click, so you couldn't click into a zone they covered. Hovering still shows the mark's steps.
+
 ## 0.35.781
 
 - **What a held quest needs first waits with it.** Goblin Sponsorship's blueprints are held until level 35, and now so is getting Cozzle's Key for them, instead of the key being a step on its own.

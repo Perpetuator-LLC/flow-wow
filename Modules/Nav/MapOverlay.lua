@@ -2895,6 +2895,14 @@ function M.GroupLines(order, name, texts, max)
 end
 
 local groupPins, nGroups = {}, 0
+-- (0.35.779) Lets clicks through a frame to what's beneath, keeping its hover: the client's own ways, the first it
+-- has. -> how ("clicks off, hover kept", "clicks passed on", "no mouse at all") for the diagnostics and tests.
+function M.ClickThrough(f)
+    if f.SetMouseClickEnabled and pcall(f.SetMouseClickEnabled, f, false) then return "clicks off, hover kept" end
+    if f.SetPropagateMouseClicks and pcall(f.SetPropagateMouseClicks, f, true) then return "clicks passed on" end
+    f:EnableMouse(false)
+    return "no mouse at all"
+end
 local function zoneNameOf(zone)
     local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
     return (info and info.name) or "Elsewhere"
@@ -2925,11 +2933,16 @@ local function groupPin(c, x, y, order, g, plan, color)
             for i, l in ipairs(self.lines or {}) do
                 if i == 1 then GameTooltip:AddLine(l) else GameTooltip:AddLine(l, 1, 1, 1) end
             end
-            GameTooltip:AddLine("Open that zone's map for each step. The Flow Router lists them all.", 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine("Click to open that zone's map, with each step. The Flow Router lists them all.", 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
             pcall(M.Brighten, self.order)   -- (the trail in and the trail out)
         end)
         p:SetScript("OnLeave", function() GameTooltip:Hide(); pcall(M.Brighten, nil) end)
+        -- (0.35.779) Clicks go through to the map beneath, so a click on a zone's mark opens that zone as a click
+        -- on the zone does: "they're so big, they take up most of the zone, and then you can't even click into the
+        -- zone." Not by Flow opening the map itself (SetMapID from add-on code taints the map: Nav.lua, 0.35.47):
+        -- the mark just stops taking the click, and keeps its tooltip on hover.
+        M.groupClicks = M.ClickThrough(p)
         groupPins[nGroups] = p
     end
     p:SetParent(c)

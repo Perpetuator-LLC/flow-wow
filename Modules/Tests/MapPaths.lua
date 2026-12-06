@@ -2040,3 +2040,14 @@ ns:Register("test", "cities: class quests on the route, a chain's or profession'
     kept, out = N.CityRiders({ pick(7, "plain", { provider = "dungeon" }) }, isCity, zoneOf)
     t:ok(#kept == 1 and out == 0, "a dungeon run's pickup stays")
 end)
+
+ns:Register("test", "map: a zone's mark on a continent's map lets the click through to the zone, and keeps its tooltip", function(t)
+    local M = ns.mapOverlay or ns.mapOver
+    t:ok(M and type(M.ClickThrough) == "function", "the helper is there")
+    if not (M and M.ClickThrough) then return end
+    local f = CreateFrame("Button", nil, UIParent)
+    local how = M.ClickThrough(f)
+    t:ok(how == "clicks off, hover kept" or how == "clicks passed on" or how == "no mouse at all", "a way this client has: " .. tostring(how))
+    if how == "clicks off, hover kept" and f.IsMouseClickEnabled then t:ok(not f:IsMouseClickEnabled() and f:IsMouseMotionEnabled(), "no clicks, hover kept") end
+    f:Hide()
+end)
