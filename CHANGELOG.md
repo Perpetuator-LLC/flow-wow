@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.759
+
+- **The Flow Seller stands under the vendor window** again, folded to its title bar or open (a click on the title bar; Close folds it). It no longer has a tab on your bags.
+- **Your sell and keep choices from anywhere: Windows, Seller overrides** in Flow's menus opens them (Flow Banker's Withdraw, Overrides): click a line to flip it, right-click to let Flow decide again.
+
 ## 0.35.758
 
 - **Holding Ctrl over a quest mob lists every mob that drops the item, with its levels and its chance**, the best chance first. The best chance and the lowest level are marked, with your own looting of each: "Scorpid Reaver (31-32): 12%, your 2 of 16 (lowest level)". So you can tell whether the higher-level mob is worth it.

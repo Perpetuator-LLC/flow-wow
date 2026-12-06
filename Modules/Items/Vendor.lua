@@ -422,7 +422,9 @@ local function build()
     f.close:SetSize(80, 24)
     f.close:SetPoint("BOTTOMRIGHT", -10, 10)
     f.close:SetText("Close")
-    f.close:SetScript("OnClick", function() f:Hide() end)
+    -- (0.35.759) Close folds it to its title bar under the vendor window (with no tab on your bags, a
+    -- hidden one would be gone until the next vendor).
+    f.close:SetScript("OnClick", function() V.visitCollapsed = true; V:Refresh() end)
     f:Hide()
     return f
 end
@@ -453,14 +455,9 @@ function V:Refresh()
     if collapsed then
         for _, p in ipairs(parts) do p:Hide() end
         f.room:Hide()
-        -- Collapsed to its tab on your bags (0.35.466), like Flow Banker's. With
-        -- your bags shut there's no tab to click: then the title bar stays.
-        if V.TabShowing() then
-            f:Hide()
-        else
-            f:SetHeight(ns.theme.TITLE_H)   -- just the title bar
-            f:Show()
-        end
+        -- Folded to its title bar, under the vendor window (0.35.759: no tab on your bags any more).
+        f:SetHeight(ns.theme.TITLE_H)
+        f:Show()
         return
     end
     for _, p in ipairs({ f.junk, f.junkLabel, f.propHeader, f.soldHeader, f.footer, f.sellAll, f.close, f.overrides }) do p:Show() end
@@ -667,6 +664,14 @@ function V:SellRoom()
     V:Refresh()
 end
 
+-- (0.35.759) Under the vendor window, its left edges lined up ("I prefer it under the vendor window").
+function V.PlaceUnder(f)
+    if not f then return end
+    f:ClearAllPoints()
+    if MerchantFrame then f:SetPoint("TOPLEFT", MerchantFrame, "BOTTOMLEFT", 0, -4)
+    else f:SetPoint("CENTER", UIParent, "CENTER", 0, -120) end
+end
+
 -- The panel, built the first time it's needed (a vendor, or the tests).
 function V:Panel()
     panel = panel or build()
@@ -693,23 +698,18 @@ function V.NextCollapsed(open) return open and true or false end
 function V:Toggle()
     if not merchantOpen then return false end
     local f = V:Panel()
-    if f:GetNumPoints() == 0 and MerchantFrame then f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 4, 0) end
+    if f:GetNumPoints() == 0 then V.PlaceUnder(f) end
     V.visitCollapsed = V.NextCollapsed(V.IsOpen())
     V:Refresh()
     return true
 end
-ns:Register("gameButton", "seller", {
-    order = 51,
-    frames = { "ContainerFrameCombinedBags", "ContainerFrame1" },
-    label = "Flow Seller",
-    icon = "Interface\\Icons\\INV_Misc_Coin_01",
-    y = 20,   -- (a row above Flow Banker's tab: GameButtons' own -3, and a tab's 22 and 1)
-    when = function() return V.AtVendor() end,
-    tip = "At a vendor: what Flow sells here, what it sold (buy it back), and your overrides.",
-    isOpen = function() return V.IsOpen() end,
-    click = function() V:Toggle() end,
-})
--- The tab comes with the vendor and goes with it, and its colour follows the panel.
+-- (0.35.759) No tab on your bags any more: "The Flow Seller tab only shows up on my bags ... when I talk
+-- to a vendor, it'd be nice if it was on top of the vendor window ... I prefer it under the vendor window
+-- ... the one in Banker could have the same view, Seller overrides ... then we don't need a Flow Seller tab
+-- on my bags." At a vendor it stands under the vendor window, folded to its title bar or open (a click on
+-- the title bar), and your overrides are Flow Banker's Withdraw, Overrides, from anywhere (Windows,
+-- Seller overrides, in Flow's menus).
+-- (Kept for the log: what the game's other tabs did at this vendor.)
 local function tabSoon()
     C_Timer.After(0, function()
         local GB = ns.gameButtons
@@ -805,7 +805,7 @@ ns:On("MERCHANT_SHOW", function()
     C_Timer.After(0, function()
         if not merchantOpen then return end
         panel:ClearAllPoints()
-        panel:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 4, 0)
+        V.PlaceUnder(panel)   -- (0.35.759: under the vendor window)
         -- Junk first, then what Flow marks to sell, one at a time (V.Sell);
         -- the bags are tidied when it's done (finish), then your gear repaired.
         local junk, proposed = V:Candidates()

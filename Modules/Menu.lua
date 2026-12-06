@@ -17,6 +17,7 @@ Menu.WINDOW_TIPS = {
     Professions = "Flow Professions: what to make next to skill up, what it takes, and where to get it.",
     Banker = "Flow Banker: what goes in and out of your bank, and what to sell. It opens at the bank by itself.",
     Buttons = "Flow Buttons: how many Flow buttons you have, their keys, and what each one does.",
+    SellerOverrides = "What you told Flow to sell or to keep, and what you bought back (Flow never sells that again): click a line to flip it, right-click to let Flow decide. Flow Banker's Withdraw, Overrides.",
     Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and its button tags it from range.",
 }
 
@@ -826,6 +827,8 @@ function Menu:RouteItemsRaw()
     window("Professions", ns.commands.professions and function() ns.commands.professions("") end, nil, Menu.WINDOW_TIPS.Professions)
     -- (0.35.600: no "Setup": it opens Flow Settings too, at Suggested WoW settings. "I think they go to the same thing.")
     window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end, nil, Menu.WINDOW_TIPS.Banker)
+    -- (0.35.759) Your sell and keep choices, from anywhere (the Flow Seller's bag tab is gone).
+    window("Seller overrides", ns.banker and ns.banker.ShowOverrides and function() ns.banker:ShowOverrides() end, nil, Menu.WINDOW_TIPS.SellerOverrides)
     for _, it in ipairs(safe(ns.meters and ns.meters.MenuItems)) do windows[#windows + 1] = it end
     window("Buttons", ns.buttonsView and function() ns.buttonsView:Open() end, true, Menu.WINDOW_TIPS.Buttons)
     window("Look", ns.commands.look and function() ns.commands.look("") end, nil, Menu.WINDOW_TIPS.Look)

@@ -1590,3 +1590,28 @@ ns:Register("test", "drop tip with Ctrl: each mob that drops it, its levels and 
     t:ok(text:find("Vile Stinger (32): chance not known", 1, true) ~= nil, "a chance not known: last")
     t:eq(#DT.DropperLines(nil), 0, "none known: no lines")
 end)
+
+ns:Register("test", "click: Flow Seller stands under the vendor window, Close folds it; Seller overrides in Windows opens Flow Banker's overrides", function(t)
+    local V = ns.vendor
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(10, 10)
+    V.PlaceUnder(f)
+    local point, rel, relPoint = f:GetPoint(1)
+    if MerchantFrame then
+        t:ok(point == "TOPLEFT" and rel == MerchantFrame and relPoint == "BOTTOMLEFT", "under the vendor window, left edges lined up")
+    else
+        t:ok(point == "CENTER", "no vendor window: the middle of the screen")
+    end
+    f:Hide()
+    local ok, items = pcall(ns.menu.RouteItems, ns.menu)
+    local entry
+    for _, it in ipairs(ok and items or {}) do if it.text == "Seller overrides" then entry = it end end
+    t:ok(entry and entry.tip and entry.func, "Windows: Seller overrides, with what it is")
+    if entry and ns.banker and ns.banker._Frame then
+        local okC, err = pcall(entry.func)
+        t:ok(okC, "its click runs" .. (okC and "" or (": " .. tostring(err))))
+        local bf = ns.banker._Frame()
+        t:ok(bf and bf:IsShown(), "Flow Banker opens on the overrides")
+        if bf then bf:Hide() end
+    end
+end)

@@ -21876,17 +21876,14 @@ ns:Register("test", "click: Flow Seller's tab on your bags, its Overrides button
     t:eq(GB.Width(10, false), 70, "never narrower than 70")
     -- The tabs have their view's icon.
     local seller, bags, bank = ns:Get("gameButton", "seller"), ns:Get("gameButton", "bags"), ns:Get("gameButton", "bank")
-    t:ok(seller and seller.label == "Flow Seller", "a Flow Seller tab is registered")
-    t:ok(seller and seller.icon and bags.icon and bank.icon, "Flow Seller's and Flow Banker's tabs have an icon")
-    t:ok(seller and seller.y and seller.y > GB.Y, "Flow Seller's tab stands a row above Flow Banker's")
-    t:eq(seller and seller.frames[1], bags.frames[1], "on your bags, like Flow Banker's")
-    t:eq(seller.when(), V.AtVendor(), "it shows at a vendor only")
-    t:eq(V.NextCollapsed(true), true, "a click with it open: collapsed to the tab")
-    t:eq(V.NextCollapsed(false), false, "a click with it collapsed: the whole thing")
+    -- (0.35.759) No Flow Seller tab on your bags: it stands under the vendor window, its overrides in Flow Banker.
+    t:ok(seller == nil, "no Flow Seller tab on your bags")
+    t:ok(bags.icon and bank.icon, "Flow Banker's tabs have an icon")
+    t:eq(V.NextCollapsed(true), true, "a click with it open: folded to its title bar")
+    t:eq(V.NextCollapsed(false), false, "a click with it folded: the whole thing")
     if not V.AtVendor() then
         local ok, did = pcall(V.Toggle, V)
-        t:ok(ok and did == false, "away from a vendor the tab's click does nothing" .. (ok and "" or (": " .. tostring(did))))
-        t:ok(GB.Click("seller"), "and the click itself runs")
+        t:ok(ok and did == false, "away from a vendor it does nothing" .. (ok and "" or (": " .. tostring(did))))
     end
     local made = GB._Buttons().bags
     if made then t:ok(made.icon ~= nil and made.icon:GetTexture() ~= nil, "the Flow Banker tab on your bags shows its icon") end
