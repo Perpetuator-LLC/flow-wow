@@ -1638,3 +1638,17 @@ ns:Register("test", "Flow Look: one press targets and tags, unless a matching mo
         "one press: target it, tag it if it's a live enemy, your old target back if none")
     t:ok(L.AnyTapped({ nameplate1 = "A" }, function() return true end) and not L.AnyTapped({ nameplate1 = "A" }, function() return false end), "someone else's in sight, or not")
 end)
+
+ns:Register("test", "click card: a macro shows the spell it casts; drink: what the game says of each heal is in the diagnostics", function(t)
+    local CH, E = ns.clickHint, ns.rotation
+    t:eq(CH.MacroSpell("#showtooltip Healing Touch\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch"), "Healing Touch", "Flow's click macro: Healing Touch")
+    t:eq(CH.MacroSpell("/cast Rejuvenation(Rank 5)"), "Rejuvenation", "a rank left out")
+    t:eq(CH.MacroSpell("/use [@mouseover] Silk Bandage"), "Silk Bandage", "/use too")
+    t:eq(CH.MacroSpell("/say hi"), nil, "a macro that casts nothing: none")
+    local rows = CH.Rows({ { type = 2, actionID = 5, button = "BUTTON1", modifiers = 1 } }, { SHIFT = true },
+        function() return { SHIFT = true } end, nil, nil, function() return { name = "F Healing Touch", spell = "Healing Touch", spellIcon = 136041 } end)
+    t:ok(rows[1] and rows[1].text == "Healing Touch" and rows[1].icon == 136041, "the card: the macro's spell and its icon, not \"a macro\"")
+    local state = E.UsableState("Healing Touch")
+    t:ok(state == "can cast" or state == "not enough mana" or state == "can't cast" or state == "hidden" or state == "unknown", "what the game says of a heal: " .. tostring(state))
+    t:ok(E:DrinkWhy({}):find("this session, looked", 1, true) ~= nil, "the drink line says what it saw this session")
+end)

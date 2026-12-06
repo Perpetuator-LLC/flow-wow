@@ -45,7 +45,12 @@ local INTERACTION = { [1] = "Target", [2] = "Open menu" }
 function CC.What(b, spellName)
     if b.type == TYPE.INTERACTION then return INTERACTION[b.actionID] or ("interaction " .. tostring(b.actionID)) end
     if b.type == TYPE.SPELL then return "casts " .. tostring(spellName and spellName(b.actionID) or b.actionID) end
-    if b.type == TYPE.MACRO then return "runs a macro" end
+    if b.type == TYPE.MACRO then
+        -- (0.35.762) Which macro, and what it casts ("runs the macro F Healing Touch: Healing Touch").
+        local m = ns.clickHint and ns.clickHint.MacroOf and ns.clickHint.MacroOf(b.actionID)
+        if m then return "runs the macro " .. tostring(m.name) .. (m.spell and (": " .. m.spell) or "") end
+        return "runs a macro"
+    end
     if b.type == TYPE.PET then return "a pet action" end
     return "nothing"
 end

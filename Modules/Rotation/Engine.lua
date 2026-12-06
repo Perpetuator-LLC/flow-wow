@@ -545,13 +545,19 @@ end
 -- to drink water"). What it still says is whether you can afford a spell:
 -- when one of your heals is "usable, but no mana", you're low.
 --   def: your rotation (def.heals). -> true / false
+E.manaSeen = { checks = 0, noMana = 0, hidden = 0 }   -- (0.35.762: what the game said, this session)
 function E.CantAfford(def)
+    local seen = E.manaSeen
+    seen.checks = seen.checks + 1
+    local hidden = false
     for _, spell in ipairs(def and def.heals or {}) do
         if known[spell] then
-            local _, noMana = A.Usable(spell)
-            if noMana == true then return true end
+            local state = E.UsableState and E.UsableState(spell)
+            if state == "not enough mana" then seen.noMana = seen.noMana + 1; seen.lastNoMana = date("%H:%M:%S"); return true end
+            if state == "hidden" then hidden = true end
         end
     end
+    if hidden then seen.hidden = seen.hidden + 1 end
     return false
 end
 -- Pure: low on mana? share: your mana's share where the game shows it
@@ -560,18 +566,40 @@ function E.ManaLow(share, cantAfford, pct)
     if share ~= nil then return share <= (pct or E.DRINK_PCT) end
     return cantAfford == true
 end
+-- (0.35.762) What the game says of a spell now: "can cast", "not enough mana", "can't cast", or "hidden"
+-- (it gave a value Flow may not read). "I just ran myself out of mana, and I did not get a suggestion at
+-- any time to start drinking": with your mana hidden, a heal "not enough mana" is the only sign, and a
+-- hidden answer reads as "can cast". This says which it is, for the diagnostics.
+function E.UsableState(spell)
+    local f = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+    if not f then return "unknown" end
+    local ok, usable, noMana = pcall(f, spell)
+    if not ok then return "unknown" end
+    local u, m = A.Safe(usable), A.Safe(noMana)
+    if (usable ~= nil and u == nil) or (noMana ~= nil and m == nil) then return "hidden" end
+    if m == true then return "not enough mana" end
+    if u then return "can cast" end
+    return "can't cast"
+end
 -- Why the drink step would or wouldn't fire now, in words (/flow rot why).
 function E:DrinkWhy(ctx)
     local r = ns.db.rotation
     local share = E.ManaShare()
     local BI = ns.buffItems
     local drink = BI and BI.DrinkItem and BI.DrinkItem()
-    local cant = E.CantAfford(self:Definition())
-    return string.format("Drink: %s; your mana %s; a heal out of reach %s; in your bags %s; %s",
+    local def = self:Definition()
+    local cant = E.CantAfford(def)
+    local heals = {}
+    for _, spell in ipairs(def and def.heals or {}) do
+        if known[spell] then heals[#heals + 1] = spell .. " " .. E.UsableState(spell) end
+    end
+    return string.format("Drink: %s; your mana %s; a heal out of reach %s (the game says: %s); in your bags %s; %s",
         r.recoverDrink == false and "turned off (right-click the Flow key)" or "on",
         share and string.format("%d%% (drinks at %d%% or less)", share * 100 + 0.5, E.DRINK_PCT * 100) or "hidden by the game",
-        cant and "yes" or "no", drink or "nothing Flow takes for a drink",
+        cant and "yes" or "no", #heals > 0 and table.concat(heals, ", ") or "no heals known", drink or "nothing Flow takes for a drink",
         (ctx and ctx.hostile) and "an enemy is targeted (no drinking then)" or "no enemy targeted")
+        .. string.format("; this session, looked %d time(s): a heal \"not enough mana\" %d (last %s), the game's answer hidden %d",
+            E.manaSeen.checks, E.manaSeen.noMana, tostring(E.manaSeen.lastNoMana or "never"), E.manaSeen.hidden)
 end
 function E:DrinkStep(ctx)
     local r = ns.db.rotation

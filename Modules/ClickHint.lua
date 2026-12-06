@@ -41,12 +41,37 @@ local function same(a, b)
     return true
 end
 
+-- Pure (0.35.762): the spell a macro casts, from its lines: the first /cast (or /use), its conditions
+-- ([@mouseover,help]) and a rank left out ("/cast [@mouseover] Healing Touch(Rank 5)" -> "Healing Touch").
+function CH.MacroSpell(body)
+    for line in tostring(body or ""):gmatch("[^\n]+") do
+        local rest = line:match("^%s*/cast%s+(.+)$") or line:match("^%s*/use%s+(.+)$")
+        if rest then
+            rest = rest:gsub("%b[]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            rest = rest:gsub("%s*%b()$", "")
+            rest = rest:match("^([^;]+)") or rest
+            rest = rest:gsub("%s+$", "")
+            if rest ~= "" then return rest end
+        end
+    end
+    return nil
+end
+-- A macro by its index in the game's macro list: its name, icon, and the spell it casts (and that spell's icon).
+function CH.MacroOf(index)
+    if not (GetMacroInfo and index) then return nil end
+    local ok, name, icon, body = pcall(GetMacroInfo, index)
+    if not ok or not name then return nil end
+    local spell = CH.MacroSpell(body)
+    local sIcon = spell and select(2, ns.api.SpellInfo(spell)) or nil
+    return { name = name, icon = icon, spell = spell, spellIcon = sIcon }
+end
+
 -- Pure: what each mouse button casts with exactly these keys held.
 --   bindings: ClickCheck's CC.Read() list ({ type, actionID, button, modifiers });
 --   held: { SHIFT = true, ... }; modsOf(modifiers) -> a set (CH.ModSet of the game's words);
 --   spellName(id) -> name, spellIcon(id) -> texture.
 -- -> { { button = "LMB", text, icon } } in button order; spells and macros only.
-function CH.Rows(bindings, held, modsOf, spellName, spellIcon)
+function CH.Rows(bindings, held, modsOf, spellName, spellIcon, macroOf)
     local by = {}
     for _, b in ipairs(bindings or {}) do
         local button = ns.clickCheck and ns.clickCheck.Button and ns.clickCheck.Button(b.button) or b.button
@@ -54,7 +79,10 @@ function CH.Rows(bindings, held, modsOf, spellName, spellIcon)
             if b.type == 1 then
                 by[button] = { text = tostring(spellName and spellName(b.actionID) or b.actionID), icon = spellIcon and spellIcon(b.actionID) or nil }
             else
-                by[button] = { text = "a macro" }
+                -- (0.35.762) What the macro casts, by its own lines ("F Healing Touch" casts Healing Touch):
+                -- it read "a macro" with a question mark. macroOf(index) -> { name, icon, spell, spellIcon }.
+                local m = macroOf and macroOf(b.actionID)
+                by[button] = m and { text = m.spell or m.name or "a macro", icon = m.spellIcon or m.icon } or { text = "a macro" }
             end
         end
     end
@@ -180,7 +208,7 @@ driver:SetScript("OnUpdate", function(_, dt)
     if not bindings or GetTime() - readAt > 30 then
         bindings, readAt = ns.clickCheck and ns.clickCheck.Read and ns.clickCheck.Read() or nil, GetTime()
     end
-    local ok, rows = pcall(CH.Rows, bindings, held, modsOf, spellName, spellIcon)
+    local ok, rows = pcall(CH.Rows, bindings, held, modsOf, spellName, spellIcon, CH.MacroOf)
     CH.Paint(ok and rows or nil)
 end)
 ns:On("CLICKBINDINGS_SET_HIGHLIGHTS_SHOWN", function() bindings = nil end)

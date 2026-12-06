@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.762
+
+- **The click card shows what a macro casts**, with its icon ("LMB Healing Touch" for the F Healing Touch macro), instead of "a macro" with a question mark. `/flow clicks` names the macro and its spell too.
+- **Why no drink was suggested, from what the game says.** With your mana hidden, Flow sees you're low only when the game reports a heal as "not enough mana", and an answer it hides reads as "can cast". The diagnostics' drink line now says what the game said of each heal, and how often this session a heal was out of mana or its answer was hidden. Once that's known, the drink suggestion can be fixed properly.
+
 ## 0.35.761
 
 - **Flow Look: one press targets and tags.** Its macro now targets the name and casts your ranged tag spell in the same press, only on a live enemy it found (the game's own checks), and puts your old target back if none was in reach. A macro can't tell whether a mob is someone else's, so Flow checks between presses: while a matching mob in sight is someone else's, the press only targets, and the next tags once Flow sees it's free. The button says which ("Target and tag Saltstone Basilisk (in sight)", "Someone else's in sight: target first, then tag").
