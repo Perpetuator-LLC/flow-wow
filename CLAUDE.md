@@ -172,6 +172,30 @@ When a report shows a kind of trouble the list doesn't catch, add a check that f
 Shared problem records (`E^problem`, Share.lua) are scrubbed by `ns.problems.Safe`: keep it that way
 (no names, links, unit IDs, folders, or free text from Flow's own error messages).
 
+## Broken promises: when the route doesn't stick with you (check them every time you read the diagnostics)
+
+The route must be deterministic from the player's side: once it sends you toward a step and you go,
+it stays with that step until it's done, unless something clearly better or urgent comes up. When it
+doesn't ("it told me to go to Undercity, I got here, and now it says take the zeppelin to Orgrimmar"),
+`Modules/Nav/RouteWatch.lua` records a **broken promise**: you got `RW.PROMISE_YARDS` nearer the step
+(or spent `RW.PROMISE_SECS` heading there), it's still on the route, and another step went first that
+isn't on the way to it and isn't one you picked. Each record keeps the yards and seconds you put in, the
+yards left, what took over and a **theme**, the kind of rule that did it (`RW.Theme`: urgent, crossing,
+hold, zone, came, cost, other). Themes are counted across sessions (`ns.db.nav.promises`).
+
+**Every time you read the diagnostics, read "--- broken promises" and fix by theme, not by case:**
+1. Find the rule behind the theme (the theme says which kind) and change the rule so every case of that
+   kind keeps its promise, then add the case to a test. Examples of the generic fixes so far: a crossing
+   home waits for the steps here unless the hearthstone brings you back (0.35.773); a step you rode a
+   zeppelin or boat for stays first when you land, as one a flight or the hearthstone was used for
+   (`N.Commit`, 0.35.775); the zone you stand in counts for your own quests (0.35.774); a new first step
+   must save 15% and 200 yd (`P.KeepFirst`, 0.35.763).
+2. Theme `other` means the record can't tell the cause: add what would tell it (a field in
+   `RW.CheckPromise`, a line in the log), the same change, so the next one is sorted.
+3. A theme that keeps growing after a fix means the fix was too narrow: look at all its records together.
+4. A promise kept on purpose (urgent bags, your own pick) isn't a bug; if the record shows those, check
+   that the theme and the "on the way" test (`RW.OnTheWay`) read them right.
+
 ## Blocked actions ("Flow has been blocked from an action only available to the Blizzard UI")
 
 These are taint bugs and always ours to fix. **Every time you read the diagnostics, check the

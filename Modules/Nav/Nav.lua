@@ -3799,7 +3799,14 @@ function N.NoteFirst(result, p)
     if lastFirst then
         old = { key = lastFirst.key, text = lastFirst.text }
         for _, r in ipairs(result) do
-            if r.goal and r.goal.key == lastFirst.key and r.point then old.yards = dist(p.wx, p.wy, r.point.wx, r.point.wy) break end
+            if r.goal and r.goal.key == lastFirst.key and r.point then
+                old.yards = dist(p.wx, p.wy, r.point.wx, r.point.wy)
+                -- (0.35.775) For RouteWatch's broken promises: still on the route, waiting behind your zones,
+                -- and how far the new first step is from it (is the new one on the way?).
+                old.onRoute, old.away = true, r.goal.awayZone
+                if r.point.cont == s.point.cont then old.newToOld = dist(s.point.wx, s.point.wy, r.point.wx, r.point.wy) end
+                break
+            end
         end
         old.yards = old.yards or -1
     end

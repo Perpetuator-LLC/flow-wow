@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.775
+
+- **The route sticks with a step you rode a zeppelin or boat for.** Once you land, that step stays first until it's done, as one you took a flight or used your hearthstone for already did. (Off the Grom'gol zeppelin at the Undercity, the route had turned to the zeppelin to Orgrimmar.)
+- **Flow notices when the route doesn't stick with you.** When it sent you toward a step, you went, and before that step was done another went first (not one on the way, not one you picked), Flow keeps a record: how far you'd come, what took over, and which kind of rule did it. The kinds are counted over time and listed in the diagnostics ("broken promises"), so each kind can be fixed for every case at once.
+
 ## 0.35.774
 
 - **In a zone you didn't tick, your own quests get done while you're there.** Unticking a zone now means "no new quests from it", not "ignore it". While you stand in it, the steps of quests already in your log (objectives, hand-ins) count as part of your zones and come first, and its errands (vendor, repair, bank, buying a quest item) don't wait. Before, a hand-in in the Undercity waited behind eight zones in Kalimdor while you stood at its zeppelin tower. Quests to pick up there still stay off the route, and one far above you still doesn't hold you.

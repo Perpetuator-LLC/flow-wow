@@ -205,6 +205,122 @@ function RW.MoreLine(e)
     return #parts > 0 and table.concat(parts, " | ") or nil
 end
 
+-------------------------------------------------------------------------------
+-- Broken promises (0.35.775)
+--
+-- "This one told me to go to Undercity. I got here. And that's going to be a really terrible experience
+-- because some people are just going to go to Orgrimmar. And it should have stuck with me getting all my
+-- quest stuff here ... capture enough data that you're going to be able to figure out when that happens,
+-- and then prevent it in the future, and keep examining the problems and the themes."
+--
+-- A promise: the route sent you toward a step, and you went (RW.PROMISE_YARDS nearer, or RW.PROMISE_SECS
+-- on the way). Broken: before that step was done (it's still on the route), another went first, and not
+-- one on the way to it, not one you picked. Each is kept with what you'd put in (yards nearer, seconds,
+-- yards left), what took over, and a theme: the kind of rule that did it (RW.Theme). The themes are
+-- counted across sessions (ns.db.nav.promises), so the ones that keep coming back are the ones to fix
+-- with a rule that covers them all (see CLAUDE.md, "Broken promises").
+-------------------------------------------------------------------------------
+RW.PROMISE_YARDS = 300   -- yards nearer the step: you went for it
+RW.PROMISE_SECS = 90     -- or this long heading there (a zeppelin, a long road)
+RW.PROMISE_KEEP = 25     -- broken promises kept in the record (themes are counted apart, for good)
+RW.promisesNow = RW.promisesNow or {}
+-- Pure: is the new first step on the way to the old one? yards: you to new, new to old, you to old.
+function RW.OnTheWay(toNew, newToOld, toOld)
+    if not (toNew and newToOld and toOld) or toOld < 0 then return false end
+    return toNew + newToOld <= toOld * 1.2 + 150
+end
+-- Pure: was a promise broken? c: { progress, elapsed, onRoute, onTheWay, picked }
+function RW.Broken(c)
+    if type(c) ~= "table" or not c.onRoute or c.picked or c.onTheWay then return false end
+    local went = (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50)
+    return went
+end
+-- Pure: the kind of rule that took over. c: { newKey, newText, added = { texts }, forcedBy, oldAway, steadyWon }
+RW.THEMES = {
+    urgent = "an urgent step (full bags, broken gear)",
+    crossing = "a crossing (zeppelin, boat, hearthstone) went first",
+    hold = "a hold for another step (arrived, settling, a trip)",
+    zone = "the step went behind your zones (the zone rule)",
+    came = "a new step came onto the route and went first",
+    cost = "a shorter order (the planner), clear enough to change",
+    other = "reordered, cause not known",
+}
+function RW.Theme(c)
+    if type(c) ~= "table" then return "other" end
+    local key = tostring(c.newKey or "")
+    if c.forcedBy == "urgent" then return "urgent" end
+    if key:find("^cross:") or key:find("^ride:") then return "crossing" end
+    local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true }
+    if holds[c.forcedBy or ""] then return "hold" end
+    if c.oldAway then return "zone" end
+    for _, a in ipairs(c.added or {}) do if a == c.newText then return "came" end end
+    if c.steadyWon then return "cost" end
+    return "other"
+end
+-- Pure-ish: count one in the saved record. rec: ns.db.nav.promises ({ themes = { [theme] = { n, last } }, recent }).
+function RW.KeepPromise(rec, e, max)
+    rec.themes = rec.themes or {}
+    local th = rec.themes[e.theme] or { n = 0 }
+    th.n, th.last = th.n + 1, e.t
+    rec.themes[e.theme] = th
+    rec.recent = rec.recent or {}
+    rec.recent[#rec.recent + 1] = e
+    while #rec.recent > (max or RW.PROMISE_KEEP) do table.remove(rec.recent, 1) end
+    return rec
+end
+-- Pure: one as a line.
+function RW.PromiseLine(e, clock)
+    clock = clock or function(t) return date and date("%m-%d %H:%M", t) or tostring(t) end
+    return string.format("%s  [%s] turned from %s (%d yd nearer in %ds, %d yd left) to %s%s%s", clock(e.t or 0), tostring(e.theme),
+        tostring(e.fromText), math.floor(e.progress or 0), math.floor(e.elapsed or 0), math.floor(e.left or 0), tostring(e.toText),
+        e.zone and (" in " .. e.zone) or "", e.more and ("; " .. e.more) or "")
+end
+-- Called from RW.Changed. old/new: N.NoteFirst's (old has onRoute, away, toNew/newToOld), e: the change.
+function RW.CheckPromise(old, new, e)
+    local start = RW.trip0
+    if not (old and start and start.key == old.key and old.yards and old.yards >= 0 and start.yards) then return nil end
+    local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
+                onTheWay = RW.OnTheWay(new.yards, old.newToOld, old.yards),
+                picked = e.why == "you picked it" or e.forcedBy == "you picked it" }
+    if not RW.Broken(c) then return nil end
+    local PL = ns.planner
+    local steady = PL and PL.steady
+    local steadyWon = steady and steady.newKey == new.key and not steady.kept
+    local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
+                             oldAway = old.away, steadyWon = steadyWon })
+    local more = {}
+    if e.forcedBy then more[#more + 1] = "asked first: " .. tostring(e.forcedBy) end
+    if old.away then more[#more + 1] = "it now waits " .. tostring(old.away) end
+    if steadyWon and PL.SteadyWords then more[#more + 1] = PL.SteadyWords(steady) end
+    if e.added and #e.added > 0 then more[#more + 1] = "came in: " .. table.concat(e.added, "; ", 1, math.min(3, #e.added)) end
+    local p = { t = e.t, theme = theme, fromText = old.text, toText = new.text, progress = c.progress, elapsed = c.elapsed,
+                left = old.yards, zone = e.zone, more = #more > 0 and table.concat(more, " | ") or nil }
+    RW.promisesNow[#RW.promisesNow + 1] = p
+    while #RW.promisesNow > RW.PROMISE_KEEP do table.remove(RW.promisesNow, 1) end
+    if ns.db and ns.db.nav then
+        ns.db.nav.promises = ns.db.nav.promises or {}
+        RW.KeepPromise(ns.db.nav.promises, p)
+    end
+    ns:Log("nav", "broken promise: " .. RW.PromiseLine(p))
+    if ns.problems and ns.problems.Note then
+        ns.problems.Note("route", "broken promise", "the route turned away from a step you'd travelled toward: " .. tostring(RW.THEMES[theme] or theme))
+    end
+    return p
+end
+function RW.PromiseLines()
+    local rec = ns.db and ns.db.nav and ns.db.nav.promises or {}
+    local out = { string.format("Flow: broken promises (the route turned away from a step you'd travelled toward, before it was done): %d this session", #RW.promisesNow) }
+    local list = {}
+    for th, v in pairs(rec.themes or {}) do list[#list + 1] = { th = th, n = v.n or 0, last = v.last } end
+    table.sort(list, function(a, b) return a.n > b.n end)
+    for _, v in ipairs(list) do
+        out[#out + 1] = string.format("  theme %s x%d (last %s): %s", v.th, v.n, v.last and date and date("%m-%d %H:%M", v.last) or "?", tostring(RW.THEMES[v.th] or v.th))
+    end
+    for _, e in ipairs(rec.recent or {}) do out[#out + 1] = "  " .. RW.PromiseLine(e) end
+    if #list == 0 then out[#out + 1] = "  none seen yet" end
+    return out
+end
+
 -- Called by Nav.lua (N.NoteFirst) when the first step changes.
 function RW.Changed(old, new, steps, why, now)
     if not (new and new.key) then return nil end
@@ -241,6 +357,9 @@ function RW.Changed(old, new, steps, why, now)
     h[#h + 1] = e
     while #h > RW.KEEP do table.remove(h, 1) end
     RW.sinceKey, RW.since = new.key, e.t   -- (RW.Settled keeps it first for a while)
+    -- (0.35.775) A promise broken? Then where this new trip starts from.
+    pcall(RW.CheckPromise, old, new, e)
+    RW.trip0 = { key = new.key, yards = new.yards, t = e.t }
     return e
 end
 

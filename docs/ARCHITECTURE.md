@@ -212,6 +212,12 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   (`N.NoteFirst` -> `RW.Changed`) is kept with the time, level, route length and what held it, in
   the diagnostics' "route changes"; going back and forth twice is noted in the problems list.
   A step that just became first stays first `RW.SETTLE` seconds (`RW.Settled`, 0.35.705) unless it's done.
+  Broken promises (0.35.775): at each change `RW.CheckPromise` compares the old first step with where its
+  trip started (`RW.trip0`): you got `RW.PROMISE_YARDS` nearer (or `RW.PROMISE_SECS` on the way), it's still
+  on the plan, the new one isn't on the way (`RW.OnTheWay`) and isn't your pick -> a record with a theme
+  (`RW.Theme`), counted for good in `ns.db.nav.promises`, the diagnostics' "broken promises" section, and
+  a problem entry. A zeppelin or boat taken for a step holds it first when you land (`C.ride`, `C.RideState`,
+  `goal.landFor`, Crossings.lua `C.Tick` -> `N.Commit(key, "zeppelin" | "crossing")`).
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

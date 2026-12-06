@@ -410,6 +410,7 @@ ns:Register("navGoal", "crossing", {
                     points = { { cont = best.board.cont, wx = best.board.wx, wy = best.board.wy, map = best.from.map,
                                  x = (C.Share(best.from.x, best.from.y)), y = select(2, C.Share(best.from.x, best.from.y)) } },
                     title = "Crossing", text = C.Text(best.cr.how, best.to.name, n, C.NAMES[cont]),
+                    landFor = C.NearestTo(e.goals, best.land),   -- (0.35.775: held first once you land there, C.Tick)
                     details = details, forQuests = C.QuestsOf(e.goals),
                 }
             end
@@ -465,6 +466,14 @@ function C.RideStep(me)
     local key, side = C.RideOf(way.dock)
     local cr = key and ns:Get("crossing", key)
     if not (cr and cr.a and cr.b) then return nil end
+    -- (0.35.775) Remembered: board at this tower and land at the other, and the step it's for stays first (C.Tick).
+    local land
+    for _, e in ipairs(C.List()) do if e.key == key then land = e[side == "a" and "b" or "a"] end end
+    if land then
+        local was = C.ride
+        C.ride = { key = key, forStep = target.goal.key, board = way.point, land = land,
+                   boardedAt = was and was.key == key and was.boardedAt or nil }
+    end
     return C.RideGoal(key, cr, cr[side], cr[side == "a" and "b" or "a"], way.point, target.goal)
 end
 -- The casts that cross from where you are: your hearthstone (ready, bound on
@@ -559,18 +568,56 @@ ns:Register("routeKind", "crossings", { order = 66, default = true,
 -- Correcting the boarding places from where you board
 -------------------------------------------------------------------------------
 local lastPos
+-- (0.35.775) Travelled for: the step a zeppelin or boat was taken for stays first once you land, as one a
+-- flight or your hearthstone was used for does (Nav.lua N.Commit). Off the Grom'gol zeppelin at the
+-- Undercity, the route turned to the zeppelin to Orgrimmar instead (RouteWatch.lua: a broken promise,
+-- theme "crossing"). Pure: the key of the step nearest a spot. goals: steps; spot: { cont, wx, wy }.
+function C.NearestTo(goals, spot)
+    if not spot then return nil end
+    local best, bestD
+    for _, g in ipairs(goals or {}) do
+        for _, pt in ipairs(g.points or {}) do
+            if pt.wx and pt.cont == spot.cont then
+                local d = dist(spot.wx, spot.wy, pt.wx, pt.wy)
+                if not bestD or d < bestD then best, bestD = g.key, d end
+            end
+        end
+    end
+    return best
+end
+C.BOARD, C.LANDED, C.RIDE_MAX = 120, 300, 900   -- yards at a tower, yards from the landing, seconds a ride may take
+-- Pure: what a zeppelin on this continent says now. ride: C.ride; p: you; now: GetTime().
+-- -> "boarded", "landed", or nil
+function C.RideState(ride, p, now)
+    if not (type(ride) == "table" and p and p.wx) then return nil end
+    local function near(s, r) return s and s.cont == p.cont and dist(p.wx, p.wy, s.wx, s.wy) <= r end
+    if ride.boardedAt and now - ride.boardedAt <= C.RIDE_MAX and near(ride.land, C.LANDED) then return "landed" end
+    if near(ride.board, C.BOARD) then return "boarded" end
+    return nil
+end
 function C.Tick()
     local N = ns.nav
     local p = N and N.PlayerPos and N:PlayerPos()
     if not (p and p.cont ~= nil and p.wx) then return end
     local before = lastPos
     lastPos = { cont = p.cont, wx = p.wx, wy = p.wy }
+    -- A zeppelin on this continent: at its tower, then at the other end.
+    local state = C.RideState(C.ride, p, GetTime())
+    if state == "boarded" then C.ride.boardedAt = GetTime()
+    elseif state == "landed" then
+        if N.Commit and C.ride.forStep then N.Commit(C.ride.forStep, "zeppelin", time()) end
+        C.ride = nil
+    end
     if not before or before.cont == p.cont then return end
     ns.db.nav.crossingEnds = ns.db.nav.crossingEnds or {}
     local key = C.Learn(ns.db.nav.crossingEnds, C.List(), before, lastPos)
     if key then
         ns:Log("nav", string.format("crossing %s: boarding place and landing corrected from this trip", key))
         if N.RequestCollect then N.RequestCollect("crossed to another continent") end
+    end
+    -- To another continent: the step nearest where the crossing lands stays first (0.35.775).
+    for _, g in ipairs(C.last or {}) do
+        if g.toCont == p.cont and g.landFor and N.Commit then N.Commit(g.landFor, g.cast and "hearthstone" or "crossing", time()) break end
     end
 end
 ns:OnLoad(function(saved)

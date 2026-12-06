@@ -1911,3 +1911,40 @@ ns:Register("test", "zones: in a zone you didn't tick, your own quests' steps an
     local _, away2 = N.AreaSplit(list, { [1] = true }, nil, zoneOf)
     t:ok(away2["20:done"], "without it: after your zones, as before")
 end)
+
+ns:Register("test", "route: a broken promise is caught, given a theme and counted; a zeppelin's step is held once you land", function(t)
+    local RW, C = ns.routeWatch, ns.crossings
+    -- On the way: a turn-in by the road to the Undercity isn't a broken promise.
+    t:ok(RW.OnTheWay(200, 900, 1000), "200 yd off, 900 on to the old step, 1000 to it: on the way")
+    t:ok(not RW.OnTheWay(300, 15000, 400), "the zeppelin to Orgrimmar, 15,000 yd past a step 400 yd off: not on the way")
+    -- Broken: you went for it (yards or time), it's still to do, not on the way, not your pick.
+    t:ok(RW.Broken({ progress = 14700, elapsed = 400, onRoute = true }), "a zeppelin's worth nearer, still to do: broken")
+    t:ok(not RW.Broken({ progress = 14700, elapsed = 400, onRoute = false }), "done (off the route): kept")
+    t:ok(not RW.Broken({ progress = 14700, elapsed = 400, onRoute = true, picked = true }), "you picked another: kept")
+    t:ok(not RW.Broken({ progress = 40, elapsed = 20, onRoute = true }), "barely set off: nothing promised yet")
+    t:ok(RW.Broken({ progress = 120, elapsed = 200, onRoute = true }), "a long way round, slowly nearer: broken")
+    -- Themes: the kind of rule that took over.
+    t:eq(RW.Theme({ newKey = "cross:1" }), "crossing", "the zeppelin to Orgrimmar: a crossing")
+    t:eq(RW.Theme({ newKey = "1:done", forcedBy = "urgent" }), "urgent", "full bags")
+    t:eq(RW.Theme({ newKey = "1:done", forcedBy = "zeppelin" }), "hold", "held for another step")
+    t:eq(RW.Theme({ newKey = "1:done", oldAway = "after your zones" }), "zone", "the zone rule")
+    t:eq(RW.Theme({ newKey = "1:done", newText = "Turn in: X", added = { "Turn in: X" } }), "came", "a step that just came in")
+    t:eq(RW.Theme({ newKey = "1:done", steadyWon = true }), "cost", "a clearly shorter order")
+    t:eq(RW.Theme({ newKey = "1:done" }), "other", "otherwise: not known")
+    -- Counted for good, the latest kept.
+    local rec = {}
+    RW.KeepPromise(rec, { t = 1, theme = "crossing" }, 2)
+    RW.KeepPromise(rec, { t = 2, theme = "crossing" }, 2)
+    RW.KeepPromise(rec, { t = 3, theme = "zone" }, 2)
+    t:ok(rec.themes.crossing.n == 2 and rec.themes.zone.n == 1 and #rec.recent == 2 and rec.recent[1].t == 2, "themes counted, the last few kept")
+    local line = RW.PromiseLine({ t = 0, theme = "crossing", fromText = "Accept: Going, Going, Guano!", toText = "Zeppelin to Orgrimmar", progress = 14700, elapsed = 400, left = 380 })
+    t:ok(line:find("[crossing] turned from Accept: Going, Going, Guano! (14700 yd nearer in 400s, 380 yd left) to Zeppelin to Orgrimmar", 1, true) ~= nil, line)
+    t:ok(type(RW.PromiseLines()[1]) == "string", "the diagnostics section builds")
+    -- The zeppelin: board at one tower, land at the other: the step it was for is held.
+    local ride = { key = "gromgol-uc", forStep = "x", board = { cont = 0, wx = -12400, wy = 150 }, land = { cont = 0, wx = 1800, wy = 250 } }
+    t:eq(C.RideState(ride, { cont = 0, wx = -12380, wy = 150 }, 100), "boarded", "at the Grom'gol tower: boarded")
+    ride.boardedAt = 100
+    t:eq(C.RideState(ride, { cont = 0, wx = 1850, wy = 260 }, 400), "landed", "at the Undercity tower within the ride's time: landed")
+    t:eq(C.RideState(ride, { cont = 0, wx = 1850, wy = 260 }, 100 + C.RIDE_MAX + 1), nil, "long after: not this ride")
+    t:eq(C.NearestTo({ { key = "a", points = { { cont = 1, wx = 0, wy = 0 } } }, { key = "b", points = { { cont = 1, wx = 50, wy = 0 } } } }, { cont = 1, wx = 40, wy = 0 }), "b", "the step nearest the landing")
+end)
