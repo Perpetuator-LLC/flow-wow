@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.777
+
+- **A city's inn is suggested for your hearthstone only when your route ahead is round it.** At least 5 of your next 10 steps (outside the city) must be within about 3,000 yards of it, more of them nearer it than your home, and none of your ticked zones across the sea may still have quests of yours open (the hearthstone is how you'll get back there). Passing through a capital for a hand-in or a dungeon's quest no longer brings the suggestion.
+- **Each inn is suggested once a visit.** Leave its zone without setting your home there and it isn't suggested again until you change your zones.
+
 ## 0.35.776
 
 - **No "set your hearthstone here" when you're only passing through.** In the Undercity to hand in a quest and pick up a dungeon's, Flow offered to set your hearthstone there. Now an inn counts as one you're questing from only when a quest you took by it has objectives round it (within about 1,500 yards, on your route): a dungeon's quest, a hand-in or a quest whose next part is elsewhere means you're passing through. Your quest steps count for an inn only round it too, so steps across the Eastern Kingdoms no longer make the Undercity look like home. When there's no step, Flow's hearthstone line says why.

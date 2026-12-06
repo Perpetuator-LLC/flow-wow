@@ -1976,3 +1976,31 @@ ns:Register("test", "hearthstone: passing through a city (a hand-in, a dungeon's
     t:eq(H.AcceptedId(nil, 2962), 2962, "the quest's number from the event")
     t:eq(H.AcceptedId(2962), 2962, "or as its only word")
 end)
+
+ns:Register("test", "hearthstone: a city's inn only when the route ahead is round it; any inn once a visit", function(t)
+    local H = ns.hearth
+    local inn, home = "Undercity's inn", "Freewind Post's inn"
+    local function s(key, d, dh, city) return { goal = { key = key }, point = { d = d, dh = dh, city = city } } end
+    local dist = function(i, pt) if i == inn then return pt.d end return pt.dh end
+    local isCity = function(pt) return pt.city end
+    -- Passing through: a hand-in here, the rest far north and across the sea.
+    local steps = { s("1:done", 100, nil), s("2:1", 4000, nil), s("3:1", 5000, nil), s("cross:1", 50, nil), s("4:1", nil, 800) }
+    local st = H.CityStats(steps, inn, home, dist, isCity)
+    t:ok(st.near == 1 and st.looked == 4, "one of the next steps round the inn (the crossing isn't counted)")
+    local ok, why = H.CityOk(st, false)
+    t:ok(not ok and why:find("only 1 of your next 4", 1, true) ~= nil, "not enough round it: " .. tostring(why))
+    -- Questing round the city: five steps near it, home far.
+    steps = {}
+    for i = 1, 6 do steps[#steps + 1] = s(i .. ":1", 500 + i * 100, nil) end
+    steps[#steps + 1] = s("city:1", 20, nil, true)
+    st = H.CityStats(steps, inn, home, dist, isCity)
+    t:ok(st.near == 6 and st.city == 6 and st.looked == 6, "six round it; a step inside the city isn't counted")
+    t:ok((H.CityOk(st, false)), "the route ahead is round it: offered")
+    ok, why = H.CityOk(st, true)
+    t:ok(not ok and why:find("across the sea", 1, true) ~= nil, "but your zones across the sea still have quests open: not")
+    -- Once a visit.
+    t:eq(H.ZonesSig({ [1413] = true, [1411] = true, [9] = false }), "1411,1413", "the ticked zones as one word")
+    t:ok(H.PassedUp({ uc = "1411,1413" }, "uc", "1411,1413"), "passed up, zones the same: not again")
+    t:ok(not H.PassedUp({ uc = "1411,1413" }, "uc", "1411"), "zones changed: offered again")
+    t:ok(not H.PassedUp(nil, "uc", "x"), "never passed up: offered")
+end)
