@@ -1723,7 +1723,7 @@ ns:Register("routeKind", "training", { order = 40, default = true,
     match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) end })
 
 ns:Register("routeKind", "professions", { order = 50, default = false, custom = false,   -- (0.35.586: nodes only by default)
-    label = "Professions", short = "professions",
+    label = "Profession steps", short = "professions",   -- (0.35.773: "Professions" is the window, Menu.lua)
     tip = "Profession trainers, and gathering, fishing and crafting stops when a skill is behind your level. "
         .. "Off (the usual since 0.35.586): herbs and ore near you show on the minimap and in the Flow Tracker, and the route doesn't go for them. "
         .. "On: on the route with everything else, or on their own faint arrow (the line below), under the main one or beside it.",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.773
+
+- **The zeppelin to Orgrimmar waits while there's more to do on this side.** Off the Grom'gol zeppelin in Tirisfal, the route put "Zeppelin to Orgrimmar" first, ahead of the Undercity and Silverpine steps, because you stood by its tower with your hearthstone ready. But your hearthstone is set in Kalimdor: it wouldn't have brought you back. Now a zeppelin or boat home comes first only when your hearthstone is ready and set on the continent you're on; otherwise it waits for the steps left here ("Go here next" on it still takes it now).
+- A flight you've taken always counts as one you can take again (Moonglade's ride to Thunder Bluff was forgotten by the 0.35.767 change).
+- The Flow menu's route tick for profession steps reads **Profession steps**, apart from the Professions window.
+- Self-tests brought up to date with this session's changes (six of them failed in the diagnostics).
+
 ## 0.35.772
 
 - **Quicker reloads: the auction price history is read only when it's needed.** Flow's saved data was 17.5 MB, 14.6 MB of it auction prices, and the game read and wrote all of it at every reload. Now the history lives in a second add-on, **FlowPrices**, that Flow loads only at the auction house, in Flow Prices, Flow Trader or Flow Banker's prices, or on an item tooltip with Ctrl held. Flow's own data keeps just the latest price of each item, for bag icons and the Flow Seller. The first time, a few seconds after login, the history moves over by itself.

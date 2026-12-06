@@ -7512,7 +7512,7 @@ ns:Register("test", "route menu: professions are one tick of their own", functio
     local profs, old
     for _, it in ipairs(ok and items or {}) do
         local text = it.text or ""
-        if text:find("Professions", 1, true) and not text:find("arrow", 1, true) then profs = it end
+        if text:find("Profession steps", 1, true) and not text:find("arrow", 1, true) then profs = it end
         if text:find("Optimal with", 1, true) or text:find("Optimal without", 1, true) then old = it end
     end
     t:ok(profs ~= nil, "a Professions tick")
@@ -17866,13 +17866,17 @@ ns:Register("test", "crossings: yours are listed, the route's provider and its t
     local faction = UnitFactionGroup("player")
     for _, e in ipairs(ok and list or {}) do
         t:ok(e.cr.faction == nil or e.cr.faction == faction, e.key .. " is one you can use")
-        t:ok(e.a.cont ~= nil and e.b.cont ~= nil and e.a.cont ~= e.b.cont, e.key .. " joins two continents")
+        -- (0.35.765: or stays on one, a way of the travel planner: Grom'gol to Undercity, with its ride's seconds)
+        t:ok(e.a.cont ~= nil and e.b.cont ~= nil and (e.a.cont ~= e.b.cont or e.cr.sec ~= nil), e.key .. " joins two continents, or is a ride on one")
     end
     local def = ns:Get("navGoal", "crossing")
     local okC, goals = pcall(def.collect)
     t:ok(okC and (goals == nil or type(goals) == "table"), "the route's provider runs" .. (okC and "" or (": " .. tostring(goals))))
     for _, g in ipairs(okC and goals or {}) do
-        t:ok(g.key:find("^cross:") and #g.points == 1 and (g.weight == C.WEIGHT or g.weight == C.W_NOW or g.weight == C.W_NEAR), "a crossing step: one boarding place, weighted by how close you are")
+        -- (0.35.768: or the zeppelin on this continent, "ride:", while it's the way to your next step)
+        t:ok((g.key:find("^cross:") and #g.points == 1 and (g.weight == C.WEIGHT or g.weight == C.W_NOW or g.weight == C.W_NEAR))
+            or (g.key:find("^ride:") and #g.points == 1)
+            or (g.cast and #g.points == 1), "a crossing step: one boarding place, weighted by how close you are (or a cast: where you stand)")
     end
     local kind = ns:Get("routeKind", "crossings")
     t:ok(kind and kind.default == true and kind.match({ provider = "crossing" }) and not kind.match({ provider = "questie" }), "Route includes has a tick for it, on")
@@ -20911,8 +20915,9 @@ ns:Register("test", "click: \"hand in N finished quests\" puts those hand-ins fi
     local adv = QG.Advice(plan, 0)
     t:eq(adv[1].what, "turnin", "the hand-in line knows what it is")
     t:eq(adv[1].quests[1], 987654822, "and which quests")
-    t:ok(adv[2].text:find("in your bags", 1, true) ~= nil, "the other line says the items are in your bags")
-    t:ok(adv[2].text:find("Incantations from the Nether, Spells of Shadow (for The Power to Destroy...)", 1, true) ~= nil, "names them, with their quest")
+    -- (Worded since this session's QG.BankNames: the items, and why each waits.)
+    t:ok(adv[2].text:find("quest items you can't use around here yet", 1, true) ~= nil, "the other line says what the slots hold")
+    t:ok(adv[2].text:find("Incantations from the Nether, Spells of Shadow (The Power to Destroy...: its next step is across the sea)", 1, true) ~= nil, "names them, with their quest and why")
     t:ok(adv[2].text:find("Put them in your bank", 1, true) ~= nil and adv[2].text:find("across the sea", 1, true) ~= nil, "and says the two ways to clear them")
     QG.Clickable(adv)
     t:ok(type(adv[1].onClick) == "function" and adv[1].openLabel ~= nil, "the hand-in line can be clicked")
@@ -23816,7 +23821,7 @@ ns:Register("test", "crossings: a tower or dock is where the map says, not a hun
                 t:ok(cont == p.cont and math.abs(wx - p.wx) < 1 and math.abs(wy - p.wy) < 1, "and it's the spot on its own map")
             end
         end
-        t:ok(e.a.cont ~= e.b.cont, e.key .. " joins two continents")
+        t:ok(e.a.cont ~= e.b.cont or e.cr.sec ~= nil, e.key .. " joins two continents, or is a ride on one")
     end
     for _, g in ipairs(C.last or {}) do
         local pt = g.points and g.points[1]

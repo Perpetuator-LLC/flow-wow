@@ -129,6 +129,10 @@ end
 --   (the way back costs a cast);
 --   near it without a hearthstone: with the rest, by its distance;
 --   far from it: after what's left here, as before.
+-- (0.35.773) "The way back costs a cast" only when your hearthstone is set on THIS continent. Off the
+-- Grom'gol zeppelin in Tirisfal, with the Undercity, Silverpine and Tarren Mill still to do and the
+-- hearthstone set to Freewind Post in Kalimdor, the zeppelin to Orgrimmar came first: the stone would
+-- have left you in Kalimdor, and these steps a zeppelin away again. C.HearthBack.
 C.CLOSE = 800       -- yards to the boarding place that count as "you're there anyway"
 C.W_NOW, C.W_NEAR = 0.5, 1.1
 function C.Weight(yardsToBoard, hearthReady)
@@ -137,8 +141,8 @@ function C.Weight(yardsToBoard, hearthReady)
 end
 -- Pure: a line for the step's details about when it comes.
 function C.WhenText(weight)
-    if weight == C.W_NOW then return "You're close to it and your hearthstone is ready for the way back, so it comes first." end
-    if weight == C.W_NEAR then return "You're close to it, so it's planned with the rest by its distance (no hearthstone ready for the way back)." end
+    if weight == C.W_NOW then return "You're close to it and your hearthstone is ready, set on this continent for the way back, so it comes first." end
+    if weight == C.W_NEAR then return "You're close to it, so it's planned with the rest by its distance (your hearthstone wouldn't bring you back: not ready, or set across the sea)." end
     return "Planned after what's left to do here: you're far from it."
 end
 
@@ -384,11 +388,25 @@ ns:Register("navGoal", "crossing", {
                 if n > 5 then details[#details + 1] = string.format("- and %d more", n - 5) end
                 details[#details + 1] = string.format("Board at %s; it lands at %s. It comes by every few minutes.", tostring(best.from.place or best.from.name), tostring(best.to.place or best.to.name))
                 local toBoard = dist(me.wx, me.wy, best.board.wx, best.board.wy)
-                local weight = C.Weight(toBoard, C.HearthReady())
+                local back = C.HearthBack(me.cont)
+                local weight = C.Weight(toBoard, back)
                 details[#details + 1] = C.WhenText(weight)
+                -- (0.35.773) No cheap way back: it waits for what's left to do here, however close the tower is
+                -- (a weight can't: standing at the tower, its distance is nothing whatever it's multiplied by).
+                local key = "cross:" .. tostring(cont)
+                local picked = N.selection and N.selection.first == key
+                local wait = (not back and not picked) and C.HereKeys(N:Goals(), function(g)
+                    local okA, away = pcall(N.AwayCont, g, me.cont)
+                    if not okA then return true end
+                    return away
+                end) or nil
+                if wait and #wait > 0 then
+                    details[#details + 1] = string.format("It waits for the %d step%s left on this continent: your hearthstone wouldn't bring you back. \"Go here next\" on it to go now.", #wait, #wait == 1 and "" or "s")
+                else wait = nil end
                 details[#details + 1] = "The boarding place is corrected from where you actually board."
                 goals[#goals + 1] = {
-                    key = "cross:" .. tostring(cont), kind = "merchant", crossing = best.key, weight = weight, toCont = cont,
+                    key = key, kind = "merchant", crossing = best.key, weight = weight, toCont = cont,
+                    deps = wait, softDeps = C.SoftOf(wait),
                     points = { { cont = best.board.cont, wx = best.board.wx, wy = best.board.wy, map = best.from.map,
                                  x = (C.Share(best.from.x, best.from.y)), y = select(2, C.Share(best.from.x, best.from.y)) } },
                     title = "Crossing", text = C.Text(best.cr.how, best.to.name, n, C.NAMES[cont]),
@@ -481,6 +499,21 @@ function C.HearthReady()
     if not (H and H.CooldownLeft) then return false end
     local ok, left = pcall(H.CooldownLeft, H)
     return ok and left ~= nil and left <= 60
+end
+-- (0.35.773) Pure: does your hearthstone bring you back here? ready: C.HearthReady(); bindCont: the continent
+-- its inn is on (nil: not known); here: yours.
+function C.HearthBackPure(ready, bindCont, here)
+    return ready == true and bindCont ~= nil and bindCont == here
+end
+function C.HearthBack(here)
+    local H = ns.hearth
+    local bindCont
+    if H and H.BindPoint then
+        local ok, p = pcall(H.BindPoint, H)
+        local w = ok and p and world(p) or nil
+        bindCont = w and w.cont
+    end
+    return C.HearthBackPure(C.HearthReady(), bindCont, here)
 end
 
 -- "Go here next" on a step across the sea (0.35.372: "they just don't even

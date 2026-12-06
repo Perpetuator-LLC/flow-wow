@@ -1116,7 +1116,7 @@ ns:Register("test", "buttons: no form abilities in filled presses; no click card
     t:ok(only["Maul"] and only["Demoralizing Roar"] and only["Challenging Roar"], "Bear Form's own: form only")
     t:ok(not only["Moonfire"] and not only["Wrath"], "what you cast as yourself too: not")
     local known = { ["Challenging Roar"] = true, ["Demoralizing Roar"] = true, ["Cultivation"] = true, ["Barkskin"] = true }
-    t:eq(table.concat(BP.OtherSpells(known, def, {}), ","), "Barkskin,Cultivation", "only what works as yourself fills a press")
+    t:eq(table.concat(BP.OtherSpells(known, def, {}), ","), "Barkskin", "only what works as yourself fills a press (0.35.753: and never Cultivation, the Flow key casts it)")
     -- The click-casting card: party and player frames, never Flow's own buttons.
     t:eq(CH.UnitOf("FlowButton4", "player"), nil, "button 4: no card")
     t:eq(CH.UnitOf("PartyMemberFrame1", "party1"), "party1", "a party frame: the card")
@@ -1871,4 +1871,21 @@ end)
 ns:Register("test", "prices: the diagnostics say where the history is", function(t)
     local line = ns.auction.HistoryLine()
     t:ok(line:find("the latest for", 1, true) ~= nil and line:find("history", 1, true) ~= nil, line)
+end)
+
+ns:Register("test", "crossings: the zeppelin home comes first only when your hearthstone brings you back to this continent", function(t)
+    local C = ns.crossings
+    t:ok(C.HearthBackPure(true, 0, 0), "ready, set on this continent: the way back is a cast")
+    t:ok(not C.HearthBackPure(true, 1, 0), "ready but set in Kalimdor, you in the Eastern Kingdoms: no way back (Tirisfal, Freewind Post)")
+    t:ok(not C.HearthBackPure(false, 0, 0), "not ready: no way back")
+    t:ok(not C.HearthBackPure(true, nil, 0), "its inn not known: not counted on")
+    t:eq(C.Weight(100, false), C.W_NEAR, "close, no way back: not first by weight")
+    t:eq(C.Weight(100, true), C.W_NOW, "close, a way back: first")
+    t:ok(C.WhenText(C.W_NEAR):find("set across the sea", 1, true) ~= nil, "it says why")
+    t:eq(type(C.HearthBack(0)), "boolean", "your own hearthstone is read")
+    -- What's left here, as soft deps (the hearthstone crossing's way, now the zeppelin's too).
+    local keys = C.HereKeys({ { key = "1:done", points = { {} } }, { key = "cross:1", points = { {} } }, { key = "2:done", points = { {} }, optional = true } },
+        function() return nil end)
+    t:eq(table.concat(keys, ","), "1:done", "the steps here, not the crossing itself or an optional one")
+    t:ok(C.SoftOf(keys)["1:done"], "as soft deps: they order, never hold")
 end)

@@ -3527,7 +3527,9 @@ end
 function N.FlightSeconds(from, to)
     local said = N.CanFly(ns.db.flightReach, from, to)
     if said == false then return nil end   -- (0.35.765: the game said no)
-    if said == nil and not N.FlightJoined(from, to) then return nil end   -- (0.35.767: nothing joins them)
+    local times = ns.db.flightTimes
+    local flown = times and (times[from .. ">" .. to] or times[to .. ">" .. from])
+    if said == nil and not flown and not N.FlightJoined(from, to) then return nil end   -- (0.35.767: nothing joins them; a flight you've taken always counts)
     local a, b = ns.db.flights[from], ns.db.flights[to]
     local guess = (a and b and a.cont == b.cont) and (N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD) or nil
     local t = ns.db.flightTimes and ns.db.flightTimes[from .. ">" .. to]
@@ -3832,6 +3834,7 @@ function N.Landed(trip, elapsed)
         return
     end
     ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
+    N.flightGen = (N.flightGen or 0) + 1   -- (0.35.773: the groups of joined flight paths are worked out again, N.FlightJoined)
     if a and b and a.cont == b.cont and elapsed > N.FLIGHT_OVERHEAD then
         local rate = N.FlightYards(trip.from, trip.to) / (elapsed - N.FLIGHT_OVERHEAD)
         if rate > 5 and rate < 100 then
