@@ -323,7 +323,21 @@ end)
 --   target: click this button (Flow counts the press), clear your target, target the first name (each
 --           other name only if none was found: [noexists]), and put your old target back if none was.
 --   tag:    click this button, then the tag spell on your target, only while it's an enemy and alive.
+--   both:   target and tag in one press (0.35.761), while none of the ones in sight is someone else's.
 L.MACRO = "Flow Look"
+-- Pure (0.35.761): which macro. targetFree: your target is it and nobody else's (with a tag spell);
+-- quick: the tag spell you can cast now (nil: none); tapped: one of the matching mobs in sight is
+-- someone else's. -> mode, the spell for "both"
+function L.ModeFor(targetFree, quick, tapped)
+    if targetFree then return "tag", nil end
+    if quick and not tapped then return "both", quick end
+    return "target", nil
+end
+-- Pure: is any of the matching mobs in sight someone else's? isTapped(unit) -> true.
+function L.AnyTapped(plates, isTapped)
+    for unit in pairs(plates or {}) do if isTapped and isTapped(unit) then return true end end
+    return false
+end
 function L.MacroBody(mode, names, exact, tag)
     local lines = { "/click FlowLookButton" }
     if mode == "tag" and tag then
@@ -334,6 +348,9 @@ function L.MacroBody(mode, names, exact, tag)
         for i, n in ipairs(names or {}) do
             lines[#lines + 1] = (i == 1) and (cmd .. n) or (cmd .. "[noexists] " .. n)
         end
+        -- (0.35.761) both: found, it's tagged in the same press (only an enemy, alive: the game's own
+        -- checks); none found, no cast, and your old target comes back.
+        if mode == "both" and tag then lines[#lines + 1] = "/cast [@target,harm,nodead] " .. tag end
         lines[#lines + 1] = "/targetlasttarget [noexists]"
     end
     return table.concat(lines, "\n")
@@ -411,20 +428,28 @@ function L.Apply()
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
     local free = found and canAttack and not L.Tapped("target")
     local tag = free and (L.TagSpell() or pullSpell()) or nil
-    local mode = tag and "tag" or "target"
+    -- (0.35.761) "Have to hit it 2 times ... macro is still better, one click to do it all." One press
+    -- targets and tags, while no matching mob in sight is someone else's (a macro can't ask that: Flow does,
+    -- between presses). With one that is, it targets first and Flow checks before the tag on the next.
+    local mode, quick = L.ModeFor(tag ~= nil, L.TagSpell(), L.AnyTapped(L.plates, L.Tapped))
+    if mode == "both" then tag = quick end
     local body = L.MacroBody(mode, names, d.exact, tag)
     local macroOk = L.EnsureMacro(body)
-    local sig = mode .. ":" .. (tag or names[1])
+    local sig = mode .. ":" .. (tag or names[1]) .. ":" .. tostring(L.FreePlate(L.plates, L.Tapped)) .. ":" .. tostring(L.AnyTapped(L.plates, L.Tapped))
     if sig ~= btn.sig then
         btn.sig = sig
         for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
         local plate = L.FreePlate(L.plates, L.Tapped)
-        if tag then
+        if mode == "tag" then
             btn.icon:SetTexture(select(2, A.SpellInfo(tag)) or L.ICON)
             btn.text:SetText("Tag " .. tostring(tname) .. ": " .. tag)
+        elseif mode == "both" then
+            btn.icon:SetTexture(select(2, A.SpellInfo(tag)) or L.ICON)
+            btn.text:SetText((plate and ("Target and tag " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. ": one press targets and tags"))
         else
             btn.icon:SetTexture(L.ICON)
-            btn.text:SetText((plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
+            local tapped = L.AnyTapped(L.plates, L.Tapped)
+            btn.text:SetText(tapped and "Someone else's in sight: target first, then tag" or (plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
         end
     end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
@@ -820,4 +845,9 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
 ns:OnLoad(function()
     build()
     if C_Timer and C_Timer.After then C_Timer.After(2, function() L.SafeApply() end) end
+end)
+
+-- (0.35.761) A mob in sight became someone else's (or dead): one press stops tagging until it's gone.
+ns:On("UNIT_FLAGS", function(unit)
+    if unit and L.plates[unit] and not InCombatLockdown() then L.SafeApply() end
 end)

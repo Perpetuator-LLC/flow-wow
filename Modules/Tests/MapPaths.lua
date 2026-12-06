@@ -1625,3 +1625,16 @@ ns:Register("test", "press audit: an item that casts its own spell agrees; a pre
     t:eq(Au.Judge({ icon = "Healing Touch", set = "Healing Touch" }, "Healing Touch"), "ok", "as before without useOf")
     t:ok(Au.ItemUse(nil) == nil and Au.ItemUse("Regrowth") == nil, "not an item: no use spell")
 end)
+
+ns:Register("test", "Flow Look: one press targets and tags, unless a matching mob in sight is someone else's", function(t)
+    local L = ns.look
+    local mode, spell = L.ModeFor(false, "Faerie Fire", false)
+    t:ok(mode == "both" and spell == "Faerie Fire", "none of them someone else's: one press does both")
+    t:eq((L.ModeFor(false, "Faerie Fire", true)), "target", "one in sight is someone else's: target first, then Flow checks")
+    t:eq((L.ModeFor(true, "Faerie Fire", false)), "tag", "your target is it and free: the tag")
+    t:eq((L.ModeFor(false, nil, false)), "target", "no tag spell you can cast now: target")
+    t:eq(L.MacroBody("both", { "Saltstone" }, false, "Faerie Fire"),
+        "/click FlowLookButton\n/cleartarget\n/target Saltstone\n/cast [@target,harm,nodead] Faerie Fire\n/targetlasttarget [noexists]",
+        "one press: target it, tag it if it's a live enemy, your old target back if none")
+    t:ok(L.AnyTapped({ nameplate1 = "A" }, function() return true end) and not L.AnyTapped({ nameplate1 = "A" }, function() return false end), "someone else's in sight, or not")
+end)

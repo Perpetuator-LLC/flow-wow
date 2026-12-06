@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.761
+
+- **Flow Look: one press targets and tags.** Its macro now targets the name and casts your ranged tag spell in the same press, only on a live enemy it found (the game's own checks), and puts your old target back if none was in reach. A macro can't tell whether a mob is someone else's, so Flow checks between presses: while a matching mob in sight is someone else's, the press only targets, and the next tags once Flow sees it's free. The button says which ("Target and tag Saltstone Basilisk (in sight)", "Someone else's in sight: target first, then tag").
+
 ## 0.35.760
 
 - **Fewer false alarms in the press audit.** An item that casts its own spell (a Silk Bandage casts "First Aid") counts as what the button showed. A press the game refused ("Not enough mana") no longer takes the blame for the next key's cast, as when Healing Touch on button 2 was refused and your Wrath followed.
