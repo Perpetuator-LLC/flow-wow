@@ -759,6 +759,9 @@ function N:Collect(gathered)
         if okF and type(cut) == "table" then list = cut
         elseif not okF then ns:Log("nav", "custom route: " .. tostring(cut)) end
     end
+    -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
+    -- step it's the way to, Crossings.lua).
+    pcall(N.ApplyBefore, list)
     -- What steps need first (Needs.lua): after the step that provides it, or
     -- blocked with the reason when nothing on the route does.
     if N.ResolveNeeds then
@@ -4003,6 +4006,28 @@ end
 -- yards away, waited behind every quest of seven zones (21st of 22). A flight
 -- path is one word with its flight master and shortens every trip after; it's
 -- planned by distance like any step instead.
+-- (0.35.769) "I still don't see the dot at Grom'gol": the zeppelin's step was on the route, 11th, after
+-- the Silverpine and Alterac steps it's the way to, while the arrow already led to the tower. To the
+-- planner it was one more spot: the ride itself it already counted in every trip north. So a step can say
+-- it comes first: goal.before = the key of the step it's for, which then waits for it (its deps get this
+-- step's key, in a new table: a source may keep its goals between gatherings).
+-- Pure: list: the route's steps. -> how many steps now wait for another
+function N.ApplyBefore(list)
+    local byKey, n = {}, 0
+    for _, g in ipairs(list or {}) do if type(g) == "table" and g.key then byKey[g.key] = g end end
+    for _, g in ipairs(list or {}) do
+        local t = type(g) == "table" and g.before and byKey[g.before]
+        if t and t ~= g then
+            local deps, has = {}, false
+            for _, d in ipairs(t.deps or {}) do deps[#deps + 1] = d; if d == g.key then has = true end end
+            if not has then deps[#deps + 1] = g.key end
+            t.deps = deps
+            n = n + 1
+        end
+    end
+    return n
+end
+
 function N.NeverWaits(key)
     if type(key) ~= "string" then return false end
     if key:find("^flightpath:") then return true end

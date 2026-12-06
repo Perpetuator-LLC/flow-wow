@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.769
+
+- **The zeppelin's step now comes before the step it's for.** "Zeppelin to Undercity" was on the route 11th, after the Silverpine and Alterac steps it's the way to, while the arrow already led to the tower. Now the step it's for waits for it: the tower is your next step after anything left in Stranglethorn on the way.
+
 ## 0.35.768
 
 - **The Grom'gol zeppelin is a step on your route.** When the quickest way to your next step starts with the zeppelin to Undercity, the route gets "Zeppelin to Undercity" at Grom'gol's tower, with its own circle on the map, a line in the Flow Router and the arrow leading there. It leaves the route once you've landed. (Before, only the arrow went to the tower, and the route showed no step there.)

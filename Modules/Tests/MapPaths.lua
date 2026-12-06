@@ -1792,3 +1792,27 @@ ns:Register("test", "route: the Grom'gol zeppelin is a step at its tower while i
     t:eq(g.text, "Zeppelin to Grom'gol", "the other way: to Grom'gol")
     t:eq(C.RideStep(nil), nil, "nowhere known: no step")
 end)
+
+ns:Register("test", "route: the zeppelin's step comes before the step it's the way to", function(t)
+    local N, C, P = ns.nav, ns.crossings, ns.planner
+    local cr = ns:Get("crossing", "gromgol-uc")
+    local ride = C.RideGoal("gromgol-uc", cr, cr.a, cr.b, { cont = 0, wx = 600, wy = 0 }, { key = "far:done", text = "Turn in: Mura Runetotem" })
+    t:eq(ride.before, "far:done", "it says which step waits for it")
+    ride.points = { { cont = 0, wx = 600, wy = 0 } }
+    local shared = { "other" }
+    local far = { key = "far:done", text = "far", deps = shared, points = { { cont = 0, wx = 100, wy = 0 } } }
+    local near = { key = "near", text = "near", points = { { cont = 0, wx = 50, wy = 0 } } }
+    t:eq(N.ApplyBefore({ far, ride, near }), 1, "one step now waits")
+    t:ok(far.deps[1] == "other" and far.deps[2] == "ride:gromgol-uc", "its own deps kept, the ride's added")
+    t:eq(#shared, 1, "in a new table: the source's own isn't changed")
+    N.ApplyBefore({ far, ride })
+    t:eq(#far.deps, 2, "not added twice")
+    -- The planner: the far step (here placed close, as the ride makes it) only after the tower.
+    far.deps = nil
+    N.ApplyBefore({ far, ride, near })
+    local plan = P:Plan({ cont = 0, wx = 0, wy = 0 }, { far, ride, near }, { areaFirst = false })
+    local at = {}
+    for i, e in ipairs(plan or {}) do at[e.goal.key] = i end
+    t:ok(at["ride:gromgol-uc"] and at["far:done"] and at["ride:gromgol-uc"] < at["far:done"], "the tower before the step it's for")
+    t:ok(at["near"] and at["near"] < at["ride:gromgol-uc"], "what's on the way first")
+end)

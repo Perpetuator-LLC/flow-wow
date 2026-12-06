@@ -425,6 +425,7 @@ function C.RideGoal(key, cr, from, to, spot, target)
                     string.format("Quicker than walking to your next step: %s.", forText),
                     "It leaves the route once you've landed." },
         forStep = target and target.key or nil,
+        before = target and target.key or nil,   -- (0.35.769: the step it's for waits for it, Nav.lua N.ApplyBefore)
     }
 end
 -- Pure: the crossing and the end you board at, from the travel planner's tower name ("@ride:gromgol-uc:a").
