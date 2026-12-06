@@ -1476,7 +1476,7 @@ function N.ZoneMenuItems()
     for _, c in ipairs(choices) do
         items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
             tipLines = N.ZoneChoiceTip(c),
-            tip = first and "Ticked: the route finishes this zone's quests first. Unticked: they stay on your route, after the ticked zones."
+            tip = first and "Ticked: the route finishes this zone's quests first. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
                 or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
             func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
             refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
@@ -4041,7 +4041,14 @@ end
 -- there's nothing to hold you or nowhere else to go. zone: one zone, or a set
 -- of them ({ [zone] = true }: the zones you ticked, "Finish the selected
 -- zones first").
-function N.AreaSplit(list, zone, p, zoneOf)
+-- (0.35.774) current: the zone you stand in, when `zone` is your ticked zones. "If it's my quest, things
+-- I'm on, things I'm doing, then we do want to show those ... even if this zone isn't selected ... When
+-- we turn off the area, that means, look, don't go accepting quests ... But we want to do everything
+-- else: get the flight masters, turn in our quests, buy any quest items, empty bags, vendor, repair."
+-- At the Undercity's zeppelin tower, a hand-in in the Undercity waited behind eight zones in Kalimdor.
+-- So in the zone you're in, your own quests' steps (not a quest to pick up) count as your zones', and
+-- any other step there (an errand, a vendor, the bank) doesn't wait.
+function N.AreaSplit(list, zone, p, zoneOf, current)
     local here, away, byKey = {}, {}, {}
     local function inSet(z)
         if type(zone) == "table" then return z ~= nil and zone[z] == true end
@@ -4049,22 +4056,27 @@ function N.AreaSplit(list, zone, p, zoneOf)
     end
     for _, g in ipairs(list) do
         byKey[g.key] = g
-        local inZone, nearest = false, nil
+        local inZone, inCurrent, nearest = false, false, nil
         for _, pt in ipairs(g.points or {}) do
-            if pt.map and inSet(zoneOf(pt.map)) then inZone = true end
+            local z = pt.map and zoneOf(pt.map)
+            if z and inSet(z) then inZone = true end
+            if current and z == current then inCurrent = true end
             if p and pt.wx and pt.cont == p.cont then
                 local d = dist(p.wx, p.wy, pt.wx, pt.wy)
                 if not nearest or d < nearest then nearest = d end
             end
         end
-        if inZone then
+        local pickup = type(g.key) == "string" and g.key:find("^pickup:") ~= nil
+        if inZone or (inCurrent and isQuestStop(g.key) and not pickup) then
             local tooHigh = (g.levelsAbove or 0) >= 3
             local tooLow = g.share ~= nil and g.share < 1
             if isQuestStop(g.key) and not (tooHigh or tooLow or g.optional) then here[g.key] = true end
         elseif g.points and #g.points > 0 then
             -- (A dungeon run you put on your route: its steps are planned with the
             -- rest wherever they are, never left behind your zones unseen.)
-            if not ((nearest and nearest < BRIEF) or g.milestone or N.NeverWaits(g.key) or g.provider == "dungeon") then away[g.key] = true end
+            -- (0.35.774: nor a step in the zone you're in that isn't a quest to pick up.)
+            if not ((nearest and nearest < BRIEF) or g.milestone or N.NeverWaits(g.key) or g.provider == "dungeon"
+                    or (inCurrent and not pickup)) then away[g.key] = true end
         end
     end
     local changed = true
@@ -4507,7 +4519,7 @@ function N:Options(sel)
     local zone = p and N.ZoneOf(p.map)
     local picked = N.ZonesFirstOn() and N.SelectedZones() or nil
     if picked and next(picked) then
-        here, away = N.AreaSplit(goals, picked, p, N.ZoneOf)
+        here, away = N.AreaSplit(goals, picked, p, N.ZoneOf, zone)   -- (0.35.774: the zone you're in counts for your own quests)
         N.awayWords = "after your zones"
     elseif zone and ns.db.nav.zoneFirst ~= false then
         here, away = N.AreaSplit(goals, zone, p, N.ZoneOf)

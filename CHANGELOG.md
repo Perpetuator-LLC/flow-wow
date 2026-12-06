@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.774
+
+- **In a zone you didn't tick, your own quests get done while you're there.** Unticking a zone now means "no new quests from it", not "ignore it". While you stand in it, the steps of quests already in your log (objectives, hand-ins) count as part of your zones and come first, and its errands (vendor, repair, bank, buying a quest item) don't wait. Before, a hand-in in the Undercity waited behind eight zones in Kalimdor while you stood at its zeppelin tower. Quests to pick up there still stay off the route, and one far above you still doesn't hold you.
+
 ## 0.35.773
 
 - **The zeppelin to Orgrimmar waits while there's more to do on this side.** Off the Grom'gol zeppelin in Tirisfal, the route put "Zeppelin to Orgrimmar" first, ahead of the Undercity and Silverpine steps, because you stood by its tower with your hearthstone ready. But your hearthstone is set in Kalimdor: it wouldn't have brought you back. Now a zeppelin or boat home comes first only when your hearthstone is ready and set on the continent you're on; otherwise it waits for the steps left here ("Go here next" on it still takes it now).

@@ -1889,3 +1889,25 @@ ns:Register("test", "crossings: the zeppelin home comes first only when your hea
     t:eq(table.concat(keys, ","), "1:done", "the steps here, not the crossing itself or an optional one")
     t:ok(C.SoftOf(keys)["1:done"], "as soft deps: they order, never hold")
 end)
+
+ns:Register("test", "zones: in a zone you didn't tick, your own quests' steps and errands are done while you're there; new quests aren't", function(t)
+    local N = ns.nav
+    local zoneOf = function(map) return map end
+    local function g(key, map, extra)
+        local s = { key = key, points = { { map = map } } }
+        for k, v in pairs(extra or {}) do s[k] = v end
+        return s
+    end
+    -- Ticked: zone 1 (Kalimdor). You stand in zone 9 (Tirisfal, not ticked).
+    local list = { g("10:1", 1), g("20:done", 9), g("pickup:30", 9), g("sell:vendor", 9), g("40:1", 7), g("50:1", 9, { levelsAbove = 5 }) }
+    local here, away = N.AreaSplit(list, { [1] = true }, nil, zoneOf, 9)
+    t:ok(here and here["10:1"], "a ticked zone's step holds you, as before")
+    t:ok(here["20:done"] and not away["20:done"], "a hand-in in the zone you're in: done while you're there (the Undercity)")
+    t:ok(away["pickup:30"], "a quest to pick up there still waits: an unticked zone means no new quests")
+    t:ok(not away["sell:vendor"] and not here["sell:vendor"], "an errand there doesn't wait")
+    t:ok(away["40:1"], "a step in another unticked zone still waits")
+    t:ok(not here["50:1"], "a quest far above you doesn't hold you, even here")
+    -- Without the zone you're in (as it was).
+    local _, away2 = N.AreaSplit(list, { [1] = true }, nil, zoneOf)
+    t:ok(away2["20:done"], "without it: after your zones, as before")
+end)
