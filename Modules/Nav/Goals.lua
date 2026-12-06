@@ -1382,6 +1382,8 @@ ns:Register("navGoal", "pickups", {
                 -- with someone else), and what they want you to have first
                 -- (Modules/Quests/QuestNeeds.lua).
                 if ns.quests.PickupNeed then ns.quests:PickupNeed(g, q.id, q.raw, q.starter.name) end
+                -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
+                if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
                 goals[#goals + 1] = g
             end
         end

@@ -310,6 +310,15 @@ A crossing can be a cast: `C.Casts(me)` (the hearthstone when ready and bound ac
 `C.BestCast` / `C.CastWins` against `C.Best`'s ride; the step then carries `goal.cast`, which `N.ShowTravel` shows and the
 Flow key casts. `ns.quests.HardAbove()` (the Flow menu's Quests section, `ns.db.nav.questsAbove`) is how far above the player
 a quest may be; `H.Offer(..., picked)` gives no hearth step in a zone that isn't ticked.
+An inn counts as one you quest from only when a quest you took by it (`ns.db.hearth.accepted[inn][questId]`) has
+an objective within `H.WORK_NEAR` yards (`H.QuestingNear`, 0.35.776); a capital's inn also needs the route ahead
+round it (`H.CityCheck`: `H.CITY_STEPS` of the next `H.CITY_LOOK` steps within `H.CITY_NEAR`, more of them
+nearer it than home, nothing open in a ticked zone across the sea, 0.35.777); an inn passed up isn't offered
+again until the ticked zones change (`ns.db.hearth.passed`, `H.PassedUp`).
+A capital (`walledMap`) you tick is a hub, not a questing zone (0.35.778, `N.CityRiders` after the zone filter):
+its quests to pick up are sorted by `N.QuestKind(raw)`: class quests stay (and may take you there), chain parts,
+breadcrumbs and profession quests ride along only while another step of yours is in that city (tagged "while
+you're here"), the rest leave the route (`N.cityLeftOut`). The Flow menu lists cities after the other zones.
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait

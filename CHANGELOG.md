@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.778
+
+- **A city you tick is a hub, not a place you quest.** Its class quests come onto your route (and may take you there), marked "(class quest)". The next part of a chain, a breadcrumb and a profession's quest from that city join only while another step of yours takes you there anyway (a hand-in, an objective, a trainer, the bank, a flight path), marked "(while you're here)". The rest of a city's quests (deliveries, tours, reputation) stay off the route. So you can keep all the cities ticked without them flooding it.
+- In the Flow menu's zones, the cities come after the other zones, under a line saying what ticking one means.
+
 ## 0.35.777
 
 - **A city's inn is suggested for your hearthstone only when your route ahead is round it.** At least 5 of your next 10 steps (outside the city) must be within about 3,000 yards of it, more of them nearer it than your home, and none of your ticked zones across the sea may still have quests of yours open (the hearthstone is how you'll get back there). Passing through a capital for a hand-in or a dungeon's quest no longer brings the suggestion.

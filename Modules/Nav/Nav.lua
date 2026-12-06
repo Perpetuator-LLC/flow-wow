@@ -865,6 +865,11 @@ function N:Collect(gathered)
             end
         end
     end
+    -- (0.35.778) A city's quests by kind: class quests, riders while you're there anyway, the rest off (N.CityRiders).
+    do
+        local okC, keptC, outC = pcall(N.CityRiders, shown, function(z) return ns:Get("walledMap", z) ~= nil end, N.GoalZone)
+        if okC then shown, N.cityLeftOut = keptC, outC end
+    end
     -- A step that waits for one you hid (a quest's hand-in, its objective
     -- hidden) can't be done yet either: off the route, with the reason
     -- (0.35.240: "Turn in: Centaur Bracers" at 10/15, its collect step hidden).
@@ -1135,6 +1140,67 @@ function N.ZoneByName(summary, text)
     end
     return nil
 end
+-------------------------------------------------------------------------------
+-- A city's quests (0.35.778)
+--
+-- "I want the quests in my major cities. Some of those are class, some of those are special ... those are
+-- pretty major quests that we'd want to pick up at some point, but I also understand how we don't want to
+-- just flood the route with all this stuff." (Advice taken from a second model, 2026-12-05: a ticked city
+-- is a hub, not a place you quest; its quests join by kind, and apart from class quests they ride along
+-- with a trip that already takes you there, never causing one.) So, for the quests to pick up in a capital
+-- you ticked:
+--   class quests (for your class): on the route like any, and they may take you there;
+--   the next part of a chain, a breadcrumb, a profession's: only while another step of yours is in that
+--     city anyway (a hand-in, an objective, a trainer, the bank, a flight path, a class quest): riders;
+--   the rest (a delivery, a tour, reputation): off the route.
+-------------------------------------------------------------------------------
+-- Pure: a quest's kind from its quest data (Questie's fields). -> "class" | "chain" | "breadcrumb" | "profession" | "plain"
+function N.QuestKind(raw)
+    if type(raw) ~= "table" then return "plain" end
+    if (tonumber(raw.requiredClasses) or 0) ~= 0 then return "class" end
+    if (tonumber(raw.breadcrumbForQuestId) or 0) > 0 then return "breadcrumb" end
+    if type(raw.requiredSkill) == "table" and raw.requiredSkill[1] then return "profession" end
+    local group, single = raw.preQuestGroup, raw.preQuestSingle
+    if (type(group) == "table" and #group > 0) or (type(single) == "table" and #single > 0) then return "chain" end
+    return "plain"
+end
+N.RIDER_KINDS = { chain = true, breadcrumb = true, profession = true }
+-- The rule in the step's own words ("Accept: X (while you're here)"), once.
+function N.TagRule(g, rule)
+    g.cityRule = rule
+    local tag = " (" .. rule .. ")"
+    if type(g.text) == "string" and not g.text:find(tag, 1, true) then g.text = g.text .. tag end
+end
+-- Pure: the steps with a city's quests sorted by kind. list: the route's steps; isCity(zone); zoneOf(goal).
+-- -> kept, how many were left out
+function N.CityRiders(list, isCity, zoneOf)
+    -- The cities you have another reason to be in.
+    local reason = {}
+    for _, g in ipairs(list or {}) do
+        local key = type(g.key) == "string" and g.key or ""
+        local z = zoneOf(g)
+        if z and isCity(z) and not g.optional and not key:find("^hearth:")
+            and (not key:find("^pickup:") or g.classQuest or g.questKind == "class") then reason[z] = true end
+    end
+    local kept, out = {}, 0
+    for _, g in ipairs(list or {}) do
+        local key = type(g.key) == "string" and g.key or ""
+        local z = key:find("^pickup:") and zoneOf(g) or nil
+        if z and isCity(z) and not (g.classQuest or g.questKind == "class") and g.provider ~= "dungeon" then
+            if N.RIDER_KINDS[g.questKind or ""] and reason[z] then
+                N.TagRule(g, "while you're here")
+                kept[#kept + 1] = g
+            else
+                out = out + 1
+            end
+        else
+            if z and isCity(z) and (g.classQuest or g.questKind == "class") then N.TagRule(g, "class quest") end
+            kept[#kept + 1] = g
+        end
+    end
+    return kept, out
+end
+
 function N.GoalZone(g)
     local pt = g.points and g.points[1]
     return pt and pt.map and N.ZoneOf and N.ZoneOf(pt.map) or nil
@@ -1473,13 +1539,29 @@ function N.ZoneMenuItems()
     local items = {}
     local first = N.ZonesFirstOn()
     local choices, here = N.ZoneChoicesNow()
+    -- (0.35.778) The capitals after the rest, under a line of their own: ticking one means its class quests,
+    -- and its other quests only while you're there anyway (N.CityRiders), not "quest here".
+    local zonesFirst, cities = {}, {}
     for _, c in ipairs(choices) do
-        items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
-            tipLines = N.ZoneChoiceTip(c),
-            tip = first and "Ticked: the route finishes this zone's quests first. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
-                or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
-            func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
-            refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
+        if ns:Get("walledMap", c.zone) then cities[#cities + 1] = c else zonesFirst[#zonesFirst + 1] = c end
+    end
+    choices = zonesFirst
+    if #cities > 0 then
+        choices[#choices + 1] = { cityLine = true }
+        for _, c in ipairs(cities) do choices[#choices + 1] = c end
+    end
+    for _, c in ipairs(choices) do
+        if c.cityLine then
+            items[#items + 1] = { text = "|cff888888Cities: their class quests, the rest while you're there|r", disabled = true,
+                tip = "A city you tick isn't a place you quest: its class quests come onto your route, and its other quests (a chain's next part, a breadcrumb, a profession's) only while another step of yours is there anyway." }
+        else
+            items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
+                tipLines = N.ZoneChoiceTip(c),
+                tip = first and "Ticked: the route finishes this zone's quests first. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
+                    or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
+                func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
+                refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
+        end
     end
     local W = ns.whereNext
     if W and W.scanning then

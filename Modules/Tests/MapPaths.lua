@@ -2004,3 +2004,39 @@ ns:Register("test", "hearthstone: a city's inn only when the route ahead is roun
     t:ok(not H.PassedUp({ uc = "1411,1413" }, "uc", "1411"), "zones changed: offered again")
     t:ok(not H.PassedUp(nil, "uc", "x"), "never passed up: offered")
 end)
+
+ns:Register("test", "cities: class quests on the route, a chain's or profession's only while you're there anyway, the rest off", function(t)
+    local N = ns.nav
+    t:eq(N.QuestKind({ requiredClasses = 1024 }), "class", "for one class: a class quest")
+    t:eq(N.QuestKind({ preQuestSingle = { 10 } }), "chain", "after another: a chain's next part")
+    t:eq(N.QuestKind({ breadcrumbForQuestId = 99 }), "breadcrumb", "points at another: a breadcrumb")
+    t:eq(N.QuestKind({ requiredSkill = { 182, 100 } }), "profession", "needs a skill: a profession's")
+    t:eq(N.QuestKind({}), "plain", "the rest: plain")
+    local isCity = function(z) return z == 1458 end
+    local zoneOf = function(g) return g.zone end
+    local function pick(id, kind, extra)
+        local g = { key = "pickup:" .. id, zone = 1458, questKind = kind, text = "Accept: " .. id }
+        for k, v in pairs(extra or {}) do g[k] = v end
+        return g
+    end
+    -- Passing nothing in the Undercity: only the class quest stays.
+    local list = { pick(1, "class"), pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "5:1", zone = 1411 } }
+    local kept, out = N.CityRiders(list, isCity, zoneOf)
+    local has = {}
+    for _, g in ipairs(kept) do has[g.key] = g end
+    t:ok(has["pickup:1"] and not has["pickup:2"] and not has["pickup:3"] and not has["pickup:4"] and has["5:1"], "no other reason to be there: the class quest only")
+    t:eq(out, 3, "three left out")
+    t:ok(has["pickup:1"].text:find("(class quest)", 1, true) ~= nil, "it says why")
+    -- A hand-in there: the chain's and the profession's ride along; the plain one still doesn't.
+    list = { pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "6:done", zone = 1458, text = "Turn in: 6" } }
+    kept = N.CityRiders(list, isCity, zoneOf)
+    has = {}
+    for _, g in ipairs(kept) do has[g.key] = g end
+    t:ok(has["pickup:2"] and has["pickup:4"] and not has["pickup:3"], "a hand-in takes you there: riders join")
+    t:ok(has["pickup:2"].text:find("(while you're here)", 1, true) ~= nil, "and say so")
+    kept = N.CityRiders(list, isCity, zoneOf)
+    t:eq(select(2, kept[1].text:gsub("while you're here", "")), 1, "said once, however often it's looked at")
+    -- A dungeon run's pickup is the run's, not a city rider.
+    kept, out = N.CityRiders({ pick(7, "plain", { provider = "dungeon" }) }, isCity, zoneOf)
+    t:ok(#kept == 1 and out == 0, "a dungeon run's pickup stays")
+end)
