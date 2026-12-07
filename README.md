@@ -652,8 +652,12 @@ Flow for WoW is a separate project from Flow Engine.
   spare bag no bigger than the ones you wear is marked to sell, and something only another
   class can use ("Classes: Mage") goes to the auction house or a vendor.
 - **Leftover quest items**: a quest item no quest in your log uses is looked up in the quest
-  data: kept, with the quest named, when one you haven't done uses it; sold or "destroy it"
-  only when its quest is done. The bags and Flow Improvements say the same thing.
+  data: kept, with the quest named, when one you can still do uses it; sold or "destroy it"
+  when its quest is done, or you can't finish it any more: you dropped it, its holiday is
+  over, the game won't give it again, or you've outgrown it ("for Encrusted Tail Fins, which
+  you dropped"). An item that starts a quest, or that a profession uses, is kept. An item a
+  quest handed you counts too, whatever its kind. The bags and Flow Improvements say the same
+  thing. Setting (Loot and selling): "Sell a quest item you chose to sell".
 - **Loot rolls**: the item on the roll window gets the same marks as your bags: the big green
   arrow and its figure for an upgrade, or what Flow would do with it (the gold coin to vendor,
   the auctioneer's mark, DE), and the spec marks along the bottom; with "Flow: upgrade +2.1:

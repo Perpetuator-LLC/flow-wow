@@ -38,10 +38,12 @@ end
 
 -- Pure: the quest items nothing wants. rows: the inventory's ({ id, name,
 -- kind, count }); starts(id) -> true when the item starts a quest.
-function L.Pick(rows, ids, texts, starts)
+-- provided(row) -> true for an item of another kind that only a quest gave you (0.35.829, L.ProvidedOnly).
+function L.Pick(rows, ids, texts, starts, provided)
     local out = {}
     for _, r in ipairs(rows or {}) do
-        if type(r.kind) == "string" and r.kind:find("^Quest") and r.id
+        local questKind = type(r.kind) == "string" and r.kind:find("^Quest") ~= nil
+        if (questKind or (provided and r.id and provided(r))) and r.id
             and not (starts and starts(r.id)) and not L.Wanted(r, ids, texts) then
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, sell = r.sell }
         end
@@ -90,7 +92,11 @@ function L.Now()
         local item = Q:QuestieGet("GetItem", id)
         return item ~= nil and type(item.startQuest) == "number" and item.startQuest > 0
     end
-    return L.Pick(rows, ids, texts, starts), true
+    local function provided(r)
+        local okP, only = pcall(L.ProvidedOnly, r.id, r.sell)
+        return okP and only
+    end
+    return L.Pick(rows, ids, texts, starts, provided), true
 end
 
 -- The step to open for a leftover (0.35.296: "if it could show me a little
@@ -107,7 +113,7 @@ end
 function L.StepKey(itemId)
     local ok, related = pcall(L.Related, itemId)
     for _, q in ipairs(ok and related or {}) do
-        if not q.done then
+        if not q.done and not q.gone then   -- (0.35.829: not to a quest you dropped or can't do)
             local key = L.KeyFor(q.now, q.firstId)
             if key then return key end
         end
@@ -116,10 +122,31 @@ function L.StepKey(itemId)
 end
 
 -- Flow Improvements' line for a leftover: what the bags say, in a sentence.
-function L.ImproveText(it)
+-- link: the item's link, to show instead of its name (0.35.829: a line with no step to open opens the
+-- item's tooltip, so you can find it in your bags).
+function L.ImproveText(it, link)
+    local shown = type(link) == "string" and link ~= "" and link or tostring(it.name)
     local ok, _, why = pcall(L.For, it.id, it.name, it.sell)
-    if ok and why then return string.format("%s in your bags: %s.", tostring(it.name), why) end
-    return string.format("%s in your bags isn't for any quest in your log: probably left over.", tostring(it.name))
+    if ok and why then return string.format("%s in your bags: %s.", shown, why) end
+    return string.format("%s in your bags isn't for any quest in your log: probably left over.", shown)
+end
+-- One Flow Improvements line for a leftover: its step when a quest you can do uses it, the waypoint on
+-- whoever takes it for repeatable hand-ins, else its item link.
+function L.Entry(it)
+    local entry = { importance = 25, improves = { "Bag space" }, text = L.ImproveText(it), goalKey = L.StepKey(it.id) }
+    -- What repeatable hand-ins take: the link sets your waypoint on who takes it.
+    local okF, _, _, use = pcall(L.For, it.id, it.name, it.sell)
+    if okF and type(use) == "table" and use.point and ns.waypoint then
+        entry.goalKey = nil
+        entry.openLabel = "your waypoint on " .. tostring(use.who)
+        entry.onClick = function()
+            ns.waypoint:Set(use.point.map, use.point.x, use.point.y, tostring(use.who) .. ": repeatable hand-ins")
+        end
+    elseif not entry.goalKey and ns.api and ns.api.ItemInfo then
+        local okI, _, link = pcall(ns.api.ItemInfo, it.id)
+        if okI and type(link) == "string" then entry.text = L.ImproveText(it, link) end
+    end
+    return entry
 end
 
 ns:Register("advisor", "leftovers", {
@@ -128,18 +155,8 @@ ns:Register("advisor", "leftovers", {
         local ok, list = pcall(L.Now)
         for i, it in ipairs(ok and list or {}) do
             if i > 3 then break end
-            local entry = { importance = 25, improves = { "Bag space" },
-                text = L.ImproveText(it), goalKey = L.StepKey(it.id) }
-            -- What repeatable hand-ins take: the link sets your waypoint on who takes it.
-            local okF, _, _, use = pcall(L.For, it.id, it.name, it.sell)
-            if okF and type(use) == "table" and use.point and ns.waypoint then
-                entry.goalKey = nil
-                entry.openLabel = "your waypoint on " .. tostring(use.who)
-                entry.onClick = function()
-                    ns.waypoint:Set(use.point.map, use.point.x, use.point.y, tostring(use.who) .. ": repeatable hand-ins")
-                end
-            end
-            out[#out + 1] = entry
+            local okE, entry = pcall(L.Entry, it)
+            if okE and entry then out[#out + 1] = entry end
         end
         return out
     end,
@@ -162,7 +179,8 @@ function L.Lines()
         local okR, related = pcall(L.Related, it.id)
         for _, q in ipairs(okR and related or {}) do
             out[#out + 1] = string.format("      the quest data ties it to: %s [%d]%s, %s", tostring(q.name), q.id,
-                q.level and (" level " .. q.level) or "", q.done and "done" or "not done")
+                q.level and (" level " .. q.level) or "",
+                q.done and "done" or q.gone and ("not done: " .. q.gone .. (q.event and (" (" .. tostring(q.event) .. ")") or "")) or "not done")
         end
     end
     return out
@@ -201,10 +219,51 @@ end
 -- when a vendor buys it (0.35.344: 2 Small Furry Paws for a level 60 quest,
 -- in full bags at level 21).
 L.FAR_LEVELS = 15
+
+-- (0.35.829) A quest you no longer have, and won't do. "I abandoned Hypercapacitor Gizmo, Encrusted
+-- Tail Fins, The Swarm Grows and Catch of the Day: is anything in my bags for those?" A dropped quest
+-- isn't done, so its items read "keep: a quest you haven't done uses it" for good. An item is worth
+-- carrying only while its quest can still be finished; these can't (q.gone says which):
+--   dropped   you took it and it left your log with no hand-in (the quest journal, J.Dropped),
+--             unless your route offers it again
+--   over      its holiday is over (Events.lua)
+--   past      the game won't give it any more: past its top level, closed by another quest, a
+--             breadcrumb you're past, another class's or race's, not in this game (Q:WhyNot)
+--   outgrown  L.OUTGROWN_LEVELS or more below you
+-- Such an item goes like one for a quest you handed in: sold, or marked to destroy. Still kept: an
+-- item that starts a quest (never flagged), and one any other quest you can still do uses.
+L.OUTGROWN_LEVELS = 10
+L.PAST = { outgrown = true, gone = true, race = true, class = true, exclusive = true, crumb = true }
+-- Pure: why a quest you haven't done is closed to you, or nil. raw: the quest data's; level: yours;
+-- dropped: J.Dropped's set; offered(qid) -> true when your route has its pickup; over(qid, raw) -> the
+-- event's name when it's over; whyNot(raw) -> Q:WhyNot's code.
+function L.Gone(qid, raw, level, dropped, offered, over, whyNot)
+    if dropped and dropped[qid] and not (offered and offered(qid)) then return "dropped" end
+    local event = over and over(qid, raw)
+    if event then return "over", event end
+    local code = raw and whyNot and whyNot(raw)
+    if code and L.PAST[code] then return "past", code end
+    local ql = raw and tonumber(raw.level)
+    if ql and level and ql > 0 and level - ql >= L.OUTGROWN_LEVELS then return "outgrown" end
+    return nil
+end
+-- Pure: the reason, in words, for one closed quest.
+function L.GoneText(q)
+    local name = tostring(q.name)
+    if q.gone == "dropped" then return "for " .. name .. ", which you dropped" end
+    if q.gone == "over" then return string.format("for %s, and %s is over", name, tostring(q.event or "its holiday")) end
+    if q.gone == "past" then return "for " .. name .. ", which you can't take any more" end
+    if q.gone == "outgrown" then
+        return string.format("for %s%s, which you've outgrown", name, q.level and string.format(" (level %d)", q.level) or "")
+    end
+    return "left over from a quest you've done (" .. name .. ")"
+end
+
 function L.Advice(related, price, level)
-    local open
+    local open, closed
     for _, q in ipairs(related or {}) do
-        if not q.done and (not open or (q.level or 99) < (open.level or 99)) then open = q end
+        if not q.done and not q.gone and (not open or (q.level or 99) < (open.level or 99)) then open = q end
+        if q.gone and not closed then closed = q end
     end
     if open and level and open.level and open.level - level >= L.FAR_LEVELS and (price or 0) > 0 then
         return "sell", string.format("its quest (%s, level %d) is %d levels away, and it's found again then: sell it",
@@ -220,7 +279,7 @@ function L.Advice(related, price, level)
     if #(related or {}) == 0 then
         return "keep", "no quest in your log uses it, and Flow knows no quest for it: read its tooltip before you let it go"
     end
-    local why = "left over from a quest you've done"
+    local why = closed and L.GoneText(closed) or "left over from a quest you've done"
     if (price or 0) > 0 then return "sell", why .. ": sell it" end
     return "destroy", why .. ", and vendors won't take it: destroy it for the slot"
 end
@@ -275,6 +334,22 @@ function L.MergeIds(own, scanned)
     return out
 end
 
+-- What L.Gone asks of the game: the quests you dropped, whether your route offers one again, a
+-- holiday that's over, and the game's own "can't take it" (0.35.829).
+function L.GoneNow(qid, raw)
+    local J, N, Q, EV = ns.journal, ns.nav, ns.quests, ns.events
+    local dropped = J and J.DroppedNow and J.DroppedNow() or nil
+    local function offered(id)
+        for _, s in ipairs(N and N.plan or {}) do
+            if s.goal and s.goal.key == "pickup:" .. id then return true end
+        end
+        return false
+    end
+    local function over(id, q) return EV and EV.Over and EV.Over(id, q) or nil end
+    local function whyNot(q) return Q and Q.WhyNot and (Q:WhyNot(q)) or nil end
+    return L.Gone(qid, raw, UnitLevel and UnitLevel("player") or nil, dropped, offered, over, whyNot)
+end
+
 function L.Related(itemId)
     local Q = ns.quests
     local out = {}
@@ -286,6 +361,10 @@ function L.Related(itemId)
             local raw = Q:QuestieGet("GetQuest", qid)
             local entry = { id = qid, name = raw and raw.name or ("quest " .. qid), level = raw and tonumber(raw.level) or nil,
                             done = Q.IsCompleted and Q:IsCompleted(qid) and true or false }
+            if not entry.done then
+                local okG, gone, event = pcall(L.GoneNow, qid, raw)
+                if okG and gone then entry.gone, entry.event = gone, event end
+            end
             if not entry.done and Q.ChainNow then
                 local okC, state, first = pcall(Q.ChainNow, Q, qid)
                 if okC then
@@ -383,6 +462,40 @@ end)
 
 -- For one item of the game's Quest kind: nil when a quest in your log uses
 -- it (or Flow can't check); else what to do and why.
+-- (0.35.829) Pure: is this item (of another kind than Quest) one only quests gave you? Vendors won't
+-- buy it (one they buy, or the auction house values, is the other rules' to sell), the quest data ties
+-- it to quests, and every one of them hands it over (its source item, or one it needs and provides):
+-- a Crate With Holes for Blueleaf Tubers. One a quest only asks for (a Mark of Honor) isn't: it has
+-- other uses. item: the quest data's item; questOf(qid) -> the quest data's quest.
+function L.ProvidedBy(itemId, price, item, questOf)
+    if (tonumber(price) or 0) > 0 or type(item) ~= "table" or type(item.relatedQuests) ~= "table" then return false end
+    local any = false
+    for _, qid in pairs(item.relatedQuests) do
+        local raw = type(qid) == "number" and questOf(qid) or nil
+        if type(raw) ~= "table" then return false end
+        local gives = raw.sourceItemId == itemId
+        for _, v in pairs(type(raw.requiredSourceItems) == "table" and raw.requiredSourceItems or {}) do
+            if v == itemId then gives = true end
+        end
+        if not gives then return false end
+        any = true
+    end
+    return any
+end
+-- (The bags ask this of every item they look at: the answer is kept for the session.)
+L.providedMemo = {}
+function L.ProvidedOnly(itemId, price)
+    if (tonumber(price) or 0) > 0 then return false end
+    local Q = ns.quests
+    if not (itemId and Q and Q.QuestieGet and Q.Source and Q:Source()) then return false end
+    local memo = L.providedMemo[itemId]
+    if memo == nil then
+        memo = L.ProvidedBy(itemId, 0, Q:QuestieGet("GetItem", itemId), function(qid) return Q:QuestieGet("GetQuest", qid) end)
+        L.providedMemo[itemId] = memo
+    end
+    return memo
+end
+
 function L.For(id, name, price)
     local ids, texts = L.LogNeeds()
     if not ids then return nil end
@@ -424,10 +537,24 @@ end
 
 -- The bags' answer: before the plain "quest item: keep" (and before "vendors
 -- won't buy it"), so a leftover reads the same there as in Flow Improvements.
+-- (0.35.829) Pure: a profession that keeps it outranks "left over": the professions' own rule says.
+-- profRule: the "professionMaterial" disposition rule (or nil).
+function L.ProfessionKeeps(i, profRule)
+    if not (profRule and profRule.check) then return false end
+    local ok, v = pcall(profRule.check, i)
+    return ok and type(v) == "table" and v.action == "keep" or false
+end
+
 ns:Register("disposition", "leftover", { order = 1.5, check = function(i)
-    if i.classID ~= 12 or not i.id then return nil end
+    if not i.id then return nil end
+    -- (0.35.829) Not of the Quest kind: only an item quests alone gave you (L.ProvidedBy).
+    if i.classID ~= 12 then
+        local okP, only = pcall(L.ProvidedOnly, i.id, i.sellPrice)
+        if not (okP and only) then return nil end
+    end
     local ok, what, why, use = pcall(L.For, i.id, i.name, i.sellPrice)
     if not ok or not what then return nil end
+    if what ~= "keep" and L.ProfessionKeeps(i, ns:Get("disposition", "professionMaterial")) then return nil end
     -- (0.35.722) Only a repeatable hand-in uses it now: the blue repeatable mark (QuestIcons.lua).
     local QI = ns.questIcons
     if use and QI then return { action = "keep", reason = why, icon = QI.Repeat(), icons = QI.BagMarks(false, true) } end

@@ -344,6 +344,9 @@ reg("yourChoice", 0.5, function(i)
     -- is untouched: it already keeps.
     -- Only the copies the goal holds: the ones over it follow your choice.
     local c = D.Choice(i.id)
+    -- (0.35.829) That one flipped: the goals branch stopped every sell choice on a quest item, the
+    -- 0.35.677 review sold it again. Both are a setting now (Loot and selling); selling is the default.
+    if c == "sell" and i.classID == 12 and not D.SellQuestChoice() then return nil end
     if c == "sell" or c == "destroy" then
         local G = ns.itemGoals
         local held = G and G.Verdict and G.Verdict(i)
@@ -615,6 +618,19 @@ function D.HasGuide(prof)
     return type(g) == "table" and type(g.steps) == "table" and #g.steps > 0
 end
 function D.KeepExtras() return ns.db ~= nil and ns.db.sell ~= nil and ns.db.sell.keepExtras == true end
+-- (0.35.829) A quest item you chose to sell is sold (ticked, as it comes), or the quest rules decide.
+function D.SellQuestChoice() return not (ns.db and ns.db.sell and ns.db.sell.questChoiceKeeps == true) end
+function D.SetSellQuestChoice(on)
+    ns.db.sell = ns.db.sell or {}
+    ns.db.sell.questChoiceKeeps = (not on) or nil
+    D:Invalidate()
+end
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "loot", label = "Sell a quest item you chose to sell",
+        tip = "Ticked: a quest item you told Flow to sell (Shift-click in the Flow Banker) is sold at the next vendor. "
+            .. "Unticked: your choice doesn't sell quest items; Flow's quest rules decide (a quest item your log uses is kept).",
+        get = D.SellQuestChoice, set = D.SetSellQuestChoice }
+end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "loot", label = "Keep materials for Skinning and Herbalism extras",
         tip = "A Camp Chair, a Field Guide, an Incense Candle: things those windows can make. You level Skinning and "

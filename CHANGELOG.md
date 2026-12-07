@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.829
+
+- **Items from a quest you dropped are no longer kept forever.** A quest you abandoned wasn't "done", so its items said "keep: a quest you haven't done uses it" for good. Flow now knows which quests you dropped, from its quest journal: you took one, and it left your log with no hand-in. An item only that quest used now says so: "Encrusted Tail Fin in your bags: for Encrusted Tail Fins, which you dropped: sell it." With no vendor price, it says to destroy it. Flow never destroys anything itself.
+- **The same goes for quests you can't finish any more:** a holiday that's over, a quest the game won't give you again (you're past its top level, another quest closed it), and quests 10 or more levels below you.
+- **Still kept:** an item that starts a quest, so you can take it again. Also kept: an item another quest uses that you can still do, an item a profession of yours uses, and a dropped quest's item when your route offers that quest again.
+- **An item a quest handed you counts too, whatever its kind**, such as the Crate With Holes for Blueleaf Tubers. Before, only items of the game's Quest kind were checked. An item a quest only asks for, such as a Mark of Honor, has other uses and is left alone.
+- **In Flow Improvements, a leftover line with no step to open now opens the item's tooltip**, so you can find it in your bags.
+- **New setting under Loot and selling: "Sell a quest item you chose to sell".** It comes ticked, as before: a quest item you chose to sell in the Flow Banker is sold. Untick it to let Flow's quest rules decide instead. A quest item your log uses is then kept, even if you chose to sell it. Two contributors had switched this back and forth, so now you can pick either way.
+
 ## 0.35.828
 
 - **A quest Flow leaves to you says why.** When Flow doesn't accept a quest because it isn't on your route, the log and the diagnostics now say the reason when Flow knows it, such as "a level 35 quest, 3 above your level 32; Quest levels takes up to 2 above you". That's what happened at Felgur Twocuts: Khan Dez'hepah is 3 above you at level 32, so it waits until 33 (or pick a higher limit under Quest levels in the Flow menu).

@@ -79,6 +79,34 @@ function J.Summary(list)
     return s
 end
 
+-- (0.35.829) Pure: the quests you took that left your log without a hand-in, so you dropped them
+-- (or they failed out): { [questID] = when you took it }. The journal's last word on a quest is
+-- "took", it isn't in your log and the game doesn't count it done. inLog(id), done(id) -> bool.
+-- An empty log can't tell (the game hasn't said what's in it yet): nothing.
+function J.Dropped(events, inLog, done, logEmpty)
+    local out = {}
+    if logEmpty then return out end
+    local last = {}
+    for _, e in ipairs(events or {}) do
+        if e.q and (e.e == "a" or e.e == "d") then last[e.q] = e end
+    end
+    for q, e in pairs(last) do
+        if e.e == "a" and not inLog(q) and not done(q) then out[q] = e.t or 0 end
+    end
+    return out
+end
+local droppedAt, dropped = -100, nil
+function J.DroppedNow()
+    if dropped and GetTime() - droppedAt < 5 then return dropped end
+    local Q = ns.quests
+    if not (Q and Q.LogIds and ns.db) then return {} end
+    local log = Q:LogIds() or {}
+    dropped = J.Dropped(ns.db.journal, function(q) return log[q] == true end,
+        function(q) return Q:IsCompleted(q) and true or false end, next(log) == nil)
+    droppedAt = GetTime()
+    return dropped
+end
+
 local function list()
     ns.db.journal = ns.db.journal or {}
     return ns.db.journal
