@@ -61,7 +61,9 @@ $dupes = 0
 foreach ($f in (@($luaFiles) + @(Get-ChildItem -Path $root -Filter *.lua))) {
     $seen = @{}
     foreach ($s in (Select-String -Path $f.FullName -Pattern '^function\s+([A-Za-z_][\w.:]*)\s*\(')) {
-        $name = $s.Matches[0].Groups[1].Value
+        # (0.35.811) QR.Toggle and QR:Toggle are one name: a filter helper QR.Toggle was replaced by the window's
+        # QR:Toggle further down, and every tick in Flow Quest Log's header menus closed the window.
+        $name = $s.Matches[0].Groups[1].Value -replace ':', '.'
         if ($seen.ContainsKey($name)) {
             "{0}:{1}: {2} is already defined at line {3}; the later one replaces it. Rename one." -f $f.FullName.Substring($root.Length + 1), $s.LineNumber, $name, $seen[$name]
             $dupes = 1
@@ -145,6 +147,38 @@ foreach ($entry in @($cmdSets.GetEnumerator())) {
 }
 if ($cmds -eq 0) { "no /flow command set twice" }
 
+# A module's table set in two files (ns.questMarks = QM in Quests/QuestMarks.lua, while
+# Modules/QuestMarks.lua already had ns.questMarks: the nameplate marks): the later file
+# replaces the earlier's whole table, every function of it gone (caught before 0.35.811
+# shipped). `ns.x = ns.x or {}` shares the table and is fine; a plain `ns.x = ...` is fine
+# only in the first file (Flow.toc's order) that sets ns.x (Core.lua's ns.commands).
+$tocOrder = @{}
+$tocLines = Get-Content (Join-Path $root 'Flow.toc')
+for ($i = 0; $i -lt $tocLines.Count; $i++) { if ($tocLines[$i] -match '\.lua\s*$') { $tocOrder[$tocLines[$i].Trim()] = $i } }
+$tableSets = @{}
+foreach ($f in @(Get-Item (Join-Path $root 'Core.lua')) + @($luaFiles)) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    if ($rel -like 'Modules\Tests*' -or -not $tocOrder.ContainsKey($rel)) { continue }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^ns\.([A-Za-z_]\w*)\s*=(?!=)(.*)$')) {
+        $name, $rest = $s.Matches[0].Groups[1].Value, $s.Matches[0].Groups[2].Value
+        if (-not $tableSets.ContainsKey($name)) { $tableSets[$name] = @() }
+        $tableSets[$name] += [pscustomobject]@{ at = $tocOrder[$rel]; where = ("{0}:{1}" -f $rel, $s.LineNumber); shared = ($rest -match "^\s*ns\.$name\s+or\b") }
+    }
+}
+$tables = 0
+foreach ($entry in @($tableSets.GetEnumerator())) {
+    $sets = @($entry.Value | Sort-Object at)
+    $files = @($sets | ForEach-Object { $_.where -replace ':\d+$', '' } | Select-Object -Unique)
+    if ($files.Count -lt 2) { continue }
+    $first = $files[0]
+    $bad = @($sets | Where-Object { -not $_.shared -and ($_.where -replace ':\d+$', '') -ne $first })
+    if ($bad.Count -gt 0) {
+        "ns.{0} is set in more than one file ({1}): {2} replaces the earlier's whole table. Name one differently, or write ns.{0} = ns.{0} or {{}}." -f $entry.Key, (($sets | ForEach-Object { $_.where }) -join ", "), $bad[0].where
+        $tables = 1
+    }
+}
+if ($tables -eq 0) { "no module table set in two files" }
+
 # A window's X (UIPanelCloseButton) left on the game's own click handler:
 # that handler hides through the game's panel code, which an add-on window
 # can't use in a fight, so the X did nothing until the fight ended (Escape
@@ -179,5 +213,5 @@ foreach ($f in $luaFiles) {
 }
 if ($untimed -eq 0) { "every OnUpdate and ticker is timed" }
 
-if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

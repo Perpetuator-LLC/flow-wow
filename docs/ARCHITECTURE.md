@@ -419,6 +419,19 @@ quest in batches (`ZQ.Start`, `ZQ.Row` with `ZQ.Context`: the plan, `blockedGoal
 route's level floor and ceiling, Route includes, `N.ZoneOn`) and gives it a word and its reason (`ZQ.Word`; the
 quest data's own "why not" is `Q:WhyNot`, the code behind `Q:Available`, put in words by `Q.WhyText`). `ZQ.Summary` is
 a zone's line. The game button's `above = true` (`GB.Above`) stands a tab one strata over its window (the world map).
+0.35.811: every header filter is one pattern, `{ all, set }` (`QR.PickValue`, `QR.PickAll`, `QR.AllOn`, `QR.Ticked`;
+Zones' zones are `QR.zoneState`, its Show all "the zone you're in"); its entries are `stay` menu entries with a
+`refresh`, so the menu stays open and the window too. Where a quest is comes from `ZQ.Places` (where its giver,
+object or item's dropper stands, where its objectives are, and the quest data's own zone) and `ZQ.ZonesFor` (where you
+do it and where you take it; the filing only when nothing else is known); the log's Zone column goes by the same order
+(`QR.ZoneOf`). `QR.LineState` says how far along a quest line a quest is (done, on, next, later) for the Line column.
+`QR.Verdict`'s third value says what a quest that could drop is part of and whether anything needs it (`QR.PartOf`,
+`QR.Matters`). What you point at goes in a panel at the window's foot (`QR.ShowDetails`, `QR.DetailLines`,
+`QR.PlaceText`), not a tooltip over the map. "Show on map" and "Map" arm `ns.mapOpen` (the game's own zone button opens
+the map); `Modules/Quests/QuestPlaces.lua` (`ns.questPlaces`) marks a quest's places on the open map from the quest data
+(`QM.Spots`, `QM.Show`; Flow's own frames on the canvas, cleared when the map or Flow Quest Log closes). Lint now
+refuses a module table set in two files (`ns.x = ...` after another file's `ns.x`) and a function defined twice with
+`:` in one place and `.` in the other.
 `Modules/Quests/QuestPick.lua` (0.35.792) adds `QR.Select(id)`: the step card's quest link (`N.QuestLink`) opens Flow Quest
 Log scrolled to that quest (`QR.ScrollFor`) and lights its row (`QR.MarkPicked`, wrapping `QR.Paint` and `QR.Show`).
 `Modules/Quests/Events.lua` (`ns.events`, 0.35.793) reads Questie's event dates itself (`EV.Window`, `EV.Within`, `EV.IsOn`):

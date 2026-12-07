@@ -39,7 +39,7 @@ local _, ns = ...
 local ZQ = {}
 ns.zoneQuests = ZQ
 
-ZQ.CHUNK = 200       -- quests looked at per frame for the index
+ZQ.CHUNK = 100       -- quests looked at per frame for the index (each: its giver, objectives, start item)
 ZQ.BATCH = 40        -- quests sorted per frame for the view
 ZQ.MIN_QUESTS = 3    -- a zone the Zone header lists needs this many quests
 ZQ.WORDS = { pick = "Pick up", open = "Can take", held = "Held", high = "Too high", low = "Low level",
@@ -103,8 +103,16 @@ function ZQ.Word(i)
     if i.newOn == false and not i.lowOn then
         return "open", "New quests is off", "You could take it, but New quests is off in the Flow Router's Route includes."
     end
+    -- (0.35.811) A quest started from an item: whether you carry it says what to do.
+    if i.carry then
+        return "open", "started from an item you carry", "It starts from " .. tostring(i.itemName or "an item") .. ", which you carry: use it (right-click it in your bags) to take the quest."
+    end
     if i.noGiver then
-        if i.dropItem then return "open", "starts from an item a mob drops", "It starts from an item a mob drops: no quest giver to walk to. Flow names it on the mob when you're near." end
+        if i.dropItem then
+            local from = i.dropName and (" from " .. tostring(i.dropName)) or " from a mob"
+            return "open", "starts from an item that drops" .. from,
+                "It starts from " .. tostring(i.itemName or "an item") .. ", which drops" .. from .. ": no quest giver to walk to. Flow names it on the mob when you're near."
+        end
         return "open", "Flow doesn't know where its giver stands", "Flow doesn't know where its quest giver stands, so it can't send you."
     end
     if i.chainAfter then
@@ -247,6 +255,90 @@ function ZQ.Here()
 end
 
 -------------------------------------------------------------------------------
+-- (0.35.811) Where a quest is: where you take it and where you do it.
+-- "Hypercapacitor Gizmo shows under Thousand Needles ... it came from an item I
+-- was selling." A quest was listed under the zone the quest data files it under
+-- and its giver's zone. The filing isn't always where you'd go, and a quest that
+-- starts from an item has no giver at all. Now a quest is listed under:
+--   * where you take it: its giver's zone, the zone of the object that starts
+--     it, or, for an item, where that item drops;
+--   * where you do it: the zone of its first objective with a place;
+--   * and only when neither is known, the zone it's filed under.
+-- Flow Quest Log's details say each, so a filing that's wrong shows.
+-------------------------------------------------------------------------------
+-- Pure: the area with the most spawns of a Questie spawn table ({ [area] = { {x, y}, ... } }).
+function ZQ.MostArea(spawns)
+    local best, n = nil, 0
+    for area, list in pairs(type(spawns) == "table" and spawns or {}) do
+        if type(list) == "table" and #list > n then best, n = area, #list end
+    end
+    return best
+end
+local function getOf(kind, id)
+    if not id then return nil end
+    return ns.quests:QuestieGet(kind, id)
+end
+-- Where an item comes from: { area, name (the mob or object it drops from) }, or nil.
+local function itemFrom(itemId)
+    local it = getOf("GetItem", itemId)
+    if not it then return nil end
+    for _, npcId in ipairs(type(it.npcDrops) == "table" and it.npcDrops or {}) do
+        local npc = getOf("GetNPC", npcId)
+        local area = npc and ZQ.MostArea(npc.spawns)
+        if area then return { area = area, name = npc.name, item = it.name } end
+    end
+    for _, objId in ipairs(type(it.objectDrops) == "table" and it.objectDrops or {}) do
+        local o = getOf("GetObject", objId)
+        local area = o and ZQ.MostArea(o.spawns)
+        if area then return { area = area, name = o.name, item = it.name } end
+    end
+    return { item = it.name }
+end
+-- q: the quest source's entry ({ starter, zoneId, raw }) -> { start = { kind, name, area, itemId, itemName,
+-- dropName }, work (area), filed (area) }
+function ZQ.Places(q)
+    local raw = type(q.raw) == "table" and q.raw or {}
+    local p = { filed = q.zoneId }
+    local st = type(raw.Starts) == "table" and raw.Starts or {}
+    if q.starter then
+        p.start = { kind = "npc", name = q.starter.name, area = ZQ.MostArea(q.starter.spawns) or q.starter.zoneId }
+    elseif type(st.GameObject) == "table" and st.GameObject[1] then
+        local o = getOf("GetObject", st.GameObject[1])
+        p.start = { kind = "object", name = o and o.name, area = o and ZQ.MostArea(o.spawns) }
+    elseif type(st.Item) == "table" and st.Item[1] then
+        local from = itemFrom(st.Item[1]) or {}
+        p.start = { kind = "item", itemId = st.Item[1], itemName = from.item, dropName = from.name, area = from.area }
+    end
+    for _, od in ipairs(type(raw.ObjectiveData) == "table" and raw.ObjectiveData or {}) do
+        local area
+        if od.Type == "monster" then
+            local npc = getOf("GetNPC", od.Id)
+            area = npc and ZQ.MostArea(npc.spawns)
+        elseif od.Type == "object" then
+            local o = getOf("GetObject", od.Id)
+            area = o and ZQ.MostArea(o.spawns)
+        elseif od.Type == "item" then
+            local from = itemFrom(od.Id)
+            area = from and from.area
+        end
+        if area then p.work = area break end
+    end
+    return p
+end
+-- Pure: the zones a quest is listed under, its own (where you'd do it) first. uiOf(area) -> zone.
+function ZQ.ZonesFor(p, uiOf)
+    local out, seen = {}, {}
+    local function add(area)
+        local z = area and uiOf(area)
+        if z and not seen[z] then seen[z] = true; out[#out + 1] = z end
+    end
+    add(p.work)
+    add(p.start and p.start.area)
+    if #out == 0 then add(p.filed) end
+    return out
+end
+
+-------------------------------------------------------------------------------
 -- The index: which quests are in each zone (once a session)
 -------------------------------------------------------------------------------
 ZQ.index, ZQ.indexing = nil, false
@@ -280,11 +372,12 @@ function ZQ.BuildIndex(done)
             local id = ids[k]
             local okQ, q = pcall(src.get, id)
             if okQ and type(q) == "table" and type(q.level) == "number" and q.level > 0 then
-                local zone = ZQ.UiOf(q.zoneId)
-                local giver = q.starter and ZQ.UiOf(q.starter.zoneId)
-                local ent = { id = id, zone = zone or giver, giverZone = giver }
-                add(zone, ent)
-                if giver and giver ~= zone then add(giver, ent) end
+                -- (0.35.811) Where you do it and where you take it (ZQ.Places), not the filing alone.
+                local okP, p = pcall(ZQ.Places, q)
+                local zones = okP and ZQ.ZonesFor(p, ZQ.UiOf) or {}
+                if #zones == 0 and q.zoneId then zones = { ZQ.UiOf(q.zoneId) } end
+                local ent = { id = id, zone = zones[1] }
+                for _, z in ipairs(zones) do add(z, ent) end
             end
         end
         i = last + 1
@@ -361,14 +454,17 @@ function ZQ.Row(ent, c, src)
     local okQ, q = pcall(src.get, id)
     if not (okQ and type(q) == "table") then return nil end
     local raw = q.raw or {}
+    local okP, places = pcall(ZQ.Places, q)
+    if not okP then places = { filed = q.zoneId } end
     local zone = ent.zone or ent.listZone
     local i = { id = id, level = q.level, myLevel = c.level, zoneName = ZQ.NameOf(zone),
         floor = c.floor, ceiling = c.ceiling, newOn = c.newOn, lowOn = c.lowOn, logFull = c.logFull }
     local f = c.facts[id]
     i.inLog = Q:InLog(id) or f ~= nil
     i.dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(id) or nil
+    local more
     if i.inLog and f and QR and QR.Verdict then
-        i.logWord, i.logWhy = QR.Verdict(f)
+        i.logWord, i.logWhy, more = QR.Verdict(f)
     elseif Q:IsCompleted(id) then
         i.done = true
     else
@@ -388,21 +484,32 @@ function ZQ.Row(ent, c, src)
         i.isGoal = c.goals[key] and true or nil
         i.zoneOn = not (N and N.ZoneOn and zone and not N.ZoneOn(zone))
         i.noGiver = not (q.starter and q.starter.spawns) or nil
-        i.dropItem = q.dropItem
+        local st = places.start
+        if st and st.kind == "item" then
+            i.dropItem, i.itemName, i.dropName = st.itemId, st.itemName, st.dropName
+            local count = ns.api and ns.api.Count and ns.api.Count(st.itemId) or 0
+            i.carry = (tonumber(count) or 0) > 0 or nil
+        else
+            i.dropItem = q.dropItem
+        end
         if c.missed and not c.missed[id] then i.notLooked = true end
     end
     local word, why, long = ZQ.Word(i)
-    local badge
+    local badge, line, lineFirst
     local QL = ns.questLine
     if i.dungeon then badge = "D"
     elseif QL and QL.ChainOf then
         local okC, ids, at = pcall(QL.ChainOf, id)
-        if okC and ids and #ids > 1 then badge = string.format("%d/%d", at, #ids) end
+        if okC and ids and #ids > 1 then
+            badge = string.format("%d/%d", at, #ids)
+            line = QR.LineState(ids, at, QR.IsDone, QR.InLog)
+            lineFirst = nameOf(ids[1])
+        end
     end
-    return { id = id, title = q.name or ("quest " .. id), word = word, why = why, long = long, level = q.level,
+    return { id = id, title = q.name or ("quest " .. id), word = word, why = why, long = long, more = more, level = q.level,
         minLevel = q.minLevel, inLog = i.inLog or nil, zone = i.dungeon and ("d:" .. i.dungeon) or zone,
-        zoneName = i.dungeon or i.zoneName, listZone = ent.listZone, badge = badge, complete = f and f.complete,
-        giver = q.starter and q.starter.name, next = raw.nextQuestInChain }
+        zoneName = i.dungeon or i.zoneName, listZone = ent.listZone, badge = badge, line = line, lineFirst = lineFirst,
+        complete = f and f.complete, places = places, map = zone, next = raw.nextQuestInChain }
 end
 
 -- Pure: a quest that waits for an earlier part you can take now (or have): its reason says so.

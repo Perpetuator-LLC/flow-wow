@@ -4066,13 +4066,14 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
     t:ok(type(f.list) == "table", "with a row per quest in your log (" .. tostring(f.list and #f.list) .. ")")
     local asked
     with(QR, "GameAbandon", function(id) asked = id; return true end, function()
+        local function byText(list, s) for _, it in ipairs(list) do if it.text == s then return it end end return {} end
         local items = QR.DropItems({ id = 987654341, title = "A Test Quest", why = "on its own" })
         t:ok(items[1].title and items[1].text:find("A Test Quest", 1, true) ~= nil, "Drop asks first, naming the quest")
-        local ok, err = pcall(items[3].func)
+        local ok, err = pcall(byText(items, "Yes, drop it").func)
         t:ok(ok, "Yes runs" .. (ok and "" or (": " .. tostring(err))))
         t:eq(asked, 987654341, "and drops that quest")
         asked = nil
-        pcall(items[4].func)
+        pcall(byText(items, "No, keep it").func)
         t:eq(asked, nil, "No drops nothing")
     end)
     local b = f.rows[1]
@@ -4159,76 +4160,157 @@ ns:Register("test", "quests: Flow Quest Log's Zones view says why each quest of 
     t:eq(zk, 1443, "no zone map for it: where its first step is")
 end)
 
-ns:Register("test", "click: Flow Quest Log's headers filter its columns, and its tabs switch views", function(t)
+-- 0.35.811: "Clicking any item closes the whole window" (the filter's tick was named QR.Toggle, and the
+-- window's own QR:Toggle replaced it); "Show all starts ticked. Ticking one zone shows only that zone".
+ns:Register("test", "click: Flow Quest Log's header menus stay open, tick the Show all way, and the window stays", function(t)
     local QR = ns.questReview
     if InCombatLockdown() then return end
-    local savedFilters, savedZones = QR.filters, QR.zones
-    QR.filters = { log = {}, zones = {} }
+    -- The pattern, pure.
+    local st = QR.PickValue(nil, "a")
+    t:ok(not st.all and st.set.a and not st.set.b, "Show all on, tick a: only a")
+    QR.PickValue(st, "b")
+    t:ok(st.set.a and st.set.b, "tick b: a and b")
+    QR.PickAll(st)
+    t:ok(QR.AllOn(st) and not QR.Ticked(st, "a"), "Show all: everything (a's tick shows off)")
+    QR.PickAll(st)
+    t:ok(not QR.AllOn(st) and st.set.a and st.set.b, "Show all off: only what's ticked")
+    QR.PickValue(st, "a"); QR.PickValue(st, "b")
+    t:ok(QR.AllOn(st), "nothing ticked: Show all again")
+    t:ok(QR.AllOn(QR.PickAll({ all = true, set = {} })), "Show all off with nothing ticked: stays on")
+    local savedFilters, savedZones, savedSort = QR.filters, QR.zoneState, QR.sortBy
+    QR.filters, QR.zoneState, QR.sortBy = { log = {}, zones = {} }, nil, { log = "what", zones = "what" }
     local f = QR:Show()
-    t:ok(f and f.heads and f.heads.word and f.heads.zone and f.heads.level and f.heads.title and f.heads.badge, "a header over each column")
-    t:ok(f.tabs and f.tabs.log and f.tabs.zones, "a tab for each view")
-    -- A header's click opens its menu.
+    t:ok(f and f.heads and f.heads.word and f.heads.zone and f.heads.level and f.heads.title and f.heads.badge and f.heads.log, "a header over each column")
+    t:ok(f.tabs and f.tabs.log and f.tabs.zones and f.details, "a tab for each view, and the details panel")
     for _, col in ipairs(QR.COLS) do
         local ok, err = pcall(f.heads[col]:GetScript("OnClick"), f.heads[col], "LeftButton")
         t:ok(ok, "the " .. QR.HEADS[col] .. " header's click runs" .. (ok and "" or (": " .. tostring(err))))
         ns.menu:Close()
     end
-    -- Filtering made-up rows.
     local my = UnitLevel("player")
     f.list = { { id = 1, title = "A", word = "now", zone = 1441, zoneName = "Thousand Needles", level = my, inLog = true },
-               { id = 2, title = "B", word = "later", zone = 405, zoneName = "Desolace", level = my + 5, inLog = true, badge = "2/5" },
-               { id = 3, title = "C", word = "drop", zone = 1441, zoneName = "Thousand Needles", level = my, inLog = true } }
+               { id = 2, title = "B", word = "later", zone = 405, zoneName = "Desolace", level = my + 5, inLog = true, badge = "2/5",
+                 line = { n = 5, at = 2, done = 1, on = 2, state = "on" } },
+               { id = 3, title = "C", word = "drop", zone = 1441, zoneName = "Thousand Needles", level = my, inLog = true, complete = true } }
     QR.Paint()
-    t:eq(#f.shown, 3, "no filter: every row")
-    local items = QR.HeaderItems("zone")
-    local needles
-    for _, it in ipairs(items) do if it.value == 1441 then needles = it end end
-    t:ok(needles and needles.text:find("Thousand Needles (2)", 1, true) ~= nil, "the Zone header lists each zone with its count")
-    local desolace
-    for _, it in ipairs(items) do if it.value == 405 then desolace = it end end
-    local ok = desolace and pcall(desolace.func)
-    t:ok(ok, "unticking a zone runs")
-    t:eq(#f.shown, 2, "Desolace unticked: only Thousand Needles' quests")
-    t:ok(QR.Filtered("log", "zone"), "and the Zone header is lit")
-    local showAll = items[#items]
-    pcall(showAll.func)
-    t:eq(#f.shown, 3, "Show all: every row again")
-    QR.Toggle("log", "level", "above", QR.Values(f.list, "level", my))
-    QR.Paint()
-    t:eq(#f.shown, 2, "Lv: above your level unticked")
-    QR.ClearFilter("log", "level")
-    QR.Toggle("log", "badge", "alone", QR.Values(f.list, "badge", my))
-    QR.Paint()
-    t:ok(#f.shown == 1 and f.shown[1].id == 2, "Line: only quest lines")
-    QR.ClearFilter("log", "badge")
+    t:eq(#f.shown, 3, "Show all: every row")
+    -- The menu, clicked the way the menu clicks: it stays open, and so does the window.
+    QR.HeaderClick("zone")
+    local items = ns.menu.items or {}
+    local all, des, need
+    for _, it in ipairs(items) do
+        if it.all then all = it elseif it.value == 405 then des = it elseif it.value == 1441 then need = it end
+    end
+    t:ok(all and all.checked, "Show all starts ticked")
+    t:ok(des and need and not des.checked, "a tick for each zone, unticked")
+    if des and ns.menu.Click then
+        local ok = pcall(ns.menu.Click, des)
+        t:ok(ok and f:IsShown(), "ticking a zone leaves Flow Quest Log open")
+        t:ok(FlowMenu and FlowMenu:IsShown(), "and the menu open")
+        t:eq(#f.shown, 1, "Desolace ticked: only Desolace")
+        t:ok(not all.checked and des.checked, "Show all unticks itself")
+        pcall(ns.menu.Click, need)
+        t:eq(#f.shown, 3, "Thousand Needles too: both")
+        pcall(ns.menu.Click, all)
+        t:ok(all.checked and #f.shown == 3, "Show all: everything")
+        pcall(ns.menu.Click, all)
+        t:eq(#f.shown, 3, "Show all off: the two ticked")
+        t:ok(f:IsShown(), "the window stayed open through it all")
+    end
+    ns.menu:Close()
+    QR.filters.log = {}
+    QR.PickFilter("log", "badge", "on"); QR.Paint()
+    t:ok(#f.shown == 1 and f.shown[1].id == 2, "Line: the part you're on")
+    QR.filters.log = {}
+    QR.PickFilter("log", "log", "ready"); QR.Paint()
+    t:ok(#f.shown == 1 and f.shown[1].id == 3, "Log: ready to hand in")
+    QR.filters.log = {}
+    QR.sortBy.log = "name"; QR.Paint()
+    t:eq(f.shown[1].title, "A", "the Quest header sorts: by name")
+    QR.sortBy.log = "level"; QR.Paint()
+    t:eq(f.shown[#f.shown].id, 2, "by level: the highest last")
+    QR.sortBy.log = "what"; QR.Paint()
+    -- What you point at goes in the panel at the foot, not a tooltip over the map.
+    local b = f.rows[1]
+    if b and b:IsShown() then
+        local ok = pcall(b:GetScript("OnEnter"), b)
+        t:ok(ok and (f.details:GetText() or ""):find(tostring(b.row.title), 1, true) ~= nil, "pointing at a row fills the details panel")
+        t:eq(b:GetScript("OnLeave"), nil, "and no tooltip to hide")
+    end
     -- The Zones tab (the quest data isn't gone through here: Flow's own scan is stood in for).
     local ZQ = ns.zoneQuests
     local noop = function() end
+    local ok2
     with(ZQ, "Start", noop, function() with(ZQ, "BuildIndex", noop, function()
-    ok = pcall(f.tabs.zones:GetScript("OnClick"), f.tabs.zones, "LeftButton")
-    t:ok(ok and QR.view == "zones", "the Zones tab switches to Zones")
-    t:ok((f.sum:GetText() or "") ~= "", "with a line for the zone: " .. tostring(f.sum:GetText()))
-    ok = pcall(f.heads.zone:GetScript("OnClick"), f.heads.zone, "LeftButton")
-    t:ok(ok, "Zones' Zone header opens its zones")
-    ns.menu:Close()
-    local zi = QR.ZoneItems()
-    t:ok(zi[1] and zi[1].title, "the zone menu starts with its title")
-    -- A made-up zone picked and unpicked (nothing is in it).
-    QR.zones = nil
-    QR.PickZone(987654)
-    t:ok(QR.zones and QR.zones[987654], "a zone picked")
-    t:ok(QR.Filtered("zones", "zone"), "the Zone header is lit")
-    QR.zones = nil
-    -- What hides the quests that will never be yours, unless ticked.
-    t:eq(QR.IsShown("zones", "word", "notyou"), false, "Not for you: hidden by default")
-    t:eq(QR.IsShown("zones", "word", "open"), true, "Can take: shown")
+        ok2 = pcall(f.tabs.zones:GetScript("OnClick"), f.tabs.zones, "LeftButton")
+        t:ok(ok2 and QR.view == "zones", "the Zones tab switches to Zones")
+        t:ok(pcall(f.heads.zone:GetScript("OnClick"), f.heads.zone, "LeftButton"), "Zones' Zone header opens its zones")
+        local zi = ns.menu.items or {}
+        t:ok(zi[2] and zi[2].all and zi[2].checked, "\"The zone you're in\" starts ticked")
+        ns.menu:Close()
+        QR.PickZone(987654)
+        t:ok(QR.ZonesNow()[987654] and not QR.AllOn(QR.zoneState), "a zone ticked: only it")
+        local here = ZQ.Here()
+        t:ok(here == nil or not QR.ZonesNow()[here], "the zone you're in unticked itself")
+        QR.PickHere()
+        t:ok(QR.AllOn(QR.zoneState), "the zone you're in again")
+        t:eq(QR.IsShown("zones", "word", "notyou"), false, "Not for you: hidden by Show all")
+        f.list = { { id = 9, title = "Mine", word = "now", inLog = true, zone = 1, zoneName = "Z", map = 1441 } }
+        QR.Paint()
+        t:ok(f.rows[1].mine:IsShown(), "a quest in your log is marked in Zones")
+        t:ok(f.rows[1].logCol:GetText():find("In log", 1, true) ~= nil, "In log")
+        t:ok(f.rows[1].mapLink:IsShown(), "with its Map link")
     end) end)
-    local ok2 = pcall(f.tabs.log:GetScript("OnClick"), f.tabs.log, "LeftButton")
+    ok2 = pcall(f.tabs.log:GetScript("OnClick"), f.tabs.log, "LeftButton")
     t:ok(ok2 and QR.view == "log", "Your quests tab: back")
     f:Hide()
-    QR.filters, QR.zones = savedFilters, savedZones
+    QR.filters, QR.zoneState, QR.sortBy = savedFilters, savedZones, savedSort
     local def = ns:Get("gameButton", "questlog")
     t:ok(def and def.above == true, "its tab on the map stands one strata above the map")
+    t:ok(def and def.icon ~= nil and def.x == nil, "at the right end with its icon, as the other Flow tabs")
+end)
+
+-- 0.35.811: "Which ones am I on? ... how far along a line it is"; "Hypercapacitor Gizmo shows under Thousand
+-- Needles"; "Encrusted Tail Fins: is it part of anything you care about?"
+ns:Register("test", "quests: Flow Quest Log says how far along a quest line, where a quest is taken and done, and what it's part of", function(t)
+    local QR, ZQ = ns.questReview, ns.zoneQuests
+    local done = { [1] = true }
+    local log = { [2] = true }
+    local function isDone(id) return done[id] == true end
+    local function inLog(id) return log[id] == true end
+    local ids = { 1, 2, 3, 4 }
+    local ls = QR.LineState(ids, 2, isDone, inLog)
+    t:ok(ls.state == "on" and ls.done == 1 and ls.on == 2 and ls.next == 3, "part 2 in your log: on, one done, part 3 next")
+    t:eq(QR.LineState(ids, 3, isDone, inLog).state, "next", "part 3: next")
+    t:eq(QR.LineState(ids, 4, isDone, inLog).state, "later", "part 4: later")
+    t:eq(QR.LineState(ids, 1, isDone, inLog).state, "done", "part 1: done")
+    t:eq(QR.LineState({ 5 }, 1, isDone, inLog), nil, "on its own: no line")
+    t:ok(QR.LineText(ls, "The Swarm Grows"):find("you're on part 2", 1, true) ~= nil, QR.LineText(ls, "The Swarm Grows"))
+    -- Could drop: what it's part of, and whether anything needs it.
+    local _, _, more = QR.Verdict({ level = 37, myLevel = 32, heldAt = 35, zoneName = "Feralas", sameZone = 0 })
+    t:ok(more and more:find("A quest on its own", 1, true) ~= nil and more:find("none of your other quests on your route are in Feralas", 1, true) ~= nil,
+        "Encrusted Tail Fins: on its own, and nothing else of yours there: " .. tostring(more))
+    _, _, more = QR.Verdict({ level = 37, myLevel = 32, heldAt = 35, chainN = 3, chainAt = 3, lineFirst = "Part One", zoneName = "Feralas", sameZone = 2 })
+    t:ok(more:find("Part 3 of 3", 1, true) ~= nil and more:find("2 of your other quests", 1, true) ~= nil, "the end of a line, and on the way: " .. more)
+    -- Where a quest is: where you'd do it and take it before the filing.
+    t:eq(ZQ.MostArea({ [10] = { { 1, 1 } }, [20] = { { 1, 1 }, { 2, 2 } } }), 20, "the area with the most spawns")
+    local function uiOf(a) return ({ [10] = 1441, [20] = 405, [30] = 1443 })[a] end
+    local z = ZQ.ZonesFor({ filed = 10, work = 20, start = { kind = "item", area = 30 } }, uiOf)
+    t:ok(z[1] == 405 and z[2] == 1443 and #z == 2, "listed where you do it and where its item drops, not where it's filed")
+    z = ZQ.ZonesFor({ filed = 10 }, uiOf)
+    t:ok(z[1] == 1441 and #z == 1, "nothing else known: where it's filed")
+    local zk = QR.ZoneOf({ zoneId = 10, workArea = 20 }, uiOf, function() return nil end, tostring, tostring)
+    t:eq(zk, 405, "the zone column: its objectives' zone over the filing")
+    -- A quest started from an item says so.
+    local word, why = ZQ.Word({ carry = true, itemName = "Hypercapacitor Gizmo", level = 30, myLevel = 32 })
+    t:ok(word == "open" and why:find("item you carry", 1, true) ~= nil, "started from an item you carry")
+    _, why = ZQ.Word({ noGiver = true, dropItem = 1, dropName = "Scrap Golem", level = 30, myLevel = 32, newOn = true })
+    t:ok(why:find("drops from Scrap Golem", 1, true) ~= nil, "or from an item a mob drops: " .. why)
+    local text = QR.PlaceText({ start = { kind = "item", itemName = "Gizmo", itemId = 1 } }, function() return true end)
+    t:ok(text and text:find("Started from an item you carry: Gizmo", 1, true) ~= nil, tostring(text))
+    -- Marks on the map: a spot on the map shown is where it is.
+    local x, y = ns.questPlaces.OnMap({ map = 1441, x = 0.25, y = 0.5 }, 1441)
+    t:ok(x == 0.25 and y == 0.5, "a quest's place on the map shown")
 end)
 
 ns:Register("test", "party help: quest progress is shared and read back", function(t)

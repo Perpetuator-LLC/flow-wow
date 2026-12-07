@@ -406,13 +406,18 @@ Flow for WoW is a separate project from Flow Engine.
   nothing is dropped by itself. When you come out on another continent, a chat line names the quests
   you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
   `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log"). A Zone column
-  says where each quest is (or the dungeon it's for), and a header over each column (What, Quest, Zone,
-  Line, Lv) shows only the ones you tick. Its **Zones** tab answers "am I done here?": every quest Flow knows
+  says where each quest is (or the dungeon it's for), and a header over each column (What, Log, Quest, Zone,
+  Line, Lv) shows only the ones you tick: Show all starts ticked, ticking one shows only it, more ticks add to
+  it, and Show all again shows everything (the menu stays open while you tick). Line says how far along its
+  quest line you are (done, the one you're on, the next one). Its **Zones** tab answers "am I done here?": every quest Flow knows
   of in the zone you're in (or the zones you pick in the Zone header), with a line a zone ("Thousand
-  Needles: 3 left for you, 2 above your level, 14 done"): in your log, to pick up (on your route or not,
-  and why not: not one of your zones, grey, your log is full), held (with the reason), too high, after
-  another quest (it names it), for a dungeon, done. Point at a quest for the whole reason
-  (`/flow questlog zones`).
+  Needles: 3 left for you, 2 above your level, 14 done"): in your log (marked "In log"), to pick up (on your route or not,
+  and why not: not one of your zones, grey, your log is full, started from an item you carry or one a mob drops),
+  held (with the reason), too high, after another quest (it names it), for a dungeon, done. A quest is listed where
+  you'd do it and where you'd take it, not where the quest data files it. Point at a quest and the panel at the
+  foot says why, where it's taken and done, and (for one that could drop) what it's part of and whether anything
+  you're doing needs it. "Show on map" (a zone) and "Map" (a quest) open the world map there; pointing at a quest
+  with the map open marks where you'd take it, do it and hand it in (`/flow questlog zones`).
 - **Holidays come and go cleanly**: Flow reads each event's dates itself (Winter Veil, Hallow's End...)
   and looks every five minutes, so when one ends while you play its quests leave your route at once,
   the ones in your log read "Could drop" in Flow Quest Log, and a chat line says so. No reload needed.

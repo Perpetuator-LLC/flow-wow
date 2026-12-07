@@ -54,15 +54,40 @@ local function contName(c)
     return (D and D.CONTINENTS and D.CONTINENTS[c]) or ("continent " .. tostring(c))
 end
 
--- Pure: one quest's word and reason. i = {
+-- (0.35.811) Pure: what a quest is part of, and whether anything you're doing needs it, for the reason a quest
+-- could be dropped. "Encrusted Tail Fins: is it part of anything you care about?" i: QR.Verdict's, with
+-- chainN, chainAt, lineFirst (the quest line's first quest), chainAfter, zoneName (where its steps are),
+-- sameZone (how many of your other quests have a step on your route there).
+function QR.PartOf(i)
+    if (i.chainN or 1) > 1 then
+        return string.format("Part %d of %d of a quest line%s.", i.chainAt or 0, i.chainN,
+            i.lineFirst and (" that begins with " .. tostring(i.lineFirst)) or "")
+    end
+    return "A quest on its own: no quest line."
+end
+function QR.Matters(i)
+    local s = i.chainAfter and "A quest of its line comes after it" or "Nothing you're doing needs it: no quest comes after it"
+    if i.zoneName then
+        if (i.sameZone or 0) > 0 then
+            s = s .. string.format(", but %d of your other quests on your route are in %s: it's on the way.", i.sameZone, i.zoneName)
+        else
+            s = s .. string.format(", and none of your other quests on your route are in %s.", i.zoneName)
+        end
+    else
+        s = s .. "."
+    end
+    return s
+end
+
+-- Pure: one quest's word and reason (and, for one to drop, a few words more: QR.PartOf, QR.Matters). i = {
 --   onRoute, complete, dungeon (its name), battleground, heldAt (level), held (a reason),
 --   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone }
 function QR.Verdict(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
     -- (0.35.793) Its event is over (Events.lua), or (a quest the data doesn't know) its giver
     -- stopped offering it (NewQuests.lua): its people are gone, so it can't be finished.
-    if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone" end
-    if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)" end
+    if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone", QR.PartOf(i) end
+    if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)", QR.PartOf(i) end
     if i.dungeon then return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run" end
     if i.battleground then return "run", "a battleground's quest" end
     if i.onRoute then return "now", i.complete and "ready to hand in: on your route" or "on your route" end
@@ -74,7 +99,8 @@ function QR.Verdict(i)
     if not i.chainAfter and (i.heldAt or high) then
         local from = i.giver and (" from " .. i.giver .. (i.giverZone and (", " .. i.giverZone) or "")) or ""
         return "drop", string.format("on its own, level %s%s: you can take it again%s",
-            tostring(i.level or "?"), i.myLevel and string.format(" (you're %d)", i.myLevel) or "", from)
+            tostring(i.level or "?"), i.myLevel and string.format(" (you're %d)", i.myLevel) or "", from),
+            QR.PartOf(i) .. " " .. QR.Matters(i)
     end
     if i.heldAt then return "later", string.format("until level %d (or in a group)", i.heldAt) end
     if away then return "later", "in " .. contName(i.cont) end
@@ -132,9 +158,11 @@ function QR.Facts()
     local pos = N and N.PlayerPos and N:PlayerPos()
     local myLevel = UnitLevel("player")
     local src = Q and Q.Source and Q:Source()
+    local srcOf = {}   -- (the quest data's entry for each: ZQ.Places)
     for _, q in ipairs(log) do
         local raw = src and src.get and select(2, pcall(src.get, q.id)) or nil
         if type(raw) ~= "table" then raw = nil end
+        srcOf[q.id] = raw
         local giverZone = raw and raw.starter and raw.starter.zoneId and Q.ZoneName and Q:ZoneName(raw.starter.zoneId) or nil
         facts[q.id] = { id = q.id, title = q.title, complete = q.complete and true or false,
             level = raw and raw.level, myLevel = myLevel, myCont = pos and pos.cont,
@@ -167,42 +195,102 @@ function QR.Facts()
         look(N.blockedGoals, true)
         look(N.hiddenGoals, false)
     end
-    -- Its chain: does a quest follow it?
+    -- Its chain: does a quest follow it? How far along its quest line are you?
     local QL = ns.questLine
     for id, f in pairs(facts) do
         if QL and QL.ChainOf then
             local ok, ids, at = pcall(QL.ChainOf, id)
-            if ok and ids then f.chainAfter = at < #ids; f.chainN, f.chainAt = #ids, at end
+            if ok and ids then
+                f.chainAfter = at < #ids; f.chainN, f.chainAt = #ids, at
+                f.line = QR.LineState(ids, at, QR.IsDone, QR.InLog)
+                if #ids > 1 then f.lineFirst = QR.QuestName(ids[1]) end
+            end
         end
+    end
+    -- (0.35.811) Where each quest is (QR.ZoneOf), and how many of your other quests have a step on your route there.
+    local ZQ = ns.zoneQuests
+    local function zoneOfMap(map) return N and N.ZoneOf and N.ZoneOf(map) or nil end
+    local function areaName(area) return Q and Q.ZoneName and Q:ZoneName(area) or nil end
+    for id, f in pairs(facts) do
+        local q = srcOf[id]
+        if q and ZQ and ZQ.Places then
+            local okP, p = pcall(ZQ.Places, q)
+            if okP and p then f.places, f.workArea, f.startArea = p, p.work, p.start and p.start.area end
+        end
+        local okZ, zone, name = pcall(QR.ZoneOf, f, ZQ and ZQ.UiOf or function() return nil end, zoneOfMap,
+            ZQ and ZQ.NameOf or tostring, areaName)
+        if okZ then f.zone, f.zoneName = zone, name end
+    end
+    for _, f in pairs(facts) do
+        local n = 0
+        for _, o in pairs(facts) do
+            if o ~= f and o.onRoute and o.zone ~= nil and o.zone == f.zone then n = n + 1 end
+        end
+        f.sameZone = n
     end
     return facts
 end
 
--- (0.35.806) Pure: the zone column's key and words for a quest: the dungeon it's for, else the zone the
--- quest data files it under (as the route's zone map), else the zone of its first step.
---   f: QR.Facts' { dungeon, zoneId, stepMap }; uiOf(area) -> zone; zoneOfMap(map) -> zone; nameOf(zone);
---   areaName(area) -> the quest data zone's name (one with no zone map: a city's sub-zone, say)
+-- Done before / in your log now (QR.LineState's lookups).
+function QR.IsDone(id) return ns.quests and ns.quests.IsCompleted and ns.quests:IsCompleted(id) or false end
+function QR.InLog(id) return ns.quests and ns.quests.InLog and ns.quests:InLog(id) or false end
+function QR.QuestName(id)
+    local raw = id and ns.quests and ns.quests.QuestieGet and ns.quests:QuestieGet("GetQuest", id)
+    return raw and raw.name or nil
+end
+
+-- (0.35.811) Pure: how far along a quest line you are, and where this quest stands in it. "Mark how far
+-- along a line it is (done / on / next)." ids: the line in order; at: this quest's place.
+--   -> { n, at, done (how many), on (the part in your log), next (the first part neither done nor in your
+--        log), state: "done" | "on" | "next" | "later" (a part after the next one) }, or nil (no line)
+function QR.LineState(ids, at, isDone, inLog)
+    local n = #(ids or {})
+    if n < 2 then return nil end
+    local done, on, nextAt = 0, nil, nil
+    for k, id in ipairs(ids) do
+        if isDone(id) then done = done + 1
+        elseif inLog(id) then on = on or k
+        elseif not nextAt then nextAt = k end
+    end
+    local id = ids[at]
+    local state = (id and isDone(id) and "done") or (id and inLog(id) and "on") or (at == nextAt and "next") or "later"
+    return { n = n, at = at, done = done, on = on, next = nextAt, state = state }
+end
+-- Pure: the quest line in a sentence.
+function QR.LineText(ls, first)
+    if not ls then return nil end
+    local parts = { string.format("Quest line of %d%s: %d done", ls.n, first and (", beginning with " .. tostring(first)) or "", ls.done) }
+    if ls.on then parts[#parts + 1] = string.format("you're on part %d", ls.on) end
+    if ls.next then parts[#parts + 1] = string.format("part %d is next", ls.next) end
+    local this = ({ done = "done", on = "the one you're on", next = "the next one", later = "a later one" })[ls.state] or ls.state
+    return table.concat(parts, ", ") .. string.format(". This is part %d: %s.", ls.at, this)
+end
+QR.LINE_COLORS = { done = "ff777777", on = "ff66dd66", next = "ffffffff", later = "ff999999" }
+
+-- (0.35.806; 0.35.811: where you'd go for it first) Pure: the zone column's key and words for a quest: the
+-- dungeon it's for; else where its steps on your route are; else where its objectives are, where you take it
+-- (its giver, or where the item that starts it drops), and only then the zone the quest data files it under.
+-- ("Hypercapacitor Gizmo shows under Thousand Needles": the filing alone isn't where you'd go.)
+--   f: { dungeon, stepMap, workArea, startArea, zoneId }; uiOf(area) -> zone; zoneOfMap(map) -> zone;
+--   nameOf(zone); areaName(area) -> the quest data zone's name (one with no zone map: a city's sub-zone, say)
 function QR.ZoneOf(f, uiOf, zoneOfMap, nameOf, areaName)
     if f.dungeon then return "d:" .. tostring(f.dungeon), tostring(f.dungeon) end
-    local zone = f.zoneId and uiOf(f.zoneId) or nil
-    if not zone and f.stepMap then zone = zoneOfMap(f.stepMap) end
+    local zone = f.stepMap and zoneOfMap(f.stepMap) or nil
+    zone = zone or (f.workArea and uiOf(f.workArea)) or (f.startArea and uiOf(f.startArea)) or (f.zoneId and uiOf(f.zoneId)) or nil
     if zone then return zone, nameOf(zone) end
     if f.zoneId then return "a:" .. tostring(f.zoneId), areaName(f.zoneId) end
     return nil, nil
 end
 
--- One row per quest: { id, title, word, why, level, cont, badge, zone, ... }, sorted.
+-- One row per quest: { id, title, word, why, more, level, cont, badge, line, zone, ... }, sorted.
 function QR.Rows()
     local rows = {}
-    local ZQ, N, Q = ns.zoneQuests, ns.nav, ns.quests
-    local function zoneOfMap(map) return N and N.ZoneOf and N.ZoneOf(map) or nil end
-    local function areaName(area) return Q and Q.ZoneName and Q:ZoneName(area) or nil end
     for _, f in pairs(QR.Facts()) do
-        local word, why = QR.Verdict(f)
+        local word, why, more = QR.Verdict(f)
         local badge = f.dungeon and "D" or ((f.chainN or 1) > 1 and string.format("%d/%d", f.chainAt, f.chainN)) or nil
-        local okZ, zone, zoneName = pcall(QR.ZoneOf, f, ZQ.UiOf, zoneOfMap, ZQ.NameOf, areaName)
-        rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, level = f.level, cont = f.cont,
-            badge = badge, complete = f.complete, inLog = true, zone = okZ and zone or nil, zoneName = okZ and zoneName or nil }
+        rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, more = more, level = f.level, cont = f.cont,
+            badge = badge, line = f.line, lineFirst = f.lineFirst, complete = f.complete, inLog = true,
+            zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap }
     end
     return QR.Sort(rows)
 end
@@ -242,6 +330,7 @@ function QR.DropItems(row)
     return {
         { title = true, text = "Drop " .. tostring(row.title) .. "?" },
         { text = "|cff999999" .. tostring(row.why) .. "|r", disabled = true },
+        { text = "|cff999999" .. tostring(row.more or "") .. "|r", disabled = true, more = true },
         { text = "Yes, drop it", func = function() if QR.Abandon(row.id, row.title) then C_Timer.After(0.5, function() pcall(QR.Refresh) end) end end },
         { text = "No, keep it", func = function() end },
     }
@@ -256,33 +345,43 @@ end
 --
 -- (0.35.806) Two views, a tab each: Your quests (the quests in your log, as
 -- before) and Zones (every quest Flow knows of in the zones picked, and why
--- each is or isn't on your route: ZoneQuests.lua). A header over each column
--- (What, Quest, Zone, Line, Lv): click one to show only some of its values.
--- In Zones, the Zone header picks the zones to look at (the zone you're in,
--- unless you pick others). The filters last until a reload.
+-- each is or isn't on your route: ZoneQuests.lua). A header over each column:
+-- click one to show only some of its values (the Quest header sorts).
+-- (0.35.811) Every header's menu works one way: "Show all" starts ticked;
+-- ticking a value shows only it (Show all unticks itself); each further tick
+-- adds to it; Show all ticked again shows everything, and unticked again shows
+-- only what's ticked. In Zones, the Zone header is the same with "The zone
+-- you're in" as its Show all. What you point at is said in the panel at the
+-- window's foot, not a tooltip (a tooltip grew over the world map).
 -------------------------------------------------------------------------------
 local frame
 QR.offset = 0
 QR.only = nil   -- { [questID] = true }: just these (the quests left on a continent), or nil for all
 QR.view = "log"                          -- "log": Your quests; "zones": Zones
-QR.filters = { log = {}, zones = {} }    -- [view][column] = { [value] = true }, or nil: all
-QR.zones = nil                           -- the Zones view's zones ({ [zone] = true }); nil: the one you're in
-QR.WIDTH = 690
-QR.COLS = { "word", "title", "zone", "badge", "level" }
-QR.HEADS = { word = "What", title = "Quest", zone = "Zone", badge = "Line", level = "Lv" }
+QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set = { [value] = true } }; nil: show all
+QR.zoneState = nil                       -- the Zones view's zones: { here = bool, set = { [zone] = true } }; nil: here
+QR.sortBy = { log = "what", zones = "what" }
+QR.WIDTH = 720
+QR.DETAILS_H = 84
+QR.COLS = { "word", "log", "title", "zone", "badge", "level" }
+QR.HEADS = { word = "What", log = "Log", title = "Quest", zone = "Zone", badge = "Line", level = "Lv" }
 QR.HEAD_TIPS = {
     word = "What to do with each quest. Click: show only some.",
-    title = "Click: only the quests ready to hand in, still to finish, or not in your log.",
+    log = "In log: a quest you have now. Ready: one to hand in. Click: show only some.",
+    title = "Click: sort by what to do, level, name or zone.",
     zone = "The zone a quest is in, or the dungeon it's for. Click: show only some zones.",
-    badge = "D: a dungeon's quest. 2/10: its place in its quest line. Click: only quest lines, or quests on their own.",
+    badge = "D: a dungeon's quest. 2/10: its place in its quest line: green, the part you're on; white, the next part; grey, done or a later part. Click: show only some.",
     level = "The quest's level. Click: only those below, at or above yours.",
 }
 QR.BANDS = { below = "Below your level", at = "Your level (2 either side)", above = "Above your level", none = "No level" }
 QR.BAND_ORDER = { "below", "at", "above", "none" }
-QR.LINES = { line = "In a quest line", alone = "On its own", dungeon = "A dungeon's" }
-QR.LINE_ORDER = { "line", "alone", "dungeon" }
-QR.TITLES = { ready = "Ready to hand in", log = "In your log, not finished", other = "Not in your log" }
-QR.TITLE_ORDER = { "ready", "log", "other" }
+QR.LINES = { on = "The part you're on", next = "The next part of a quest line", later = "A later part", done = "A part you've done",
+    alone = "On its own", dungeon = "A dungeon's" }
+QR.LINE_ORDER = { "on", "next", "later", "done", "alone", "dungeon" }
+QR.LOGS = { ready = "Ready to hand in", log = "In your log, not finished", other = "Not in your log" }
+QR.LOG_ORDER = { "ready", "log", "other" }
+QR.SORTS = { { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
+QR.MAP_LINK = "Map"
 
 -- Pure: a word's text and colour, either view's.
 function QR.WordText(w)
@@ -304,21 +403,62 @@ end
 function QR.ValueOf(row, col, my)
     if col == "word" then return row.word end
     if col == "zone" then return row.zone or "?" end
-    if col == "badge" then return row.badge == "D" and "dungeon" or (row.badge and "line" or "alone") end
+    if col == "badge" then return row.badge == "D" and "dungeon" or (row.line and row.line.state) or (row.badge and "later") or "alone" end
     if col == "level" then return QR.Band(row.level, my) end
-    if col == "title" then return row.complete and "ready" or ((row.inLog or QR.view ~= "zones") and "log" or "other") end
+    if col == "log" then return row.complete and "ready" or (row.inLog and "log" or "other") end
 end
--- Is a value shown? No filter: all (in Zones, What shows all but the quests that will never be yours).
+-- Pure: the Log column's words for a row.
+function QR.LogMark(row)
+    if row.complete then return "|cffffd200Ready|r" end
+    if row.inLog then return "|cff66dd66In log|r" end
+    return ""
+end
+
+-------------------------------------------------------------------------------
+-- Filters: one pattern for every header (0.35.811)
+-------------------------------------------------------------------------------
+-- Pure: a filter's state after ticking a value: Show all on -> only that value; otherwise it's ticked or
+-- unticked, and nothing ticked is Show all again. st: { all, set } or nil (Show all).
+function QR.PickValue(st, v)
+    st = st or { all = true, set = {} }
+    if st.all then
+        st.all, st.set = false, { [v] = true }
+    else
+        if st.set[v] then st.set[v] = nil else st.set[v] = true end
+        if not next(st.set) then st.all = true end
+    end
+    return st
+end
+-- Pure: ticking Show all: on -> everything (the ticks are kept for later); off -> only what's ticked (with
+-- nothing ticked, it stays on: there'd be nothing to show).
+function QR.PickAll(st)
+    st = st or { all = true, set = {} }
+    if st.all then
+        if next(st.set) then st.all = false end
+    else
+        st.all = true
+    end
+    return st
+end
+-- Pure: is Show all on? Is a value's tick on (Show all on: none are)?
+function QR.AllOn(st) return st == nil or st.all == true end
+function QR.Ticked(st, v) return st ~= nil and not st.all and st.set[v] == true end
+
+-- Is a value shown? Show all: all (in Zones, What's Show all leaves out the quests that will never be yours).
 function QR.IsShown(view, col, v)
-    local set = QR.filters[view] and QR.filters[view][col]
-    if set then return set[v] == true end
+    local st = QR.filters[view] and QR.filters[view][col]
+    if not QR.AllOn(st) then return st.set[v] == true end
     if view == "zones" and col == "word" then return not ns.zoneQuests.HIDDEN[v] end
     return true
+end
+function QR.Filtered(view, col)
+    if view == "zones" and col == "zone" then return not QR.AllOn(QR.zoneState) end
+    return not QR.AllOn(QR.filters[view][col])
 end
 -- Does a row pass every column's filter? (In Zones, the Zone header picks the zones instead.)
 function QR.Passes(row, view, my)
     for _, col in ipairs(QR.COLS) do
-        if not (view == "zones" and col == "zone") and not QR.IsShown(view, col, QR.ValueOf(row, col, my)) then
+        if col ~= "title" and not (view == "zones" and col == "zone") and not QR.IsShown(view, col, QR.ValueOf(row, col, my)) then
             return false
         end
     end
@@ -338,11 +478,11 @@ function QR.Values(rows, col, my)
     if col == "word" then order = (QR.view == "zones" and ns.zoneQuests.ORDER) or { "now", "drop", "later", "run" }
     elseif col == "level" then order = QR.BAND_ORDER
     elseif col == "badge" then order = QR.LINE_ORDER
-    elseif col == "title" then order = QR.TITLE_ORDER end
+    elseif col == "log" then order = QR.LOG_ORDER end
     local out = {}
     local function add(v)
         local text = (col == "word" and QR.WordText(v)) or (col == "level" and QR.BANDS[v]) or (col == "badge" and QR.LINES[v])
-            or (col == "title" and QR.TITLES[v]) or names[v] or tostring(v)
+            or (col == "log" and QR.LOGS[v]) or names[v] or tostring(v)
         out[#out + 1] = { value = v, text = text, n = n[v] or 0 }
     end
     if order then
@@ -353,33 +493,29 @@ function QR.Values(rows, col, my)
     end
     return out
 end
--- Ticks or unticks a value; the first untick of "all" keeps every other value.
-function QR.Toggle(view, col, v, values)
-    local set = QR.filters[view][col]
-    if not set then
-        set = {}
-        for _, e in ipairs(values or {}) do if QR.IsShown(view, col, e.value) then set[e.value] = true end end
-        QR.filters[view][col] = set
-    end
-    if set[v] then set[v] = nil else set[v] = true end
+function QR.PickFilter(view, col, v)
+    QR.filters[view][col] = QR.PickValue(QR.filters[view][col], v)
     QR.offset = 0
 end
-function QR.ClearFilter(view, col)
-    QR.filters[view][col] = nil
+function QR.PickFilterAll(view, col)
+    QR.filters[view][col] = QR.PickAll(QR.filters[view][col])
     QR.offset = 0
 end
 
 -- The Zones view's zones: those picked, or the one you're in.
 function QR.ZonesNow()
-    if QR.zones and next(QR.zones) then return QR.zones end
+    local st = QR.zoneState
+    if not QR.AllOn(st) then return st.set end
     local here = ns.zoneQuests.Here()
     return here and { [here] = true } or {}
 end
 function QR.PickZone(zone)
-    local set = {}
-    for z in pairs(QR.ZonesNow()) do set[z] = true end
-    if set[zone] then set[zone] = nil else set[zone] = true end
-    QR.zones = next(set) and set or nil
+    QR.zoneState = QR.PickValue(QR.zoneState, zone)
+    QR.offset = 0
+    pcall(QR.Refresh)
+end
+function QR.PickHere()
+    QR.zoneState = QR.PickAll(QR.zoneState)
     QR.offset = 0
     pcall(QR.Refresh)
 end
@@ -396,31 +532,33 @@ local function byName(set)
     return out
 end
 
--- The Zone header's menu in Zones: the zone you're in, those picked, your questing zones, then every zone
--- with quests, by continent (each continent a row that opens beside the menu).
+-- The Zone header's menu in Zones: "The zone you're in" (its Show all), your questing zones and those ticked,
+-- then every zone with quests, by continent (each continent a row that opens beside the menu).
 function QR.ZoneItems()
     local ZQ, N = ns.zoneQuests, ns.nav
-    local here, picked = ZQ.Here(), QR.ZonesNow()
+    local here = ZQ.Here()
     local mine = N and N.SelectedZones and N.SelectedZones() or {}
     local items = { { title = true, text = "Zones to look at",
         tipLines = { "Zones to look at", "Every quest Flow knows of in the zones you tick: in your log, to pick up, done, and why the others aren't on your route." } } }
+    items[#items + 1] = { text = "The zone you're in" .. (here and (" (" .. ZQ.NameOf(here) .. ")") or ""), stay = true, all = true,
+        checked = QR.AllOn(QR.zoneState),
+        tip = "Ticked: the zone you're in, wherever you go. Tick a zone below to look at it instead.",
+        func = QR.PickHere,
+        refresh = function(it) it.checked = QR.AllOn(QR.zoneState) end }
     local seen = {}
     local function entry(list, zone)
         if not zone or seen[zone] then return end
         seen[zone] = true
         local note = (zone == here and " (you're here)") or ""
         if mine[zone] then note = note .. " (one of your zones)" end
-        list[#list + 1] = { text = ZQ.NameOf(zone) .. note, stay = true, checked = picked[zone] == true, zone = zone,
-            tip = "Ticked: its quests are listed. With none ticked, the zone you're in." .. (mine[zone] and "" or " Not one of your questing zones: Flow plans none of its quests (/flow zones)."),
+        list[#list + 1] = { text = ZQ.NameOf(zone) .. note, stay = true, checked = QR.Ticked(QR.zoneState, zone), zone = zone,
+            tip = "Ticked: its quests are listed." .. (mine[zone] and "" or " Not one of your questing zones: Flow plans none of its quests (/flow zones)."),
             func = function() QR.PickZone(zone) end,
-            refresh = function(it) it.checked = QR.ZonesNow()[zone] == true end }
+            refresh = function(it) it.checked = QR.Ticked(QR.zoneState, zone) end }
     end
     entry(items, here)
-    for _, z in ipairs(byName(picked)) do entry(items, z) end
+    for _, z in ipairs(byName(QR.zoneState and QR.zoneState.set)) do entry(items, z) end
     for _, z in ipairs(byName(mine)) do entry(items, z) end
-    if QR.zones then
-        items[#items + 1] = { text = "Only the zone you're in", func = function() QR.zones = nil; QR.offset = 0; pcall(QR.Refresh) end }
-    end
     if not ZQ.index then
         items[#items + 1] = { text = "|cff888888Looking through the quest data: open this again in a moment|r", disabled = true }
         ZQ.BuildIndex()
@@ -449,57 +587,163 @@ function QR.ZoneItems()
     return items
 end
 
--- A header's menu: tick the values to show.
+-- The Quest header's menu: how the rows are sorted.
+function QR.SortItems()
+    local view = QR.view
+    local items = { { title = true, text = "Sort by" } }
+    for _, s in ipairs(QR.SORTS) do
+        local key = s[1]
+        items[#items + 1] = { text = s[2], radio = true, stay = true, checked = QR.sortBy[view] == key, sort = key,
+            func = function() QR.sortBy[view] = key; QR.offset = 0; QR.Paint() end,
+            refresh = function(it) it.checked = QR.sortBy[view] == key end }
+    end
+    return items
+end
+-- Pure: rows sorted by a key ("what" keeps the order they came in).
+function QR.SortRows(rows, by)
+    if by == "what" or not by then return rows end
+    local out = {}
+    for i, r in ipairs(rows) do out[i] = r end
+    table.sort(out, function(a, b)
+        local x, y
+        if by == "level" then x, y = a.level or 0, b.level or 0
+        elseif by == "zone" then x, y = tostring(a.zoneName or "~"), tostring(b.zoneName or "~")
+        else x, y = tostring(a.title), tostring(b.title) end
+        if x ~= y then return x < y end
+        return tostring(a.title) < tostring(b.title)
+    end)
+    return out
+end
+
+-- A header's menu: Show all, then a tick for each value.
 function QR.HeaderItems(col)
+    if col == "title" then return QR.SortItems() end
     if QR.view == "zones" and col == "zone" then return QR.ZoneItems() end
     local view = QR.view
     local values = QR.Values(frame and frame.list or {}, col, UnitLevel("player"))
-    local items = { { title = true, text = QR.HEADS[col] .. ": show", tipLines = { QR.HEADS[col], QR.HEAD_TIPS[col] } } }
+    local items = { { title = true, text = QR.HEADS[col], tipLines = { QR.HEADS[col], QR.HEAD_TIPS[col] } } }
+    items[#items + 1] = { text = (view == "zones" and col == "word") and "Show all (but those never yours)" or "Show all",
+        stay = true, all = true, checked = QR.AllOn(QR.filters[view][col]),
+        func = function() QR.PickFilterAll(view, col); QR.Paint() end,
+        refresh = function(it) it.checked = QR.AllOn(QR.filters[view][col]) end }
     for _, e in ipairs(values) do
         local v = e.value
-        items[#items + 1] = { text = string.format("%s (%d)", e.text, e.n), stay = true, checked = QR.IsShown(view, col, v), value = v,
-            func = function() QR.Toggle(view, col, v, values); QR.Paint() end,
-            refresh = function(it) it.checked = QR.IsShown(view, col, v) end }
+        items[#items + 1] = { text = string.format("%s (%d)", e.text, e.n), stay = true, checked = QR.Ticked(QR.filters[view][col], v), value = v,
+            func = function() QR.PickFilter(view, col, v); QR.Paint() end,
+            refresh = function(it) it.checked = QR.Ticked(QR.filters[view][col], v) end }
     end
     if #values == 0 then items[#items + 1] = { text = "|cff888888No quests to filter yet|r", disabled = true } end
-    items[#items + 1] = { text = "Show all", func = function() QR.ClearFilter(view, col); QR.Paint() end }
     return items
 end
 function QR.HeaderClick(col)
     ns.menu:Open(QR.HeaderItems(col))
 end
--- Is a column filtered now? (Its header is lit.)
-function QR.Filtered(view, col)
-    if view == "zones" and col == "zone" then return QR.zones ~= nil end
-    return QR.filters[view][col] ~= nil
+
+-------------------------------------------------------------------------------
+-- The details panel at the window's foot (what you point at)
+-------------------------------------------------------------------------------
+local function areaZone(area)
+    local ZQ = ns.zoneQuests
+    local z = area and ZQ.UiOf(area)
+    if z then return ZQ.NameOf(z) end
+    return area and ns.quests.ZoneName and ns.quests:ZoneName(area) or nil
+end
+-- (0.35.811) Pure but for the zone names: where a quest is taken and done, in words. p: ZQ.Places'.
+--   carry(itemId) -> do you have one?
+function QR.PlaceText(p, carry)
+    if type(p) ~= "table" then return nil end
+    local parts = {}
+    local st = p.start
+    local startZone = st and areaZone(st.area)
+    if st and st.kind == "npc" then
+        parts[#parts + 1] = string.format("Taken from %s%s.", tostring(st.name or "its giver"), startZone and (" in " .. startZone) or "")
+    elseif st and st.kind == "object" then
+        parts[#parts + 1] = string.format("Started at %s%s.", tostring(st.name or "an object"), startZone and (" in " .. startZone) or "")
+    elseif st and st.kind == "item" then
+        local has = carry and st.itemId and carry(st.itemId)
+        parts[#parts + 1] = string.format("Started from an item%s: %s%s.", has and " you carry" or "", tostring(st.itemName or "an item"),
+            (not has and st.dropName) and string.format(" (it drops from %s%s)", st.dropName, startZone and (" in " .. startZone) or "") or "")
+    end
+    local work = areaZone(p.work)
+    if work then parts[#parts + 1] = "Its objectives are in " .. work .. "." end
+    local filed = areaZone(p.filed)
+    if filed and filed ~= work and filed ~= startZone then parts[#parts + 1] = "The quest data files it under " .. filed .. "." end
+    return #parts > 0 and table.concat(parts, " ") or nil
+end
+-- The panel's lines for a row.
+function QR.DetailLines(r)
+    local lines = {}
+    lines[1] = "|cffffffff" .. tostring(r.title) .. "|r" .. (r.level and string.format("  |cff999999level %d%s|r", r.level,
+        (r.minLevel and r.minLevel > 0 and not r.inLog) and string.format(", from level %d", r.minLevel) or "") or "")
+        .. (r.inLog and "  " .. QR.LogMark(r) or "")
+    lines[2] = "|c" .. QR.WordColor(r.word) .. QR.WordText(r.word) .. "|r: " .. tostring(r.why)
+        .. (r.long and (" |cffbbbbbb" .. r.long .. "|r") or "") .. (r.more and (" |cffbbbbbb" .. r.more .. "|r") or "")
+    local function carry(id) return (tonumber(ns.api and ns.api.Count and ns.api.Count(id) or 0) or 0) > 0 end
+    local okP, place = pcall(QR.PlaceText, r.places, carry)
+    local where = okP and place or (r.zoneName and ("In " .. tostring(r.zoneName) .. ".")) or nil
+    local line = r.badge == "D" and "A dungeon's quest." or (r.line and QR.LineText(r.line, r.lineFirst)) or "On its own: no quest line."
+    lines[3] = "|cff999999" .. (where and (where .. " ") or "") .. line .. "|r"
+    lines[4] = "|cff777777Click: Flow Quest Line." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
+    return lines
+end
+function QR.ShowDetails(lines)
+    if not (frame and frame.details) then return end
+    frame.details:SetText(type(lines) == "table" and table.concat(lines, "\n") or tostring(lines or ""))
+end
+QR.DETAILS_HINT = "|cff888888Point at a quest: the whole reason shows here, and with the world map open its places are marked on the map.|r"
+
+-------------------------------------------------------------------------------
+-- Show on map (0.35.811): a link that opens the world map on a zone. Flow never runs the map itself: the
+-- game's own button opens it (MapOpen.lua), and with the map open the map's own bar turns it to the zone.
+-------------------------------------------------------------------------------
+local function mapLink(parent, label)
+    local b = CreateFrame("Button", nil, parent)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    b.text:SetPoint("LEFT")
+    b.text:SetText(label)
+    b.text:SetTextColor(0.35, 0.7, 1)
+    b:SetSize(math.max(20, b.text:GetStringWidth() + 2), 14)
+    b:SetScript("OnEnter", function(self)
+        self.text:SetTextColor(1, 1, 1)
+        QR.ShowDetails(self.map and ("Opens the world map on " .. tostring(ns.zoneQuests.NameOf(self.map)) .. ". With the map open, pointing at a quest marks its places on it.") or "")
+        if self.map and ns.mapOpen and ns.mapOpen.Arm then
+            pcall(ns.mapOpen.Arm, self, "map", nil, function() QR.AfterMap(self) end, nil, self.map)
+        end
+    end)
+    b:SetScript("OnLeave", function(self) self.text:SetTextColor(0.35, 0.7, 1) end)
+    b:SetScript("OnClick", function(self) QR.MapClick(self) end)
+    return b
+end
+-- The link's own click (the game's button didn't take it: in a fight, or the map shows that zone already).
+function QR.MapClick(link)
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) then
+        ns:Print("press M: Flow marks the quest's places on your map.")
+    end
+    QR.AfterMap(link)
+end
+function QR.AfterMap(link)
+    local row = link and link:GetParent() and link:GetParent().row
+    if row and ns.questPlaces then C_Timer.After(0.2, function() pcall(ns.questPlaces.Show, row.id) end) end
 end
 
-local function rowTip(self)
+local function rowEnter(self)
     local r = self.row
     if not r then return end
-    ns.Tip(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(tostring(r.title) .. (r.level and string.format(" (level %d)", r.level) or ""), 1, 1, 1)
-    GameTooltip:AddLine(QR.WordText(r.word) .. ": " .. tostring(r.why), 0.85, 0.85, 0.85, true)
-    if r.long then GameTooltip:AddLine(r.long, 0.75, 0.75, 0.75, true) end
-    if r.zoneName then GameTooltip:AddLine("In " .. tostring(r.zoneName) .. (r.giver and (", from " .. tostring(r.giver)) or "") .. ".", 0.7, 0.7, 0.7, true) end
-    if r.minLevel and r.minLevel > 0 and not r.inLog then GameTooltip:AddLine(string.format("You can take it from level %d.", r.minLevel), 0.7, 0.7, 0.7) end
-    if r.badge then
-        GameTooltip:AddLine(r.badge == "D" and "A dungeon's quest." or ("Quest " .. r.badge:gsub("/", " of ") .. " in its quest line."), 0.7, 0.7, 0.7, true)
-    else
-        GameTooltip:AddLine("On its own: no quest comes before or after it.", 0.7, 0.7, 0.7, true)
-    end
-    GameTooltip:AddLine("Click: Flow Quest Line.", 0.5, 0.5, 0.5)
-    GameTooltip:Show()
+    QR.ShowDetails(QR.DetailLines(r))
+    if ns.questPlaces and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.questPlaces.Show, r.id) end
 end
 
--- The columns of a row (or of the header row), from the right: drop, level, line, zone; then what and the quest.
+-- The columns of a row (or of the header row), from the right: drop, map, level, line, zone; then what,
+-- log, and the quest.
 local function columns(b, make)
     b.word = make("word", 72, "LEFT", b, "LEFT", 2)
-    b.dropCol = make("drop", 48, "RIGHT", b, "RIGHT", 0)
-    b.lv = make("level", 24, "RIGHT", b.dropCol, "LEFT", -6)
+    b.logCol = make("log", 40, "LEFT", b.word, "RIGHT", 2)
+    b.dropCol = make("drop", 44, "RIGHT", b, "RIGHT", 0)
+    b.mapCol = make("map", 26, "RIGHT", b.dropCol, "LEFT", -4)
+    b.lv = make("level", 22, "RIGHT", b.mapCol, "LEFT", -4)
     b.badge = make("badge", 36, "RIGHT", b.lv, "LEFT", -4)
-    b.zone = make("zone", 130, "RIGHT", b.badge, "LEFT", -6)
-    b.text = make("title", nil, "LEFT", b.word, "RIGHT", 4)
+    b.zone = make("zone", 124, "RIGHT", b.badge, "LEFT", -6)
+    b.text = make("title", nil, "LEFT", b.logCol, "RIGHT", 4)
     b.text:SetPoint("RIGHT", b.zone, "LEFT", -6, 0)
 end
 
@@ -515,10 +759,12 @@ local VIEWS = {
     { "zones", "Zones", "Every quest Flow knows of in a zone (the one you're in, or those you pick in the Zone header): "
         .. "in your log, to pick up, done, and why each of the others isn't on your route. Am I done here?" },
 }
+QR.ZONE_LINES = 3
+local TOP_ROWS = 108   -- where the rows start
 
 local function build()
     local f = CreateFrame("Frame", "FlowQuestLog", UIParent)
-    f:SetSize(QR.WIDTH, 108 + QR.ROWS * QR.ROW_H + 40)
+    f:SetSize(QR.WIDTH, TOP_ROWS + QR.ROWS * QR.ROW_H + QR.DETAILS_H + 40)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -534,6 +780,7 @@ local function build()
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
+    f:HookScript("OnHide", function() if ns.questPlaces then pcall(ns.questPlaces.Clear) end end)
     -- The two views, a tab each.
     f.tabs = {}
     for i, e in ipairs(VIEWS) do
@@ -546,18 +793,27 @@ local function build()
         t.text:SetPoint("CENTER"); t.text:SetText(e[2])
         t.view, t.label, t.tip = e[1], e[2], e[3]
         t:SetScript("OnClick", function(self) QR.SetView(self.view) end)
-        t:SetScript("OnEnter", function(self)
-            ns.Tip(self, "ANCHOR_BOTTOMRIGHT")
-            GameTooltip:AddLine(self.label); GameTooltip:AddLine(self.tip, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        t:SetScript("OnEnter", function(self) QR.ShowDetails({ "|cffffffff" .. self.label .. "|r", self.tip }) end)
         f.tabs[e[1]] = t
     end
+    -- The top lines: Your quests' counts, or a line a zone with its Show on map link.
     f.sum = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.sum:SetPoint("TOPLEFT", 10, -56); f.sum:SetPoint("TOPRIGHT", -10, -56)
     f.sum:SetHeight(30)
     f.sum:SetJustifyH("LEFT"); f.sum:SetJustifyV("TOP")
+    f.zoneLines = {}
+    for i = 1, QR.ZONE_LINES do
+        local z = CreateFrame("Frame", nil, f)
+        z:SetHeight(11)
+        z:SetPoint("TOPLEFT", 10, -54 - (i - 1) * 11); z:SetPoint("TOPRIGHT", -10, -54 - (i - 1) * 11)
+        z.map = mapLink(z, "Show on map")
+        z.map:SetPoint("RIGHT", 0, 0)
+        z.text = z:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        z.text:SetPoint("LEFT"); z.text:SetPoint("RIGHT", z.map, "LEFT", -8, 0)
+        z.text:SetJustifyH("LEFT"); z.text:SetWordWrap(false)
+        z:Hide()
+        f.zoneLines[i] = z
+    end
     -- The headers: click one to show only some of its values.
     local hr = CreateFrame("Frame", nil, f)
     hr:SetHeight(QR.ROW_H)
@@ -565,12 +821,13 @@ local function build()
     hr.bg = hr:CreateTexture(nil, "BACKGROUND"); hr.bg:SetAllPoints(); hr.bg:SetColorTexture(1, 1, 1, 0.06)
     f.heads = {}
     columns(hr, function(col, w, point, rel, relPoint, x)
-        if col == "drop" then
+        if col == "drop" or col == "map" then
             local s = CreateFrame("Frame", nil, hr)
             s:SetSize(w, QR.ROW_H - 2); s:SetPoint(point, rel, relPoint, x, 0)
             return s
         end
         local h = CreateFrame("Button", nil, hr)
+        h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         h:SetHeight(QR.ROW_H - 2)
         if w then h:SetWidth(w) end
         h:SetPoint(point, rel, relPoint, x, 0)
@@ -582,15 +839,10 @@ local function build()
         h.text:SetText(QR.HEADS[col])
         h:SetScript("OnClick", function(self) QR.HeaderClick(self.col) end)
         h:SetScript("OnEnter", function(self)
-            ns.Tip(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(QR.HEADS[self.col])
             local tip = QR.HEAD_TIPS[self.col]
-            if QR.view == "zones" and self.col == "zone" then tip = "Click: the zones to look at (the zone you're in, unless you pick others)." end
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-            if QR.Filtered(QR.view, self.col) then GameTooltip:AddLine("Showing only some now.", 1, 0.5, 0.25) end
-            GameTooltip:Show()
+            if QR.view == "zones" and self.col == "zone" then tip = "Click: the zones to look at (the zone you're in, unless you tick others)." end
+            QR.ShowDetails({ "|cffffffff" .. QR.HEADS[self.col] .. "|r", tip .. (QR.Filtered(QR.view, self.col) and "  |cffff8040Showing only some now.|r" or "") })
         end)
-        h:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.heads[col] = h
         return h
     end)
@@ -598,9 +850,11 @@ local function build()
     for i = 1, QR.ROWS do
         local b = CreateFrame("Button", nil, f)
         b:SetHeight(QR.ROW_H - 1)
-        b:SetPoint("TOPLEFT", 8, -108 - (i - 1) * QR.ROW_H)
-        b:SetPoint("TOPRIGHT", -8, -108 - (i - 1) * QR.ROW_H)
+        b:SetPoint("TOPLEFT", 8, -TOP_ROWS - (i - 1) * QR.ROW_H)
+        b:SetPoint("TOPRIGHT", -8, -TOP_ROWS - (i - 1) * QR.ROW_H)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.08)
+        -- A quest in your log has a faint green ground in Zones: which ones am I on?
+        b.mine = b:CreateTexture(nil, "BACKGROUND"); b.mine:SetAllPoints(); b.mine:SetColorTexture(0.3, 0.8, 0.3, 0.1); b.mine:Hide()
         columns(b, function(col, w, point, rel, relPoint, x)
             if col == "drop" then
                 local d = CreateFrame("Button", nil, b, "UIPanelButtonTemplate")
@@ -610,6 +864,12 @@ local function build()
                 d:SetScript("OnClick", function(self) QR.AskDrop(self:GetParent().row) end)
                 b.drop = d
                 return d
+            end
+            if col == "map" then
+                local m = mapLink(b, QR.MAP_LINK)
+                m:SetPoint(point, rel, relPoint, x, 0)
+                b.mapLink = m
+                return m
             end
             local font = (col == "word" or col == "badge") and "GameFontNormalSmall" or (col == "title" and "GameFontHighlightSmall") or "GameFontDisableSmall"
             local s = b:CreateFontString(nil, "OVERLAY", font)
@@ -622,13 +882,23 @@ local function build()
         b:SetScript("OnClick", function(self)
             if self.row and ns.questLine then ns.questLine:Show(self.row.id) end
         end)
-        b:SetScript("OnEnter", rowTip)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnEnter", rowEnter)
         b:Hide()
         f.rows[i] = b
     end
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, delta) QR.offset = (QR.offset or 0) - (delta or 0); QR.Paint() end)
+    -- The details panel: what you point at, docked here (a tooltip grew over the world map).
+    local d = CreateFrame("Frame", nil, f)
+    d:SetPoint("TOPLEFT", 8, -TOP_ROWS - QR.ROWS * QR.ROW_H - 4)
+    d:SetPoint("TOPRIGHT", -8, -TOP_ROWS - QR.ROWS * QR.ROW_H - 4)
+    d:SetHeight(QR.DETAILS_H)
+    d.bg = d:CreateTexture(nil, "BACKGROUND"); d.bg:SetAllPoints(); d.bg:SetColorTexture(1, 1, 1, 0.05)
+    f.details = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.details:SetPoint("TOPLEFT", 6, -5); f.details:SetPoint("BOTTOMRIGHT", -6, 5)
+    f.details:SetJustifyH("LEFT"); f.details:SetJustifyV("TOP")
+    f.details:SetText(QR.DETAILS_HINT)
+    f.detailPanel = d
     f.all = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.all:SetSize(140, 22)
     f.all:SetPoint("BOTTOMLEFT", 10, 10)
@@ -640,13 +910,14 @@ local function build()
     return f
 end
 
--- The Zones view's top lines: a line a zone ("Thousand Needles: 3 left for you, ..."), at most three.
-function QR.ZonesSummary(shown)
+-- The Zones view's top lines: a line a zone ("Thousand Needles: 3 left for you, ..."), at most three, each
+-- with its Show on map link. -> { { zone, text } }, or a single line of words (nothing to list yet).
+function QR.ZoneLines(shown)
     local ZQ, N = ns.zoneQuests, ns.nav
     local zones = byName(QR.ZonesNow())
     if #zones == 0 then return "Flow can't tell which zone you're in: pick one in the Zone header." end
-    local r = ZQ.result
     if ZQ.noData then return "Flow reads each zone's quests from Questie's quest data: with Questie on, this view fills in." end
+    local r = ZQ.result
     if not (r and QR.SameZones(r.zones, QR.ZonesNow())) then
         local names = {}
         for _, z in ipairs(zones) do names[#names + 1] = ZQ.NameOf(z) end
@@ -654,13 +925,25 @@ function QR.ZonesSummary(shown)
     end
     local lines = {}
     for i, z in ipairs(zones) do
-        if i > 3 then lines[#lines] = lines[#lines] .. string.format(" And %d more zones.", #zones - 3) break end
-        lines[#lines + 1] = ZQ.Summary(ZQ.NameOf(z), r.counts[z], not (N and N.ZoneOn) or N.ZoneOn(z))
+        local text = ZQ.Summary(ZQ.NameOf(z), r.counts[z], not (N and N.ZoneOn) or N.ZoneOn(z))
+        if i == QR.ZONE_LINES and #zones > QR.ZONE_LINES then
+            text = text .. string.format(" And %d more zones.", #zones - QR.ZONE_LINES)
+        end
+        lines[#lines + 1] = { zone = z, text = text }
+        if i == QR.ZONE_LINES then break end
     end
-    if frame and frame.list and #(shown or {}) < #frame.list and #lines < 3 then
-        lines[#lines + 1] = string.format("|cff888888Showing %d of %d (the headers choose).|r", #shown, #frame.list)
+    if frame and frame.list and #(shown or {}) < #frame.list and #lines < QR.ZONE_LINES then
+        lines[#lines + 1] = { text = string.format("|cff888888Showing %d of %d (the headers choose).|r", #shown, #frame.list) }
     end
-    return table.concat(lines, "\n")
+    return lines
+end
+-- (The words of the Zones view's top lines, for the tests and the log.)
+function QR.ZonesSummary(shown)
+    local lines = QR.ZoneLines(shown)
+    if type(lines) == "string" then return lines end
+    local out = {}
+    for _, l in ipairs(lines) do out[#out + 1] = l.text end
+    return table.concat(out, "\n")
 end
 
 function QR.Paint()
@@ -671,14 +954,30 @@ function QR.Paint()
     for _, r in ipairs(f.list or {}) do
         if (view ~= "log" or not QR.only or QR.only[r.id]) and QR.Passes(r, view, my) then rows[#rows + 1] = r end
     end
+    rows = QR.SortRows(rows, QR.sortBy[view])
     f.shown = rows
     for v, t in pairs(f.tabs) do paintTab(t, v == view) end
     for col, h in pairs(f.heads) do
-        local on = QR.Filtered(view, col)
+        local on = QR.Filtered(view, col) or (col == "title" and QR.sortBy[view] ~= "what")
         h.text:SetText((on and "|cffff8040" or "") .. QR.HEADS[col] .. (on and "|r" or ""))
     end
+    for _, z in ipairs(f.zoneLines) do z:Hide() end
     if view == "zones" then
-        f.sum:SetText(QR.ZonesSummary(rows))
+        local lines = QR.ZoneLines(rows)
+        if type(lines) == "string" then
+            f.sum:SetText(lines)
+        else
+            f.sum:SetText("")
+            for i, l in ipairs(lines) do
+                local z = f.zoneLines[i]
+                if z then
+                    z.text:SetText(l.text)
+                    z.map.map = l.zone
+                    z.map:SetShown(l.zone ~= nil)
+                    z:Show()
+                end
+            end
+        end
     else
         local n = {}
         for _, r in ipairs(f.list or {}) do n[r.word] = (n[r.word] or 0) + 1 end
@@ -695,10 +994,15 @@ function QR.Paint()
         b.row = r
         if r then
             b.word:SetText("|c" .. QR.WordColor(r.word) .. QR.WordText(r.word) .. "|r")
+            b.logCol:SetText(QR.LogMark(r))
             b.text:SetText(tostring(r.title) .. "  |cff888888" .. tostring(r.why) .. "|r")
             b.zone:SetText(r.zoneName or "")
-            b.badge:SetText(r.badge or "")
+            local lc = r.line and QR.LINE_COLORS[r.line.state]
+            b.badge:SetText(r.badge and (lc and ("|c" .. lc .. r.badge .. "|r") or r.badge) or "")
             b.lv:SetText(r.level and tostring(r.level) or "")
+            b.mine:SetShown(view == "zones" and r.inLog == true)
+            b.mapLink.map = (type(r.map) == "number") and r.map or nil
+            b.mapLink:SetShown(b.mapLink.map ~= nil)
             b.drop:SetShown(r.word == "drop" and (r.inLog or view == "log") and true or false)
             b:Show()
         else
@@ -804,7 +1108,9 @@ ns:Register("gameButton", "questlog", {
     -- Router sits beside the map, so the tab went with it. QuestLogFrame: a client with a quest log of its own.
     frames = { "WorldMapFrame", "QuestLogFrame" },
     label = "Flow Quest Log",
-    x = -160,
+    -- (0.35.811) At the window's right end with its icon, as every other Flow tab (Flow Banker's on the bank): "it sits a
+    -- bit left of where the other Flow tabs sit, and it has no icon." (It stood 160 to the left: no reason left for it.)
+    icon = "Interface\\Icons\\INV_Misc_Note_01",
     -- (0.35.806) "It's still behind the map ... It needs to be just on the front": the map's own pieces cover
     -- anything in its strata, so this tab stands one strata above it (only Flow's tab: the map is untouched).
     above = true,

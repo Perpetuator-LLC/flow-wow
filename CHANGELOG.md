@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.811
+
+- **Flow Quest Log's header menus stay open, and so does the window.** Ticking something in a header's menu used to close Flow Quest Log. Now the menu stays open while you tick, and the window stays too.
+- **Every header filter works the same way.** "Show all" starts ticked. Tick one value and only that shows (Show all unticks itself). More ticks add to it. Tick Show all to see everything again, or untick it to go back to just your ticks. In the Zones tab, the Zone header works the same way: "The zone you're in" is its Show all.
+- **Which quests are you on?** A Log column marks each quest "In log" or "Ready", and in the Zones tab your own quests have a faint green row. The Line column says how far along each quest line you are: done, the part you're on, or the next part.
+- **Quests are listed where you'd do them.** A quest now shows under the zone where its objectives are and where you'd take it, not just where the quest data files it (Hypercapacitor Gizmo showed under Thousand Needles). This applies to every quest. If one still looks wrong, point at it: the panel at the bottom says where it's taken, where it's done and where the quest data files it. A quest started from an item says so: "started from an item you carry", or the mob it drops from.
+- **"Could drop" says what the quest is part of.** It says whether the quest stands on its own or is part 3 of 5 of a quest line, whether any later quest needs it, and whether your other quests take you to that zone anyway.
+- **No more tooltips over the map.** What you point at in Flow Quest Log is described in a panel at the bottom of the window.
+- **Show on map.** Each zone line has a "Show on map" link and each quest has a "Map" link, both opening the world map on that zone. With the map open, pointing at a quest marks where you'd take it (gold), do it (red) and hand it in (green).
+- Flow Quest Log's tab on the quest log and the map now sits at the right end with the other Flow tabs, with an icon.
+
 ## 0.35.810
 
 - **One Flow button on the world map, as Questie has.** The four round buttons in the map's top left corner (route, flight masters, walked paths, dungeons) are now one button: Flow's arrow, "Flow" and its version. Click it to hide everything Flow draws on the map, and click again to bring it all back. Flow remembers your choice. `/flow map off` and `/flow map on` do the same.
