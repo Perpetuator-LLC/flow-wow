@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.820
+
+- **A quest you haven't picked up shows what it really pays.** Flow guessed a quest's XP from its level, and on Forever that guess was often about twice too high: it said "about 2815" for a level-33 quest, but Magram Alliance pays 660. With Questie installed, Flow now reads each quest's XP from Questie's data, which matched every quest you've handed in exactly. The step's tooltip says "XP: 660". Flow still uses the game's own number for quests in your log, and only guesses ("about") for a quest Questie doesn't know.
+- **Most XP orders your route by these numbers.** A quest that pays little now waits behind one that pays well. A dungeon run's worth on the Dungeon key and the zones Flow suggests for your level count each quest's own XP too.
+- **A quest far below you still pays half.** On Forever, XP drops to 80% at 6 levels below you, 60% at 7, then stays at half. Flow counted it down to a tenth, as in classic.
+- Without Questie, nothing changes.
+
 ## 0.35.819
 
 - **Flow Dungeon Map lists a dungeon's bosses and what each one drops.** Since the map started showing the game's own pictures, it showed no bosses at all. Now a list beside the picture shows each boss, with its drops under it. The game gives each item's name, icon and tooltip. Point at a drop to see the game's tooltip, and shift-click it to link it in chat. An item the game hasn't sent yet says "Loading..." and fills in when it arrives.

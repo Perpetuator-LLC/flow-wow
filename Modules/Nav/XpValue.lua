@@ -13,26 +13,78 @@ local _, ns = ...
 local X = {}
 ns.xpValue = X
 
--- Rough full quest XP by quest level (classic-style curve). Real numbers
--- from your quest log are used where the client gives them.
+-- Rough full quest XP by quest level (classic-style curve): only the last
+-- fallback. It fits a full quest at each level, but many quests pay half or a
+-- quarter of that (level 33: 2,815 here; Magram Alliance pays 660), so a real
+-- number is used wherever there is one: the game's for quests in your log,
+-- Questie's for the rest (X.Worth).
 function X.Estimate(level)
     level = math.max(1, level or 1)
     if level <= 10 then return 80 + 55 * level end
     return 630 + 95 * (level - 10)
 end
 
--- Share of XP you still get, by how far below you the quest is.
-local DECAY = { [6] = 0.8, [7] = 0.6, [8] = 0.4, [9] = 0.2 }
+-- Share of XP you still get, by how far below you the quest is. Forever's
+-- cut, not classic's: 80%, 60%, then half from 8 below on, grey or not
+-- (Questie's Forever numbers; Flow's quest journal agrees: Mura Runetotem
+-- 1050 -> 525, Journey to Tarren Mill 1350 -> 675). Classic went on to 40%,
+-- 20% and 10%.
+local DECAY = { [6] = 0.8, [7] = 0.6 }
+X.FLOOR_SHARE = 0.5
 function X.Share(questLevel, myLevel)
     local below = myLevel - questLevel
     if below <= 5 then return 1 end
-    return DECAY[below] or 0.1
+    return DECAY[below] or X.FLOOR_SHARE
 end
 
 local function logXP(questID)
     if not GetQuestLogRewardXP then return nil end
     local ok, xp = pcall(GetQuestLogRewardXP, questID)
     if ok and type(xp) == "number" and xp > 0 then return xp end
+end
+
+-- Questie's table of what every quest pays at full XP ({ [id] = { level, xp } },
+-- QuestieDB's Forever data), read where Questie keeps it; never copied here
+-- (CLAUDE.md, "Data rules"). Not Questie's own GetQuestLogRewardXP: that reads
+-- your buffs (40 aura reads a quest, and auras read from Flow's code can
+-- error) and rounds to 25s and 50s, which the game doesn't (it paid 675, not 700).
+local questieTable
+local function questieDB()
+    if questieTable then return questieTable end
+    local db
+    if QuestieLoader and QuestieLoader.ImportModule then
+        local ok, m = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestXP")
+        if ok and type(m) == "table" and type(m.db) == "table" then db = m.db end
+    end
+    local lib = rawget(_G, "LibQuestieDB")
+    if not db and type(lib) == "table" and type(lib.Support) == "table" and lib.Support.Get then
+        local ok, m = pcall(lib.Support.Get, "QuestXP")
+        if ok and type(m) == "table" and type(m.db) == "table" then db = m.db end
+    end
+    questieTable = db   -- (not found: asked again next time; Questie may load later)
+    return db
+end
+
+-- Questie's quest level and full XP for a quest; nil when Questie isn't
+-- installed or doesn't know it (some of Forever's own quests).
+function X.QuestieBase(id)
+    local db = id and questieDB()
+    local row = db and db[id]
+    if type(row) ~= "table" then return nil end
+    local level, xp = tonumber(row[1]), tonumber(row[2])
+    if level and xp and level > 0 and xp > 0 then return level, xp end
+end
+
+-- What quest `id` (level `questLevel`) pays you at `myLevel`: xp, exact.
+-- The game's number while it's in your log (inLog), else Questie's with your
+-- share, else the curve with your share (exact = false: "about").
+function X.Worth(id, questLevel, myLevel, inLog)
+    local xp = inLog and id and logXP(id) or nil
+    if xp then return xp, true end
+    local qLevel, base = X.QuestieBase(id)
+    if base then return math.floor(base * X.Share(qLevel, myLevel) + 0.5), true end
+    if not questLevel then return nil, false end
+    return math.floor(X.Estimate(questLevel) * X.Share(questLevel, myLevel) + 0.5), false
 end
 
 local function questOf(goal)
@@ -137,10 +189,8 @@ function X:Apply(goals)
     for _, g in ipairs(goals) do
         local id, isPickup = questOf(g)
         if id and g.level then
-            local xp = (not isPickup) and logXP(id) or nil
             local share = X.Share(g.level, me)
-            local real = xp ~= nil
-            xp = xp or math.floor(X.Estimate(g.level) * share + 0.5)
+            local xp, real = X.Worth(id, g.level, me, not isPickup)
             local above = g.level - me
             local note
             if above >= 3 then note = string.format("%d levels above you: slower and riskier", above)

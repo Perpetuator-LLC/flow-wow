@@ -166,6 +166,12 @@ goals get their own weights back after each plan. `/flow nearfirst on|off`. Not 
 "Shortest" objective (or with low-level quests ticked, which plans by distance): that stays the
 shortest path.
 
+What a quest pays (`ns.xpValue.Worth(id, questLevel, myLevel, inLog)`, 0.35.820): the game's
+`GetQuestLogRewardXP` while it's in your log, else Questie's per-quest table (QuestieDB's Forever
+`QuestXP.db`, read at runtime, never copied) times your share (`X.Share`: Forever's 100/80/60/50%),
+else the level curve `X.Estimate` (shown as "about"). Use it, not `X.Estimate`, wherever a quest's
+XP counts.
+
 ### Route refresh
 
 A refresh reads one `navGoal` source per frame, then plans in the next (`collectSpread` in

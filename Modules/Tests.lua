@@ -342,8 +342,41 @@ ns:Register("test", "xp: share and estimate", function(t)
     t:eq(X.Share(6, 7), 1, "1 level below: full")
     t:eq(X.Share(2, 7), 1, "5 below: full")
     t:eq(X.Share(1, 7), 0.8, "6 below: 80%")
-    t:eq(X.Share(1, 20), 0.1, "far below: 10%")
+    t:eq(X.Share(1, 8), 0.6, "7 below: 60%")
+    t:eq(X.Share(1, 9), 0.5, "8 below: half (Forever; classic went on to 40%)")
+    t:eq(X.Share(1, 20), 0.5, "far below: still half on Forever (Mura Runetotem 1050 -> 525)")
     t:ok(X.Estimate(10) > X.Estimate(6), "higher quests give more XP")
+end)
+
+ns:Register("test", "xp: a quest you haven't taken pays Questie's number, not the curve", function(t)
+    local X = ns.xpValue
+    -- Stand-in for Flow's own lookup of Questie's table: { level, full XP }.
+    local known = { [990001] = { 32, 660 }, [990002] = { 14, 1050 }, [990003] = { 20, 1350 } }
+    with(X, "QuestieBase", function(id) local r = known[id]; if r then return r[1], r[2] end end, function()
+        local xp, exact = X.Worth(990001, 33, 33)
+        t:eq(xp, 660, "Magram Alliance at 33: 660 (the curve says 2,815)")
+        t:eq(exact, true, "Questie's number is exact")
+        t:eq((X.Worth(990002, 14, 23)), 525, "9 below: half, as the game paid (1050 -> 525)")
+        t:eq((X.Worth(990003, 20, 28)), 675, "not rounded to 50s the way Questie's tooltip does (675, not 700)")
+        local guess, sure = X.Worth(990099, 33, 33)
+        t:eq(guess, X.Estimate(33), "a quest Questie doesn't know: the curve")
+        t:eq(sure, false, "and it says about")
+        t:eq(X.Worth(990099, nil, 33), nil, "no level and no number: nothing")
+        -- The tooltip says the number plainly.
+        local g = { key = "pickup:990001", level = 33, weight = 1, details = {} }
+        with(ns.db.nav, "kinds", {}, function()
+            with(ns.db.nav, "sorter", "distance", function() X:Apply({ g }) end)
+        end)
+        local line
+        for _, d in ipairs(g.details) do if d:find("^XP: ") then line = d end end
+        t:ok(line and not line:find("about") and line:find("XP: %d+ %(") ~= nil, "tooltip: \"XP: <n>\", no \"about\" (" .. tostring(line) .. ")")
+        t:eq(g.xp, (X.Worth(990001, 33, UnitLevel("player"))), "the step carries Questie's number at your level")
+    end)
+    -- The dungeon run's worth goes by the quest, when it's known.
+    local run = { quests = { 1, 2 }, levels = { [1] = 30, [2] = 30 }, leadIns = {} }
+    local w = ns.dungeons.Worth(run, { level = 30, estimate = function() return 1000 end, share = function() return 1 end,
+        worth = function(id) if id == 1 then return 400 end end })
+    t:eq(w.questXP, 1400, "a known quest pays its own number; an unknown one the estimate")
 end)
 
 ns:Register("test", "xp: weights favour your level, add tooltip lines", function(t)
@@ -18512,7 +18545,7 @@ ns:Register("test", "quest levels: shown and coloured as the game's two settings
     -- (The same steps as the route's XP share.)
     local X = ns.xpValue
     t:eq(X.Share(17, 22), 1, "green is full XP by Flow's own count")
-    t:ok(X.Share(16, 22) < 1 and X.Share(13, 22) > X.Share(12, 22), "olive is where it drops; grey is the floor")
+    t:ok(X.Share(16, 22) < 1 and X.Share(13, 22) >= X.Share(12, 22), "olive is where it drops; grey is the floor (half, on Forever)")
 
     t:eq(QL.Tag(16, 22, true, true), " |cff9aa04a[16]|r", "shown and coloured")
     t:eq(QL.Tag(16, 22, true, false), " [16]", "Quest difficulty color off: plain")

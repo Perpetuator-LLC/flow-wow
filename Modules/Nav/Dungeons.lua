@@ -357,16 +357,20 @@ function D.GatherMinutes(from, stops, entrance)
 end
 
 -- Is the run worth it? o = { level, rate (your XP per hour), runMinutes,
--- gatherMinutes, estimate(questLevel), share(questLevel, myLevel) }.
+-- gatherMinutes, estimate(questLevel), share(questLevel, myLevel),
+-- worth(questId, questLevel, myLevel) (optional: what that quest pays you,
+-- nil when unknown; then the level estimate counts) }.
 -- Returns { questXP, mobXP, minutes, perHour, ratio (nil without a rate) }.
 function D.Worth(run, o)
     local questXP = 0
-    local function add(lv)
-        if lv and lv > 0 then questXP = questXP + o.estimate(lv) * o.share(lv, o.level) end
+    local function add(id, lv)
+        local xp = o.worth and o.worth(id, lv, o.level)
+        if xp then questXP = questXP + xp
+        elseif lv and lv > 0 then questXP = questXP + o.estimate(lv) * o.share(lv, o.level) end
     end
-    for _, id in ipairs(run.quests) do add(run.levels[id]) end
-    for _, st in ipairs(run.leadIns) do add(st.level) end
-    for _, st in ipairs(run.breadcrumbs or {}) do add(st.level) end
+    for _, id in ipairs(run.quests) do add(id, run.levels[id]) end
+    for _, st in ipairs(run.leadIns) do add(st.id, st.level) end
+    for _, st in ipairs(run.breadcrumbs or {}) do add(st.id, st.level) end
     local mobXP = D.KILLS * (o.level * 5 + 45) * 2 * D.PARTY_SHARE
     local minutes = (o.runMinutes or D.RUN_MINUTES) + (o.gatherMinutes or 0)
     local perHour = (questXP + mobXP) / minutes * 60
@@ -950,7 +954,8 @@ local function compute(low)
         local t = times[run.dungeon]
         run.runMinutes = (t and t.avg) or D.RUN_MINUTES
         run.worth = D.Worth(run, { level = level, rate = rate, runMinutes = run.runMinutes,
-            gatherMinutes = run.gatherMinutes, estimate = ns.xpValue.Estimate, share = ns.xpValue.Share })
+            gatherMinutes = run.gatherMinutes, estimate = ns.xpValue.Estimate, share = ns.xpValue.Share,
+            worth = function(id, lv, me) return (ns.xpValue.Worth(id, lv, me, ns.quests:InLog(id))) end })
         run.estimatedRate = estimated
     end
     table.sort(out, function(a, b) return (a.worth.ratio or 0) > (b.worth.ratio or 0) end)

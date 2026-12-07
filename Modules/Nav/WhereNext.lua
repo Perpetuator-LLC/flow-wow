@@ -481,7 +481,7 @@ function W.Scan(force)
             local okQ, q = pcall(src.get, id)
             if okQ and q and q.zoneId and W.InWindow(q.level, q.minLevel, level) and not log[id]
                 and not Q:IsCompleted(id) and (Q.ForMe == nil or Q.ForMe(q.raw)) and Q:Offered(id, q.raw) then
-                local xp = X and X.Estimate and X.Share and (X.Estimate(q.level) * (X.Share(q.level, level) or 1)) or 0
+                local xp = X and X.Worth and X.Worth(id, q.level, level) or 0
                 local raw = q.raw or {}
                 local z = W.Add(zones, q.zoneId, { level = q.level, classOnly = type(raw.requiredClasses) == "number" and raw.requiredClasses ~= 0 }, xp)
                 pcall(looksAt, z, q)
