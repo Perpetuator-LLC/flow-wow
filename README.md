@@ -308,7 +308,9 @@ Flow for WoW is a separate project from Flow Engine.
   zones. Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
   zone only. With "Finish selected zones" (Order) on, an unticked zone isn't left out:
   its quests come after your zones'. `/flow zones` (`all`, `none`, `here`, `on <zone>`,
-  `off <zone>`, `first`).
+  `off <zone>`, `first`). Cities aren't picked: from every city Flow brings in your class quests, a
+  quest that leads into one of your zones ("leads to Hillsbrad Foothills"), and a chain's next part or
+  a profession quest while you're there anyway. It accepts only those for you there.
 - **A note when you're in a zone you haven't picked**: a bar at the top of the screen, its edge
   pulsing orange, says so and what the zone holds, with **Quest here** (it becomes one of your
   zones) and **No thanks** (Flow never asks about that zone again). It waits until you have been in the zone half a minute. Not on a flight, in a dungeon or in a

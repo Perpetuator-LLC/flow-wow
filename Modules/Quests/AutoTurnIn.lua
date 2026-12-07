@@ -35,17 +35,25 @@ end
 -- accepted for you. A quest your route itself sends you to pick up there (a
 -- class quest in a city) is still taken: that's a step of yours. Before any
 -- zones are picked every zone counts, as before.
+-- 0.35.789: in a city, only that. A city is always "yours" now (it isn't picked, Nav.lua N.IsCity), and
+-- with a city ticked Flow used to take any quest from anyone you spoke to there: the Undercity filled
+-- your log with quests that had nothing to do with your zones. Now a city gives you only the quests your
+-- route has there (class quests, ones leading into your zones, N.CityRiders); the rest are yours to take.
 --   zoneOn: the zone you're in is one of yours (nil: can't tell);
---   onRoute: the quest is a pickup step on your route.
-function AT.ZoneAllows(zoneOn, onRoute)
+--   onRoute: the quest is a pickup step on your route; city: the zone you're in is a city.
+function AT.ZoneAllows(zoneOn, onRoute, city)
+    if city then return onRoute == true end
     return (zoneOn ~= false or onRoute == true) and true or false
 end
--- Pure: is quest `id` a pickup step of `plan` ({ { goal = { key } } })?
-function AT.PickupOnRoute(plan, id)
-    if type(id) ~= "number" then return false end
-    local want = "pickup:" .. id
+-- Pure: is quest `id` a pickup step of `plan` ({ { goal = { key, title } } })? Lists that give no id
+-- (an NPC's plain list) are matched by the quest's title.
+function AT.PickupOnRoute(plan, id, title)
+    local want = type(id) == "number" and ("pickup:" .. id) or nil
+    if not want and type(title) ~= "string" then return false end
     for _, s in ipairs(plan or {}) do
-        if s.goal and s.goal.key == want then return true end
+        local g = s.goal
+        if g and want and g.key == want then return true end
+        if g and not want and g.title == title and type(g.key) == "string" and g.key:find("^pickup:") then return true end
     end
     return false
 end
@@ -58,12 +66,15 @@ function AT.HereZone()
     return here, N.ZoneOn(here) and true or false
 end
 -- May Flow take quest `id` here? why: the words when it may not.
-function AT.MayTakeHere(id)
+function AT.MayTakeHere(id, title)
     local here, on = AT.HereZone()
-    local route = AT.PickupOnRoute(ns.nav and ns.nav.plan, id)
-    if AT.ZoneAllows(on, route) then return true end
     local N = ns.nav
-    return false, tostring(N and N.ZoneNameOf and N.ZoneNameOf(here) or here) .. " isn't one of your zones"
+    local city = N and N.IsCity and N.IsCity(here) or false
+    local route = AT.PickupOnRoute(N and N.plan, id, title)
+    if AT.ZoneAllows(on, route, city) then return true end
+    local name = tostring(N and N.ZoneNameOf and N.ZoneNameOf(here) or here)
+    if city then return false, name .. " is a city, where Flow takes only your route's quests" end
+    return false, name .. " isn't one of your zones"
 end
 -- The quests Flow accepted itself, so taking one doesn't count as yours
 -- (ZoneNotice.lua asks about a zone only after you take one by hand).
@@ -74,8 +85,15 @@ local function leftForZone(title, why)
     ns:Log("quests", "auto accept: left to you (" .. why .. "): " .. tostring(title))
     if toldZone ~= why then
         toldZone = why
-        ns:Print(why .. ", so Flow leaves its new quests to you (turn-ins still happen). Take one and Flow asks if you want to quest here.")
+        local N = ns.nav
+        local city = N and N.IsCity and N.IsCity((AT.HereZone())) or false
+        ns:Print(AT.LeftWords(why, city))
     end
+end
+-- Pure: what Flow says the first time it leaves a zone's or city's quests to you.
+function AT.LeftWords(why, city)
+    if city then return tostring(why) .. ": the others are yours to take (turn-ins still happen)." end
+    return tostring(why) .. ", so Flow leaves its new quests to you (turn-ins still happen). Take one and Flow asks if you want to quest here."
 end
 
 -- The first new quest worth opening in an NPC's list
@@ -97,7 +115,7 @@ function AT.PickAvailable(list, allow)
 end
 -- Gossip lists give quest ids; older lists only places (no id), so only the zone can say.
 local function allowById(q) return AT.MayTakeHere(q.id) end
-local function allowByPlace() return AT.MayTakeHere(nil) end
+local function allowByPlace(q) return AT.MayTakeHere(nil, q and q.title) end
 
 -- Accept the quest on screen? Only when it's on, not one another player
 -- offers, and with room in your quest log (nil: can't tell, go ahead).
@@ -247,7 +265,7 @@ ns:On("QUEST_DETAIL", function()
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
     if leftRepeat() then return end
     local id = GetQuestID and GetQuestID()
-    local may, why = AT.MayTakeHere(id)
+    local may, why = AT.MayTakeHere(id, GetTitleText and GetTitleText())
     if not may then leftForZone(GetTitleText and GetTitleText(), why) return end
     logAccept("accepted " .. tostring(GetTitleText and GetTitleText()))
     if id then AT.byFlow[id] = true end

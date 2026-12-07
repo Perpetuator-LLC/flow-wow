@@ -315,10 +315,16 @@ an objective within `H.WORK_NEAR` yards (`H.QuestingNear`, 0.35.776); a capital'
 round it (`H.CityCheck`: `H.CITY_STEPS` of the next `H.CITY_LOOK` steps within `H.CITY_NEAR`, more of them
 nearer it than home, nothing open in a ticked zone across the sea, 0.35.777); an inn passed up isn't offered
 again until the ticked zones change (`ns.db.hearth.passed`, `H.PassedUp`).
-A capital (`walledMap`) you tick is a hub, not a questing zone (0.35.778, `N.CityRiders` after the zone filter):
-its quests to pick up are sorted by `N.QuestKind(raw)`: class quests stay (and may take you there), chain parts,
-breadcrumbs and profession quests ride along only while another step of yours is in that city (tagged "while
-you're here"), the rest leave the route (`N.cityLeftOut`). The Flow menu lists cities after the other zones.
+A capital (`walledMap`, `N.IsCity`) is a hub, not a questing zone, and isn't picked (0.35.789): `N.ZoneOn` is
+always true for it, the zone filter never leaves it out, and the zone lists drop it (`N.NotCities`; a grey line
+with `N.CITY_TIP` says what a city gives instead). Its quests to pick up are sorted by `N.QuestKind(raw)` in
+`N.CityRiders` after the zone filter (0.35.778): class quests stay (and may take you there); a breadcrumb that
+leads into one of your zones is a step of its own, tagged "leads to <zone>"; a chain part leading into your zones
+and a profession quest ride along only while another step of yours is in that city ("while you're here"); the
+rest leave the route (`N.cityLeftOut`). Where a quest leads is `N.QuestLeadsTo` (its mobs, the droppers of its
+items, its objects, who takes it in, and for a breadcrumb the next quest's giver), read once per quest by
+`N.CityQuestLeadsTo`; a breadcrumb to a quest you've taken or done leads nowhere. In a city, auto-accept takes only
+the route's pickups (`AT.ZoneAllows(on, onRoute, city)`), matched by id or, for lists without ids, by title.
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait

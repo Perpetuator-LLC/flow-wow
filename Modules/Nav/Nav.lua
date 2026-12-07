@@ -827,7 +827,7 @@ function N:Collect(gathered)
     -- one by one since 0.35.316, N.ZoneOn).
     do
         local function filter(sel)
-            return pcall(N.ZoneFilter, shown, function(zone) return sel ~= nil and not sel[zone] end,
+            return pcall(N.ZoneFilter, shown, function(zone) return sel ~= nil and not sel[zone] and not N.IsCity(zone) end,
                 function(g) return N.GoalZone(g) end, N.ZoneNameOf)
         end
         local sel = ns.db.nav.zonesOn
@@ -857,7 +857,7 @@ function N:Collect(gathered)
                 -- for after is what's already in your log.)
                 local okP, keptP, dropped = pcall(N.DropNewInOff, shown, function(g)
                     local zone = N.ZONE_PROVIDERS[g.provider or ""] and N.GoalZone(g) or nil
-                    return zone ~= nil and sel ~= nil and not sel[zone]
+                    return zone ~= nil and sel ~= nil and not sel[zone] and not N.IsCity(zone)
                 end)
                 if okP then shown, N.zoneLeftOut = keptP, dropped end
             else
@@ -866,8 +866,11 @@ function N:Collect(gathered)
         end
     end
     -- (0.35.778) A city's quests by kind: class quests, riders while you're there anyway, the rest off (N.CityRiders).
+    -- (0.35.789) Every city, picked or not; a chain's or breadcrumb's only when it leads into one of your zones.
     do
-        local okC, keptC, outC = pcall(N.CityRiders, shown, function(z) return ns:Get("walledMap", z) ~= nil end, N.GoalZone)
+        local sel = ns.db.nav.zonesOn
+        local function mine(z) return not N.IsCity(z) and (sel == nil or sel[z] == true) end
+        local okC, keptC, outC = pcall(N.CityRiders, shown, N.IsCity, N.GoalZone, mine, N.CityQuestLeadsTo, N.ZoneNameOf)
         if okC then shown, N.cityLeftOut = keptC, outC end
     end
     -- A step that waits for one you hid (a quest's hand-in, its objective
@@ -1164,16 +1167,31 @@ function N.QuestKind(raw)
     if (type(group) == "table" and #group > 0) or (type(single) == "table" and #single > 0) then return "chain" end
     return "plain"
 end
-N.RIDER_KINDS = { chain = true, breadcrumb = true, profession = true }
 -- The rule in the step's own words ("Accept: X (while you're here)"), once.
 function N.TagRule(g, rule)
     g.cityRule = rule
     local tag = " (" .. rule .. ")"
     if type(g.text) == "string" and not g.text:find(tag, 1, true) then g.text = g.text .. tag end
 end
--- Pure: the steps with a city's quests sorted by kind. list: the route's steps; isCity(zone); zoneOf(goal).
--- -> kept, how many were left out
-function N.CityRiders(list, isCity, zoneOf)
+-- (0.35.789) Cities are no longer picked, so what's worth it is read from where a quest takes you: a
+-- breadcrumb into one of your zones is a step of its own, tagged with the zone ("leads to Hillsbrad
+-- Foothills"), and a chain's next part rides along only when it leads into one of your zones. A breadcrumb
+-- to a quest you've taken or done leads nowhere new (N.CityQuestLeadsTo gives it no zones).
+-- Pure: the first of your zones (lowest number, so it's the same every time) in a set of zones, or nil.
+--   zones: { [zone] = true }; mine(zone) -> one of yours; isCity(zone).
+function N.LeadsInto(zones, mine, isCity)
+    local best
+    for z in pairs(type(zones) == "table" and zones or {}) do
+        if type(z) == "number" and mine(z) and not isCity(z) and (not best or z < best) then best = z end
+    end
+    return best
+end
+-- Pure: the steps with a city's quests sorted by kind. list: the route's steps; isCity(zone); zoneOf(goal);
+-- mine(zone) -> one of your zones; leadsTo(goal) -> { [zone] = true } where the quest takes you;
+-- nameOf(zone) -> its name. -> kept, how many were left out
+function N.CityRiders(list, isCity, zoneOf, mine, leadsTo, nameOf)
+    mine = mine or function() return false end
+    leadsTo = leadsTo or function() return {} end
     -- The cities you have another reason to be in.
     local reason = {}
     for _, g in ipairs(list or {}) do
@@ -1187,7 +1205,12 @@ function N.CityRiders(list, isCity, zoneOf)
         local key = type(g.key) == "string" and g.key or ""
         local z = key:find("^pickup:") and zoneOf(g) or nil
         if z and isCity(z) and not (g.classQuest or g.questKind == "class") and g.provider ~= "dungeon" then
-            if N.RIDER_KINDS[g.questKind or ""] and reason[z] then
+            local kind = g.questKind or ""
+            local into = (kind == "breadcrumb" or kind == "chain") and N.LeadsInto(leadsTo(g), mine, isCity) or nil
+            if kind == "breadcrumb" and into then
+                N.TagRule(g, "leads to " .. tostring(nameOf and nameOf(into) or into))
+                kept[#kept + 1] = g
+            elseif ((kind == "chain" and into) or kind == "profession") and reason[z] then
                 N.TagRule(g, "while you're here")
                 kept[#kept + 1] = g
             else
@@ -1199,6 +1222,73 @@ function N.CityRiders(list, isCity, zoneOf)
         end
     end
     return kept, out
+end
+
+-- Pure: the zones a quest takes you to: where its mobs, items' droppers and things to use are, who takes it in,
+-- and for a breadcrumb who gives the quest it leads to. quest: the quest data (Questie's fields);
+-- get(what, id) -> Questie's NPC, item, object or quest; zoneOfArea(areaId) -> zone or nil.
+-- -> { [zone] = true }, the quest a breadcrumb leads to (or nil)
+function N.QuestLeadsTo(quest, get, zoneOfArea)
+    local zones = {}
+    if type(quest) ~= "table" then return zones, nil end
+    local function add(spawns)
+        for area in pairs(type(spawns) == "table" and spawns or {}) do
+            local z = zoneOfArea(area)
+            if z then zones[z] = true end
+        end
+    end
+    local function npc(id) local n = id and get("GetNPC", id) if type(n) == "table" then add(n.spawns) end end
+    for _, od in ipairs(type(quest.ObjectiveData) == "table" and quest.ObjectiveData or {}) do
+        if od.Type == "monster" then npc(od.Id)
+        elseif od.Type == "object" then
+            local o = get("GetObject", od.Id)
+            if type(o) == "table" then add(o.spawns) end
+        elseif od.Type == "item" then
+            local item = get("GetItem", od.Id)
+            for i, id in ipairs(type(item) == "table" and type(item.npcDrops) == "table" and item.npcDrops or {}) do
+                if i > 3 then break end
+                npc(id)
+            end
+        end
+    end
+    for _, s in ipairs(ns.quests and ns.quests.ExtraSpawns and ns.quests.ExtraSpawns(quest) or {}) do add(s) end
+    local fin = ns.quests and ns.quests.FinisherOf and ns.quests.FinisherOf(quest) or {}
+    for _, id in ipairs(type(fin.NPC) == "table" and fin.NPC or {}) do npc(id) end
+    local target = tonumber(quest.breadcrumbForQuestId)
+    if target and target > 0 then
+        local t = get("GetQuest", target)
+        local starts = type(t) == "table" and (type(t.Starts) == "table" and t.Starts.NPC or (type(t.startedBy) == "table" and t.startedBy[1])) or nil
+        for _, id in ipairs(type(starts) == "table" and starts or {}) do npc(id) end
+    else
+        target = nil
+    end
+    return zones, target
+end
+-- Where a city's quest to pick up (a "pickup:<id>" step) takes you, read once per quest. A breadcrumb to a
+-- quest you've taken or done takes you nowhere new.
+local leadsCache, areaZones = {}, {}
+function N.CityQuestLeadsTo(g)
+    local id = type(g) == "table" and type(g.key) == "string" and tonumber(g.key:match("^pickup:(%d+)$")) or nil
+    local Q = ns.quests
+    if not (id and Q and Q.QuestieGet) then return {} end
+    local c = leadsCache[id]
+    if c == nil then
+        local quest = Q:QuestieGet("GetQuest", id)
+        if not quest then return {} end   -- (no quest data yet: asked again later)
+        local zones, target = N.QuestLeadsTo(quest, function(what, x) return Q:QuestieGet(what, x) end, function(area)
+            local z = areaZones[area]
+            if z == nil then
+                local m = Q.UiMapForArea and Q:UiMapForArea(area)
+                z = m and N.ZoneOf and N.ZoneOf(m) or false
+                areaZones[area] = z
+            end
+            return z or nil
+        end)
+        c = { zones = zones, target = target }
+        leadsCache[id] = c
+    end
+    if c.target and ((Q.IsCompleted and Q:IsCompleted(c.target)) or (Q.InLog and Q:InLog(c.target))) then return {} end
+    return c.zones
 end
 
 function N.GoalZone(g)
@@ -1218,8 +1308,14 @@ end
 -- (0.35.293's list of zones left out, zonesOff, was shared by every
 -- character; it's read once, for a character's first zones.)
 ns:PerCharacter("nav.zonesOn")
--- Is this zone one of yours? (Not picked yet: every zone, as before.)
+-- (0.35.789) A capital isn't a zone you pick. "What do they get when they select Undercity? It's not like
+-- you go questing there ... all a user wants to do is go level." A city is a hub that's always in: what it
+-- gives you is decided by the zones you did pick (N.CityRiders), it isn't in the zone lists, and no note
+-- asks you to quest there. A city ticked before this is simply no longer read.
+function N.IsCity(zone) return zone ~= nil and ns:Get("walledMap", zone) ~= nil end
+-- Is this zone one of yours? (Not picked yet: every zone, as before. A city: always.)
 function N.ZoneOn(zone)
+    if N.IsCity(zone) then return true end
     local sel = ns.db.nav.zonesOn
     return sel == nil or sel[zone] == true
 end
@@ -1347,13 +1443,28 @@ function N.ZoneChoices(summary, where, selected, here, every)
     return out
 end
 -- The list as it is now.
+-- What a city gives you, for the grey line under the zones (N.ZoneMenuItems).
+N.CITY_TIP = { "Cities aren't picked",
+    "A city isn't a place you quest. Flow brings in from it, whatever zones you pick:",
+    "- your class quests;",
+    "- a quest that sends you into one of your zones (\"leads to ...\");",
+    "- the next part of a chain into your zones, and profession quests, while you're there anyway (\"while you're here\").",
+    "The rest of a city's quests stay off your route, and Flow accepts only your route's quests there." }
+-- Pure (0.35.789): the rows ({ zone, ... }) less the cities: they aren't picked (N.IsCity).
+function N.NotCities(rows, isCity)
+    local out = {}
+    for _, r in ipairs(rows or {}) do
+        if not (type(r) == "table" and isCity(r.zone)) then out[#out + 1] = r end
+    end
+    return out
+end
 function N.ZoneChoicesNow()
     local p = N.PlayerPos and N:PlayerPos()
     local here = p and N.ZoneOf(p.map)
     local W = ns.whereNext
     local where = W and W.ByZone and W.ByZone() or {}
     local every = W and W.EveryByZone and W.EveryByZone() or {}
-    local list = N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every)
+    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every), N.IsCity)
     -- (0.35.744) Each row's own level range (the map's, MapZoneLevels.lua) and its continent.
     local ZL = ns.mapZoneLevels
     local mine = here and N.ContinentName(here)
@@ -1463,7 +1574,7 @@ function N.EveryZoneItems(rows, myCont, isOn, here, back)
     end
     for _, g in ipairs(groups) do
         items[#items + 1] = { title = true, text = g.name }
-        for _, r in ipairs(g.zones) do
+        for _, r in ipairs(N.NotCities(g.zones, N.IsCity)) do   -- (0.35.789: cities aren't picked)
             local levels = (r.min and r.max) and (r.min == r.max and (" level " .. r.min) or string.format(" levels %d-%d", r.min, r.max)) or ""
             local zone = r.zone
             items[#items + 1] = { text = tostring(r.name) .. ":" .. levels .. (zone == here and " (you're here)" or ""), stay = true, every = zone,
@@ -1488,6 +1599,10 @@ N._everyMenu = everyMenu   -- (tests)
 
 function N.SelectZones(how)
     local choices, here = N.ZoneChoicesNow()
+    if how == "here" and N.IsCity(here) then
+        ns:Print(tostring(N.ZoneNameOf(here)) .. " is a city: cities aren't picked, so your zones stay as they are.")
+        return false
+    end
     ns.db.nav.zonesOn = N.ZonesOnFor(how, choices, here)
     zonesChanged("zones: select " .. tostring(how))
 end
@@ -1510,7 +1625,7 @@ ns.commands.zones = function(arg)
         return
     end
     if cmd == "none" or cmd == "here" then
-        N.SelectZones(cmd)
+        if N.SelectZones(cmd) == false then return end
         ns:Print(cmd == "none" and "no zone is picked: tick the ones you want (Flow Router, Route, Zones, or /flow zones on <zone>)"
             or "only the zone you're in is picked")
         return
@@ -1539,30 +1654,18 @@ function N.ZoneMenuItems()
     local items = {}
     local first = N.ZonesFirstOn()
     local choices, here = N.ZoneChoicesNow()
-    -- (0.35.778) The capitals after the rest, under a line of their own: ticking one means its class quests,
-    -- and its other quests only while you're there anyway (N.CityRiders), not "quest here".
-    local zonesFirst, cities = {}, {}
+    -- (0.35.789) No cities here: they aren't picked (N.IsCity). A grey line under the zones says what a
+    -- city gives you instead, for anyone looking for the Undercity.
     for _, c in ipairs(choices) do
-        if ns:Get("walledMap", c.zone) then cities[#cities + 1] = c else zonesFirst[#zonesFirst + 1] = c end
+        items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
+            tipLines = N.ZoneChoiceTip(c),
+            tip = first and "Ticked: the route finishes this zone's quests first. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
+                or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
+            func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
+            refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
     end
-    choices = zonesFirst
-    if #cities > 0 then
-        choices[#choices + 1] = { cityLine = true }
-        for _, c in ipairs(cities) do choices[#choices + 1] = c end
-    end
-    for _, c in ipairs(choices) do
-        if c.cityLine then
-            items[#items + 1] = { text = "|cff888888Cities: their class quests, the rest while you're there|r", disabled = true,
-                tip = "A city you tick isn't a place you quest: its class quests come onto your route, and its other quests (a chain's next part, a breadcrumb, a profession's) only while another step of yours is there anyway." }
-        else
-            items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
-                tipLines = N.ZoneChoiceTip(c),
-                tip = first and "Ticked: the route finishes this zone's quests first. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
-                    or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
-                func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
-                refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
-        end
-    end
+    items[#items + 1] = { text = "|cff888888Cities aren't picked: Flow brings in what you need from them|r", disabled = true, cityLine = true,
+        tipLines = N.CITY_TIP }
     local W = ns.whereNext
     if W and W.scanning then
         items[#items + 1] = { text = "|cff888888Looking up the zones for your level...|r", disabled = true }
@@ -1582,8 +1685,10 @@ function N.ZoneMenuItems()
     items[#items + 1] = { text = "Select all zones", stay = true, func = function() N.SelectZones("all") end }
     items[#items + 1] = { text = "Select no zones", stay = true, func = function() N.SelectZones("none") end,
         tip = "Untick every zone, then tick the ones you want." }
-    items[#items + 1] = { text = here and ("Current zone only (" .. N.ZoneNameOf(here) .. ")") or "Current zone only", stay = true,
-        func = function() N.SelectZones("here") end }
+    if not N.IsCity(here) then   -- (0.35.789: in a city it would leave you no zones)
+        items[#items + 1] = { text = here and ("Current zone only (" .. N.ZoneNameOf(here) .. ")") or "Current zone only", stay = true,
+            func = function() N.SelectZones("here") end }
+    end
     return items
 end
 

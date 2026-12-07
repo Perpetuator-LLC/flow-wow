@@ -2019,6 +2019,9 @@ ns:Register("test", "cities: class quests on the route, a chain's or profession'
     t:eq(N.QuestKind({}), "plain", "the rest: plain")
     local isCity = function(z) return z == 1458 end
     local zoneOf = function(g) return g.zone end
+    -- (0.35.789) The chain's next part leads into Hillsbrad (1424), one of your zones.
+    local mine = function(z) return z == 1424 end
+    local leads = function(g) return g.key == "pickup:2" and { [1424] = true } or {} end
     local function pick(id, kind, extra)
         local g = { key = "pickup:" .. id, zone = 1458, questKind = kind, text = "Accept: " .. id }
         for k, v in pairs(extra or {}) do g[k] = v end
@@ -2034,7 +2037,7 @@ ns:Register("test", "cities: class quests on the route, a chain's or profession'
     -- A class quest there: on the route, and it's a reason to be there, so the chain's and the
     -- profession's ride along (0.35.783: the test had them left out, against the rule it checks).
     list = { pick(1, "class"), pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "5:1", zone = 1411 } }
-    kept, out = N.CityRiders(list, isCity, zoneOf)
+    kept, out = N.CityRiders(list, isCity, zoneOf, mine, leads)
     has = {}
     for _, g in ipairs(kept) do has[g.key] = g end
     t:ok(has["pickup:1"] and has["pickup:2"] and has["pickup:4"] and not has["pickup:3"], "a class quest there: riders join it, the plain one doesn't")
@@ -2042,12 +2045,12 @@ ns:Register("test", "cities: class quests on the route, a chain's or profession'
     t:ok(has["pickup:1"].text:find("(class quest)", 1, true) ~= nil, "it says why")
     -- A hand-in there: the chain's and the profession's ride along; the plain one still doesn't.
     list = { pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "6:done", zone = 1458, text = "Turn in: 6" } }
-    kept = N.CityRiders(list, isCity, zoneOf)
+    kept = N.CityRiders(list, isCity, zoneOf, mine, leads)
     has = {}
     for _, g in ipairs(kept) do has[g.key] = g end
     t:ok(has["pickup:2"] and has["pickup:4"] and not has["pickup:3"], "a hand-in takes you there: riders join")
     t:ok(has["pickup:2"].text:find("(while you're here)", 1, true) ~= nil, "and say so")
-    kept = N.CityRiders(list, isCity, zoneOf)
+    kept = N.CityRiders(list, isCity, zoneOf, mine, leads)
     t:eq(select(2, kept[1].text:gsub("while you're here", "")), 1, "said once, however often it's looked at")
     -- A dungeon run's pickup is the run's, not a city rider.
     kept, out = N.CityRiders({ pick(7, "plain", { provider = "dungeon" }) }, isCity, zoneOf)
@@ -2164,4 +2167,85 @@ ns:Register("test", "travel: walking to a flight master and on from it isn't a w
     local way = T.Plan(you, den, places, 9.8, sec, 9940)
     t:ok(way and way.kind == "fly" and way.from == "Zoram'gar" and way.to == "Sun Rock", "standing at the flight master: fly (" .. tostring(way and way.kind) .. ")")
     t:ok(T.lastBest and T.lastBest.kind == "fly", "and the log names the flight, not 'nothing else comes close'")
+end)
+
+ns:Register("test", "cities: a city isn't picked; what it gives you is read from where its quests lead (0.35.789)", function(t)
+    local N = ns.nav
+    t:ok(type(N.IsCity) == "function" and type(N.LeadsInto) == "function" and type(N.QuestLeadsTo) == "function"
+        and type(N.NotCities) == "function", "the helpers are there")
+    if not (N.IsCity and N.LeadsInto and N.QuestLeadsTo and N.NotCities) then return end
+    t:ok(N.IsCity(1458) and not N.IsCity(1424) and not N.IsCity(nil), "the Undercity is a city, Hillsbrad isn't")
+    -- Always in, whatever's ticked; a zone still goes by its tick.
+    local saved = ns.db.nav.zonesOn
+    ns.db.nav.zonesOn = { [1424] = true }
+    local ucOn, hbOn, arOn = N.ZoneOn(1458), N.ZoneOn(1424), N.ZoneOn(1417)
+    ns.db.nav.zonesOn = saved
+    t:ok(ucOn and hbOn and not arOn, "the Undercity counts as yours unticked; Arathi, unticked, doesn't")
+    -- Not in the zone lists.
+    local rows = N.NotCities({ { zone = 1424 }, { zone = 1458 }, { zone = 1417 } }, N.IsCity)
+    t:ok(#rows == 2 and rows[1].zone == 1424 and rows[2].zone == 1417, "the lists leave the cities out")
+    -- The first of your zones a quest leads into, never a city.
+    local mine = function(z) return z == 1424 or z == 1417 or z == 1458 end
+    t:eq(N.LeadsInto({ [1458] = true, [1424] = true, [1417] = true }, mine, N.IsCity), 1417, "the lowest of yours, the same every time")
+    t:eq(N.LeadsInto({ [1458] = true, [1421] = true }, mine, N.IsCity), nil, "the city itself and someone else's zone: none of yours")
+    -- Where a quest takes you: its mobs, the droppers of what it asks for, who takes it in, and for a
+    -- breadcrumb who gives the quest it leads to.
+    local data = {
+        GetNPC = { [1] = { spawns = { [267] = { { 50, 50 } } } }, [3] = { spawns = { [1497] = { { 60, 40 } } } },
+                   [4] = { spawns = { [130] = { { 30, 30 } } } }, [5] = { spawns = { [11] = { { 20, 70 } } } } },
+        GetItem = { [2] = { npcDrops = { 4 } } },
+        GetQuest = { [50] = { startedBy = { { 5 } } } },
+    }
+    local get = function(what, id) return data[what] and data[what][id] or nil end
+    local area = { [267] = 1424, [130] = 1421, [1497] = 1458, [11] = 1437 }
+    local zones, target = N.QuestLeadsTo({ ObjectiveData = { { Type = "monster", Id = 1 }, { Type = "item", Id = 2 } },
+        finishedBy = { { 3 } }, breadcrumbForQuestId = 50 }, get, function(a) return area[a] end)
+    t:ok(zones[1424] and zones[1421] and zones[1458] and zones[1437], "mobs, droppers, the hand-in and the next quest's giver")
+    t:eq(target, 50, "the quest the breadcrumb leads to")
+    t:eq(select(2, N.QuestLeadsTo({}, get, function(a) return area[a] end)), nil, "not a breadcrumb: no quest it leads to")
+    -- Sorting a city's quests: a breadcrumb into your zones is a step of its own, with no other reason to be
+    -- there; a breadcrumb or a chain leading elsewhere stays off, even when you're there anyway.
+    local isCity = function(z) return z == 1458 end
+    local function pick(id, kind)
+        return { key = "pickup:" .. id, zone = 1458, questKind = kind, text = "Accept: " .. id }
+    end
+    local to = { ["pickup:1"] = { [1424] = true }, ["pickup:2"] = { [1421] = true }, ["pickup:3"] = { [1421] = true } }
+    local leads = function(g) return to[g.key] or {} end
+    local yours = function(z) return z == 1424 end
+    local names = function(z) return z == 1424 and "Hillsbrad Foothills" or tostring(z) end
+    local list = { pick(1, "breadcrumb"), pick(2, "breadcrumb"), pick(3, "chain"), { key = "6:done", zone = 1458, text = "Turn in: 6" } }
+    local kept, out = N.CityRiders(list, isCity, function(g) return g.zone end, yours, leads, names)
+    local has = {}
+    for _, g in ipairs(kept) do has[g.key] = g end
+    t:ok(has["pickup:1"] and not has["pickup:2"] and not has["pickup:3"] and has["6:done"], "into Hillsbrad: in; into Silverpine: out, hand-in or not")
+    t:eq(out, 2, "two left out")
+    t:ok(has["pickup:1"] and has["pickup:1"].text:find("(leads to Hillsbrad Foothills)", 1, true) ~= nil, "it says where it leads")
+    kept = N.CityRiders({ pick(1, "breadcrumb") }, isCity, function(g) return g.zone end, yours, leads, names)
+    t:eq(#kept, 1, "a breadcrumb into your zones needs no other reason to be there")
+    -- The Flow menu's line about cities, in place of ticking them.
+    t:ok(type(N.CITY_TIP) == "table" and #N.CITY_TIP >= 3, "the line's tooltip says what a city gives you")
+    local ok, items = pcall(N.ZoneMenuItems)
+    t:ok(ok, "the zones menu builds: " .. tostring(not ok and items or ""))
+    if ok then
+        local line
+        for _, it in ipairs(items) do if it.cityLine then line = it end end
+        t:ok(line and line.disabled and line.tipLines == N.CITY_TIP, "it has the cities line, greyed, with its tooltip")
+    end
+end)
+
+ns:Register("test", "quests: in a city Flow accepts only your route's quests, and says so (0.35.789)", function(t)
+    local AT = ns.autoTurnIn
+    t:ok(AT and type(AT.LeftWords) == "function", "the helpers are there")
+    if not (AT and AT.LeftWords) then return end
+    t:ok(not AT.ZoneAllows(true, false, true), "a city: a quest that isn't on your route is yours to take")
+    t:ok(AT.ZoneAllows(true, true, true), "a city: your route's quest is taken")
+    t:ok(not AT.ZoneAllows(false, false, false) and AT.ZoneAllows(true, false, false) and AT.ZoneAllows(nil, false, false),
+        "elsewhere as before: your zones (or can't tell) yes, others no")
+    local plan = { { goal = { key = "pickup:7", title = "Going Guano" } }, { goal = { key = "8:1", title = "Kill Things" } } }
+    t:ok(AT.PickupOnRoute(plan, 7) and not AT.PickupOnRoute(plan, 8), "by the quest's number")
+    t:ok(AT.PickupOnRoute(plan, nil, "Going Guano"), "a list with no numbers: by its title")
+    t:ok(not AT.PickupOnRoute(plan, nil, "Kill Things") and not AT.PickupOnRoute(plan, nil, nil), "only a pickup step's title, and only with one")
+    t:ok(not AT.LeftWords("Undercity is a city, where Flow takes only your route's quests", true):find("quest here", 1, true),
+        "in a city it doesn't offer to quest there")
+    t:ok(AT.LeftWords("Arathi Highlands isn't one of your zones", false):find("quest here", 1, true) ~= nil, "in a zone it still does")
 end)

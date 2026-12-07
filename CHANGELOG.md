@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.789
+
+- **Cities aren't picked any more: Flow brings in what you need from them.** A city isn't somewhere you quest, so it's gone from the zone lists. Whatever zones you pick, Flow brings in from every city:
+  - your class quests;
+  - a quest that sends you into one of your zones, marked "(leads to Hillsbrad Foothills)";
+  - the next part of a chain into your zones, and profession quests, while you're there anyway.
+  The rest of a city's quests stay off your route. A grey line under your zones says so.
+- **In a city Flow accepts only the quests your route has there.** Before, with the Undercity ticked, Flow took every quest from anyone you spoke to there, and your log filled with quests that had nothing to do with your zones. The others are now yours to take, and no "Quest here" bar comes up in a city. Turn-ins still happen everywhere.
+- Cities you ticked before are simply no longer read. "Current zone only" isn't offered while you're in a city, since it would leave you with no zones.
+
 ## 0.35.788
 
 - **Fixed: at a flight master, Flow still said walk when flying was far quicker.** At Zoram'gar Outpost with The Den next, the walk round by the Barrens is about 17 minutes, and flying to Sun Rock Retreat about 5. But Flow also priced "walk to this flight master, then walk on from it", and that walk went straight over the mountains, about 3 minutes. All walking, it came out quickest, so the flight was never weighed. Now only a way with a flight, a ride or a cast in it is weighed against the walk you'd really make, and the arrow sends you to the flight master.
