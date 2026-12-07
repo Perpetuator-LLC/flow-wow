@@ -67,6 +67,16 @@ end
 -- (ZoneNotice.lua asks about a zone only after you take one by hand).
 AT.byFlow = {}
 function AT.ByFlow(id) return id ~= nil and AT.byFlow[id] == true end
+-- (0.35.828) And the ones your party shared that Flow took (QuestShare.lua). Journal.lua writes down who
+-- took each quest: "did Flow put this in my log?" had no answer before.
+AT.byParty = {}
+-- Pure: who took quest id: "Flow", "Flow (a party member's)" or "you" (by hand, or the game itself).
+function AT.Who(id, byFlow, byParty)
+    if id == nil then return "you" end
+    if (byFlow or AT.byFlow)[id] == true then return "Flow" end
+    if (byParty or AT.byParty)[id] == true then return "Flow (a party member's)" end
+    return "you"
+end
 local told
 local function leftToYou(title, why)
     ns:Log("quests", "auto accept: left to you (" .. tostring(why) .. "): " .. tostring(title))
@@ -213,6 +223,37 @@ local function note(kind, title, verdict, why)
     trail(kind .. ": " .. tostring(verdict) .. " " .. tostring(title) .. (why and (" (" .. why .. ")") or ""))
 end
 
+-- Why a quest isn't on Flow's route, in words, when Flow can tell (0.35.828). "Felgur Twocuts offered a
+-- level 35 quest and it wasn't accepted": the log said only "not on Flow's route", so whether that was
+-- the Quest levels limit or a bug couldn't be read back. Pure: the quest's level against yours and the
+-- limit (Flow menu, Quest levels), or nil when it's within it.
+function AT.LevelWords(questLevel, level, above)
+    if type(questLevel) ~= "number" or type(level) ~= "number" or type(above) ~= "number" then return nil end
+    local over = questLevel - level
+    if over <= above then return nil end
+    return string.format("a level %d quest, %d above your level %d; Quest levels takes up to %d above you", questLevel, over, level, above)
+end
+-- The same from the game and the quest data: gameLevel, the level the game's list gave (else the quest
+-- data's), then any other reason the quest data knows (QuestData.lua, Q:WhyNot).
+function AT.WhyOff(id, gameLevel)
+    local Q = ns.quests
+    local raw
+    if type(id) == "number" and Q and Q.QuestieGet then
+        local ok, r = pcall(Q.QuestieGet, Q, "GetQuest", id)
+        raw = ok and type(r) == "table" and r or nil
+    end
+    local level = ns.api.Safe(UnitLevel("player"))
+    local qLevel = tonumber(gameLevel) or (raw and tonumber(raw.level)) or nil
+    local words = AT.LevelWords(qLevel and qLevel > 0 and qLevel or nil, level, Q and Q.Above and Q.Above() or nil)
+    if words or not raw or not (Q.WhyNot and Q.WhyText) then return words end
+    local ok, code, arg = pcall(Q.WhyNot, Q, raw)
+    if not ok or not code then return nil end
+    return Q.WhyText(code, arg, level, function(q)
+        local okN, r = pcall(Q.QuestieGet, Q, "GetQuest", q)
+        return okN and type(r) == "table" and r.name or nil
+    end)
+end
+
 -- Is the window an offer came in still up? kind: "gossip", "greeting", "detail"; id: the quest on a detail
 -- page. (A frame this client doesn't have: yes, and the game's own lists decide.)
 function AT.StillUp(kind, id)
@@ -227,9 +268,14 @@ end
 
 -- After an offer's quests were judged: "wait" asks again in a moment (the route first reads the game),
 -- "leave" says it's yours. since: when the wait began (nil: this is the first look). again(since): judge
--- the same window again.
-local function settle(kind, page, verdict, title, why, since, again, id)
+-- the same window again. id: the quest's id when the window gives one; level: the level the game's list
+-- gave (both for the reason a quest is left to you, AT.WhyOff).
+local function settle(kind, page, verdict, title, why, since, again, id, level)
     local waited = since and (GetTime() - since) or 0
+    if verdict == "leave" then
+        local ok, more = pcall(AT.WhyOff, id, level)
+        if ok and more then why = why .. ": " .. more end
+    end
     if not (since and verdict == "wait") then   -- (the first wait and the outcome, not every look between)
         note(kind, title, verdict, why .. (waited > 0 and string.format(", after %.1f s", waited) or ""))
     end
@@ -359,12 +405,12 @@ local function gossipNew(G, since)
     if G and G.GetAvailableQuests and G.SelectAvailableQuest then
         local list = {}
         for _, q in ipairs(G.GetAvailableQuests() or {}) do
-            list[#list + 1] = { id = q.questID, title = q.title, trivial = q.isTrivial,
+            list[#list + 1] = { id = q.questID, title = q.title, trivial = q.isTrivial, level = q.questLevel,
                                 repeatable = AT.RepeatNow(q.questID, q.repeatable or (q.frequency and q.frequency > 0)) }
         end
         local i, id, refused, why, verdict = AT.PickAvailable(list, allowFor(since), AT.AllOn())
         if id then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
-        elseif refused then settle("gossip", page, verdict, refused.title, why, since, again) end
+        elseif refused then settle("gossip", page, verdict, refused.title, why, since, again, refused.id, refused.level) end
     elseif GetGossipAvailableQuests and SelectGossipAvailableQuest then
         -- Older clients: name, level, trivial, frequency, repeatable, legendary, ignored (7 per quest).
         local raw, list = { GetGossipAvailableQuests() }, {}

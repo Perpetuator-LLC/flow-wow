@@ -4115,6 +4115,28 @@ ns:Register("test", "quests: every way a quest is offered gets one decision, and
     t:ok(N.planReadAt == nil or type(N.planReadAt) == "number", "the route says when its plan read the game")
 end)
 
+ns:Register("test", "quests: a quest left to you says why, and the journal says who took each quest", function(t)
+    -- 0.35.828: "Felgur Twocuts offered a level 35 quest and it wasn't accepted" (level 32, Quest levels +2);
+    -- "did Flow put Encrusted Tail Fins in my log?" Neither could be read back.
+    local AT, J = ns.autoTurnIn, ns.journal
+    local w = AT.LevelWords(35, 32, 2)
+    t:ok(type(w) == "string" and w:find("level 35", 1, true) and w:find("3 above", 1, true) and w:find("2 above you", 1, true),
+        "a level 35 quest at 32, +2: past the limit, in words: " .. tostring(w))
+    t:eq(AT.LevelWords(35, 33, 2), nil, "at 33 it's within +2: no level reason")
+    t:eq(AT.LevelWords(30, 32, 2), nil, "below you: none")
+    t:eq(AT.LevelWords(nil, 32, 2), nil, "no level known: none")
+    t:ok(pcall(AT.WhyOff, nil, nil), "no quest id: no error")
+    t:ok(pcall(AT.WhyOff, 987654321, 40), "a quest the data doesn't know: no error")
+    t:eq(AT.Who(5, { [5] = true }, {}), "Flow", "a quest Flow accepted: by Flow")
+    t:eq(AT.Who(6, {}, { [6] = true }), "Flow (a party member's)", "a shared one Flow took")
+    t:eq(AT.Who(7, {}, {}), "you", "anything else: you")
+    t:eq(AT.Who(nil), "you", "no id: you")
+    t:eq(J.Took({ e = "a", ql = 36, by = "Flow" }), " (a level 36 quest, by Flow)", "the journal line says the level and who")
+    t:eq(J.Took({ e = "a" }), "", "an old entry: as before")
+    t:eq(J.Took({ e = "d", by = "Flow" }), "", "a hand-in: nothing added")
+    t:ok(pcall(J.Lines, 3), "the journal still lists")
+end)
+
 ns:Register("test", "route: a quest's objectives are held together", function(t)
     -- 0.35.780: To Steal From Thieves wants three heads; Kenata's was held at
     -- level 34 while Marcel's and Fardel's went on the route, across Arathi.

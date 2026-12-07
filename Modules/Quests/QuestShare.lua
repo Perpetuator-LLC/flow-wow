@@ -169,6 +169,8 @@ ns:On("QUEST_DETAIL", function()
     local held = AT and AT.Paused and AT.Paused() or false
     if not QS.TakeShared(QS.Enabled(), true, held, ns.quests.FreeSlots and ns.quests:FreeSlots()) then return end
     local title = GetTitleText and GetTitleText()
+    local id = GetQuestID and GetQuestID()
+    if AT and AT.byParty and id then AT.byParty[id] = true end   -- (0.35.828: the journal says who took it)
     ns:Log("share", "accepted a shared quest from " .. tostring(ns.api.Safe(UnitName("npc"))) .. ": " .. tostring(title))
     AcceptQuest()
 end)

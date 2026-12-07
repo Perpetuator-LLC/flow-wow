@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.828
+
+- **A quest Flow leaves to you says why.** When Flow doesn't accept a quest because it isn't on your route, the log and the diagnostics now say the reason when Flow knows it, such as "a level 35 quest, 3 above your level 32; Quest levels takes up to 2 above you". That's what happened at Felgur Twocuts: Khan Dez'hepah is 3 above you at level 32, so it waits until 33 (or pick a higher limit under Quest levels in the Flow menu).
+- **The quest journal says who took each quest and its level** ("took Kodo Roundup (a level 33 quest, by Flow)", or "by you"), so a quest you didn't expect in your log can be traced back. `/flow journal` shows it.
+
 ## 0.35.827
 
 - **Flow has a logo:** three gold currents that meet in one arrow. It's on Flow's round button on the world map, on Flow's minimap button (where the spyglass was), on the Flow Tracker's and Flow Router's title bars, and beside Flow in the game's add-on list. The other Flow windows keep icons of what they're about.

@@ -92,16 +92,21 @@ function J.Note(kind, questID, xp)
     local p = N.PlayerPos and N:PlayerPos() or nil
     local plan = N.plan
     local first = plan and plan[1] and plan[1].goal and plan[1].goal.key or nil
-    local name
+    local name, ql
     if questID and ns.quests and ns.quests.QuestieGet then
         local ok, q = pcall(ns.quests.QuestieGet, ns.quests, "GetQuest", questID)
         name = ok and q and q.name or nil
+        ql = ok and q and tonumber(q.level) or nil   -- (0.35.828: the quest's level, to read "too high" back)
     end
+    -- (0.35.828) Who took it: Flow (AutoTurnIn.lua) or you. "Did Flow put Encrusted Tail Fins in my log?"
+    -- couldn't be answered from the journal.
+    local AT = ns.autoTurnIn
+    local by = kind == "a" and AT and AT.Who and AT.Who(questID) or nil
     local e = {
         e = kind, t = time(), q = questID, n = name, lv = UnitLevel("player"),
         map = p and p.map or nil, x = p and math.floor(p.x * 1000 + 0.5) / 10 or nil, y = p and math.floor(p.y * 1000 + 0.5) / 10 or nil,
         xp = xp, next = first, rank = questID and J.Rank(plan, questID, questOf) or nil,
-        steps = plan and #plan or nil,
+        steps = plan and #plan or nil, ql = ql, by = by,
     }
     J.Add(list(), e)
     return e
@@ -126,6 +131,14 @@ ns:OnLoad(function(saved) saved.journal = saved.journal or {} end)
 ns:PerCharacter("journal")
 
 local WORD = { a = "took", d = "handed in", l = "level" }
+-- Pure: " (a level 35 quest, by Flow)" for a quest taken; "" for anything else or nothing known.
+function J.Took(e)
+    if type(e) ~= "table" or e.e ~= "a" then return "" end
+    local parts = {}
+    if e.ql then parts[#parts + 1] = "a level " .. tostring(e.ql) .. " quest" end
+    if e.by then parts[#parts + 1] = "by " .. tostring(e.by) end
+    return #parts > 0 and (" (" .. table.concat(parts, ", ") .. ")") or ""
+end
 function J.Lines(n)
     local l = (ns.db and ns.db.journal) or {}
     local s = J.Summary(l)
@@ -136,8 +149,8 @@ function J.Lines(n)
     if s.held then out[#out + 1] = string.format("  from taking a quest to handing it in: %.0f min on average (%d quest(s))", s.held, s.pairs) end
     for i = math.max(1, #l - (n or 15) + 1), #l do
         local e = l[i]
-        out[#out + 1] = string.format("  %s %s %s%s at level %s, map %s %s, %s%s%s", date("%m-%d %H:%M", e.t or 0), WORD[e.e] or "?",
-            e.e == "l" and tostring(e.lv) or tostring(e.n or e.q or "?"), e.q and (" [" .. e.q .. "]") or "", tostring(e.lv),
+        out[#out + 1] = string.format("  %s %s %s%s%s at level %s, map %s %s, %s%s%s", date("%m-%d %H:%M", e.t or 0), WORD[e.e] or "?",
+            e.e == "l" and tostring(e.lv) or tostring(e.n or e.q or "?"), e.q and (" [" .. e.q .. "]") or "", J.Took(e), tostring(e.lv),
             tostring(e.map), e.x and string.format("%.1f, %.1f", e.x, e.y) or "?",
             e.rank and ("step " .. e.rank .. " of " .. tostring(e.steps or "?")) or (e.e == "l" and "" or "not on the route"),
             e.xp and (", " .. e.xp .. " XP") or "", e.next and ("; the route's next: " .. tostring(e.next)) or "")
