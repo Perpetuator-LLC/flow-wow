@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.814
+
+- **Five ticks in Flow Settings can be turned off again.** "Button 2 always shows its key", "Spells coming back beside the buttons", "The Flow key opens clams, crates and boxes", and "Ease off in raids, dungeons and battlegrounds" always came back on when you unticked them. "Hold hard and elite quests while solo" did the opposite: once unticked, it could never be ticked again. A self-test now flips each one off and on, and lint refuses the line of code that caused this.
+- **Leaving Thunder Bluff for somewhere far takes the flight.** Flow hadn't learned a way down from the bluff on foot, because you'd only ever flown in and out. So it priced the walk to Desolace as a straight line over the mesa and the mountains (1,840 yd, about 4 minutes), and the flight to Shadowprey Village (about 6 minutes) lost. When Flow doesn't know a way out of a walled city, it now counts the walk the long way round, as the route planner already did. The arrow then leads to the flight master, and the arrow's words and the step's panel agree with it.
+- **In Flow Router, steps waiting for a level fold together.** The rest of a quest that waits for one of its own higher-level objectives used to get rows of their own above the fold. For example, two lines of The Swarm Grows waited for Silithid Invader. Rows like that look as if you could do something now. They're now in "steps until you level or group", with the rest.
+- A Flow Quest Log self-test was still looking for 0.35.806's words for a quest that starts from a dropped item. It now looks for the current words.
+
 ## 0.35.813
 
 - **Flow Banker says why a quest item goes in the bank.** When a quest is handed in on the other continent, Flow Banker keeps its item in the bank until you get there. Its line now says which quest and where: "Stormheart's Still-beating Heart (Thundering Hearts: handed in at Undercity, across the sea)". Point at it for the whole reason, and chat says it too as the item goes in: "Flow will take you to a bank there first". Before, it only said "its quest continues on another continent".

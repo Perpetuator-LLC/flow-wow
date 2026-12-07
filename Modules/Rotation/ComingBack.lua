@@ -422,7 +422,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "then gone. Long cooldowns only in their last 30 seconds. Off: none.",
         get = function() return CB.On() end,
         set = function(on)
-            ns.db.comingBack = (not on) and false or nil
+            if on then ns.db.comingBack = nil else ns.db.comingBack = false end
             dirty = true
             pcall(tick)
         end,

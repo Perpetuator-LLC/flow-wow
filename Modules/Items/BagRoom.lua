@@ -197,7 +197,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "loot", label = "The Flow key opens clams, crates and boxes in your bags",
         tip = "Out of a fight with nothing else to press, your Flow key opens what you carry that holds loot, one a press, "
             .. "while a slot is free for what comes out. Early is better: a dozen clams take a dozen slots, their meat one stack.",
-        get = BR.On, set = function(on) ns.db.sell = ns.db.sell or {}; ns.db.sell.openOnKey = (not on) and false or nil end }
+        get = BR.On, set = function(on) ns.db.sell = ns.db.sell or {}; if on then ns.db.sell.openOnKey = nil else ns.db.sell.openOnKey = false end end }
 end
 
 function BR.Lines()

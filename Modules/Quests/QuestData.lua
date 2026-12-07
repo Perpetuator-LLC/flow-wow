@@ -68,7 +68,7 @@ Q.ELITE_SOLO_ABOVE = 3
 -- off in settings.
 function Q.HoldHard() return not (ns.db and ns.db.nav and ns.db.nav.holdHard == false) end
 function Q.SetHoldHard(on)
-    if ns.db and ns.db.nav then ns.db.nav.holdHard = on and nil or false end
+    if ns.db and ns.db.nav then if on then ns.db.nav.holdHard = nil else ns.db.nav.holdHard = false end end
     if ns.nav and ns.nav.Collect then ns.nav:Collect() end
 end
 if ns.settings and ns.settings.AddCheck then

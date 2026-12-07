@@ -1445,7 +1445,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "in Cat Form Prowl (its cooldown counting down on it), else your heal. Off: it goes away until something is due "
             .. "(its key still casts your heal).",
         get = function() return BB.FillKey() end,
-        set = function(on) cfg().fillKey = (not on) and false or nil end,
+        set = function(on) if on then cfg().fillKey = nil else cfg().fillKey = false end end,
     })
 end
 

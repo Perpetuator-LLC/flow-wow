@@ -2382,6 +2382,11 @@ function M.FoldOf(goal)
     for _, f in ipairs(M.FOLDS) do
         for _, pat in ipairs(f.match) do if why:find(pat) then return f.kind end end
     end
+    -- (0.35.814) Any other step held until a level (goal.heldAt) goes in the level fold too: the rest of a
+    -- quest that waits for its level-35 objective ("the quest waits for Silithid Invader ..., so this waits
+    -- too: back on the route at level 33") had rows of their own above the fold, as if there were something
+    -- to do about them now.
+    if tonumber(goal.heldAt) then return "level" end
     return nil
 end
 -- Pure: a fold's line. kind; steps: its held steps. -> text, right-hand words

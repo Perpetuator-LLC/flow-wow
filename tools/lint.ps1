@@ -213,5 +213,22 @@ foreach ($f in $luaFiles) {
 }
 if ($untimed -eq 0) { "every OnUpdate and ticker is timed" }
 
-if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+# (0.35.814) `x and false or y` is always y, and `x and nil or y` too: Lua's and/or can't give false or nil
+# from its middle. Five ticks in Flow Settings could never be turned off (or, once off, on again) that way:
+# Button 2 always shows its key, Spells coming back, the Flow key opens clams, Ease off in raids, Hold hard
+# and elite quests. Write `if x then a = nil else a = false end`. (Comments are left out.)
+$andor = 0
+foreach ($f in $luaFiles) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '\band\s+(false|nil)\s+or\b')) {
+        $code = ($s.Line -split '--', 2)[0]
+        if ($code -match '\band\s+(false|nil)\s+or\b') {
+            "{0}:{1}: 'and {2} or' always gives what follows 'or': use if ... then ... else ... end: {3}" -f $rel, $s.LineNumber, $Matches[1], $s.Line.Trim()
+            $andor = 1
+        }
+    }
+}
+if ($andor -eq 0) { "no 'and false or' / 'and nil or'" }
+
+if ($andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

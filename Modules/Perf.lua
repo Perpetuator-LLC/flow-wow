@@ -397,7 +397,7 @@ ns:OnLoad(function(saved)
             .. "the route is gathered far less often, the arrow, map and tracker refresh slower, trips aren't timed. Your buttons, the rotation and the meters run as always. "
             .. "/flow perf says whether it's on right now.",
         get = function() return not (ns.db.perf and ns.db.perf.lite == false) end,
-        set = function(on) ns.db.perf.lite = (not on) and false or nil end,
+        set = function(on) ns.db.perf = ns.db.perf or {}; if on then ns.db.perf.lite = nil else ns.db.perf.lite = false end end,
     })
 end)
 ns:On("ENCOUNTER_START", function() liteAt = 0 end)

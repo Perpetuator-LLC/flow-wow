@@ -308,6 +308,12 @@ ns:Register("test", "router: held steps fold by kind; the arrow keeps a flight i
     t:eq(M.FoldOf(eli), "level", "an elite: the same")
     t:eq(M.FoldOf(tin), "turnin", "a turn-in waiting for its quest: the turn-ins' fold")
     t:eq(M.FoldOf(item), nil, "an item to get: a row of its own")
+    -- (0.35.814) The rest of a quest held with its level objective: in the level fold, not rows of their own.
+    local rest = { key = "1147:1", text = "The Swarm Grows", heldAt = 33,
+        blockedBy = "the quest waits for Silithid Invader (level 35 quest), so this waits too: back on the route at level 33 (or in a group)" }
+    t:eq(M.FoldOf(rest), "level", "the rest of a quest held with it: the level fold")
+    t:eq(M.FoldOf({ key = "1147:done", heldAt = 33, blockedBy = "Its quest isn't finished yet, and what's left is waiting: level 35" }),
+        "turnin", "its turn-in still in the turn-ins' fold")
     local list = M.FoldBlocked({ dun1, item, lvl, dun2, eli, tin }, {})
     t:eq(#list, 4, "six held steps: one row and three folds")
     t:ok(list[1].blocked == item, "the one you can act on first")
@@ -2112,7 +2118,13 @@ ns:Register("test", "travel: a flight is weighed against the walk by the gates, 
     if not (N.GateWalk and T and T.Plan) then return end
     t:eq(N.GateWalk(1299, { yards = 9940, points = { {} } }), 9940, "by the gates: the long way round counts")
     t:eq(N.GateWalk(1299, nil), 1299, "no gate between: the straight line")
-    t:eq(N.GateWalk(1299, { unknown = true, points = {} }), 1299, "no way known: the straight line (the walled-place rule takes it)")
+    -- (0.35.814) Out of a walled place Flow knows no way out of: the long way round, as the planner counts it.
+    -- From the top of Thunder Bluff (only ever flown in and out of) to Desolace, 1,840 yd straight: the
+    -- flight to Shadowprey (~6 min) lost to a 4-minute "walk" over the mesa and the mountains.
+    local G = ns.gates
+    t:eq(N.GateWalk(1840, { unknown = true, points = {} }), G.UnknownWalk(1840), "no way known: the long way round, as the planner counts it")
+    t:ok(G.UnknownWalk(1840) / 7 > 371 * 1.25, "and the flight (371 s) is well under 80% of that walk")
+    t:eq(N.GateWalk(G.UnknownWalk(1840), nil), G.UnknownWalk(1840), "a walk already counted stays as it is")
     t:eq(N.GateWalk(1299, { yards = 900, points = { {} } }), 1299, "never shorter than the straight line")
     -- At Zoram'gar Outpost, The Den in northern Stonetalon: Ashenvale and Stonetalon meet by no gate you've
     -- walked, so on foot it's by the Barrens (about 9,900 yd). Flying to Sun Rock Retreat (by the Crossroads,

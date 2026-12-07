@@ -3901,6 +3901,12 @@ function N.HoldAir(held, key, fresh, now, secs)
 end
 local airRouteNow
 function N.AirRoute(p, pt, walkYd, speed)
+    -- (0.35.814) The walk as the arrow weighs it (N.GateWalk: by the gates, or the long way out of a walled
+    -- place), so the arrow's words and the step's panel say the same as the arrow. Callers pass the straight line.
+    if walkYd and ns.gates and ns.gates.Via then
+        local okV, via = pcall(ns.gates.Via, p, pt)
+        if okV then walkYd = N.GateWalk(walkYd, via) end
+    end
     local way = airRouteNow(p, pt, walkYd, speed)
     if not (pt and pt.wx) then return way end
     local key = string.format("%s:%d:%d", tostring(pt.cont), math.floor(pt.wx / 10), math.floor(pt.wy / 10))
@@ -5241,9 +5247,12 @@ end
 
 -- (0.35.785) Pure: the walk to a step, in yards, for weighing a flight against it: by the gates when
 -- the step is in another region and Flow knows the way (via: Gates.Via's answer), else the straight
--- line. A way Flow doesn't know (via.unknown) is left to the straight line here: the arrow's own
--- "walled place" rule (N.AirRoute) takes that one.
+-- line. (0.35.814) A walled place Flow knows no way out of on foot (via.unknown: a druid who only ever
+-- flew in and out of Thunder Bluff) counts the long way round, Gates.UnknownWalk, as the planner does.
+-- It was the straight line: from the top of Thunder Bluff to Desolace, 1,840 yd "on foot" over the mesa
+-- and the mountains beat the flight to Shadowprey (141% of that walk), and the arrow pointed at the cliff.
 function N.GateWalk(direct, via)
+    if via and via.unknown and direct and ns.gates and ns.gates.UnknownWalk then return ns.gates.UnknownWalk(direct) end
     local yards = via and not via.unknown and tonumber(via.yards) or nil
     if yards and direct and yards > direct then return yards end
     return direct

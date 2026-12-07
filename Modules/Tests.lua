@@ -4116,7 +4116,8 @@ ns:Register("test", "quests: Flow Quest Log's Zones view says why each quest of 
     t:ok(word == "high" and why:find("hard", 1, true) ~= nil, "above the route's ceiling: too hard yet: " .. why)
     t:eq(w({ level = 25 }), "low", "grey, with Low-level quests off")
     t:eq(w({ level = 25, lowOn = true }), "open", "grey, with it on: one to take")
-    t:ok(select(2, w({ noGiver = true, dropItem = 123 })):find("item a mob drops", 1, true) ~= nil, "started by a dropped item")
+    -- (0.35.811 says "starts from an item that drops from a mob"; this still looked for 0.35.806's words.)
+    t:ok(select(2, w({ noGiver = true, dropItem = 123 })):find("starts from an item that drops", 1, true) ~= nil, "started by a dropped item")
     t:ok(select(2, w({ notLooked = true })):find("hasn't looked", 1, true) ~= nil, "a zone Flow doesn't look in yet")
     t:eq(Q.WhyText("needs", 5, 32, function() return "The Swarm Grows" end), "after The Swarm Grows", "the quest first, by name")
     t:eq(Q.WhyText("high", 34, 32), "from level 34 (you're 32)", "the level, and yours")
@@ -8196,6 +8197,29 @@ ns:Register("test", "route: the shortest path is the default order", function(t)
     db.sorter = "xp"
     t:eq(X:Mode(), "xp", "Most XP, once chosen, is kept")
     db.sorter, db.baseSorter = saved.s, saved.b
+end)
+
+-- 0.35.814: `(not on) and false or nil` is always nil, so these ticks could never be turned off (and
+-- Hold hard's `on and nil or false`, once off, never on again). Each one off, then on, by its own set.
+ns:Register("test", "settings: ticks that save 'off' as false turn off and back on", function(t)
+    ns.db.sell, ns.db.perf, ns.db.nav = ns.db.sell or {}, ns.db.perf or {}, ns.db.nav or {}
+    ns.db.buffButton = ns.db.buffButton or {}
+    local saved = { ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.comingBack, ns.db.buffButton.fillKey }
+    local labels = { "The Flow key opens clams, crates and boxes in your bags", "Ease off in raids, dungeons and battlegrounds",
+        "Hold hard and elite quests while solo", "Spells coming back beside the buttons", "Button 2 always shows its key" }
+    for _, label in ipairs(labels) do
+        local def
+        for _, d in ipairs(ns.settings.extraChecks) do if d.label == label then def = d end end
+        t:ok(def and def.get and def.set, "the tick is there: " .. label)
+        if def and def.get and def.set then
+            local okOff = pcall(def.set, false)
+            t:ok(okOff and def.get() == false, label .. ": turns off")
+            local okOn = pcall(def.set, true)
+            t:ok(okOn and def.get() == true, label .. ": and back on")
+        end
+    end
+    ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.comingBack, ns.db.buffButton.fillKey =
+        saved[1], saved[2], saved[3], saved[4], saved[5]
 end)
 
 ns:Register("test", "settings: options are grouped by when you use them; WoW's own stay apart", function(t)
@@ -24929,7 +24953,7 @@ ns:Register("test", "self button: weapon back, then your fight spell again by it
     local was = BB.poleFight
     BB.poleFight = "Regrowth"
     t:ok(pcall(BB.OnPole, "none"), "the game's word outside a fight runs")
-    t:eq(BB.poleFight, InCombatLockdown() and nil or "Regrowth", "and switches nothing outside a fight")
+    t:eq(BB.poleFight, (not InCombatLockdown()) and "Regrowth" or nil, "and switches nothing outside a fight")
     BB.poleFight = was
     t:ok(pcall(BB.WhyLines, false), "the self button's lines build")
 end)
