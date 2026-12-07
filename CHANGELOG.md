@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.800
+
+- **The threat badge on nameplates is a framed box now.** The coloured background spread past the badge's thin border line, and when it turned yellow or red it covered the line. The colour now stays inside the line, the line is always drawn on top, and the number sits in the middle. The box is a little larger too.
+
 ## 0.35.799
 
 - **The threat badge can show when you're on your own too.** Tick "Show the threat badge on your own too" in Flow Settings (On your screen), or type `/flow threat solo on`. Alone, every mob is on you, so it reads 100% on red. It's handy for seeing the badge without a group. Before, it showed only in a group or with a pet out.

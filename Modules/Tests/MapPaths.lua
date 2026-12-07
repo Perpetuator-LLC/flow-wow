@@ -2537,3 +2537,32 @@ ns:Register("test", "click: the threat badge can show on your own too, by its se
     ns.db.plateThreat.always, ns.db.plateThreat.off = was, wasOff
     if not P.Always() then pcall(P.SetAlways, false) end
 end)
+
+-- 0.35.800: "There's just a big blob in the background ... sometimes it shows a little line around it ... the line
+-- around it made it good ... have a frame element, and then the background of that is colored with the number in it."
+ns:Register("test", "threat on nameplates: the colour stays inside the badge's line, the line over the colour (0.35.800)", function(t)
+    local P = ns.plateThreat
+    local wasBars, wasWhy = P.secretBars, P.secretBarsWhy
+    local plate = CreateFrame("Frame", nil, UIParent)
+    plate:SetSize(100, 20)
+    local ok, f = pcall(P._LabelFor, plate, "player")
+    t:ok(ok and f, "a badge is built: " .. tostring(not ok and f or ""))
+    if ok and f and f.edge then
+        local _, _, _, x, y = f.bg:GetPoint(1)
+        t:ok(x == P.INSET and y == -P.INSET, "the colour starts inside the line")
+        f.text:SetText("95%")
+        P.secretBars = nil
+        P.PaintHidden(f, 95, false)
+        local top = 0
+        for _, b in ipairs(f.bars or {}) do top = math.max(top, b:GetFrameLevel()) end
+        t:ok(f.edge:GetFrameLevel() > top, "the line is drawn over the colour bars")
+        t:ok(f.top:GetFrameLevel() > f.edge:GetFrameLevel(), "and the number over the line")
+        t:ok(P.EDGE_LEVEL > 11, "room under the line for a tank's bars (four others and a pet)")
+    elseif ok and f then
+        t:ok(true, "the plates' own level picture is copied here: no line of Flow's")
+    end
+    t:ok(P.HIDDEN_WIDTH + P.PAD >= 40 and P.BADGE_HEIGHT >= 18, "a frame round the number, room to spare")
+    P.secretBars, P.secretBarsWhy = wasBars, wasWhy
+    plate.FlowThreat = nil
+    plate:Hide()
+end)

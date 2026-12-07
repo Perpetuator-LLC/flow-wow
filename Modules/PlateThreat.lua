@@ -291,12 +291,12 @@ end
 
 local function labelFor(plate, unit)
     if plate.FlowThreat then return plate.FlowThreat end
-    local f = CreateFrame("Frame", nil, plate, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local f = CreateFrame("Frame", nil, plate)
     f:SetSize(1, P.BADGE_HEIGHT)
     f:SetPoint("LEFT", plate, "RIGHT", 2, P.RAISE)   -- (clear of the level beside the name)
     f:SetFrameLevel(plate:GetFrameLevel() + 10)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
-    f.bg:SetPoint("TOPLEFT", -3, 2); f.bg:SetPoint("BOTTOMRIGHT", 3, -2)
+    f.bg:SetAllPoints(f)
     local look = levelLookFor(plate, unit)
     if look and look.atlas and f.bg.SetAtlas then
         f.bg:SetAtlas(look.atlas)
@@ -305,23 +305,32 @@ local function labelFor(plate, unit)
         if look.coords and #look.coords == 8 then f.bg:SetTexCoord(unpack(look.coords)) end
     else
         f.bg:SetColorTexture(1, 1, 1, 1)   -- (tinted below)
-        if f.SetBackdrop then
-            f:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8,
-                            insets = { left = 2, right = 2, top = 2, bottom = 2 } })
-            f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+        -- (0.35.800) "There's just a big blob in the background ... sometimes it shows a little line
+        -- around it ... the line around it made it good." The colour reached past the line, and the
+        -- colour bars (frames above it) hid the line. Now the colour sits inside the line (P.INSET),
+        -- and the line is on a frame of its own over the bars, so it always shows.
+        f.bg:ClearAllPoints()
+        f.bg:SetPoint("TOPLEFT", P.INSET, -P.INSET); f.bg:SetPoint("BOTTOMRIGHT", -P.INSET, P.INSET)
+        f.edge = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f.edge:SetAllPoints(f)
+        f.edge:SetFrameLevel(f:GetFrameLevel() + P.EDGE_LEVEL)
+        if f.edge.SetBackdrop then
+            f.edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8 })
+            f.edge:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
         end
     end
     -- (0.35.797) The number on a frame of its own above the colour bars (P.PaintHidden), which are
     -- frames too and would otherwise cover it.
     f.top = CreateFrame("Frame", nil, f)
     f.top:SetAllPoints(f)
-    f.top:SetFrameLevel(f:GetFrameLevel() + 20)
+    f.top:SetFrameLevel(f:GetFrameLevel() + P.EDGE_LEVEL + 1)
     f.text = f.top:CreateFontString(nil, "OVERLAY")
     f.text:SetFont(STANDARD_TEXT_FONT, P.FONT_SIZE, "OUTLINE")
     f.text:SetPoint("CENTER", f, "CENTER", 0, 0)
     plate.FlowThreat = f
     return f
 end
+P._LabelFor = labelFor   -- (tests)
 -- The badge's colour and width for its words.
 function P.PaintBadge(f, key)
     local c = P.BADGE[P.BadgeKey(key)] or P.BADGE.none
@@ -337,7 +346,10 @@ function P.PaintBadge(f, key)
 end
 -- (0.35.797: "it's just a little too small. It only fits the number, not the percent sign.") A
 -- hidden number's width can't be measured: room for "100%", a little larger all round.
-P.HIDDEN_WIDTH, P.MIN_WIDTH, P.PAD, P.FONT_SIZE, P.BADGE_HEIGHT = 30, 18, 8, 11, 16
+P.HIDDEN_WIDTH, P.MIN_WIDTH, P.PAD, P.FONT_SIZE, P.BADGE_HEIGHT = 30, 22, 14, 11, 18
+-- (0.35.800) The colour inside the border line; the line above the colour bars (one per level, at
+-- most 11: a tank watching four others and a pet), the number above the line.
+P.INSET, P.EDGE_LEVEL = 2, 15
 
 -------------------------------------------------------------------------------
 -- (0.35.797) Colour when the game hides the numbers. In a fight it hides where you stand ("last
