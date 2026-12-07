@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.822
+
+- **"On the minimap only" now holds on a Custom route.** With profession steps set to show on the minimap only, a Custom route still made them steps of its own: "Pick Liferoot: Herbalism 190 -> 225" was step 1 of "Custom route: Hate the Hatefury", on the arrow, the banner, the Flow Router and the Flow Tracker. Since 0.35.367 a Custom route kept every profession step on the main route. Now the way you choose under Route, Profession steps (on the minimap only, a faint needle, a small arrow of their own) holds in every mode: Shortest, Most XP, a Custom route and a dungeon run.
+- **A profession step you picked yourself still leads.** One you made your next step with its ^, or put on your Custom route on its own (from Flow Improvements, or the dot), stays on the main arrow as before.
+
 ## 0.35.821
 
 - **New: Pick up quests I'll grow into.** It's in the Flow menu, under Quests, below how far above you a quest may be. It's off as it comes and hasn't been tested much yet. When it's on, Flow can offer a quest one level past your limit, if Flow expects you to reach that limit before you leave the zone. With the limit at +2, a level-35 quest is offered at level 32 if you'll be 33 before you leave. The quest waits in your log, locked, until then. That saves a trip back to its giver.

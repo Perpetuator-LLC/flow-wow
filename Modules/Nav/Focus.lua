@@ -334,6 +334,16 @@ function F.Sets()
     return quests, keys, titles
 end
 
+-- The steps picked on their own (a line that's one step, not a quest line): { [key] = true }.
+-- (0.35.822: those stay on the main route whatever way profession steps show, Nav.lua N.PickedKeep.)
+function F.LineKeys()
+    local out = {}
+    for _, line in ipairs(lines()) do
+        if type(line.key) == "string" and not line.quest and not line.dungeon then out[line.key] = true end
+    end
+    return out
+end
+
 -- The second net: your lines have steps with places, but the route still
 -- came out empty (a step held for money, a step on another continent). After
 -- a few looks with no plan, the lines wait and the usual route shows.

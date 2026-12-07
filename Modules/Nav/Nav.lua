@@ -1079,7 +1079,12 @@ function N:Collect(gathered)
     -- Profession steps (training, skill-ups) get their own faint arrow when
     -- it's on, so the quest arrow never sends you off to them.
     -- (On a custom route a profession step you picked is the route: the main arrow has it.)
-    local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn() and not (ns.focus and ns.focus.Active() and not ns.focus.idle))
+    -- (0.35.822) Only the one you picked: "I want the professions to be on the minimap only, and it's
+    -- showing up like it's the next thing I need to do ... in the custom route". 0.35.367 turned the split
+    -- off for every custom route, so every profession step riding along (the Profession steps tick under
+    -- Route) took the main arrow, whatever way you chose to show them. The way you chose holds in every
+    -- mode now; a step you picked yourself (its line, the dot, its ^) is the exception.
+    local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), N.PickedKeep())
     N.profGoals = prof
     N.profDirty = true
     goals = quest
@@ -1926,14 +1931,31 @@ end
 
 -- Splits the steps into quest steps and profession steps. Off, or with
 -- nothing but profession steps left, everything stays on the main arrow.
-function N.SplitProfessions(list, on)
+--   keep(g): a profession step that stays on the main route anyway (one you picked: N.PickedKeep)
+function N.SplitProfessions(list, on, keep)
     if not on then return list, {} end
     local quest, prof = {}, {}
     for _, g in ipairs(list) do
-        if N.IsProfessionStop(g) then prof[#prof + 1] = g else quest[#quest + 1] = g end
+        if N.IsProfessionStop(g) and not (keep and keep(g)) then prof[#prof + 1] = g else quest[#quest + 1] = g end
     end
     if #quest == 0 then return list, {} end
     return quest, prof
+end
+-- (0.35.822) A step you picked yourself stays on the main route whatever way profession steps show:
+-- the next step you chose (its ^: N.selection.first) or a step that is a line of your custom route on
+-- its own (Focus.lua: First Aid from Flow Improvements, the dot), while that custom route is the route.
+-- Pure: first: the picked key (nil: none); lineKeys: { [key] = true } (nil: none).
+function N.PickedStepOf(g, first, lineKeys)
+    if type(g) ~= "table" or type(g.key) ~= "string" then return false end
+    if first ~= nil and g.key == first then return true end
+    return lineKeys ~= nil and lineKeys[g.key] == true
+end
+-- -> keep(g) for N.SplitProfessions, read once per plan.
+function N.PickedKeep()
+    local F = ns.focus
+    local keys = F and F.Active and F.Active() and not F.idle and F.LineKeys and F.LineKeys() or nil
+    local first = N.selection and N.selection.first
+    return function(g) return N.PickedStepOf(g, first, keys) end
 end
 
 -- Turn the faint profession arrow on or off, and redo the route.
