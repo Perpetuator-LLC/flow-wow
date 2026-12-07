@@ -1520,8 +1520,8 @@ function M.CornerFrames()
 end
 -- Puts Flow's button in the corner (index 1: the top of Flow's part of the column). A button
 -- with a CornerWidth(size) is as tall as the column's buttons and as wide as it says, and
--- keeps its own square look (0.35.810: the one Flow button, MapButton.lua, wide enough for
--- "Flow" and its version); one without is round, the column's size each way.
+-- keeps its own square look; one without is round, the column's size each way, as the one
+-- Flow button is (MapButton.lua; 0.35.816: it was a wide block with "Flow" and its version).
 function M.PlaceCorner(btn, index)
     local sc = WorldMapFrame and (WorldMapFrame.ScrollContainer or WorldMapFrame)
     if not (btn and sc) then return false end

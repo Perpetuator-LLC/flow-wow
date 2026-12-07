@@ -50,11 +50,61 @@ ns:Register("test", "map button: the menu is built from the registry, in order, 
     for key, def in ns:Each("mapLayer") do
         if def.under then t:ok(ns:Get("mapLayer", def.under) ~= nil, key .. ": under a tick that exists") end
     end
-    t:ok(MB.Width(28, 30, 50) > 28 + 30 + 50, "wide enough for the arrow, Flow and its version")
-    local on = MB.TipLines("0.35.810", true, { "Flight masters" })
-    t:eq(on[1], "Flow 0.35.810", "the tooltip's title: Flow and its version")
-    t:ok(on[2]:find("Flight masters", 1, true) and on[3]:find("hide", 1, true), "what's shown, and that a click hides it")
-    t:ok(MB.TipLines("1", false, {})[3]:find("show", 1, true) ~= nil, "off: a click shows it again")
+    -- (0.35.816) "hover over it and it shows Flow and the version number; click it and it toggles everything"
+    local tip = MB.TipLines("0.35.816")
+    t:eq(#tip, 3, "three lines")
+    t:eq(tip[1], "Flow 0.35.816", "the tooltip's title: Flow and its version")
+    t:eq(tip[2], "Click: show or hide everything Flow draws on the map", "what a click does")
+    t:eq(tip[3], "Right-click: choose what's shown", "what a right-click does")
+end)
+
+-- "It should just be a circle icon, a Flow button ... the same game-coloured circle as Questie's."
+ns:Register("test", "map button: round, Flow's icon in the game's ring, no words on it", function(t)
+    local MB = ns.mapButton
+    if InCombatLockdown() or not WorldMapFrame then return end
+    local b = MB.Button()
+    if not b then t:ok(false, "no button") return end
+    t:ok(pcall(b.Draw, b), "it draws")
+    t:ok(b.round == true, "round")
+    t:ok(b.mmRing and b.mmRing:IsShown() and b.mmGround and b.mmGround:IsShown(), "the game's tracking ring over a dark round ground")
+    t:ok(b.GetHighlightTexture and b:GetHighlightTexture() ~= nil, "and the game's round highlight")
+    t:ok(b.icon and b.icon:GetTexture() ~= nil and b.icon:IsShown(), "Flow's icon inside")
+    t:near(b.icon:GetWidth(), b:GetWidth() * MB.ICON_SHARE, 0.5, "sized to sit inside the ring")
+    local words = {}
+    for _, r in ipairs({ b:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "FontString" and r:IsShown() then
+            local s = r:GetText()
+            if s and s ~= "" then words[#words + 1] = s end
+        end
+    end
+    t:eq(#words, 0, "no words on the button (they're in its tooltip): " .. table.concat(words, ", "))
+    local saved = keepLayers()
+    ns.db.nav.mapRoute = false
+    pcall(b.Draw, b)
+    t:ok(b.icon:IsDesaturated() and b.look and b.look.on == false, "hidden: the icon goes grey")
+    ns.db.nav.mapRoute = nil
+    pcall(b.Draw, b)
+    t:ok(not b.icon:IsDesaturated(), "shown: in colour")
+    putBack(saved)
+end)
+
+ns:Register("test", "click: pointing at the Flow button on the world map shows Flow, its version and what the clicks do", function(t)
+    local MB = ns.mapButton
+    if InCombatLockdown() or not WorldMapFrame then return end
+    local b = MB.Button()
+    if not b then t:ok(false, "no button") return end
+    local ok = pcall(b:GetScript("OnEnter"), b)
+    local owned = GameTooltip:IsOwned(b)
+    local lines = {}
+    for i = 1, GameTooltip:NumLines() do
+        local fs = _G["GameTooltipTextLeft" .. i]
+        lines[i] = fs and fs:GetText() or ""
+    end
+    pcall(b:GetScript("OnLeave"), b)
+    t:ok(ok and owned, "its tooltip opens, beside the button")
+    t:eq(lines[1], "Flow " .. tostring(ns.Version and ns.Version() or ""), "first: Flow and its version")
+    t:eq(lines[2], "Click: show or hide everything Flow draws on the map", "then what a click does")
+    t:eq(lines[3], "Right-click: choose what's shown", "and a right-click")
 end)
 
 ns:Register("test", "click: the Flow button on the world map hides everything Flow draws, and brings it back", function(t)

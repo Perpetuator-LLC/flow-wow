@@ -8,8 +8,9 @@
 -- on it like Questie has." There were four round switches in the map's top
 -- left corner: the route, flight masters, walked paths, Flow Dungeon Map.
 --
--- Now one button there, at the top of Flow's part of that column: Flow's
--- arrow, "Flow" and its version.
+-- Now one button there, at the top of Flow's part of that column: round, in
+-- the game's minimap-button style, Flow's icon in it (0.35.816; it was a wide
+-- block with Flow's arrow, "Flow" and its version: those are its tooltip now).
 --   Click: everything Flow draws on the world map on or off (the route, its
 --     steps and areas, your waypoint, flight masters, walked paths, the zone
 --     card, the hearthstone's dot). Remembered (nav.mapRoute, the switch
@@ -179,87 +180,54 @@ ns:Register("mapView", "questLog", {
 -- The button
 -------------------------------------------------------------------------------
 
-MB.PAD, MB.GAP = 6, 4
--- Pure: the button's width for its height and its words' widths.
-function MB.Width(h, nameW, versionW)
-    return math.floor(h + (nameW or 24) + MB.GAP + (versionW or 40) + MB.PAD + 0.5)
-end
--- Pure: the tooltip's lines. on: everything shown; shown: labels of the ticks that are on.
-function MB.TipLines(version, on, shown)
-    local out = { "Flow " .. tostring(version or "") }
-    if on then
-        out[#out + 1] = "On the map: " .. (#shown > 0 and table.concat(shown, ", ") or "nothing ticked")
-        out[#out + 1] = "Click: hide everything Flow draws on the world map."
-    else
-        out[#out + 1] = "Flow's marks on the map are hidden."
-        out[#out + 1] = "Click: show them again."
-    end
-    out[#out + 1] = "Right-click: choose what Flow shows here, and open Flow Dungeon Map or Flow Quest Log."
-    return out
+-- (0.35.816) "The Flow icon on the map is this gigantic block that says Flow and the version
+-- number. What I meant was: hover over it and it shows Flow and the version number ... It
+-- should just be a circle icon, a Flow button ... the same game-coloured circle as Questie's."
+-- So: round, the game's minimap-button pieces (the dark round ground, the gold tracking ring,
+-- the round highlight: MapOverlay's PaintToggle, as the corner's other buttons are made), and
+-- Flow's icon masked to a circle inside. No words on it: Flow and its version are its tooltip.
+-- The icon is the spyglass of Flow's minimap button until Flow has a logo of its own (MB.ICON).
+MB.ICON = "Interface\\Icons\\INV_Misc_Spyglass_02"
+MB.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+MB.SIZE = 28            -- (until it's placed: then the size of the corner's other buttons)
+MB.ICON_SHARE = 0.66    -- the icon's size, in button widths (inside the ring's dark ground)
+-- Pure: the tooltip's lines.
+function MB.TipLines(version)
+    return { "Flow " .. tostring(version or ""),
+             "Click: show or hide everything Flow draws on the map",
+             "Right-click: choose what's shown" }
 end
 
 function MB.Button()
     if button then return button end
     if not WorldMapFrame then return nil end
     local b = CreateFrame("Button", "FlowMapButton", WorldMapFrame)
-    b:SetSize(96, 28)
+    b:SetSize(MB.SIZE, MB.SIZE)
     b:SetFrameStrata("HIGH")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.round = true
     b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
-    b.edge = {}
-    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
-                           { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local t = b:CreateTexture(nil, "BORDER")
-        t:SetPoint(pts[1]); t:SetPoint(pts[2])
-        if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
-        b.edge[i] = t
-    end
-    -- Flow's arrow (the Flow Router button's filled arrow, pointing on), then "Flow" and the version.
-    b.tri = {}
-    local M = ns.mapOverlay
-    local nLines = (M and M.ARROW_LINES) or 9
-    for i = 1, nLines do
-        b.tri[i] = b:CreateLine(nil, "ARTWORK")
-        b.tri[i]:SetThickness(1.7)
-    end
-    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.name:SetText("Flow")
-    b.version = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    ns.theme:HoverGlow(b)
-    function b:CornerWidth(h)
-        self.version:SetText(tostring(ns.Version and ns.Version() or ""))
-        return MB.Width(h, self.name:GetStringWidth(), self.version:GetStringWidth())
-    end
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetTexture(MB.ICON)
+    local masked = b.icon.SetMask and pcall(b.icon.SetMask, b.icon, MB.ROUND_MASK)
+    if not masked then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.icon.masked = masked and true or false
     function b:Draw()
         local on, hot = MB.AllOn(), self:IsMouseOver()
         local look = ns.theme.ToggleLook(on, hot, ns.theme.route)
         self.look = look
+        self.round = true
         local MO = ns.mapOverlay
-        if MO and MO.PaintToggle then MO.PaintToggle(self, look)
-        else
-            self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
-            for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
-        end
-        local h = self:GetHeight()
-        local a = on and ns.theme.arrow or look.ink
-        local size = h * 0.42
-        local lines = MO and MO.ArrowLines and MO.ArrowLines(#self.tri, size, 1) or {}
-        for i, seg in ipairs(lines) do
-            local l = self.tri[i]
-            l:SetStartPoint("LEFT", self, h / 2 + seg.x, seg.half)
-            l:SetEndPoint("LEFT", self, h / 2 + seg.x, -seg.half)
-            l:SetColorTexture(a[1], a[2], a[3], hot and 1 or 0.95)
-        end
-        self.name:ClearAllPoints()
-        self.name:SetPoint("LEFT", self, "LEFT", h, 0)
-        self.version:ClearAllPoints()
-        self.version:SetPoint("LEFT", self.name, "RIGHT", MB.GAP, -1)
-        self.version:SetText(tostring(ns.Version and ns.Version() or ""))
-        if on then self.name:SetTextColor(1, 0.82, 0); self.version:SetTextColor(0.75, 0.75, 0.75)
-        else
-            local g = ns.theme.OFF_GREY
-            self.name:SetTextColor(g, g, g); self.version:SetTextColor(g * 0.8, g * 0.8, g * 0.8)
-        end
+        if MO and MO.PaintToggle then MO.PaintToggle(self, look) end
+        local s = (self:GetWidth() or MB.SIZE) * MB.ICON_SHARE
+        self.icon:ClearAllPoints()
+        if self.mmGround then self.icon:SetPoint("CENTER", self.mmGround, "CENTER", 0, 0)
+        else self.icon:SetPoint("CENTER") end
+        self.icon:SetSize(s, s)
+        -- Off: the icon grey and dimmer, as the ring dims (PaintToggle).
+        self.icon:SetDesaturated(not on)
+        local v = on and 1 or 0.6
+        self.icon:SetVertexColor(v, v, v, 1)
     end
     b:SetScript("OnClick", function(self, mouse)
         if mouse == "RightButton" then MB.OpenMenu()
@@ -270,13 +238,9 @@ function MB.Button()
     b:SetScript("OnEnter", function(self)
         self:Draw()
         ns.Tip(self, "ANCHOR_RIGHT")
-        local shown = {}
-        for _, e in ipairs(MB.List("mapLayer")) do
-            if not e.def.under and MB.Ticked(e.def) then shown[#shown + 1] = tostring(e.def.label) end
-        end
-        for i, line in ipairs(MB.TipLines(ns.Version and ns.Version(), MB.AllOn(), shown)) do
-            if i == 1 then GameTooltip:AddLine(line)
-            else GameTooltip:AddLine(line, i == 2 and 1 or 0.8, i == 2 and 1 or 0.8, i == 2 and 1 or 0.8, true) end
+        for i, line in ipairs(MB.TipLines(ns.Version and ns.Version())) do
+            if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
+            else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
         end
         GameTooltip:Show()
     end)

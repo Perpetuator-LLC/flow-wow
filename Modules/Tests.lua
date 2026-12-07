@@ -19161,8 +19161,8 @@ ns:Register("test", "map: the Flow Router button's arrow is a filled one, and Fl
         t:ok(okC, "pointing at it runs")
         pcall(b:GetScript("OnLeave"), b)
     end
-    local fb = _G.FlowMapButton   -- (0.35.810: the one Flow button in the map's corner)
-    if fb then t:ok(fb.hoverGlow ~= nil, "the Flow button on the map glows") end
+    local fb = _G.FlowMapButton   -- (0.35.816: round, so the game's round highlight, not the square glow)
+    if fb then t:ok(fb.GetHighlightTexture and fb:GetHighlightTexture() ~= nil, "the Flow button on the map lights up") end
 end)
 
 -------------------------------------------------------------------------------
@@ -24653,14 +24653,15 @@ ns:Register("test", "click: Flow's two map switches stand in the map's top left 
     if d then
         t:ok(not d.round, "the Flow Router button keeps its square look and its place")
     end
-    -- (0.35.810) One Flow button in the corner now (MapButton.lua): wide, square, in the column.
+    -- (0.35.816) One Flow button in the corner (MapButton.lua): round, the column's size, the game's ring.
     local fb = _G.FlowMapButton
     if fb and not InCombatLockdown() then
         t:ok(pcall(M.PlaceCorners), "placing it runs")
-        t:ok(fb.round == false and fb.flowCorner == true, "one of the corner's, with its own square look (wide enough for its words)")
+        t:ok(fb.round == true and fb.flowCorner == true, "one of the corner's, round like the others there")
         local point, _, rel = fb:GetPoint(1)
         t:ok(point == "TOPLEFT" and rel == "TOPLEFT", "anchored in the map's top left")
-        t:ok(fb:GetWidth() > fb:GetHeight(), "wider than tall: Flow and its version")
+        t:near(fb:GetWidth(), fb:GetHeight(), 0.5, "as wide as tall: a circle, not a block")
+        t:ok(fb.mmRing and fb.mmRing:IsShown() and fb.mmGround:IsShown(), "the game's ring and ground round it")
     end
     t:ok(type(M.Lines()[1]) == "string", "the diagnostics lines build")
 end)

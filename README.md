@@ -517,8 +517,8 @@ Flow for WoW is a separate project from Flow Engine.
   with a "Route:" dropdown (what the route includes, and the order). Hover a step for details, click it for its step card, use the
   `^` handle to route from that step (it stays marked red), right-click to hide it or "Point
   the arrow here".
-- **One Flow button on the world map** (top left, with Flow's arrow, "Flow" and its version, as
-  Questie's): click it to hide everything Flow draws on the map, click again to bring it back
+- **One Flow button on the world map** (top left, a round button in the game's ring, as
+  Questie's; point at it for Flow's version): click it to hide everything Flow draws on the map, click again to bring it back
   (remembered; also `/flow map off` and `on`). Right-click it for a tick for each thing Flow draws
   (route, steps and quest areas; one mark a zone when zoomed out; clean trail; flight masters;
   paths you've walked; the zone info card) and to open Flow Dungeon Map, Flow Quest Log or Flow

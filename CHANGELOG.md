@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.816
+
+- **The Flow button on the world map is a small round button.** It was a wide block that said "Flow" and its version. Now it's round, in the game's gold ring, like Questie's button beside it, with Flow's spyglass inside until Flow has a logo of its own. Point at it to see Flow's version and what the clicks do. Click it to show or hide everything Flow draws on the map; right-click it to choose what's shown. While Flow's marks are hidden, the icon goes grey.
+
 ## 0.35.815
 
 - **Tooltips in Flow menus stay on the screen.** Pointing at a dungeon quest in the Quests pop-out (Blueleaf Tubers) showed one line of text across the whole screen, off both edges. A menu tooltip's lines weren't wrapped, and one of them was the quest's whole description. Every line in a Flow tooltip now wraps at the usual width. If a Flow tooltip still comes out too wide, it's wrapped again as it opens, and it's always kept on the screen. With "Tooltips where WoW shows them" off, a tooltip opens on whichever side of what you pointed at has room.
