@@ -270,10 +270,24 @@ ns:Register("test", "route: a change of first step says what came and went and w
     RW.Forced("a", "arrived")
     local note = ns.problems and ns.problems.Note   -- (a test's flag is no problem of yours)
     if note then ns.problems.Note = function() end end
+    local wasIgn = ns.db.nav.firstIgnored
+    ns.db.nav.firstIgnored = nil
     local e = RW.Changed({ key = "a", text = "A" }, { key = "k", text = "Kolkar" }, 2, nil, 9000)
     if note then ns.problems.Note = note end
     t:ok(e.added and e.added[1] == "Kolkar", "the step that came in is on the change")
     t:ok(e.forced == "a" and e.ignored == true, "asked for A first, started with Kolkar: flagged")
+    -- (0.35.803) Kept across sessions, named, so the next diagnostics can read the case.
+    local ign = ns.db.nav.firstIgnored
+    t:ok(ign and #ign == 1 and ign[1].forced == "A" and ign[1].to == "Kolkar" and ign[1].by == "arrived", "the case is kept for the next session")
+    t:ok(table.concat(RW.Lines(), "\n"):find("asked first (arrived): A; started with Kolkar", 1, true) ~= nil, "and the route changes say it")
+    ns.db.nav.firstIgnored = wasIgn
+    t:eq(RW.AfterTests(100, 95), true, "five seconds after the self-tests: theirs, maybe")
+    t:eq(RW.AfterTests(100, 50), false, "a minute after: the player's")
+    local list = {}
+    for i = 1, RW.IGNORED_KEEP + 2 do RW.KeepIgnored(list, { t = i }) end
+    t:ok(#list == RW.IGNORED_KEEP and list[1].t == 3, "only the last few kept")
+    t:ok(RW.IgnoredLine({ by = "arrived", forced = "X", to = "Y", at = false, tests = true }):find("wasn't on the plan, right after the self-tests", 1, true) ~= nil,
+        "the line says where it went and that the tests had just run")
     RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff = was, flips, sk, s, pk, f, ld
 end)
 
@@ -2305,7 +2319,13 @@ ns:Register("test", "step card: a long distance line wraps inside the card's ban
     N._fillHero(card, goal, long)
     local d = card.hero.dist
     t:near(d:GetWidth(), N.HeroDistWidth(card:GetWidth()), 1, "the line is as wide as the band allows")
-    t:ok(d:GetStringWidth() <= d:GetWidth() + 1, "and no wider: it wraps")
+    -- (0.35.803) The game's GetStringWidth is the text's width on one line, wrapped or not: this check
+    -- failed with the band growing for the wrapped lines (the check under it passed). The lines it
+    -- wraps onto, and the widest of them where the client says, are what tell.
+    local lines = d.GetNumLines and ns.api.Safe(d:GetNumLines())
+    t:ok(type(lines) ~= "number" or lines > 1, "it wraps onto more lines: " .. tostring(lines))
+    local wrapped = d.GetWrappedWidth and ns.api.Safe(d:GetWrappedWidth())
+    if type(wrapped) == "number" then t:ok(wrapped <= d:GetWidth() + 1, string.format("and no wider: %.1f in %.1f", wrapped, d:GetWidth())) end
     t:ok(card.hero:GetHeight() > short, "the band grows for the line it wraps onto")
     t:ok((d:GetLeft() or 0) >= (card:GetLeft() or 0) - 1, "it starts inside the card")
     -- (0.35.795) Under the task, never over it ("Turn in: Parts for Kravel" under the wrapped line).

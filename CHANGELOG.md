@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.803
+
+- **The threat badge has room for "100%" when the game hides the number.** The game measured "100%" at 32 wide in the badge's font, and the badge kept 30 for it.
+- **Diagnostics read more clearly**, so problems can be traced:
+  - When the route was asked to keep a step first (you'd arrived at it) and started with another, only that session's record said which step. The last eight are now kept across reloads, and each one notes whether Flow's self-tests had just run.
+  - The dungeon map section says which dungeons Flow Dungeon Map can show from the game's own picture files. It used to say "no map found" for dungeons that have a picture.
+  - The events section says which event each active event quest belongs to, and the start and end dates of each dated event (Winter Veil: 15 December).
+- A self-test of the step card's wrapped distance line checked the line's width on one line, which the game gives whether the text wraps or not. It now counts the wrapped lines.
+
 ## 0.35.802
 
 - **A quest mob Flow holds off your route now says so in its tooltip.** An elite, or a quest too far above you, still gets its mark on the nameplate, but Flow leaves it off your route until you're stronger or in a group. Point at the mob and its tooltip says: "Flow isn't recommending this yet: level 33 elite, you're 32. Back on your route at level 36 or in a group. Some are fine solo: your call." The step's card says it's your call too.

@@ -129,6 +129,19 @@ function DM.Read(map, api)
     return out
 end
 
+-- (0.35.803) A dungeon on your route, in the diagnostics: what Flow Dungeon Map would draw of it.
+-- artFor(name) stands in for ns.dungeonArt.ArtFor in tests.
+function DM.RunLine(run, artFor)
+    local id = DM.MapFor(run)
+    local m = id and DM.Read(id) or nil
+    if m then return string.format("%s: map %d, %d tile(s), %d floor(s), %d boss(es)", run, id, #m.textures, #m.floors, #m.bosses) end
+    local a = artFor and artFor(run)
+    if DM.HasArt(a) then
+        return string.format("%s: no game map; the game's picture file %s, %d floor(s)", run, tostring(a.textures[1]), math.max(1, #a.floors))
+    end
+    return run .. ": no game map and no picture file found by its name"
+end
+
 -- Can the picture be drawn?
 function DM.HasArt(m)
     return type(m) == "table" and (m.w or 0) > 0 and (m.h or 0) > 0 and (m.tileW or 0) > 0 and (m.tileH or 0) > 0 and #(m.textures or {}) > 0
@@ -673,18 +686,20 @@ function DM.Lines()
     local okA, art = pcall(function() return ns.dungeonArt and ns.dungeonArt.Lines() or {} end)
     for _, l in ipairs(okA and art or { "  the game's own picture files: couldn't say (" .. tostring(art) .. ")" }) do out[#out + 1] = l end
     -- Each dungeon the picker lists: found by its name or not.
-    local found, missing = 0, {}
+    -- (0.35.803) And whether a picture from the game's files stands in: the line said "none for" every
+    -- dungeon while 89 pictures had been found, and "on your route: no map found" for one that has one.
+    local found, withArt, missing = 0, 0, {}
+    local artFor = ns.dungeonArt and ns.dungeonArt.ArtFor
     for _, n in ipairs(DM.AllNames()) do
-        if DM.MapFor(n) then found = found + 1 elseif #missing < 25 then missing[#missing + 1] = n end
+        if DM.MapFor(n) then found = found + 1
+        elseif artFor and DM.HasArt(artFor(n)) then withArt = withArt + 1
+        elseif #missing < 25 then missing[#missing + 1] = n end
     end
-    out[#out + 1] = string.format("  the picker's dungeons with a game map found by name: %d; none for: %s", found, #missing > 0 and table.concat(missing, ", ") or "-")
+    out[#out + 1] = string.format("  the picker's dungeons: %d with a game map, %d with a picture from the game's files; neither for: %s",
+        found, withArt, #missing > 0 and table.concat(missing, ", ") or "-")
     if #names == 0 then out[#out + 1] = "  nothing learned yet (Flow notes what the game has when you walk into a dungeon)" end
     for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
-    for _, run in ipairs(DM.RunNames()) do
-        local id = DM.MapFor(run)
-        local m = id and DM.Read(id) or nil
-        out[#out + 1] = string.format("  on your route: %s: %s", run, m and string.format("map %d, %d tile(s), %d floor(s), %d boss(es)", id, #m.textures, #m.floors, #m.bosses) or "no map found by its name")
-    end
+    for _, run in ipairs(DM.RunNames()) do out[#out + 1] = "  on your route: " .. DM.RunLine(run, artFor) end
     return out
 end
 

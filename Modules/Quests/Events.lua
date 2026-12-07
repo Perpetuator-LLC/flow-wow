@@ -170,17 +170,37 @@ function EV.Look()
 end
 
 -- Every event Flow knows the dates of, and whether it's on (diagnostics).
-function EV.Lines()
-    local QE = EV._questie()
+-- QE, now: tests.
+function EV.Lines(QE, now)
+    QE = QE or EV._questie()
     if not QE then return { "Events: no event calendar (Questie isn't loaded)" } end
-    local now = EV.Now()
+    now = now or EV.Now()
     local on = {}
     for name in pairs(QE.eventDates or {}) do if EV.IsOn(name, now, QE.eventDates) then on[#on + 1] = name end end
     table.sort(on)
-    local n = 0
-    for _ in pairs(QE.activeQuests or {}) do n = n + 1 end
-    return { string.format("Events: on now by the date: %s; %d event quest(s) on since the game loaded; looked at %s",
+    local n, by = 0, {}
+    for id in pairs(QE.activeQuests or {}) do
+        n = n + 1
+        local name = EV.NameOf(id, QE) or "no event named"
+        by[name] = (by[name] or 0) + 1
+    end
+    local out = { string.format("Events: on now by the date: %s; %d event quest(s) on since the game loaded; looked at %s",
         #on > 0 and table.concat(on, ", ") or "none", n, tostring(EV.loadedAt)) }
+    -- (0.35.803) Which events those quests are of (an event without dates, the Darkmoon Faire, is
+    -- Questie's word only), and when each dated one starts: "122 on" alone couldn't be checked.
+    local names = {}
+    for name, c in pairs(by) do names[#names + 1] = string.format("%s %d", name, c) end
+    table.sort(names)
+    if #names > 0 then out[#out + 1] = "  the quests on, by event: " .. table.concat(names, ", ") end
+    local dated = {}
+    for name, d in pairs(QE.eventDates or {}) do
+        if type(d) == "table" and d.startDate then
+            dated[#dated + 1] = string.format("%s %s-%s%s", name, tostring(d.startDate), tostring(d.endDate), EV.IsOn(name, now, QE.eventDates) and " (on)" or "")
+        end
+    end
+    table.sort(dated)
+    if #dated > 0 then out[#out + 1] = "  dated events (day/month): " .. table.concat(dated, ", ") end
+    return out
 end
 
 ns:On("PLAYER_LOGIN", function()

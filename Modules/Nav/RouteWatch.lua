@@ -321,6 +321,30 @@ function RW.PromiseLines()
     return out
 end
 
+-- (0.35.803) An asked-for first step the plan didn't start with, kept across sessions (at most
+-- RW.IGNORED_KEEP, newest last): { t, by, forced, to, at, tests, v }.
+RW.IGNORED_KEEP = 8
+function RW.KeepIgnored(list, rec)
+    list[#list + 1] = rec
+    while #list > RW.IGNORED_KEEP do table.remove(list, 1) end
+    return list
+end
+-- Pure-ish: whether the self-tests ran within RW.TESTS_SECS of now (their stand-in steps and routes
+-- may still be replanning).
+RW.TESTS_SECS = 10
+function RW.AfterTests(now, lastAt)
+    lastAt = lastAt or (ns.tests and ns.tests.lastAt)
+    return (lastAt ~= nil and now ~= nil and now - lastAt <= RW.TESTS_SECS) or false
+end
+function RW.IgnoredLine(r)
+    local where = ""
+    if r.at then where = string.format(", it was step %d", r.at)
+    elseif r.at == false then where = ", it wasn't on the plan" end
+    return string.format("%s asked first (%s): %s; started with %s%s%s%s",
+        (date and r.t) and date("%m-%d %H:%M:%S", r.t) or "?", tostring(r.by), tostring(r.forced), tostring(r.to),
+        where, r.tests and ", right after the self-tests" or "", r.v and (" (v" .. r.v .. ")") or "")
+end
+
 -- Called by Nav.lua (N.NoteFirst) when the first step changes.
 function RW.Changed(old, new, steps, why, now)
     if not (new and new.key) then return nil end
@@ -343,6 +367,16 @@ function RW.Changed(old, new, steps, why, now)
             if fa and fa.key == RW.forced.key then e.forcedAt = fa.at or false end
             if ns.problems and ns.problems.Note then
                 ns.problems.Note("route", "planner", "the route was asked to start with one step (" .. tostring(RW.forced.by) .. ") and started with another")
+            end
+            -- (0.35.803) 96 of these over three days, the latest two seconds after the self-tests, and
+            -- no case left to read: this session's changes were all the record kept. Now the last few
+            -- are kept across sessions, with whether the self-tests had just run.
+            if ns.db and ns.db.nav then
+                ns.db.nav.firstIgnored = ns.db.nav.firstIgnored or {}
+                RW.KeepIgnored(ns.db.nav.firstIgnored, {
+                    t = e.t, by = RW.forced.by, forced = (RW.planKeys and RW.planKeys[RW.forced.key]) or RW.forced.key,
+                    to = new.text or new.key, at = e.forcedAt, tests = RW.AfterTests(e.t),
+                    v = ns.Version and ns.Version() or nil })
             end
         end
     end
@@ -376,6 +410,11 @@ function RW.Lines()
         out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)
         local more = RW.MoreLine(e)
         if more then out[#out + 1] = "      " .. more end
+    end
+    local ign = ns.db and ns.db.nav and ns.db.nav.firstIgnored
+    if ign and #ign > 0 then
+        out[#out + 1] = string.format("  asked-for first steps the plan didn't start with (the last %d, any session):", #ign)
+        for _, r in ipairs(ign) do out[#out + 1] = "    " .. RW.IgnoredLine(r) end
     end
     return out
 end

@@ -35,6 +35,8 @@ end
 local function runOne(name, fn, acc)
     local t = setmetatable({ n = 0, fails = {} }, T)
     local ok, err = pcall(fn, t)
+    -- (0.35.803) When the tests last ran: a route change right after them may be theirs (RouteWatch.lua).
+    if ns.tests then ns.tests.lastAt = time() end
     if not ok then t.fails[#t.fails + 1] = "error: " .. tostring(err) end
     acc.checks = acc.checks + t.n
     if #t.fails == 0 then
@@ -28203,6 +28205,10 @@ ns:Register("test", "dungeon map: the game's own picture files, tried by name an
     t:eq(DM.MapOrArt("Other", nil, art), nil, "none either: nothing (the plan and the walk take over)")
     t:ok(DM.Note("Test Deeps", m, false, false):find("from its files", 1, true) ~= nil, "the words say where it came from")
     t:ok(pcall(DA.Lines) and #DA.Lines() >= 2, "the diagnostics lines are made")
+    -- (0.35.803) A dungeon on your route with a picture: the diagnostics say so, not "no map found".
+    t:ok(DM.RunLine("Test Deeps", art):find("picture file Interface\\WorldMap\\TestDeeps\\TestDeeps1_1, 2 floor(s)", 1, true) ~= nil,
+        "on your route, with a picture: " .. DM.RunLine("Test Deeps", art))
+    t:ok(DM.RunLine("Other", art):find("no picture file", 1, true) ~= nil, "and without one")
     -- Once a version (0.35.798: it compared with a version that didn't exist, and never looked).
     local ver = DA.Version()
     t:ok(type(ver) == "string" and ver ~= "?" and ver:match("^%d+%.%d+%.%d+$") ~= nil, "Flow's version to compare with: " .. tostring(ver))
@@ -28283,6 +28289,11 @@ ns:Register("test", "events: a holiday's quests go by the date, without a reload
     t:ok(why:find("Winter Veil is over", 1, true) ~= nil, "and says why: " .. why)
     t:eq(QR.Verdict({ gone = "2027-01-02", level = 30, myLevel = 32 }), "drop", "a Forever quest its giver stopped offering: could drop")
     t:ok(pcall(EV.Lines), "the diagnostics line is made")
+    -- (0.35.803) Which events the quests on are of, and when the dated ones start.
+    local lines = table.concat(EV.Lines({ eventDates = veil, activeQuests = { [7021] = true, [7022] = true },
+        GetEventNameFor = function(id) return id == 7021 and "Winter Veil" or "" end }, EV.Stamp(12, 7, 9, 0)), "\n")
+    t:ok(lines:find("Winter Veil 1, no event named 1", 1, true) ~= nil, "the quests on, by event: " .. lines)
+    t:ok(lines:find("Winter Veil 15/12-2/1", 1, true) ~= nil and not lines:find("(on)", 1, true), "Winter Veil's dates, not on yet on 7 December")
 end)
 
 ns:Register("test", "new quests: what an NPC offers that the quest data doesn't have is kept, a step, and gone when they stop", function(t)

@@ -346,7 +346,8 @@ function P.PaintBadge(f, key)
 end
 -- (0.35.797: "it's just a little too small. It only fits the number, not the percent sign.") A
 -- hidden number's width can't be measured: room for "100%", a little larger all round.
-P.HIDDEN_WIDTH, P.MIN_WIDTH, P.PAD, P.FONT_SIZE, P.BADGE_HEIGHT = 30, 22, 14, 11, 18
+-- (0.35.803) The game measured "100%" in the badge's font at 32.2 (the self-test): 30 was short of it.
+P.HIDDEN_WIDTH, P.MIN_WIDTH, P.PAD, P.FONT_SIZE, P.BADGE_HEIGHT = 34, 22, 14, 11, 18
 -- (0.35.800) The colour inside the border line; the line above the colour bars (one per level, at
 -- most 11: a tank watching four others and a pet), the number above the line.
 P.INSET, P.EDGE_LEVEL = 2, 15
