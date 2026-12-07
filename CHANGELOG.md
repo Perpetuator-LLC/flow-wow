@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.787
+
+- **Fixed: the arrow stopped moving (since 0.35.785).** 0.35.785's change, which weighs a flight against the real walk, gave a new function a name Flow already used for the hearthstone's walk. The other one won, so the arrow hit an error ten times a second and stood still. The flight check now works as 0.35.785 meant: at Zoram'gar with The Den next, the arrow leads to the flight master for Sun Rock Retreat.
+- An error like that one now shows on Flow's problems list (`/flow problems`), so it's caught the next time it happens.
+
 ## 0.35.786
 
 - **Flow Quest Line.** A quest step in the Flow Router now wears a small badge. **D** means it's a dungeon's quest: click it for that dungeon's quests and what each one is for you. **2/10** means it's quest 2 of a 10-quest chain: click it for Flow Quest Line, the whole chain in order, each quest marked done, in your log, ready to hand in or still to take, with who gives it, and a button to add what's left to your custom route. A quest with no badge stands on its own, so you can drop it without losing a chain. Also `/flow questline <quest number>`, and in the Flow Tracker's right-click menu.

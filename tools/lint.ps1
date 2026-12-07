@@ -70,6 +70,52 @@ foreach ($f in (@($luaFiles) + @(Get-ChildItem -Path $root -Filter *.lua))) {
 }
 if ($dupes -eq 0) { "no function defined twice" }
 
+# The same across files (0.35.787): each file names its tables by a local of its own (local N = ns.nav;
+# local T = {} ... ns.transit = T), so `function N.WalkYards` in Nav.lua and in TravelIcon.lua are the
+# same function, and the file loaded later replaced the first: the arrow's call errored at every update
+# and the arrow stopped (0.35.785). Each local is read back to its ns table before comparing.
+# (A file that keeps the earlier one first and calls it, local plan = P.Plan in NearFirst.lua, wraps it on
+# purpose: each such capture allows one more.)
+$owner = @{}; $crossDupes = 0; $fnWraps = @{}; $fnCount = @{}
+foreach ($f in $luaFiles) {
+    $alias = @{}
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^local\s+([A-Za-z_]\w*)\s*=\s*(ns\.[A-Za-z_][\w.]*)\s*(--.*)?$')) {
+        if (-not $alias.ContainsKey($s.Matches[0].Groups[1].Value)) { $alias[$s.Matches[0].Groups[1].Value] = $s.Matches[0].Groups[2].Value }
+    }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^(ns\.[A-Za-z_][\w.]*)\s*=\s*([A-Za-z_]\w*)\s*(--.*)?$')) {
+        $alias[$s.Matches[0].Groups[2].Value] = $s.Matches[0].Groups[1].Value
+    }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^\s*local\s+[A-Za-z_]\w*\s*=\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*(--.*)?$')) {
+        $table = $s.Matches[0].Groups[1].Value
+        if ($alias.ContainsKey($table)) { $k = $alias[$table] + '.' + $s.Matches[0].Groups[2].Value; $fnWraps[$k] = 1 + [int]$fnWraps[$k] }
+    }
+}
+foreach ($f in $luaFiles) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    $alias = @{}
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^local\s+([A-Za-z_]\w*)\s*=\s*(ns\.[A-Za-z_][\w.]*)\s*(--.*)?$')) {
+        if (-not $alias.ContainsKey($s.Matches[0].Groups[1].Value)) { $alias[$s.Matches[0].Groups[1].Value] = $s.Matches[0].Groups[2].Value }
+    }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^(ns\.[A-Za-z_][\w.]*)\s*=\s*([A-Za-z_]\w*)\s*(--.*)?$')) {
+        $alias[$s.Matches[0].Groups[2].Value] = $s.Matches[0].Groups[1].Value
+    }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '^function\s+([A-Za-z_]\w*)([.:])([A-Za-z_]\w*)\s*\(')) {
+        $table = $s.Matches[0].Groups[1].Value
+        $full = if ($table -eq 'ns') { 'ns' } elseif ($alias.ContainsKey($table)) { $alias[$table] } else { $null }
+        if (-not $full) { continue }
+        $name = $full + '.' + $s.Matches[0].Groups[3].Value
+        $here = "{0}:{1}" -f $rel, $s.LineNumber
+        if ($owner.ContainsKey($name) -and -not $owner[$name].StartsWith($rel + ':')) {
+            $fnCount[$name] = 1 + [int]$fnCount[$name]
+            if ($fnCount[$name] -gt [int]$fnWraps[$name]) {
+                "{0}: {1} is already defined at {2}; the file loaded later replaces it. Rename one (or keep the earlier: local earlier = X.{3}, and call it)." -f $here, $name, $owner[$name], $s.Matches[0].Groups[3].Value
+                $crossDupes = 1
+            }
+        } elseif (-not $owner.ContainsKey($name)) { $owner[$name] = $here }
+    }
+}
+if ($crossDupes -eq 0) { "no function defined in two files" } else { $dupes = 1 }
+
 # A /flow command set in two places (ns.commands.share = ... in two files): the
 # file loaded later silently takes the whole command. /flow share (party quest
 # sharing) and /flow chat stamps were lost that way (0.35.542). A later one may

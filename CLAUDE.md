@@ -260,6 +260,10 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   file level.
 - **A function defined twice in one file** (`function N:InArea` twice) silently keeps only the
   later one. It broke the map twice (0.35.76, 0.35.123). Lint now refuses it; rename one.
+  **The same across files** (`function N.WalkYards` in Nav.lua and TravelIcon.lua): the file loaded later
+  wins, and it froze the arrow (0.35.785). Lint reads each file's locals back to their `ns` table and
+  refuses that too, unless the later file keeps the earlier one first and calls it (`local plan = P.Plan`).
+  Grep for a name before you add an `ns.x.Name`.
 - **Never test a value the game may hide** (`if checked then`, `x > 0`): testing a secret
   errors. Unwrap it first with `ns.api.Safe(x)` (nil = unknown) or `ns.rotation.Yes(x, default)`.
 

@@ -5053,7 +5053,7 @@ end
 -- the step is in another region and Flow knows the way (via: Gates.Via's answer), else the straight
 -- line. A way Flow doesn't know (via.unknown) is left to the straight line here: the arrow's own
 -- "walled place" rule (N.AirRoute) takes that one.
-function N.WalkYards(direct, via)
+function N.GateWalk(direct, via)
     local yards = via and not via.unknown and tonumber(via.yards) or nil
     if yards and direct and yards > direct then return yards end
     return direct
@@ -5103,7 +5103,7 @@ local function steer(p, choice)
     -- two minutes), while the arrow's own way on foot went by the Barrens (9,900 yd, 17 minutes): flying
     -- to Sun Rock Retreat never came close.
     local via = ns.gates and ns.gates.Via(p, pt) or nil
-    local fly = TR and TR.Way(p, pt, N.WalkYards(direct, via)) or nil
+    local fly = TR and TR.Way(p, pt, N.GateWalk(direct, via)) or nil
     -- (0.35.765: or to a zeppelin tower on this continent, Grom'gol to Undercity: the same, with its own words.)
     if fly and (fly.kind == "fly" or fly.kind == "ride") and fly.point then
         local target = fly.point
@@ -6894,7 +6894,8 @@ ns:OnLoad(function(saved)
         acc = 0
         local ok, err = pcall(timedUpdate)
         if not ok then
-            if err ~= N.lastError then ns:Log("nav", err) end
+            -- (0.35.787: and on the problems list, once a new error: Problems.lua P.Caught.)
+            if err ~= N.lastError then ns:Log("nav", err); if ns.problems and ns.problems.Caught then pcall(ns.problems.Caught, err) end end
             N.lastError = err
             if ns.db.rotation.debug then ns:Print("nav: " .. tostring(err)) end
         end

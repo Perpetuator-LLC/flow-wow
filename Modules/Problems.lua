@@ -79,6 +79,15 @@ function P.LuaParts(err)
     return file:gsub("\\", "/") .. ":" .. line, keep and msg or "(the message is left out: it may quote a value)"
 end
 
+-- (0.35.787) A Lua error that Flow's own pcall caught: on the list too. Only the game's error handler fed
+-- it (Diag.lua), so an error the arrow's ticker caught ten times a second froze the arrow ("arrow is not
+-- refreshing", 0.35.785) and the list said nothing. -> the entry, or nil (not in a Flow file)
+function P.Caught(err)
+    local where, what = P.LuaParts(err)
+    if not where then return nil end
+    return P.Note("lua error", where, what)
+end
+
 -- Pure: words with nothing in them that could name a player or a PC. names:
 -- words to take out (your character's name, your realm). -> the safe words
 function P.Safe(text, names)

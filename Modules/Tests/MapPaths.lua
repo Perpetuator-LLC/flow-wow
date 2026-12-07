@@ -2096,12 +2096,12 @@ end)
 
 ns:Register("test", "travel: a flight is weighed against the walk by the gates, not the straight line over the mountains (Zoram'gar to The Den)", function(t)
     local N, T = ns.nav, ns.transit
-    t:ok(type(N.WalkYards) == "function", "the helper is there")
-    if not (N.WalkYards and T and T.Plan) then return end
-    t:eq(N.WalkYards(1299, { yards = 9940, points = { {} } }), 9940, "by the gates: the long way round counts")
-    t:eq(N.WalkYards(1299, nil), 1299, "no gate between: the straight line")
-    t:eq(N.WalkYards(1299, { unknown = true, points = {} }), 1299, "no way known: the straight line (the walled-place rule takes it)")
-    t:eq(N.WalkYards(1299, { yards = 900, points = { {} } }), 1299, "never shorter than the straight line")
+    t:ok(type(N.GateWalk) == "function", "the helper is there")
+    if not (N.GateWalk and T and T.Plan) then return end
+    t:eq(N.GateWalk(1299, { yards = 9940, points = { {} } }), 9940, "by the gates: the long way round counts")
+    t:eq(N.GateWalk(1299, nil), 1299, "no gate between: the straight line")
+    t:eq(N.GateWalk(1299, { unknown = true, points = {} }), 1299, "no way known: the straight line (the walled-place rule takes it)")
+    t:eq(N.GateWalk(1299, { yards = 900, points = { {} } }), 1299, "never shorter than the straight line")
     -- At Zoram'gar Outpost, The Den in northern Stonetalon: Ashenvale and Stonetalon meet by no gate you've
     -- walked, so on foot it's by the Barrens (about 9,900 yd). Flying to Sun Rock Retreat (by the Crossroads,
     -- about 6.5 minutes) and walking on 1,850 yd is much quicker.
@@ -2110,7 +2110,29 @@ ns:Register("test", "travel: a flight is weighed against the walk by the gates, 
     local places = { { name = "Zoram'gar", cont = 1, wx = 3374.7, wy = 997.0 }, { name = "Sun Rock", cont = 1, wx = 966.6, wy = 1040.3 } }
     local function sec(a, b) if (a == "Zoram'gar" and b == "Sun Rock") or (a == "Sun Rock" and b == "Zoram'gar") then return 391 end end
     local speed = 9.8
-    local way = T.Plan(you, den, places, speed, sec, N.WalkYards(1299, { yards = 9940, points = { {} } }))
+    local way = T.Plan(you, den, places, speed, sec, N.GateWalk(1299, { yards = 9940, points = { {} } }))
     t:ok(way and way.kind == "fly" and way.from == "Zoram'gar" and way.to == "Sun Rock", "by the gates: fly Zoram'gar to Sun Rock (" .. tostring(way and way.kind) .. ")")
     t:eq(T.Plan(you, den, places, speed, sec, 1299), nil, "priced as the straight line, walking won: the bug")
+end)
+
+ns:Register("test", "arrow: the gate walk and the hearthstone's walk are two functions; an error the arrow's ticker catches goes on the problems list", function(t)
+    local N, PR = ns.nav, ns.problems
+    -- 0.35.785 named the gate walk N.WalkYards, which TravelIcon.lua already had (the hearthstone's walk, from a
+    -- step): the later file won, and the arrow's call errored at every update, so the arrow stopped.
+    t:ok(type(N.GateWalk) == "function" and type(N.WalkYards) == "function" and N.GateWalk ~= N.WalkYards, "two functions")
+    local ok, yd = pcall(N.GateWalk, 1299, { yards = 9940, points = { {} } })
+    t:ok(ok and yd == 9940, "the arrow's call works: " .. tostring(yd))
+    t:eq(N.LongerWalk(500, 800), 800, "the hearthstone's walk still takes the longer path")
+    -- An error caught by Flow's own pcall is a problem like any other.
+    t:ok(type(PR.Caught) == "function", "the helper is there")
+    if not (PR.Caught and ns.db.diag) then return end
+    local saved = ns.db.diag.problems
+    ns.db.diag.problems = {}
+    local e = PR.Caught("Interface/AddOns/Flow/Modules/Nav/TravelIcon.lua:94: attempt to index local 'pt' (a number value)")
+    t:ok(e and e.kind == "lua error" and e.where == "Modules/Nav/TravelIcon.lua:94", "noted with its file and line: " .. tostring(e and e.where))
+    t:eq(e and e.text, "attempt to index local 'pt' (a number value)", "and what happened")
+    PR.Caught("Interface/AddOns/Flow/Modules/Nav/TravelIcon.lua:94: attempt to index local 'pt' (a number value)")
+    t:eq(#ns.db.diag.problems, 1, "the same error again: counted, not listed twice")
+    t:eq(PR.Caught("some other add-on's error"), nil, "not in a Flow file: not Flow's problem")
+    ns.db.diag.problems = saved
 end)
