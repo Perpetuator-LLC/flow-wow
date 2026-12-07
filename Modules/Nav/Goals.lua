@@ -276,11 +276,13 @@ local function questGoals(db, q, goals, opts)
             local givers = {}   -- who hands the thing over, when nothing drops it
             local holders = {}  -- the things in the world it's picked up from (0.35.508)
             local mobs = {}     -- { name, min, max, rate }: their levels, and how often they drop it (0.35.232)
+            local mobIds = {}   -- (0.35.802) their NPC numbers: a held step's mob says so in its tooltip (HeldTip.lua)
             if od.Type == "monster" then
                 local npcRaw
                 what, npcRaw = npcSpawns(db, spawns, od.Id); verb = "Kill"
                 if what then targets[#targets + 1] = what end
                 if what then mobs[#mobs + 1] = { name = what, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel } end
+                if what then mobIds[#mobIds + 1] = od.Id end
                 -- Elite mobs (Questie rank 1+): flagged and planned later; bring a friend.
                 if npcRaw and (npcRaw.rank or 0) >= 1 then elite = true end
             elseif od.Type == "object" then
@@ -346,6 +348,7 @@ local function questGoals(db, q, goals, opts)
                     if dropper then
                         mobs[#mobs + 1] = { name = dropper, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel,
                                             rate = ns.quests.DropRate(db, od.Id, npcId) }
+                        mobIds[#mobIds + 1] = npcId
                     end
                     if npcRaw and (npcRaw.rank or 0) >= 1 then anyElite = true else anyNormal = true end
                 end
@@ -465,13 +468,14 @@ local function questGoals(db, q, goals, opts)
                         item = (od.Type == "item") and od.Id or nil,
                         moreMobs = ns.quests.MoreMobs(mobs, verb == "Collect"),   -- (hold Ctrl over the step: every mob)
                         droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
+                        mobIds = #mobIds > 0 and mobIds or nil,   -- (0.35.802: HeldTip.lua)
                         kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or "use",
                         text = whose .. (elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText),
                         details = (function()
                             local d = { "Quest: " .. (title or "?"), "Objective: " .. (ns.ProgressText(objText) or "?") }
                             if opts.who then d[#d + 1] = opts.who .. "'s quest: you're helping them (kill credit is shared in a party)." end
                             if #givers > 0 then d[#d + 1] = "You get it from " .. ns.quests.AndList(givers) .. ": talk to them." end
-                            if held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo).",
+                            if held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo). Some are fine solo: your call, and it counts if you do it.",
                                     elite and "Elite: hard to solo at this level." or string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard.", quest.level), held)
                             elseif elite then d[#d + 1] = "Elite: hard to solo at this level. Group up or come back stronger." end
                             if hard and not held then d[#d + 1] = string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard. Flow plans it after the easier ones; bring a friend or come back a level or two later.", quest.level) end
@@ -858,6 +862,7 @@ function ns.quests.HoldTogether(goals, from, keyPrefix)
             g.blockedBy = string.format("the quest waits for %s (%s), so this waits too: back on the route at level %d (or in a group)",
                 tostring(by.target or "another objective"), tostring(by.blockedBy):match("^([^:]+)") or "held", at)
             g.blockedShort = "at level " .. at
+            g.heldWith = by.target   -- (0.35.802: what it waits for, for its mob's tooltip: HeldTip.lua)
             n = n + 1
         end
     end

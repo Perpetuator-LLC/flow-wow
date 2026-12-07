@@ -3858,6 +3858,68 @@ ns:Register("test", "route: a quest's objectives are held together", function(t)
     local free = { { key = "5:1" }, { key = "5:2" } }
     t:eq(ns.quests.HoldTogether(free, 1, "5:"), 0, "nothing held: nothing changes")
     t:ok(free[1].blockedBy == nil and free[2].blockedBy == nil, "both stay on the route")
+    t:eq(goals[3].heldWith, "Kenata Dabyrie", "held with: what it waits for, for its mob's tooltip")
+end)
+
+ns:Register("test", "tooltip: a mob for a held step says Flow isn't recommending it yet", function(t)
+    -- 0.35.802: "I'm passing by Stormheart ... a diamond on his head ... I'm level 32, and he's a 33
+    -- elite ... it should tell me something in the tooltip about how it's just considered too high level."
+    local HT = ns.heldTip
+    local heart = { key = "5151:1", heldAt = 36, elite = true, level = 30, mobIds = { 4500 },
+                    droppers = { { name = "Stormheart", min = 33, max = 33 } } }
+    local hard = { key = "600:1", heldAt = 34, hard = true, level = 36, mobIds = { 4501 } }
+    local with2 = { key = "5151:2", heldAt = 36, heldWith = "Thundering Heart", mobIds = { 4502 } }
+    local routed = { key = "700:1", mobIds = { 4500 } }   -- (not held: no line)
+    local line = HT.Line(heart, 33, 32)
+    t:ok(line and line:find("isn't recommending this yet: level 33 elite, you're 32", 1, true) ~= nil, "elite: its level and yours: " .. tostring(line))
+    t:ok(line:find("at level 36 or in a group", 1, true) ~= nil, "when it's back on the route")
+    t:ok(line:find("your call", 1, true) ~= nil, "and that it's the player's call")
+    t:ok(HT.Line(heart, -1, 32):find("level 33 elite", 1, true) ~= nil, "the game hides its level (a skull): the quest data's")
+    t:ok(HT.Line({ heldAt = 36, elite = true }, nil, 32):find("an elite, you're 32", 1, true) ~= nil, "no level anywhere: just elite")
+    t:ok(HT.Line(hard, 35, 32):find("a level 36 quest, you're 32", 1, true) ~= nil, "too far above you: the quest's level")
+    t:ok(HT.Line(with2, 30, 32):find("also needs Thundering Heart", 1, true) ~= nil, "held with another objective: says which")
+    t:eq(HT.Line(routed, 33, 32), nil, "a step on the route: no line")
+    -- Matched by the mob's number, not its name.
+    local lists = { { routed, heart, hard } }
+    t:eq(#HT.StepsFor(lists, 4500), 1, "only the held step for that mob")
+    t:eq(HT.StepsFor(lists, 4500)[1], heart, "the Stormheart step")
+    t:eq(#HT.StepsFor(lists, 9999), 0, "another mob: none")
+    t:eq(#HT.StepsFor(lists, nil), 0, "no number (a player, a hidden GUID): none")
+    -- On the tooltip: Flow's own functions stood in, never the game's.
+    local lines = {}
+    local fake = { GetUnit = function() return "Stormheart", "mouseover" end,
+                   AddLine = function(_, s) lines[#lines + 1] = s end, Show = function() end }
+    local info = { npcId = 4500, level = 33, myLevel = 32 }
+    with(ns.nav, "blockedGoals", { routed, heart }, function()
+        with(HT, "UnitInfo", function() return info end, function()
+            t:ok(HT.Add(fake), "a held step's mob: a line")
+            t:ok(lines[1] and lines[1]:find("level 33 elite", 1, true) ~= nil, "the line: " .. tostring(lines[1]))
+            info = { npcId = 4500, level = 33, myLevel = 32, player = true }
+            t:ok(not HT.Add(fake), "a player: no line")
+            info = { npcId = 1234, level = 20, myLevel = 32 }
+            t:ok(not HT.Add(fake), "a mob no held step needs: no line")
+            t:eq(#lines, 1, "one line in all")
+        end)
+    end)
+    -- The step knows its mobs' numbers (a kill, as Goals.lua builds it).
+    local db = {
+        GetQuest = function(id)
+            if id == 501 then return { name = "Stormheart", level = 30, ObjectiveData = { { Type = "monster", Id = 4500 } } } end
+        end,
+        GetNPC = function(id)
+            if id == 4500 then return { name = "Stormheart", rank = 1, minLevel = 33, maxLevel = 33, spawns = { [12] = { { 40, 50 } } } } end
+        end,
+    }
+    local goals = {}
+    ns.quests.QuestGoals(db, { id = 501, complete = false, objectives = { { have = 0, need = 1, finished = false } } }, goals, { level = 32, grouped = false })
+    local step
+    for _, g in ipairs(goals) do if g.key == "501:1" then step = g end end
+    if step then
+        t:eq(step.mobIds and step.mobIds[1], 4500, "a kill step carries its mob's number")
+        t:ok(not ns.quests.HoldHard() or step.heldAt == 36, "an elite 33 at 32: held until 36")
+    else
+        t:ok(true, "(no map for the test zone here: objective step not placed)")
+    end
 end)
 
 ns:Register("test", "route: quest lines, their badges and Flow Quest Line", function(t)

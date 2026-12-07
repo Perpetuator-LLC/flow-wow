@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.802
+
+- **A quest mob Flow holds off your route now says so in its tooltip.** An elite, or a quest too far above you, still gets its mark on the nameplate, but Flow leaves it off your route until you're stronger or in a group. Point at the mob and its tooltip says: "Flow isn't recommending this yet: level 33 elite, you're 32. Back on your route at level 36 or in a group. Some are fine solo: your call." The step's card says it's your call too.
+
 ## 0.35.801
 
 - **Less stutter while you walk.** Your Kalimdor trail network was full, and tidying it made no room (6000 points stayed 6000), yet each tidy said there was room again. So every few seconds of walking Flow joined all 6000 points again, thinned them again, and redrew the world map's walked paths. That was up to 80 ms at a time, plus a lot of memory to clean up. A tidy that makes no room now leaves the network as it is, and it isn't tried again until you change "Walked tracks join within" in Flow Settings (Finding your way) or type `/flow paths tidy`. The problems list says so.
