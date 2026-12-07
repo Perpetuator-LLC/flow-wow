@@ -256,7 +256,10 @@ function P.FindLevelLook(root, level, regionsOf, childrenOf)
         end
         for _, t in ipairs(texts) do
             local okX, s = pcall(t.GetText, t)
-            if okX and type(s) == "string" and (s == level or s == "??") then
+            -- (0.35.798: a plate's text can be secret, and comparing one is blocked and taints:
+            -- taint.log, PlateThreat.lua:240. Unwrapped first: a secret is nil.)
+            s = okX and ns.api.Safe(s) or nil
+            if type(s) == "string" and (s == level or s == "??") then
                 for _, tx in ipairs(texs) do
                     local okA, atlas = pcall(function() return tx.GetAtlas and tx:GetAtlas() end)
                     local okF, file = pcall(tx.GetTexture, tx)

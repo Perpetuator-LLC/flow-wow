@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.798
+
+- **Fixed: Flow Dungeon Map never looked in the games files.** The once-a-version check compared against a version number that didnt exist, so it thought it had already looked. It now looks about 20 seconds after your next login or reload, and the diagnostics say what it found.
+- **Fixed: the nameplate threat badge could compare a hidden plate text**, which the game blocks and blames on Flow. Hidden text is now skipped.
+- Two Flow Meters self-tests were from before you could pick several meters; one of them also left your meters changed after the tests ran. Both now set and restore the meters themselves.
+
 ## 0.35.797
 
 - **The threat badge on enemy nameplates is bigger and warns you in colour.** It fits "100%" now, with the percent sign, and is a little larger all round. It turns yellow, then red:

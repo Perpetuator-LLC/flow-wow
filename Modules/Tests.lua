@@ -13050,8 +13050,16 @@ ns:Register("test", "click: the meters' menu picks DPS, total damage, HPS or tot
     end
     local f = M._Frame()
     if f and f:IsShown() then
+        -- (0.35.798: several meters since 0.35.605, in a fixed order: the healing one needn't be the
+        -- first count. And SetMode changes your meters: put them back after.)
+        local keep = ns.db.meters.meters
         M.SetMode("healing")
-        t:eq(f.damage.head:GetText(), "Healing", "the list's title says what it counts")
+        local found
+        for _, l in ipairs(f.lists or {}) do
+            if l:IsShown() and l.key == "healing" then found = l.head:GetText() end
+        end
+        t:eq(found and found:match("^Healing") or found, "Healing", "the list's title says what it counts")
+        ns.db.meters.meters = keep
     end
     ns.db.meters.mode = was
     pcall(M.Update)
@@ -17670,13 +17678,14 @@ ns:Register("test", "click: Flow Deaths opens from the meters; a line and its po
     t:ok(#rows == 0 and type(why) == "string", "a death with no recap says why there's nothing")
     if InCombatLockdown() then return end
     local was = D._Frame() and D._Frame():IsShown()
-    local mode = ns.db.meters.mode
-    ns.db.meters.mode = "deaths"
+    -- (0.35.798: the meters you picked decide since 0.35.605, not the older single choice.)
+    local mode, meters = ns.db.meters.mode, ns.db.meters.meters
+    ns.db.meters.mode, ns.db.meters.meters = "deaths", { "threat", "deaths" }
     local okC, what = pcall(M.Click, "LeftButton")
     t:ok(okC and (what == "deaths" or IsControlKeyDown()), "a left-click on the meters while they count deaths opens Flow Deaths" .. (okC and "" or (": " .. tostring(what))))
-    ns.db.meters.mode = nil
+    ns.db.meters.mode, ns.db.meters.meters = nil, { "threat", "dps" }
     t:eq(M.Click("LeftButton"), nil, "while they count damage a left-click does nothing")
-    ns.db.meters.mode = mode
+    ns.db.meters.mode, ns.db.meters.meters = mode, meters
     local f = D._Frame()
     -- (With Ctrl held the click moves the meters instead: the line above allows for it, and so must this.)
     t:ok((f and f:IsShown()) or IsControlKeyDown(), "the window is up")
@@ -27942,6 +27951,13 @@ ns:Register("test", "dungeon map: the game's own picture files, tried by name an
     t:eq(DM.MapOrArt("Other", nil, art), nil, "none either: nothing (the plan and the walk take over)")
     t:ok(DM.Note("Test Deeps", m, false, false):find("from its files", 1, true) ~= nil, "the words say where it came from")
     t:ok(pcall(DA.Lines) and #DA.Lines() >= 2, "the diagnostics lines are made")
+    -- Once a version (0.35.798: it compared with a version that didn't exist, and never looked).
+    local ver = DA.Version()
+    t:ok(type(ver) == "string" and ver ~= "?" and ver:match("^%d+%.%d+%.%d+$") ~= nil, "Flow's version to compare with: " .. tostring(ver))
+    t:ok(DA.Due(nil, "0.35.798"), "never looked: due")
+    t:ok(not DA.Due("0.35.798", "0.35.798"), "looked with this version: not again")
+    t:ok(DA.Due("0.35.797", "0.35.798"), "a new version: looks again")
+    t:ok(DA.Due(nil, nil), "no version known: looks anyway, once")
 end)
 
 ns:Register("test", "click: Flow Dungeon Map shows a picture from the game's files, and its floors", function(t)
@@ -28075,4 +28091,20 @@ ns:Register("test", "new quests: what an NPC offers that the quest data doesn't 
     local recs = ns.share and ns.share.FactRecords and ns.share.FactRecords(lines) or {}
     t:ok(ns.share == nil or (#recs == 1 and tostring(recs[1]):find("qoffer", 1, true) ~= nil), "and a Flow Hub record")
     t:ok(pcall(NQ.Lines), "the diagnostics lines are made")
+end)
+
+ns:Register("test", "threat on nameplates: a plate's hidden text is never compared (0.35.798)", function(t)
+    -- taint.log: "An attempt to compare a secret value was blocked because of taint from Flow - PlateThreat.lua:240".
+    local P = ns.plateThreat
+    if not (P and P.FindLevelLook) then return end
+    local fs = { GetObjectType = function() return "FontString" end, GetText = function() return "32" end }
+    local tx = { GetObjectType = function() return "Texture" end, GetAtlas = function() return "a" end,
+        GetTexture = function() return nil end, GetTexCoord = function() return 0, 1, 0, 1 end }
+    local root = {}
+    local regions = function() return fs, tx end
+    local children = function() return end
+    t:ok(P.FindLevelLook(root, "32", regions, children) ~= nil, "a readable level: its picture found")
+    with(ns.api, "Safe", function() return nil end, function()
+        t:eq(P.FindLevelLook(root, "32", regions, children), nil, "a hidden one: unwrapped to nothing, never compared")
+    end)
 end)

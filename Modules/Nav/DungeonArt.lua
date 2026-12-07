@@ -163,7 +163,7 @@ function DA.ProbeAll(done)
     local DM = ns.dungeonMap
     local names = DM and DM.AllNames and DM.AllNames() or {}
     if not DA.Calibrate() then
-        store().ver, store().rule = ns.version, "can't tell"
+        store().ver, store().rule = DA.Version(), "can't tell"
         if done then done(0, 0) end
         return
     end
@@ -174,7 +174,7 @@ function DA.ProbeAll(done)
             local name = names[i]
             if not name then
                 local s = store()
-                s.ver, s.rule, s.at = ns.version, DA.rule, time()
+                s.ver, s.rule, s.at = DA.Version(), DA.rule, time()
                 if done then done(found, #names) end
                 return
             end
@@ -217,11 +217,19 @@ function DA.Lines()
     return out
 end
 
+-- Flow's version, and whether it's time to look (once a version). (0.35.798: it was
+-- compared with ns.version, which doesn't exist: nil == nil, so it never looked.)
+function DA.Version() return ns.Version and ns.Version() or nil end
+function DA.Due(looked, now)
+    if now == nil or now == "?" then return looked == nil end
+    return looked ~= now
+end
+
 ns:OnLoad(function(saved) saved.dungeonArt = saved.dungeonArt or {} end)
 -- Once a version, after login: look through the game's files.
 ns:On("PLAYER_LOGIN", function()
     C_Timer.After(20, function()
-        if store().ver == ns.version then return end
+        if not DA.Due(store().ver, DA.Version()) then return end
         pcall(DA.ProbeAll, function(found, of)
             ns:Log("nav", string.format("dungeon pictures in the game's files: %d of %d dungeons", found, of))
         end)
