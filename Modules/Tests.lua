@@ -7795,7 +7795,11 @@ ns:Register("test", "settings: options are filed by subject; WoW's own stay apar
     end
     t:ok(inPlace("Self button beside Flow's icon", "buffs"), "the self button: Buffs and Recovery, by subject not by its key")
     t:ok(inPlace("Cooldowns in a row", "combat"), "the cooldown row: Combat and Class")
-    t:ok(inPlace("Clean trail on the world map (dashes and numbered discs)", "travel.map"), "the clean trail: The map and minimap")
+    local trailAdded = false
+    for _, x in ipairs(S.extraChecks) do
+        if x.label:find("Clean trail on the world map", 1, true) then trailAdded = true end
+    end
+    t:ok(not trailAdded, "the clean trail: a built-in row of The map and minimap, not added a second time")
     t:ok(inPlace("Show Questie's tracker", "general.windows"), "Questie's tracker: Windows and buttons")
     t:ok(inPlace("Finish the area you're in first", "travel.route"), "the area-first tick: The way there")
     t:ok(inPlace("Restart WoW's sound when your speakers change", "advanced"), "the sound restart: Advanced and Diagnostics")

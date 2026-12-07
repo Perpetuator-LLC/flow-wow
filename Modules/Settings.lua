@@ -254,7 +254,6 @@ S.SYNONYMS = {
     ["Path opacity"] = { "alpha", "faint", "strength" },
     ["Path moves along the route"] = { "dots", "drift", "animation", "animate" },
     ["Clean trail on the world map"] = { "dashes", "discs", "dots", "zflow" },
-    ["Clean trail on the world map (dashes and numbered discs)"] = { "dots", "zflow" },
     ["Walked tracks join within"] = { "paths", "roads" },
     ["Step areas on the minimap"] = { "circles", "quest areas" },
     ["Minimap frame"] = { "border", "round", "square", "compass" },

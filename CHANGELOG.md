@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A target button for a named kill.** When your step names the one mob to kill, a button targets it for you. Off by default (Flow Settings, Combat and Class).
+- **Search in Flow Settings.** Type a word and the page jumps to the settings that match, by their names, by other words for them ("junk", "hearth", "taxi") and by their help.
+- **Flow Settings filed by subject.** Ten topics (General and Appearance, Travel, Combat and Class, Buffs and Recovery, Gear and Loot, Bags, Professions, Auctions, Party and Dungeons, Advanced), each with its sections, instead of by when you'd use a setting.
+- **Dungeon runs say when a quest starts inside.** A quest that starts from an item dropped inside, or from someone inside, says not to leave without it.
+- **A Dungeon Quests window.** Every dungeon, every quest for it, and the way through, in one place.
+
 ## 0.35.784
 
 - **Reloads stop re-running Flow's self-tests every time.** Three of Flow's own tests failed at the last reload, so every reload ran all of them again (about 4.6 seconds). One was a slip in the code that turns down quests outside your zones: the note about which quest it turned down went missing when another quest in the list was taken. It's fixed. The other two checked the tooltips of buttons 3 and 4 while the game was closing its windows for the reload. They now check what Flow writes into the tooltip, and note what the game did with it, so the next report shows which side lost it.
