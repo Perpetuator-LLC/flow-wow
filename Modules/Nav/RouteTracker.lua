@@ -249,7 +249,7 @@ local function build()
     local o = ns.theme.arrow
 
     -- Header: Flow's title bar (Theme.lua), the same on every Flow panel.
-    local h = ns.theme:TitleBar(f, nil, "Interface\\Icons\\INV_Misc_Map_01", "Button")
+    local h = ns.theme:TitleBar(f, nil, ns.theme.LOGO, "Button")   -- (0.35.827: Flow's logo; it was a map)
     -- Shown in place of the map icon while the route is being redone: the
     -- game's own loading spinner if this client has it, else a turning arrow.
     local okS, spinner = pcall(CreateFrame, "Frame", nil, h, "LoadingSpinnerTemplate")

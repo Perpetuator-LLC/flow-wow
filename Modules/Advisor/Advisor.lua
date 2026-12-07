@@ -256,7 +256,7 @@ local function buildButton()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(21, 21)
     b.icon:SetPoint("CENTER")
-    b.icon:SetTexture("Interface\\Icons\\INV_Misc_Spyglass_02")
+    b.icon:SetTexture(ns.theme.LOGO)   -- (0.35.827: Flow's logo; it was a spyglass)
     if b.icon.SetMask then
         pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
     else

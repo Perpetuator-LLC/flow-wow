@@ -2051,8 +2051,8 @@ local function buildList()
 
     -- How to use it, and which route to follow.
     -- Header: Flow's title bar (Theme.lua), like the Flow Tracker's and
-    -- Flow Seller's; a spyglass for the route, "?" help on the right.
-    local hd = ns.theme:TitleBar(f, "Flow Router", "Interface\\Icons\\INV_Misc_Spyglass_03")
+    -- Flow Seller's; Flow's logo for the route (0.35.827; it was a spyglass), "?" help on the right.
+    local hd = ns.theme:TitleBar(f, "Flow Router", ns.theme.LOGO)
     f.header = hd
     f.hint = hd   -- (older name: shown and hidden with the list)
     f.help = buildHelp(f)   -- how to use it: the "?" on the right

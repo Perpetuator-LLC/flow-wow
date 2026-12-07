@@ -203,6 +203,10 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 ### UI helpers
 
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
+- `ns.theme.LOGO` (`Modules/Theme.lua`, 0.35.827): Flow's logo, `Modules/Nav/Art/FlowLogo.tga` (64x64, made
+  from `art/logo-candidates/4-three-currents.png`). Use it for what stands for Flow itself (the world map's
+  Flow button, the minimap button, the Flow Tracker and Flow Router title bars, `## IconTexture`); other
+  views keep an icon of what they're about.
 - `ns.windows` (`Modules/Windows.lua`, 0.35.817): how Flow's windows stack, so one is always wholly
   above or under another. `ns.theme:TitleBar(parent)` registers a parent made on UIParent
   (`W.Register(f)` for a window without a title bar). A window lives in `W.STRATA` (DIALOG), unless its

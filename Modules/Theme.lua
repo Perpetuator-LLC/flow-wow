@@ -303,6 +303,15 @@ function ns.ProgressText(text)
 end
 
 -------------------------------------------------------------------------------
+-- Flow's logo (0.35.827): three gold currents meeting in one arrow, picked by the
+-- player from four candidates (art/logo-candidates: the big pictures and how this
+-- 64x64 TGA was made). On whatever stands for Flow itself: its button on the world
+-- map, its minimap button, the Flow Tracker's and Flow Router's title bars, the
+-- add-on list. The other views keep an icon of what they are about.
+-------------------------------------------------------------------------------
+ns.theme.LOGO = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\FlowLogo"
+
+-------------------------------------------------------------------------------
 -- A blue glow while the mouse is over one of Flow's square buttons (0.35.381:
 -- "as the user hovers over Flow flight masters or Flow route it doesn't
 -- really highlight that well ... it should give it a nice glow, like the game

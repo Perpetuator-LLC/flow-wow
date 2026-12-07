@@ -186,8 +186,8 @@ ns:Register("mapView", "questLog", {
 -- So: round, the game's minimap-button pieces (the dark round ground, the gold tracking ring,
 -- the round highlight: MapOverlay's PaintToggle, as the corner's other buttons are made), and
 -- Flow's icon masked to a circle inside. No words on it: Flow and its version are its tooltip.
--- The icon is the spyglass of Flow's minimap button until Flow has a logo of its own (MB.ICON).
-MB.ICON = "Interface\\Icons\\INV_Misc_Spyglass_02"
+-- The icon is Flow's logo (ns.theme.LOGO, 0.35.827; until then the minimap button's spyglass).
+MB.ICON = ns.theme.LOGO
 MB.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 MB.SIZE = 28            -- (until it's placed: then the size of the corner's other buttons)
 MB.ICON_SHARE = 0.66    -- the icon's size, in button widths (inside the ring's dark ground)

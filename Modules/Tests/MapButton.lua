@@ -229,3 +229,28 @@ ns:Register("test", "taint: the Flow button on the world map touches only Flow's
     t:ok(issecurevariable("ShowUIPanel") ~= false and issecurevariable("HideUIPanel") ~= false, "the game's panel functions are untouched")
     t:ok(rawget(WorldMapFrame, "FlowMapButton") == nil and rawget(WorldMapFrame, "flowButton") == nil, "nothing of Flow's written on the map's own table")
 end)
+
+-- (0.35.827) "Use 4, three currents": Flow's logo on what stands for Flow itself.
+ns:Register("test", "logo: Flow's logo is on the map button, the minimap button, Flow Tracker and Flow Router", function(t)
+    local logo = ns.theme.LOGO
+    t:ok(type(logo) == "string" and logo:find("Interface\\AddOns\\Flow\\Modules\\", 1, true) == 1 and not logo:find("%.tga$"),
+        "an add-on texture path, doubled backslashes and no extension")
+    -- What the game reports for the logo, read the same way as each place's (a path or a file number).
+    local probe = UIParent:CreateTexture(nil, "BACKGROUND")
+    probe:SetTexture(logo)
+    local want = probe:GetTexture()
+    probe:SetTexture(nil); probe:Hide()
+    t:ok(want ~= nil, "the logo's file is there")
+    local function has(tex, name)
+        if not (tex and tex.GetTexture) then return end   -- (not made in this session: nothing to check)
+        t:eq(tex:GetTexture(), want, name .. " shows Flow's logo")
+    end
+    t:eq(ns.mapButton.ICON, logo, "the world map's Flow button takes it")
+    if not InCombatLockdown() and WorldMapFrame then
+        local b = ns.mapButton.Button()
+        has(b and b.icon, "the world map's Flow button")
+    end
+    has(_G.FlowAdviceButton and _G.FlowAdviceButton.icon, "the minimap button")
+    has(_G.FlowTracker and _G.FlowTracker.header and _G.FlowTracker.header.icon, "Flow Tracker's title bar")
+    has(_G.FlowMapRoute and _G.FlowMapRoute.header and _G.FlowMapRoute.header.icon, "Flow Router's title bar")
+end)

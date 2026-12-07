@@ -1,5 +1,8 @@
 # Flow logo candidates (not loaded by the game)
 
+**Picked (0.35.827): 4, three currents.** It's `Modules\Nav\Art\FlowLogo.tga` (the middle 88%
+cropped, shrunk to 64x64), used through `ns.theme.LOGO`.
+
 Four AI-made candidates for a Flow logo, made 2026-12-07 for the round Flow button on the world
 map (0.35.816). Nothing here is listed in `Flow.toc` and `tools\package.ps1` doesn't pack `art/`,
 so the game never sees these files. `preview.png` shows each one cropped to a circle in a gold ring
