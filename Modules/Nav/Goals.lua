@@ -551,8 +551,8 @@ local function questGoals(db, q, goals, opts)
         local parked = ns.db.banker and ns.db.banker.parked
         local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
         local cont = (pos and pos.cont) or ns.questBags.lastCont
-        local kept
-        kept, heldAway = ns.quests.SplitParked(inBank, function(id) return ns.questBags.ParkedAway(parked, id, cont) end)
+        local kept, away
+        kept, heldAway, away = ns.quests.SplitParked(inBank, function(id) return ns.questBags.ParkedAway(parked, id, cont) end)
         inBank = kept
         -- (0.35.479) "It should have me get those items out of my bank and go
         -- to the Undercity." The books wait in the bank, so the game calls the
@@ -562,9 +562,16 @@ local function questGoals(db, q, goals, opts)
         -- thing is a thing you have: the hand-in stays planned over there
         -- (which brings the crossing), and the step to take the things out
         -- comes when you land.
+        -- (0.35.813) And it says so where you see it: "(its item is in your bank)" on the hand-in, in
+        -- Flow Router and Flow Quest Log, and its details name the thing. "Now if I take off, am I going
+        -- to be guided to turn in the Thundering Hearts quest that needs that item, now that it's in my
+        -- bank? I'm really confused."
         if heldAway > 0 then
             turnIn.parkedFor = heldAway
-            table.insert(turnIn.details, ns.quests.PARKED_LINE)
+            local names = {}
+            for _, b in ipairs(away or {}) do names[#names + 1] = b.name end
+            turnIn.text = turnIn.text .. ns.quests.ParkedSuffix(#names)
+            table.insert(turnIn.details, ns.quests.ParkedLine(names))
         end
     end
     if #inBank > 0 and not opts.who then
@@ -1116,17 +1123,18 @@ end
 -- a hand-in across the sea (0.35.479). -> the rest, and how many objectives
 -- the parked ones stand for (a thing the quest only needs first isn't one).
 --   inBank: { { id, n, source } }; parkedAway(itemID) -> bool
+-- (0.35.813) Third answer: those parked ones the quest asks for ({ { id, name, n } }), to name them.
 function ns.quests.SplitParked(inBank, parkedAway)
-    local kept, held = {}, 0
+    local kept, held, parked = {}, 0, {}
     for _, b in ipairs(inBank or {}) do
         local ok, away = pcall(parkedAway, b.id)
         if ok and away then
-            if not b.source then held = held + 1 end
+            if not b.source then held = held + 1; parked[#parked + 1] = b end
         else
             kept[#kept + 1] = b
         end
     end
-    return kept, held
+    return kept, held, parked
 end
 -- Pure: does the hand-in wait for an objective that has no step? (Then it
 -- isn't planned: it could come too early.) An objective whose thing is
@@ -1135,6 +1143,21 @@ function ns.quests.TurnInWaits(unfinished, deps, heldAway)
     return (unfinished or 0) > (deps or 0) + (heldAway or 0)
 end
 ns.quests.PARKED_LINE = "What it asks for is in your bank: Flow Banker put it there until you cross the sea. A step to take it out comes when you land, at a bank over there."
+-- Pure (0.35.813): what the hand-in's words get while its things are parked: " (its item is in your bank)".
+function ns.quests.ParkedSuffix(n)
+    n = tonumber(n) or 0
+    if n <= 0 then return "" end
+    return n == 1 and " (its item is in your bank)" or " (its items are in your bank)"
+end
+-- Pure (0.35.813): the hand-in's detail line, naming the things: "Stormheart's Still-beating Heart is in
+-- your bank: ...". names: { name } (none: the general line).
+function ns.quests.ParkedLine(names)
+    local list = {}
+    for _, nm in ipairs(names or {}) do if type(nm) == "string" and nm ~= "" then list[#list + 1] = nm end end
+    if #list == 0 then return ns.quests.PARKED_LINE end
+    return string.format("%s %s in your bank: Flow Banker put %s there until you cross the sea. When you land, a step at the nearest bank over there takes %s out, before the hand-in.",
+        ns.quests.AndList(list), #list == 1 and "is" or "are", #list == 1 and "it" or "them", #list == 1 and "it" or "them")
+end
 -- Pure: who has an item that nothing drops: the NPCs the quest data lists as
 -- selling it ({ ids }; none: {}).
 function ns.quests.Givers(item)

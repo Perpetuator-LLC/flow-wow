@@ -81,7 +81,7 @@ end
 
 -- Pure: one quest's word and reason (and, for one to drop, a few words more: QR.PartOf, QR.Matters). i = {
 --   onRoute, complete, dungeon (its name), battleground, heldAt (level), held (a reason),
---   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone }
+--   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone, parked }
 function QR.Verdict(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
     -- (0.35.793) Its event is over (Events.lua), or (a quest the data doesn't know) its giver
@@ -90,10 +90,13 @@ function QR.Verdict(i)
     if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)", QR.PartOf(i) end
     if i.dungeon then return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run" end
     if i.battleground then return "run", "a battleground's quest" end
-    if i.onRoute then return "now", i.complete and "ready to hand in: on your route" or "on your route" end
+    -- (0.35.813) parked: what it asks for waits in your bank for the hand-in across the sea (Flow
+    -- Banker): the game calls it unfinished, but it's ready to hand in, and the reason says where it is.
+    local banked = i.parked and " (its item is in your bank)" or ""
+    if i.onRoute then return "now", ((i.complete or i.parked) and "ready to hand in: on your route" or "on your route") .. banked end
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
-    if i.complete then
-        return "later", away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in"
+    if i.complete or i.parked then
+        return "later", (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked
     end
     local high = i.level and i.myLevel and (i.level - i.myLevel) >= QR.HIGH
     if not i.chainAfter and (i.heldAt or high) then
@@ -179,6 +182,7 @@ function QR.Facts()
             local f = facts[questOf(g.key) or -1]
             if f then
                 if planned[g.key] then f.onRoute = true end
+                if g.parkedFor then f.parked = true end   -- (0.35.813: its hand-in's things are parked in your bank)
                 f.cont = f.cont or contOf(g)
                 local pt = g.points and g.points[1]
                 f.stepMap = f.stepMap or (pt and pt.map)

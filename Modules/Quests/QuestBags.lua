@@ -84,6 +84,43 @@ function QG.Away(steps, cont)
     return any and not here, (any and not here) and other or nil
 end
 
+-- Pure (0.35.813): the step across the sea a quest goes on with: the first of its steps that waits
+-- for none of the others and lies on another continent than yours. -> { done = it's the hand-in,
+-- map }, or nil. "Flow Banker told me to put Stormheart's Still-beating Heart in the bank ... Why
+-- didn't the Flow Router tell me to do that?" The Banker said only "its quest continues on another
+-- continent"; with this it says where, and that it's the hand-in.
+function QG.AwayStep(steps, cont)
+    local keys = {}
+    for _, g in ipairs(steps or {}) do keys[g.key] = true end
+    for _, g in ipairs(steps or {}) do
+        local waits = false
+        for _, dep in ipairs(g.deps or {}) do if keys[dep] then waits = true end end
+        if not waits then
+            for c in pairs(g.conts or {}) do
+                if c ~= cont then
+                    return { done = type(g.key) == "string" and g.key:find(":done$") ~= nil, map = g.map }
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Pure (0.35.813): why a quest's thing waits in the bank, in plain words (no full stop at the end:
+-- Flow Banker's tooltip adds one). title: the quest; place: the zone its next step is in (nil: not
+-- known); handIn: that step is the hand-in.
+function QG.WaitWhy(title, place, handIn)
+    local q = tostring(title or "its quest")
+    local where = place and place ~= "" and (" at " .. tostring(place)) or ""
+    local what = handIn and (q .. " is handed in" .. where) or (q .. " goes on" .. where)
+    return what .. ", across the sea. Flow will take you to a bank there first"
+end
+-- Pure: the short form, for a line of Flow Banker's list: "Thundering Hearts: handed in at Undercity, across the sea".
+function QG.WaitShort(title, place, handIn)
+    local where = place and place ~= "" and (" at " .. tostring(place)) or ""
+    return tostring(title or "its quest") .. ": " .. (handIn and "handed in" or "goes on") .. where .. ", across the sea"
+end
+
 -- Pure: a quest's steps without the ones that only fetch a thing you already
 -- own (0.35.351). Put "Spells of Shadow" in the bank and the game calls its
 -- quest unfinished again: a step "collect Spells of Shadow", here, comes
@@ -394,8 +431,9 @@ local function stepsByQuest()
                     if cont ~= nil then conts[cont] = true end
                 end
                 by[qid] = by[qid] or {}
+                local pt1 = g.points and g.points[1]
                 table.insert(by[qid], { key = g.key, deps = g.deps, conts = conts, placed = next(conts) ~= nil, item = g.item,
-                                        who = g.key:find(":done$") and g.npcs and g.npcs[1] or nil })
+                                        who = g.key:find(":done$") and g.npcs and g.npcs[1] or nil, map = pt1 and pt1.map })
             end
         end
     end
@@ -423,6 +461,7 @@ function QG.Now(fresh)
     local cont = p and p.cont
     QG.lastCont = cont ~= nil and cont or QG.lastCont
     local awayCont = {}
+    local awayAt = {}   -- (0.35.813) { [questID] = QG.AwayStep's }: where across the sea, for Flow Banker's why
     local function where(qid)
         local steps = by[qid]
         local who
@@ -432,7 +471,7 @@ function QG.Now(fresh)
         -- then Flow moves nothing for this quest either way.)
         if cont == nil then return "stuck", who end
         local away, to = QG.Away(steps, cont)
-        if away then awayCont[qid] = to return "away", who end
+        if away then awayCont[qid] = to; awayAt[qid] = QG.AwayStep(steps, cont) return "away", who end
         local placed = false
         for _, s in ipairs(steps) do placed = placed or s.placed end
         return (not placed) and "stuck" or nil, who
@@ -452,7 +491,24 @@ function QG.Now(fresh)
             waits[id], needs[id] = pk.title, nil
         end
     end
-    nowAt, nowIs = t, { plan = plan, free = free(), total = total, waits = waits, needs = needs, quests = quests, states = states }
+    -- (0.35.813) Why each waits, in plain words: where its quest goes on. A parked thing keeps the
+    -- place, for the sessions in which its quest's steps aren't worked out yet.
+    local whys, shorts = {}, {}
+    local parked = ns.db.banker and ns.db.banker.parked or {}
+    for id, title in pairs(waits) do
+        local pk = parked[id]
+        local q = QG.QuestOf(id, quests)
+        local qid = (pk and pk.quest) or (q and q.id)
+        local at = qid and awayAt[qid]
+        if at and pk then pk.map, pk.handIn = at.map, at.done end
+        local map = (at and at.map) or (pk and pk.map)
+        local handIn
+        if at then handIn = at.done else handIn = pk and pk.handIn or false end
+        local place = QG.MapName(map)
+        whys[id], shorts[id] = QG.WaitWhy(title, place, handIn), QG.WaitShort(title, place, handIn)
+    end
+    nowAt, nowIs = t, { plan = plan, free = free(), total = total, waits = waits, needs = needs, quests = quests, states = states,
+                        whys = whys, shorts = shorts }
     return nowIs
 end
 
@@ -487,6 +543,17 @@ end
 function QG.Waits()
     local ok, now = pcall(QG.Now)
     return ok and now and now.waits or {}
+end
+-- (0.35.813) And why, in plain words: { [itemID] = QG.WaitWhy's }, and the short forms ({ [itemID] = QG.WaitShort's }).
+function QG.WaitWhys()
+    local ok, now = pcall(QG.Now)
+    return ok and now and now.whys or {}, ok and now and now.shorts or {}
+end
+-- A map's name (Undercity), or nil.
+function QG.MapName(map)
+    if not map or not (C_Map and C_Map.GetMapInfo) then return nil end
+    local ok, info = pcall(C_Map.GetMapInfo, map)
+    return ok and type(info) == "table" and info.name or nil
 end
 
 -- Something in your bank a quest of yours can use here: its title, or nil.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.813
+
+- **Flow Banker says why a quest item goes in the bank.** When a quest is handed in on the other continent, Flow Banker keeps its item in the bank until you get there. Its line now says which quest and where: "Stormheart's Still-beating Heart (Thundering Hearts: handed in at Undercity, across the sea)". Point at it for the whole reason, and chat says it too as the item goes in: "Flow will take you to a bank there first". Before, it only said "its quest continues on another continent".
+- **The quest says its item is in your bank.** In Flow Router the hand-in reads "Turn in: Thundering Hearts (its item is in your bank)", and its details name the item. Flow Quest Log says "ready to hand in, in Eastern Kingdoms (its item is in your bank)" where it used to say only the continent.
+- **When you land on that continent, the item comes out before the hand-in.** This already worked, and a new self-test now walks the whole trip. In Kalimdor nothing asks for the item. In the Eastern Kingdoms a "take Stormheart's Still-beating Heart out of your bank" step comes at the nearest banker Flow knows, and the hand-in waits for it.
+- **The diagnostics no longer contradict themselves about a banked quest item.** The line read "in your bank: ... 0/1 (enough with what you carry)". It now says "1 in the bank, 0 in your bags, 1 needed", and that your quest log counts only your bags.
+- Putting a quest item away is not a step on your route. A trip to a bank just to store one item costs more time than the bag slot is worth. Flow Banker does it when you're at a bank anyway, and when your bags are nearly full, Flow Improvements suggests a bank. Now it always says why, so it won't surprise you.
+
 ## 0.35.812
 
 - **Flight paths is ticked again.** One of Flow's self-tests used Clear all on a custom route, and since 0.35.807 that also unticked "Flight paths" on your usual route, at every /reload. So no flight master steps and no flights showed on your route. Flow turns it back on once. If you had unticked it yourself, untick it again. Clear all on a custom route now leaves that tick alone, and Select all still turns it on.

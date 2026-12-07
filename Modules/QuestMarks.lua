@@ -110,6 +110,21 @@ function ns.questMarks.InBank(itemId, count)
 end
 local banked = {}   -- [item name, lower case] = its count: asked for, and in your bank
 ns.questMarks._banked = banked   -- (tests, the diagnostics)
+local bankedId = {}   -- [item name, lower case] = its item ID (0.35.813: the line says how many the bank holds)
+-- Pure (0.35.813): the diagnostics' line for a thing the quest asks for that lies in your bank. It read
+-- "in your bank: stormheart's still-beating heart 0/1 (enough with what you carry: ...)", which says
+-- both "none" and "enough". The quest log counts only your bags; this says what the bank holds too.
+--   count: the quest log's "0/1"; inBank: how many the bank holds (nil: not known).
+function ns.questMarks.BankLine(name, count, inBank)
+    local have, need = ns.questMarks.Count(count)
+    local bank = tonumber(inBank)
+    local parts = {}
+    parts[#parts + 1] = bank and string.format("%d in the bank", bank) or "some in the bank"
+    if have then parts[#parts + 1] = string.format("%d in your bags", have) end
+    if need then parts[#parts + 1] = string.format("%d needed", need) end
+    return string.format("  in your bank: %s: %s (your quest log counts only your bags: %s). Not marked on the mobs that drop it.",
+        tostring(name), table.concat(parts, ", "), tostring(count ~= nil and count ~= "" and count or "no count"))
+end
 local function addObjective(text, kind, finished, od)
     if finished or not text or text == "" then return end
     local name, count = parseObjective(text)
@@ -123,6 +138,7 @@ local function addObjective(text, kind, finished, od)
         -- the drop. The route has a step to take it out instead, Goals.lua.)
         if od and od.Type == "item" and ns.questMarks.InBank(od.Id, count) then
             banked[lname] = count or ""
+            bankedId[lname] = od.Id
             return
         end
         items[lname] = count or ""
@@ -145,7 +161,7 @@ local function questieObjectives(questID)
 end
 
 local function readQuests()
-    wipe(kills); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked)
+    wipe(kills); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
         for i = 1, C_QuestLog.GetNumQuestLogEntries() do
             local info = C_QuestLog.GetInfo(i)
@@ -469,7 +485,8 @@ function ns.questMarks.Lines()
         add("  collect: " .. name .. " " .. c .. (#from > 0 and (" (drops from " .. table.concat(from, ", ") .. ")") or ""))
         n = n + 1
     end
-    for name, c in pairs(banked) do add("  in your bank: " .. name .. " " .. c .. " (enough with what you carry: not marked on the mobs that drop it)") end
+    local bankItems = ns.db and ns.db.bank and ns.db.bank.items or {}
+    for name, c in pairs(banked) do add(ns.questMarks.BankLine(name, c, bankedId[name] and bankItems[bankedId[name]])) end
     if n == 0 then add("  no open kill/collect objectives") end
     for mob, pm in pairs(profMobsNow()) do
         add(string.format("  for %s: %s drops %s (%s)", tostring(pm.prof), mob, tostring(pm.loot),

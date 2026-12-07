@@ -59,7 +59,9 @@ end
 -- default, you can change it: click an item in the window, 0.35.216).
 -- waits: { [itemID] = quest title } for quest items whose quest's next step
 -- is on another continent (QuestBags.lua, 0.35.344).
-function B.Banks(row, needed, rules, waits)
+-- whys (0.35.813): { [itemID] = words } saying where that quest goes on (QG.WaitWhys). A third
+-- answer, true, says it goes to the bank for a quest across the sea.
+function B.Banks(row, needed, rules, waits, whys)
     if type(row) ~= "table" or row.action ~= "keep" then return false, "not something Flow keeps" end
     local mine = rules and row.id and rules[row.id]
     if mine == "carry" then return false, "you chose to carry it" end
@@ -70,7 +72,9 @@ function B.Banks(row, needed, rules, waits)
     -- you don't have: the same. What a quest in your log asks for stays with
     -- you, whatever kind of thing it is (Earthroot for Gathering the Cure
     -- was on its way to the bank the day before the hand-in).
-    if waits and row.id and waits[row.id] then return true, "its quest (" .. tostring(waits[row.id]) .. ") continues on another continent" end
+    if waits and row.id and waits[row.id] then
+        return true, (whys and whys[row.id]) or ("its quest (" .. tostring(waits[row.id]) .. ") continues on another continent"), true
+    end
     -- (0.35.661) Done with, no vendor buys it: it's to destroy, not to store.
     if row.destroy then return false, "no use left: destroy it for the slot" end
     -- (0.35.430: not what repeatable hand-ins take, a Blood Shard: it's spent at the NPC, any time.)
@@ -142,11 +146,19 @@ end
 
 -- Pure: the rows to bank, biggest first. A row of spare stacks (B.Spare) is a
 -- copy that counts only the spare ones: .spare, .keepStacks (how many stay).
-function B.Pick(rows, needed, rules, waits)
+-- (0.35.813) A quest thing put away for a quest across the sea is a copy that says so: .waitWhy
+-- (the sentence) and .waitShort (for the line; shorts: QG.WaitWhys' second answer).
+function B.Pick(rows, needed, rules, waits, whys, shorts)
     local out = {}
     local best = B.BestBandage(rows)
     for _, r in ipairs(rows or {}) do
-        if B.Banks(r, needed, rules, waits) then out[#out + 1] = r
+        local banks, bankWhy, forQuest = B.Banks(r, needed, rules, waits, whys)
+        if banks and forQuest then
+            local c = {}
+            for k, v in pairs(r) do c[k] = v end
+            c.waitWhy, c.waitShort = bankWhy, (shorts and shorts[r.id]) or tostring(waits[r.id])
+            out[#out + 1] = c
+        elseif banks then out[#out + 1] = r
         else
             local n, why = B.Spare(r, needed, rules, best)
             if n > 0 then
@@ -348,11 +360,11 @@ end
 -- Pure: every item Flow keeps, for the window: what goes to the bank first,
 -- then what stays with you, each by name. -> { { id, name, count, bank,
 -- why, mine } }
-function B.PutCells(rows, needed, rules, waits)
+function B.PutCells(rows, needed, rules, waits, whys)
     local out = {}
     for _, r in ipairs(rows or {}) do
         if type(r) == "table" and r.action == "keep" and r.id then
-            local bank, why = B.Banks(r, needed, rules, waits)
+            local bank, why = B.Banks(r, needed, rules, waits, whys)
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, bank = bank and true or false, why = why,
                               mine = rules and rules[r.id] or nil,
                               -- (Why Flow keeps it at all, and by which rule: the tooltip says.)
@@ -400,7 +412,10 @@ function B.List()
     if not (D and D.Inventory) then return {} end
     local ok, rows = pcall(D.Inventory, D)
     if not ok then return {} end
-    local list = B.Pick(rows, B.Needed(), B.Rules(), ns.questBags and ns.questBags.Waits() or nil)
+    local QG = ns.questBags
+    local whys, shorts
+    if QG and QG.WaitWhys then whys, shorts = QG.WaitWhys() end
+    local list = B.Pick(rows, B.Needed(), B.Rules(), QG and QG.Waits() or nil, whys, shorts)
     return B.Unmoved(list, B.moved, "in", contNow(), B.Rules())
 end
 
@@ -798,6 +813,16 @@ local function putSlots()
     return slots
 end
 
+-- Pure (0.35.813): the chat lines for the quest things that go in for a quest across the sea.
+--   list: B.Pick's rows (.waitWhy on those). -> { "Flow Banker: <name> goes in: <why>." }
+function B.WaitLines(list)
+    local out = {}
+    for _, r in ipairs(list or {}) do
+        if r.waitWhy then out[#out + 1] = string.format("Flow Banker: %s goes in: %s.", tostring(r.name), tostring(r.waitWhy)) end
+    end
+    return out
+end
+
 function B:Deposit(noClean)
     if not bankOpen or not useItem or InCombatLockdown() then return 0 end
     local slots = putSlots()
@@ -810,6 +835,10 @@ function B:Deposit(noClean)
     end
     if #slots > 0 then
         ns:Print(string.format("Flow Banker: putting %d stack(s) in the bank.", #slots))
+        -- (0.35.813) A quest thing says why, in chat, as it goes: "Flow Banker told me to put
+        -- Stormheart's Still-beating Heart in the bank ... I'm really confused." Never a surprise.
+        local okL, list = pcall(B.List)
+        for _, l in ipairs(B.WaitLines(okL and list or {})) do ns:Print(l) end
         C_Timer.After(#slots * B.STEP + 0.5, function()
             if B.frame and B.frame:IsShown() then B:Fill() end
             if not noClean then B:Cleanup(#slots) end   -- (Move items tidies once, at the very end)
@@ -1374,7 +1403,7 @@ function B.ViewLines(view)
     local list = B.List()
     local out = {}
     for _, r in ipairs(list) do
-        out[#out + 1] = string.format("%d x %s  |cff999999(%s)|r", r.count or 1, tostring(r.name), tostring(r.reason or ""))
+        out[#out + 1] = string.format("%d x %s  |cff999999(%s)|r", r.count or 1, tostring(r.name), tostring(r.waitShort or r.reason or ""))
     end
     if #list == 0 then return "Nothing to put away: what's in your bags you carry or need soon.", out end
     return string.format("%d stack(s) Flow keeps for later and nothing on your route uses now:", B.Stacks(list)), out
@@ -1567,7 +1596,9 @@ function B:FillGrid(show)
         -- What Flow keeps in your bags: to the bank (green) or with you (grey).
         local D = ns.disposition
         local okR, rows = pcall(D.Inventory, D)
-        cells = B.allRules and B.RuleCells(B.Rules(), nameOf) or B.PutCells(okR and rows or {}, B.Needed(), B.Rules(), ns.questBags and ns.questBags.Waits() or nil)
+        local QG = ns.questBags
+        cells = B.allRules and B.RuleCells(B.Rules(), nameOf)
+            or B.PutCells(okR and rows or {}, B.Needed(), B.Rules(), QG and QG.Waits() or nil, QG and QG.WaitWhys and (QG.WaitWhys()) or nil)
     else
         cells, own = B.Cells(bank.layout, bank.items, nameOf)
     end
@@ -1709,7 +1740,9 @@ function B.SumLines(put, take)
     local lines, ids, rows = {}, {}, {}
     local function add(dir, r)
         local count = (r.count or 1) > 0 and ((r.count or 1) .. " x ") or ""
-        lines[#lines + 1] = "   " .. count .. tostring(r.name)
+        -- (0.35.813) A quest thing put away for a quest across the sea says which and where, on its line.
+        local note = (dir == "in" and r.waitShort) and ("  |cff999999(" .. tostring(r.waitShort) .. ")|r") or ""
+        lines[#lines + 1] = "   " .. count .. tostring(r.name) .. note
         ids[#lines], rows[#lines] = r.id, { dir = dir, row = r }
     end
     if #(put or {}) > 0 then
@@ -1926,7 +1959,7 @@ function B.RowTip(view, row)
             return { "Comes out of your bank.", "Why: " .. (B.LEAVES[r.action or ""] or tostring(r.action or "Flow's choice")) .. ": " .. tostring(r.reason or "no reason given") .. ".",
                      "Click: Withdraw, where you can change it." }
         end
-        local why = tostring(r.reason or "")
+        local why = tostring(r.waitWhy or r.reason or "")
         return { "Goes into your bank.", "Why: " .. (why ~= "" and why or "Flow keeps it and nothing on your route uses it now") .. ".",
                  "Click: Deposit, where you can change it." }
     end
