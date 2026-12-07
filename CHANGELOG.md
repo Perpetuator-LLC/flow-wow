@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.794
+
+- **Fixed: the Flow Quest Log tab is back on the world map.** It hung off the map's quest list, which is closed whenever the Flow Router sits beside the map, so the tab vanished with it. It now stands on the map window itself, drawn over the map.
+- **The arrow's timing is split up, to find the stutter.** Flow's performance report (in the diagnostics, `/flow perf`) now gives the arrow's walk-or-fly plan and its look-up of the ways between zones rows of their own. When the game stuttered every few seconds, the arrow's row had grown to nearly three times its usual cost and couldn't say which part. Nothing it does has changed.
+
 ## 0.35.793
 
 - **Holidays end cleanly, without a reload.** Flow now reads each event's dates itself and looks every five minutes. When an event ends while you play (Winter Veil ends on 2 January at 10:00), its quests leave your route at once, ones in your log read **Could drop** in Flow Quest Log ("Winter Veil is over: its people are gone"), and a chat line says so. When one begins, its quests can be on your route straight away. Before, the game's start-up view held until your next reload.

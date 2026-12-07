@@ -2341,3 +2341,27 @@ ns:Register("test", "click: the step card's quest link opens Flow Quest Log on t
     t:eq(QR.picked, nil, "opened another way: nothing picked")
     if okS and f then f:Hide() end
 end)
+
+ns:Register("test", "click: the Flow Quest Log tab stands on the map window, not on its quest list (0.35.794)", function(t)
+    local GB = ns.gameButtons
+    local def = ns:Get("gameButton", "questlog")
+    t:ok(def and def.frames and def.frames[1] == "WorldMapFrame", "it looks for the map window first")
+    if not (GB and def) then return end
+    local map, list = CreateFrame("Frame"), CreateFrame("Frame")
+    local f, path = GB.Find(def, { WorldMapFrame = map, QuestMapFrame = list })
+    t:ok(f == map and path == "WorldMapFrame", "so it's there with the quest list closed (the Flow Router beside the map)")
+    local b = GB._Buttons and GB._Buttons().questlog
+    if b and _G.WorldMapFrame then
+        t:ok(b:GetParent() == _G.WorldMapFrame, "the tab built this session is the map window's")
+        t:eq(type(b:GetScript("OnClick")), "function", "and opens Flow Quest Log when clicked")
+    end
+end)
+
+ns:Register("test", "perf: the arrow's walk-or-fly plan and the gates are timed on rows of their own (0.35.794)", function(t)
+    local P = ns.perf
+    if not (P and P.stats) then t:ok(true, "no timing on this client") return end
+    pcall(ns.gates.Via, nil, nil)
+    t:ok(P.stats["gates: the way through (arrow, planner)"] ~= nil, "the gates have a row")
+    pcall(ns.transit.Way, { cont = 1, wx = 0, wy = 0, map = 1442 }, { cont = 1, wx = 100, wy = 100, map = 1442 }, 140)
+    t:ok(P.stats["arrow: walk or fly (1/s)"] ~= nil, "walk or fly has a row")
+end)

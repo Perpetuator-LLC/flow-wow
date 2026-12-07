@@ -408,7 +408,10 @@ end
 
 ns:Register("gameButton", "questlog", {
     order = 40,
-    frames = { "QuestMapFrame", "QuestLogFrame" },
+    -- (0.35.794) On the map window itself, not its quest list: "The Flow Quest Log tab that was on top of
+    -- the map is now missing." It stood on the quest list (QuestMapFrame), which is closed whenever the Flow
+    -- Router sits beside the map, so the tab went with it. QuestLogFrame: a client with a quest log of its own.
+    frames = { "WorldMapFrame", "QuestLogFrame" },
     label = "Flow Quest Log",
     x = -160,
     tip = "Every quest in your log with what to do with it: do now, later, for a run, or could drop (it stands on its own and is above your level).",

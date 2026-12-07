@@ -475,3 +475,7 @@ ns:OnLoad(function(saved)
         ns:Log("nav", string.format("forgot %d way(s) into lift-only places learned before the lift rule: ride a lift up once more", dropped))
     end
 end)
+
+-- (0.35.794) Timed on its own row: the arrow asks it ten times a second, and when the game stuttered the
+-- arrow's row couldn't say which part of it had grown.
+if ns.perf and ns.perf.Wrap then G.Via = ns.perf.Wrap("gates: the way through (arrow, planner)", G.Via) end
