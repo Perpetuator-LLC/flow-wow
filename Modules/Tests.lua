@@ -3823,6 +3823,108 @@ ns:Register("test", "route: a quest's objectives are held together", function(t)
     t:ok(free[1].blockedBy == nil and free[2].blockedBy == nil, "both stay on the route")
 end)
 
+ns:Register("test", "route: quest lines, their badges and Flow Quest Line", function(t)
+    -- 0.35.786: "Can we also tell what part of a chain it is? ... a similar one
+    -- [to the D] for just like a quest chain that just pops out?"
+    local QL = ns.questLine
+    local data = {
+        [10] = { raw = { nextQuestInChain = 11 } },
+        [11] = { raw = { preQuestSingle = { 10 }, nextQuestInChain = 12 } },
+        [12] = { raw = { preQuestGroup = { 99, 11 } } },
+        [99] = { raw = {} },   -- (a side quest also needed for 12: not the one that leads to it)
+        [20] = { raw = { nextQuestInChain = 20 } },   -- (a loop in the data)
+        [30] = { raw = {} },
+    }
+    local get = function(id) return data[id] end
+    local ids, at = QL.Chain(11, get)
+    t:eq(table.concat(ids, ","), "10,11,12", "the whole chain, first to last")
+    t:eq(at, 2, "and where the quest stands")
+    ids, at = QL.Chain(12, get)
+    t:eq(table.concat(ids, ","), "10,11,12", "going back takes the quest that leads to it, not the side one")
+    t:eq(at, 3, "last of three")
+    t:eq(#QL.Chain(20, get), 1, "a loop in the data stops")
+    t:eq(#QL.Chain(30, get), 1, "a quest on its own: just itself")
+    -- The badge: D for a dungeon's quest, n/m for a chain, none on its own.
+    t:eq(QL.BadgeOf(11, nil, { 10, 11, 12 }, 2).text, "2/3", "part 2 of 3")
+    t:eq(QL.BadgeOf(11, 7, { 10, 11, 12 }, 2).text, "D", "a dungeon's quest: D")
+    t:eq(QL.BadgeOf(30, nil, { 30 }, 1), nil, "on its own: no badge (To Steal From Thieves)")
+    t:eq(QL.BadgeOf(nil, nil, { 1, 2 }, 1), nil, "not a quest's step: no badge")
+    -- What each is for you.
+    local done = function(id) return id == 10 end
+    t:eq(QL.State(10, done, {}, {}), "done", "handed in")
+    t:eq(QL.State(11, done, { [11] = true }, {}), "on", "in your log")
+    t:eq(QL.State(11, done, { [11] = true }, { [11] = true }), "complete", "ready to hand in")
+    t:eq(QL.State(12, done, {}, {}), "todo", "still to take")
+    local left, first = QL.Left({ { state = "done" }, { state = "on" }, { state = "todo", name = "C" } })
+    t:eq(left, 2, "two left")
+    t:eq(first and first.name, "C", "the next to take")
+    -- The badge's click opens Flow Quest Line (with the game's quest data).
+    if not InCombatLockdown() then
+        local b = QL.MakeBadge(UIParent)
+        local shown = QL.SetBadge(b, { key = "1182:1" })
+        if shown and shown.kind == "line" then
+            t:ok(b:IsShown(), "a chain's step shows its badge: " .. tostring(shown.text))
+            local ok, err = pcall(b:GetScript("OnClick"), b, "LeftButton")
+            t:ok(ok, "its click runs" .. (ok and "" or (": " .. tostring(err))))
+            local f = QL._Frame()
+            t:ok(f and f:IsShown(), "and Flow Quest Line opens")
+            t:ok(f and f.view and #f.view.rows > 1, "with the chain's quests")
+            QL:Hide()
+        end
+        QL.SetBadge(b, nil)
+        t:ok(not b:IsShown(), "no step: no badge")
+        b:Hide()
+    end
+end)
+
+ns:Register("test", "click: only this step, and adding its quest line", function(t)
+    -- 0.35.786: "If the user clicks on the dot ... that becomes the only thing in
+    -- the custom route ... right click and say add quest line."
+    local F, N = ns.focus, ns.nav
+    t:ok(F.IsOnly({ { key = "a", only = true } }), "one step picked with the dot")
+    t:ok(not F.IsOnly({ { key = "a", only = true }, { quest = 5 } }), "more added: not only it any more")
+    t:ok(not F.IsOnly({ { quest = 5 } }), "a quest line: not")
+    local n, gone = F.Gone(nil, false)
+    t:ok(n == 1 and not gone, "missing once: not done yet")
+    gone = select(2, F.Gone(n, false))
+    t:ok(gone, "missing twice running: done")
+    t:eq(F.Gone(1, true), 0, "back again: the count starts over")
+    t:ok(F.CanAddLine("1164:2", false), "a quest's step: its line can be added")
+    t:ok(not F.CanAddLine("1164:2", true), "not when it's in already")
+    t:ok(not F.CanAddLine("bank", false), "not for a step that isn't a quest's")
+    if InCombatLockdown() then return end
+    local saved, sorter, sel, selKey, savedLog = ns.db.nav.focus, ns.db.nav.sorter, N.selection, ns.db.nav.selectedKey, ns.db.nav.focusLog
+    ns.db.nav.focus, ns.db.nav.focusLog = {}, {}
+    local ok, err = pcall(function()
+        t:eq(F.OnlyStep("987654340:2", "Get a head"), "Get a head", "the dot: only this step")
+        t:ok(F.OnlyThis("987654340:2") and F.OnlyOne(), "it's the whole custom route")
+        t:eq(N.selection and N.selection.first, "987654340:2", "and the first step")
+        local out = F.Filter({ { key = "987654340:2", points = { { map = 1 } } }, { key = "987654340:3", points = { { map = 1 } } },
+            { key = "bank", routeKind = "banker", points = { { map = 1 } } } }, true)
+        t:eq(#out, 1, "nothing else rides along, not even an errand")
+        -- Its quest line added: the step picked on its own is taken up into the line.
+        local item = F.AddLineItem({ key = "987654340:2", text = "Get a head" })
+        t:ok(item ~= nil, "the right-click menu offers to add its quest line")
+        t:ok(pcall(item.func), "its click runs")
+        t:eq(#ns.db.nav.focus, 1, "one line, not two")
+        t:eq(ns.db.nav.focus[1].quest, 987654340, "the quest's line")
+        t:ok(not F.OnlyOne(), "so it's not only that step any more")
+        t:eq(F.AddLineItem({ key = "987654340:3" }), nil, "a step of a line that's in already: no entry")
+        -- The dot again on a step that's the only one: back to the usual route.
+        F.OnlyStep("987654340:2", "Get a head")
+        F.Filter({ { key = "bank" } }, true)
+        F.Filter({ { key = "bank" } }, true)
+        t:eq(#ns.db.nav.focus, 0, "its step gone twice running: done, and it leaves")
+    end)
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+    ns.db.nav.focus, ns.db.nav.sorter, N.selection, ns.db.nav.selectedKey = saved, sorter, sel, selKey
+    ns.db.nav.focusLog = savedLog
+    F.idle, F.stuck = nil, nil
+    if ns.theme and ns.theme.UpdateRoute then ns.theme:UpdateRoute() end
+    N.RequestCollect("test done")
+    pcall(F.UpdateBar)
+end)
+
 ns:Register("test", "party help: quest progress is shared and read back", function(t)
     local H = ns.partyHelp
     local prog = {

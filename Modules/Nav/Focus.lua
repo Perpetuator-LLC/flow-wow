@@ -392,6 +392,80 @@ function F.AddKey(key, text)
     return line.title
 end
 
+-------------------------------------------------------------------------------
+-- Only this step (0.35.786)
+--
+-- "If the user clicks on the dot, that should go into the custom route. Like,
+-- that becomes the only thing in the custom route. And then the user can pick
+-- and choose what they want to add after that ... Maybe Flow's messed up and
+-- it's telling them to go to 3 places. If they just click that thing, that's
+-- where they go. It's focused. There's nothing else on the map."
+-- The dot (o) on the Flow Router's top row: your custom route becomes that one
+-- step, not its quest line and no errands riding along. A ^ or "Add its quest
+-- line" afterwards adds to it as usual, and then the errands ride along again.
+-------------------------------------------------------------------------------
+-- Pure: is a custom route of these lines just one step picked that way?
+function F.IsOnly(mine)
+    return type(mine) == "table" and #mine == 1 and mine[1].only == true
+end
+function F.OnlyOne() return F.Active() and F.IsOnly(lines()) end
+-- Pure: looks in a row the step was missing -> the count now, and whether it's done.
+F.GONE_LOOKS = 2
+function F.Gone(missing, present)
+    if present then return 0, false end
+    missing = (missing or 0) + 1
+    return missing, missing >= F.GONE_LOOKS
+end
+-- Is the custom route only this step?
+function F.OnlyThis(key) return key ~= nil and F.OnlyOne() and lines()[1].key == key end
+function F.OnlyStep(key, text)
+    if type(key) ~= "string" then return nil end
+    F.idle, F.stuck, F.empty = nil, nil, 0
+    wipe(lines())
+    local title = text or key
+    table.insert(lines(), { key = key, title = title, only = true })
+    local N = ns.nav
+    if N then N.selection = { first = key }; ns.db.nav.selectedKey = key end
+    ns.db.nav.sorter = "custom"
+    changed("only this step: " .. tostring(title))
+    return title
+end
+
+-- "Add its quest line" (0.35.786: "right click and say add quest line ... it'll
+-- add the entire quest line, whatever remains, to the custom route"): the
+-- step's quest line joins your custom route without becoming your next step.
+-- A step picked on its own (the dot) is taken up into its line.
+-- -> the line's name, or nil when it was in already (or isn't a quest's step)
+function F.AddLine(key, text)
+    local qid = F.QuestOf(key)
+    if not qid then return F.AddKey(key, text) end
+    local mine = lines()
+    for i = #mine, 1, -1 do
+        if mine[i].key and F.QuestOf(mine[i].key) == qid then table.remove(mine, i) end
+    end
+    return F.AddKey(key, text)
+end
+-- Pure: may a step's quest line be added? inLines: its quest is in one of your lines already.
+function F.CanAddLine(key, inLines)
+    return F.QuestOf(key) ~= nil and not inLines
+end
+function F.LineIn(key)
+    local qid = F.QuestOf(key)
+    if not qid or not F.Active() then return false end
+    local quests = F.Sets()
+    return quests[qid] == true
+end
+-- The menu entry (the Flow Router's and the Flow Tracker's right-click menus).
+function F.AddLineItem(goal)
+    if not (goal and F.CanAddLine(goal.key, F.LineIn(goal.key))) then return nil end
+    return { text = "Add its quest line to your custom route (not as next)",
+        tip = "Every quest left in this step's quest line joins your custom route, beside what's there; your next step stays as it is.",
+        func = function()
+            local title = F.AddLine(goal.key, goal.text or goal.title)
+            if title then ns:Print("Custom route: " .. tostring(title) .. " added.") end
+        end }
+end
+
 -- The line a step is in (its index), or nil.
 function F.LineOf(key)
     local qid = F.QuestOf(key)
@@ -536,6 +610,21 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
             end
         end
     end
+    -- (0.35.786) Only this step: done when the step is gone from the route's
+    -- steps (two looks running, so a step that flickers out while the steps
+    -- are gathered again doesn't end it). Then back to your usual route.
+    if F.IsOnly(mine) then
+        local present = {}
+        for _, g in ipairs(list) do present[g.key] = true end
+        local gone
+        mine[1].missing, gone = F.Gone(mine[1].missing, present[mine[1].key] == true)
+        if gone then
+            if not quiet then ns:Print("Custom route: " .. tostring(mine[1].title or "your step") .. " is done.") end
+            F.Note("only this step is done: " .. tostring(mine[1].title))
+            table.remove(mine, 1)
+            if ns.nav and ns.nav.selection then ns.nav.selection = nil; ns.db.nav.selectedKey = nil end
+        end
+    end
     if #mine == 0 then
         -- (After this gathering: changing the order gathers again.)
         C_Timer.After(0, function()
@@ -603,8 +692,10 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     -- (With a dungeon run among your lines: the run's own steps, its pickups and entrance.)
     local dungeonLine = false
     for _, line in ipairs(mine) do if line.dungeon then dungeonLine = true end end
+    -- (0.35.786: not with "only this step": that's the whole route, and nothing else on the map.)
+    local only = F.OnlyOne()
     for _, g in ipairs(list) do
-        if not has[g.key] then
+        if not has[g.key] and not only then
             if dungeonLine and g.provider == "dungeon" then out[#out + 1] = g
             elseif F.Errand(g, F.Replaces) and F.FlightFits(g, g.routeKind == "flightpaths" and yardsTo(g) or nil) then out[#out + 1] = g; F.errands = F.errands + 1 end
         end

@@ -377,6 +377,14 @@ local function build()
                       end },
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
+                -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.
+                local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
+                if lineItem then table.insert(items, 5, lineItem) end
+                local badge = ns.questLine and ns.questLine.Badge(g)
+                if badge then
+                    items[#items + 1] = { text = badge.kind == "dungeon" and "Its dungeon's quests" or ("Its quest line (" .. badge.text .. ")"),
+                        func = function() ns.questLine.Open(badge, g) end }
+                end
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end

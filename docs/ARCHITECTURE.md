@@ -359,6 +359,12 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 `D:Decide` turns the bag slots over it (`D.OverSlots`) into a `surplusMaterial` verdict (auction house),
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
+`Modules/Nav/QuestLine.lua` (`ns.questLine`, Flow Quest Line, 0.35.786) reads a quest's whole chain from the quest
+source (`QL.Chain`: back by the quest that leads to it, forward by `nextQuestInChain`), gives the Flow Router's
+rows their badge (`QL.Badge`: D or 2/10; `QL.MakeBadge`/`QL.SetBadge`) and opens the dungeon's menu or the
+chain's window (`QL.Open`, `/flow questline`). Focus.lua's "only this step" (`F.OnlyStep`, the dot on the top
+row) is a custom route of one step with no errands, ending when the step is gone (`F.Gone`); `F.AddLine` adds
+a step's quest line without making it next.
 `Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,

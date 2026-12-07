@@ -379,6 +379,13 @@ Flow for WoW is a separate project from Flow Engine.
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
+- **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
+  one step, nothing else on the route or the map. Add more with a ^, or right-click a step for "Add
+  its quest line to your custom route", which adds what's left of its line without making it next.
+- **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click
+  opens the dungeon's quests), or 2/10 for where it stands in its chain (a click opens Flow Quest
+  Line: the chain in order, what each quest is for you, who gives it, and a button that adds what's
+  left to your custom route; `/flow questline <quest number>`). A quest on its own has no badge.
 - **Battlegrounds in Route**: battleground quests (in your log and to pick up) are a tick
   of their own, off until you want them. Hover any quest step for the XP it gives at your level.
 - **Repeatable hand-ins in Route**: the one step for an NPC's repeatable hand-ins

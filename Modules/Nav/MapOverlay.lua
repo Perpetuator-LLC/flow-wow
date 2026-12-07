@@ -2303,9 +2303,14 @@ local function buildList()
             hoverKey = row.key
             ns.Tip(self, "ANCHOR_RIGHT")
             if self.active then
+                -- (0.35.786: the dot makes this step your whole route.)
+                local F = ns.focus
                 GameTooltip:AddLine("Where you're heading")
-                GameTooltip:AddLine(M.IsChosen(row.key) and "Your pick (Custom route). Click to go back to the optimised route."
-                    or "The next step on your route.", 1, 1, 1, true)
+                if F and F.OnlyThis and F.OnlyThis(row.key) then
+                    GameTooltip:AddLine("Only this step (Custom route): nothing else is on your route or the map. Click to go back to your usual route.", 1, 1, 1, true)
+                else
+                    GameTooltip:AddLine("Click: only this step. Your custom route becomes just this step, with nothing else on the map; add more with a ^ or a right-click.", 1, 1, 1, true)
+                end
             else
                 M:Preview(row.key)
                 GameTooltip:AddLine("Add to custom route: go here next")
@@ -2327,7 +2332,14 @@ local function buildList()
             local row = self:GetParent()
             M:Preview(nil)
             if self.active then
-                if M.IsChosen(row.key) then ns.nav:ClearSelection() end
+                local F = ns.focus
+                if F and F.OnlyThis and F.OnlyThis(row.key) then
+                    ns.nav:ClearSelection()
+                    ns:Print("Back to your usual route.")
+                elseif F and F.OnlyStep and row.key then
+                    local title = F.OnlyStep(row.key, row.goal and (row.goal.text or row.goal.title))
+                    if title then ns:Print("Custom route: only " .. tostring(title) .. ". Add more with a ^ or a right-click; click the dot again for your usual route.") end
+                end
             elseif row.key then
                 ns.nav:Select(row.key)
             end
@@ -2338,9 +2350,12 @@ local function buildList()
         r.leg:SetPoint("RIGHT", 0, 0)
         r.leg:SetJustifyH("RIGHT")
         r.leg:SetWordWrap(false)   -- (a long reason is cut with "...", never spilled out of the Router)
+        -- (0.35.786) D or 2/10: the dungeon or the quest line it's part of (QuestLine.lua).
+        r.badge = ns.questLine and ns.questLine.MakeBadge(r) or nil
+        if r.badge then r.badge:SetPoint("RIGHT", r.leg, "LEFT", -4, 0) end
         r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.text:SetPoint("LEFT", r.go, "RIGHT", 5, 0)
-        r.text:SetPoint("RIGHT", r.leg, "LEFT", -6, 0)
+        r.text:SetPoint("RIGHT", r.badge or r.leg, "LEFT", -6, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         r:SetScript("OnEnter", function(self)
@@ -2397,6 +2412,8 @@ local function buildList()
                     { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
+                local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
+                if lineItem then table.insert(items, 4, lineItem) end
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
@@ -2688,6 +2705,10 @@ local function updateList()
             r:Show()
         else
             r:Hide()
+        end
+        -- (0.35.786) Its D or 2/10 badge, for a quest's step.
+        if r.badge and ns.questLine then
+            ns.questLine.SetBadge(r.badge, (r:IsShown() and not r.fold and not r.isHidden) and r.goal or nil)
         end
     end
 end

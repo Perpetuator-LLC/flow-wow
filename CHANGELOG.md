@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.786
+
+- **Flow Quest Line.** A quest step in the Flow Router now wears a small badge. **D** means it's a dungeon's quest: click it for that dungeon's quests and what each one is for you. **2/10** means it's quest 2 of a 10-quest chain: click it for Flow Quest Line, the whole chain in order, each quest marked done, in your log, ready to hand in or still to take, with who gives it, and a button to add what's left to your custom route. A quest with no badge stands on its own, so you can drop it without losing a chain. Also `/flow questline <quest number>`, and in the Flow Tracker's right-click menu.
+- **Only this step.** Click the dot on the Flow Router's top row and your custom route becomes just that step: nothing else on the route or the map, no errands riding along. Click the dot again to go back to your usual route. When the step is done, you're back on your usual route by yourself.
+- **Add its quest line.** Right-click a quest step in the Flow Router or the Flow Tracker: "Add its quest line to your custom route (not as next)" adds every quest left in its line, beside what's there, without changing your next step. After "only this step", it turns that step into its whole line.
+
 ## 0.35.785
 
 - **Flow offers the flight when the walk goes the long way round.** At Zoram'gar Outpost with The Den next in Stonetalon, Flow had you walk all the way round by the Barrens (about 17 minutes) instead of flying to Sun Rock Retreat. It knew the walk went that way, but weighed the flight against the straight line over the mountains (two minutes), so flying never looked quicker. Now the flight is weighed against the walk you'd really make, and the arrow leads to the flight master.
