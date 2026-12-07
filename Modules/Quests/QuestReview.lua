@@ -55,6 +55,10 @@ end
 --   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone }
 function QR.Verdict(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
+    -- (0.35.793) Its event is over (Events.lua), or (a quest the data doesn't know) its giver
+    -- stopped offering it (NewQuests.lua): its people are gone, so it can't be finished.
+    if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone" end
+    if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)" end
     if i.dungeon then return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run" end
     if i.battleground then return "run", "a battleground's quest" end
     if i.onRoute then return "now", i.complete and "ready to hand in: on your route" or "on your route" end
@@ -131,7 +135,9 @@ function QR.Facts()
         facts[q.id] = { id = q.id, title = q.title, complete = q.complete and true or false,
             level = raw and raw.level, myLevel = myLevel, myCont = pos and pos.cont,
             giver = raw and raw.starter and raw.starter.name, giverZone = giverZone,
-            dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(q.id) or nil }
+            dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(q.id) or nil,
+            eventOver = ns.events and ns.events.Over and ns.events.Over(q.id, raw and raw.raw) or nil,
+            gone = ns.newQuests and ns.newQuests.Gone and ns.newQuests.Gone(q.id) or nil }
     end
     local planned = {}
     for _, s in ipairs(N and N.plan or {}) do planned[s.goal.key] = true end

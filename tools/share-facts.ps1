@@ -81,7 +81,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'S' -and $f.Count -eq 6) {
@@ -109,11 +109,20 @@ foreach ($l in $lines) {
         $key = "$quest|$($f[2])"
         if (-not $inSpots.ContainsKey($key)) { $inSpots[$key] = New-Object System.Collections.ArrayList }
         [void]$inSpots[$key].Add(@{ map = $map; x = $x; y = $y })
+    } elseif ($f[0] -eq 'O' -and $f.Count -eq 8) {
+        # A quest an NPC offers that the quest data doesn't have (Flow 0.35.793, NewQuests.lua).
+        $quest = 0; $npc = 0; $level = 0; $map = 0
+        if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$npc) -or $npc -le 0 `
+            -or -not [int]::TryParse($f[3], [ref]$level) -or $level -lt 0 -or $level -gt 80 `
+            -or -not [int]::TryParse($f[4], [ref]$map) -or $map -le 0 -or -not (Test-Name $f[7])) { $bad++; continue }
+        $x = Test-Coord $f[5]; $y = Test-Coord $f[6]
+        if ($null -eq $x -or $null -eq $y) { $bad++; continue }
+        $inOffers["$quest"] = @{ quest = $quest; npc = $npc; level = $level; map = $map; x = $x; y = $y; title = $f[7] }
     } else { $bad++ }
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out)) {
         $m = [regex]::Match($l, '^\s*-- S\|([A-Z]+)\|([^|]*)\|([^|]*)\|(\d+)\|(\d+)\s*$')
@@ -131,6 +140,12 @@ if (Test-Path $Out) {
         $m = [regex]::Match($l, '^\s*-- F\|([A-Z]+)\|([^|]*)\|(\d+)\s*$')
         if ($m.Success) {
             $first[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ class = $m.Groups[1].Value; name = $m.Groups[2].Value; level = [int]$m.Groups[3].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- O\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|([\d.]+)\|([\d.]+)\|(.+?)\s*$')
+        if ($m.Success) {
+            $offers[$m.Groups[1].Value] = @{ quest = [int]$m.Groups[1].Value; npc = [int]$m.Groups[2].Value; level = [int]$m.Groups[3].Value
+                map = [int]$m.Groups[4].Value; x = [double]::Parse($m.Groups[5].Value, $inv); y = [double]::Parse($m.Groups[6].Value, $inv); title = $m.Groups[7].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- Q\|(\d+)\|(\w+)\|(\d+)\|([\d.]+)\|([\d.]+)\s*$')
@@ -178,6 +193,12 @@ foreach ($key in $inSpots.Keys) {
     }
 }
 
+# A quest an NPC offers: the first one shared stays; a level it lacked is filled in.
+foreach ($key in $inOffers.Keys) {
+    $n = $inOffers[$key]
+    if (-not $offers.ContainsKey($key)) { $offers[$key] = $n; $added++ }
+    elseif ($offers[$key].level -eq 0 -and $n.level -gt 0) { $offers[$key].level = $n.level; $updated++ }
+}
 $spotCount = 0
 foreach ($v in $spots.Values) { $spotCount += $v.Count }
 Write-Host ("From {0}: {1} facts shared ({2} skipped as not valid)." -f $From, $lines.Count, $bad)
@@ -203,6 +224,8 @@ foreach ($key in (Sorted $spots.Keys)) {
     $parts = $key -split '\|'
     foreach ($p in $spots[$key]) { [void]$sb.AppendLine(('-- Q|{0}|{1}|{2}|{3}|{4}' -f $parts[0], $parts[1], $p.map, (Format-Num $p.x), (Format-Num $p.y))) }
 }
+$offerKeys = @($offers.Keys | Sort-Object { [int]$_ })
+foreach ($key in $offerKeys) { $o = $offers[$key]; [void]$sb.AppendLine(('-- O|{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $o.quest, $o.npc, $o.level, $o.map, (Format-Num $o.x), (Format-Num $o.y), $o.title)) }
 [void]$sb.AppendLine('local _, ns = ...')
 [void]$sb.AppendLine('ns:Register("sharedFacts", "community", {')
 [void]$sb.AppendLine('    spells = {')
@@ -251,6 +274,12 @@ foreach ($quest in $quests) {
         [void]$sb.AppendLine("            $luaIndex = { $pts },")
     }
     [void]$sb.AppendLine('        },')
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    offers = {')
+foreach ($key in $offerKeys) {
+    $o = $offers[$key]
+    [void]$sb.AppendLine(('        [{0}] = {{ npcId = {1}, level = {2}, map = {3}, x = {4}, y = {5}, title = "{6}" }},' -f $o.quest, $o.npc, $o.level, $o.map, (Format-Num $o.x), (Format-Num $o.y), $o.title))
 }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('})')

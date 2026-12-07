@@ -386,6 +386,18 @@ in Flow's own menu (`QR.DropItems`) and abandons through `QR.GameAbandon` (stood
 names the droppable quests left on a continent when yours changes (`/flow questlog left`).
 `Modules/Quests/QuestPick.lua` (0.35.792) adds `QR.Select(id)`: the step card's quest link (`N.QuestLink`) opens Flow Quest
 Log scrolled to that quest (`QR.ScrollFor`) and lights its row (`QR.MarkPicked`, wrapping `QR.Paint` and `QR.Show`).
+`Modules/Quests/Events.lua` (`ns.events`, 0.35.793) reads Questie's event dates itself (`EV.Window`, `EV.Within`, `EV.IsOn`):
+`EV.State(id, q)` is Questie's answer from load time unless the date has crossed a start or end since, so `Q:Offered`,
+`hiddenByQuestie`, the quest steps (`EV.Over` + `EV.Hold` in the "questie" navGoal: "event over") and Flow Quest Log
+(`eventOver`) follow it. `EV.Look` runs every `EV.TICK` (5 min) and says when an event begins or ends.
+`Modules/Quests/NewQuests.lua` (`ns.newQuests`, 0.35.793) keeps quests NPCs offer that the quest data doesn't have
+(`ns.db.facts.offers`, account; `ns.db.newQuestsMe` per character: offered to it, or not its own), makes pickup steps of them
+(navGoal "newQuests", `NQ.Steps`), and marks one gone when a character it was offered to sees its NPC's list without it
+(`NQ.Note`; Flow Quest Log: `gone`). Shared as `O|...` lines (`F.ShareLines`, `tools/share-facts.ps1`, Flow Hub `qoffer`).
+`Modules/Nav/DungeonArt.lua` (`ns.dungeonArt`, 0.35.793) looks for each dungeon's picture in the game's files by name
+(`DA.Bases`, `DA.Path`: `Interface\WorldMap\<Name>\<Name><floor>_<tile>`), once a version, after working out how a missing
+file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them
+("art:<floor>" for a floor) where the game's map list has none.
 `Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,

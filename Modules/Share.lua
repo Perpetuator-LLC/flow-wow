@@ -165,6 +165,13 @@ function S.FactRecords(lines)
             if quest then
                 out[#out + 1] = line("qspot", { { "quest", tonumber(quest) }, { "i", i }, { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) } })
             end
+        elseif t == "O" then
+            -- (0.35.793) A quest an NPC offers that the quest data doesn't have (NewQuests.lua).
+            local quest, npc, level, map, x, y, title = l:match("^O|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if quest then
+                out[#out + 1] = line("qoffer", { { "quest", tonumber(quest) }, { "npc", tonumber(npc) }, { "level", tonumber(level) },
+                    { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) }, { "title", title } })
+            end
         end
     end
     return out

@@ -168,7 +168,7 @@ end
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.first or {}) do
             shared.first[class] = shared.first[class] or {}
@@ -183,6 +183,10 @@ function F.Shared()
         for class, list in pairs(data.lacks or {}) do
             shared.lacks[class] = shared.lacks[class] or {}
             for name, lv in pairs(list) do shared.lacks[class][name] = math.max(shared.lacks[class][name] or 0, lv) end
+        end
+        -- (0.35.793) Quests NPCs offer that the quest data doesn't have (NewQuests.lua).
+        for quest, o in pairs(data.offers or {}) do
+            if type(o) == "table" then shared.offers[quest] = { n = o.npcId, npc = o.npc, lv = o.level, m = o.map, x = o.x, y = o.y, t = o.title } end
         end
         for quest, by in pairs(data.spots or {}) do
             shared.spots[quest] = shared.spots[quest] or {}
@@ -254,6 +258,8 @@ end
 --   "L|CLASS|spell|level"             a class-list spell no trainer had up to that level
 --   "F|CLASS|spell|level"             the level a trainer first teaches a spell
 --   "Q|questID|index|map|x|y"         where an objective was done (index: a number, or "done")
+--   "O|questID|npcID|level|map|x|y|title"  a quest an NPC offers that the quest data doesn't have
+--                                     (NewQuests.lua; not one that's gone from its NPC)
 function F.ShareLines(facts, spots)
     local lines = {}
     local function clean(s) return type(s) == "string" and not s:find("[|\n\"\\]") and #s <= 64 end
@@ -281,6 +287,12 @@ function F.ShareLines(facts, spots)
                     lines[#lines + 1] = string.format("Q|%d|%s|%d|%.4f|%.4f", quest, tostring(index), p.map, p.x, p.y)
                 end
             end
+        end
+    end
+    for quest, e in pairs(facts and facts.offers or {}) do
+        if type(quest) == "number" and type(e) == "table" and not e.gone and not e.rep and type(e.n) == "number"
+            and e.m and e.x and e.y and clean(e.t) and not e.t:find("[%c]") then
+            lines[#lines + 1] = string.format("O|%d|%d|%d|%d|%.4f|%.4f|%s", quest, e.n, tonumber(e.lv) or 0, e.m, e.x, e.y, e.t)
         end
     end
     table.sort(lines)

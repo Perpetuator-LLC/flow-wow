@@ -165,6 +165,8 @@ function D:Snapshot(reason, spread)
         { "quest items", function() if c.questitems then c.questitems("") end end },
         { "quest bags", function() if c.questbags then c.questbags("") end end },
         { "quest data", function() if c.questdata then c.questdata("") end end },
+        { "events", function() if ns.events then for _, l in ipairs(ns.events.Lines()) do print(l) end end end },   -- (0.35.793: Events.lua)
+        { "new quests", function() if ns.newQuests then for _, l in ipairs(ns.newQuests.Lines()) do print(l) end end end },   -- (0.35.793: NewQuests.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },
         { "quest journal", function() if c.journal then c.journal("25") end end },

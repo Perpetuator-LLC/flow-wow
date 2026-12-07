@@ -427,26 +427,17 @@ local NOT_OFFERED_PAUSE = 600    -- seconds a quest stays skipped after one visi
 local DIRECT_AFTER_LIST = 30     -- a quest window this soon after the NPC's list came from that list
 local QUIET_AFTER = 5            -- seconds after you accept / turn in: the list is changing
 
-local eventSet, eventActive
-local function events()
-    if eventSet then return eventSet, eventActive end
-    if not (QuestieLoader and QuestieLoader.ImportModule) then return nil end
-    local ok, QE = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieEvent")
-    if not ok or not QE then return nil end
-    local set = {}
-    for _, e in ipairs(QE.eventQuests or {}) do
-        local id = type(e) == "table" and (e[2] or e.questId)
-        if id then set[id] = true end
-    end
-    eventSet, eventActive = set, QE.activeQuests or {}
-    return eventSet, eventActive
-end
+Q.HOLIDAY_SORTS = HOLIDAY_SORTS   -- (Events.lua)
 
+-- (0.35.793) Event quests by Events.lua, which reads the dates at every look: the list read once
+-- at the first look (Questie empties its own after loading, so it was often empty) and Questie's
+-- answer from when the game loaded kept an event that ended while you played going until a reload.
 function Q:Offered(id, q)
     if not id then return true end
-    local set, active = events()
-    if set and set[id] and not active[id] then return false end
-    if q and HOLIDAY_SORTS[q.zoneOrSort or 0] and not (active and active[id]) then return false end
+    local EV = ns.events
+    local okE, isEvent, on = false, nil, nil
+    if EV and EV.State then okE, isEvent, on = pcall(EV.State, id, q) end
+    if okE and isEvent and not on then return false end
     local no = ns.db.quests and ns.db.quests.notOffered and ns.db.quests.notOffered[id]
     if type(no) == "table" then
         local now = time()
@@ -585,7 +576,15 @@ local function hiddenByQuestie(id)
     if not (id and QuestieLoader and QuestieLoader.ImportModule) then return false end
     local ok, corr = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieCorrections")
     local hidden = ok and type(corr) == "table" and corr.hiddenQuests
-    return type(hidden) == "table" and hidden[id] ~= nil or false
+    if not (type(hidden) == "table" and hidden[id] ~= nil) then return false end
+    -- (0.35.793) Questie hides an event's quests while it's off, as of when the game loaded: one
+    -- that began since is on (Events.lua).
+    local EV = ns.events
+    if EV and EV.State then
+        local okE, isEvent, on = pcall(EV.State, id)
+        if okE and isEvent and on then return false end
+    end
+    return true
 end
 
 -- Done before: the list read at login, or the game's own flag (the list can
@@ -1136,6 +1135,7 @@ function Q:DropNear(map, centres, radius)
 end
 
 local function invalidate() dirty = true end
+function Q:MarkDirty() dirty = true end   -- (Events.lua: an event began or ended)
 ns:On("QUEST_TURNED_IN", invalidate)
 ns:On("QUEST_ACCEPTED", invalidate)
 ns:On("PLAYER_LEVEL_UP", invalidate)

@@ -1358,7 +1358,14 @@ ns:Register("navGoal", "questie", {
         local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
         if not db then return nil end
         local goals, unplaced = {}, {}
-        for _, q in ipairs(questLog()) do questGoals(db, q, goals, { unplaced = unplaced }) end
+        for _, q in ipairs(questLog()) do
+            local from = #goals + 1
+            questGoals(db, q, goals, { unplaced = unplaced })
+            -- (0.35.793) Its event is over: its people are gone, so none of it is on your route.
+            local EV = ns.events
+            local over = EV and EV.Over and EV.Over(q.id, call(db, "GetQuest", q.id))
+            if over then EV.Hold(goals, from, over) end
+        end
         ns.quests.unplaced = unplaced   -- (/flow nav why)
         if ns.quests.ClassQuestSteps then
             local ok, steps = pcall(ns.quests.ClassQuestSteps, ns.quests)

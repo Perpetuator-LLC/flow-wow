@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.793
+
+- **Holidays end cleanly, without a reload.** Flow now reads each event's dates itself and looks every five minutes. When an event ends while you play (Winter Veil ends on 2 January at 10:00), its quests leave your route at once, ones in your log read **Could drop** in Flow Quest Log ("Winter Veil is over: its people are gone"), and a chat line says so. When one begins, its quests can be on your route straight away. Before, the game's start-up view held until your next reload.
+- **Quests Flow's quest data doesn't have become steps.** When an NPC offers you a quest the quest data doesn't know (WoW: Forever's own, its holiday quests too), Flow keeps it: its title, level, the NPC and where they stand. It becomes a step to pick up, like any new quest worth your level. When that NPC later shows their quests without it, it's gone: no step, and Flow Quest Log says you could drop it. One another of your characters was never offered (another class's) isn't counted as gone. `/flow places share` shares them with every Flow player.
+- **Flow Dungeon Map looks in the game's own files.** The game's map list has no dungeons on WoW: Forever, so once a version, a little after login, Flow tries each dungeon's picture files by name and shows any it finds, each floor on its button. The diagnostics say what it found, and how this client tells a missing picture, so we can see whether it works.
+
 ## 0.35.792
 
 - **A step's card opens its quest in Flow Quest Log.** Click a quest's step in the Flow Tracker or Flow Router and the card's link now reads "Open in Flow Quest Log". It opens Flow Quest Log scrolled to that quest, with its row lit in orange, and the card steps aside so you can read it. It used to select the quest in the game's quest log.

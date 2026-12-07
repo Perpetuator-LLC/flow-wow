@@ -138,6 +138,10 @@ end
 -- no map found); inside: you're in it; pos: the game gave a position.
 function DM.Note(name, m, inside, pos)
     if not name then return "You're not in a dungeon and none is on your route. /flow dungeonmap <name> shows one." end
+    -- (0.35.793) A picture from the game's own files (DungeonArt.lua): no bosses or position come with it.
+    if type(m) == "table" and m.art then
+        return string.format("The game's own picture of %s, from its files. The game says nothing more about it, so no bosses or position are marked.", name)
+    end
     if not (m and m.map) then
         -- (0.35.638) Asked of every map the game has: WoW: Forever has no dungeon maps at all, so
         -- "walk in once" promised what can't happen (it doesn't say where you are inside, either).
@@ -387,11 +391,29 @@ function DM.PlaceMe()
     f.me:Show()
 end
 
+-- What to draw for a dungeon: the game's map (a number), else (0.35.793) its picture from the
+-- game's own files ("art:<floor>" for a floor of it, DungeonArt.lua). art(name, floor) stands in
+-- for ns.dungeonArt.ArtFor in tests.
+function DM.MapOrArt(name, map, art)
+    art = art or (ns.dungeonArt and ns.dungeonArt.ArtFor)
+    if type(map) == "string" then
+        local fl = tonumber(map:match("^art:(%d+)$"))
+        return art and name and art(name, fl) or nil
+    end
+    local m = map and DM.Read(map) or nil
+    if not DM.HasArt(m) and name and art then
+        local a = art(name)
+        if DM.HasArt(a) then return a end
+    end
+    return m
+end
+
 -- Draws one map of a dungeon (a floor).
 function DM:ShowMap(name, map)
     frame = frame or build()
     local f = frame
-    local m = map and DM.Read(map) or nil
+    local m = DM.MapOrArt(name, map)
+    if m and m.art and type(map) ~= "string" then map = m.floors[1] and m.floors[1].map or "art" end
     local inName, inMap = DM.Inside()
     local inside = inName ~= nil and inName == name
     local posX = (inside and inMap) and DM.PlayerOn(inMap) or nil
@@ -648,6 +670,8 @@ function DM.Lines()
     for _, n in ipairs(names) do out[#out + 1] = "  learned inside: " .. DM.FactLine(n, facts()[n]) end
     local okG, list = pcall(DM.GameDungeons)
     out[#out + 1] = okG and DM.GameDungeonsLine(list) or ("  the game's dungeon maps: couldn't ask (" .. tostring(list) .. ")")
+    local okA, art = pcall(function() return ns.dungeonArt and ns.dungeonArt.Lines() or {} end)
+    for _, l in ipairs(okA and art or { "  the game's own picture files: couldn't say (" .. tostring(art) .. ")" }) do out[#out + 1] = l end
     -- Each dungeon the picker lists: found by its name or not.
     local found, missing = 0, {}
     for _, n in ipairs(DM.AllNames()) do

@@ -136,7 +136,9 @@ Flow for WoW is a separate project from Flow Engine.
   with you and the bosses you beat marked. It needs the game to say where you are inside.
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
-  the game says where you are inside. It says in words what the game doesn't give.
+  the game says where you are inside. It says in words what the game doesn't give. Where the map list
+  has no dungeons (WoW: Forever), Flow looks for each dungeon's picture in the game's own files once a
+  version and shows what it finds, floors and all; the diagnostics say which it found.
 - **Flow Crafting Plan**: your crafting professions in the order to work on them, each step set
   against what you've saved in your bags and bank: ready, ready in part, short, or a recipe to
   learn first (the "Crafting plan" button in Flow Professions, `/flow craftplan`). Materials are
@@ -388,6 +390,12 @@ Flow for WoW is a separate project from Flow Engine.
   nothing is dropped by itself. When you come out on another continent, a chat line names the quests
   you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
   `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log").
+- **Holidays come and go cleanly**: Flow reads each event's dates itself (Winter Veil, Hallow's End...)
+  and looks every five minutes, so when one ends while you play its quests leave your route at once,
+  the ones in your log read "Could drop" in Flow Quest Log, and a chat line says so. No reload needed.
+- **Quests the quest data doesn't have**: when an NPC offers a quest Flow's data doesn't know (WoW:
+  Forever's own, its holiday ones too), Flow keeps it with its NPC and spot, makes it a step to pick
+  up, and drops it when its NPC stops offering it. Shared with `/flow places share` like the rest.
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
   one step, nothing else on the route or the map. Add more with a ^, or right-click a step for "Add
   its quest line to your custom route", which adds what's left of its line without making it next.

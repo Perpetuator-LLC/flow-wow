@@ -27907,3 +27907,172 @@ ns:Register("test", "map: each opening noted with why the game picked that map",
     t:ok(O.TurnedLine(1442, 1414, "WorldMapFrame.NavBar", kind, true):find("Flow passed a click", 1, true) ~= nil, "Flow's own pass: said so first")
     t:ok(O.TurnedLine(1442, 1414, nil, kind):find("from 1442 (", 1, true) ~= nil, "both maps named")
 end)
+
+ns:Register("test", "dungeon map: the game's own picture files, tried by name and read the way the probe worked out", function(t)
+    -- 0.35.793: "I've run several dungeons, so you should have those images." The map list has none: Flow
+    -- tries the dungeons' own picture files by name instead (DungeonArt.lua).
+    local DA, DM = ns.dungeonArt, ns.dungeonMap
+    local b = DA.Bases("Blackfathom Deeps")
+    t:eq(b[1], "BlackfathomDeeps", "a name: squashed")
+    local dm = DA.Bases("The Deadmines")
+    t:eq(dm[1], "TheDeadmines", "with The")
+    t:eq(dm[2], "Deadmines", "and without")
+    t:eq(DA.Bases("Zul'Farrak")[1], "ZulFarrak", "no apostrophe")
+    t:eq(#DA.Bases(nil), 0, "no name: nothing to try")
+    t:eq(DA.Path("RagefireChasm", 1, 3), "Interface\\WorldMap\\RagefireChasm\\RagefireChasm1_3", "a floor's tile")
+    t:eq(DA.Path("RagefireChasm", nil, 12), "Interface\\WorldMap\\RagefireChasm\\RagefireChasm12", "a one-floor tile")
+    -- How a file that isn't there looks: whichever of the three readings differs.
+    t:eq(DA.Rule({ id = 134400 }, { id = 0 }), "id", "a file number for the one there only: by number")
+    t:eq(DA.Rule({ set = true }, { set = false }), "set", "SetTexture says: by that")
+    t:eq(DA.Rule({ got = "x" }, {}), "got", "read back only for the one there: by that")
+    t:eq(DA.Rule({ id = 5, set = true, got = "x" }, { id = 5, set = true, got = "y" }), nil, "no difference: Flow can't tell, and says so")
+    t:ok(DA.Loaded("id", { id = 7 }) and not DA.Loaded("id", { id = 0 }), "read by number")
+    t:ok(not DA.Loaded(nil, { id = 7, set = true }), "no rule: nothing counts as there")
+    -- A found picture, as Flow Dungeon Map draws one.
+    local m = DA.MapOf({ name = "Test Deeps", base = "TestDeeps", floors = { 1, 2 } }, 2)
+    t:ok(DM.HasArt(m), "it can be drawn")
+    t:eq(#m.textures, 12, "twelve tiles")
+    t:eq(m.textures[1], "Interface\\WorldMap\\TestDeeps\\TestDeeps2_1", "of the floor asked for")
+    t:eq(m.floors[2].map, "art:2", "its floors are buttons")
+    t:eq(DA.MapOf(nil), nil, "nothing found: nothing to draw")
+    -- Flow Dungeon Map: the game's map first, else the picture; "art:2" a floor of it.
+    local art = function(name, fl) return name == "Test Deeps" and DA.MapOf({ name = name, base = "TestDeeps", floors = { 1, 2 } }, fl) or nil end
+    t:eq(DM.MapOrArt("Test Deeps", "art:2", art).textures[1], "Interface\\WorldMap\\TestDeeps\\TestDeeps2_1", "a floor of the picture")
+    t:ok(DM.MapOrArt("Test Deeps", nil, art).art, "no map from the game: the picture")
+    t:eq(DM.MapOrArt("Other", nil, art), nil, "none either: nothing (the plan and the walk take over)")
+    t:ok(DM.Note("Test Deeps", m, false, false):find("from its files", 1, true) ~= nil, "the words say where it came from")
+    t:ok(pcall(DA.Lines) and #DA.Lines() >= 2, "the diagnostics lines are made")
+end)
+
+ns:Register("test", "click: Flow Dungeon Map shows a picture from the game's files, and its floors", function(t)
+    local DA, DM = ns.dungeonArt, ns.dungeonMap
+    local wasShown = DM._Frame() and DM._Frame():IsShown()
+    local art = function(name, fl) return name == "Test Deeps" and DA.MapOf({ name = name, base = "TestDeeps", floors = { 1, 2 } }, fl) or nil end
+    with(DA, "ArtFor", art, function()
+        local ok, err = pcall(DM.ShowMap, DM, "Test Deeps", nil)
+        t:ok(ok, "drawn (" .. tostring(err) .. ")")
+        local f = DM._Frame()
+        if not f then return end
+        t:ok(f.tiles[12] and f.tiles[12]:IsShown(), "its twelve tiles are placed")
+        t:eq(f.shown, "art:1", "its first floor")
+        t:ok(f.floors[1]:IsShown() and f.floors[2]:IsShown(), "two floors: two buttons")
+        t:ok(pcall(f.floors[2]:GetScript("OnClick"), f.floors[2]), "a floor's button runs")
+        t:eq(f.shown, "art:2", "and shows that floor")
+        t:ok(f.note:GetText():find("from its files", 1, true) ~= nil, "the words say where it came from")
+        pcall(f.closeButton:GetScript("OnClick"), f.closeButton)
+    end)
+    if wasShown then pcall(DM.Show, DM) end
+end)
+
+ns:Register("test", "events: a holiday's quests go by the date, without a reload", function(t)
+    -- 0.35.793: "When they remove all the Christmas quests, it needs to adapt quickly and cleanly."
+    local EV = ns.events
+    local veil = { ["Winter Veil"] = { startDate = "15/12", startHour = 10, startMinute = 0, endDate = "2/1", endHour = 10, endMinute = 0 } }
+    local s, f = EV.Window(veil["Winter Veil"])
+    t:eq(s, EV.Stamp(12, 15, 10, 0), "starts 15 December, 10:00")
+    t:eq(f, EV.Stamp(1, 2, 10, 0), "ends 2 January, 10:00")
+    t:eq(EV.IsOn("Winter Veil", EV.Stamp(12, 25, 12, 0), veil), true, "Christmas Day: on")
+    t:eq(EV.IsOn("Winter Veil", EV.Stamp(1, 1, 23, 0), veil), true, "New Year's Day: on (across the year)")
+    t:eq(EV.IsOn("Winter Veil", EV.Stamp(1, 2, 10, 1), veil), false, "a minute after it ends: off")
+    t:eq(EV.IsOn("Winter Veil", EV.Stamp(12, 7, 9, 0), veil), false, "7 December: not yet")
+    t:eq(EV.IsOn("Darkmoon Faire", EV.Stamp(12, 7, 9, 0), veil), nil, "no dates: Flow doesn't guess")
+    -- A quest of it: Questie's answer from when the game loaded, unless the date has moved on since.
+    local QE = { eventDates = veil, activeQuests = { [7021] = true }, GetEventNameFor = function(id) return id == 7021 and "Winter Veil" or "" end }
+    local wasLoaded = EV.loadedAt
+    EV.loadedAt = EV.Stamp(12, 25, 12, 0)
+    local isEvent, on, name = EV.State(7021, nil, QE, EV.Stamp(12, 26, 9, 0))
+    t:ok(isEvent and on and name == "Winter Veil", "during it: on")
+    isEvent, on = EV.State(7021, nil, QE, EV.Stamp(1, 2, 11, 0))
+    t:ok(isEvent and not on, "it ended while you played: off, no reload needed")
+    EV.loadedAt = EV.Stamp(12, 14, 12, 0)
+    QE.activeQuests = {}
+    isEvent, on = EV.State(7021, nil, QE, EV.Stamp(12, 15, 11, 0))
+    t:ok(isEvent and on, "it began while you played: on")
+    t:eq(EV.State(100, nil, QE, EV.Stamp(12, 15, 11, 0)), false, "a quest of no event: not one")
+    QE.eventQuests = { { "Winter Veil", 7022 } }
+    isEvent, on = EV.State(7022, nil, QE, EV.Stamp(12, 7, 11, 0))
+    t:ok(isEvent and not on, "before Questie has read its calendar: its own list, and the date says")
+    EV.loadedAt = wasLoaded
+    -- The look every five minutes: says once when one begins or ends.
+    local last = {}
+    t:eq(#EV.Changes(last, veil, EV.Stamp(1, 2, 9, 0)), 0, "the first look: nothing to say")
+    local ch = EV.Changes(last, veil, EV.Stamp(1, 2, 10, 5))
+    t:ok(#ch == 1 and ch[1].name == "Winter Veil" and ch[1].on == false, "it ended: said once")
+    t:eq(#EV.Changes(last, veil, EV.Stamp(1, 2, 10, 10)), 0, "and not again")
+    -- A quest of it in your log leaves the route.
+    local goals = { { key = "1:1" }, { key = "7021:1" }, { key = "7021:done" } }
+    t:eq(EV.Hold(goals, 2, "Winter Veil"), 2, "its two steps held")
+    t:ok(goals[2].blockedShort == EV.OVER_SHORT and goals[3].blockedBy:find("Winter Veil is over", 1, true) ~= nil, "with the reason")
+    t:ok(goals[1].blockedBy == nil, "another quest's step: untouched")
+    -- Never one to pick up while it's over.
+    with(EV, "State", function() return true, false, "Winter Veil" end, function()
+        t:eq(ns.quests:Offered(7021), false, "an event that's over: not offered")
+    end)
+    -- Flow Quest Log: could drop.
+    local QR = ns.questReview
+    local word, why = QR.Verdict({ eventOver = "Winter Veil", level = 30, myLevel = 32, onRoute = false })
+    t:eq(word, "drop", "an event that's over: could drop")
+    t:ok(why:find("Winter Veil is over", 1, true) ~= nil, "and says why: " .. why)
+    t:eq(QR.Verdict({ gone = "2027-01-02", level = 30, myLevel = 32 }), "drop", "a Forever quest its giver stopped offering: could drop")
+    t:ok(pcall(EV.Lines), "the diagnostics line is made")
+end)
+
+ns:Register("test", "new quests: what an NPC offers that the quest data doesn't have is kept, a step, and gone when they stop", function(t)
+    -- 0.35.793: Forever's own holiday quests aren't in the quest data.
+    local NQ = ns.newQuests
+    local offers = {}
+    local known = function(id) return id == 100 end
+    local mine = {}
+    local taken = function(id) return mine[id] == true end
+    local npc = { id = 9001, name = "Greatfather Test", map = 1454, x = 0.5, y = 0.6 }
+    local list = { { id = 100, title = "Known" }, { id = 90001, title = "A Winter Gift", level = 10 }, { id = 90002, title = "Snowballs", level = 12 } }
+    local new = NQ.Note(offers, list, npc, "2026-12-15", 1000, known, taken, true)
+    t:eq(new, 2, "the two the data doesn't have are kept")
+    t:eq(offers[100], nil, "the one it has: not")
+    t:ok(offers[90001].t == "A Winter Gift" and offers[90001].n == 9001 and offers[90001].m == 1454, "with its title, NPC and spot")
+    -- A step to pick each up, at a level worth it.
+    local steps = NQ.Steps(offers, { taken = taken, floor = 8, ceiling = 11 })
+    t:eq(#steps, 1, "level 12 is too high for a level 9: one step")
+    t:eq(steps[1].key, "pickup:90001", "a pickup step")
+    t:ok(steps[1].points[1].map == 1454 and steps[1].npcs[1] == "Greatfather Test", "at the NPC")
+    mine[90001] = true
+    t:eq(#NQ.Steps(offers, { taken = taken, floor = 8, ceiling = 11 }), 0, "taken: no step")
+    mine[90001] = nil
+    -- Not offered at a later visit: gone (the event is over), unless it's yours.
+    local _, gone = NQ.Note(offers, { { id = 100 } }, npc, "2026-12-15", 1010, known, taken, true)
+    t:eq(gone, 0, "the same visit: nothing gone yet")
+    mine[90002] = true
+    _, gone = NQ.Note(offers, { { id = 100 } }, npc, "2027-01-02", 5000, known, taken, true)
+    t:eq(gone, 1, "a later visit without it: gone")
+    t:ok(offers[90001].gone == "2027-01-02" and not offers[90002].gone, "the one you have isn't")
+    t:eq(#NQ.Steps(offers, { taken = function() return false end }), 1, "gone: no step for it")
+    NQ.Note(offers, { { id = 90001, title = "A Winter Gift" } }, npc, "2027-12-15", 9000, known, taken, true)
+    t:eq(offers[90001].gone, nil, "offered again: back")
+    -- One that came with Flow, gone from its NPC: noted as yours.
+    local shared = { [90003] = { n = 9001, t = "Shared", m = 1454, x = 0.5, y = 0.6 } }
+    NQ.Note(offers, { { id = 90001 } }, npc, "2027-12-16", 99999, known, taken, true, shared)
+    t:ok(offers[90003] and offers[90003].gone, "a shared one missing: gone for you")
+    t:eq(#NQ.Steps({}, { taken = function() return false end, shared = shared }), 1, "a shared one not gone: a step")
+    -- Another character: one it was never offered (another class's) isn't gone, just not its own.
+    local alt = { seen = {}, notMine = {} }
+    local o2 = { [90010] = { t = "Warrior only", n = 9001, m = 1454, x = 0.5, y = 0.6, lastAt = 0 } }
+    NQ.Note(o2, {}, npc, "2027-12-17", 99999, known, function() return false end, true, shared, alt)
+    t:ok(not o2[90010].gone and alt.notMine[90010], "another character's class quest: not gone, not this one's")
+    t:ok(alt.notMine[90003] and o2[90003] == nil, "a shared one it isn't offered: not this one's")
+    t:eq(#NQ.Steps(o2, { taken = function() return false end, notMine = alt.notMine }), 0, "and no step for it")
+    alt.seen[90010] = true
+    NQ.Note(o2, {}, npc, "2027-12-18", 199999, known, function() return false end, true, nil, alt)
+    t:ok(o2[90010].gone, "one it was offered before, missing now: gone")
+    -- Trim: the oldest seen go.
+    local many = { [1] = { last = "2026-01-01" }, [2] = { last = "2026-06-01" }, [3] = { last = "2026-12-01" } }
+    t:eq(NQ.Trim(many, 2), 1, "one over: one dropped")
+    t:ok(many[1] == nil and many[3], "the oldest")
+    -- Shared like the rest of the game facts.
+    local lines = ns.facts.ShareLines({ offers = { [90001] = { t = "A Winter Gift", n = 9001, lv = 10, m = 1454, x = 0.5, y = 0.6 },
+        [90002] = { t = "Gone", n = 9001, m = 1454, x = 0.5, y = 0.6, gone = "x" } } }, nil)
+    t:eq(#lines, 1, "a gone one isn't shared")
+    t:eq(lines[1], "O|90001|9001|10|1454|0.5000|0.6000|A Winter Gift", "the shared line")
+    local recs = ns.share and ns.share.FactRecords and ns.share.FactRecords(lines) or {}
+    t:ok(ns.share == nil or (#recs == 1 and tostring(recs[1]):find("qoffer", 1, true) ~= nil), "and a Flow Hub record")
+    t:ok(pcall(NQ.Lines), "the diagnostics lines are made")
+end)
