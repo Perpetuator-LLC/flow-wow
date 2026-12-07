@@ -2093,3 +2093,24 @@ ns:Register("test", "quests: what the quest gave you, lying in your bank, comes 
     t:eq(Q.WaitForBank(goals, 1, "1:", "1:bank"), 0, "asked twice: no second copy")
     t:eq(Q.WaitForBank(goals, 6, "1:", "1:bank"), 0, "only this quest's steps (from where they start)")
 end)
+
+ns:Register("test", "travel: a flight is weighed against the walk by the gates, not the straight line over the mountains (Zoram'gar to The Den)", function(t)
+    local N, T = ns.nav, ns.transit
+    t:ok(type(N.WalkYards) == "function", "the helper is there")
+    if not (N.WalkYards and T and T.Plan) then return end
+    t:eq(N.WalkYards(1299, { yards = 9940, points = { {} } }), 9940, "by the gates: the long way round counts")
+    t:eq(N.WalkYards(1299, nil), 1299, "no gate between: the straight line")
+    t:eq(N.WalkYards(1299, { unknown = true, points = {} }), 1299, "no way known: the straight line (the walled-place rule takes it)")
+    t:eq(N.WalkYards(1299, { yards = 900, points = { {} } }), 1299, "never shorter than the straight line")
+    -- At Zoram'gar Outpost, The Den in northern Stonetalon: Ashenvale and Stonetalon meet by no gate you've
+    -- walked, so on foot it's by the Barrens (about 9,900 yd). Flying to Sun Rock Retreat (by the Crossroads,
+    -- about 6.5 minutes) and walking on 1,850 yd is much quicker.
+    local you = { cont = 1, wx = 3370, wy = 990 }
+    local den = { cont = 1, wx = 2546.8, wy = 1998.1 }
+    local places = { { name = "Zoram'gar", cont = 1, wx = 3374.7, wy = 997.0 }, { name = "Sun Rock", cont = 1, wx = 966.6, wy = 1040.3 } }
+    local function sec(a, b) if (a == "Zoram'gar" and b == "Sun Rock") or (a == "Sun Rock" and b == "Zoram'gar") then return 391 end end
+    local speed = 9.8
+    local way = T.Plan(you, den, places, speed, sec, N.WalkYards(1299, { yards = 9940, points = { {} } }))
+    t:ok(way and way.kind == "fly" and way.from == "Zoram'gar" and way.to == "Sun Rock", "by the gates: fly Zoram'gar to Sun Rock (" .. tostring(way and way.kind) .. ")")
+    t:eq(T.Plan(you, den, places, speed, sec, 1299), nil, "priced as the straight line, walking won: the bug")
+end)

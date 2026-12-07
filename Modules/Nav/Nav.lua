@@ -5049,6 +5049,16 @@ local function steerTo(p, pt, direct, key, inside)
     return g.x[n], g.y[n], "path", route.length
 end
 
+-- (0.35.785) Pure: the walk to a step, in yards, for weighing a flight against it: by the gates when
+-- the step is in another region and Flow knows the way (via: Gates.Via's answer), else the straight
+-- line. A way Flow doesn't know (via.unknown) is left to the straight line here: the arrow's own
+-- "walled place" rule (N.AirRoute) takes that one.
+function N.WalkYards(direct, via)
+    local yards = via and not via.unknown and tonumber(via.yards) or nil
+    if yards and direct and yards > direct then return yards end
+    return direct
+end
+
 -- Where the arrow points for this step. Returns wx, wy, how, yards:
 --   "direct"    straight at the step
 --   "path"      along a trail you've walked
@@ -5086,7 +5096,14 @@ local function steer(p, choice)
     -- by its gate.)
     N.fly, N.jump = nil, nil
     local TR = ns.transit
-    local fly = TR and TR.Way(p, pt, direct) or nil
+    -- (0.35.785) The walk the flight is weighed against goes by the gates, as the arrow would walk it.
+    -- "I'm in Zoram'gar Outpost ... it's not telling me to use the Flight Master. And it has me going
+    -- to do The Den, over in the Stonetalon Mountains, which means I'd have to walk all the way down
+    -- through Ashenvale, around." The walk was priced as the straight line over the mountains (1299 yd,
+    -- two minutes), while the arrow's own way on foot went by the Barrens (9,900 yd, 17 minutes): flying
+    -- to Sun Rock Retreat never came close.
+    local via = ns.gates and ns.gates.Via(p, pt) or nil
+    local fly = TR and TR.Way(p, pt, N.WalkYards(direct, via)) or nil
     -- (0.35.765: or to a zeppelin tower on this continent, Grom'gol to Undercity: the same, with its own words.)
     if fly and (fly.kind == "fly" or fly.kind == "ride") and fly.point then
         local target = fly.point
@@ -5106,7 +5123,7 @@ local function steer(p, choice)
     end
     -- The step is in another region: by a gate you've used, never straight
     -- through the cliff. The gate is where to walk to until you're through.
-    local via = ns.gates and ns.gates.Via(p, pt) or nil
+    -- (via: worked out above, for the walk the flight is weighed against.)
     -- A walled place with no way known on foot: a flight path is a way too.
     -- When flying from a flight master you know gets you nearer, the arrow
     -- leads to that flight master.

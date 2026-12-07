@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.785
+
+- **Flow offers the flight when the walk goes the long way round.** At Zoram'gar Outpost with The Den next in Stonetalon, Flow had you walk all the way round by the Barrens (about 17 minutes) instead of flying to Sun Rock Retreat. It knew the walk went that way, but weighed the flight against the straight line over the mountains (two minutes), so flying never looked quicker. Now the flight is weighed against the walk you'd really make, and the arrow leads to the flight master.
+
 ## 0.35.784
 
 - **Reloads stop re-running Flow's self-tests every time.** Three of Flow's own tests failed at the last reload, so every reload ran all of them again (about 4.6 seconds). One was a slip in the code that turns down quests outside your zones: the note about which quest it turned down went missing when another quest in the list was taken. It's fixed. The other two checked the tooltips of buttons 3 and 4 while the game was closing its windows for the reload. They now check what Flow writes into the tooltip, and note what the game did with it, so the next report shows which side lost it.
