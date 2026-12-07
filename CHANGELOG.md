@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.797
+
+- **The threat badge on enemy nameplates is bigger and warns you in colour.** It fits "100%" now, with the percent sign, and is a little larger all round. It turns yellow, then red:
+  - **Not tanking:** yellow when you have more threat than the tank or reach 75%, red from 90% when you're about to pull it, and red once it's on you.
+  - **Tanking:** yellow when someone in your party is closing on your threat, red when they're about to take it or it's already off you. Dark while it's safely yours.
+- **The colour now works in a fight too.** The game hides threat numbers from add-ons in combat, so the badge stayed dark. The colour now comes from bars the game fills itself. Whether your game allows this is checked the first time and shown in the diagnostics. If it doesn't, the badge stays dark as before.
+
 ## 0.35.796
 
 - **Flow does much less while you play, and waits out your fights.** The game hitched every few seconds, and Flow was a large part of why: it worked out the whole route ten times a second just to point the arrow, about 26 ms of every second and over 2 MB of memory to clean up. Now:

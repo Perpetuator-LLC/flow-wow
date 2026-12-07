@@ -6,20 +6,20 @@
 -- In a fight, in a group (or with a pet out), every enemy nameplate whose
 -- threat list you're on gets a small number at its right: your threat as a
 -- share of whoever it is attacking (the game's own figure, the same one the
--- Flow Meters show for your target). Its colour says where you stand, and
--- which way that reads depends on whether you're tanking:
---   tanking (a bear, a role of Tank)   green: it's on you
---                                      orange: on you, but someone has more threat: you're losing it
---                                      yellow: not on you, and you have more threat: nearly yours
---                                      red: not on you
---   anyone else                        grey: fine    yellow: you have more threat than the tank
---                                      red: it's on you
+-- Flow Meters show for your target), on a badge whose colour warns you (P.Look,
+-- 0.35.797), which way depending on whether you're tanking:
+--   tanking (a bear, a role of Tank)   dark: it's on you, nobody close
+--                                      yellow: someone is closing on your threat
+--                                      red: about to lose it, or lost
+--   anyone else                        dark: fine    yellow: above the tank, or from 75%
+--                                      red: from 90% (about to pull), flashing when it's on you
 -- While it's on you, the number beside yours is whoever is closest behind
 -- ("100% · Beryl 85%"), in a party (in a raid that's too many to ask about).
 --
 -- The game may hide threat numbers from add-ons in a fight ("secret" values:
 -- they can be shown, not compared). Then the number is handed to the text as
--- it is, white, with nobody behind: Flow can't tell where you stand.
+-- it is, white, with nobody behind, and the badge is coloured by status bars
+-- the game fills itself (P.PaintHidden, 0.35.797).
 -- /flow threat says which it is; /flow threat on|off.
 
 local _, ns = ...
@@ -38,22 +38,40 @@ P.CHASERS_MAX = 5    -- ask who's behind you only in a group this small
 -- tanking coloured by the share itself: "above 90% red, over 100% flashing
 -- red, below that yellow, way below green."
 P.RAISE = 12
-P.OVER, P.HIGH, P.MID = 100, 90, 50
+-- (0.35.797) Two warnings, yellow then red: "If I'm DPS ... warn me that I'm about to pull aggro. But
+-- if I'm a tank, then it should warn me when I'm about to lose aggro ... yellow, and then if I'm like
+-- really critical ... red." P.WARN and P.HIGH are shares of the threat that turns the mob (the
+-- game's scaled figure: 100 pulls it).
+P.OVER, P.HIGH, P.WARN = 100, 90, 75
 -- Pure: the band a share falls in.
 function P.Band(pct)
     if type(pct) ~= "number" then return nil end
     if pct >= P.OVER then return "over" end
     if pct >= P.HIGH then return "high" end
-    if pct >= P.MID then return "mid" end
+    if pct >= P.WARN then return "mid" end
     return "calm"
 end
--- Pure: the look for a number. tank: Flow's tanking colours (there 100% is
--- where you want to be); else by the band; a hidden share: white.
---   -> colour key, flash?
-function P.Look(state, pct, tank)
-    if tank or type(pct) ~= "number" then return state, false end
+-- Pure: the badge's warning. state: P.State's; pct: your share (nil: hidden); tank: you hold
+-- them; behind: the share of whoever is closest behind you (tanking, while it's on you).
+--   -> "none" | "yellow" | "red", flash?
+--   tanking: red when it's off you or someone has passed you (status 2: they take it at 110%),
+--            red when the one behind is at P.HIGH, yellow from P.WARN, else none
+--   anyone else: red (flashing) when it's on you, red from P.HIGH (about to pull), yellow when you
+--            have more threat than the tank (status 1) or from P.WARN, else none
+function P.Look(state, pct, tank, behind)
+    if state == "hidden" then return "none", false end
+    if tank then
+        if state == "lost" or state == "pulling" or state == "losing" then return "red", false end
+        local b = type(behind) == "number" and behind or 0
+        if b >= P.HIGH then return "red", false end
+        if b >= P.WARN then return "yellow", false end
+        return "none", false
+    end
+    if state == "danger" then return "red", true end
     local band = P.Band(pct)
-    return band, band == "over"
+    if band == "over" or band == "high" then return "red", false end
+    if band == "mid" or state == "pulling" then return "yellow", false end
+    return "none", false
 end
 
 P.COLORS = {
@@ -172,7 +190,7 @@ function P.Read(unit, tank)
         -- Hidden: the game writes it where it will; Flow can't say more.
         if pct == nil then return nil end
         local okF, text = pcall(string.format, "%.0f%%", pct)
-        return { text = okF and text or pct, state = P.State(st, tank), hidden = true }
+        return { text = okF and text or pct, state = P.State(st, tank), hidden = true, secret = pct }
     end
     local behind
     if st and st >= 2 then
@@ -189,7 +207,7 @@ function P.Read(unit, tank)
         end
         behind = P.Closest(list)
     end
-    return { text = P.Text(mine, behind), state = P.State(st, tank), value = mine }
+    return { text = P.Text(mine, behind), state = P.State(st, tank), value = mine, behind = behind and behind.pct }
 end
 
 -------------------------------------------------------------------------------
@@ -217,6 +235,7 @@ P.BADGE = {
 }
 -- Pure: the badge's colour for a look (P.Look's key). -> one of P.BADGE's keys
 function P.BadgeKey(key)
+    if P.BADGE[key] then return key end   -- (0.35.797: P.Look says it directly)
     if key == "losing" or key == "high" then return "orange" end
     if key == "pulling" or key == "mid" then return "yellow" end
     if key == "lost" or key == "danger" or key == "over" then return "red" end
@@ -270,7 +289,7 @@ end
 local function labelFor(plate, unit)
     if plate.FlowThreat then return plate.FlowThreat end
     local f = CreateFrame("Frame", nil, plate, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    f:SetSize(1, 14)
+    f:SetSize(1, P.BADGE_HEIGHT)
     f:SetPoint("LEFT", plate, "RIGHT", 2, P.RAISE)   -- (clear of the level beside the name)
     f:SetFrameLevel(plate:GetFrameLevel() + 10)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -289,9 +308,14 @@ local function labelFor(plate, unit)
             f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
         end
     end
-    f.text = f:CreateFontString(nil, "OVERLAY")
-    f.text:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
-    f.text:SetPoint("LEFT", f, "LEFT", 2, 0)
+    -- (0.35.797) The number on a frame of its own above the colour bars (P.PaintHidden), which are
+    -- frames too and would otherwise cover it.
+    f.top = CreateFrame("Frame", nil, f)
+    f.top:SetAllPoints(f)
+    f.top:SetFrameLevel(f:GetFrameLevel() + 20)
+    f.text = f.top:CreateFontString(nil, "OVERLAY")
+    f.text:SetFont(STANDARD_TEXT_FONT, P.FONT_SIZE, "OUTLINE")
+    f.text:SetPoint("CENTER", f, "CENTER", 0, 0)
     plate.FlowThreat = f
     return f
 end
@@ -305,9 +329,102 @@ function P.PaintBadge(f, key)
     -- half second). Unwrapped first; when the game won't say, room for three digits.
     local w = ns.api.Safe(f.text:GetStringWidth())
     if type(w) ~= "number" then w = P.HIDDEN_WIDTH end
-    f:SetWidth(math.max(14, w + 4))
+    f:SetWidth(math.max(P.MIN_WIDTH, w + P.PAD))
+    if f.bars then for _, b in ipairs(f.bars) do b:Hide() end end
 end
-P.HIDDEN_WIDTH = 20
+-- (0.35.797: "it's just a little too small. It only fits the number, not the percent sign.") A
+-- hidden number's width can't be measured: room for "100%", a little larger all round.
+P.HIDDEN_WIDTH, P.MIN_WIDTH, P.PAD, P.FONT_SIZE, P.BADGE_HEIGHT = 30, 18, 8, 11, 16
+
+-------------------------------------------------------------------------------
+-- (0.35.797) Colour when the game hides the numbers. In a fight it hides where you stand ("last
+-- number: hidden, hidden by the game"), so the badge stayed dark: a hidden number can be shown but
+-- not compared. A status bar can be handed one, though (that's how the game's own health bars take
+-- them), and a bar whose range is a hair wide is either empty or full: a bar from 89.9 to 90 is full
+-- from 90% up. So the badge is a stack of such bars, each a colour, and the game fills the ones the
+-- number reaches: the colour shows without Flow comparing anything.
+--   anyone else: yellow full from P.WARN, red over it full from P.HIGH (your own share)
+--   tanking: the badge red underneath, covered dark while the mob is on you (your share at 100);
+--            over that, for each of the others in your party, yellow from P.WARN and red from P.HIGH
+--            (their share: closing on you)
+-- Whether the game takes a hidden number this way is learnt at the first try (P.secretBars, in the
+-- diagnostics); if it doesn't, the badge stays dark as before.
+-------------------------------------------------------------------------------
+-- Pure: the bars, bottom first. others: how many others to watch (tanking). -> list of
+-- { who = "you" | i, at = threshold, key = P.BADGE key or "cover" }; base: the badge underneath.
+function P.HiddenBars(tank, others)
+    if not tank then
+        return { { who = "you", at = P.WARN, key = "yellow" }, { who = "you", at = P.HIGH, key = "red" } }, "none"
+    end
+    local list = { { who = "you", at = P.OVER, key = "cover" } }
+    for i = 1, others or 0 do
+        list[#list + 1] = { who = i, at = P.WARN, key = "yellow" }
+        list[#list + 1] = { who = i, at = P.HIGH, key = "red" }
+    end
+    return list, "red"
+end
+P.COVER = { 0.05, 0.05, 0.06, 1 }   -- (opaque: no red through it)
+P.EDGE = 0.1                         -- a bar's range: from at - EDGE to at
+local function barAt(f, i)
+    f.bars = f.bars or {}
+    local b = f.bars[i]
+    if not b then
+        b = CreateFrame("StatusBar", nil, f)
+        b:SetAllPoints(f.bg)
+        b:SetFrameLevel(f:GetFrameLevel() + i)
+        b:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        f.bars[i] = b
+    end
+    return b
+end
+P.secretBars = nil   -- nil: not tried yet; true: the game fills them; false: it refused (P.secretBarsWhy)
+-- f: the badge; mine: your hidden share; values: others' hidden shares, by index (tanking).
+function P.PaintHidden(f, mine, tank, values)
+    local list, base = P.HiddenBars(tank, values and #values or 0)
+    local function dark()
+        local c = P.BADGE.none
+        f.bg:SetVertexColor(c[1], c[2], c[3], c[4])
+        if f.bars then for _, b in ipairs(f.bars) do b:Hide() end end
+    end
+    f.text:SetTextColor(1, 1, 1)
+    f:SetWidth(math.max(P.MIN_WIDTH, P.HIDDEN_WIDTH + P.PAD))
+    if P.secretBars == false then dark() return false end
+    local c = P.BADGE[base] or P.BADGE.none
+    f.bg:SetVertexColor(c[1], c[2], c[3], c[4])
+    local used = 0
+    for i, bar in ipairs(list) do
+        local b = barAt(f, i)
+        local col = bar.key == "cover" and P.COVER or P.BADGE[bar.key]
+        b:SetStatusBarColor(col[1], col[2], col[3], col[4])
+        b:SetMinMaxValues(bar.at - P.EDGE, bar.at)
+        local v = bar.who == "you" and mine or values[bar.who]
+        if v == nil then
+            b:Hide()
+        else
+            local ok, err = pcall(b.SetValue, b, v)
+            if not ok then
+                P.secretBars, P.secretBarsWhy = false, tostring(err)
+                ns:Log("threat", "the game won't fill a bar from a hidden threat number: " .. tostring(err))
+                dark()
+                return false
+            end
+            b:Show()
+        end
+        used = i
+    end
+    if f.bars then for i = used + 1, #f.bars do f.bars[i]:Hide() end end
+    P.secretBars = true
+    return true
+end
+-- The others' hidden shares of one enemy, for the tank's bars (a party at most: in a raid, too many).
+function P.OthersHidden(unit)
+    local out = {}
+    for _, u in ipairs(others()) do
+        local ok, _, _, scaled = pcall(UnitDetailedThreatSituation, u, unit)
+        if ok and scaled ~= nil then out[#out + 1] = scaled end
+    end
+    return out
+end
 
 local function hide(unit)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
@@ -326,8 +443,14 @@ local function update(unit, wanted, tank)
     end
     local f = labelFor(plate, unit)
     f.text:SetText(r.text)
-    local key, flash = P.Look(r.state, r.value, tank)
-    P.PaintBadge(f, key)   -- (0.35.717: the badge's colour says it; the number stays white)
+    local key, flash = P.Look(r.state, r.value, tank, r.behind)
+    if r.hidden then
+        -- (0.35.797) Hidden by the game: the bars colour it (P.PaintHidden).
+        P.PaintHidden(f, r.secret, tank, tank and P.OthersHidden(unit) or nil)
+        flash = false
+    else
+        P.PaintBadge(f, key)   -- (0.35.717: the badge's colour says it; the number stays white)
+    end
     if flash ~= f.flashing and ns.pulse then
         f.flashing = flash
         if flash then ns.pulse.Add(f) else ns.pulse.Remove(f); f:SetAlpha(1) end
@@ -383,8 +506,8 @@ if ns.settings and ns.settings.AddCheck then
         label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
         tip = "A small number on a badge at the right of each enemy's nameplate: your threat as a share of whoever it's attacking. "
-            .. "The badge's colour says where you stand. Tanking: plain while it's on you, orange when you're losing it, yellow when it's nearly yours, red when it's on someone else. "
-            .. "Otherwise: yellow from 50%, orange from 90% (you're about to pull it), red and flashing when it's on you. Enemy nameplates must be on (V).",
+            .. "The badge warns you. Tanking: yellow when someone is closing on your threat, red when you're about to lose it or have lost it. "
+            .. "Otherwise: yellow when you're above the tank or from 75%, red from 90% (you're about to pull it). Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
     })
@@ -403,6 +526,10 @@ function P.Lines()
     out[#out + 1] = "  the badge: " .. (L == nil and "not drawn yet"
         or L == false and "the plates' level number has no picture of its own found: Flow's dark badge"
         or string.format("the level number's own picture (%s, from %s)", tostring(L.atlas or L.texture), tostring(L.from)))
+    -- (0.35.797) Hidden numbers coloured by bars: does the game allow it?
+    out[#out + 1] = "  colour while the game hides the numbers: " .. (P.secretBars == nil and "not tried yet (no hidden number this session)"
+        or P.secretBars and "the bars fill (the badge turns yellow and red)"
+        or ("refused, the badge stays dark: " .. tostring(P.secretBarsWhy)))
     return out
 end
 ns.commands.threat = function(arg)

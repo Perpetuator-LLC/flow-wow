@@ -367,13 +367,16 @@ ns:Register("test", "threat on nameplates: a badge behind the number, coloured b
     local P = ns.plateThreat
     -- Tanking.
     t:eq(P.BadgeKey(P.Look(P.State(3, true), 100, true)), "none", "tank, it's on you: no colour")
-    t:eq(P.BadgeKey(P.Look(P.State(2, true), 100, true)), "orange", "tank, losing it: orange")
-    t:eq(P.BadgeKey(P.Look(P.State(1, true), 80, true)), "yellow", "tank, nearly yours: yellow")
+    t:eq(P.BadgeKey(P.Look(P.State(2, true), 100, true)), "red", "tank, someone has passed you: red")
+    t:eq(P.BadgeKey(P.Look(P.State(3, true), 100, true, 80)), "yellow", "tank, the one behind at 80%: yellow")
+    t:eq(P.BadgeKey(P.Look(P.State(3, true), 100, true, 95)), "red", "tank, the one behind at 95%: red")
+    t:eq(P.BadgeKey(P.Look(P.State(1, true), 80, true)), "red", "tank, it's off you: red")
     t:eq(P.BadgeKey(P.Look(P.State(0, true), 40, true)), "red", "tank, on someone else: red")
     -- Anyone else, by the share.
     t:eq(P.BadgeKey(P.Look(P.State(0, false), 30, false)), "none", "dps well under: no colour")
-    t:eq(P.BadgeKey(P.Look(P.State(0, false), 60, false)), "yellow", "dps at 60%: yellow")
-    t:eq(P.BadgeKey(P.Look(P.State(1, false), 95, false)), "orange", "dps at 95%: about to pull, orange")
+    t:eq(P.BadgeKey(P.Look(P.State(0, false), 60, false)), "none", "dps at 60%: no colour yet")
+    t:eq(P.BadgeKey(P.Look(P.State(1, false), 60, false)), "yellow", "dps above the tank: yellow")
+    t:eq(P.BadgeKey(P.Look(P.State(1, false), 95, false)), "red", "dps at 95%: about to pull, red")
     local key, flash = P.Look(P.State(3, false), 100, false)
     t:ok(P.BadgeKey(key) == "red" and flash, "dps, it's on you: red, flashing")
     t:eq(P.BadgeKey(P.Look(P.State(nil, false), nil, false)), "none", "hidden by the game: no colour")
@@ -394,9 +397,9 @@ ns:Register("test", "threat on nameplates: a badge behind the number, coloured b
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.text:SetText("95%")
-    P.PaintBadge(f, "high")
+    P.PaintBadge(f, "yellow")
     local r, g = f.bg:GetVertexColor()
-    t:ok(math.abs(r - P.BADGE.orange[1]) < 0.02 and math.abs(g - P.BADGE.orange[2]) < 0.02, "an orange badge")
+    t:ok(math.abs(r - P.BADGE.yellow[1]) < 0.02 and math.abs(g - P.BADGE.yellow[2]) < 0.02, "a yellow badge")
     local tr, tg, tb = f.text:GetTextColor()
     t:ok(tr > 0.95 and tg > 0.95 and tb > 0.95, "white words on it")
     t:ok(f:GetWidth() >= 14, "as wide as its words")
@@ -2467,4 +2470,53 @@ ns:Register("test", "banker: the bags are looked at again after a change, when y
     t:eq(B.BagLookDue(true, true, 10), true, "changed, and you stand out of a fight: now")
     t:eq(B.BagLookDue(false, false, B.BAG_LOOK_MAX), true, "and at least every few minutes")
     t:eq(type(B._bagLook), "table", "kept between gatherings")
+end)
+
+-- 0.35.797: "It's just a little too small. It only fits the number, not the percent sign ... And it also isn't
+-- changing color." In a fight the game hides the numbers; the colour comes from bars the game fills.
+ns:Register("test", "threat on nameplates: the badge fits 100% and turns yellow then red, hidden numbers too (0.35.797)", function(t)
+    local P = ns.plateThreat
+    -- Room for "100%".
+    local probe = UIParent:CreateFontString(nil, "OVERLAY")
+    probe:SetFont(STANDARD_TEXT_FONT, P.FONT_SIZE, "OUTLINE")
+    probe:SetText("100%")
+    local w = ns.api.Safe(probe:GetStringWidth())
+    t:ok(type(w) ~= "number" or w <= P.HIDDEN_WIDTH, "a hidden number's badge fits 100%: " .. tostring(w) .. " in " .. P.HIDDEN_WIDTH)
+    probe:Hide()
+    -- The bars, bottom first.
+    local list, base = P.HiddenBars(false)
+    t:ok(base == "none" and #list == 2 and list[1].key == "yellow" and list[2].key == "red" and list[2].at == P.HIGH,
+        "dps: yellow from 75%, red over it from 90%, on your own share")
+    list, base = P.HiddenBars(true, 2)
+    t:ok(base == "red" and list[1].key == "cover" and list[1].at == P.OVER, "tank: red underneath, covered while it's on you")
+    t:eq(#list, 5, "and yellow and red for each of the others")
+    t:ok(list[2].who == 1 and list[3].who == 1 and list[5].who == 2, "by whose share")
+    -- Painted with plain numbers (a stand-in badge; the game's hidden ones take the same path).
+    local wasBars, wasWhy = P.secretBars, P.secretBarsWhy
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(30, 16)
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(f)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    P.secretBars = nil
+    local function full(b) local lo, hi = b:GetMinMaxValues(); return b:IsShown() and b:GetValue() >= hi, lo end
+    t:ok(P.PaintHidden(f, 80, false), "dps at 80%: painted")
+    t:ok(full(f.bars[1]) and not full(f.bars[2]), "yellow full, red empty")
+    P.PaintHidden(f, 95, false)
+    t:ok(full(f.bars[1]) and full(f.bars[2]), "at 95%: red over it")
+    P.PaintHidden(f, 40, false)
+    t:ok(not full(f.bars[1]) and not full(f.bars[2]), "at 40%: neither, the badge dark")
+    P.PaintHidden(f, 100, true, { 85 })
+    local r = f.bg:GetVertexColor()
+    t:ok(r > 0.8 and full(f.bars[1]), "tank holding it: the red underneath is covered")
+    t:ok(full(f.bars[2]) and not full(f.bars[3]), "the other at 85%: yellow")
+    P.PaintHidden(f, 60, true, { 100 })
+    t:ok(not full(f.bars[1]) and full(f.bars[3]), "tank lost it: uncovered red, the other's red full")
+    t:eq(P.secretBars, true, "the bars filled")
+    -- Refused: dark, as before.
+    P.secretBars = false
+    t:eq(P.PaintHidden(f, 95, false), false, "the game refuses: no bars")
+    t:ok(not f.bars[1]:IsShown() and not f.bars[2]:IsShown(), "and none shown")
+    P.secretBars, P.secretBarsWhy = wasBars, wasWhy
+    f:Hide()
+    t:ok(table.concat(P.Lines(), "\n"):find("colour while the game hides the numbers", 1, true) ~= nil, "the diagnostics say whether it works")
 end)
