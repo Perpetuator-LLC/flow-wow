@@ -381,6 +381,13 @@ Flow for WoW is a separate project from Flow Engine.
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
+- **Flow Quest Log**: every quest in your log with one word for what to do with it: Do now (on your
+  route), Later (held until a level, on the other continent, outside your zones; the reason says),
+  Run (a dungeon's or a battleground's), or Could drop (it stands on its own and is held for your level
+  or 4+ levels above you: it names who gives it again). A Drop button asks first, then abandons it;
+  nothing is dropped by itself. When you come out on another continent, a chat line names the quests
+  you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
+  `/flow questlog`.
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
   one step, nothing else on the route or the map. Add more with a ^, or right-click a step for "Add
   its quest line to your custom route", which adds what's left of its line without making it next.

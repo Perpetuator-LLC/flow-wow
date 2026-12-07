@@ -371,6 +371,11 @@ rows their badge (`QL.Badge`: D or 2/10; `QL.MakeBadge`/`QL.SetBadge`) and opens
 chain's window (`QL.Open`, `/flow questline`). Focus.lua's "only this step" (`F.OnlyStep`, the dot on the top
 row) is a custom route of one step with no errands, ending when the step is gone (`F.Gone`); `F.AddLine` adds
 a step's quest line without making it next.
+`Modules/Quests/QuestReview.lua` (`ns.questReview`, Flow Quest Log, 0.35.790) gathers what Flow knows of each quest
+in your log from the route's own steps (`QR.Facts`: on the plan, `blockedGoals` with `heldAt`, their continent, its
+dungeon, battleground, chain from QuestLine.lua) and gives it a word (`QR.Verdict`: now, later, run, drop). Drop asks
+in Flow's own menu (`QR.DropItems`) and abandons through `QR.GameAbandon` (stood in by the tests). `QR.CheckCrossed`
+names the droppable quests left on a continent when yours changes (`/flow questlog left`).
 `Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,

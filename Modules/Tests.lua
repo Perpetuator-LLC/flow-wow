@@ -3925,6 +3925,64 @@ ns:Register("test", "click: only this step, and adding its quest line", function
     pcall(F.UpdateBar)
 end)
 
+ns:Register("test", "quests: Flow Quest Log says what to do with each quest", function(t)
+    -- 0.35.790: "That analysis you did of the quests ... is there a way for us to
+    -- get that to be part of Flow so it's doing that in game?" (Tarren Mill, level 32.)
+    local QR = ns.questReview
+    local me = { myLevel = 32, myCont = 0 }
+    local function v(extra)
+        local i = {}
+        for k, x in pairs(me) do i[k] = x end
+        for k, x in pairs(extra) do i[k] = x end
+        return QR.Verdict(i)
+    end
+    local word, why = v({ level = 36, heldAt = 34, cont = 0, giver = "Genavie Callow", giverZone = "Undercity" })
+    t:eq(word, "drop", "To Steal From Thieves: on its own, held for your level: could drop")
+    t:ok(why:find("Genavie Callow", 1, true) ~= nil, "and says who gives it again: " .. why)
+    t:eq(v({ level = 37, heldAt = 35, chainAfter = true, cont = 0 }), "later", "Goblin Sponsorship: a chain goes on after it: later, not drop")
+    t:eq(v({ level = 35, complete = true, cont = 0 }), "later", "Martek the Exiled, finished: never one to drop")
+    t:eq(v({ level = 33, onRoute = true, cont = 0 }), "now", "a step on your route: do now")
+    t:eq(v({ level = 26, dungeon = "Shadowfang Keep", cont = 0 }), "run", "The Book of Ur: for a dungeon run")
+    t:eq(v({ level = 30, battleground = true }), "run", "a battleground's: for a run too")
+    local w2, why2 = v({ level = 30, cont = 1 })
+    t:eq(w2, "later", "your level, on the other continent: later")
+    t:ok(why2:find("Kalimdor", 1, true) ~= nil, "and says where: " .. why2)
+    t:eq(v({ level = 37, cont = 1 }), "drop", "on its own, 5 levels above you: could drop")
+    t:eq(v({ level = 35, cont = 0 }), "later", "3 above: not enough to drop")
+    -- Sorted: do now, could drop, later, run.
+    local rows = QR.Sort({ { word = "run", title = "a" }, { word = "later", title = "b" }, { word = "now", title = "c" }, { word = "drop", title = "d" } })
+    t:eq(rows[1].word .. rows[2].word .. rows[3].word .. rows[4].word, "nowdroplaterrun", "in that order")
+    -- Changing continent.
+    t:eq(QR.Crossed(0, 1), 0, "from the Eastern Kingdoms to Kalimdor: you left 0")
+    t:eq(QR.Crossed(1, 1), nil, "same continent: nothing")
+    t:eq(QR.Crossed(nil, 1), nil, "not known before (a login): nothing")
+    local behind = QR.LeftBehind({ { word = "drop", cont = 0, id = 1 }, { word = "later", cont = 0, id = 2 }, { word = "drop", cont = 1, id = 3 } }, 0)
+    t:ok(#behind == 1 and behind[1].id == 1, "only the ones to drop on the continent you left")
+    -- The window and its Drop button (the game's abandon is stood in for: nothing is dropped).
+    if InCombatLockdown() then return end
+    local f = QR:Show()
+    t:ok(f and f:IsShown(), "/flow questlog opens Flow Quest Log")
+    t:ok(type(f.list) == "table", "with a row per quest in your log (" .. tostring(f.list and #f.list) .. ")")
+    local asked
+    with(QR, "GameAbandon", function(id) asked = id; return true end, function()
+        local items = QR.DropItems({ id = 987654341, title = "A Test Quest", why = "on its own" })
+        t:ok(items[1].title and items[1].text:find("A Test Quest", 1, true) ~= nil, "Drop asks first, naming the quest")
+        local ok, err = pcall(items[3].func)
+        t:ok(ok, "Yes runs" .. (ok and "" or (": " .. tostring(err))))
+        t:eq(asked, 987654341, "and drops that quest")
+        asked = nil
+        pcall(items[4].func)
+        t:eq(asked, nil, "No drops nothing")
+    end)
+    local b = f.rows[1]
+    if b and b:IsShown() then
+        local ok = pcall(b:GetScript("OnClick"), b, "LeftButton")
+        t:ok(ok, "a row's click runs (Flow Quest Line)")
+        if ns.questLine then ns.questLine:Hide() end
+    end
+    f:Hide()
+end)
+
 ns:Register("test", "party help: quest progress is shared and read back", function(t)
     local H = ns.partyHelp
     local prog = {

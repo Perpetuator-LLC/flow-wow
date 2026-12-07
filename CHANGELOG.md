@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.790
+
+- **Flow Quest Log.** Every quest in your log with what to do with it. **Do now**: it's on your route. **Later**: held until a level or a group, on the other continent, or outside your zones (the reason says which). **Run**: a dungeon's or a battleground's quest. **Could drop**: it stands on its own and is held for your level or 4+ levels above you, so nothing on your route needs it; it says who gives it again. Each row has its chain badge (D or 2/10); click a row for Flow Quest Line. A Drop button asks first, then abandons the quest. Nothing is ever dropped by itself. Open it from its tab on the game's quest log, or `/flow questlog`.
+- **Changing continent.** When you come out on another continent (zeppelin, boat or hearthstone), a chat line names the quests you left behind that you could drop, and `/flow questlog left` shows just those with their Drop buttons. Turn it off in Flow Settings, Quests.
+
 ## 0.35.789
 
 - **Cities aren't picked any more: Flow brings in what you need from them.** A city isn't somewhere you quest, so it's gone from the zone lists. Whatever zones you pick, Flow brings in from every city:
