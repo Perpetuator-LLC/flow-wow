@@ -217,6 +217,11 @@ function F.IdleWhy(goals, money, coin)
     end
     return nil
 end
+-- Pure (0.35.803): the log's words for a custom route that starts or stops waiting.
+function F.IdleLog(idle, why, n)
+    if idle then return string.format("waiting, your usual route shows (%d of its own step(s)): %s", n or 0, tostring(why or "nothing here can be done")) end
+    return string.format("can be done here: %d of its own step(s), with the errands ticked for it", n or 0)
+end
 -- Pure: the steps you can pay for (money nil: not known, all of them).
 function F.Payable(goals, money)
     local out = {}
@@ -673,6 +678,9 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
         -- (0.35.482: and why, when Flow can tell: "needs 1g (you have 37s)".)
         F.idleWhy = idle and F.IdleWhy(linesOnly, GetMoney and GetMoney() or nil, ns.nav and function(c) return ns.nav:Coin(c) end or tostring) or nil
         if idle and not quiet then ns:Print(F.IdleText(F.idleWhy)) end
+        -- (0.35.803) Logged too: a Custom route made from a held quest (Encrusted Tail Fins, elite) gave a
+        -- route of one Herbalism step for 9 s, and the record couldn't say whether it was waiting.
+        ns:Log("nav", "custom route: " .. F.IdleLog(idle, F.idleWhy, #linesOnly))
         F.UpdateBar()
     end
     if idle then

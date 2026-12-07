@@ -23278,6 +23278,9 @@ ns:Register("test", "custom route: a step you picked is never cut by a Route inc
     t:eq(F.IdleWhy({ { text = "Buy the book", cost = 10000, points = { {} } } }, 3770, coin), "Buy the book costs 10000c and you have 3770c", "a step you can't pay for: said with both sums")
     t:ok(F.IdleWhy({ { text = "Buy the book", blockedBy = "needs Mining", points = { {} } } }, 1, coin):find("needs Mining", 1, true), "a held step: its own reason")
     t:ok(F.IdleWhy({ { text = "Find it", points = {} } }, 1, coin):find("no place Flow knows", 1, true), "a step with no place: said")
+    -- (0.35.803) The log says whether it waits, and why: a held quest picked gave a route of one errand.
+    t:ok(F.IdleLog(true, "[Elite] Encrusted Tail Fins: elite, hard to solo", 2):find("waiting, your usual route shows (2 of its own step(s)): [Elite] Encrusted", 1, true) ~= nil, "waiting: logged with why")
+    t:eq(F.IdleLog(false, nil, 1), "can be done here: 1 of its own step(s), with the errands ticked for it", "not waiting: logged")
     t:eq(F.IdleWhy({ { text = "Go", cost = 5, points = { {} } } }, 10, coin), nil, "a step that can be done: no reason (it's something else, across the sea)")
     t:eq(F.IdleWhy({}, 10, coin), nil, "no steps: can't tell")
     t:ok(F.IdleText("X costs 1g and you have 37s"):find("X costs 1g and you have 37s", 1, true) and F.IdleText("x"):find("stays your custom route", 1, true), "the chat line gives the reason and says the pick is kept")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.804
+
+- Flow's log now says when a Custom route starts or stops waiting, and why. At 11:34 a Custom route made from Encrusted Tail Fins (an elite quest Flow holds back) gave a route of a single Herbalism step for 9 seconds. The record couldn't tell whether the Custom route was waiting, which would have shown your usual route instead.
+
 ## 0.35.803
 
 - **The threat badge has room for "100%" when the game hides the number.** The game measured "100%" at 32 wide in the badge's font, and the badge kept 30 for it.
