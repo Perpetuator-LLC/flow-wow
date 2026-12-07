@@ -148,6 +148,8 @@ end
 function BT.Show(owner, b, anchor)
     ns.Tip(owner, anchor or "ANCHOR_RIGHT")
     pcall(BT.Fill, GameTooltip, b)
+    -- (0.35.784) Lines Flow put in, before the game shows it: the self-test tells Flow's part from the game's.
+    BT.lastLines = GameTooltip.NumLines and GameTooltip:NumLines() or nil
     GameTooltip:Show()
     BT.owner, BT.b = owner, b
 end

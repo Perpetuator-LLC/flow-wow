@@ -658,6 +658,12 @@ function X.PressTip(owner, s, i, b)
         ns.buttonTip and ns.buttonTip.On and ns.buttonTip.On(s) or ""), 1, 0.82, 0)
     if s.reason then GameTooltip:AddLine(s.reason, 1, 1, 1, true) end
     GameTooltip:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
+    -- (0.35.784) What Flow wrote, before the game shows it (the self-test tells Flow's part from the game's).
+    X.lastTip = {}
+    for k = 1, (GameTooltip.NumLines and GameTooltip:NumLines() or 0) do
+        local fs = _G["GameTooltipTextLeft" .. k]
+        X.lastTip[#X.lastTip + 1] = fs and fs:GetText() or ""
+    end
     GameTooltip:Show()
     return true
 end

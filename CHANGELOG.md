@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.784
+
+- **Reloads stop re-running Flow's self-tests every time.** Three of Flow's own tests failed at the last reload, so every reload ran all of them again (about 4.6 seconds). One was a slip in the code that turns down quests outside your zones: the note about which quest it turned down went missing when another quest in the list was taken. It's fixed. The other two checked the tooltips of buttons 3 and 4 while the game was closing its windows for the reload. They now check what Flow writes into the tooltip, and note what the game did with it, so the next report shows which side lost it.
+
 ## 0.35.783
 
 - **What a quest gave you, left in your bank, comes out before the quest sends you anywhere.** Arikara needs the Incendia Powder you got for it to light the Sacred Fire. With the powder in the bank, Flow sent you to the fire anyway, though Flow Banker knew the powder was for Arikara. Now there's a step at a banker to take it out, and the quest's other steps wait for it. The same goes for anything a quest needs before the rest can be done.

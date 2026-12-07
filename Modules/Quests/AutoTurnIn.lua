@@ -89,7 +89,7 @@ function AT.PickAvailable(list, allow)
         if not q.trivial and not q.repeatable then
             local ok, w = true, nil
             if allow then ok, w = allow(q) end
-            if ok then return i, q.id end
+            if ok then return i, q.id, refused, why end   -- (0.35.784: and what was said no to before it, as its comment says)
             if not refused then refused, why = q, w end
         end
     end
