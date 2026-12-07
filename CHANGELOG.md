@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.783
+
+- **What a quest gave you, left in your bank, comes out before the quest sends you anywhere.** Arikara needs the Incendia Powder you got for it to light the Sacred Fire. With the powder in the bank, Flow sent you to the fire anyway, though Flow Banker knew the powder was for Arikara. Now there's a step at a banker to take it out, and the quest's other steps wait for it. The same goes for anything a quest needs before the rest can be done.
+
 ## 0.35.782
 
 - **Clicking a zone's numbered mark on a continent's map opens that zone**, as clicking the zone itself does. The big marks used to swallow the click, so you couldn't click into a zone they covered. Hovering still shows the mark's steps.

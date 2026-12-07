@@ -2019,13 +2019,21 @@ ns:Register("test", "cities: class quests on the route, a chain's or profession'
         for k, v in pairs(extra or {}) do g[k] = v end
         return g
     end
-    -- Passing nothing in the Undercity: only the class quest stays.
-    local list = { pick(1, "class"), pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "5:1", zone = 1411 } }
+    -- No reason to be in the Undercity: none of its quests to pick up.
+    local list = { pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "5:1", zone = 1411 } }
     local kept, out = N.CityRiders(list, isCity, zoneOf)
     local has = {}
     for _, g in ipairs(kept) do has[g.key] = g end
-    t:ok(has["pickup:1"] and not has["pickup:2"] and not has["pickup:3"] and not has["pickup:4"] and has["5:1"], "no other reason to be there: the class quest only")
+    t:ok(not has["pickup:2"] and not has["pickup:3"] and not has["pickup:4"] and has["5:1"], "no reason to be there: none of them")
     t:eq(out, 3, "three left out")
+    -- A class quest there: on the route, and it's a reason to be there, so the chain's and the
+    -- profession's ride along (0.35.783: the test had them left out, against the rule it checks).
+    list = { pick(1, "class"), pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "5:1", zone = 1411 } }
+    kept, out = N.CityRiders(list, isCity, zoneOf)
+    has = {}
+    for _, g in ipairs(kept) do has[g.key] = g end
+    t:ok(has["pickup:1"] and has["pickup:2"] and has["pickup:4"] and not has["pickup:3"], "a class quest there: riders join it, the plain one doesn't")
+    t:eq(out, 1, "one left out")
     t:ok(has["pickup:1"].text:find("(class quest)", 1, true) ~= nil, "it says why")
     -- A hand-in there: the chain's and the profession's ride along; the plain one still doesn't.
     list = { pick(2, "chain"), pick(3, "plain"), pick(4, "profession"), { key = "6:done", zone = 1458, text = "Turn in: 6" } }
@@ -2050,4 +2058,33 @@ ns:Register("test", "map: a zone's mark on a continent's map lets the click thro
     t:ok(how == "clicks off, hover kept" or how == "clicks passed on" or how == "no mouse at all", "a way this client has: " .. tostring(how))
     if how == "clicks off, hover kept" and f.IsMouseClickEnabled then t:ok(not f:IsMouseClickEnabled() and f:IsMouseMotionEnabled(), "no clicks, hover kept") end
     f:Hide()
+end)
+
+ns:Register("test", "quests: what the quest gave you, lying in your bank, comes out first and its steps wait for that (Arikara's Incendia Powder)", function(t)
+    local Q = ns.quests
+    t:ok(type(Q.BankSourceItems) == "function" and type(Q.WaitForBank) == "function", "the helpers are there")
+    if not (Q.BankSourceItems and Q.WaitForBank) then return end
+    -- The thing the quest gives you counts while an objective is still to do (Questie's sourceItemId).
+    local raw = { sourceItemId = 12785 }
+    t:eq(#Q.BankSourceItems(raw, 2), 1, "Arikara: the powder it gave you, with two objectives left")
+    t:eq(Q.BankSourceItems(raw, 2)[1], 12785, "the powder")
+    t:eq(#Q.BankSourceItems(raw, 0), 0, "every objective done: not asked for again (it's often used up)")
+    -- Listed once, with the quest's own needed-first things.
+    local both = Q.BankSourceItems({ sourceItemId = 5, requiredSourceItems = { 5, 6 } }, 1)
+    t:eq(#both, 2, "a thing in both lists counts once")
+    t:eq(#Q.BankSourceItems({ requiredSourceItems = { 6 } }, 0), 1, "a needed-first thing as before, objectives or not")
+    t:eq(#Q.BankSourceItems(nil, 1), 0, "no quest data: nothing")
+    -- The quest's objective steps wait for the bank step; the bank step, the hand-in, another quest's step don't.
+    local goals = {
+        { key = "1:1" }, { key = "1:2", deps = { "x" } }, { key = "1:wp" }, { key = "1:giver:Ana" },
+        { key = "1:bank" }, { key = "1:done" }, { key = "1:item:7" }, { key = "12:1" }, { key = "pickup:1" },
+    }
+    t:eq(Q.WaitForBank(goals, 1, "1:", "1:bank"), 4, "four steps now wait")
+    local function waits(g) for _, d in ipairs(g.deps or {}) do if d == "1:bank" then return true end end return false end
+    t:ok(waits(goals[1]) and waits(goals[2]) and waits(goals[3]) and waits(goals[4]), "objectives, the marker step and its people wait")
+    t:eq(goals[2].deps[1], "x", "what it waited for still stands")
+    t:ok(not waits(goals[5]) and not waits(goals[6]) and not waits(goals[7]), "not the bank step, the hand-in or a need from elsewhere")
+    t:ok(not waits(goals[8]) and not waits(goals[9]), "not another quest's step (12:1 isn't 1:), nor a pickup")
+    t:eq(Q.WaitForBank(goals, 1, "1:", "1:bank"), 0, "asked twice: no second copy")
+    t:eq(Q.WaitForBank(goals, 6, "1:", "1:bank"), 0, "only this quest's steps (from where they start)")
 end)

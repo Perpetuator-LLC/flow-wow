@@ -520,15 +520,18 @@ local function questGoals(db, q, goals, opts)
     -- Stalk With The Earthmother wants a Raw Brilliant Smallfish to fillet, and
     -- 32 of them were in the bank): fetched at the same step.
     local bankKey
+    local sourceFromBank = false   -- (0.35.783) a thing it needs first comes out of the bank: its steps wait for that
     if not opts.who then
-        for _, itemId in ipairs(ns.quests.SourceItems(quest)) do
+        for _, itemId in ipairs(ns.quests.BankSourceItems(quest, ns.quests.Unfinished(q.objectives))) do
             -- (0.35.416: one for each objective still to do, less what you carry. The
             -- Angry Scytheclaws uses a Sunscale Feather at each of three nests: with
             -- one in your bags and nine in the bank, Flow asked for none, or for one.)
             local carried = ns.api.Count and ns.api.Count(itemId) or 0
             local banked = ns.db.bank and ns.db.bank.items and ns.db.bank.items[itemId] or 0
             local take = ns.quests.SourceFromBank(ns.quests.Unfinished(q.objectives), carried, banked)
-            if take > 0 then
+            local listed = false   -- (already there as what an objective asks for)
+            for _, b in ipairs(inBank) do listed = listed or b.id == itemId end
+            if take > 0 and not listed then
                 local it = call(db, "GetItem", itemId)
                 inBank[#inBank + 1] = { id = itemId, name = it and it.name or "what it needs first", n = take, source = true }
             end
@@ -569,11 +572,13 @@ local function questGoals(db, q, goals, opts)
             if okB then pts, names = p or {}, nm or {} end
         end
         local fetch, words = {}, {}
+        local askedFor = false   -- (something the quest asks for, not only what it needs first)
         for _, b in ipairs(inBank) do
+            askedFor = askedFor or not b.source
             fetch[b.id] = b.n
             words[#words + 1] = string.format("%d %s", b.n, b.name)
             -- (A thing needed first isn't an objective: the hand-in doesn't count it.)
-            if not b.source then table.insert(turnIn.deps, key) end
+            if not b.source then table.insert(turnIn.deps, key) else sourceFromBank = true end
         end
         if not skip(key) then
             goals[#goals + 1] = {
@@ -581,7 +586,8 @@ local function questGoals(db, q, goals, opts)
                 fetch = fetch,
                 text = (title and (title .. ": ") or "") .. "take " .. ns.quests.AndList(words) .. " out of your bank",
                 details = { "Quest: " .. (title or "?"),
-                    "You already have what this quest asks for: it's in your bank, where the quest log doesn't count it. Take it out and the quest is ready to hand in.",
+                    not askedFor and "What this quest needs before the rest can be done is in your bank. Take it out first: the quest's other steps wait for this one."
+                        or "You already have what this quest asks for: it's in your bank, where the quest log doesn't count it. Take it out and the quest is ready to hand in.",
                     "Flow Banker's To sell list has a Take out button for it while the bank is open." },
                 blockedBy = #pts == 0 and "What it asks for is in your bank, and Flow knows no banker to send you to yet (talk to one once)." or nil,
                 blockedShort = #pts == 0 and "in your bank" or nil,
@@ -793,6 +799,13 @@ local function questGoals(db, q, goals, opts)
                 end
             end
         end
+    end
+    -- What it needs first is in your bank: its steps wait for the bank (0.35.783). "It just told me to
+    -- go turn in the Arikara: Light the Sacred Fire and it needs Incendia Powder, well that is in my
+    -- bank." The step to take a needed-first thing out was made, but nothing waited for it, so the
+    -- arrow went to the fire. Now every objective step of the quest comes after the bank step.
+    if sourceFromBank and bankKey and not skip(bankKey) then
+        ns.quests.WaitForBank(goals, firstGoal, prefix .. q.id .. ":", bankKey)
     end
     -- An unfinished objective Flow can't locate (e.g. an event): don't plan
     -- the turn-in yet, it could come too early.
@@ -1029,6 +1042,38 @@ end
 function ns.quests.SourceFromBank(unfinished, carried, banked)
     local want = math.max(1, tonumber(unfinished) or 1) - (tonumber(carried) or 0)
     return math.max(0, math.min(want, tonumber(banked) or 0))
+end
+-- Pure: what a quest needs first that may have to come out of your bank (0.35.783): its "required
+-- source items", and the thing the quest itself gives you (Questie's sourceItemId: Arikara's Incendia
+-- Powder, which Flow Banker already knew was for the quest) while an objective is still to do. That
+-- thing is often used up doing it, so with every objective done it isn't asked for again.
+function ns.quests.BankSourceItems(raw, unfinished)
+    local out = ns.quests.SourceItems(raw)
+    local given = type(raw) == "table" and tonumber(raw.sourceItemId) or nil
+    if given and given > 0 and (tonumber(unfinished) or 0) > 0 then
+        local seen = false
+        for _, id in ipairs(out) do seen = seen or id == given end
+        if not seen then out[#out + 1] = given end
+    end
+    return out
+end
+-- Pure: one quest's objective steps (goals[from..], keys "<keyPrefix><objective>", its marker step
+-- "<keyPrefix>wp" and the people it sends you to "<keyPrefix>giver:...") wait for the bank step.
+-- Not the bank step itself, the hand-in (it waits for the objectives) or what it needs first from
+-- elsewhere ("<keyPrefix>item:<id>"). -> how many now wait.
+function ns.quests.WaitForBank(goals, from, keyPrefix, bankKey)
+    local n = 0
+    for k = from or 1, #(goals or {}) do
+        local g = goals[k]
+        local rest = type(g.key) == "string" and g.key:sub(1, #keyPrefix) == keyPrefix and g.key:sub(#keyPrefix + 1) or nil
+        if rest and g.key ~= bankKey and (rest:match("^%d+$") or rest == "wp" or rest:match("^giver:")) then
+            g.deps = g.deps or {}
+            local has = false
+            for _, d in ipairs(g.deps) do has = has or d == bankKey end
+            if not has then g.deps[#g.deps + 1] = bankKey; n = n + 1 end
+        end
+    end
+    return n
 end
 -- Pure: do a quest's words (lower case) say the thing is done at this person
 -- ("... fillet it in front of Boarton Shadetotem")? Being named isn't enough:
