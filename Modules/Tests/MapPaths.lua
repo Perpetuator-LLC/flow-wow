@@ -602,6 +602,20 @@ ns:Register("test", "route: the arrow's flips are kept in the record by step and
     RW.howHist = was
 end)
 
+-- 0.35.812: 64 flips on 0.35.807 and nothing to read: the record was this session's only.
+ns:Register("test", "route: the arrow's flips are kept across sessions, with the version", function(t)
+    local RW = ns.routeWatch
+    t:ok(ns.db.nav.howFlips ~= nil and RW.howHist == ns.db.nav.howFlips, "the record is in the saved data")
+    local was = RW.howHist
+    RW.howHist = {}
+    local e = RW.NoteHowFlip("Test step 987654811", "path", "direct", 1000, "direct: close by")
+    t:ok(e and e.v == ns.Version(), "each line says the version it was seen on")
+    local found
+    for _, l in ipairs(RW.Lines()) do if l:find("ARROW Test step 987654811", 1, true) and l:find("(v" .. ns.Version() .. ")", 1, true) then found = true end end
+    t:ok(found, "and the diagnostics say it")
+    RW.howHist = was
+end)
+
 -- 0.35.724: "put post next next to sell, and a buy next next to buy on the far right ... and on the bottom one
 -- for as part of my route."
 ns:Register("test", "click: Flow Auctions: Post next and Buy next on the bar in every view, Buy for my route at the bottom", function(t)

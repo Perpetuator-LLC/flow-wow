@@ -14846,15 +14846,28 @@ ns:Register("test", "click: quest steps are counted by zone, and a zone can be l
         t:ok(pcall(ns.commands.zones, "all") and ns.db.nav.zonesOn[1] and ns.db.nav.zonesOn[2], "/flow zones all picks every zone listed")
         t:ok(pcall(ns.commands.zones, ""), "/flow zones lists them")
         -- 0.35.311: Select all / Select none / Current zone only, under a line.
-        local buttons = {}
-        for _, it in ipairs(N.ZoneMenuItems()) do
-            if it.text then buttons[(it.text:match("^(Select %a+ zones)") or it.text:match("^(Current zone only)") or "")] = it end
+        -- (0.35.812) Current zone only isn't offered in a city (0.35.789): this failed whenever the
+        -- self-tests ran in Thunder Bluff. Out of a city and in one, whatever city you stand in.
+        local function menuButtons()
+            local out = {}
+            for _, it in ipairs(N.ZoneMenuItems()) do
+                if it.text then out[(it.text:match("^(Select %a+ zones)") or it.text:match("^(Current zone only)") or "")] = it end
+            end
+            return out
         end
+        local buttons
+        with(N, "IsCity", function() return true end, function() buttons = menuButtons() end)
+        t:ok(buttons["Select all zones"] and not buttons["Current zone only"], "in a city: no Current zone only")
+        with(N, "IsCity", function() return false end, function() buttons = menuButtons() end)
         t:ok(buttons["Select no zones"] and pcall(buttons["Select no zones"].func), "click: Select no zones runs")
         t:ok(not ns.db.nav.zonesOn[1] and not ns.db.nav.zonesOn[2], "and unticks every zone")
         t:ok(buttons["Select all zones"] and pcall(buttons["Select all zones"].func) and ns.db.nav.zonesOn[1] and ns.db.nav.zonesOn[2],
             "click: Select all zones ticks them all")
-        t:ok(buttons["Current zone only"] and pcall(buttons["Current zone only"].func), "click: Current zone only runs")
+        local ranHere = false
+        with(N, "IsCity", function() return false end, function()
+            ranHere = buttons["Current zone only"] ~= nil and pcall(buttons["Current zone only"].func)
+        end)
+        t:ok(ranHere, "click: Current zone only runs")
         t:ok(pcall(ns.commands.zones, "none") and next(ns.db.nav.zonesOn) == nil, "/flow zones none")
         t:ok(pcall(ns.commands.zones, "all"), "/flow zones all")
     end) end) end) end)
@@ -18818,10 +18831,13 @@ end)
 
 ns:Register("test", "click: Route includes on a custom route has its own ticks, and your lines can't be unticked", function(t)
     local N, M, F = ns.nav, ns.menu, ns.focus
-    local usual, mine = ns.db.nav.kinds, ns.db.nav.focusKinds
+    local usual, mine, groups = ns.db.nav.kinds, ns.db.nav.focusKinds, ns.db.nav.kindGroups
     local usualCopy = {}
     for k, v in pairs(usual or {}) do usualCopy[k] = v end
     ns.db.nav.focusKinds = {}
+    -- (0.35.812) Flight paths' group tick is shared with your usual route: from 0.35.807 this test's
+    -- Clear all unticked it for good at every /reload. Its own here, put back after.
+    ns.db.nav.kindGroups = {}
     with(N, "Collect", function() end, function()
         with(F, "KindsOn", function() return true end, function()
             local items = M.KindItems()
@@ -18844,6 +18860,8 @@ ns:Register("test", "click: Route includes on a custom route has its own ticks, 
             t:ok(F.KindOn("training") and F.KindOn("professions"), "Select all ticks every errand")
             pcall(M.Click, by["Clear all"])
             t:ok(not F.KindOn("training") and not F.KindOn("banker"), "Clear all unticks them")
+            t:ok(not F.KindOn("flightpaths") and not N:Includes("flightpaths"), "flight paths too, by the custom route's own tick")
+            t:ok(ns.nav:GroupOn("flights"), "Clear all on a custom route leaves the Flight paths tick your usual route shares")
             t:ok(F.Replaces("quests"), "and your lines are still what the route is")
             M:Close()
         end)
@@ -18851,7 +18869,19 @@ ns:Register("test", "click: Route includes on a custom route has its own ticks, 
     local same = true
     for k, v in pairs(usualCopy) do if (ns.db.nav.kinds or {})[k] ~= v then same = false end end
     t:ok(same and ns.db.nav.kinds == usual, "none of it touched your usual route's ticks")
-    ns.db.nav.focusKinds = mine
+    ns.db.nav.focusKinds, ns.db.nav.kindGroups = mine, groups
+end)
+
+ns:Register("test", "route: the Flight paths tick a self-test unticked is put back once", function(t)
+    local FS = ns.flightStep
+    local nav = { kindGroups = { flights = false } }
+    t:ok(FS.MendGroup(nav), "unticked: ticked again")
+    t:eq(nav.kindGroups.flights, nil, "back to its default (on)")
+    nav.kindGroups.flights = false
+    t:ok(not FS.MendGroup(nav), "only once: unticked after that, it stays as you left it")
+    t:eq(nav.kindGroups.flights, false, "still unticked")
+    t:ok(not FS.MendGroup({ kindGroups = { flights = true } }), "ticked: nothing to do")
+    t:ok(not FS.MendGroup(nil), "no saved data: nothing")
 end)
 
 -------------------------------------------------------------------------------
@@ -19129,16 +19159,19 @@ ns:Register("test", "menu: a section's count is of its top-level ticks", functio
     t:eq(M.SectionState({ { text = "Show only my waypoint", checked = true, minor = true } }), nil, "a section with only a minor tick says nothing")
     t:eq(M.SectionState({ { text = "x", checked = true } }), "on", "one tick is still on or off")
     -- The real menu: Route includes counts the kinds (and the dungeon run's own tick, where there is one).
+    -- (0.35.812) A group of kinds (Flight paths, 0.35.807) is one tick there; the kinds under it hang off it.
     local ok, items = pcall(M.KindItems)
     if ok then
-        local kinds, minor = 0, 0
+        local kinds, minor, under = 0, 0, 0
         for _, it in ipairs(items) do
-            if it.kind and it.checked ~= nil and not it.disabled then kinds = kinds + 1 end
+            if (it.kind or it.kindGroup) and it.checked ~= nil and not it.disabled and not it.minor then kinds = kinds + 1 end
+            if it.kind and it.minor then under = under + 1 end
             if it.minor then minor = minor + 1 end
         end
         local state = M.SectionState(items)
         t:ok(minor >= 1, "professions' own arrow is a minor tick")
-        t:ok(state and tonumber(state:match("of (%d+)")) == kinds, "its count is out of the kinds of step" .. " (" .. tostring(state) .. ", " .. kinds .. " kinds)")
+        t:ok(under >= 2, "the two kinds under Flight paths hang off it")
+        t:ok(state and tonumber(state:match("of (%d+)")) == kinds, "its count is out of the top-level ticks" .. " (" .. tostring(state) .. ", " .. kinds .. " ticks)")
     end
 end)
 
@@ -24161,6 +24194,27 @@ ns:Register("test", "chat: Tab completes a /flow command", function(t)
     local chat = _G.ChatFrame1EditBox
     if chat then t:ok(TC.hooked[chat] == true, "the chat line is watched") end
     t:ok(type(TC.Lines()[1]) == "string", "the diagnostics line builds")
+end)
+
+-- 0.35.812: "zones check: WRONG" in Thunder Bluff: Thundering Hearts' turn-in in the Undercity (a zone
+-- you picked, across the sea) held you here, and the zeppelin to it (outside your zones) was planned.
+ns:Register("test", "route: a step in your zones across the sea doesn't hold you here; the zones check agrees", function(t)
+    local N, P = ns.nav, ns.planner
+    local zoneOf = function(map) return map end
+    local list = {
+        { key = "100:1", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } },                -- your zone, here
+        { key = "97985:done", points = { { map = 5, cont = 0, wx = 1429, wy = 402 } } },      -- your zone, across the sea
+        { key = "300:1", deps = { "97985:done" }, points = { { map = 1, cont = 1, wx = 50, wy = 0 } } },   -- waits for it
+        { key = "cross:0", points = { { map = 2, cont = 1, wx = 9000, wy = 0 } } },          -- the zeppelin, outside your zones
+    }
+    local here, away = N.AreaSplit(list, { [1] = true, [5] = true }, { cont = 1, wx = 0, wy = 0 }, zoneOf)
+    t:ok(here and here["100:1"], "a step in your zone on your continent holds you")
+    t:ok(here and not here["97985:done"] and away["97985:done"], "one across the sea doesn't: it waits for its crossing")
+    t:ok(away and away["300:1"], "nor does one that waits for it")
+    t:eq(P.ZoneFault({ "100:1", "cross:0" }, here, away), 0, "the zones check: the plan keeps to your zones")
+    local h2 = N.AreaSplit({ { key = "1:1", points = { { map = 1, wx = 0, wy = 0 } } }, { key = "2:1", points = { { map = 2, wx = 9000, wy = 0 } } } },
+        { [1] = true }, { wx = 0, wy = 0 }, zoneOf)
+    t:ok(h2 and h2["1:1"], "no continent known: as before")
 end)
 
 -- 0.35.495: the Expert First Aid book wasn't on the route (its seller's zone

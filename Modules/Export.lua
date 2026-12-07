@@ -174,6 +174,12 @@ function X.Lines()
                 { "deps", g.deps and #g.deps > 0 and table.concat(g.deps, ",") or nil },
                 { "blocked", g.blockedBy },
             }
+            -- (0.35.812) Off the route because it's across the sea (it waits for its crossing step):
+            -- route-check said "Flow has no step for it at all" for these.
+            if not at and state == "off" and ns.crossings and ns.crossings.AwayOf then
+                local okA, cont = pcall(ns.crossings.AwayOf, g)
+                if okA and cont ~= nil then fields[#fields + 1] = { "away", cont } end
+            end
             spot(fields, pt)
             fields[#fields + 1] = { "text", g.text or g.title }
             add("goal", fields)

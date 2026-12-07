@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.812
+
+- **Flight paths is ticked again.** One of Flow's self-tests used Clear all on a custom route, and since 0.35.807 that also unticked "Flight paths" on your usual route, at every /reload. So no flight master steps and no flights showed on your route. Flow turns it back on once. If you had unticked it yourself, untick it again. Clear all on a custom route now leaves that tick alone, and Select all still turns it on.
+- **The route no longer counts a step across the sea as "in your zones".** A step in a zone you picked on the other continent (Thundering Hearts in the Undercity, seen from Thunder Bluff) can only be reached by its zeppelin or boat. It no longer holds you to this continent's zones, and the diagnostics stop saying "zones check: WRONG" when the crossing is on your route.
+- For Claude: the arrow's back-and-forth flips are kept across reloads, with the version, so the diagnostics can say which step they were on. The export marks steps waiting across the sea, and route-check says "waits in the Eastern Kingdoms" instead of "Flow has no step for it at all".
+- Self-tests: three tests that were out of date now pass: the route menu's count with Flight paths as one tick, Route includes on a custom route, and Current zone only, which isn't offered in a city.
+
 ## 0.35.811
 
 - **Flow Quest Log's header menus stay open, and so does the window.** Ticking something in a header's menu used to close Flow Quest Log. Now the menu stays open while you tick, and the window stays too.

@@ -36,6 +36,19 @@ ns:Register("routeKindGroup", "flights", { default = true,
     tip = "Steps at flight masters: learning the paths you pass, and walking to the flight the route takes you on. "
         .. "Untick for nothing about flight paths on the route at all; the two ticks under it choose which." })
 
+-- (0.35.812) Once: a self-test's Clear all on a custom route unticked Flight paths at every /reload from
+-- 0.35.807 on (N:SetAllKinds no longer does). The tick goes back to its default, on. Pure: nav -> changed.
+function FS.MendGroup(nav)
+    if type(nav) ~= "table" or nav.kindGroupsMended then return false end
+    nav.kindGroupsMended = 1
+    if type(nav.kindGroups) == "table" and nav.kindGroups.flights == false then
+        nav.kindGroups.flights = nil
+        return true
+    end
+    return false
+end
+ns:OnLoad(function(saved) pcall(FS.MendGroup, saved and saved.nav) end)
+
 ns:Register("routeKind", "flights", { order = 65.5, default = true, group = "flights",
     label = "Add flights to the route", short = "flights",
     tip = "When flying gets you to your next step quicker, the walk to the flight master is a step of its own: "

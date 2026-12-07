@@ -125,6 +125,15 @@ local lastHow, howLogged = nil, {}
 -- (0.35.723) The arrow's flips, by step and the two ways: { text, a, b, count, first, last }, at most RW.HOW_KEEP.
 RW.HOW_KEEP = 10
 RW.howHist = RW.howHist or {}
+-- (0.35.812) Kept across sessions (ns.db.nav.howFlips): the problems list counted 64 flips on 0.35.807,
+-- and the reload that saved it began a session with none, so nothing said which step or which ways.
+-- Each record carries the version it was last seen on (e.v).
+ns:OnLoad(function(saved)
+    saved.nav = saved.nav or {}
+    saved.nav.howFlips = saved.nav.howFlips or {}
+    for _, e in ipairs(RW.howHist) do saved.nav.howFlips[#saved.nav.howFlips + 1] = e end
+    RW.howHist = saved.nav.howFlips
+end)
 -- Pure-ish: count one flip in hist (the two ways in either order are one pair).
 -- (0.35.731) why: what made the arrow take the way it flipped to ("close by", "the trail led off at a wide
 -- angle", N.howWhy in Nav.lua), counted per reason: e.whys = { ["direct: close by"] = 3 }.
@@ -154,7 +163,11 @@ function RW.WhyWords(whys)
     for _, e in ipairs(list) do parts[#parts + 1] = e.w .. " x" .. e.n end
     return table.concat(parts, ", ")
 end
-function RW.NoteHowFlip(text, a, b, now, why) return RW.CountHowFlip(RW.howHist, tostring(text), a, b, now, why) end
+function RW.NoteHowFlip(text, a, b, now, why)
+    local e = RW.CountHowFlip(RW.howHist, tostring(text), a, b, now, why)
+    if e and ns.Version then e.v = ns.Version() end
+    return e
+end
 function RW.NoteHow(key, text, how, now, why)
     if not key then return nil end
     local c = RW.HowChange(lastHow, key, how, now)
@@ -412,11 +425,12 @@ end
 function RW.Lines()
     local out = { string.format("Flow: the route's first step changed %d time(s) this session (the last %d below), %d of them back to the one before; the arrow's way flipped %d time(s); arrived and held: %s",
         #RW.history, math.min(#RW.history, RW.KEEP), RW.flips, RW.howFlips or 0, tostring(RW.heldText or RW.held or "nothing")) }
+    -- (0.35.812: any session, the last RW.HOW_KEEP; the day and the version say which.)
     for _, e in ipairs(RW.howHist or {}) do
         local why = RW.WhyWords(e.whys)
-        out[#out + 1] = string.format("  ARROW %s: its way flipped between %s and %s, %d time(s), %s to %s%s", tostring(e.text), e.a, e.b, e.count,
-            date and date("%H:%M:%S", e.first) or tostring(e.first), date and date("%H:%M:%S", e.last) or tostring(e.last),
-            why and ("; why: " .. why) or "")
+        out[#out + 1] = string.format("  ARROW %s: its way flipped between %s and %s, %d time(s), %s to %s%s%s", tostring(e.text), e.a, e.b, e.count,
+            date and date("%m-%d %H:%M:%S", e.first) or tostring(e.first), date and date("%H:%M:%S", e.last) or tostring(e.last),
+            e.v and (" (v" .. tostring(e.v) .. ")") or "", why and ("; why: " .. why) or "")
     end
     for _, e in ipairs(RW.history) do
         out[#out + 1] = "  " .. (e.flip and "FLIP " or "") .. RW.Line(e)

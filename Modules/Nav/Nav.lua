@@ -2092,9 +2092,16 @@ function N:SetKind(kind, on)
     self:Collect()
 end
 function N:SetAllKinds(on)
-    ns.db.nav.kindGroups = {}
-    for key in ns:Each("routeKindGroup") do ns.db.nav.kindGroups[key] = on and true or false end
-    if ns.focus and ns.focus.KindsOn and ns.focus.KindsOn() then
+    local custom = ns.focus and ns.focus.KindsOn and ns.focus.KindsOn()
+    -- (0.35.812) A group's tick is shared by your usual route and a custom one. Clear all on a custom
+    -- route unticked it, and with it flights on your usual route (a self-test did exactly that at every
+    -- /reload). On a custom route Select all ticks the groups (as ticking one of their kinds does) and
+    -- Clear all leaves them: the custom route's own ticks of their kinds go off instead.
+    ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
+    if on or not custom then
+        for key in ns:Each("routeKindGroup") do ns.db.nav.kindGroups[key] = on and true or false end
+    end
+    if custom then
         -- (Select all / Clear all on a custom route: its own ticks; your lines stay.)
         for _, k in ipairs(N.Kinds()) do
             if not ns.focus.Replaces(k.key) then ns.focus.SetKind(k.key, on) end
@@ -4316,15 +4323,21 @@ function N.AreaSplit(list, zone, p, zoneOf, current)
     for _, g in ipairs(list) do
         byKey[g.key] = g
         local inZone, inCurrent, nearest = false, false, nil
+        local thisSide = false   -- (a place on your continent, or none known)
         for _, pt in ipairs(g.points or {}) do
             local z = pt.map and zoneOf(pt.map)
             if z and inSet(z) then inZone = true end
             if current and z == current then inCurrent = true end
+            if not (p and p.cont ~= nil and pt.cont ~= nil and pt.cont ~= p.cont) then thisSide = true end
             if p and pt.wx and pt.cont == p.cont then
                 local d = dist(p.wx, p.wy, pt.wx, pt.wy)
                 if not nearest or d < nearest then nearest = d end
             end
         end
+        -- (0.35.812) A step in one of your zones across the sea (Thundering Hearts in the Undercity, from
+        -- Thunder Bluff) can't be done from here: it waits for its crossing (Crossings.lua), so it doesn't
+        -- hold you here. Counted here, the zones check said WRONG whenever the crossing was on the route.
+        if inZone and not thisSide then inZone = false end
         local pickup = type(g.key) == "string" and g.key:find("^pickup:") ~= nil
         if inZone or (inCurrent and isQuestStop(g.key) and not pickup) then
             local tooHigh = (g.levelsAbove or 0) >= 3

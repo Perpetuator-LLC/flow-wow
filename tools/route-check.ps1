@@ -226,7 +226,15 @@ foreach ($q in $quests) {
     if ($onRoute -eq 0) {
         $why = @($rec | Where-Object { $_.kind -eq 'goal' -and $_.key -like ($q.id + ':*') -and $_.blocked }) | Select-Object -First 1
         $todo = @($objs | Where-Object { $_.quest -eq $q.id -and $_.done -ne '1' } | ForEach-Object { $_.text }) -join '; '
-        Write-Output ("quest in your log with no step: {0} [{1}]{2}{3}" -f $q.title, $q.id, $(if ($q.complete -eq '1') { ' (complete: hand it in)' } elseif ($todo) { " ($todo)" } else { '' }), $(if ($why) { " - Flow: $($why.blocked)" } else { ' - Flow has no step for it at all' }))
+        # (0.35.812) A step across the sea is off the route on purpose: its crossing step leads there.
+        $known = @($rec | Where-Object { $_.kind -eq 'goal' -and $_.key -like ($q.id + ':*') })
+        $away = @($known | Where-Object { $_.away -ne $null -and $_.away -ne '' }) | Select-Object -First 1
+        $seas = @{ '0' = 'the Eastern Kingdoms'; '1' = 'Kalimdor' }
+        $note = if ($why) { " - Flow: $($why.blocked)" }
+            elseif ($away) { " - Flow: its step waits in $(if ($seas[[string]$away.away]) { $seas[[string]$away.away] } else { 'another continent' }) (expected: the crossing step takes you there)" }
+            elseif ($known.Count -gt 0) { " - CHECK: Flow has a step for it ($($known[0].key)) but it isn't on the route and nothing says why" }
+            else { ' - Flow has no step for it at all' }
+        Write-Output ("quest in your log with no step: {0} [{1}]{2}{3}" -f $q.title, $q.id, $(if ($q.complete -eq '1') { ' (complete: hand it in)' } elseif ($todo) { " ($todo)" } else { '' }), $note)
         $missing++
     }
 }
