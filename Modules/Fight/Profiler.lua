@@ -447,7 +447,7 @@ ns:OnLoad(function(saved)
     end)
 
     local acc = 0
-    f:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(f, function(_, dt)
         if not fight then acc = 0 return end  -- don't carry idle time into the next fight
         acc = acc + dt
         if acc < 0.25 then return end

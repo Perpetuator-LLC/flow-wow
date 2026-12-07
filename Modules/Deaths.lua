@@ -282,7 +282,7 @@ local function build()
     f.plot:EnableMouse(true)
     f.plot:SetScript("OnEnter", function(self) self.over = true end)
     f.plot:SetScript("OnLeave", function(self) self.over = false; D:Hover(nil) end)
-    f.plot:SetScript("OnUpdate", function(self)
+    ns.perf.SetOnUpdate(f.plot, function(self)
         if not self.over then return end
         local x = GetCursorPosition() / (self:GetEffectiveScale() or 1) - (self:GetLeft() or 0)
         D:Hover(D.Nearest(D.points, x))

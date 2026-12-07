@@ -254,7 +254,7 @@ ns:OnLoad(function(saved)
     saved.nav.drops = saved.nav.drops or {}
     local acc = 0
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         acc = acc + dt
         if acc < D.TICK then return end
         acc = 0

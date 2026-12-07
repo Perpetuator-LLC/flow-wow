@@ -192,7 +192,7 @@ ns:On("PLAYER_REGEN_ENABLED", function()
 end)
 local sampler = CreateFrame("Frame")
 local acc = 0
-sampler:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(sampler, function(_, dt)
     acc = acc + dt
     if acc < 0.5 or not fight then return end
     acc = 0

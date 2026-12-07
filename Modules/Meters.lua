@@ -684,7 +684,7 @@ end
 
 local acc = 0
 local driver = CreateFrame("Frame")
-driver:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(driver, function(_, dt)
     acc = acc + dt
     if acc < ((ns.Lite and ns.Lite()) and 1 or 0.5) then return end   -- (lite: once a second, with 40 players to read)
     acc = 0

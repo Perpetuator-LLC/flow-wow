@@ -116,7 +116,7 @@ local function build()
     f.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.label:SetShadowOffset(1, -1)
     f.angle, f.radius = 0, 14
-    f:SetScript("OnUpdate", function(self, elapsed)
+    ns.perf.SetOnUpdate(f, function(self, elapsed)
         -- The flight master's button went (the map closed or was redrawn).
         if not (self.target and self.target:IsVisible()) then self:Hide() return end
         self.angle = (self.angle + elapsed * TM.SPIN) % (2 * math.pi)

@@ -267,7 +267,7 @@ ns:OnLoad(function()
     row = build()
     local driver = CreateFrame("Frame")
     local elapsed = 1
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         elapsed = elapsed + dt
         if elapsed < CD.TICK then return end
         elapsed = 0

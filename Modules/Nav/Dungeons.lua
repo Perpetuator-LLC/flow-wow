@@ -2393,7 +2393,7 @@ do
 
     local elapsed = 1
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         elapsed = elapsed + dt
         if elapsed < 1 then return end
         elapsed = 0

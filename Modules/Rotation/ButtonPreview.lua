@@ -72,7 +72,7 @@ local function finish()
     -- (Their own ticks hide the ones with nothing to do: Cast.lua, Display.lua, BuffButton.lua.)
 end
 local driver = CreateFrame("Frame")
-driver:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(driver, function(_, dt)
     if InCombatLockdown() then
         if PV.active then finish() end
         return

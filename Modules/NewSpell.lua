@@ -292,7 +292,7 @@ local function build()
         setStatus("No key changed.")
     end)
 
-    f:SetScript("OnUpdate", function(self, dt)
+    ns.perf.SetOnUpdate(f, function(self, dt)
         -- Waiting for a key never holds your keyboard for long: 15 s, then cancelled.
         if self.mode == "capture" then
             self.captureLeft = (self.captureLeft or 15) - dt

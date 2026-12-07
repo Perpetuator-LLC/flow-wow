@@ -107,7 +107,7 @@ local function build(icon, loose)
         t:SetSize(sp[2], sp[2])
         f.sparks[i] = t
     end
-    f:SetScript("OnUpdate", function(self) F.Place(self, GetTime()) end)
+    ns.perf.SetOnUpdate(f, function(self) F.Place(self, GetTime()) end)
     f:Hide()
     icon.fuse = f
     return f

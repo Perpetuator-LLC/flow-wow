@@ -150,7 +150,7 @@ end
 
 local ticker = CreateFrame("Frame")
 local acc = 0
-ticker:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(ticker, function(_, dt)
     acc = acc + dt
     if acc < DM.TICK then return end
     acc = 0

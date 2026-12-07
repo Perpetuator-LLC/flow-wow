@@ -76,12 +76,12 @@ end
 local start, arrowAt, loginAt
 local watcher = CreateFrame("Frame")
 local acc = 0
-watcher:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(watcher, function(_, dt)
     acc = acc + dt
     if acc < 0.5 then return end
     acc = 0
     local d = ns.db and ns.db.reveal
-    if not d or d.all then watcher:SetScript("OnUpdate", nil) return end
+    if not d or d.all then ns.perf.SetOnUpdate(watcher, nil) return end
     local now = GetTime()
     loginAt = loginAt or now
     if not d.arrow then

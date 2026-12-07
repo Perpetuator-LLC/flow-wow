@@ -607,7 +607,7 @@ ns:OnLoad(function(saved)
     saved.nav.clean = saved.nav.clean or {}
     local f = CreateFrame("Frame")
     local acc = 0
-    f:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(f, function(_, dt)
         if PC.job then pcall(PC.Step) return end
         acc = acc + dt
         if acc < 20 then return end   -- (a look every 20 s: anything to make again?)

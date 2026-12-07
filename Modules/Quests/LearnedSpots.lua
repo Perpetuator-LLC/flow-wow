@@ -157,7 +157,7 @@ function LS.Watch(questID)
     local last, t0, busy = ns.nav:PlayerPos(), GetTime(), false
     if not last then return end
     local ticker
-    ticker = C_Timer.NewTicker(0.5, function()
+    ticker = ns.perf.NewTicker(0.5, function()
         local ok = pcall(function()
             busy = busy or LS.Busy()
             local now = ns.nav:PlayerPos()

@@ -556,7 +556,7 @@ ns:OnLoad(function(saved)
     saved.bags = saved.bags or {}
     if saved.bags.enabled == nil then saved.bags.enabled = true end
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         acc = acc + dt
         if acc < 0.3 then return end
         acc = 0

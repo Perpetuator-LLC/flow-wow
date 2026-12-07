@@ -262,7 +262,7 @@ end)
 ns:PerCharacter("nav.zoneNo")
 
 ns:On("PLAYER_LOGIN", function()
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(Z.CHECK, function() pcall(Z.Check) end) end
+    if C_Timer and C_Timer.NewTicker then ns.perf.NewTicker(Z.CHECK, function() pcall(Z.Check) end) end
 end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() if C_Timer then C_Timer.After(1, function() pcall(Z.Check) end) end end)
 

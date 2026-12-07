@@ -494,7 +494,7 @@ end
 ns:On("PLAYER_REGEN_DISABLED", function()
     if ticker or not P.Wanted() then return end
     P.UpdateAll()
-    ticker = C_Timer.NewTicker(P.TICK, P.UpdateAll)
+    ticker = ns.perf.NewTicker(P.TICK, P.UpdateAll)
 end)
 ns:On("PLAYER_REGEN_ENABLED", stop)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
@@ -522,7 +522,7 @@ function P.SetAlways(on)
     cfg().always = on and true or nil
     if on and not ticker and P.Wanted() and ns.InFight and ns.InFight() then
         P.UpdateAll()
-        ticker = C_Timer.NewTicker(P.TICK, P.UpdateAll)
+        ticker = ns.perf.NewTicker(P.TICK, P.UpdateAll)
     elseif not on and ticker and not P.Wanted() then
         stop()
     end

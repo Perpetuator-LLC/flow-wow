@@ -350,7 +350,7 @@ local function refresh()
     local _, class = UnitClass("player")
     local want = PC.Wanted(PC.On(), class, A.Form and A.Form() or nil, hostileTarget())
     if want and not ticker and C_Timer and C_Timer.NewTicker then
-        ticker = C_Timer.NewTicker(PC.TICK, function()
+        ticker = ns.perf.NewTicker(PC.TICK, function()
             local okT, errT = pcall(PC.Update)
             if not okT then PC.lastError = tostring(errT) end
         end)

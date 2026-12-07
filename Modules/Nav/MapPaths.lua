@@ -348,12 +348,23 @@ function P.Tick()
     local mapID = WorldMapFrame:GetMapID()
     local cont = P.ContOf(mapID)
     local g = graphOf(cont)
-    local key = table.concat({ tostring(mapID), c and math.floor(c:GetWidth()) or 0, M and M.CanvasScale and string.format("%.3f", M.CanvasScale()) or 0,
-        g and #g.x or 0, (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0,
+    local base = table.concat({ tostring(mapID), c and math.floor(c:GetWidth()) or 0, M and M.CanvasScale and string.format("%.3f", M.CanvasScale()) or 0,
+        (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0,
         tostring(P.CleanOn()), ns.pathClean and ns.pathClean.gen or 0 }, ":")   -- (0.35.634: the clean paths, once made)
+    local key = base .. ":" .. (g and #g.x or 0)
     if key == P.last then return end
-    P.last = key
+    if P.last and not P.Due(P.lastBase, base, P.drawnAt, GetTime()) then return end   -- (P.last nil: asked to redraw)
+    P.last, P.lastBase, P.drawnAt = key, base, GetTime()
     P.Draw()
+end
+-- (0.35.801) A full redraw of a continent's paths is 50 ms, up to 200: it ran each time you walked
+-- one new trail point with the map open (every half second while you walk). A new point waits for
+-- GROW_EVERY seconds; another map, size, zoom or a tidy redraws at once.
+P.GROW_EVERY = 10
+-- Pure: redraw now? lastBase/base: what's drawn and what's wanted apart from the point count.
+function P.Due(lastBase, base, drawnAt, now)
+    if lastBase ~= base or not drawnAt then return true end
+    return now - drawnAt >= P.GROW_EVERY
 end
 P.Tick = ns.perf and ns.perf.Wrap and ns.perf.Wrap("world map (walked paths)", P.Tick) or P.Tick
 
@@ -361,7 +372,7 @@ ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     local acc = 0
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         -- (0.35.570) Another map: the old one's paths go at once, and the new one's are drawn on
         -- the next frame ("it takes it a few seconds for the trails to disappear ... seeing the
         -- old paths on the new map, that looks really bad").

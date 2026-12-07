@@ -582,7 +582,7 @@ local function buildCard()
         closeCard()
         ns:Print("profession reminders off (/flow settings to turn them back on).")
     end)
-    f:SetScript("OnUpdate", function(self, dt)
+    ns.perf.SetOnUpdate(f, function(self, dt)
         if self:IsMouseOver() then return end
         self.left = self.left - dt
         self.timer:SetValue(math.max(0, self.left))

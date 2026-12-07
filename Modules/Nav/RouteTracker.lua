@@ -670,7 +670,7 @@ ns:On("PLAYER_ENTERING_WORLD", function()
         RT:Refresh()
         -- Follow the route as it changes.
         local acc, lastVersion = 0, -1
-        frame:SetScript("OnUpdate", function(_, dt)
+        ns.perf.SetOnUpdate(frame, function(_, dt)
             acc = acc + dt
             if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
             acc = 0

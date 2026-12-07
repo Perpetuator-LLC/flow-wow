@@ -105,6 +105,135 @@ function P.Every(secs, name, fn, opts)
     end)
 end
 
+-------------------------------------------------------------------------------
+-- Everything that runs often, timed (0.35.801). "Flow feels glitchy while I
+-- play: too many calculations while recording?" /flow perf timed only the
+-- loops someone had thought to time: the trail network's tidy ran every few
+-- seconds for hours and no row showed it. Now every OnUpdate, ticker and game
+-- event of Flow's goes through these, named by the file and line that set it
+-- up ("OnUpdate Nav.lua:7121", "ticker Engine.lua:1883", "event BAG_UPDATE"
+-- with each handler's file and line under it), so nothing that runs often is
+-- left out. Timing is on on a developer install, or with /flow perf deep on;
+-- off, each call costs one function call more and nothing else.
+-------------------------------------------------------------------------------
+local function devInstall()
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = pcall(function() return meta and meta("Flow", "X-Flow-Dev") end)
+    return ok and v == "1"
+end
+P.deep = devInstall() and true or false
+
+-- Pure: "Nav.lua:7121" from a debugstack text: its first line in a Flow file
+-- other than this one, or nil.
+function P.Where(stack)
+    if type(stack) ~= "string" then return nil end
+    for line in stack:gmatch("[^\n]+") do
+        local file, n = line:match("([%w_]+)%.lua\"?%]?:(%d+)")
+        if file and file ~= "Perf" then return file .. ".lua:" .. n end
+    end
+    return nil
+end
+local function setBy()
+    local ok, s = pcall(debugstack or error, 2, 6, 0)
+    return (ok and P.Where(s)) or "?"
+end
+
+-- fn, timed under `name` while P.deep is on (else called as it is).
+function P.Deep(name, fn)
+    local timed
+    return function(...)
+        if not P.deep then return fn(...) end
+        timed = timed or P.Wrap(name, fn)
+        return timed(...)
+    end
+end
+-- frame:SetScript("OnUpdate", fn), timed as "OnUpdate <file:line>".
+function P.SetOnUpdate(frame, fn)
+    if not fn then return frame:SetScript("OnUpdate", nil) end
+    return frame:SetScript("OnUpdate", P.Deep("OnUpdate " .. setBy(), fn))
+end
+-- C_Timer.NewTicker(secs, fn, n), timed as "ticker <file:line>".
+function P.NewTicker(secs, fn, n)
+    return C_Timer.NewTicker(secs, P.Deep("ticker " .. setBy(), fn), n)
+end
+
+-- Game events (Core.lua's ns:On hands them here while P.deep is on): one row
+-- per event, its handlers as the row's parts by where each was registered.
+local eventRows, whereOf = {}, {}
+function P.Event(event, list, run, onWhere, ...)
+    local row = eventRows[event]
+    if not row then
+        local name = "event " .. event
+        row = P.Wrap(name, function(lst, rn, ...)
+            for _, fn in ipairs(lst) do
+                local t0, m0 = clock(), collectgarbage("count")
+                rn(fn, ...)
+                local w = whereOf[fn]
+                if not w then
+                    w = P.Where(onWhere and onWhere[fn]) or "?"
+                    whereOf[fn] = w
+                end
+                P.AddPart(name, w, clock() - t0, collectgarbage("count") - m0)
+            end
+        end)
+        eventRows[event] = row
+    end
+    row(list, run, ...)
+end
+
+-- All add-ons' Lua memory, read once a second (one cheap call): how fast it
+-- grows between the clean-ups. Every KB made is cleaned up later, and that
+-- clean-up is the stutter; the rows' "makes" say how much of it is Flow's.
+P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
+-- Pure: one reading into the tally; -> the tally.
+function P.MemStep(m, kb)
+    if m.last then
+        if kb >= m.last then m.made = m.made + (kb - m.last) else m.cleaned = m.cleaned + 1 end
+    end
+    m.last, m.n = kb, m.n + 1
+    if kb > m.peak then m.peak = kb end
+    return m
+end
+if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(1, function() P.MemStep(P.mem, collectgarbage("count")) end)
+end
+
+-- Catches a slowdown by itself (Problems.lua). A hitch (one run of anything
+-- timed taking HITCH ms or more) goes on the problems list, once per size
+-- (50, 100, 200, 500, 1000 ms), and so does a job that keeps running without
+-- changing anything (P.Idle).
+P.HITCH = { 50, 100, 200, 500, 1000 }
+-- Pure: the largest HITCH step `ms` reaches, or nil.
+function P.HitchStep(ms)
+    local step
+    for _, s in ipairs(P.HITCH) do if (ms or 0) >= s then step = s end end
+    return step
+end
+function P.Watch(stats)
+    if not (ns.problems and ns.problems.Note) then return end
+    for name, st in pairs(stats or P.stats) do
+        local step = P.HitchStep(st.max)
+        if step and (st.noted or 0) < step and not name:find("^test") then
+            st.noted = step
+            pcall(ns.problems.Note, "perf", name, "one run took " .. step .. " ms or more (a hitch you can see)")
+        end
+    end
+end
+P.IDLE_RUNS = 3
+P.idle = {}
+-- A job ran; changed: whether it did anything. Runs in a row that changed
+-- nothing are counted, and the third goes on the problems list. -> the count
+function P.Idle(name, changed)
+    if changed then P.idle[name] = 0 return 0 end
+    local n = (P.idle[name] or 0) + 1
+    P.idle[name] = n
+    if n == P.IDLE_RUNS and ns.problems and ns.problems.Note then
+        pcall(ns.problems.Note, "perf", name, "ran " .. n .. " times in a row and changed nothing")
+    end
+    return n
+end
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, function() pcall(P.Watch) end) end
+
 -- What a row's parts are, said in the report ("refreshed after" for the
 -- route: each refresh's cause, how often, and what those refreshes cost).
 function P.PartsLabel(name, label, n)
@@ -134,6 +263,7 @@ end
 function P:Reset()
     for _, st in pairs(self.stats) do st.calls, st.total, st.max, st.kb, st.parts = 0, 0, 0, 0, nil end
     self.since = GetTime()
+    P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
 end
 
 local function memoryKB()
@@ -166,13 +296,28 @@ function P:Report(quick)
         secs, sum / secs, sum / secs / 10, kb and string.format("%.1f MB", kb / 1024) or "?",
         quick and "/flow perf for what's kept after clean-up"
             or ((kept and string.format("%.1f MB", kept / 1024) or "?") .. " kept after clean-up"))
-    for _, r in ipairs(rows) do
+    -- (0.35.801) Garbage: Flow's share of what all add-ons made. Its clean-up is the stutter.
+    local flowKb = 0
+    for _, r in ipairs(rows) do flowKb = flowKb + (r.st.kb or 0) end
+    local m = P.mem
+    out[#out + 1] = string.format("  garbage: Flow's timed work made %.0f KB/s; all add-ons' Lua memory grew %.0f KB/s between clean-ups (%d clean-ups seen, now %.1f MB, peak %.1f MB); timing of every OnUpdate, ticker and event: %s",
+        flowKb / secs, m.n > 1 and m.made / secs or 0, m.cleaned, (m.last or 0) / 1024, m.peak / 1024,
+        P.deep and "on" or "off (/flow perf deep on)")
+    -- (0.35.801) With every OnUpdate and event timed there are a hundred rows: the
+    -- ones that matter (SHOWN, or any with a visible hitch), then the rest in one line.
+    local rest, restMs = 0, 0
+    for i, r in ipairs(rows) do
         local st = r.st
-        out[#out + 1] = string.format("  %-32s %6.2f ms/s  avg %5.2f ms  worst %6.1f ms  makes %6.1f KB/s  (%d calls)",
-            r.name, st.total / secs, st.total / st.calls, st.max, (st.kb or 0) / secs, st.calls)
-        local parts = P.PartsLine(st, secs)
-        if parts then out[#out + 1] = parts end
+        if i <= P.SHOWN or st.max > 16 then
+            out[#out + 1] = string.format("  %-32s %6.2f ms/s  avg %5.2f ms  worst %6.1f ms  makes %6.1f KB/s  (%d calls)",
+                r.name, st.total / secs, st.total / st.calls, st.max, (st.kb or 0) / secs, st.calls)
+            local parts = P.PartsLine(st, secs)
+            if parts then out[#out + 1] = parts end
+        else
+            rest, restMs = rest + 1, restMs + st.total
+        end
     end
+    if rest > 0 then out[#out + 1] = string.format("  (and %d more, %.2f ms/s together)", rest, restMs / secs) end
     -- One frame at 60 fps is ~16 ms: anything near that is a hitch you'd feel.
     for _, r in ipairs(rows) do
         if r.st.max > 16 then
@@ -184,9 +329,21 @@ end
 
 ns:On("PLAYER_LOGIN", function() P.since = GetTime() end)
 
+P.SHOWN = 40   -- rows in the report (and any row with a hitch)
+
 ns.commands.perf = function(arg)
     arg = (arg or ""):lower()
     if arg == "reset" then P:Reset(); ns:Print("perf counters reset") return end
+    local deep = arg:match("^deep%s*(%a*)$")
+    if deep then
+        if deep == "on" or deep == "off" then
+            ns.db.perf.deep = (deep == "on")
+            P.deep = ns.db.perf.deep
+        end
+        ns:Print("timing every OnUpdate, ticker and event: " .. (P.deep and "on" or "off")
+            .. " (/flow perf deep on | off; a developer install has it on).")
+        return
+    end
     ns:Print("performance:")
     print("  lite mode: " .. ((ns.Lite() and ("on (" .. tostring(ns.liteWhy) .. ")")) or "off") .. (ns.loginFrames.last and ("; " .. ns.loginFrames.last) or ""))
     for _, line in ipairs(P:Report(arg == "quick")) do print(line) end
@@ -229,6 +386,7 @@ end
 ns:On("GROUP_ROSTER_UPDATE", function() liteAt = 0 end)
 ns:OnLoad(function(saved)
     saved.perf = saved.perf or {}
+    if saved.perf.deep ~= nil then P.deep = saved.perf.deep == true end
     -- (Here, not at file level: this file loads before Flow Settings does.)
     if not (ns.settings and ns.settings.AddCheck) then return end
     ns.settings:AddCheck({

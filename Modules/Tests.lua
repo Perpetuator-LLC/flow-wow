@@ -46,12 +46,35 @@ local function runOne(name, fn, acc)
     end
 end
 
+ns.tests = {}
+-- (0.35.801) The slowest tests of a run, kept: 1100 tests were 9 s of a reload, and which ones
+-- weren't known. -> { { name, ms }... } slowest first, at most n
+function ns.tests.Slowest(times, n)
+    local list = {}
+    for name, ms in pairs(times or {}) do list[#list + 1] = { name, ms } end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    for i = #list, (n or 10) + 1, -1 do list[i] = nil end
+    return list
+end
+-- Pure: "slowest tests: a 812 ms, b 640 ms" (names cut to 60 letters), or nil.
+function ns.tests.SlowestText(list)
+    if not list or #list == 0 then return nil end
+    local bits = {}
+    for _, e in ipairs(list) do bits[#bits + 1] = string.format("%s %.0f ms", tostring(e[1]):sub(1, 60), e[2]) end
+    return "slowest tests: " .. table.concat(bits, "; ")
+end
 local function run(filter)
     local acc = { passed = 0, failed = 0, checks = 0, out = {} }
+    local clock, times = debugprofilestop, {}
     for name, fn in ns:Each("test") do
-        if not filter or filter == "" or name:lower():find(filter:lower(), 1, true) then runOne(name, fn, acc) end
+        if not filter or filter == "" or name:lower():find(filter:lower(), 1, true) then
+            local t0 = clock and clock()
+            runOne(name, fn, acc)
+            if t0 then times[name] = clock() - t0 end
+        end
     end
-    return acc.passed, acc.failed, acc.checks, acc.out
+    acc.slowest = ns.tests.Slowest(times, 12)
+    return acc.passed, acc.failed, acc.checks, acc.out, acc.slowest
 end
 
 -- The login run, spread over frames (0.35.336). "Every time the game loads,
@@ -62,7 +85,7 @@ end
 -- the next frame. The same tests, the same results, a few seconds later.
 --   list: { { name, fn } }; budget: ms a frame; done(acc) at the end;
 --   defer(fn): run fn next frame; clock() -> ms; busy() -> wait (a fight)
-ns.tests = { BUDGET = 4 }
+ns.tests.BUDGET = 4
 function ns.tests.Spread(list, budget, done, defer, clock, busy)
     local i = 1
     local acc = { passed = 0, failed = 0, checks = 0, out = {}, ms = 0, frames = 0, worst = 0, worstName = nil }
@@ -112,10 +135,12 @@ ns.commands.test = function(arg)
     end
     local clock = debugprofilestop or function() return GetTime() * 1000 end
     local t0 = clock()
-    local passed, failed, checks, out = run(arg)
-    if not arg or arg == "" then pcall(ns.tests.Keep, passed, failed, checks, out, clock() - t0) end   -- (0.35.770: a whole run)
+    local passed, failed, checks, out, slowest = run(arg)
+    if not arg or arg == "" then pcall(ns.tests.Keep, passed, failed, checks, out, clock() - t0, slowest) end   -- (0.35.770: a whole run)
     local head = string.format("tests: %d passed, %d failed (%d checks)", passed, failed, checks)
     ns:Print(head)
+    local slow = ns.tests.SlowestText(slowest)
+    if slow then print("  " .. slow) end
     for _, l in ipairs(out) do print(l) end
     -- A failure: open it in the copy window too, so it can be copied out.
     if failed > 0 and ns.copyBox then
@@ -161,11 +186,11 @@ function ns.tests.Version()
     return ok and v or "?"
 end
 -- Kept so a reload that doesn't run them can still say how the last run went (its failures, not every line).
-function ns.tests.Keep(passed, failed, checks, out, ms)
+function ns.tests.Keep(passed, failed, checks, out, ms, slowest)
     local fails = {}
     for i, l in ipairs(out or {}) do if i <= 40 then fails[i] = l end end
     ns.db.tests.last = { version = ns.tests.Version(), at = date("%d %b %H:%M"), passed = passed, failed = failed,
-                         checks = checks, out = fails, ms = ms }
+                         checks = checks, out = fails, ms = ms, slowest = slowest }
     ns.db.tests.forceNext = nil
 end
 ns:OnLoad(function(saved) saved.tests = saved.tests or {} end)
@@ -26989,6 +27014,171 @@ ns:Register("test", "walks: kept as walked, read back exactly, oldest dropped wh
     local counts = W.InBoxes({ { "A", 0, 10, 0, 10 }, { "B", 5, 20, 5, 20 } }, function(fn) fn(1, 1); fn(7, 7); fn(15, 15); fn(50, 50) end)
     t:eq(counts.A, 2, "zone A: two")
     t:eq(counts.B, 2, "zone B: two (boxes overlap)")
+end)
+
+ns:Register("test", "perf: every OnUpdate, ticker and event is timed by where it was set up (0.35.801)", function(t)
+    local P = ns.perf
+    t:eq(P.Where('[string "@Interface/AddOns/Flow/Modules/Nav/Nav.lua"]:7121: in function <x>'), "Nav.lua:7121", "a file and line from a stack line")
+    t:eq(P.Where("Interface/AddOns/Flow/Modules/Perf.lua:50: in function\nInterface/AddOns/Flow/Modules/Items/Vendor.lua:210: in main chunk"),
+        "Vendor.lua:210", "Perf.lua's own lines are skipped")
+    t:eq(P.Where(nil), nil, "no stack: nil")
+    local deepWas = P.deep
+    local ok, err = pcall(function()
+        -- Off: called as it is, no row.
+        P.deep = false
+        local calls = 0
+        local f = P.Deep("test: deep", function(a) calls = calls + 1; return a * 2 end)
+        t:eq(f(4), 8, "off: the result")
+        t:eq(P.stats["test: deep"], nil, "off: not timed")
+        P.deep = true
+        t:eq(f(5), 10, "on: the result")
+        t:eq(P.stats["test: deep"] and P.stats["test: deep"].calls, 1, "on: timed")
+        t:eq(calls, 2, "called each time")
+        -- An OnUpdate, named by this file.
+        local frame = CreateFrame("Frame")
+        local ran = 0
+        P.SetOnUpdate(frame, function() ran = ran + 1 end)
+        local script = frame:GetScript("OnUpdate")
+        t:ok(script ~= nil, "the OnUpdate is set")
+        if script then script(frame, 0.1) end
+        t:eq(ran, 1, "and runs")
+        local row
+        for name in pairs(P.stats) do if name:find("^OnUpdate Tests%.lua:%d+$") then row = name end end
+        t:ok(row ~= nil, "timed as \"OnUpdate Tests.lua:<line>\"")
+        if row then P.stats[row] = nil end
+        P.SetOnUpdate(frame, nil)
+        t:eq(frame:GetScript("OnUpdate"), nil, "nil clears it")
+        -- An event: a row, its handler a part named by where it was registered.
+        local ev = "FLOW_TEST_EVENT_" .. math.floor(GetTime() * 1000)
+        local got
+        local h = function(x) got = x end
+        P.Event(ev, { h }, function(fn, ...) fn(...) end, { [h] = "Interface/AddOns/Flow/Modules/Tests.lua:5: in main chunk" }, "hello")
+        t:eq(got, "hello", "the handler got the event's values")
+        local st = P.stats["event " .. ev]
+        t:ok(st and st.calls == 1, "the event is a row")
+        t:ok(st and st.parts and st.parts["Tests.lua:5"] ~= nil, "its handler a part, by file and line")
+        P.stats["event " .. ev] = nil
+    end)
+    P.deep = deepWas
+    P.stats["test: deep"] = nil
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+    -- All add-ons' memory: growth between clean-ups.
+    local m = { made = 0, cleaned = 0, peak = 0, n = 0 }
+    for _, kb in ipairs({ 100, 150, 120, 130 }) do P.MemStep(m, kb) end
+    t:eq(m.made, 60, "grew 50, then 10 after the clean-up")
+    t:eq(m.cleaned, 1, "one clean-up seen")
+    t:eq(m.peak, 150, "the peak")
+    local rep = P:Report(true)
+    local found = false
+    for _, l in ipairs(rep) do if l:find("garbage: Flow's timed work made", 1, true) then found = true end end
+    t:ok(found, "the report says how much garbage Flow made")
+end)
+
+ns:Register("test", "perf: a hitch, or a job that changes nothing, goes on the problems list by itself (0.35.801)", function(t)
+    local P = ns.perf
+    t:eq(P.HitchStep(49), nil, "under 50 ms: no hitch")
+    t:eq(P.HitchStep(50), 50, "50")
+    t:eq(P.HitchStep(230), 200, "230: the 200 step")
+    t:eq(P.HitchStep(5000), 1000, "the largest step")
+    local notes = {}
+    local idleWas = P.idle["zz perf test job"]
+    with(ns.problems, "Note", function(kind, where, text) notes[#notes + 1] = kind .. "|" .. where .. "|" .. text end, function()
+        local rows = { ["zz perf test row"] = { calls = 1, total = 120, max = 120, kb = 0 } }
+        P.Watch(rows)
+        P.Watch(rows)
+        rows["zz perf test row"].max = 600
+        P.Watch(rows)
+        local mine = {}
+        for _, n in ipairs(notes) do if n:find("zz perf test row", 1, true) then mine[#mine + 1] = n end end
+        t:eq(#mine, 2, "once at 100 ms, once at 500, not again in between")
+        t:ok((mine[1] or ""):find("^perf|zz perf test row|one run took 100 ms") ~= nil, "said as a perf problem: " .. tostring(mine[1]))
+        notes = {}
+        P.idle["zz perf test job"] = nil
+        for _ = 1, 4 do P.Idle("zz perf test job", false) end
+        t:eq(#notes, 1, "the third run in a row that changed nothing is noted, once")
+        t:eq(P.Idle("zz perf test job", true), 0, "a run that changed something starts the count again")
+    end)
+    P.idle["zz perf test job"] = idleWas
+end)
+
+ns:Register("test", "trails: a full network a tidy can't make room in isn't tidied again (0.35.801)", function(t)
+    local N = ns.nav
+    t:eq(N.TidyOutcome(6000, 6000, 6000), "none", "6000 -> 6000: nothing")
+    t:eq(N.TidyOutcome(6000, 5900, 6000), "some", "6000 -> 5900: still nearly full")
+    t:eq(N.TidyOutcome(6000, 5000, 6000), "room", "6000 -> 5000: room")
+    t:eq(N.TidyOutcome(100, 90, 6000), "room", "a small network: room")
+    t:ok(N.StuckFull({ stuck = { count = 6000, radius = 16 } }, 6000, 16), "stuck at this radius")
+    t:ok(not N.StuckFull({ stuck = { count = 6000, radius = 16 } }, 6000, 20), "another radius: try again")
+    t:ok(not N.StuckFull({ stuck = { count = 6000, radius = 16 } }, 5990, 16), "fewer points now: not stuck")
+    t:ok(not N.StuckFull({}, 6000, 16), "never tidied: not stuck")
+    local all = ns.db.nav.graphs
+    local A, B = 98766, 98767
+    local told, ver = N.fullTold[B], N.graphVersion[A]
+    local ok, err = pcall(function()
+        with(ns, "Log", function() end, function()
+            with(ns.perf, "Idle", function() end, function()
+                -- Two points far apart: a tidy changes nothing, and nothing is replaced.
+                all[A] = { x = { 0, 100 }, y = { 0, 0 }, adj = { { 2 }, { 1 } }, added = 5 }
+                local x0 = all[A].x
+                local st = N.ConvergeInPlace(A, 16)
+                t:eq(st and st.outcome, "none", "no fewer points")
+                t:ok(all[A].x == x0, "the points weren't replaced")
+                t:eq(N.graphVersion[A], ver, "so the map isn't redrawn")
+                t:eq(all[A].added, 0, "and the count of new points starts again")
+                -- Two points a yard apart: joined, replaced, the map redrawn.
+                all[A] = { x = { 0, 1 }, y = { 0, 0 }, adj = { { 2 }, { 1 } } }
+                st = N.ConvergeInPlace(A, 16)
+                t:eq(st and st.outcome, "room", "joined")
+                t:eq(#all[A].x, 1, "one point now")
+                t:eq(N.graphVersion[A], (ver or 0) + 1, "the map's drawing is told")
+                -- Stuck full at this radius: said, and no tidy.
+                all[B] = { x = {}, y = {}, adj = {}, stuck = { count = 6000, radius = N.JoinRadius() } }
+                N.fullTold[B] = nil
+                local tidies = 0
+                with(N, "ScheduleTidy", function() tidies = tidies + 1 end, function()
+                    with(ns.problems, "Note", function() end, function() N.NoteFull(B, 6000) end)
+                end)
+                t:eq(tidies, 0, "a stuck network isn't tidied again")
+            end)
+        end)
+    end)
+    all[A], all[B] = nil, nil
+    N.graphVersion[A], N.fullTold[B] = ver, told
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+end)
+
+ns:Register("test", "map paths: a new walked point redraws the map at most every 10 s (0.35.801)", function(t)
+    local P = ns.mapPaths
+    t:ok(not P.Due("a", "a", 100, 105), "a new point 5 s after the last drawing: waits")
+    t:ok(P.Due("a", "a", 100, 100 + P.GROW_EVERY), "10 s on: drawn")
+    t:ok(P.Due("a", "b", 100, 101), "another map, size or a tidy: at once")
+    t:ok(P.Due("a", "a", nil, 1), "never drawn: at once")
+end)
+
+ns:Register("test", "share: an auction read is left for the uploader three times, then dropped (0.35.801)", function(t)
+    local S = ns.share
+    local r1, r2 = { "price|1" }, { "price|2" }
+    local now, keep, left = S.LeaveReads({ r1, r2 }, nil, 3)
+    t:eq(#now, 2, "new reads: both left")
+    t:eq(#keep, 2, "both kept")
+    t:eq(left[1], 1, "counted once")
+    now, keep, left = S.LeaveReads({ r1, r2 }, { 3, 1 }, 3)
+    t:eq(#now, 1, "the one left three times isn't left again")
+    t:ok(now[1] == r2, "the other is")
+    t:eq(#keep, 1, "and the first is dropped")
+    t:eq(left[1], 2, "the other's count goes on")
+    now, keep = S.LeaveReads(nil, nil, 3)
+    t:eq(#now + #keep, 0, "no reads: nothing")
+end)
+
+ns:Register("test", "tests: the slowest tests of a run are kept and said (0.35.801)", function(t)
+    local T = ns.tests
+    local list = T.Slowest({ a = 5, b = 50, c = 20 }, 2)
+    t:eq(#list, 2, "at most n")
+    t:eq(list[1][1], "b", "slowest first")
+    t:eq(list[2][1], "c", "then the next")
+    t:eq(T.SlowestText(list), "slowest tests: b 50 ms; c 20 ms", "said in one line")
+    t:eq(T.SlowestText({}), nil, "none: nothing")
 end)
 
 ns:Register("test", "trails: a full network is said, once, and tidied", function(t)

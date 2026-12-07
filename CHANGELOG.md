@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.801
+
+- **Less stutter while you walk.** Your Kalimdor trail network was full, and tidying it made no room (6000 points stayed 6000), yet each tidy said there was room again. So every few seconds of walking Flow joined all 6000 points again, thinned them again, and redrew the world map's walked paths. That was up to 80 ms at a time, plus a lot of memory to clean up. A tidy that makes no room now leaves the network as it is, and it isn't tried again until you change "Walked tracks join within" in Flow Settings (Finding your way) or type `/flow paths tidy`. The problems list says so.
+- **The world map's walked paths redraw at most every 10 seconds as you learn new trail points** (it was every half second, 50 to 200 ms each). Another map, zoom or a tidy still redraws at once.
+- **A smaller saved file, so reloads and logouts write less.** Each auction house read was kept for Flow Hub's uploader twice and left at every reload for good: 13,600 price lines, 1.5 MB of a 3.4 MB file. Each read is now left three times, then dropped.
+- `/flow perf` now times everything Flow runs often: every update loop, timer and game event, each named by the file and line that set it up. It also says how much garbage Flow makes against all add-ons together. This is on for a developer install; anyone can turn it on with `/flow perf deep on`. A run that takes 50 ms or more, or a job that runs three times in a row without changing anything, goes on Flow's problems list by itself.
+- The self-tests now record their slowest tests, so the long reload when a new version is first tested can be cut where it costs most.
+
 ## 0.35.800
 
 - **The threat badge on nameplates is a framed box now.** The coloured background spread past the badge's thin border line, and when it turned yellow or red it covered the line. The colour now stays inside the line, the line is always drawn on top, and the number sits in the middle. The box is a little larger too.

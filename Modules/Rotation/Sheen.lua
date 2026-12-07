@@ -135,7 +135,7 @@ end
 
 local driver = CreateFrame("Frame")
 local acc = 0
-driver:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(driver, function(_, dt)
     acc = acc + dt
     if acc < 0.03 then return end
     acc = 0

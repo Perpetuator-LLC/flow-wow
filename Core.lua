@@ -56,6 +56,9 @@ end
 
 local frame = CreateFrame("Frame")
 local handlers = {}
+-- (0.35.801) Where each handler was registered (a debugstack line), so /flow perf
+-- can time each one under its file and line (Perf.lua P.Event).
+local onWhere = setmetatable({}, { __mode = "k" })
 
 -- ns:On("EVENT_NAME", function(...) end)
 function ns:On(event, fn)
@@ -65,17 +68,33 @@ function ns:On(event, fn)
         pcall(frame.RegisterEvent, frame, event)
     end
     table.insert(handlers[event], fn)
+    if debugstack then onWhere[fn] = debugstack(2, 1, 0) end
 end
 
+local current
+local function runOne(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        print("|cffff5555Flow error|r (" .. tostring(current) .. "): " .. tostring(err))
+    end
+end
 frame:SetScript("OnEvent", function(_, event, ...)
     -- (0.35.772) Logging out or reloading: nothing may load more saved data now (the price history, Auction.lua).
     if event == "PLAYER_LOGOUT" then ns.loggingOut = true end
-    for _, fn in ipairs(handlers[event] or {}) do
-        local ok, err = pcall(fn, ...)
+    local prev = current
+    current = event
+    local list, perf = handlers[event] or {}, ns.perf
+    if perf and perf.deep and perf.Event and event ~= "PLAYER_LOGOUT" then
+        -- (A fault in the timing itself turns the timing off, not the handlers.)
+        local ok, err = pcall(perf.Event, event, list, runOne, onWhere, ...)
         if not ok then
-            print("|cffff5555Flow error|r (" .. event .. "): " .. tostring(err))
+            perf.deep = false
+            print("|cffff5555Flow error|r (timing " .. event .. ", now off): " .. tostring(err))
         end
+    else
+        for _, fn in ipairs(list) do runOne(fn, ...) end
     end
+    current = prev
     -- After every module's own logout work: this character's data goes back
     -- to FlowCharDB before the game writes the saved variables.
     if event == "PLAYER_LOGOUT" and ns.db and ns.charDb then

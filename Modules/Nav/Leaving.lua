@@ -74,4 +74,4 @@ function L.Check()
 end
 function L._Forget() said = nil end   -- (tests)
 
-if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(5, function() pcall(L.Check) end) end
+if C_Timer and C_Timer.NewTicker then ns.perf.NewTicker(5, function() pcall(L.Check) end) end

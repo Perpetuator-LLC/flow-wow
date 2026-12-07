@@ -62,7 +62,7 @@ end
 CE._bars = bars   -- (tests)
 
 local driver = CreateFrame("Frame")
-driver:SetScript("OnUpdate", function()
+ns.perf.SetOnUpdate(driver, function()
     local s, e, channel = CE.Now()
     local p = CE.Progress(s, e, GetTime() * 1000, channel)
     for _, name in ipairs({ "FlowRotationIcon", "FlowBuffButton" }) do

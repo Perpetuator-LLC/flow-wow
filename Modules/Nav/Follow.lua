@@ -195,7 +195,7 @@ end
 
 local acc, askAcc = 0, 0
 local ticker = CreateFrame("Frame")
-ticker:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(ticker, function(_, dt)
     acc, askAcc = acc + dt, askAcc + dt
     -- Someone follows you: send where you are every 2 s.
     if acc >= 2 then

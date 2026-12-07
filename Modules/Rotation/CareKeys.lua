@@ -502,7 +502,7 @@ end
 -- twice a second, out of a fight (its icons are the game's secure buttons).
 do
     local watcher, acc = CreateFrame("Frame"), 0
-    watcher:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(watcher, function(_, dt)
         acc = acc + dt
         if acc < 0.5 then return end
         acc = 0
@@ -579,7 +579,7 @@ end
 
 local acc = 0
 local driver = CreateFrame("Frame")
-driver:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(driver, function(_, dt)
     acc = acc + dt
     if acc < 0.5 then return end
     acc = 0
@@ -670,5 +670,5 @@ function K.PaintStatus(now)
 end
 K._icons = icons   -- (tests)
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(K.STATUS_EVERY, function() pcall(K.PaintStatus) end)
+    ns.perf.NewTicker(K.STATUS_EVERY, function() pcall(K.PaintStatus) end)
 end

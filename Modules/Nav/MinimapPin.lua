@@ -589,7 +589,7 @@ function P.FollowNodes(p)
     return moved
 end
 local follower = CreateFrame("Frame")
-follower:SetScript("OnUpdate", function()
+ns.perf.SetOnUpdate(follower, function()
     if (P.nodesShown or 0) == 0 or not ns.nav then return end
     if P.OnFlight() then
         for _, b in ipairs(nodeIcons) do b:Hide() end

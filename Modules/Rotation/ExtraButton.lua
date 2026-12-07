@@ -595,7 +595,7 @@ end
 -- Out of a fight: what each shows and casts, four times a second.
 local ticker = CreateFrame("Frame")
 local since = 0
-ticker:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(ticker, function(_, dt)
     since = since + dt
     if since < X.TICK then return end
     since = 0
@@ -685,7 +685,7 @@ end
 local heldWas = {}
 local heldDriver = CreateFrame("Frame")
 local heldAcc, sweepAcc = 0, 0
-heldDriver:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(heldDriver, function(_, dt)
     heldAcc = heldAcc + dt
     sweepAcc = sweepAcc + dt
     if heldAcc < 0.05 then return end

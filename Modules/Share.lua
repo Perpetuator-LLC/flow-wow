@@ -234,7 +234,9 @@ ns:Register("auctionRead", "share", {
         local c = cfg()
         c.reads = c.reads or {}
         c.reads[#c.reads + 1] = S.PriceRecords(reading, at)
-        while #c.reads > S.READS do table.remove(c.reads, 1) end
+        c.readsLeft = c.readsLeft or {}
+        c.readsLeft[#c.reads] = 0
+        while #c.reads > S.READS do table.remove(c.reads, 1); table.remove(c.readsLeft, 1) end
         reading = nil
     end,
 })
@@ -270,10 +272,30 @@ function S.ReadVendor()
 end
 ns:On("MERCHANT_SHOW", function() C_Timer.After(0.4, function() pcall(S.ReadVendor) end) end)
 
+-- (0.35.801) Each auction read is left for the uploader READ_LEAVES times, then dropped. It was left at
+-- every reload for good, and kept twice (the read and its copy in the records): 13,600 price lines,
+-- 1.5 MB of a 3.4 MB saved file written at every reload, for a read the hub had long had (it
+-- drops what it has). Three times covers a reload or two with the uploader not running.
+S.READ_LEAVES = 3
+-- Pure: reads ({ lines... }) and how often each was left -> the reads to leave now, and the reads
+-- and counts to keep (a read left READ_LEAVES times goes).
+function S.LeaveReads(reads, left, max)
+    max = max or S.READ_LEAVES
+    local now, keep, keepLeft = {}, {}, {}
+    for i, read in ipairs(reads or {}) do
+        local n = (left and tonumber(left[i])) or 0
+        if n < max then
+            now[#now + 1] = read
+            keep[#keep + 1], keepLeft[#keep + 1] = read, n + 1
+        end
+    end
+    return now, keep, keepLeft
+end
+
 -- Leaves this session's records for the uploader (when you've said yes).
 function S.Leave()
     local c = cfg()
-    if not S.On() then c.records, c.reads, c.vendors = nil, nil, nil return 0 end
+    if not S.On() then c.records, c.reads, c.readsLeft, c.vendors = nil, nil, nil, nil return 0 end
     if not (c.install and c.install:match("^%x+$")) then c.install = S.NewId() end
     local X = ns.export
     local ok, lines = pcall(function() return X and X.Lines and X.Lines() or {} end)
@@ -283,7 +305,10 @@ function S.Leave()
     local P, F = ns.places, ns.facts
     if P and P.ShareLines then addAll(S.PlaceRecords(P.ShareLines(ns.db.places, ns.db.mailboxes))) end
     if F and F.ShareLines then addAll(S.FactRecords(F.ShareLines(ns.db.facts, ns.db.learnedSpots))) end
-    for _, read in ipairs(c.reads or {}) do addAll(read) end
+    local leave
+    leave, c.reads, c.readsLeft = S.LeaveReads(c.reads, c.readsLeft)
+    for _, read in ipairs(leave) do addAll(read) end
+    if #c.reads == 0 then c.reads, c.readsLeft = nil, nil end
     for _, l in pairs(c.vendors or {}) do recs[#recs + 1] = l end
     -- (Every trade the ledger keeps, its last 500: a session not uploaded loses nothing;
     -- the hub drops the ones it has, by install, time and kind.)

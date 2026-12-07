@@ -88,7 +88,7 @@ local function build()
     -- The catcher covers the whole screen to close the menu on a click
     -- outside it: never leave it up without the menu, or no click would get
     -- through to the game.
-    catcher:SetScript("OnUpdate", function(self)
+    ns.perf.SetOnUpdate(catcher, function(self)
         if not (frame and frame:IsShown()) then self:Hide(); ns:Log("menu", "click catcher was up without a menu: hidden") end
     end)
     catcher:Hide()

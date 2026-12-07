@@ -690,7 +690,7 @@ function MF.HoverTick()
 end
 do
     local watcher, acc = CreateFrame("Frame"), 0
-    watcher:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(watcher, function(_, dt)
         acc = acc + dt
         if acc < 0.08 then return end
         acc = 0
@@ -854,7 +854,7 @@ end
 ns:OnLoad(function()
     local acc = 0
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         acc = acc + dt
         if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
         acc = 0

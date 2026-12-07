@@ -185,7 +185,7 @@ ns:On("PLAYER_LOGIN", function()
     C_Timer.After(8, function() pcall(U.RoleCheck); pcall(U.Look, "login") end)
     local acc = 0
     local f = CreateFrame("Frame")
-    f:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(f, function(_, dt)
         acc = acc + dt
         if acc < U.FRESH_EVERY then return end
         acc = 0

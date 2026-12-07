@@ -186,6 +186,6 @@ end
 ns:On("PLAYER_LOGIN", function()
     C_Timer.After(30, function()
         pcall(EV.Look)
-        C_Timer.NewTicker(EV.TICK, function() pcall(EV.Look) end)
+        ns.perf.NewTicker(EV.TICK, function() pcall(EV.Look) end)
     end)
 end)

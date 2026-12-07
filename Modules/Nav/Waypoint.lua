@@ -131,7 +131,7 @@ function W.OnModifier(key, down)
         -- (It follows the cursor while it's up.)
         if not follower then
             follower = CreateFrame("Frame")
-            follower:SetScript("OnUpdate", function(self)
+            ns.perf.SetOnUpdate(follower, function(self)
                 if tipUp and GameTooltip:IsOwned(sc) then placeTip() else self:Hide() end
             end)
         end

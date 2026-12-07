@@ -182,7 +182,7 @@ if ns.settings and ns.settings.AddCheck then
 end
 
 local driver, acc = CreateFrame("Frame"), 0
-driver:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(driver, function(_, dt)
     acc = acc + dt
     if acc < EB.EVERY then return end
     acc = 0

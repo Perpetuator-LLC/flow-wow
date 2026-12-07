@@ -84,7 +84,7 @@ end
 
 ns:OnLoad(function()
     -- (Not in a raid or dungeon: lite mode.)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(HP.EVERY, function() if not (ns.Lite and ns.Lite()) then pcall(HP.Look) end end) end
+    if C_Timer and C_Timer.NewTicker then ns.perf.NewTicker(HP.EVERY, function() if not (ns.Lite and ns.Lite()) then pcall(HP.Look) end end) end
 end)
 
 ns.commands.height = function()

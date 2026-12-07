@@ -172,7 +172,7 @@ function ns:MoveHandle(target, opts)
             self:Show()
             self:SetAlpha(ns.MoveLit() and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button)
         elseif not (self.moving or self.via) then   -- (mid-drag it stays, so the release lands on it)
-            self.spawnPress = nil; self:SetScript("OnUpdate", nil)   -- (0.35.716: a press left waiting could pull later)
+            self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil)   -- (0.35.716: a press left waiting could pull later)
             self:Hide()
         end
     end
@@ -329,14 +329,14 @@ function ns:MoveHandle(target, opts)
         local p = self.spawnPress
         if not p or InCombatLockdown() or not ns.MouseHeld("RightButton") then
             self.spawnPress = nil
-            self:SetScript("OnUpdate", nil)
+            ns.perf.SetOnUpdate(self, nil)
             return
         end
         local cx, cy = ns.CursorAt()
         local s = UIParent:GetEffectiveScale() or 1
         if not ns.PulledFar((cx - p.x) / s, (cy - p.y) / s) then return end
         self.spawnPress = nil
-        self:SetScript("OnUpdate", nil)
+        ns.perf.SetOnUpdate(self, nil)
         local other = opts.spawn.out()
         if other and other:BeginDrag() then self.via = other end
     end
@@ -346,7 +346,7 @@ function ns:MoveHandle(target, opts)
             if InCombatLockdown() or not ns.MoveKeyDown() then return end
             local cx, cy = ns.CursorAt()
             self.spawnPress = { x = cx, y = cy }
-            self:SetScript("OnUpdate", self.SpawnWatch)
+            ns.perf.SetOnUpdate(self, self.SpawnWatch)
             return
         end
         -- Docked: a drag on the self button moves Flow's button, which it hangs from.
@@ -360,7 +360,7 @@ function ns:MoveHandle(target, opts)
     end)
     h:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" and self.pull then self:PullDone() return end
-        if self.spawnPress then self.spawnPress = nil; self:SetScript("OnUpdate", nil) return end
+        if self.spawnPress then self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil) return end
         local via = self.via
         if via then self.via = nil; via:Finish() return end
         self:Finish()
@@ -442,7 +442,7 @@ end)
 -- the game doesn't say a key changed (0.35.315).
 do
     local poll, acc = CreateFrame("Frame"), 0
-    poll:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(poll, function(_, dt)
         acc = acc + dt
         if acc < 0.1 then return end
         acc = 0
@@ -454,7 +454,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         h.pull = nil
         if h.via then h.via:Finish(true) end
         h:Finish(true); h.moving = false; h.via = nil
-        h.spawnPress = nil; h:SetScript("OnUpdate", nil)
+        h.spawnPress = nil; ns.perf.SetOnUpdate(h, nil)
         h:Hide()
     end
 end)

@@ -135,14 +135,14 @@ function I:Play()
     local t0 = GetTime()
     f.introStatusAt = nil
     local function finish()
-        driver:SetScript("OnUpdate", nil)
+        ns.perf.SetOnUpdate(driver, nil)
         f.introText:Hide()
         a.noBall, a.spinning = nil, nil
         if pillars then a:SetRingSpin(0) end
         a:SetArrived(false)
         ns.nav.intro = nil   -- back to pointing the way
     end
-    driver:SetScript("OnUpdate", function()
+    ns.perf.SetOnUpdate(driver, function()
         local t = GetTime() - t0
         -- Quest data and the route arrive during the intro: keep the status current.
         if t - (f.introStatusAt or 0) > 0.5 then

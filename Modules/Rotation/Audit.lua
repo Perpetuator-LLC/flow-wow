@@ -238,7 +238,7 @@ local function hookAll()
         end
     end
 end
-if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(5, hookAll) end
+if C_Timer and C_Timer.NewTicker then ns.perf.NewTicker(5, hookAll) end
 
 ns:On("UNIT_SPELLCAST_SENT", function(unit, _, _, spellID)
     if unit ~= "player" then return end

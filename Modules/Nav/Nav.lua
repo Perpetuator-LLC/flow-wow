@@ -161,6 +161,9 @@ end
 -------------------------------------------------------------------------------
 
 local grids = {}  -- runtime spatial index per continent (not saved)
+-- (0.35.801) The point count each continent was last thinned at: a network rebuilt with the same
+-- points isn't thinned again (it was, at every tidy: 6000 points, up to 77 ms, every few seconds).
+local thinnedAt = {}
 
 local function graph(cont)
     local all = ns.db.nav.graphs
@@ -171,11 +174,12 @@ local function graph(cont)
     end
     if not grids[cont] then
         -- Nearly full: straight runs are thinned first (N.Thin), so there's room to learn more.
-        if #g.x > MAX_NODES * N.THIN_AT then
+        if #g.x > MAX_NODES * N.THIN_AT and thinnedAt[cont] ~= #g.x then
             local ok, removed = pcall(N.ThinInPlace, g)
             if ok and removed and removed > 0 then
                 ns:Log("nav", string.format("trails: thinned %d point(s) on straight runs (continent %s, %d left)", removed, tostring(cont), #g.x))
             end
+            thinnedAt[cont] = #g.x
         end
         local grid = {}
         for i = 1, #g.x do
@@ -207,13 +211,34 @@ end
 -- Mulgore and the Barrens, and Stonetalon was never kept. Now it's said (the log, Flow's problems
 -- list) and the tracks are joined at once to make room.
 N.fullTold = {}
+-- (0.35.801) "Too many calculations while recording": Kalimdor was full and joining its tracks made no
+-- room (6000 -> 6000), but each tidy said there was room again, so the next step you took filled it,
+-- and it was joined again: 6000 points, every five seconds, with a world map redraw after each. Now a
+-- tidy that doesn't make N.ROOM of the network free leaves it marked stuck (g.stuck), and a stuck
+-- network isn't tidied again until the join radius changes or you ask (/flow paths tidy).
+N.ROOM = 0.05   -- share of MAX_NODES a tidy must free to count as room
+-- Pure: what a tidy of `before` points to `after` did, with `max` the cap: "room" (enough free to
+-- learn again), "some" (fewer points, still nearly full), "none" (no fewer).
+function N.TidyOutcome(before, after, max)
+    if after >= before then return "none" end
+    if after <= max * (1 - N.ROOM) then return "room" end
+    return "some"
+end
+-- Pure: is this network stuck full at this join radius (a tidy now would change nothing)?
+function N.StuckFull(g, count, radius)
+    local s = type(g) == "table" and g.stuck
+    return type(s) == "table" and s.radius == radius and (count or 0) >= (s.count or math.huge) or false
+end
 function N.NoteFull(cont, count)
     if N.fullTold[cont] then return end
     N.fullTold[cont] = true
-    local text = string.format("the trail network of continent %s is full (%d points): nothing new is learned there until it's tidied", tostring(cont), count)
+    local all = ns.db and ns.db.nav and ns.db.nav.graphs
+    local stuck = N.StuckFull(all and all[cont], count, N.JoinRadius())
+    local text = string.format("the trail network of continent %s is full (%d points): nothing new is learned there until it's tidied%s",
+        tostring(cont), count, stuck and " (joining its tracks made no room: a wider join in Flow Settings, Finding your way, would)" or "")
     ns:Log("nav", text)
-    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "trails", "continent " .. tostring(cont), "full: " .. count .. " points") end
-    if N.ScheduleTidy then N.ScheduleTidy(cont) end
+    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "trails", "continent " .. tostring(cont), "full: " .. count .. " points" .. (stuck and ", a tidy made no room" or "")) end
+    if N.ScheduleTidy and not stuck then N.ScheduleTidy(cont) end
 end
 
 local function addNode(cont, x, y)
@@ -525,26 +550,37 @@ function N.ConvergeInPlace(cont, radius)
     if not (g and g.x and #g.x > 0) then return nil end
     radius = radius or N.JoinRadius()
     local out, st = N.Converge(g, radius)
-    g.x, g.y, g.adj, g.indoor, g.t, g.w = out.x, out.y, out.adj, out.indoor, out.t, out.w
     g.added = 0
-    N.fullTold[cont] = nil                 -- (room again: a full network is told again)
     g.tidy = { at = time(), before = st.before, after = st.after, radius = radius }
+    -- (0.35.801) No fewer points: nothing is changed (no new numbers, no map redraw), and a full
+    -- network stays told, marked stuck at this radius (N.NoteFull).
+    local outcome = N.TidyOutcome(st.before, st.after, MAX_NODES)
+    st.outcome = outcome
+    if ns.perf and ns.perf.Idle then ns.perf.Idle("trails: joining walked tracks", outcome ~= "none") end
+    if outcome == "room" then g.stuck = nil
+    elseif st.before >= MAX_NODES * (1 - N.ROOM) then g.stuck = { count = st.after, radius = radius } end
+    ns:Log("nav", string.format("trails: joined walked tracks on continent %s: %d points -> %d (tracks within %d yd)%s",
+        tostring(cont), st.before, st.after, radius, g.stuck and ": still full, not tidied again at this radius" or ""))
+    if outcome == "none" then return st end
+    g.x, g.y, g.adj, g.indoor, g.t, g.w = out.x, out.y, out.adj, out.indoor, out.t, out.w
+    if not g.stuck then N.fullTold[cont] = nil end   -- (room again: a full network is told again)
     grids[cont] = nil                      -- (the points' numbers changed)
+    thinnedAt[cont] = #g.x                 -- (N.Converge thinned it already)
     if lastCont == cont then lastNode, lastNodeAt = nil, nil end
     N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
-    ns:Log("nav", string.format("trails: joined walked tracks on continent %s: %d points -> %d (tracks within %d yd)",
-        tostring(cont), st.before, st.after, radius))
     return st
 end
 -- Later, out of a fight (it can take a moment on a big network).
 local tidyWaiting = {}
+local tidyTimed
 function N.ScheduleTidy(cont)
     if tidyWaiting[cont] then return end
     tidyWaiting[cont] = true
+    tidyTimed = tidyTimed or ns.perf.Wrap("trails: joining walked tracks", function(c) return N.ConvergeInPlace(c) end)
     local function go()
-        if InCombatLockdown() then C_Timer.After(5, go) return end
+        if ns.InFight() then C_Timer.After(5, go) return end
         tidyWaiting[cont] = nil
-        pcall(N.ConvergeInPlace, cont)
+        pcall(tidyTimed, cont)
     end
     C_Timer.After(1, go)
 end
@@ -2199,13 +2235,13 @@ function N:MakeHudArrow(parent)
         self.center:SetShown(on)
         for _, d in ipairs(self.ring) do d:SetSize(on and 4 or 2, on and 4 or 2) end
         if on then
-            self:SetScript("OnUpdate", function(me)
+            ns.perf.SetOnUpdate(self, function(me)
                 local pulse = 0.6 + 0.4 * math.sin(GetTime() * 4)
                 for _, d in ipairs(me.ring) do d:SetColorTexture(me.r, me.g, me.b, pulse) end
                 if me.iconTex then me.center:SetVertexColor(1, 1, 1, 1) else me.center:SetVertexColor(me.r, me.g, me.b, 0.5 + 0.5 * pulse) end
             end)
         else
-            self:SetScript("OnUpdate", nil)
+            ns.perf.SetOnUpdate(self, nil)
             for _, d in ipairs(self.ring) do d:SetColorTexture(1, 1, 1, 0.22) end
         end
     end
@@ -2473,7 +2509,7 @@ function N:MakeArrow3D(parent)
         self.r, self.g, self.b = r, g, b; draw()
     end
     -- Gentle floating; once you've arrived the pillars pulse and the sphere floats.
-    a:SetScript("OnUpdate", function(me)
+    ns.perf.SetOnUpdate(a, function(me)
         if me.arrived then
             local now = GetTime()
             if me:Popping() or me.wave or me.needDraw then me.needDraw = nil; draw() end   -- pop and wave move every frame
@@ -2693,7 +2729,7 @@ function N:MakeArrowModern(parent)
     -- Right on the spot: the ripples run faster and brighter.
     function a:SetWave(on) self.wave = (on and self.arrived) and true or false end
 
-    a:SetScript("OnUpdate", function(me, elapsed)
+    ns.perf.SetOnUpdate(a, function(me, elapsed)
         local dt = math.min(elapsed or 0, 0.1)
         local now = GetTime()
         -- Turn the shortest way round, quickly but without snapping.
@@ -2780,7 +2816,7 @@ function N:SetArrowStyle(style)
     local frame = N.arrowFrame
     if frame and frame.arrow then
         local old = frame.arrow
-        old:Hide(); old:SetScript("OnUpdate", nil)
+        old:Hide(); ns.perf.SetOnUpdate(old, nil)
         frame.arrow = self:MakeArrow(frame)
         frame.arrow:SetVertexColor(old.r or 1, old.g or 0.62, old.b or 0)
         frame.arrow:SetRotation(old.angle or 0)
@@ -2789,14 +2825,14 @@ function N:SetArrowStyle(style)
     if frame and frame.prof and (frame.prof.needle or frame.prof.arrow) then
         local h = frame.prof
         local old = h.needle or h.arrow
-        old:Hide(); old:SetScript("OnUpdate", nil)
+        old:Hide(); ns.perf.SetOnUpdate(old, nil)
         h.needle = self:MakeProfArrow(h)
         h.needle:SetRotation(old.angle or 0)
         h.needle.at = old.at or old.angle or 0
         h.needle:Paint()
         h.arrow = h.needle
         -- (0.35.599) The small one beside it is the main arrow in the new style too.
-        if h.mini then h.mini:Hide(); h.mini:SetScript("OnUpdate", nil); h.mini = nil end
+        if h.mini then h.mini:Hide(); ns.perf.SetOnUpdate(h.mini, nil); h.mini = nil end
         h.needle:Hide()
         h.side = nil   -- (placed again, with the right one, at the next update)
     end
@@ -2862,7 +2898,7 @@ function N:MakeProfArrow(holder)
     function a:SetVertexColor(r2, g2, b2) self.body:SetVertexColor(r2, g2, b2) end
     local c = ns.theme.profPointer
     a:SetVertexColor(c[1], c[2], c[3])
-    a:SetScript("OnUpdate", function(me, elapsed)
+    ns.perf.SetOnUpdate(a, function(me, elapsed)
         local dt = math.min(elapsed or 0, 0.1)
         -- Turn the shortest way round, quickly but without snapping.
         local diff = (me.angle - me.at + math.pi) % (2 * math.pi) - math.pi
@@ -5974,7 +6010,7 @@ local function buildArrow()
     f.linesDriver = CreateFrame("Frame", nil, f)
     do
         local acc = 1
-        f.linesDriver:SetScript("OnUpdate", function(_, dt)
+        ns.perf.SetOnUpdate(f.linesDriver, function(_, dt)
             acc = acc + dt
             if acc < 0.2 then return end
             acc = 0
@@ -6228,7 +6264,7 @@ local function buildArrow()
     end)
     drag:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local held = false
-    drag:SetScript("OnUpdate", function()
+    ns.perf.SetOnUpdate(drag, function()
         if drag.group and (InCombatLockdown() or not (IsMouseButtonDown and IsMouseButtonDown("LeftButton"))) then groupDone() end
         local press = drag.press
         if press then
@@ -6685,13 +6721,16 @@ local function update()
     if not p then frame:Hide() return end
     if cfg.learn then
         record(p)
+        mark("learning trails")
         -- (0.35.630) The walk itself, as walked, apart from the network (Walks.lua).
         if ns.walks then
             pcall(ns.walks.Note, p, (A.Safe(GetUnitSpeed("player")) or 0) > 0,
                 ((UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying())) and true or false, IsIndoors and IsIndoors() or false)
         end
+        mark("walks")
         -- (Gates.lua: where you cross from one map into another on foot.)
         if ns.gates then ns.gates.Track(p, (UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying()) or false) end
+        mark("gates")
     end
     -- On a flight, however it started (a flight map, or a word to someone who
     -- carries you): N.taxiTrip, for the arrow's words below.
@@ -6699,7 +6738,7 @@ local function update()
     N.NoteTaxi((UnitOnTaxi and UnitOnTaxi("player")) and true or false, GetTime(),
         function() return ns.rides and ns.rides.Here(p) or nil end, ns.db.nav)
     if N.taxiTrip and not wasTrip and not N.taxiTrip.partial then pcall(N.FlightBegun) end   -- (0.35.631: a flight holds its step)
-    mark("learning trails, flights")
+    mark("flights")
 
     -- Dead: the arrow turns red and points back to your corpse.
     if UnitIsDeadOrGhost("player") and N:ShowCorpse(p) then
@@ -7118,7 +7157,7 @@ ns:OnLoad(function(saved)
     local timedUpdate = ns.perf.Wrap(N.ARROW_ROW, update)
     local timedAim = ns.perf.Wrap("arrow: turning (10/s)", N.Aim)
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         acc, collectAcc, aimAcc = acc + dt, collectAcc + dt, aimAcc + dt
         -- Quiet refresh: events (quests, items, level, skills) already
         -- re-plan at once; this only catches what has no event. Every

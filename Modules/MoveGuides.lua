@@ -238,7 +238,7 @@ local function build()
         for i = 1, 4 do edges[i] = line(); edges[i]:SetColorTexture(1, 1, 1, 0.8) end
     end
     host:Hide()
-    host:SetScript("OnUpdate", function(self)
+    ns.perf.SetOnUpdate(host, function(self)
         if self.held then
             -- (The button came up somewhere the release wasn't heard: let go.)
             if IsMouseButtonDown and not self.held.cursor and not IsMouseButtonDown(self.held.button) then G.Release(self.held.target) return end

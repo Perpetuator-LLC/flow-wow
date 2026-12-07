@@ -458,7 +458,7 @@ function K.WatchRole()
     ns.db.gear.lastRole = now
 end
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(5, function() if not InCombatLockdown() then pcall(K.WatchRole) end end)
+    ns.perf.NewTicker(5, function() if not InCombatLockdown() then pcall(K.WatchRole) end end)
 end
 ns:PerCharacter("gear.lastRole")
 

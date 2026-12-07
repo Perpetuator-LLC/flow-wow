@@ -207,7 +207,7 @@ local finish             -- (below: says what went, tidies the bags)
 local runner = CreateFrame("Frame")
 runner:Hide()
 local paceAcc = 0
-runner:SetScript("OnUpdate", function(self, dt)
+ns.perf.SetOnUpdate(runner, function(self, dt)
     paceAcc = paceAcc + dt
     if paceAcc < V.PACE then return end
     paceAcc = 0

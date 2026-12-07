@@ -165,5 +165,19 @@ foreach ($f in $luaFiles) {
 }
 if ($closes -eq 0) { "every close button has its own handler" }
 
-if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+# (0.35.801) Every OnUpdate and ticker goes through ns.perf.SetOnUpdate / ns.perf.NewTicker, so
+# /flow perf times it by file and line: the trail tidy ran every few seconds for hours, untimed.
+# (Perf.lua itself, Core.lua (loaded before it) and the tests are left out.)
+$untimed = 0
+foreach ($f in $luaFiles) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    if ($rel -match '^Modules\\(Perf\.lua|Tests)') { continue }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern ':SetScript\("OnUpdate"|C_Timer\.NewTicker\(')) {
+        "{0}:{1}: untimed: use ns.perf.SetOnUpdate(frame, fn) or ns.perf.NewTicker(secs, fn) (/flow perf times it): {2}" -f $rel, $s.LineNumber, $s.Line.Trim()
+        $untimed = 1
+    }
+}
+if ($untimed -eq 0) { "every OnUpdate and ticker is timed" }
+
+if ($lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

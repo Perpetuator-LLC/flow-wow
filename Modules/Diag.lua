@@ -244,6 +244,8 @@ function D:Snapshot(reason, spread)
                     print(string.format("(not run again: Flow %s was tested at %s, %.0f ms) tests: %d passed, %d failed (%d checks). /flow test reload runs them at the next reload.",
                         tostring(last.version), tostring(last.at), tonumber(last.ms) or 0, last.passed or 0, last.failed or 0, last.checks or 0))
                     for _, l in ipairs(last.out or {}) do print(l) end
+                    local slow = ns.tests.SlowestText and ns.tests.SlowestText(last.slowest)
+                    if slow then print("  " .. slow) end
                 else
                     c.test("")
                 end
@@ -314,7 +316,7 @@ ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
 end)
 -- The rotation check, read once a minute while you're playing (out of
 -- combat, alive) for the snapshot taken at logout.
-C_Timer.NewTicker(60, function()
+ns.perf.NewTicker(60, function()
     if InCombatLockdown() or UnitIsDeadOrGhost("player") or not ns.commands.rot then return end
     D.lastRot = { at = date("%H:%M:%S"), lines = capture(function() ns.commands.rot("why") end) }
 end)

@@ -163,7 +163,7 @@ local function buildIcon(cfg)
     f.queued.mini:SetSize(18, 18)
     f.queued.mini:SetPoint("CENTER", f, "TOPRIGHT", -1, -1)
     f.queued.mini:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    f.queued:SetScript("OnUpdate", function(self, dt)
+    ns.perf.SetOnUpdate(f.queued, function(self, dt)
         self.t = (self.t or 0) + dt
         if self.t < E.QUEUE_BLINK then return end
         self.t = 0
@@ -1345,14 +1345,14 @@ ns:OnLoad(function(saved)
     E.icon = icon  -- for the cast button (Cast.lua)
     local driver = CreateFrame("Frame")
     local timedTick = ns.perf.Wrap("rotation: showing it (10/s)", tick)
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         elapsed = elapsed + dt
         if elapsed < E.TickGap(InCombatLockdown()) then return end
         elapsed = 0
         timedTick()
     end)
     local status = CreateFrame("Frame")
-    status:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(status, function(_, dt)
         statusElapsed = statusElapsed + dt
         if statusElapsed < 1 then return end
         statusElapsed = 0

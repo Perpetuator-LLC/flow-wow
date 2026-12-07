@@ -156,5 +156,5 @@ if GameTooltip and GameTooltip.HookScript then
 end
 -- (The map opened or turned while you're still pointing at it.)
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(0.3, function() if HP.hovering or (pin and pin:IsShown()) then pcall(HP.Update) end end)
+    ns.perf.NewTicker(0.3, function() if HP.hovering or (pin and pin:IsShown()) then pcall(HP.Update) end end)
 end

@@ -488,7 +488,7 @@ end
 local wasShown, shownMap = false, nil
 local watch = CreateFrame("Frame")
 local acc = 0
-watch:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(watch, function(_, dt)
     acc = acc + dt
     if acc < 0.2 then return end
     acc = 0

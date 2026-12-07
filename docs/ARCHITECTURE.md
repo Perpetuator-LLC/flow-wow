@@ -43,6 +43,8 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | (perf) | `ns.perf.Wrap(name, fn)` | timed function | `/flow perf`, diagnostics snapshot |
 | (perf) | `ns.perf.Every(secs, name, fn, { calm = true })` | a repeating background job, timed; `calm` waits out fights (`ns.InFight()`) | `/flow perf` |
 | (perf) | `ns.perf.Marker(name)` | `mark()` then `mark("part")`: a timed function's parts, time and memory | `/flow perf` "most in:" |
+| (perf) | `ns.perf.SetOnUpdate(frame, fn)`, `ns.perf.NewTicker(secs, fn)` | use these, not `frame:SetScript("OnUpdate", fn)` or `C_Timer.NewTicker`: timed by file and line while `/flow perf deep` is on (a developer install: always); game events (`ns:On`) are timed the same way | `/flow perf`, problems list (a run of 50 ms or more) |
+| (perf) | `ns.perf.Idle(name, changed)` | a job that ran three times in a row without changing anything goes on the problems list | `/flow problems` |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
 | `routeObjective` | e.g. `xp`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>` |
 | `selfCheck` | "area.rule" | `{ title = "what must hold", check = fn() -> { "what is wrong", ... } }` | A rule that must hold for the character as it stands (cheap, no side effects). `/flow report` (`Modules/Report.lua`) runs them all and lists them in a report the player can copy out; nothing is sent |

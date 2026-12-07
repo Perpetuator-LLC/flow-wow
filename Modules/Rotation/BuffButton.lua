@@ -1126,7 +1126,7 @@ ns:OnLoad(function()
     build()
     applyKey()
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", tick)
+    ns.perf.SetOnUpdate(driver, tick)
 end)
 
 ns:On("PLAYER_ENTERING_WORLD", applyKey)

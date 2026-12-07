@@ -185,7 +185,7 @@ ns:On("PLAYER_REGEN_DISABLED", function() CB.Stop("a fight started") end)
 -- And whatever else ends it without a word: nothing cast for a while. Also
 -- keeps the time left counting down.
 local watch, acc = CreateFrame("Frame"), 0
-watch:SetScript("OnUpdate", function(_, dt)
+ns.perf.SetOnUpdate(watch, function(_, dt)
     if not batch then return end
     acc = acc + dt
     if acc < 0.25 then return end

@@ -339,7 +339,7 @@ end
 
 ns:OnLoad(function()
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function()
+    ns.perf.SetOnUpdate(driver, function()
         if WorldMapFrame and WorldMapFrame:IsShown() then pcall(ZL.Tick)
         elseif shownFor then hideCard() end
     end)

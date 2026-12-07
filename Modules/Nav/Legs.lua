@@ -286,7 +286,7 @@ ns:OnLoad(function(saved)
     rebuild()
     if C_Timer and C_Timer.NewTicker then
         local tick = (ns.perf and ns.perf.Wrap and ns.perf.Wrap("legs", L.Tick)) or function() pcall(L.Tick) end
-        C_Timer.NewTicker(1, tick)
+        ns.perf.NewTicker(1, tick)
     end
 end)
 

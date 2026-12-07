@@ -781,7 +781,7 @@ ns:OnLoad(function(saved)
     -- button never came back out of combat and the key did nothing.
     local acc, queueAcc, lastShown = 0, 0, false
     local driver = CreateFrame("Frame")
-    driver:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(driver, function(_, dt)
         acc, queueAcc = acc + dt, queueAcc + dt
         if acc < 0.1 then return end
         acc = 0
@@ -1234,7 +1234,7 @@ ns:OnLoad(function()
     end)
     local acc = 0
     local sampler = CreateFrame("Frame")
-    sampler:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(sampler, function(_, dt)
         if not fight then return end
         acc = acc + dt
         if acc < 0.5 then return end

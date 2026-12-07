@@ -100,7 +100,7 @@ local function build()
     -- Twenty times a second at most, and the letters move only when the
     -- facing (rotating minimap) or the size changed: not every frame.
     local wait = 0
-    letterFrame:SetScript("OnUpdate", function(_, elapsed)
+    ns.perf.SetOnUpdate(letterFrame, function(_, elapsed)
         wait = wait - (elapsed or 0)
         if wait > 0 then return end
         wait = M.LETTER_TICK

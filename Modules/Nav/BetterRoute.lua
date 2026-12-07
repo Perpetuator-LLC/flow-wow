@@ -187,7 +187,7 @@ end
 ns:OnLoad(function()
     local acc = 0
     local d = CreateFrame("Frame")
-    d:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(d, function(_, dt)
         acc = acc + dt
         if acc < BR.EVERY then return end
         acc = 0

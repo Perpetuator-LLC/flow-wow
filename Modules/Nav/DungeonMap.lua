@@ -345,7 +345,7 @@ local function build()
 
     -- You, a few times a second while it's open.
     local acc = 0
-    f:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(f, function(_, dt)
         acc = acc + dt
         if acc < 0.25 then return end
         acc = 0
@@ -598,7 +598,7 @@ function DM.MapTick()
 end
 do
     local watch, acc = CreateFrame("Frame"), 0
-    watch:SetScript("OnUpdate", function(_, dt)
+    ns.perf.SetOnUpdate(watch, function(_, dt)
         acc = acc + dt
         if acc < 0.5 then return end
         acc = 0

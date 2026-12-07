@@ -33,7 +33,7 @@ end
 local items = {}
 local driver = CreateFrame("Frame")
 driver:Hide()
-driver:SetScript("OnUpdate", function()
+ns.perf.SetOnUpdate(driver, function()
     local a = P.Alpha(GetTime())
     local any = false
     for region in pairs(items) do

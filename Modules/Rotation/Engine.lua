@@ -1880,7 +1880,7 @@ healthFrame:SetScript("OnEvent", function(_, _, unit)
     if not UnitAffectingCombat("player") then health.out = health.out + 1 end
 end)
 
-C_Timer.NewTicker(0.5, function()
+ns.perf.NewTicker(0.5, function()
     if UnitIsDeadOrGhost("player") then E.hurt = 0 return end
     local inCombat = UnitAffectingCombat("player") and true or false
     local hit = inCombat and E.BeingHit() or 0
@@ -1984,7 +1984,7 @@ local function newTrack()
     return { start = GetTime(), casts = {}, seen = {}, heals = 0, healSeen = 0, shift = 0, hurtMax = E.hurt }
 end
 ns:On("PLAYER_REGEN_DISABLED", function() track = newTrack() end)
-C_Timer.NewTicker(0.5, function()
+ns.perf.NewTicker(0.5, function()
     local t = track
     if not t or UnitIsDeadOrGhost("player") or not UnitAffectingCombat("player") then return end
     local now = GetTime() - t.start
@@ -2174,7 +2174,7 @@ function E:GroupNote()
     return text
 end
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(E.GROUP_NOTE_EVERY, function() pcall(E.GroupNote, E) end)
+    ns.perf.NewTicker(E.GROUP_NOTE_EVERY, function() pcall(E.GroupNote, E) end)
 end
 ns:On("GROUP_ROSTER_UPDATE", function()
     E.lastGroupNote = nil
