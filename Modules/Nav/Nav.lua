@@ -5544,12 +5544,13 @@ end
 
 -- Pure: how wide the band's distance line may be in a panel this wide (the icon's room on the left kept).
 function N.HeroDistWidth(panelWidth) return math.max(80, (tonumber(panelWidth) or 340) - 70) end
--- Pure: how much taller the band gets for a distance line `height` high, in a font `size` high: one line
--- fits under the task as it always did; each further line adds its height.
-function N.HeroExtra(height, size)
-    height, size = tonumber(height) or 0, tonumber(size) or 12
-    if height <= size * 1.5 then return 0 end
-    return math.ceil(height - size)
+-- Pure (0.35.795): the band's height for its label, task and distance line (0: none), stacked from the top:
+-- 12 above the label, 3 between, the distance line 4 under the task, 10 below; never under 64.
+function N.HeroHeight(labelH, taskH, distH)
+    distH = tonumber(distH) or 0
+    local h = 12 + (tonumber(labelH) or 0) + 3 + (tonumber(taskH) or 0) + 10
+    if distH > 0 then h = h + distH + 4 end
+    return math.max(64, math.ceil(h))
 end
 -- The coloured band at the top of the arrow panel and the step card.
 local function fillHero(p, g, distText)
@@ -5563,17 +5564,26 @@ local function fillHero(p, g, distText)
     h.label:SetTextColor(c[1] + (1 - c[1]) * 0.5, c[2] + (1 - c[2]) * 0.5, c[3] + (1 - c[3]) * 0.5)
     local task = g.text or g.title or "Next step"
     if g.title and task:sub(1, #g.title + 2) == g.title .. ": " then task = task:sub(#g.title + 3) end
-    h.task:SetText(task)
     -- (0.35.792) "These shoot off of the tooltip": the line under the task ("1872 yd ~5m 02s by air (fly Sun
     -- Rock Retreat, Stonetalon Mountains to Zoram'gar Outpost, Ashenvale)") was held by its right end only, so
-    -- a long one ran out past the card's left edge. It gets the band's width (less the icon) and wraps, and
-    -- the band grows by the lines it wraps onto.
-    h.dist:SetWidth(N.HeroDistWidth(p:GetWidth()))
+    -- a long one ran out past the card's left edge. It gets the band's width (less the icon) and wraps.
+    -- (0.35.795) "Still a mess": held at the band's bottom, its wrapped lines grew upward over the task
+    -- ("Turn in: Parts for Kravel" under "10344 yd ~10m 42s by air ..."). Now it has a line of its own under
+    -- the task, the icon and label are held from the band's top (where they sat in a 64-high band), each text
+    -- is given its width before it's measured, and the band is as tall as the three stacked (N.HeroHeight).
+    local w = N.HeroDistWidth(p:GetWidth())
+    h.icon:ClearAllPoints()
+    h.icon:SetPoint("TOPLEFT", 14, -14)
+    h.task:SetWidth(w)
+    h.task:SetText(task)
+    h.dist:ClearAllPoints()
+    h.dist:SetPoint("TOPRIGHT", h.task, "BOTTOMRIGHT", 0, -4)
+    h.dist:SetWidth(w)
+    h.dist:SetJustifyH("RIGHT")
     if h.dist.SetWordWrap then h.dist:SetWordWrap(true) end
     h.dist:SetText(distText or "")
-    local _, size = h.dist:GetFont()
-    local extra = N.HeroExtra(distText ~= nil and distText ~= "" and h.dist:GetStringHeight() or 0, size)
-    h:SetHeight(math.max(64, h.task:GetStringHeight() + h.label:GetStringHeight() + 26) + extra)
+    local distH = (distText ~= nil and distText ~= "") and h.dist:GetStringHeight() or 0
+    h:SetHeight(N.HeroHeight(h.label:GetStringHeight(), h.task:GetStringHeight(), distH))
     return task
 end
 N._fillHero = fillHero   -- (tests)

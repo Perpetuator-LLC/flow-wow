@@ -2288,8 +2288,8 @@ ns:Register("test", "step card: a long distance line wraps inside the card's ban
     local N = ns.nav
     t:eq(N.HeroDistWidth(340), 270, "the band's width less the icon")
     t:eq(N.HeroDistWidth(nil), 270, "an unmeasured panel: the card's own width")
-    t:eq(N.HeroExtra(14, 12), 0, "one line: no taller")
-    t:eq(N.HeroExtra(28, 12), 16, "two lines: one line taller")
+    t:eq(N.HeroHeight(12, 20, 0), 64, "label and task, no distance line: the band as it was")
+    t:eq(N.HeroHeight(12, 40, 42), 123, "a two-line task and a three-line distance line: stacked, never over each other")
     t:ok(type(N._fillHero) == "function", "the band's filler is there")
     local goal = { key = "flowtest:dist-987654391", title = "The Den", text = "0 -> 1 Sleepers' Key", points = {} }
     local ok, err = pcall(N.ShowStop, N, goal, UIParent)
@@ -2305,6 +2305,11 @@ ns:Register("test", "step card: a long distance line wraps inside the card's ban
     t:ok(d:GetStringWidth() <= d:GetWidth() + 1, "and no wider: it wraps")
     t:ok(card.hero:GetHeight() > short, "the band grows for the line it wraps onto")
     t:ok((d:GetLeft() or 0) >= (card:GetLeft() or 0) - 1, "it starts inside the card")
+    -- (0.35.795) Under the task, never over it ("Turn in: Parts for Kravel" under the wrapped line).
+    local dTop, tBottom = d:GetTop(), card.hero.task:GetBottom()
+    if dTop and tBottom then t:ok(dTop <= tBottom + 0.5, string.format("the distance line starts under the task (%.1f, %.1f)", dTop, tBottom)) end
+    local hBottom = card.hero:GetBottom()
+    if hBottom and d:GetBottom() then t:ok(d:GetBottom() >= hBottom - 0.5, "and ends inside the band") end
     card:Hide()
 end)
 

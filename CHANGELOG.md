@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.795
+
+- **Fixed: the step card's distance line wrote over the step's name.** A long one, like "10344 yd ~10m 42s by air (fly Sun Rock Retreat, Stonetalon Mountains to Freewind Post, Thousand Needles)", wrapped upward from the bottom of the card's coloured band, over "Turn in: Parts for Kravel". It now has its own line under the step's name, and the band is as tall as both. The arrow's drawer uses the same band, so it's fixed there too.
+
 ## 0.35.794
 
 - **Fixed: the Flow Quest Log tab is back on the world map.** It hung off the map's quest list, which is closed whenever the Flow Router sits beside the map, so the tab vanished with it. It now stands on the map window itself, drawn over the map.
