@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.792
+
+- **A step's card opens its quest in Flow Quest Log.** Click a quest's step in the Flow Tracker or Flow Router and the card's link now reads "Open in Flow Quest Log". It opens Flow Quest Log scrolled to that quest, with its row lit in orange, and the card steps aside so you can read it. It used to select the quest in the game's quest log.
+- **Fixed: the card's distance line ran off the side of the card.** A long one, like "1872 yd ~5m 02s by air (fly Sun Rock Retreat, Stonetalon Mountains to Zoram'gar Outpost, Ashenvale)", stuck out past the card's left edge. It now wraps inside the card's coloured band, which grows to fit. The same goes for the arrow's drawer.
+
 ## 0.35.791
 
 - **Two ticks on the quest window say which quests Flow accepts for you.** A Flow bar stands on top of every quest giver's window:

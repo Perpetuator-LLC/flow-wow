@@ -2283,3 +2283,61 @@ ns:Register("test", "click: the quest window's two ticks, Accept Flow's route an
     q.autoAccept, q.acceptAll = route, all
     B.Refresh()
 end)
+
+ns:Register("test", "step card: a long distance line wraps inside the card's band instead of running off it (0.35.792)", function(t)
+    local N = ns.nav
+    t:eq(N.HeroDistWidth(340), 270, "the band's width less the icon")
+    t:eq(N.HeroDistWidth(nil), 270, "an unmeasured panel: the card's own width")
+    t:eq(N.HeroExtra(14, 12), 0, "one line: no taller")
+    t:eq(N.HeroExtra(28, 12), 16, "two lines: one line taller")
+    t:ok(type(N._fillHero) == "function", "the band's filler is there")
+    local goal = { key = "flowtest:dist-987654391", title = "The Den", text = "0 -> 1 Sleepers' Key", points = {} }
+    local ok, err = pcall(N.ShowStop, N, goal, UIParent)
+    t:ok(ok, "the card opens: " .. tostring(err or ""))
+    local card = _G.FlowStopCard
+    if not (ok and card and card.hero and N._fillHero) then return end
+    N._fillHero(card, goal, "1872 yd")
+    local short = card.hero:GetHeight()
+    local long = "1872 yd ~5m 02s by air (fly Sun Rock Retreat, Stonetalon Mountains to Zoram'gar Outpost, Ashenvale)"
+    N._fillHero(card, goal, long)
+    local d = card.hero.dist
+    t:near(d:GetWidth(), N.HeroDistWidth(card:GetWidth()), 1, "the line is as wide as the band allows")
+    t:ok(d:GetStringWidth() <= d:GetWidth() + 1, "and no wider: it wraps")
+    t:ok(card.hero:GetHeight() > short, "the band grows for the line it wraps onto")
+    t:ok((d:GetLeft() or 0) >= (card:GetLeft() or 0) - 1, "it starts inside the card")
+    card:Hide()
+end)
+
+ns:Register("test", "click: the step card's quest link opens Flow Quest Log on that quest (0.35.792)", function(t)
+    local N, QR = ns.nav, ns.questReview
+    t:ok(QR and type(QR.Select) == "function" and type(QR.ScrollFor) == "function", "Flow Quest Log opens on a quest")
+    if not (QR and QR.Select) then return end
+    t:eq(QR.ScrollFor(10, 30, 16), 7, "two rows above it in view")
+    t:eq(QR.ScrollFor(1, 30, 16), 0, "the first: at the top")
+    t:eq(QR.ScrollFor(29, 30, 16), 14, "near the end: no further than the last page")
+    t:eq(QR.ScrollFor(nil, 30, 16), 0, "not in the log: from the top")
+    t:eq(N.QuestLink({ key = "pickup:5" }), nil, "a step that isn't a quest in your log: nothing")
+    local asked
+    local ok, err = pcall(function()
+        with(QR, "Select", function(id) asked = id end, function()
+            t:eq(N.QuestLink({ key = "6464:1" }), "flow", "a quest's step: Flow Quest Log")
+            t:eq(asked, 6464, "on that quest")
+            asked = nil
+            local goal = { key = "6464:1", title = "The Den", text = "The Den: 0 -> 1 Sleepers' Key", points = {} }
+            N:ShowStop(goal, UIParent)
+            local card = _G.FlowStopCard
+            local link = card and card.links and card.links.quest
+            t:ok(link and link.text:GetText() == N.QUEST_LINK, "the link says where it goes: " .. tostring(link and link.text:GetText()))
+            if link then link:GetScript("OnClick")(link) end
+            t:eq(asked, 6464, "clicked: Flow Quest Log on the quest")
+            t:ok(card and not card:IsShown(), "and the card steps aside")
+        end)
+    end)
+    t:ok(ok, "the click ran: " .. tostring(err or ""))
+    -- The real window: opened on a quest, it's picked; opened another way, it isn't.
+    local okS, f = pcall(QR.Select, 6464)
+    t:ok(okS and f and f:IsShown() and QR.picked == 6464, "Flow Quest Log opens with the quest picked")
+    pcall(QR.Show, QR)
+    t:eq(QR.picked, nil, "opened another way: nothing picked")
+    if okS and f then f:Hide() end
+end)

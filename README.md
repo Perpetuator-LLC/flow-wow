@@ -387,7 +387,7 @@ Flow for WoW is a separate project from Flow Engine.
   or 4+ levels above you: it names who gives it again). A Drop button asks first, then abandons it;
   nothing is dropped by itself. When you come out on another continent, a chat line names the quests
   you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
-  `/flow questlog`.
+  `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log").
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
   one step, nothing else on the route or the map. Add more with a ^, or right-click a step for "Add
   its quest line to your custom route", which adds what's left of its line without making it next.

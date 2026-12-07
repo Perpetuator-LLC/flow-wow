@@ -5542,6 +5542,15 @@ function N.Draggable(f, key, home)
     h:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- Pure: how wide the band's distance line may be in a panel this wide (the icon's room on the left kept).
+function N.HeroDistWidth(panelWidth) return math.max(80, (tonumber(panelWidth) or 340) - 70) end
+-- Pure: how much taller the band gets for a distance line `height` high, in a font `size` high: one line
+-- fits under the task as it always did; each further line adds its height.
+function N.HeroExtra(height, size)
+    height, size = tonumber(height) or 0, tonumber(size) or 12
+    if height <= size * 1.5 then return 0 end
+    return math.ceil(height - size)
+end
 -- The coloured band at the top of the arrow panel and the step card.
 local function fillHero(p, g, distText)
     local h = p.hero
@@ -5555,10 +5564,19 @@ local function fillHero(p, g, distText)
     local task = g.text or g.title or "Next step"
     if g.title and task:sub(1, #g.title + 2) == g.title .. ": " then task = task:sub(#g.title + 3) end
     h.task:SetText(task)
+    -- (0.35.792) "These shoot off of the tooltip": the line under the task ("1872 yd ~5m 02s by air (fly Sun
+    -- Rock Retreat, Stonetalon Mountains to Zoram'gar Outpost, Ashenvale)") was held by its right end only, so
+    -- a long one ran out past the card's left edge. It gets the band's width (less the icon) and wraps, and
+    -- the band grows by the lines it wraps onto.
+    h.dist:SetWidth(N.HeroDistWidth(p:GetWidth()))
+    if h.dist.SetWordWrap then h.dist:SetWordWrap(true) end
     h.dist:SetText(distText or "")
-    h:SetHeight(math.max(64, h.task:GetStringHeight() + h.label:GetStringHeight() + 26))
+    local _, size = h.dist:GetFont()
+    local extra = N.HeroExtra(distText ~= nil and distText ~= "" and h.dist:GetStringHeight() or 0, size)
+    h:SetHeight(math.max(64, h.task:GetStringHeight() + h.label:GetStringHeight() + 26) + extra)
     return task
 end
+N._fillHero = fillHero   -- (tests)
 
 -- The arrow's panel is a drawer beside the arrow (below it, a lip joins it
 -- to the arrow's text). Click the arrow to open it, click again or its X to
@@ -5761,6 +5779,18 @@ N._uiLink = uiLink   -- (tests)
 
 
 N.PICK_LABEL = "Add to custom route"
+N.QUEST_LINK = "Open in Flow Quest Log"
+-- The step card's quest link: Flow Quest Log on the step's quest. -> "flow" | "game" (the older way: the
+-- game's quest log, selected) | nil (not a quest's step).
+function N.QuestLink(goal)
+    local id = goal and type(goal.key) == "string" and tonumber(goal.key:match("^(%d+):")) or nil
+    if not id then return nil end
+    local QR = ns.questReview
+    if QR and QR.Select and pcall(QR.Select, id) then return "flow" end
+    N:OpenInGame(goal)
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) then ns:Print("selected in your quest log: press L (or M) to read it.") end
+    return "game"
+end
 -- How tall a panel's text is, wrapped (0.35.390: "the tooltip doesn't go down
 -- far enough when that text appears at the bottom; the background cuts it
 -- right in half"). The text's width came from its two anchors, which the
@@ -5793,13 +5823,12 @@ local function buildCard()
     -- button, clicked through a secure one), so Flow's code still never runs
     -- the map. Where that can't be (a fight, a client without those buttons)
     -- the link does what it did: selects, highlights, and says which key.
+    -- (0.35.792) "When we click on a quest, I think the select in quest log should open up the Flow Quest
+    -- Log": the quest's link opens Flow Quest Log (Quests/QuestReview.lua) with that quest marked, and the
+    -- card steps aside so the log can be read. Without Flow Quest Log it does what it did (N.QuestLink).
     f.links = {
-        quest = uiLink(f, "Select in quest log", function()
-            N:OpenInGame(f.goal)
-            if not WorldMapFrame:IsShown() then ns:Print("selected in your quest log: press L (or M) to read it.") end
-        end, function(self)
-            local id = f.goal and tonumber(f.goal.key:match("^(%d+):"))
-            return ns.mapOpen and ns.mapOpen.Arm(self, "log", function() N:OpenInGame(f.goal) end, nil, id)
+        quest = uiLink(f, N.QUEST_LINK, function()
+            if N.QuestLink(f.goal) == "flow" then f:Hide() end
         end),
         map = uiLink(f, "Show on map", function()
             local g = f.goal
