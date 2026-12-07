@@ -300,8 +300,10 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   window it was opened from). A window without a title bar calls `ns.windows.Register(f)`. Don't
   give a window its own `SetFrameStrata`/`SetFrameLevel`, and set a child's level only relative to
   its parent (`parent:GetFrameLevel() + n`), never to a number: that's what shuffled Flow Quest
-  Line's rows between Flow Quest Log's. A window shown again while open (a new quest in it) is
-  raised by the click that did it; an open function that isn't a click calls `ns.windows.Raise(f)`.
+  Line's rows between Flow Quest Log's. A window shown or refilled by a click in another comes
+  forward and closes with the one it came from (0.35.823): open and refill a window with `Show()`
+  (or call `ns.windows.Refilled(f)`), never by only repainting it. Its title bar and close X are
+  lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
   Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions, Flow Prices, Flow Trader, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look. Use that name in its title and wherever text mentions it ("Buy it back in the Flow

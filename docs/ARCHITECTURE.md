@@ -212,7 +212,12 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   Raised: every child in its strata goes above the top child of every other shown window there,
   children kept at their level relative to the window (`W.SetBase`); near `W.CEILING` they're packed
   down again (`W.Pack`). `W.Above(a, b)` says whether a is wholly above b. A child's level is always
-  its window's plus something, never an absolute number.
+  its window's plus something, never an absolute number. 0.35.823: a window shown or refilled by a
+  click (`W.ShownAgain`, a hook on every window's `Show()`; `W.Refilled(f)` for one refilled without
+  it) comes forward, and again a frame later (`W.Flush`, after the game's own raise of the window
+  clicked); it remembers the window it was opened from (`W.OpenerOf`) and closes with it
+  (`W.Closed`, on OnHide). Each raise first lifts the title bar and what lies on it (the close X)
+  above the window's other contents (`W.LiftBar`, `W.BarParts`).
 - `ns:MoveHandle(button, opts)` (`Modules/MoveHandle.lua`): for secure buttons (the Flow key),
   which can't be dragged themselves or moved in a fight: a handle over the button while Ctrl is
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.

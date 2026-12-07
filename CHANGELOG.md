@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.823
+
+- **A Flow window updated by your click comes to the front.** You clicked Flow Quest Log (it came forward), then clicked another quest in it. Flow Quest Line showed the new quest but stayed behind the log. Now any Flow window that a click in another window opens or updates comes to the front, as if it had just been opened. A moment later it's brought forward again, in case the game raises the window you clicked in after the click.
+- **Flow Quest Line closes with Flow Quest Log.** Closing the log left Flow Quest Line on screen. A Flow window opened from another now closes with it. You can still close it on its own, and the other stays open.
+- **A Flow window's close X is always on top of its contents.** Flow Quest Line's X could end up under the window's own rows, so it couldn't be clicked. Each time a Flow window comes up, its title bar and the X on it are put above everything else in that window.
+
 ## 0.35.822
 
 - **"On the minimap only" now holds on a Custom route.** With profession steps set to show on the minimap only, a Custom route still made them steps of its own: "Pick Liferoot: Herbalism 190 -> 225" was step 1 of "Custom route: Hate the Hatefury", on the arrow, the banner, the Flow Router and the Flow Tracker. Since 0.35.367 a Custom route kept every profession step on the main route. Now the way you choose under Route, Profession steps (on the minimap only, a faint needle, a small arrow of their own) holds in every mode: Shortest, Most XP, a Custom route and a dungeon run.

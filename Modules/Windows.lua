@@ -133,6 +133,7 @@ end
 function W.Raise(f)
     if not (f and W.known[f]) then return false end
     if not canMove(f) then return false end
+    W.LiftBar(f)   -- (its own title bar and close X above its contents first)
     local strata = strataOf(f)
     local top
     for _, o in ipairs(W.Shown(strata, f)) do
@@ -170,19 +171,145 @@ local function mouseFrames()
     end
     return {}
 end
-
--- A mouse button went down: the Flow window under it comes up (its rows count: a
--- click on a row of Flow Quest Log raises Flow Quest Log), before the click opens
--- anything from it.
-function W.OnMouseDown(frames)   -- (frames: the tests pass their own)
-    W.clickAt = GetTime()
+function W.UnderMouse(frames)
     for _, fr in ipairs(frames or mouseFrames()) do
         local win = W.WindowOf(fr)
-        if win then W.Raise(win); return win end
+        if win then return win end
     end
     return nil
 end
+
+-- A mouse button went down: the Flow window under it comes up (its rows count: a
+-- click on a row of Flow Quest Log raises Flow Quest Log), before the click opens
+-- anything from it. W.clickedWin: the window the click is in, for what it opens.
+function W.OnMouseDown(frames)   -- (frames: the tests pass their own)
+    W.clickAt = GetTime()
+    local win = W.UnderMouse(frames)
+    W.clickedWin = win
+    if win then W.Raise(win) end
+    return win
+end
 function W.ClickedNow() return GetTime() - (W.clickAt or -10) <= W.CLICK_SECS end
+
+-------------------------------------------------------------------------------
+-- Refilled by a click (0.35.823)
+-------------------------------------------------------------------------------
+-- "The player clicks the log (it comes forward), then clicks another quest in it. Flow Quest
+-- Line updates its contents but stays behind the log." A window shown again or refilled by a
+-- click comes to the front as if it were opened, and is raised once more a frame later: the
+-- game raises a toplevel window it was clicked in as the click ends, which could otherwise
+-- cover what that click opened. Every Flow window's open function calls Show(), so the hook
+-- on Show() catches them all; one that refills without it calls W.Refilled(f).
+W.later = {}
+function W.Flush()
+    local q = W.later
+    W.later = {}
+    W.flushing = nil
+    for _, f in ipairs(q) do if f:IsShown() then W.Raise(f) end end
+end
+local function raiseLater(f)
+    for _, q in ipairs(W.later) do if q == f then return end end
+    W.later[#W.later + 1] = f
+    if not W.flushing and C_Timer and C_Timer.After then
+        W.flushing = true
+        C_Timer.After(0, W.Flush)
+    end
+end
+
+-- The window a window was opened from (closing that one closes it too).
+W.opener = setmetatable({}, { __mode = "k" })
+function W.OpenerOf(f) return W.opener[f] end
+
+-- f was shown again or refilled. from: the window it was opened from (default: the one the
+-- click is in, or the one under the mouse). -> true when it was raised
+function W.Refilled(f, from)
+    if not (f and W.known[f]) then return false end
+    if from == nil then
+        from = (W.ClickedNow() and W.clickedWin) or W.UnderMouse()
+    end
+    if from and from ~= f and W.known[from] and W.opener[from] ~= f then W.opener[f] = from end
+    W.Raise(f)
+    raiseLater(f)
+    return true
+end
+
+-- Shown again while open: a click did it (the game's mouse-down came just now), or, on a
+-- client without that event, the mouse is over another Flow window as it's shown.
+function W.ShownAgain(f)
+    if W.ClickedNow() then return W.Refilled(f) end
+    if not W.mouseEvent then
+        local from = W.UnderMouse()
+        if from and from ~= f then return W.Refilled(f, from) end
+    end
+    return false
+end
+
+-- A window closed: the windows opened from it close with it (Flow Quest Line with Flow
+-- Quest Log). Only when it was closed itself, not when the whole interface is hidden (Alt+Z:
+-- it's still "shown" then, and comes back with them).
+function W.Closed(f)
+    if f:IsShown() then return end
+    W.opener[f] = nil
+    for _, c in ipairs(W.list) do
+        if W.opener[c] == f then
+            W.opener[c] = nil
+            if c:IsShown() and canMove(c) then c:Hide() end
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- The title bar's controls above the window's own contents (0.35.823)
+-------------------------------------------------------------------------------
+-- "Flow Quest Line's own close X is underneath, so it can't be closed." A window's close X
+-- and the other buttons on its title bar are made after the title bar, and its rows after
+-- them, all one level above the window, so a row or picture reaching up could lie over the X.
+-- Every time a window comes up, its title bar goes above everything else in it and what lies
+-- on the bar above that.
+W.BAR_SLACK = 10   -- how far above the bar (screen units) a control may stick out (the X sits 2 up)
+
+-- The window's direct children that lie on its title bar (their middle in the bar's strip),
+-- the bar itself apart. -> bar, { controls on it }, { the rest }
+function W.BarParts(f)
+    local top = f.GetTop and f:GetTop()
+    local barH = (ns.theme and ns.theme.TITLE_H) or 24
+    local bar, on, rest = nil, {}, {}
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c.flowTitleBar and not bar then
+            bar = c
+        else
+            local ct, cb = c:GetTop(), c:GetBottom()
+            local mid = ct and cb and (ct + cb) / 2
+            if top and mid and mid >= top - barH and mid <= top + W.BAR_SLACK and c:IsShown() then
+                on[#on + 1] = c
+            else
+                rest[#rest + 1] = c
+            end
+        end
+    end
+    return bar, on, rest
+end
+
+-- Moves c (and what's in it) up so its lowest part is above level `above`. -> its top level
+local function lift(c, strata, above)
+    local lo = W.Range(c, strata)
+    if lo <= above and canMove(c) then W.SetBase(c, (c:GetFrameLevel() or 0) + (above + 1 - lo)) end
+    local _, hi = W.Range(c, strata)
+    return hi
+end
+function W.LiftBar(f)
+    local bar, on, rest = W.BarParts(f)
+    if not bar and #on == 0 then return nil end
+    local strata = strataOf(f)
+    local top = f:GetFrameLevel() or 0
+    for _, c in ipairs(rest) do
+        local _, hi = W.Range(c, strata)
+        if hi > top then top = hi end
+    end
+    if bar then top = lift(bar, strata, top) end
+    for _, c in ipairs(on) do lift(c, strata, top) end
+    return top
+end
 
 -- The strata a window lives in: the one asked for, else its own when W.KEEP keeps it
 -- (under the game's windows, or a full-screen overlay), else W.STRATA. Pure.
@@ -192,7 +319,12 @@ function W.StrataFor(own, asked)
     return W.STRATA
 end
 
-W.HOOKED = { OnShow = true, OnMouseDown = true, OnDragStart = true }
+local function shown(f) W.Raise(f) end
+local function pressed(f)
+    W.clickAt, W.clickedWin = GetTime(), f
+    W.Raise(f)
+end
+W.HOOKED = { OnShow = shown, OnMouseDown = pressed, OnDragStart = shown, OnHide = W.Closed }
 
 -- Makes a frame one of Flow's windows (see the rule at the top). opts.strata: the
 -- strata it lives in (W.STRATA unless its own is one W.KEEP keeps).
@@ -204,16 +336,17 @@ function W.Register(f, opts)
     if f.SetToplevel then f:SetToplevel(true) end
     W.known[f] = true
     W.list[#W.list + 1] = f
-    -- Raised when shown, clicked (and below, a click on any of its rows) or dragged.
-    -- Most windows set their own OnShow or OnDragStart after their title bar made them
-    -- a window (ns:MakeMovable does): that would drop the hook, so it's put back after.
-    for name in pairs(W.HOOKED) do f:HookScript(name, W.Raise) end
+    -- Raised when shown, clicked (and below, a click on any of its rows) or dragged; the
+    -- windows opened from it close with it. Most windows set their own OnShow or
+    -- OnDragStart after their title bar made them a window (ns:MakeMovable does): that
+    -- would drop the hook, so it's put back after.
+    for name, fn in pairs(W.HOOKED) do f:HookScript(name, fn) end
     hooksecurefunc(f, "SetScript", function(self, name)
-        if W.HOOKED[name] then self:HookScript(name, W.Raise) end
+        if W.HOOKED[name] then self:HookScript(name, W.HOOKED[name]) end
     end)
-    -- Shown again while it's open, by a click somewhere (Flow Quest Log's row
-    -- showing another quest in Flow Quest Line): it comes up too.
-    hooksecurefunc(f, "Show", function(self) if W.ClickedNow() then W.Raise(self) end end)
+    -- Shown again while it's open, by a click somewhere (Flow Quest Log's row showing
+    -- another quest in Flow Quest Line): it comes up too.
+    hooksecurefunc(f, "Show", W.ShownAgain)
     if f:IsShown() then W.Raise(f) end
     return f
 end
@@ -233,7 +366,9 @@ end
 
 do
     local ev = CreateFrame("Frame")
-    if pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_DOWN") then
-        ev:SetScript("OnEvent", function() W.OnMouseDown() end)
-    end
+    W.mouseEvent = pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_DOWN")
+    pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_UP")
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "GLOBAL_MOUSE_DOWN" then W.OnMouseDown() else W.clickAt = GetTime() end
+    end)
 end
