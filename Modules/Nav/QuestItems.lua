@@ -190,14 +190,14 @@ local function build(i)
     b.hl:SetColorTexture(1, 1, 1, 0.3)
     b:SetScript("OnEnter", function(self)
         if self.travel then
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TipOwn(GameTooltip, self)
             GameTooltip:AddLine(self.travel.text, 1, 0.82, 0)
             GameTooltip:AddLine("It takes you to this step. Click to cast it (or press your Flow key).", 1, 1, 1, true)
             GameTooltip:Show()
             return
         end
         if not self.item then return end
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TipOwn(GameTooltip, self)
         if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) end
         GameTooltip:AddLine("Click to use it.", 1, 0.65, 0)
         GameTooltip:Show()

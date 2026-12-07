@@ -181,7 +181,7 @@ local function rowFor(i)
     r:EnableMouse(true)
     r:SetScript("OnEnter", function(self)
         if not self.row then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TipOwn(GameTooltip, self)
         GameTooltip:AddLine(self.row.recipe, 1, 1, 1)
         GameTooltip:AddLine(string.format("Your bags make %d.", self.row.count), 0.8, 0.8, 0.8)
         local ids = {}

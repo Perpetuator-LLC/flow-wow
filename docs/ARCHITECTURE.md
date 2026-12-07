@@ -257,6 +257,19 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   Flow feature on at once, a box over each (`frame`: a global name or a function returning the frame;
   `editPlace`: the panel section), Show or Hide each, Done keeps it, Put back returns it. Only ticks
   whose off hides something belong there.
+- Tooltips (`Core.lua`, 0.35.815): open every Flow tooltip with `ns.Tip(owner, anchor)` (the game's
+  tooltip spot, or beside the owner on the side with room, `ns.TipSide`; kept on the screen) and add
+  its words with `ns.TipLine(tt, text, r, g, b)` / `ns.TipLines(tt, { heading, lines... }, tip)`: every
+  line wrapped at `ns.TIP_WIDTH`. A tooltip a Flow frame opens with its own `SetOwner` calls
+  `ns.TipOwn(tt, owner)` after it. One that still comes out wider than `ns.TIP_MAX_W` (an unwrapped
+  line) is wrapped again as it shows (`ns.FitTip`; never an item's, spell's or unit's tooltip).
+- Menus (`Modules/Menu.lua`, `ns.menu:Open(items, opts)`): a row with `opens = true` opens a menu of
+  its own, one level down. Every level below the first starts with "< <the level above>" and, two or
+  more down, "<< <the first level>" (`Menu.BackRows`), in its folded sections' pop-outs too; going
+  back pops out the section you came from. A section's title can name itself for that row
+  (`backText = "All dungeons"`). `opts.home = { name, section, build }`: where a menu opened by itself
+  belongs (a dungeon's menu: `D.Home()`); `opts.again`: builds its items anew when you come back.
+  Don't add your own "< back" rows.
 - `ns.buttonTip` (`Modules/Rotation/ButtonTip.lua`): one tooltip for every Flow button. A button says
   what it casts (`BT.Register(b, fn)` -> `{ step, presses, key, locked, notes, more, menu }`); `BT.Show`
   lays it out: the spell's own tooltip, "Button N · key", why; holding Ctrl (or over its move handle,

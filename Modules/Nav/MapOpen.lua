@@ -324,8 +324,8 @@ local function build()
                 local ok, armed = pcall(O.Arm, link, kind, before, after, questArg, stepMap, true)
                 if ok and armed and overlay then
                     look(link, true)
-                    GameTooltip:SetOwner(overlay, "ANCHOR_TOP")
-                    GameTooltip:AddLine(O.FollowText(kind, overlay.navName), 1, 1, 1)
+                    GameTooltip:SetOwner(overlay, "ANCHOR_TOP"); ns.TipOwn(GameTooltip, overlay)
+                    GameTooltip:AddLine(O.FollowText(kind, overlay.navName), 1, 1, 1, true)
                     GameTooltip:Show()
                 end
             end)

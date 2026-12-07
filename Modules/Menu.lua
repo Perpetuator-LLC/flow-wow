@@ -282,6 +282,32 @@ function Menu.HideSection()
     Menu.MarkOpen()
 end
 
+-- Pure: which side of a row its tooltip asks for: away from the other panel, so it doesn't cover
+-- it (a row of the pop-out: outwards; of the menu, while the pop-out is open on its right: left).
+-- ns.Tip turns to the other side when the screen ends there.
+function Menu.TipWant(inFly, flyOnRight, flyShown)
+    if inFly then return flyOnRight == false and "ANCHOR_LEFT" or "ANCHOR_RIGHT" end
+    if flyShown and flyOnRight then return "ANCHOR_LEFT" end
+    return "ANCHOR_RIGHT"
+end
+
+-- A row's tooltip (0.35.814: one helper, ns.TipLines, every line wrapped; it was a line as wide
+-- as the screen when a tipLine was a quest's description). `tip`: a sentence or two;
+-- `tipLines`: a heading and lines under it. A row with neither whose words were cut short at
+-- the widest menu: all of its words.
+function Menu.ShowTip(row, it, inFly)
+    local cut = not (it.tip or it.tipLines) and row.text and row.text.IsTruncated and row.text:IsTruncated()
+    if not (cut or it.tip or it.tipLines) then return false end
+    local flyShown = fly ~= nil and fly:IsShown()
+    local flyOnRight = nil
+    if fly and frame and fly:GetLeft() and frame:GetLeft() then flyOnRight = fly:GetLeft() > frame:GetLeft() end
+    local tt = ns.Tip(row, Menu.TipWant(inFly, flyOnRight, flyShown))
+    if cut then ns.TipLine(tt, Menu.Plain(it.text))
+    else ns.TipLines(tt, it.tipLines, it.tip) end
+    tt:Show()
+    return true
+end
+
 -- Draws `items` into a panel's rows (no positioning: Open does that once).
 layout = function(f, list, items)
     local y = -PAD
@@ -336,22 +362,7 @@ layout = function(f, list, items)
                 if it.section then Menu.ShowSection(it, self)
                 elseif not it.sep and not it.rule then Menu.HideSection() end
             end
-            -- A line cut short at the widest menu: all of it, on pointing at it.
-            local cut = not (it.tip or it.tipLines) and self.text.IsTruncated and self.text:IsTruncated()
-            if cut then
-                ns.Tip(self, "ANCHOR_RIGHT")
-                GameTooltip:AddLine(Menu.Plain(it.text), 1, 1, 1, true)
-                GameTooltip:Show()
-                return
-            end
-            if not (it.tip or it.tipLines) then return end
-            ns.Tip(self, "ANCHOR_RIGHT")
-            -- (tipLines: short lines, a heading first, none of them wrapped.)
-            for n, line in ipairs(it.tipLines or {}) do
-                if n == 1 then GameTooltip:AddLine(line, 1, 0.82, 0.25) else GameTooltip:AddLine(line, 1, 1, 1) end
-            end
-            if it.tip then GameTooltip:AddLine(it.tip, 1, 1, 1, true) end
-            GameTooltip:Show()
+            Menu.ShowTip(self, it, f == fly)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         r:Show()
@@ -368,8 +379,108 @@ end
 -- the route includes) keep the menu open: every entry with a `refresh`
 -- function brings its own tick, text and disabled up to date, and the menu
 -- is drawn again where it is.
+-------------------------------------------------------------------------------
+-- Back, at every level (0.35.814). "I love the '< All Dungeons' button as I'm going through
+-- dungeons. I need it, but I need it at every level, not all the way down to Quests and then
+-- back." A row with opens = true opens a menu of its own. That menu remembers the one it came
+-- from (Menu.stack), and starts with "< <where you came from>": one level up, back to the same
+-- section popped out. Two or more levels down, "<< <the first one>" under it. The pop-outs of
+-- its folded sections start with the same rows, so they're never further than the row you're
+-- on. A menu opened by itself names where it belongs (Open's opts.home: a dungeon's menu from
+-- a quest badge still has "< All dungeons").
+-------------------------------------------------------------------------------
+Menu.stack = {}
+Menu.PENDING_SECS = 1.5   -- (a row's menu opens a moment after its click: Dungeons.lua's C_Timer)
+
+-- Pure: what a level is called on its back row: the section you came from (its title's backText
+-- first: "All dungeons" for Dungeons), else the menu's first title, else "Back".
+function Menu.LevelName(items, sectionText)
+    if sectionText then
+        for _, it in ipairs(items or {}) do
+            if it.title and it.text == sectionText then return it.backText or Menu.Plain(it.text) end
+        end
+        return Menu.Plain(sectionText)
+    end
+    for _, it in ipairs(items or {}) do
+        if it.title then return it.backText or Menu.Plain(it.text) end
+    end
+    return "Back"
+end
+
+-- Pure: the rows at the top of a menu with `stack` above it: one level up, and (two or more
+-- down) the first level; then a rule. back(n): goes n levels up.
+Menu.BACK_COLOUR = "|cffffd200"
+function Menu.BackRows(stack, back)
+    local out, n = {}, #(stack or {})
+    if n == 0 then return out end
+    out[#out + 1] = { text = Menu.BACK_COLOUR .. "<|r " .. tostring(stack[n].name), back = 1,
+        tip = "Back one level: " .. tostring(stack[n].name) .. ".", func = function() back(1) end }
+    if n >= 2 then
+        out[#out + 1] = { text = Menu.BACK_COLOUR .. "<<|r " .. tostring(stack[1].name), back = n,
+            tip = "Back to the first menu: " .. tostring(stack[1].name) .. ".", func = function() back(n) end }
+    end
+    out[#out + 1] = { rule = true }
+    return out
+end
+
+-- The level a row of the menu on screen goes back to, if it opens a menu of its own: this menu,
+-- with the folded section the row is in.
+function Menu.LevelOf(it)
+    local section
+    for _, s in ipairs(Menu.shown or {}) do
+        if s.section then
+            for _, x in ipairs(s.sub or {}) do if x == it then section = s.text end end
+        end
+    end
+    return { items = Menu.raw, again = Menu.again, section = section,
+             name = Menu.LevelName(Menu.raw, section), at = GetTime() }
+end
+-- A row about to open a menu of its own: that menu goes one level under this one.
+function Menu.Opening(it)
+    local ok, lvl = pcall(Menu.LevelOf, it)
+    Menu.pending = ok and lvl or nil
+    return Menu.pending
+end
+
+-- Back n levels (1: one up). The menu there, brought up to date (its `again` builds it anew;
+-- else each entry's refresh), with the section you came from popped out.
+function Menu.Back(n)
+    local stack = Menu.stack
+    local k = #stack - (n or 1) + 1
+    local lvl = stack[k]
+    if not lvl or k < 1 then return false end
+    for i = #stack, k, -1 do stack[i] = nil end
+    local items = lvl.items
+    if lvl.again then
+        local ok, fresh = pcall(lvl.again)
+        if ok and type(fresh) == "table" then items = fresh end
+    end
+    for _, it in ipairs(items or {}) do
+        if it.refresh then pcall(it.refresh, it) end
+    end
+    return Menu:Open(items or {}, { keep = true, again = lvl.again, section = lvl.section }) ~= false
+end
+
+-- Where the next menu goes: under the one a row just opened it from, else under its own home,
+-- else at the top (a fresh right-click starts again).
+local function stackFor(opts)
+    local pending = Menu.pending
+    Menu.pending = nil
+    if opts.keep then return end
+    if pending and (GetTime() - (pending.at or 0)) <= Menu.PENDING_SECS then
+        Menu.stack[#Menu.stack + 1] = pending
+        return
+    end
+    Menu.stack = {}
+    local h = opts.home
+    if h then
+        Menu.stack[1] = { again = h.build, section = h.section, name = h.name or h.section or "Back" }
+    end
+end
+
 function Menu.Click(it)
     if it.sep or it.rule or it.title or it.disabled or it.section or it.label then return end   -- (label: a heading for the rows under it)
+    if it.opens then Menu.Opening(it) end   -- (before the menu closes: which section it's in)
     if not it.stay then Menu:Close() end
     if it.func then
         local ok, err = pcall(it.func)
@@ -393,11 +504,29 @@ end
 -- never want something to open accidentally in combat." No Flow menu opens in a fight (a right-click
 -- on the arrow, a button, the meters, the tracker); after it, they do. -> false when it didn't open.
 function Menu.CanOpen(inCombat) return not inCombat end
-function Menu:Open(items)
+-- opts (all optional): again = a function that builds these items anew (going back to them);
+-- home = { name, section, build }: where this menu belongs when it's opened by itself (its
+-- "< name" row opens build() with that section popped out); section = a folded section to pop
+-- out at once; keep = (Back) the levels above stay as they are.
+function Menu:Open(items, opts)
     if not Menu.CanOpen(InCombatLockdown()) then
         Menu.refused = (Menu.refused or 0) + 1
+        Menu.pending = nil
         return false
     end
+    opts = opts or {}
+    items = items or {}
+    local okS, errS = pcall(stackFor, opts)
+    if not okS then Menu.stack = {}; ns:Log("menu", "back: " .. tostring(errS)) end
+    self.raw, self.again = items, opts.again   -- (what going back here opens again)
+    -- One level down or more: the way back first (never stops the menu opening).
+    local okB, back = pcall(Menu.BackRows, Menu.stack, Menu.Back)
+    if okB and #back > 0 then
+        local all = {}
+        for _, it in ipairs(back) do all[#all + 1] = it end
+        for _, it in ipairs(items) do all[#all + 1] = it end
+        items = all
+    elseif not okB then ns:Log("menu", "back rows: " .. tostring(back)) end
     -- Hidden Flow windows: "Show ..." at the end of every menu.
     local hidden = Menu.HiddenWindowItems()
     if #hidden > 0 then
@@ -409,6 +538,17 @@ function Menu:Open(items)
     end
     self.items = items              -- every entry, flat (tests read them)
     self.shown = Menu.Fold(items)   -- the rows on screen: later sections folded
+    -- Each pop-out starts with the way back too.
+    if okB and #back > 0 then
+        for _, s in ipairs(self.shown) do
+            if s.section and s.sub then
+                local sub = {}
+                for _, it in ipairs(back) do sub[#sub + 1] = it end
+                for _, it in ipairs(s.sub) do sub[#sub + 1] = it end
+                s.sub = sub
+            end
+        end
+    end
     GameTooltip:Hide()
     if not frame then build() end
     Menu.HideSection()
@@ -419,6 +559,16 @@ function Menu:Open(items)
     frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 4, cy / scale - 4)
     catcher:Show()
     frame:Show()
+    -- Back to a section: popped out again, as it was when you left it.
+    if opts.section then
+        for _, r in ipairs(rows) do
+            if r:IsShown() and r.item and r.item.section and r.item.text == opts.section then
+                Menu.ShowSection(r.item, r)
+                break
+            end
+        end
+    end
+    return true
 end
 -- (Tests) the rows of the menu and of its pop-out.
 function Menu._Rows() return rows, flyRows end
@@ -670,10 +820,10 @@ function Menu:RouteItemsRaw()
     local items = {}
     -- A section: a line above it (not above the first), its title, its
     -- entries. One with no entries is left out.
-    local function section(title, entries)
+    local function section(title, entries, backText)   -- (backText: what a menu opened from it calls it, "< Your zones")
         if not entries or #entries == 0 then return end
         if #items > 0 then items[#items + 1] = { sep = true } end
-        items[#items + 1] = { title = true, text = title }
+        items[#items + 1] = { title = true, text = title, backText = backText }
         for _, it in ipairs(entries) do items[#items + 1] = it end
     end
     -- (One failing builder must not stop the menu opening: it's logged.)
@@ -796,7 +946,7 @@ function Menu:RouteItemsRaw()
         local list = safe(ns.dungeons.MenuItems, ns.dungeons)
         -- (0.35.490: never just gone. "Dungeons and zones seem to have disappeared
         -- from the menu": with nothing to list, a line says why.)
-        if #list == 0 then list = { { sep = true }, { title = true, text = "Dungeons" }, Menu.EmptyRow("Dungeons", Menu.WhyEmpty()) } end
+        if #list == 0 then list = { { sep = true }, { title = true, text = "Dungeons", backText = "All dungeons" }, Menu.EmptyRow("Dungeons", Menu.WhyEmpty()) } end
         if #list > 0 and not list[1].sep and #items > 0 then items[#items + 1] = { sep = true } end
         for _, it in ipairs(list) do items[#items + 1] = it end
     end
@@ -844,7 +994,7 @@ function Menu:RouteItemsRaw()
             for _, it in ipairs(marks) do zones[#zones + 1] = it end
         end
     end
-    section("Zones", zones)
+    section("Zones", zones, "Your zones")
 
     section("Steps", stops)
 

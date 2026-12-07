@@ -277,16 +277,134 @@ function ns.WidenTip(tooltip)
     tooltip:SetMinimumWidth(ns.TIP_WIDTH)
     return true
 end
+-- Never wider than this (0.35.814). "The tooltip for Blueleaf Tubers shot off the screen": a
+-- dungeon quest's tooltip in the Flow menu was one line across the whole screen and past both
+-- edges. A tooltip is as wide as its widest line that isn't wrapped, and the menu added its
+-- tipLines unwrapped, one of them the quest's whole description. Every line Flow adds now goes
+-- through ns.TipLine / ns.TipLines (wrapped at ns.TIP_WIDTH), and a tooltip Flow opened that
+-- still comes out wider than this is wrapped again as it shows (ns.FitTip), whoever added the line.
+ns.TIP_MAX_W = 520
+
+-- One line of a Flow tooltip, wrapped: long words break into lines at ns.TIP_WIDTH.
+function ns.TipLine(tooltip, text, r, g, b)
+    tooltip = tooltip or GameTooltip
+    tooltip:AddLine(tostring(text or ""), r or 1, g or 1, b or 1, true)
+end
+-- A heading in gold, then lines under it in white, then `tip` (a sentence or two): all wrapped.
+function ns.TipLines(tooltip, lines, tip)
+    tooltip = tooltip or GameTooltip
+    for n, line in ipairs(lines or {}) do
+        if n == 1 then ns.TipLine(tooltip, line, 1, 0.82, 0.25) else ns.TipLine(tooltip, line) end
+    end
+    if tip then ns.TipLine(tooltip, tip) end
+end
+
+-- Pure: which side of what you hovered a tooltip `need` wide goes, when it opens beside it: the
+-- side asked for when it fits, else the other side when that fits, else the roomier one.
+-- left, right: the owner's edges; screenW: the screen's width (all in the screen's units).
+function ns.TipSide(left, right, screenW, need, want)
+    want = (want == "ANCHOR_LEFT") and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
+    if not (left and right and screenW) then return want end
+    need = need or ns.TIP_WIDTH
+    local roomR, roomL = screenW - right, left
+    if (want == "ANCHOR_RIGHT" and roomR >= need) or (want == "ANCHOR_LEFT" and roomL >= need) then return want end
+    if roomR >= need then return "ANCHOR_RIGHT" end
+    if roomL >= need then return "ANCHOR_LEFT" end
+    return roomR >= roomL and "ANCHOR_RIGHT" or "ANCHOR_LEFT"
+end
+local function besideSide(owner, want)
+    if not (owner and owner.GetLeft and UIParent) then return want end
+    local l, r = owner:GetLeft(), owner:GetRight()
+    if not (l and r) then return want end
+    local s = (owner:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    return ns.TipSide(l * s, r * s, UIParent:GetWidth(), ns.TIP_WIDTH + 24, want)
+end
+
+-- Pure: is a tooltip this wide too wide?
+function ns.TipTooWide(width, maxW)
+    return type(width) == "number" and width > (maxW or ns.TIP_MAX_W)
+end
+-- A tooltip's lines as { left, right, colours }: fontAt(side, i) gives the line's font string
+-- (the game's, by the tooltip's name, unless a test passes its own).
+function ns.TipReadLines(tooltip, fontAt)
+    local name = tooltip.GetName and tooltip:GetName()
+    fontAt = fontAt or function(side, i) return name and _G[name .. "Text" .. side .. i] end
+    local out = {}
+    for i = 1, (tooltip:NumLines() or 0) do
+        local L, R = fontAt("Left", i), fontAt("Right", i)
+        local line = { left = L and L:GetText() or " " }
+        if L and L.GetTextColor then line.r, line.g, line.b = L:GetTextColor() end
+        local rt = R and R:IsShown() and R:GetText()
+        if rt and rt ~= "" then
+            line.right = rt
+            if R.GetTextColor then line.rr, line.rg, line.rb = R:GetTextColor() end
+        end
+        out[#out + 1] = line
+    end
+    return out
+end
+-- A Flow tooltip wider than ns.TIP_MAX_W: its lines again, wrapped. (Not one that shows an item, a
+-- spell or a unit: those are the game's lines, with pictures and money a copy would lose.) -> true
+-- when it did.
+function ns.FitTip(tooltip, fontAt)
+    if not (tooltip and tooltip.GetWidth and ns.TipTooWide(tooltip:GetWidth())) then return false end
+    for _, get in ipairs({ "GetItem", "GetSpell", "GetUnit" }) do
+        if tooltip[get] then
+            -- (What the game says may be hidden from add-ons: any doubt, and it's left as it is.)
+            local ok, has = pcall(function() local a, b = tooltip[get](tooltip); return (a or b) and true or false end)
+            if not ok or has then return false end
+        end
+    end
+    local lines = ns.TipReadLines(tooltip, fontAt)
+    tooltip:ClearLines()
+    for _, l in ipairs(lines) do
+        if l.right then
+            tooltip:AddDoubleLine(l.left, l.right, l.r or 1, l.g or 1, l.b or 1, l.rr or 1, l.rg or 1, l.rb or 1)
+        else
+            tooltip:AddLine(l.left, l.r or 1, l.g or 1, l.b or 1, true)
+        end
+    end
+    tooltip:Show()
+    return true
+end
+
+-- A tooltip Flow opened for `owner`: kept on the screen, and wrapped again if it's too wide when it
+-- shows. (Every Flow tooltip goes through ns.Tip; one that calls SetOwner itself calls this after.)
+local owned, fitHooked, fitting = {}, {}, false
+function ns.TipOwn(tooltip, owner)
+    if not tooltip then return end
+    owned[tooltip] = owner
+    if tooltip.IsClampedToScreen and not tooltip:IsClampedToScreen() then pcall(tooltip.SetClampedToScreen, tooltip, true) end
+    if fitHooked[tooltip] or not tooltip.HookScript then return end
+    fitHooked[tooltip] = true
+    tooltip:HookScript("OnShow", function(self)
+        if fitting or owned[self] == nil then return end
+        local okO, now = pcall(self.GetOwner, self)
+        if not (okO and now == owned[self]) then owned[self] = nil; return end   -- (someone else's tooltip now)
+        fitting = true
+        local ok, err = pcall(ns.FitTip, self)
+        fitting = false
+        if not ok then ns:Log("tip", "fit: " .. tostring(err)) end
+    end)
+    tooltip:HookScript("OnHide", function(self) owned[self] = nil end)
+end
+
 function ns.Tip(owner, anchor, tooltip)
     tooltip = tooltip or GameTooltip
     pcall(ns.WidenTip, tooltip)
     if ns.TipsAtGameSpot() and GameTooltip_SetDefaultAnchor then
         GameTooltip_SetDefaultAnchor(tooltip, owner)
     else
+        -- Beside it: on the side with room for the words (0.35.814).
+        if anchor == nil or anchor == "ANCHOR_RIGHT" or anchor == "ANCHOR_LEFT" then
+            local ok, side = pcall(besideSide, owner, anchor)
+            if ok and side then anchor = side end
+        end
         tooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
     end
     -- Something on a windowed world map: just above or below the map, not over it (Nav/MapTips.lua).
     if ns.mapTips then pcall(ns.mapTips.Place, tooltip, owner) end
+    pcall(ns.TipOwn, tooltip, owner)
     return tooltip
 end
 

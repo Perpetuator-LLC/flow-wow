@@ -506,7 +506,7 @@ local function nodeIcon(i)
         if not s then return end
         local NB = ns.nearby
         local c = NB and NB.COLOR[s.prof] or { 1, 1, 1 }
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TipOwn(GameTooltip, self)
         GameTooltip:AddLine(s.name, c[1], c[2], c[3])
         GameTooltip:AddLine(string.format("%s %d%s", s.prof, s.skill or 1, self.skillUp and ": still raises your skill" or ""), 1, 1, 1)
         if self.look == "far" then

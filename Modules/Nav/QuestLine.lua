@@ -336,7 +336,7 @@ function QL.Open(badge, goal)
         local D = ns.dungeons
         local runs = D and D.RunsOf and D:RunsOf(badge.dungeon) or {}
         if runs[1] and D.RunItems then
-            ns.menu:Open(D.RunItems(runs[1]))
+            ns.menu:Open(D.RunItems(runs[1]), { home = D.Home and D.Home() or nil })
         else
             -- (No run worked out for it: its quest line still says where it stands.)
             QL:Show(badge.quest, goal and goal.key)

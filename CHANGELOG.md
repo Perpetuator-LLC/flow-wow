@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.815
+
+- **Tooltips in Flow menus stay on the screen.** Pointing at a dungeon quest in the Quests pop-out (Blueleaf Tubers) showed one line of text across the whole screen, off both edges. A menu tooltip's lines weren't wrapped, and one of them was the quest's whole description. Every line in a Flow tooltip now wraps at the usual width. If a Flow tooltip still comes out too wide, it's wrapped again as it opens, and it's always kept on the screen. With "Tooltips where WoW shows them" off, a tooltip opens on whichever side of what you pointed at has room.
+- **A way back at every level of a Flow menu.** A menu that opens from a row of another menu (a dungeon, Lower level and finished dungeons, Every zone by continent) now starts with "< All dungeons" (or wherever you came from). If you're two levels down, "<< All dungeons" goes straight to the top. The same rows are at the top of each pop-out, so you no longer go down to the end of Quests to get back. Going back opens the menu you came from with its section popped out, as you left it. A dungeon's menu opened from its badge on a quest has "< All dungeons" too.
+
 ## 0.35.814
 
 - **Five ticks in Flow Settings can be turned off again.** "Button 2 always shows its key", "Spells coming back beside the buttons", "The Flow key opens clams, crates and boxes", and "Ease off in raids, dungeons and battlegrounds" always came back on when you unticked them. "Hold hard and elite quests while solo" did the opposite: once unticked, it could never be ticked again. A self-test now flips each one off and on, and lint refuses the line of code that caused this.

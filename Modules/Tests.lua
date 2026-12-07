@@ -25328,18 +25328,16 @@ ns:Register("test", "zones: every zone at any level, by continent, and a picked 
     t:eq(groups[2].name, "Eastern Kingdoms", "then the others by name")
     -- The list itself.
     local on = { [2] = true }
-    local items = N.EveryZoneItems(rows, 1, function(z) return on[z] == true end, 1, function() end)
-    local desolace, titles, back
+    local items = N.EveryZoneItems(rows, 1, function(z) return on[z] == true end, 1)
+    local desolace, titles
     for _, it in ipairs(items) do
         if it.every == 1 then desolace = it end
         if it.title then titles = (titles or "") .. "|" .. tostring(it.text) end
-        if type(it.text) == "string" and it.text:find("Your zones", 1, true) then back = it end
     end
     t:ok(desolace and desolace.text:find("Desolace: levels 26-40 (you're here)", 1, true) ~= nil, "Desolace listed with its levels: " .. tostring(desolace and desolace.text))
     t:ok(desolace and not desolace.checked, "not picked yet")
     t:ok(titles and titles:find("|Kalimdor", 1, true) and titles:find("|Eastern Kingdoms", 1, true), "under continent titles")
-    t:ok(back ~= nil, "and a way back")
-    t:ok(#N.EveryZoneItems({}, 1, function() return false end, nil, nil) >= 2, "nothing looked up yet: it says so")
+    t:ok(#N.EveryZoneItems({}, 1, function() return false end, nil) >= 2, "nothing looked up yet: it says so")
     -- Picked, with nothing at your level yet: still in the Zones list.
     local every = { [1] = rows[1] }
     local choices = N.ZoneChoices({}, {}, { [1] = true }, 2, every)
@@ -25365,6 +25363,8 @@ ns:Register("test", "click: Zones has Every zone, by continent, and it opens", f
     local found = false
     for _, it in ipairs(ns.menu.items or {}) do if it.title and it.text == "Every zone, by continent" then found = true end end
     t:ok(found, "with its title")
+    t:ok(ns.menu.items[1] and ns.menu.items[1].back == 1 and tostring(ns.menu.items[1].text):find("Your zones", 1, true) ~= nil,
+        "and < Your zones first (0.35.814: it was the last row)")
     if ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
 end)
 

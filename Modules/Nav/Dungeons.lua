@@ -2133,7 +2133,7 @@ end
 --   Quests: every quest Flow knows for the dungeon, one row each, with an
 --     icon for what it is for you, and on hover what it asks and the next
 --     thing to do to get it, or why you can't (DungeonQuests.lua);
---   back to all dungeons.
+--   (above it all, Menu.lua's "< All dungeons": D.Home).
 -- Every entry says what it does when you point at it.
 function D.RunItems(run)
     local F, DQ = ns.focus, ns.dungeonQuests
@@ -2193,12 +2193,16 @@ function D.RunItems(run)
                 "/flow dungeonmap opens it for the dungeon you're in." },
             func = function() ns.dungeonMap:Show(run.name) end }
     end
-    items[#items + 1] = { text = muted("< All dungeons (the Flow menu)"),
-        func = function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end }
+    -- (0.35.814: "< All dungeons" was the last row here, at the foot of the Quests pop-out. It is the
+    -- menu's first row now, and every pop-out's: Menu.lua's back rows, from D.Home.)
     return items
 end
+-- Where a dungeon's menu belongs: the Flow menu, its Dungeons section popped out ("< All dungeons").
+function D.Home()
+    return { name = "All dungeons", section = "Dungeons", build = function() return ns.menu:RouteItems() end }
+end
 local function runMenu(run)
-    ns.menu:Open(D.RunItems(run))
+    ns.menu:Open(D.RunItems(run), { home = D.Home(), again = function() return D.RunItems(run) end })
 end
 D._runMenu = runMenu   -- (tests)
 
@@ -2233,6 +2237,7 @@ local function runRow(run)
         text = D.RowText(run.name, zone, levels, D.CountText(run), muted),
         tipLines = lines, zone = zone,
         checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
+        refresh = function(it) it.checked = D:IsPrepared(run.key) end,   -- (back here from its menu: its tick as it is now)
         func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
     }
 end
@@ -2264,19 +2269,17 @@ function D:LowItems()
     local note = D.LowNote(not list, #(list or {}), #done)
     if note then items[#items + 1] = { text = muted(note), disabled = true } end
     if #done > 0 then
-        items[#items + 1] = { title = true, text = "Finished", tipLines = { "Finished", "Every quest Flow knows for you there is handed in. Click one for its quests and its entrance." } }
+        items[#items + 1] = { title = true, text = "Finished", backText = "Finished dungeons", tipLines = { "Finished", "Every quest Flow knows for you there is handed in. Click one for its quests and its entrance." } }
         for _, run in ipairs(done) do items[#items + 1] = runRow(run) end
     end
-    items[#items + 1] = { text = muted("< All dungeons (the Flow menu)"),
-        func = function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end }
     return items
 end
-local function lowMenu() ns.menu:Open(D:LowItems()) end
+local function lowMenu() ns.menu:Open(D:LowItems(), { home = D.Home(), again = function() return D:LowItems() end }) end
 D._lowMenu = lowMenu   -- (tests)
 
 function D:MenuItems()
     if not self:Available() then return {} end
-    local items = { { sep = true }, { title = true, text = "Dungeons" } }
+    local items = { { sep = true }, { title = true, text = "Dungeons", backText = "All dungeons" } }
     local list = self:Runs()
     if not list then
         items[#items + 1] = { text = muted("Reading Questie's dungeons..."), disabled = true }

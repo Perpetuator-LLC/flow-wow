@@ -1600,7 +1600,7 @@ end
 -- done, whatever their levels, under its continent (yours first), the
 -- lowest first; a tick picks it. Pure but for the lookups, which the tests
 -- pass in. rows: W.every's; isOn(zone) -> bool; here: your zone.
-function N.EveryZoneItems(rows, myCont, isOn, here, back)
+function N.EveryZoneItems(rows, myCont, isOn, here)
     local W = ns.whereNext
     local items = { { title = true, text = "Every zone, by continent",
         tipLines = { "Every zone, by continent", "Every zone with quests you haven't done, whatever their levels. Tick the ones you're heading for: their quests come onto your route as you reach them." } } }
@@ -1620,7 +1620,7 @@ function N.EveryZoneItems(rows, myCont, isOn, here, back)
                 refresh = function(it) it.checked = N.ZoneOn(zone) end }
         end
     end
-    items[#items + 1] = { text = "|cff999999< Your zones (the Flow menu)|r", func = back }
+    -- (0.35.814: "< Your zones" is the first row now, and every pop-out's: Menu.lua's back rows.)
     return items
 end
 local function everyMenu()
@@ -1628,8 +1628,8 @@ local function everyMenu()
     local p = N:PlayerPos()
     local rows = W and W.every or {}
     if W and #rows == 0 then pcall(W.Scan, true) end
-    ns.menu:Open(N.EveryZoneItems(rows, p and p.cont, N.ZoneOn, p and N.ZoneOf(p.map),
-        function() C_Timer.After(0.05, function() ns.menu:Open(ns.menu:RouteItems()) end) end))
+    ns.menu:Open(N.EveryZoneItems(rows, p and p.cont, N.ZoneOn, p and N.ZoneOf(p.map)),
+        { home = { name = "Your zones", section = "Zones", build = function() return ns.menu:RouteItems() end } })
 end
 N._everyMenu = everyMenu   -- (tests)
 
