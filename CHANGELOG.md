@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.824
+
+- **Flow now learns the game's flight routes.** Each time you open a flight map, Flow reads the stops each flight makes, so the world map and the route can show "Ratchet via Crossroads" and time flights along the real stops. On WoW: Forever it had never learned a single route: it took the place where each leg of a flight starts as the place it lands, so nothing added up. It now reads where each leg lands, and tries the other reading too in case a client answers the other way round. Open a flight map once at each flight master to fill it in.
+
 ## 0.35.823
 
 - **A Flow window updated by your click comes to the front.** You clicked Flow Quest Log (it came forward), then clicked another quest in it. Flow Quest Line showed the new quest but stayed behind the log. Now any Flow window that a click in another window opens or updates comes to the front, as if it had just been opened. A moment later it's brought forward again, in case the game raises the window you clicked in after the click.

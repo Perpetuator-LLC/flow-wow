@@ -27383,6 +27383,32 @@ ns:Register("test", "buff items: Well Fed with under a minute left: its food com
     t:ok(not BI.RefreshSoon(nil), "not known: no")
 end)
 
+ns:Register("test", "flight map: a hop's stop is where it ends (TaxiGetNodeSlot false), not where it starts", function(t)
+    -- (0.35.824) The diagnostics, every flight map since 0.35.625: "Orgrimmar (slot 2): 1 hop(s),
+    -- the game named slots 1", slot 1 being Thunder Bluff where the player stood. `true` names a
+    -- hop's start: read as the stop, no route ever added up and Flow learned none.
+    local FN = ns.flightNet
+    t:ok(FN and FN.PathOf, "FlightNet.lua has FN.PathOf")
+    if not (FN and FN.PathOf) then return end
+    local names = { [1] = "Thunder Bluff", [2] = "Orgrimmar", [3] = "Crossroads", [4] = "Ratchet" }
+    -- The game's answers: slot -> hops of { start, end }.
+    local hops = { [2] = { { 1, 2 } }, [4] = { { 1, 3 }, { 3, 4 } } }
+    local function game(slot) return function(hop, start) local h = hops[slot][hop]; return h and h[start and 1 or 2] end end
+    local path, said = FN.PathOf(names, "Thunder Bluff", "Orgrimmar", 1, game(2))
+    t:eq(path and table.concat(path, " > "), "Thunder Bluff > Orgrimmar", "a direct flight: here, then where its hop ends")
+    t:ok(said and said:find("ends 2", 1, true) ~= nil, "the diagnostics say what the game named")
+    path = FN.PathOf(names, "Thunder Bluff", "Ratchet", 2, game(4))
+    t:eq(path and table.concat(path, " > "), "Thunder Bluff > Crossroads > Ratchet", "two hops: the stop between them kept")
+    -- A client that answers the other way round still adds up.
+    local swapped = function(hop, start) local h = hops[4][hop]; return h and h[start and 2 or 1] end
+    path = FN.PathOf(names, "Thunder Bluff", "Ratchet", 2, swapped)
+    t:eq(path and table.concat(path, " > "), "Thunder Bluff > Crossroads > Ratchet", "starts and ends swapped: read the other way")
+    -- Answers that don't add up either way: no route, and both readings for the diagnostics.
+    path, said = FN.PathOf(names, "Thunder Bluff", "Ratchet", 1, function() return 9 end)
+    t:eq(path, nil, "a slot that names no place: no route")
+    t:ok(said and said:find("ends 9", 1, true) and said:find("starts 9", 1, true), "both readings said")
+end)
+
 ns:Register("test", "flight map: routes go through the game's stops (Zoram'gar > Crossroads > Sun Rock)", function(t)
     local FN, MF, N = ns.flightNet, ns.mapFlights, ns.nav
     t:ok(FN and FN.Learn and FN.Path and MF.RouteLines, "the flight network is loaded")

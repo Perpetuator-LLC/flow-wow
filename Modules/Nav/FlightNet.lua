@@ -171,7 +171,8 @@ end
 -- a one-stop flight's stop IS where it goes, so the game counts its places in another order than the
 -- one Flow took its names from. The places are numbered three ways (the old flight-map list, the new
 -- one's own slot numbers, the new one's order); Flow reads the routes with each and keeps the
--- numbering under which they add up, and says which in the log.
+-- numbering under which they add up, and says which in the log. (0.35.824: the numbering wasn't
+-- it; Flow read each hop's start as its stop. See FN.PathOf.)
 function FN.NameTables()
     local tables, here = {}, nil
     local map = GetTaxiMapID and GetTaxiMapID()
@@ -215,6 +216,29 @@ function FN.ReadRoutes()
     return best.out, here, best.why .. "; numbered by " .. best.how
 end
 
+-- Pure: one route's stops from the game's answers. hopSlot(hop, start) is TaxiGetNodeSlot(slot, hop,
+-- start): with true it names where that hop of the flight STARTS, with false where it ENDS (the game's
+-- own flight map draws each hop from the one to the other). (0.35.824) From 0.35.625 Flow read the
+-- `true` answer as the stop, so a direct flight's "stop" was the place you stood ("Orgrimmar (slot 2):
+-- 1 hop(s), the game named slots 1") and no route ever added up: Flow had learned no flight route on
+-- Forever. The ends are read first; the starts only if the ends don't add up (a client that answers
+-- the other way round). -> path or nil, and the slots the game named, for the diagnostics
+function FN.PathOf(names, here, name, n, hopSlot)
+    local said = {}
+    for _, start in ipairs({ false, true }) do
+        local path, slots = { here }, {}
+        for hop = 1, n do
+            local s = hopSlot(hop, start)
+            slots[#slots + 1] = tostring(s)
+            local stop = s and names[s]
+            if path and stop then path[#path + 1] = stop else path = nil end
+        end
+        said[#said + 1] = (start and "starts " or "ends ") .. table.concat(slots, ",")
+        if path and path[#path] == name then return path, table.concat(said, "; ") end
+    end
+    return nil, table.concat(said, "; ")
+end
+
 -- The routes from `here` to every place, with one numbering of the places. -> list, why, how many added up
 function FN.ReadWith(names, here)
     local out, bad = {}, 0
@@ -228,18 +252,13 @@ function FN.ReadWith(names, here)
             n = ok and tonumber(n) or 0
             if n > 0 then
                 seen.routes = seen.routes + 1
-                local path = { here }
-                local hops = {}
-                for hop = 1, n do
-                    local ok2, s = pcall(TaxiGetNodeSlot, slot, hop, true)
-                    hops[#hops + 1] = tostring(ok2 and s)
-                    local stop = ok2 and s and names[s]
-                    if not stop then path = nil; break end
-                    path[#path + 1] = stop
-                end
-                if path and path[#path] == name then out[name] = path else
+                local path, said = FN.PathOf(names, here, name, n, function(hop, start)
+                    local ok2, s = pcall(TaxiGetNodeSlot, slot, hop, start)
+                    return ok2 and s or nil
+                end)
+                if path then out[name] = path else
                     bad = bad + 1
-                    seen.example = seen.example or string.format("%s (slot %s): %d hop(s), the game named slots %s", tostring(name), tostring(slot), n, table.concat(hops, ","))
+                    seen.example = seen.example or string.format("%s (slot %s): %d hop(s), the game named slots: %s", tostring(name), tostring(slot), n, said)
                 end
             elseif not seen.zero then
                 seen.zero = string.format("%s (slot %s): GetNumRoutes said %s", tostring(name), tostring(slot), ok and tostring(n) or "an error")
