@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.796
+
+- **Flow does much less while you play, and waits out your fights.** The game hitched every few seconds, and Flow was a large part of why: it worked out the whole route ten times a second just to point the arrow, about 26 ms of every second and over 2 MB of memory to clean up. Now:
+  - The arrow works the route out twice a second while you move and less often while you stand. Between those looks it only turns with you, and the minimap dot follows you, which costs almost nothing. A new waypoint or a change to the route still shows at once.
+  - In a fight, the route waits until the fight is over, or 20 seconds at most. The arrow looks once a second, and background jobs like the game map pin, your Custom route's check and the dungeon-run line pause.
+  - Out of a fight, your Flow key picks its spell four times a second instead of ten. A new target, a held Ctrl, Shift or Alt, or the start of a fight still updates it at once. In a fight it's ten times a second, as before.
+  - The bank step checks your bags only after they change, and only when you're standing out of a fight. That check took 40 ms in one frame every time the route refreshed.
+  - The route refreshes on its own once a minute instead of every 30 seconds. A quest, item or level change still refreshes it at once.
+- **Flow's performance report says which part of the arrow costs what**, with the memory each part makes. Its smaller timers now have rows of their own too.
+
 ## 0.35.795
 
 - **Fixed: the step card's distance line wrote over the step's name.** A long one, like "10344 yd ~10m 42s by air (fly Sun Rock Retreat, Stonetalon Mountains to Freewind Post, Thousand Needles)", wrapped upward from the bottom of the card's coloured band, over "Turn in: Parts for Kravel". It now has its own line under the step's name, and the band is as tall as both. The arrow's drawer uses the same band, so it's fixed there too.

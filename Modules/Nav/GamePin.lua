@@ -159,14 +159,15 @@ function GP.Tick()
     return what
 end
 
-if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(1, function()
+-- (0.35.796: timed in /flow perf; waits out fights.)
+if ns.perf and ns.perf.Every then
+    ns.perf.Every(1, "game map pin (1/s)", function()
         local ok, err = pcall(GP.Tick)
         if not ok and not GP.failed then
             GP.failed = true
             ns:Log("nav", "game pin failed: " .. tostring(err))
         end
-    end)
+    end, { calm = true })
 end
 ns:OnLoad(function(saved) saved.nav = saved.nav or {} end)
 ns:PerCharacter("nav.gamePin")

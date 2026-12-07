@@ -623,7 +623,7 @@ end
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.crossingEnds = saved.nav.crossingEnds or {}
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, function() pcall(C.Tick) end) end
+    ns.perf.Every(1, "crossings: boarding (1/s)", C.Tick)   -- (0.35.796: timed in /flow perf)
 end)
 
 function C.Lines()

@@ -263,9 +263,7 @@ end
 
 -- Something looted or a fight: you're busy here, the group isn't done.
 ns:On("LOOT_OPENED", function() if inId then inSince = GetTime() end end)
-if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(1, function() pcall(H.Tick) end)
-end
+ns.perf.Every(1, "area hop (1/s)", H.Tick)   -- (0.35.796: timed in /flow perf)
 
 function H.Lines()
     local out = { string.format("area hop: %s; started: %s; groups known: %d; in: %s", H.On() and "on" or "off", tostring(started), #groups, tostring(inId)) }

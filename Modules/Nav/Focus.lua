@@ -850,7 +850,8 @@ ns:OnLoad(function(saved)
             end
         end
     end
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(2, function() pcall(F.Watch); pcall(F.UpdateBar); pcall(F.UpdateArrowLine) end) end
+    -- (0.35.796: timed in /flow perf; waits out fights.)
+    ns.perf.Every(2, "custom route watch (every 2 s)", function() pcall(F.Watch); pcall(F.UpdateBar); pcall(F.UpdateArrowLine) end, { calm = true })
 end)
 ns:PerCharacter("nav.focus")
 ns:PerCharacter("nav.focusLog")

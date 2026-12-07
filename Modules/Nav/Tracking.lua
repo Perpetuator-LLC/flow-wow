@@ -232,7 +232,7 @@ ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.trackMine = saved.nav.trackMine or {}
     T.Hook()
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, function() pcall(T.Tick) end) end
+    ns.perf.Every(1, "minimap tracking (1/s)", T.Tick)   -- (0.35.796: timed in /flow perf)
 end)
 ns:PerCharacter("nav.trackMine")
 

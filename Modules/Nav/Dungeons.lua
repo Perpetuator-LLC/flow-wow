@@ -1890,9 +1890,8 @@ function D:RefreshToggle()
         D.ModeText(ns.db.nav.dungeonRun.name or "the run", on, have, total)))
     self.toggle:Show()
 end
-if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(2, function() pcall(D.RefreshToggle, D) end)
-end
+-- (0.35.796: timed in /flow perf; waits out fights.)
+ns.perf.Every(2, "dungeon run toggle (every 2 s)", function() D.RefreshToggle(D) end, { calm = true })
 
 -- Ask your group in chat (0.35.260): "join parties and ask them if they
 -- have those quests". Sharing through Flow only reaches members who run

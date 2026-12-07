@@ -47,7 +47,7 @@ P._depth = function() return depth end   -- (tests)
 -- the report names the costliest parts under its row, so a slow entry says
 -- which part of it to look at. Cheap enough to run on every call (one clock
 -- read per part, no memory count).
-function P.AddPart(name, part, ms)
+function P.AddPart(name, part, ms, kb)
     local st = P.stats[name]
     if not (st and part and ms) then return end
     local parts = st.parts or {}
@@ -56,6 +56,53 @@ function P.AddPart(name, part, ms)
     parts[part] = pt
     pt.total, pt.n = pt.total + ms, pt.n + 1
     if ms > pt.max then pt.max = ms end
+    if kb and kb > 0 then pt.kb = (pt.kb or 0) + kb end
+end
+
+-- (0.35.796) Parts of one timed function, time and memory made, in order:
+-- local mark = P.Marker("arrow + minimap (2/s)"); mark() at the start, then
+-- mark("steer") after each part. "makes 2414 KB/s" said the arrow made
+-- garbage but not where; the parts line now says which part makes it.
+function P.Marker(name)
+    local t0, m0
+    return function(part)
+        if not clock then return end
+        local t1, m1 = clock(), collectgarbage("count")
+        if part and t0 then P.AddPart(name, part, t1 - t0, m1 - m0) end
+        t0, m0 = t1, m1
+    end
+end
+
+-------------------------------------------------------------------------------
+-- What runs when (0.35.796). "What we can't have is when the user is running
+-- around the world playing and we're doing a bunch of computation ... if they
+-- get into combat or a large combat or a raid situation, we're going to lock
+-- up their machine." Work that only keeps Flow's views up to date waits for a
+-- calm moment: not in a fight (and lite mode, below, for raids and dungeons).
+-------------------------------------------------------------------------------
+-- In a fight: the game's lockdown, or you're in combat (a mob on you before
+-- the lockdown starts).
+function ns.InFight()
+    if InCombatLockdown and InCombatLockdown() then return true end
+    return (UnitAffectingCombat and UnitAffectingCombat("player")) and true or false
+end
+-- Pure: does a background job run this time? calm: it waits out fights;
+-- fight: you're in one; lite: lite mode; liteToo: it waits out lite mode too.
+function P.RunsNow(calm, fight, lite, liteToo)
+    if calm and fight then return false end
+    if liteToo and lite then return false end
+    return true
+end
+-- A repeating background job, timed under `name` in /flow perf.
+-- opts.calm: skipped in a fight. opts.lite: skipped in lite mode too.
+function P.Every(secs, name, fn, opts)
+    if not (C_Timer and C_Timer.NewTicker) then return nil end
+    opts = opts or {}
+    local timed = P.Wrap(name, fn)
+    return C_Timer.NewTicker(secs, function()
+        if not P.RunsNow(opts.calm, opts.calm and ns.InFight() or false, opts.lite and ns.Lite and ns.Lite() or false, opts.lite) then return end
+        pcall(timed)
+    end)
 end
 
 -- What a row's parts are, said in the report ("refreshed after" for the
@@ -78,7 +125,8 @@ function P.PartsLine(st, secs, n)
     local bits = {}
     for i = 1, math.min(n or st.partsShown or 4, #list) do
         local e = list[i]
-        bits[#bits + 1] = string.format("%s %.2f ms/s (%dx, worst %.1f ms)", e.part, e.pt.total / secs, e.pt.n or 0, e.pt.max)
+        bits[#bits + 1] = string.format("%s %.2f ms/s (%dx, worst %.1f ms%s)", e.part, e.pt.total / secs, e.pt.n or 0, e.pt.max,
+            (e.pt.kb and e.pt.kb > 0) and string.format(", %.0f KB/s", e.pt.kb / secs) or "")
     end
     return "      " .. (st.partsLabel or "most in") .. ": " .. table.concat(bits, ", ")
 end

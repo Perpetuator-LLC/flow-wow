@@ -61,6 +61,8 @@ end
 -- The waypoint isn't part of the route, so nothing is re-planned: the arrow
 -- picks it up on its next update; the map and its list redraw now.
 function W.Changed()
+    -- (0.35.796: the arrow looks again at once, not at its next look up to 1.5 s away.)
+    if ns.nav and ns.nav.Poke then ns.nav.Poke() end
     if ns.mapOverlay and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.mapOverlay.Redraw, ns.mapOverlay) end
 end
 

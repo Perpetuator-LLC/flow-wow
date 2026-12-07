@@ -41,6 +41,8 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `profGuide` | profession name | `{ kind = "craft"|"gather", tool, steps = { {recipe, item, learn, yellow, green, grey, mats, station} }, nodes }` | Skill planner (`Modules/Crafting/SkillPlan.lua`) |
 | `itemSource` | item ID | `{ name, gather, objects, node, skill, yield }` or `{ smelt = {from, n, skill} }` or `{ drops = {npc names} }` or `{ vendor = true }` | Skill planner: where materials come from |
 | (perf) | `ns.perf.Wrap(name, fn)` | timed function | `/flow perf`, diagnostics snapshot |
+| (perf) | `ns.perf.Every(secs, name, fn, { calm = true })` | a repeating background job, timed; `calm` waits out fights (`ns.InFight()`) | `/flow perf` |
+| (perf) | `ns.perf.Marker(name)` | `mark()` then `mark("part")`: a timed function's parts, time and memory | `/flow perf` "most in:" |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
 | `routeObjective` | e.g. `xp`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>` |
 | `selfCheck` | "area.rule" | `{ title = "what must hold", check = fn() -> { "what is wrong", ... } }` | A rule that must hold for the character as it stands (cheap, no side effects). `/flow report` (`Modules/Report.lua`) runs them all and lists them in a report the player can copy out; nothing is sent |

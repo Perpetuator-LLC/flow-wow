@@ -519,6 +519,10 @@ Flow for WoW is a separate project from Flow Engine.
   the whole route.
 - **Lite mode**: in dungeons, raids and boss fights Flow eases off route planning and map
   updates so it never adds lag; the rotation and the Flow key run as normal.
+- **Light on your computer**: while you play, Flow does as little as it can. The arrow works
+  out the route twice a second and only turns between those looks; in a fight the route waits
+  until the fight ends and the background jobs pause. Heavy work waits for something you
+  asked for, like opening a window or the auction house. `/flow perf` shows what each part costs.
 - **The Flow menu**: right-click the arrow, the Flow Tracker or a step. The thing you clicked
   is shown open; under it the same sections everywhere, in one order, each a row that pops
   out when you point at it or click it ("Order  Shortest path"): Order, Route, Go to

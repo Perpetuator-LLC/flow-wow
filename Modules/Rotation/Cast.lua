@@ -622,6 +622,18 @@ end
 -- Out of a fight: for what the key shows now. (Timed for /flow perf; one
 -- failing read must not stop the key's own update.)
 local timedQueue = ns.perf.Wrap("target button: queue", function(s) return ns.queue.Now(s) end)
+-- Pure: work the queue out again now? changed: the key shows something else;
+-- since: seconds since it was last worked out.
+C.QUEUE_EVERY = 0.5
+-- Pure: what the key shows, as one value (each look makes a new table for the
+-- same spell, so the tables can't be compared). nil: nothing -> false.
+function C.ShownSig(s)
+    if type(s) ~= "table" then return false end
+    return tostring(s.kind) .. "|" .. tostring(s.spell or s.key or s.item or s.label or s.name)
+end
+function C.QueueDue(changed, since)
+    return (changed or (since or 0) >= C.QUEUE_EVERY) and true or false
+end
 function C.SetLiveQueue(s)
     if not ns.queue then return end
     -- (0.35.603) Best first: Shift, Ctrl, Alt and Ctrl + Shift from the one plan, around the key.
@@ -767,17 +779,24 @@ ns:OnLoad(function(saved)
     -- Runs on its own frame: the button hides when there's nothing to press,
     -- and a hidden frame's OnUpdate never runs, so (before 0.35.22) the
     -- button never came back out of combat and the key did nothing.
-    local acc = 0
+    local acc, queueAcc, lastShown = 0, 0, false
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
+        acc, queueAcc = acc + dt, queueAcc + dt
         if acc < 0.1 then return end
         acc = 0
         if not InCombatLockdown() then
             local s = E.shown
             setAction(s)
             setHeal()
-            C.SetLiveQueue(s)
+            -- (0.35.796) The Ctrl / Shift / Alt spells: when what the key
+            -- shows changes, else twice a second (2.6 ms of every second
+            -- and 220 KB of garbage at ten a second).
+            local sig = C.ShownSig(s)
+            if C.QueueDue(sig ~= lastShown, queueAcc) then
+                queueAcc, lastShown = 0, sig
+                C.SetLiveQueue(s)
+            end
             -- Hidden when there's nothing to press, so it never blocks clicks
             -- on the world. (Can only change out of combat.)
             local want = s ~= nil or not ns.db.rotation.locked

@@ -2089,6 +2089,37 @@ function B.StepText(stacks, out)
     return string.format("Bank: put %d stack(s) away, take %d thing(s) out to sell", stacks, out)
 end
 
+-- (0.35.796) What your bags say for the bank step: stacks to put away, slots
+-- free, things to take out and sell. Asking every rule about every bag slot
+-- was 40 ms in one frame, every time the route was gathered (every 30 s and
+-- each quest event); now only after your bags, bank or skills changed
+-- (B.SYNC_EVENTS), or B.BAG_LOOK_MAX seconds at most.
+B.BAG_LOOK_MAX = 300
+local bagLook = { at = -1000 }
+-- Pure: look at the bags again? dirty: a change since the last look; calm:
+-- standing, out of a fight (a change seen on the move waits till you stop:
+-- the bank step is never urgent); since: seconds since the last look.
+function B.BagLookDue(dirty, calm, since, max)
+    if since >= (max or B.BAG_LOOK_MAX) then return true end
+    return (dirty and calm) and true or false
+end
+function B.BagLook(now)
+    local calm = not (ns.InFight and ns.InFight()) and (ns.api.Safe(GetUnitSpeed("player")) or 0) == 0
+    if B.BagLookDue(bagLook.dirty, calm, now - bagLook.at) then
+        local stacks = B.Stacks(B.List())
+        local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
+        -- What to take out and sell counts towards a stop being worth it, as
+        -- far as it fits (0.35.467) and, for the auction house, only at a
+        -- bank that has one near.
+        local okT, take = pcall(B.TakeOut)
+        bagLook.stacks, bagLook.free, bagLook.take = stacks, free, okT and take or {}
+        bagLook.at, bagLook.dirty = now, false
+    end
+    return bagLook.stacks, bagLook.free, bagLook.take
+end
+for _, ev in ipairs(B.SYNC_EVENTS) do ns:On(ev, function() bagLook.dirty = true end) end
+B._bagLook = bagLook   -- (tests)
+
 local cache = { at = 0, goals = nil }
 ns:Register("navGoal", "banker", {
     collect = function()
@@ -2098,13 +2129,7 @@ ns:Register("navGoal", "banker", {
         cache.at, cache.goals = now, nil
         local S = ns.services
         if not (S and S.All) or bankOpen then return nil end
-        local stacks = B.Stacks(B.List())
-        local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
-        -- What to take out and sell counts towards a stop being worth it, as
-        -- far as it fits (0.35.467) and, for the auction house, only at a
-        -- bank that has one near.
-        local okT, take = pcall(B.TakeOut)
-        take = okT and take or {}
+        local stacks, free, take = B.BagLook(now)
         local other = #B.NotForAuction(take)
         local forAuction = #take - other
         local room = B.Room(free)

@@ -6439,9 +6439,7 @@ local function watchSpot()
         ns:Log("nav", string.format("nothing at this %s spot: on to the next (%d so far this session)", tostring(goal.prof), N.emptySpots))
     end
 end
-if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(1, function() pcall(watchSpot) end)
-end
+ns.perf.Every(1, "herb and ore spots (1/s)", watchSpot)   -- (0.35.796: timed in /flow perf)
 
 -- A nameplate on screen for one of the step's mobs / NPCs (goal.npcs): the
 -- one nearest the middle of the screen. Returns { x, y (screen pixels), name }.
@@ -6596,6 +6594,11 @@ function N.PlaceProf(f, side)
     end
     h.side = side and true or false
 end
+-- (0.35.796) What the arrows point at and where the minimap dots go, from the
+-- last full look (update, twice a second): between looks N.Aim turns the
+-- arrows and moves the dots with you, ten times a second, for almost nothing.
+-- One table, reused: no garbage.
+N.aim = { on = false }
 local function updateProf(p)
     local holder = frame.prof
     if not holder then return end
@@ -6603,6 +6606,8 @@ local function updateProf(p)
     if holder.side ~= side then N.PlaceProf(frame, side); frame.stackSig = nil end
     local choice = N:ProfPointerOn() and chooseProf(p) or nil
     N.profChoice = choice
+    local aim = N.aim
+    aim.profX, aim.profPin = nil, nil
     if ns.minimapPin and ns.minimapPin.UpdateProf then
         local pt = choice and not choice.goal.anywhere and choice.point or nil
         local goal, color = choice and choice.goal, nil
@@ -6620,6 +6625,8 @@ local function updateProf(p)
         end
         -- (0.35.698) On the minimap only there's no arrow: no violet ring on a spot in view.
         pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, goal, color, N.ProfMode() == "minimap")
+        -- (0.35.796: kept, so the dot follows you between these looks: N.Aim.)
+        if pt then aim.profPin, aim.profPt, aim.profGoal, aim.profColor, aim.profMini = true, pt, goal, color, N.ProfMode() == "minimap" end
     end
     if not choice then holder:Hide(); N.SetOverNeedle(frame, false) return end
     -- (0.35.632) On the minimap only: no arrow of their own; the Flow Tracker names the step.
@@ -6640,6 +6647,7 @@ local function updateProf(p)
     -- heading is never the main arrow's and never a stale one, so the moment
     -- it shows again it is already pointing at its own step.
     if b and facing then holder.arrow:SetRotation(-(b + facing)) end
+    aim.profX, aim.profY = pt.wx, pt.wy
     if mode == "arrow" then
         holder.arrow:Show()
         N.SetOverNeedle(frame, not side)   -- (beside it: the main arrow keeps its size)
@@ -6656,8 +6664,13 @@ local function updateProf(p)
     holder:Show()
 end
 
+N.ARROW_ROW = "arrow + minimap (2/s)"
+local arrowMark = ns.perf.Marker(N.ARROW_ROW)
 local function update()
     local cfg = ns.db.nav
+    local mark = arrowMark
+    mark()
+    N.aim.on, N.aim.pin, N.aim.profX, N.aim.profPin = false, nil, nil, nil
     -- Route colour follows the order mode (purple / blue / gold): recolour on change.
     if cfg.sorter ~= N.lastSorter then
         N.lastSorter = cfg.sorter
@@ -6686,6 +6699,7 @@ local function update()
     N.NoteTaxi((UnitOnTaxi and UnitOnTaxi("player")) and true or false, GetTime(),
         function() return ns.rides and ns.rides.Here(p) or nil end, ns.db.nav)
     if N.taxiTrip and not wasTrip and not N.taxiTrip.partial then pcall(N.FlightBegun) end   -- (0.35.631: a flight holds its step)
+    mark("learning trails, flights")
 
     -- Dead: the arrow turns red and points back to your corpse.
     if UnitIsDeadOrGhost("player") and N:ShowCorpse(p) then
@@ -6698,6 +6712,7 @@ local function update()
     choice = (ns.follow and ns.follow.Choice(p)) or N.WaypointChoice(p) or choice
     current = choice
     N.current = choice  -- for Flow Actions (Modules/Rotation/Actions.lua)
+    mark("choosing the step")
     -- (With a step, the minimap dot is drawn below, once the arrow's colour is known.)
     if ns.minimapPin and not choice then pcall(ns.minimapPin.Update, ns.minimapPin, p, nil, nil) end
     local tk = choice and choice.goal.key
@@ -6734,7 +6749,9 @@ local function update()
         return
     end
 
+    mark("nameplate marks")
     local wx, wy, how, length = steer(p, choice)
+    mark("the way there")
     -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
     if ns.routeWatch and ns.routeWatch.NoteHow then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy) end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
@@ -6746,6 +6763,7 @@ local function update()
     end
     if hop and hop.state == "go" then wx, wy, how, length = hop.wx, hop.wy, "hop", hop.d end
     N.how = how
+    mark("area hop, route watch")
     local b = bearing(p, wx, wy)
     local facing = N.ArrowFacing()
     if b and facing then
@@ -6754,6 +6772,7 @@ local function update()
     else
         frame.arrow:Hide()
     end
+    N.aim.on, N.aim.x, N.aim.y = (wx and wy) and true or false, wx, wy
 
     local g = choice.goal
     -- Your own waypoint clears itself when you get there.
@@ -6790,6 +6809,7 @@ local function update()
     local _, spotD
     if here and g.area then _, spotD = N:NearestSpot(g, p) end
     if here then
+        N.aim.on = false   -- (the ring, or a nameplate: nothing for N.Aim to turn)
         local tgt = N:VisibleTarget(g)
         if tgt then
             local ax, ay = frame:GetCenter()
@@ -6833,9 +6853,11 @@ local function update()
         frame.text:SetText(flyTitle)
         frame.sub:SetText(flySub)
     end
+    mark("the arrow's words")
     -- A step that's a cast or a hearthstone away: that icon in the arrow's
     -- place, the arrow small beside it (TravelIcon.lua).
     if N.ShowTravel then pcall(N.ShowTravel, frame, g.key, choice.point, choice.d) end
+    mark("travel icon")
     -- Right on the spot (on a spawn spot, or at the step itself): the pillars
     -- run a wave.
     if frame.arrow.SetWave then
@@ -6855,8 +6877,14 @@ local function update()
     if not (ac and ac[1] == col[1] and ac[2] == col[2] and ac[3] == col[3]) then N.arrowColor = col end
     N.arrowWaypoint = choice.waypoint and true or false
     -- The minimap dot: the arrow's colour, on the step (not on you).
-    if ns.minimapPin then pcall(ns.minimapPin.Update, ns.minimapPin, p, N.DotPoint(choice, here), g, col, here) end
+    if ns.minimapPin then
+        local aim, dot = N.aim, N.DotPoint(choice, here)
+        pcall(ns.minimapPin.Update, ns.minimapPin, p, dot, g, col, here)
+        aim.pin, aim.pinPt, aim.pinGoal, aim.pinCol, aim.pinHere = true, dot, g, col, here
+    end
+    mark("minimap dot")
     updateProf(p)
+    mark("profession arrow")
     frame:Show()
     if panel and panel:IsShown() then showPanel()
     elseif ns.db.nav.drawerOpen and not N.drawerRestored then
@@ -6864,6 +6892,55 @@ local function update()
         N.drawerRestored = true
         showPanel()
     end
+end
+
+-- (0.35.796) Between full looks: the arrows turn as you turn and the minimap
+-- dots move as you walk, from what the last look worked out (N.aim). A
+-- position, a facing and a bearing: no route, no words, no garbage to speak of.
+function N.Aim()
+    local aim = N.aim
+    if not (frame and frame:IsShown()) then return end
+    if not (aim.on or aim.pin or aim.profX or aim.profPin) then return end
+    local p = N:PlayerPos()
+    if not p then return end
+    local facing = N.ArrowFacing()
+    if aim.on and facing and frame.arrow:IsShown() then
+        local b = bearing(p, aim.x, aim.y)
+        if b then frame.arrow:SetRotation(-(b + facing)) end
+    end
+    local holder = frame.prof
+    if aim.profX and facing and holder and holder:IsShown() then
+        local b = bearing(p, aim.profX, aim.profY)
+        if b then holder.arrow:SetRotation(-(b + facing)) end
+    end
+    local MP = ns.minimapPin
+    if MP and aim.pin then pcall(MP.Update, MP, p, aim.pinPt, aim.pinGoal, aim.pinCol, aim.pinHere) end
+    if MP and aim.profPin and MP.UpdateProf then pcall(MP.UpdateProf, MP, p, aim.profPt, aim.profGoal, aim.profColor, aim.profMini) end
+end
+
+-- Pure: seconds between full looks of the arrow (the step, the way there, the
+-- words, the minimap). It used to be every 0.1 s, 26 ms of every second and
+-- 2.4 MB of garbage a second; turning and the dots don't wait for it (N.Aim).
+-- moving: you're moving; fight: in a fight; lite: lite mode.
+N.ARROW_EVERY = { moving = 0.5, still = 1.5, fight = 1, lite = 1 }
+-- Look again on the next frame (the waypoint changed, a click that changes the step).
+function N.Poke() N.poked = true end
+-- Pure: a full look on this frame? poked: N.Poke; dirty: the route's steps
+-- changed (N.planDirty); dirtyLooked: the last look left it dirty (nothing
+-- here to plan: then the clock decides, not every frame); acc: seconds since
+-- the last look; every: N.ArrowEvery.
+function N.LookNow(poked, dirty, dirtyLooked, acc, every)
+    if poked then return true end
+    if dirty and not dirtyLooked then return true end
+    return acc >= every
+end
+-- The route gathered again with no event to ask for it (was every 30 s).
+N.QUIET_GATHER = 60
+function N.ArrowEvery(moving, fight, lite)
+    local e = N.ARROW_EVERY
+    if fight then return e.fight end
+    if lite then return e.lite end
+    return moving and e.moving or e.still
 end
 
 -------------------------------------------------------------------------------
@@ -6924,12 +7001,26 @@ function N.LiteGather(lite, sinceLast, gap)
     if not lite then return "now" end
     return (sinceLast or math.huge) >= (gap or N.LITE_GATHER) and "now" or "later"
 end
+-- (0.35.796) A fight holds it too: the route is gathered when the fight ends,
+-- or once it has waited N.LITE_GATHER seconds (a fight that goes on and on).
+-- Lite mode counts from the last gathering; a fight from when it first held one.
+-- -> busy (a fight or lite mode), seconds to weigh against the gap.
+function N.GatherWait(fight, lite, now, lastAt, heldSince)
+    if fight then return true, now - (heldSince or now) end
+    return lite and true or false, now - (lastAt or -1000)
+end
+function N.GatherNow()
+    local fight = ns.InFight and ns.InFight() or false
+    if fight then N.heldSince = N.heldSince or GetTime() end
+    local busyNow, since = N.GatherWait(fight, ns.Lite and ns.Lite(), GetTime(), N.liteGatherAt, N.heldSince)
+    return N.LiteGather(busyNow, since)
+end
 collectSoon = function(quiet, why)
-    if N.LiteGather(ns.Lite and ns.Lite(), GetTime() - (N.liteGatherAt or -1000)) == "later" then
+    if N.GatherNow() == "later" then
         N.litePending = true
         return
     end
-    N.liteGatherAt, N.litePending = GetTime(), nil
+    N.liteGatherAt, N.litePending, N.heldSince = GetTime(), nil, nil
     if not quiet then busy = true end
     if pendingCollect then
         -- Waiting the 1 s: this change is picked up anyway. Gathering: the
@@ -7022,21 +7113,32 @@ ns:OnLoad(function(saved)
     if saved.nav.selectedKey then N.selection = { first = saved.nav.selectedKey } end
     ns.theme:UpdateRoute()
     frame = buildArrow()
-    local acc, collectAcc = 0, 0
-    local timedUpdate = ns.perf.Wrap("arrow + minimap (10/s)", update)
+    local acc, collectAcc, aimAcc = 0, 0, 0
+    local dirtyLooked = false
+    local timedUpdate = ns.perf.Wrap(N.ARROW_ROW, update)
+    local timedAim = ns.perf.Wrap("arrow: turning (10/s)", N.Aim)
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", function(_, dt)
-        acc, collectAcc = acc + dt, collectAcc + dt
+        acc, collectAcc, aimAcc = acc + dt, collectAcc + dt, aimAcc + dt
         -- Quiet refresh: events (quests, items, level, skills) already
-        -- re-plan at once; this only catches what has no event. Every 30 s:
-        -- each rebuild is ~20-40 ms (/flow perf).
+        -- re-plan at once; this only catches what has no event. Every
+        -- N.QUIET_GATHER s, and never in a fight or lite mode (0.35.796).
         local lite = ns.Lite and ns.Lite()
-        if collectAcc > 30 and not lite then collectAcc = 0; collectSoon(true) end
-        -- (What lite mode held back: once its gap has passed, or lite mode has ended.)
-        if N.litePending and N.LiteGather(lite, GetTime() - (N.liteGatherAt or -1000)) == "now" then collectSoon(true, "held back in lite mode") end
-        if acc < (lite and 0.5 or 0.1) then return end   -- lite (dungeon, raid, boss): 2 a second
-        acc = 0
+        local fight = ns.InFight and ns.InFight() or false
+        if collectAcc > N.QUIET_GATHER and not lite and not fight then collectAcc = 0; collectSoon(true) end
+        -- (What a fight or lite mode held back: once its gap has passed, or it has ended.)
+        if N.litePending and N.GatherNow() == "now" then collectSoon(true, "held back in a fight or lite mode") end
+        -- A full look every N.ArrowEvery seconds, or at once when the route
+        -- or your waypoint changed; in between, N.Aim turns the arrows.
+        local every = N.ArrowEvery((A.Safe(GetUnitSpeed("player")) or 0) > 0, fight, lite)
+        if not N.LookNow(N.poked, N.planDirty, dirtyLooked, acc, every) then
+            if aimAcc >= 0.1 then aimAcc = 0; pcall(timedAim) end
+            return
+        end
+        acc, aimAcc, N.poked = 0, 0, nil
         local ok, err = pcall(timedUpdate)
+        -- (Still dirty after a look: no steps here to plan. Don't look every frame for it.)
+        dirtyLooked = N.planDirty and true or false
         if not ok then
             -- (0.35.787: and on the problems list, once a new error: Problems.lua P.Caught.)
             if err ~= N.lastError then ns:Log("nav", err); if ns.problems and ns.problems.Caught then pcall(ns.problems.Caught, err) end end

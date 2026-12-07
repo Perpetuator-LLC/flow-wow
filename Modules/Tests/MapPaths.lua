@@ -2370,3 +2370,101 @@ ns:Register("test", "perf: the arrow's walk-or-fly plan and the gates are timed 
     pcall(ns.transit.Way, { cont = 1, wx = 0, wy = 0, map = 1442 }, { cont = 1, wx = 100, wy = 100, map = 1442 }, 140)
     t:ok(P.stats["arrow: walk or fly (1/s)"] ~= nil, "walk or fly has a row")
 end)
+
+-- 0.35.796: "we want Flow to be so computationally and memory efficient and use hardly anything ...
+-- What we can't have is when the user is running around the world playing and we're doing a bunch of
+-- computation ... if they get into combat or a large combat or a raid situation".
+ns:Register("test", "perf: background jobs wait out fights, and a timed function's parts say what they cost (0.35.796)", function(t)
+    local P = ns.perf
+    t:eq(P.RunsNow(true, true, false, false), false, "a calm job waits out a fight")
+    t:eq(P.RunsNow(true, false, false, false), true, "and runs out of one")
+    t:eq(P.RunsNow(false, true, false, false), true, "a job that must run runs in a fight")
+    t:eq(P.RunsNow(true, false, true, true), false, "a lite job waits out lite mode")
+    t:eq(type(ns.InFight()), "boolean", "a fight is known")
+    -- Parts, with the memory each made.
+    local name = "test: parts"
+    local f = P.Wrap(name, function()
+        local mark = P.Marker(name)
+        mark()
+        local junk = {}
+        for i = 1, 200 do junk[i] = { i } end
+        mark("makes garbage")
+        mark("does nothing")
+        return #junk
+    end)
+    t:eq(f(), 200, "the function still runs")
+    local parts = P.stats[name].parts
+    t:ok(parts and parts["makes garbage"] and parts["does nothing"], "each part has its line")
+    t:ok(parts and (parts["makes garbage"].kb or 0) > 0, "the part that made garbage says how much")
+    local line = P.PartsLine(P.stats[name], 1)
+    t:ok(line and line:find("KB/s", 1, true), "and the report says it: " .. tostring(line))
+    P.stats[name] = nil
+end)
+
+ns:Register("test", "arrow: a full look twice a second, turning ten times a second, sooner when the route changes (0.35.796)", function(t)
+    local N = ns.nav
+    t:ok(N.ArrowEvery(true, false, false) >= 0.5, "moving: at most twice a second")
+    t:ok(N.ArrowEvery(false, false, false) > N.ArrowEvery(true, false, false), "standing: less often still")
+    t:ok(N.ArrowEvery(true, true, false) >= 1, "in a fight: once a second")
+    t:ok(N.ArrowEvery(true, false, true) >= 1, "in lite mode: once a second")
+    t:eq(N.LookNow(false, false, false, 0.2, 0.5), false, "nothing new: it waits")
+    t:eq(N.LookNow(false, false, false, 0.5, 0.5), true, "its time came: it looks")
+    t:eq(N.LookNow(true, false, false, 0, 0.5), true, "your waypoint changed: at once")
+    t:eq(N.LookNow(false, true, false, 0, 0.5), true, "the route's steps changed: at once")
+    t:eq(N.LookNow(false, true, true, 0.1, 0.5), false, "still changed after a look (nothing to plan here): not every frame")
+    t:ok(N.ARROW_ROW and ns.perf.stats[N.ARROW_ROW], "the full look has its row")
+    t:ok(ns.perf.stats["arrow: turning (10/s)"] ~= nil, "and the turning between looks its own")
+    -- N.Aim with nothing to aim at does nothing (and never errors).
+    local aim, saved = N.aim, {}
+    for k, v in pairs(N.aim) do saved[k] = v end
+    aim.on, aim.pin, aim.profX, aim.profPin = false, nil, nil, nil
+    local ok, err = pcall(N.Aim)
+    t:ok(ok, "nothing to aim at: fine " .. tostring(err or ""))
+    for k in pairs(aim) do aim[k] = nil end
+    for k, v in pairs(saved) do aim[k] = v end
+    -- The waypoint pokes it.
+    local was = N.poked
+    N.poked = nil
+    if ns.waypoint and ns.waypoint.Changed then pcall(ns.waypoint.Changed) end
+    t:eq(N.poked, true, "a waypoint change asks the arrow to look at once")
+    N.poked = was
+end)
+
+ns:Register("test", "route: a fight holds the gathering until it ends or has waited 20 s (0.35.796)", function(t)
+    local N = ns.nav
+    local busy, since = N.GatherWait(true, false, 100, 0, 95)
+    t:eq(busy, true, "in a fight it's busy")
+    t:eq(N.LiteGather(busy, since), "later", "5 s into the hold: later, however long ago the last gathering")
+    busy, since = N.GatherWait(true, false, 100, 99, 70)
+    t:eq(N.LiteGather(busy, since), "now", "held 30 s: now, mid-fight or not")
+    busy, since = N.GatherWait(false, false, 100, 99, nil)
+    t:eq(N.LiteGather(busy, since), "now", "out of a fight and lite mode: now")
+    busy, since = N.GatherWait(false, true, 100, 90, nil)
+    t:eq(N.LiteGather(busy, since), "later", "lite mode: counted from the last gathering")
+    t:ok(N.QUIET_GATHER >= 60, "the gathering with no event: once a minute at most")
+end)
+
+ns:Register("test", "rotation: the key's spell is chosen 4 times a second out of a fight, 10 in one, at once on a new target (0.35.796)", function(t)
+    local E = ns.rotation
+    t:eq(E.TickGap(true), 0.1, "in a fight: ten a second")
+    t:eq(E.TickGap(false), 0.25, "out of one: four a second")
+    t:ok(pcall(E.Poke), "a new target or modifier asks at once")
+    local C = ns.cast
+    t:eq(C.ShownSig(nil), false, "nothing shown")
+    t:eq(C.ShownSig({ kind = "spell", spell = "Wrath" }), C.ShownSig({ kind = "spell", spell = "Wrath" }), "the same spell in a new table is the same")
+    t:ok(C.ShownSig({ kind = "spell", spell = "Wrath" }) ~= C.ShownSig({ kind = "spell", spell = "Moonfire" }), "another spell isn't")
+    t:eq(C.QueueDue(true, 0), true, "the key changed: the queue at once")
+    t:eq(C.QueueDue(false, 0.2), false, "the same key: it waits")
+    t:eq(C.QueueDue(false, 0.5), true, "but not longer than half a second")
+end)
+
+ns:Register("test", "banker: the bags are looked at again after a change, when you stand out of a fight (0.35.796)", function(t)
+    local B = ns.banker
+    t:ok(B and B.BagLookDue, "Flow Banker has the rule")
+    if not (B and B.BagLookDue) then return end
+    t:eq(B.BagLookDue(false, true, 10), false, "nothing changed: the last look stands")
+    t:eq(B.BagLookDue(true, false, 10), false, "changed, but you're moving or fighting: later")
+    t:eq(B.BagLookDue(true, true, 10), true, "changed, and you stand out of a fight: now")
+    t:eq(B.BagLookDue(false, false, B.BAG_LOOK_MAX), true, "and at least every few minutes")
+    t:eq(type(B._bagLook), "table", "kept between gatherings")
+end)

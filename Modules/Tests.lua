@@ -1839,7 +1839,7 @@ ns:Register("test", "perf: Flow's update loops are timed", function(t)
     t:eq(s, 5, "wrapped function still returns its results"); t:eq(x, "x", "second result too")
     t:eq(P.stats["test: wrapped"].calls, 1, "call counted")
     P.stats["test: wrapped"] = nil
-    t:ok(P.stats["arrow + minimap (10/s)"] ~= nil, "route arrow timed")
+    t:ok(P.stats[ns.nav.ARROW_ROW] ~= nil, "route arrow timed")
     t:ok(P.stats["route: order steps"] ~= nil, "planner timed")
     for _, name in ipairs({ "rotation: choosing the spell", "flow actions", "status icons (1/s)", "rotation: showing it (10/s)" }) do
         t:ok(P.stats[name] ~= nil, name .. ": timed apart from drawing the key")
