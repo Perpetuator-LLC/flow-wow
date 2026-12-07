@@ -283,6 +283,7 @@ local function build()
     top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2)
     top:SetColorTexture(1, 0.82, 0.25, 0.9)
     ns:MakeMovable(f, ns.db.setup, true)
+    ns.windows.Register(f)   -- (it has no title bar to do it: stacks with the other Flow windows)
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -14)

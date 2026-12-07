@@ -318,6 +318,9 @@ function QL:Show(qid, key)
     QL.offset = math.max(0, at - math.floor(QL.ROWS / 2))
     paint()
     frame:Show()
+    -- Opened from another window (a row of Flow Quest Log, a Flow Router badge): it
+    -- comes up above that one, open already or not (Windows.lua).
+    if ns.windows then ns.windows.Raise(frame) end
     return frame
 end
 function QL:Hide() if frame then frame:Hide() end end

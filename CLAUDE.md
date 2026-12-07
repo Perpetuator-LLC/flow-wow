@@ -295,6 +295,13 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 - Every Flow panel gets its title bar from `ns.theme:TitleBar(parent, title, icon)`
   (`Modules/Theme.lua`): the same dark bar, orange accent and gold title as the Flow Tracker,
   Router and Seller. Colours come from `ns.theme`, never hard-coded per panel.
+- **Every Flow window stacks whole** (`Modules/Windows.lua`, 0.35.817): the title bar makes its
+  panel a Flow window (one strata, toplevel, raised when shown, clicked or dragged, above the
+  window it was opened from). A window without a title bar calls `ns.windows.Register(f)`. Don't
+  give a window its own `SetFrameStrata`/`SetFrameLevel`, and set a child's level only relative to
+  its parent (`parent:GetFrameLevel() + n`), never to a number: that's what shuffled Flow Quest
+  Line's rows between Flow Quest Log's. A window shown again while open (a new quest in it) is
+  raised by the click that did it; an open function that isn't a click calls `ns.windows.Raise(f)`.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
   Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions, Flow Prices, Flow Trader, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look. Use that name in its title and wherever text mentions it ("Buy it back in the Flow

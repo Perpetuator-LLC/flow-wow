@@ -185,6 +185,16 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 ### UI helpers
 
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
+- `ns.windows` (`Modules/Windows.lua`, 0.35.817): how Flow's windows stack, so one is always wholly
+  above or under another. `ns.theme:TitleBar(parent)` registers a parent made on UIParent
+  (`W.Register(f)` for a window without a title bar). A window lives in `W.STRATA` (DIALOG), unless its
+  own strata is one `W.KEEP` keeps (Flow Tracker in MEDIUM, under the game's windows; full-screen
+  overlays); it is toplevel and `W.Raise`d when shown, clicked (`GLOBAL_MOUSE_DOWN`: a click on any
+  of its rows), dragged, or shown again by a click (Flow Quest Line from a row of Flow Quest Log).
+  Raised: every child in its strata goes above the top child of every other shown window there,
+  children kept at their level relative to the window (`W.SetBase`); near `W.CEILING` they're packed
+  down again (`W.Pack`). `W.Above(a, b)` says whether a is wholly above b. A child's level is always
+  its window's plus something, never an absolute number.
 - `ns:MoveHandle(button, opts)` (`Modules/MoveHandle.lua`): for secure buttons (the Flow key),
   which can't be dragged themselves or moved in a fight: a handle over the button while Ctrl is
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.

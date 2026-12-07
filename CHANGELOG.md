@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.817
+
+- **Flow windows no longer mix together when they overlap.** With Flow Dungeon Map, Flow Quest Log and Flow Quest Line open at once, their parts were shuffled: Flow Quest Line's title bar sat among Flow Quest Log's rows, and the dungeon's picture showed through Flow Quest Log's table. Every Flow window was drawn at the same depth, so one window's rows could land above another's background. Now a window is always wholly above or wholly under another. Clicking a window anywhere (its rows too), dragging it, or opening it brings the whole window to the front. A window opened from another, like Flow Quest Line from a quest in Flow Quest Log, opens in front of the one you clicked in, even if it was open already.
+- The Flow windows you open are drawn on one layer, so any of them can come in front of any other. Flow Seller and Flow Batch moved up to that layer. Flow Tracker stays under the game's own windows, as before.
+
 ## 0.35.816
 
 - **The Flow button on the world map is a small round button.** It was a wide block that said "Flow" and its version. Now it's round, in the game's gold ring, like Questie's button beside it, with Flow's spyglass inside until Flow has a logo of its own. Point at it to see Flow's version and what the clicks do. Click it to show or hide everything Flow draws on the map; right-click it to choose what's shown. While Flow's marks are hidden, the icon goes grey.

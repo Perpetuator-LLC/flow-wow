@@ -196,6 +196,9 @@ function ns.theme:TitleBar(parent, title, icon, frameType)
     h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     h.text:SetPoint("LEFT", h.icon, "RIGHT", 6, 0)
     h.text:SetText(title or "")
+    -- (0.35.817) A panel with a title bar is a Flow window: it stacks whole above or
+    -- under the others (Modules/Windows.lua).
+    if ns.windows then ns.windows.FromTitleBar(parent) end
     return h
 end
 
