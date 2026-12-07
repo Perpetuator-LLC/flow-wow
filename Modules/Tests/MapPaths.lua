@@ -2233,19 +2233,53 @@ ns:Register("test", "cities: a city isn't picked; what it gives you is read from
     end
 end)
 
-ns:Register("test", "quests: in a city Flow accepts only your route's quests, and says so (0.35.789)", function(t)
+ns:Register("test", "quests: in a city Flow accepts only your route's quests (0.35.789, by the route tick since 0.35.791)", function(t)
     local AT = ns.autoTurnIn
-    t:ok(AT and type(AT.LeftWords) == "function", "the helpers are there")
-    if not (AT and AT.LeftWords) then return end
-    t:ok(not AT.ZoneAllows(true, false, true), "a city: a quest that isn't on your route is yours to take")
-    t:ok(AT.ZoneAllows(true, true, true), "a city: your route's quest is taken")
-    t:ok(not AT.ZoneAllows(false, false, false) and AT.ZoneAllows(true, false, false) and AT.ZoneAllows(nil, false, false),
-        "elsewhere as before: your zones (or can't tell) yes, others no")
+    t:ok(AT and type(AT.Allows) == "function", "the helpers are there")
+    if not (AT and AT.Allows) then return end
+    t:ok(not AT.Allows(false, true, false, false), "a quest that isn't on your route is yours to take, city or not")
+    t:ok(AT.Allows(false, true, true, false), "your route's quest is taken")
     local plan = { { goal = { key = "pickup:7", title = "Going Guano" } }, { goal = { key = "8:1", title = "Kill Things" } } }
     t:ok(AT.PickupOnRoute(plan, 7) and not AT.PickupOnRoute(plan, 8), "by the quest's number")
     t:ok(AT.PickupOnRoute(plan, nil, "Going Guano"), "a list with no numbers: by its title")
     t:ok(not AT.PickupOnRoute(plan, nil, "Kill Things") and not AT.PickupOnRoute(plan, nil, nil), "only a pickup step's title, and only with one")
-    t:ok(not AT.LeftWords("Undercity is a city, where Flow takes only your route's quests", true):find("quest here", 1, true),
-        "in a city it doesn't offer to quest there")
-    t:ok(AT.LeftWords("Arathi Highlands isn't one of your zones", false):find("quest here", 1, true) ~= nil, "in a zone it still does")
+    t:ok(type(AT.LEFT_WORDS) == "string" and AT.LEFT_WORDS:find("Accept everything", 1, true) ~= nil, "what it says names the tick that takes them all")
+end)
+
+ns:Register("test", "click: the quest window's two ticks, Accept Flow's route and Accept everything (0.35.791)", function(t)
+    local B, AT = ns.acceptBar, ns.autoTurnIn
+    t:ok(B and type(B.Build) == "function" and type(B.Looks) == "function", "the bar is there")
+    if not (B and B.Build) then return end
+    local r, a, dim = B.Looks(true, false)
+    t:ok(r and not a and not dim, "route only: ticked, not dimmed")
+    r, a, dim = B.Looks(true, true)
+    t:ok(r and a and dim, "everything: the route tick dims under it")
+    local q = ns.db.quests
+    local route, all = q.autoAccept, q.acceptAll
+    local host = CreateFrame("Frame", nil, UIParent)
+    host:SetSize(300, 300)
+    local ok, bar = pcall(B.Build, host)
+    t:ok(ok and bar and bar.route and bar.all, "it builds: " .. tostring(not ok and bar or ""))
+    if ok and bar then
+        local said = ns.Print
+        ns.Print = function() end   -- (the click says what's ticked: not in the test's chat)
+        local okC, err = pcall(function()
+            bar.all:SetChecked(true); bar.all:GetScript("OnClick")(bar.all)
+            t:ok(q.acceptAll == true and AT.AllOn(), "ticking Accept everything turns it on")
+            t:ok(bar.route:GetAlpha() < 1, "and dims Flow's route")
+            bar.all:SetChecked(false); bar.all:GetScript("OnClick")(bar.all)
+            bar.route:SetChecked(false); bar.route:GetScript("OnClick")(bar.route)
+            t:ok(q.autoAccept == false and not AT.RouteOn() and not AT.AcceptEnabled(), "both off: nothing accepted")
+            bar.route:SetChecked(true); bar.route:GetScript("OnClick")(bar.route)
+            t:ok(AT.RouteOn() and not AT.AllOn(), "Flow's route back on")
+        end)
+        ns.Print = said
+        t:ok(okC, "the clicks ran: " .. tostring(err or ""))
+        t:ok(pcall(bar.route:GetScript("OnEnter"), bar.route), "its tooltip shows")
+        GameTooltip:Hide()
+        bar:Hide()
+    end
+    host:Hide()
+    q.autoAccept, q.acceptAll = route, all
+    B.Refresh()
 end)

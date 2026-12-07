@@ -767,9 +767,13 @@ Flow for WoW is a separate project from Flow Engine.
   the Interact key reaching objects, timestamps...) with a "Use
   Flow's suggestions" button. When an update adds a suggestion, the page shows once more.
 - **Quests accepted and turned in for you**: talk to a quest giver and Flow turns in your
-  finished quests (you pick when there's a choice of rewards), then accepts their new ones (not
-  grey or repeatable ones, and only in the zones you've ticked: elsewhere the quest you take yourself asks if you want to quest there). Hold Ctrl (or Shift) as you click the NPC to do it yourself; `/flow turnin` and `/flow accept` turn
-  them off.
+  finished quests (you pick when there's a choice of rewards), then accepts new ones by two ticks
+  on a Flow bar on top of the quest window: **Accept Flow's route** (on to start with: only the
+  quests your route has you pick up, and one an item of yours starts; take any other yourself) and
+  **Accept everything** (every quest offered, grey ones too). Repeatable hand-ins are always yours.
+  A quest you take yourself in a zone you haven't ticked asks if you want to quest there. Hold Ctrl
+  (or Shift) as you click the NPC to do it yourself; `/flow turnin on|off` and
+  `/flow accept route | all | off` set them too.
 - **Nearest repair, vendor, flight master, innkeeper, banker, auctioneer or mailbox**: right-click
   the arrow, or `/flow way repair` / `vendor` / `flight` / `inn` / `bank` / `auction` / `mail`.
 - **Learns where things are as you play** (every NPC you talk to and what they do, for all your

@@ -1,0 +1,129 @@
+-- Two ticks on the quest window (0.35.791): which quests Flow accepts for you.
+--
+-- "What if we only auto accept the quests that are part of the Flow route? And then we just put a check
+-- mark, like we have auto sell. I think we should have 2 check marks at the top of quest givers. One says
+-- auto accept Flow route, and the other one says ... auto accept all ... we need to make it clear to the
+-- user what they're doing. ... Control always overrides ... And if the other one is clicked, then it just
+-- auto accepts everything."
+--
+-- A Flow bar stands on the top edge of the game's quest windows (the gossip window and the quest window),
+-- with Flow's title bar look: [x] Accept Flow's route  [ ] Accept everything.
+--   * Flow's route (on to start with): the quests your route has you pick up, and a quest an item of
+--     yours starts. The others are yours to take (AutoTurnIn.lua, AT.Allows).
+--   * Everything: every quest anyone offers, grey ones too (not repeatable hand-ins: they spend things).
+--     Flow's route greys out under it, since everything includes it.
+--   * Neither: nothing is accepted for you; finished quests are still handed in (its own setting).
+--   * Holding Ctrl (or Shift) as you click the NPC leaves it all to you, whatever is ticked.
+-- The bar is a child of the game's window, so the game shows and hides it with the window; Flow never
+-- moves, shows, hides or calls anything on the game's window (the same as GameButtons.lua). "Flow buttons
+-- on WoW's windows" (Flow Settings, On your screen) turns it off with the rest. The same two choices are in
+-- Flow Settings (Quests) and /flow accept route | all | off.
+
+local _, ns = ...
+local B = {}
+ns.acceptBar = B
+
+B.FRAMES = { "GossipFrame", "QuestFrame" }
+B.X, B.Y = 58, -3            -- from the window's top left: clear of its portrait
+B.ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
+B.bars = {}
+
+B.ROUTE_TIP = { "Accept Flow's route",
+    "Flow accepts the quests your route has you pick up: in your zones, and from a city your class quests and the ones leading into your zones. Any other quest is yours to take.",
+    "Hold Ctrl as you click an NPC to do it all yourself." }
+B.ALL_TIP = { "Accept everything",
+    "Flow accepts every quest an NPC offers you, grey ones too. Repeatable hand-ins stay yours (they spend things).",
+    "Hold Ctrl as you click an NPC to do it all yourself." }
+
+function B.On()
+    local GB = ns.gameButtons
+    return not (GB and GB.On) or GB.On()
+end
+
+function B.SetRoute(on)
+    ns.db.quests.autoAccept = on and true or false
+    B.Refresh()
+end
+function B.SetAll(on)
+    ns.db.quests.acceptAll = on and true or false
+    B.Refresh()
+end
+local function say()
+    local AT = ns.autoTurnIn
+    if AT and AT.AcceptWords then ns:Print(AT.AcceptWords(AT.RouteOn(), AT.AllOn())) end
+end
+
+local function tip(self)
+    ns.Tip(self, "ANCHOR_TOP")
+    for i, line in ipairs(self.tipLines or {}) do
+        if i == 1 then GameTooltip:AddLine(line, 1, 1, 1) else GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true) end
+    end
+    GameTooltip:Show()
+end
+local function hideTip() GameTooltip:Hide() end
+
+local function check(bar, label, tipLines, set)
+    local c = CreateFrame("CheckButton", nil, bar, "UICheckButtonTemplate")
+    c:SetSize(20, 20)
+    c.label = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.label:SetPoint("LEFT", c, "RIGHT", 0, 0)
+    c.label:SetText(label)
+    c.tipLines = tipLines
+    c:SetScript("OnClick", function(self)
+        set(self:GetChecked() and true or false)
+        pcall(B.Show, bar)   -- (its own bar too, wherever it stands)
+        say()
+    end)
+    c:SetScript("OnEnter", tip)
+    c:SetScript("OnLeave", hideTip)
+    return c
+end
+
+-- The bar on one window (or any frame: the tests pass their own).
+function B.Build(frame)
+    local bar = CreateFrame("Frame", nil, frame)
+    bar:SetHeight(ns.theme.TITLE_H)
+    bar:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", B.X, B.Y)
+    bar.head = ns.theme:TitleBar(bar, "Flow", B.ICON)
+    bar.route = check(bar, "Accept Flow's route", B.ROUTE_TIP, B.SetRoute)
+    bar.route:SetPoint("LEFT", bar.head.text, "RIGHT", 8, 0)
+    bar.all = check(bar, "Accept everything", B.ALL_TIP, B.SetAll)
+    bar.all:SetPoint("LEFT", bar.route.label, "RIGHT", 8, 0)
+    local w = 9 + 16 + 6 + (bar.head.text:GetStringWidth() or 30) + 8 + 20 + (bar.route.label:GetStringWidth() or 110)
+        + 8 + 20 + (bar.all.label:GetStringWidth() or 100) + 10
+    bar:SetWidth(w)
+    B.Show(bar)
+    return bar
+end
+
+-- Pure: how the two ticks look. -> route ticked, all ticked, route dimmed (everything includes it)
+function B.Looks(route, all)
+    return route and true or false, all and true or false, all and true or false
+end
+function B.Show(bar)
+    local AT = ns.autoTurnIn
+    local r, a, dim = B.Looks(AT and AT.RouteOn(), AT and AT.AllOn())
+    bar.route:SetChecked(r)
+    bar.all:SetChecked(a)
+    bar.route:SetAlpha(dim and 0.45 or 1)
+    bar.route.label:SetAlpha(dim and 0.45 or 1)
+    bar:SetShown(B.On())
+end
+function B.Refresh()
+    for _, bar in pairs(B.bars) do pcall(B.Show, bar) end
+end
+
+-- Onto the game's windows, the first time one opens (and the ticks brought up to date each time).
+function B.Attach()
+    for _, name in ipairs(B.FRAMES) do
+        local f = _G[name]
+        if f and not B.bars[name] and type(f.IsShown) == "function" then
+            local ok, bar = pcall(B.Build, f)
+            if ok and bar then B.bars[name] = bar end
+        end
+    end
+    B.Refresh()
+end
+for _, ev in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
+    ns:On(ev, function() pcall(B.Attach) end)
+end

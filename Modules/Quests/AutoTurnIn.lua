@@ -12,38 +12,35 @@
 -- other way (an item that starts one) is accepted too. Not with your quest
 -- log full, and not quests another player offers (QuestShare.lua does your
 -- party's). Hold Shift to do it yourself. /flow accept on|off.
--- 0.35.779: only in the zones you've ticked (AT.MayTakeHere, below).
+-- 0.35.779: only in the zones you've ticked; 0.35.791: only your route's
+-- quests, or everything (two ticks on the quest window, AcceptBar.lua).
 
 local _, ns = ...
 local AT = {}
 ns.autoTurnIn = AT
 
+-- Two ticks (0.35.791): "only auto accept the quests that are part of the Flow route ... and the other
+-- one says auto accept all ... Control always overrides ... if they right click on any NPC that has a
+-- quest, boom, they take it." ns.db.quests.autoAccept is the route's tick (on unless you turned it off,
+-- as the one box was before); ns.db.quests.acceptAll is Everything (off until you tick it).
+function AT.RouteOn() return ns.db.quests.autoAccept ~= false end
+function AT.AllOn() return ns.db.quests.acceptAll == true end
 function AT.AcceptEnabled()
-    if ns.db.quests.autoAccept == false then return false end
+    if not (AT.RouteOn() or AT.AllOn()) then return false end
     if AT.Paused() then return false end   -- (Shift or Ctrl held: yours to do)
     return true
 end
 
--- Only in your zones (0.35.779). "I turned it in, and I automatically
--- accepted quests. ... If they don't have that area selected, then we don't
--- accept quests. And then if the user accepts the quest in that area, that's
--- when [we ask] do you want a quest in this area? And if yes, then we check
--- the checkbox ... and now they start automatically accepting." So in a zone
--- you haven't ticked (Flow Router, Route, Zones) Flow still turns in, but
--- leaves new quests to you; the one you take by hand brings up the zone note
--- (ZoneNotice.lua), whose Quest here ticks the zone, and from then on they're
--- accepted for you. A quest your route itself sends you to pick up there (a
--- class quest in a city) is still taken: that's a step of yours. Before any
--- zones are picked every zone counts, as before.
--- 0.35.789: in a city, only that. A city is always "yours" now (it isn't picked, Nav.lua N.IsCity), and
--- with a city ticked Flow used to take any quest from anyone you spoke to there: the Undercity filled
--- your log with quests that had nothing to do with your zones. Now a city gives you only the quests your
--- route has there (class quests, ones leading into your zones, N.CityRiders); the rest are yours to take.
---   zoneOn: the zone you're in is one of yours (nil: can't tell);
---   onRoute: the quest is a pickup step on your route; city: the zone you're in is a city.
-function AT.ZoneAllows(zoneOn, onRoute, city)
-    if city then return onRoute == true end
-    return (zoneOn ~= false or onRoute == true) and true or false
+-- Which quests Flow takes for you (0.35.791). It was "any quest in your zones" (0.35.779), then "only your
+-- route's in a city" (0.35.789); now one rule everywhere: with Flow's route ticked, the quests your route
+-- has you pick up (in your zones, a city's class quests and those leading into your zones: Nav.lua) and a
+-- quest an item of yours starts; with Everything ticked, any quest, grey ones too. A quest you take by hand
+-- in a zone you haven't ticked still brings up the zone note (ZoneNotice.lua), whose Quest here puts its
+-- quests on your route, and so in Flow's hands. Repeatable hand-ins are always yours (they spend things).
+--   all, route: the two ticks; onRoute: a pickup step on your route; fromItem: no NPC offers it.
+function AT.Allows(all, route, onRoute, fromItem)
+    if all then return true end
+    return (route and (onRoute == true or fromItem == true)) and true or false
 end
 -- Pure: is quest `id` a pickup step of `plan` ({ { goal = { key, title } } })? Lists that give no id
 -- (an NPC's plain list) are matched by the quest's title.
@@ -57,54 +54,37 @@ function AT.PickupOnRoute(plan, id, title)
     end
     return false
 end
--- The zone you're in, and whether it's one of yours (nil, nil: can't tell).
-function AT.HereZone()
+-- May Flow take quest `id` (or, with no id, the one called `title`)? why: the words when it may not.
+function AT.MayTakeHere(id, title, fromItem)
     local N = ns.nav
-    local p = N and N.PlayerPos and N:PlayerPos()
-    local here = p and N.ZoneOf and N.ZoneOf(p.map)
-    if not (here and N.ZoneOn) then return nil, nil end
-    return here, N.ZoneOn(here) and true or false
-end
--- May Flow take quest `id` here? why: the words when it may not.
-function AT.MayTakeHere(id, title)
-    local here, on = AT.HereZone()
-    local N = ns.nav
-    local city = N and N.IsCity and N.IsCity(here) or false
-    local route = AT.PickupOnRoute(N and N.plan, id, title)
-    if AT.ZoneAllows(on, route, city) then return true end
-    local name = tostring(N and N.ZoneNameOf and N.ZoneNameOf(here) or here)
-    if city then return false, name .. " is a city, where Flow takes only your route's quests" end
-    return false, name .. " isn't one of your zones"
+    local onRoute = AT.PickupOnRoute(N and N.plan, id, title)
+    if AT.Allows(AT.AllOn(), AT.RouteOn(), onRoute, fromItem) then return true end
+    return false, "not on Flow's route"
 end
 -- The quests Flow accepted itself, so taking one doesn't count as yours
 -- (ZoneNotice.lua asks about a zone only after you take one by hand).
 AT.byFlow = {}
 function AT.ByFlow(id) return id ~= nil and AT.byFlow[id] == true end
-local toldZone
-local function leftForZone(title, why)
-    ns:Log("quests", "auto accept: left to you (" .. why .. "): " .. tostring(title))
-    if toldZone ~= why then
-        toldZone = why
-        local N = ns.nav
-        local city = N and N.IsCity and N.IsCity((AT.HereZone())) or false
-        ns:Print(AT.LeftWords(why, city))
+local told
+local function leftToYou(title, why)
+    ns:Log("quests", "auto accept: left to you (" .. tostring(why) .. "): " .. tostring(title))
+    if not told then   -- (once a session: it's the rule, not news each time)
+        told = true
+        ns:Print(AT.LEFT_WORDS)
     end
 end
--- Pure: what Flow says the first time it leaves a zone's or city's quests to you.
-function AT.LeftWords(why, city)
-    if city then return tostring(why) .. ": the others are yours to take (turn-ins still happen)." end
-    return tostring(why) .. ", so Flow leaves its new quests to you (turn-ins still happen). Take one and Flow asks if you want to quest here."
-end
+AT.LEFT_WORDS = "Flow accepts only its route's quests for you; the others are yours to take (turn-ins still happen). Tick Accept everything on the quest window to take them all."
 
 -- The first new quest worth opening in an NPC's list
 -- ({ { id, trivial, repeatable }, ... }): its position and id, or nil.
--- Grey (trivial) and repeatable quests are left to you. allow(q), when
--- given, must say yes too (0.35.779: only in your zones, AT.MayTakeHere);
--- the third value is the first worth taking that it said no to, and why.
-function AT.PickAvailable(list, allow)
+-- Grey (trivial) and repeatable quests are left to you (grey ones taken
+-- too when `grey`: Accept everything). allow(q), when given, must say yes
+-- too (AT.MayTakeHere); the third value is the first worth taking that it
+-- said no to, and why.
+function AT.PickAvailable(list, allow, grey)
     local refused, why
     for i, q in ipairs(list or {}) do
-        if not q.trivial and not q.repeatable then
+        if (grey or not q.trivial) and not q.repeatable then
             local ok, w = true, nil
             if allow then ok, w = allow(q) end
             if ok then return i, q.id, refused, why end   -- (0.35.784: and what was said no to before it, as its comment says)
@@ -113,7 +93,7 @@ function AT.PickAvailable(list, allow)
     end
     return nil, nil, refused, why
 end
--- Gossip lists give quest ids; older lists only places (no id), so only the zone can say.
+-- Gossip lists give quest ids; older lists only titles.
 local function allowById(q) return AT.MayTakeHere(q.id) end
 local function allowByPlace(q) return AT.MayTakeHere(nil, q and q.title) end
 
@@ -214,18 +194,18 @@ local function gossipNew(G)
             list[#list + 1] = { id = q.questID, title = q.title, trivial = q.isTrivial,
                                 repeatable = AT.RepeatNow(q.questID, q.repeatable or (q.frequency and q.frequency > 0)) }
         end
-        local i, id, refused, why = AT.PickAvailable(list, allowById)
+        local i, id, refused, why = AT.PickAvailable(list, allowById, AT.AllOn())
         if id then logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
-        elseif refused then leftForZone(refused.title, why) end
+        elseif refused then leftToYou(refused.title, why) end
     elseif GetGossipAvailableQuests and SelectGossipAvailableQuest then
         -- Older clients: name, level, trivial, frequency, repeatable, legendary, ignored (7 per quest).
         local raw, list = { GetGossipAvailableQuests() }, {}
         for k = 1, #raw, 7 do
             list[#list + 1] = { id = (k + 6) / 7, title = raw[k], trivial = raw[k + 2], repeatable = raw[k + 4] }
         end
-        local i, _, refused, why = AT.PickAvailable(list, allowByPlace)
+        local i, _, refused, why = AT.PickAvailable(list, allowByPlace, AT.AllOn())
         if i then logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i)
-        elseif refused then leftForZone(refused.title, why) end
+        elseif refused then leftToYou(refused.title, why) end
     end
 end
 ns:On("GOSSIP_SHOW", function()
@@ -253,9 +233,9 @@ ns:On("QUEST_GREETING", function()
         list[#list + 1] = { id = i, title = GetAvailableTitle(i), trivial = trivial,
                             repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
     end
-    local i, _, refused, why = AT.PickAvailable(list, allowByPlace)
+    local i, _, refused, why = AT.PickAvailable(list, allowByPlace, AT.AllOn())
     if i then logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i)
-    elseif refused then leftForZone(refused.title, why) end
+    elseif refused then leftToYou(refused.title, why) end
 end)
 
 -- A quest offered to you (from an NPC, or an item that starts one): accept it.
@@ -265,8 +245,9 @@ ns:On("QUEST_DETAIL", function()
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
     if leftRepeat() then return end
     local id = GetQuestID and GetQuestID()
-    local may, why = AT.MayTakeHere(id, GetTitleText and GetTitleText())
-    if not may then leftForZone(GetTitleText and GetTitleText(), why) return end
+    local fromItem = not UnitExists("npc")   -- (an item you used starts it: you asked for it)
+    local may, why = AT.MayTakeHere(id, GetTitleText and GetTitleText(), fromItem)
+    if not may then leftToYou(GetTitleText and GetTitleText(), why) return end
     logAccept("accepted " .. tostring(GetTitleText and GetTitleText()))
     if id then AT.byFlow[id] = true end
     AcceptQuest()
@@ -299,11 +280,21 @@ ns:On("QUEST_COMPLETE", function()
     GetQuestReward(pick)
 end)
 
+-- Pure: the two ticks in words. route, all: AT.RouteOn(), AT.AllOn().
+function AT.AcceptWords(route, all)
+    if all then return "accept every quest for you (grey ones too; not repeatable hand-ins)" end
+    if route then return "accept Flow's route quests for you (the others are yours to take)" end
+    return "accept nothing for you"
+end
+-- /flow accept route | all | off (on: the same as route). The quest window's two ticks set the same.
 ns.commands.accept = function(arg)
     arg = (arg or ""):lower()
-    if arg == "on" or arg == "off" then ns.db.quests.autoAccept = (arg == "on") end
-    ns:Print("accept new quests for you: " .. (ns.db.quests.autoAccept == false and "off" or "on")
-        .. "  (not grey or repeatable ones; hold Ctrl at the NPC to do it yourself; /flow accept on|off)")
+    if arg == "on" or arg == "route" then ns.db.quests.autoAccept, ns.db.quests.acceptAll = true, false
+    elseif arg == "all" then ns.db.quests.acceptAll = true
+    elseif arg == "off" then ns.db.quests.autoAccept, ns.db.quests.acceptAll = false, false end
+    if ns.acceptBar and ns.acceptBar.Refresh then pcall(ns.acceptBar.Refresh) end
+    ns:Print(AT.AcceptWords(AT.RouteOn(), AT.AllOn())
+        .. "  (hold Ctrl at the NPC to do it yourself; /flow accept route | all | off)")
 end
 
 ns.commands.turnin = function(arg)

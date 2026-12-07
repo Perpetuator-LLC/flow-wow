@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.791
+
+- **Two ticks on the quest window say which quests Flow accepts for you.** A Flow bar stands on top of every quest giver's window:
+  - **Accept Flow's route** (on to start with): only the quests your route has you pick up, and a quest an item of yours starts. Any other quest is yours to take, wherever you are.
+  - **Accept everything**: every quest anyone offers, grey ones too. Flow's route greys out under it, since everything includes it.
+  - With neither ticked, nothing is accepted for you. Finished quests are still handed in, as before.
+  Holding Ctrl (or Shift) as you click the NPC still leaves it all to you, whatever is ticked. Repeatable hand-ins are always yours, since they spend things. The same two choices are in Flow Settings (Quests), and `/flow accept route`, `/flow accept all` or `/flow accept off` set them too.
+- Before, Flow accepted any quest in the zones you'd ticked. Now, with Flow's route ticked, a quest that isn't on your route (one too hard for now, or one Flow is holding for later) stays for you to take.
+
 ## 0.35.790
 
 - **Flow Quest Log.** Every quest in your log with what to do with it. **Do now**: it's on your route. **Later**: held until a level or a group, on the other continent, or outside your zones (the reason says which). **Run**: a dungeon's or a battleground's quest. **Could drop**: it stands on its own and is held for your level or 4+ levels above you, so nothing on your route needs it; it says who gives it again. Each row has its chain badge (D or 2/10); click a row for Flow Quest Line. A Drop button asks first, then abandons the quest. Nothing is ever dropped by itself. Open it from its tab on the game's quest log, or `/flow questlog`.

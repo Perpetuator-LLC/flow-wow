@@ -854,10 +854,16 @@ local function build(parent)
             "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick). Quests that take gold are left to you.",
             function() return ns.db.quests.autoTurnIn ~= false end,
             function(on) ns.db.quests.autoTurnIn = on end)
-        _, y = check(f, y, "Accept new quests for you", "(hold Ctrl at the NPC to skip)",
-            "Talk to a quest giver and Flow opens their new quest and accepts it (after turning in any finished ones). Only in the zones you've ticked (Flow Router, Route, Zones): elsewhere take one yourself and Flow asks if you want to quest there. Grey and repeatable quests are left to you, and nothing is accepted with your quest log full.",
+        -- (0.35.791) The same two ticks as on the quest window (Quests/AcceptBar.lua).
+        local function barNow() if ns.acceptBar and ns.acceptBar.Refresh then pcall(ns.acceptBar.Refresh) end end
+        _, y = check(f, y, "Accept Flow's route quests for you", "(hold Ctrl at the NPC to skip)",
+            "Talk to a quest giver and Flow opens and accepts the quests your route has you pick up (after turning in any finished ones): in your zones, and from a city your class quests and the ones leading into your zones. Any other quest is yours to take; take one in a zone you haven't ticked and Flow asks if you want to quest there. Nothing is accepted with your quest log full. Also a tick on the quest window.",
             function() return ns.db.quests.autoAccept ~= false end,
-            function(on) ns.db.quests.autoAccept = on end)
+            function(on) ns.db.quests.autoAccept = on; barNow() end)
+        _, y = check(f, y, "Accept every quest for you", "(hold Ctrl at the NPC to skip)",
+            "Flow accepts every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins stay yours (they spend things). Also a tick on the quest window.",
+            function() return ns.db.quests.acceptAll == true end,
+            function(on) ns.db.quests.acceptAll = on; barNow() end)
     end
 
     -- Loot and selling: at a corpse, at a vendor.

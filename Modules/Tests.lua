@@ -3742,8 +3742,10 @@ ns:Register("test", "quests: new ones are accepted for you", function(t)
     t:ok(not AT.ShouldAccept(true, false, 0), "quest log full: no")
     t:ok(not AT.ShouldAccept(true, true, 12), "another player offers it: no (party shares: QuestShare)")
     t:ok(not AT.ShouldAccept(false, false, 12), "turned off (or Shift held): no")
-    with(ns.db.quests, "autoAccept", false, function()
-        t:ok(not AT.AcceptEnabled(), "the settings box turns it off")
+    with(ns.db.quests, "acceptAll", nil, function()   -- (0.35.791: and Accept everything not ticked)
+        with(ns.db.quests, "autoAccept", false, function()
+            t:ok(not AT.AcceptEnabled(), "the settings box turns it off")
+        end)
     end)
     with(ns.db.quests, "autoAccept", nil, function()
         t:ok(AT.AcceptEnabled() or AT.Paused(), "on by default")
@@ -3751,15 +3753,17 @@ ns:Register("test", "quests: new ones are accepted for you", function(t)
     t:ok(type(ns.commands.accept) == "function", "/flow accept on|off")
 end)
 
-ns:Register("test", "quests: new ones are accepted only in your zones", function(t)
+ns:Register("test", "quests: new ones are accepted by the quest window's two ticks, Flow's route or everything", function(t)
     -- 0.35.779: "I got [to Tarren Mill], and the guy that I turned it into, I
     -- automatically accepted quests ... if they don't have that area selected,
-    -- then we don't accept quests."
+    -- then we don't accept quests." 0.35.791: "only auto accept the quests that
+    -- are part of the Flow route ... and the other one ... auto accepts everything."
     local AT, Z, N = ns.autoTurnIn, ns.zoneNotice, ns.nav
-    t:ok(AT.ZoneAllows(true, false), "one of your zones: taken")
-    t:ok(AT.ZoneAllows(nil, false), "can't tell the zone: taken, as before")
-    t:ok(not AT.ZoneAllows(false, false), "a zone you haven't ticked: left to you")
-    t:ok(AT.ZoneAllows(false, true), "unless the route sends you to pick it up (a class quest)")
+    t:ok(AT.Allows(false, true, true, false), "Flow's route: a pickup on the route is taken")
+    t:ok(not AT.Allows(false, true, false, false), "Flow's route: anything else is yours")
+    t:ok(AT.Allows(false, true, false, true), "Flow's route: a quest an item of yours starts is taken")
+    t:ok(AT.Allows(true, false, false, false), "everything: taken, route or not")
+    t:ok(not AT.Allows(false, false, true, true), "neither ticked: nothing")
     local plan = { { goal = { key = "12:1" } }, { goal = { key = "pickup:77" } } }
     t:ok(AT.PickupOnRoute(plan, 77), "a pickup step of the route")
     t:ok(not AT.PickupOnRoute(plan, 12), "a quest in your log isn't a pickup")
@@ -3773,22 +3777,30 @@ ns:Register("test", "quests: new ones are accepted only in your zones", function
     t:eq(why, "not yours", "and why")
     i, id, refused = AT.PickAvailable(list, function() return false, "no" end)
     t:ok(i == nil and id == nil and refused and refused.id == 7, "none allowed: nothing opened")
-    -- In game: the zone you're in, as Flow's own functions say.
-    local zoneOn = false
-    with(N, "PlayerPos", function() return { map = 1424, x = 0.5, y = 0.5 } end, function()
-        with(N, "ZoneOf", function() return 1424 end, function()
-            with(N, "ZoneOn", function() return zoneOn end, function()
-                with(N, "plan", plan, function()
-                    local ok, w = AT.MayTakeHere(99)
-                    t:ok(not ok, "an unticked zone: not taken")
-                    t:ok(type(w) == "string" and w:find("isn't one of your zones", 1, true) ~= nil, "it says why: " .. tostring(w))
-                    t:ok(AT.MayTakeHere(77), "a pickup on the route: taken there anyway")
-                    zoneOn = true
-                    t:ok(AT.MayTakeHere(99), "once it's ticked: taken")
-                end)
+    -- Grey ones: only with everything ticked.
+    t:eq(select(2, AT.PickAvailable({ { id = 5, trivial = true }, { id = 6 } })), 6, "a grey quest is passed over")
+    t:eq(select(2, AT.PickAvailable({ { id = 5, trivial = true }, { id = 6 } }, nil, true)), 5, "with everything, it's taken")
+    t:eq(AT.PickAvailable({ { id = 5, repeatable = true } }, nil, true), nil, "a repeatable hand-in never is")
+    -- In game: the route as Flow has it, and the two ticks.
+    with(N, "plan", plan, function()
+        with(ns.db.quests, "acceptAll", false, function()
+            with(ns.db.quests, "autoAccept", true, function()
+                local ok, w = AT.MayTakeHere(99)
+                t:ok(not ok, "Flow's route: a quest that isn't on it is yours")
+                t:ok(type(w) == "string" and w:find("route", 1, true) ~= nil, "it says why: " .. tostring(w))
+                t:ok(AT.MayTakeHere(77), "a pickup on the route: taken")
+                t:ok(AT.MayTakeHere(99, nil, true), "one an item started: taken")
+            end)
+            with(ns.db.quests, "autoAccept", false, function()
+                t:ok(not AT.MayTakeHere(77), "neither ticked: not even the route's")
             end)
         end)
+        with(ns.db.quests, "acceptAll", true, function()
+            t:ok(AT.MayTakeHere(99), "everything ticked: taken")
+        end)
     end)
+    t:ok(AT.AcceptWords(true, false):find("route", 1, true) and AT.AcceptWords(true, true):find("every", 1, true)
+        and AT.AcceptWords(false, false):find("nothing", 1, true), "the ticks in words")
     -- The quest you take there by hand brings up the note; one Flow took doesn't.
     local flow = { [77] = true }
     t:ok(Z.ByHand(99, function(q) return flow[q] == true end), "taken by hand: yours")

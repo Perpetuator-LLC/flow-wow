@@ -323,8 +323,16 @@ leads into one of your zones is a step of its own, tagged "leads to <zone>"; a c
 and a profession quest ride along only while another step of yours is in that city ("while you're here"); the
 rest leave the route (`N.cityLeftOut`). Where a quest leads is `N.QuestLeadsTo` (its mobs, the droppers of its
 items, its objects, who takes it in, and for a breadcrumb the next quest's giver), read once per quest by
-`N.CityQuestLeadsTo`; a breadcrumb to a quest you've taken or done leads nowhere. In a city, auto-accept takes only
-the route's pickups (`AT.ZoneAllows(on, onRoute, city)`), matched by id or, for lists without ids, by title.
+`N.CityQuestLeadsTo`; a breadcrumb to a quest you've taken or done leads nowhere.
+
+Auto-accept (`Modules/Quests/AutoTurnIn.lua`, 0.35.791) goes by two ticks, `ns.db.quests.autoAccept` (Flow's
+route, on unless turned off) and `ns.db.quests.acceptAll` (everything, grey quests too): `AT.Allows(all, route,
+onRoute, fromItem)`, where `onRoute` is a `pickup:` step of `N.plan` (`AT.PickupOnRoute`, by id or, for lists
+without ids, by title) and `fromItem` a quest with no NPC (an item started it). Repeatable hand-ins are never
+taken; Ctrl or Shift held (`AT.Paused`) leaves it all to the player. The ticks stand on the game's gossip and quest
+windows (`Modules/Quests/AcceptBar.lua`, `ns.acceptBar`: a child frame on each window's top edge, like
+GameButtons.lua's tabs, off with "Flow buttons on WoW's windows"), in Flow Settings (Quests) and in
+`/flow accept route | all | off`.
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait
