@@ -211,6 +211,32 @@ function T.JumpWays(places, jumps)
     return ways
 end
 
+-- (0.35.788) Pure: the quickest way from you to the step that isn't all walking: a flight, a ride, a cast
+-- or the hearthstone somewhere in it. -> seconds, { the ways taken, in order }; nil when there's none.
+-- "I'm in Zoram'gar Outpost ... it's not telling me to use the Flight Master." The walk itself was
+-- priced by the gates (9,935 yd round by the Barrens), but a walk to the flight master you stood at and
+-- on from there was priced as the straight line over the mountains (1,315 yd), and that, all walking,
+-- came out quickest, so the flight to Sun Rock was never weighed ("nothing else comes close"). The walk
+-- is walkSec, measured as you'd really walk it; the legs here only count as part of another way.
+-- Each place is there twice: before anything but walking ("@you"), and after ("@you+").
+function T.ShortestNotOnFoot(ways)
+    local layered = {}
+    for _, w in ipairs(ways or {}) do
+        if w.kind == "walk" then
+            layered[#layered + 1] = { a = w.a, b = w.b, sec = w.sec, orig = w }
+            layered[#layered + 1] = { a = w.a .. "+", b = w.b .. "+", sec = w.sec, orig = w }
+        else
+            layered[#layered + 1] = { a = w.a, b = w.b .. "+", sec = w.sec, orig = w }
+            layered[#layered + 1] = { a = w.a .. "+", b = w.b .. "+", sec = w.sec, orig = w }
+        end
+    end
+    local total, path = T.Shortest(layered, T.YOU, T.STEP .. "+")
+    if not total then return nil end
+    local out = {}
+    for i, w in ipairs(path) do out[i] = w.orig end
+    return total, out
+end
+
 -- Pure: the quickest way for this leg when it isn't simply walking, or nil
 -- when walking is the way (or about as quick: it has to take less than
 -- `saves` of the walk; a way with your hearthstone in it has to save
@@ -227,7 +253,8 @@ function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot)
     local ways = T.Edges(p, pt, places, speed, flightSec, walkYd, extra, onFoot)
     T.lastBest, T.lastWalkSec = nil, walkSec
     for _ = 1, 2 do
-        local total, path = T.Shortest(ways, T.YOU, T.STEP)
+        -- (0.35.788) Only ways with something other than walking in them: the walk is walkSec.
+        local total, path = T.ShortestNotOnFoot(ways)
         if not total then return nil end
         local first, from, to, hearth
         for _, w in ipairs(path) do
@@ -652,14 +679,24 @@ function T.Lines()
     p.region, cur.point.region = regionOf(p.map), regionOf(cur.point.map)
     local extra = T.JumpWays(places, jumps)
     for _, r in ipairs(rides) do extra[#extra + 1] = r end
-    local total, path = T.Shortest(T.Edges(p, cur.point, places, speed, N.FlightSeconds, T.OnFoot(p, cur.point, cur.d), extra, T.OnFoot), T.YOU, T.STEP)
-    if not total then out[#out + 1] = "  no way found (another continent?)"; return out end
-    for _, w in ipairs(path) do
-        out[#out + 1] = string.format("  %s: %s -> %s, %s", w.kind, w.a == T.YOU and "you" or tostring(w.a),
-            w.b == T.STEP and "the step" or tostring(w.b), N.FormatSeconds(w.sec))
+    -- (0.35.788) The walk as the arrow weighs it: by the gates (N.GateWalk), then your paths; and the
+    -- quickest way that isn't all walking, beside it. This section said "1315 yd in a straight line" and
+    -- "walk: you -> the step" while the arrow's walk went 9,935 yd round by the Barrens.
+    local via = ns.gates and ns.gates.Via and ns.gates.Via(p, cur.point) or nil
+    local walkYd = T.OnFoot(p, cur.point, N.GateWalk and N.GateWalk(cur.d, via) or cur.d) or cur.d or 0
+    out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and not via.unknown and via.yards) and "by the ways between zones"
+        or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
+    local total, path = T.ShortestNotOnFoot(T.Edges(p, cur.point, places, speed, N.FlightSeconds, walkYd, extra, T.OnFoot))
+    if not total then out[#out + 1] = "  no other way than walking (no flight, ride or cast reaches it)" else
+        out[#out + 1] = "  the quickest other way:"
+        for _, w in ipairs(path) do
+            out[#out + 1] = string.format("    %s: %s -> %s, %s", w.kind, w.a == T.YOU and "you" or tostring(w.a),
+                w.b == T.STEP and "the step" or tostring(w.b), N.FormatSeconds(w.sec))
+        end
+        out[#out + 1] = string.format("  in all %s (%d%% of the walk; taken under %d%%)", N.FormatSeconds(total),
+            math.floor(total / math.max(1, walkYd / speed) * 100 + 0.5), math.floor(T.SAVES * 100 + 0.5))
     end
-    out[#out + 1] = string.format("  in all %s; on foot %s", N.FormatSeconds(total), N.FormatSeconds((T.OnFoot(p, cur.point, cur.d) or 0) / speed))
-    local way = T.Now(p, cur.point, cur.d)
+    local way = T.Now(p, cur.point, walkYd)
     out[#out + 1] = (way and way.kind == "fly" and ("  the arrow: to the flight master at " .. tostring(way.from) .. ", then fly to " .. tostring(way.to)))
         or (way and way.kind == "ride" and ("  the arrow: to the " .. tostring(way.name) .. " at " .. tostring(way.from) .. ", then: " .. T.Say(way)))
         or (way and ("  the arrow's line: quicker: " .. T.Say(way)))

@@ -2136,3 +2136,32 @@ ns:Register("test", "arrow: the gate walk and the hearthstone's walk are two fun
     t:eq(PR.Caught("some other add-on's error"), nil, "not in a Flow file: not Flow's problem")
     ns.db.diag.problems = saved
 end)
+
+ns:Register("test", "travel: walking to a flight master and on from it isn't a way of its own: the flight is weighed against the real walk", function(t)
+    local T = ns.transit
+    t:ok(type(T.ShortestNotOnFoot) == "function", "the helper is there")
+    if not T.ShortestNotOnFoot then return end
+    -- At the Zoram'gar flight master: on from it straight over the mountains 1,300 yd (130 s), a flight to Sun Rock
+    -- 110 s and on 190 s. All walking, the straight legs came out quickest, so the flight was never weighed.
+    local ways = {
+        { a = T.YOU, b = T.STEP, kind = "walk", sec = 1014 },
+        { a = T.YOU, b = "Zoram'gar", kind = "walk", sec = 1 },
+        { a = "Zoram'gar", b = T.STEP, kind = "walk", sec = 130 },
+        { a = "Zoram'gar", b = "Sun Rock", kind = "fly", sec = 110 },
+        { a = "Sun Rock", b = T.STEP, kind = "walk", sec = 190 },
+    }
+    local plain = T.Shortest(ways, T.YOU, T.STEP)
+    t:eq(plain, 131, "the old way: all walking, 131 s (the bug)")
+    local total, path = T.ShortestNotOnFoot(ways)
+    t:eq(total, 301, "the quickest way with a flight in it")
+    t:ok(path and #path == 3 and path[2].kind == "fly" and path[2].b == "Sun Rock", "walk to Zoram'gar, fly to Sun Rock, walk on")
+    t:eq(T.ShortestNotOnFoot({ { a = T.YOU, b = T.STEP, kind = "walk", sec = 5 } }), nil, "nothing but walking: none")
+    -- And in T.Plan, with the walk by the gates (9,940 yd at 9.8 yd/s, 1014 s): fly, at 30% of it.
+    local you = { cont = 1, wx = 3374, wy = 996 }
+    local den = { cont = 1, wx = 2546.8, wy = 1998.1 }
+    local places = { { name = "Zoram'gar", cont = 1, wx = 3374.7, wy = 997.0 }, { name = "Sun Rock", cont = 1, wx = 966.6, wy = 1040.3 } }
+    local function sec(a, b) if (a == "Zoram'gar" and b == "Sun Rock") or (a == "Sun Rock" and b == "Zoram'gar") then return 110 end end
+    local way = T.Plan(you, den, places, 9.8, sec, 9940)
+    t:ok(way and way.kind == "fly" and way.from == "Zoram'gar" and way.to == "Sun Rock", "standing at the flight master: fly (" .. tostring(way and way.kind) .. ")")
+    t:ok(T.lastBest and T.lastBest.kind == "fly", "and the log names the flight, not 'nothing else comes close'")
+end)

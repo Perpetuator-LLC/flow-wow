@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.788
+
+- **Fixed: at a flight master, Flow still said walk when flying was far quicker.** At Zoram'gar Outpost with The Den next, the walk round by the Barrens is about 17 minutes, and flying to Sun Rock Retreat about 5. But Flow also priced "walk to this flight master, then walk on from it", and that walk went straight over the mountains, about 3 minutes. All walking, it came out quickest, so the flight was never weighed. Now only a way with a flight, a ride or a cast in it is weighed against the walk you'd really make, and the arrow sends you to the flight master.
+- `/flow transit` (and the diagnostics) now show the walk as the arrow measures it, and the quickest way that isn't all walking beside it.
+
 ## 0.35.787
 
 - **Fixed: the arrow stopped moving (since 0.35.785).** 0.35.785's change, which weighs a flight against the real walk, gave a new function a name Flow already used for the hearthstone's walk. The other one won, so the arrow hit an error ten times a second and stood still. The flight check now works as 0.35.785 meant: at Zoram'gar with The Den next, the arrow leads to the flight master for Sun Rock Retreat.
