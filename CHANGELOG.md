@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.807
+
+- **A flight the route takes you on is now a step: "Fly from Freewind Post to Thunder Bluff".** It has a dot on the flight master, the arrow and the world map take you there, and the Flow Tracker and Flow Router list it. It comes first, the step it's for comes after it, and it leaves the route once you've taken off. That step then stays first until it's done. Standing at the flight master, the arrow says "Talk to the flight master: fly to Thunder Bluff", and the flight map rings Thunder Bluff.
+- **Fixed: the step's line named a flight, but nothing took you there.** In Thousand Needles, the line read "(fly Freewind Post, Thousand Needles to Thunder Bluff, Mulgore)". The quickest way began with your hearthstone to Freewind Post, so the arrow stayed on the far step, and the map showed no way to Freewind Post. Now the flight is a step whether you walk to the flight master or use your hearthstone to get there. The card says which way is quickest.
+- **Flight paths is now one tick in the route menu, with two ticks under it.** The same ticks are in Flow Settings (Finding your way, "Flight paths on the route").
+  - **Ones to learn**: steps to learn the flight paths you pass and don't have yet. This was the old "Flight paths to learn" tick, and it stays as you had it.
+  - **Add flights to the route**: the new flight step.
+  Both start on. Untick Flight paths and nothing about flight paths is on the route. With "Add flights to the route" off, Flow works as it did before: the arrow still leads to the flight master when flying is quicker, the step's card says where to fly from, and getting there is up to you.
+- Turning toward a flight master on the way to the step you were heading for no longer counts as the route breaking its promise. The same goes for a zeppelin's tower.
+
 ## 0.35.806
 
 - **Flow Quest Log has a Zones tab: "am I done here?"** It lists every quest Flow knows of in the zone you're in, not just the ones in your log. Each zone gets one line at the top, like "Thousand Needles: 3 left for you (1 in your log, 2 to pick up), 2 above your level, 14 done", or "done for now" when nothing is left. Each quest gets a word: Pick up (on your route), Can take, Held, Too high, Low level, Needs quest, Run (a dungeon's), or Done. Quests in your log keep their usual word. A short reason sits on the row, and pointing at a quest gives the whole reason: "Desolace isn't one of your zones (tick it in the Flow Router's Zones, or /flow zones on Desolace)", "after The Swarm Grows", "level 36: hard for you yet, Flow plans it from level 34", "your quest log is full", or the reason a step is held. To look at other zones (Ashenvale, Desolace, Stonetalon...), click the Zone header and tick them. Quests for another race or class, or for an event that's over, are hidden unless you tick them in the What header. `/flow questlog zones` opens it.

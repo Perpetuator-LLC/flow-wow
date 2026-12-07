@@ -369,6 +369,12 @@ Flow for WoW is a separate project from Flow Engine.
   place and what the route had as its next step then. `/flow journal` shows it. It stays on your computer.
 - **Crossing to another continent**: while steps of yours wait across the sea, the route gets a step
   at the zeppelin tower or dock that gets you there by the shortest trip (`/flow crossings`).
+- **Flights on the route**: when flying gets you to your next step quicker, the walk to the flight master
+  is a step of its own ("Fly from Freewind Post to Thunder Bluff"): a dot on the flight master, the arrow
+  and the world map take you there, and the Flow Tracker and Flow Router list it. It leaves the route once
+  you've taken off. Under **Flight paths** in the route menu and in Flow Settings (Finding your way), with
+  two ticks: **Ones to learn** (flight paths you pass and don't have) and **Add flights to the route**. Untick
+  Flight paths for nothing about flight paths on the route at all.
 - **Errands on a custom route**: a custom route is your quest lines in place of the quest kinds, plus the
   errands ticked under Route: class trainer, weapon skills and riding; repair, selling and
   hearthstone; the bank; flight paths to learn; crossings. Professions start off. These ticks are the

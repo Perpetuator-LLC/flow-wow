@@ -7939,7 +7939,7 @@ end)
 
 ns:Register("test", "click: route menu ticks stay open; select all, clear all", function(t)
     local N, M = ns.nav, ns.menu
-    local kinds, profs, arrow = ns.db.nav.kinds, ns.db.nav.professions, ns.db.nav.profArrow
+    local kinds, profs, arrow, groups = ns.db.nav.kinds, ns.db.nav.professions, ns.db.nav.profArrow, ns.db.nav.kindGroups   -- (0.35.807: and the groups, Select all sets them)
     ns.focus.kindsPaused = true   -- (your usual ticks, whether or not you're on a custom route)
     with(N, "Collect", function() end, function()
         ns.db.nav.kinds = {}
@@ -7981,7 +7981,7 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
         M:Close()
     end)
     ns.focus.kindsPaused = nil
-    ns.db.nav.kinds, ns.db.nav.professions, ns.db.nav.profArrow = kinds, profs, arrow
+    ns.db.nav.kinds, ns.db.nav.professions, ns.db.nav.profArrow, ns.db.nav.kindGroups = kinds, profs, arrow, groups
 end)
 
 ns:Register("test", "route menu: professions are one tick of their own", function(t)

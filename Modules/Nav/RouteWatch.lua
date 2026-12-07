@@ -250,7 +250,8 @@ function RW.Theme(c)
     local key = tostring(c.newKey or "")
     if c.forcedBy == "urgent" then return "urgent" end
     if key:find("^cross:") or key:find("^ride:") then return "crossing" end
-    local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true }
+    local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true,
+                    ["flight step"] = true }   -- (0.35.807: N:Options put a flight step first, FlightStep.lua)
     if holds[c.forcedBy or ""] then return "hold" end
     if c.oldAway then return "zone" end
     for _, a in ipairs(c.added or {}) do if a == c.newText then return "came" end end
@@ -275,12 +276,23 @@ function RW.PromiseLine(e, clock)
         tostring(e.fromText), math.floor(e.progress or 0), math.floor(e.elapsed or 0), math.floor(e.left or 0), tostring(e.toText),
         e.zone and (" in " .. e.zone) or "", e.more and ("; " .. e.more) or "")
 end
+-- (0.35.807) Pure: is the new first step the way to the old one? A flight step (FlightStep.lua) or a
+-- zeppelin's (Crossings.lua C.RideStep) says which step waits for it (goal.before): going there first
+-- keeps the promise, wherever the flight master stands. goals: the route's steps.
+function RW.WayTo(goals, newKey, oldKey)
+    if not (newKey and oldKey) then return false end
+    for _, g in ipairs(goals or {}) do
+        if type(g) == "table" and g.key == newKey then return g.before == oldKey end
+    end
+    return false
+end
 -- Called from RW.Changed. old/new: N.NoteFirst's (old has onRoute, away, toNew/newToOld), e: the change.
 function RW.CheckPromise(old, new, e)
     local start = RW.trip0
     if not (old and start and start.key == old.key and old.yards and old.yards >= 0 and start.yards) then return nil end
+    local wayTo = ns.nav and ns.nav.Goals and RW.WayTo(ns.nav:Goals(), new.key, old.key)
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
-                onTheWay = RW.OnTheWay(new.yards, old.newToOld, old.yards),
+                onTheWay = wayTo or RW.OnTheWay(new.yards, old.newToOld, old.yards),
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it" }
     if not RW.Broken(c) then return nil end
     local PL = ns.planner

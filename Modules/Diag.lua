@@ -158,6 +158,7 @@ function D:Snapshot(reason, spread)
         { "quest icons", function() if ns.questIcons then for _, l in ipairs(ns.questIcons.Lines()) do print(l) end end end },   -- (0.35.722: QuestIcons.lua)
         { "flight routes", function() if ns.flightNet and ns.flightNet.Lines then for _, l in ipairs(ns.flightNet.Lines()) do print(l) end end end },   -- (0.35.641)
         { "flight paths to learn", function() if ns.flightPaths and ns.flightPaths.Lines then for _, l in ipairs(ns.flightPaths.Lines()) do print(l) end end end },   -- (0.35.764)
+        { "flight step", function() if ns.flightStep and ns.flightStep.Lines then for _, l in ipairs(ns.flightStep.Lines()) do print(l) end end end },   -- (0.35.807: FlightStep.lua)
         { "custom route", function() if c.focus then c.focus("") end end },
         { "game pin", function() if c.gamepin then c.gamepin("") end end },
         { "menu sections", function() if c.menusections then c.menusections("") end end },

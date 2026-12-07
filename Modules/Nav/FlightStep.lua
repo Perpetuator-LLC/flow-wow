@@ -1,0 +1,243 @@
+-------------------------------------------------------------------------------
+-- Flow - Nav/FlightStep.lua
+-- A flight the route takes you on is a step: the walk to the flight master (0.35.807).
+--
+-- "Right now it's showing me 'fly Freewind Post, Thousand Needles to Thunder Bluff, Mulgore', but the
+-- map doesn't have me going to Freewind Post. It should put a dot on Freewind Post's flight master and
+-- have me go there." Since 0.35.422 a flight was only the arrow's way to your next step: the arrow led
+-- to the flight master while the travel planner (Transit.lua) said flying was quicker, and the step
+-- card said where to fly. The route itself had no step there: no dot on the map, nothing in the Flow
+-- Tracker or the Flow Router. And when the quickest way began with your hearthstone (hearth to Freewind
+-- Post, then fly), the arrow stayed on the far step and only the distance line named the flight.
+--
+-- Now, while the quickest way to the route's next step has a flight in it, the route gets "Fly from
+-- Freewind Post to Thunder Bluff" at the flight master. It comes first (Nav.lua N:Options asks
+-- FS.First), the step it's for waits for it (goal.before, N.ApplyBefore), and it leaves the route once
+-- you've taken off: then that step is held first until it's done (N.Commit, as a flight the arrow led
+-- you to). The zeppelin on one continent has had the same kind of step since 0.35.768 (Crossings.lua
+-- C.RideStep).
+--
+-- Under "Flight paths" in the route menu and Flow Settings (Finding your way), with the flight paths to
+-- learn (FlightPaths.lua): the group's tick off means nothing about flight paths on the route at all.
+-- "Add flights to the route" off: no step; the arrow still leads to the flight master when flying is
+-- quicker, and the step card says where to fly from, as before 0.35.807.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local FS = {}
+ns.flightStep = FS
+
+FS.HOLD = 30     -- seconds a flight stays the way after the planner last chose it (no coming and going as you walk)
+FS.SAME = 250    -- yards: a flight master NPC this near a flight point is the one you talk to there
+FS.KEEP = 120    -- seconds: a flight taken this soon after its step was on the route is the one it was for
+
+ns:Register("routeKindGroup", "flights", { default = true,
+    label = "Flight paths", short = "flight paths",
+    tip = "Steps at flight masters: learning the paths you pass, and walking to the flight the route takes you on. "
+        .. "Untick for nothing about flight paths on the route at all; the two ticks under it choose which." })
+
+ns:Register("routeKind", "flights", { order = 65.5, default = true, group = "flights",
+    label = "Add flights to the route", short = "flights",
+    tip = "When flying gets you to your next step quicker, the walk to the flight master is a step of its own: "
+        .. "a dot on the flight master, the arrow and the world map take you there, and the Flow Tracker and Flow Router "
+        .. "list it (\"Fly from Freewind Post to Thunder Bluff\"). It leaves the route once you've taken off. "
+        .. "Off: the arrow still leads to the flight master and the step's card says where to fly from; getting there is up to you.",
+    match = function(g) return g.provider == "flight" end })
+
+local function dist(ax, ay, bx, by)
+    local dx, dy = ax - bx, ay - by
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+-- Pure: a flight point's name without its zone ("Freewind Post, Thousand Needles" -> "Freewind Post").
+function FS.Short(name)
+    name = tostring(name or "?")
+    return name:match("^(.-),") or name
+end
+
+-- Pure: the flight in a way of the travel planner (T.Plan's answer), or nil: { from, to } when one of its
+-- hops is a flight. A way that starts with a zeppelin is Crossings.lua's (C.RideStep).
+function FS.Flight(way)
+    if type(way) ~= "table" or way.kind == "ride" or not (way.from and way.to) or way.from == way.to then return nil end
+    for _, w in ipairs(way.hops or {}) do
+        if w.kind == "fly" then return { from = way.from, to = way.to } end
+    end
+    return nil
+end
+
+-- Pure: the flight still held for this step a while after the planner last chose it (nil: none).
+-- held: FS.current ({ forKey, from, to, at }); key: the step it's for now; now: GetTime().
+function FS.Held(held, key, now, secs)
+    if type(held) ~= "table" or held.forKey ~= key or not held.at then return nil end
+    if now - held.at > (secs or FS.HOLD) then return nil end
+    return { from = held.from, to = held.to }
+end
+
+-- Pure: the step the route's next leg is for: the first in the plan that isn't a flight or a zeppelin.
+function FS.Target(plan)
+    for _, e in ipairs(plan or {}) do
+        local k = e.goal and e.goal.key
+        if type(k) == "string" and not k:find("^fly:") and not k:find("^ride:") then return e end
+    end
+    return nil
+end
+
+-- Pure: the flight master to talk to at a flight point. npcs: the flight masters Flow knows on this
+-- continent (Services S:All: { name, map, x, y, cont, wx, wy }); node: the flight point ({ cont, wx, wy }).
+-- -> the nearest within FS.SAME yards, or nil.
+function FS.Master(npcs, node)
+    if not (node and node.wx) then return nil end
+    local best, bestD
+    for _, n in ipairs(npcs or {}) do
+        if n.wx and n.cont == node.cont then
+            local d = dist(n.wx, n.wy, node.wx, node.wy)
+            if d <= FS.SAME and (not bestD or d < bestD) then best, bestD = n, d end
+        end
+    end
+    return best
+end
+
+-- Pure: the step. fly: { from, to }; node: the flight point ({ cont, wx, wy }); master: its NPC (or nil);
+-- target: the step it's for (a goal); way: the planner's way (for the card), or nil; fmt: seconds -> text.
+function FS.Goal(fly, node, master, target, way, fmt)
+    fmt = fmt or function(s) return string.format("%d s", math.floor(s)) end
+    local forText = target and tostring(target.text or target.title or target.key) or "your next step"
+    local pt = { cont = node.cont, wx = node.wx, wy = node.wy }
+    if master and master.wx then
+        pt = { cont = master.cont, wx = master.wx, wy = master.wy, map = master.map, x = master.x, y = master.y }
+    end
+    local details = {}
+    if master and master.name then
+        details[#details + 1] = string.format("Talk to %s, the flight master, and fly to %s.", tostring(master.name), tostring(fly.to))
+    else
+        details[#details + 1] = string.format("Talk to the flight master at %s and fly to %s.", tostring(fly.from), tostring(fly.to))
+    end
+    details[#details + 1] = "Then on to: " .. forText .. "."
+    if way and way.sec then
+        local walk = way.walkSec and way.walkSec < math.huge and (", not " .. fmt(way.walkSec) .. " on foot") or ""
+        details[#details + 1] = string.format("Quicker by air: about %s%s.", fmt(way.sec), walk)
+        if way.kind and way.kind ~= "fly" and ns.transit and ns.transit.Say then
+            details[#details + 1] = "The quickest way of all: " .. ns.transit.Say(way) .. "."
+        end
+    end
+    details[#details + 1] = "It leaves the route once you've taken off. Off: untick \"Add flights to the route\" (Flight paths, in the route menu or Flow Settings)."
+    return {
+        key = "fly:" .. tostring(fly.from) .. ">" .. tostring(fly.to), kind = "flight", weight = 1,
+        npcs = master and master.name and { master.name } or nil,
+        points = { pt },
+        title = "Flight", text = string.format("Fly from %s to %s", FS.Short(fly.from), FS.Short(fly.to)),
+        details = details,
+        fly = { from = fly.from, to = fly.to },
+        flightFor = target and target.key or nil,
+        forStep = target and target.key or nil,
+        before = target and target.key or nil,   -- (the step it's for waits for it, Nav.lua N.ApplyBefore)
+    }
+end
+
+-- Pure: which step goes first because of a flight step. goals: the route's steps; first, by: what
+-- N:Options already put first and why; prev: the plan's first step before this one.
+-- -> the flight step's key, or nil (no change).
+--   A step put first (you picked it, a hold, arrived, settling) that a flight step is for: the flight
+--   step instead, since that step waits for it. Not after the flight was taken (by "flight"): you're
+--   past it. Nothing first: the flight step while its step (or the flight step itself) was first before.
+function FS.First(goals, first, by, prev)
+    if by == "flight" then return nil end
+    for _, g in ipairs(goals or {}) do
+        if type(g) == "table" and g.flightFor then
+            if first then
+                if first == g.flightFor then return g.key end
+            elseif prev and (prev == g.flightFor or prev == g.key) then
+                return g.key
+            end
+        end
+    end
+    return nil
+end
+
+-- The step now, or nil. me: N:PlayerPos().
+function FS.Step(me)
+    local N, T = ns.nav, ns.transit
+    if not (N and T and T.Way and N.plan and me and me.wx) then return nil end
+    if UnitOnTaxi and UnitOnTaxi("player") then return nil end
+    local target = FS.Target(N.plan)
+    local pt = target and target.point
+    if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current = nil return nil end
+    -- The walk it's weighed against: by the gates, as the arrow would walk it (Nav.lua steer, 0.35.785).
+    local direct = dist(me.wx, me.wy, pt.wx, pt.wy)
+    local via = ns.gates and ns.gates.Via and ns.gates.Via(me, pt) or nil
+    local walk = N.GateWalk and N.GateWalk(direct, via) or direct
+    local ok, way = pcall(T.Way, me, pt, walk)
+    way = ok and way or nil
+    local now = GetTime()
+    local fly = FS.Flight(way)
+    if fly then
+        FS.current = { forKey = target.goal.key, from = fly.from, to = fly.to, at = now, sec = way.sec, walkSec = way.walkSec }
+    else
+        fly = FS.Held(FS.current, target.goal.key, now)
+        if not fly then FS.current = nil return nil end
+        way = nil
+    end
+    local node = ns.db.flights and ns.db.flights[fly.from]
+    if not (node and node.wx and node.cont == me.cont) then return nil end
+    local npcs
+    local S = ns.services
+    if S and S.All then
+        local okS, list = pcall(S.All, S, "flight", 40)
+        npcs = okS and list or nil
+    end
+    FS.current.stepAt = now
+    return FS.Goal(fly, node, FS.Master(npcs, node), target.goal, way, N.FormatSeconds)
+end
+
+ns:Register("navGoal", "flight", {
+    collect = function()
+        local N = ns.nav
+        -- (Unticked: no step, and no work for one. The tick itself still filters, Nav.lua N.FilterKinds.)
+        if not (N and N.Includes and N:Includes("flights")) then FS.current, FS.last = nil, nil return nil end
+        local me = N.PlayerPos and N:PlayerPos()
+        local ok, g = pcall(FS.Step, me)
+        FS.last = ok and g or nil
+        if not ok then FS.lastError = tostring(g) end
+        return (ok and g) and { g } or nil
+    end,
+})
+
+-- Pure: the step a flight that just began was for (nil: none). cur: FS.current; now: GetTime().
+function FS.BegunFor(cur, now, keep)
+    if type(cur) ~= "table" or not cur.forKey or not cur.stepAt then return nil end
+    if now - cur.stepAt > (keep or FS.KEEP) then return nil end
+    return cur.forKey
+end
+
+-- A flight began (Nav.lua N.FlightBegun) while a flight step was on the route: the step it was for stays
+-- first until it's done (N.Commit), and the flight step leaves the route now, not at the next refresh.
+function FS.Begun()
+    local N = ns.nav
+    local key = FS.BegunFor(FS.current, GetTime())
+    FS.current = nil
+    if not N then return nil end
+    if key and N.Commit then N.Commit(key, "flight", time()) end
+    if N.Collect then pcall(N.Collect, N) end
+    return key
+end
+
+-- The diagnostics' line (Diag.lua, "flight step").
+function FS.Lines()
+    local out = {}
+    local g, cur = FS.last, FS.current
+    local N = ns.nav
+    local on = N and N.Includes and N:Includes("flights")
+    out[#out + 1] = string.format("Flow: flights on the route: %s", on and "on" or "off (Flight paths: Add flights to the route)")
+    if g then
+        local pt = g.points and g.points[1]
+        out[#out + 1] = string.format("  step: %s, for %s, at %s (%s)", tostring(g.text), tostring(g.flightFor),
+            g.npcs and g.npcs[1] or "the flight point", pt and pt.map and "the flight master Flow knows" or "the flight point itself")
+    else
+        out[#out + 1] = "  no flight step: the way to your next step has no flight in it"
+    end
+    if cur and cur.at then
+        out[#out + 1] = string.format("  last chosen %d s ago: %s to %s for %s", math.floor(GetTime() - cur.at), tostring(cur.from), tostring(cur.to), tostring(cur.forKey))
+    end
+    if FS.lastError then out[#out + 1] = "  error: " .. FS.lastError end
+    return out
+end

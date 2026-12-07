@@ -134,8 +134,9 @@ ns:Register("navGoal", "flightpath", {
     end,
 })
 
-ns:Register("routeKind", "flightpaths", { order = 65, default = true,
-    label = "Flight paths to learn (when you pass one)", short = "flight paths",
+-- (0.35.807: under "Flight paths" with the flights on the route, FlightStep.lua.)
+ns:Register("routeKind", "flightpaths", { order = 65, default = true, group = "flights",
+    label = "Ones to learn (when you pass one)", short = "flight paths to learn",
     tip = "A step at a flight master whose path you don't have, when it's close to the way you're going anyway. Free, and it shortens every later trip.",
     match = function(g) return g.provider == "flightpath" end })
 

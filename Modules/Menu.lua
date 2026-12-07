@@ -423,6 +423,30 @@ end
 -- (Tests) the rows of the menu and of its pop-out.
 function Menu._Rows() return rows, flyRows end
 
+-- (0.35.807) A group of kinds as menu rows (Nav.lua "routeKindGroup"): the group's tick, then a tick for
+-- each kind in it, indented. The group's tick off: none of them is on the route (they show unticked);
+-- ticking one ticks the group again. The same rows are in Flow Settings (Menu.SettingsSections).
+function Menu.GroupItems(group)
+    local nav = ns.nav
+    local gdef = ns:Get("routeKindGroup", group)
+    if not (nav and gdef) then return {} end
+    local items = {}
+    items[#items + 1] = { text = gdef.label, tip = gdef.tip, kindGroup = group, stay = true,
+        checked = nav:GroupOn(group),
+        refresh = function(it) it.checked = nav:GroupOn(group) end,
+        func = function() nav:SetGroup(group, not nav:GroupOn(group)) end }
+    for _, k in ipairs(nav.Kinds()) do
+        local key, def = k.key, k.def
+        if def.group == group then
+            items[#items + 1] = { text = def.label, tip = def.tip, kind = key, stay = true, minor = true, indent = true,
+                checked = nav:Includes(key),
+                refresh = function(it) it.checked = nav:Includes(key) end,
+                func = function() nav:SetKind(key, not nav:Includes(key)) end }
+        end
+    end
+    return items
+end
+
 -- "Route includes": one tick per kind of step (Nav.lua N.Kinds; Goals.lua
 -- registers Flow's), all or none in one click, and under Professions whether
 -- they ride on the route or on their own faint arrow. The ticks stay open so
@@ -440,9 +464,17 @@ function Menu.KindItems()
         items[#items + 1] = { text = F.Text(titles), custom = true, checked = true, disabled = true,
             tip = "Your custom route's quest lines are on the route in place of the quest kinds below. The other ticks are the errands done on the way; they're kept apart from your usual route's. To leave: Clear your custom route, at the top." }
     end
+    local groupDone = {}
     for _, k in ipairs(nav.Kinds()) do
         local key, def = k.key, k.def
-        if custom and F.Replaces(key) then
+        if def.group then
+            -- (0.35.807) A group of kinds (Flight paths: the ones to learn, flights on the route): its tick,
+            -- then its kinds under it, all where the first of them comes.
+            if not groupDone[def.group] then
+                groupDone[def.group] = true
+                for _, it in ipairs(Menu.GroupItems(def.group)) do items[#items + 1] = it end
+            end
+        elseif custom and F.Replaces(key) then
             items[#items + 1] = { text = def.label .. " (your custom route instead)", kind = key, disabled = true, checked = false,
                 tip = "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
         elseif key == "professions" then
@@ -523,6 +555,10 @@ function Menu.SettingsSections()
         local items = safe(nav.TravelMenuItems)
         for _, it in ipairs(safe(nav.ArrowMenuItems, nav)) do items[#items + 1] = it end
         return items
+    end }
+    -- (0.35.807) Flight paths: the route menu's group tick and the two under it (Menu.GroupItems).
+    out[#out + 1] = { group = "route", title = "Flight paths on the route", build = function()
+        return Menu.GroupItems("flights")
     end }
     -- (Hover-to-bind and "show keys bound to spells" are Flow Settings' own
     -- buttons with the keys; text-to-speech is its own tick under Bonus mode.

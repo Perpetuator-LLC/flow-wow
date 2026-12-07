@@ -2050,14 +2050,38 @@ local function customTick(kind)
     local F = ns.focus
     return F and F.KindsOn and F.KindsOn() and not F.Replaces(kind)
 end
+-- (0.35.807) A group of kinds under one tick: Flight paths, with the ones to learn and the flights on
+-- the route under it (FlightStep.lua). "Both can be on ... the parent unticked means nothing about
+-- flight paths at all."
+--   ns:Register("routeKindGroup", key, { label, short, tip, default })
+-- A kind joins one with `group = key` in its routeKind. The group's tick off: none of its kinds are on
+-- the route, whatever their own ticks say (kept for when it's ticked again). Ticking a kind of it ticks
+-- the group too. Your choice: ns.db.nav.kindGroups[key] (nothing saved: the group's default).
+function N:GroupOn(group)
+    local saved = ns.db.nav.kindGroups and ns.db.nav.kindGroups[group]
+    if saved ~= nil then return saved end
+    local def = ns:Get("routeKindGroup", group)
+    return not def or def.default ~= false
+end
+function N:SetGroup(group, on)
+    ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
+    ns.db.nav.kindGroups[group] = on and true or false
+    self:Collect()
+end
 function N:Includes(kind)
+    local def = ns:Get("routeKind", kind)
+    if def and def.group and not self:GroupOn(def.group) then return false end
     if customTick(kind) then return ns.focus.KindOn(kind) end
     local saved = ns.db.nav.kinds and ns.db.nav.kinds[kind]
     if saved ~= nil then return saved end
-    local def = ns:Get("routeKind", kind)
     return not def or def.default ~= false
 end
 function N:SetKind(kind, on)
+    local def = ns:Get("routeKind", kind)
+    if on and def and def.group then
+        ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
+        ns.db.nav.kindGroups[def.group] = true
+    end
     if customTick(kind) then
         ns.focus.SetKind(kind, on)
         return self:Collect()
@@ -2068,6 +2092,8 @@ function N:SetKind(kind, on)
     self:Collect()
 end
 function N:SetAllKinds(on)
+    ns.db.nav.kindGroups = {}
+    for key in ns:Each("routeKindGroup") do ns.db.nav.kindGroups[key] = on and true or false end
     if ns.focus and ns.focus.KindsOn and ns.focus.KindsOn() then
         -- (Select all / Clear all on a custom route: its own ticks; your lines stay.)
         for _, k in ipairs(N.Kinds()) do
@@ -4002,8 +4028,10 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     hearthFor = nil
 end)
 -- A flight the arrow led you to: held the same way (called when a flight begins).
+-- (0.35.807: or the flight step the route had you walk to, FlightStep.lua.)
 function N.FlightBegun()
-    if N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time()) end
+    if N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time())
+    elseif ns.flightStep and ns.flightStep.Begun then pcall(ns.flightStep.Begun) end
 end
 
 -- Pure: the words for a change of first step. old/new: { key, text, yards }.
@@ -4264,6 +4292,7 @@ end
 function N.NeverWaits(key)
     if type(key) ~= "string" then return false end
     if key:find("^flightpath:") then return true end
+    if key:find("^fly:") then return true end   -- (0.35.807: the walk to a flight you take, FlightStep.lua)
     return key:find("^train:") ~= nil and key ~= "train:class"
 end
 
@@ -4699,6 +4728,13 @@ function N:Options(sel)
     if not first and not sel.noHold and ns.routeWatch and ns.routeWatch.Settled then
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
         if okS and key and not (sel.tour and not sel.tour[key]) then first, by = key, "settling" end
+    end
+    -- (0.35.807) The flight to that step, when the route flies you there: the walk to the flight master
+    -- goes first (FlightStep.lua). Also when nothing else is first but the flight's step was first before.
+    if ns.flightStep and ns.flightStep.First then
+        local prev = N.plan and N.plan[1] and N.plan[1].goal and N.plan[1].goal.key or nil
+        local okF, fk = pcall(ns.flightStep.First, goals, first, by, prev)
+        if okF and fk then first, by = fk, "flight step" end
     end
     if main and ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(first, by) end
     local tour
@@ -6860,7 +6896,9 @@ local function update()
         else
             frame.arrow:SetArrived(true)
             frame.arrow:Show()
-            frame.sub:SetText((hop and hop.text) or (choice.d < ARRIVED * 2 and "You're here" or "You're in the area"))
+            -- (0.35.807: at a flight step, what to do there: FlightStep.lua.)
+            local flyTo = g.fly and g.fly.to and ns.transit and ns.transit.Text(g.fly, 0)
+            frame.sub:SetText((hop and hop.text) or flyTo or (choice.d < ARRIVED * 2 and "You're here" or "You're in the area"))
         end
     elseif how == "hop" then
         frame.sub:SetText(hop.text)

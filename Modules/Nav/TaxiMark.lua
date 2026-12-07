@@ -164,7 +164,12 @@ function TM.Mark(tries)
     local pt = cur and cur.point
     if not (pt and pt.wx) then return end
     local nodes, here = nodesHere()
-    local name, yd = TM.Pick(nodes, here, pt, N.FlightSeconds, N.TravelSpeed and N.TravelSpeed(), N.AIR_SAVES)
+    local name, yd
+    -- (0.35.807) Your next step is the flight itself (FlightStep.lua: "Fly from Freewind Post to Thunder
+    -- Bluff"), which stands right here: ring where it flies to, not the flight master nearest this spot.
+    local flight = cur.goal and cur.goal.fly
+    if flight and flight.to and flight.from == here then name, yd = flight.to, 0
+    else name, yd = TM.Pick(nodes, here, pt, N.FlightSeconds, N.TravelSpeed and N.TravelSpeed(), N.AIR_SAVES) end
     if not name then
         TM.last = "nothing to ring: the step is as quick on foot from here, or no flight master you can fly to is near it"
         return

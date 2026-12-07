@@ -458,7 +458,7 @@ function C.RideStep(me)
     local target
     for _, e in ipairs(N.plan) do
         local k = e.goal and e.goal.key
-        if type(k) == "string" and not k:find("^ride:") then target = e break end
+        if type(k) == "string" and not k:find("^ride:") and not k:find("^fly:") then target = e break end
     end
     if not (target and target.point and target.point.wx and target.point.cont == me.cont) then return nil end
     local ok, way = pcall(T.Way, me, target.point)
