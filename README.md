@@ -364,6 +364,10 @@ Flow for WoW is a separate project from Flow Engine.
   color): red and orange above you, yellow full XP, green easy, olive when the XP drops, grey for none.
 - **Quests** (was Quest levels): in the Flow menu, how far above you a quest may be (your level, +1, +2 as it comes, +3,
   +4, any). Quests above it aren't offered, and solo, one in your log waits off the route until you're within it.
+- **Pick up quests I'll grow into** (the Flow menu's Quests, off as it comes): a quest one level past your limit
+  is offered when its giver is on your way and Flow expects you to reach your limit before you leave the zone
+  (the quests on your route there, and the kills you get with quests, as you've levelled so far). It waits in
+  your log, locked, until then.
 - **A cast across the sea**: when your hearthstone (ready, set over there) or Teleport: Moonglade gets you
   nearer your steps than the zeppelin, the crossing step is that cast, on your Flow key.
 - **No "Set hearthstone" where you're passing through**: only in a zone ticked under the Flow Router's Zones.

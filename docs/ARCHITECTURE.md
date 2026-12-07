@@ -172,6 +172,18 @@ What a quest pays (`ns.xpValue.Worth(id, questLevel, myLevel, inLog)`, 0.35.820)
 else the level curve `X.Estimate` (shown as "about"). Use it, not `X.Estimate`, wherever a quest's
 XP counts.
 
+Quests you'll grow into (`Modules/Quests/Projection.lua`, `ns.projection`, 0.35.821, the Flow menu's
+"Pick up quests I'll grow into", `ns.db.nav.questsAhead`, off as it comes): only decides which
+pickups are offered; the hold in `Goals.lua` still locks the quest's steps until you're within your
+limit. `PJ.Horizon` counts the route's steps before it leaves the zone (a crossing, ride, flight,
+another zone or continent), `PJ.Gains` their quest XP (yours in full, in-range pickups half, ones
+offered ahead none, so the answer can't depend on itself), `PJ.LevelAt` your level after them
+(kills: `PJ.KillFactor` from this character's quest and all XP per level, `ns.db.nav.xpSplit`;
+skipped steps: x0.8), and `PJ.Pick` offers quests one level past the limit that open by then (not
+elite, not a dungeon's, giver within 200 yd of those steps, 10 log slots free, 5 at most). Decided
+once per level, settled zone and limit (`PJ.Key`), not at every collect. The diagnostics' "quests
+ahead" section prints the last decision.
+
 ### Route refresh
 
 A refresh reads one `navGoal` source per frame, then plans in the next (`collectSpread` in

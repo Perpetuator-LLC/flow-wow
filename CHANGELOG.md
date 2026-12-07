@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.821
+
+- **New: Pick up quests I'll grow into.** It's in the Flow menu, under Quests, below how far above you a quest may be. It's off as it comes and hasn't been tested much yet. When it's on, Flow can offer a quest one level past your limit, if Flow expects you to reach that limit before you leave the zone. With the limit at +2, a level-35 quest is offered at level 32 if you'll be 33 before you leave. The quest waits in your log, locked, until then. That saves a trip back to its giver.
+- **Flow works it out from the quests on your route in this zone.** Quests in your log count in full, and quests you'll pick up here count half. Kills count the share of XP you've earned from kills so far, and a fifth of the steps are taken as skipped, so Flow leans towards waiting. If you'd leave before the quest opens, it isn't offered: carried away, it would open somewhere else and send you back.
+- **Only when it's safe to wait for.** Flow never offers elite or dungeon quests this way, or a quest whose giver is more than 200 yards from your way. It needs 10 free quest log slots, and offers 5 at most at once. It's off in a group, at max level, with "Hold hard and elite quests while solo" off, and with "Any level" picked.
+- **Flow decides once per level and zone, so the offers don't come and go as you play.** A new zone counts once you've been there 20 seconds. The quest's tooltip says when it opens, and so does its locked step once you have it.
+
 ## 0.35.820
 
 - **A quest you haven't picked up shows what it really pays.** Flow guessed a quest's XP from its level, and on Forever that guess was often about twice too high: it said "about 2815" for a level-33 quest, but Magram Alliance pays 660. With Questie installed, Flow now reads each quest's XP from Questie's data, which matched every quest you've handed in exactly. The step's tooltip says "XP: 660". Flow still uses the game's own number for quests in your log, and only guesses ("about") for a quest Questie doesn't know.

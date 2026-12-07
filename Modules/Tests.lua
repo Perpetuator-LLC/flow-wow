@@ -379,6 +379,153 @@ ns:Register("test", "xp: a quest you haven't taken pays Questie's number, not th
     t:eq(w.questXP, 1400, "a known quest pays its own number; an unknown one the estimate")
 end)
 
+ns:Register("test", "quests ahead: your level when you leave the zone, and what's offered then", function(t)
+    local PJ = ns.projection
+    local o = { kill = 0.5, keep = 0.8, pickupShare = 0.5 }
+    -- The report: level 32 at 58%, 300 XP of hand-ins left here.
+    local start = { level = 32, xp = 580, max = 1000 }
+    local at = PJ.LevelAt({ { xp = 200, kind = "done" }, { xp = 100, kind = "done" } }, start, o)
+    t:near(at, 32.94, 0.001, "580 + 300 x 1.5 kills x 0.8 kept = 940 of 1000")
+    local cands = { { id = 1, level = 35, yards = 50 }, { id = 2, level = 36, yards = 50 } }
+    local ids = PJ.Pick(cands, { at = at, above = 2, ceiling = 34, free = 20 })
+    t:eq(ids[1], nil, "32.94: a level-35 quest (opens at 33) waits")
+    local more = PJ.LevelAt({ { xp = 200, kind = "done" }, { xp = 100, kind = "done" }, { xp = 300, kind = "done" } }, start, o)
+    ids = PJ.Pick(cands, { at = more, above = 2, ceiling = 34, free = 20 })
+    t:eq(ids[1], 33, "enough work here: the level-35 quest is offered, opening at 33")
+    t:eq(ids[2], nil, "a level-36 one is two past the limit: never")
+    t:near(PJ.LevelAt({ { xp = 400, kind = "pickup" } }, { level = 10, xp = 0, max = 1000 }, { pickupShare = 0.5, keep = 1 }), 10.2,
+        1e-6, "a pickup counts half")
+    t:near(PJ.LevelAt({ { xp = 200, kind = "done" } }, { level = 10, xp = 900, max = 1000 }, { maxAt = function() return 2000 end }),
+        11.05, 1e-6, "past a level: the next level's XP comes from maxAt")
+    -- Which steps are in the zone.
+    local plan = {
+        { goal = { key = "1:done" }, point = { cont = 1, map = 66 } },
+        { goal = { key = "pickup:2" }, point = { cont = 1, map = 66 } },
+        { goal = { key = "cross:x" }, point = { cont = 1, map = 66 } },
+        { goal = { key = "3:done" }, point = { cont = 1, map = 66 } },
+    }
+    t:eq(PJ.Horizon(plan, { cont = 1, map = 66 }), 2, "up to the crossing")
+    plan[2].point.map = 65
+    t:eq(PJ.Horizon(plan, { cont = 1, map = 66 }), 1, "up to the first step in another zone")
+    t:eq(PJ.Horizon(plan, { cont = 1, map = 66 }, function() return 66 end), 2, "a cave in the zone is the zone")
+    plan[1].point.cont = 0
+    t:eq(PJ.Horizon(plan, { cont = 1, map = 66 }), 0, "another continent: nothing here")
+    -- One gain per quest; a pickup offered ahead counts nothing.
+    local gains = PJ.Gains({
+        { goal = { key = "5:1", xp = 900 } }, { goal = { key = "5:done", xp = 900 } },
+        { goal = { key = "pickup:6", xp = 400 } }, { goal = { key = "pickup:7", xp = 800, ahead = true } },
+        { goal = { key = "train:x" } },
+    }, 5)
+    t:eq(#gains, 2, "quest 5 once, pickup 6; the ahead pickup and the trainer don't count")
+    t:eq(gains[1] and gains[1].kind, "done", "a quest of yours pays in full")
+    t:eq(gains[2] and gains[2].kind, "pickup", "a pickup is a pickup")
+    -- Kills, learned.
+    t:near(PJ.KillFactor({ { q = 600, a = 1000 } }, 500, 0.5), 400 / 600, 1e-6, "40% of XP from kills: 0.67 per quest XP")
+    t:eq(PJ.KillFactor({ { q = 60, a = 100 } }, 500, 0.5), 0.5, "too little to go by: the fallback")
+    t:eq(PJ.KillFactor(nil, 500, 0.5), 0.5, "nothing at all: the fallback")
+    -- What's never offered.
+    local function one(c, free) local r = PJ.Pick({ c }, { at = 40, above = 2, ceiling = 34, free = free or 20 }); return r[c.id] end
+    t:eq(one({ id = 9, level = 35, yards = 50, elite = true }), nil, "an elite quest")
+    t:eq(one({ id = 9, level = 35, yards = 50, dungeon = true }), nil, "a dungeon quest")
+    t:eq(one({ id = 9, level = 35, yards = 900 }), nil, "a giver far from the route")
+    t:eq(one({ id = 9, level = 35 }), nil, "a giver not on this continent")
+    t:eq(one({ id = 9, level = 35, yards = 50 }, 9), nil, "under 10 log slots free")
+    t:eq(one({ id = 9, level = 34, yards = 50 }), nil, "one in range is an ordinary pickup, not ahead")
+    local many = {}
+    for i = 1, 8 do many[i] = { id = i, level = 35, yards = 100 - i } end
+    local _, n = PJ.Pick(many, { at = 40, above = 2, ceiling = 34, free = 20 })
+    t:eq(n, PJ.MAX_AHEAD, "at most " .. PJ.MAX_AHEAD .. " at once")
+    -- When it's off.
+    local base = { on = true, level = 32, max = 60, hold = true, grouped = false, above = 2, any = 99 }
+    t:eq(PJ.Off(base), nil, "on")
+    local function offWith(k, v) local s = {}; for a, b in pairs(base) do s[a] = b end; s[k] = v; return PJ.Off(s) end
+    t:eq(offWith("on", false), "off", "the setting off")
+    t:eq(offWith("level", 60), "max level", "at max level")
+    t:eq(offWith("hold", false), "holding hard quests is off", "no hold: no safety net")
+    t:eq(offWith("grouped", true), "in a group", "in a group")
+    t:eq(offWith("above", 99), "any level picked", "Any level picked")
+end)
+
+ns:Register("test", "quests ahead: decided once per level and zone, then offered on the route", function(t)
+    local PJ, Q, N = ns.projection, ns.quests, ns.nav
+    local savedState = PJ.state
+    local quest = { id = 990501, level = 35, name = "Test ahead", starter = { name = "Giver", spawns = { [405] = { { 50, 50 } } } } }
+    local plan = {
+        { goal = { key = "990502:done", xp = 900 }, point = { cont = 1, map = 66, wx = 0, wy = 0 } },
+        { goal = { key = "990503:done", xp = 900 }, point = { cont = 1, map = 66, wx = 100, wy = 0 } },
+    }
+    local level, xp = 32, 580
+    local function status() return { on = true, level = level, max = 60, hold = true, grouped = false, above = 2, any = 99 } end
+    with(PJ, "Status", status, function()
+    with(PJ, "Here", function() return 66 end, function()
+    with(PJ, "XP", function() return xp, 1000 end, function()
+    with(PJ, "Kill", function() return 0 end, function()
+    with(PJ, "MaxAt", function() return 1000 end, function()
+    with(PJ, "IsGroupQuest", function() return false end, function()
+    with(N, "plan", plan, function()
+    with(N, "PlayerPos", function() return { cont = 1, wx = 0, wy = 0 } end, function()
+    with(Q, "FreeSlots", function() return 20 end, function()
+    with(Q, "SpawnPoints", function() return { { cont = 1, wx = 120, wy = 0 } } end, function()
+        PJ.state = nil
+        -- 580 + 1800 x 0.8 = 2020 of 1000 a level: 34.02.
+        local ids = PJ:Ahead({ quest }, 34)
+        t:eq(ids[quest.id], 33, "offered: you'll be 33 before you leave")
+        t:ok(PJ.Line(quest.id) and PJ.Line(quest.id):find("level 33") ~= nil, "its line says when it opens")
+        xp = 0
+        t:eq(PJ:Ahead({ quest }, 34)[quest.id], 33, "the same level and zone: the same answer, though your XP moved")
+        level = 33
+        t:eq(PJ:Ahead({ quest }, 35)[quest.id], nil, "after a level-up it's decided again (in range now: an ordinary pickup)")
+        -- On the route: the pickups step, with the projection stood in for
+        -- (a quest one level past your limit at your real level, the limit as it comes).
+        local past = { id = quest.id, name = quest.name, starter = quest.starter, level = UnitLevel("player") + Q.HARD_ABOVE }
+        local def = ns:Get("navGoal", "pickups")
+        local function pickup(aheadSet)
+            local found
+            with(Q, "Missed", function() return { past } end, function()
+            with(PJ, "Ahead", function() return aheadSet end, function()
+            with(ns.db.nav, "questsAbove", nil, function()
+            with(ns.db.nav, "kinds", {}, function()
+                local okC, goals = pcall(def.collect)
+                for _, g in ipairs(okC and goals or {}) do if g.key == "pickup:" .. quest.id then found = g end end
+            end) end) end) end)
+            return found
+        end
+        PJ.state = { ids = { [quest.id] = 33 }, zoneName = "Desolace" }
+        local g = pickup({ [quest.id] = 33 })
+        t:ok(g and g.ahead, "a quest one past your limit is on the route when offered ahead")
+        t:ok(g and g.details[2] and g.details[2]:find("Desolace") ~= nil, "its tooltip says why: " .. tostring(g and g.details[2]))
+        t:eq(pickup({}), nil, "not offered ahead: not on the route")
+    end) end) end) end) end) end) end) end) end) end)
+    PJ.state = savedState
+end)
+
+ns:Register("test", "click: Pick up quests I'll grow into, in the Flow menu's Quests", function(t)
+    local PJ = ns.projection
+    local was = ns.db.nav.questsAhead
+    local ok, items = pcall(ns.menu.RouteItemsRaw, ns.menu)
+    local check, inQuests, section
+    for _, it in ipairs(ok and items or {}) do
+        if it.title then section = it.text end
+        if it.ahead then check, inQuests = it, section == "Quests" end
+    end
+    t:ok(check ~= nil, "the check is in the Flow menu")
+    t:ok(inQuests, "in the Quests section")
+    t:eq(check and check.text, "Pick up quests I'll grow into", "its words")
+    local collected = 0
+    with(ns.nav, "Collect", function() collected = collected + 1 end, function()
+        ns.db.nav.questsAhead = nil
+        local okC = check and pcall(check.func)
+        t:ok(okC and ns.db.nav.questsAhead == true, "a click turns it on")
+        t:ok(collected > 0, "and the route is collected again")
+        if check then check.refresh(check) end
+        t:ok(check and check.checked, "its tick shows")
+        okC = check and pcall(check.func)
+        t:ok(okC and ns.db.nav.questsAhead == nil, "a second click: off, nothing saved")
+    end)
+    ns.db.nav.questsAhead = was
+    PJ.state = nil
+end)
+
 ns:Register("test", "xp: weights favour your level, add tooltip lines", function(t)
     local me = UnitLevel("player")
     local goals = {

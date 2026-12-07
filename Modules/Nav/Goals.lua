@@ -475,7 +475,9 @@ local function questGoals(db, q, goals, opts)
                             local d = { "Quest: " .. (title or "?"), "Objective: " .. (ns.ProgressText(objText) or "?") }
                             if opts.who then d[#d + 1] = opts.who .. "'s quest: you're helping them (kill credit is shared in a party)." end
                             if #givers > 0 then d[#d + 1] = "You get it from " .. ns.quests.AndList(givers) .. ": talk to them." end
-                            if held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo). Some are fine solo: your call, and it counts if you do it.",
+                            if held and not elite and ns.projection and ns.projection.Taken(q.id) then
+                                d[#d + 1] = string.format("Picked up ahead (Pick up quests I'll grow into): its steps open at level %d.", held)
+                            elseif held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo). Some are fine solo: your call, and it counts if you do it.",
                                     elite and "Elite: hard to solo at this level." or string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard.", quest.level), held)
                             elseif elite then d[#d + 1] = "Elite: hard to solo at this level. Group up or come back stronger." end
                             if hard and not held then d[#d + 1] = string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard. Flow plans it after the easier ones; bring a friend or come back a level or two later.", quest.level) end
@@ -1486,8 +1488,15 @@ ns:Register("navGoal", "pickups", {
             local okS, o, r = pcall(RP.Split, list, RP.Is, RP.Takes)
             if okS then ordinary, repeats = o, r end
         end
+        -- (0.35.821) Quests you'll grow into: one level past the limit, when
+        -- you'll reach the limit before you leave this zone (Projection.lua; off as it comes).
+        local ahead = {}
+        if (new or low) and ns.projection and ns.projection.Ahead then
+            local okA, set = pcall(ns.projection.Ahead, ns.projection, ordinary, ceiling)
+            if okA and type(set) == "table" then ahead = set end
+        end
         for _, q in ipairs(ordinary) do
-            if (new or low) and (q.level or 0) >= floor and (q.level or 0) <= ceiling and q.starter and q.starter.spawns
+            if (new or low) and (q.level or 0) >= floor and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
                 and not (ns.quests.handOver and ns.quests.handOver[q.id]) then   -- (0.35.566: a quest of yours needs it: that step is made there)
                 local g = {
@@ -1500,6 +1509,10 @@ ns:Register("navGoal", "pickups", {
                     details = { string.format("Level %d quest from %s.", q.level or 0, q.starter.name or "?"),
                                 "You haven't done it yet and it's still worth the XP." },
                 }
+                if ahead[q.id] then
+                    g.ahead = true
+                    g.details[2] = ns.projection.Line(q.id) or g.details[2]
+                end
                 -- Where the giver is, whether it's an escort (they may be away
                 -- with someone else), and what they want you to have first
                 -- (Modules/Quests/QuestNeeds.lua).

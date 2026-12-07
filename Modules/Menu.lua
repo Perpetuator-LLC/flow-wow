@@ -903,6 +903,8 @@ function Menu:RouteItemsRaw()
     -- (0.35.643: "Quests", was "Quest levels"; a grey heading inside says what its choices are.)
     local quests = { { text = "How far above you a quest may be", disabled = true, caption = true } }
     for _, it in ipairs(safe(ns.quests and ns.quests.AboveItems)) do quests[#quests + 1] = it end
+    -- (0.35.821) Quests you'll grow into (Projection.lua): a rule, then one check.
+    for _, it in ipairs(safe(ns.projection and ns.projection.MenuItems)) do quests[#quests + 1] = it end
     section("Quests", quests)
 
     -- One click sends the arrow to the nearest of these (your waypoint; the
