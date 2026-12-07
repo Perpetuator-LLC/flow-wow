@@ -148,7 +148,7 @@ Flow for WoW is a separate project from Flow Engine.
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
   has no dungeons (WoW: Forever), Flow looks for each dungeon's picture in the game's own files once a
-  version and shows what it finds, floors and all; the diagnostics say which it found.
+  version and shows what it finds, every floor whose picture is whole (up to 20); the diagnostics say which it found, and for a dungeon without one, the names it tried.
 - **Flow Crafting Plan**: your crafting professions in the order to work on them, each step set
   against what you've saved in your bags and bank: ready, ready in part, short, or a recipe to
   learn first (the "Crafting plan" button in Flow Professions, `/flow craftplan`). Materials are
@@ -231,7 +231,7 @@ Flow for WoW is a separate project from Flow Engine.
   bring something (a bauble from a lake, half a pendant) gets a "get it first" step where it's
   found; when that's on another continent, the steps that need it wait and say where it is and
   how to cross. Each trail stretch remembers the quickest you've covered it, so of two known
-  ways the arrow takes the faster; a nearly full trail network thins its straight runs.
+  ways the arrow takes the faster; a nearly full trail network thins its straight runs, and a full one forgets its least-walked tracks so it keeps learning.
 - **Ways between maps**: Flow learns where you cross from one map into another on foot or by
   lift (up Thunder Bluff, through a pass into the next zone). A step in another part of the
   map goes by the way you've used: the arrow leads to the lift, the route counts the ride (so

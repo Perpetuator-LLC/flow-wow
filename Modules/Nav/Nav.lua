@@ -542,6 +542,84 @@ local function record(p)
     lastNode = n or lastNode
 end
 
+-- (0.35.818) "continent 1: full: 6000 points, a tidy made no room": Kalimdor was walked so widely
+-- that joining tracks freed nothing (6000 -> 6000), so from 07 Dec 11:14 nothing new was learned
+-- there, all day. A full network now forgets what it knows least: first the tips of tracks walked
+-- once (a spur off the road, eaten back from its end, the oldest first), then, if that isn't
+-- enough, the least-walked points anywhere. Busy paths stay; room comes back for new ground.
+N.FORGET = 0.10   -- share of MAX_NODES left free after forgetting
+-- Pure: a copy of a network ({ x, y, adj, indoor, t, w }) without `count` of its least-walked
+-- points, and how many went.
+function N.Forget(g, count)
+    local n = #g.x
+    count = math.min(count or 0, n)
+    if count <= 0 then return g, 0 end
+    local function wOf(i) return (g.w and g.w[i]) or 1 end
+    local deg, gone, removed = {}, {}, 0
+    for i = 1, n do deg[i] = #(g.adj[i] or {}) end
+    local function drop(i)
+        gone[i], removed = true, removed + 1
+        for _, b in ipairs(g.adj[i] or {}) do if not gone[b] then deg[b] = deg[b] - 1 end end
+    end
+    -- Tips of tracks walked once, eaten back from their ends (a queue: each one gone may make the next a tip).
+    local queue, head, queued = {}, 1, {}
+    for i = 1, n do if wOf(i) <= 1 and deg[i] <= 1 then queue[#queue + 1] = i; queued[i] = true end end
+    while removed < count and head <= #queue do
+        local i = queue[head]
+        head = head + 1
+        if not gone[i] then
+            drop(i)
+            for _, b in ipairs(g.adj[i] or {}) do
+                if not gone[b] and not queued[b] and wOf(b) <= 1 and deg[b] <= 1 then queue[#queue + 1] = b; queued[b] = true end
+            end
+        end
+    end
+    -- Not enough: the least walked anywhere (fewest joins, then the oldest, first).
+    if removed < count then
+        local order = {}
+        for i = 1, n do if not gone[i] then order[#order + 1] = i end end
+        table.sort(order, function(a, b)
+            local wa, wb = wOf(a), wOf(b)
+            if wa ~= wb then return wa < wb end
+            if deg[a] ~= deg[b] then return deg[a] < deg[b] end
+            return a < b
+        end)
+        for _, i in ipairs(order) do
+            if removed >= count then break end
+            drop(i)
+        end
+    end
+    local map, out = {}, { x = {}, y = {}, adj = {}, w = {} }
+    for i = 1, n do
+        if not gone[i] then
+            local m = #out.x + 1
+            map[i] = m
+            out.x[m], out.y[m], out.w[m] = g.x[i], g.y[i], g.w and g.w[i] or nil
+            if g.indoor and g.indoor[i] then out.indoor = out.indoor or {}; out.indoor[m] = true end
+        end
+    end
+    for i = 1, n do
+        if map[i] then
+            local list = {}
+            for _, b in ipairs(g.adj[i] or {}) do if map[b] then list[#list + 1] = map[b] end end
+            table.sort(list)
+            if #list > 0 then out.adj[map[i]] = list end
+        end
+    end
+    for a, row in pairs(g.t or {}) do
+        for b, sec in pairs(row) do
+            local ma, mb = map[a], map[b]
+            if ma and mb then
+                local lo, hi = math.min(ma, mb), math.max(ma, mb)
+                out.t = out.t or {}
+                out.t[lo] = out.t[lo] or {}
+                out.t[lo][hi] = sec
+            end
+        end
+    end
+    return out, removed
+end
+
 -- Joins a continent's walked tracks into paths where they lie (N.Converge).
 -- -> what happened, or nil (nothing learned there)
 function N.ConvergeInPlace(cont, radius)
@@ -555,6 +633,22 @@ function N.ConvergeInPlace(cont, radius)
     -- (0.35.801) No fewer points: nothing is changed (no new numbers, no map redraw), and a full
     -- network stays told, marked stuck at this radius (N.NoteFull).
     local outcome = N.TidyOutcome(st.before, st.after, MAX_NODES)
+    -- (0.35.818) Joining made no room on a full network: the least-walked points are forgotten
+    -- (N.Forget) until N.FORGET of it is free, so new ground is learned again.
+    if outcome ~= "room" and st.before >= MAX_NODES * (1 - N.ROOM) then
+        local base = outcome == "none" and g or out
+        local need = #base.x - floor(MAX_NODES * (1 - N.FORGET))
+        if need > 0 then
+            local okF, kept, forgot = pcall(N.Forget, base, need)
+            if okF and kept and forgot > 0 then
+                out, st.forgot, st.after = kept, forgot, #kept.x
+                outcome = N.TidyOutcome(st.before, st.after, MAX_NODES)
+                g.tidy.after, g.tidy.forgot = st.after, forgot
+                ns:Log("nav", string.format("trails: continent %s was full and joining made no room: forgot the %d least-walked point(s) (%d left)",
+                    tostring(cont), forgot, st.after))
+            end
+        end
+    end
     st.outcome = outcome
     if ns.perf and ns.perf.Idle then ns.perf.Idle("trails: joining walked tracks", outcome ~= "none") end
     if outcome == "room" then g.stuck = nil
@@ -584,6 +678,11 @@ function N.ScheduleTidy(cont)
     end
     C_Timer.After(1, go)
 end
+-- Pure: is a continent's network tidied after login? Walked since its last tidy, or (0.35.818)
+-- left stuck full by an older Flow: the tidy now forgets enough to learn again.
+function N.TidyAtLogin(g)
+    return type(g) == "table" and type(g.x) == "table" and #g.x > 0 and (g.added == nil or g.added > 0 or g.stuck ~= nil) or false
+end
 -- After login: each continent walked since its last tidy, one at a time.
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if not (isLogin or isReload) then return end
@@ -591,7 +690,7 @@ ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
         local all = ns.db and ns.db.nav and ns.db.nav.graphs or {}
         local delay = 0
         for cont, g in pairs(all) do
-            if type(g) == "table" and g.x and #g.x > 0 and (g.added == nil or g.added > 0) then
+            if N.TidyAtLogin(g) then
                 C_Timer.After(delay, function() N.ScheduleTidy(cont) end)
                 delay = delay + 0.5
             end

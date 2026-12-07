@@ -34,7 +34,17 @@ DM.MAX_W, DM.MAX_H = 600, 400     -- the picture fits in this
 DM.SCAN_TO = 3000                 -- map numbers looked through for a dungeon's name
 DM.DUNGEON = 4                    -- the game's map kind for a dungeon (Enum.UIMapType.Dungeon)
 DM.PIN = 22
-DM.FLOORS = 8                     -- floor buttons
+DM.FLOORS = 21                    -- floor buttons (0.35.818: was 8; Karazhan's picture has 17 floors)
+DM.FLOOR_W, DM.FLOOR_GAP = 72, 2  -- a floor button's width at most, and the gap between two
+
+-- Pure: (0.35.818) the floor buttons' width and whether they say just the number, so `n` of them
+-- fit in one row of `room`: "Floor 1" at 72 wide, "12" when there are too many for that.
+function DM.FloorLayout(n, room)
+    room = room or DM.MAX_W
+    if (n or 0) < 1 then return DM.FLOOR_W, false end
+    local w = math.min(DM.FLOOR_W, math.floor((room - (n - 1) * DM.FLOOR_GAP) / n))
+    return w, w < 60
+end
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -139,7 +149,10 @@ function DM.RunLine(run, artFor)
     if DM.HasArt(a) then
         return string.format("%s: no game map; the game's picture file %s, %d floor(s)", run, tostring(a.textures[1]), math.max(1, #a.floors))
     end
+    -- (0.35.818) And the names tried, so a missing picture says what Flow looked for.
+    local bases = ns.dungeonArt and ns.dungeonArt.Bases and ns.dungeonArt.Bases(run) or {}
     return run .. ": no game map and no picture file found by its name"
+        .. (#bases > 0 and (" (tried Interface\\WorldMap\\ " .. table.concat(bases, ", ") .. ")") or "")
 end
 
 -- Can the picture be drawn?
@@ -333,11 +346,19 @@ local function build()
     f.floors = {}
     for i = 1, DM.FLOORS do
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(72, 20)
-        b:SetPoint("TOPLEFT", 10 + (i - 1) * 74, -66)
+        b:SetSize(DM.FLOOR_W, 20)
+        b:SetPoint("TOPLEFT", 10 + (i - 1) * (DM.FLOOR_W + DM.FLOOR_GAP), -66)
         b:SetScript("OnClick", function(self)
             if self.map then DM:ShowMap(f.dungeon, self.map) end
         end)
+        -- (0.35.818) A button too narrow for its name says only the number: the name on hover.
+        b:SetScript("OnEnter", function(self)
+            if not self.tipName then return end
+            ns.Tip(self)
+            GameTooltip:SetText(self.tipName, 1, 0.82, 0.25)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:Hide()
         f.floors[i] = b
     end
@@ -487,12 +508,18 @@ function DM:ShowMap(name, map)
     f:SetHeight(DM.MAX_H + 118 + math.max(0, (f.bosses:GetStringHeight() or 0) - 14))
     -- The floors (when there's more than one).
     local floors = m and m.floors or {}
+    local bw, short = DM.FloorLayout(#floors)
     for i, b in ipairs(f.floors) do
         local fl = #floors > 1 and floors[i] or nil
         b.map = fl and fl.map or nil
         b:SetShown(fl ~= nil)
         if fl then
-            b:SetText(fl.name and fl.name ~= "" and fl.name or ("Floor " .. i))
+            b:SetWidth(bw)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", 10 + (i - 1) * (bw + DM.FLOOR_GAP), -66)
+            local label = fl.name and fl.name ~= "" and fl.name or ("Floor " .. i)
+            b:SetText(short and (label:match("(%d+)$") or tostring(i)) or label)
+            b.tipName = short and label or nil
             if fl.map == map then b:LockHighlight() else b:UnlockHighlight() end
         end
     end
@@ -641,7 +668,17 @@ function DM.Lines()
         found, withArt, #missing > 0 and table.concat(missing, ", ") or "-")
     if #names == 0 then out[#out + 1] = "  nothing learned yet (Flow notes what the game has when you walk into a dungeon)" end
     for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
-    for _, run in ipairs(DM.RunNames()) do out[#out + 1] = "  on your route: " .. DM.RunLine(run, artFor) end
+    local onRoute = {}
+    for _, run in ipairs(DM.RunNames()) do onRoute[run] = true; out[#out + 1] = "  on your route: " .. DM.RunLine(run, artFor) end
+    -- (0.35.818) And the other runs at your level (the Flow menu's Dungeons), each with its picture or the names tried.
+    local D = ns.dungeons
+    local okR, runs = pcall(function() return D and D.Runs and D:Runs() or {} end)
+    for _, run in ipairs(okR and runs or {}) do
+        if run.name and not onRoute[run.name] then
+            onRoute[run.name] = true
+            out[#out + 1] = "  at your level: " .. DM.RunLine(run.name, artFor)
+        end
+    end
     return out
 end
 

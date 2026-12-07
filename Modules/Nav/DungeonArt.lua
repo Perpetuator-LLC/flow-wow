@@ -30,8 +30,13 @@ ns.dungeonArt = DA
 DA.TILES = 12            -- four across, three down
 DA.COLS, DA.TILE = 4, 256
 DA.W, DA.H = 1002, 668   -- the part of the 1024 x 768 the game shows
-DA.FLOORS = 6            -- floors tried per name
-DA.PER_TICK = 3          -- dungeons tried per moment (about 30 files each), so a login never stutters
+-- (0.35.818) Floors were tried 1 to 6 and counted when their first tile loaded: Shadowfang Keep,
+-- Blackrock Spire, Dire Maul, Naxxramas, Karazhan, Black Temple, Icecrown Citadel and Dragon Soul
+-- all came out at exactly 6, the cap, not their floors. Now 0 to DA.FLOORS are tried until DA.GAP
+-- are missing in a row, and a floor counts only when all its twelve tiles load (DA.Floors).
+DA.FLOORS = 20           -- the highest floor tried (Karazhan has 17)
+DA.GAP = 3               -- floors missing in a row, after one was found: no more
+DA.PER_TICK = 2          -- dungeons tried per moment (about 40 files each), so a login never stutters
 DA.PRESENT = "Interface\\Icons\\INV_Misc_Book_09"
 DA.ABSENT = "Interface\\WorldMap\\FlowNoSuchMap\\FlowNoSuchMap1_1"
 
@@ -48,6 +53,16 @@ DA.EXTRA = {
     ["Stormwind Stockade"] = { "TheStockade" },
     ["The Stockade"] = { "TheStockade" },
     ["Deadmines"] = { "TheDeadmines" },
+    -- (0.35.818) Pictures filed under another name in the classic clients' folders.
+    ["The Culling of Stratholme"] = { "CoTStratholme" },
+    ["The Black Morass"] = { "CoTTheBlackMorass" },
+    ["Old Hillsbrad Foothills"] = { "CoTHillsbrad" },
+    ["Hyjal Summit"] = { "CoTMountHyjal" },
+    ["Serpentshrine Cavern"] = { "CoilfangReservoir" },
+    ["Serpentshire Cavern"] = { "CoilfangReservoir" },
+    ["Halls of Stone"] = { "Ulduar77" },
+    ["Shado-Pan Monastery"] = { "ShadowpanHideout" },
+    ["Siege of Orgrimmar"] = { "OrgrimmarRaid" },
 }
 
 -------------------------------------------------------------------------------
@@ -63,6 +78,9 @@ function DA.Bases(name)
     local squashed = name:gsub("[^%w]", "")
     add(squashed)
     add((squashed:gsub("^The", "")))
+    -- (0.35.818) "Ahn'kahet: The Old Kingdom": the part before the colon names the folder.
+    local head = name:match("^([^:]+):")
+    if head then add((head:gsub("[^%w]", ""))) end
     for _, b in ipairs(DA.EXTRA[name] or {}) do add(b) end
     return out
 end
@@ -131,31 +149,55 @@ end
 
 local function store() ns.db.dungeonArt = ns.db.dungeonArt or {}; return ns.db.dungeonArt end
 
--- One dungeon: the first name whose picture loads, its floors and tiles.
--- -> { name, base, floors = { n... }, tiles, form } or { name, none = true, tried }
+-- Pure: the floors that count, from tilesOf(floor) -> how many of its tiles load (0: not there).
+-- Floors 0 to DA.FLOORS, until DA.GAP are missing in a row after one was found (or 0, 1 and 2 all
+-- are). A floor counts only when all DA.TILES load; one with fewer is "a file loaded", kept apart
+-- as "<floor>:<tiles>" for the diagnostics.  -> floors { n... }, partial { "n:t"... }
+function DA.Floors(tilesOf, maxFloor, gap)
+    maxFloor, gap = maxFloor or DA.FLOORS, gap or DA.GAP
+    local floors, partial, misses, seen = {}, {}, 0, false
+    for fl = 0, maxFloor do
+        local n = tilesOf(fl) or 0
+        if n > 0 then
+            seen, misses = true, 0
+            if n >= DA.TILES then floors[#floors + 1] = fl else partial[#partial + 1] = fl .. ":" .. n end
+        else
+            misses = misses + 1
+            if (seen and misses >= gap) or (not seen and fl >= 2) then break end
+        end
+    end
+    return floors, partial
+end
+
+-- One dungeon: the first name whose picture loads in full, and its floors.
+-- -> { name, base, floors = { n... }, tiles, form, partial } or { name, none = true, tried, partial }
 function DA.ProbeOne(name)
     local rule = DA.Calibrate()
     if not rule then return nil end
-    local tried = 0
+    local tried, partial = 0, nil
     for _, base in ipairs(DA.Bases(name)) do
-        local floors = {}
-        for fl = 1, DA.FLOORS do
+        -- How many of a floor's tiles load (only the first is read when it isn't there).
+        local function tilesOf(fl)
             tried = tried + 1
-            if DA.Loaded(rule, read(DA.Path(base, fl, 1))) then floors[#floors + 1] = fl end
+            if not DA.Loaded(rule, read(DA.Path(base, fl, 1))) then return 0 end
+            local n = 1
+            for t = 2, DA.TILES do
+                tried = tried + 1
+                if DA.Loaded(rule, read(DA.Path(base, fl, t))) then n = n + 1 end
+            end
+            return n
         end
+        local floors, part = DA.Floors(tilesOf)
+        local partText = #part > 0 and (base .. " floor:tiles " .. table.concat(part, ",")) or nil
         if #floors > 0 then
-            local tiles = 0
-            for t = 1, DA.TILES do if DA.Loaded(rule, read(DA.Path(base, floors[1], t))) then tiles = tiles + 1 end end
-            return { name = name, base = base, floors = floors, tiles = tiles, form = "floors" }
+            return { name = name, base = base, floors = floors, tiles = DA.TILES, form = "floors", partial = partText }
         end
-        tried = tried + 1
-        if DA.Loaded(rule, read(DA.Path(base, nil, 1))) then
-            local tiles = 0
-            for t = 1, DA.TILES do if DA.Loaded(rule, read(DA.Path(base, nil, t))) then tiles = tiles + 1 end end
-            return { name = name, base = base, floors = {}, tiles = tiles, form = "flat" }
-        end
+        partial = partial or partText
+        local flat = tilesOf(nil)
+        if flat >= DA.TILES then return { name = name, base = base, floors = {}, tiles = flat, form = "flat" } end
+        if flat > 0 then partial = partial or (base .. " " .. flat .. " tiles") end
     end
-    return { name = name, none = true, tried = tried }
+    return { name = name, none = true, tried = tried, partial = partial }
 end
 
 -- Every dungeon Flow knows by name, a few at a time. done(n found, n tried) when finished.
@@ -182,6 +224,9 @@ function DA.ProbeAll(done)
             if ok and r then
                 store().found = store().found or {}
                 store().found[name] = (not r.none) and r or nil
+                -- (0.35.818) Some tiles there, not all: said in the diagnostics, not drawn.
+                store().partial = store().partial or {}
+                store().partial[name] = r.none and r.partial or nil
                 if not r.none then found = found + 1 end
             end
         end
@@ -191,9 +236,21 @@ function DA.ProbeAll(done)
 end
 
 -- The picture found for a dungeon, as Flow Dungeon Map draws one (nil: none).
+-- (0.35.818) A wing ("Scarlet Monastery Graveyard") draws its dungeon's picture (DA.Within).
 function DA.ArtFor(name, floor)
     local f = store().found
-    return DA.MapOf(f and f[name], floor)
+    return DA.MapOf(f and (f[name] or f[DA.Within(name, f)]), floor)
+end
+-- Pure: the longest found name a wing's name starts with, as whole words ("Scarlet Monastery"
+-- for "Scarlet Monastery Graveyard"; nothing for "Scarlet Monastery2").
+function DA.Within(name, found)
+    if type(name) ~= "string" or type(found) ~= "table" then return nil end
+    local best
+    for n in pairs(found) do
+        if type(n) == "string" and #n < #name and name:sub(1, #n) == n and name:sub(#n + 1, #n + 1):match("[%s:]")
+            and (not best or #n > #best) then best = n end
+    end
+    return best
 end
 
 function DA.Lines()
@@ -211,9 +268,14 @@ function DA.Lines()
     out[#out + 1] = string.format("  dungeon pictures found in the game's files: %d%s", #names, s.ver and (" (looked with " .. tostring(s.ver) .. ")") or " (not looked yet)")
     for _, n in ipairs(names) do
         local f = s.found[n]
-        out[#out + 1] = string.format("    %s: %s, %s, %d of %d tiles", n, f.base,
-            #(f.floors or {}) > 0 and ("floors " .. table.concat(f.floors, ",")) or "one floor", f.tiles or 0, DA.TILES)
+        out[#out + 1] = string.format("    %s: %s, %s, %d of %d tiles%s", n, f.base,
+            #(f.floors or {}) > 0 and ("floors " .. table.concat(f.floors, ",")) or "one floor", f.tiles or 0, DA.TILES,
+            f.partial and ("; not counted, tiles missing: " .. f.partial) or "")
     end
+    local part = {}
+    for n, why in pairs(s.partial or {}) do part[#part + 1] = n .. " (" .. tostring(why) .. ")" end
+    table.sort(part)
+    if #part > 0 then out[#out + 1] = "  a first tile loaded, not the rest (not drawn): " .. table.concat(part, ", ") end
     return out
 end
 

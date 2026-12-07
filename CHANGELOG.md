@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.818
+
+- **Flow learns the paths you walk in Kalimdor again.** Flow keeps up to 6,000 points of walked trail on each continent. Kalimdor had filled up, and joining nearby tracks freed nothing, so since 11:14 this morning nothing new was learned there. When a continent is full now, Flow forgets what it knows least: first the ends of tracks you walked only once, oldest first, then the least-walked points anywhere. That frees a tenth of the room. Roads you use often stay. It happens at the next `/reload`.
+- **Flow Dungeon Map shows every floor of a dungeon's picture.** Flow only looked for floors 1 to 6, so Shadowfang Keep, Blackrock Spire, Dire Maul, Naxxramas, Karazhan and others all showed exactly six. Flow now keeps looking until three floors in a row are missing, up to floor 20. A floor counts only if all twelve parts of its picture load, not just the first. With many floors, the buttons get narrower and show only the number; point at one to see its name. A dungeon wing such as Scarlet Monastery Graveyard shows its dungeon's picture. Flow also tries a few more file names, such as CoTStratholme for The Culling of Stratholme and Ahnkahet for Ahn'kahet. Flow looks again once after this update.
+- **The diagnostics say what Flow tried for a dungeon with no picture.** For each dungeon on your route or at your level, the diagnostics now list the file names Flow tried.
+
 ## 0.35.817
 
 - **Flow windows no longer mix together when they overlap.** With Flow Dungeon Map, Flow Quest Log and Flow Quest Line open at once, their parts were shuffled: Flow Quest Line's title bar sat among Flow Quest Log's rows, and the dungeon's picture showed through Flow Quest Log's table. Every Flow window was drawn at the same depth, so one window's rows could land above another's background. Now a window is always wholly above or wholly under another. Clicking a window anywhere (its rows too), dragging it, or opening it brings the whole window to the front. A window opened from another, like Flow Quest Line from a quest in Flow Quest Log, opens in front of the one you clicked in, even if it was open already.
