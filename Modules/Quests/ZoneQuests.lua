@@ -1,0 +1,472 @@
+-------------------------------------------------------------------------------
+-- Flow - Quests/ZoneQuests.lua
+-- Flow Quest Log's Zones view: every quest Flow knows of in a zone, and why
+-- each is or isn't on your route (0.35.806).
+--
+-- "I have 24 quests in my log and Flow has 6 steps. I'm in Thousand Needles at
+-- level 32. Before I leave for Desolace, I want to know: am I done here? If
+-- not, what's left? ... Hover a quest and it tells me why Flow isn't doing it:
+-- too low level, a required item, you haven't chosen those quests, whatever
+-- the reason is."
+--
+-- For the zones picked (the zone you're in, unless you pick others in the
+-- Zone header), every quest the quest data has there gets a word and a reason:
+--   in your log  Flow Quest Log's own word (Do now, Could drop, Later, Run)
+--   Pick up      a step on your route
+--   Can take     you could take it, but it isn't on your route: the reason
+--                says why (not one of your zones, quest log full, grey, ...)
+--   Held         a step held off the route (its reason, as the Flow Router's)
+--   Too high     from a level above yours, or too hard for you yet
+--   Low level    grey for you, and Low-level quests is off
+--   Needs quest  another quest first (it names it), a reputation or a skill
+--   Run          a dungeon's quest
+--   Done         you've done it
+--   Not for you, Passed, Not offered: another race or class; one you're past
+--                (a breadcrumb, the other of two); an event that's over.
+--                Not listed unless you tick them in the What header.
+-- Each zone gets a line: "Thousand Needles: 3 left for you, 2 above your
+-- level, 14 done". "Done for now" answers "am I done here?" at a glance.
+--
+-- Cost: the quest data is gone through once a session, a few hundred quests a
+-- frame and never in a fight, only when the Zones view is first opened (which
+-- zone each quest is in). After that a zone's quests (a few hundred at most)
+-- are sorted in batches each time the view is refreshed. Nothing runs while
+-- the view is closed. The quest data is Questie's, read in the game: nothing of
+-- it is copied here.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local ZQ = {}
+ns.zoneQuests = ZQ
+
+ZQ.CHUNK = 200       -- quests looked at per frame for the index
+ZQ.BATCH = 40        -- quests sorted per frame for the view
+ZQ.MIN_QUESTS = 3    -- a zone the Zone header lists needs this many quests
+ZQ.WORDS = { pick = "Pick up", open = "Can take", held = "Held", high = "Too high", low = "Low level",
+    needs = "Needs quest", done = "Done", notyou = "Not for you", past = "Passed", over = "Not offered" }
+ZQ.COLORS = { pick = "ff66dd66", open = "ff99ccff", held = "ffcc9966", high = "ffff6060", low = "ff999999",
+    needs = "ffbbbbbb", done = "ff777777", notyou = "ff666666", past = "ff666666", over = "ff666666" }
+-- The order the What header lists them in, and the rows are sorted by.
+ZQ.ORDER = { "now", "drop", "later", "run", "pick", "open", "held", "high", "low", "needs", "done", "notyou", "past", "over" }
+-- Not listed unless you tick them: they'll never be yours.
+ZQ.HIDDEN = { notyou = true, past = true, over = true }
+-- Q:WhyNot's code -> the word.
+ZQ.FROM_WHY = { high = "high", outgrown = "past", gone = "over", race = "notyou", class = "notyou", needs = "needs",
+    parent = "needs", crumb = "past", crumbOn = "needs", offered = "over", exclusive = "past", eligible = "needs" }
+
+-------------------------------------------------------------------------------
+-- Pure parts
+-------------------------------------------------------------------------------
+
+-- Pure: a quest's word, its reason in a few words, and the whole reason (the tooltip). i = {
+--   inLog, logWord, logWhy (Flow Quest Log's), done, why, whyText (Q:WhyNot, Q.WhyText), dungeon,
+--   onRoute, held, heldLong, heldAt, hidden, zoneOn (false: not one of your zones), zoneName,
+--   logFull, level, myLevel, ceiling, floor, newOn, lowOn, noGiver, dropItem, chainAfter (a name),
+--   notLooked (not among the quests Flow looks at), isGoal }
+function ZQ.Word(i)
+    if type(i) ~= "table" then return "open", "Flow knows nothing of it", "Flow knows nothing of it." end
+    if i.inLog then
+        return i.logWord or "later", i.logWhy or "in your log", "In your log: " .. tostring(i.logWhy or "Flow Quest Log's Your quests says more") .. "."
+    end
+    if i.done then return "done", "you've done it", "You've done it." end
+    if i.why then
+        local word = ZQ.FROM_WHY[i.why] or "needs"
+        local text = i.whyText or i.why
+        local long = "You can't take it now: " .. text .. "."
+        if word == "high" then long = long .. " It comes onto your route when you reach that level, if " .. tostring(i.zoneName or "its zone") .. " is one of your zones." end
+        return word, text, long
+    end
+    if i.dungeon then
+        return "run", "for a dungeon run: " .. tostring(i.dungeon), "A quest for " .. tostring(i.dungeon) .. ": Flow plans it with that dungeon's run (Flow Router, Dungeons)."
+    end
+    if i.onRoute then return "pick", "on your route", "A step on your route: Flow sends you to pick it up." end
+    if i.held then
+        local long = "Flow has it as a step, held off your route: " .. tostring(i.heldLong or i.held) .. "."
+        if i.heldAt then long = long .. string.format(" It comes back at level %d (or in a group).", i.heldAt) end
+        return "held", tostring(i.held), long
+    end
+    if i.hidden then return "held", "you took it off the route", "You took it off the route (Flow Router: hidden steps bring it back)." end
+    local zone = tostring(i.zoneName or "this zone")
+    if i.zoneOn == false then
+        return "open", zone .. " isn't one of your zones",
+            "You could take it, but " .. zone .. " isn't one of your questing zones, so Flow doesn't plan its quests. Tick it in the Flow Router's Zones, or type /flow zones on " .. zone .. "."
+    end
+    if i.logFull then return "open", "your quest log is full", "You could take it, but your quest log is full: Flow plans no new quests until there's room." end
+    if i.level and i.ceiling and i.level > i.ceiling then
+        local back = i.level - (i.ceiling - (i.myLevel or i.level))
+        return "high", string.format("level %d: hard for you yet", i.level),
+            string.format("You could take it, but at level %d it's hard for you (you're %s): Flow plans it from level %d. Flow Settings, Quests, sets how far above you.", i.level, tostring(i.myLevel or "?"), back)
+    end
+    if i.level and i.floor and i.level < i.floor and not i.lowOn then
+        return "low", "grey for you", "Low level for you: worth little XP. Low-level quests is off in the Flow Router's Route includes."
+    end
+    if i.newOn == false and not i.lowOn then
+        return "open", "New quests is off", "You could take it, but New quests is off in the Flow Router's Route includes."
+    end
+    if i.noGiver then
+        if i.dropItem then return "open", "starts from an item a mob drops", "It starts from an item a mob drops: no quest giver to walk to. Flow names it on the mob when you're near." end
+        return "open", "Flow doesn't know where its giver stands", "Flow doesn't know where its quest giver stands, so it can't send you."
+    end
+    if i.chainAfter then
+        return "open", "after " .. tostring(i.chainAfter), "It comes after " .. tostring(i.chainAfter) .. " in its quest line: Flow plans that one first."
+    end
+    if i.notLooked then
+        return "open", "Flow hasn't looked at " .. zone .. " yet",
+            "Flow only looks for quests to pick up in the zone you're in and the zones of your quests (done or in your log). Go there, or take a quest there, and it counts."
+    end
+    if i.isGoal then return "open", "a step, not in your route's order now", "Flow has it as a step, but it isn't in your route's order right now (another step first, or a crossing)." end
+    return "open", "not on your route now", "You could take it, but Flow doesn't have it on your route now. Flow Router, Why, may say more."
+end
+
+-- Pure: the zone's line. c: counts by word; ticked: one of your zones.
+function ZQ.Summary(name, c, ticked)
+    c = c or {}
+    local function n(...)
+        local s = 0
+        for _, w in ipairs({ ... }) do s = s + (c[w] or 0) end
+        return s
+    end
+    local log, take = c.log or 0, n("pick", "open", "held")
+    local left = log + take
+    local parts = {}
+    if log > 0 then parts[#parts + 1] = string.format("%d in your log", log) end
+    if take > 0 then
+        parts[#parts + 1] = string.format("%d to pick up%s", take, (c.pick or 0) > 0 and string.format(" (%d on your route)", c.pick) or "")
+    end
+    local after = {}
+    if (c.high or 0) > 0 then after[#after + 1] = string.format("%d above your level", c.high) end
+    if (c.needs or 0) > 0 then after[#after + 1] = string.format("%d after other quests", c.needs) end
+    if (c.run or 0) > 0 then after[#after + 1] = string.format("%d for a dungeon", c.run) end
+    if (c.low or 0) > 0 then after[#after + 1] = string.format("%d grey", c.low) end
+    if (c.done or 0) > 0 then after[#after + 1] = string.format("%d done", c.done) end
+    local line
+    if left == 0 then
+        line = tostring(name) .. ": done for now" .. (#after > 0 and (" (" .. table.concat(after, ", ") .. ")") or "")
+    else
+        line = string.format("%s: %d left for you (%s)", tostring(name), left, table.concat(parts, ", "))
+            .. (#after > 0 and (", " .. table.concat(after, ", ")) or "")
+    end
+    if ticked == false then line = line .. ". Not one of your zones" end
+    return line .. "."
+end
+
+-- Pure: counts by word for each zone. rows: { word, inLog, listZone }.
+function ZQ.Counts(rows)
+    local by = {}
+    for _, r in ipairs(rows or {}) do
+        local z = r.listZone
+        if z ~= nil then
+            local c = by[z] or {}
+            by[z] = c
+            if r.inLog then c.log = (c.log or 0) + 1 else c[r.word] = (c[r.word] or 0) + 1 end
+        end
+    end
+    return by
+end
+
+-- Pure: the rows sorted: by ZQ.ORDER, then level, then title.
+function ZQ.Sort(rows)
+    local rank = {}
+    for i, w in ipairs(ZQ.ORDER) do rank[w] = i end
+    table.sort(rows, function(a, b)
+        if (a.inLog and 1 or 0) ~= (b.inLog and 1 or 0) then return a.inLog == true end
+        local ra, rb = rank[a.word] or 99, rank[b.word] or 99
+        if ra ~= rb then return ra < rb end
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        return tostring(a.title) < tostring(b.title)
+    end)
+    return rows
+end
+
+-- Pure: the ids to sort for the zones picked: each once, with the picked zone it's listed under (its
+-- own zone first, else its giver's). index: { [zone] = { { id, zone, giverZone } } }.
+function ZQ.Pick(index, zones)
+    local out, seen = {}, {}
+    for zone in pairs(zones or {}) do
+        for _, e in ipairs(index and index[zone] or {}) do
+            local prev = seen[e.id]
+            if not prev then
+                local ent = { id = e.id, zone = e.zone, listZone = zone }
+                seen[e.id] = ent
+                out[#out + 1] = ent
+            elseif e.zone == zone then
+                prev.listZone = zone   -- (its own zone wins over its giver's)
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- Zones: Questie's zone (an area) -> the zone map the route uses
+-------------------------------------------------------------------------------
+local uiOfArea = {}
+function ZQ.UiOf(area)
+    if not area then return nil end
+    local v = uiOfArea[area]
+    if v == nil then
+        local Q, N = ns.quests, ns.nav
+        local map
+        if Q and Q.UiMapForArea then
+            local ok, m = pcall(Q.UiMapForArea, Q, area)
+            if ok then map = m end
+        end
+        local zone = map
+        if map and N and N.ZoneOf then
+            local ok, z = pcall(N.ZoneOf, map)
+            if ok and z then zone = z end
+        end
+        v = zone or false
+        uiOfArea[area] = v
+    end
+    return v or nil
+end
+function ZQ.NameOf(zone)
+    local N = ns.nav
+    return zone and N and N.ZoneNameOf and N.ZoneNameOf(zone) or "?"
+end
+local contOfZone = {}
+function ZQ.ContOf(zone)
+    if not zone then return nil end
+    local v = contOfZone[zone]
+    if v == nil then
+        local N = ns.nav
+        local ok, c = false, nil
+        if N and N.ToWorld then ok, c = pcall(N.ToWorld, N, zone, 0.5, 0.5) end
+        v = ok and c or false
+        contOfZone[zone] = v
+    end
+    return v or nil
+end
+-- The zone you're standing in.
+function ZQ.Here()
+    local N = ns.nav
+    local p = N and N.PlayerPos and N:PlayerPos()
+    return p and N.ZoneOf and N.ZoneOf(p.map) or nil
+end
+
+-------------------------------------------------------------------------------
+-- The index: which quests are in each zone (once a session)
+-------------------------------------------------------------------------------
+ZQ.index, ZQ.indexing = nil, false
+local waitingIndex = {}
+function ZQ.BuildIndex(done)
+    if ZQ.index then if done then pcall(done) end return true end
+    if done then waitingIndex[#waitingIndex + 1] = done end
+    if ZQ.indexing then return false end
+    local Q = ns.quests
+    local src = Q and Q.Source and Q:Source()
+    local okI, ids = false, nil
+    if src and src.allIds and src.get then okI, ids = pcall(src.allIds) end
+    if not (okI and type(ids) == "table") then
+        waitingIndex = {}   -- (no quest data: nothing to wait for)
+        ZQ.noData = true
+        return false
+    end
+    ZQ.noData = nil
+    ZQ.indexing = true
+    local by, i = {}, 1
+    local function add(zone, ent)
+        if not zone then return end
+        local list = by[zone] or {}
+        by[zone] = list
+        list[#list + 1] = ent
+    end
+    local function step()
+        if InCombatLockdown() then C_Timer.After(1, step) return end
+        local last = math.min(#ids, i + ZQ.CHUNK - 1)
+        for k = i, last do
+            local id = ids[k]
+            local okQ, q = pcall(src.get, id)
+            if okQ and type(q) == "table" and type(q.level) == "number" and q.level > 0 then
+                local zone = ZQ.UiOf(q.zoneId)
+                local giver = q.starter and ZQ.UiOf(q.starter.zoneId)
+                local ent = { id = id, zone = zone or giver, giverZone = giver }
+                add(zone, ent)
+                if giver and giver ~= zone then add(giver, ent) end
+            end
+        end
+        i = last + 1
+        if i <= #ids then C_Timer.After(0, step) return end
+        ZQ.index, ZQ.indexing = by, false
+        local calls = waitingIndex
+        waitingIndex = {}
+        for _, fn in ipairs(calls) do pcall(fn) end
+    end
+    C_Timer.After(0, step)
+    return false
+end
+-- The zones the Zone header lists: { zone } with enough quests, by name.
+function ZQ.Zones()
+    local out = {}
+    for zone, list in pairs(ZQ.index or {}) do
+        if #list >= ZQ.MIN_QUESTS then out[#out + 1] = zone end
+    end
+    table.sort(out, function(a, b) return tostring(ZQ.NameOf(a)) < tostring(ZQ.NameOf(b)) end)
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- Sorting a zone's quests (in batches, out of a fight)
+-------------------------------------------------------------------------------
+ZQ.result = nil      -- { rows, counts, zones (the set), at }
+ZQ.dirty = true
+local job = 0
+
+local function keyIndex(list, out)
+    for _, g in ipairs(list or {}) do
+        if type(g.key) == "string" then out[g.key] = g end
+    end
+    return out
+end
+
+-- What's the same for every quest in the batch: your level, the route's rules, its steps.
+function ZQ.Context()
+    local N, Q, QR = ns.nav, ns.quests, ns.questReview
+    local level = UnitLevel("player")
+    local c = { level = level, planned = {}, blocked = {}, hidden = {}, goals = {} }
+    for _, s in ipairs(N and N.plan or {}) do if s.goal and s.goal.key then c.planned[s.goal.key] = true end end
+    if N then
+        keyIndex(N.blockedGoals, c.blocked)
+        keyIndex(N.hiddenGoals, c.hidden)
+        local okG, goals = pcall(N.Goals, N)
+        keyIndex(okG and goals or {}, c.goals)
+    end
+    c.floor = level - ((N and N.LOW_QUEST_BELOW) or 4)
+    c.ceiling = level + ((Q and Q.HardAbove) and Q.HardAbove() or 3) - 1
+    if N and N.Includes then
+        c.newOn, c.lowOn = N:Includes("newQuests") and true or false, N:Includes("lowQuests") and true or false
+    end
+    c.logFull = Q and Q.FreeSlots and Q:FreeSlots() == 0 or false
+    local missed = Q and Q.Missed and Q:Missed()
+    if missed then
+        c.missed = {}
+        for _, q in ipairs(missed) do c.missed[q.id] = true end
+    end
+    local okF, facts = pcall(QR and QR.Facts or function() return {} end)
+    c.facts = okF and facts or {}
+    return c
+end
+
+local function nameOf(id)
+    local raw = id and ns.quests:QuestieGet("GetQuest", id)
+    return raw and raw.name or nil
+end
+
+-- One quest's row. ent: { id, zone, listZone }; c: ZQ.Context().
+function ZQ.Row(ent, c, src)
+    local Q, N, QR = ns.quests, ns.nav, ns.questReview
+    local id = ent.id
+    local okQ, q = pcall(src.get, id)
+    if not (okQ and type(q) == "table") then return nil end
+    local raw = q.raw or {}
+    local zone = ent.zone or ent.listZone
+    local i = { id = id, level = q.level, myLevel = c.level, zoneName = ZQ.NameOf(zone),
+        floor = c.floor, ceiling = c.ceiling, newOn = c.newOn, lowOn = c.lowOn, logFull = c.logFull }
+    local f = c.facts[id]
+    i.inLog = Q:InLog(id) or f ~= nil
+    i.dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(id) or nil
+    if i.inLog and f and QR and QR.Verdict then
+        i.logWord, i.logWhy = QR.Verdict(f)
+    elseif Q:IsCompleted(id) then
+        i.done = true
+    else
+        local okW, why, arg = pcall(Q.WhyNot, Q, raw)
+        if okW and why then
+            i.why = why
+            i.whyText = Q.WhyText(why, arg, c.level, nameOf)
+        end
+        local key = "pickup:" .. id
+        i.onRoute = c.planned[key] or nil
+        local held = c.blocked[key]
+        if held then
+            i.held = (N.ShortBlocked and N.ShortBlocked(held, 60)) or held.blockedShort or "held"
+            i.heldLong, i.heldAt = held.blockedBy, held.heldAt
+        end
+        i.hidden = c.hidden[key] and true or nil
+        i.isGoal = c.goals[key] and true or nil
+        i.zoneOn = not (N and N.ZoneOn and zone and not N.ZoneOn(zone))
+        i.noGiver = not (q.starter and q.starter.spawns) or nil
+        i.dropItem = q.dropItem
+        if c.missed and not c.missed[id] then i.notLooked = true end
+    end
+    local word, why, long = ZQ.Word(i)
+    local badge
+    local QL = ns.questLine
+    if i.dungeon then badge = "D"
+    elseif QL and QL.ChainOf then
+        local okC, ids, at = pcall(QL.ChainOf, id)
+        if okC and ids and #ids > 1 then badge = string.format("%d/%d", at, #ids) end
+    end
+    return { id = id, title = q.name or ("quest " .. id), word = word, why = why, long = long, level = q.level,
+        minLevel = q.minLevel, inLog = i.inLog or nil, zone = i.dungeon and ("d:" .. i.dungeon) or zone,
+        zoneName = i.dungeon or i.zoneName, listZone = ent.listZone, badge = badge, complete = f and f.complete,
+        giver = q.starter and q.starter.name, next = raw.nextQuestInChain }
+end
+
+-- Pure: a quest that waits for an earlier part you can take now (or have): its reason says so.
+-- rows: ZQ.Row's; an earlier part is one whose `next` is this quest and is in your log or open to take.
+function ZQ.MarkChains(rows)
+    local before = {}
+    for _, r in ipairs(rows) do
+        if r.next and r.next ~= 0 and (r.inLog or r.word == "pick" or r.word == "open" or r.word == "held") then
+            before[r.next] = r
+        end
+    end
+    for _, r in ipairs(rows) do
+        local b = before[r.id]
+        if b and not r.inLog and r.word == "open" and (r.why == "not on your route now" or r.why:find("^Flow hasn't looked")) then
+            r.why = "after " .. tostring(b.title)
+            r.long = "It comes after " .. tostring(b.title) .. (b.inLog and ", which is in your log" or ", which you can take") .. ": Flow plans that one first."
+        end
+    end
+    return rows
+end
+
+-- Starts sorting the quests of `zones` ({ [zone] = true }); done() when the rows are in ZQ.result.
+function ZQ.Start(zones, done)
+    job = job + 1
+    local mine = job
+    ZQ.working = true
+    local function go()
+        if mine ~= job then return end
+        local src = ns.quests and ns.quests.Source and ns.quests:Source()
+        if not src then ZQ.working = false return end
+        local list = ZQ.Pick(ZQ.index, zones)
+        local okC, c = pcall(ZQ.Context)
+        if not okC then
+            ZQ.working = false
+            ns:Log("quests", "zone quests failed: " .. tostring(c))
+            return
+        end
+        local rows, k = {}, 1
+        local function step()
+            if mine ~= job then return end
+            if InCombatLockdown() then C_Timer.After(1, step) return end
+            local last = math.min(#list, k + ZQ.BATCH - 1)
+            for n = k, last do
+                local okR, r = pcall(ZQ.Row, list[n], c, src)
+                if okR and r then rows[#rows + 1] = r
+                elseif not okR then ns:Log("quests", "zone quests: " .. tostring(r)) end
+            end
+            k = last + 1
+            if k <= #list then C_Timer.After(0, step) return end
+            ZQ.MarkChains(rows)
+            ZQ.Sort(rows)
+            ZQ.result = { rows = rows, counts = ZQ.Counts(rows), zones = zones, at = GetTime() }
+            ZQ.dirty, ZQ.working = false, false
+            if done then pcall(done) end
+        end
+        step()
+    end
+    ZQ.BuildIndex(go)
+    if not (ZQ.index or ZQ.indexing) then ZQ.working = false end   -- (no quest data)
+end
+
+-- A quest taken, handed in or dropped, or a level: the rows are sorted again when the view next looks.
+local function stale() ZQ.dirty = true end
+ns:On("QUEST_ACCEPTED", stale)
+ns:On("QUEST_TURNED_IN", stale)
+ns:On("QUEST_REMOVED", stale)
+ns:On("PLAYER_LEVEL_UP", stale)

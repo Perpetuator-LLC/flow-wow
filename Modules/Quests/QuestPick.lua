@@ -45,9 +45,17 @@ end
 function QR.Select(id)
     local f = QR:Show()
     QR.picked = id
-    local rows, index = f.list or {}, nil
-    for i, r in ipairs(rows) do
-        if r.id == id then index = i break end
+    -- (0.35.806) The rows the headers let through: a filter that hides this quest is cleared, so it's there.
+    local function find(rows)
+        for i, r in ipairs(rows) do if r.id == id then return i end end
+    end
+    local rows = f.shown or f.list or {}
+    local index = find(rows)
+    if not index and find(f.list or {}) and QR.filters then
+        QR.filters.log = {}
+        QR.Paint()
+        rows = f.shown or f.list or {}
+        index = find(rows)
     end
     QR.offset = QR.ScrollFor(index, #rows, QR.ROWS)
     QR.Paint()

@@ -388,6 +388,15 @@ in your log from the route's own steps (`QR.Facts`: on the plan, `blockedGoals` 
 dungeon, battleground, chain from QuestLine.lua) and gives it a word (`QR.Verdict`: now, later, run, drop). Drop asks
 in Flow's own menu (`QR.DropItems`) and abandons through `QR.GameAbandon` (stood in by the tests). `QR.CheckCrossed`
 names the droppable quests left on a continent when yours changes (`/flow questlog left`).
+Since 0.35.806 the window has two views (`QR.view`: "log", "zones") and a header a column (`QR.HEADS`; `QR.HeaderItems`
+builds each filter menu, `QR.filters[view][column]`, `QR.Passes`). The log's rows carry their zone (`QR.ZoneOf`: the
+dungeon, the quest data's zone as the route's zone map, or the first step's). `Modules/Quests/ZoneQuests.lua`
+(`ns.zoneQuests`) is the Zones view: once a session, out of a fight, a few hundred quests a frame, it files every quest
+of the quest data under its zone map and its giver's (`ZQ.BuildIndex`, `ZQ.UiOf`); for the zones picked it sorts each
+quest in batches (`ZQ.Start`, `ZQ.Row` with `ZQ.Context`: the plan, `blockedGoals`, `hiddenGoals`, `Q:Missed`, the
+route's level floor and ceiling, Route includes, `N.ZoneOn`) and gives it a word and its reason (`ZQ.Word`; the
+quest data's own "why not" is `Q:WhyNot`, the code behind `Q:Available`, put in words by `Q.WhyText`). `ZQ.Summary` is
+a zone's line. The game button's `above = true` (`GB.Above`) stands a tab one strata over its window (the world map).
 `Modules/Quests/QuestPick.lua` (0.35.792) adds `QR.Select(id)`: the step card's quest link (`N.QuestLink`) opens Flow Quest
 Log scrolled to that quest (`QR.ScrollFor`) and lights its row (`QR.MarkPicked`, wrapping `QR.Paint` and `QR.Show`).
 `Modules/Quests/Events.lua` (`ns.events`, 0.35.793) reads Questie's event dates itself (`EV.Window`, `EV.Within`, `EV.IsOn`):

@@ -389,7 +389,14 @@ Flow for WoW is a separate project from Flow Engine.
   or 4+ levels above you: it names who gives it again). A Drop button asks first, then abandons it;
   nothing is dropped by itself. When you come out on another continent, a chat line names the quests
   you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
-  `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log").
+  `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log"). A Zone column
+  says where each quest is (or the dungeon it's for), and a header over each column (What, Quest, Zone,
+  Line, Lv) shows only the ones you tick. Its **Zones** tab answers "am I done here?": every quest Flow knows
+  of in the zone you're in (or the zones you pick in the Zone header), with a line a zone ("Thousand
+  Needles: 3 left for you, 2 above your level, 14 done"): in your log, to pick up (on your route or not,
+  and why not: not one of your zones, grey, your log is full), held (with the reason), too high, after
+  another quest (it names it), for a dungeon, done. Point at a quest for the whole reason
+  (`/flow questlog zones`).
 - **Holidays come and go cleanly**: Flow reads each event's dates itself (Winter Veil, Hallow's End...)
   and looks every five minutes, so when one ends while you play its quests leave your route at once,
   the ones in your log read "Could drop" in Flow Quest Log, and a chat line says so. No reload needed.

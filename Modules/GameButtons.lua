@@ -15,6 +15,7 @@
 --       click = function() ... end,          -- opens the view (or closes it)
 --       isOpen = function() return ... end,  -- optional: lit while it's open
 --       x = -52, y = -1,                     -- optional: from the window's top right corner
+--       above = true,                        -- optional: one strata above the window (the world map)
 --   })
 --
 -- The button is a child of the frame it names, so the game shows and hides
@@ -160,11 +161,22 @@ function GB.TopLevel(win, depth)
     end
     return top
 end
--- Puts a tab in its window's strata, over every piece of it.
-function GB.OnTop(b, win)
+-- (0.35.806) Pure: the strata one above a window's. "The Flow Quest Log tab ... it's still behind the map":
+-- the world map's own pieces (its canvas, its pins, Flow's route drawn on it one strata up) cover a tab
+-- that is only higher in frame level, as they did Flow's route lines (MapOverlay.lua's aboveMap).
+GB.STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG" }
+function GB.Above(strata)
+    for i, name in ipairs(GB.STRATA) do
+        if name == strata then return GB.STRATA[math.min(i + 1, #GB.STRATA)] end
+    end
+    return "DIALOG"
+end
+-- Puts a tab in its window's strata, over every piece of it. above (the def's `above`): one strata up,
+-- for a window whose pieces climb over anything in its own (the world map). Only Flow's tab changes.
+function GB.OnTop(b, win, above)
     if not (b and win) then return end
     pcall(function()
-        b:SetFrameStrata(win:GetFrameStrata())
+        b:SetFrameStrata(above and GB.Above(win:GetFrameStrata()) or win:GetFrameStrata())
         b:SetFrameLevel(math.min(math.max((win:GetFrameLevel() or 1) + 520, GB.TopLevel(win) + 5), 9990))
     end)
 end
@@ -203,7 +215,7 @@ local function make(key, def, frame)
     b:SetPoint("BOTTOMRIGHT", win, "TOPRIGHT", def.x or GB.X, def.y or GB.Y)
     -- Over the window's own art (the game puts its title and close button at 510).
     b:SetFrameLevel(math.min((win:GetFrameLevel() or 1) + 520, 9990))
-    GB.OnTop(b, win)   -- (0.35.585: over every piece of the window, in its strata)
+    GB.OnTop(b, win, def.above)   -- (0.35.585: over every piece of the window, in its strata)
     -- A gold line round it, so it reads as a button.
     b.edge = {}
     for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -215,7 +227,7 @@ local function make(key, def, frame)
     end
     b:SetScript("OnClick", function() GB.Click(key) end)
     b:SetScript("OnShow", function(self)
-        GB.OnTop(self, win)   -- (0.35.585: again each time: the window may have been raised or rebuilt)
+        GB.OnTop(self, win, def.above)   -- (0.35.585: again each time: the window may have been raised or rebuilt)
         paint(self, def)
         if not self.logged then
             self.logged = true

@@ -4084,6 +4084,153 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
     f:Hide()
 end)
 
+-- 0.35.806: "Before I leave for Desolace, I want to know: am I done here? If not, what's left? ... Hover a
+-- quest and it tells me why Flow isn't doing it."
+ns:Register("test", "quests: Flow Quest Log's Zones view says why each quest of a zone is or isn't on your route", function(t)
+    local ZQ, Q, QR = ns.zoneQuests, ns.quests, ns.questReview
+    if not (ZQ and ZQ.Word and Q.WhyNot and Q.WhyText) then t:ok(false, "the Zones view is there") return end
+    local base = { myLevel = 32, level = 32, zoneName = "Desolace", floor = 28, ceiling = 34, newOn = true, lowOn = false }
+    local function w(extra)
+        local i = {}
+        for k, x in pairs(base) do i[k] = x end
+        for k, x in pairs(extra) do i[k] = x end
+        return ZQ.Word(i)
+    end
+    t:eq(w({ inLog = true, logWord = "now", logWhy = "on your route" }), "now", "in your log: Flow Quest Log's own word")
+    t:eq(w({ done = true }), "done", "done")
+    t:eq(w({ why = "high", whyText = "from level 34 (you're 32)" }), "high", "from a level above yours: too high")
+    t:eq(w({ why = "needs", whyText = "after The Swarm Grows" }), "needs", "another quest first")
+    t:eq(w({ why = "race" }), "notyou", "another race: not for you")
+    t:ok(ZQ.HIDDEN.notyou and ZQ.HIDDEN.past and ZQ.HIDDEN.over, "those that will never be yours aren't listed unless picked")
+    t:eq(w({ dungeon = "Razorfen Downs" }), "run", "a dungeon's: for a run")
+    t:eq(w({ onRoute = true }), "pick", "a step on your route: pick up")
+    local word, why, long = w({ held = "elite: with a group", heldAt = 35 })
+    t:ok(word == "held" and why == "elite: with a group" and long:find("level 35", 1, true) ~= nil, "held off the route, with its reason and level: " .. long)
+    word, why, long = w({ zoneOn = false })
+    t:eq(word, "open", "not one of your zones: you could take it")
+    t:ok(why:find("Desolace isn't one of your zones", 1, true) ~= nil and long:find("/flow zones on Desolace", 1, true) ~= nil,
+        "and it says so, with how to tick it: " .. why)
+    t:ok(select(2, w({ logFull = true })):find("full", 1, true) ~= nil, "a full quest log")
+    word, why = w({ level = 36 })
+    t:ok(word == "high" and why:find("hard", 1, true) ~= nil, "above the route's ceiling: too hard yet: " .. why)
+    t:eq(w({ level = 25 }), "low", "grey, with Low-level quests off")
+    t:eq(w({ level = 25, lowOn = true }), "open", "grey, with it on: one to take")
+    t:ok(select(2, w({ noGiver = true, dropItem = 123 })):find("item a mob drops", 1, true) ~= nil, "started by a dropped item")
+    t:ok(select(2, w({ notLooked = true })):find("hasn't looked", 1, true) ~= nil, "a zone Flow doesn't look in yet")
+    t:eq(Q.WhyText("needs", 5, 32, function() return "The Swarm Grows" end), "after The Swarm Grows", "the quest first, by name")
+    t:eq(Q.WhyText("high", 34, 32), "from level 34 (you're 32)", "the level, and yours")
+    t:eq(Q.WhyText(nil), nil, "nothing holds it back: no words")
+    -- Q:Available is Q:WhyNot answered yes or no.
+    t:eq(Q:WhyNot({ requiredLevel = 999 }), "high", "level 999: too high")
+    t:eq(Q:Available({ requiredLevel = 999 }), false, "and not available")
+    t:eq(Q:Available({}), Q:WhyNot({}) == nil, "Available and WhyNot agree")
+    local _, _, classID = UnitClass("player")
+    if bit and classID then
+        local other = classID == 1 and 2 or 1
+        t:eq(Q:WhyNot({ requiredClasses = 2 ^ (other - 1) }), "class", "another class's quest")
+    end
+    -- The zone's line.
+    local line = ZQ.Summary("Thousand Needles", { pick = 1, open = 2, high = 2, done = 14 }, true)
+    t:ok(line:find("Thousand Needles: 3 left for you", 1, true) ~= nil and line:find("2 above your level", 1, true) ~= nil
+        and line:find("14 done", 1, true) ~= nil and line:find("1 on your route", 1, true) ~= nil, line)
+    line = ZQ.Summary("Ashenvale", { done = 30, high = 1 }, true)
+    t:ok(line:find("Ashenvale: done for now", 1, true) ~= nil, "nothing left: done for now: " .. line)
+    t:ok(ZQ.Summary("Desolace", { open = 4 }, false):find("Not one of your zones", 1, true) ~= nil, "a zone you haven't ticked says so")
+    local counts = ZQ.Counts({ { word = "pick", listZone = 1 }, { word = "now", inLog = true, listZone = 1 }, { word = "done", listZone = 2 } })
+    t:ok(counts[1].pick == 1 and counts[1].log == 1 and counts[2].done == 1, "counted by zone, your log apart")
+    -- A quest listed once, under its own zone when both are picked.
+    local index = { [10] = { { id = 7, zone = 10 } }, [20] = { { id = 7, zone = 10 }, { id = 8, zone = 20 } } }
+    local picked = ZQ.Pick(index, { [10] = true, [20] = true })
+    t:eq(#picked, 2, "each quest once")
+    t:eq(picked[1].listZone, 10, "under its own zone, not its giver's")
+    -- A quest after one you can take says so.
+    local rows = ZQ.MarkChains({ { id = 1, title = "Part One", word = "open", why = "not on your route now", next = 2 },
+                                 { id = 2, title = "Part Two", word = "open", why = "not on your route now" } })
+    t:eq(rows[2].why, "after Part One", "part two waits for part one")
+    -- The zone column: the dungeon, else the zone, else where its first step is.
+    local function uiOf(a) return a == 400 and 1441 or nil end
+    local function zoneOfMap(m) return m == 1443 and 1443 or nil end
+    local function nameOf(z) return z == 1441 and "Thousand Needles" or "Desolace" end
+    local zk, zn = QR.ZoneOf({ dungeon = "Razorfen Downs", zoneId = 400 }, uiOf, zoneOfMap, nameOf, tostring)
+    t:ok(zk == "d:Razorfen Downs" and zn == "Razorfen Downs", "a dungeon's quest: the dungeon")
+    zk, zn = QR.ZoneOf({ zoneId = 400 }, uiOf, zoneOfMap, nameOf, tostring)
+    t:ok(zk == 1441 and zn == "Thousand Needles", "its zone")
+    zk = QR.ZoneOf({ zoneId = 999, stepMap = 1443 }, uiOf, zoneOfMap, nameOf, tostring)
+    t:eq(zk, 1443, "no zone map for it: where its first step is")
+end)
+
+ns:Register("test", "click: Flow Quest Log's headers filter its columns, and its tabs switch views", function(t)
+    local QR = ns.questReview
+    if InCombatLockdown() then return end
+    local savedFilters, savedZones = QR.filters, QR.zones
+    QR.filters = { log = {}, zones = {} }
+    local f = QR:Show()
+    t:ok(f and f.heads and f.heads.word and f.heads.zone and f.heads.level and f.heads.title and f.heads.badge, "a header over each column")
+    t:ok(f.tabs and f.tabs.log and f.tabs.zones, "a tab for each view")
+    -- A header's click opens its menu.
+    for _, col in ipairs(QR.COLS) do
+        local ok, err = pcall(f.heads[col]:GetScript("OnClick"), f.heads[col], "LeftButton")
+        t:ok(ok, "the " .. QR.HEADS[col] .. " header's click runs" .. (ok and "" or (": " .. tostring(err))))
+        ns.menu:Close()
+    end
+    -- Filtering made-up rows.
+    local my = UnitLevel("player")
+    f.list = { { id = 1, title = "A", word = "now", zone = 1441, zoneName = "Thousand Needles", level = my, inLog = true },
+               { id = 2, title = "B", word = "later", zone = 405, zoneName = "Desolace", level = my + 5, inLog = true, badge = "2/5" },
+               { id = 3, title = "C", word = "drop", zone = 1441, zoneName = "Thousand Needles", level = my, inLog = true } }
+    QR.Paint()
+    t:eq(#f.shown, 3, "no filter: every row")
+    local items = QR.HeaderItems("zone")
+    local needles
+    for _, it in ipairs(items) do if it.value == 1441 then needles = it end end
+    t:ok(needles and needles.text:find("Thousand Needles (2)", 1, true) ~= nil, "the Zone header lists each zone with its count")
+    local desolace
+    for _, it in ipairs(items) do if it.value == 405 then desolace = it end end
+    local ok = desolace and pcall(desolace.func)
+    t:ok(ok, "unticking a zone runs")
+    t:eq(#f.shown, 2, "Desolace unticked: only Thousand Needles' quests")
+    t:ok(QR.Filtered("log", "zone"), "and the Zone header is lit")
+    local showAll = items[#items]
+    pcall(showAll.func)
+    t:eq(#f.shown, 3, "Show all: every row again")
+    QR.Toggle("log", "level", "above", QR.Values(f.list, "level", my))
+    QR.Paint()
+    t:eq(#f.shown, 2, "Lv: above your level unticked")
+    QR.ClearFilter("log", "level")
+    QR.Toggle("log", "badge", "alone", QR.Values(f.list, "badge", my))
+    QR.Paint()
+    t:ok(#f.shown == 1 and f.shown[1].id == 2, "Line: only quest lines")
+    QR.ClearFilter("log", "badge")
+    -- The Zones tab (the quest data isn't gone through here: Flow's own scan is stood in for).
+    local ZQ = ns.zoneQuests
+    local noop = function() end
+    with(ZQ, "Start", noop, function() with(ZQ, "BuildIndex", noop, function()
+    ok = pcall(f.tabs.zones:GetScript("OnClick"), f.tabs.zones, "LeftButton")
+    t:ok(ok and QR.view == "zones", "the Zones tab switches to Zones")
+    t:ok((f.sum:GetText() or "") ~= "", "with a line for the zone: " .. tostring(f.sum:GetText()))
+    ok = pcall(f.heads.zone:GetScript("OnClick"), f.heads.zone, "LeftButton")
+    t:ok(ok, "Zones' Zone header opens its zones")
+    ns.menu:Close()
+    local zi = QR.ZoneItems()
+    t:ok(zi[1] and zi[1].title, "the zone menu starts with its title")
+    -- A made-up zone picked and unpicked (nothing is in it).
+    QR.zones = nil
+    QR.PickZone(987654)
+    t:ok(QR.zones and QR.zones[987654], "a zone picked")
+    t:ok(QR.Filtered("zones", "zone"), "the Zone header is lit")
+    QR.zones = nil
+    -- What hides the quests that will never be yours, unless ticked.
+    t:eq(QR.IsShown("zones", "word", "notyou"), false, "Not for you: hidden by default")
+    t:eq(QR.IsShown("zones", "word", "open"), true, "Can take: shown")
+    end) end)
+    local ok2 = pcall(f.tabs.log:GetScript("OnClick"), f.tabs.log, "LeftButton")
+    t:ok(ok2 and QR.view == "log", "Your quests tab: back")
+    f:Hide()
+    QR.filters, QR.zones = savedFilters, savedZones
+    local def = ns:Get("gameButton", "questlog")
+    t:ok(def and def.above == true, "its tab on the map stands one strata above the map")
+end)
+
 ns:Register("test", "party help: quest progress is shared and read back", function(t)
     local H = ns.partyHelp
     local prog = {
@@ -26845,6 +26992,14 @@ ns:Register("test", "game buttons: a Flow tab goes over every piece of its windo
     local lvl = p.tab:GetFrameLevel()
     GB.OnTop(p.tab, p.win)
     t:eq(p.tab:GetFrameLevel(), lvl, "shown again: the same level, not climbing")
+    -- 0.35.806: "the Flow Quest Log tab ... it's still behind the map": a tab can stand one strata up.
+    t:eq(GB.Above("HIGH"), "DIALOG", "one strata above the map's")
+    t:eq(GB.Above("FULLSCREEN_DIALOG"), "FULLSCREEN_DIALOG", "the top one stays")
+    GB.OnTop(p.tab, p.win, true)
+    t:eq(p.tab:GetFrameStrata(), "DIALOG", "above = true: the tab one strata above its window")
+    t:eq(p.win:GetFrameStrata(), "HIGH", "and the window itself is untouched")
+    GB.OnTop(p.tab, p.win)
+    t:eq(p.tab:GetFrameStrata(), "HIGH", "without it: in the window's own")
 end)
 
 -- 0.35.586: "professions on but no arrow ... show the places ... on the minimap, but it will not impact the actual

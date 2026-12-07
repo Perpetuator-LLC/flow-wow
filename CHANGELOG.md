@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.806
+
+- **Flow Quest Log has a Zones tab: "am I done here?"** It lists every quest Flow knows of in the zone you're in, not just the ones in your log. Each zone gets one line at the top, like "Thousand Needles: 3 left for you (1 in your log, 2 to pick up), 2 above your level, 14 done", or "done for now" when nothing is left. Each quest gets a word: Pick up (on your route), Can take, Held, Too high, Low level, Needs quest, Run (a dungeon's), or Done. Quests in your log keep their usual word. A short reason sits on the row, and pointing at a quest gives the whole reason: "Desolace isn't one of your zones (tick it in the Flow Router's Zones, or /flow zones on Desolace)", "after The Swarm Grows", "level 36: hard for you yet, Flow plans it from level 34", "your quest log is full", or the reason a step is held. To look at other zones (Ashenvale, Desolace, Stonetalon...), click the Zone header and tick them. Quests for another race or class, or for an event that's over, are hidden unless you tick them in the What header. `/flow questlog zones` opens it.
+- **Flow Quest Log has a Zone column**: the zone each quest is in, or the dungeon it's for.
+- **Click a column's header to filter it.** What, Quest, Zone, Line and Lv each list their values with a count. Untick some to see only the rest, for example only Thousand Needles and Desolace, or only quests above your level. A header that is filtering shows in orange, and "Show all" clears it.
+- **Fixed: the Flow Quest Log tab on the world map was drawn behind the map.** It now sits on top. Only Flow's own tab changed; the map is untouched.
+
 ## 0.35.805
 
 - **Less work while you play, measured in your last session.**

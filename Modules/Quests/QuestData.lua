@@ -594,56 +594,84 @@ local function done(id)
     return C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(id) == true or false
 end
 
--- Flow's own check, so it holds even where Questie's IsDoable errors:
--- level (and the highest level that still gets it), race, class, the quests
--- that must come first, a part that needs its parent quest on, breadcrumbs,
--- an NPC that didn't offer it, exclusive quests, and reputation, skill,
--- spell and faction (Dungeons.lua's D.Eligible).
-function Q:Available(q, levelSlack)
+-- (0.35.806) Why a quest can't be picked up now: a code (and the level or quest it's about), or nil when
+-- it can. The same checks as Q:Available, in the same order (Available is this, answered yes or no), so
+-- Flow Quest Log's Zones view can say what holds each quest back. No words are made here (the route's
+-- scan asks this of thousands of quests): Q.WhyText says it.
+--   high (level), outgrown (level), gone, race, class, needs (quest), parent (quest), crumb (quest),
+--   crumbOn (quest), offered, exclusive (quest), eligible
+function Q:WhyNot(q, levelSlack)
     local level = UnitLevel("player")
-    if (q.requiredLevel or 0) > level + (levelSlack or 0) then return false end
+    if (q.requiredLevel or 0) > level + (levelSlack or 0) then return "high", q.requiredLevel end
     local maxLevel = tonumber(q.requiredMaxLevel)
-    if maxLevel and maxLevel > 0 and level > maxLevel then return false end
+    if maxLevel and maxLevel > 0 and level > maxLevel then return "outgrown", maxLevel end
     local id = q.Id or q.id
-    if hiddenByQuestie(id) then return false end
+    if hiddenByQuestie(id) then return "gone" end
     if band then
         local _, _, raceID = UnitRace("player")
         local _, _, classID = UnitClass("player")
         if q.requiredRaces and q.requiredRaces ~= 0 and raceID
-            and band(q.requiredRaces, 2 ^ (raceID - 1)) == 0 then return false end
+            and band(q.requiredRaces, 2 ^ (raceID - 1)) == 0 then return "race" end
         if q.requiredClasses and q.requiredClasses ~= 0 and classID
-            and band(q.requiredClasses, 2 ^ (classID - 1)) == 0 then return false end
+            and band(q.requiredClasses, 2 ^ (classID - 1)) == 0 then return "class" end
     end
     for _, pre in ipairs(q.preQuestGroup or {}) do
-        if not done(pre) then return false end
+        if not done(pre) then return "needs", pre end
     end
     local single = q.preQuestSingle or {}
     if #single > 0 then
         local any = false
         for _, pre in ipairs(single) do if done(pre) then any = true break end end
-        if not any then return false end
+        if not any then return "needs", single[1] end
     end
     -- A part of a bigger quest: only while that quest is in your log.
     local parent = tonumber(q.parentQuest)
-    if parent and parent > 0 and not inLog[parent] then return false end
+    if parent and parent > 0 and not inLog[parent] then return "parent", parent end
     -- A breadcrumb (it only points you at another quest): not once you're on
     -- or past that quest.
     local crumbFor = tonumber(q.breadcrumbForQuestId)
-    if crumbFor and crumbFor > 0 and (done(crumbFor) or inLog[crumbFor]) then return false end
+    if crumbFor and crumbFor > 0 and (done(crumbFor) or inLog[crumbFor]) then return "crumb", crumbFor end
     -- The quest a breadcrumb points at: not while the breadcrumb is in your log.
     for _, crumb in ipairs(type(q.breadcrumbs) == "table" and q.breadcrumbs or {}) do
-        if inLog[crumb] then return false end
+        if inLog[crumb] then return "crumbOn", crumb end
     end
-    if not Q:Offered(id, q) then return false end  -- events, NPCs that don't offer it
+    if not Q:Offered(id, q) then return "offered" end  -- events, NPCs that don't offer it
     for _, ex in ipairs(q.exclusiveTo or {}) do
-        if done(ex) or inLog[ex] then return false end
+        if done(ex) or inLog[ex] then return "exclusive", ex end
     end
     local D = ns.dungeons
     if D and D.Eligible then
         local ok, fits = pcall(D.Eligible, q)
-        if ok and fits == false then return false end
+        if ok and fits == false then return "eligible" end
     end
-    return true
+    return nil
+end
+
+-- Pure: Q:WhyNot's answer in a few words. nameOf(questID) -> its name; level: yours.
+function Q.WhyText(code, arg, level, nameOf)
+    local function name(id) return tostring(nameOf and id and nameOf(id) or ("quest " .. tostring(id))) end
+    if code == "high" then return string.format("from level %s (you're %s)", tostring(arg), tostring(level)) end
+    if code == "outgrown" then return string.format("only up to level %s", tostring(arg)) end
+    if code == "gone" then return "not offered in this game" end
+    if code == "race" then return "for another race or faction" end
+    if code == "class" then return "for another class" end
+    if code == "needs" then return "after " .. name(arg) end
+    if code == "parent" then return "only while " .. name(arg) .. " is in your log" end
+    if code == "crumb" then return "it only leads to " .. name(arg) .. ", which you're on or past" end
+    if code == "crumbOn" then return "hand in " .. name(arg) .. " first: it leads here" end
+    if code == "offered" then return "not offered now: an event that's over, or its giver didn't offer it" end
+    if code == "exclusive" then return "you took " .. name(arg) .. " instead" end
+    if code == "eligible" then return "needs a reputation, skill or spell you don't have" end
+    return nil
+end
+
+-- Flow's own check, so it holds even where Questie's IsDoable errors:
+-- level (and the highest level that still gets it), race, class, the quests
+-- that must come first, a part that needs its parent quest on, breadcrumbs,
+-- an NPC that didn't offer it, exclusive quests, and reputation, skill,
+-- spell and faction (Dungeons.lua's D.Eligible). Q:WhyNot says which.
+function Q:Available(q, levelSlack)
+    return Q:WhyNot(q, levelSlack) == nil
 end
 
 -- Free quest log slots (the log has a limit; don't plan more pickups than fit).
