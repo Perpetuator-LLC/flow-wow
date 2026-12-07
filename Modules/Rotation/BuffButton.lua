@@ -214,22 +214,28 @@ function BB.IdleWhat(o)
     return what
 end
 
--- Pure: the first rule of your class's lists with a standby of its own that holds now (Classes/
--- Druid/Rotation.lua: Prowl in Cat Form, not prowling, out of a fight), as a dim step for the key.
--- Shown whether or not it's cooling: its cooldown is drawn on it. knows(spell) -> bool.
-function BB.Standby(def, ctx, knows)
-    if type(def) ~= "table" then return nil end
-    local list = (def.priorities and ctx and def.priorities[ctx.fightType]) or def.priority or {}
-    for _, rule in ipairs(list) do
-        if type(rule.standby) == "function" and rule.spell and knows(rule.spell) then
-            local ok, yes = pcall(rule.standby, ctx or {})
-            if ok and yes then
-                return { spell = rule.spell, kind = rule.kind or "buff", unit = "player", standby = true, dim = true,
-                    reason = rule.standbyReason or rule.reason or rule.spell }
-            end
+-- Pure (0.35.809: every class's, by the spell's role, SpellRoles.lua): the spell you go in hidden
+-- with (a rogue's Stealth; a druid's Prowl, in Cat Form only), known, cast in the form or stance
+-- you're in, out of a fight and not hidden already, as a dim step for the key. Shown whether or not
+-- it's cooling: its cooldown is drawn on it.
+--   roles: { { spell, role, needs } } (ns.spellRoles.All()); o = { inCombat, form, stealthed, knows = fn(spell) }
+function BB.Standby(roles, o)
+    o = o or {}
+    if o.inCombat or o.stealthed or type(o.knows) ~= "function" then return nil end
+    local SR = ns.spellRoles
+    for _, r in ipairs(roles or {}) do
+        if r.role == "stealth" and o.knows(r.spell) and (not SR or SR.FormOK(r.needs, o.form)) then
+            return { spell = r.spell, kind = "buff", unit = "player", standby = true, dim = true,
+                reason = r.spell .. " when you're ready to go in: your key then holds your opener" }
         end
     end
     return nil
+end
+-- Are you hidden now (stealth, Prowl, Shadowmeld)? The game may hide the answer: then "no".
+function BB.Stealthed()
+    if not IsStealthed then return false end
+    local ok, hidden = pcall(IsStealthed)
+    return ok and A.Safe(hidden) == true
 end
 
 -- Pure (0.35.808): hidden, is its picture painted again? heldShown: a press was showing; painted:
@@ -1127,10 +1133,11 @@ local function tick(_, dt)
         local ctxR = E.lastCtx
         local heal = K and K.Active() and K.plan and K.plan.key or nil
         local hostile = ctxR ~= nil and ctxR.hostile == true
-        -- (0.35.808) Your form's ready spell (a cat's Prowl), where your buffs are this button's.
+        -- (0.35.808) Your stealth spell (a cat's Prowl, a rogue's Stealth), where your buffs are this button's.
         local standby
-        if jobHere("buffs") and E.Definition then
-            local okS, st = pcall(BB.Standby, E:Definition(), ctxR, function(spell) return E:Knows(spell) end)
+        if jobHere("buffs") and ns.spellRoles then
+            local okS, st = pcall(BB.Standby, ns.spellRoles.All(), { inCombat = InCombatLockdown(), form = A.Form(),
+                stealthed = BB.Stealthed(), knows = function(spell) return E:Knows(spell) end })
             standby = okS and st or nil
         end
         local what = BB.IdleWhat({ fill = BB.FillKey(), always = cfg().always == true, standby = standby, heal = heal, hostile = hostile })

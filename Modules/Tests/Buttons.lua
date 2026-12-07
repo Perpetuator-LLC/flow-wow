@@ -1802,24 +1802,36 @@ ns:Register("test", "button 2: its key filled before its presses, with your form
     t:eq(BB.IdleWhat({ fill = false, heal = heal, hostile = true }), "heal", "unticked, an enemy targeted: your heal, as before")
     t:eq(BB.IdleWhat({ fill = false, always = true }), "next", "unticked, 'always show my next buff': as before")
     t:ok(not BB.Bright(prowl, true), "the ready spell is dim, even with a fight near")
-    -- The class's rule says when (pure, with stand-in rules).
-    local knows = function(spell) return spell ~= "Unknown" end
-    local def = { priority = {
-        { spell = "Unknown", kind = "buff", standby = function() return true end },
-        { spell = "Mark", kind = "buff" },
-        { spell = "Sneak", kind = "buff", standby = function(c) return not c.inCombat end, standbyReason = "ready to go in" },
-    } }
-    local s = BB.Standby(def, { inCombat = false }, knows)
-    t:ok(s and s.spell == "Sneak" and s.dim and s.standby and s.reason == "ready to go in", "the first known rule with a standby that holds")
-    t:eq(BB.Standby(def, { inCombat = true }, knows), nil, "in a fight: none")
-    t:eq(BB.Standby({ priority = { { spell = "X", standby = function() error("boom") end } } }, {}, knows), nil, "a rule that errors: none")
-    t:eq(BB.Standby(nil, {}, knows), nil, "no class lists: none")
-    -- The druid's Prowl has one, and never in a fight.
-    local druid = ns:Get("rotation", "DRUID")
-    local rule
-    for _, r in ipairs(druid and druid.priority or {}) do if r.spell == "Prowl" then rule = r end end
-    t:ok(rule ~= nil and type(rule.standby) == "function", "the druid's Prowl has a standby")
-    t:ok(rule ~= nil and not rule.standby({ inCombat = true }), "never in a fight")
+    -- (0.35.809) Every class by the spell's role (SpellRoles.lua), with what each knows stood in.
+    local roles = ns.spellRoles.All()
+    local function knowing(...)
+        local set = {}
+        for _, s in ipairs({ ... }) do set[s] = true end
+        return function(spell) return set[spell] == true end
+    end
+    local druid = knowing("Prowl", "Claw", "Shadowmeld", "Feral Charge (Bear)")
+    local s = BB.Standby(roles, { form = "Cat Form", knows = druid })
+    t:ok(s ~= nil and s.spell == "Prowl" and s.dim and s.standby, "druid in Cat Form: Prowl, dim")
+    t:eq(BB.Standby(roles, { form = "Bear Form", knows = druid }), nil, "druid in Bear Form: not Prowl (it needs Cat Form)")
+    t:eq(BB.Standby(roles, { form = "Travel Form", knows = druid }), nil, "druid in Travel Form: none")
+    t:eq(BB.Standby(roles, { form = "Cat Form", stealthed = true, knows = druid }), nil, "prowling already: none")
+    t:eq(BB.Standby(roles, { form = "Cat Form", inCombat = true, knows = druid }), nil, "in a fight: none")
+    local rogue = knowing("Stealth", "Kick", "Evasion", "Sprint")
+    s = BB.Standby(roles, { knows = rogue })
+    t:ok(s ~= nil and s.spell == "Stealth", "rogue, no form: Stealth")
+    t:eq(BB.Standby(roles, { knows = knowing("Charge", "Pummel"), form = "Battle Stance" }), nil, "warrior: nothing to go in hidden with")
+    t:eq(BB.Standby(roles, { knows = knowing("Shadowmeld") }), nil, "Shadowmeld hides you where you stand: not a way in")
+    t:eq(BB.Standby(roles, { knows = knowing("Ghost Wolf"), form = "Ghost Wolf" }), nil, "shaman in Ghost Wolf: none")
+    t:eq(BB.Standby(roles, { knows = knowing("Shadowform"), form = "Shadowform" }), nil, "priest in Shadowform: none")
+    -- Forms and stances: the spell's own.
+    local SR = ns.spellRoles
+    local function needs(spell) return select(2, SR.Of(spell)) end
+    t:ok(SR.FormOK(needs("Charge"), "Battle Stance") and not SR.FormOK(needs("Charge"), "Berserker Stance"), "Charge: Battle Stance")
+    t:ok(SR.FormOK(needs("Intercept"), "Berserker Stance") and SR.FormOK(needs("Pummel"), "Berserker Stance"), "Intercept and Pummel: Berserker Stance")
+    t:ok(SR.FormOK(needs("Bash"), "Dire Bear Form") and not SR.FormOK(needs("Bash"), "Cat Form"), "Bash: Bear or Dire Bear Form")
+    t:ok(SR.FormOK(needs("Kick"), nil) and SR.FormOK(needs("Kick"), "Stealth"), "Kick: any")
+    t:eq(SR.Of("Ghost Wolf"), "form", "Ghost Wolf is a form")
+    t:eq(SR.Of("Shadowform"), "form", "Shadowform is a form")
     -- Hidden: painted again whenever what its key casts changes.
     t:ok(BB.HiddenRepaint(false, "Prowl", "Regrowth"), "it last showed Prowl, the key casts Regrowth: painted again")
     t:ok(BB.HiddenRepaint(false, nil, "idle"), "never painted while hidden: painted")
@@ -1857,33 +1869,62 @@ ns:Register("test", "spells coming back: which spells, which faces, in what orde
         { ["Cat Form"] = { key = "Claw", ctrl = { "Rake", "Rip" }, alt = { "Dash" } }, stealth = { key = { "Ravage", "Claw" }, more = { "Prowl" } } })
     t:eq(table.concat(list, ","), "Claw,Dash,Prowl,Rake,Ravage,Rip,Swipe", "the class's rules and form keys, each once")
     t:eq(#CB.SpellsOf(nil, nil), 0, "nothing known: none")
-    t:ok(not CB.Worth(1, 1.5), "the global cooldown: no face")
-    t:ok(CB.Worth(8, 10), "Prowl's 10 s: a face")
-    t:ok(not CB.Worth(1700, 1800), "Rebirth with half an hour left: not yet")
-    t:ok(CB.Worth(20, 1800), "Rebirth in its last 30 s: a face")
-    local st, left = CB.State({ start = 100, dur = 10 }, 104)
+    t:ok(not CB.Worth(1, 1.5, "stealth"), "the global cooldown: no face")
+    t:ok(CB.Worth(8, 10, "stealth"), "Prowl's 10 s: a face (its role)")
+    t:ok(CB.Worth(8, 10, "interrupt"), "Kick's 10 s: a face (its role)")
+    t:ok(not CB.Worth(4, 6), "a 6-second strike of your class's with no role: no face")
+    t:ok(CB.Worth(20, 30), "your class's own spell on a 30 s cooldown: a face")
+    t:ok(not CB.Worth(1700, 1800, "cooldown"), "Rebirth with half an hour left: not yet")
+    t:ok(CB.Worth(20, 1800, "cooldown"), "Rebirth in its last 30 s: a face")
+    local st, left = CB.State({ start = 100, dur = 10, role = "stealth" }, 104)
     t:ok(st == "cooling" and math.abs(left - 6) < 0.01, "cooling, 6 s left")
-    t:eq(CB.State({ start = 100, dur = 10 }, 112), "ready", "just back: lit")
-    t:eq(CB.State({ start = 100, dur = 10 }, 100 + 10 + CB.READY_HOLD + 1), nil, "back a while: gone")
-    t:eq(CB.State({ start = 100, dur = 1.5 }, 100.5), nil, "the global cooldown: never")
-    local recs = { Prowl = { start = 100, dur = 10 }, Dash = { start = 60, dur = 120 }, Bash = { start = 99, dur = 60 },
-        Rake = { start = 90, dur = 15 } }
+    t:eq(CB.State({ start = 100, dur = 10, role = "stealth" }, 112), "ready", "just back: lit")
+    t:eq(CB.State({ start = 100, dur = 10, role = "stealth" }, 100 + 10 + CB.READY_HOLD + 1), nil, "back a while: gone")
+    t:eq(CB.State({ start = 100, dur = 1.5, role = "stealth" }, 100.5), nil, "the global cooldown: never")
+    t:eq(CB.State({ start = 100, dur = 6 }, 104), nil, "no role, a short cooldown: never")
+    -- (0.35.809) What each class watches: by role, from the registry, with what it knows stood in.
+    local SR = ns.spellRoles
+    local function knowing(...)
+        local set = {}
+        for _, s in ipairs({ ... }) do set[s] = true end
+        return function(spell) return set[spell] == true end
+    end
+    local function names(w)
+        local out = {}
+        for _, x in ipairs(w) do out[#out + 1] = x.spell .. "=" .. tostring(x.role) end
+        return table.concat(out, ",")
+    end
+    t:eq(names(CB.Watch(SR.All(), { "Mortal Strike", "Battle Stance" }, knowing("Charge", "Intercept", "Pummel", "Shield Wall", "Mortal Strike", "Battle Stance", "Heroic Strike"), SR.FACES)),
+        "Charge=opener,Intercept=opener,Mortal Strike=nil,Pummel=interrupt,Shield Wall=defensive",
+        "warrior (no rotation of Flow's): its charges, interrupt and wall by role; Mortal Strike kept for a long cooldown only; no stance")
+    t:eq(names(CB.Watch(SR.All(), {}, knowing("Stealth", "Kick", "Evasion", "Sprint", "Sinister Strike"), SR.FACES)),
+        "Evasion=defensive,Kick=interrupt,Sprint=cooldown,Stealth=stealth", "rogue: Stealth, Kick, Evasion, Sprint")
+    t:eq(names(CB.Watch(SR.All(), {}, knowing("Earth Shock", "Ghost Wolf", "Grounding Totem"), SR.FACES)),
+        "Earth Shock=interrupt,Grounding Totem=defensive", "shaman: Earth Shock and Grounding, never Ghost Wolf")
+    t:eq(names(CB.Watch(SR.All(), { "Shadowform" }, knowing("Shadowform", "Psychic Scream", "Silence"), SR.FACES)),
+        "Psychic Scream=defensive,Silence=interrupt", "priest: Psychic Scream and Silence, never Shadowform")
+    t:eq(names(CB.Watch(SR.All(), { "Claw", "Prowl" }, knowing("Prowl", "Claw", "Feral Charge (Bear)", "Dash", "Barkskin"), SR.FACES)),
+        "Barkskin=defensive,Claw=nil,Dash=cooldown,Feral Charge (Bear)=opener,Prowl=stealth", "druid: Prowl, Feral Charge, Dash, Barkskin by role")
+    local recs = { Prowl = { start = 100, dur = 10, role = "stealth" }, Dash = { start = 60, dur = 120, role = "cooldown" },
+        Bash = { start = 99, dur = 60, role = "interrupt" }, Rake = { start = 90, dur = 15, role = "opener" },
+        ["Mortal Strike"] = { start = 104, dur = 6 } }
     local rows = CB.Rows(recs, 106, nil)
     t:eq(rows[1] and rows[1].spell, "Rake", "just back first (lit): Rake")
     t:eq(rows[2] and rows[2].spell, "Prowl", "then the soonest: Prowl, 4 s")
     t:eq(rows[3] and rows[3].spell, "Bash", "then Bash, 53 s")
     t:eq(rows[4] and rows[4].spell, "Dash", "then Dash, 74 s")
+    t:eq(#rows, 4, "a short strike with no role: no face")
     rows = CB.Rows(recs, 106, { Prowl = true })
     local skipped = true
     for _, r in ipairs(rows) do if r.spell == "Prowl" then skipped = false end end
     t:ok(skipped, "a spell a Flow button shows has no face here")
     -- A read of the game kept with what Flow knew.
-    local m = CB.Merge(nil, 100, 10, 101)
-    t:ok(m ~= nil and m.start == 100 and m.dur == 10, "a cooldown read: kept")
+    local m = CB.Merge(nil, 100, 10, 101, "stealth")
+    t:ok(m ~= nil and m.start == 100 and m.dur == 10 and m.role == "stealth", "a cooldown read: kept, with its role")
     t:eq(CB.Merge(nil, 0, 0, 101), nil, "not cooling and never was: nothing")
-    m = CB.Merge({ start = 100, dur = 10 }, 0, 0, 105)
+    m = CB.Merge({ start = 100, dur = 10, role = "stealth" }, 0, 0, 105)
     t:ok(m ~= nil and CB.State(m, 105) == "ready", "it was cooling and the game says it's back (a reset): lit now")
-    m = CB.Merge({ start = 100, dur = 10 }, 104, 1.5, 104.5)
+    m = CB.Merge({ start = 100, dur = 10, role = "stealth" }, 104, 1.5, 104.5)
     t:ok(m ~= nil and m.dur == 10, "a global cooldown read in between doesn't end it")
 end)
 

@@ -15,11 +15,16 @@
 -- now, and in Travel Form no key casts Prowl (the game refuses it there), so
 -- a button holding it would cast nothing. A spell that is on a Flow button
 -- already (Prowl on button 2's key in Cat Form) draws its cooldown there and
--- gets no face here. So the faces are only what you can't see elsewhere:
--- the spells of your class's lists and form keys (what Flow would suggest),
--- known, cooling longer than the global cooldown. Long ones (Rebirth, half
--- an hour) stand only for their last CB.SOON seconds, so the row stays
--- short and quiet.
+-- gets no face here. So the faces are only what you can't see elsewhere.
+-- (0.35.809) Which spells: by what each is for, every class alike, not by a
+-- class's list ("fixes must be generic, for every class and spec"): every
+-- spell you know with a role (SpellRoles.lua: going in hidden, closing in,
+-- stopping a cast, staying alive, a cooldown you plan a pull around: Prowl
+-- and Stealth, Charge and Intercept, Kick and Pummel, Evasion, Innervate),
+-- in whatever form or stance it needs; and your class's own rotation spells
+-- when their cooldown is one to plan around (CB.PLAN_SECS or longer), so a
+-- 6-second strike never gets a face. Long ones (Rebirth, half an hour) stand
+-- only for their last CB.SOON seconds, so the row stays short and quiet.
 --
 -- In a fight the game hides cooldown times from add-ons: the start and
 -- length Flow read before the fight carry the face (a cooldown's end doesn't
@@ -40,6 +45,7 @@ CB.MAX = 5            -- faces at most
 CB.GCD = 1.6          -- no longer than this: the global cooldown, never a face
 CB.LONG = 120         -- a cooldown longer than this stands only for its last CB.SOON seconds
 CB.SOON = 30
+CB.PLAN_SECS = 20     -- a spell with no role: a face only for a cooldown this long or longer
 CB.READY_HOLD = 4     -- seconds a face stays, lit, once its spell is ready
 CB.TICK = 0.2
 CB.FRAMES = { "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }
@@ -82,21 +88,48 @@ function CB.SpellsOf(def, forms)
     return out
 end
 
--- Is a cooldown worth a face? left, dur in seconds.
-function CB.Worth(left, dur)
+-- What Flow watches (0.35.809): every spell you know with a role that gets a face (roles: ns.spellRoles.All(),
+-- { { spell, role } }; faces: { [role] = true }), then your class's own spells (ruleSpells: CB.SpellsOf)
+-- with no role. knows(spell) -> bool. -> { { spell, role (nil: none) } }, sorted, no spell twice.
+function CB.Watch(roles, ruleSpells, knows, faces)
+    local out, seen = {}, {}
+    for _, r in ipairs(roles or {}) do
+        if not seen[r.spell] and (faces or {})[r.role] and knows(r.spell) then
+            seen[r.spell] = true
+            out[#out + 1] = { spell = r.spell, role = r.role }
+        end
+    end
+    for _, spell in ipairs(ruleSpells or {}) do
+        local roleOf = nil
+        for _, r in ipairs(roles or {}) do if r.spell == spell then roleOf = r.role break end end
+        -- (A form or stance from your class's lists: no face.)
+        if not seen[spell] and not roleOf and knows(spell) then
+            seen[spell] = true
+            out[#out + 1] = { spell = spell }
+        end
+    end
+    table.sort(out, function(a, b) return a.spell < b.spell end)
+    return out
+end
+
+-- Is a cooldown worth a face? left, dur in seconds; role: the spell's (nil: none, then only a
+-- cooldown of CB.PLAN_SECS or longer).
+function CB.Worth(left, dur, role)
     if type(left) ~= "number" or type(dur) ~= "number" then return false end
     if dur <= CB.GCD or left <= 0 then return false end
+    if not role and dur < CB.PLAN_SECS then return false end
     return dur <= CB.LONG or left <= CB.SOON
 end
 
--- One spell's face: rec = { start, dur } (what Flow last knew of its cooldown).
+-- One spell's face: rec = { start, dur, role } (what Flow last knew of its cooldown).
 -- -> "cooling", left | "ready", 0 (came back within CB.READY_HOLD) | nil
 function CB.State(rec, now)
     if type(rec) ~= "table" or type(rec.start) ~= "number" or type(rec.dur) ~= "number" then return nil end
     if rec.dur <= CB.GCD then return nil end
+    if not rec.role and rec.dur < CB.PLAN_SECS then return nil end
     local left = rec.start + rec.dur - now
     if left > 0 then
-        if CB.Worth(left, rec.dur) then return "cooling", left end
+        if CB.Worth(left, rec.dur, rec.role) then return "cooling", left end
         return nil
     end
     if -left <= CB.READY_HOLD then return "ready", 0 end
@@ -134,13 +167,14 @@ end
 -- read (0, 0: not cooling). -> the record to keep (nil: forget it).
 -- A read that says "not cooling" while Flow thought it was (a reset, or the
 -- cooldown ending between looks) marks it ready now, so it still lights up.
-function CB.Merge(rec, start, dur, now)
+function CB.Merge(rec, start, dur, now, role)
     if type(start) == "number" and type(dur) == "number" and start > 0 and dur > CB.GCD then
-        return { start = start, dur = dur }
+        return { start = start, dur = dur, role = role }
     end
     if type(rec) == "table" and type(rec.start) == "number" and type(rec.dur) == "number" then
         local left = rec.start + rec.dur - now
-        if left > 0 and start == 0 then return { start = rec.start, dur = now - rec.start } end   -- back early
+        -- (back early; it keeps the length it was read with for "worth a face", ready now)
+        if left > 0 and start == 0 then return { start = now - rec.dur, dur = rec.dur, role = rec.role } end
         if -left <= CB.READY_HOLD then return rec end
     end
     return nil
@@ -150,30 +184,29 @@ end
 -- What Flow watches
 -------------------------------------------------------------------------------
 
-local watched          -- { spell, ... } known spells Flow would suggest (nil: work it out again)
-local recs = {}        -- [spell] = { start, dur }
+local watched          -- { { spell, role } } (CB.Watch; nil: work it out again)
+local recs = {}        -- [spell] = { start, dur, role }
 local dirty = true     -- a cooldown changed: read them again (out of a fight)
 
 local function watchList()
     if watched then return watched end
-    watched = {}
     local def = E and E.Definition and E:Definition()
     local forms
     if def and type(def.formKeys) == "function" then
         local ok, f = pcall(def.formKeys)
         if ok then forms = f end
     end
-    for _, spell in ipairs(CB.SpellsOf(def, forms)) do
-        if E:Knows(spell) then watched[#watched + 1] = spell end
-    end
+    local SR = ns.spellRoles
+    watched = CB.Watch(SR and SR.All() or {}, CB.SpellsOf(def, forms), function(spell) return E:Knows(spell) end,
+        SR and SR.FACES or {})
     return watched
 end
 CB.Watched = function() return watchList() end
 
 local function readAll(now)
-    for _, spell in ipairs(watchList()) do
-        local ok, start, dur = pcall(A.CooldownRaw, spell)
-        if ok then recs[spell] = CB.Merge(recs[spell], start, dur, now) end
+    for _, w in ipairs(watchList()) do
+        local ok, start, dur = pcall(A.CooldownRaw, w.spell)
+        if ok then recs[w.spell] = CB.Merge(recs[w.spell], start, dur, now, w.role) end
     end
 end
 
@@ -369,12 +402,12 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if type(id) ~= "number" or not GetSpellBaseCooldown then return end
     local name = ns.api.Safe(A.SpellInfo(id))
     if type(name) ~= "string" then return end
-    local mine = false
-    for _, spell in ipairs(watchList()) do if spell == name then mine = true break end end
+    local mine
+    for _, w in ipairs(watchList()) do if w.spell == name then mine = w break end end
     if not mine then return end
     local ok, ms = pcall(GetSpellBaseCooldown, id)
     ms = ok and ns.api.Safe(ms) or nil
-    if type(ms) == "number" and ms > CB.GCD * 1000 then recs[name] = { start = GetTime(), dur = ms / 1000 } end
+    if type(ms) == "number" and ms > CB.GCD * 1000 then recs[name] = { start = GetTime(), dur = ms / 1000, role = mine.role } end
 end)
 
 if ns.settings and ns.settings.AddCheck then
@@ -382,9 +415,11 @@ if ns.settings and ns.settings.AddCheck then
         group = "key",
         window = "buttons", label = "Spells coming back beside the buttons",
         note = "(greyed, counting down; lit for a moment when ready)",
-        tip = "Small faces beside button 1 for the spells Flow puts on your buttons that are on their own cooldown "
-            .. "and that no Flow button shows now: Prowl while you run in Travel Form, Dash, Bash. Greyed with the seconds left; "
-            .. "lit for a moment when one is ready, then gone. Long cooldowns only in their last 30 seconds. Off: none.",
+        tip = "Small faces beside button 1 for your spells on cooldown that matter for the next pull and that no Flow button shows now: "
+            .. "going in hidden (Stealth, Prowl), closing in (Charge, Intercept, Feral Charge), stopping a cast (Kick, Pummel), staying alive "
+            .. "(Evasion, Shield Wall) and the long ones you plan around (Innervate, Recklessness), in any form or stance; your class's other "
+            .. "spells only when their cooldown is 20 seconds or more. Greyed with the seconds left; lit for a moment when one is ready, "
+            .. "then gone. Long cooldowns only in their last 30 seconds. Off: none.",
         get = function() return CB.On() end,
         set = function(on)
             ns.db.comingBack = (not on) and false or nil
@@ -397,7 +432,10 @@ end
 function CB.Lines()
     local out = { "spells coming back: " .. (CB.On() and "on" or "off (Flow Settings, Your easy key)") }
     local okW, list = pcall(watchList)
-    out[#out + 1] = "  watched (known spells Flow would suggest): " .. tostring(okW and #list or "?")
+    local named = {}
+    for i, w in ipairs(okW and list or {}) do if i <= 12 then named[#named + 1] = w.spell .. (w.role and ("=" .. w.role) or "") end end
+    out[#out + 1] = string.format("  watched (spells you know with a role, and your class's with a cooldown of %d s or more): %s: %s%s",
+        CB.PLAN_SECS, tostring(okW and #list or "?"), table.concat(named, ", "), (okW and #list > 12) and ", ..." or "")
     local now = GetTime()
     local n = 0
     for spell, rec in pairs(recs) do

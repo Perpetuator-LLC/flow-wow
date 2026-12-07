@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.809
+
+- **Button 2 and "spells coming back" now work the same for every class.** 0.35.808 worked from the druid's spell list, so a warrior, rogue, shaman or priest got almost nothing. Flow now knows what each spell is for, whatever your class: going in hidden (Stealth, Prowl), closing in (Charge, Intercept, Feral Charge), stopping a cast (Kick, Pummel, Shield Bash, Earth Shock, Counterspell), staying alive (Evasion, Shield Wall, Barkskin, Ice Block) and long cooldowns you plan a pull around (Innervate, Recklessness, Sprint). It also knows the form or stance each spell needs.
+- With nothing due, button 2 shows your stealth spell, dimmed, when you can cast it where you are: a rogue's Stealth, or a druid's Prowl in Cat Form.
+- Spells coming back shows these spells while they cool down, whichever form or stance you're in. Your class's other spells only show when their cooldown is 20 seconds or longer, so a 6-second strike never shows. Forms and stances (Ghost Wolf, Shadowform, Battle Stance) never show.
+
 ## 0.35.808
 
 - **Button 2 no longer disappears when nothing is due.** In Cat Form with nothing targeted it showed only its Shift, Ctrl and Ctrl + Shift icons beside an empty spot. It now shows what its key casts, dimmed: Prowl in Cat Form (its cooldown counts down on it), otherwise your heal. Turn off "Button 2 always shows its key" (Your easy key) to hide it again when nothing is due; its key still casts your heal either way.

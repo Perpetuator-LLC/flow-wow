@@ -55,6 +55,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `mountRule` | `default` | `{ level, ridingCost, mountCost, saveFrom, classMount = { CLASS = spell } }` | Mount milestone: when to save, learn and buy |
 | `action` | any | `{ order, get = fn(ctx) -> { type = "spell" or "item" or "interact" or "sit" or "wait", spell, item, targetSlot, icon, label, urgent, before } }` | Flow Actions: what the key does out of combat (`Modules/Rotation/Actions.lua`, `BuffItems.lua`). `urgent` shows ahead of the rotation's own suggestion |
 | `buttonJob` | `fight`, `heal`, `cure`, `recover`, `buffs`, `fishing`, `gather`, `group`, `healOthers` | `{ order, name, tip, self = bool, default = button, off = bool }` | A job one of Flow's buttons does (`Modules/Rotation/Buttons.lua`, `ns.buttons`). The map `{ count, jobs = { [job] = button, 0 = nobody } }` is per character (`ns.db.buttons`), or shared (`ns.db.buttonsAll` while `ns.db.buttonsShare`). `J.Where(job)`; the buttons read the settings `J.Mirror` writes from it (`buffButton.enabled`, `.care`, `actions.fishOnSelf`, `rotation.groupBuffs`); the self button checks `J.Mine(job, 2)` for its buffs, healing up and cures. `/flow jobs`  Buttons 3 and 4 (`FlowButton3/4`, `Modules/Rotation/ExtraButton.lua`, `ns.extraButtons`) do only jobs with `extra = true` (group, healOthers; `J.CanDo`); their keys and free places in `ns.db.extraButtons[b]`, the layout and hover in the map (`J.Layout`, `J.Hover`); the target button's `E:GroupBuff` / `E:FriendTarget` answer nothing while the group job is on button 3+. |
+| `spellRole` | a spell's name | `{ role = "stealth" / "hide" / "opener" / "interrupt" / "defensive" / "cooldown" / "form", needs = { forms or stances } (nil: any) }` | What a spell is for, every class (`Modules/Rotation/SpellRoles.lua`, `ns.spellRoles`: `SR.Of`, `SR.FormOK`, `SR.All`). Button 2's standby (`stealth`) and the spells-coming-back faces (`SR.FACES`) read it. Add a spell with one line |
 | `buttonTheme` | `attack`, `heal`, `self`, `others`, `buffs`, `utility`, `everything` | `{ order, name, tip, takes = { [kind] = true } }` (nil: every kind) | What a planned button takes (`Modules/Rotation/ButtonPlan.lua`, `ns.buttonPlan`). Each tick `BP.Candidates(fight)` gathers every step worth a key, `{ step, kind, score, rare, due }`; `BP.Allocate` deals them out button by button (its key the best of its theme, then Shift, Ctrl, Alt, Ctrl + Shift; rare ones low; nothing twice); buttons 3 and 4 always, button 2 with a theme of its own (`J.Themed`). Best first (`J.BestFirst`, 0.35.603): every button (`J.Planned`), `BP.AllocateBestFirst` deals what's due first, press by press across the buttons (every key, then every Shift...), button 1's key pinned to the rotation's pick (`BP.Plan(fight, keyStep)`), else `BP.BestKey()` on it (Display.lua) and `BP.TargetQueue` on its presses (Cast.lua). `BP.Cures`: one cure for each kind. |
 | `help` | a topic | `{ order, title, lines = { ... } }` | A topic of `/flow help` (`Modules/Help.lua`): any module adds its own commands' lines |
 | `status` | any | `{ order, get = fn() -> { icon, text, color, tip } or nil }` | Status icons in a row above the Flow key, between fights (`Modules/Rotation/Display.lua`): things to sort out, instead of chat lines. Turned off from the key's right-click menu |
@@ -88,10 +89,11 @@ Events: `ns:On(event, fn)`. Saved data ready: `ns:OnLoad(fn(db))`. Slash subcomm
 A rotation may carry `overwhelmed`: rules like its priority list, tried (ahead of the heals) while
 `E.OVERWHELMED` or more enemies are on you (`overwhelmedAt` for its own number). See the druid's.
 
-A buff rule may carry `standby = fn(ctx) -> bool` (and `standbyReason`): when nothing is due, button 2's
-key shows that spell, dim, while it holds, cooling or not (`BB.Standby`, BuffButton.lua; the druid's
-Prowl in Cat Form). Every spell of a rotation's lists and `formKeys` is also what the "spells coming
-back" faces beside button 1 watch (`ns.comingBack`, `Modules/Rotation/ComingBack.lua`, `/flow comingback`).
+What a spell is for, every class's, is the `spellRole` registry (below), not a class's lists: button 2's
+key shows your `stealth` spell, dim, when nothing is due and your form allows it (`BB.Standby`,
+BuffButton.lua), and the "spells coming back" faces beside button 1 (`ns.comingBack`,
+`Modules/Rotation/ComingBack.lua`, `/flow comingback`) watch every known spell with a role, plus a
+rotation's own spells (lists and `formKeys`) with a cooldown of `CB.PLAN_SECS` or more.
 
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,

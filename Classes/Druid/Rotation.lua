@@ -88,12 +88,9 @@ local buffs = {
           return ns.DruidWantsBear(c.role, c.hostile or c.inCombat, inBear()) and not c.engine:Knows("Dire Bear Form")
       end },
     { spell = "Prowl", kind = "buff", reason = "Prowl before you pull: your key then holds your opener from stealth",
-      when = function(c) return not c.inCombat and c.hostile and inCat() and not stealthed() end,
-      -- (0.35.808) With nothing targeted it isn't asked for (it slows you), but it's what your
-      -- button 2 key holds, dim, in Cat Form: "as a cat it doesn't show me this at all." Its
-      -- cooldown counts down on it (BuffButton.lua BB.Standby).
-      standby = function(c) return not (c and c.inCombat) and inCat() and not stealthed() end,
-      standbyReason = "Prowl when you're ready to go in: your key then holds your opener from stealth" },
+      -- (With nothing targeted it isn't asked for, but button 2's key holds it, dim: its role,
+      -- Modules/Rotation/SpellRoles.lua, BuffButton.lua BB.Standby.)
+      when = function(c) return not c.inCombat and c.hostile and inCat() and not stealthed() end },
 }
 
 -- Auto attack in Cat or Bear Form ("Attack" on older clients).
