@@ -173,11 +173,13 @@ local function rules()
     return sorted
 end
 
--- The rules' verdict for a described item (kept under `key`).
-local function verdictFor(item, key)
+-- The rules' verdict for a described item (kept under `key`). mark: the timing marker of
+-- "bags: deciding an item" (D:Decide's own; nil from elsewhere): each rule's time is a part.
+local function verdictFor(item, key, mark)
     local list = rules()
     for idx, e in ipairs(list) do
         local ok, v = pcall(e.r.check, item)
+        if mark then mark(e.key) end
         if ok and v then
             v.rule = e.key
             v.item = item
@@ -189,6 +191,7 @@ local function verdictFor(item, key)
                     local e2 = list[j]
                     if not GENERIC[e2.key] then
                         local ok2, w = pcall(e2.r.check, item)
+                        if mark then mark(e2.key) end
                         if ok2 and w and w.action == "keep" and w.reason and not seen[w.reason] then
                             reasons[#reasons + 1] = w.reason
                             seen[w.reason] = true
@@ -208,13 +211,26 @@ local function verdictFor(item, key)
     return v
 end
 
+-- (0.35.831) A verdict worked out afresh is its own row in /flow perf, its rules its parts: every bag
+-- change forgets every verdict, and whatever asks next (the bag icons, the Flow key's upgrade check)
+-- decided the whole bag at once: 50 to 78 ms hitches, and nothing said which rule cost what.
+D.PERF = "bags: deciding an item"
+local decideMark = ns.perf.Marker(D.PERF)
+local decideNew
+
 -- Verdict for the item in a bag slot (cached per link + bound state).
 function D:Decide(bag, slot, link)
     local key = link .. ":" .. bag .. ":" .. slot
     if cache[key] then return cache[key] end
+    return decideNew(self, bag, slot, link, key)
+end
+
+decideNew = function(self, bag, slot, link, key)
+    decideMark()
     local item = self:Describe(bag, slot, link)
+    decideMark("reading the item and its gear score")
     if not item then return nil end
-    local v = verdictFor(item, key)
+    local v = verdictFor(item, key, decideMark)
     -- A material kept for a profession, and for nothing else, has an amount
     -- (0.35.457): the slots over it go to the auction house.
     if v.rule == "professionMaterial" and type(v.keepCount) == "number" and #(v.reasons or {}) <= 1 and D.OverSlots then
@@ -235,6 +251,22 @@ function D:Decide(bag, slot, link)
         end
     end
     return v
+end
+decideNew = ns.perf.Wrap(D.PERF, decideNew)
+
+-- The verdict kept for a bag slot, or nil: nothing is decided (UpgradeNotice's fresh look).
+function D:Cached(bag, slot, link)
+    return cache[link .. ":" .. bag .. ":" .. slot]
+end
+
+-- (0.35.831) One bag slot decided again, its kept verdict (and its item's amount over what's kept)
+-- forgotten first: the rest stay. The half-minute fresh look goes one slot a frame with this
+-- instead of forgetting every verdict at once. -> the new verdict, or nil (item not loaded).
+function D:Redecide(bag, slot, link)
+    cache[link .. ":" .. bag .. ":" .. slot] = nil
+    local id = tonumber(link:match("item:(%d+)"))
+    if id then overMemo[id] = nil end
+    return self:Decide(bag, slot, link)
 end
 
 -- Verdict for something you don't have in a bag slot: what's in your bank,

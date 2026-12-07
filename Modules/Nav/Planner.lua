@@ -81,15 +81,25 @@ local OPT = {}
 -- answer (and the flight sum isn't worked out).
 local AIR_MIN = 300
 
+-- (0.35.831) How many distances one plan asks for, and of those how many asked the flights (OPT.air)
+-- and the trips you've made (OPT.legs): "route: order steps" took 45 ms a plan, worst 211, and its
+-- parts alone can't say whether that's many cheap answers or a few dear ones. Said beside its parts
+-- in /flow perf (P.AskedWords).
+P.asked = { far = 0, air = 0, legs = 0 }
+P.askedMost = { far = 0, air = 0, legs = 0 }
+local asked = P.asked
+
 -- How far it is from spot a to spot b in running yards: the straight line,
 -- or by flight when that's quicker.
 local function far(a, b)
+    asked.far = asked.far + 1
     local d = dist(a.wx, a.wy, b.wx, b.wy)
     -- A trip you've made (0.35.350): what it took you is the answer, flight,
     -- gate, cliff and all. One between the same two neighbourhoods: the
     -- straight line, stretched as those trips were (never shortened: the
     -- flight and the travel spell below still get their say).
     if OPT.legs then
+        asked.legs = asked.legs + 1
         local ok, yards, how = pcall(OPT.legs, a, b, d)
         if ok and type(yards) == "number" then
             if how == "exact" then return yards end
@@ -114,6 +124,7 @@ local function far(a, b)
         if ok and type(w) == "number" and w > d then d = w end
     end
     if OPT.air and d > AIR_MIN then
+        asked.air = asked.air + 1
         local ok, t = pcall(OPT.air, a, b)
         if ok and type(t) == "number" and t < d then return t end
     end
@@ -877,16 +888,29 @@ function P.SteadyWords(s)
     return string.format("%s first now, over %s: it saves %d yd of %d", tostring(s.newText), tostring(s.keptText), saves, math.floor((s.keptCost or 0) + 0.5))
 end
 
+-- (0.35.831) Parts of one plan for /flow perf: "route: order steps" took 45 ms a plan, worst 211 ms, and
+-- nothing said which part. Each part is timed from the end of the one before.
+P.PERF = "route: order steps"
+local planMark = ns.perf.Marker(P.PERF)
+-- Pure: the words beside the parts. last, most: { far, air, legs } (the last plan; the most in one plan).
+function P.AskedWords(last, most)
+    return string.format("most in (distances asked: %d last plan, %d of them by flight, %d by your trips; most in one plan %d, %d, %d)",
+        last.far or 0, last.air or 0, last.legs or 0, most.far or 0, most.air or 0, most.legs or 0)
+end
 -- Returns the trip: { { goal, point, leg, cum }, ..., dropped = { text } }
 function P:Plan(p, goals, opts)
+    asked.far, asked.air, asked.legs = 0, 0, 0
+    planMark()
     P.firstRefused = nil   -- (this plan's own, below)
     OPT = {}   -- (a copy: the area rule adds to it)
     for k, v in pairs(opts or {}) do OPT[k] = v end
     OPT.near = nil
     nearPt, nearD = {}, {}   -- the nearest-spot answers are for this plan only
     local stops = candidates(p, goals)
+    planMark("the cut: every spot's distance from you")
     if #stops == 0 then return nil end
     if OPT.groups ~= false and P.GroupsOn() then expand(p, stops) end
+    planMark("visits to groups of spots")
     -- (0.35.719) A step asked to go first that still waits for another step on the route (or isn't on
     -- it): no step could ever be "ready", and the greedy pass fell back to whichever was listed first:
     -- "the route was asked to start with one step (arrived) and started with another", six times in a
@@ -896,6 +920,7 @@ function P:Plan(p, goals, opts)
         OPT.first = nil
     end
     local order = build(p, stops)
+    planMark("ordering the steps")
     -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
     -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
     local keptFirst
@@ -917,6 +942,7 @@ function P:Plan(p, goals, opts)
         if keep then order, keptFirst = alt, true
         else OPT.first = nil end
     end
+    planMark("keeping the first step")
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.
     local areaFirst = OPT.areaFirst
@@ -932,7 +958,9 @@ function P:Plan(p, goals, opts)
         end
     end
     local dropped
+    planMark("this area first")
     order, dropped = prune(p, order)
+    planMark("dropping optional steps")
     -- The steps of an area are done together (Areas.lua, 0.35.431): kept only
     -- when the order still obeys every rule it obeyed before.
     do
@@ -977,6 +1005,10 @@ function P:Plan(p, goals, opts)
         P.firstAt = { key = OPT.first, at = at, dropped = (not at) and #(dropped or NONE) or nil }
     end
     nearPt, nearD = {}, {}
+    planMark("the rest (together, certain first, the lines)")
+    local most = P.askedMost
+    for k, v in pairs(asked) do if v > (most[k] or 0) then most[k] = v end end
+    if ns.perf.PartsLabel then ns.perf.PartsLabel(P.PERF, P.AskedWords(asked, most), 7) end
     return plan
 end
 
@@ -996,4 +1028,4 @@ if ns.settings and ns.settings.AddCheck then
 end
 
 -- Timed for /flow perf.
-P.Plan = ns.perf.Wrap("route: order steps", P.Plan)
+P.Plan = ns.perf.Wrap(P.PERF, P.Plan)

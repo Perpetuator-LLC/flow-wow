@@ -118,21 +118,50 @@ function U.Look(why)
     lastList = now
 end
 
--- The fresh look: what the kept verdicts say, then everything decided again.
+-- The fresh look: what the kept verdicts say, then every bag slot decided again.
+-------------------------------------------------------------------------------
+-- (0.35.831) One slot a frame. The fresh look forgot every verdict and decided the whole bag at
+-- once, and the Flow key's upgrade check then decided it all again: a 60 to 78 ms hitch every half
+-- minute out of a fight (OnUpdate UpgradeNotice.lua x6 in /flow perf), and in a session of nine
+-- fresh looks none found a hidden upgrade. Now U.Fresh only lists your bag slots; U.Step, each
+-- frame, decides U.PER_FRAME of them again (D:Redecide: that slot's verdict only), and the last
+-- step compares, as the look always did. A fight or death on the way drops the look (the next
+-- half minute starts another).
+-------------------------------------------------------------------------------
+U.PER_FRAME = 1
+U.job = nil   -- the fresh look under way: { kept, slots = { { bag, slot, link } }, i, was }
 function U.Fresh()
-    if InCombatLockdown() or UnitIsDeadOrGhost("player") or loginQuiet then return end
+    if InCombatLockdown() or UnitIsDeadOrGhost("player") or loginQuiet or U.job then return end
+    local D = ns.disposition
+    if not (D and D.EachBagItem and D.Redecide and D.Cached) then return end
     U.stats.fresh = U.stats.fresh + 1
     local A = X()
-    local kept = (A and A.Upgrades) and A.Upgrades() or {}
-    -- What the kept verdicts say for each bag item, before they're forgotten.
-    local was, D = {}, ns.disposition
-    if D and D.EachBagItem and D.Decide then
-        D:EachBagItem(function(bag, slot, link)
-            local ok, v = pcall(D.Decide, D, bag, slot, link)
-            was[link] = ok and v and (tostring(v.action) .. ": " .. tostring(v.reason)) or "not decided (item not loaded)"
-        end)
+    local job = { kept = (A and A.Upgrades) and A.Upgrades() or {}, slots = {}, i = 1, was = {} }
+    D:EachBagItem(function(bag, slot, link) job.slots[#job.slots + 1] = { bag, slot, link } end)
+    U.job = job
+end
+
+-- One frame of the fresh look. -> true when it finished this frame.
+function U.Step()
+    local job = U.job
+    if not job then return false end
+    if InCombatLockdown() or UnitIsDeadOrGhost("player") then U.job = nil return false end
+    local D = ns.disposition
+    for _ = 1, U.PER_FRAME do
+        local s = job.slots[job.i]
+        if not s then break end
+        job.i = job.i + 1
+        local bag, slot, link = s[1], s[2], s[3]
+        -- What the kept verdict said, before it's decided again.
+        local v = D:Cached(bag, slot, link)
+        job.was[link] = v and (tostring(v.action) .. ": " .. tostring(v.reason)) or "not decided (item not loaded)"
+        pcall(D.Redecide, D, bag, slot, link)
     end
-    forget()
+    if job.slots[job.i] then return false end
+    U.job = nil
+    local A = X()
+    if A and A.ForgetUpgrades then A.ForgetUpgrades() end
+    local kept, was = job.kept, job.was
     local now = find()
     for _, u in ipairs(U.New(kept, now)) do
         U.stats.hidden = U.stats.hidden + 1
@@ -140,6 +169,7 @@ function U.Fresh()
     end
     U.Say(U.New(lastList, now), "found on the half-minute look")
     lastList = now
+    return true
 end
 
 -- Your role changed (talents read late after login, a spec chosen): everything is decided again.
@@ -186,6 +216,7 @@ ns:On("PLAYER_LOGIN", function()
     local acc = 0
     local f = CreateFrame("Frame")
     ns.perf.SetOnUpdate(f, function(_, dt)
+        if U.job then pcall(U.Step) end
         acc = acc + dt
         if acc < U.FRESH_EVERY then return end
         acc = 0

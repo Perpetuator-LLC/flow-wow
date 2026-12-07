@@ -27659,20 +27659,44 @@ ns:Register("test", "upgrades: a new one in your bags is said once while you pla
     U.said, U.history = { [1] = 3.2 }, {}
     local q, l = U._State(false, { a })
     local hidden = U.stats.hidden
+    -- (0.35.831) Your bags as Flow's own disposition stands in for them: the look goes one slot a frame
+    -- (U.Step) and never forgets every verdict at once.
+    local job, decided, wiped = U.job, {}, 0
+    U.job = nil
+    local fakeD = {
+        EachBagItem = function(_, fn) fn(0, 1, "[A]"); fn(0, 2, "[B]"); fn(1, 1, "[C]") end,
+        Cached = function(_, bag, slot) return { action = "keep", reason = "test " .. bag .. ":" .. slot } end,
+        Redecide = function(_, _, _, link) decided[#decided + 1] = link end,
+        Invalidate = function() wiped = wiped + 1 end,
+    }
     local okF, errF = pcall(function()
         if InCombatLockdown() or UnitIsDeadOrGhost("player") then return end
+        with(ns, "disposition", fakeD, function()
         with(X, "Upgrades", function() return kept end, function()
             with(X, "FindUpgrades", function() return fresh end, function()
                 with(ns, "Print", function() end, function()
                     with(ns, "Log", function() end, function()
                         U.Fresh()
+                        t:eq(#decided, 0, "starting the look decides nothing")
+                        t:ok(U.job ~= nil, "a look under way")
+                        U.Fresh()
+                        t:eq(U.job and #U.job.slots, 3, "a second start while one runs adds nothing")
+                        t:eq(U.Step(), false, "not done after one frame")
+                        t:eq(#decided, U.PER_FRAME, "one slot a frame")
+                        local frames = 1
+                        while U.job and frames < 10 do U.Step(); frames = frames + 1 end
+                        t:eq(frames, 3, "three slots, three frames")
+                        t:eq(#decided, 3, "every slot decided again")
+                        t:eq(wiped, 0, "no verdict forgotten all at once")
                         t:eq(U.stats.hidden, hidden + 1, "the gloves were hidden by the kept list")
                         t:ok(U.said[2] ~= nil, "and said")
                     end)
                 end)
             end)
         end)
+        end)
     end)
+    U.job = job
     U._State(q, l)
     U.said, U.history = saidBefore, hist
     for k, v in pairs(stats) do U.stats[k] = v end
@@ -27918,6 +27942,37 @@ ns:Register("test", "perf: buttons 3 and 4 and the rotation's choice are timed b
         t:ok(r and r.parts and r.parts["reading the fight"], "the rotation's choice, by part")
     end
     t:ok(P.stats[ns.extraButtons and ns.extraButtons.PERF or "buttons 3 and 4 (4/s)"] ~= nil, "buttons 3 and 4 have a row of their own")
+end)
+
+ns:Register("test", "perf: a route plan and a bag verdict are timed by part, and a verdict is decided again one slot at a time (0.35.831)", function(t)
+    local P, PL, D = ns.perf, ns.planner, ns.disposition
+    t:eq(PL.AskedWords({ far = 12, air = 3, legs = 0 }, { far = 40, air = 9, legs = 2 }),
+        "most in (distances asked: 12 last plan, 3 of them by flight, 0 by your trips; most in one plan 40, 9, 2)", "the words")
+    local function goal(key, x) return { key = key, text = key, points = { { cont = 0, wx = x, wy = 0 } } } end
+    local airs = 0
+    local plan = PL:Plan({ cont = 0, wx = 0, wy = 0 }, { goal("a", 1000), goal("b", 20), goal("c", 2000) },
+        { air = function() airs = airs + 1 return nil end, areaFirst = false })
+    t:ok(plan and #plan == 3, "planned")
+    t:ok(PL.asked.far > 0, "distances counted: " .. tostring(PL.asked.far))
+    t:ok(airs > 0, "the flights were asked")
+    t:eq(PL.asked.air, airs, "each flight ask counted")
+    local st = P.stats[PL.PERF]
+    t:ok(st and st.parts and st.parts["the cut: every spot's distance from you"] and st.parts["ordering the steps"], "the plan by part")
+    t:ok(st and type(st.partsLabel) == "string" and st.partsLabel:find("distances asked", 1, true) ~= nil, "its counts beside the parts")
+    -- A bag slot decided again: timed under its own row, kept, and asked again from what's kept.
+    local first
+    D:EachBagItem(function(bag, slot, link) if not first then first = { bag, slot, link } end end)
+    if first then
+        local before = P.stats[D.PERF] and P.stats[D.PERF].calls or 0
+        local v = D:Redecide(first[1], first[2], first[3])
+        t:eq(P.stats[D.PERF] and P.stats[D.PERF].calls, before + 1, "a verdict decided again is timed")
+        if v then
+            t:eq(D:Cached(first[1], first[2], first[3]), v, "and kept")
+            t:eq(D:Decide(first[1], first[2], first[3]), v, "asked again: the kept one")
+            t:eq(P.stats[D.PERF].calls, before + 1, "not decided a second time")
+            t:ok(P.stats[D.PERF].parts and P.stats[D.PERF].parts["reading the item and its gear score"] ~= nil, "by part")
+        end
+    end
 end)
 
 ns:Register("test", "map paths: a point's place on the map is a fitted sum, as the game says (0.35.805)", function(t)
