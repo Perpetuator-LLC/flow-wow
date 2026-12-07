@@ -15476,21 +15476,20 @@ ns:Register("test", "map flights: flight paths you have, ones to learn, and your
     t:ok(okP and got and got[1] == 1414 and got[2] == 0.4, "one whose master Flow doesn't know: where it is on the map shown")
 end)
 
-ns:Register("test", "click: the flight masters button on the world map shows and hides them", function(t)
-    local MF = ns.mapFlights
-    if not MF then t:ok(false, "MapFlights.lua not loaded") return end
+-- (0.35.810: a tick in the Flow button's right-click menu on the map, MapButton.lua; it was a button of its own.)
+ns:Register("test", "click: the flight masters tick on the world map shows and hides them", function(t)
+    local MF, MB = ns.mapFlights, ns.mapButton
+    if not (MF and MB) then t:ok(false, "MapFlights.lua or MapButton.lua not loaded") return end
     local was = ns.db.nav.mapFlights
-    local okB, b = pcall(MF.Button)
-    t:ok(okB and b ~= nil, "the button is made: " .. tostring(b))
-    if not (okB and b) then return end
-    t:ok(b:GetParent() == WorldMapFrame, "on the world map")
+    t:ok(_G.FlowMapFlightsToggle == nil and MF.Button == nil, "no button of its own on the map any more")
+    local def = ns:Get("mapLayer", "flights")
+    t:ok(def ~= nil and def.get == MF.On, "a tick in the Flow button's menu, read from the same setting")
     ns.db.nav.mapFlights = false
-    local ok = pcall(b:GetScript("OnClick"), b)
-    t:ok(ok and MF.On(), "a click shows them")
-    ok = pcall(b:GetScript("OnClick"), b)
-    t:ok(ok and not MF.On(), "another hides them")
-    t:ok(pcall(b:GetScript("OnEnter"), b), "its tooltip builds")
-    pcall(b:GetScript("OnLeave"), b)
+    local it = def and MB.LayerItem("flights", def)
+    local ok = it and pcall(it.func)
+    t:ok(ok and MF.On(), "ticking it shows them")
+    ok = it and pcall(it.func)
+    t:ok(ok and not MF.On(), "again hides them")
     if not WorldMapFrame:IsShown() then
         local okD, drawn = pcall(MF.Draw)
         t:ok(okD and drawn == nil, "with the map closed nothing is drawn")
@@ -19022,13 +19021,12 @@ ns:Register("test", "map: the Flow Router button's arrow is a filled one, and Fl
         t:ok(b.hoverGlow ~= nil, "the Flow Router button glows")
         t:ok(b.tri and #b.tri == M.ARROW_LINES, "and has the filled arrow")
         t:ok(pcall(b.Draw, b), "it draws")
-        t:ok(b.routeToggle and b.routeToggle.hoverGlow ~= nil, "the route button glows")
         local okC = pcall(b:GetScript("OnEnter"), b)
         t:ok(okC, "pointing at it runs")
         pcall(b:GetScript("OnLeave"), b)
     end
-    local fb = _G.FlowMapFlightsToggle
-    if fb then t:ok(fb.hoverGlow ~= nil, "the flight masters button glows") end
+    local fb = _G.FlowMapButton   -- (0.35.810: the one Flow button in the map's corner)
+    if fb then t:ok(fb.hoverGlow ~= nil, "the Flow button on the map glows") end
 end)
 
 -------------------------------------------------------------------------------
@@ -23810,14 +23808,11 @@ ns:Register("test", "map: the dots and the three buttons follow the route's colo
     local b = M.DrawerButton and M.DrawerButton()
     if b then
         t:ok(pcall(b.Draw, b) and b.look ~= nil, "the Flow Router button draws that way")
-        local r = b.routeToggle
-        if r then
-            t:ok(pcall(r.Draw, r) and r.look ~= nil and r.look.on == (ns.db.nav.mapLines ~= false), "the route button: on when the route is shown")
-            t:ok(not r.slash:IsShown(), "and no red slash: off is grey")
-        end
     end
-    local fb = _G.FlowMapFlightsToggle
-    if fb then t:ok(pcall(fb.Draw, fb) and fb.look ~= nil, "the flight masters button draws that way") end
+    local fb = _G.FlowMapButton   -- (0.35.810: the one Flow button in the map's corner)
+    if fb then
+        t:ok(pcall(fb.Draw, fb) and fb.look ~= nil and fb.look.on == ns.mapButton.AllOn(), "the Flow button on the map draws that way: on while Flow shows there")
+    end
 end)
 
 ns:Register("test", "router: a gold square marks the quest selected on the game's map", function(t)
@@ -24497,17 +24492,15 @@ ns:Register("test", "click: Flow's two map switches stand in the map's top left 
     local d = M.DrawerButton and M.DrawerButton()
     if d then
         t:ok(not d.round, "the Flow Router button keeps its square look and its place")
-        local r = d.routeToggle
-        if r then
-            t:ok(pcall(M.PlaceCorners), "placing the switches runs")
-            t:ok(r.round == true and r.flowCorner == true, "the route switch is one of the corner's, round")
-            local point, _, rel = r:GetPoint(1)
-            t:ok(point == "TOPLEFT" and rel == "TOPLEFT", "anchored in the map's top left")
-            t:ok(pcall(r.Draw, r), "it draws")
-            t:ok(pcall(r:GetScript("OnClick"), r) and pcall(r:GetScript("OnClick"), r), "and still switches the route on the map (off, and on again)")
-        end
-        local fb = _G.FlowMapFlightsToggle
-        if fb then t:ok(fb.round == true and pcall(fb.Draw, fb), "the flight masters switch too") end
+    end
+    -- (0.35.810) One Flow button in the corner now (MapButton.lua): wide, square, in the column.
+    local fb = _G.FlowMapButton
+    if fb and not InCombatLockdown() then
+        t:ok(pcall(M.PlaceCorners), "placing it runs")
+        t:ok(fb.round == false and fb.flowCorner == true, "one of the corner's, with its own square look (wide enough for its words)")
+        local point, _, rel = fb:GetPoint(1)
+        t:ok(point == "TOPLEFT" and rel == "TOPLEFT", "anchored in the map's top left")
+        t:ok(fb:GetWidth() > fb:GetHeight(), "wider than tall: Flow and its version")
     end
     t:ok(type(M.Lines()[1]) == "string", "the diagnostics lines build")
 end)

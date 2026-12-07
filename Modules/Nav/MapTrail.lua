@@ -205,3 +205,12 @@ MT._count = function() return nDash end   -- (tests)
 
 -- The setting's row is in Flow Settings' "Finding your way", beside "Path moves along the route"
 -- (Settings.lua). It was also registered here, so it showed twice.
+
+-- (0.35.810) A tick under the route's in the Flow button's right-click menu on the world map (MapButton.lua).
+ns:Register("mapLayer", "cleanTrail", {
+    order = 12, under = "route",
+    label = "Clean trail (dashes and numbered discs)",
+    tip = "The route drawn as still dashes, each step a numbered disc, a gold X on the step you're heading to.",
+    get = function() return MT.On() end,
+    set = function(on) MT.SetOn(on) end,
+})

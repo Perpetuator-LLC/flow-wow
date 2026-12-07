@@ -1,8 +1,8 @@
 -- Flight masters on the world map (0.35.314).
 --
 -- "Don't we have like a Flow Map button on the map or something that can
--- show flight paths?" There wasn't one. Now a Flow button sits by the map's
--- other two (above the route on/off button) and shows or hides them:
+-- show flight paths?" There wasn't one. Now a tick in the Flow button's right-click
+-- menu on the world map (MapButton.lua; a round button of its own until 0.35.810):
 --   a green ring: a flight path you have, so you can fly there (Flow reads
 --     them from every flight map you open, per character);
 --   a light blue ring: a flight master whose path you don't have yet (free:
@@ -21,8 +21,8 @@
 -- you open (FlightNet.lua): pointing at a flight master draws its route with
 -- every stop (Zoram'gar > Crossroads > Sun Rock), like the game's flight map.
 -- Right-click a flight master to point Flow's arrow there.
--- Hover one for its name and what it's for. Hidden until you click the
--- button (the map is busy enough); the button remembers.
+-- Hover one for its name and what it's for. Hidden until you tick it
+-- (the map is busy enough); Flow remembers.
 -- Setting: "Flight masters on the world map".
 --
 -- Flow's own frames on the map's canvas, like the route's pins. It never
@@ -42,6 +42,8 @@ MF.ICON = "Interface\\GossipFrame\\TaxiGossipIcon"   -- (the route's flight step
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 function MF.On() return ns.db and ns.db.nav and ns.db.nav.mapFlights == true end
+-- Drawn now: ticked, and the Flow button on the map on (MapButton.lua, 0.35.810).
+function MF.Showing() return MF.On() and ns.mapButton.AllOn() end
 
 local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
 
@@ -491,7 +493,7 @@ end
 function MF.Draw()
     local M = ns.mapOverlay
     local c = M and M.Canvas and M.Canvas()
-    if not (c and WorldMapFrame and WorldMapFrame:IsShown() and MF.On()) then hideAll() return nil end
+    if not (c and WorldMapFrame and WorldMapFrame:IsShown() and MF.Showing()) then hideAll() return nil end
     local mapID = WorldMapFrame:GetMapID()
     local base = math.min(c:GetFrameLevel() + 1000, 9000)
     if not host then
@@ -742,96 +744,15 @@ local function stateNow()
 end
 
 -------------------------------------------------------------------------------
--- The button, above the route on/off button (MapOverlay.lua).
+-- On and off: a tick in the Flow button's right-click menu on the world map
+-- (MapButton.lua, 0.35.810). It was a round button of its own in the map's
+-- corner; the setting is the same (nav.mapFlights), so everyone keeps their choice.
 -------------------------------------------------------------------------------
 
-local button
-local function anchor(b)
-    local M = ns.mapOverlay
-    local d = M and M.DrawerButton and M.DrawerButton()
-    local r = d and d.routeToggle
-    b:ClearAllPoints()
-    -- (0.35.504: in the map's top left corner, under the route's switch: MapOverlay.lua M.PlaceCorner.)
-    if r then b:SetFrameLevel(r:GetFrameLevel()) end
-    if M and M.PlaceCorner and M.PlaceCorner(b, 2) then return true end
-    b:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer or WorldMapFrame, "TOPLEFT", 8, -40)
-    return false
-end
-
-function MF.Button()
-    if button then return button end
-    if not WorldMapFrame then return nil end
-    local b = CreateFrame("Button", "FlowMapFlightsToggle", WorldMapFrame)
-    b:SetSize(32, 32)
-    b:SetFrameStrata("HIGH")
-    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
-    b.edge = {}
-    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
-                           { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local t = b:CreateTexture(nil, "BORDER")
-        t:SetPoint(pts[1]); t:SetPoint(pts[2])
-        if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
-        b.edge[i] = t
-    end
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("CENTER")
-    b.icon:SetTexture(MF.ICON)
-    ns.theme:HoverGlow(b)
-    function b:Draw()
-        local on, c, hot = MF.On(), ns.theme.route, self:IsMouseOver()
-        local look = ns.theme.ToggleLook(on, hot, c)
-        self.look = look
-        local MO = ns.mapOverlay
-        if MO and MO.PaintToggle then MO.PaintToggle(self, look)
-        else
-            self.bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], 0.92)
-            for _, t in ipairs(self.edge) do t:SetColorTexture(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
-        end
-        local s = math.min(self:GetWidth(), self:GetHeight()) * 0.62
-        self.icon:SetSize(s, s)
-        if self.icon.SetDesaturated then self.icon:SetDesaturated(not on) end
-        self.icon:SetAlpha(on and 1 or (hot and 0.8 or 0.55))
-    end
-    b:SetScript("OnClick", function(self)
-        MF.Set(not MF.On())
-        self:Draw()
-        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
-    end)
-    b:SetScript("OnEnter", function(self)
-        self:Draw()
-        ns.Tip(self, "ANCHOR_LEFT")
-        local on = MF.On()
-        GameTooltip:AddLine("Flow flight masters on the map: " .. (on and "shown" or "hidden"))
-        GameTooltip:AddLine("Green: flight paths you have. Light blue: ones you don't have yet (free: talk to them once). "
-            .. "Joined by a line in the route's colour: the flight your next step is quicker by.", 1, 1, 1, true)
-        GameTooltip:AddLine("Click a flight master: the flights from it, as the game flies them (green), and where you can't fly yet (red). "
-            .. "Point at another: its route with every stop, and how long it takes. Click off them to clear. Right-click one: point Flow's arrow there.", 0.8, 0.8, 0.8, true)
-        if on then
-            GameTooltip:AddLine(string.format("On this map: %d you have, %d to learn.", MF.shown.have, MF.shown.new), 0.8, 0.8, 0.8)
-            -- (0.35.628) The routes come from the game's flight map: say how many Flow has read.
-            local FN = ns.flightNet
-            local okC, hops, from = pcall(function() return FN.Counts() end)
-            if okC then GameTooltip:AddLine(MF.RoutesKnownText(hops, from), 0.8, 0.8, 0.8, true) end
-        end
-        GameTooltip:AddLine("Click to " .. (on and "hide" or "show") .. " them.", 0.6, 0.6, 0.6)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
-    b.anchored = anchor(b)
-    b:Draw()
-    button = b
-    return b
-end
-
--- The map's tick: the button by the others, and the pins kept up.
+-- The map's tick: the pins kept up.
 function MF.Tick()
     if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
-    local b = MF.Button()
-    if b and not b.anchored then b.anchored = anchor(b); b:Draw() end
-    -- (The route's colour changed: the button's border follows.)
-    local ck = ns.mapOverlay and ns.mapOverlay.ColKey and ns.mapOverlay.ColKey(ns.theme.route)
-    if b and b.ck ~= ck then b.ck = ck; b:Draw() end
-    if not MF.On() then
+    if not MF.Showing() then
         if nPins > 0 or (flyLine and flyLine:IsShown()) then hideAll(); last = nil end
         return
     end
@@ -846,7 +767,6 @@ MF.Tick = ns.perf.Wrap("world map (flight masters)", MF.Tick)
 function MF.Set(on)
     ns.db.nav.mapFlights = on and true or false
     last = nil
-    if button then button:Draw() end
     pcall(MF.Tick)
     if not on then hideAll() end
 end
@@ -863,9 +783,20 @@ ns:OnLoad(function()
     end)
 end)
 
+MF.TIP = "Green: flight paths you have. Light blue: ones you don't have yet (free: talk to them once). "
+    .. "Joined by a line in the route's colour: the flight your next step is quicker by. Click a flight master: "
+    .. "the flights from it; right-click one: point Flow's arrow there."
+ns:Register("mapLayer", "flights", {
+    order = 20,
+    label = "Flight masters",
+    tip = MF.TIP,
+    get = MF.On,
+    set = MF.Set,
+    refresh = function() last = nil; pcall(MF.Tick) end,
+})
+
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", label = "Flight masters on the world map",
-        tip = "The same as the Flow button on the world map, above the route button: green rings for the flight paths you have, "
-            .. "light blue for the ones you don't have yet, and the flight your next step is quicker by, joined by a line.",
+        tip = "Also in the right-click menu of the Flow button on the world map. " .. MF.TIP,
         get = MF.On, set = MF.Set }
 end

@@ -9,8 +9,8 @@
 -- Flow learns where you walk (Nav.lua: trail points, the joins between them,
 -- how often each was walked) and joins tracks walked close together into one
 -- path (N.Converge). This draws that network on the world map: each join a
--- line, bold where you walk often, faint where you went once. A switch in the
--- map's top left corner (with the route and flight master switches) and a
+-- line, bold where you walk often, faint where you went once. A tick in the
+-- Flow button's right-click menu on the world map (MapButton.lua) and a
 -- setting (Finding your way) turn it on; it's off until you want it.
 -- /flow paths: how many points and joins, the last tidy; /flow paths tidy.
 -------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ local drawMark = ns.perf.Marker("world map (walked paths)")
 function P.Draw()
     local M = ns.mapOverlay
     local c = M and M.Canvas and M.Canvas()
-    if not (c and WorldMapFrame and WorldMapFrame:IsShown() and P.On()) then hideAll() return nil end
+    if not (c and WorldMapFrame and WorldMapFrame:IsShown() and P.Showing()) then hideAll() return nil end
     local mapID = WorldMapFrame:GetMapID()
     local cont = P.ContOf(mapID)
     local g = graphOf(cont)
@@ -308,112 +308,23 @@ function P.Draw()
 end
 
 -------------------------------------------------------------------------------
--- The switch in the map's corner (third, under the route's and the flight masters')
+-- On and off: a tick in the Flow button's right-click menu on the world map
+-- (MapButton.lua, 0.35.810). It was the third round switch in the map's corner;
+-- the setting is the same (nav.mapPaths), so everyone keeps their choice.
 -------------------------------------------------------------------------------
-local button
--- The icon (0.35.641: "can we also improve the pathing icon?"): a trail winding across the ground in
--- footsteps (a dashed S), from a small dot where you set out to a bigger one where it leads, in the
--- walked colour. It was three tracks running into one line.
-P.ICON_STEPS = 14
--- Pure: points along the icon's S (shares of the button, from its middle; y up). -> { { x, y } }
-function P.IconTrail(n)
-    n = n or P.ICON_STEPS
-    local p0, p1, p2, p3 = { -0.30, -0.27 }, { 0.42, -0.30 }, { -0.42, 0.30 }, { 0.30, 0.27 }
-    local out = {}
-    for i = 0, n do
-        local t = i / n
-        local a, b, c, d = (1 - t) ^ 3, 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t ^ 2, t ^ 3
-        out[#out + 1] = { a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1], a * p0[2] + b * p1[2] + c * p2[2] + d * p3[2] }
-    end
-    return out
-end
-function P.Button()
-    if button then return button end
-    if not WorldMapFrame then return nil end
-    local b = CreateFrame("Button", "FlowMapPathsToggle", WorldMapFrame)
-    b:SetSize(32, 32)
-    b:SetFrameStrata("HIGH")
-    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
-    b.edge = {}
-    b.marks = {}
-    for i = 1, P.ICON_STEPS do b.marks[i] = b:CreateLine(nil, "ARTWORK") end
-    b.from = b:CreateTexture(nil, "ARTWORK"); b.from:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    b.to = b:CreateTexture(nil, "ARTWORK"); b.to:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    ns.theme:HoverGlow(b)
-    function b:Draw()
-        local on = P.On()
-        local look = ns.theme.ToggleLook(on, self:IsMouseOver(), ns.theme.walked)
-        self.look = look
-        local M = ns.mapOverlay
-        if M and M.PaintToggle then M.PaintToggle(self, look) end
-        local w, h = self:GetWidth(), self:GetHeight()
-        local ink = look.ink
-        local alpha = on and 1 or 0.55
-        -- (Centred on the round ground: the game's recipe sits it a pixel right of the middle.)
-        local ox = w / 32
-        local pts = P.IconTrail(P.ICON_STEPS)
-        for i = 1, P.ICON_STEPS do
-            local l, a, c = self.marks[i], pts[i], pts[i + 1]
-            -- Every other step: footsteps, not a drawn line.
-            l:SetShown(i % 2 == 1)
-            l:SetThickness(2.2)
-            l:SetStartPoint("CENTER", self, a[1] * w + ox, a[2] * h)
-            l:SetEndPoint("CENTER", self, c[1] * w + ox, c[2] * h)
-            l:SetColorTexture(ink[1], ink[2], ink[3], alpha)
-        end
-        local s, e = pts[1], pts[#pts]
-        self.from:SetSize(4, 4); self.from:ClearAllPoints(); self.from:SetPoint("CENTER", self, "CENTER", s[1] * w + ox, s[2] * h)
-        self.to:SetSize(7, 7); self.to:ClearAllPoints(); self.to:SetPoint("CENTER", self, "CENTER", e[1] * w + ox, e[2] * h)
-        self.from:SetVertexColor(ink[1], ink[2], ink[3], alpha * 0.8)
-        self.to:SetVertexColor(ink[1], ink[2], ink[3], alpha)
-    end
-    b:SetScript("OnClick", function(self)
-        P.Set(not P.On())
-        self:Draw()
-        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
-    end)
-    b:SetScript("OnEnter", function(self)
-        self:Draw()
-        ns.Tip(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Paths you've walked: " .. (P.On() and "shown" or "hidden"))
-        GameTooltip:AddLine("Where you walk, Flow learns a line; tracks walked close together join into one path in their middle "
-            .. "(the busier one pulls harder). Bold: walked often. Faint: walked once. The arrow follows these paths.", 1, 1, 1, true)
-        if P.CleanOn() then
-            GameTooltip:AddLine("Made clean: one road where tracks run side by side, wanders off it gone. Bright: the ways between places you go; faint: the rest.", 0.8, 0.8, 0.8, true)
-        end
-        local cont = WorldMapFrame and P.ContOf(WorldMapFrame:GetMapID())
-        local g = graphOf(cont)
-        if g and g.x then
-            local joins = #P.Joins(g)
-            GameTooltip:AddLine(string.format("This continent: %d points, %d joins; tracks join within %d yd.", #g.x, joins, ns.nav.JoinRadius()),
-                0.8, 0.8, 0.8, true)
-            if g.tidy then
-                GameTooltip:AddLine(string.format("Last tidied %s: %d points -> %d.", date("%d %b %H:%M", g.tidy.at or 0), g.tidy.before or 0, g.tidy.after or 0),
-                    0.8, 0.8, 0.8, true)
-            end
-        end
-        GameTooltip:AddLine("Click to " .. (P.On() and "hide" or "show") .. " them.", 0.6, 0.6, 0.6)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
-    button = b
-    return b
-end
-
+-- Drawn now: ticked, and the Flow button on the map on.
+function P.Showing() return P.On() and ns.mapButton.AllOn() end
 function P.Set(on)
     ns.db.nav.mapPaths = on and true or false
     P.last = nil
-    if button then button:Draw() end
-    if on then pcall(P.Draw) else hideAll() end
+    if P.Showing() then pcall(P.Draw) else hideAll() end
 end
 
--- The map's tick: the switch in its corner, and the lines kept up.
+-- The map's tick: the lines kept up.
 function P.Tick()
     if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
-    local b = P.Button()
     local M = ns.mapOverlay
-    if b and not b.placed and M and M.PlaceCorner then b.placed = M.PlaceCorner(b, 3); b:Draw() end
-    if not P.On() then
+    if not P.Showing() then
         if nLines > 0 then hideAll() end
         P.last = nil
         return
@@ -520,10 +431,27 @@ ns.commands.paths = function(arg)
     print("  /flow paths on | off | tidy | clean")
 end
 
+P.TIP = "Every path Flow learned from your walking, bold where you walk often, faint where you went once. "
+    .. "Tracks walked close together join into one (how close: \"Walked tracks join within\"). The arrow follows these paths."
+ns:Register("mapLayer", "paths", {
+    order = 30,
+    label = "Paths you've walked",
+    tip = P.TIP,
+    get = P.On,
+    set = P.Set,
+    refresh = function() P.last = nil; if P.Showing() then pcall(P.Draw) else hideAll() end end,
+})
+ns:Register("mapLayer", "pathsClean", {
+    order = 31, under = "paths",
+    label = "Made clean (roads)",
+    tip = "Your walked paths as roads: tracks side by side as one, wanders off them gone. Off: every track as you walked it.",
+    get = P.CleanOn,
+    set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.last = nil; if P.Showing() then pcall(P.Draw) end end,
+})
+
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", label = "Show the paths you've walked on the world map",
-        tip = "The same as the third Flow switch in the world map's top left corner: every path Flow learned from your walking, "
-            .. "bold where you walk often. Tracks walked close together join into one (how close: \"Walked tracks join within\").",
+        tip = "Also in the right-click menu of the Flow button on the world map. " .. P.TIP,
         get = P.On, set = P.Set }
 end
 if ns.settings and ns.settings.AddCheck then
@@ -533,5 +461,5 @@ if ns.settings and ns.settings.AddCheck then
             .. "and the ways between places you go (your steps, the NPCs Flow knows, flight masters) bright; the rest faint. "
             .. "Off: every track as you walked it. The arrow follows your trails either way. /flow paths clean makes them again now.",
         get = P.CleanOn,
-        set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.last = nil; if P.On() then pcall(P.Draw) end end }
+        set = function(on) ns.db.nav.mapPathsClean = on and true or nil; P.last = nil; if P.Showing() then pcall(P.Draw) end end }
 end

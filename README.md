@@ -144,7 +144,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map
   draws the squares you've walked through in it (kept for all your characters, more each run),
   with you and the bosses you beat marked. It needs the game to say where you are inside.
-- **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, or a
+- **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, the world map's Flow button menu, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
   has no dungeons (WoW: Forever), Flow looks for each dungeon's picture in the game's own files once a
@@ -511,8 +511,14 @@ Flow for WoW is a separate project from Flow Engine.
   just right of the map (and so of the quest log; either or both can be open),
   with a "Route:" dropdown (what the route includes, and the order). Hover a step for details, click it for its step card, use the
   `^` handle to route from that step (it stays marked red), right-click to hide it or "Point
-  the arrow here". A button above it shows or hides the route on the map, and one above that
-  shows the **flight masters**: green rings for the flight paths you have, light blue for the
+  the arrow here".
+- **One Flow button on the world map** (top left, with Flow's arrow, "Flow" and its version, as
+  Questie's): click it to hide everything Flow draws on the map, click again to bring it back
+  (remembered; also `/flow map off` and `on`). Right-click it for a tick for each thing Flow draws
+  (route, steps and quest areas; one mark a zone when zoomed out; clean trail; flight masters;
+  paths you've walked; the zone info card) and to open Flow Dungeon Map, Flow Quest Log or Flow
+  Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`).
+- **Flight masters on the world map** (a tick in the Flow button's menu): green rings for the flight paths you have, light blue for the
   ones you don't have yet (free: talk to them once), and the flight your next step is quicker by
   in the route's colour, joined by a line. Hover one for who and what. Click one for where you
   can fly from it (green lines) and can't yet (red); point at a line, or near it, for that
@@ -829,7 +835,7 @@ Flow for WoW is a separate project from Flow Engine.
   any Flow element.
 - **Problems Flow notices by itself**: `/flow problems` lists Lua errors in Flow, blocked actions,
   frames off the screen and screen changes, each once with how many times; the diagnostics carry it.
-- **Walked paths on the world map**: a third switch in the map's top left corner (and Flow Settings,
+- **Walked paths on the world map**: a tick in the world map's Flow button menu (and Flow Settings,
   Finding your way) shows the paths Flow learned from your walking, bold where you walk often. Tracks
   walked close together join into one path in their middle (how close: "Walked tracks join within",
   8 to 40 yd), so your walks shrink to a few clean paths, which the arrow follows. The route's dotted

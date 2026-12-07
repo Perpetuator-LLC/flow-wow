@@ -1,0 +1,181 @@
+-- Self-tests for the one Flow button on the world map (Modules/Nav/MapButton.lua, 0.35.810).
+-- Same harness as Modules/Tests.lua (ns:Register("test", ...)); anything they touch is put back.
+
+local _, ns = ...
+
+local function with(tbl, key, value, fn)
+    local old = tbl[key]
+    tbl[key] = value
+    local ok, err = pcall(fn)
+    tbl[key] = old
+    if not ok then error(err, 0) end
+end
+
+-- Every map layer's saved choice, to put back after a test clicks them.
+local function keepLayers()
+    local saved = { all = ns.db.nav.mapRoute, ticks = {} }
+    for key, def in ns:Each("mapLayer") do saved.ticks[key] = ns.mapButton.Ticked(def) end
+    return saved
+end
+local function putBack(saved)
+    for key, on in pairs(saved.ticks) do
+        local def = ns:Get("mapLayer", key)
+        if def and ns.mapButton.Ticked(def) ~= on then pcall(def.set, on) end
+    end
+    ns.db.nav.mapRoute = saved.all
+    pcall(ns.mapButton.Refresh)
+end
+
+-- "Questie has one button. Click it and all Questie's stuff is hidden ... right-click and you pick what you see."
+ns:Register("test", "map button: the menu is built from the registry, in order, choices under their tick", function(t)
+    local MB = ns.mapButton
+    local sorted = MB.Sorted({ { key = "b", def = { order = 20 } }, { key = "a", def = { order = 20 } }, { key = "z", def = { order = 1 } },
+                                { key = "m", def = {} } })
+    t:eq(sorted[1].key .. sorted[2].key .. sorted[3].key .. sorted[4].key, "zabm", "by order, then name; no order: 50")
+    local row = MB.LayerRow("route", { label = "Route", tip = "x" }, true)
+    t:ok(row.checked == true and row.stay == true and row.text == "Route" and not row.indent, "a tick that keeps the menu open")
+    local sub = MB.LayerRow("overview", { label = "One mark", under = "route" }, false, false)
+    t:ok(sub.indent == true and sub.minor == true and sub.disabled == true, "a choice under a tick: indented, and greyed while that tick is off")
+    t:ok(not MB.LayerRow("overview", { label = "One mark", under = "route" }, false, true).disabled, "and live while it's on")
+    t:eq(MB.ViewRow("dungeonMap", { label = "Flow Dungeon Map" }).text, "Open Flow Dungeon Map", "a view: Open and its name")
+    -- What the player asked for is registered: route, flight masters, walked paths; Flow Dungeon Map and Flow Quest Log.
+    for _, key in ipairs({ "route", "flights", "paths", "zones" }) do
+        local def = ns:Get("mapLayer", key)
+        t:ok(def and type(def.get) == "function" and type(def.set) == "function" and def.label, "a tick: " .. key)
+    end
+    for _, key in ipairs({ "dungeonMap", "questLog" }) do
+        local def = ns:Get("mapView", key)
+        t:ok(def and type(def.open) == "function" and def.label:find("^Flow ") ~= nil, "a view, named Flow <Name>: " .. key)
+    end
+    for key, def in ns:Each("mapLayer") do
+        if def.under then t:ok(ns:Get("mapLayer", def.under) ~= nil, key .. ": under a tick that exists") end
+    end
+    t:ok(MB.Width(28, 30, 50) > 28 + 30 + 50, "wide enough for the arrow, Flow and its version")
+    local on = MB.TipLines("0.35.810", true, { "Flight masters" })
+    t:eq(on[1], "Flow 0.35.810", "the tooltip's title: Flow and its version")
+    t:ok(on[2]:find("Flight masters", 1, true) and on[3]:find("hide", 1, true), "what's shown, and that a click hides it")
+    t:ok(MB.TipLines("1", false, {})[3]:find("show", 1, true) ~= nil, "off: a click shows it again")
+end)
+
+ns:Register("test", "click: the Flow button on the world map hides everything Flow draws, and brings it back", function(t)
+    local MB = ns.mapButton
+    if InCombatLockdown() or not WorldMapFrame then return end
+    local b = MB.Button()
+    t:ok(b ~= nil and b:GetName() == "FlowMapButton" and b:GetParent() == WorldMapFrame, "one Flow button, on the world map")
+    if not b then return end
+    local saved = keepLayers()
+    ns.db.nav.mapRoute = nil
+    pcall(MB.Refresh)
+    t:ok(MB.AllOn(), "on unless switched off")
+    local ok = pcall(b:GetScript("OnClick"), b, "LeftButton")
+    t:ok(ok and not MB.AllOn() and ns.db.nav.mapRoute == false, "a click: everything off, remembered")
+    t:ok(not ns.mapFlights.Showing() and not ns.mapPaths.Showing(), "flight masters and walked paths aren't drawn")
+    t:ok(not MB.Shows("route"), "nor the route")
+    t:ok(b.look and b.look.on == false, "the button goes grey")
+    t:ok(pcall(b:GetScript("OnEnter"), b), "its tooltip says what a click does")
+    pcall(b:GetScript("OnLeave"), b)
+    ok = pcall(b:GetScript("OnClick"), b, "LeftButton")
+    t:ok(ok and MB.AllOn(), "another click: back")
+    t:ok(MB.Shows("route") == MB.Ticked(ns:Get("mapLayer", "route")), "each layer as ticked again")
+    -- /flow map off and on do the same.
+    with(ns, "Print", function() end, function() ns.commands.map("off") end)
+    t:ok(not MB.AllOn(), "/flow map off: the same switch")
+    with(ns, "Print", function() end, function() ns.commands.map("on") end)
+    t:ok(MB.AllOn(), "/flow map on: back")
+    putBack(saved)
+end)
+
+ns:Register("test", "click: the Flow button's right-click opens its menu, and each tick runs", function(t)
+    local MB = ns.mapButton
+    if InCombatLockdown() or not WorldMapFrame then return end
+    local b = MB.Button()
+    if not b then t:ok(false, "no button") return end
+    local saved = keepLayers()
+    local got
+    with(ns.menu, "Open", function(_, items) got = items; return true end, function()
+        local ok = pcall(b:GetScript("OnClick"), b, "RightButton")
+        t:ok(ok and type(got) == "table", "right-click: the menu opens")
+    end)
+    t:ok(MB.AllOn() == (saved.all ~= false), "right-click switches nothing")
+    if type(got) ~= "table" then putBack(saved) return end
+    t:ok(got[1].title and got[1].text:find("^Flow ") ~= nil, "titled with Flow and its version")
+    local byLayer, byView, all = {}, {}, nil
+    for _, it in ipairs(got) do
+        if it.layer then byLayer[it.layer] = it end
+        if it.view then byView[it.view] = it end
+        if it.all then all = it end
+    end
+    for key in ns:Each("mapLayer") do t:ok(byLayer[key] ~= nil, "a tick for " .. key) end
+    for key in ns:Each("mapView") do t:ok(byView[key] ~= nil, "an entry for " .. key) end
+    -- Each tick runs: once to flip it, once to put it back.
+    for key, it in pairs(byLayer) do
+        local def = ns:Get("mapLayer", key)
+        local was = MB.Ticked(def)
+        if not it.disabled then
+            local ok1 = pcall(it.func)
+            local flipped = MB.Ticked(def) ~= was
+            local ok2 = pcall(it.func)
+            t:ok(ok1 and ok2 and flipped and MB.Ticked(def) == was, key .. ": ticks and unticks")
+            if it.refresh then t:ok(pcall(it.refresh, it) and it.checked == was, key .. ": its tick follows") end
+        end
+    end
+    -- Ticking one while everything is hidden shows Flow again: you want to see it.
+    ns.db.nav.mapRoute = false
+    local flights = ns:Get("mapLayer", "flights")
+    local fwas = MB.Ticked(flights)
+    if fwas then pcall(flights.set, false) end
+    MB.SetLayer("flights", true)
+    t:ok(MB.AllOn() and MB.Shows("flights"), "ticking one while all is hidden turns Flow on the map back on")
+    t:ok(all and pcall(all.func) and not MB.AllOn(), "the menu's first tick: everything, as the click")
+    -- The views: each one's open runs (stood in for, so nothing opens during the tests).
+    for key, it in pairs(byView) do
+        local def = ns:Get("mapView", key)
+        local ran = 0
+        with(def, "open", function() ran = ran + 1 end, function()
+            local fresh = MB.ViewItem(key, def)
+            t:ok(pcall(fresh.func) and ran == 1, key .. ": " .. tostring(it.text))
+        end)
+    end
+    putBack(saved)
+end)
+
+ns:Register("test", "map button: one failing entry doesn't stop the menu opening", function(t)
+    local MB = ns.mapButton
+    local orig = MB.LayerItem
+    local items
+    with(MB, "LayerItem", function(key, def) if key == "flights" then error("broken on purpose") end return orig(key, def) end, function()
+        items = MB.SafeMenuItems()
+    end)
+    local has = {}
+    for _, it in ipairs(items or {}) do if it.layer then has[it.layer] = true end end
+    t:ok(has.route and has.paths and not has.flights, "the others are there; the broken one is left out (and logged)")
+    with(MB, "MenuItems", function() error("all broken") end, function() items = MB.SafeMenuItems() end)
+    t:ok(items and items[2] and items[2].func == MB.Toggle, "the whole menu broken: still the on/off switch")
+    t:ok(type(MB.Lines()[1]) == "string", "the diagnostics line builds")
+end)
+
+-- On Blizzard's world map: only Flow's own frame, a child of the map. No game function called, nothing of the
+-- game's set, the map's quest panel left as it was.
+ns:Register("test", "taint: the Flow button on the world map touches only Flow's own frames", function(t)
+    local MB = ns.mapButton
+    if InCombatLockdown() or not WorldMapFrame then return end
+    local b = MB.Button()
+    if not b then return end
+    local q = QuestMapFrame
+    local qWas = q and q:IsShown()
+    local mapWas = WorldMapFrame:IsShown()
+    local saved = keepLayers()
+    with(ns.menu, "Open", function() return true end, function()
+        pcall(b:GetScript("OnClick"), b, "LeftButton")
+        pcall(b:GetScript("OnClick"), b, "LeftButton")
+        pcall(b:GetScript("OnClick"), b, "RightButton")
+    end)
+    pcall(ns.mapOverlay.PlaceCorners)
+    putBack(saved)
+    t:eq(WorldMapFrame:IsShown(), mapWas, "the map is neither opened nor closed")
+    if q then t:eq(q:IsShown(), qWas, "its quest panel is left as it was") end
+    t:ok(issecurevariable("WorldMapFrame") ~= false, "the game's map global is untouched")
+    t:ok(issecurevariable(WorldMapFrame, "ScrollContainer") ~= false, "and its scroll container")
+    t:ok(issecurevariable("ShowUIPanel") ~= false and issecurevariable("HideUIPanel") ~= false, "the game's panel functions are untouched")
+    t:ok(rawget(WorldMapFrame, "FlowMapButton") == nil and rawget(WorldMapFrame, "flowButton") == nil, "nothing of Flow's written on the map's own table")
+end)

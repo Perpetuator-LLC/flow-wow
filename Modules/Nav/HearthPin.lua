@@ -107,7 +107,8 @@ function HP.Update()
         if ok then point, bind = p, b end
         if point then x, y = HP.OnMap(point) end
     end
-    if not HP.Shows(HP.hovering, open, x, y) then
+    -- (Not while the Flow button on the map is off: everything Flow draws there goes, 0.35.810.)
+    if not (HP.Shows(HP.hovering, open, x, y) and ns.mapButton.AllOn()) then
         if pin then pin:Hide() end
         return false
     end

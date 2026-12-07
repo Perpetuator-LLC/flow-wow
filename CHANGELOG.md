@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.810
+
+- **One Flow button on the world map, as Questie has.** The four round buttons in the map's top left corner (route, flight masters, walked paths, dungeons) are now one button: Flow's arrow, "Flow" and its version. Click it to hide everything Flow draws on the map, and click again to bring it all back. Flow remembers your choice. `/flow map off` and `/flow map on` do the same.
+- **Right-click the Flow button to choose what Flow shows on the map.** Each thing Flow draws has its own tick: route, steps and quest areas (with "One mark a zone when zoomed out" and "Clean trail" under it), flight masters, paths you've walked (with "Made clean (roads)" under it), and the zone info card. The ticks start as you had the old buttons and settings. Ticking something while everything is hidden shows Flow on the map again.
+- The same menu opens Flow Dungeon Map (or lets you pick any dungeon), Flow Quest Log and Flow Router. There is no separate Dungeons tab on top of the map: one Flow button keeps the map uncluttered. The Flow Router button by the quest log button stays where it was.
+
 ## 0.35.809
 
 - **Button 2 and "spells coming back" now work the same for every class.** 0.35.808 worked from the druid's spell list, so a warrior, rogue, shaman or priest got almost nothing. Flow now knows what each spell is for, whatever your class: going in hidden (Stealth, Prowl), closing in (Charge, Intercept, Feral Charge), stopping a cast (Kick, Pummel, Shield Bash, Earth Shock, Counterspell), staying alive (Evasion, Shield Wall, Barkskin, Ice Block) and long cooldowns you plan a pull around (Innervate, Recklessness, Sprint). It also knows the form or stance each spell needs.

@@ -1459,12 +1459,11 @@ end
 
 local button
 -------------------------------------------------------------------------------
--- Flow's two map switches (the route on the map, flight masters) stand in the
--- map's top left corner, with the round buttons other add-ons put there
--- (0.35.504: "they should be in the top left corner next to the Questie
--- button that toggles the Questie icons ... make them look the same so our
--- buttons conform"). Flow looks for those buttons each time the map opens and
--- continues their column, at their size, round like them; with none there it
+-- Flow's button on the map (one since 0.35.810, MapButton.lua: it was four round
+-- switches) stands in the map's top left corner, with the buttons other add-ons
+-- put there (0.35.504: "they should be in the top left corner next to the Questie
+-- button that toggles the Questie icons"). Flow looks for those buttons each time
+-- the map opens and continues their column, at their height; with none there it
 -- starts the column itself. /flow nav why's map lines name what was found.
 -------------------------------------------------------------------------------
 M.CORNER_X, M.CORNER_Y, M.CORNER_SIZE, M.CORNER_GAP = 8, 8, 28, 4
@@ -1519,7 +1518,10 @@ function M.CornerFrames()
     table.sort(out, function(a, b) return a.top < b.top end)
     return out
 end
--- Puts one of Flow's switches in the corner (index 1: the route on the map; 2: flight masters).
+-- Puts Flow's button in the corner (index 1: the top of Flow's part of the column). A button
+-- with a CornerWidth(size) is as tall as the column's buttons and as wide as it says, and
+-- keeps its own square look (0.35.810: the one Flow button, MapButton.lua, wide enough for
+-- "Flow" and its version); one without is round, the column's size each way.
 function M.PlaceCorner(btn, index)
     local sc = WorldMapFrame and (WorldMapFrame.ScrollContainer or WorldMapFrame)
     if not (btn and sc) then return false end
@@ -1527,25 +1529,27 @@ function M.PlaceCorner(btn, index)
     found = ok and found or {}
     M.cornerFound = found
     local x, y, s = M.CornerSpot(found, index, nil, M.CORNER_GAP)
-    btn.round, btn.flowCorner = true, true
+    local w = s
+    if btn.CornerWidth then
+        local okW, cw = pcall(btn.CornerWidth, btn, s)
+        if okW and type(cw) == "number" and cw > 0 then w = cw end
+    end
+    btn.round, btn.flowCorner = btn.CornerWidth == nil, true
     btn:ClearAllPoints()
-    btn:SetSize(s, s)
+    btn:SetSize(w, s)
     btn:SetPoint("TOPLEFT", sc, "TOPLEFT", x, -y)
-    M.cornerRight = x + s
+    M.cornerRight = x + w   -- (the zone card stands right of it: MapZoneLevels.lua)
     if btn.Draw then pcall(btn.Draw, btn) end
     return true
 end
--- Both, again (the other add-ons' buttons may only be there once the map is open).
+-- Again (the other add-ons' buttons may only be there once the map is open). Since
+-- 0.35.810 Flow has one button there (MapButton.lua); the route, flight masters, walked
+-- paths and Flow Dungeon Map are in its right-click menu.
 function M.PlaceCorners()
-    local b = M.DrawerButton and M.DrawerButton()
-    local r = b and b.routeToggle
-    if r then M.PlaceCorner(r, 1) end
-    local fb = _G.FlowMapFlightsToggle
-    if fb then M.PlaceCorner(fb, 2) end
-    local pb = _G.FlowMapPathsToggle   -- (0.35.553: the walked paths, MapPaths.lua)
-    if pb then M.PlaceCorner(pb, 3) end
-    local db = _G.FlowMapDungeonsButton   -- (0.35.718: Flow Dungeon Map, DungeonMap.lua)
-    if db then M.PlaceCorner(db, 4) end
+    local B = ns.mapButton
+    local b = B and B.Button and B.Button()
+    if b then return M.PlaceCorner(b, 1) end
+    return false
 end
 -- A switch's ground and edge: a square with a thin edge, or (round = true) the
 -- game's own minimap-button pieces, as Questie's map button and the other
@@ -1608,8 +1612,8 @@ local function buildButton()
     -- (The Flow Router's own button stays here, above the game's quest list
     -- button. 0.35.503 moved all three of Flow's buttons into the bar above
     -- the map: "wait, the Flow Router button should remain over next to the
-    -- quest button, just as it was". The other two are in the map's top left
-    -- corner now: M.PlaceCorner.)
+    -- quest button, just as it was". The others are one Flow button in the
+    -- map's top left corner now, 0.35.810: MapButton.lua.)
     local w, h = 32, 32
     if blizz and blizz.GetSize then
         local bw, bh = blizz:GetSize()
@@ -1703,75 +1707,6 @@ local function buildButton()
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
-    -- Route on the map, on/off: one click, right above the drawer button. A
-    -- little route (dots joined by lines) in the route colour; crossed out
-    -- in red while the route is hidden.
-    local r = CreateFrame("Button", "FlowMapRouteToggle", WorldMapFrame)
-    r:SetSize(b:GetWidth(), b:GetHeight())
-    r:SetPoint("BOTTOM", b, "TOP", 0, 4)   -- (until the map's corner is looked at: M.PlaceCorner)
-    r:SetFrameStrata("HIGH")
-    r:SetFrameLevel(b:GetFrameLevel())
-    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-    r.edge = {}
-    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
-                           { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local t = r:CreateTexture(nil, "BORDER")
-        t:SetPoint(pts[1]); t:SetPoint(pts[2])
-        if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
-        r.edge[i] = t
-    end
-    r.legs = { r:CreateLine(nil, "ARTWORK"), r:CreateLine(nil, "ARTWORK") }
-    r.dots = {}
-    local DOTS = { { -0.28, -0.22 }, { 0, 0.18 }, { 0.28, -0.12 } }
-    for i = 1, 3 do
-        local d = r:CreateTexture(nil, "OVERLAY")
-        d:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-        d:SetSize(5, 5)
-        r.dots[i] = d
-    end
-    r.slash = r:CreateLine(nil, "OVERLAY", nil, 2)
-    r.slash:SetThickness(2)
-    theme():HoverGlow(r)
-    function r:Draw()
-        local on = ns.db.nav.mapLines ~= false
-        local c, hot = theme().route, self:IsMouseOver()
-        local w, h = self:GetWidth(), self:GetHeight()
-        local look = theme().ToggleLook(on, hot, c)
-        self.look = look
-        M.PaintToggle(self, look)
-        c = look.ink
-        for i, d in ipairs(self.dots) do
-            d:ClearAllPoints()
-            d:SetPoint("CENTER", self, "CENTER", DOTS[i][1] * w, DOTS[i][2] * h)
-            d:SetVertexColor(c[1], c[2], c[3], on and 1 or 0.8)
-        end
-        for i, l in ipairs(self.legs) do
-            l:SetThickness(1.5)
-            l:SetStartPoint("CENTER", self, DOTS[i][1] * w, DOTS[i][2] * h)
-            l:SetEndPoint("CENTER", self, DOTS[i + 1][1] * w, DOTS[i + 1][2] * h)
-            l:SetColorTexture(1, 1, 1, on and 0.85 or 0.3)
-        end
-        self.slash:SetShown(false)   -- (0.35.489: off is grey, as on the other buttons; no red slash)
-        self.slash:SetStartPoint("CENTER", self, -w * 0.32, -h * 0.32)
-        self.slash:SetEndPoint("CENTER", self, w * 0.32, h * 0.32)
-        self.slash:SetColorTexture(1, 0.3, 0.3, 1)
-    end
-    r:SetScript("OnClick", function(self)
-        ns.db.nav.mapLines = ns.db.nav.mapLines == false
-        self:Draw()
-        M:Redraw()
-        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
-    end)
-    r:SetScript("OnEnter", function(self)
-        self:Draw()
-        ns.Tip(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Flow route on the map: " .. (ns.db.nav.mapLines ~= false and "shown" or "hidden"))
-        GameTooltip:AddLine("Click to " .. (ns.db.nav.mapLines ~= false and "hide" or "show") .. " it.", 1, 1, 1)
-        GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
-    r:Draw()
-    b.routeToggle = r
     return b
 end
 
@@ -2532,7 +2467,6 @@ local function updateList()
     if collapsed() or not ns.nav:PlayerPos() then list:Hide() end
     button = button or buildButton()
     button:Draw()
-    if button.routeToggle then button.routeToggle:Draw() end
     local plan = ns.nav.plan
     -- Keep the panel up even with an empty route, so the mode can be switched back.
     plan = plan or {}
@@ -3034,12 +2968,8 @@ local function fullDraw()
         host:EnableMouse(false)
     end
     M._fullDraws = M._fullDraws + 1
-    -- Flow's two switches in the map's top left corner, placed again now and then
-    -- (another add-on's buttons there may have come or gone).
-    if GetTime() - (M.cornerAt or -10) > 3 then
-        M.cornerAt = GetTime()
-        pcall(M.PlaceCorners)
-    end
+    -- (The Flow button in the map's corner is placed by its own tick, MapButton.lua: it
+    -- stays while this draws nothing.)
     host:SetFrameStrata(aboveMap())
     host:SetFrameLevel(math.min(c:GetFrameLevel() + 1000, 9000))
     -- Reuse frames in place and only hide leftovers afterwards: hiding the
@@ -3277,6 +3207,50 @@ ns:OnLoad(function()
     end)
 end)
 
+-- Everything the route drew on the map taken away at once (the Flow button switched off, or
+-- /flow map off): lines, points, areas, zone marks, your waypoint and the banner. The Flow
+-- Router's list beside the map is a window of its own, with its own button: it stays.
+function M.HideDrawn()
+    for i = 1, nLines do lines[i]:Hide() end
+    for i = 1, nPins do pins[i]:Hide() end
+    for i = 1, nBlobs do blobs[i]:Hide() end
+    for _, p in ipairs(groupPins) do p:Hide() end
+    if wpPin then wpPin:Hide() end
+    if profPin then profPin:Hide() end
+    if M.banner then M.banner:Hide() end
+    legs, links.n = {}, 0
+    drawTrail()   -- no legs: the dots (or dashes) go too
+    for k in pairs(last) do last[k] = nil end
+end
+
+-- (0.35.810) The route's ticks in the Flow button's right-click menu (MapButton.lua). The
+-- switch was a round button of its own in the map's corner; its setting is the same
+-- (nav.mapLines), so everyone keeps their choice.
+ns:Register("mapLayer", "route", {
+    order = 10,
+    label = "Route, steps and quest areas",
+    tip = "Your route on the map: the path between your steps, each step's point and label, the areas of your quests, your waypoint.",
+    get = function() return ns.db.nav.mapLines ~= false end,
+    set = function(on) ns.db.nav.mapLines = on and true or false end,
+    refresh = function()
+        if ns.mapButton.AllOn() then if WorldMapFrame and WorldMapFrame:IsShown() then M:Redraw() end
+        else M.HideDrawn() end
+    end,
+})
+ns:Register("mapLayer", "overview", {
+    order = 11, under = "route",
+    label = "One mark a zone when zoomed out",
+    tip = "On a continent's map (or the world's), the route is one numbered mark for each zone, in the order you visit them.",
+    get = function() return M.OverviewOn() end,
+    set = function(on) M.SetOverview(on) end,
+})
+ns:Register("mapView", "router", {
+    order = 30,
+    label = "Flow Router",
+    tip = "Flow's route list beside the map (also the button above the game's quest list button).",
+    open = function() M:SetDrawer(true) end,
+})
+
 ns.commands.map = function(arg)
     arg = (arg or ""):lower()
     local pct = arg:match("^opacity%s+(%d+)%%?$")
@@ -3293,17 +3267,10 @@ ns.commands.map = function(arg)
         return
     end
     if arg == "on" or arg == "off" then
-        ns.db.nav.mapRoute = (arg == "on")
-        if arg == "off" then
-            for i = 1, nLines do lines[i]:Hide() end
-            for i = 1, nPins do pins[i]:Hide() end
-            for i = 1, nBlobs do blobs[i]:Hide() end
-            if list then list:Hide() end
-            legs, links.n = {}, 0
-            drawTrail()   -- no legs: the dots (or dashes) go too
-            for k in pairs(last) do last[k] = nil end
-        end
-        ns:Print("route on the world map " .. arg)
+        -- (0.35.810) The same as a click on the Flow button on the map: everything Flow draws there.
+        if ns.mapButton and ns.mapButton.SetAll then ns.mapButton.SetAll(arg == "on")
+        else ns.db.nav.mapRoute = (arg == "on"); if arg == "off" then M.HideDrawn() end end
+        ns:Print("Flow on the world map " .. arg)
     else
         ns:Print("/flow map on|off, /flow map opacity 10-100, /flow map move on|off. Hover a checkpoint to preview, click to choose. Alt-click the map to set a waypoint.")
     end
@@ -3346,6 +3313,7 @@ function M.Lines()
         names[#names + 1] = string.format("%s (%d x %d at %d, %d)", tostring(f.name), f.w, f.h, f.left, f.top)
     end
     out[#out + 1] = "  other buttons in the map's top left corner: " .. (#names > 0 and table.concat(names, "; ") or "none found (or the map hasn't been open)")
+    for _, l in ipairs(ns.mapButton and ns.mapButton.Lines and ns.mapButton.Lines() or {}) do out[#out + 1] = "  " .. l end   -- (0.35.810: MapButton.lua)
     out[#out + 1] = string.format("  a step's point answers the mouse %s across (drawn %s); the game's waypoint pin: %s",
         M.lastReach and string.format("%.0f", M.lastReach) or "?", M.lastDrawn and string.format("%.0f", M.lastDrawn) or "?",
         M.gamePinLast and string.format("%.0f px on screen (%s)", M.gamePinLast, tostring(M.gamePinTemplate)) or "none seen on the map")

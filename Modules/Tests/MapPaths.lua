@@ -28,23 +28,23 @@ ns:Register("test", "map paths: walked joins drawn bold where walked often, the 
     t:ok(type(P.Lines()[1]) == "string", "/flow paths lists them")
 end)
 
-ns:Register("test", "click: the walked paths switch in the map's corner", function(t)
+-- (0.35.810: a tick in the Flow button's right-click menu on the map, MapButton.lua; it was a switch of its own.)
+ns:Register("test", "click: the walked paths tick in the Flow button's menu", function(t)
     if InCombatLockdown() then return end
-    local P = ns.mapPaths
-    local b = P.Button and P.Button()
-    if not b then return end
-    t:eq(b:GetName(), "FlowMapPathsToggle", "a third switch beside the route's and the flight masters'")
+    local P, MB = ns.mapPaths, ns.mapButton
+    t:ok(P.Button == nil and _G.FlowMapPathsToggle == nil, "no switch of its own on the map any more")
+    local def = ns:Get("mapLayer", "paths")
+    t:ok(def ~= nil and def.get == P.On, "a tick in the Flow button's menu, read from the same setting")
+    if not (def and MB) then return end
     with(ns.db.nav, "mapPaths", false, function()
-        local ok = pcall(b:GetScript("OnClick"), b)
-        t:ok(ok and P.On(), "a click shows the paths")
-        ok = pcall(b:GetScript("OnClick"), b)
-        t:ok(ok and not P.On(), "another hides them")
-        local okE = pcall(b:GetScript("OnEnter"), b)
-        t:ok(okE, "pointing at it says what it is")
-        pcall(b:GetScript("OnLeave"), b)
+        local it = MB.LayerItem("paths", def)
+        local ok = pcall(it.func)
+        t:ok(ok and P.On(), "ticking it shows the paths")
+        ok = pcall(it.func)
+        t:ok(ok and not P.On(), "again hides them")
     end)
-    b.round = true
-    t:ok(pcall(b.Draw, b) and b.mmRing ~= nil and b.mmRing:IsShown(), "it wears the corner's round look (the game's ring)")
+    local clean = ns:Get("mapLayer", "pathsClean")
+    t:ok(clean ~= nil and clean.under == "paths", "made clean (roads): a choice under it")
     local said = {}
     with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() ns.commands.paths("") end)
     t:ok(said[1] and said[1]:find("Flow paths", 1, true) ~= nil, "/flow paths says it")
@@ -155,25 +155,6 @@ ns:Register("test", "clean paths: joins are smoothed, their ends kept; made agai
     for i = 1, 300 do g1.x[i] = i; g2.x[i] = i end
     g2.x[301] = 301
     t:eq(PC.Sig(g1, 10), PC.Sig(g2, 10), "a tidy after login and one new point: not made again")
-end)
-
--- 0.35.641: "can we also improve the pathing icon?"
-ns:Register("test", "click: the walked paths switch draws a winding trail, on and off", function(t)
-    local P = ns.mapPaths
-    local pts = P.IconTrail(14)
-    t:eq(#pts, 15, "fifteen points along the S")
-    t:ok(math.abs(pts[1][1] + 0.30) < 0.001 and math.abs(pts[15][1] - 0.30) < 0.001, "from the lower left to the upper right")
-    for _, q in ipairs(pts) do t:ok(math.abs(q[1]) <= 0.5 and math.abs(q[2]) <= 0.5, "inside the button") end
-    local b = P.Button and P.Button()
-    if b then
-        local was = P.On()
-        t:ok(pcall(b.Draw, b), "it draws")
-        t:ok(b.to:IsShown() ~= nil and b.marks[1]:IsShown() and not b.marks[2]:IsShown(), "footsteps: every other step")
-        local ok = pcall(b:GetScript("OnClick"), b)
-        t:ok(ok and P.On() ~= was, "a click switches the paths")
-        pcall(b:GetScript("OnClick"), b)
-        t:eq(P.On(), was, "and back")
-    end
 end)
 
 -- 0.35.649: "go back to the original pathing data and how you were drawing it" and "paths going all over the place,
@@ -425,27 +406,24 @@ ns:Register("test", "threat on nameplates: a badge behind the number, coloured b
 end)
 
 -- 0.35.718: "How do I open the dungeon maps? Can we just add a tab ... styled like all the other ones on top of the map?"
-ns:Register("test", "click: the world map's Dungeons button opens Flow Dungeon Map; right-click lists them", function(t)
-    local DM, M = ns.dungeonMap, ns.mapOverlay
-    t:ok(DM and DM.MapButton, "the button's maker is there")
-    if not (DM and DM.MapButton and WorldMapFrame) or InCombatLockdown() then return end
-    local b = DM.MapButton()
-    t:ok(b ~= nil and b:GetName() == "FlowMapDungeonsButton", "the button, named as Flow's others")
-    t:eq(DM.MAP_SLOT, 4, "fourth in the corner's column, after the route, flight masters and walked paths")
-    local toggled, picked = 0, 0
-    with(DM, "Toggle", function() toggled = toggled + 1 end, function()
+-- (0.35.810) Now two entries in the Flow button's right-click menu on the map (MapButton.lua), no button of its own.
+ns:Register("test", "click: the Flow button's menu opens Flow Dungeon Map, or lists the dungeons", function(t)
+    local DM, MB = ns.dungeonMap, ns.mapButton
+    if not (DM and MB) then t:ok(false, "DungeonMap.lua or MapButton.lua not loaded") return end
+    t:ok(DM.MapButton == nil and _G.FlowMapDungeonsButton == nil, "no button of its own on the map any more")
+    local map, list = ns:Get("mapView", "dungeonMap"), ns:Get("mapView", "dungeonList")
+    t:ok(map ~= nil and list ~= nil, "both are in the menu")
+    if not (map and list) then return end
+    local shown, picked = 0, 0
+    with(DM, "Show", function() shown = shown + 1 end, function()
         with(DM, "OpenPicker", function() picked = picked + 1 end, function()
-            local okL = pcall(b:GetScript("OnClick"), b, "LeftButton")
-            t:ok(okL and toggled == 1 and picked == 0, "click: opens Flow Dungeon Map")
-            local okR = pcall(b:GetScript("OnClick"), b, "RightButton")
-            t:ok(okR and picked == 1 and toggled == 1, "right-click: the list of dungeons")
+            local a = MB.ViewItem("dungeonMap", map)
+            t:eq(a.text, "Open Flow Dungeon Map", "named as the view is")
+            t:ok(pcall(a.func) and shown == 1 and picked == 0, "it opens Flow Dungeon Map")
+            local b = MB.ViewItem("dungeonList", list)
+            t:ok(pcall(b.func) and picked == 1 and shown == 1, "the other: the list of dungeons")
         end)
     end)
-    local okD = pcall(b.Draw, b)
-    t:ok(okD and b.look ~= nil, "drawn with the same look as the other map switches")
-    t:ok(pcall(b:GetScript("OnEnter"), b), "its tooltip")
-    GameTooltip:Hide()
-    t:ok(M and M.PlaceCorners and pcall(M.PlaceCorners), "the corner's column places it with the others")
 end)
 
 -- 0.35.719: "the route was asked to start with one step (arrived) and started with another" x6; mailbox

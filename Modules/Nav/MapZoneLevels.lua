@@ -319,7 +319,7 @@ local function yourZone()
 end
 
 function ZL.Tick()
-    if not (ZL.On() and WorldMapFrame and WorldMapFrame:IsShown()) then hideCard() return end
+    if not (ZL.On() and ns.mapButton.AllOn() and WorldMapFrame and WorldMapFrame:IsShown()) then hideCard() return end   -- (and the Flow button on the map on, 0.35.810)
     -- A pin's own tooltip wins: no card on top of it.
     if GameTooltip:IsShown() then hideCard() return end
     local level = UnitLevel("player") or 1
@@ -344,6 +344,23 @@ ns:OnLoad(function()
         elseif shownFor then hideCard() end
     end)
 end)
+
+-- (0.35.810) Ticks in the Flow button's right-click menu on the world map (MapButton.lua).
+ns:Register("mapLayer", "zones", {
+    order = 40,
+    label = "Zone info card",
+    tip = "On the continent map, the zone under the cursor: its name, level range (coloured against your level) and the fishing skill its waters need.",
+    get = ZL.On,
+    set = ZL.Set,
+    refresh = function() if not ns.mapButton.AllOn() then hideCard() end end,
+})
+ns:Register("mapLayer", "zonesHere", {
+    order = 41, under = "zones",
+    label = "Your zone's card without hovering",
+    tip = "With nothing hovered, the card shows the zone you're in.",
+    get = ZL.Here,
+    set = function(on) ns.db.nav.mapZoneHere = on and true or false; hideCard() end,
+})
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", label = "Zone info when hovering the world map",
