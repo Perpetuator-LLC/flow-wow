@@ -409,7 +409,7 @@ ns:On("PLAYER_ENTERING_WORLD", function() tick() end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "combat",
         window = "buttons", label = "Target button for a named kill",
         note = "(a button that targets the one mob your step names)",
         tip = "When the step you're heading to is killing one named mob -- the quest names one creature and "

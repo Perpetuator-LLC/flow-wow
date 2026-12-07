@@ -215,7 +215,7 @@ ns:On("CLICKBINDINGS_SET_HIGHLIGHTS_SHOWN", function() bindings = nil end)
 ns:On("PLAYER_ENTERING_WORLD", function() bindings = nil end)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "group", label = "What your clicks cast, by the cursor", frame = "FlowClickHint",
+    ns.settings:AddCheck{ group = "party", label = "What your clicks cast, by the cursor", frame = "FlowClickHint",
         note = "(hold Shift, Ctrl or Alt over a party frame)",
         tip = "Holding Shift, Ctrl or Alt over a party, player or target frame, a small card by the cursor says what each mouse button casts with those keys (the game's Click Bindings, in the spellbook): LMB Regrowth, RMB Rejuvenation.",
         get = function() return CH.On() end,
