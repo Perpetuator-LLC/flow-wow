@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.830
+
+- **An objective that's counted somewhere else now shows where you actually do it.** Kodo Roundup's "Kodos tamed 0/5" showed a small area around Smeed Scrabblescrew at his camp, where there are no kodos. Questie files it as "kill credit": counted for one creature, but done to the creatures it lists. Here that means using the Kodo Kombobulator on the Aged, Dying and Ancient Kodos out in the Kodo Graveyard, and the count goes up when they reach Smeed. Flow had no place for that kind of objective, so it used the quest's other spot, the camp. Now the step covers the spots of the creatures it lists, the arrow looks for each of them, and the step's tooltip says "Use the Kodo Kombobulator on Aged Kodo, Dying Kodo or Ancient Kodo". It's the same for every quest of this kind: using a thing on creatures, taming them, or killing one of several kinds for one count. Flow only falls back to the counting spot when the quest data doesn't say where those creatures are. The same creatures now also count for the quest's map pins, for the zone the quest is done in, and for `/flow questdata`.
+
 ## 0.35.829
 
 - **Items from a quest you dropped are no longer kept forever.** A quest you abandoned wasn't "done", so its items said "keep: a quest you haven't done uses it" for good. Flow now knows which quests you dropped, from its quest journal: you took one, and it left your log with no hand-in. An item only that quest used now says so: "Encrusted Tail Fin in your bags: for Encrusted Tail Fins, which you dropped: sell it." With no vendor price, it says to destroy it. Flow never destroys anything itself.

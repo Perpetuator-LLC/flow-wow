@@ -311,7 +311,7 @@ local function looksAt(z, q)
     local raw, elite = q.raw or {}, false
     for _, od in ipairs(type(raw.ObjectiveData) == "table" and raw.ObjectiveData or {}) do
         local npcs = {}
-        if od.Type == "monster" then npcs[1] = od.Id
+        if od.Type == "monster" or od.Type == "killcredit" then npcs = Q.ActedOn(od)   -- (0.35.830)
         elseif od.Type == "item" then
             local item = Q:QuestieGet("GetItem", od.Id)
             for i, id in ipairs(item and item.npcDrops or {}) do

@@ -311,9 +311,11 @@ function ZQ.Places(q)
     end
     for _, od in ipairs(type(raw.ObjectiveData) == "table" and raw.ObjectiveData or {}) do
         local area
-        if od.Type == "monster" then
-            local npc = getOf("GetNPC", od.Id)
-            area = npc and ZQ.MostArea(npc.spawns)
+        if od.Type == "monster" or od.Type == "killcredit" then   -- (0.35.830: the creatures it's done to)
+            for _, n in ipairs(ns.quests.ActedOn(od)) do
+                local npc = getOf("GetNPC", n)
+                area = area or (npc and ZQ.MostArea(npc.spawns))
+            end
         elseif od.Type == "object" then
             local o = getOf("GetObject", od.Id)
             area = o and ZQ.MostArea(o.spawns)

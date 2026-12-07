@@ -81,7 +81,8 @@ function QM.Spots(id)
     for _, o in ipairs(type(st.GameObject) == "table" and st.GameObject or {}) do addSpawns("start", get("GetObject", o)) end
     for _, it in ipairs(type(st.Item) == "table" and st.Item or {}) do addItem("start", it) end
     for _, od in ipairs(type(raw.ObjectiveData) == "table" and raw.ObjectiveData or {}) do
-        if od.Type == "monster" then addSpawns("work", get("GetNPC", od.Id))
+        if od.Type == "monster" or od.Type == "killcredit" then   -- (0.35.830: the creatures it's done to)
+            for _, n in ipairs(Q.ActedOn(od)) do addSpawns("work", get("GetNPC", n)) end
         elseif od.Type == "object" then addSpawns("work", get("GetObject", od.Id))
         elseif od.Type == "item" then addItem("work", od.Id) end
     end

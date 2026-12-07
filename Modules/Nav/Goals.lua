@@ -277,6 +277,7 @@ local function questGoals(db, q, goals, opts)
             local holders = {}  -- the things in the world it's picked up from (0.35.508)
             local mobs = {}     -- { name, min, max, rate }: their levels, and how often they drop it (0.35.232)
             local mobIds = {}   -- (0.35.802) their NPC numbers: a held step's mob says so in its tooltip (HeldTip.lua)
+            local toolName      -- (0.35.830) what you use on them, for a kill-credit objective
             if od.Type == "monster" then
                 local npcRaw
                 what, npcRaw = npcSpawns(db, spawns, od.Id); verb = "Kill"
@@ -287,6 +288,30 @@ local function questGoals(db, q, goals, opts)
                 if npcRaw and (npcRaw.rank or 0) >= 1 then elite = true end
             elseif od.Type == "object" then
                 what = objectSpawns(db, spawns, od.Id); verb = "Use"
+            elseif od.Type == "killcredit" then
+                -- (0.35.830) Counted for one creature but done to the ones it lists: "Kodos tamed 0/5"
+                -- is done with the Kodo Kombobulator on the Aged, Dying and Ancient Kodos out in the
+                -- Kodo Graveyard, and counted back at Smeed. Flow had no place for this kind, so the
+                -- step went to the quest's other spot ("Lure the Kodos to Smeed"), the camp, where
+                -- there are no kodos. Its place is where those creatures are; with none known it
+                -- falls back to that spot as before (the objectives Flow can't place, below).
+                local anyNormal, anyElite = false, false
+                for _, npcId in ipairs(ns.quests.ActedOn(od)) do
+                    local name, npcRaw = npcSpawns(db, spawns, npcId)
+                    if name then
+                        targets[#targets + 1] = name
+                        mobs[#mobs + 1] = { name = name, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel }
+                        mobIds[#mobIds + 1] = npcId
+                        if npcRaw and (npcRaw.rank or 0) >= 1 then anyElite = true else anyNormal = true end
+                    end
+                end
+                elite = anyElite and not anyNormal
+                -- Done with a thing the quest gives you (the Kombobulator): you use it on them, not kill them.
+                local toolId = ns.quests.ToolOf(quest)
+                local tool = toolId and call(db, "GetItem", toolId)
+                toolName = tool and tool.name or (toolId and "what the quest gave you") or nil
+                verb = toolId and "Use" or "Kill"
+                what = #targets > 0 and ns.quests.OrList(targets) or od.Text
             elseif od.Type == "event" and type(od.Coordinates) == "table" then
                 -- "Cleanse the Thunderhorn Water Well": something to do at a
                 -- place. Questie has the place (the quest's trigger spot).
@@ -475,6 +500,7 @@ local function questGoals(db, q, goals, opts)
                             local d = { "Quest: " .. (title or "?"), "Objective: " .. (ns.ProgressText(objText) or "?") }
                             if opts.who then d[#d + 1] = opts.who .. "'s quest: you're helping them (kill credit is shared in a party)." end
                             if #givers > 0 then d[#d + 1] = "You get it from " .. ns.quests.AndList(givers) .. ": talk to them." end
+                            if od.Type == "killcredit" then d[#d + 1] = ns.quests.WorkLine(toolName, what) end
                             if held and not elite and ns.projection and ns.projection.Taken(q.id) then
                                 d[#d + 1] = string.format("Picked up ahead (Pick up quests I'll grow into): its steps open at level %d.", held)
                             elseif held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo). Some are fine solo: your call, and it counts if you do it.",
@@ -1310,6 +1336,51 @@ function ns.quests.AndList(list)
     if n == 0 then return "" end
     if n == 1 then return tostring(list[1]) end
     return table.concat(list, ", ", 1, n - 1) .. " and " .. tostring(list[n])
+end
+
+-- Pure: { "A", "B", "C" } -> "A, B or C" (the same name twice once).
+function ns.quests.OrList(list)
+    local out, seen = {}, {}
+    for _, s in ipairs(list or {}) do
+        if not seen[s] then seen[s] = true; out[#out + 1] = tostring(s) end
+    end
+    local n = #out
+    if n == 0 then return "" end
+    if n == 1 then return out[1] end
+    return table.concat(out, ", ", 1, n - 1) .. " or " .. out[n]
+end
+
+-- (0.35.830) Pure: the creatures an objective is done to, by NPC number. A kill-credit objective
+-- ("Kodos tamed 0/5") is counted for one creature, often one you never see or the quest giver, but
+-- done to the ones it lists: Kodo Roundup's Kombobulator works on the Aged, Dying and Ancient Kodos,
+-- and the count goes up back at Smeed. A kill objective is done to its one creature.
+--   od: one of the quest data's objectives -> { npcId, ... } (the counted one when it lists none)
+function ns.quests.ActedOn(od)
+    if type(od) ~= "table" then return {} end
+    if od.Type == "monster" then return type(od.Id) == "number" and { od.Id } or {} end
+    if od.Type ~= "killcredit" then return {} end
+    local out, seen = {}, {}
+    for _, id in ipairs(type(od.IdList) == "table" and od.IdList or {}) do
+        if type(id) == "number" and not seen[id] then seen[id] = true; out[#out + 1] = id end
+    end
+    if #out == 0 and type(od.RootId) == "number" then out[1] = od.RootId end
+    return out
+end
+
+-- (0.35.830) Pure: the thing a quest gives you, or needs you to bring, to do it with (Kodo Roundup's
+-- Kodo Kombobulator): its item number, or nil.
+function ns.quests.ToolOf(quest)
+    if type(quest) ~= "table" then return nil end
+    local id = tonumber(quest.sourceItemId)
+    if id and id > 0 then return id end
+    return ns.quests.SourceItems(quest)[1]
+end
+
+-- (0.35.830) Pure: the tooltip line saying where a kill-credit objective is done.
+function ns.quests.WorkLine(tool, who)
+    who = (who and who ~= "") and who or "the creatures it names"
+    if tool then return string.format("Use the %s on %s: Flow shows where they are, not where it's counted.", tool, who) end
+    return string.format("Done at %s: Flow shows where they are.", who)
 end
 
 -- Pure: the step text for a quest the game has marked failed.

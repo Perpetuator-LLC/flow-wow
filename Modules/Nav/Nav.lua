@@ -1379,7 +1379,8 @@ function N.QuestLeadsTo(quest, get, zoneOfArea)
     end
     local function npc(id) local n = id and get("GetNPC", id) if type(n) == "table" then add(n.spawns) end end
     for _, od in ipairs(type(quest.ObjectiveData) == "table" and quest.ObjectiveData or {}) do
-        if od.Type == "monster" then npc(od.Id)
+        if od.Type == "monster" or od.Type == "killcredit" then   -- (0.35.830: the creatures it's done to)
+            for _, n in ipairs(ns.quests.ActedOn(od)) do npc(n) end
         elseif od.Type == "object" then
             local o = get("GetObject", od.Id)
             if type(o) == "table" then add(o.spawns) end

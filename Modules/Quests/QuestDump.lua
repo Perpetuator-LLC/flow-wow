@@ -80,9 +80,11 @@ function QD.Quest(id)
     for i, od in pairs(type(quest.ObjectiveData) == "table" and quest.ObjectiveData or {}) do
         out[#out + 1] = string.format("  objective %s: type %s, id %s, text %s", tostring(i), tostring(od.Type), tostring(od.Id), tostring(od.Text))
         if od.Type == "item" and type(od.Id) == "number" then out[#out + 1] = "    " .. itemLine(db, od.Id) end
-        if od.Type == "monster" and type(od.Id) == "number" then
-            local npc = call(db, "GetNPC", od.Id)
-            out[#out + 1] = string.format("    npc %d %s: spawns in %d zone(s), waypoints in %d", od.Id, tostring(npc and npc.name), QD.Count(npc and npc.spawns), QD.Count(npc and npc.waypoints))
+        -- (0.35.830) And a kill-credit objective's creatures: where it's done ("Kodos tamed").
+        if od.Type == "killcredit" then out[#out + 1] = string.format("    counted for npc %s", tostring(od.RootId)) end
+        for _, n in ipairs((od.Type == "monster" or od.Type == "killcredit") and ns.quests.ActedOn(od) or {}) do
+            local npc = call(db, "GetNPC", n)
+            out[#out + 1] = string.format("    npc %d %s: spawns in %d zone(s), waypoints in %d", n, tostring(npc and npc.name), QD.Count(npc and npc.spawns), QD.Count(npc and npc.waypoints))
         end
     end
     for _, field in ipairs({ "requiredSourceItems", "sourceItemId", "triggerEnd", "extraObjectives", "objectives", "preQuestSingle", "preQuestGroup", "questFlags", "specialFlags" }) do
