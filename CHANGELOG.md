@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.826
+
+- **The quest offered straight after a turn-in is accepted for you again.** Since 0.35.791, Flow takes a quest when it's on Flow's route (or everything, with Accept everything ticked). But the route only hears of a quest a turn-in unlocks a second or two after the turn-in, and the game shows that quest at once: the NPC's list again (Takata Steelblade's two quests after Alliance Relations), or the next quest's page right after the reward (Warug Bonesplitter's The Burning of Spirits). Flow said "not on Flow's route" and left it to you; talking to the NPC again worked because the route had caught up by then. Now a quest the route refuses just after you turn in or accept one waits up to 6 seconds for the route, then is decided again while the window is still up. Every way a quest is offered goes through the same decision: an NPC's list, a plain list, the next quest after a turn-in, a quest an item starts, and a quest your party shares. Holding Ctrl (or Shift) still leaves it to you, and it now does for a party member's shared quest too. The diagnostics have a new "auto accept" part listing each quest window and what Flow decided, and why.
+
 ## 0.35.825
 
 - **Flow's self-tests no longer fill your problems list with route warnings.** Every reload on a developer install added three "the route was asked to start with one step (arrived) and started with another" entries (102 so far). They came from Flow's own tests and were saved as if they were yours. Changes the tests make are no longer recorded, and the ones already saved are dropped at your next reload.

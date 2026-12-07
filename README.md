@@ -828,6 +828,7 @@ Flow for WoW is a separate project from Flow Engine.
   on a Flow bar on top of the quest window: **Accept Flow's route** (on to start with: only the
   quests your route has you pick up, and one an item of yours starts; take any other yourself) and
   **Accept everything** (every quest offered, grey ones too). Repeatable hand-ins are always yours.
+  The quest a turn-in opens is taken too: Flow waits a moment for the route to hear of it.
   A quest you take yourself in a zone you haven't ticked asks if you want to quest there. Hold Ctrl
   (or Shift) as you click the NPC to do it yourself; `/flow turnin on|off` and
   `/flow accept route | all | off` set them too.

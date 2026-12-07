@@ -4018,6 +4018,103 @@ ns:Register("test", "quests: new ones are accepted by the quest window's two tic
     t:ok(Z.ByHand(99, nil), "nothing to ask: yours")
 end)
 
+ns:Register("test", "quests: every way a quest is offered gets one decision, and a follow-up after a turn-in waits for the route", function(t)
+    -- 0.35.826: "turned in Alliance Relations at Takata Steelblade ... two quests to accept ... Flow didn't
+    -- accept them; Escape, talk again, both accepted at once." The route hears of a follow-up a moment after
+    -- the turn-in, and the window came up first: refused as not on Flow's route.
+    local AT, N, QS = ns.autoTurnIn, ns.nav, ns.questShare
+    -- Is the route behind the game?
+    t:ok(AT.RouteBehind(10, 9), "the route read your quests before the turn-in: behind")
+    t:ok(AT.RouteBehind(10, 10), "in the same moment: behind (it may have read them just before)")
+    t:ok(not AT.RouteBehind(10, 11), "read after it: caught up")
+    t:ok(AT.RouteBehind(10, nil), "never read: behind")
+    t:ok(not AT.RouteBehind(nil, 5), "no quest change since the reload: nothing to wait for")
+    t:eq(AT.OnRefuse(true, 0), "wait", "behind: wait for the route")
+    t:eq(AT.OnRefuse(true, AT.ROUTE_WAIT), "leave", "waited long enough: yours")
+    t:eq(AT.OnRefuse(false, 0), "leave", "caught up: the route's no stands")
+    -- The one decision, for each way a quest is offered. Flow's route ticked, Everything not.
+    local base = { route = true, all = false, free = 10 }
+    local function d(extra)
+        local o = {}
+        for k, v in pairs(base) do o[k] = v end
+        for k, v in pairs(extra) do o[k] = v end
+        return (AT.Decide(o))
+    end
+    -- An NPC's list (gossip or a plain list): the route's pickup is taken, the others left to you.
+    t:eq(d({ onRoute = true }), "accept", "list: a pickup on the route")
+    t:eq(d({ onRoute = false }), "leave", "list: not on the route, the route caught up")
+    -- The follow-up a turn-in opens (QUEST_DETAIL with no list between, or the list shown again).
+    t:eq(d({ onRoute = false, behind = true, waited = 0 }), "wait", "after a turn-in: wait for the route")
+    t:eq(d({ onRoute = true, behind = true, waited = 1 }), "accept", "the route has it now: taken")
+    t:eq(d({ onRoute = false, behind = true, waited = AT.ROUTE_WAIT }), "leave", "the route never had it: yours")
+    -- A quest an item starts, and Everything ticked.
+    t:eq(d({ fromItem = true }), "accept", "an item of yours: taken")
+    t:eq(d({ all = true, route = false }), "accept", "Everything: taken")
+    t:eq(d({ route = false, onRoute = true }), "skip", "neither tick: Flow leaves it")
+    t:eq(d({ onRoute = true, free = 0 }), "skip", "a full quest log: Flow leaves it")
+    t:eq(d({ onRoute = true, repeatable = true }), "skip", "a repeatable hand-in: never")
+    -- Another player's quest: only your party's, with sharing on.
+    t:eq(d({ fromPlayer = true, party = true, shared = true }), "accept", "your party shared it: taken")
+    t:eq(d({ fromPlayer = true, party = false, shared = true }), "skip", "a stranger's: not")
+    t:eq(d({ fromPlayer = true, party = true, shared = false }), "skip", "sharing off: not")
+    -- Ctrl (or Shift) held: every way, yours, even when the route is behind or it's your party's.
+    for _, extra in ipairs({ { onRoute = true }, { fromItem = true }, { all = true }, { onRoute = false, behind = true },
+                             { fromPlayer = true, party = true, shared = true } }) do
+        extra.held = true
+        t:eq(d(extra), "skip", "Ctrl held: yours")
+    end
+    if QS and QS.TakeShared then
+        t:ok(QS.TakeShared(true, true, false, 5), "a party member's quest: taken")
+        t:ok(not QS.TakeShared(true, true, true, 5), "with Ctrl held: yours (as an NPC's)")
+        t:ok(not QS.TakeShared(true, true, false, 0), "a full log: not")
+        t:ok(not QS.TakeShared(false, true, false, 5), "sharing off: not")
+    end
+    -- A list's verdict: a quest waiting for the route comes before one that's simply not Flow's.
+    local verdicts = { [1] = "leave", [2] = "wait" }
+    local i, _, refused, _, v = AT.PickAvailable({ { id = 1, title = "Not yours" }, { id = 2, title = "Follow-up" } },
+        function(q) return false, "no", verdicts[q.id] end)
+    t:ok(i == nil and refused and refused.id == 2 and v == "wait", "the follow-up waits; nothing opened yet")
+    -- The facts come from Flow's route: the plan, and when it last read your quests.
+    local plan = { { goal = { key = "pickup:1433", title = "Alliance Relations" } } }
+    with(N, "plan", plan, function()
+        with(N, "planReadAt", 100, function()
+            with(AT, "changedAt", 101, function()
+                with(AT, "Paused", function() return false end, function()
+                    local f = AT.Facts(1434, "Befouled by Satyr", false)
+                    t:ok(f.behind and not f.onRoute, "a turn-in after the route read your quests: behind, the follow-up not on it yet")
+                    f = AT.Facts(1433, nil, false)
+                    t:ok(f.onRoute, "a pickup on the plan: on the route")
+                    f = AT.Facts(nil, "Alliance Relations", false)
+                    t:ok(f.onRoute, "a plain list (titles only): matched by title")
+                end)
+            end)
+            with(AT, "changedAt", 99, function()
+                t:ok(not AT.Facts(1434, nil, false).behind, "the route read them after: caught up")
+            end)
+        end)
+    end)
+    -- An offer straight after the reward page counts as a quest change, whatever order the game's
+    -- events come in (QUEST_TURNED_IN may come after the next window).
+    with(AT, "trail", {}, function()
+        with(AT, "changedAt", nil, function()
+            with(AT, "page", AT.page, function()
+                local p = AT.page
+                AT.Saw("QUEST_COMPLETE")
+                t:eq(AT.changedAt, nil, "the reward page alone: nothing changed yet")
+                AT.Saw("QUEST_DETAIL")
+                t:ok(type(AT.changedAt) == "number", "the next quest's page after it: a turn-in just happened")
+                t:eq(AT.page, p + 2, "each window counted, so a wait ends when another comes up")
+                t:eq(#AT.trail, 2, "and both are in the trail for the diagnostics")
+                local lines = AT.Lines()
+                t:ok(type(lines[1]) == "string" and lines[1]:find("ticks", 1, true) ~= nil, "the diagnostics say the ticks and whether the route is behind")
+                t:ok(#lines == 3, "and the trail under it")
+            end)
+        end)
+    end)
+    t:ok(AT.StillUp("nothing at all") == true, "a window kind it doesn't know: the game's lists decide")
+    t:ok(N.planReadAt == nil or type(N.planReadAt) == "number", "the route says when its plan read the game")
+end)
+
 ns:Register("test", "route: a quest's objectives are held together", function(t)
     -- 0.35.780: To Steal From Thieves wants three heads; Kenata's was held at
     -- level 34 while Marcel's and Fardel's went on the route, across Arathi.

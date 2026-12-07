@@ -156,9 +156,18 @@ local function fromParty(unit)
         and ((UnitInParty and UnitInParty(unit)) or (UnitInRaid and UnitInRaid(unit)))
 end
 
+-- (0.35.826) The same decision as every other offer (AutoTurnIn.lua, AT.Decide): so Ctrl or Shift held
+-- leaves a shared quest to you too, as it does an NPC's.
+function QS.TakeShared(enabled, party, held, free)
+    local AT = ns.autoTurnIn
+    if not AT then return enabled and party and not held and (free == nil or free > 0) or false end
+    return AT.Decide({ fromPlayer = true, party = party, shared = enabled, held = held, free = free }) == "accept"
+end
 ns:On("QUEST_DETAIL", function()
-    if not QS.Enabled() or not fromParty("npc") then return end
-    if ns.quests.FreeSlots and ns.quests:FreeSlots() == 0 then return end
+    if not fromParty("npc") then return end
+    local AT = ns.autoTurnIn
+    local held = AT and AT.Paused and AT.Paused() or false
+    if not QS.TakeShared(QS.Enabled(), true, held, ns.quests.FreeSlots and ns.quests:FreeSlots()) then return end
     local title = GetTitleText and GetTitleText()
     ns:Log("share", "accepted a shared quest from " .. tostring(ns.api.Safe(UnitName("npc"))) .. ": " .. tostring(title))
     AcceptQuest()

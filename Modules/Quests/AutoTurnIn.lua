@@ -14,6 +14,8 @@
 -- party's). Hold Shift to do it yourself. /flow accept on|off.
 -- 0.35.779: only in the zones you've ticked; 0.35.791: only your route's
 -- quests, or everything (two ticks on the quest window, AcceptBar.lua).
+-- 0.35.826: every offer goes through AT.Decide, and one the route hasn't
+-- caught up with (the quest a turn-in just unlocked) waits for the route.
 
 local _, ns = ...
 local AT = {}
@@ -79,23 +81,22 @@ AT.LEFT_WORDS = "Flow accepts only its route's quests for you; the others are yo
 -- ({ { id, trivial, repeatable }, ... }): its position and id, or nil.
 -- Grey (trivial) and repeatable quests are left to you (grey ones taken
 -- too when `grey`: Accept everything). allow(q), when given, must say yes
--- too (AT.MayTakeHere); the third value is the first worth taking that it
--- said no to, and why.
+-- too (AT.Decide: ok, why, verdict); the third value is the first worth
+-- taking that it said no to, then why and its verdict ("wait" first).
 function AT.PickAvailable(list, allow, grey)
-    local refused, why
+    local refused, why, verdict
     for i, q in ipairs(list or {}) do
         if (grey or not q.trivial) and not q.repeatable then
-            local ok, w = true, nil
-            if allow then ok, w = allow(q) end
-            if ok then return i, q.id, refused, why end   -- (0.35.784: and what was said no to before it, as its comment says)
-            if not refused then refused, why = q, w end
+            local ok, w, v = true, nil, nil
+            if allow then ok, w, v = allow(q) end
+            if ok then return i, q.id, refused, why, verdict end   -- (0.35.784: and what was said no to before it, as its comment says)
+            -- (0.35.826) The verdict too (AT.Decide): "wait" (for the route) wins over "leave", so a
+            -- follow-up the route hasn't heard of yet isn't given up because a quest before it isn't Flow's.
+            if not refused or (v == "wait" and verdict ~= "wait") then refused, why, verdict = q, w, v end
         end
     end
-    return nil, nil, refused, why
+    return nil, nil, refused, why, verdict
 end
--- Gossip lists give quest ids; older lists only titles.
-local function allowById(q) return AT.MayTakeHere(q.id) end
-local function allowByPlace(q) return AT.MayTakeHere(nil, q and q.title) end
 
 -- Accept the quest on screen? Only when it's on, not one another player
 -- offers, and with room in your quest log (nil: can't tell, go ahead).
@@ -105,6 +106,172 @@ end
 
 local function freeSlots() return ns.quests and ns.quests.FreeSlots and ns.quests:FreeSlots() end
 local function canTakeMore() return AT.ShouldAccept(AT.AcceptEnabled(), false, freeSlots()) end
+
+-------------------------------------------------------------------------------
+-- One decision for every offer, and the route catches up first (0.35.826)
+--
+-- "I turned in Alliance Relations at Takata Steelblade ... two quests to accept ... Flow didn't accept
+-- them. I pressed Escape, talked to him again, and both were accepted at once." (The same at Warug
+-- Bonesplitter: The Burning of Spirits, opened straight after the reward.) Since 0.35.791 Flow's route
+-- tick takes a quest when it's a pickup step of the route, and the route hears of a quest a turn-in
+-- unlocks only when it next reads the game (1 s after QUEST_TURNED_IN, then a few frames). The game shows
+-- the follow-up in the same moment as the turn-in, so it was refused as "not on Flow's route": the log
+-- said so at 15:09:10, and the route had both quests at 15:09:12.
+--
+-- Now every offer (an NPC's gossip list, a plain list, the quest a turn-in opens, a quest an item starts,
+-- a quest your party shares) goes through AT.Decide. A quest the route refuses while the route is behind
+-- the game (a quest was turned in or accepted after the route last read your quests) waits for it, up to
+-- AT.ROUTE_WAIT seconds, and is decided again, while the same window is up. Ctrl or Shift held (at the
+-- click or while it waits) still leaves it to you.
+-------------------------------------------------------------------------------
+AT.ROUTE_WAIT, AT.ROUTE_POLL = 6, 0.25
+AT.changedAt = nil   -- GetTime() of the last quest turned in or accepted
+AT.page = 0          -- counts the quest windows the game opened: a wait ends when another comes up
+function AT.NoteChange(at) AT.changedAt = at or GetTime() end
+-- When the route's plan last read the game (Nav.lua, N.planReadAt); math.huge with no route at all.
+function AT.RouteReadAt()
+    local N = ns.nav
+    if not N then return math.huge end
+    return N.planReadAt
+end
+-- Pure: is the route behind the game? changedAt: the last quest change; readAt: when the plan's steps
+-- were read (nil: never).
+function AT.RouteBehind(changedAt, readAt)
+    if type(changedAt) ~= "number" then return false end
+    return (type(readAt) == "number" and readAt or -math.huge) <= changedAt
+end
+-- Pure: a quest the route refuses: "wait" for the route (it's behind, and hasn't been waited for long
+-- enough), or "leave" it to you.
+function AT.OnRefuse(behind, waited, limit)
+    if behind and (waited or 0) < (limit or AT.ROUTE_WAIT) then return "wait" end
+    return "leave"
+end
+-- Pure: the one auto-accept decision. o: { held (Ctrl or Shift), free (quest log slots, nil: can't tell),
+-- fromPlayer (another player offers it), party (they're in your group), shared (accepting your party's
+-- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
+-- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds) }
+-- -> "accept" | "wait" | "leave" (yours: not Flow's kind of quest) | "skip" (Flow isn't to act), and why.
+function AT.Decide(o)
+    o = o or {}
+    if o.held then return "skip", "Ctrl or Shift held: yours this time" end
+    if o.free ~= nil and o.free <= 0 then return "skip", "your quest log is full" end
+    if o.fromPlayer then
+        if o.party and o.shared then return "accept", "your party shared it" end
+        return "skip", "another player offers it"
+    end
+    if o.repeatable then return "skip", "a repeatable hand-in" end
+    if not (o.route or o.all) then return "skip", "accepting quests is off" end
+    if AT.Allows(o.all, o.route, o.onRoute, o.fromItem) then
+        return "accept", o.all and "Accept everything" or (o.onRoute and "a pickup on Flow's route" or "an item of yours starts it")
+    end
+    if AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then
+        return "wait", "the route hasn't read your quests since the last one turned in or accepted"
+    end
+    return "leave", "not on Flow's route"
+end
+-- The facts for AT.Decide, from the game and Flow's route.
+function AT.Facts(id, title, fromItem, waited)
+    local N = ns.nav
+    return { held = AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
+             onRoute = AT.PickupOnRoute(N and N.plan, id, title), fromItem = fromItem and true or false,
+             behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0 }
+end
+
+-- What came and what was decided, for the diagnostics ("--- auto accept"): the order the game sends its
+-- quest events in, and each verdict with its reason, so a quest left to you says why.
+AT.trail, AT.TRAIL = {}, 40
+local function trail(text)
+    local t = AT.trail
+    t[#t + 1] = string.format("%s %.2f %s", date("%H:%M:%S"), GetTime(), text)
+    while #t > AT.TRAIL do table.remove(t, 1) end
+end
+AT._trail = trail   -- (tests)
+local lastPage
+-- A quest window the game opened (or closed, or a quest event): counted, and in the trail. An offer
+-- straight after the reward page means a turn-in just happened, whether or not QUEST_TURNED_IN came yet.
+function AT.Saw(event)
+    trail(event)
+    if event == "GOSSIP_SHOW" or event == "QUEST_GREETING" or event == "QUEST_DETAIL"
+        or event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE" then
+        if lastPage == "QUEST_COMPLETE" and event ~= "QUEST_COMPLETE" then AT.NoteChange() end
+        AT.page = AT.page + 1
+        lastPage = event
+    end
+end
+for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED" }) do
+    ns:On(ev, function() AT.NoteChange(); trail(ev) end)
+end
+for _, ev in ipairs({ "QUEST_FINISHED", "GOSSIP_CLOSED" }) do
+    ns:On(ev, function()
+        if lastPage == "QUEST_COMPLETE" then AT.NoteChange() end   -- (the reward page closed: taken, most likely)
+        trail(ev)
+    end)
+end
+local function logAccept(what) ns:Log("quests", "auto accept: " .. what) end
+local function after(since) return since and string.format("after waiting %.1f s for the route", GetTime() - since) or nil end
+local function note(kind, title, verdict, why)
+    trail(kind .. ": " .. tostring(verdict) .. " " .. tostring(title) .. (why and (" (" .. why .. ")") or ""))
+end
+
+-- Is the window an offer came in still up? kind: "gossip", "greeting", "detail"; id: the quest on a detail
+-- page. (A frame this client doesn't have: yes, and the game's own lists decide.)
+function AT.StillUp(kind, id)
+    local f
+    if kind == "gossip" then f = GossipFrame
+    elseif kind == "greeting" then f = QuestFrameGreetingPanel
+    elseif kind == "detail" then f = QuestFrameDetailPanel end
+    if f and f.IsShown and not f:IsShown() then return false end
+    if kind == "detail" and id and GetQuestID and GetQuestID() ~= id then return false end
+    return true
+end
+
+-- After an offer's quests were judged: "wait" asks again in a moment (the route first reads the game),
+-- "leave" says it's yours. since: when the wait began (nil: this is the first look). again(since): judge
+-- the same window again.
+local function settle(kind, page, verdict, title, why, since, again, id)
+    local waited = since and (GetTime() - since) or 0
+    if not (since and verdict == "wait") then   -- (the first wait and the outcome, not every look between)
+        note(kind, title, verdict, why .. (waited > 0 and string.format(", after %.1f s", waited) or ""))
+    end
+    if verdict == "wait" then
+        if not since then
+            logAccept("waiting for the route before deciding " .. tostring(title))
+            local N = ns.nav
+            if N and N.RequestCollect and not (N.Busy and N.Busy()) then pcall(N.RequestCollect, "a quest offered after a quest change") end
+        end
+        local start = since or GetTime()
+        C_Timer.After(AT.ROUTE_POLL, function()
+            if AT.page ~= page then note(kind, title, "dropped", "another window came up") return end
+            if not AT.StillUp(kind, id) then note(kind, title, "dropped", "the window closed") return end
+            local ok, err = pcall(again, start)
+            if not ok then note(kind, title, "error", tostring(err)) end
+        end)
+    elseif verdict == "leave" then
+        leftToYou(title, why .. (waited > 0 and string.format(" (the route was waited for %.1f s)", waited) or ""))
+    end
+end
+-- Gossip lists give quest ids; older lists only titles.
+local function allowFor(since, byTitle)
+    local waited = since and (GetTime() - since) or 0
+    return function(q)
+        local v, why = AT.Decide(AT.Facts(not byTitle and q.id or nil, q and q.title, false, waited))
+        return v == "accept", why, v
+    end
+end
+
+-- Lines for the diagnostics.
+function AT.Lines()
+    local out = {}
+    local read = AT.RouteReadAt()
+    out[#out + 1] = string.format("ticks: Flow's route %s, everything %s; the route read your quests at %s, the last quest change %s: %s",
+        AT.RouteOn() and "on" or "off", AT.AllOn() and "on" or "off",
+        type(read) == "number" and string.format("%.2f", read) or "never",
+        AT.changedAt and string.format("%.2f", AT.changedAt) or "none",
+        AT.RouteBehind(AT.changedAt, read) and "behind" or "caught up")
+    if #AT.trail == 0 then out[#out + 1] = "  nothing offered since the reload" end
+    for _, l in ipairs(AT.trail) do out[#out + 1] = "  " .. l end
+    return out
+end
 
 function AT.Enabled()
     if ns.db.quests.autoTurnIn == false then return false end
@@ -167,8 +334,6 @@ end
 
 local function log(what) ns:Log("quests", "auto turn-in: " .. what) end
 
-local function logAccept(what) ns:Log("quests", "auto accept: " .. what) end
-
 -- Gossip NPC (the chat window with several options): open a finished quest;
 -- with none, open a new one (accepted on the next page, QUEST_DETAIL).
 local function gossipTurnIn(G)
@@ -187,35 +352,56 @@ local function gossipTurnIn(G)
         if i then log("opening " .. tostring(list[i].title)); SelectGossipActiveQuest(i); return true end
     end
 end
-local function gossipNew(G)
+-- since: when a wait for the route began (settle), nil on the first look.
+local function gossipNew(G, since)
+    local page = AT.page
+    local again = function(s) gossipNew(G, s) end
     if G and G.GetAvailableQuests and G.SelectAvailableQuest then
         local list = {}
         for _, q in ipairs(G.GetAvailableQuests() or {}) do
             list[#list + 1] = { id = q.questID, title = q.title, trivial = q.isTrivial,
                                 repeatable = AT.RepeatNow(q.questID, q.repeatable or (q.frequency and q.frequency > 0)) }
         end
-        local i, id, refused, why = AT.PickAvailable(list, allowById, AT.AllOn())
-        if id then logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
-        elseif refused then leftToYou(refused.title, why) end
+        local i, id, refused, why, verdict = AT.PickAvailable(list, allowFor(since), AT.AllOn())
+        if id then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
+        elseif refused then settle("gossip", page, verdict, refused.title, why, since, again) end
     elseif GetGossipAvailableQuests and SelectGossipAvailableQuest then
         -- Older clients: name, level, trivial, frequency, repeatable, legendary, ignored (7 per quest).
         local raw, list = { GetGossipAvailableQuests() }, {}
         for k = 1, #raw, 7 do
             list[#list + 1] = { id = (k + 6) / 7, title = raw[k], trivial = raw[k + 2], repeatable = raw[k + 4] }
         end
-        local i, _, refused, why = AT.PickAvailable(list, allowByPlace, AT.AllOn())
-        if i then logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i)
-        elseif refused then leftToYou(refused.title, why) end
+        local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true), AT.AllOn())
+        if i then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i)
+        elseif refused then settle("gossip", page, verdict, refused.title, why, since, again) end
     end
 end
 ns:On("GOSSIP_SHOW", function()
+    AT.Saw("GOSSIP_SHOW")
     local G = C_GossipInfo
     if AT.Enabled() and gossipTurnIn(G) then return end
     if canTakeMore() then gossipNew(G) end
 end)
 
+-- A plain list's new quests (no gossip); the same as gossipNew.
+local function greetingNew(since)
+    if not (GetNumAvailableQuests and GetAvailableTitle and SelectAvailableQuest) then return end
+    local page = AT.page
+    local list = {}
+    for i = 1, GetNumAvailableQuests() or 0 do
+        local trivial, frequency, repeatable
+        if GetAvailableQuestInfo then trivial, frequency, repeatable = GetAvailableQuestInfo(i) end
+        list[#list + 1] = { id = i, title = GetAvailableTitle(i), trivial = trivial,
+                            repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
+    end
+    local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true), AT.AllOn())
+    if i then note("greeting", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i)
+    elseif refused then settle("greeting", page, verdict, refused.title, why, since, greetingNew) end
+end
+
 -- Quest NPC with a plain list of quests (no gossip): a finished one, else a new one.
 ns:On("QUEST_GREETING", function()
+    AT.Saw("QUEST_GREETING")
     if AT.Enabled() and GetNumActiveQuests and GetActiveTitle and SelectActiveQuest then
         local list = {}
         for i = 1, GetNumActiveQuests() or 0 do
@@ -225,36 +411,37 @@ ns:On("QUEST_GREETING", function()
         local i = AT.PickFinished(list)
         if i then log("opening " .. tostring(list[i].title)); SelectActiveQuest(i); return end
     end
-    if not (canTakeMore() and GetNumAvailableQuests and GetAvailableTitle and SelectAvailableQuest) then return end
-    local list = {}
-    for i = 1, GetNumAvailableQuests() or 0 do
-        local trivial, frequency, repeatable
-        if GetAvailableQuestInfo then trivial, frequency, repeatable = GetAvailableQuestInfo(i) end
-        list[#list + 1] = { id = i, title = GetAvailableTitle(i), trivial = trivial,
-                            repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
-    end
-    local i, _, refused, why = AT.PickAvailable(list, allowByPlace, AT.AllOn())
-    if i then logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i)
-    elseif refused then leftToYou(refused.title, why) end
+    if canTakeMore() then greetingNew() end
 end)
 
--- A quest offered to you (from an NPC, or an item that starts one): accept it.
+-- A quest offered to you on its own page (from an NPC's list, straight after a turn-in, or an item that
+-- starts one): accept it. id: the quest on the page; since: as gossipNew.
+local function detailOffer(id, since)
+    local page = AT.page
+    local title = GetTitleText and GetTitleText()
+    local fromItem = not UnitExists("npc")   -- (an item you used starts it: you asked for it)
+    local v, why = AT.Decide(AT.Facts(id, title, fromItem, since and (GetTime() - since) or 0))
+    if v == "accept" then
+        note("detail", title, "accepted", why .. (since and (", " .. after(since)) or ""))
+        logAccept("accepted " .. tostring(title))
+        if id then AT.byFlow[id] = true end
+        AcceptQuest()
+        return
+    end
+    settle("detail", page, v, title, why, since, function(s) detailOffer(id, s) end, id)
+end
 ns:On("QUEST_DETAIL", function()
+    AT.Saw("QUEST_DETAIL")
     local fromPlayer = UnitExists("npc") and UnitIsPlayer("npc") and true or false
-    if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer, freeSlots()) then return end
+    if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer, freeSlots()) then return end   -- (a player's: QuestShare.lua)
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
     if leftRepeat() then return end
-    local id = GetQuestID and GetQuestID()
-    local fromItem = not UnitExists("npc")   -- (an item you used starts it: you asked for it)
-    local may, why = AT.MayTakeHere(id, GetTitleText and GetTitleText(), fromItem)
-    if not may then leftToYou(GetTitleText and GetTitleText(), why) return end
-    logAccept("accepted " .. tostring(GetTitleText and GetTitleText()))
-    if id then AT.byFlow[id] = true end
-    AcceptQuest()
+    detailOffer(GetQuestID and GetQuestID())
 end)
 
 -- "Have you finished?": press Complete (not for quests that take your gold).
 ns:On("QUEST_PROGRESS", function()
+    AT.Saw("QUEST_PROGRESS")
     if not (AT.Enabled() and IsQuestCompletable and IsQuestCompletable()) then return end
     if leftRepeat(true) then return end
     if GetQuestMoneyToGet and (GetQuestMoneyToGet() or 0) > 0 then
@@ -266,6 +453,7 @@ end)
 
 -- The reward page: take it, unless there's a choice to make.
 ns:On("QUEST_COMPLETE", function()
+    AT.Saw("QUEST_COMPLETE")
     if not AT.Enabled() then return end
     if leftRepeat() then return end
     local n = GetNumQuestChoices and GetNumQuestChoices() or 0
@@ -277,6 +465,7 @@ ns:On("QUEST_COMPLETE", function()
         return
     end
     log("turned in " .. tostring(title))
+    AT.NoteChange()   -- (0.35.826: before the game's QUEST_TURNED_IN, which may come after its next window)
     GetQuestReward(pick)
 end)
 

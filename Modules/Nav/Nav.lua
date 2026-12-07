@@ -5061,6 +5061,7 @@ local function choose(p)
         if not ok then N.lastError = "planner: " .. tostring(result) end
         if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
         planAt, N.planDirty = now, false
+        N.planReadAt = N.gatheredFrom   -- (0.35.826: the plan knows the game as it was then)
         N.planPos = { cont = p.cont, wx = p.wx, wy = p.wy }
         N.planVersion = N.planVersion + 1
         -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
@@ -7189,6 +7190,9 @@ local function finishRefresh()
 end
 local function collectSpread()
     gathering = true
+    -- (0.35.826) When this gathering began reading the game: a plan made from it knows every quest
+    -- turned in or accepted before then (AutoTurnIn.lua waits for that before refusing a quest offer).
+    local readFrom = GetTime()
     local why, spent = gatherWhy or "?", 0
     local sources = {}
     for key, provider in ns:Each("navGoal") do sources[#sources + 1] = { key = key, provider = provider } end
@@ -7207,6 +7211,7 @@ local function collectSpread()
             return
         end
         pcall(N.Collect, N, list)
+        N.gatheredFrom = readFrom
         if t0 then spent = spent + clock() - t0 end
         if ns.perf and ns.perf.AddPart then ns.perf.AddPart("route: gather steps", why, spent) end
         finishRefresh()
