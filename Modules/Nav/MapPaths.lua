@@ -96,24 +96,88 @@ function P.UnderPins(c)
     if ok and tonumber(level) then return level + 1, "over the explored areas, under the pins" end
     return base + 2, "the map's own level (the game gave no pin levels)"
 end
-local proj = { key = nil, x = {}, y = {} }   -- each point on the map shown (kept until the map or the trails change)
+local proj = { base = nil, n = nil, k = nil, x = {}, y = {} }   -- each point on the map shown (kept until the map or the trails change)
 local function hideAll()
     for i = 1, nLines do lines[i]:Hide() end
     nLines = 0
 end
 P._HideAll = hideAll
 
--- Each point's place on the map (0..1, or beyond it), worked out once per map and network.
-local function project(g, cont, mapID)
-    local key = table.concat({ mapID, tostring(cont), #g.x, (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0 }, ":")
-    if proj.key == key then return proj end
-    proj.key, proj.x, proj.y = key, {}, {}
-    if not (C_Map and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return proj end
-    for i = 1, #g.x do
-        local ok, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(g.x[i], g.y[i]), mapID)
-        if ok and pos then proj.x[i], proj.y[i] = pos:GetXY() end
+-- (0.35.805) A map's place for a world spot is a straight-line sum of its two numbers (u = a + b x + c y,
+-- the same for v), one set per map. Pure: those six from the places of three spots (x0, y0), (x0 + d,
+-- y0) and (x0, y0 + d). -> { au, bu, cu, av, bv, cv }
+function P.Affine(x0, y0, d, u0, v0, u1, v1, u2, v2)
+    local bu, cu = (u1 - u0) / d, (u2 - u0) / d
+    local bv, cv = (v1 - v0) / d, (v2 - v0) / d
+    return { u0 - bu * x0 - cu * y0, bu, cu, v0 - bv * x0 - cv * y0, bv, cv }
+end
+-- Pure: a world spot's place on the map by those six. -> u, v
+function P.Apply(k, x, y) return k[1] + k[2] * x + k[3] * y, k[4] + k[5] * x + k[6] * y end
+P.AFFINE_TOL = 1e-4   -- (a share of the map: well under a pixel on a 4K screen)
+local function gamePos(cont, x, y, mapID)
+    local ok, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(x, y), mapID)
+    if ok and pos then return pos:GetXY() end
+    return nil
+end
+-- The six for this map, checked against the game at two more of the network's spots; nil when the game
+-- disagrees (then each point is asked of the game, as before).
+local function fitFor(g, cont, mapID)
+    local n = #g.x
+    local x0, y0, d = g.x[1], g.y[1], 1000
+    local u0, v0 = gamePos(cont, x0, y0, mapID)
+    local u1, v1 = gamePos(cont, x0 + d, y0, mapID)
+    local u2, v2 = gamePos(cont, x0, y0 + d, mapID)
+    if not (u0 and u1 and u2) then return nil end
+    local k = P.Affine(x0, y0, d, u0, v0, u1, v1, u2, v2)
+    for _, i in ipairs({ math.max(1, math.floor(n / 2)), n }) do
+        local gu, gv = gamePos(cont, g.x[i], g.y[i], mapID)
+        local fu, fv = P.Apply(k, g.x[i], g.y[i])
+        if not gu or math.abs(gu - fu) > P.AFFINE_TOL or math.abs(gv - fv) > P.AFFINE_TOL then
+            P.fitMiss = (P.fitMiss or 0) + 1
+            if ns.problems and ns.problems.Note then
+                pcall(ns.problems.Note, "perf", "world map (walked paths)", "the map's place for a spot wasn't a straight sum: each point is asked of the game (slower)")
+            end
+            return nil
+        end
     end
+    return k
+end
+-- Each point's place on the map (0..1, or beyond it), worked out once per map and network.
+-- (0.35.805) The map open: 6000 asks of the game (a new table each) were a good part of a 192 ms draw.
+-- Now three asks and a sum per point, into the same two lists; a new point adds only itself.
+local function project(g, cont, mapID)
+    local base = table.concat({ mapID, tostring(cont), (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0 }, ":")
+    local n = #g.x
+    if proj.base == base and proj.n == n then return proj end
+    if not (C_Map and C_Map.GetMapPosFromWorldPos and CreateVector2D) then proj.base, proj.n = base, n return proj end
+    local from = 1
+    if proj.base == base and proj.n and proj.n < n then from = proj.n + 1   -- (only the new points)
+    else proj.k = fitFor(g, cont, mapID) end
+    local k, px, py = proj.k, proj.x, proj.y
+    for i = from, n do
+        if k then px[i], py[i] = P.Apply(k, g.x[i], g.y[i])
+        else px[i], py[i] = gamePos(cont, g.x[i], g.y[i], mapID) end
+    end
+    for i = n + 1, #px do px[i], py[i] = nil, nil end
+    proj.base, proj.n = base, n
     return proj
+end
+P._project = project   -- (tests)
+
+-- (0.35.805) The joins, sorted, kept until the network changes: 7400 new tables and a sort at each
+-- redraw. Its key: the network, its tidy count, its points, joins and walks (a walk along a known
+-- path changes how bold it is).
+local joinsKept = {}
+function P.JoinsKey(g, version)
+    local nj, wsum = 0, 0
+    for _, list in pairs(g.adj or {}) do nj = nj + #list end
+    for i = 1, #(g.x or {}) do wsum = wsum + ((g.w and g.w[i]) or 1) end
+    return string.format("%s:%s:%d:%d:%d", tostring(g), tostring(version or 0), #(g.x or {}), nj, wsum)
+end
+function P.JoinsOf(g, version)
+    local key = P.JoinsKey(g, version)
+    if joinsKept.key ~= key then joinsKept.key, joinsKept.list = key, P.Joins(g) end
+    return joinsKept.list
 end
 local function inside(x, y) return x and y and x >= -0.02 and x <= 1.02 and y >= -0.02 and y <= 1.02 end
 
@@ -137,6 +201,7 @@ local function line()
     nLines = nLines + 1
     local l = lines[nLines]
     if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
+    l.fThick, l.fAlpha, l.fCol = nil, nil, nil   -- (the clean paths set their own look: the walked draw sets it again)
     return l
 end
 local function drawClean(clean, cont, mapID, c, M)
@@ -176,6 +241,8 @@ local function drawClean(clean, cont, mapID, c, M)
     end
 end
 
+-- (0.35.805) By part in /flow perf (a draw at the map's opening took 192 ms).
+local drawMark = ns.perf.Marker("world map (walked paths)")
 -- Draws the walked paths of the map shown. -> how many lines, or nil (off, or no map)
 function P.Draw()
     local M = ns.mapOverlay
@@ -206,28 +273,35 @@ function P.Draw()
         P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID, clean = true }
         return nLines
     end
+    drawMark()
     local pr = project(g, cont, mapID)
+    drawMark("placing points")
     local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
     local col = ns.theme.walked or { 1, 0.95, 0.8 }
     local old = nLines
     nLines = 0
     -- (0.35.649: back to how it was before 0.35.634, "go back to the original pathing data and how you
     -- were drawing it": each join a line, bold where walked often.)
-    for _, j in ipairs(P.Joins(g)) do
+    local joins = P.JoinsOf(g, ns.nav.graphVersion and ns.nav.graphVersion[cont])
+    drawMark("joins")
+    for _, j in ipairs(joins) do
         local ax, ay, bx, by = pr.x[j[1]], pr.y[j[1]], pr.x[j[2]], pr.y[j[2]]
         if ax and bx and (inside(ax, ay) or inside(bx, by)) then
             nLines = nLines + 1
             local l = lines[nLines]
             if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
             local thick, alpha = P.Look(j[3])
-            l:SetThickness(thick / scale)
-            l:SetColorTexture(col[1], col[2], col[3], alpha)
+            -- (only what changed: most lines keep their look from one draw to the next)
+            thick = thick / scale
+            if l.fThick ~= thick then l.fThick = thick; l:SetThickness(thick) end
+            if l.fAlpha ~= alpha or l.fCol ~= col then l.fAlpha, l.fCol = alpha, col; l:SetColorTexture(col[1], col[2], col[3], alpha) end
             l:SetStartPoint("TOPLEFT", c, ax * w, -ay * h)
             l:SetEndPoint("TOPLEFT", c, bx * w, -by * h)
             l:Show()
             if nLines >= P.MAX_LINES then break end
         end
     end
+    drawMark("lines")
     for i = nLines + 1, old do lines[i]:Hide() end
     P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID }
     return nLines

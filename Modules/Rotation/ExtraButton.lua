@@ -593,13 +593,12 @@ local function deadFriendTarget()
 end
 
 -- Out of a fight: what each shows and casts, four times a second.
-local ticker = CreateFrame("Frame")
-local since = 0
-ns.perf.SetOnUpdate(ticker, function(_, dt)
-    since = since + dt
-    if since < X.TICK then return end
-    since = 0
-    if InCombatLockdown() or not J() then return end
+-- (0.35.805) Its own row in /flow perf, by part (the plan, the presses set, the pictures): its
+-- OnUpdate row was Flow's biggest out of a fight.
+X.PERF = "buttons 3 and 4 (4/s)"
+local mark = ns.perf.Marker(X.PERF)
+local function refresh()
+    mark()
     local def = E.Definition and E:Definition()
     local ctx = E.lastCtx
     -- (0.35.576) One plan for buttons 3 and 4: each one's theme, nothing twice, nothing the
@@ -607,6 +606,7 @@ ns.perf.SetOnUpdate(ticker, function(_, dt)
     local BP = ns.buttonPlan
     local okP, plan = false, nil
     if BP then okP, plan = pcall(BP.Extras, false) end
+    mark("the plan")
     local hostile = ctx and ctx.hostile == true
     local deadFriend = deadFriendTarget()
     local unlocked = not (ns.db and ns.db.rotation and ns.db.rotation.locked)
@@ -622,7 +622,9 @@ ns.perf.SetOnUpdate(ticker, function(_, dt)
                 list = ok and l or nil
             end
             setAction(b, list)
+            mark("presses")
             show(b, list)
+            mark("pictures")
             local want = X.Wanted(X.Due(list, hostile, deadFriend), unlocked, previewing)
             if want ~= btn:IsShown() then
                 btn:SetShown(want)
@@ -630,6 +632,16 @@ ns.perf.SetOnUpdate(ticker, function(_, dt)
             end
         end
     end
+end
+refresh = ns.perf.Wrap(X.PERF, refresh)
+local ticker = CreateFrame("Frame")
+local since = 0
+ns.perf.SetOnUpdate(ticker, function(_, dt)
+    since = since + dt
+    if since < X.TICK then return end
+    since = 0
+    if InCombatLockdown() or not J() then return end
+    refresh()
 end)
 
 -- (0.35.584) Holding a modifier: the big icon becomes what that press casts, as on the target and

@@ -27248,6 +27248,88 @@ ns:Register("test", "tests: the slowest tests of a run are kept and said (0.35.8
     t:eq(T.SlowestText({}), nil, "none: nothing")
 end)
 
+ns:Register("test", "buttons: your other spells are sorted once until your spells change (0.35.805)", function(t)
+    local BP = ns.buttonPlan
+    local E = ns.rotation
+    local def = E.Definition and E:Definition()
+    local l1, u1 = BP.OtherSpellsNow(def)
+    local l2 = BP.OtherSpellsNow(def)
+    t:ok(rawequal(l1, l2), "asked again: the same list, not sorted again")
+    local was = BP._others.known
+    BP._others.known = {}   -- (as if your spells changed: E:RefreshSpells makes a new list)
+    local l3, u3 = BP.OtherSpellsNow(def)
+    BP._others.known = was
+    t:ok(not rawequal(l1, l3), "your spells changed: worked out again")
+    t:eq(#l3, #l1, "the same spells")
+    for i, spell in ipairs(l3) do
+        t:eq(spell, l1[i], "in the same order: " .. tostring(spell))
+        t:eq(u3[spell], BP.OtherUnit(spell, def), "who it goes on, as before: " .. tostring(spell))
+        t:eq(u1[spell], u3[spell], "kept the same: " .. tostring(spell))
+    end
+end)
+
+ns:Register("test", "perf: buttons 3 and 4 and the rotation's choice are timed by part (0.35.805)", function(t)
+    local P, BP, E = ns.perf, ns.buttonPlan, ns.rotation
+    local ok = pcall(BP.Candidates, false)
+    t:ok(ok, "the candidates are worked out")
+    local st = P.stats[BP.PERF]
+    t:ok(st and st.calls > 0, "under their own row")
+    t:ok(st and st.parts and st.parts["attacks"] and st.parts["every other spell"], "by part")
+    if E.Definition and E:Definition() then
+        pcall(E.Choose, E)
+        local r = P.stats["rotation: choosing the spell"]
+        t:ok(r and r.parts and r.parts["reading the fight"], "the rotation's choice, by part")
+    end
+    t:ok(P.stats[ns.extraButtons and ns.extraButtons.PERF or "buttons 3 and 4 (4/s)"] ~= nil, "buttons 3 and 4 have a row of their own")
+end)
+
+ns:Register("test", "map paths: a point's place on the map is a fitted sum, as the game says (0.35.805)", function(t)
+    local P = ns.mapPaths
+    -- A map like the game's: its across from the world's y, its down from the world's x.
+    local function game(x, y) return 0.3 - 0.0001 * y, 0.6 - 0.0002 * x end
+    local x0, y0, d = -5500, -2700, 1000
+    local u0, v0 = game(x0, y0)
+    local u1, v1 = game(x0 + d, y0)
+    local u2, v2 = game(x0, y0 + d)
+    local k = P.Affine(x0, y0, d, u0, v0, u1, v1, u2, v2)
+    for _, s in ipairs({ { -5546, -2770 }, { 1200, 300 }, { -9000, 4000 } }) do
+        local gu, gv = game(s[1], s[2])
+        local fu, fv = P.Apply(k, s[1], s[2])
+        t:near(fu, gu, 1e-9, "across, at " .. s[1] .. "," .. s[2])
+        t:near(fv, gv, 1e-9, "down, at " .. s[1] .. "," .. s[2])
+    end
+    -- And on this map, against the game itself.
+    local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local cont = mapID and P.ContOf(mapID)
+    local g = cont and ns.db.nav.graphs and (ns.db.nav.graphs[cont] or ns.db.nav.graphs[tostring(cont)])
+    if g and g.x and #g.x > 2 and C_Map.GetMapPosFromWorldPos and CreateVector2D then
+        local pr = P._project(g, cont, mapID)
+        for _, i in ipairs({ 2, math.floor(#g.x / 3), #g.x - 1 }) do
+            local okG, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(g.x[i], g.y[i]), mapID)
+            if okG and pos then
+                local gu, gv = pos:GetXY()
+                t:near(pr.x[i], gu, P.AFFINE_TOL, "point " .. i .. " across, as the game puts it")
+                t:near(pr.y[i], gv, P.AFFINE_TOL, "point " .. i .. " down, as the game puts it")
+            end
+        end
+    end
+end)
+
+ns:Register("test", "map paths: the joins are sorted once until the network changes (0.35.805)", function(t)
+    local P = ns.mapPaths
+    local g = { x = { 0, 10, 20 }, y = { 0, 0, 0 }, adj = { [1] = { 2 }, [2] = { 1, 3 }, [3] = { 2 } }, w = { 1, 2, 2 } }
+    local a = P.JoinsOf(g, 1)
+    t:eq(#a, 2, "two joins")
+    t:eq(a[1][1], 2, "the most walked first")
+    t:ok(rawequal(P.JoinsOf(g, 1), a), "asked again: the same list")
+    g.w[1] = 5
+    local b = P.JoinsOf(g, 1)
+    t:ok(not rawequal(a, b), "walked again: sorted again")
+    g.adj[1][2], g.adj[3][2] = 3, 1
+    t:ok(not rawequal(P.JoinsOf(g, 1), b), "a new join: sorted again")
+    t:eq(#P.JoinsOf(g, 2), 3, "with the new join")
+end)
+
 ns:Register("test", "trails: a full network is said, once, and tidied", function(t)
     local N = ns.nav
     local told, logged = N.fullTold, 0

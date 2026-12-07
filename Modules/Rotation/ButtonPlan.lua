@@ -28,6 +28,12 @@ local E = ns.rotation
 local BP = {}
 ns.buttonPlan = BP
 
+-- (0.35.805) Timed by part: /flow perf said buttons 3 and 4's tick was Flow's biggest cost out of a
+-- fight (4.5 ms/s and 341 KB/s of garbage, the plan worked out four times a second). The parts say
+-- which of its candidates costs what.
+BP.PERF = "buttons: the plan"
+local mark = ns.perf.Marker(BP.PERF)
+
 BP.SLOTS = { "key", "shift", "ctrl", "alt", "more" }   -- the key, then Shift, Ctrl, Alt, Ctrl + Shift
 
 -- The themes: { name, tip, takes = { [kind] = true } (nil: every kind) }.
@@ -306,6 +312,7 @@ local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) 
 -- cure for what's on you, bringing back the dead friend you target.
 function BP.Candidates(fight)
     local out = {}
+    mark()
     local def = E.Definition and E:Definition()
     local function add(step, kind, score, rare, due)
         if step and (step.spell or step.item) then out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil } end
@@ -328,6 +335,7 @@ function BP.Candidates(fight)
         end)
         if okS and stop then add({ spell = stop, kind = "damage", unit = "target" }, "attack", 92, nil, hostile) end
     end
+    mark("attacks")
     -- Heals: the quick one, the others, the heals over time (on a friendly target, else you).
     local C = ns.cast
     local quick = C and C.HealSpell and C:HealSpell()
@@ -337,6 +345,7 @@ function BP.Candidates(fight)
     -- Your healthstone or potion: rare, but it saves you.
     local emerg = C and C.EmergencyItem and C:EmergencyItem()
     if emerg then add({ item = emerg, kind = "emergency", unit = "player" }, "emergency", 80, true) end
+    mark("heals")
     -- (0.35.582) Utility: what a fight needs when it goes wrong. "I need to cast an interrupt ... War
     -- Stomp and Bash, and then if I'm trying to get away, I can use Entangling Roots or Nature's Grasp
     -- ... hibernate ... soothe." The ones you know, in this order.
@@ -359,6 +368,7 @@ function BP.Candidates(fight)
             add({ spell = d.spell, kind = "dispel", unit = "player", onYou = d.due or nil }, "cure", (d.due and 86 or 60) - i, nil, d.due)
         end
     end
+    mark("utility and cures")
     if not fight then
         local X = ns.actions
         local _, class = UnitClass("player")
@@ -373,6 +383,7 @@ function BP.Candidates(fight)
             add(js.buffs, "buff", 75, nil, js.buffs and not js.buffs.faded)
             add(js.items, "buff", 65, nil, js.items and not js.items.faded)
         end
+        mark("you: food and buffs")
         -- Your group: a friend you target, then whoever lacks a buff.
         local XB = ns.extraButtons
         if def and ctx and XB and XB._Asking then
@@ -386,21 +397,24 @@ function BP.Candidates(fight)
             add(okF and f or nil, "group", 78, nil, true)
             add(okG and g or nil, "group", 76, nil, true)
         end
+        mark("your group")
     end
     -- (0.35.736) Every other spell you can cast, last: "build out all the spells that I can cast and
     -- populate the 20 ... on button 4 it just has Revive and Rebirth." They fill presses nothing else
     -- wants, in a fixed order, so a press keeps its spell from one moment to the next.
     local have = {}
     for _, c in ipairs(out) do local id = BP.Id(c.step); if id then have[id] = true end end
-    local okK, list = pcall(BP.OtherSpells, E.KnownSpells and E:KnownSpells() or {}, def)
+    local okK, list, units = pcall(BP.OtherSpellsNow, def)
     for i, spell in ipairs(okK and list or {}) do
         if not have["spell:" .. spell] then
             -- (standby: a press to have, never a reason for the button to show by itself)
-            add({ spell = spell, kind = "other", unit = BP.OtherUnit(spell, def), standby = true }, "other", 20 - i * 0.01, nil, false)
+            add({ spell = spell, kind = "other", unit = okK and units and units[spell] or nil, standby = true }, "other", 20 - i * 0.01, nil, false)
         end
     end
+    mark("every other spell")
     return out
 end
+BP.Candidates = ns.perf.Wrap(BP.PERF, BP.Candidates)
 
 -- Not for a button: what isn't a spell you'd press in play (your swing, tracking, professions).
 BP.NOT_PRESSED = {
@@ -502,6 +516,19 @@ function BP.OtherUnit(spell, def)
     end
     return nil
 end
+-- (0.35.805) Your other spells and who each goes on, kept until your spells (E:RefreshSpells makes a
+-- new list) or your class plan change: they were sorted again four times a second, with two new
+-- tables for each spell. -> list, { [spell] = unit }
+local others = {}
+function BP.OtherSpellsNow(def)
+    local known = E.KnownSpells and E:KnownSpells() or {}
+    if others.list and others.known == known and others.def == def then return others.list, others.units end
+    local list, units = BP.OtherSpells(known, def), {}
+    for _, spell in ipairs(list) do units[spell] = BP.OtherUnit(spell, def) end
+    others.known, others.def, others.list, others.units = known, def, list, units
+    return list, units
+end
+BP._others = others   -- (tests)
 
 -- What the target and self buttons already cast (read from their secure attributes), so
 -- buttons 3 and 4 don't cast it again. -> { [id] = true }

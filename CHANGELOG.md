@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.805
+
+- **Less work while you play, measured in your last session.**
+  - **The world map opens without a freeze.** Opening it with walked paths on took up to 192 ms: Flow asked the game for the place of each of 6,000 trail points and sorted 7,400 joins again at every redraw. Now it works out each map once, from three of the game's answers, checked against two more. The joins are sorted only when your trails change.
+  - **Buttons 3 and 4 do less out of a fight.** They were Flow's biggest cost while you weren't fighting (4.5 ms of every second, and a lot of memory to clean up). The list of your other spells for their presses is now kept until your spells change, not sorted again four times a second.
+  - /flow perf now splits buttons 3 and 4, their plan, and the rotation's choice of spell into parts, so the next session shows what's left.
+
 ## 0.35.804
 
 - Flow's log now says when a Custom route starts or stops waiting, and why. At 11:34 a Custom route made from Encrusted Tail Fins (an elite quest Flow holds back) gave a route of a single Herbalism step for 9 seconds. The record couldn't tell whether the Custom route was waiting, which would have shown your usual route instead.

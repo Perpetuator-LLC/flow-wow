@@ -1012,24 +1012,32 @@ function E:Overwhelmed(ctx, def)
     return nil
 end
 
+-- (0.35.805) By part in /flow perf: choosing the spell was 3.3 ms/s and 204 KB/s of garbage, the most
+-- after buttons 3 and 4, and its row didn't say where.
+local chooseMark = ns.perf.Marker("rotation: choosing the spell")
 function E:Choose()
     local def = self:Definition()
     if not def then return nil end
 
+    chooseMark()
     pcall(T.SampleTarget, T)
     local ctx = self:Context()
+    chooseMark("reading the fight")
     self.lastCtx = ctx   -- (OnDeck reads it: same moment, no second look)
 
     -- Stunned, feared, charmed...: break free first, if you can.
     local brk = self:BreakFree(ctx)
+    chooseMark("break free")
     if brk then return brk end
 
     -- Several enemies on you: your class's plan for that, before the heals.
     local many = self:Overwhelmed(ctx, def)
+    chooseMark("several enemies")
     if many then return many end
 
     -- Healing: items and spells in a fight, your recovery order out of one.
     local h = self:HealStep(ctx, def)
+    chooseMark("heals")
     if h then
         local key = (h.spell or h.label or "item") .. (ctx.inCombat and " (in a fight)" or "")
         if key ~= E.lastEarlyLog then
@@ -1042,14 +1050,17 @@ function E:Choose()
 
     -- Your target is casting: stop it (War Stomp when it's close).
     local int = self:Interrupt(ctx)
+    chooseMark("interrupt")
     if int then return int end
 
     -- A curse, poison, disease or magic you can remove, on you or your group.
     local d = self:Dispel(ctx, def)
+    chooseMark("cures")
     if d then return d end
 
     -- A new enemy, no fight yet: auto attack on first (one instant press).
     local atk = self:EngageStep(ctx)
+    chooseMark("auto attack")
     if atk then return atk end
 
     local list = priorityFor(def, ctx)
@@ -1772,6 +1783,7 @@ end
 
 function E:Evaluate()
     local s = self:Choose()
+    chooseMark("your rotation, a friend, group buffs")   -- (whatever Choose did after its last part)
     local was, new = adviceName(self.current), adviceName(s)
     if was ~= new then self.adviceBefore, self.adviceChangedAt = was, GetTime() end
     self.current = s
