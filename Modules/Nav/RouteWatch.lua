@@ -133,7 +133,28 @@ ns:OnLoad(function(saved)
     saved.nav.howFlips = saved.nav.howFlips or {}
     for _, e in ipairs(RW.howHist) do saved.nav.howFlips[#saved.nav.howFlips + 1] = e end
     RW.howHist = saved.nav.howFlips
+    -- (0.35.825) Asked-for first steps recorded by the self-tests' own clocks (time 100, 5000: 1970) were
+    -- kept as the player's until 0.35.825 stopped the tests making them: dropped.
+    RW.DropTestIgnored(saved.nav.firstIgnored)
 end)
+-- Pure: drop the records whose time is a test's made-up clock (before 2001). -> how many dropped
+function RW.DropTestIgnored(list)
+    local n = 0
+    for i = #(list or {}), 1, -1 do
+        if type(list[i]) ~= "table" or (tonumber(list[i].t) or 0) < 1e9 then table.remove(list, i); n = n + 1 end
+    end
+    return n
+end
+-- Pure-ish: whether a route change is the player's, not a self-test's (0.35.825). Three tests called
+-- RW.Changed with steps of their own while the player's real "arrived" step was still the one asked
+-- first: every test run noted "the route was asked to start with one step (arrived) and started with
+-- another" three times (x102) and kept three made-up cases across sessions. While the tests run, a
+-- change is theirs, unless a test asks for the record itself (RW.recordInTests).
+function RW.Mine(running, recordInTests)
+    if running == nil then running = ns.tests and ns.tests.running end
+    if recordInTests == nil then recordInTests = RW.recordInTests end
+    return (not running) or (recordInTests == true)
+end
 -- Pure-ish: count one flip in hist (the two ways in either order are one pair).
 -- (0.35.731) why: what made the arrow take the way it flipped to ("close by", "the trail led off at a wide
 -- angle", N.howWhy in Nav.lua), counted per reason: e.whys = { ["direct: close by"] = 3 }.
@@ -390,13 +411,14 @@ function RW.Changed(old, new, steps, why, now)
             -- (0.35.731) Where it went instead: step N of the plan, or not on it at all.
             local fa = PL and PL.firstAt
             if fa and fa.key == RW.forced.key then e.forcedAt = fa.at or false end
-            if ns.problems and ns.problems.Note then
+            local mine = RW.Mine()
+            if mine and ns.problems and ns.problems.Note then
                 ns.problems.Note("route", "planner", "the route was asked to start with one step (" .. tostring(RW.forced.by) .. ") and started with another")
             end
             -- (0.35.803) 96 of these over three days, the latest two seconds after the self-tests, and
             -- no case left to read: this session's changes were all the record kept. Now the last few
             -- are kept across sessions, with whether the self-tests had just run.
-            if ns.db and ns.db.nav then
+            if mine and ns.db and ns.db.nav then
                 ns.db.nav.firstIgnored = ns.db.nav.firstIgnored or {}
                 RW.KeepIgnored(ns.db.nav.firstIgnored, {
                     t = e.t, by = RW.forced.by, forced = (RW.planKeys and RW.planKeys[RW.forced.key]) or RW.forced.key,

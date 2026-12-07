@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.825
+
+- **Flow's self-tests no longer fill your problems list with route warnings.** Every reload on a developer install added three "the route was asked to start with one step (arrived) and started with another" entries (102 so far). They came from Flow's own tests and were saved as if they were yours. Changes the tests make are no longer recorded, and the ones already saved are dropped at your next reload.
+
 ## 0.35.824
 
 - **Flow now learns the game's flight routes.** Each time you open a flight map, Flow reads the stops each flight makes, so the world map and the route can show "Ratchet via Crossroads" and time flights along the real stops. On WoW: Forever it had never learned a single route: it took the place where each leg of a flight starts as the place it lands, so nothing added up. It now reads where each leg lands, and tries the other reading too in case a client answers the other way round. Open a flight map once at each flight master to fill it in.

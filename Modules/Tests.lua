@@ -34,7 +34,10 @@ end
 -- Runs one test into a tally ({ passed, failed, checks, out }).
 local function runOne(name, fn, acc)
     local t = setmetatable({ n = 0, fails = {} }, T)
+    -- (0.35.825) While a test runs, what it sets off isn't the player's (RouteWatch.lua RW.Mine).
+    if ns.tests then ns.tests.running = true end
     local ok, err = pcall(fn, t)
+    if ns.tests then ns.tests.running = nil end
     -- (0.35.803) When the tests last ran: a route change right after them may be theirs (RouteWatch.lua).
     if ns.tests then ns.tests.lastAt = time() end
     if not ok then t.fails[#t.fails + 1] = "error: " .. tostring(err) end

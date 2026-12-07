@@ -197,14 +197,14 @@ ns:Register("test", "route: the step you've arrived at stays first; every change
     t:ok(line:find("Train 10 spell(s)  <-  Accept: The Kolkar", 1, true) ~= nil, "the line: the new first step, then the one before")
     t:ok(line:find("level 30", 1, true) and line:find("18 step(s)", 1, true) and line:find("held: arrived", 1, true), "with the level, the route's length and what held it: " .. line)
     -- The record itself, put back as it was.
-    local was, flips = RW.history, RW.flips
-    RW.history, RW.flips = {}, 0
+    local was, flips, forced, ld = RW.history, RW.flips, RW.forced, RW.lastDiff
+    RW.history, RW.flips, RW.forced = {}, 0, nil   -- (0.35.825: not the step the route holds for you now)
     RW.Changed({ key = "x", text = "X" }, { key = "y", text = "Y", yards = 10 }, 5, nil, 100)
     RW.Changed({ key = "y", text = "Y" }, { key = "x", text = "X", yards = 10 }, 5, nil, 120)
     t:eq(#RW.history, 2, "both changes kept")
     t:ok(RW.history[2].flip == true and RW.flips == 1, "the second is a flip")
     t:ok(RW.Lines()[1]:find("changed 2 time(s)", 1, true) ~= nil, "the diagnostics say how many")
-    RW.history, RW.flips = was, flips
+    RW.history, RW.flips, RW.forced, RW.lastDiff = was, flips, forced, ld
     -- The minimap's herb rings: moved every frame, hidden past the edge.
     local P = ns.minimapPin
     local x, y = P.NodeFollow(10, 20, 70)
@@ -224,11 +224,11 @@ ns:Register("test", "route: a step that just became first stays first a minute",
     t:eq(RW.Settle(nil, 1000, present, 1010), nil, "nothing first yet: nothing kept")
     t:ok(RW.SETTLE >= 30 and RW.SETTLE <= 120, "a while, not for good")
     -- RW.Changed marks when it became first; the record is put back as it was.
-    local was, flips, sk, s = RW.history, RW.flips, RW.sinceKey, RW.since
-    RW.history, RW.flips = {}, 0
+    local was, flips, sk, s, forced, ld = RW.history, RW.flips, RW.sinceKey, RW.since, RW.forced, RW.lastDiff
+    RW.history, RW.flips, RW.forced = {}, 0, nil   -- (0.35.825: not the step the route holds for you now)
     RW.Changed({ key = "a" }, { key = "b", text = "B" }, 3, nil, 5000)
     t:ok(RW.sinceKey == "b" and RW.since == 5000, "the new first step and when")
-    RW.history, RW.flips, RW.sinceKey, RW.since = was, flips, sk, s
+    RW.history, RW.flips, RW.sinceKey, RW.since, RW.forced, RW.lastDiff = was, flips, sk, s, forced, ld
     -- The tests that read the usual ticks don't read a Custom route's.
     t:ok(ns.focus and ns.focus.KindsOn ~= nil, "the custom route's ticks can be paused for a test")
 end)
@@ -253,7 +253,9 @@ ns:Register("test", "route: a change of first step says what came and went and w
     if note then ns.problems.Note = function() end end
     local wasIgn = ns.db.nav.firstIgnored
     ns.db.nav.firstIgnored = nil
+    RW.recordInTests = true   -- (0.35.825: this test reads the record itself)
     local e = RW.Changed({ key = "a", text = "A" }, { key = "k", text = "Kolkar" }, 2, nil, 9000)
+    RW.recordInTests = nil
     if note then ns.problems.Note = note end
     t:ok(e.added and e.added[1] == "Kolkar", "the step that came in is on the change")
     t:ok(e.forced == "a" and e.ignored == true, "asked for A first, started with Kolkar: flagged")
@@ -270,6 +272,39 @@ ns:Register("test", "route: a change of first step says what came and went and w
     t:ok(RW.IgnoredLine({ by = "arrived", forced = "X", to = "Y", at = false, tests = true }):find("wasn't on the plan, right after the self-tests", 1, true) ~= nil,
         "the line says where it went and that the tests had just run")
     RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff = was, flips, sk, s, pk, f, ld
+end)
+
+-- 0.35.825: "the route was asked to start with one step (arrived) and started with another" grew by three
+-- at every test run: tests called RW.Changed with steps of their own while the player's arrived step was
+-- held, and the made-up cases (dated 1970 by the tests' clocks) were kept as the player's.
+ns:Register("test", "route: a first-step change made by a self-test isn't recorded as yours", function(t)
+    local RW = ns.routeWatch
+    t:ok(RW.Mine and RW.DropTestIgnored, "RouteWatch.lua has RW.Mine and RW.DropTestIgnored")
+    if not (RW.Mine and RW.DropTestIgnored) then return end
+    t:eq(RW.Mine(false, nil), true, "no test running: the change is yours")
+    t:eq(RW.Mine(true, nil), false, "a test running: it's the test's")
+    t:eq(RW.Mine(true, true), true, "unless the test reads the record itself")
+    t:eq(RW.Mine(), false, "and Flow knows the tests are running now")
+    -- With the step the route holds for you still asked first, a test's change notes nothing.
+    local was, flips, sk, s, pk, f, ld = RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff
+    local wasIgn = ns.db.nav.firstIgnored
+    local noted = 0
+    local note = ns.problems and ns.problems.Note
+    if note then ns.problems.Note = function() noted = noted + 1 end end
+    RW.history, RW.flips, ns.db.nav.firstIgnored = {}, 0, nil
+    RW.forced = { key = "yours", by = "arrived" }
+    local ok = pcall(RW.Changed, { key = "a" }, { key = "b", text = "B" }, 3, nil, 5000)
+    if note then ns.problems.Note = note end
+    t:ok(ok, "the change is taken in")
+    t:eq(noted, 0, "no problem noted")
+    t:eq(ns.db.nav.firstIgnored, nil, "no case kept")
+    ns.db.nav.firstIgnored = wasIgn
+    RW.history, RW.flips, RW.sinceKey, RW.since, RW.planKeys, RW.forced, RW.lastDiff = was, flips, sk, s, pk, f, ld
+    -- The cases the tests already left are dropped at load; the player's stay.
+    local list = { { t = 100 }, { t = 1765000000, by = "arrived" }, { t = 5000 }, "junk" }
+    t:eq(RW.DropTestIgnored(list), 3, "1970 and junk dropped")
+    t:ok(#list == 1 and list[1].t == 1765000000, "a real one kept")
+    t:eq(RW.DropTestIgnored(nil), 0, "nothing saved yet: nothing to do")
 end)
 
 -- 0.35.707: "it told me to take out the logging rope and the Warsong oil because I needed them for
