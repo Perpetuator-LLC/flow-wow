@@ -142,3 +142,39 @@ ns:Register("test", "work spots: a kill-credit objective's creatures count for t
         function(area) return area == 405 and "Desolace" or nil end)
     t:ok(zones.Desolace == true, "Desolace, where the kodos are")
 end)
+
+-- (0.35.832) "The Kodo Kombobulator isn't on the Flow key out where the kodos are" and "no purple Flow
+-- dot over the kodos": they're neutral, so targeting one counted as an enemy (the key went to your
+-- rotation), and the objective's words ("Kodos tamed") name none of them, so their plates got no mark.
+ns:Register("test", "work spots: targeting a creature the step uses its item on keeps the item on the key", function(t)
+    local X = ns.actions
+    local step = { key = QID .. ":1", kind = "use", npcs = { "Aged Kodo", "Dying Kodo", "Ancient Kodo" } }
+    t:ok(X.UsedOn(step, "Dying Kodo"), "a kodo the step names")
+    t:ok(X.UsedOn(step, "dying kodo"), "whatever the case")
+    t:ok(not X.UsedOn(step, "Kolkar Centaur"), "not another creature")
+    t:ok(not X.UsedOn(step, nil), "not a name the game hid")
+    t:ok(not X.UsedOn({ key = "1:1", kind = "kill", npcs = { "Wolf" } }, "Wolf"), "a kill step's mob is a fight")
+    t:ok(X.QuestItemNow(step.key, X.UsedOn(step, "Aged Kodo"), 13892, 1, false, false, nil),
+        "targeting one, anywhere it is: the key uses the item")
+    t:ok(not X.QuestItemNow(step.key, true, 13892, 1, true, false, nil), "a real enemy targeted: still the fight")
+end)
+
+ns:Register("test", "work spots: a kill-credit objective's creatures get a mark, neutral or not", function(t)
+    local M = ns.questMarks
+    local db = kodoDb(true)
+    local od = db.GetQuest(QID).ObjectiveData[1]
+    local function nameOf(id) local n = db.GetNPC(id); return n and n.name end
+    local marks = M.CreditMarks(od, db.GetQuest(QID), "0/5", nameOf, function(id) return id == TOOL and "icon:kombobulator" or nil end)
+    t:eq(#marks, 3, "each kodo")
+    t:eq(marks[1] and marks[1].name, "aged kodo", "by its name")
+    t:eq(marks[1] and marks[1].kind, "use", "used on, not killed")
+    t:eq(marks[1] and marks[1].icon, "icon:kombobulator", "under the Kombobulator's icon")
+    t:eq(marks[1] and marks[1].label, "0/5", "with the count")
+    local tex, trim = M.MarkTexture(marks[1])
+    t:ok(tex == "icon:kombobulator" and trim == true, "drawn as the item")
+    local plain = M.CreditMarks(od, { name = "x" }, "1/3", nameOf, nil)
+    t:eq(plain[1] and plain[1].kind, "kill", "nothing to use: a skull")
+    t:eq(#M.CreditMarks(od, nil, "0/5", function() return nil end, nil), 0, "no names known: no marks")
+    t:ok(M.NoDotWhy(nil, true):find("isn't one of your route", 1, true) ~= nil, "the diagnostics say why there's no (o)")
+    t:ok(M.NoDotWhy("next", true):find("keeps its own mark", 1, true) ~= nil, "a later step's mob")
+end)

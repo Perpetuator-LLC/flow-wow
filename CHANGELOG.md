@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.832
+
+- **Your Flow key uses a quest's item on the creature you target, even a neutral one.** Kodo Roundup's kodos are neutral, so the game lets you attack them. When you targeted one to use the Kodo Kombobulator on it, Flow counted that as an enemy and the key switched to your rotation (a Wrath on the kodo). Now, when your step is to use something on certain creatures and you target one of them, the key uses the item first, wherever you are. You still get your spells when you target any other enemy. The key also uses the item anywhere in the kodos' area now, not only at Smeed's camp (0.35.830 moved the step there). The item's button on the quest's row in Flow Tracker doesn't depend on where you stand.
+- **Creatures an objective counts get a mark over their nameplates, neutral ones included.** "Kodos tamed 0/5" doesn't name the kodos, so the Aged, Dying and Ancient Kodos got no Flow mark. Now each one shows the Kodo Kombobulator's icon and your count, or a skull when the quest gives you nothing to use on them. While the kodos are your current step they get Flow's purple dot, whatever their reaction. `/flow quest` and the diagnostics list "use on" creatures, and say why a nameplate has no purple dot.
+
 ## 0.35.831
 
 - **No more hitch every half minute.** Every 30 seconds out of a fight, Flow checks your bags again for an upgrade it might have missed. It used to forget every verdict on your bags and decide them all again at once: a hitch of 60 to 78 ms, twice a minute. In the last session it never found a missed upgrade. Now it decides one bag slot per frame, so you shouldn't feel it. It still finds and announces any upgrade it missed.

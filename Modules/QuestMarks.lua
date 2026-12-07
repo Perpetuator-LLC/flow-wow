@@ -20,13 +20,14 @@
 local _, ns = ...
 
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_%d"
-local KIND_ICON = { kill = 8, item = 3, talk = 1 }   -- (the route step's NPC gets Flow's (o): targetMark)
+local KIND_ICON = { kill = 8, item = 3, talk = 1, use = 2 }   -- (use, 0.35.832: no item icon known) (the route step's NPC gets Flow's (o): targetMark)
 -- A yellow "!": this mob drops an item that starts a quest you can take
 -- (instead of Questie's "!" at every spawn on the map: QuestData.lua).
 local KIND_TEXTURE = { drop = "Interface\\GossipFrame\\AvailableQuestIcon" }
 local dropStarts = {}  -- [lower mob name] = item name
 
 local kills = {}       -- [lower mob name] = { "3/10", ... } (one per quest)
+local uses = {}        -- (0.35.832) [lower mob name] = { { label = "0/5", icon = the item's } }: used on, not killed
 local items = {}       -- [lower item name] = "2/6"
 local dropsBy = {}     -- [lower mob name] = { [lower item name] = true } from Questie
 local texts = {}       -- { lower objective text, ... } for name mentions
@@ -101,6 +102,31 @@ function ns.questMarks.Count(count)
     local have, need = tostring(count or ""):match("^(%d+)/(%d+)$")
     return tonumber(have), tonumber(need)
 end
+-- (0.35.832) Pure: the marks for a kill-credit objective's creatures, whatever they are to you
+-- (hostile, neutral like Kodo Roundup's kodos, or friendly).
+--   od: the quest data's objective; quest: the quest (its thing to use: ns.quests.ToolOf);
+--   count: "0/5"; nameOf(npcId) -> name; iconOf(itemId) -> icon
+-- -> { { name = lower name, kind = "use" | "kill", label, icon } }
+function ns.questMarks.CreditMarks(od, quest, count, nameOf, iconOf)
+    local out = {}
+    local tool = ns.quests.ToolOf and ns.quests.ToolOf(quest) or nil
+    local icon = tool and iconOf and iconOf(tool) or nil
+    for _, id in ipairs(ns.quests.ActedOn and ns.quests.ActedOn(od) or {}) do
+        local name = nameOf(id)
+        if type(name) == "string" and name ~= "" then
+            out[#out + 1] = { name = name:lower(), kind = tool and "use" or "kill", label = count or "", icon = icon }
+        end
+    end
+    return out
+end
+-- (0.35.832) Pure: why a nameplate has no (o), for the diagnostics. rank: the route's word for its
+-- name (routeNames: "current", "here", "next" or nil); attackable: the game's UnitCanAttack (nil: hidden).
+function ns.questMarks.NoDotWhy(rank, attackable)
+    if not rank then return "its name isn't one of your route's current or next steps' creatures or NPCs" end
+    if rank == "next" and attackable then return "a later step's creature you can attack: it keeps its own mark (skull, diamond or item)" end
+    if rank == "next" and attackable == nil then return "a later step's creature: the game hid whether you can attack it" end
+    return "dead, or the game hid its name"
+end
 -- Is enough of an objective's item in your bank (with what's in your bags)?
 function ns.questMarks.InBank(itemId, count)
     local QB = ns.questBags
@@ -125,8 +151,24 @@ function ns.questMarks.BankLine(name, count, inBank)
     return string.format("  in your bank: %s: %s (your quest log counts only your bags: %s). Not marked on the mobs that drop it.",
         tostring(name), table.concat(parts, ", "), tostring(count ~= nil and count ~= "" and count or "no count"))
 end
-local function addObjective(text, kind, finished, od)
+local function addObjective(text, kind, finished, od, quest)
     if finished or not text or text == "" then return end
+    -- (0.35.832) Counted for one creature, done to the ones it lists ("Kodos tamed 0/5": the Aged, Dying
+    -- and Ancient Kodos). Its words name none of them, so they got no mark: now each gets its count,
+    -- under the thing you use on them when the quest gives one (the Kodo Kombobulator), else a skull.
+    if od and od.Type == "killcredit" then
+        local _, count = parseObjective(text)
+        for _, mark in ipairs(ns.questMarks.CreditMarks(od, quest, count, function(id)
+            local npc = ns.quests:QuestieGet("GetNPC", id)
+            return npc and npc.name
+        end, function(id) return ns.api.ItemIcon and ns.api.ItemIcon(id) or nil end)) do
+            local list = mark.kind == "use" and uses or kills
+            list[mark.name] = list[mark.name] or {}
+            table.insert(list[mark.name], mark.kind == "use" and { label = mark.label, icon = mark.icon } or mark.label)
+        end
+        texts[#texts + 1] = text:lower()
+        return
+    end
     local name, count = parseObjective(text)
     local lname = name:lower()
     if kind == "monster" then
@@ -157,18 +199,18 @@ end
 
 local function questieObjectives(questID)
     local q = questID and ns.quests.QuestieGet and ns.quests:QuestieGet("GetQuest", questID)
-    return q and q.ObjectiveData or {}
+    return q and q.ObjectiveData or {}, q
 end
 
 local function readQuests()
-    wipe(kills); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
+    wipe(kills); wipe(uses); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
         for i = 1, C_QuestLog.GetNumQuestLogEntries() do
             local info = C_QuestLog.GetInfo(i)
             if info and not info.isHeader and info.questID then
-                local ods = questieObjectives(info.questID)
+                local ods, quest = questieObjectives(info.questID)
                 for j, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-                    addObjective(o.text, o.type, o.finished, ods[j])
+                    addObjective(o.text, o.type, o.finished, ods[j], quest)
                 end
             end
         end
@@ -176,10 +218,10 @@ local function readQuests()
         for i = 1, GetNumQuestLogEntries() do
             local _, _, _, isHeader, _, _, _, questID = GetQuestLogTitle(i)
             if not isHeader then
-                local ods = questieObjectives(questID)
+                local ods, quest = questieObjectives(questID)
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, kind, finished = GetQuestLogLeaderBoard(j, i)
-                    addObjective(text, kind, finished, ods[j])
+                    addObjective(text, kind, finished, ods[j], quest)
                 end
             end
         end
@@ -197,6 +239,9 @@ local function classify(unit)
 
     for _, label in ipairs(kills[lname] or {}) do
         marks[#marks + 1] = { kind = "kill", label = label }
+    end
+    for _, u in ipairs(uses[lname] or {}) do
+        marks[#marks + 1] = { kind = "use", label = u.label, icon = u.icon }
     end
 
     -- Items this mob drops: from Questie, or learned when you looted one.
@@ -458,7 +503,7 @@ function ns.questMarks.PlatesNote(enabled, wants, cvar, told)
 end
 local toldPlates = false
 local function platesNote()
-    if not next(kills) and not next(items) then return end
+    if not next(kills) and not next(items) and not next(uses) then return end
     local cvar = GetCVar and GetCVar("nameplateShowEnemies")
     if not ns.questMarks.PlatesNote(db().enabled, true, cvar, toldPlates) then return end
     toldPlates = true
@@ -479,6 +524,11 @@ function ns.questMarks.Lines()
     local function add(l) out[#out + 1] = l end
     local n = 0
     for name, c in pairs(kills) do add("  kill: " .. name .. " " .. table.concat(c, ", ")); n = n + 1 end
+    for name, list in pairs(uses) do
+        local c = {}
+        for _, u in ipairs(list) do c[#c + 1] = u.label or "" end
+        add("  use on: " .. name .. " " .. table.concat(c, ", ")); n = n + 1
+    end
     for name, c in pairs(items) do
         local from = {}
         for mob, list in pairs(dropsBy) do if list[name] then from[#from + 1] = mob end end
@@ -506,9 +556,15 @@ function ns.questMarks.Lines()
         local okT, tgt = pcall(targetOf, unit)
         local kinds = {}
         for _, m in ipairs(okM and marks or {}) do kinds[#kinds + 1] = m.kind .. (m.label and m.label ~= "" and (" " .. m.label) or "") end
-        add(string.format("  plate %s: %s -> %s%s%s", unit, okN and tostring(name) or "name hidden",
+        -- (0.35.832) No (o): why ("a neutral kodo got the game's quest mark but no Flow dot").
+        local why = ""
+        if okT and not tgt and okN and type(name) == "string" then
+            local okA, attack = pcall(function() return ns.api.Safe(UnitCanAttack("player", unit)) end)
+            why = ", no (o): " .. ns.questMarks.NoDotWhy(routeNames[name:lower()], okA and attack or nil)
+        end
+        add(string.format("  plate %s: %s -> %s%s%s%s", unit, okN and tostring(name) or "name hidden",
             #kinds > 0 and table.concat(kinds, ", ") or "no mark",
-            okT and tgt and (", (o) " .. tgt) or "", okM and "" or (" [failed: " .. tostring(marks) .. "]")))
+            okT and tgt and (", (o) " .. tgt) or "", why, okM and "" or (" [failed: " .. tostring(marks) .. "]")))
         shown = shown + 1
     end
     local cvar = GetCVar and GetCVar("nameplateShowEnemies")

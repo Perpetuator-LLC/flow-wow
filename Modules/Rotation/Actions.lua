@@ -948,15 +948,41 @@ function X.QuestItemNow(key, at, item, have, enemy, mounted, on)
     if type(key) ~= "string" or key:find(":done$") then return false end
     return true
 end
+-- (0.35.832) Pure: is the unit you target one the step has you use its item on? Kodo Roundup's
+-- kodos are neutral, so the game lets you attack them: targeting one to use the Kodo Kombobulator on
+-- it counted as "an enemy targeted", and the key went to your rotation (a Wrath on the kodo) instead
+-- of the Kombobulator. A step you do by using a thing (kind "use") on creatures it names (npcs) isn't
+-- a fight with them. goal: the route step; name: your target's name (nil: hidden or none).
+function X.UsedOn(goal, name)
+    if type(goal) ~= "table" or goal.kind ~= "use" or type(name) ~= "string" then return false end
+    local want = name:lower()
+    for _, n in ipairs(type(goal.npcs) == "table" and goal.npcs or {}) do
+        if tostring(n):lower() == want then return true end
+    end
+    return false
+end
+local function targetName()
+    if not UnitExists("target") then return nil end
+    local n = A.Safe(UnitName("target"))
+    return type(n) == "string" and n or nil
+end
 ns:Register("action", "quest:item", { order = 43, get = function(ctx)
     local g, QI = ctx.goal, ns.questItems
-    if not (g and QI and ctx.at) then return nil end
+    if not (g and QI) then return nil end
+    -- (0.35.832) Targeting one of the step's creatures: anywhere they are, and ahead of your rotation.
+    local onIt = X.UsedOn(g, targetName()) and not (UnitIsDead and A.Safe(UnitIsDead("target")))
+    if not (ctx.at or onIt) then return nil end
     local quest = QI.QuestOf(g.key)
     local item = quest and QI.ItemFor(quest) or nil
-    if not X.QuestItemNow(g.key, ctx.at, item, item and count(item) or 0, enemyTargeted() and true or false,
+    if not X.QuestItemNow(g.key, ctx.at or onIt, item, item and count(item) or 0, (enemyTargeted() and not onIt) and true or false,
         (IsMounted and IsMounted()) and true or false, ns.db.actions.questItem) then return nil end
     local name = (A.ItemInfo and A.ItemInfo(item)) or "your quest item"
-    return { type = "item", item = "item:" .. item, icon = itemIcon(item), label = "Use " .. name }
+    local s = { type = "item", item = "item:" .. item, icon = itemIcon(item), label = "Use " .. name }
+    if onIt then
+        s.urgent = true   -- (before your rotation's spell: you're about to use it on them, not fight them)
+        s.reason = "Your target is one this step has you use " .. name .. " on"
+    end
+    return s
 end })
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "quests", label = "The Flow key uses a quest's item at its step",
