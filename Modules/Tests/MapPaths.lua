@@ -2520,3 +2520,20 @@ ns:Register("test", "threat on nameplates: the badge fits 100% and turns yellow 
     f:Hide()
     t:ok(table.concat(P.Lines(), "\n"):find("colour while the game hides the numbers", 1, true) ~= nil, "the diagnostics say whether it works")
 end)
+
+-- 0.35.799: "it doesn't show the threat thing unless we're in a party ... a way to toggle it on permanently in options".
+ns:Register("test", "click: the threat badge can show on your own too, by its settings row and /flow threat solo (0.35.799)", function(t)
+    local P = ns.plateThreat
+    local was, wasOff = ns.db.plateThreat.always, ns.db.plateThreat.off
+    ns.db.plateThreat.off = nil
+    t:ok(pcall(P.SetAlways, true), "ticked: runs")
+    t:eq(P.Always(), true, "on your own too")
+    if UnitDetailedThreatSituation then t:eq(P.Wanted(), true, "so it's wanted, group or not") end
+    t:ok(pcall(ns.commands.threat, "solo off"), "/flow threat solo off runs")
+    t:eq(P.Always(), false, "and turns it off")
+    t:ok(pcall(ns.commands.threat, "solo on"), "/flow threat solo on")
+    t:eq(P.Always(), true, "on again")
+    t:ok(table.concat(P.Lines(), "\n"):find("on your own too", 1, true) ~= nil, "the diagnostics say so")
+    ns.db.plateThreat.always, ns.db.plateThreat.off = was, wasOff
+    if not P.Always() then pcall(P.SetAlways, false) end
+end)

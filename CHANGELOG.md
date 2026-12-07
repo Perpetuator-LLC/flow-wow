@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.799
+
+- **The threat badge can show when you're on your own too.** Tick "Show the threat badge on your own too" in Flow Settings (On your screen), or type `/flow threat solo on`. Alone, every mob is on you, so it reads 100% on red. It's handy for seeing the badge without a group. Before, it showed only in a group or with a pet out.
+
 ## 0.35.798
 
 - **Fixed: Flow Dungeon Map never looked in the game's files.** The once-a-version check compared against a version number that didn't exist, so it thought it had already looked. It now looks about 20 seconds after your next login or reload, and the diagnostics say what it found.

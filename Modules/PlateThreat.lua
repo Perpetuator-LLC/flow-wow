@@ -502,6 +502,19 @@ function P.Set(on)
     cfg().off = (not on) or nil
     if not on then stop() end
 end
+-- (0.35.799) "It doesn't show the threat thing unless we're in a party ... a way to toggle it on
+-- permanently in options." On your own too: every mob is on you, so it reads 100% on red (useful to
+-- see the badge, and with a pet out it already shows). Ticked mid-fight, it starts at once.
+function P.Always() return cfg().always == true end
+function P.SetAlways(on)
+    cfg().always = on and true or nil
+    if on and not ticker and P.Wanted() and ns.InFight and ns.InFight() then
+        P.UpdateAll()
+        ticker = C_Timer.NewTicker(P.TICK, P.UpdateAll)
+    elseif not on and ticker and not P.Wanted() then
+        stop()
+    end
+end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
@@ -514,13 +527,21 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
     })
+    ns.settings:AddCheck({
+        group = "screen",
+        label = "Show the threat badge on your own too",
+        note = "(not only in a group)",
+        tip = "Alone, every mob you fight is on you, so the badge reads 100% on red. Handy to see how it looks; with a pet out it shows anyway.",
+        get = function() return P.Always() end,
+        set = function(on) P.SetAlways(on) end,
+    })
 end
 
 function P.Lines()
     local n = 0
     for _ in pairs(plates) do n = n + 1 end
     local out = { string.format("threat on nameplates: %s; wanted now: %s; you're %s; %d nameplate(s) in view, %d with a number",
-        P.On() and "on" or "off", tostring(P.Wanted()), P.Tanking() and "tanking" or "not tanking", n, P.shown) }
+        P.On() and "on" or "off", tostring(P.Wanted()) .. (P.Always() and " (on your own too)" or ""), P.Tanking() and "tanking" or "not tanking", n, P.shown) }
     out[#out + 1] = "  threat call: " .. (UnitDetailedThreatSituation and "there" or "missing")
         .. "; last number: " .. (P.lastState and (P.lastState .. (P.lastHidden and ", hidden by the game" or ", readable")) or "none yet")
     if P.lastError then out[#out + 1] = "  last error: " .. P.lastError end
@@ -538,6 +559,8 @@ end
 ns.commands.threat = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then P.Set(arg == "on") end
+    local solo = arg:match("^solo%s+(o[nf]f?)$")
+    if solo == "on" or solo == "off" then P.SetAlways(solo == "on") end
     for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow threat on|off")
+    print("  /flow threat on|off   /flow threat solo on|off (on your own too: " .. (P.Always() and "on" or "off") .. ")")
 end
