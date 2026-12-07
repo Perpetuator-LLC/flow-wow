@@ -473,6 +473,13 @@ file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,
 `DM.Fit`, `DM.TilePlace`, `DM.Spot`, `DM.Note`, `DM.FindByName` are pure; what each dungeon gave is kept in `ns.db.dungeonMaps`.
+`Modules/Nav/DungeonBosses.lua` (`ns.dungeonBosses`, 0.35.819) is the list at the window's right: a dungeon's bosses from
+`BossLootData.lua` (`DB.InstanceFor`: where you met one of its bosses, Questie's areas, the journal's name), each boss's name
+(`DB.NameOf`: what the game showed you, the Dungeon Journal, Questie), the order you beat them (`DB.RunFor`, `DB.Beat`,
+`DB.Ordered`: learned from your target dying and the corpses you loot; add-ons get no combat log on Forever) and each drop
+read from the game as it runs (`DB.LootRow`, `DB.SortLoot`: `ns.gear:Compare` for the spec marks, `ns.quests:QuestItems()`,
+`ns.api.Count`; redrawn on `GET_ITEM_INFO_RECEIVED`). Learned names, orders and drops are the account's
+(`ns.db.dungeonBosses`: `names`, `order`, `inst`, `drops`); the run you're in is the character's (`ns.db.bossRun`).
 
 `Modules/Crafting/CraftPlan.lua` (`ns.craftPlan`, Flow Crafting Plan) sets your stock against the skill
 plan's steps (`SP._simulate`) in order: `CP.Stages`, `CP.Status`, `CP.Order`, `CP.Lines` are pure.

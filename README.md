@@ -141,6 +141,10 @@ Flow for WoW is a separate project from Flow Engine.
   none), Flow Dungeon Map draws a plan from where things stand inside: the bosses as numbered skulls in
   the order you meet them, gold marks for what your quests need, ! for who gives a quest inside. Under
   it: the bosses in order and your quests there with what each needs.
+- **A dungeon's bosses and their loot**: beside the picture, Flow Dungeon Map lists the dungeon's bosses in
+  the order you beat them (learned each run), each with what it drops: the game's names, icons and
+  tooltips, your spec marks (better or worse than what you wear), "Quest" for what a quest of yours needs,
+  how many you carry, and drops the game gave you that the list didn't have.
 - **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map
   draws the squares you've walked through in it (kept for all your characters, more each run),
   with you and the bosses you beat marked. It needs the game to say where you are inside.

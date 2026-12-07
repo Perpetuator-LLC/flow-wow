@@ -45,6 +45,7 @@ function DM.FloorLayout(n, room)
     local w = math.min(DM.FLOOR_W, math.floor((room - (n - 1) * DM.FLOOR_GAP) / n))
     return w, w < 60
 end
+DM.SIDE_W = 300                   -- the boss list at the right (DungeonBosses.lua)
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -166,7 +167,8 @@ function DM.Note(name, m, inside, pos)
     if not name then return "You're not in a dungeon and none is on your route. /flow dungeonmap <name> shows one." end
     -- (0.35.793) A picture from the game's own files (DungeonArt.lua): no bosses or position come with it.
     if type(m) == "table" and m.art then
-        return string.format("The game's own picture of %s, from its files. The game says nothing more about it, so no bosses or position are marked.", name)
+        -- (0.35.819) The bosses are listed at the right (DungeonBosses.lua): the game says where none stands.
+        return string.format("The game's own picture of %s, from its files. The game doesn't say where its bosses stand or where you are, so they're listed at the right, not marked.", name)
     end
     if not (m and m.map) then
         -- (0.35.638) Asked of every map the game has: WoW: Forever has no dungeon maps at all, so
@@ -306,7 +308,7 @@ local frame
 
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonMap", UIParent)
-    f:SetSize(DM.MAX_W + 20, DM.MAX_H + 118)
+    f:SetSize(DM.MAX_W + 20 + DM.SIDE_W, DM.MAX_H + 118)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("CENTER", 0, 20)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -364,8 +366,15 @@ local function build()
     end
 
     f.canvas = CreateFrame("Frame", nil, f)
-    f.canvas:SetPoint("TOP", 0, -90)
+    f.canvas:SetPoint("TOP", f, "TOPLEFT", 10 + DM.MAX_W / 2, -90)   -- (centred left of the boss list)
     f.canvas:SetSize(DM.MAX_W, DM.MAX_H)
+    -- (0.35.819) The bosses and what each drops, in a list at the right (DungeonBosses.lua).
+    f.bossScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    f.bossScroll:SetPoint("TOPLEFT", f, "TOPLEFT", DM.MAX_W + 20, -66)
+    f.bossScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 8)
+    f.bossList = CreateFrame("Frame", nil, f.bossScroll)
+    f.bossList:SetSize(DM.SIDE_W - 30, 1)
+    f.bossScroll:SetScrollChild(f.bossList)
     if f.canvas.SetClipsChildren then f.canvas:SetClipsChildren(true) end
     f.tiles, f.pins = {}, {}
     f.me = f.canvas:CreateTexture(nil, "OVERLAY")
@@ -374,7 +383,7 @@ local function build()
     f.me:Hide()
     f.bosses = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.bosses:SetPoint("BOTTOMLEFT", 10, 8)
-    f.bosses:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.bosses:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", DM.MAX_W + 10, 8)
     f.bosses:SetJustifyH("LEFT")
 
     -- You, a few times a second while it's open.
@@ -523,6 +532,11 @@ function DM:ShowMap(name, map)
             if fl.map == map then b:LockHighlight() else b:UnlockHighlight() end
         end
     end
+    -- (0.35.819) The bosses and their drops, at the right (DungeonBosses.lua).
+    if DM.DrawBosses then
+        local okB, err = pcall(DM.DrawBosses, f, name)
+        if not okB then ns:Log("dungeon", "bosses: " .. tostring(err)) end
+    end
     f:Show()
     pcall(DM.PlaceMe)
 end
@@ -668,6 +682,8 @@ function DM.Lines()
         found, withArt, #missing > 0 and table.concat(missing, ", ") or "-")
     if #names == 0 then out[#out + 1] = "  nothing learned yet (Flow notes what the game has when you walk into a dungeon)" end
     for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
+    local okB, bossLines = pcall(function() return DM.BossLines and DM.BossLines() or {} end)
+    for _, l in ipairs(okB and bossLines or { "  bosses and loot: couldn't say (" .. tostring(bossLines) .. ")" }) do out[#out + 1] = l end
     local onRoute = {}
     for _, run in ipairs(DM.RunNames()) do onRoute[run] = true; out[#out + 1] = "  on your route: " .. DM.RunLine(run, artFor) end
     -- (0.35.818) And the other runs at your level (the Flow menu's Dungeons), each with its picture or the names tried.

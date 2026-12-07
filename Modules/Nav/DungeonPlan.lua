@@ -152,8 +152,17 @@ function DM.BossesOf(areas)
     local data = ns.BossLootData
     for _, inst in ipairs(data and data.instances or {}) do
         if inst.area and areas[inst.area] then
+            -- (0.35.819) The list's order isn't the way through: the order you beat them in, once
+            -- learned (DungeonBosses.lua), the list's for the rest.
+            local DB = ns.dungeonBosses
+            local list = {}
+            if DB and DB.Ordered and DB.Store then
+                for _, o in ipairs(DB.Ordered(inst, DB.Store().order[inst.id])) do list[#list + 1] = o.boss end
+            else
+                list = inst.bosses or {}
+            end
             local out = {}
-            for _, b in ipairs(inst.bosses or {}) do if b.npcs and b.npcs[1] then out[#out + 1] = b.npcs[1] end end
+            for _, b in ipairs(list) do if b.npcs and b.npcs[1] then out[#out + 1] = b.npcs[1] end end
             return out, inst.id
         end
     end
