@@ -1,0 +1,420 @@
+-------------------------------------------------------------------------------
+-- Flow - Rotation/ComingBack.lua
+-- Spells coming back (0.35.808): small faces beside button 1 for the spells
+-- Flow puts on your buttons that are on their own cooldown, greyed, with the
+-- game's sweep and the seconds left. When one is ready it lights up for a
+-- moment, then goes.
+--
+-- "Say I was in cat form and went Prowl, then switched to travel form. I'm
+-- running between mobs, there are mobs up ahead, and I need to know when I
+-- can switch back ... Will I be able to Prowl before I reach that group up
+-- there? Things on cooldown: is there a way to show that on the Flow
+-- buttons?"
+--
+-- Why beside the buttons and not on them: a button shows what its key casts
+-- now, and in Travel Form no key casts Prowl (the game refuses it there), so
+-- a button holding it would cast nothing. A spell that is on a Flow button
+-- already (Prowl on button 2's key in Cat Form) draws its cooldown there and
+-- gets no face here. So the faces are only what you can't see elsewhere:
+-- the spells of your class's lists and form keys (what Flow would suggest),
+-- known, cooling longer than the global cooldown. Long ones (Rebirth, half
+-- an hour) stand only for their last CB.SOON seconds, so the row stays
+-- short and quiet.
+--
+-- In a fight the game hides cooldown times from add-ons: the start and
+-- length Flow read before the fight carry the face (a cooldown's end doesn't
+-- move), and a spell cast in the fight is timed from the cast and its base
+-- cooldown; the game's own frame draws the sweep where it can.
+--
+-- Look-only: no mouse, nothing secure. It hangs beside button 1 and grows
+-- with it. "Spells coming back beside the buttons" (Flow Settings, Your easy
+-- key) turns it off.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local A, E = ns.api, ns.rotation
+local CB = {}
+ns.comingBack = CB
+
+CB.MAX = 5            -- faces at most
+CB.GCD = 1.6          -- no longer than this: the global cooldown, never a face
+CB.LONG = 120         -- a cooldown longer than this stands only for its last CB.SOON seconds
+CB.SOON = 30
+CB.READY_HOLD = 4     -- seconds a face stays, lit, once its spell is ready
+CB.TICK = 0.2
+CB.FRAMES = { "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }
+
+function CB.On() return not (ns.db and ns.db.comingBack == false) end
+
+-------------------------------------------------------------------------------
+-- Pure parts
+-------------------------------------------------------------------------------
+
+-- The spells Flow would put on a button: every rule of your class's lists
+-- (def.priority, def.priorities) and every spell of its form keys (forms:
+-- { [form] = { key = spell or { spells }, ctrl = { spells }, ... } }).
+-- -> a sorted list, no spell twice.
+function CB.SpellsOf(def, forms)
+    local set = {}
+    local function addList(list)
+        for _, rule in ipairs(type(list) == "table" and list or {}) do
+            if type(rule) == "table" and type(rule.spell) == "string" then set[rule.spell] = true end
+        end
+    end
+    if type(def) == "table" then
+        addList(def.priority)
+        for _, list in pairs(type(def.priorities) == "table" and def.priorities or {}) do addList(list) end
+    end
+    for _, form in pairs(type(forms) == "table" and forms or {}) do
+        if type(form) == "table" then
+            for _, slot in ipairs({ "key", "ctrl", "shift", "alt", "more" }) do
+                local v = form[slot]
+                if type(v) == "string" then set[v] = true
+                elseif type(v) == "table" then
+                    for _, spell in ipairs(v) do if type(spell) == "string" then set[spell] = true end end
+                end
+            end
+        end
+    end
+    local out = {}
+    for spell in pairs(set) do out[#out + 1] = spell end
+    table.sort(out)
+    return out
+end
+
+-- Is a cooldown worth a face? left, dur in seconds.
+function CB.Worth(left, dur)
+    if type(left) ~= "number" or type(dur) ~= "number" then return false end
+    if dur <= CB.GCD or left <= 0 then return false end
+    return dur <= CB.LONG or left <= CB.SOON
+end
+
+-- One spell's face: rec = { start, dur } (what Flow last knew of its cooldown).
+-- -> "cooling", left | "ready", 0 (came back within CB.READY_HOLD) | nil
+function CB.State(rec, now)
+    if type(rec) ~= "table" or type(rec.start) ~= "number" or type(rec.dur) ~= "number" then return nil end
+    if rec.dur <= CB.GCD then return nil end
+    local left = rec.start + rec.dur - now
+    if left > 0 then
+        if CB.Worth(left, rec.dur) then return "cooling", left end
+        return nil
+    end
+    if -left <= CB.READY_HOLD then return "ready", 0 end
+    return nil
+end
+
+-- The faces, in order: the ones just back first (lit, you can use them now),
+-- then the cooling ones, soonest first; on a tie, by name. skip: { [spell] =
+-- true } for spells a Flow button already shows. At most CB.MAX.
+--   recs: { [spell] = { start, dur } } -> { { spell, state, left } }
+function CB.Rows(recs, now, skip)
+    local ready, cooling = {}, {}
+    for spell, rec in pairs(recs or {}) do
+        if not (skip and skip[spell]) then
+            local state, left = CB.State(rec, now)
+            if state == "ready" then ready[#ready + 1] = { spell = spell, state = state, left = 0, at = rec.start + rec.dur }
+            elseif state == "cooling" then cooling[#cooling + 1] = { spell = spell, state = state, left = left } end
+        end
+    end
+    table.sort(ready, function(a, b)
+        if a.at ~= b.at then return a.at > b.at end
+        return a.spell < b.spell
+    end)
+    table.sort(cooling, function(a, b)
+        if a.left ~= b.left then return a.left < b.left end
+        return a.spell < b.spell
+    end)
+    local out = {}
+    for _, r in ipairs(ready) do if #out < CB.MAX then out[#out + 1] = r end end
+    for _, r in ipairs(cooling) do if #out < CB.MAX then out[#out + 1] = r end end
+    return out
+end
+
+-- What a read of the game says about a remembered cooldown. start, dur: the
+-- read (0, 0: not cooling). -> the record to keep (nil: forget it).
+-- A read that says "not cooling" while Flow thought it was (a reset, or the
+-- cooldown ending between looks) marks it ready now, so it still lights up.
+function CB.Merge(rec, start, dur, now)
+    if type(start) == "number" and type(dur) == "number" and start > 0 and dur > CB.GCD then
+        return { start = start, dur = dur }
+    end
+    if type(rec) == "table" and type(rec.start) == "number" and type(rec.dur) == "number" then
+        local left = rec.start + rec.dur - now
+        if left > 0 and start == 0 then return { start = rec.start, dur = now - rec.start } end   -- back early
+        if -left <= CB.READY_HOLD then return rec end
+    end
+    return nil
+end
+
+-------------------------------------------------------------------------------
+-- What Flow watches
+-------------------------------------------------------------------------------
+
+local watched          -- { spell, ... } known spells Flow would suggest (nil: work it out again)
+local recs = {}        -- [spell] = { start, dur }
+local dirty = true     -- a cooldown changed: read them again (out of a fight)
+
+local function watchList()
+    if watched then return watched end
+    watched = {}
+    local def = E and E.Definition and E:Definition()
+    local forms
+    if def and type(def.formKeys) == "function" then
+        local ok, f = pcall(def.formKeys)
+        if ok then forms = f end
+    end
+    for _, spell in ipairs(CB.SpellsOf(def, forms)) do
+        if E:Knows(spell) then watched[#watched + 1] = spell end
+    end
+    return watched
+end
+CB.Watched = function() return watchList() end
+
+local function readAll(now)
+    for _, spell in ipairs(watchList()) do
+        local ok, start, dur = pcall(A.CooldownRaw, spell)
+        if ok then recs[spell] = CB.Merge(recs[spell], start, dur, now) end
+    end
+end
+
+-- Spells a shown Flow button already holds (they draw their own cooldown).
+local function onButtons()
+    local skip = {}
+    for _, name in ipairs(CB.FRAMES) do
+        local f = _G[name]
+        if f and f:IsShown() then
+            local spell = f:GetAttribute("spell")
+            if type(spell) == "string" then skip[spell] = true end
+        end
+    end
+    local BB = ns.buffButton
+    if BB and BB.Shown and BB.Shown() and BB.Current then
+        local cur = BB.Current()
+        if type(cur) == "table" and type(cur.spell) == "string" then skip[cur.spell] = true end
+    end
+    return skip
+end
+
+-------------------------------------------------------------------------------
+-- The faces
+-------------------------------------------------------------------------------
+
+local row, faces = nil, {}
+local shown = {}       -- the rows painted last
+CB.size = 26
+
+local function buildFace(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f.back = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+    f.back:SetPoint("TOPLEFT", -1, 1); f.back:SetPoint("BOTTOMRIGHT", 1, -1)
+    f.back:SetColorTexture(0, 0, 0, 0.85)
+    f.lit = f:CreateTexture(nil, "BACKGROUND", nil, -2)   -- the "ready" edge
+    f.lit:SetPoint("TOPLEFT", -2, 2); f.lit:SetPoint("BOTTOMRIGHT", 2, -2)
+    local c = ns.theme and ns.theme.arrow or { 0.9, 0.62, 0 }
+    f.lit:SetColorTexture(c[1], c[2], c[3], 1)
+    f.lit:Hide()
+    f.tex = f:CreateTexture(nil, "ARTWORK")
+    f.tex:SetAllPoints(); f.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.timer = f:CreateFontString(nil, "OVERLAY")
+    f.timer:SetPoint("CENTER")
+    f.timer:SetTextColor(1, 0.95, 0.7)
+    if ns.AddCooldown then ns.AddCooldown(f, f.timer) end
+    f:EnableMouse(false)
+    f:Hide()
+    return f
+end
+
+-- Beside button 1, on the side away from its small icons, past its key's
+-- letter and the auto-attack badge; as big as half of it.
+local function place()
+    if not row or InCombatLockdown() then return end
+    local main = _G.FlowCastButton
+    local w = main and main:GetWidth() or 52
+    local scale = 1
+    if main and main.GetEffectiveScale and UIParent.GetEffectiveScale then
+        local ms, us = main:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        if ms and us and us > 0 then scale = ms / us end
+    end
+    row:SetScale(scale)
+    CB.placedAs = string.format("%.2f/%.3f", w, scale)
+    CB.size = math.max(16, math.floor(w * 0.46))
+    row:ClearAllPoints()
+    if main then row:SetPoint("LEFT", main, "RIGHT", math.floor(w * 0.62), 0)
+    else row:SetPoint("CENTER", UIParent, "CENTER", 120, -160) end
+    row:SetHeight(CB.size)
+    for i, f in ipairs(faces) do
+        f:SetSize(CB.size, CB.size)
+        f:ClearAllPoints()
+        if i == 1 then f:SetPoint("LEFT", row, "LEFT", 0, 0)
+        else f:SetPoint("LEFT", faces[i - 1], "RIGHT", math.floor(CB.size * 0.18), 0) end
+        f.timer:SetFont(STANDARD_TEXT_FONT, math.max(9, math.floor(CB.size * 0.46)), "OUTLINE")
+    end
+end
+CB.Place = place
+
+local function build()
+    local f = CreateFrame("Frame", "FlowComingBack", UIParent)
+    f:SetSize(1, 26)
+    f:SetFrameStrata("MEDIUM")
+    f:EnableMouse(false)
+    for i = 1, CB.MAX do faces[i] = buildFace(f) end
+    f:Hide()
+    row = f
+    place()
+    if ns.Placed then ns.Placed(f, place) end
+    return f
+end
+
+local function paintFace(face, r, now)
+    local _, tex = A.SpellInfo(r.spell)
+    face.tex:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+    face.spell, face.state = r.spell, r.state
+    if r.state == "ready" then
+        face.tex:SetDesaturated(false)
+        face:SetAlpha(1)
+        face.lit:Show()
+        face.timer:SetText("")
+        if face.cd then pcall(face.cd.SetCooldown, face.cd, 0, 0) end
+        return
+    end
+    face.tex:SetDesaturated(true)
+    face:SetAlpha(0.8)
+    face.lit:Hide()
+    local rec = recs[r.spell]
+    local drew = false
+    if face.cd and ns.SetCooldownFrame then
+        local ok, how = pcall(ns.SetCooldownFrame, face.cd, { spell = r.spell })
+        drew = ok and ns.GameCounts and ns.GameCounts(how) or false
+    end
+    if not drew and face.cd and rec then pcall(face.cd.SetCooldown, face.cd, rec.start, rec.dur) end
+    -- Flow's seconds, from what it knows (the game's own number shows where it counts in a fight).
+    face.timer:SetText(drew and "" or (ns.CooldownText and rec and ns.CooldownText(rec.start, rec.dur, now) or ""))
+end
+
+local function tick()
+    if not row then return end
+    if not CB.On() then
+        if row:IsShown() then row:Hide() end
+        shown = {}
+        return
+    end
+    local now = GetTime()
+    -- (Button 1 resized with Ctrl + wheel: the faces follow its size.)
+    local main = _G.FlowCastButton
+    if main and row:IsShown() and not InCombatLockdown() then
+        local ms, us = main:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        local as = string.format("%.2f/%.3f", main:GetWidth() or 52, (us and us > 0) and ms / us or 1)
+        if as ~= CB.placedAs then place() end
+    end
+    if dirty and not InCombatLockdown() then
+        dirty = false
+        readAll(now)
+    end
+    -- (Forget what has gone past its lit moment: no reads needed for that.)
+    for spell, rec in pairs(recs) do
+        if not CB.State(rec, now) and rec.start + rec.dur <= now then recs[spell] = nil end
+    end
+    if next(recs) == nil then
+        if row:IsShown() then row:Hide() end
+        shown = {}
+        return
+    end
+    local rows = CB.Rows(recs, now, onButtons())
+    for i = 1, CB.MAX do
+        local r = rows[i]
+        if r then paintFace(faces[i], r, now); faces[i]:Show()
+        else faces[i]:Hide(); faces[i].spell = nil end
+    end
+    shown = rows
+    local n = #rows
+    if n == 0 then
+        if row:IsShown() then row:Hide() end
+    else
+        row:SetWidth(n * CB.size + (n - 1) * math.floor(CB.size * 0.18))
+        if not row:IsShown() then row:Show() end
+    end
+end
+CB.Refresh = tick
+
+-------------------------------------------------------------------------------
+-- Wiring
+-------------------------------------------------------------------------------
+
+ns:OnLoad(function()
+    build()
+    local driver = CreateFrame("Frame")
+    local elapsed = 1
+    ns.perf.SetOnUpdate(driver, function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < CB.TICK then return end
+        elapsed = 0
+        local ok, err = pcall(tick)
+        if not ok then CB.lastError = tostring(err) end
+    end)
+end)
+
+local function relist() watched = nil; dirty = true end
+ns:On("SPELLS_CHANGED", relist)
+ns:On("LEARNED_SPELL_IN_SKILL_LINE", relist)
+ns:On("PLAYER_ENTERING_WORLD", function() relist(); pcall(place) end)
+-- A cooldown started or ended: read them at the next look (once, however many fire).
+ns:On("SPELL_UPDATE_COOLDOWN", function() dirty = true end)
+ns:On("PLAYER_REGEN_ENABLED", function() dirty = true; pcall(place) end)
+
+-- A cast in a fight, where the game hides the time: timed from the cast and
+-- the spell's base cooldown, for a spell Flow watches.
+ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit ~= "player" or not CB.On() or not InCombatLockdown() then return end
+    local id = ns.api.Safe(spellID)
+    if type(id) ~= "number" or not GetSpellBaseCooldown then return end
+    local name = ns.api.Safe(A.SpellInfo(id))
+    if type(name) ~= "string" then return end
+    local mine = false
+    for _, spell in ipairs(watchList()) do if spell == name then mine = true break end end
+    if not mine then return end
+    local ok, ms = pcall(GetSpellBaseCooldown, id)
+    ms = ok and ns.api.Safe(ms) or nil
+    if type(ms) == "number" and ms > CB.GCD * 1000 then recs[name] = { start = GetTime(), dur = ms / 1000 } end
+end)
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "key",
+        window = "buttons", label = "Spells coming back beside the buttons",
+        note = "(greyed, counting down; lit for a moment when ready)",
+        tip = "Small faces beside button 1 for the spells Flow puts on your buttons that are on their own cooldown "
+            .. "and that no Flow button shows now: Prowl while you run in Travel Form, Dash, Bash. Greyed with the seconds left; "
+            .. "lit for a moment when one is ready, then gone. Long cooldowns only in their last 30 seconds. Off: none.",
+        get = function() return CB.On() end,
+        set = function(on)
+            ns.db.comingBack = (not on) and false or nil
+            dirty = true
+            pcall(tick)
+        end,
+    })
+end
+
+function CB.Lines()
+    local out = { "spells coming back: " .. (CB.On() and "on" or "off (Flow Settings, Your easy key)") }
+    local okW, list = pcall(watchList)
+    out[#out + 1] = "  watched (known spells Flow would suggest): " .. tostring(okW and #list or "?")
+    local now = GetTime()
+    local n = 0
+    for spell, rec in pairs(recs) do
+        local state, left = CB.State(rec, now)
+        n = n + 1
+        if n <= 8 then
+            out[#out + 1] = string.format("  %s: %s%s (length %.0f s)", spell, tostring(state or "not shown"),
+                state == "cooling" and string.format(", %.0f s left", left) or "", rec.dur or 0)
+        end
+    end
+    if n == 0 then out[#out + 1] = "  nothing cooling" end
+    local faceNames = {}
+    for _, r in ipairs(shown) do faceNames[#faceNames + 1] = r.spell .. " (" .. r.state .. ")" end
+    out[#out + 1] = "  faces up: " .. (#faceNames > 0 and table.concat(faceNames, ", ") or "none")
+    if CB.lastError then out[#out + 1] = "  last error: " .. CB.lastError end
+    return out
+end
+ns.commands.comingback = function()
+    for i, l in ipairs(CB.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+end

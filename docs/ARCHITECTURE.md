@@ -88,6 +88,11 @@ Events: `ns:On(event, fn)`. Saved data ready: `ns:OnLoad(fn(db))`. Slash subcomm
 A rotation may carry `overwhelmed`: rules like its priority list, tried (ahead of the heals) while
 `E.OVERWHELMED` or more enemies are on you (`overwhelmedAt` for its own number). See the druid's.
 
+A buff rule may carry `standby = fn(ctx) -> bool` (and `standbyReason`): when nothing is due, button 2's
+key shows that spell, dim, while it holds, cooling or not (`BB.Standby`, BuffButton.lua; the druid's
+Prowl in Cat Form). Every spell of a rotation's lists and `formKeys` is also what the "spells coming
+back" faces beside button 1 watch (`ns.comingBack`, `Modules/Rotation/ComingBack.lua`, `/flow comingback`).
+
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,
      stat weights per role, weapon speed preference, armor/weapon proficiency.

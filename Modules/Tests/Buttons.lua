@@ -1784,3 +1784,128 @@ ns:Register("test", "press audit: buttons 2, 3 and 4 are judged too", function(t
     local r = Au.Report({ counts = { ok = 1 }, others = { ok = 3, other = 1 }, list = {} })
     t:ok(table.concat(r, "\n"):find("buttons 2-4: 4 presses", 1, true) ~= nil, "their own tally in /flow audit")
 end)
+
+-- 0.35.808: "I thought our rule was that all the top-level buttons are filled first ... as a cat it
+-- doesn't show me this at all." Button 2 with nothing due shows what its key casts (dim): the form's
+-- ready spell (a cat's Prowl), else your heal; unticked it goes away as before. Hidden, its picture is
+-- what the key casts now, never the spell it last held (holding Ctrl showed an old Prowl).
+ns:Register("test", "button 2: its key filled before its presses, with your form's ready spell", function(t)
+    local BB = ns.buffButton
+    t:ok(BB.FillKeyOf(nil) and BB.FillKeyOf(true) and not BB.FillKeyOf(false), "always shows its key: on unless you untick it")
+    local prowl = { spell = "Prowl", standby = true, dim = true }
+    local heal = { spell = "Regrowth" }
+    t:eq(BB.IdleWhat({ fill = true, standby = prowl, heal = heal }), "standby", "a cat, nothing targeted: Prowl on the key")
+    t:eq(BB.IdleWhat({ fill = true, standby = prowl, heal = heal, always = true }), "standby", "Prowl before the next buff")
+    t:eq(BB.IdleWhat({ fill = true, heal = heal }), "heal", "no ready spell: your heal, what the key casts anyway")
+    t:eq(BB.IdleWhat({ fill = true }), "hide", "nothing at all for the key: it goes away")
+    t:eq(BB.IdleWhat({ fill = false, standby = prowl, heal = heal }), "hide", "unticked: away, as in 0.35.208")
+    t:eq(BB.IdleWhat({ fill = false, heal = heal, hostile = true }), "heal", "unticked, an enemy targeted: your heal, as before")
+    t:eq(BB.IdleWhat({ fill = false, always = true }), "next", "unticked, 'always show my next buff': as before")
+    t:ok(not BB.Bright(prowl, true), "the ready spell is dim, even with a fight near")
+    -- The class's rule says when (pure, with stand-in rules).
+    local knows = function(spell) return spell ~= "Unknown" end
+    local def = { priority = {
+        { spell = "Unknown", kind = "buff", standby = function() return true end },
+        { spell = "Mark", kind = "buff" },
+        { spell = "Sneak", kind = "buff", standby = function(c) return not c.inCombat end, standbyReason = "ready to go in" },
+    } }
+    local s = BB.Standby(def, { inCombat = false }, knows)
+    t:ok(s and s.spell == "Sneak" and s.dim and s.standby and s.reason == "ready to go in", "the first known rule with a standby that holds")
+    t:eq(BB.Standby(def, { inCombat = true }, knows), nil, "in a fight: none")
+    t:eq(BB.Standby({ priority = { { spell = "X", standby = function() error("boom") end } } }, {}, knows), nil, "a rule that errors: none")
+    t:eq(BB.Standby(nil, {}, knows), nil, "no class lists: none")
+    -- The druid's Prowl has one, and never in a fight.
+    local druid = ns:Get("rotation", "DRUID")
+    local rule
+    for _, r in ipairs(druid and druid.priority or {}) do if r.spell == "Prowl" then rule = r end end
+    t:ok(rule ~= nil and type(rule.standby) == "function", "the druid's Prowl has a standby")
+    t:ok(rule ~= nil and not rule.standby({ inCombat = true }), "never in a fight")
+    -- Hidden: painted again whenever what its key casts changes.
+    t:ok(BB.HiddenRepaint(false, "Prowl", "Regrowth"), "it last showed Prowl, the key casts Regrowth: painted again")
+    t:ok(BB.HiddenRepaint(false, nil, "idle"), "never painted while hidden: painted")
+    t:ok(not BB.HiddenRepaint(false, "Regrowth", "Regrowth"), "the same: left alone (not every look)")
+    t:ok(BB.HiddenRepaint(true, "Regrowth", "Regrowth"), "a press was showing: the key's own picture again")
+end)
+
+ns:Register("test", "click: Button 2 always shows its key, in the buttons' menu", function(t)
+    local BB = ns.buffButton
+    local item
+    for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
+        if it.text == "Button 2 always shows its key" then item = it end
+    end
+    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
+    if not item then return end
+    ns.db.buffButton = ns.db.buffButton or {}
+    local saved = ns.db.buffButton.fillKey
+    local was = BB.FillKey()
+    local ok, err = pcall(item.func, item)
+    t:ok(ok, "a click works: " .. tostring(err))
+    t:eq(BB.FillKey(), not was, "a click turns it the other way")
+    pcall(item.func, item)
+    t:eq(BB.FillKey(), was, "and back")
+    ns.db.buffButton.fillKey = saved
+end)
+
+-- 0.35.808: "Will I be able to Prowl before I reach that group up there?" Spells coming back: the
+-- spells Flow would suggest that are cooling and on no Flow button, greyed and counting down beside
+-- button 1; lit for a moment when ready.
+ns:Register("test", "spells coming back: which spells, which faces, in what order", function(t)
+    local CB = ns.comingBack
+    t:ok(type(CB) == "table", "the strip is there")
+    if not CB then return end
+    local list = CB.SpellsOf({ priority = { { spell = "Prowl" }, { spell = "Claw" } }, priorities = { aoe = { { spell = "Swipe" }, { spell = "Claw" } } } },
+        { ["Cat Form"] = { key = "Claw", ctrl = { "Rake", "Rip" }, alt = { "Dash" } }, stealth = { key = { "Ravage", "Claw" }, more = { "Prowl" } } })
+    t:eq(table.concat(list, ","), "Claw,Dash,Prowl,Rake,Ravage,Rip,Swipe", "the class's rules and form keys, each once")
+    t:eq(#CB.SpellsOf(nil, nil), 0, "nothing known: none")
+    t:ok(not CB.Worth(1, 1.5), "the global cooldown: no face")
+    t:ok(CB.Worth(8, 10), "Prowl's 10 s: a face")
+    t:ok(not CB.Worth(1700, 1800), "Rebirth with half an hour left: not yet")
+    t:ok(CB.Worth(20, 1800), "Rebirth in its last 30 s: a face")
+    local st, left = CB.State({ start = 100, dur = 10 }, 104)
+    t:ok(st == "cooling" and math.abs(left - 6) < 0.01, "cooling, 6 s left")
+    t:eq(CB.State({ start = 100, dur = 10 }, 112), "ready", "just back: lit")
+    t:eq(CB.State({ start = 100, dur = 10 }, 100 + 10 + CB.READY_HOLD + 1), nil, "back a while: gone")
+    t:eq(CB.State({ start = 100, dur = 1.5 }, 100.5), nil, "the global cooldown: never")
+    local recs = { Prowl = { start = 100, dur = 10 }, Dash = { start = 60, dur = 120 }, Bash = { start = 99, dur = 60 },
+        Rake = { start = 90, dur = 15 } }
+    local rows = CB.Rows(recs, 106, nil)
+    t:eq(rows[1] and rows[1].spell, "Rake", "just back first (lit): Rake")
+    t:eq(rows[2] and rows[2].spell, "Prowl", "then the soonest: Prowl, 4 s")
+    t:eq(rows[3] and rows[3].spell, "Bash", "then Bash, 53 s")
+    t:eq(rows[4] and rows[4].spell, "Dash", "then Dash, 74 s")
+    rows = CB.Rows(recs, 106, { Prowl = true })
+    local skipped = true
+    for _, r in ipairs(rows) do if r.spell == "Prowl" then skipped = false end end
+    t:ok(skipped, "a spell a Flow button shows has no face here")
+    -- A read of the game kept with what Flow knew.
+    local m = CB.Merge(nil, 100, 10, 101)
+    t:ok(m ~= nil and m.start == 100 and m.dur == 10, "a cooldown read: kept")
+    t:eq(CB.Merge(nil, 0, 0, 101), nil, "not cooling and never was: nothing")
+    m = CB.Merge({ start = 100, dur = 10 }, 0, 0, 105)
+    t:ok(m ~= nil and CB.State(m, 105) == "ready", "it was cooling and the game says it's back (a reset): lit now")
+    m = CB.Merge({ start = 100, dur = 10 }, 104, 1.5, 104.5)
+    t:ok(m ~= nil and m.dur == 10, "a global cooldown read in between doesn't end it")
+end)
+
+ns:Register("test", "click: Spells coming back, in the buttons' menu; the diagnostics say what's up", function(t)
+    local CB = ns.comingBack
+    if not CB then t:ok(false, "the strip is there") return end
+    local item
+    for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
+        if it.text == "Spells coming back beside the buttons" then item = it end
+    end
+    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
+    if item then
+        local saved = ns.db.comingBack
+        local was = CB.On()
+        local ok, err = pcall(item.func, item)
+        t:ok(ok, "a click works: " .. tostring(err))
+        t:eq(CB.On(), not was, "a click turns it the other way")
+        pcall(item.func, item)
+        t:eq(CB.On(), was, "and back")
+        ns.db.comingBack = saved
+    end
+    local lines = CB.Lines()
+    t:ok(lines[1]:find("spells coming back", 1, true) ~= nil, "its diagnostics line: " .. tostring(lines[1]))
+    t:ok(type(ns.commands.comingback) == "function", "/flow comingback")
+end)

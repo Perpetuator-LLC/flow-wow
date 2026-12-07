@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.808
+
+- **Button 2 no longer disappears when nothing is due.** In Cat Form with nothing targeted it showed only its Shift, Ctrl and Ctrl + Shift icons beside an empty spot. It now shows what its key casts, dimmed: Prowl in Cat Form (its cooldown counts down on it), otherwise your heal. Turn off "Button 2 always shows its key" (Your easy key) to hide it again when nothing is due; its key still casts your heal either way.
+- **Fixed: holding Ctrl showed an old spell on button 2.** A hidden button 2 kept the last spell it showed (Prowl, from when an enemy was targeted), and holding Ctrl brought it back into view with that spell. It now shows what its key casts right now.
+- **Spells coming back.** Small icons beside button 1 show the spells Flow suggests that are on cooldown and not on a Flow button right now. For example, Prowl shows there while you run in Travel Form, so you can tell whether it will be ready before you reach the next group. Each icon is greyed out with the seconds left. When the spell is ready it lights up for a few seconds, then goes away. Spells with long cooldowns, such as Rebirth, only show in their last 30 seconds. Turn it off with "Spells coming back beside the buttons" (Your easy key). `/flow comingback` says what it's watching.
+- The diagnostics say why button 2's key shows what it shows and what a held Ctrl, Shift or Alt would show. They also list which spells are coming back.
+
 ## 0.35.807
 
 - **A flight the route takes you on is now a step: "Fly from Freewind Post to Thunder Bluff".** It has a dot on the flight master, the arrow and the world map take you there, and the Flow Tracker and Flow Router list it. It comes first, the step it's for comes after it, and it leaves the route once you've taken off. That step then stays first until it's done. Standing at the flight master, the arrow says "Talk to the flight master: fly to Thunder Bluff", and the flight map rings Thunder Bluff.

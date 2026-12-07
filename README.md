@@ -62,6 +62,10 @@ Flow for WoW is a separate project from Flow Engine.
   game's own combo colour (`/flow combo`).
 - **Cooldowns in a row** (off until you tick it, under Your easy key): a face for each of your
   spells on a long cooldown, soonest ready first, with the seconds left (`/flow cooldowns`).
+- **Spells coming back** (on unless you untick it, under Your easy key): small faces beside button 1
+  for the spells Flow puts on your buttons that are cooling and that no Flow button shows now, such as
+  Prowl while you run in Travel Form. Greyed with the seconds left; lit for a moment when ready, then
+  gone. Long cooldowns show only in their last 30 seconds (`/flow comingback`).
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen
@@ -72,7 +76,9 @@ Flow for WoW is a separate project from Flow Engine.
   heals, food, bandage, cures, buffs, weapon stones and oils. By default it's docked under the
   target button as one block, with Shift, Ctrl, Alt and C+S written once between the two rows;
   Ctrl + mouse wheel over it gives it a size of its own, and Ctrl-dragging either one moves the
-  pair. Both have the same edge and size, and a cast bar along the bottom.
+  pair. Both have the same edge and size, and a cast bar along the bottom. With nothing due the
+  self button still shows what its key casts, dim: in Cat Form Prowl (its cooldown counting down on
+  it), else your heal ("Button 2 always shows its key"; untick it and it goes away until needed).
 - **Fight tuning from your own fights** (Flow Settings, Your easy key: "Tune heals from your own fights"):
   Flow keeps slow averages of your fights against 1, 2 and 3+ enemies (how often they got dangerous, how
   often a heal with a cast time got cut off, how a heal after War Stomp went). Where fights go badly it asks

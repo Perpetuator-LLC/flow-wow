@@ -152,7 +152,7 @@ function BB.Sparks(has, bright, on)
 end
 function BB.Bright(s, fightNear)
     if s and s.fish then return true end
-    if not s or s.idle or fightNear ~= true then return false end
+    if not s or s.idle or s.dim or fightNear ~= true then return false end   -- (dim: shown while nothing is due, 0.35.808)
     if s.later then return (s.left or math.huge) < RUNNING_OUT end
     return true
 end
@@ -191,6 +191,51 @@ end
 function BB.WhenIdle(always, fight)
     if always then return "next" end
     return fight and "heal" or "hide"
+end
+
+-- (0.35.808) The key is filled before its presses: "I thought our rule was that all the top-level
+-- buttons are filled first. Here I don't even have some of the top-level buttons, and as a cat it
+-- doesn't show me this at all." With nothing due the button went away (0.35.208) while its Shift,
+-- Ctrl and Ctrl + Shift icons stayed beside the empty spot, and its key still cast your heal
+-- (0.35.686). Now, with "Button 2 always shows its key" (on unless you untick it), nothing due shows
+-- what the key casts, dim: your form's ready spell first (a cat's Prowl, the next thing you'd do to
+-- approach, its cooldown counting down on it), else your heal. Untick it: it goes away, as before.
+-- Pure: on? saved: your choice (nil: none yet, on).
+function BB.FillKeyOf(saved) return saved ~= false end
+function BB.FillKey() return BB.FillKeyOf(cfg().fillKey) end
+
+-- Pure: nothing is due; what the key shows. o = { fill, always, standby (a step or nil), heal (a step
+-- or nil), hostile } -> "standby" (the form's ready spell), "next" (the buff that runs out first),
+-- "heal" (your heal, ready) or "hide".
+function BB.IdleWhat(o)
+    if o.fill and o.standby then return "standby" end
+    local what = BB.WhenIdle(o.always, o.heal ~= nil and o.hostile)
+    if what == "hide" and o.fill and o.heal then return "heal" end
+    return what
+end
+
+-- Pure: the first rule of your class's lists with a standby of its own that holds now (Classes/
+-- Druid/Rotation.lua: Prowl in Cat Form, not prowling, out of a fight), as a dim step for the key.
+-- Shown whether or not it's cooling: its cooldown is drawn on it. knows(spell) -> bool.
+function BB.Standby(def, ctx, knows)
+    if type(def) ~= "table" then return nil end
+    local list = (def.priorities and ctx and def.priorities[ctx.fightType]) or def.priority or {}
+    for _, rule in ipairs(list) do
+        if type(rule.standby) == "function" and rule.spell and knows(rule.spell) then
+            local ok, yes = pcall(rule.standby, ctx or {})
+            if ok and yes then
+                return { spell = rule.spell, kind = rule.kind or "buff", unit = "player", standby = true, dim = true,
+                    reason = rule.standbyReason or rule.reason or rule.spell }
+            end
+        end
+    end
+    return nil
+end
+
+-- Pure (0.35.808): hidden, is its picture painted again? heldShown: a press was showing; painted:
+-- what the hidden picture was last painted with; want: what its key casts now ("idle": nothing).
+function BB.HiddenRepaint(heldShown, painted, want)
+    return (heldShown and true or false) or painted ~= want
 end
 
 -- Pure (0.35.686): what the key casts while the button is hidden: your heal (heal: the care keys'
@@ -931,7 +976,16 @@ function BB.WhyLines(look)
         tostring(btn:GetFrameStrata()), btn:GetFrameLevel(), btn:GetScale())
     out[#out + 1] = string.format("  set to cast: type %s, spell %s, item %s, on %s", tostring(btn:GetAttribute("type")),
         tostring(btn:GetAttribute("spell")), tostring(btn:GetAttribute("item")), tostring(btn:GetAttribute("unit")))
-    out[#out + 1] = string.format("  presses this session: %d by mouse, %d by key", BB.byMouse or 0, BB.byKey or 0)
+    -- (0.35.808) Why the key shows what it shows, and what a held press would show (holding Ctrl
+    -- once showed a hidden button's old spell: these lines tell a stale picture from a held one).
+    out[#out + 1] = string.format("  its key: %s; always shows its key: %s; shows now: %s; hidden picture: %s",
+        tostring(BB.keyWhy or "not worked out yet (in a fight, or off)"), BB.FillKey() and "on" or "off",
+        tostring(current and (current.spell or current.item or current.label) or "nothing"), tostring(BB.hiddenPaint or "-"))
+    local K = ns.careKeys
+    local okH, held = pcall(function() return K and K.HeldStep and K.HeldStep() end)
+    out[#out + 1] = string.format("  a press held now: %s (its presses on: %s)",
+        okH and held and (tostring(held.mod) .. " -> " .. tostring(held.spell or held.item)) or "none",
+        tostring(K and K.Active and K.Active() or false))
     for _, l in ipairs(BB.PoleLines and BB.PoleLines() or {}) do out[#out + 1] = l end
     if look then
         local okC, list = pcall(BB.Covering)
@@ -1067,16 +1121,29 @@ local function tick(_, dt)
     -- with an enemy targeted and heals on this key, your heal, ready; else the
     -- button goes away until something is due. "Always show my next buff"
     -- (Flow Settings) brings back the buff that runs out first.
+    BB.keyWhy = s and ("due: " .. tostring(s.spell or s.item or s.type or s.label)) or nil
     if not s then
         local K = ns.careKeys
         local ctxR = E.lastCtx
         local heal = K and K.Active() and K.plan and K.plan.key or nil
-        local what = BB.WhenIdle(cfg().always == true, heal ~= nil and ctxR ~= nil and ctxR.hostile == true)
-        if what == "next" then
+        local hostile = ctxR ~= nil and ctxR.hostile == true
+        -- (0.35.808) Your form's ready spell (a cat's Prowl), where your buffs are this button's.
+        local standby
+        if jobHere("buffs") and E.Definition then
+            local okS, st = pcall(BB.Standby, E:Definition(), ctxR, function(spell) return E:Knows(spell) end)
+            standby = okS and st or nil
+        end
+        local what = BB.IdleWhat({ fill = BB.FillKey(), always = cfg().always == true, standby = standby, heal = heal, hostile = hostile })
+        BB.keyWhy = "nothing due: " .. what .. (standby and (" (ready spell " .. standby.spell .. ")") or "")
+        if what == "standby" then
+            s = standby
+        elseif what == "next" then
             s = pickUpcoming(GetTime() - liveAt < 1 and liveNext or nil)
         elseif what == "heal" then
             s = { spell = heal.spell, unit = ns.buttons and ns.buttons.HealUnit(2) or "player", kind = "heal", standby = true,
-                  reason = "Nothing to buff: your heal, ready for this fight. Shift, Ctrl, Alt and Ctrl + Shift with this key: the icons beside it." }
+                  dim = not hostile or nil,
+                  reason = hostile and "Nothing to buff: your heal, ready for this fight. Shift, Ctrl, Alt and Ctrl + Shift with this key: the icons beside it."
+                      or "Nothing due: what this key casts now, your heal. Shift, Ctrl, Alt and Ctrl + Shift with this key: the icons beside it." }
         else
             current = nil
             -- (0.35.686) "Button 2 after the target dies switches from heal to nothing when it is not
@@ -1095,9 +1162,14 @@ local function tick(_, dt)
             -- (0.35.736) A modifier just let go while the button still shows (Ctrl keeps it up to move it
             -- for a moment): the key's own spell again, never the press that was held ("if I let go, it's
             -- supposed to be Regrowth, and it just keeps it as Rejuvenation").
-            if BB.heldShown then
+            -- (0.35.808) And every time what it would show changes while it's hidden: holding Ctrl shows
+            -- the hidden button, and it showed the spell it last held ("it's just keeping whatever was the
+            -- last set in there": Prowl, from when an enemy was targeted), not what its key casts now.
+            local want = keep and keep.spell or "idle"
+            if BB.HiddenRepaint(BB.heldShown, BB.hiddenPaint, want) then
                 BB.heldShown = nil
                 BB.lastBright = false
+                BB.hiddenPaint = want
                 paint(keep or BB.Idle(), false)
             end
             if btn:IsShown() and not (ns.buttonPreview and ns.buttonPreview.active) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
@@ -1112,6 +1184,7 @@ local function tick(_, dt)
     setKeyInteract(s and s.type == "interact")
     BB.lastBright = s ~= nil and not current.faded
     BB.heldShown = nil
+    BB.hiddenPaint = nil
     paint(current, BB.lastBright)
     if not btn:IsShown() then btn:Show() end
 end
@@ -1355,6 +1428,17 @@ if ns.settings and ns.settings.AddCheck then
             .. "shows your heal; otherwise it stays away, like Flow's icon. On: it is always there, with the buff that runs out first and its time left.",
         get = function() return cfg().always == true end,
         set = function(on) cfg().always = on and true or nil end,
+    })
+    -- (0.35.808) BB.FillKey: the key filled before its presses.
+    ns.settings:AddCheck({
+        group = "key",
+        window = "buttons", label = "Button 2 always shows its key",
+        note = "(dim when nothing is due: your form's ready spell, else your heal)",
+        tip = "On: with nothing due, button 2 still shows what its key casts, dim, beside its Shift, Ctrl and Alt icons: "
+            .. "in Cat Form Prowl (its cooldown counting down on it), else your heal. Off: it goes away until something is due "
+            .. "(its key still casts your heal).",
+        get = function() return BB.FillKey() end,
+        set = function(on) cfg().fillKey = (not on) and false or nil end,
     })
 end
 

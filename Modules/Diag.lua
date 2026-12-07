@@ -224,6 +224,7 @@ function D:Snapshot(reason, spread)
         { "where next", function() if c.where then c.where() end end },
         { "area hop", function() if c.hop then c.hop("") end end },
         { "self button", function() if c.selfbutton then c.selfbutton("why quick") end end },
+        { "coming back", function() if ns.comingBack then for _, l in ipairs(ns.comingBack.Lines()) do print(l) end end end },   -- (0.35.808: ComingBack.lua)
         { "moving buttons", function() if ns.MoveLines then for _, l in ipairs(ns.MoveLines()) do print(l) end end end },
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
         { "quest marks", function() if c.quest then c.quest("") end end },
