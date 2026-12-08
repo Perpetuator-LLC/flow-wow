@@ -437,6 +437,11 @@ Flow for WoW is a separate project from Flow Engine.
 - **Quests the quest data doesn't have**: when an NPC offers a quest Flow's data doesn't know (WoW:
   Forever's own, its holiday ones too), Flow keeps it with its NPC and spot, makes it a step to pick
   up, and drops it when its NPC stops offering it. Shared with `/flow places share` like the rest.
+- **Rival quests**: when two quests can't both be finished because each one's work undoes the other's
+  standing (Gelkis Alliance and Magram Alliance in Desolace), Flow doesn't take the second one for you and
+  says why, plans only the side you're furthest along (and says why on its steps), and Flow Quest Log and
+  Flow Improvements say to drop the other, or that it can't be finished once one side is handed in. Worked
+  out from the quest data and what the game says when you kill, not from a list.
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
   one step, nothing else on the route or the map. Add more with a ^, or right-click a step for "Add
   its quest line to your custom route", which adds what's left of its line without making it next.

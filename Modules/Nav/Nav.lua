@@ -897,6 +897,12 @@ function N:Collect(gathered)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
     -- step it's the way to, Crossings.lua).
     pcall(N.ApplyBefore, list)
+    -- (0.35.844) Rival quests (Rivals.lua): only one side of a pair whose work undoes the other's
+    -- standing is planned; the other's steps are held with the reason.
+    if ns.rivals and ns.rivals.Apply then
+        local okR, errR = pcall(ns.rivals.Apply, list)
+        if not okR then ns:Log("nav", "rival quests: " .. tostring(errR)) end
+    end
     -- What steps need first (Needs.lua): after the step that provides it, or
     -- blocked with the reason when nothing on the route does.
     if N.ResolveNeeds then

@@ -170,6 +170,7 @@ function D:Snapshot(reason, spread)
         { "events", function() if ns.events then for _, l in ipairs(ns.events.Lines()) do print(l) end end end },   -- (0.35.793: Events.lua)
         { "new quests", function() if ns.newQuests then for _, l in ipairs(ns.newQuests.Lines()) do print(l) end end end },   -- (0.35.793: NewQuests.lua)
         { "auto accept", function() if ns.autoTurnIn and ns.autoTurnIn.Lines then for _, l in ipairs(ns.autoTurnIn.Lines()) do print(l) end end end },   -- (0.35.826: AutoTurnIn.lua)
+        { "rival quests", function() if ns.rivals and ns.rivals.Lines then for _, l in ipairs(ns.rivals.Lines()) do print(l) end end end },   -- (0.35.844: Rivals.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },
         { "quest journal", function() if c.journal then c.journal("25") end end },

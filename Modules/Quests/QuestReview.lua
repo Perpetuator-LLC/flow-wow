@@ -87,6 +87,18 @@ function QR.Verdict(i)
     -- (0.35.793) Its event is over (Events.lua), or (a quest the data doesn't know) its giver
     -- stopped offering it (NewQuests.lua): its people are gone, so it can't be finished.
     if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone", QR.PartOf(i) end
+    -- (0.35.844) A rival quest (Rivals.lua): the other side is finished, or it's the side Flow plans.
+    local RV = ns.rivals
+    if type(i.rival) == "table" and RV and i.rival.status ~= "keep" then
+        return "drop", RV.Words(i.rival, i.title, "log"), QR.PartOf(i)
+    end
+    if type(i.rival) == "table" and RV and i.rival.status == "keep" then
+        local copy = {}
+        for k, v in pairs(i) do copy[k] = v end
+        copy.rival = nil
+        local word, why, more = QR.Verdict(copy)
+        return word, tostring(why) .. "; " .. RV.Words(i.rival, i.title, "log"), more
+    end
     if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)", QR.PartOf(i) end
     if i.dungeon then return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run" end
     if i.battleground then return "run", "a battleground's quest" end
@@ -174,6 +186,13 @@ function QR.Facts()
             eventOver = ns.events and ns.events.Over and ns.events.Over(q.id, raw and raw.raw) or nil,
             gone = ns.newQuests and ns.newQuests.Gone and ns.newQuests.Gone(q.id) or nil,
             zoneId = raw and raw.zoneId }
+    end
+    -- (0.35.844) Rival quests: which side Flow plans, and the one to drop (Rivals.lua).
+    if ns.rivals and ns.rivals.Now then
+        local okR, now = pcall(ns.rivals.Now, log)
+        if okR and now then
+            for id, v in pairs(now.verdicts) do if facts[id] then facts[id].rival = v end end
+        end
     end
     local planned = {}
     for _, s in ipairs(N and N.plan or {}) do planned[s.goal.key] = true end

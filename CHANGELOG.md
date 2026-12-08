@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.844
+
+- **New: rival quests.** Some quests can't both be finished, because the work for one undoes your
+  standing for the other: Gelkis Alliance and Magram Alliance in Desolace (kill Magram centaur for the
+  Gelkis, or Gelkis centaur for the Magram). Flow used to plan both, one side's kills straight after
+  the other's turn-in, and never said a word. Now:
+  - When the second one is offered, Flow doesn't take it for you and says why: "Magram Alliance:
+    you're working for the Gelkis Clan Centaur (Gelkis Alliance); this one undoes it."
+  - With both in your log, the route plans one side only: the one you're furthest along (finished,
+    then nearer its standing, then more quests after it). Its steps say why, and the other's are held
+    with the reason. Flow Quest Log and Flow Improvements say "Drop Magram Alliance: rivals with Gelkis
+    Alliance", with the Drop button.
+  - Once one side is finished or handed in, the other reads "can't finish" in Flow Quest Log, and Flow
+    Improvements says to abandon it (click it: Flow Quest Log opens on it, with its Drop button).
+  - Flow works this out from the quest data and from what the game says when you kill (the reputation
+    a kill costs), for every such pair, not from a list. The diagnostics' "rival quests" part shows
+    what it read.
+
 ## 0.35.843
 
 - **Set up your buttons on the buttons themselves.** Right-click any Flow button: its menu ticks the

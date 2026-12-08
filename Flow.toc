@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 0.35.843
+## Version: 0.35.844
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -222,6 +222,7 @@ Modules\Quests\QuestPlaces.lua
 Modules\Quests\QuestPick.lua
 Modules\Quests\Events.lua
 Modules\Quests\NewQuests.lua
+Modules\Quests\Rivals.lua
 Modules\Nav\BetterRoute.lua
 Modules\Nav\RouteWatch.lua
 Modules\Nav\Crossings.lua
@@ -290,4 +291,5 @@ Modules\Tests\WorkSpots.lua
 Modules\Tests\GameTabs.lua
 Modules\Tests\OneObjectiveStep.lua
 Modules\Tests\RepKill.lua
+Modules\Tests\RivalQuests.lua
 Modules\LoadEnd.lua

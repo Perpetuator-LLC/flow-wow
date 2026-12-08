@@ -159,8 +159,10 @@ end
 -- Pure: the one auto-accept decision. o: { held (Ctrl or Shift), free (quest log slots, nil: can't tell),
 -- fromPlayer (another player offers it), party (they're in your group), shared (accepting your party's
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
--- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds) }
--- -> "accept" | "wait" | "leave" (yours: not Flow's kind of quest) | "skip" (Flow isn't to act), and why.
+-- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds),
+-- rival (words: it undoes a quest you're on, Rivals.lua) }
+-- -> "accept" | "wait" | "leave" (yours: not Flow's kind of quest) | "rival" (it undoes a quest you're on:
+-- Rivals.lua says so) | "skip" (Flow isn't to act), and why.
 function AT.Decide(o)
     o = o or {}
     if o.held then return "skip", "Ctrl or Shift held: yours this time" end
@@ -171,6 +173,8 @@ function AT.Decide(o)
     end
     if o.repeatable then return "skip", "a repeatable hand-in" end
     if not (o.route or o.all) then return "skip", "accepting quests is off" end
+    -- (0.35.844) A rival of a quest you're on (Rivals.lua): never taken for you, Accept everything or not.
+    if o.rival then return "rival", o.rival end
     if AT.Allows(o.all, o.route, o.onRoute, o.fromItem) then
         return "accept", o.all and "Accept everything" or (o.onRoute and "a pickup on Flow's route" or "an item of yours starts it")
     end
@@ -182,9 +186,14 @@ end
 -- The facts for AT.Decide, from the game and Flow's route.
 function AT.Facts(id, title, fromItem, waited)
     local N = ns.nav
+    local rival
+    if type(id) == "number" and ns.rivals and ns.rivals.OfferWords then
+        local ok, words = pcall(ns.rivals.OfferWords, id, title)
+        rival = ok and words or nil
+    end
     return { held = AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
              onRoute = AT.PickupOnRoute(N and N.plan, id, title), fromItem = fromItem and true or false,
-             behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0 }
+             behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival }
 end
 
 -- What came and what was decided, for the diagnostics ("--- auto accept"): the order the game sends its
@@ -294,6 +303,8 @@ local function settle(kind, page, verdict, title, why, since, again, id, level)
         end)
     elseif verdict == "leave" then
         leftToYou(title, why .. (waited > 0 and string.format(" (the route was waited for %.1f s)", waited) or ""))
+    elseif verdict == "rival" then   -- (0.35.844: Rivals.lua says why in chat, once a quest)
+        logAccept("not taken, a rival quest: " .. tostring(why))
     end
 end
 -- Gossip lists give quest ids; older lists only titles.

@@ -492,6 +492,15 @@ Log scrolled to that quest (`QR.ScrollFor`) and lights its row (`QR.MarkPicked`,
 (`ns.db.facts.offers`, account; `ns.db.newQuestsMe` per character: offered to it, or not its own), makes pickup steps of them
 (navGoal "newQuests", `NQ.Steps`), and marks one gone when a character it was offered to sees its NPC's list without it
 (`NQ.Note`; Flow Quest Log: `gone`). Shared as `O|...` lines (`F.ShareLines`, `tools/share-facts.ps1`, Flow Hub `qoffer`).
+`Modules/Quests/Rivals.lua` (`ns.rivals`, 0.35.844) finds rival quests: two that can't both be finished because one's work
+undoes the other's standing (Gelkis Alliance and Magram Alliance). Found at runtime, never from a list of IDs: the quest data's
+`exclusiveTo`/`disabledByQuest`, a `reputationReward` that lowers the other's reputation-objective faction, the game's word that
+a kill for one lowered the other's faction (`ns.facts.RepOfKill`, RepKill), or the kill targets' NPC `factionID` matching the
+other's giver or taker (`RV.Undoes`). `RV.Judge` keeps the side you're furthest along (handed in, finished, standing, quests
+after it); `RV.Apply` (Nav.lua's Collect) holds the other's steps with the reason and a rival's pickup; `AT.Decide` returns
+"rival" for an offer (never taken for you; `RV.Say` tells you why); Flow Quest Log marks it "Could drop" or "can't finish"
+(`rival`); advisor "rivalQuests" says to drop or abandon it. Pairs seen are kept in `ns.db.quests.rivals` (account). The
+diagnostics' "--- rival quests" shows what each rule read.
 `Modules/Nav/DungeonArt.lua` (`ns.dungeonArt`, 0.35.793) looks for each dungeon's picture in the game's files by name
 (`DA.Bases`, `DA.Path`: `Interface\WorldMap\<Name>\<Name><floor>_<tile>`), once a version, after working out how a missing
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them

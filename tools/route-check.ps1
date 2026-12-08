@@ -251,6 +251,7 @@ if ($unplaced.Count -gt 0) {
         $b = [string]$g.blocked
         $class = if ($b -match '^Inside |^Handed in inside ') { 'dungeon (expected: the dungeon run handles it)' }
             elseif ($b -match 'battleground') { 'battleground (expected)' }
+            elseif ($b -match '^Rivals with |^Can''t finish: rivals with ') { 'rival quest: Flow plans the other side (expected)' }
             elseif ($b -match 'you hid that st[eo]p') { 'waits for a step the player hid (expected)' }
             elseif ($b -match 'not on this continent|^first: .* That''s in ') { 'on another continent, or waits for a step there (expected)' }
             elseif ($b -match "doesn't know where it's handed in") { 'TO FIX: turn-in with no place (learned when handed in once)' }

@@ -923,7 +923,7 @@ ns:Register("test", "rotation: heals early on Flow's hurt estimate (health is hi
     local fight = { inCombat = true, hostile = true }
     local far = GetTime() + 100000   -- (a Rejuvenation you cast just now never counts here)
     -- (0.35.838: not dropped for the form you happen to be in at the reload: E.FormHealOK has its own test)
-    -- (0.35.840: nor sooner for your own fights. Adapt.lua's tuning took the 8 s mark down to 4.9 once 39%
+    -- (0.35.843: nor sooner for your own fights. Adapt.lua's tuning took the 8 s mark down to 4.9 once 39%
     -- of the player's fights against one went badly, and "5 s: attacks" failed on that history, not on the rule.)
     with(ns.adapt, "On", function() return false end, function()
     with(ns.formSpells, "Drops", function() return false end, function()
