@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.835
+
+- **Fixed: one quest objective filled the Flow Tracker with a step for each kind of creature.** Gelkis Alliance has one objective: get Friendly with the Gelkis by killing Magram centaur. The quest data lists the eleven kinds of Magram that count, and Flow made each kind its own step, so steps 1 to 11 all read "Gelkis Alliance: Slay Magram centaur...". Each step also said "talk to them", which was wrong. Magram Alliance had the same problem with the Gelkis centaur. Now it's one step: an area covering every spot where those creatures stand. The arrow takes you to the nearest spot, and the step is done when the objective is. For the two Desolace centaur quests that is 4 steps instead of 24, so the route there should drop from 29 steps to about 9.
+- **The step's tooltip lists the kinds that count**, with their levels, lowest first: "- Magram Scout (31-32)". After the first six it says "and 5 more". Hold Ctrl to see the rest.
+- **Each of those creatures gets Flow's skull over its head** while the objective is open, so you can see what counts as you walk in.
+- **This works for every quest, not just these two.** The quest data says what each spot it marks is for: a creature to kill, something to loot, an object to use, or a person to talk to. Only people still get a step each, as with the elders in Traditions of the Bluff. Everything else that counts for one objective is one step. Kill objectives and drops from several kinds of mob were already one step each, and still are.
+- `/flow questdata <number>` shows what each of those spots is for, and which step Flow makes of them.
+
 ## 0.35.834
 
 - **Flow's tabs now stand on top of the game's windows, like folder tabs.** Each one used to sit a few pixels into the window's top edge, so it could end up behind the window, as the Flow Quest Log tab did on the map. Now its bottom edge rests on the window's top edge, so the tab and the window no longer overlap. This applies to every Flow tab: Flow Talents, Flow Key Bindings, Flow Professions, Flow Batch, Flow Improvements, Flow Quest Log on the map, Flow Banker on your bags and the bank, Flow Auctions, your gear set icons on your bags, and the Accept ticks on the quest window.

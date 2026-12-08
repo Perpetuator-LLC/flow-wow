@@ -119,6 +119,23 @@ function ns.questMarks.CreditMarks(od, quest, count, nameOf, iconOf)
     end
     return out
 end
+-- (0.35.835) Pure: the creatures to kill that the quest data marks for a quest's objectives that
+-- give no kill count of their own (Gelkis Alliance's reputation: the Magram centaur), lower case,
+-- each once. groups: QuestGivers.lua QG.Groups; open(index) -> that objective (0: the quest) is
+-- still to do; have: the names already marked for a count (left as they are).
+function ns.questMarks.MarkedKills(groups, open, have)
+    local out, seen = {}, {}
+    local QG = ns.questGivers
+    for _, g in ipairs(groups or {}) do
+        if QG.GroupKind(g) == "kill" and open(g.index or 0) then
+            for _, e in ipairs(g.entries or {}) do
+                local l = type(e.name) == "string" and e.name:lower() or nil
+                if l and l ~= "" and not seen[l] and not (have and have[l]) then seen[l] = true; out[#out + 1] = l end
+            end
+        end
+    end
+    return out
+end
 -- (0.35.832) Pure: why a nameplate has no (o), for the diagnostics. rank: the route's word for its
 -- name (routeNames: "current", "here", "next" or nil); attackable: the game's UnitCanAttack (nil: hidden).
 function ns.questMarks.NoDotWhy(rank, attackable)
@@ -202,6 +219,22 @@ local function questieObjectives(questID)
     return q and q.ObjectiveData or {}, q
 end
 
+-- (0.35.835) The creatures the quest data marks for objectives that name none (a reputation: Gelkis
+-- Alliance's Magram centaur) get a skull. finished[j]: objective j is done.
+local function addMarked(quest, finished)
+    local QG = ns.questGivers
+    if not (QG and QG.GroupsFor and type(quest) == "table" and quest.SpecialObjectives) then return end
+    local okG, groups = pcall(QG.GroupsFor, quest)
+    if not okG then return end
+    local n, left = #finished, 0
+    for j = 1, n do if not finished[j] then left = left + 1 end end
+    local open = function(index)
+        if index and index > 0 and index <= n then return not finished[index] end
+        return left > 0
+    end
+    for _, l in ipairs(ns.questMarks.MarkedKills(groups, open, kills)) do kills[l] = { "" } end
+end
+
 local function readQuests()
     wipe(kills); wipe(uses); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
@@ -209,9 +242,12 @@ local function readQuests()
             local info = C_QuestLog.GetInfo(i)
             if info and not info.isHeader and info.questID then
                 local ods, quest = questieObjectives(info.questID)
+                local finished = {}
                 for j, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
                     addObjective(o.text, o.type, o.finished, ods[j], quest)
+                    finished[j] = o.finished and true or false
                 end
+                addMarked(quest, finished)
             end
         end
     elseif GetNumQuestLogEntries then
@@ -219,10 +255,13 @@ local function readQuests()
             local _, _, _, isHeader, _, _, _, questID = GetQuestLogTitle(i)
             if not isHeader then
                 local ods, quest = questieObjectives(questID)
+                local done = {}
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, kind, finished = GetQuestLogLeaderBoard(j, i)
                     addObjective(text, kind, finished, ods[j], quest)
+                    done[j] = finished and true or false
                 end
+                addMarked(quest, done)
             end
         end
     end

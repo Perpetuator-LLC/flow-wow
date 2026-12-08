@@ -23,6 +23,14 @@
 --   4. the objective itself comes after them.
 -- It applies to any quest with two or more marked people and an objective
 -- the data can't place. /flow questdata <number> shows what the data has.
+--
+-- (0.35.835) Only people. "Steps 1 to 10 are all Gelkis Alliance: Slay Magram
+-- centaur": the quest data marks Gelkis Alliance's one objective (a reputation)
+-- with the eleven kinds of Magram centaur that count, and this file made each
+-- kind a "talk to them" step. The quest data says what each mark is for (its
+-- icon: slay, loot, object, talk...): only a talk mark is a person to see. The
+-- creatures and things of one mark are one objective, so one step: the step at
+-- its spots (Goals.lua) lists them, and they get Flow's skull (QuestMarks.lua).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -37,7 +45,10 @@ function QG.Entries(quest)
     for _, so in pairs(type(special) == "table" and special or {}) do
         for id, entry in pairs(type(so) == "table" and type(so.spawnList) == "table" and so.spawnList or {}) do
             if type(entry) == "table" and type(entry.Spawns) == "table" and next(entry.Spawns) then
-                out[#out + 1] = { id = entry.Id or id, name = entry.Name, spawns = entry.Spawns, desc = so.Description or so.Text }
+                -- (0.35.835: what the mark is for, the creature or thing it names, and its objective.)
+                out[#out + 1] = { id = entry.Id or id, name = entry.Name, spawns = entry.Spawns, desc = so.Description or so.Text,
+                    icon = tonumber(so.Icon), kind = so.Type, ref = so.Type and tonumber(entry.Id) or nil,
+                    index = tonumber(so.RealObjectiveIndex) }
             end
         end
     end
@@ -73,10 +84,66 @@ function QG.ItemOf(entry, items, text)
     return nil
 end
 
+-- (0.35.835) The quest data's icons for its marks (Questie.ICON_TYPE_*).
+QG.ICON = { slay = 1, loot = 2, event = 3, object = 4, talk = 5, interact = 17, chest = 23 }
+
+-- Pure (0.35.835): is this mark a person to go and see, rather than a creature to kill or a
+-- thing to use? The quest data's icon says so: talk is a person; slay, loot, object... are not.
+-- With no icon: a person when they hand over something the quest needs, or the creature's data
+-- says it's friendly to a side; a creature it calls hostile is not. Spots the data marks without
+-- a creature or thing behind them stay as they were (a person or place to go to).
+--   item: QG.ItemOf's answer for it; friendly: true / false / nil (not known)
+function QG.IsPerson(entry, item, friendly)
+    if type(entry) ~= "table" then return false end
+    if not entry.ref or (entry.kind ~= "monster" and entry.kind ~= "object") then return true end
+    if entry.icon == QG.ICON.talk then return true end
+    if entry.icon then return false end
+    if item then return true end
+    if entry.kind == "object" then return false end
+    return friendly ~= false
+end
+
+-- Pure (0.35.835): the marks that aren't people, one group a mark of the quest data: each group is
+-- one objective done on any of its creatures or things (Gelkis Alliance: eleven kinds of Magram
+-- centaur). -> { { desc, icon, kind, index, entries = { entry, ... } } }, in the entries' order.
+--   person(entry) -> QG.IsPerson's answer
+function QG.Groups(entries, person)
+    local out, byKey = {}, {}
+    for _, e in ipairs(entries or {}) do
+        if not person(e) then
+            local key = tostring(e.desc) .. "|" .. tostring(e.icon) .. "|" .. tostring(e.index)
+            local g = byKey[key]
+            if not g then
+                g = { desc = e.desc, icon = e.icon, kind = e.kind, index = e.index, entries = {} }
+                byKey[key] = g
+                out[#out + 1] = g
+            end
+            g.entries[#g.entries + 1] = e
+        end
+    end
+    return out
+end
+
+-- Pure (0.35.835): the route's kind of step for a group: kill, collect or use.
+function QG.GroupKind(group)
+    local icon = group and group.icon
+    if icon == QG.ICON.slay or (not icon and group and group.kind == "monster") then return "kill" end
+    if icon == QG.ICON.loot or icon == QG.ICON.chest then return "collect" end
+    return "use"
+end
+
 -- Pure: the steps still to do: { { entry, item, text, why } }.
 --   carried(id) -> you have that item; talked(name) -> you've talked to them
-function QG.Steps(entries, items, text, carried, talked)
+--   person(entry, item) -> a person to see (0.35.835; nil: everyone marked is, as before)
+function QG.Steps(entries, items, text, carried, talked, person)
     local out = {}
+    if person then
+        local people = {}
+        for _, e in ipairs(entries or {}) do
+            if person(e, QG.ItemOf(e, items, text)) then people[#people + 1] = e end
+        end
+        entries = people
+    end
     if #(entries or {}) < 2 then return out end      -- (one spot: the single step there already says it)
     for _, e in ipairs(entries) do
         local item = QG.ItemOf(e, items, text)
@@ -104,10 +171,20 @@ local function talkedTo(questID, name)
     return t ~= nil and t[questID] ~= nil and t[questID][name] == true
 end
 
--- The steps for a quest in your log (Goals.lua asks as it builds the route).
-function QG.StepsFor(quest, questID)
-    local entries = QG.Entries(quest)
-    if #entries < 2 then return {} end
+-- (0.35.835) Is the creature friendly to a side, by the quest data? true / false / nil (not known).
+--   get(kind, id) -> the quest data's record (nil: ns.quests:QuestieGet)
+function QG.Friendly(entry, get)
+    if not (entry and entry.ref and entry.kind == "monster") then return nil end
+    local Q = ns.quests
+    local npc
+    if get then npc = get("GetNPC", entry.ref) else npc = Q.QuestieGet and Q:QuestieGet("GetNPC", entry.ref) end
+    if type(npc) ~= "table" then return nil end
+    local f = npc.friendlyToFaction
+    return type(f) == "string" and f ~= ""
+end
+
+-- The things a quest needs first, with their names: { { id, name } }.
+function QG.ItemsFor(quest)
     local Q = ns.quests
     local db = Q.QuestieDB and Q.QuestieDB()
     local items = {}
@@ -115,6 +192,24 @@ function QG.StepsFor(quest, questID)
         local it = db and Q.QuestieGet and Q:QuestieGet("GetItem", id)
         items[#items + 1] = { id = id, name = it and it.name }
     end
+    return items
+end
+
+-- (0.35.835) The groups of creatures and things a quest's marks name (QG.Groups), for Goals.lua
+-- and the quest marks. get(kind, id): the quest data (nil: ns.quests:QuestieGet).
+function QG.GroupsFor(quest, get)
+    local entries = QG.Entries(quest)
+    if #entries == 0 then return {} end
+    local items = QG.ItemsFor(quest)
+    local text = QG.Text(quest)
+    return QG.Groups(entries, function(e) return QG.IsPerson(e, QG.ItemOf(e, items, text), QG.Friendly(e, get)) end)
+end
+
+-- The steps for a quest in your log (Goals.lua asks as it builds the route).
+function QG.StepsFor(quest, questID, get)
+    local entries = QG.Entries(quest)
+    if #entries < 2 then return {} end
+    local items = QG.ItemsFor(quest)
     for _, e in ipairs(entries) do
         if e.name then
             QG.names[e.name] = QG.names[e.name] or {}
@@ -123,7 +218,8 @@ function QG.StepsFor(quest, questID)
     end
     return QG.Steps(entries, items, QG.Text(quest),
         function(id) return (ns.api.Count and ns.api.Count(id) or 0) > 0 end,
-        function(name) return talkedTo(questID, name) end)
+        function(name) return talkedTo(questID, name) end,
+        function(e, item) return QG.IsPerson(e, item, QG.Friendly(e, get)) end)
 end
 
 -- You're talking to someone: if a quest was waiting on that, it's noted.

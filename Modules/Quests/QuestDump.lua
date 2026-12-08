@@ -99,7 +99,8 @@ function QD.Quest(id)
         for _, entry in pairs(type(so) == "table" and type(so.spawnList) == "table" and so.spawnList or {}) do
             if type(entry) == "table" and type(entry.Spawns) == "table" and next(entry.Spawns) then nSpots = nSpots + 1 end
         end
-        out[#out + 1] = string.format("  special objective: type %s, id %s, %s", tostring(type(so) == "table" and so.Type), tostring(type(so) == "table" and so.Id),
+        out[#out + 1] = string.format("  special objective: type %s, id %s, icon %s, objective %s, %s", tostring(type(so) == "table" and so.Type), tostring(type(so) == "table" and so.Id),
+            tostring(type(so) == "table" and so.Icon), tostring(type(so) == "table" and so.RealObjectiveIndex),
             tostring(type(so) == "table" and (so.Description or so.Text)))
     end
     out[#out + 1] = string.format("  spots marked for the quest as a whole: %d special objective(s), %d with places", nSpecial, nSpots)
@@ -113,6 +114,13 @@ function QD.Quest(id)
         end
         local okS, steps = pcall(QG.StepsFor, quest, id)
         for _, s in ipairs(okS and steps or {}) do out[#out + 1] = "  a step of its own: " .. tostring(s.text) end
+        -- (0.35.835) The marks that aren't people: one step for each mark's creatures or things.
+        local okC, groups = pcall(QG.GroupsFor, quest)
+        for _, g in ipairs(okC and groups or {}) do
+            local names = {}
+            for _, e in ipairs(g.entries) do names[#names + 1] = tostring(e.name) end
+            out[#out + 1] = string.format("  one step (%s) for %d kind(s): %s: %s", QG.GroupKind(g), #names, tostring(g.desc), table.concat(names, ", "))
+        end
     end
     -- The game's own marker and what you carry.
     local okW, wx, wy = pcall(function()

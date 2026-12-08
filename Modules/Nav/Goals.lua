@@ -769,8 +769,29 @@ local function questGoals(db, q, goals, opts)
         -- they are and what they hand over (0.35.389, QuestGivers.lua:
         -- Traditions of the Bluff was one step, "go to this area").
         local giverKeys = {}
+        local dbGet = function(kind, id) return call(db, kind, id) end
+        -- (0.35.835) The creatures and things the quest data marks for these objectives that aren't
+        -- people: one objective done on any of them (Gelkis Alliance's reputation, on eleven kinds of
+        -- Magram centaur), so one step at all their spots, not a step a kind.
+        local crowd
+        if ns.questGivers and ns.questGivers.GroupsFor then
+            local okC, groups = pcall(ns.questGivers.GroupsFor, quest, dbGet)
+            if not okC then cant("its marked creatures couldn't be read: " .. tostring(groups)) end
+            local open = {}
+            for _, m in ipairs(missing) do open[tonumber(m.key:match(":(%d+)$")) or -1] = true end
+            local mine = {}
+            for _, g in ipairs(okC and groups or {}) do
+                if not g.index or g.index == 0 or open[g.index] then mine[#mine + 1] = g end
+            end
+            local okW, c = pcall(ns.quests.Crowd, mine, dbGet)
+            if okW and c and #c.spawns > 0 then
+                crowd = c
+                crowd.points, crowd.known = pointsFrom(c.spawns)
+                if #crowd.points == 0 then crowd = nil end
+            end
+        end
         if not wp and ns.questGivers then
-            local okG, steps = pcall(ns.questGivers.StepsFor, quest, q.id)
+            local okG, steps = pcall(ns.questGivers.StepsFor, quest, q.id, dbGet)
             if not okG then cant("its people couldn't be read: " .. tostring(steps)) end
             for _, s in ipairs(okG and steps or {}) do
                 local pts = pointsFrom({ s.entry.spawns })
@@ -801,23 +822,38 @@ local function questGoals(db, q, goals, opts)
             and ns.quests.DoneAt(ns.questGivers.Text(quest), who) then
             extra, atFinisher = turnIn.points, true
         end
-        if wp or #extra > 0 then
+        if wp or #extra > 0 or crowd then
             local key = prefix .. q.id .. ":wp"
             for _ = 1, #missing do table.insert(turnIn.deps, key) end
             if not skip(key) then
                 local d = { "Quest: " .. (title or "?") }
                 for _, m in ipairs(missing) do d[#d + 1] = "Objective: " .. ns.quests.Words(m.text, "see your quest log") end
-                d[#d + 1] = wp and "Flow's quest data has no place for this: the arrow goes to the game's own marker for the quest."
-                    or (atFinisher and ("The quest says it's done by " .. tostring(who) .. ": the arrow goes there.")
-                        or "The quest data doesn't say where each objective is done, but it marks these spots for the quest: the arrow goes to the nearest.")
+                if crowd then
+                    -- (0.35.835) Where its creatures are, whatever the game's marker says: they're what counts.
+                    for _, l in ipairs(ns.quests.CrowdLines(crowd)) do d[#d + 1] = l end
+                else
+                    d[#d + 1] = wp and "Flow's quest data has no place for this: the arrow goes to the game's own marker for the quest."
+                        or (atFinisher and ("The quest says it's done by " .. tostring(who) .. ": the arrow goes there.")
+                            or "The quest data doesn't say where each objective is done, but it marks these spots for the quest: the arrow goes to the nearest.")
+                end
                 if #giverKeys > 0 then d[#d + 1] = "It comes after the people this quest sends you to." end
                 local first = {}
                 for _, k in ipairs(giverKeys) do first[#first + 1] = k end
                 if bankKey then first[#first + 1] = bankKey; d[#d + 1] = "First take what it needs out of your bank." end
+                local words = ns.quests.Words(missing[1].text, "see your quest log")
+                if crowd and #missing == 1 and crowd.desc then words = crowd.desc end   -- (what to do: "Slay Magram centaur ...")
+                local points = crowd and crowd.points or (wp and { wp }) or extra
                 goals[#goals + 1] = {
-                    key = key, points = wp and { wp } or extra, title = title, level = quest.level, kind = "use", area = true,
+                    key = key, points = points, known = crowd and crowd.known or nil, title = title, level = quest.level,
+                    kind = crowd and crowd.kind or "use", area = true,
                     deps = #first > 0 and first or nil,
-                    text = (title and (title .. ": ") or "") .. ns.quests.Words(missing[1].text, "see your quest log"),
+                    npcs = crowd and #crowd.names > 0 and crowd.names or nil,
+                    droppers = crowd and crowd.mobs or nil,
+                    mobIds = crowd and #crowd.mobIds > 0 and crowd.mobIds or nil,
+                    moreMobs = crowd and ns.quests.CrowdMore(crowd) or nil,   -- (hold Ctrl over the step: every kind)
+                    spread = crowd and ns.quests.IsSpread(#points) or nil,
+                    weight = crowd and ns.quests.IsSpread(#points) and ns.quests.SPREAD_WEIGHT or nil,
+                    text = (title and (title .. ": ") or "") .. words,
                     details = d,
                 }
             end
@@ -1365,6 +1401,83 @@ function ns.quests.ActedOn(od)
     end
     if #out == 0 and type(od.RootId) == "number" then out[1] = od.RootId end
     return out
+end
+
+-- (0.35.835) Pure: one objective done on any of the creatures or things the quest data marks for it
+-- (QuestGivers.lua QG.Groups: Gelkis Alliance's reputation, on eleven kinds of Magram centaur), as
+-- one step's makings: their spots, names, levels and NPC numbers, the step's kind, and the mark's own
+-- words when there's one mark.
+--   groups: QG.Groups' answer; get(kind, id) -> the quest data's record
+--   -> { spawns = { spawns, ... }, names, mobs = { { name, min, max } }, mobIds, kind, desc }
+function ns.quests.Crowd(groups, get)
+    local c = { spawns = {}, names = {}, mobs = {}, mobIds = {} }
+    local seen, kinds = {}, {}
+    for _, g in ipairs(groups or {}) do
+        kinds[ns.questGivers.GroupKind(g)] = true
+        for _, e in ipairs(g.entries or {}) do
+            if type(e.spawns) == "table" then c.spawns[#c.spawns + 1] = e.spawns end
+            local name = e.name
+            if type(name) == "string" and name ~= "" and not seen[name] then
+                seen[name] = true
+                c.names[#c.names + 1] = name
+                local npc = e.kind == "monster" and e.ref and get and get("GetNPC", e.ref) or nil
+                c.mobs[#c.mobs + 1] = { name = name, min = type(npc) == "table" and npc.minLevel or nil,
+                    max = type(npc) == "table" and npc.maxLevel or nil }
+                if e.kind == "monster" and e.ref then c.mobIds[#c.mobIds + 1] = e.ref end
+            end
+        end
+    end
+    local n = 0
+    for k in pairs(kinds) do n = n + 1; c.kind = k end
+    if n ~= 1 then c.kind = "use" end
+    local only = #(groups or {}) == 1 and groups[1] or nil
+    c.desc = only and type(only.desc) == "string" and only.desc ~= "" and only.desc or nil
+    return c
+end
+
+-- (0.35.835) Pure: one line a kind, "- Magram Scout (31-32)", by level then name.
+local function crowdList(crowd)
+    local list = {}
+    for _, m in ipairs(crowd and crowd.mobs or {}) do list[#list + 1] = m end
+    table.sort(list, function(a, b)
+        if (a.min or 0) ~= (b.min or 0) then return (a.min or 0) < (b.min or 0) end
+        return a.name < b.name
+    end)
+    local out = {}
+    for _, m in ipairs(list) do
+        local level = ""
+        if m.min and m.min > 0 then
+            level = (m.max and m.max > m.min) and string.format(" (%d-%d)", m.min, m.max) or string.format(" (%d)", m.min)
+        end
+        out[#out + 1] = "- " .. m.name .. level
+    end
+    return out
+end
+-- (0.35.835) Pure: the tooltip lines for such a step: which kinds count (the first MOB_LINES, then
+-- "- and N more", the rest with Ctrl: ns.quests.CrowdMore), and that any of them does.
+function ns.quests.CrowdLines(crowd)
+    local all = crowdList(crowd)
+    local head = (crowd and crowd.kind == "kill") and "Any of these count, wherever you meet them:"
+        or (crowd and crowd.kind == "collect") and "Looted from any of these:" or "Done on any of these:"
+    local out = {}
+    if #all > 0 then out[1] = head end
+    for i, l in ipairs(all) do
+        if i > ns.quests.MOB_LINES then
+            out[#out + 1] = string.format("- and %d more", #all - ns.quests.MOB_LINES)
+            break
+        end
+        out[#out + 1] = l
+    end
+    out[#out + 1] = "One step for all of them: the arrow goes to the nearest, and it's done when the objective is."
+    return out
+end
+-- (0.35.835) Pure: the kinds past the first MOB_LINES, for holding Ctrl over the step. nil when all fit.
+function ns.quests.CrowdMore(crowd)
+    local all = crowdList(crowd)
+    if #all <= ns.quests.MOB_LINES then return nil end
+    local rest = {}
+    for i = ns.quests.MOB_LINES + 1, #all do rest[#rest + 1] = all[i] end
+    return rest
 end
 
 -- (0.35.830) Pure: the thing a quest gives you, or needs you to bring, to do it with (Kodo Roundup's
