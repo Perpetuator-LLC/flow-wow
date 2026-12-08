@@ -1950,3 +1950,191 @@ ns:Register("test", "click: Spells coming back, in the buttons' menu; the diagno
     t:ok(lines[1]:find("spells coming back", 1, true) ~= nil, "its diagnostics line: " .. tostring(lines[1]))
     t:ok(type(ns.commands.comingback) == "function", "/flow comingback")
 end)
+
+-- 0.35.837: "Prowl's cooldown timer shows while Prowl is active ... while stealthed, they expect it to
+-- show as on." A toggle or aura spell on you shows "on"; the cooldown only while one runs. Every class.
+ns:Register("test", "spells coming back: on while its effect is on you, its cooldown once it ends (every class)", function(t)
+    local CB = ns.comingBack
+    if not CB then t:ok(false, "the strip is there") return end
+    t:ok(CB.Active("Prowl", "stealth", "Cat Form", false, true), "druid: Prowl while you're hidden: on")
+    t:ok(CB.Active("Stealth", "stealth", nil, false, true), "rogue: Stealth while you're hidden: on")
+    t:ok(not CB.Active("Stealth", "stealth", nil, false, false), "rogue, seen: not on")
+    t:ok(CB.Active("Battle Stance", "form", "Battle Stance", false, false), "warrior: the stance you stand in: on")
+    t:ok(CB.Active("Ghost Wolf", "form", "Ghost Wolf", false, false), "shaman: Ghost Wolf: on")
+    t:ok(CB.Active("Shadowform", "form", "Shadowform", false, false), "priest: Shadowform: on")
+    t:ok(CB.Active("Evasion", "defensive", nil, true, false), "rogue: Evasion while its buff is up: on")
+    t:ok(not CB.Active("Charge", "opener", "Battle Stance", false, false), "warrior: Charge is never 'on'")
+    t:ok(not CB.Active("Kick", "interrupt", nil, false, true), "a rogue's Kick while hidden: not on (only stealth spells go by that)")
+    local rec = { start = 100, dur = 10, role = "stealth" }
+    t:eq(CB.State(rec, 104, true), "on", "Prowl's cooldown read at the cast, Prowl still up: on, not cooling")
+    t:eq(CB.State(rec, 130, true), "on", "still prowling long after: on")
+    t:eq(CB.State(rec, 104, false), "cooling", "not on you: cooling as before")
+    local rows = CB.Rows({ Prowl = rec, Kick = { start = 100, dur = 10, role = "interrupt" },
+        Sprint = { start = 90, dur = 15, role = "cooldown" } }, 106, nil, { Prowl = true })
+    t:eq(rows[1] and rows[1].spell, "Sprint", "just back first: Sprint")
+    t:eq(rows[2] and (rows[2].spell .. "=" .. rows[2].state), "Prowl=on", "then what's on you: Prowl, on")
+    t:eq(rows[3] and (rows[3].spell .. "=" .. rows[3].state), "Kick=cooling", "then the cooling: Kick")
+    -- Ending in a fight, where the time is hidden.
+    local ended = CB.Ended({ start = 100, dur = 10, role = "stealth" }, 140)
+    t:ok(ended.start == 140 and ended.dur == 10, "Prowl's 10 s ran out while it was up: its cooldown starts as it ends")
+    t:eq(CB.State(ended, 144, false), "cooling", "and counts down from there")
+    local still = { start = 100, dur = 300, role = "defensive" }
+    t:eq(CB.Ended(still, 115), still, "Evasion's 5 minutes still running when its 15 s end: it goes on from the cast")
+    -- Off to the side: past the button that reaches furthest right.
+    t:eq(CB.Outermost({ { name = "FlowCastButton", right = 500 }, { name = "FlowBuffButton", right = 640 }, { name = "FlowButton3", right = 600 } }),
+        "FlowBuffButton", "past the outermost button (with what stands beside it)")
+    t:eq(CB.Outermost({}), nil, "none shown: nil (it stands at its own spot)")
+end)
+
+ns:Register("test", "click: spells coming back stand in their own column off to the side; a Ctrl-drag keeps its place", function(t)
+    local CB = ns.comingBack
+    local row = _G.FlowComingBack
+    t:ok(CB ~= nil and row ~= nil, "the stack is there")
+    if not (CB and row) or InCombatLockdown() then return end
+    local savedPlace = ns.db.comingBackPlace
+    local ok, err = pcall(function()
+        ns.db.comingBackPlace = nil
+        CB.Place()
+        local faces = { row:GetChildren() }
+        local _, rel, relPoint = faces[2]:GetPoint(1)
+        t:eq(rel, faces[1], "the second face hangs from the first")
+        t:eq(relPoint, "BOTTOM", "under it: a column, not a row beside button 1")
+        t:ok(CB.placedAs ~= "moved", "nobody moved it: it stands past the buttons")
+        -- What a release of a Ctrl-drag does: its place saved, and kept from then on.
+        t:ok(CB.handle ~= nil and type(CB.handle.Save) == "function", "it has a Ctrl-drag handle")
+        row:ClearAllPoints()
+        row:SetPoint("CENTER", UIParent, "CENTER", 200, 100)
+        CB.handle:Save()
+        t:ok(ns.db.comingBackPlace and ns.db.comingBackPlace.point ~= nil, "a drag's release saves where it is")
+        CB.Place()
+        t:eq(CB.placedAs, "moved", "then it stays where you put it")
+        local okU, errU = pcall(CB.handle:GetScript("OnMouseUp"), CB.handle, "LeftButton")
+        t:ok(okU, "a release with no drag going does nothing wrong: " .. tostring(errU))
+        local lines = CB.Lines()
+        local said = false
+        for _, l in ipairs(lines) do if l:find("where you put it", 1, true) then said = true end end
+        t:ok(said, "the diagnostics say where it stands")
+    end)
+    t:ok(ok, "no error: " .. tostring(err))
+    ns.db.comingBackPlace = savedPlace
+    CB.placedAs = nil
+    pcall(CB.Place)
+end)
+
+-- 0.35.837: "With no target after combat, Q still shows Claw ... the key and the top buttons switch to
+-- what you'd use now: drink, food, heal, rebuff ... Fill from button 1 and 2 first."
+ns:Register("test", "button 1 rests you after a kill, button 2 the next: no gap at the top (every class)", function(t)
+    local BB = ns.buffButton
+    local food = { item = "item:1707", kind = "heal", label = "Eat: Stormwind Brie", food = true }
+    local drink = { item = "item:1708", kind = "heal", label = "Drink: Sweet Nectar" }
+    local heal = { spell = "Rejuvenation", kind = "heal" }
+    local band = { item = "item:1251", kind = "heal", bandage = true }
+    local buff = { spell = "Mark of the Wild", kind = "buff" }
+    local function ids(list)
+        local out = {}
+        for _, s in ipairs(list) do out[#out + 1] = tostring(s.spell or s.item) end
+        return table.concat(out, ",")
+    end
+    t:eq(ids(BB.WithDrink({ food, heal }, drink)), "item:1707,item:1708,Rejuvenation", "the drink right after the food: one sit")
+    t:eq(ids(BB.WithDrink({ band, heal }, drink)), "item:1251,item:1708,Rejuvenation", "no food: the drink before the heal spell")
+    t:eq(ids(BB.WithDrink({}, drink)), "item:1708", "a warlock or mage only low on mana: the drink")
+    t:eq(ids(BB.WithDrink({ band }, nil)), "item:1251", "a warrior or rogue (no mana): no drink, the bandage")
+    t:ok(not BB.Due({ spell = "Prowl", standby = true }), "a standby picture isn't due")
+    t:ok(not BB.Due({ spell = "Thorns", later = true }), "the faded next buff isn't due")
+    t:ok(BB.Due(heal), "a heal is")
+    local list = BB.RestList({ pick = food, rest = BB.WithDrink({ food, heal }, drink), buff = buff })
+    t:eq(ids(list), "item:1707,item:1708,Rejuvenation,Mark of the Wild", "everything due about you, nothing twice")
+    local key = BB.RestKeyOf(list, true, false, false, false)
+    t:eq(key and key.item, "item:1707", "button 1's key: the first (the food)")
+    t:eq(key and key.type, "item", "as an item the key can use")
+    t:ok(key and key.restKey, "marked as resting you")
+    t:eq(BB.RestKeyOf(list, true, false, true, false), nil, "an enemy targeted: button 1 is your fight's")
+    t:eq(BB.RestKeyOf(list, true, true, false, false), nil, "in a fight: the key can't change")
+    t:eq(BB.RestKeyOf(list, false, false, false, false), nil, "turned off: nothing")
+    t:eq(BB.RestKeyOf(list, true, false, false, true), nil, "Best first or a theme on button 1: the plan fills it")
+    t:eq(BB.RestKeyOf({}, true, false, false, false), nil, "nothing due: nothing (button 1 waits, as before)")
+    local after = BB.AfterKey(list, food, key)
+    t:eq(after and after.item, "item:1708", "button 1 took the food: button 2 the drink beside it")
+    t:eq(BB.AfterKey(list, buff, key), buff, "button 2's own pick isn't button 1's: it keeps it")
+    t:eq(BB.AfterKey({ food }, food, key), nil, "only one thing due, on button 1: button 2 falls back to its idle key")
+    t:eq(BB.AfterKey(list, food, { item = "item:1707" }), food, "button 1 holding it for another reason: button 2 isn't changed")
+end)
+
+ns:Register("test", "rest: mana the game hides counted by casts; low mana rests before a heal (every class)", function(t)
+    local E, BI = ns.rotation, ns.buffItems
+    t:ok(E.ManaLow(nil, false, nil, E.SPENT.low), "hidden, a heal still castable (a cat shifts out), casts spent: low")
+    t:ok(not E.ManaLow(nil, false, nil, E.SPENT.low - 1), "a few casts fewer: not yet")
+    t:ok(not E.ManaLow(0.9, false, nil, 30), "mana shown at 90%: the count doesn't matter")
+    t:eq(table.concat(E.SmartRecover({ "heal", "food", "bandage" }, false, false, true), ","), "food,bandage,heal",
+        "low on mana: the heal spell after the food and bandage, whatever your order")
+    t:eq(table.concat(E.SmartRecover({ "heal", "food", "bandage" }, false, false, false), ","), "heal,food,bandage",
+        "mana plentiful: your order, the heal first")
+    local r = ns.db.rotation
+    local keep = { busy = E.RecoverBusy, mounted = E.Mounted, hd = E.HealDecision, lh = E.LowHealthHeal, eh = E.EarlyHeal,
+                   band = BI.BandageStep, food = BI.FoodStep, hurt = E.hurt, can = E.CannibalizeStep, now = E.RecoverNow,
+                   order = r.recoverOrder, smart = r.recoverSmart, b = r.recoverBandage, f = r.recoverFood, h = r.recoverHeal,
+                   eat = E.EatingNow, drinking = E.Drinking, share = E.ManaShare, cant = E.CantAfford, spent = E.spent,
+                   drink = BI.DrinkStep, rd = r.recoverDrink }
+    local ok, err = pcall(function()
+        E.RecoverBusy = function() return false end
+        E.Mounted = function() return false end
+        E.HealDecision, E.LowHealthHeal = function() end, function() end
+        E.EarlyHeal = function() return { spell = "Heal", kind = "heal", label = "Heal" } end
+        E.CannibalizeStep = function() end
+        BI.BandageStep = function() return nil end
+        BI.FoodStep = function() return { label = "Food", food = true } end
+        r.recoverOrder, r.recoverBandage, r.recoverFood, r.recoverHeal, r.recoverSmart = "heal,food,bandage", nil, nil, nil, nil
+        E.hurt = 8   -- (a little hurt: a heal, not food, while mana is fine)
+        local ctx = { inCombat = false, hostile = false, maxHp = 0, hpPct = 0 }
+        local def = { heals = {} }
+        local function pick() local s = E:Recover(ctx, def, "all"); return s and s.label end
+        E.RecoverNow = function() return false, false, false end
+        t:eq(pick(), "Heal", "mana plentiful: your heal")
+        E.RecoverNow = function() return false, false, true end
+        t:eq(pick(), "Food", "mana low: rest (the food), cheaper than the heal")
+        -- The drink on its own, where the game hides your mana.
+        BI.DrinkStep = function() return { label = "Drink: Sweet Nectar" } end
+        E.Drinking = function() return false end
+        E.EatingNow = function() return false end
+        E.ManaShare = function() return nil end
+        E.CantAfford = function() return false end
+        r.recoverDrink = nil
+        E.spent = E.SPENT.low
+        local s = E:DrinkStep(ctx)
+        t:eq(s and s.label, "Drink: Sweet Nectar", "mana hidden, heals castable, enough casts spent: drink")
+        E.spent = 1
+        t:eq(E:DrinkStep(ctx), nil, "hardly any cast: no drink")
+    end)
+    t:ok(ok, "no error: " .. tostring(err))
+    E.RecoverBusy, E.Mounted, E.HealDecision, E.LowHealthHeal, E.EarlyHeal = keep.busy, keep.mounted, keep.hd, keep.lh, keep.eh
+    BI.BandageStep, BI.FoodStep, E.hurt, E.CannibalizeStep, E.RecoverNow = keep.band, keep.food, keep.hurt, keep.can, keep.now
+    r.recoverOrder, r.recoverSmart, r.recoverBandage, r.recoverFood, r.recoverHeal = keep.order, keep.smart, keep.b, keep.f, keep.h
+    E.EatingNow, E.Drinking, E.ManaShare, E.CantAfford, E.spent = keep.eat, keep.drinking, keep.share, keep.cant, keep.spent
+    BI.DrinkStep, r.recoverDrink = keep.drink, keep.rd
+end)
+
+ns:Register("test", "click: Button 1 rests you after a fight, in the buttons' menu; the diagnostics say where its key came from", function(t)
+    local BB = ns.buffButton
+    local item
+    for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
+        if it.text == "Button 1 rests you after a fight" then item = it end
+    end
+    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
+    if item then
+        local saved = ns.db.rotation.restKey
+        local was = BB.RestKeyOn()
+        local ok, err = pcall(item.func, item)
+        t:ok(ok, "a click works: " .. tostring(err))
+        t:eq(BB.RestKeyOn(), not was, "a click turns it the other way")
+        pcall(item.func, item)
+        t:eq(BB.RestKeyOn(), was, "and back")
+        ns.db.rotation.restKey = saved
+    end
+    local okW, lines = pcall(BB.WhyLines)
+    local said = false
+    for _, l in ipairs(okW and lines or {}) do if l:find("button 1's key from", 1, true) then said = true end end
+    t:ok(said or not BB.On(), "the self button's diagnostics say where button 1's key came from")
+    t:ok(type(BB.RestKey) == "function", "button 1 asks for it")
+    local okK = pcall(BB.RestKey)
+    t:ok(okK, "asking works")
+end)

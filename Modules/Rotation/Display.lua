@@ -1102,6 +1102,13 @@ local function tick()
         local okB, b = pcall(ns.buttonPlan.BestKey)
         if okB and b then s = b end
     end
+    -- (0.35.837) Nothing to fight after a kill: the key rests you (the drink, the food, your heal, a
+    -- buff: the first of what's due about you; button 2 takes the next). BuffButton.lua, BB.RestKey.
+    if not s and not InCombatLockdown() and ns.buffButton and ns.buffButton.RestKey then
+        local okK, k = pcall(ns.buffButton.RestKey)
+        if okK and k then s = k end
+    end
+    E.keyFrom = s and (s.restKey and "rest (nothing to fight)" or "your rotation, Flow Actions or the plan") or "nothing"
     E.shown = s   -- what the key does out of a fight (Cast.lua sets it)
     -- The icon shows what a press of your key casts now (ns.KeyView): in a
     -- fight, what it was set to at the pull, with the advice it can't do in

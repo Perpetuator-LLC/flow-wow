@@ -1108,6 +1108,7 @@ function BI.FoodStep(buffFood, preferBuff)
     local s = useStep(it, "heal", "Eat: " .. it.name, "Hurt after your fight: eat to heal up"
         .. (it.buff and preferBuff and " (and Well Fed for the fights ahead)" or ""))
     s.wellFed = it.buff and true or nil   -- (the button counts down to Well Fed: Engine.lua)
+    s.food = true   -- (0.35.837: the drink goes right after it, BB.WithDrink)
     return s
 end
 

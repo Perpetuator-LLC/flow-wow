@@ -138,6 +138,77 @@ function BB.Pick(spellBuff, itemBuff, recover, camp, fish, cure)
     return recover or itemBuff or spellBuff or camp
 end
 
+-- (0.35.837) After a kill, button 1's key rests you. "With no target after combat, Q still shows
+-- Claw ... the key and the top buttons switch to what you'd use now: drink, food, heal, rebuff ...
+-- Fill from button 1 and 2 first, with no gaps at the top." With nothing to fight (out of a fight, no
+-- enemy targeted, nothing from your rotation or Flow Actions), button 1's key takes the first of what's
+-- due about you and button 2 the next: the drink on one and the food on the other, one sit for both.
+-- Every class alike: the list is what Flow already works out for button 2 (a cure, your recovery
+-- order, a drink, your buff, a buff item), never a class's spells. "Button 1 rests you after a fight"
+-- (Flow Settings, Your easy key) turns it off.
+-- Pure: something to do now (a spell or an item), not the faded next buff, a standby or an idle picture?
+function BB.Due(s)
+    return type(s) == "table" and (s.spell ~= nil or s.item ~= nil) and not (s.idle or s.later or s.dim or s.standby)
+end
+function BB.StepId(s)
+    if type(s) ~= "table" then return nil end
+    if s.spell then return "spell:" .. s.spell end
+    if s.item then return "item:" .. (tostring(s.item):match("(%d+)") or tostring(s.item)) end
+    return nil
+end
+-- Pure: the drink among your recovery steps: right after the food (one sit does both), else before a
+-- heal spell (it costs the mana you're short of), else last.
+function BB.WithDrink(steps, drink)
+    local out, placed = {}, drink == nil
+    for _, s in ipairs(steps or {}) do
+        if not placed and s.spell and s.kind == "heal" then out[#out + 1] = drink; placed = true end
+        out[#out + 1] = s
+        if not placed and s.food then out[#out + 1] = drink; placed = true end
+    end
+    if not placed then out[#out + 1] = drink end
+    return out
+end
+-- Pure: everything due about you now, in order, nothing twice: what button 2 picks first (o.pick),
+-- then a cure, your recovery steps with the drink (o.rest), your buff, a buff item.
+function BB.RestList(o)
+    o = o or {}
+    local out, seen = {}, {}
+    local function add(s)
+        if not BB.Due(s) then return end
+        local id = BB.StepId(s)
+        if seen[id] then return end
+        seen[id] = true
+        out[#out + 1] = s
+    end
+    add(o.pick); add(o.cure)
+    for _, s in ipairs(o.rest or {}) do add(s) end
+    add(o.buff); add(o.item)
+    return out
+end
+-- Pure: button 1's key from the list: its first, as a step the target button can set (an item gets its
+-- type), marked restKey. nil: turned off, in a fight, an enemy targeted, or button 1 in the plan
+-- (a theme of its own or Best first: the plan fills it).
+function BB.RestKeyOf(list, on, inCombat, hostile, planned1)
+    if not on or inCombat or hostile or planned1 then return nil end
+    local s = type(list) == "table" and list[1] or nil
+    if not s then return nil end
+    local copy = {}
+    for k, v in pairs(s) do copy[k] = v end
+    if copy.item and not copy.type then copy.type = "item" end
+    copy.restKey = true
+    return copy
+end
+-- Pure: what button 2 shows while button 1's key holds `keyStep`: the next of the list when button 1
+-- took its pick (nil: nothing else due); else its own pick.
+function BB.AfterKey(list, s, keyStep)
+    if not (type(keyStep) == "table" and keyStep.restKey) or BB.StepId(s) ~= BB.StepId(keyStep) then return s end
+    for _, x in ipairs(list or {}) do
+        if BB.StepId(x) ~= BB.StepId(keyStep) then return x end
+    end
+    return nil
+end
+function BB.RestKeyOn() return not (ns.db and ns.db.rotation and ns.db.rotation.restKey == false) end
+
 -- Bright (do it now) or faded (the next buff, use it when you choose).
 -- Everything is faded until a fight is near (about to kill a lot, just after
 -- a fight, or an enemy targeted): the bandage, the food and the campfire
@@ -263,6 +334,7 @@ end
 local liveBuff, liveAt = nil, 0   -- the rotation's buff suggestion, and when it was worked out
 local liveRecover                 -- hurt after a fight: the bandage or food to use (same moment)
 local liveCure                    -- a poison, curse... on you that you can remove (the split, below)
+local liveRest                    -- (0.35.837) every way to heal up now, in your order, the drink among them
 local liveNext                    -- your buffs still on, with their time left (out of a fight, once a second)
 local liveNextAt = -math.huge
 
@@ -411,6 +483,14 @@ function E:Choose()
         end
         liveRecover = okR and rec or nil
         liveCure = mineCure and cure or nil
+        -- (0.35.837) All of it, for button 1's key after a kill and button 2 beside it (BB.RestList).
+        liveRest = nil
+        if mine and not ctx.inCombat and BB.RestKeyOn() then
+            local list = {}
+            pcall(self.Recover, self, ctx, def, "all", list)
+            local okD, d = pcall(self.DrinkStep, self, ctx)
+            liveRest = BB.WithDrink(list, okD and d or nil)
+        end
         -- Your buffs still on (for "what's next" on the button): only shown
         -- out of a fight, and it reads every buff of yours for each buff
         -- rule, so once a second there, not ten times a second everywhere
@@ -830,6 +910,15 @@ function BB.PutAway()
 end
 -- What the button shows now (the step), or nil. (CareKeys.lua: nothing twice.)
 function BB.Current() return current end
+-- (0.35.837) Button 1's key after a kill: the first thing due about you, or nil (Display.lua asks
+-- when your rotation and Flow Actions have nothing for it).
+function BB.RestKey()
+    if not BB.On() or not BB.restAt or GetTime() - BB.restAt > 1 then return nil end
+    local ctx = E.lastCtx
+    local J = ns.buttons
+    local planned1 = J ~= nil and ((J.BestFirst and J.BestFirst()) or (J.Planned and J.Planned(1))) or false
+    return BB.RestKeyOf(BB.restList, BB.RestKeyOn(), InCombatLockdown(), ctx ~= nil and ctx.hostile == true, planned1)
+end
 
 local function build()
     btn = CreateFrame("Button", "FlowBuffButton", UIParent, "SecureActionButtonTemplate")
@@ -992,6 +1081,13 @@ function BB.WhyLines(look)
     out[#out + 1] = string.format("  a press held now: %s (its presses on: %s)",
         okH and held and (tostring(held.mod) .. " -> " .. tostring(held.spell or held.item)) or "none",
         tostring(K and K.Active and K.Active() or false))
+    -- (0.35.837) Button 1 after a kill: where its key came from, and what's due about you now.
+    local due = {}
+    for i, s in ipairs(BB.restList or {}) do if i <= 6 then due[#due + 1] = tostring(s.spell or s.item) end end
+    local shownKey = E.shown
+    out[#out + 1] = string.format("  button 1's key from: %s (%s); rests you after a fight: %s; due about you: %s",
+        tostring(E.keyFrom or "not worked out yet"), tostring(shownKey and (shownKey.spell or shownKey.item) or "nothing"),
+        BB.RestKeyOn() and "on" or "off", #due > 0 and table.concat(due, ", ") or "nothing")
     for _, l in ipairs(BB.PoleLines and BB.PoleLines() or {}) do out[#out + 1] = l end
     if look then
         local okC, list = pcall(BB.Covering)
@@ -1113,7 +1209,8 @@ local function tick(_, dt)
     -- (0.35.567: each part only when it's this button's job.)
     local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and liveRecover or nil) or nil
     local camp = BB.TakesCamp() and jobHere("recover") and pickCamp(ctx) or nil
-    local s = BB.Pick(live, jobHere("buffs") and pickItem(ctx) or nil, recover, camp, pickFish(ctx), recover ~= nil and recover == liveCure)
+    local itemBuff = jobHere("buffs") and pickItem(ctx) or nil
+    local s = BB.Pick(live, itemBuff, recover, camp, pickFish(ctx), recover ~= nil and recover == liveCure)
     -- (0.35.587) Button 2 with a theme: its key is the one plan's (ButtonPlan.lua), not its own choosing.
     if ns.buttons and ns.buttons.Planned and ns.buttons.Planned(2) and ns.buttonPlan then
         local okR, row, anyDue = pcall(ns.buttonPlan.RowDue, 2, false)
@@ -1121,6 +1218,12 @@ local function tick(_, dt)
         -- (0.35.603) Best first: nothing of its due now: it goes away, like buttons 3 and 4.
         if s and ns.buttons.BestFirst and ns.buttons.BestFirst() and not anyDue then s = nil end
     end
+    -- (0.35.837) What's due about you, for button 1's key after a kill (BB.RestKey); when button 1 took
+    -- this button's pick, the next one is this button's.
+    local okL, list = pcall(BB.RestList, { pick = s, cure = jobHere("cure") and liveCure or nil,
+        rest = GetTime() - liveAt < 1 and liveRest or nil, buff = live, item = itemBuff })
+    BB.restList, BB.restAt = okL and list or nil, GetTime()
+    s = BB.AfterKey(BB.restList, s, E.shown)
     BB.displaced = BB.Displaced(s, live, camp)
     -- Nothing due ("I don't want my self button always showing buffs: like the
     -- target button, if I need it show it, else what fits my target", 0.35.208):
@@ -1446,6 +1549,18 @@ if ns.settings and ns.settings.AddCheck then
             .. "(its key still casts your heal).",
         get = function() return BB.FillKey() end,
         set = function(on) if on then cfg().fillKey = nil else cfg().fillKey = false end end,
+    })
+    -- (0.35.837) BB.RestKey: button 1's key after a kill.
+    ns.settings:AddCheck({
+        group = "key",
+        window = "buttons", label = "Button 1 rests you after a fight",
+        note = "(nothing to fight: drink, food, your heal, a buff on button 1, the next on button 2)",
+        tip = "On: out of a fight with no enemy targeted and nothing from your rotation, button 1's key takes the first of what's "
+            .. "due about you (the drink when your mana is low, the food or bandage when you're hurt, your heal, a buff that's off) "
+            .. "and button 2 the next, so the top buttons fill first. Target an enemy and button 1 is your fight's again. "
+            .. "Off: button 1 waits for something to fight; button 2 shows what's due.",
+        get = function() return BB.RestKeyOn() end,
+        set = function(on) if on then ns.db.rotation.restKey = nil else ns.db.rotation.restKey = false end end,
     })
 end
 

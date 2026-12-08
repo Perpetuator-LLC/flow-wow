@@ -62,13 +62,14 @@ Flow for WoW is a separate project from Flow Engine.
   game's own combo colour (`/flow combo`).
 - **Cooldowns in a row** (off until you tick it, under Your easy key): a face for each of your
   spells on a long cooldown, soonest ready first, with the seconds left (`/flow cooldowns`).
-- **Spells coming back** (on unless you untick it, under Your easy key): small faces beside button 1
-  for your spells on cooldown that matter for the next pull and that no Flow button shows now, every
+- **Spells coming back** (on unless you untick it, under Your easy key): a column of small faces off to
+  the side of the buttons (Ctrl-drag it where you like) for your spells on cooldown that matter for the next pull and that no Flow button shows now, every
   class alike, chosen by what the spell is for: going in hidden (Stealth, Prowl), closing in (Charge,
   Intercept, Feral Charge), stopping a cast (Kick, Pummel, Earth Shock), staying alive (Evasion, Shield
   Wall) and long ones you plan around (Innervate, Recklessness), whatever form or stance you're in.
-  Prowl shows there while you run in Travel Form. Greyed with the seconds left; lit for a moment when
-  ready, then gone. Long cooldowns show only in their last 30 seconds (`/flow comingback`).
+  Prowl shows there while you run in Travel Form. Greyed with the seconds left; "on" with a green edge
+  while its effect is on you (stealthed, its buff up), the countdown only once a real cooldown runs; lit for
+  a moment when ready, then gone. Long cooldowns show only in their last 30 seconds (`/flow comingback`).
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen
@@ -83,6 +84,10 @@ Flow for WoW is a separate project from Flow Engine.
   self button still shows what its key casts, dim: your stealth spell where your form allows it (a
   rogue's Stealth, a druid's Prowl in Cat Form; its cooldown counting down on
   it), else your heal ("Button 2 always shows its key"; untick it and it goes away until needed).
+  After a kill, with nothing to fight, button 1's key rests you: the first of what's due about you (the
+  drink when your mana is low, food or a bandage when you're hurt, your heal, a buff that's off), and button
+  2 the next, so the top buttons fill first ("Button 1 rests you after a fight"). Where the game hides your
+  mana, Flow counts the spells you cast; low on mana, food and drink come before a heal spell.
 - **Fight tuning from your own fights** (Flow Settings, Your easy key: "Tune heals from your own fights"):
   Flow keeps slow averages of your fights against 1, 2 and 3+ enemies (how often they got dangerous, how
   often a heal with a cast time got cut off, how a heal after War Stomp went). Where fights go badly it asks

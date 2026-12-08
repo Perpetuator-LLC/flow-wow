@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.35.837
+
+- **After a kill, button 1 rests you.** With nothing to fight (out of a fight, no enemy targeted, nothing
+  from your rotation), button 1's key takes the first thing due about you: your drink when your mana is
+  low, food or a bandage when you're hurt, your heal, or a buff that has dropped. Button 2 takes the next
+  one, so the drink and the food can both be up for one sit. The top buttons fill first. Target an enemy
+  and button 1 is your fight's again. It works the same for every class. Turn it off with "Button 1
+  rests you after a fight" (Your easy key).
+- **Fixed: the drink stopped being suggested.** In Cat Form (or any time the game hides your mana) Flow
+  could only tell you were low when a heal said "not enough mana". A heal never says that in a form,
+  because casting it would take you out of the form. Flow now also counts the spells you cast that cost
+  mana, and after about eight it suggests your drink. Nothing switched it off: it had simply never
+  worked there. `/flow rot why` shows the count.
+- **Low on mana, resting comes before a heal spell.** Food and bandages come before your heal, whatever
+  order you chose, and food is offered even when you're only a little hurt. With mana to spare, your
+  heal comes first as before.
+- **Spells coming back: "on" while it's on you.** Prowl, Stealth, a stance or a buff such as Evasion shows
+  "on" with a green edge while its effect is up. The countdown only shows once a real cooldown is running,
+  such as Prowl's 10 seconds after you come out of it.
+- **Spells coming back stand in their own column**, off to the side of all your Flow buttons and what
+  stands beside them, instead of on top of button 2. Hold Ctrl and drag the column to put it where you
+  like, and it stays there.
+
 ## 0.35.836
 
 - **Route planning is quicker, so the arrow should hitch far less when it plans again.** In the last session each plan took 43 ms on average and up to 92 ms, and the arrow's worst moment was 95 ms. Most of that was the planner trying hundreds of orders and adding up the whole trip again for each one. Now it reuses the start of the trip that a try didn't change, and drops a try as soon as it's longer than the best so far. The route it picks is exactly the same as before; a self-test compares the two on made-up trips. Flow also no longer works out the distance from you to each step twice, and checking your learned trips makes far less memory garbage.

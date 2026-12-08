@@ -463,7 +463,10 @@ end
 -- The game hides your mana here, so "a few spells" is counted in casts:
 -- each cast that costs mana adds one; out of a fight one comes back every
 -- 12 seconds, drinking one every 3.
-E.SPENT = { drink = 3, back = 12, drinking = 3, max = 30 }
+-- (0.35.837) low: this many casts unspent-back is "low on mana" where the game hides it. "It has
+-- stopped suggesting my drink": a cat's mana was hidden, and a heal still read "can cast" (it shifts
+-- you out), so nothing ever said low. Every class that spends mana counts its casts the same way.
+E.SPENT = { drink = 3, back = 12, drinking = 3, max = 30, low = 8 }
 E.spent = 0
 -- Pure: the count after `dt` seconds.
 function E.StepSpent(spent, dt, inCombat, drinking)
@@ -476,8 +479,19 @@ function E.DrinkWithFood(spent, min) return (spent or 0) >= (min or E.SPENT.drin
 -- Pure: the recovery order for right now.
 --   order: yours, { "bandage", "food", "heal" } in some order
 --   sitting: you'll drink; covers: a bandage of yours fills what you're missing
-function E.SmartRecover(order, sitting, covers)
+-- manaLow (0.35.837): a heal spell costs the mana you're short of, so resting is cheaper: the heal
+-- goes after the food and the bandage, whatever your order ("a heal when mana is plentiful, drink or
+-- food when it's cheaper to rest").
+function E.SmartRecover(order, sitting, covers, manaLow)
     local out = {}
+    if manaLow then
+        local heal = false
+        for _, s in ipairs(order or {}) do
+            if s == "heal" then heal = true else out[#out + 1] = s end
+        end
+        if heal then out[#out + 1] = "heal" end
+        order, out = out, {}
+    end
     for _, s in ipairs(order or {}) do out[#out + 1] = s end
     local function before(a, b)
         local ia, ib
@@ -561,10 +575,16 @@ function E.CantAfford(def)
     return false
 end
 -- Pure: low on mana? share: your mana's share where the game shows it
--- (nil: hidden); cantAfford: a heal of yours is out of reach.
-function E.ManaLow(share, cantAfford, pct)
+-- (nil: hidden); cantAfford: a heal of yours is out of reach; spent: the casts Flow counted
+-- (E.spent), what's left to go by when both are hidden or say nothing.
+function E.ManaLow(share, cantAfford, pct, spent)
     if share ~= nil then return share <= (pct or E.DRINK_PCT) end
-    return cantAfford == true
+    return cantAfford == true or (spent or 0) >= E.SPENT.low
+end
+-- Low on mana now, by whatever the game lets Flow see (the share, a heal out of reach, the casts).
+function E.ManaLowNow(def)
+    local share = E.ManaShare()
+    return E.ManaLow(share, share == nil and E.CantAfford(def), nil, share == nil and E.spent or nil)
 end
 -- (0.35.762) What the game says of a spell now: "can cast", "not enough mana", "can't cast", or "hidden"
 -- (it gave a value Flow may not read). "I just ran myself out of mana, and I did not get a suggestion at
@@ -595,7 +615,8 @@ function E:DrinkWhy(ctx)
     end
     return string.format("Drink: %s; your mana %s; a heal out of reach %s (the game says: %s); in your bags %s; %s",
         r.recoverDrink == false and "turned off (right-click the Flow key)" or "on",
-        share and string.format("%d%% (drinks at %d%% or less)", share * 100 + 0.5, E.DRINK_PCT * 100) or "hidden by the game",
+        share and string.format("%d%% (drinks at %d%% or less)", share * 100 + 0.5, E.DRINK_PCT * 100)
+            or string.format("hidden by the game (casts spent by Flow's count %.1f, low at %d)", E.spent or 0, E.SPENT.low),
         cant and "yes" or "no", #heals > 0 and table.concat(heals, ", ") or "no heals known", drink or "nothing Flow takes for a drink",
         (ctx and ctx.hostile) and "an enemy is targeted (no drinking then)" or "no enemy targeted")
         .. string.format("; this session, looked %d time(s): a heal \"not enough mana\" %d (last %s), the game's answer hidden %d",
@@ -605,9 +626,8 @@ function E:DrinkStep(ctx)
     local r = ns.db.rotation
     if ctx.inCombat or ctx.hostile or ctx.casting or r.recoverDrink == false then return nil end
     if UnitIsDeadOrGhost("player") or E.Mounted() or E.Drinking() then return nil end
-    local share = E.ManaShare()
     -- Low on mana; or you're eating and have cast a few spells: one sit does both.
-    local low = E.ManaLow(share, share == nil and E.CantAfford(self:Definition()))
+    local low = E.ManaLowNow(self:Definition())
     local withFood = r.recoverSmart ~= false and E.EatingNow() and E.DrinkWithFood(E.spent)
     if not (low or withFood) then return nil end
     local BI = ns.buffItems
@@ -696,19 +716,19 @@ function E:Recover(ctx, def, part, all)
     end
     local order = BI and BI.Order(r.recoverOrder) or { "heal" }
     -- Eat and drink together, or bandage when it covers it (above).
-    local sitting = false
+    local sitting, manaLow = false, false
     if BI and r.recoverSmart ~= false then
-        local okS, sit, covers = pcall(E.RecoverNow, self, ctx, def)
+        local okS, sit, covers, low = pcall(E.RecoverNow, self, ctx, def)
         if okS then
-            sitting = sit and true or false
-            order = E.SmartRecover(order, sitting, covers)
+            sitting, manaLow = sit and true or false, low and true or false
+            order = E.SmartRecover(order, sitting, covers, manaLow)
         end
     end
     for _, step in ipairs(order) do
         local s
         if step == "bandage" and BI and r.recoverBandage ~= false and not mounted then
             s = BI.BandageStep(r.bandageRank == "low")
-        elseif step == "food" and BI and r.recoverFood ~= false and not mounted and not ctx.hostile and (quite or sitting) then
+        elseif step == "food" and BI and r.recoverFood ~= false and not mounted and not ctx.hostile and (quite or sitting or manaLow) then
             s = BI.FoodStep(r.recoverBuffFood ~= false, E.WantWellFed())
             -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
             if s and ns.hideToEat and not all then
@@ -735,12 +755,12 @@ end
 -- cover what you're missing? -> sitting, covers
 function E:RecoverNow(ctx, def)
     local BI, r = ns.buffItems, ns.db.rotation
-    local share = E.ManaShare()
     local canDrink = r.recoverDrink ~= false and not ctx.hostile and BI.DrinkItem and BI.DrinkItem() ~= nil
-    local sitting = canDrink and (E.ManaLow(share, share == nil and E.CantAfford(def)) or E.DrinkWithFood(E.spent)) or false
+    local low = E.ManaLowNow(def)
+    local sitting = canDrink and (low or E.DrinkWithFood(E.spent)) or false
     local missing = BI.MissingHealth(UnitHealth("player"), UnitHealthMax("player"), nil, nil)
     local best = BI.BestBandage and BI.BestBandage() or nil
-    return sitting, E.BandageCovers(missing, best, E.hurt, E.HEAL_VALUE["First Aid"])
+    return sitting, E.BandageCovers(missing, best, E.hurt, E.HEAL_VALUE["First Aid"]), low
 end
 
 -- Every way to heal up right now, in your recovery order (bandage, food,
