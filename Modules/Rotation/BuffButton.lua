@@ -918,7 +918,8 @@ function BB.RestKey()
     if not BB.On() or not BB.restAt or GetTime() - BB.restAt > 1 then return nil end
     local ctx = E.lastCtx
     local J = ns.buttons
-    local planned1 = J ~= nil and ((J.BestFirst and J.BestFirst()) or (J.Planned and J.Planned(1))) or false
+    -- (0.35.843: only while button 1 has the Rest job: the jobs on its menu are what it casts.)
+    local planned1 = J ~= nil and J.Has ~= nil and not J.Has(1, "rest") or false
     return BB.RestKeyOf(BB.restList, BB.RestKeyOn(), InCombatLockdown(), ctx ~= nil and ctx.hostile == true, planned1)
 end
 
@@ -933,7 +934,7 @@ local function build()
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
     btn:HookScript("OnClick", function(_, mouse, down)
-        if mouse == "RightButton" and not down and not InCombatLockdown() and ns.buttons then ns.buttons.OpenMenu() end
+        if mouse == "RightButton" and not down and not InCombatLockdown() and ns.buttons then ns.buttons.OpenMenu(nil, 2) end
     end)
     local bg = btn:CreateTexture(nil, "BACKGROUND")
     local e = ns.ICON_EDGE or 3   -- (the same edge as round Flow's icon)
@@ -1212,13 +1213,14 @@ local function tick(_, dt)
     local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and liveRecover or nil) or nil
     local camp = BB.TakesCamp() and jobHere("recover") and pickCamp(ctx) or nil
     local itemBuff = jobHere("buffs") and pickItem(ctx) or nil
-    local s = BB.Pick(live, itemBuff, recover, camp, pickFish(ctx), recover ~= nil and recover == liveCure)
-    -- (0.35.587) Button 2 with a theme: its key is the one plan's (ButtonPlan.lua), not its own choosing.
-    if ns.buttons and ns.buttons.Planned and ns.buttons.Planned(2) and ns.buttonPlan then
+    local fish = pickFish(ctx)
+    local s = BB.Pick(live, itemBuff, recover, camp, fish, recover ~= nil and recover == liveCure)
+    -- (0.35.843) Button 2's key is the one plan's (ButtonPlan.lua): its jobs, nothing twice. Nothing of
+    -- its due now: it goes away, like buttons 3 and 4. Fishing stays its own while it fishes.
+    if ns.buttonPlan then
         local okR, row, anyDue = pcall(ns.buttonPlan.RowDue, 2, false)
-        s = okR and row and row.key or nil
-        -- (0.35.603) Best first: nothing of its due now: it goes away, like buttons 3 and 4.
-        if s and ns.buttons.BestFirst and ns.buttons.BestFirst() and not anyDue then s = nil end
+        s = okR and row and anyDue and row.key or nil
+        if fish then s = fish end
     end
     -- (0.35.837) What's due about you, for button 1's key after a kill (BB.RestKey); when button 1 took
     -- this button's pick, the next one is this button's.
@@ -1451,7 +1453,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     local care = ns.careKeys and ns.careKeys.FightKey and ns.careKeys.FightKey()
     local spell = care or BB.FightSpell(fresh(), lastCast)
     -- (0.35.587) Button 2 with a theme: the plan's fight key, on its own unit (an attack on your target).
-    if ns.buttons and ns.buttons.Planned and ns.buttons.Planned(2) and ns.buttonPlan then
+    if ns.buttonPlan then
         local okR, row = pcall(ns.buttonPlan.Row, 2, true)
         local k = okR and row and row.key
         if k and k.spell and ns.formSpells and ns.formSpells.FightKey then k = ns.formSpells.FightKey(k, 2) end   -- (0.35.838)

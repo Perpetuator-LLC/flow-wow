@@ -651,7 +651,7 @@ local function build(parent)
     f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
     y = y - 126
 
-    -- (0.35.554) The Flow Buttons window: how many buttons, which does what, and their keys.
+    -- (0.35.554) The Flow Buttons window: their keys (0.35.843: what each does is on its own right-click).
     local buttonsView = button(f, "Flow Buttons...", 170)
     buttonsView:SetPoint("TOPLEFT", 16, y)
     buttonsView:SetScript("OnClick", function() if ns.buttonsView then ns.buttonsView:Open() end end)
@@ -660,7 +660,7 @@ local function build(parent)
     buttonsHelp:SetPoint("LEFT", buttonsView, "RIGHT", 10, 0)
     buttonsHelp:SetWidth(WIDTH - 220)
     buttonsHelp:SetJustifyH("LEFT")
-    buttonsHelp:SetText("How many buttons you have, which does which job (fight, heal, buffs, eat and drink...), and their keys.")
+    buttonsHelp:SetText("Their keys; every button shows with its jobs (fight, heal, buffs, rest...): right-click one to change it.")
     y = y - 32
     -- Every other key: hover-to-bind mode (Modules/BindMode.lua), here so
     -- it's easy to find (also in the arrow's menu and /flow bind).
@@ -1137,7 +1137,7 @@ local function build(parent)
         local J = ns.buttons
         if not J or InCombatLockdown() then return end
         J.SetCount(J.Count() + 1)
-        f.status:SetText(string.format("Button %d added: set its key here, and its jobs in Flow Buttons.", J.Count()))
+        f.status:SetText(string.format("Button %d added: set its key here; right-click it for its jobs.", J.Count()))
         refresh()
     end)
     f.removeButton:SetScript("OnClick", function()
@@ -1145,7 +1145,7 @@ local function build(parent)
         if not J or InCombatLockdown() or J.Count() <= 1 then return end
         local gone = J.Count()
         J.SetCount(gone - 1)
-        f.status:SetText(string.format("Button %d removed: its jobs went to button 1.", gone))
+        f.status:SetText(string.format("Button %d removed (its set-up is kept for when it comes back).", gone))
         refresh()
     end)
     f.set3:SetScript("OnClick", function() startCapture(3) end)

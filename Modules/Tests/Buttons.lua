@@ -11,63 +11,78 @@ local function with(tbl, key, value, fn)
     if not ok then error(err, 0) end
 end
 
--- "if there is 1 it gets everything, 2 the user can split and pick which get which"
-ns:Register("test", "buttons: the jobs, and the map from the settings the buttons had", function(t)
+-- (0.35.843) "Very simple, very easy, very intuitive": each button's jobs, ticked on its right-click.
+ns:Register("test", "buttons: the jobs, Flow's own set-up for every count and role, and an old map brought over", function(t)
     local J = ns.buttons
     local keys = {}
     for _, j in ipairs(J.Jobs()) do keys[#keys + 1] = j.key end
-    t:eq(table.concat(keys, ","), "fight,heal,cure,recover,buffs,fishing,gather,group,healOthers", "the jobs, in Flow's order")
-    -- Today's two buttons (the player's own settings): nothing moves.
-    local m = J.FromFlags({ enabled = true }, {}, {})
-    t:eq(m.count, 2, "the self button on: two buttons")
-    t:ok(m.jobs.fight == 1 and m.jobs.gather == 1 and m.jobs.group == 1, "the target button keeps fighting, gathering, buffing the group")
-    t:ok(m.jobs.heal == 2 and m.jobs.cure == 2 and m.jobs.recover == 2 and m.jobs.buffs == 2 and m.jobs.fishing == 2,
-        "the self button: heals, cures, eating and drinking, your buffs, fishing")
-    t:eq(m.jobs.healOthers, 0, "healing the group: nobody yet")
-    -- One button: it gets everything.
-    m = J.FromFlags({}, {}, {})
-    t:eq(m.count, 1, "no self button: one")
-    local all = true
-    for k, b in pairs(m.jobs) do if k ~= "healOthers" and b ~= 1 then all = false end end
-    t:ok(all, "one button does every job")
-    -- Each old switch.
-    t:eq(J.FromFlags({ enabled = true, care = false }).jobs.heal, 1, "heals and potions kept on the target button")
-    local k = J.FromFlags({ enabled = true, keepOnMain = true }).jobs
-    t:ok(k.heal == 2 and k.recover == 1 and k.cure == 1, "\"Flow's key keeps its heal\": healing up and cures stay on the target button")
-    t:eq(J.FromFlags({ enabled = true }, { fishOnSelf = false }).jobs.fishing, 1, "fishing on the target button")
-    t:eq(J.FromFlags({ enabled = true }, {}, { groupBuffs = false }).jobs.group, 0, "group buffs off: nobody")
-    -- And back: the settings from the map are the ones it came from.
-    local f = J.FlagsOf(J.FromFlags({ enabled = true, care = false }, { fishOnSelf = false }, { groupBuffs = false }))
-    t:ok(f.enabled == true and f.care == false and f.fishOnSelf == false and f.groupBuffs == false, "the map gives back the same settings")
+    t:eq(table.concat(keys, ","), "fight,heal,healOthers,cures,buffs,rest,world", "the jobs, in Flow's order")
+    for _, j in ipairs(J.Jobs()) do t:ok(next(j.def.kinds or {}) ~= nil and j.def.tip ~= nil, j.def.name .. ": takes some steps, and says what") end
+    t:eq(J.Job("recover"), "rest", "an old job's name: its new one")
+    -- Flow's own, for every count and role: button 1 always fights and does your route; every job somewhere.
+    for _, role in ipairs({ "dps", "heal" }) do
+        for n = 1, J.MAX do
+            local map = { v = 2, count = n, btn = J.Default(n, role) }
+            t:ok(J.HasOf(map, 1, "fight") and J.HasOf(map, 1, "world"), role .. ", " .. n .. ": button 1 fights and does your route")
+            local nobody = {}
+            for _, j in ipairs(J.Jobs()) do
+                local optional = j.key == "healOthers" and role == "dps" and n == 2   -- (two buttons, not a healer: no group healing)
+                if not optional and not J.ButtonsOfMap(map, j.key)[1] then nobody[#nobody + 1] = j.key end
+            end
+            t:eq(table.concat(nobody, ","), "", role .. ", " .. n .. ": every job on a button")
+        end
+    end
+    local heal2 = { v = 2, count = 2, btn = J.Default(2, "heal") }
+    t:ok(J.HasOf(heal2, 2, "healOthers"), "a healer's button 2 heals the group")
+    -- One button does every job.
+    local one = { v = 2, count = 1, btn = J.Default(1, "dps") }
+    t:ok(J.HasOf(one, 1, "rest") and J.HasOf(one, 1, "healOthers") and not J.HasOf(one, 2, "rest"), "one button: every job, and no button 2")
+    -- A map saved before 0.35.843: each job on its button, under its new name.
+    local old = J.Upgrade({ count = 4, jobs = { fight = 1, gather = 1, fishing = 2, group = 2, heal = 3, cure = 3, recover = 3, buffs = 3, healOthers = 4 }, layout = "pairs", hover = { [4] = true } })
+    t:ok(old.v == 2 and old.count == 4 and old.layout == "pairs" and old.hover[4] == true, "the count, layout and hover kept")
+    t:ok(J.HasOf(old, 1, "fight") and J.HasOf(old, 1, "world") and J.HasOf(old, 2, "world") and J.HasOf(old, 2, "buffs"), "gathering and fishing are the route's: on 1 and 2; the group's buffs on 2")
+    t:ok(J.HasOf(old, 3, "heal") and J.HasOf(old, 3, "cures") and J.HasOf(old, 3, "rest") and J.HasOf(old, 4, "healOthers"), "the rest where they were")
+    t:ok(J.HasOf(J.Upgrade({ count = 2, jobs = { heal = 2 } }), 1, "fight"), "button 1 fights, whatever was saved")
+    -- A character new to the buttons: from the settings it had.
+    t:eq(J.FromFlags({ enabled = true }, nil, nil, "dps").count, 2, "the self button on: two buttons")
+    t:eq(J.FromFlags({}, nil, nil, "dps").count, 1, "off: one")
+    -- And the settings the buttons' own code reads, from the map.
+    local f = J.FlagsOf({ v = 2, count = 2, btn = J.Default(2, "dps") })
+    t:ok(f.enabled and f.care and not f.fishOnSelf and f.groupBuffs, "two: the self button on with your heals, fishing on button 1, the group's buffs on")
 end)
 
-ns:Register("test", "buttons: changing how many, moving a job, presets; a job on one button only", function(t)
+ns:Register("test", "buttons: a job on, off, on several buttons; Only these jobs; swap; each count keeps its set-up; back to the default", function(t)
     local J = ns.buttons
-    local two = J.FromFlags({ enabled = true }, {}, {})
-    local one = J.WithCount(two, 1)
-    t:eq(one.count, 1, "down to one")
-    t:ok(one.jobs.heal == 1 and one.jobs.buffs == 1 and one.jobs.group == 1, "the self button's jobs go to the target button")
-    t:eq(one.jobs.healOthers, 0, "a job nobody did stays off")
-    local back = J.WithCount(one, 2)
-    t:ok(back.jobs.heal == 2 and back.jobs.buffs == 2 and back.jobs.fishing == 2 and back.jobs.fight == 1,
-        "back to two: the self button takes the jobs about you again")
-    t:eq(J.WithCount(two, 9).count, J.MAX, "no more buttons than Flow has")
-    local moved = J.WithJob(two, "buffs", 1)
-    t:ok(moved.jobs.buffs == 1 and two.jobs.buffs == 2, "a job moved (the map it came from is left alone)")
-    t:eq(J.WithJob(one, "buffs", 2).jobs.buffs, 1, "to a button you don't have: the target button")
-    local p = J.WithPreset(two, 2, "buff")
-    t:ok(p.jobs.buffs == 2 and p.jobs.group == 2 and p.jobs.fight == 1, "the self button as a Buff button: your buffs and the group's")
-    local ev = J.WithPreset(two, 1, "everything")
-    local onOne = true
-    for key, b in pairs(ev.jobs) do if b ~= 0 and b ~= 1 then onOne = false end if key == "healOthers" and b ~= 0 then onOne = false end end
-    t:ok(onOne, "Everything on the target button: every job that's on")
-    -- A job is a number, so it can only be on one button.
-    for key, b in pairs(p.jobs) do t:ok(type(b) == "number", key .. ": one button") end
+    local four = { v = 2, count = 4, btn = J.Default(4, "dps"), layout = "row" }
+    local on = J.WithJobOn(four, 3, "buffs", true)
+    t:ok(J.HasOf(on, 3, "buffs") and J.HasOf(on, 4, "buffs") and not J.HasOf(four, 3, "buffs"), "Buffs on button 3 too: on two buttons (the map it came from is left alone)")
+    t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3,4", "its buttons, in order")
+    local off = J.WithJobOn(four, 4, "buffs", false)
+    t:ok(not J.ButtonsOfMap(off, "buffs")[1], "off: nobody buffs")
+    t:ok(J.HasOf(J.WithJobOn(four, 1, "fight", false), 1, "fight"), "button 1 keeps Fight: it's the Flow key")
+    t:ok(J.OnlyOf(J.WithOnly(four, 4, true), 4) and not J.OnlyOf(four, 4), "Only these jobs, per button")
+    -- Swap: what they do, not their keys.
+    local s = J.WithSwap({ v = 2, count = 4, btn = J.Default(4, "dps"), hover = { [3] = true } }, 2, 3)
+    t:ok(J.HasOf(s, 2, "heal") and J.HasOf(s, 3, "fight") and not J.HasOf(s, 3, "heal"), "buttons 2 and 3 swap their jobs")
+    t:ok(s.hover[2] == true and s.hover[3] == nil, "and their hover")
+    local s1 = J.WithSwap({ v = 2, count = 2, btn = J.Default(2, "dps") }, 1, 2)
+    t:ok(J.HasOf(s1, 1, "fight") and J.HasOf(s1, 1, "heal") and J.HasOf(s1, 2, "world"), "with button 1: it takes button 2's jobs and keeps Fight")
+    -- How many: each count keeps its own.
+    local three = J.WithCountKept(on, 3, "dps")
+    t:ok(three.count == 3 and J.HasOf(three, 3, "healOthers"), "three: Flow's own for three, the first time")
+    local back = J.WithCountKept(three, 4, "dps")
+    t:ok(J.HasOf(back, 3, "buffs") and J.HasOf(back, 4, "buffs"), "back to four: as you left it")
+    t:eq(J.WithCountKept(four, 9, "dps").count, J.MAX, "no more buttons than Flow has")
+    local def = J.WithDefault(J.WithOnly(on, 4, true), "dps")
+    t:ok(not J.HasOf(def, 3, "buffs") and not J.OnlyOf(def, 4) and def.count == 4 and def.layout == "row", "back to the default: Flow's jobs, Only off; count and layout kept")
+    -- In words.
+    t:eq(J.JobWordsOf(four, 1), "Fight, Out in the world", "button 1's jobs in words")
+    t:ok(J.DefaultWords(2, "dps"):find("Heal yourself", 1, true) ~= nil, "Flow's own, in a line")
 end)
 
 ns:Register("test", "buttons: per character, or the same on every character; the old switches change the map", function(t)
     local J = ns.buttons
-    with(ns.db, "buttons", { count = 2, jobs = J.FromFlags({ enabled = true }).jobs }, function()
+    with(ns.db, "buttons", { v = 2, count = 2, btn = J.Default(2, "dps") }, function()
         with(ns.db, "buttonsAll", nil, function()
             with(ns.db, "buttonsShare", nil, function()
                 with(ns.db, "buffButton", { enabled = true }, function()
@@ -79,13 +94,13 @@ ns:Register("test", "buttons: per character, or the same on every character; the
                             t:ok(J.Shared() and ns.db.buttonsAll and ns.db.buttonsAll.count == 2, "shared: this character's map is everyone's")
                             J.SetShared(false)
                             t:ok(not J.Shared(), "back to this character's")
-                            -- An old switch: fishing on the target button.
-                            J.Noted("fishOnSelf", false)
-                            t:eq(J.Where("fishing"), 1, "\"Fishing on the self button\" off: the fishing job on the target button")
+                            -- An old switch: fishing on the self button.
+                            J.Noted("fishOnSelf", true)
+                            t:ok(J.Has(2, "world"), "\"Fishing on the self button\" on: Out in the world on button 2")
                             -- The map writes what the buttons read.
-                            J.Save(J.WithJob(J.Map(), "group", 0))
-                            t:eq(ns.db.rotation.groupBuffs, false, "group job off: \"Target button buffs your group\" off")
-                            J.Save(J.WithJob(J.Map(), "group", 1))
+                            J.Save(J.WithJobOn(J.Map(), 2, "buffs", false))
+                            t:eq(ns.db.rotation.groupBuffs, false, "nobody buffs: \"Target button buffs your group\" off")
+                            J.Save(J.WithJobOn(J.Map(), 1, "buffs", true))
                             t:eq(ns.db.rotation.groupBuffs, true, "and on again")
                             ns.db.rotation.groupBuffs = wasGroup
                         end)
@@ -96,50 +111,25 @@ ns:Register("test", "buttons: per character, or the same on every character; the
     end)
     local said = {}
     with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() ns.commands.jobs("print") end)
-    t:ok(said[1] and said[1]:find("Flow buttons:", 1, true) ~= nil, "/flow jobs says what each button does")
+    t:ok(said[1] and said[1]:find("Flow buttons:", 1, true) ~= nil, "/flow jobs print says what each button does")
     t:ok(ns.buffButton and ns.buffButton.JobHere ~= nil, "the self button asks the job map")
 end)
 
--- 0.35.554: the Flow Buttons window.
-ns:Register("test", "click: Flow Buttons: how many, a job's button, a preset, a key", function(t)
+-- 0.35.554: the Flow Buttons window (0.35.843: only the keys; the jobs are on each button's right-click).
+ns:Register("test", "click: Flow Buttons: a row for each button's keys, set-up mode, a key proposed then saved", function(t)
     if InCombatLockdown() then return end
-    local J, V = ns.buttons, ns.buttonsView
-    t:eq(V.Width(2), V.LEFT + 3 * V.COL + 16, "as wide as its buttons and the nobody column")
-    t:eq(V.Title(1), "Button 1", "column titles by button number (0.35.580)")
+    local J, V, PV = ns.buttons, ns.buttonsView, ns.buttonPreview
+    t:eq(V.Title(1), "Button 1", "rows by button number (0.35.580)")
+    local wasSetup = PV.setup
     local okO, f = pcall(V.Open, V)
     t:ok(okO and f and f:IsShown(), "Flow Buttons opens")
     if not (okO and f) then return end
-    t:eq(#f.jobRows, #J.Jobs(), "a row for every job")
-    local map = J.Map()
-    local copy = { count = map.count, jobs = {} }
-    for k, v in pairs(map.jobs) do copy.jobs[k] = v end
-    local function shallow(tb) local o = {} for k, v in pairs(tb or {}) do o[k] = v end return o end
-    local key = J.Shared() and "buttonsAll" or "buttons"
-    with(ns.db, key, copy, function()
-        with(ns.db, "buffButton", shallow(ns.db.buffButton), function()
-            with(ns.db, "actions", shallow(ns.db.actions), function()
-                with(ns.db, "rotation", shallow(ns.db.rotation), function()
-                    -- A job's row: the button picked.
-                    local row
-                    for _, r in ipairs(f.jobRows) do if r.key == "gather" then row = r end end
-                    local ok = row and pcall(row.radios[0]:GetScript("OnClick"), row.radios[0])
-                    t:ok(ok and J.Where("gather") == 0 and row.radios[0]:GetChecked(), "gathering's \"nobody\" picked: nobody does it, and it shows")
-                    pcall(row.radios[1]:GetScript("OnClick"), row.radios[1])
-                    t:eq(J.Where("gather"), 1, "back on the target button")
-                    -- A preset: its menu opens.
-                    local okP = pcall(f.preset[1]:GetScript("OnClick"), f.preset[1])
-                    t:ok(okP, "a button's Pick... opens its presets")
-                    if ns.menu and ns.menu.Close then pcall(ns.menu.Close, ns.menu) end
-                end)
-            end)
-        end)
-    end)
-    -- How many (Flow's own function stood in for: the real one would turn the self button on or off).
-    local asked
-    with(J, "SetCount", function(n) asked = n end, function() pcall(f.counts[1]:GetScript("OnClick"), f.counts[1]) end)
-    t:eq(asked, 1, "\"1\": one button asked for")
+    t:ok(PV.setup, "and every button shows with its jobs (set-up mode)")
+    local shownRows = 0
+    for b = 1, 4 do if f.rows[b].keys[1]:IsShown() then shownRows = shownRows + 1 end end
+    t:eq(shownRows, J.Count(), "a row for each button you have")
     -- A key: the window waits for one, and gives it to that button.
-    pcall(f.key1[1]:GetScript("OnClick"), f.key1[1], "LeftButton")
+    pcall(f.rows[1].keys[1]:GetScript("OnClick"), f.rows[1].keys[1], "LeftButton")
     t:ok(f.cap:IsShown(), "a key button: \"press a key\" shows")
     local gotB, gotN, gotK
     with(J, "SetKey", function(b, n, k) gotB, gotN, gotK = b, n, k return true end, function()
@@ -151,28 +141,48 @@ ns:Register("test", "click: Flow Buttons: how many, a job's button, a preset, a 
         end)
     end)
     t:ok(gotB == 1 and gotN == 1 and gotK == "CTRL-SHIFT-F12" and not f.cap:IsShown() and not f.save:IsShown(), "Save: the key goes to that button")
+    -- From a button's menu: straight to pressing its key.
+    pcall(V.CaptureKey, 1, 2)
+    t:ok(f.cap:IsShown() and f.capB == 1 and f.capN == 2, "Key (change) on a button's menu: Flow Buttons waits for that key")
+    pcall(f.cap:GetScript("OnKeyDown"), f.cap, "ESCAPE")
+    t:ok(not f.cap:IsShown(), "Escape: cancelled")
     local text, asks = V.Proposal("Mouse Button 5", "button 3", "self button", nil)
     t:ok(asks and text:find("It's the self button's now: it moves", 1, true) ~= nil, "a key another button has: the proposal says it moves")
     t:ok(not select(2, V.Proposal("F9", "button 3", nil, nil)), "a free key: nothing to warn about")
     t:eq(V.ShortKey("BUTTON5"):find("5", 1, true) ~= nil, true, "a mouse button shown short")
     f:Hide()
+    pcall(PV.SetSetup, wasSetup)
 end)
 
--- 0.35.555: buttons 3 and 4.
-ns:Register("test", "buttons: a third and fourth button take buffing and healing your group", function(t)
+-- 0.35.843: set-up mode: every button with its number, key and jobs under it.
+ns:Register("test", "click: set-up mode shows every button with its jobs under it", function(t)
+    if InCombatLockdown() then return end
+    local J, PV = ns.buttons, ns.buttonPreview
+    local title, jobs = PV.LabelOf("Button 3 (R)", "Heal yourself, Cures", true)
+    t:ok(title == "Button 3 (R)" and jobs == "Heal yourself, Cures (only these)", "the words under a button: its name and key, its jobs")
+    local was = PV.setup
+    local ok = pcall(PV.SetSetup, true)
+    t:ok(ok and PV.setup and PV.active, "on: the buttons show")
+    local labels = PV._Labels()
+    local shown, want = 0, 0
+    for b = 1, J.Count() do
+        if _G[PV.FRAMES[b]] then want = want + 1 end
+        if labels[b] and labels[b]:IsShown() then shown = shown + 1 end
+    end
+    t:eq(shown, want, "each button you have has its words under it")
+    if labels[1] then t:ok((labels[1].jobs:GetText() or ""):find("Fight", 1, true) ~= nil, "button 1's say Fight") end
+    pcall(PV.SetSetup, false)
+    local any = false
+    for _, l in pairs(labels) do if l:IsShown() then any = true end end
+    t:ok(not PV.setup and not any, "off: the words go")
+    pcall(PV.SetSetup, was)
+end)
+
+-- 0.35.555: buttons 3 and 4: where they sit; heals on hover; the group's buffs.
+ns:Register("test", "buttons: a third and fourth button: where they sit, heals on hover, your group's buffs off button 1", function(t)
     local J, X, E = ns.buttons, ns.extraButtons, ns.rotation
-    local two = J.FromFlags({ enabled = true }, {}, {})
-    local three = J.WithCount(two, 3)
-    t:ok(three.count == 3 and three.jobs.group == 3 and three.jobs.healOthers == 3, "a third button: buffing and healing your group go on it")
-    t:ok(three.jobs.heal == 2 and three.jobs.fight == 1, "the others stay where they were")
-    local four = J.WithCount(three, 4)
-    t:ok(four.jobs.group == 3 and four.jobs.healOthers == 4, "a fourth: healing on that one")
-    local back = J.WithCount(four, 2)
-    t:ok(back.jobs.group == 1 and back.jobs.healOthers == 0, "back to two: group buffs to the target button, healing the group to nobody")
-    t:ok(not J.CanDo(3, "fight") and J.CanDo(3, "group") and J.CanDo(2, "fight"), "buttons 3 and 4 do only some jobs so far")
-    t:eq(J.WithJob(three, "fight", 3).jobs.fight, 1, "a job button 3 can't do stays where it was")
-    local laid = J.WithCount({ count = 2, jobs = two.jobs, layout = "column", hover = { [3] = false } }, 3)
-    t:ok(laid.layout == "column" and laid.hover[3] == false, "how many changes, the layout and hover stay")
+    local laid = J.WithCountKept({ v = 2, count = 2, btn = J.Default(2, "dps"), layout = "column", hover = { [3] = false } }, 3, "dps")
+    t:ok(laid.layout == "column", "how many changes, the layout stays")
     -- The row under the target button: the self button keeps to its icons' side.
     local left = X.RowOrder(3, true, "left")
     t:eq(table.concat({ tostring(left[1]), tostring(left[2]) }, ","), "self,3", "icons on the left: the self button left, button 3 right")
@@ -193,35 +203,19 @@ ns:Register("test", "buttons: a third and fourth button take buffing and healing
     else
         t:ok(true, "(no heal spell on this character: nothing to check)")
     end
-    -- Buffing your group, on button 3: the target button no longer asks.
-    with(J, "Where", function(job) if job == "group" then return 3 end return 1 end, function()
-        t:eq(E:GroupBuff({}, nil), nil, "the target button's own ask: nothing")
-        t:eq(E:FriendTarget({}, nil), nil, "a friend's buffs and heals: not the target button's either")
-        local got
-        with(E, "GroupBuff", function() got = "asked" return { spell = "Mark of the Wild", unit = "party1" } end, function()
-            local s = X.Pick(3, {}, {})
-            t:ok(got == "asked" and s and s.unit == "party1", "button 3 asks, and gets the buff for its party member")
+    -- Buffing your group on another button: the target button no longer asks.
+    with(J, "Count", function() return 3 end, function()
+        with(J, "Has", function(b, job) return job == "buffs" and b == 3 end, function()
+            t:eq(E:GroupBuff({}, nil), nil, "the target button's own ask: nothing")
+            t:eq(E:FriendTarget({}, nil), nil, "a friend's buffs and heals: not the target button's either")
+            local got
+            with(E, "GroupBuff", function() got = "asked" return { spell = "Mark of the Wild", unit = "party1" } end, function()
+                local found
+                for _, s in ipairs(X.Steps(3, {}, {}) or {}) do if s.unit == "party1" then found = true end end
+                t:ok(got == "asked" and found, "button 3 asks, and gets the buff for its party member")
+            end)
         end)
     end)
-end)
-
-ns:Register("test", "click: Flow Buttons: where buttons 3 and 4 go, and hover", function(t)
-    if InCombatLockdown() then return end
-    local J, V = ns.buttons, ns.buttonsView
-    local okO, f = pcall(V.Open, V)
-    if not (okO and f) then t:ok(false, "Flow Buttons opens") return end
-    t:eq(#f.layouts, #J.LAYOUTS, "a button for each layout: " .. #J.LAYOUTS)
-    t:ok(f.hover[1] ~= nil and f.hover[2] ~= nil and f.hover[3] ~= nil and f.hover[4] ~= nil, "a hover tick for every button (0.35.565)")
-    local picked
-    with(J, "SetLayout", function(k) picked = k end, function() pcall(f.layouts[2]:GetScript("OnClick"), f.layouts[2]) end)
-    t:eq(picked, J.LAYOUTS[2].key, "a layout button picks that layout")
-    local hovered
-    with(J, "SetHover", function(b, on) hovered = tostring(b) .. ":" .. tostring(on) end, function()
-        f.hover[3]:SetChecked(false)
-        pcall(f.hover[3]:GetScript("OnClick"), f.hover[3])
-    end)
-    t:eq(hovered, "3:false", "the hover tick sets it for that button")
-    f:Hide()
 end)
 
 -- 0.35.557: the first time: how many, then a key for each.
@@ -293,35 +287,75 @@ ns:Register("test", "click: Flow Settings has two key rows for every button, and
 end)
 
 -- 0.35.564: right-click any button; Free frees the self button too.
-ns:Register("test", "click: right-click any button: how many, where they go, Flow Buttons", function(t)
+-- (0.35.843) "One place to set up, on the buttons themselves": every entry of a button's right-click, clicked.
+ns:Register("test", "click: right-click any button: its jobs, Only these jobs, swap, how many, where they go, set-up, back to the default", function(t)
+    if InCombatLockdown() then return end
     local J = ns.buttons
-    local items = J.MenuItems()
-    local counts, layouts, window = 0, 0, false
-    for _, it in ipairs(items) do
-        if type(it.text) == "string" then
-            if it.text:find("button", 1, true) and it.radio and not it.tip then counts = counts + 1 end
-            -- (0.35.579: by the layouts' names: the themes of buttons 3 and 4 are radios with tips too.)
-            for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then layouts = layouts + 1 end end
-            if it.text:find("^Flow Buttons") then window = true end
-        end
+    local key = J.Shared() and "buttonsAll" or "buttons"
+    local m = J.Map()
+    local function find(items, pat)
+        for _, it in ipairs(items) do if type(it.text) == "string" and it.text:find(pat) then return it end end
     end
-    t:eq(counts, J.MAX, "a choice for each number of buttons")
-    if J.Count() >= 2 then t:eq(layouts, #J.LAYOUTS, "and each layout") end
-    t:ok(window, "and the Flow Buttons window")
+    with(ns.db, key, { v = 2, count = 4, btn = J.Default(4, "dps"), layout = m.layout, hover = m.hover }, function()
+        local items = J.MenuItems(3)
+        t:ok(items[1].title and items[1].text:find("^Button 3") ~= nil, "button 3's own menu: its name first")
+        local counts, layouts = 0, 0
+        for _, it in ipairs(items) do
+            if type(it.text) == "string" and it.radio and (it.text:find("^%d buttons$") or it.text:find("^One button")) then counts = counts + 1 end
+            for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then layouts = layouts + 1 end end
+        end
+        t:eq(counts, J.MAX, "a choice for each number of buttons")
+        t:eq(layouts, #J.LAYOUTS, "and each layout")
+        -- Each entry, clicked (Flow's own functions stood in for: the real ones change your buttons).
+        local got = {}
+        with(J, "SetJobOn", function(b, job, on) got.job = b .. ":" .. job .. ":" .. tostring(on) end, function()
+            local it = find(items, "^Rest$")
+            t:ok(it and it.checked == true, "Rest is ticked on button 3")
+            pcall(it.func)
+            t:eq(got.job, "3:rest:false", "a click on a ticked job takes it off button 3")
+            pcall(find(items, "^Fight$").func)
+            t:eq(got.job, "3:fight:true", "and Fight onto it")
+        end)
+        local fight1 = find(J.MenuItems(1), "^Fight$")
+        t:ok(fight1 and fight1.disabled and fight1.checked, "button 1 always fights (the Flow key): its Fight can't be taken off")
+        with(J, "SetOnly", function(b, on) got.only = b .. ":" .. tostring(on) end, function() pcall(find(items, "^Only these jobs$").func) end)
+        t:eq(got.only, "3:true", "Only these jobs ticks for button 3")
+        with(J, "SetHover", function(b, on) got.hover = b .. ":" .. tostring(on) end, function() pcall(find(items, "^Heals on whoever").func) end)
+        t:eq(got.hover, "3:" .. tostring(not J.Hover(3)), "hover heals toggles for button 3")
+        local V = ns.buttonsView
+        with(V, "CaptureKey", function(b, n) got.key = b .. ":" .. n end, function() pcall(find(items, "^Second key: ").func) end)
+        t:eq(got.key, "3:2", "Second key: Flow Buttons waits for button 3's second key")
+        local swap = find(items, "^Button 2")
+        with(J, "Swap", function(a, b) got.swap = a .. ":" .. b end, function() pcall(swap.func) end)
+        t:eq(got.swap, "3:2", "Swap with button 2")
+        with(J, "SetCount", function(n) got.count = n end, function() pcall(find(items, "^2 buttons$").func) end)
+        t:eq(got.count, 2, "2 buttons")
+        with(J, "SetLayout", function(l) got.layout = l end, function() pcall(find(items, "^" .. J.LAYOUTS[2].name .. "$").func) end)
+        t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
+        local PV = ns.buttonPreview
+        with(PV, "SetSetup", function(on) got.setup = on end, function() pcall(find(items, "^Set them up").func) end)
+        t:eq(got.setup, not PV.setup, "Set them up turns set-up mode on")
+        with(J, "SetShared", function(on) got.shared = on end, function() pcall(find(items, "^The same buttons on every character$").func) end)
+        t:eq(got.shared, not J.Shared(), "the same on every character")
+        local back = find(items, "^Put Flow's set%-up back: ")
+        t:ok(back and back.text:find("Fight", 1, true) ~= nil, "back to the default says what it'll be")
+        with(J, "BackToDefault", function() got.default = true end, function() pcall(back.func) end)
+        t:ok(got.default, "and puts it back")
+    end)
     with(J, "Count", function() return 1 end, function()
         local any = false
-        for _, it in ipairs(J.MenuItems()) do for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then any = true end end end   -- (0.35.622: by the layouts' names; its "Button 1 casts" choices are radios with tips too)
+        for _, it in ipairs(J.MenuItems()) do for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then any = true end end end
         t:ok(not any, "one button: nothing to lay out")
     end)
     t:ok(J.DockFor("free") == false and J.DockFor("row") == true and J.DockFor("column") == true, "Free undocks the self button; the others dock it")
-    -- Its own options first, then the buttons'.
+    -- The button's own section first, then its own extra options.
     local opened
     if ns.menu then
         with(ns.menu, "Open", function(_, list) opened = list end, function()
-            if not InCombatLockdown() then J.OpenMenu({ { text = "own option" } }) end
+            if not InCombatLockdown() then J.OpenMenu({ { text = "own option" } }, 1) end
         end)
         if not InCombatLockdown() then
-            t:ok(opened and opened[1].text == "own option" and opened[2].sep and opened[3].title, "a button's own options, then the buttons' section")
+            t:ok(opened and opened[1].title and opened[1].text:find("^Button 1") and opened[#opened].text == "own option", "button 1's jobs first, its own options after")
         end
     end
     -- Right-click never casts on the self button and buttons 3 and 4.
@@ -361,8 +395,8 @@ ns:Register("test", "buttons: heals go on a friendly target, else you; hover on 
     end)
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = J.Map()
-    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout }, function()
-        t:ok(not J.Hover(1) and not J.Hover(2) and J.Hover(3), "hover starts off on the first two buttons, on for buttons 3 and 4")
+    with(ns.db, key, { v = 2, count = 4, btn = J.Default(4, "dps"), layout = m.layout }, function()
+        t:ok(not J.Hover(1) and not J.Hover(2) and not J.Hover(3) and J.Hover(4), "hover starts on for the button that heals your group (button 4), off for the rest (0.35.843)")
     end)
     if C and C.UnitFor then
         t:eq(C.UnitFor({ spell = "Regrowth", kind = "heal" }), J.HealUnit(1), "the target button's heal follows the rule")
@@ -376,22 +410,21 @@ end)
 -- 0.35.567: "these should all be the same configuration. I can move anything I want to anywhere ...
 -- all 3 of the buttons should have the extension of the other 4 or 5 things that come off of it
 -- with the modifiers." Buttons 3 and 4: every job but the target button's own, with presses.
-ns:Register("test", "buttons: 3 and 4 take any job but the target button's, the key the first, Shift, Ctrl, Alt, Ctrl + Shift the next", function(t)
+ns:Register("test", "buttons: 3 and 4 take any job, the key the first, Shift, Ctrl, Alt, Ctrl + Shift the next", function(t)
     local J, X = ns.buttons, ns.extraButtons
-    for _, job in ipairs({ "heal", "cure", "recover", "buffs", "group", "healOthers" }) do
-        t:ok(J.CanDo(3, job) and J.CanDo(4, job), "button 3 and 4 can do " .. job)
-    end
-    for _, job in ipairs({ "fight", "gather", "fishing" }) do t:ok(not J.CanDo(3, job), job .. ": still the target button's own") end
+    -- (0.35.843: any job on any button.)
+    local any = J.WithJobOn({ v = 2, count = 4, btn = J.Default(4, "dps") }, 3, "fight", true)
+    t:ok(J.HasOf(any, 3, "fight") and J.HasOf(any, 3, "heal"), "Fight on button 3 too")
     -- In Flow's order of jobs, each once.
-    local jobs = { { key = "heal" }, { key = "recover" }, { key = "buffs" }, { key = "group" } }
+    local jobs = { { key = "heal" }, { key = "rest" }, { key = "buffs" } }
     local list = X.Order({
-        buffs = { { spell = "Mark of the Wild", kind = "buff" }, { type = "item", item = "item:3013" } },
-        recover = { { type = "item", item = "item:4544" } },
-        group = { { spell = "Mark of the Wild", unit = "party1", kind = "buff" }, { spell = "Mark of the Wild", kind = "buff" } },
+        buffs = { { spell = "Mark of the Wild", kind = "buff" }, { type = "item", item = "item:3013" },
+            { spell = "Mark of the Wild", unit = "party1", kind = "buff" }, { spell = "Mark of the Wild", kind = "buff" } },
+        rest = { { type = "item", item = "item:4544" } },
     }, jobs)
     t:eq(#list, 4, "the same spell on the same one only once")
     t:eq(list[1].item, "item:4544", "the job that comes first in Flow's order first (eating before buffs)")
-    t:ok(list[2].spell == "Mark of the Wild" and list[2].unit == nil and list[4].unit == "party1", "then the buffs, then the group's")
+    t:ok(list[2].spell == "Mark of the Wild" and list[2].unit == nil and list[4].unit == "party1", "then your buffs, then the group's")
     -- The secure attributes: the key's, then each press's.
     local a = X.Attrs(list, function(s) return s.unit or "player" end)
     t:ok(a["type"] == "item" and a["item"] == "item:4544", "the key: the first step")
@@ -414,10 +447,13 @@ ns:Register("test", "buttons: 3 and 4 take any job but the target button's, the 
     local BB = ns.buffButton
     if BB and BB.JobSteps then
         with(BB, "JobSteps", function() return { buffs = { spell = "Thorns", kind = "buff" }, recover = { type = "item", item = "item:4544" } } end, function()
-            with(J, "Where", function(job) if job == "buffs" or job == "recover" then return 3 end return 1 end, function()
-                local steps = X.Steps(3, nil, nil)
-                t:ok(steps and steps[1].item == "item:4544" and steps[2].spell == "Thorns", "button 3 with eating and your buffs: food first, then Thorns on Shift")
-                t:ok(BB.OffMain("buffs") and not BB.JobHere("buffs"), "your buffs on button 3: not the target button's, not the self button's")
+            local mine = { buffs = true, rest = true, recover = true }
+            with(J, "Has", function(b, job) return b == 3 and mine[job] == true end, function()
+                with(J, "Where", function(job) return mine[job] and 3 or 1 end, function()
+                    local steps = X.Steps(3, nil, nil)
+                    t:ok(steps and steps[1].item == "item:4544" and steps[2].spell == "Thorns", "button 3 with Rest and Buffs: food first, then Thorns on Shift")
+                    t:ok(BB.OffMain("buffs") and not BB.JobHere("buffs"), "your buffs on button 3: not the target button's, not the self button's")
+                end)
             end)
         end)
     end
@@ -438,8 +474,8 @@ end)
 
 -- 0.35.576: "we don't want to waste any of the easy buttons with modifiers by having the same spell in
 -- it multiple times ... theme each one of the easy buttons ... rebirth ... down on like one of the CS or alt."
-ns:Register("test", "button plan: each button's theme, nothing twice, rare ones on the lowest presses", function(t)
-    local BP, J = ns.buttonPlan, ns.buttons
+ns:Register("test", "button plan: each button's jobs, nothing twice, rare ones on the lowest presses", function(t)
+    local BP = ns.buttonPlan
     local function c(name, kind, score, rare, item)
         return { step = item and { item = name } or { spell = name }, kind = kind, score = score, rare = rare }
     end
@@ -448,13 +484,14 @@ ns:Register("test", "button plan: each button's theme, nothing twice, rare ones 
         c("Healing Touch", "heal", 95), c("Rejuvenation", "heal", 89), c("Regrowth", "heal", 84),
         c("item:929", "emergency", 80, true, true), c("Rebirth", "rez", 70, true), c("item:4544", "food", 88, false, true),
     }
-    local plan = BP.Allocate(cands, { { b = 3, theme = "heal" }, { b = 4, theme = "attack" } }, {})
+    local heal, fight = BP.KindsOf({ "heal" }), BP.KindsOf({ "fight" })
+    local plan = BP.Allocate(cands, { { b = 3, kinds = heal }, { b = 4, kinds = fight, fights = true } }, {})
     local h, a = plan[3], plan[4]
-    t:ok(h.key.spell == "Healing Touch" and h.shift.spell == "Rejuvenation" and h.ctrl.spell == "Regrowth", "the heal button: its heals, best first")
-    t:eq(h.more and h.more.item, "item:929", "its rare one, the potion, on Ctrl + Shift")
-    t:ok(a.key.spell == "Claw" and a.shift.spell == "Rake" and a.ctrl.spell == "Ferocious Bite", "the attack button: its attacks")
-    t:eq(h.alt and h.alt.item, "item:4544", "a press its theme can't fill: the best left of any kind (food)")
-    t:eq(a.more and a.more.spell, "Rebirth", "and Rebirth, rare: on the lowest press, Ctrl + Shift (0.35.579)")
+    t:ok(h.key.spell == "Healing Touch" and h.shift.spell == "Rejuvenation" and h.ctrl.spell == "Regrowth", "Heal yourself: its heals, best first")
+    t:eq(h.alt and h.alt.item, "item:929", "its rare one, the potion, on Alt")
+    t:ok(a.key.spell == "Claw" and a.shift.spell == "Rake" and a.ctrl.spell == "Ferocious Bite", "Fight: its attacks")
+    t:eq(h.more and h.more.item, "item:4544", "a press its jobs can't fill: the best left of another job (food)")
+    t:eq(a.more and a.more.spell, "Rebirth", "and Rebirth, rare: on a low press (0.35.579)")
     local ids = {}
     local twice
     for _, row in pairs(plan) do for _, slot in ipairs(BP.SLOTS) do
@@ -463,18 +500,16 @@ ns:Register("test", "button plan: each button's theme, nothing twice, rare ones 
     end end
     t:eq(twice, nil, "no spell or item twice")
     -- What the other buttons cast stays off these.
-    local p2 = BP.Allocate(cands, { { b = 3, theme = "heal" } }, { ["spell:Healing Touch"] = true })
-    t:eq(p2[3].key.spell, "Rejuvenation", "a heal the self button already casts: not again")
-    -- A slot you picked is yours.
-    local p3 = BP.Allocate(cands, { { b = 3, theme = "heal", pinned = { key = { spell = "Claw" } } }, { b = 4, theme = "attack" } }, {})
-    t:ok(p3[3].key.spell == "Claw" and p3[4].key.spell == "Rake", "a pinned key stays, and the attack button doesn't cast it again")
+    local p2 = BP.Allocate(cands, { { b = 3, kinds = heal } }, { ["spell:Healing Touch"] = true })
+    t:eq(p2[3].key.spell, "Rejuvenation", "a heal already on a key: not again")
+    -- A slot that's Flow's own (button 1's key) stays.
+    local p3 = BP.Allocate(cands, { { b = 3, kinds = heal, pinned = { key = { spell = "Claw" } } }, { b = 4, kinds = fight, fights = true } }, {})
+    t:ok(p3[3].key.spell == "Claw" and p3[4].key.spell == "Rake", "a pinned key stays, and the fight button doesn't cast it again")
     t:eq(BP.List({ shift = { spell = "Rake" } })[2].spell, "Rake", "a row as the button's list: the key first, then each press, holes kept")
-    -- The theme a button starts with.
-    t:eq(J.DefaultTheme(3, { group = 3, healOthers = 3 }), "others", "buffing the group: others")
-    t:eq(J.DefaultTheme(4, { group = 3, healOthers = 4 }), "heal", "healing the group: heal")
-    t:eq(J.DefaultTheme(3, { buffs = 3 }), "self", "your buffs: self")
-    t:eq(J.DefaultTheme(3, {}), "everything", "nothing: everything")
-    t:ok(BP.Takes("heal", "emergency") and not BP.Takes("heal", "attack") and BP.Takes("everything", "attack"), "what each theme takes")
+    -- What each job takes.
+    t:ok(heal.emergency and not heal.attack and fight.utility and fight.attack, "Heal yourself takes your potion, Fight your attacks and utility")
+    t:ok(BP.KindsOf({ "buffs" }).group and BP.KindsOf({ "healOthers" }).rez and BP.KindsOf({ "rest" }).food, "Buffs your group's, Heal your group Rebirth, Rest your food")
+    t:ok(BP.KindsOf({ "group" }).group, "an old job's name works too")
     t:ok(type(BP.Lines()[1]) == "string", "the plan is in the diagnostics")
 end)
 
@@ -489,24 +524,26 @@ ns:Register("test", "button plan: no attacks to fill a button that isn't for att
         { step = { spell = "Remove Curse" }, kind = "cure", score = 60 },
         { step = { spell = "Rebirth" }, kind = "rez", score = 70, rare = true },
     }
-    local plan = BP.Allocate(cands, { { b = 4, theme = "heal" } }, { ["spell:Healing Touch"] = true })
+    local plan = BP.Allocate(cands, { { b = 4, kinds = BP.KindsOf({ "heal" }) } }, { ["spell:Healing Touch"] = true })
     local row = plan[4]
     local attack
     for _, slot in ipairs(BP.SLOTS) do if row[slot] and (row[slot].spell == "Prowl" or row[slot].spell == "Dash") then attack = true end end
     t:ok(not attack, "a heal button with its heals all taken: no Prowl or Dash")
-    t:ok(row.key ~= nil and row.key.spell == "Remove Curse", "its key isn't empty: the first plain press moved up (" .. tostring(row.key and row.key.spell) .. ")")
+    t:ok(row.key ~= nil and row.key.spell == "Remove Curse", "its key isn't empty: the best of another job (" .. tostring(row.key and row.key.spell) .. ")")
     t:ok(row.more == nil or row.more.spell ~= "Remove Curse", "and isn't twice")
-    local atk = BP.Allocate(cands, { { b = 3, theme = "attack" } }, {})[3]
-    t:ok(atk.key.spell == "Prowl", "an attack button still takes its attacks")
+    -- Nothing at all on the key but a press: the press moves up.
+    local up = BP.Allocate({ { step = { spell = "Rebirth" }, kind = "rez", score = 70, rare = true } }, { { b = 4, kinds = BP.KindsOf({ "healOthers" }) } }, {})[4]
+    t:ok(up.key and up.key.spell == "Rebirth" and up.alt == nil, "only a rare one: on the key, not left on Alt")
+    local atk = BP.Allocate(cands, { { b = 3, kinds = BP.KindsOf({ "fight" }), fights = true } }, {})[3]
+    t:ok(atk.key.spell == "Prowl", "a fight button still takes its attacks")
 end)
 
 -- 0.35.582: "in combat and I need to cast an interrupt ... War Stomp and Bash ... get away ... Entangling
 -- Roots or Nature's Grasp ... Pots would be awesome ... hibernate ... soothe and rebirth somewhere."
-ns:Register("test", "button plan: a Utility theme for when a fight goes wrong", function(t)
+ns:Register("test", "button plan: Fight takes what you need when a fight goes wrong", function(t)
     local BP = ns.buttonPlan
-    t:ok(ns:Get("buttonTheme", "utility") ~= nil, "Utility is a theme")
-    t:ok(BP.Takes("utility", "utility") and BP.Takes("utility", "emergency") and BP.Takes("utility", "rez") and not BP.Takes("utility", "heal"),
-        "it takes interrupts, roots and sleep, your potion and Rebirth, not heals")
+    local kinds = BP.KindsOf({ "fight", "heal", "healOthers" })
+    t:ok(BP.KindsOf({ "fight" }).utility and not BP.KindsOf({ "fight" }).heal, "Fight takes interrupts, roots and sleep, not heals")
     local names = {}
     for _, u in ipairs(BP.UTILITY) do names[u.spell] = u end
     t:ok(names.Bash and names["War Stomp"] and names["Entangling Roots"] and names["Nature's Grasp"] and names.Hibernate and names["Soothe Animal"], "the druid's and the tauren's are known to it")
@@ -517,13 +554,10 @@ ns:Register("test", "button plan: a Utility theme for when a fight goes wrong", 
         { step = { item = "item:929" }, kind = "emergency", score = 80, rare = true },
         { step = { spell = "Rebirth", unit = "target" }, kind = "rez", score = 70, rare = true },
         { step = { spell = "Claw", unit = "target" }, kind = "attack", score = 100 },
-    }, { { b = 4, theme = "utility" } }, {})[4]
-    t:ok(row.key.spell == "Bash" and row.shift.spell == "War Stomp" and row.ctrl.spell == "Entangling Roots", "its key and first presses: stop it, then get away")
+    }, { { b = 1, kinds = kinds, fights = true, keyHeld = true, pinned = { key = { spell = "Claw", unit = "target" } } } }, {})[1]
+    t:ok(row.key.spell == "Claw" and row.shift.spell == "Bash" and row.ctrl.spell == "War Stomp", "one button with them all: the key the fight's, then stop it")
     t:ok(row.more and row.alt and ((row.more.item == "item:929" and row.alt.spell == "Rebirth") or (row.more.spell == "Rebirth" and row.alt.item == "item:929")),
         "your potion and Rebirth on the lowest presses")
-    local claw
-    for _, slot in ipairs(BP.SLOTS) do if row[slot] and row[slot].spell == "Claw" then claw = true end end
-    t:ok(not claw, "and no attack")
 end)
 
 -- 0.35.583: "each of my buttons still does not have the 5 icons ... if I go to the left side of the screen,
@@ -593,32 +627,18 @@ ns:Register("test", "buttons: holding Ctrl shows the real buttons, all of them; 
 end)
 
 -- 0.35.587: "I want my R button ... to be my healing button ... the one that was my heal button, that is my self
--- button, that button actually now needs to become another attack button." Button 2 as it is, or with a theme.
-ns:Register("test", "buttons: button 2 keeps its own way until you give it a theme; then its key and presses are the plan's", function(t)
+-- button, that button actually now needs to become another attack button." (0.35.843: every button's key and
+-- presses are the plan's, from the jobs ticked on it.)
+ns:Register("test", "buttons: button 2's key and presses are the plan's, from its jobs", function(t)
     local J, BP, K = ns.buttons, ns.buttonPlan, ns.careKeys
-    local key = J.Shared() and "buttonsAll" or "buttons"
-    local m = J.Map()
-    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout, theme = { [3] = "heal" }, bestFirst = false }, function()
-        t:ok(not J.Themed(2), "no theme picked: button 2 as it always was")
-        t:eq(BP.Row(2, false), nil, "and the plan leaves it alone")
-    end)
-    with(ns.db, key, { count = m.count, jobs = m.jobs, layout = m.layout, theme = { [2] = "attack" } }, function()
-        t:ok(J.Themed(2) and J.Theme(2) == "attack", "Attack picked for button 2")
-    end)
+    t:ok(J.Planned(2), "button 2 is on the plan")
     if K and K.Now then
-        with(J, "Themed", function(b) return b == 2 end, function()
-            with(BP, "Plan", function() return { [2] = { key = { spell = "Claw", unit = "target" }, shift = { spell = "Rake", unit = "target" } } } end, function()
-                local plan = K.Now(false)
-                t:ok(plan.key and plan.key.spell == "Claw" and plan.shift and plan.shift.spell == "Rake", "themed: its key and Shift are the plan's (Claw, Rake)")
-                t:ok(plan.ctrl == nil, "and nothing the plan didn't give it")
-            end)
+        with(BP, "Plan", function() return { [2] = { key = { spell = "Claw", unit = "target" }, shift = { spell = "Rake", unit = "target" } } } end, function()
+            local plan = K.Now(false)
+            t:ok(plan.key and plan.key.spell == "Claw" and plan.shift and plan.shift.spell == "Rake", "its key and Shift are the plan's (Claw, Rake)")
+            t:ok(plan.ctrl == nil, "and nothing the plan didn't give it")
         end)
     end
-    local two
-    with(J, "Count", function() return 2 end, function()
-        for _, it in ipairs(J.MenuItems()) do if (it.text or ""):find("^As it is: ") then two = it end end   -- (0.35.618: every button has it)
-    end)
-    t:ok(two ~= nil, "every button's right-click: Button 2 casts, as it is or a theme")
 end)
 
 -- 0.35.590: "can you build the system to try these, and slowly like with averages, adjust based on what the user is doing more often?"
@@ -1019,44 +1039,8 @@ ns:Register("test", "buttons: in Two pairs each has its own size; the wheel size
     h:Hide(); f:Hide()
 end)
 
--- 0.35.603: "Best first" ("the most highest priority, what if it went to button 1 always?") and one cure a kind.
-ns:Register("test", "best first: what's due goes on button 1's key, then the other keys, then the presses; nothing twice", function(t)
-    local BP = ns.buttonPlan
-    local function c(spell, kind, score, due, rare) return { step = { spell = spell }, kind = kind, score = score, due = due, rare = rare } end
-    local walking = {
-        c("Shred", "attack", 100, false), c("Rake", "attack", 98, false),
-        c("Healing Touch", "heal", 95, false), c("Rejuvenation", "heal", 89, false),
-        c("Mark of the Wild", "buff", 75, true), c("Thorns", "buff", 74, true),
-        c("Rebirth", "rez", 70, false, true),
-    }
-    local buttons = { { b = 1, theme = "attack" }, { b = 2, theme = "self" }, { b = 3, theme = "heal" }, { b = 4, theme = "others" } }
-    local plan, due = BP.AllocateBestFirst(walking, buttons, {})
-    t:eq(plan[1].key.spell, "Mark of the Wild", "walking along: the buff that's due is on button 1's key, though it's a buff")
-    t:eq(plan[2].key.spell, "Thorns", "the next one due: button 2's key")
-    t:eq(plan[3].key.spell, "Healing Touch", "button 3 (Heal): its theme's best")
-    t:ok(due["spell:Mark of the Wild"] and not due["spell:Shred"], "what's due is known")
-    -- (0.35.615: no gaps: a rare one comes after everything else, on the next empty press, not first on Ctrl + Shift.)
-    t:ok(plan[3].shift and plan[3].shift.spell == "Rebirth" and plan[1].more == nil, "rare ones last: on the next press in order, no Ctrl + Shift before Shift")
-    local seen, twice = {}, false
-    for b = 1, 4 do for _, s in pairs(plan[b] or {}) do if seen[s.spell] then twice = true end; seen[s.spell] = true end end
-    t:ok(not twice, "nothing twice")
-    -- The keys before any press: four keys filled before button 1's Shift.
-    local keys = 0
-    for b = 1, 4 do if plan[b].key then keys = keys + 1 end end
-    t:ok(keys == 4 and plan[1].shift ~= nil, "every key first, then the presses")
-    -- In a fight, with the key pinned to the pull's spell: the attacks come next.
-    local fighting = {
-        c("Shred", "attack", 100, true), c("Rake", "attack", 98, true), c("Claw", "attack", 97, true),
-        c("Healing Touch", "heal", 95, true), c("Bash", "utility", 73, false),
-    }
-    plan = BP.AllocateBestFirst(fighting, { { b = 1, theme = "attack", pinned = { key = { spell = "Shred" } } }, { b = 2, theme = "self" } }, {})
-    t:eq(plan[1].key.spell, "Shred", "button 1's key: the pull's own pick")
-    t:eq(plan[2].key.spell, "Rake", "button 2 (Self) has nothing of its theme: the best left, so its key isn't empty")
-    t:eq(plan[1].shift.spell, "Claw", "then button 1's Shift")
-    t:eq(plan[2].shift.spell, "Healing Touch", "then button 2's")
-end)
-
-ns:Register("test", "best first: one cure for each kind ('I got poison on 2 of them')", function(t)
+-- 0.35.603: one cure a kind.
+ns:Register("test", "button plan: one cure for each kind ('I got poison on 2 of them')", function(t)
     local BP = ns.buttonPlan
     local dispels = { { spell = "Remove Curse", types = { Curse = true } }, { spell = "Abolish Poison", types = { Poison = true } },
         { spell = "Cure Poison", types = { Poison = true } } }
@@ -1067,8 +1051,6 @@ ns:Register("test", "best first: one cure for each kind ('I got poison on 2 of t
     t:eq(noAbolish[2] and noAbolish[2].spell, "Cure Poison", "without Abolish Poison: Cure Poison")
     local poisoned = BP.Cures(dispels, all, { Poison = "Venom Sting" })
     t:ok(poisoned[2].due and not poisoned[1].due, "poisoned: the poison cure is due, the curse one isn't")
-    local J = ns.buttons
-    t:ok(type(J.BestFirst()) == "boolean" and J.Planned(3) == true, "the switch reads; buttons 3 and 4 are always planned")
 end)
 
 -- 0.35.604: the small profession arrow said "mode off" in the diagnostics while you stood at your main step.
@@ -1199,8 +1181,8 @@ ns:Register("test", "arrow menus: the profession arrow's options are Docked or F
     if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
 end)
 
--- 0.35.611: "I don't think we need to say flow in there. Just give them the data." Best first: biggest first, rare ones close.
-ns:Register("test", "item tooltips without 'Flow'; best first deals from the biggest button, rare ones close; on for a developer", function(t)
+-- 0.35.611: "I don't think we need to say flow in there. Just give them the data."
+ns:Register("test", "item tooltips without 'Flow'", function(t)
     local IT = ns.itemTip
     t:eq(IT.Plain("Flow: for your quest Wanted"), "for your quest Wanted", "no 'Flow:' in front")
     t:eq(IT.Plain("|cffffd200Flow: Keep|r: Linen for Tailoring"), "|cffffd200Keep|r: Linen for Tailoring", "after a colour too")
@@ -1209,21 +1191,11 @@ ns:Register("test", "item tooltips without 'Flow'; best first deals from the big
     local rec = IT.Recorder({})
     rec:AddLine("Flow: your class can't use this (sell it)")
     t:eq(rec.lines[1].text, "your class can't use this (sell it)", "a part's line comes out plain")
-    local BP = ns.buttonPlan
-    local order = BP.BySize({ { b = 1 }, { b = 2 }, { b = 3 }, { b = 4 } }, function(b) return ({ 40, 40, 60, 30 })[b] end)
-    t:ok(order[1].b == 3 and order[2].b == 1 and order[3].b == 2 and order[4].b == 4, "the biggest first; the same size by number")
-    local function c(spell, kind, score, rare) return { step = { spell = spell }, kind = kind, score = score, rare = rare } end
-    local plan = BP.AllocateBestFirst({ c("Rebirth", "rez", 70, true), c("Revive", "rez", 40, true), c("Shred", "attack", 100) },
-        { { b = 1, theme = "attack" }, { b = 2, theme = "self" }, { b = 3, theme = "others" }, { b = 4, theme = "heal" } }, {})
-    t:ok(plan[1].key.spell == "Shred" and plan[2].key and plan[2].key.spell == "Rebirth" and plan[3].key and plan[3].key.spell == "Revive", "rare ones after the rest, in order, no gaps (0.35.615)")
-    local J = ns.buttons
-    t:ok(not J.BestFirstOf(nil), "never chosen: off, for everyone (0.35.613)")
-    t:ok(not J.BestFirstOf(false) and J.BestFirstOf(true), "on only when you turn it on")
 end)
 
 -- 0.35.612: "the Docked and Free options should have a horizontal rule above and below it"; "the professions
--- arrow should have snap"; what's due takes the keys first.
-ns:Register("test", "small arrow: lines round Docked and Free; held by the alignment lines; due spells take the keys first", function(t)
+-- arrow should have snap".
+ns:Register("test", "small arrow: lines round Docked and Free; held by the alignment lines", function(t)
     local N = ns.nav
     local items, at = N.ProfMenuItems(), {}
     for i, it in ipairs(items) do if it.text == "Docked: beside the main arrow" then at.docked = i end; if it.text == "Free: Ctrl + drag it anywhere" then at.free = i end end
@@ -1243,35 +1215,48 @@ ns:Register("test", "small arrow: lines round Docked and Free; held by the align
         N.PlaceProf(f, side and true or false)
         f.stackSig = nil
     end
-    local BP = ns.buttonPlan
-    local function c(spell, kind, score, due) return { step = { spell = spell }, kind = kind, score = score, due = due } end
-    local plan = BP.AllocateBestFirst({ c("Wrath", "attack", 99, true), c("Moonfire", "attack", 98, true), c("Rejuvenation", "heal", 89, false) },
-        { { b = 1, theme = "attack", pinned = { key = { spell = "Attack" } } }, { b = 2, theme = "heal" } }, {})
-    t:eq(plan[2].key.spell, "Wrath", "button 2's key: what's due (Wrath), not a heal nobody needs")
-    t:eq(plan[1].shift.spell, "Moonfire", "then the presses, nearest first")
-    t:eq(plan[2].shift.spell, "Rejuvenation", "and what isn't due after")
 end)
 
 -- 0.35.615: "There should never be a gap ... we fill shift first, control next, alt, then control shift."
-ns:Register("test", "best first: never a gap; Shift, then Ctrl, then Alt, then Ctrl + Shift", function(t)
+-- (0.35.843) "One job on several buttons splits its spells: button 1, button 2, then each one's Shift, Ctrl,
+-- Ctrl + Shift, Alt." Button 1's key is Flow's own pick: the split starts after it.
+ns:Register("test", "button plan: one job on several buttons splits its spells, keys first, then Shift, Ctrl, Ctrl + Shift, Alt", function(t)
     local BP = ns.buttonPlan
     local function c(spell, score, rare) return { step = { spell = spell }, kind = "attack", score = score, rare = rare } end
     local cands = {}
-    for i = 1, 7 do cands[#cands + 1] = c("Spell " .. i, 100 - i) end
+    for i = 1, 9 do cands[#cands + 1] = c("Spell " .. i, 100 - i) end
     cands[#cands + 1] = c("Rare one", 50, true)
-    local buttons = { { b = 1, theme = "attack" }, { b = 2, theme = "attack" }, { b = 3, theme = "attack" } }
-    local plan = BP.AllocateBestFirst(cands, buttons, {})
+    local fight = BP.KindsOf({ "fight" })
+    local buttons = { { b = 2, kinds = fight, fights = true }, { b = 3, kinds = fight, fights = true } }
+    local plan = BP.Allocate(cands, buttons, {})
+    t:ok(plan[2].key.spell == "Spell 1" and plan[3].key.spell == "Spell 2", "the keys first, button by button")
+    t:ok(plan[2].shift.spell == "Spell 3" and plan[3].shift.spell == "Spell 4", "then every Shift")
+    t:ok(plan[2].ctrl.spell == "Spell 5" and plan[3].ctrl.spell == "Spell 6", "then every Ctrl")
+    t:ok(plan[2].more.spell == "Spell 7" and plan[3].more.spell == "Spell 8", "then Ctrl + Shift")
+    t:ok(plan[2].alt.spell == "Rare one" and plan[3].alt.spell == "Spell 9", "Alt last; the rare one there")
     local gap = false
-    for b = 1, 3 do
+    for _, b in ipairs({ 2, 3 }) do
         local seenEmpty = false
-        for _, slot in ipairs(BP.SLOTS) do
+        for _, slot in ipairs(BP.SPLIT) do
             if not plan[b][slot] then seenEmpty = true elseif seenEmpty then gap = true end
         end
     end
-    t:ok(not gap, "no press filled after an empty one, on any button")
-    t:ok(plan[1].key.spell == "Spell 1" and plan[2].key.spell == "Spell 2" and plan[3].key.spell == "Spell 3", "the keys first, button by button")
-    t:ok(plan[1].shift.spell == "Spell 4" and plan[3].shift.spell == "Spell 6" and plan[1].ctrl.spell == "Spell 7", "then every Shift, then Ctrl")
-    t:eq(plan[2].ctrl.spell, "Rare one", "the rare one after everything else, on the next press")
+    t:ok(not gap, "no press filled after an empty one")
+    -- Button 1: its key is Flow's (pinned or left alone); its jobs start at Shift.
+    plan = BP.Allocate(cands, { { b = 1, kinds = fight, fights = true, keyHeld = true }, { b = 2, kinds = fight, fights = true } }, {})
+    t:ok(plan[1].key == nil and plan[2].key.spell == "Spell 1" and plan[1].shift.spell == "Spell 2", "button 1's key left to Flow, the split goes on from Shift")
+    plan = BP.Allocate(cands, { { b = 1, kinds = fight, fights = true, keyHeld = true, pinned = { key = { spell = "Spell 1" } } } }, {})
+    t:ok(plan[1].key.spell == "Spell 1" and plan[1].shift.spell == "Spell 2", "pinned: its key is the pull's pick, and not again on a press")
+    -- Only these jobs: a press its jobs can't fill stays empty.
+    local mixed = { c("Claw", 100), { step = { spell = "Thorns" }, kind = "buff", score = 75 }, { step = { spell = "Omen" }, kind = "other", score = 19 } }
+    local only = BP.Allocate(mixed, { { b = 3, kinds = BP.KindsOf({ "buffs" }), only = true } }, {})[3]
+    t:ok(only.key.spell == "Thorns" and only.shift == nil, "Only these jobs: Thorns, and nothing else")
+    local open = BP.Allocate(mixed, { { b = 3, kinds = BP.KindsOf({ "buffs" }) } }, {})[3]
+    t:ok(open.key.spell == "Thorns" and open.shift and open.shift.spell == "Omen", "not ticked: the next most useful (never Claw: it doesn't fight)")
+    -- A heal goes on each button's own target.
+    local units = BP.WithUnits({ [2] = { key = { spell = "Regrowth", kind = "heal", unit = "auto" } }, [4] = { key = { spell = "Regrowth", kind = "heal", unit = "auto" } } },
+        function(b) return b == 4 and "mouseover" or "auto" end)
+    t:ok(units[2].key.unit == "auto" and units[4].key.unit == "mouseover", "button 4 (your group) on whoever your mouse is over; button 2 on you or your friend")
 end)
 
 -- 0.35.616: "I'm sitting right next to 2 different herbs ... Flow is not even identifying them ... it keeps
@@ -1348,28 +1333,29 @@ ns:Register("test", "button tooltips: every button the same: its spell, Button N
 end)
 
 -- 0.35.618: "They should all have the same settings."
-ns:Register("test", "buttons: every one has the same settings: what it casts (as it is or a theme) and hover heals", function(t)
+-- (0.35.843: each button's own menu: its jobs, Only these jobs, hover, its keys.)
+ns:Register("test", "buttons: every one has the same settings: its jobs, Only these jobs, hover heals, its keys", function(t)
     local J, BP = ns.buttons, ns.buttonPlan
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = J.Map()
-    with(ns.db, key, { count = 4, jobs = m.jobs, layout = m.layout, bestFirst = false }, function()
-        local casts, hover = {}, 0
-        for _, it in ipairs(J.MenuItems()) do
-            local b = it.title and tonumber((it.text or ""):match("^Button (%d) casts$"))
-            if b then casts[b] = true end
-            if it.text == "Heals on whoever your mouse is over" then hover = hover + 1 end
+    with(ns.db, key, { v = 2, count = 4, btn = J.Default(4, "dps"), layout = m.layout }, function()
+        for b = 1, 4 do
+            local items = J.MenuItems(b)
+            local jobs, only, hover, keys = 0, false, false, 0
+            for _, it in ipairs(items) do
+                for _, j in ipairs(J.Jobs()) do if it.text == j.def.name and it.checked ~= nil then jobs = jobs + 1 end end
+                if it.text == "Only these jobs" then only = true end
+                if it.text == "Heals on whoever your mouse is over" then hover = true end
+                if (it.text or ""):find("^Key: ") or (it.text or ""):find("^Second key: ") then keys = keys + 1 end
+            end
+            t:ok(items[1].title and items[1].text:find("^Button " .. b) ~= nil, "button " .. b .. "'s menu starts with its name")
+            t:ok(jobs == #J.Jobs() and only and hover and keys == 2, "button " .. b .. ": every job to tick, Only these jobs, hover, two keys")
         end
-        t:ok(casts[1] and casts[2] and casts[3] and casts[4], "Button 1, 2, 3 and 4 casts: each in the right-click")
-        t:eq(hover, 4, "and each one's hover heals")
-        t:ok(J.AsItIs(1):find("^its jobs") ~= nil, "As it is says its jobs")
-        t:ok(not J.Planned(1), "button 1 as it is: its own way, not the plan")
-    end)
-    with(ns.db, key, { count = 4, jobs = m.jobs, layout = m.layout, bestFirst = false, theme = { [1] = "heal" } }, function()
-        t:ok(J.Themed(1) and J.Planned(1), "a theme for button 1: its presses from the plan")
+        t:ok(J.Planned(1) and J.Planned(2), "every button takes its key and presses from the plan")
         local okP, plan = pcall(BP.Plan, false, { spell = "Claw" })
-        t:ok(okP and plan[1] and plan[1].key and plan[1].key.spell == "Claw", "its key stays the rotation's pick")
+        t:ok(okP and plan[1] and plan[1].key and plan[1].key.spell == "Claw", "button 1's key stays Flow's own pick")
         local q = BP.TargetQueue(false, { spell = "Claw" })
-        t:ok(q ~= nil, "and the target button's presses come from it")
+        t:ok(q ~= nil, "and its presses come from the plan")
     end)
 end)
 
@@ -2055,7 +2041,7 @@ ns:Register("test", "button 1 rests you after a kill, button 2 the next: no gap 
     t:eq(BB.RestKeyOf(list, true, false, true, false), nil, "an enemy targeted: button 1 is your fight's")
     t:eq(BB.RestKeyOf(list, true, true, false, false), nil, "in a fight: the key can't change")
     t:eq(BB.RestKeyOf(list, false, false, false, false), nil, "turned off: nothing")
-    t:eq(BB.RestKeyOf(list, true, false, false, true), nil, "Best first or a theme on button 1: the plan fills it")
+    t:eq(BB.RestKeyOf(list, true, false, false, true), nil, "button 1 without the Rest job: nothing (0.35.843)")
     t:eq(BB.RestKeyOf({}, true, false, false, false), nil, "nothing due: nothing (button 1 waits, as before)")
     local after = BB.AfterKey(list, food, key)
     t:eq(after and after.item, "item:1708", "button 1 took the food: button 2 the drink beside it")
@@ -2163,7 +2149,7 @@ ns:Register("test", "button plan: a button that isn't for fighting gets no fight
         { step = { spell = "Thorns" }, kind = "other", score = 19.98 },
         { step = { spell = "Omen" }, kind = "other", score = 19.97 },
     }
-    local row = BP.Allocate(cands, { { b = 3, theme = "others" } }, {})[3]
+    local row = BP.Allocate(cands, { { b = 3, kinds = BP.KindsOf({ "buffs" }) } }, {})[3]
     local fight = {}
     for _, slot in ipairs(BP.SLOTS) do
         local s = row[slot]
@@ -2172,10 +2158,13 @@ ns:Register("test", "button plan: a button that isn't for fighting gets no fight
     t:eq(table.concat(fight, ","), "", "Buff your group: no War Stomp, Roots, Nature's Grasp or Starfire")
     t:eq(row.key and row.key.spell, "Mark of the Wild", "its key: the group buff")
     t:ok(row.shift and row.shift.spell == "Thorns" and row.ctrl and row.ctrl.spell == "Omen", "its presses still fill, with what isn't a fight spell")
-    local atk = BP.Allocate(cands, { { b = 4, theme = "attack" } }, {})[4]
-    local roots = false
-    for _, slot in ipairs(BP.SLOTS) do if atk[slot] and atk[slot].spell == "Entangling Roots" then roots = true end end
-    t:ok(atk.key.spell == "Starfire" and roots, "a fighting button takes them (Starfire as an attack, Roots to fill)")
+    local atk = BP.Allocate(cands, { { b = 4, kinds = BP.KindsOf({ "fight" }), fights = true } }, {})[4]
+    local roots, starfire = false, false
+    for _, slot in ipairs(BP.SLOTS) do
+        if atk[slot] and atk[slot].spell == "Entangling Roots" then roots = true end
+        if atk[slot] and atk[slot].spell == "Starfire" then starfire = true end
+    end
+    t:ok(atk.key.spell == "War Stomp" and roots and starfire, "a fighting button takes them (Starfire as an attack, Roots)")
 end)
 
 -- 0.35.838: "E cast a heal in combat that pulled me out of cat form." Every class's: forms, stances, stealth.

@@ -93,27 +93,28 @@ Flow for WoW is a separate project from Flow Engine.
   often a heal with a cast time got cut off, how a heal after War Stomp went). Where fights go badly it asks
   for heals sooner; where cast heals get cut off, an instant heal first (and War Stomp first while that
   works). Nothing changes until 5 fights or casts say so. `/flow adapt` shows the numbers, `/flow adapt reset`.
-- **Jobs for your buttons**: Flow's buttons split the jobs between them: fight your target, heal
-  yourself, cures, eating and drinking, your buffs, fishing, gathering, buffing your group. With one
-  button it does every job; with two you pick which does what (`/flow jobs`, `/flow jobs buffs 1`).
-  Per character, or the same on every character (`/flow jobs shared on`). The **Flow Buttons**
-  window (`/flow jobs`, Flow Settings' "Flow Buttons...", the Flow menu's Buttons section) sets how
-  many, a preset per button (Target, Self, Buff, Heal, Everything), each job's button, and each
-  button's two keys (click and press one: it's proposed, and saved when you click Save; right-click
-  clears it). Flow Settings' Easy keys has the same two keys for buttons 1 to 4, with "Add a button".
-- **Best first** (right-click any Flow button, or Flow Settings, Your easy key): one pool for every
-  button, dealt so the easiest press gets the most use. What's due now goes on button 1's key first,
-  whatever kind it is (a buff while you walk, food, a cure), when your rotation has nothing for it. Then
-  buttons 2, 3 and 4's keys, then each one's Shift, Ctrl, Alt and Ctrl + Shift. The other buttons take
-  what fits their theme where something does; rare ones stay on the low presses; nothing twice.
-- **A third and fourth button** (Flow Buttons: how many, 3 or 4): they buff your group (a friend you
-  target first, then whoever in your party lacks one) and heal your group: your heal on whoever your
-  mouse is over, in a fight too ("Hover" in Flow Buttons; off: on a friend you target). Where they sit:
-  a row under the target button (the self button beside them), a column, beside the target button,
-  or free (Ctrl-drag). Their keys are set in Flow Buttons. They can take any job but the target
-  button's own (the fight, gathering, fishing): your heal, cures, eating and drinking, your buffs,
-  the group's. Like the target and self buttons, the key casts the first of its jobs' steps and
-  Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown as small icons under the button.
+- **Set up your buttons on the buttons themselves** (0.35.843): right-click any Flow button (out of a
+  fight). Its menu ticks its jobs: Fight (attacks, interrupts, stuns, roots: anything you use in a
+  fight), Heal yourself, Heal your group, Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
+  (your route's things to use, gathering, fishing). Any job on any button; one job on two buttons splits
+  its spells, the easiest press first: button 1's key, button 2's key, then each one's Shift, Ctrl,
+  Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two). "Only these jobs" keeps a
+  button's empty presses empty; off, they take the next most useful spell of another job (never a
+  fight spell on a button that doesn't fight). Button 1 is the Flow key: it always fights, and its key
+  is always Flow's own pick. The same menu has hover heals, its keys, Swap with another button, how
+  many buttons, where they go, "Set them up" (every button shows with its number, key and jobs under
+  it, even one with nothing to do now), the same buttons on every character, and "Back to the default
+  set-up": Flow's own for your count and role (a healer's second button heals the group). Each number
+  of buttons keeps its own set-up. Also `/flow jobs` (set-up), `/flow jobs swap 2 3`,
+  `/flow jobs buffs 3 on`, `/flow jobs default`, `/flow jobs print`.
+- **Flow Buttons** (`/flow jobs keys`, Flow Settings' "Flow Buttons...", the Flow menu's Buttons, or
+  "Key: ... (change)" on a button's menu): each button's two keys (click and press one: it's proposed,
+  and saved when you click Save; right-click clears it). Flow Settings' Easy keys has the same two keys
+  for buttons 1 to 4, with "Add a button".
+- **A third and fourth button**: where they sit: a row under the target button (the self button beside
+  them), a column, beside the target button, two pairs, or free (Ctrl-drag). Like the first two, the key
+  casts the first of its jobs' steps and Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown
+  as small icons beside the button.
 - **Hold Ctrl, Shift or Alt to see every Flow button** (and Ctrl to move them): out of a fight every button shows, each with what that press casts, the real ones, even
   one with nothing to do now (button 1 with what its key casts at the pull); Ctrl + drag moves, Ctrl + wheel
   sizes; let go and the idle ones go again a moment later.
@@ -123,10 +124,9 @@ Flow for WoW is a separate project from Flow Engine.
   drops it back in).
 - **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
   button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
-  "Hover" for a button in Flow Buttons and its heals go on whoever your mouse is over instead.
-- **Right-click any of Flow's buttons** (out of a fight) for how many buttons, where they go (Free
-  undocks every one, the self button too) and Flow Buttons; the target button keeps its own options
-  above them. A right-click never casts.
+  "Heals on whoever your mouse is over" on a button's right-click and its heals go there instead.
+- **Right-click any of Flow's buttons** (out of a fight) to set it up (above); Free undocks every
+  button, the self button too. A right-click never casts.
 - **First time with Flow**: you start with one button. When it first appears (your first enemy targeted
   or fight), Flow Buttons asks how many buttons you'd like (one, two or three), then has you press a key
   for each, one after another (Escape skips one). Once per account.

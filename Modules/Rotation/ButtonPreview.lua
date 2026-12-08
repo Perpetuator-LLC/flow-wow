@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - Rotation/ButtonPreview.lua
 -- Hold Ctrl (since 0.35.750 any modifier): all your Flow buttons, as they are (0.35.577; real ones since 0.35.584).
+-- Set-up mode (0.35.843): the same, kept up, each button with its number, key and jobs under it.
 --
 -- "It'd be nice if there was a way to pull up the Flow easy buttons ...
 -- holds Control ... drag and drop wherever." Then (0.35.584): "Control is
@@ -79,7 +80,7 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     end
     -- (0.35.750) Any modifier, not only Ctrl: "I'm using Shift to cast a heal and I don't know if I'm doing
     -- the right one because it doesn't show." Moving stays Ctrl's (the handles show only with Ctrl).
-    local down = PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())
+    local down = PV.setup or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing()))
     if down then
         upFor = nil
         if not PV.active then begin() end
@@ -89,6 +90,72 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     end
 end)
 PV._Begin, PV._Finish = begin, finish   -- (tests)
+
+-------------------------------------------------------------------------------
+-- (0.35.843) Set-up mode: every button you have shows, out of a fight, with its number, its key and
+-- its jobs under it ("one place to set up, on the buttons themselves"). Right-click any of them for
+-- its menu (Buttons.lua J.MenuItems). The menu's "Set them up" turns it on and off; a fight ends it.
+-------------------------------------------------------------------------------
+PV.setup = false
+PV.FRAMES = { "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }
+local labels = {}
+-- Pure: the words under a button in set-up mode. -> title, jobs line
+function PV.LabelOf(title, jobs, only)
+    return tostring(title), tostring(jobs) .. (only and " (only these)" or "")
+end
+local function label(b)
+    local btn = _G[PV.FRAMES[b] or ""]
+    if not btn then return nil end
+    local l = labels[b]
+    if not l then
+        l = CreateFrame("Frame", nil, UIParent)
+        l:SetSize(160, 30)
+        l.title = l:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        l.title:SetPoint("TOP", l, "TOP", 0, 0)
+        l.jobs = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        l.jobs:SetPoint("TOP", l.title, "BOTTOM", 0, -1)
+        l.jobs:SetWidth(160)
+        labels[b] = l
+    end
+    l:ClearAllPoints()
+    l:SetPoint("TOP", btn, "BOTTOM", 0, -4)
+    l:SetFrameStrata("HIGH")
+    return l
+end
+-- Writes each button's words (and hides the ones of buttons you don't have).
+function PV.Relabel()
+    local J = ns.buttons
+    local count = J and J.Count() or 1
+    for b = 1, #PV.FRAMES do
+        local want = PV.setup and J ~= nil and b <= count and not InCombatLockdown()
+        local l = want and label(b) or labels[b]
+        if l then
+            if want then
+                local t, j = PV.LabelOf(J.Title(b), J.JobWords(b), J.Only(b))
+                l.title:SetText(t)
+                l.jobs:SetText(j)
+                l:Show()
+            else
+                l:Hide()
+            end
+        end
+    end
+end
+-- On or off (out of a fight only: the buttons can't be shown in one).
+function PV.SetSetup(on)
+    on = on and true or false
+    if on and InCombatLockdown() then return false end
+    PV.setup = on
+    if on and not PV.active then begin() end
+    if not on and PV.active then upFor = 0 end   -- (they go a moment later, as after a held key)
+    PV.Relabel()
+    if on and not (ns.tests and ns.tests.running) then ns:Print("Set-up: every button shows with its jobs. Right-click one to change it; right-click, Set them up again when you're done.") end
+    return true
+end
+PV._Labels = function() return labels end   -- (tests)
+ns:On("PLAYER_REGEN_DISABLED", function()
+    if PV.setup then PV.setup = false; PV.Relabel() end
+end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",

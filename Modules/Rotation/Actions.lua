@@ -1571,6 +1571,11 @@ end
 
 function X:Current()
     if InCombatLockdown() or UnitIsDeadOrGhost("player") or ns.db.actions.enabled == false then return nil end
+    -- (0.35.843) "Out in the world" on another button: button 1 keeps only what no other button can
+    -- do (talking to someone, picking something up: the game's interact key); a spell or an item to use
+    -- goes to that button (ButtonPlan.lua BP.WorldStep asks with X._planAsking).
+    local J = ns.buttons
+    local elsewhere = not X._planAsking and J ~= nil and J.Has ~= nil and not J.Has(1, "world")
     local t0 = clock and addPart and clock()
     local ctx = self:Context()
     if t0 then local t1 = clock(); addPart(PERF, "where you are", t1 - t0); t0 = t1 end
@@ -1585,6 +1590,7 @@ function X:Current()
             s = nil
         end
         if ok and s and X.OnBuffOnly(s, ns.buffButton ~= nil and ns.buffButton.Fishes ~= nil and ns.buffButton.Fishes(), X.FishOnTarget()) then s = nil end
+        if ok and s and elsewhere and (s.spell or s.item) then s = nil end
         if ok and s then
             s.kind, s.key = "action", e.key
             return s

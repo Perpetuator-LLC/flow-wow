@@ -7,11 +7,12 @@
 -- then if there is 1 it gets everything, 2 the user can split and pick which
 -- get which."
 --
--- A job is one of those things (fight your target, heal yourself, your buffs,
--- eat and drink, fishing ...): registered as "buttonJob". Each job is done by
--- one button (or by none: off). Button 1 is the target button (Cast.lua),
--- button 2 the self button (BuffButton.lua); more come later. With one button
--- it does every job.
+-- A job is one of those things (fight, heal yourself, heal your group, cures,
+-- buffs, rest, out in the world): registered as "buttonJob". A button does the
+-- jobs ticked on its right-click menu; a job on several buttons splits its
+-- spells across them (0.35.843). Button 1 is the Flow key (Cast.lua), button 2
+-- BuffButton.lua, 3 and 4 ExtraButton.lua; every one takes its key and presses
+-- from the one plan (ButtonPlan.lua). With one button it does every job.
 --
 -- The buttons' own code still reads the settings it always has (the self
 -- button on, its heals and potions, fishing on the self button, buffing your
@@ -28,30 +29,41 @@ J.MAX = 4   -- the target button, the self button, and two more (0.35.555: Extra
 J.FIRST_EXTRA = 3
 
 -------------------------------------------------------------------------------
--- The jobs, in Flow's order of what comes first
+-- (0.35.843) One way to set the buttons up, on the buttons themselves
+--
+-- "Very simple, very easy, very intuitive." Each button has jobs, ticked on its
+-- right-click menu; any job on any button, and one job on several buttons
+-- splits its spells across them, the surest and most needed first (ButtonPlan.lua:
+-- button 1's key, button 2's key, then each one's Shift, Ctrl, Ctrl + Shift,
+-- Alt). "Only these jobs" keeps a button's empty presses empty; off, they fill
+-- with the next most useful spell of another job (never a fight spell on a
+-- button without Fight). Button 1 is the Flow key: its key is always Flow's pick,
+-- so Fight stays on it. Themes, presets, Best first and the Flow Buttons grid are
+-- gone: the jobs are what a button casts.
 -------------------------------------------------------------------------------
--- def: { order, name, tip, self = true for a job about you (it goes on the self
--- button when there is one), default = the button it starts on with two buttons,
--- off = true for one that starts with no button }
+-- def: { order, name, tip, kinds = { [plan kind] = true } (ButtonPlan.lua's candidates it takes) }
 local JOBS = {
-    { "fight",      { order = 10, name = "Fight", default = 1,
-        tip = "Your enemy target: the pull, your attacks, interrupts, Flow's whole rotation." } },
-    { "heal",       { order = 20, name = "Heal yourself", self = true, default = 2,
-        tip = "In a fight: your heals, healthstone and potion on you (with Shift, Ctrl, Alt)." } },
-    { "cure",       { order = 30, name = "Cures on you", self = true, default = 2,
-        tip = "A poison, curse or disease on you, taken off out of a fight." } },
-    { "recover",    { order = 40, name = "Eat, drink and bandage", self = true, default = 2,
-        tip = "Healing up after a fight: your heal spell, bandages, food and drink, the campfire." } },
-    { "buffs",      { order = 50, name = "Your buffs", self = true, default = 2,
-        tip = "Your own buffs: auras, aspects, blessings, Mark of the Wild on you, weapon stones and oils." } },
-    { "fishing",    { order = 60, name = "Fishing", self = true, default = 2,
-        tip = "Casting your line and reeling in (the other button puts your weapon back)." } },
-    { "gather",     { order = 70, name = "Gathering and route steps", default = 1,
-        tip = "Herbs, ore, the things your route has you click or use." } },
-    { "group",      { order = 80, name = "Buff your group", default = 1, extra = true,
-        tip = "Mark of the Wild, blessings and the like on your party, and on a friend you target." } },
-    { "healOthers", { order = 90, name = "Heal your group", off = true, extra = true,
-        tip = "Your heal on whoever your mouse is over (a party frame, the person), in a fight too; with hover off, on a friend you target. Needs a third button." } },
+    { "fight",      { order = 10, name = "Fight",
+        kinds = { attack = true, utility = true },
+        tip = "Everything you use in a fight, attack or defence: your attacks, interrupts, stuns, roots, getting away (by what each spell does, every class's)." } },
+    { "heal",       { order = 20, name = "Heal yourself",
+        kinds = { heal = true, emergency = true },
+        tip = "Your heals, healthstone and healing potion (on a friend you target, else you)." } },
+    { "healOthers", { order = 30, name = "Heal your group",
+        kinds = { heal = true, rez = true },
+        tip = "Your heals on whoever your mouse is over (a party frame, the person), in a fight too, and bringing a friend back." } },
+    { "cures",      { order = 40, name = "Cures",
+        kinds = { cure = true },
+        tip = "A poison, curse or disease off you or a friend." } },
+    { "buffs",      { order = 50, name = "Buffs",
+        kinds = { buff = true, group = true },
+        tip = "Your buffs, your group's, weapon stones and oils." } },
+    { "rest",       { order = 60, name = "Rest",
+        kinds = { food = true, bandage = true },
+        tip = "After a fight: eat, drink, bandage, the campfire." } },
+    { "world",      { order = 70, name = "Out in the world",
+        kinds = { world = true },
+        tip = "Your route's steps: gathering, quest items, the things to use, fishing. (Talking to someone or picking something up stays on button 1: the game's interact key.)" } },
 }
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 
@@ -62,120 +74,189 @@ function J.Jobs()
     table.sort(out, function(a, b) return (a.def.order or 0) < (b.def.order or 0) end)
     return out
 end
-
--- Presets a button can take (the Flow Buttons window lists them).
-J.PRESETS = {
-    { key = "target",     name = "Fight",         jobs = { "fight", "gather" } },   -- (0.35.580: no "target button": a preset by what it does)
-    { key = "self",       name = "Look after you", jobs = { "heal", "cure", "recover", "buffs", "fishing" } },
-    { key = "buff",       name = "Buffs",         jobs = { "buffs", "group" } },
-    { key = "heal",       name = "Heals",         jobs = { "heal", "healOthers" } },
-    { key = "everything", name = "Everything",    jobs = nil },
-}
+-- The jobs' names before 0.35.843, for code and saved data that still say them.
+J.ALIAS = { cure = "cures", recover = "rest", group = "buffs", fishing = "world", gather = "world" }
+function J.Job(key) return J.ALIAS[key] or key end
 
 -------------------------------------------------------------------------------
--- The map: { count = n, jobs = { [job] = button (0: off) } }
+-- The map: { v = 2, count, btn = { [b] = { jobs = { [job] = true }, only = true } }, hover, layout, byCount }
 -------------------------------------------------------------------------------
--- Pure: the map from the settings the buttons had before (for a character
--- that had no map yet). bb: ns.db.buffButton; actions: ns.db.actions; rotation: ns.db.rotation.
-function J.FromFlags(bb, actions, rotation)
-    bb, actions, rotation = bb or {}, actions or {}, rotation or {}
-    local two = bb.enabled == true
-    local care = two and bb.care ~= false
-    -- (Healing up and cures moved with the heals, unless Flow's key kept them: CareKeys' K.Moved.)
-    local mine = care and bb.keepOnMain ~= true
-    local jobs = {
-        fight = 1,
-        heal = care and 2 or 1,
-        cure = mine and 2 or 1,
-        recover = mine and 2 or 1,
-        buffs = two and 2 or 1,
-        fishing = (two and actions.fishOnSelf ~= false) and 2 or 1,
-        gather = 1,
-        group = rotation.groupBuffs == false and 0 or 1,
-        healOthers = 0,
-    }
-    return { count = two and 2 or 1, jobs = jobs }
+local function copyBtns(btns)
+    local out = {}
+    for b = 1, J.MAX do
+        local s = type(btns) == "table" and btns[b] or nil
+        local jobs = {}
+        for k, on in pairs(s and s.jobs or {}) do if on then jobs[k] = true end end
+        out[b] = { jobs = jobs, only = (s and s.only) and true or nil }
+    end
+    return out
 end
-
--- Pure: the settings the buttons read, from the map. -> { enabled, care, fishOnSelf, groupBuffs }
-function J.FlagsOf(map)
-    local jobs = map.jobs or {}
-    local two = (map.count or 1) >= 2
-    return {
-        enabled = two,
-        care = two and jobs.heal == 2,
-        fishOnSelf = two and jobs.fishing == 2,
-        groupBuffs = (jobs.group or 1) ~= 0,
-    }
+local function copyList(t)
+    if type(t) ~= "table" then return nil end
+    local out = {}
+    for k, v in pairs(t) do out[k] = v end
+    return out
 end
-
--- Pure: a map with n buttons. Jobs on a button that goes move to button 1;
--- going from one button to two, the self button takes the jobs about you.
--- (Everything else a map holds, its layout and hover choices, comes along.)
 local function copyMap(map)
     local out = {}
     for k, v in pairs(map or {}) do out[k] = v end
-    out.jobs = {}
-    for k, v in pairs(map and map.jobs or {}) do out.jobs[k] = v end
+    out.v = 2
+    out.btn = copyBtns(map and map.btn)
+    out.hover = copyList(map and map.hover)
     out.count = map and map.count or 1
     return out
 end
--- Pure: can button b do this job? (0.35.567: "these should all be the same configuration. I
--- can move anything I want to anywhere." Buttons 3 and 4 do every job but the target button's
--- own: the fight (its pull lock and forms), gathering and route steps, and fishing (its reel-in
--- turns the key into Interact). Those follow when the target button is on the same model.)
-J.TARGET_ONLY = { fight = true, gather = true, fishing = true }
-function J.CanDo(b, job)
-    if b < J.FIRST_EXTRA then return true end
-    return not J.TARGET_ONLY[job]
+J._copyMap = copyMap   -- (tests)
+
+-- Flow's own set-up, good for most players of every class: { [b] = { jobs } } for n buttons. role:
+-- "heal" for a healer (ns:LevelingRole()), anything else the same (damage, a tank). Button 1, the Flow
+-- key, always fights and does your route (it's Flow's pick). "Back to the default" puts it back.
+J.DEFAULTS = {
+    dps = {
+        [1] = { { "fight", "heal", "healOthers", "cures", "buffs", "rest", "world" } },
+        [2] = { { "fight", "world" }, { "heal", "cures", "rest", "buffs" } },
+        [3] = { { "fight", "world" }, { "heal", "cures", "rest" }, { "buffs", "healOthers" } },
+        [4] = { { "fight", "world" }, { "fight" }, { "heal", "cures", "rest" }, { "buffs", "healOthers" } },
+    },
+    heal = {
+        [1] = { { "fight", "heal", "healOthers", "cures", "buffs", "rest", "world" } },
+        [2] = { { "fight", "world" }, { "healOthers", "heal", "cures", "rest", "buffs" } },
+        [3] = { { "fight", "world" }, { "healOthers", "heal" }, { "buffs", "cures", "rest" } },
+        [4] = { { "fight", "world" }, { "healOthers" }, { "healOthers", "heal" }, { "buffs", "cures", "rest" } },
+    },
+}
+function J.Role()
+    local ok, r = pcall(ns.LevelingRole, ns)
+    return (ok and r == "heal") and "heal" or "dps"
 end
-function J.WithCount(map, n)
+-- Pure: the buttons' jobs Flow starts n buttons with. -> { [b] = { jobs = { [job] = true } } }
+function J.Default(n, role)
     n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
+    local set = (J.DEFAULTS[role] or J.DEFAULTS.dps)[n]
+    local out = {}
+    for b = 1, J.MAX do
+        out[b] = { jobs = {} }
+        for _, job in ipairs(set[b] or {}) do out[b].jobs[job] = true end
+    end
+    return out
+end
+
+-- Pure: a map from one saved before 0.35.843 ({ count, jobs = { [old job] = button } }): each job on its
+-- button, under its new name (two old jobs that are one now: on both buttons). Button 1 fights.
+function J.Upgrade(m)
+    if type(m) ~= "table" then return nil end
+    if m.v == 2 and type(m.btn) == "table" then return m end
+    local out = { v = 2, count = m.count or 1, layout = m.layout, hover = copyList(m.hover), shared = m.shared }
+    out.btn = copyBtns(nil)
+    for old, b in pairs(type(m.jobs) == "table" and m.jobs or {}) do
+        b = tonumber(b)
+        if b and b >= 1 and b <= J.MAX then out.btn[b].jobs[J.Job(old)] = true end
+    end
+    out.btn[1].jobs.fight = true
+    return out
+end
+
+-- Pure: the map from the settings the buttons had before any map (a character new to Flow's buttons).
+-- bb: ns.db.buffButton (the self button on: two buttons); role: J.Role()'s.
+function J.FromFlags(bb, _, _, role)
+    local n = (type(bb) == "table" and bb.enabled == true) and 2 or 1
+    return { v = 2, count = n, btn = J.Default(n, role) }
+end
+
+-- Pure (map given): does button b do this job? (One button does them all.)
+function J.HasOf(map, b, job)
+    if not (map and b) then return false end
+    local n = map.count or 1
+    if b < 1 or b > n then return false end
+    if n == 1 then return true end
+    local s = map.btn and map.btn[b]
+    return (s and s.jobs and s.jobs[J.Job(job)]) and true or false
+end
+-- Pure: the buttons that do this job, in order.
+function J.ButtonsOfMap(map, job)
+    local out = {}
+    for b = 1, (map and map.count) or 1 do if J.HasOf(map, b, job) then out[#out + 1] = b end end
+    return out
+end
+-- Pure: button b's jobs, in Flow's order: { key }.
+function J.JobsOfMap(map, b)
+    local out = {}
+    for _, j in ipairs(J.Jobs()) do if J.HasOf(map, b, j.key) then out[#out + 1] = j.key end end
+    return out
+end
+-- Pure: "Only these jobs" on button b?
+function J.OnlyOf(map, b)
+    local s = map and map.btn and map.btn[b]
+    return (s and s.only) and true or false
+end
+
+-- Pure: a map with job on or off on button b. Fight stays on button 1: it's the Flow key.
+function J.WithJobOn(map, b, job, on)
+    local out = copyMap(map)
+    job = J.Job(job)
+    if not (out.btn[b] and ns:Get("buttonJob", job)) then return out end
+    if b == 1 and job == "fight" then on = true end
+    out.btn[b].jobs[job] = on and true or nil
+    return out
+end
+function J.WithOnly(map, b, on)
+    local out = copyMap(map)
+    if out.btn[b] then out.btn[b].only = on and true or nil end
+    return out
+end
+-- Pure: buttons a and b swap what they do (jobs, "Only these jobs", hover); their keys and places stay,
+-- so a's key now does what b's did. ("I wrecked my cat set-up trying to swap buttons 2 and 3.") Button 1
+-- keeps Fight.
+function J.WithSwap(map, a, b)
+    local out = copyMap(map)
+    if a == b or not (out.btn[a] and out.btn[b]) then return out end
+    out.btn[a], out.btn[b] = out.btn[b], out.btn[a]
+    out.hover = out.hover or {}
+    out.hover[a], out.hover[b] = out.hover[b], out.hover[a]
+    out.btn[1].jobs.fight = true
+    return out
+end
+-- Pure: Flow's own set-up for the buttons you have (keys, places, sizes and how many stay).
+function J.WithDefault(map, role)
+    local out = copyMap(map)
+    out.btn = J.Default(out.count, role)
+    out.hover = nil
+    return out
+end
+-- Pure: a map with n buttons: the set-up you had with n before, else Flow's own for n. The one being
+-- left is kept for its count ("if I go to 2-button configuration, it should keep that as a separate
+-- setting", 0.35.740).
+function J.WithCountKept(map, n, role)
+    n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
+    local was = (map and map.count) or 1
     local out = copyMap(map)
     out.count = n
-    local was = map.count or 1
-    for key, b in pairs(out.jobs) do
-        -- (A job on a button that goes: the target button; one only a third button does: nobody.)
-        if b > n then b = (ns:Get("buttonJob", key) or {}).off and 0 or 1 end
-        out.jobs[key] = b
-    end
-    -- A third button: buffing and healing your group go on it (a fourth: healing on that).
-    if was < J.FIRST_EXTRA and n >= J.FIRST_EXTRA then
-        out.jobs.group = J.FIRST_EXTRA
-        out.jobs.healOthers = n >= 4 and 4 or J.FIRST_EXTRA
-    elseif was < 4 and n >= 4 and out.jobs.healOthers == J.FIRST_EXTRA then
-        out.jobs.healOthers = 4
-    end
-    if was < 2 and n >= 2 then
-        for _, j in ipairs(J.Jobs()) do
-            if j.def.self and (out.jobs[j.key] or 1) == 1 then out.jobs[j.key] = 2 end
+    out.byCount = {}
+    for c, s in pairs(map and type(map.byCount) == "table" and map.byCount or {}) do out.byCount[c] = s end
+    if n ~= was then
+        out.byCount[was] = { btn = copyBtns(map and map.btn), hover = copyList(map and map.hover) }
+        local kept = out.byCount[n]
+        if type(kept) == "table" and type(kept.btn) == "table" then
+            out.btn = copyBtns(kept.btn)
+            out.hover = copyList(kept.hover)
+        else
+            out.btn = J.Default(n, role)
+            out.hover = nil
         end
     end
     return out
 end
+J.WithCount = J.WithCountKept
 
--- Pure: a map with one job moved to button b (0: off; past the count: button 1).
-function J.WithJob(map, job, b)
-    local out = copyMap(map)
-    b = math.floor(tonumber(b) or 1)
-    if b > out.count then b = 1 end
-    if not J.CanDo(b, job) then return out end   -- (a job buttons 3 and 4 can't do yet: it stays)
-    out.jobs[job] = math.max(0, b)
-    return out
-end
-
--- Pure: a map where button b takes a preset's jobs (the others keep theirs).
-function J.WithPreset(map, b, presetKey)
-    local preset
-    for _, p in ipairs(J.PRESETS) do if p.key == presetKey then preset = p end end
-    if not preset then return map end
-    local out = map
-    if not preset.jobs then
-        for _, j in ipairs(J.Jobs()) do if (out.jobs[j.key] or 0) ~= 0 then out = J.WithJob(out, j.key, b) end end
-        return out
-    end
-    for _, key in ipairs(preset.jobs) do out = J.WithJob(out, key, b) end
-    return out
+-- Pure: the settings the buttons' own code reads, from the map. -> { enabled, care, fishOnSelf, groupBuffs }
+function J.FlagsOf(map)
+    local two = (map.count or 1) >= 2
+    return {
+        enabled = two,
+        care = two and J.HasOf(map, 2, "heal"),
+        fishOnSelf = two and J.HasOf(map, 2, "world"),
+        groupBuffs = J.ButtonsOfMap(map, "buffs")[1] ~= nil,
+    }
 end
 
 -------------------------------------------------------------------------------
@@ -189,23 +270,25 @@ function J.Map()
     if not ns.db then return J.FromFlags() end
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = ns.db[key]
-    if type(m) ~= "table" or type(m.jobs) ~= "table" then
-        m = J.FromFlags(ns.db.buffButton, ns.db.actions, ns.db.rotation)
+    if type(m) == "table" and m.v ~= 2 and type(m.jobs) == "table" then
+        m = J.Upgrade(m)
+        ns.db[key] = m
+    elseif not (type(m) == "table" and m.v == 2 and type(m.btn) == "table") then
+        m = J.FromFlags(ns.db.buffButton, ns.db.actions, ns.db.rotation, J.Role())
         ns.db[key] = m
     end
     return m
 end
 function J.Count() return J.Map().count or 1 end
--- Which button does this job (0: none).
-function J.Where(job)
-    local b = J.Map().jobs[job]
-    if b == nil then
-        local def = ns:Get("buttonJob", job)
-        b = (def and def.off) and 0 or 1
-    end
-    return b
-end
-function J.Mine(job, b) return J.Where(job) == b end
+function J.Has(b, job) return J.HasOf(J.Map(), b, job) end
+function J.ButtonsOf(job) return J.ButtonsOfMap(J.Map(), job) end
+function J.JobsOf(b) return J.JobsOfMap(J.Map(), b) end
+function J.Only(b) return J.OnlyOf(J.Map(), b) end
+-- The first button that does this job (0: none). Old job names work too.
+function J.Where(job) return J.ButtonsOf(job)[1] or 0 end
+function J.Mine(job, b) return J.Has(b, job) end
+-- Every button takes its key and presses from the one plan (ButtonPlan.lua); button 1's key stays Flow's pick.
+function J.Planned() return true end
 
 -- Writes the settings the buttons read, from the map (at load, and after each change).
 local mirroring
@@ -227,52 +310,24 @@ function J.Mirror()
     mirroring = nil
     -- (Buttons 3 and 4 shown, hidden, placed and keyed for the map: ExtraButton.lua.)
     if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
+    if ns.buttonPreview and ns.buttonPreview.Relabel then pcall(ns.buttonPreview.Relabel) end
 end
 function J.Save(map)
     if not ns.db then return end
     ns.db[J.Shared() and "buttonsAll" or "buttons"] = map
     J.Mirror()
 end
--- (0.35.740) Each count keeps its own setup: "if I change the number of buttons, I hope it's preserving
--- my options ... if I change the settings on button 4, it should remember those. If I go to 2-button
--- configuration, it should keep that as a separate setting." Going from 4 to 2 moved buttons 3 and 4's
--- jobs onto button 1, and going back to 4 dealt them out fresh. Now the setup you leave is kept under its
--- count (map.byCount), and a count you've had before comes back as you left it. Keys stay as they were.
-local function copyList(t)
-    if type(t) ~= "table" then return nil end
-    local out = {}
-    for k, v in pairs(t) do out[k] = v end
-    return out
-end
--- Pure: the map for n buttons, from one with map.count: the setup kept for n if there is one, else as
--- J.WithCount deals it; the setup being left is kept for its count.
-function J.WithCountKept(map, n)
-    n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
-    local was = (map and map.count) or 1
-    local kept = map and type(map.byCount) == "table" and map.byCount[n] or nil
-    local out
-    if n ~= was and type(kept) == "table" and type(kept.jobs) == "table" then
-        out = copyMap(map)
-        out.count = n
-        out.jobs = copyList(kept.jobs)
-        out.theme = copyList(kept.theme)
-    else
-        out = J.WithCount(map, n)
-    end
-    out.byCount = {}
-    for c, s in pairs(map and type(map.byCount) == "table" and map.byCount or {}) do out.byCount[c] = s end
-    out.byCount[was] = { jobs = copyList(map and map.jobs or {}), theme = copyList(map and map.theme) }
-    return out
-end
-function J.SetCount(n) J.Save(J.WithCountKept(J.Map(), n)) end
-function J.SetJob(job, b) J.Save(J.WithJob(J.Map(), job, b)) end
-function J.SetPreset(b, preset) J.Save(J.WithPreset(J.Map(), b, preset)) end
+function J.SetCount(n) J.Save(J.WithCountKept(J.Map(), n, J.Role())) end
+function J.SetJobOn(b, job, on) J.Save(J.WithJobOn(J.Map(), b, job, on)) end
+function J.SetOnly(b, on) J.Save(J.WithOnly(J.Map(), b, on)) end
+function J.Swap(a, b) J.Save(J.WithSwap(J.Map(), a, b)) end
+function J.BackToDefault() J.Save(J.WithDefault(J.Map(), J.Role())) end
 -- The same buttons on every character (on: this character's map becomes everyone's).
 function J.SetShared(on)
     if not ns.db then return end
-    local mine = J.Map()
+    local mine = copyMap(J.Map())
     ns.db.buttonsShare = on and true or nil
-    if on then ns.db.buttonsAll = { count = mine.count, jobs = mine.jobs } end
+    if on then ns.db.buttonsAll = mine end
     J.Mirror()
 end
 
@@ -285,17 +340,21 @@ function J.Noted(what, on)
     if what == "self" then
         local want = on and math.max(2, m.count or 1) or 1
         if want == (m.count or 1) then return end
-        m = J.WithCount(m, want)
-    elseif what == "care" then m = J.WithJob(m, "heal", on and 2 or 1)
-    elseif what == "fishOnSelf" then m = J.WithJob(m, "fishing", on and 2 or 1)
-    elseif what == "groupBuffs" then m = J.WithJob(m, "group", on and 1 or 0)
+        m = J.WithCountKept(m, want, J.Role())
+    elseif what == "care" then
+        m = J.WithJobOn(m, 2, "heal", on)
+        if not on then m = J.WithJobOn(m, 1, "heal", true) end
+    elseif what == "fishOnSelf" then
+        m = J.WithJobOn(m, 2, "world", on)
+        if not on then m = J.WithJobOn(m, 1, "world", true) end
+    elseif what == "groupBuffs" then m = J.WithJobOn(m, 1, "buffs", on)
     else return end
     ns.db[J.Shared() and "buttonsAll" or "buttons"] = m
     J.Mirror()   -- (the other settings that follow from it)
 end
 
 ns:OnLoad(function()
-    pcall(J.Map)      -- (a character with no map yet: from the settings it had)
+    pcall(J.Map)      -- (a character with no map yet: from the settings it had; an old one: upgraded)
     pcall(J.Mirror)
 end)
 
@@ -343,26 +402,49 @@ function J.KeyOwner(key, keys)
 end
 
 -------------------------------------------------------------------------------
+-------------------------------------------------------------------------------
 -- What each button does, in words
 -------------------------------------------------------------------------------
--- (0.35.580: "if I go under Flow Buttons, then I do still see target button and self button": every
--- button is the same now, named by its number; a theme says what it casts.)
+-- (0.35.580: every button is the same, named by its number; its jobs say what it casts.)
 J.NAMES = {}
 function J.ButtonName(b)
     if b == 0 then return "off" end
     return J.NAMES[b] or ("button " .. tostring(b))
 end
+-- Button b's key, short ("Q", "MB5"), or nil.
+function J.KeyWord(b)
+    local k = J.KeyOf(b, 1)
+    if not k then return nil end
+    local C = ns.cast
+    return (C and C.ShortKey and C.ShortKey(k)) or k
+end
+-- "Button 3 (R)"
+function J.Title(b)
+    local k = J.KeyWord(b)
+    return string.format("Button %d%s", b, k and (" (" .. k .. ")") or "")
+end
+-- Pure (map given): button b's jobs in words. -> "Fight, Out in the world" or "nothing yet"
+function J.JobWordsOf(map, b)
+    local names = {}
+    for _, key in ipairs(J.JobsOfMap(map, b)) do
+        local d = ns:Get("buttonJob", key)
+        names[#names + 1] = d and d.name or key
+    end
+    return #names > 0 and table.concat(names, ", ") or "nothing yet"
+end
+function J.JobWords(b) return J.JobWordsOf(J.Map(), b) end
 function J.Lines()
     local m = J.Map()
     local out = { string.format("Flow buttons: %d (%s)", m.count or 1, J.Shared() and "the same on every character" or "this character's") }
     if (m.count or 1) >= J.FIRST_EXTRA then out[#out + 1] = "  where buttons 3 and 4 go: " .. J.Layout() end
     for b = 1, m.count or 1 do
-        local names = {}
-        for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == b then names[#names + 1] = j.def.name end end
-        out[#out + 1] = string.format("  %s: %s", J.ButtonName(b), #names > 0 and table.concat(names, ", ") or "nothing")
+        local extra = {}
+        if J.OnlyOf(m, b) then extra[#extra + 1] = "only these jobs" end
+        if J.Hover(b) then extra[#extra + 1] = "heals on whoever your mouse is over" end
+        out[#out + 1] = string.format("  %s: %s%s", J.Title(b):lower(), J.JobWordsOf(m, b), #extra > 0 and ("; " .. table.concat(extra, "; ")) or "")
     end
     local off = {}
-    for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == 0 then off[#off + 1] = j.def.name end end
+    for _, j in ipairs(J.Jobs()) do if not J.ButtonsOfMap(m, j.key)[1] then off[#off + 1] = j.def.name end end
     if #off > 0 then out[#out + 1] = "  nobody: " .. table.concat(off, ", ") end
     return out
 end
@@ -370,24 +452,40 @@ end
 ns.commands.jobs = function(arg)
     arg = (arg or ""):lower():match("^%s*(.-)%s*$")
     local n = tonumber(arg)
-    -- (0.35.554: with nothing after it, the Flow Buttons window opens too; "print" only prints, for the diagnostics.)
-    if arg == "" and ns.buttonsView and not InCombatLockdown() then pcall(ns.buttonsView.Open, ns.buttonsView) end
-    if arg == "print" then arg = "" end
-    if n then
-        if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return end
+    local function busy()
+        if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return true end
+        return false
+    end
+    -- (0.35.843: with nothing after it, every button shows, ready to set up: right-click one.)
+    if arg == "" or arg == "setup" then
+        if not busy() and ns.buttonPreview and ns.buttonPreview.SetSetup then ns.buttonPreview.SetSetup(not ns.buttonPreview.setup) end
+    elseif arg == "keys" then
+        if ns.buttonsView then ns.buttonsView:Open() end
+    elseif arg == "print" then
+        local _ = arg   -- (only the lines below)
+    elseif n then
+        if busy() then return end
         J.SetCount(n)
     elseif arg == "shared on" or arg == "shared off" then
         J.SetShared(arg == "shared on")
-    elseif arg ~= "" then
-        local job, b = arg:match("^(%S+)%s+(%d+)$")
+    elseif arg == "default" then
+        if busy() then return end
+        J.BackToDefault()
+    elseif arg:match("^swap%s+%d+%s+%d+$") then
+        if busy() then return end
+        local a, b = arg:match("^swap%s+(%d+)%s+(%d+)$")
+        J.Swap(tonumber(a), tonumber(b))
+    else
+        local job, b, onoff = arg:match("^(%S+)%s+(%d+)%s*(%a*)$")
         local key
-        for _, j in ipairs(J.Jobs()) do if job and j.key:lower() == job then key = j.key end end
+        for _, j in ipairs(J.Jobs()) do if job and (j.key:lower() == job or J.Job(job) == j.key) then key = j.key end end
         if not (key and b) then
-            ns:Print("/flow jobs [1|2] | <job> <button, 0 for none> | shared on|off")
+            ns:Print("/flow jobs (set-up) | keys | <count> | <job> <button> [on|off] | swap <a> <b> | default | shared on|off | print")
             return
         end
-        if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return end
-        J.SetJob(key, tonumber(b))
+        if busy() then return end
+        b = tonumber(b)
+        J.SetJobOn(b, key, onoff ~= "off")
     end
     for i, l in ipairs(J.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
@@ -431,9 +529,9 @@ end
 -- way to heal a party member in a fight, when a button can't change its target.)
 function J.Hover(b)
     local h = J.Map().hover
-    -- (0.35.565: on by default for buttons 3 and 4, off for the first two; any can be either.)
+    -- (0.35.843: on by default for a button that heals your group; any can be either.)
     if type(h) == "table" and h[b] ~= nil then return h[b] == true end
-    return b >= J.FIRST_EXTRA
+    return J.Has(b, "healOthers") and not J.Has(b, "heal")
 end
 -- Is the game's "Heals land on you with no target" on? (Off, a heal with no unit asks you to pick one.)
 function J.AutoSelfCast()
@@ -457,164 +555,122 @@ function J.SetHover(b, on)
     J.Save(m)
 end
 
--- (0.35.576) A button's theme: what kinds of spell its key and presses cast (ButtonPlan.lua).
--- Pure: the theme a button starts with, from the jobs it has. jobs: { [job] = button }
-function J.DefaultTheme(b, jobs)
-    jobs = jobs or {}
-    local function on(job) return jobs[job] == b end
-    if on("group") then return "others" end
-    if on("healOthers") or on("heal") then return "heal" end
-    if on("buffs") or on("recover") or on("cure") then return "self" end
-    if on("fight") then return "attack" end
-    return "everything"
-end
-function J.Theme(b)
-    local t = J.Map().theme
-    if type(t) == "table" and t[b] and ns:Get("buttonTheme", t[b]) then return t[b] end
-    return J.DefaultTheme(b, J.Map().jobs)
-end
-function J.SetTheme(b, key)
-    local m = copyMap(J.Map())
-    m.theme = {}
-    for k, v in pairs(J.Map().theme or {}) do m.theme[k] = v end
-    m.theme[b] = key   -- (nil: button 2 back to how it was)
-    J.Save(m)
-end
--- (0.35.587) Did you give button b a theme yourself? Buttons 1 and 2 keep their own way of choosing
--- ("I really loved how we had it set up before ... my target and my self easy buttons were set up
--- just right") until you do; then their key and presses come from the one plan, nothing twice:
--- "I want my R button ... to be my healing button ... the one that was my heal button, that is my
--- self button, that button actually now needs to become another attack button."
-function J.Themed(b)
-    local t = J.Map().theme
-    return type(t) == "table" and t[b] ~= nil and ns:Get("buttonTheme", t[b]) ~= nil
-end
-
--- (0.35.603) "Best first": "I want to use the button that is easiest to press the most often ... the
--- most highest priority, what if it went to button 1 always? ... If that doesn't work, then it goes to
--- button 2, then button 3, then button 4 ... you still use those top level, no modifier buttons first,
--- then ... shift ... control ... alt ... control shift." One pool for every button (ButtonPlan.lua):
--- what's due now first, button 1's key first, then each button's key, then each one's Shift, Ctrl, Alt
--- and Ctrl + Shift; buttons after the first take what fits their theme where something does. Button
--- 1's key is still the fight's own pick (the pull, your rotation) whenever it has one. Off by default.
--- (0.35.613) Off unless you turn it on, for everyone: "This reordering of the buttons is not working ...
--- Please make sure that it's off when I reload ... in the middle of a battle, or maybe it was between
--- battles, it switched ... I couldn't imagine if these buttons changed like that on somebody in a raid."
--- (0.35.611 had it on by default on a developer's own copy.)
--- Pure: on? saved: your choice (nil: none yet).
-function J.BestFirstOf(saved) return saved == true end
-function J.BestFirst() return J.BestFirstOf(J.Map().bestFirst) end
-function J.SetBestFirst(on)
-    local m = copyMap(J.Map())
-    m.bestFirst = on and true or false
-    J.Save(m)
-end
--- Does button b take its presses from the one plan? Buttons 3 and 4 always; button 2 with a theme of its
--- own, or in Best first; button 1 in Best first.
-function J.Planned(b)
-    if b >= J.FIRST_EXTRA then return true end
-    if J.BestFirst() then return true end
-    return J.Themed(b)   -- (0.35.618: button 1 too, with a theme of its own)
-end
--- (0.35.618) What "As it is" means for a button, in words: its jobs.
-function J.AsItIs(b)
-    local names = {}
-    for _, j in ipairs(J.Jobs()) do if J.Where(j.key) == b then names[#names + 1] = j.def.name end end
-    if #names == 0 then return "its jobs (none yet)" end
-    if #names > 3 then return string.format("its jobs (%s and %d more)", table.concat(names, ", ", 1, 2), #names - 2) end
-    return "its jobs (" .. table.concat(names, ", ") .. ")"
-end
-
 -------------------------------------------------------------------------------
--- Right-click any button (0.35.564)
+-- Right-click any button (0.35.564; 0.35.843: the one place to set them up)
 --
--- "That right click should work on all of them as long as we're not in combat.
--- And then that right click on there should allow me to do the docking ... all
--- those options for the buttons should just move to the buttons." The same
--- section on every button's right-click menu: how many, where they go, the
--- window. Free undocks every button (the self button too); the others dock them.
+-- "One place to set up the buttons, on the buttons themselves." Button b's own
+-- section first: its jobs, "Only these jobs", hover, its keys. Then, one
+-- pop-out each: swap it with another, how many buttons, where they go, and the
+-- whole set: set-up mode, Flow's own set-up back, the small icons, every
+-- character.
 -------------------------------------------------------------------------------
-function J.MenuItems()
+-- Pure (map given): Flow's own set-up for n buttons, in a line ("Q Fight, Out in the world; E ...").
+function J.DefaultWords(n, role, keyOf)
+    local d = J.Default(n, role)
+    local map = { v = 2, count = n, btn = d }
+    local parts = {}
+    for b = 1, n do
+        local k = keyOf and keyOf(b) or nil
+        parts[#parts + 1] = string.format("%s %s", k or ("button " .. b), J.JobWordsOf(map, b))
+    end
+    return table.concat(parts, "; ")
+end
+function J.MenuItems(b)
+    b = math.max(1, math.min(J.Count(), tonumber(b) or 1))
     local fight = InCombatLockdown()
-    local count, layout = J.Count(), J.Layout()
-    local items = { { title = true, text = "Flow buttons" } }
+    local count = J.Count()
+    local items = { { title = true, text = J.Title(b) .. ": its jobs" } }
+    for _, j in ipairs(J.Jobs()) do
+        local locked = (b == 1 and j.key == "fight") or count == 1
+        local why = (count == 1 and " (One button does every job: add a button to split them.)")
+            or ((b == 1 and j.key == "fight") and " (Button 1 is the Flow key: it always fights.)") or ""
+        items[#items + 1] = { text = j.def.name, tip = (j.def.tip or "") .. why, checked = J.Has(b, j.key), stay = true,
+            disabled = fight or locked,
+            refresh = function(it) it.checked = J.Has(b, j.key) end,
+            func = function() if not InCombatLockdown() and not locked then J.SetJobOn(b, j.key, not J.Has(b, j.key)) end end }
+    end
+    items[#items + 1] = { text = "Only these jobs", checked = J.Only(b), stay = true, disabled = fight,
+        tip = "Ticked: this button casts its own jobs and nothing else; a press they don't fill stays empty. "
+            .. "Not ticked: an empty press takes the next most useful spell of another job (never a fight spell, unless the button fights).",
+        refresh = function(it) it.checked = J.Only(b) end,
+        func = function() if not InCombatLockdown() then J.SetOnly(b, not J.Only(b)) end end }
+    items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true, disabled = fight,
+        tip = "Ticked: this button's heals go on the player your mouse is over (a party frame, or the player). Not ticked: on a friendly player you target, else you.",
+        refresh = function(it) it.checked = J.Hover(b) end,
+        func = function() if not InCombatLockdown() then J.SetHover(b, not J.Hover(b)) end end }
+    for n = 1, 2 do
+        local k = J.KeyOf(b, n)
+        local C = ns.cast
+        local word = k and ((C and C.ShortKey and C.ShortKey(k)) or k) or "none"
+        items[#items + 1] = { text = string.format("%s: %s (change)", n == 1 and "Key" or "Second key", word), disabled = fight,
+            tip = "Press a new key for it: Flow says what it does now before saving (Escape cancels).",
+            func = function() if ns.buttonsView and ns.buttonsView.CaptureKey then ns.buttonsView.CaptureKey(b, n) end end }
+    end
+    -- Swap: everything this button does with another's.
+    if count >= 2 then
+        items[#items + 1] = { title = true, text = "Swap with" }
+        for o = 1, count do
+            if o ~= b then
+                items[#items + 1] = { text = string.format("%s: %s", J.Title(o), J.JobWords(o)), disabled = fight,
+                    tip = string.format("Button %d and button %d swap what they do: their jobs, Only these jobs and hover. Their keys and places stay.%s", b, o,
+                        (b == 1 or o == 1) and " Button 1 keeps Fight: it's the Flow key." or ""),
+                    func = function() if not InCombatLockdown() then J.Swap(b, o) end end }
+            end
+        end
+    end
+    items[#items + 1] = { title = true, text = "How many buttons" }
     for n = 1, J.MAX do
         items[#items + 1] = { text = n == 1 and "One button (it does every job)" or string.format("%d buttons", n), radio = true,
             checked = count == n, disabled = fight, stay = true,
+            tip = "Each number keeps its own set-up; the first time, Flow's own.",
             refresh = function(it) it.checked = J.Count() == n end,
             func = function() if not InCombatLockdown() then J.SetCount(n) end end }
     end
     if count >= 2 then
         items[#items + 1] = { title = true, text = "Where they go" }
+        local layout = J.Layout()
         for _, l in ipairs(J.LAYOUTS) do
             items[#items + 1] = { text = l.name, tip = l.tip, radio = true, checked = layout == l.key, disabled = fight, stay = true,
                 refresh = function(it) it.checked = J.Layout() == l.key end,
                 func = function() if not InCombatLockdown() then J.SetLayout(l.key) end end }
         end
     end
+    items[#items + 1] = { title = true, text = "All the buttons" }
+    local PV = ns.buttonPreview
+    items[#items + 1] = { text = "Set them up: show every button", checked = PV ~= nil and PV.setup == true, stay = true, disabled = fight,
+        tip = "Every button shows, even one with nothing to cast now, with its key and jobs written on it. Right-click one to set it up; Ctrl + drag moves it. Click again when you're done.",
+        refresh = function(it) it.checked = PV ~= nil and PV.setup == true end,
+        func = function() if PV and PV.SetSetup and not InCombatLockdown() then PV.SetSetup(not PV.setup) end end }
     items[#items + 1] = { text = "Show what Shift, Ctrl, Alt do beside each button", checked = ns.ShowDeck(), stay = true, disabled = fight,
         tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too; point at a button for them.",
         refresh = function(it) it.checked = ns.ShowDeck() end,
         func = function() if not InCombatLockdown() then J.SetShowDeck(not ns.ShowDeck()) end end }
-    -- (0.35.603) Best first: the best thing now on button 1's key, then the others' keys, then the presses.
-    items[#items + 1] = { text = "Best first: the best on button 1, then 2, 3, 4", checked = J.BestFirst(), stay = true, disabled = fight,
-        tip = "One pool for every button. What's due now goes on button 1's key first (a buff, food, a cure: whatever it is, "
-            .. "when your rotation has nothing for the key), then on button 2's key, 3's and 4's, then on each one's Shift, Ctrl, "
-            .. "Alt and Ctrl + Shift. The other buttons take what fits their theme where something does. Rare ones (Rebirth, "
-            .. "your potion) stay on the low presses. Nothing twice. Off: each button chooses by its own jobs, as before.",
-        refresh = function(it) it.checked = J.BestFirst() end,
-        func = function() if not InCombatLockdown() then J.SetBestFirst(not J.BestFirst()) end end }
-    -- (0.35.618) Every button the same settings: "They should all have the same settings. There's still
-    -- certain settings that can only be set on button 1 and button 2." Each one: what it casts (as it is,
-    -- by its jobs, or a theme from the one plan: ButtonPlan.lua), and whether its heals go on whoever your
-    -- mouse is over. (Button 1's key stays your rotation's pick in any case: a theme fills its presses.)
-    local BP = ns.buttonPlan
-    for b = 1, (BP and count or 0) do
-        items[#items + 1] = { title = true, text = string.format("Button %d casts", b) }
-        items[#items + 1] = { text = "As it is: " .. J.AsItIs(b), radio = true, checked = not J.Themed(b), disabled = fight, stay = true,
-            tip = string.format("Button %d chooses by its jobs, the way it always has.", b),
-            refresh = function(it) it.checked = not J.Themed(b) end,
-            func = function() if not InCombatLockdown() then J.SetTheme(b, nil) end end }
-        for _, th in ipairs(BP.Themes()) do
-            items[#items + 1] = { text = th.def.name, tip = th.def.tip .. (b == 1 and " (Its key stays your rotation's: the theme fills Shift, Ctrl, Alt and Ctrl + Shift.)" or ""),
-                radio = true, checked = J.Themed(b) and J.Theme(b) == th.key, disabled = fight, stay = true,
-                refresh = function(it) it.checked = J.Themed(b) and J.Theme(b) == th.key end,
-                func = function() if not InCombatLockdown() then J.SetTheme(b, th.key) end end }
-        end
-        items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true, disabled = fight,
-            tip = "Ticked: this button's heals go on the player your mouse is over (a party frame, or the player). Not ticked: on a friendly player you target, else you.",
-            refresh = function(it) it.checked = J.Hover(b) end,
-            func = function() if not InCombatLockdown() then J.SetHover(b, not J.Hover(b)) end end }
-    end
+    items[#items + 1] = { text = "The same buttons on every character", checked = J.Shared(), stay = true, disabled = fight,
+        tip = "Off: each character keeps its own (a healer can have three, a rogue one). On: this character's become everyone's.",
+        refresh = function(it) it.checked = J.Shared() end,
+        func = function() if not InCombatLockdown() then J.SetShared(not J.Shared()) end end }
+    -- Back to Flow's own: its own pop-out, so it's never one stray click.
+    items[#items + 1] = { title = true, text = "Back to the default set-up" }
+    items[#items + 1] = { text = "Put Flow's set-up back: " .. J.DefaultWords(count, J.Role(), J.KeyWord), disabled = fight,
+        tip = "Every button's jobs as Flow sets them for your class and role (Only these jobs and hover off). Keys, places and how many stay.",
+        func = function() if not InCombatLockdown() then J.BackToDefault() end end }
     -- (0.35.609) Every Flow setting about the buttons, a section of its own.
     if ns.settings and ns.settings.WindowItems then
         local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "buttons", "More for the buttons")
         for _, it in ipairs(okW and rows or {}) do items[#items + 1] = it end
     end
-    items[#items + 1] = { text = "Flow Buttons: jobs, keys, hover...", disabled = fight,
-        func = function() if ns.buttonsView then ns.buttonsView:Open() end end }
     return items
 end
-function J.OpenMenu(own)
+-- Button b's menu; own: that button's own options (button 1's after-a-fight order), as a section after.
+function J.OpenMenu(own, b)
     if InCombatLockdown() or not ns.menu then return false end
     local items = {}
+    local ok, mine = pcall(J.MenuItems, b)
+    for _, it in ipairs(ok and mine or {}) do items[#items + 1] = it end
+    if not ok then ns:Log("buttons", "menu: " .. tostring(mine)) end
     for _, it in ipairs(own or {}) do items[#items + 1] = it end
-    if #items > 0 then items[#items + 1] = { sep = true } end
-    for _, it in ipairs(J.MenuItems()) do items[#items + 1] = it end
     ns.menu:Open(items)
     return true
 end
 -- Free undocks the self button; the other layouts dock it (the old "Dock it under Flow's icon").
 function J.DockFor(layout) return layout ~= "free" end
-
--- (0.35.603) Best first, in Flow Settings too (Your easy key), beside the buttons' right-click menu.
-if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", window = "buttons", label = "Best first",
-        note = "(the best thing now on button 1, then 2, 3, 4)",
-        tip = "One pool for every button. What's due now goes on button 1's key first (a buff, food, a cure: whatever it is, "
-            .. "when your rotation has nothing for the key), then on button 2's key, 3's and 4's, then on each one's Shift, Ctrl, "
-            .. "Alt and Ctrl + Shift. The other buttons take what fits their theme where something does. Nothing twice. "
-            .. "Off: each button chooses by its own jobs, as before.",
-        get = function() return J.BestFirst() end,
-        set = function(on) if not InCombatLockdown() then J.SetBestFirst(on) end end }
-end

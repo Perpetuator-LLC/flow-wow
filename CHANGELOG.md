@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.35.843
+
+- **Set up your buttons on the buttons themselves.** Right-click any Flow button: its menu ticks the
+  jobs it does: Fight (attacks, interrupts, stuns, roots: anything you use in a fight), Heal yourself,
+  Heal your group, Cures, Buffs, Rest (eat, drink, bandage) and Out in the world (your route's things
+  to use, gathering, fishing). Any job can go on any button, and on more than one: a job on two buttons
+  splits its spells, the easiest press first (button 1's key, button 2's key, then each one's Shift,
+  Ctrl, Ctrl + Shift and Alt; Rebirth and your potion on the last two). What a button shows is only
+  what its jobs say.
+- **Only these jobs**, per button: ticked, a press its jobs can't fill stays empty. Not ticked, it takes
+  the next most useful spell of another job (never a fight spell on a button that doesn't fight).
+- **Swap with button N**: two buttons swap what they do in one click; their keys and places stay. No
+  more moving jobs one by one to swap buttons 2 and 3.
+- **Set them up** (on the same menu, or `/flow jobs`): every button shows, even one with nothing to do,
+  with its number, key and jobs written under it. Right-click any of them to change it.
+- **Back to the default set-up**: Flow's own for every class, for how many buttons you have and your
+  role (a healer's second button heals the group). Each number of buttons still keeps its own set-up.
+- **Button 1 is the Flow key**: it always fights, and its key is always Flow's own pick; its Shift,
+  Ctrl, Alt and Ctrl + Shift now come from its jobs like every other button's. Button 1 rests you after
+  a kill only while it has the Rest job.
+- **Flow Buttons is now just your buttons' keys**; the presets, the job grid, themes and "Best first"
+  are gone (the jobs do all of that). Your set-up is brought over: each job stays on the button it was
+  on (gathering and fishing are "Out in the world").
+
 ## 0.35.842
 
 - The reputation a kill gives (0.35.841) can now be read by other parts of Flow too, such as choosing

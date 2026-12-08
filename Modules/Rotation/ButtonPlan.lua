@@ -6,21 +6,20 @@
 -- "We don't want to waste any of the easy buttons with modifiers by having the
 -- same spell in it multiple times ... If the user has 2 easy buttons and we
 -- have 4 modifiers, that's 10 spells there ... 4 easy buttons ... 20 spells
--- managed by us, and we'd like those to all be different ... you can kind of
--- theme each one of the easy buttons ... I want my R button ... to be my
--- healing button ... rebirth ... a very rare one, so it should be down on like
--- one of the CS or alt."
+-- managed by us, and we'd like those to all be different."
 --
--- A button has a theme (registry "buttonTheme": what kinds of step it takes).
--- Each tick Flow gathers every step worth having on a key now, from the whole
--- situation (your attacks, heals, potion, cures, food, buffs, your group's
--- buffs, a dead friend), each with a kind and a score; BP.Allocate deals them
--- out: each button's key the best of its theme, then Shift, Ctrl, Alt and
--- Ctrl + Shift the next; rare ones (Rebirth, a potion) on the lowest presses;
--- a press its theme can't fill takes the best left of any; nothing twice.
---
--- Rolled out button by button: buttons 3 and 4 first (ExtraButton.lua), the
--- spells already on the target and self buttons kept off them.
+-- (0.35.843) A button does the jobs ticked on its right-click menu (Buttons.lua,
+-- registry "buttonJob": each job takes some kinds of step). Each tick Flow gathers
+-- every step worth having on a key now, from the whole situation (your attacks,
+-- heals, potion, cures, food, buffs, your group's buffs, a dead friend, your
+-- route's next thing to use), each with a kind and a score; BP.Allocate deals
+-- them out press by press across the buttons, in the order they're easiest to
+-- press: button 1's key, button 2's key ..., then each one's Shift, Ctrl,
+-- Ctrl + Shift and Alt. One job on two buttons splits its spells that way. Rare
+-- ones (Rebirth, a potion) go on Alt and Ctrl + Shift. A button without "Only
+-- these jobs" fills its empty presses with the best left of the other jobs (never
+-- a fight spell on a button that doesn't fight). Button 1's key is always Flow's
+-- own pick (the fight's, your rotation's, your route's): the plan keeps off it.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -35,43 +34,29 @@ BP.PERF = "buttons: the plan"
 local mark = ns.perf.Marker(BP.PERF)
 
 BP.SLOTS = { "key", "shift", "ctrl", "alt", "more" }   -- the key, then Shift, Ctrl, Alt, Ctrl + Shift
-
--- The themes: { name, tip, takes = { [kind] = true } (nil: every kind) }.
-local THEMES = {
-    { "attack",     { order = 10, name = "Attack",       takes = { attack = true },
-        tip = "Your target: attacks, the interrupt, the next spells of your rotation." } },
-    { "heal",       { order = 20, name = "Heal",         takes = { heal = true, emergency = true, bandage = true },
-        tip = "Heals (on a friendly target, else you), your healthstone or potion, a bandage." } },
-    -- (0.35.694) Your buffs and your group's on one button: "buff me and buff the group, just all, not
-    -- one: whatever button has buffs." Nothing twice, so the first button that takes buffs gets them.
-    { "self",       { order = 30, name = "Self",         takes = { cure = true, food = true, buff = true, group = true, bandage = true, emergency = true },
-        tip = "You: cures, eating and drinking, your buffs and your group's." } },
-    { "others",     { order = 40, name = "Others",       takes = { group = true, heal = true, rez = true },
-        tip = "Your group and friends: their buffs, heals on them, bringing them back." } },
-    { "buffs",      { order = 50, name = "Buffs and food", takes = { buff = true, group = true, food = true },
-        tip = "Your buffs, your group's, food and drink." } },
-    { "utility",    { order = 55, name = "Utility",      takes = { utility = true, emergency = true, rez = true },
-        tip = "In a fight when it goes wrong: interrupts and stuns, getting away (roots), putting one to sleep, your potion, Rebirth." } },
-    { "everything", { order = 60, name = "Everything",   takes = nil,
-        tip = "Whatever matters most now, of every kind." } },
-}
-for _, t in ipairs(THEMES) do ns:Register("buttonTheme", t[1], t[2]) end
+-- (0.35.843) The order a job's spells are dealt in, easiest first: the key, Shift, Ctrl, Ctrl + Shift,
+-- then Alt (the thumb's stretch). Rare ones only on the last two.
+BP.SPLIT = { "key", "shift", "ctrl", "more", "alt" }
+BP.RARE_SLOTS = { more = true, alt = true }
 
 -- Pure (0.35.694): the situation as a buff button sees it: an enemy targeted doesn't hold a buff for a friend.
 function BP.BuffCtx(ctx)
     if type(ctx) ~= "table" or not ctx.hostile then return ctx end
     return setmetatable({ hostile = false }, { __index = ctx })
 end
-function BP.Themes()
+
+-- (0.35.843) Pure: the kinds of step a button with these jobs takes. jobs: { key } or { [key] = true }.
+-- -> { [kind] = true }
+function BP.KindsOf(jobs)
     local out = {}
-    for key, def in ns:Each("buttonTheme") do out[#out + 1] = { key = key, def = def } end
-    table.sort(out, function(a, b) return (a.def.order or 0) < (b.def.order or 0) end)
+    local function add(job)
+        local def = ns:Get("buttonJob", ns.buttons and ns.buttons.Job and ns.buttons.Job(job) or job)
+        for kind in pairs(def and def.kinds or {}) do out[kind] = true end
+    end
+    for k, v in pairs(jobs or {}) do
+        if type(k) == "number" then add(v) elseif v then add(k) end
+    end
     return out
-end
-function BP.Takes(theme, kind)
-    local def = ns:Get("buttonTheme", theme or "everything")
-    if not def or not def.takes then return true end
-    return def.takes[kind] == true
 end
 
 -------------------------------------------------------------------------------
@@ -97,12 +82,19 @@ function BP.OtherKind(role, harmful)
     if harmful == true then return "attack" end
     return "other"
 end
+-- Never a filler on a button that hasn't the job: your route's steps go where "Out in the world" is.
+BP.JOB_ONLY = { world = true }
 
--- cands: { { step, kind, score, rare } }; buttons: { { b, theme, pinned = { [slot] = step } } }
--- in order; seen: { [id] = true } already on other buttons (added to).
+-- (0.35.843) cands: { { step, kind, score, rare } }; buttons, in number order:
+--   { { b, kinds = { [kind] = true }, only = true (Only these jobs), fights = true (has Fight),
+--       keyHeld = true (its key is Flow's own pick: left alone), pinned = { [slot] = step } } }
+-- seen: { [id] = true } already on a key somewhere (added to).
 --   -> { [b] = { key = step, shift = step, ctrl = step, alt = step, more = step } }
+-- The best first, by score; a spell keeps its press from one moment to the next while the scores
+-- do (what's due now isn't moved ahead: "a press keeps its spell" beats a press that jumps).
 function BP.Allocate(cands, buttons, seen)
     seen = seen or {}
+    buttons = buttons or {}
     local list = {}
     for i, c in ipairs(cands or {}) do
         if c.step and BP.Id(c.step) then list[#list + 1] = { c = c, i = i } end
@@ -114,169 +106,79 @@ function BP.Allocate(cands, buttons, seen)
     end)
     local out = {}
     local function free(id) return id and not seen[id] end
-    -- Pinned slots first: they're yours.
-    for _, btn in ipairs(buttons or {}) do
+    local function open(btn, slot) return out[btn.b][slot] == nil and not (slot == "key" and btn.keyHeld) end
+    local function take(btn, slot, c) out[btn.b][slot] = c.step; seen[BP.Id(c.step)] = true end
+    -- The best free one: of the button's jobs (mine), or a filler (not mine); rare or not.
+    local function best(btn, mine, rare)
+        for _, e in ipairs(list) do
+            local c = e.c
+            if free(BP.Id(c.step)) and (c.rare and true or false) == rare then
+                if mine then
+                    if btn.kinds and btn.kinds[c.kind] then return c end
+                elseif not BP.JOB_ONLY[c.kind] and (btn.fights or not BP.Fights(c.kind)) then
+                    return c
+                end
+            end
+        end
+    end
+    -- Pinned slots first: they're Flow's or yours.
+    for _, btn in ipairs(buttons) do
         out[btn.b] = {}
         for slot, s in pairs(btn.pinned or {}) do
             local id = BP.Id(s)
             if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true end
         end
     end
-    -- Each button's own theme: plain steps from the key down, rare ones from the bottom up.
-    for _, btn in ipairs(buttons or {}) do
-        local mine = out[btn.b]
-        local plain, rare = {}, {}
-        for _, e in ipairs(list) do
-            if BP.Takes(btn.theme, e.c.kind) and free(BP.Id(e.c.step)) then
-                if e.c.rare then rare[#rare + 1] = e.c else plain[#plain + 1] = e.c end
-            end
-        end
-        local ri = 1
-        for k = #BP.SLOTS, 2, -1 do   -- rare: Ctrl + Shift, then Alt (never the key)
-            local slot = BP.SLOTS[k]
-            if k < 4 then break end
-            local c = rare[ri]
-            if c and not mine[slot] and free(BP.Id(c.step)) then mine[slot] = c.step; seen[BP.Id(c.step)] = true; ri = ri + 1 end
-        end
-        local pi = 1
-        for _, slot in ipairs(BP.SLOTS) do
-            while not mine[slot] and plain[pi] do
-                local c = plain[pi]
-                pi = pi + 1
-                if free(BP.Id(c.step)) then mine[slot] = c.step; seen[BP.Id(c.step)] = true end
+    -- Rare ones of each button's jobs: Alt, then Ctrl + Shift ("Rebirth ... a very rare one, so it
+    -- should be down on like one of the CS or alt").
+    for _, slot in ipairs({ "alt", "more" }) do
+        for _, btn in ipairs(buttons) do
+            if open(btn, slot) then
+                local c = best(btn, true, true)
+                if c then take(btn, slot, c) end
             end
         end
     end
-    -- A press its theme couldn't fill: the best left of any kind (not the key: that stays its
-    -- theme's). (0.35.579: never an attack on a button that isn't for attacking: a heal button
-    -- filled with Prowl, Dash and Cower was no use.)
+    -- Each job's own, press by press across the buttons that have it: button 1's key, button 2's key,
+    -- then each one's Shift, Ctrl, Ctrl + Shift, Alt.
+    for _, slot in ipairs(BP.SPLIT) do
+        for _, btn in ipairs(buttons) do
+            if open(btn, slot) then
+                local c = best(btn, true, false)
+                if c then take(btn, slot, c) end
+            end
+        end
+    end
+    -- What's left: the best of any other job, on a button without "Only these jobs" (plain ones from
+    -- the key down, rare ones on the last two presses). (0.35.579, 0.35.838: never a fight spell on a
+    -- button that isn't for fighting: a heal button filled with Prowl, Dash and Cower was no use.)
+    for _, slot in ipairs(BP.SPLIT) do
+        for _, btn in ipairs(buttons) do
+            if not btn.only and open(btn, slot) then
+                local c = best(btn, false, false) or (BP.RARE_SLOTS[slot] and best(btn, false, true)) or nil
+                if c then take(btn, slot, c) end
+            end
+        end
+    end
+    -- (0.35.579) Nothing left for a key: the first press moves up (one that isn't rare, if any), so a
+    -- key never sits empty while its presses cast.
     local rareStep = {}
     for _, e in ipairs(list) do if e.c.rare then rareStep[e.c.step] = true end end
-    for _, btn in ipairs(buttons or {}) do
+    for _, btn in ipairs(buttons) do
         local mine = out[btn.b]
-        local attacks = btn.theme == "attack" or btn.theme == "everything" or btn.theme == nil
-        -- (0.35.838) Nor anything else you use in a fight: "R is set to Buff your group only, yet shows
-        -- Nature's Grasp, Entangling Roots and War Stomp." Those are utility (stop it, get away), and the
-        -- filler only kept attacks off; Starfire came in the same way from your other spells. A fight
-        -- spell fills only a button that's for fighting (BP.Fights).
-        -- (Plain ones from the key down, then rare ones from Ctrl + Shift up: Rebirth stays low.)
-        -- (0.35.736: from the key, not Shift. An empty key took its Shift's spell below, which left
-        -- Shift empty while spells were still to be had: a gap in the middle of the presses.)
-        for k = 1, #BP.SLOTS do
-            local slot = BP.SLOTS[k]
-            if not mine[slot] then
-                for _, e in ipairs(list) do
-                    local id = BP.Id(e.c.step)
-                    if free(id) and not e.c.rare and (attacks or not BP.Fights(e.c.kind)) then mine[slot] = e.c.step; seen[id] = true; break end
-                end
-            end
-        end
-        for k = #BP.SLOTS, 2, -1 do
-            local slot = BP.SLOTS[k]
-            if not mine[slot] then
-                for _, e in ipairs(list) do
-                    local id = BP.Id(e.c.step)
-                    if free(id) and e.c.rare and (attacks or not BP.Fights(e.c.kind)) then mine[slot] = e.c.step; seen[id] = true; break end
-                end
-            end
-        end
-        -- (0.35.579) Its theme had nothing left for the key: the first press moves up (one that
-        -- isn't rare, if any), so the key never sits empty while its presses cast.
-        if not mine.key then
+        if not mine.key and not btn.keyHeld then
             local from
-            for k = 2, #BP.SLOTS do
-                local s = mine[BP.SLOTS[k]]
-                if s and not rareStep[s] then from = BP.SLOTS[k] break end
+            for _, slot in ipairs(BP.SPLIT) do
+                local s = mine[slot]
+                if slot ~= "key" and s and not rareStep[s] then from = slot break end
             end
             if not from then
-                for k = 2, #BP.SLOTS do if mine[BP.SLOTS[k]] then from = BP.SLOTS[k] break end end
+                for _, slot in ipairs(BP.SPLIT) do if slot ~= "key" and mine[slot] then from = slot break end end
             end
             if from then mine.key, mine[from] = mine[from], nil end
         end
     end
     return out
-end
--- (0.35.603) Pure: Best first (Buttons.lua J.BestFirst). Dealt by press across the buttons, biggest
--- button first (BP.BySize): every button's key, then every Shift, then Ctrl, Alt and Ctrl + Shift.
--- (0.35.615) "There should never be a gap. The control shift should not be filled if alt is not filled,
--- control is not filled, shift's not filled." So nothing jumps ahead to a low press: the order is what's
--- due (the nearest button first; a button's theme picks among it), then what isn't due, then the rare
--- ones (Rebirth, a resurrection, your potion) when nothing else is left. A rare one that's due (Rebirth
--- with a dead friend targeted) goes with what's due. Pinned slots (button 1's key while the fight has a
--- pick of its own) are kept. Nothing twice.
---   -> { [b] = row }, { [id] = true } for the steps that are due
-function BP.AllocateBestFirst(cands, buttons, seen)
-    seen = seen or {}
-    local list, due = {}, {}
-    for i, c in ipairs(cands or {}) do
-        local id = c.step and BP.Id(c.step)
-        if id then
-            list[#list + 1] = { c = c, i = i }
-            if c.due then due[id] = true end
-        end
-    end
-    table.sort(list, function(a, b)
-        local da, db = a.c.due and 1 or 0, b.c.due and 1 or 0
-        if da ~= db then return da > db end
-        local ra, rb = a.c.rare and 1 or 0, b.c.rare and 1 or 0
-        if ra ~= rb then return ra < rb end
-        local sa, sb = a.c.score or 0, b.c.score or 0
-        if sa ~= sb then return sa > sb end
-        return a.i < b.i
-    end)
-    local out = {}
-    local function free(id) return id and not seen[id] end
-    local function take(btn, slot, c) out[btn.b][slot] = c.step; seen[BP.Id(c.step)] = true end
-    for _, btn in ipairs(buttons or {}) do
-        out[btn.b] = {}
-        for slot, s in pairs(btn.pinned or {}) do
-            local id = BP.Id(s)
-            if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true end
-        end
-    end
-    -- One of the list: wantDue (true / false), of a theme (nil: any), rare ones too or not.
-    local function first(wantDue, theme, rareToo)
-        for _, e in ipairs(list) do
-            if free(BP.Id(e.c.step)) and (e.c.due and true or false) == wantDue and (rareToo or wantDue or not e.c.rare)
-                and (not theme or BP.Takes(theme, e.c.kind)) then return e.c end
-        end
-    end
-    for k = 1, #BP.SLOTS do
-        local slot = BP.SLOTS[k]
-        for n, btn in ipairs(buttons or {}) do
-            if not out[btn.b][slot] then
-                local theme = n > 1 and btn.theme or nil
-                local pick = (theme and first(true, theme)) or first(true)
-                    or (theme and first(false, theme)) or first(false)
-                    or (theme and first(false, theme, true)) or first(false, nil, true)
-                if pick then take(btn, slot, pick) end
-            end
-        end
-    end
-    return out, due
-end
-
--- (0.35.611) Pure: the buttons from the biggest to the smallest (the same size: by number). "The
--- priority was the big buttons. So everything gravitates there ... going out from the biggest to the
--- smallest. And right now we have like the revive ones at the lowest button, and they should be in
--- closer." sizeOf(b) -> its size on the screen (nil: as button 1's).
-function BP.BySize(buttons, sizeOf)
-    local out = {}
-    for i, btn in ipairs(buttons or {}) do out[i] = btn end
-    local size = {}
-    for _, btn in ipairs(out) do size[btn.b] = tonumber(sizeOf and sizeOf(btn.b)) or 1 end
-    table.sort(out, function(a, b)
-        local sa, sb = size[a.b], size[b.b]
-        if math.abs(sa - sb) > 0.001 then return sa > sb end
-        return a.b < b.b
-    end)
-    return out
-end
-BP.FRAMES = { "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }
-local function onScreenSize(b)
-    local f = _G[BP.FRAMES[b] or ""]
-    if not (f and f.GetEffectiveScale and f.GetWidth) then return nil end
-    return (f:GetWidth() or 0) * (f:GetEffectiveScale() or 1)
 end
 
 -- (0.35.603) Pure: one cure for each kind of thing on you: "I did notice that I got poison on 2 of them"
@@ -340,8 +242,7 @@ function BP.Candidates(fight)
     local hostile = fight or (ctx and ctx.hostile == true) or false
     local hurt = fight or (tonumber(E.hurt) or 0) > 0 or (ctx and ctx.lowHealth == true) or false
     local deadFriend = UnitExists("target") and yes(UnitIsDead("target")) and yes(UnitIsFriend("player", "target")) or false
-    local J = ns.buttons
-    local healUnit = J and J.HealUnit and J.HealUnit(3) or "player"
+    local healUnit = "auto"   -- (each button's own: BP.WithUnits)
     -- Attacks: what the key would hold at the pull, then the rest of your fight's spells in order.
     if def then
         local okL, lock = pcall(function() return def.pullLock and def.pullLock(nil, E) end)
@@ -552,35 +453,6 @@ function BP.OtherSpellsNow(def)
 end
 BP._others = others   -- (tests)
 
--- What the target and self buttons already cast (read from their secure attributes), so
--- buttons 3 and 4 don't cast it again. -> { [id] = true }
-BP.READ = {
-    FlowCastButton = { "", "-ctrl", "-heal", "-emerg", "-more" },
-    FlowBuffButton = { "", "-careshift", "-carectrl", "-carealt", "-caremore" },
-}
--- (0.35.736) Hidden or shown alike: a hidden button's key still casts what it holds. Read only while
--- they showed, buttons 3 and 4 changed with your target: nothing targeted (button 1 hidden) gave them
--- Bash, War Stomp and Entangling Roots, an enemy targeted (button 1 shown) took them away again.
-function BP.OnOthers(skip)
-    local seen = {}
-    for name, suffixes in pairs(BP.READ) do
-        local btn = _G[name]
-        if btn and not (skip and skip[name]) then
-            for _, suf in ipairs(suffixes) do
-                local spell = btn:GetAttribute(suf == "" and "spell" or ("*spell" .. suf))
-                local item = btn:GetAttribute(suf == "" and "item" or ("*item" .. suf))
-                local id = BP.Id({ spell = spell, item = item })
-                if id then seen[id] = true end
-            end
-        end
-    end
-    return seen
-end
-
--- The plan for buttons 3 and 4 now. -> { [b] = row }
--- The plan now: buttons 3 and 4, and button 2 when you gave it a theme (0.35.587). The target button
--- (and button 2 as it is) keep their own choosing: what they cast is kept off the planned ones.
--- Worked out at most every 0.2 s: the buttons' ticks, the self button's presses and the pull all ask.
 -- (0.35.603) What button 1's key casts now, from its own secure attributes: { spell } or { item }, or nil.
 function BP.KeyNow()
     local btn = _G.FlowCastButton
@@ -590,57 +462,87 @@ function BP.KeyNow()
     if item then return { item = item } end
     return nil
 end
+
+-- (0.35.843) Your route's next thing to use, for a button with "Out in the world" when button 1 hasn't
+-- it (Actions.lua X:Current, asked for the plan): only what a button can cast, a spell or an item
+-- (talking to someone or picking something up is the game's interact key: button 1's). Fishing on the
+-- self button stays its own (X:Current leaves it out, X.OnBuffOnly).
+function BP.WorldStep()
+    local J, X = ns.buttons, ns.actions
+    if not (J and X and X.Current) or J.Has(1, "world") then return nil end
+    X._planAsking = true
+    local ok, s = pcall(X.Current, X)
+    X._planAsking = nil
+    if not (ok and type(s) == "table" and (s.spell or s.item)) then return nil end
+    return s
+end
+
+-- (0.35.843) Pure: a heal on the button's own target: whoever your mouse is over on a button for your
+-- group, a friend you target else you on the others (Buttons.lua J.HealUnit). unitOf(b) -> unit.
+function BP.WithUnits(plan, unitOf)
+    for b, row in pairs(plan or {}) do
+        local unit = unitOf and unitOf(b)
+        if unit then
+            for slot, s in pairs(row) do
+                if s.kind == "heal" and s.unit ~= unit then
+                    local copy = {}
+                    for k, v in pairs(s) do copy[k] = v end
+                    copy.unit = unit
+                    row[slot] = copy
+                end
+            end
+        end
+    end
+    return plan
+end
+
+-- The buttons as the plan deals to them, from the map: every button you have, in order.
+-- keyStep: button 1's key (Flow's pick, kept off the other buttons); its key is never dealt.
+function BP.Buttons(J, keyStep)
+    local out = {}
+    for b = 1, J.Count() do
+        local jobs = J.JobsOf(b)
+        local set = {}
+        for _, j in ipairs(jobs) do set[j] = true end
+        out[#out + 1] = { b = b, kinds = BP.KindsOf(jobs), only = J.Only(b) or nil, fights = set.fight or nil,
+            keyHeld = b == 1 or nil, pinned = (b == 1 and BP.Id(keyStep)) and { key = keyStep } or nil }
+    end
+    return out
+end
+
 local cache = { at = -1, fight = nil, plan = nil }
--- keyStep (Best first): button 1's key as the fight or your rotation picked it (E.shown, the pull's
--- lock), pinned there; nil: what the key casts now (so every button sees the same plan); false: the
--- plan picks it too.
+-- The plan now: { [b] = row }, { [id] = true } for the steps that are due. Worked out at most every
+-- 0.2 s: the buttons' ticks, the self button's presses and the pull all ask.
+-- keyStep: button 1's key as the fight or your rotation picked it (E.shown, the pull's lock); nil:
+-- what the key casts now; false: none.
 function BP.Plan(fight, keyStep)
     local J = ns.buttons
     if not J then return {} end
     fight = fight and true or false
-    local best = J.BestFirst and J.BestFirst() or false
-    local planned1 = best or (J.Themed and J.Themed(1)) or false   -- (0.35.618: button 1 in the plan)
-    if planned1 and keyStep == nil then keyStep = BP.KeyNow() end
-    local keyId = planned1 and keyStep and BP.Id(keyStep) or nil
-    if cache.plan and cache.fight == fight and cache.best == best and cache.keyId == keyId and GetTime() - cache.at < 0.2 then return cache.plan, cache.due end
-    local buttons, skip = {}, {}
-    if best then
-        -- (0.35.603) Best first: every button from the pool, button 1's key first.
-        buttons[1] = { b = 1, theme = J.Theme(1), pinned = keyId and { key = keyStep } or nil }
-        skip.FlowCastButton = true
-        if J.Count() >= 2 then
-            buttons[2] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
-            skip.FlowBuffButton = true
-        end
-    else
-        -- (0.35.618) Button 1 with a theme of its own: its presses from the plan, its key your rotation's.
-        if J.Themed and J.Themed(1) then
-            buttons[#buttons + 1] = { b = 1, theme = J.Theme(1), pinned = keyId and { key = keyStep } or nil }
-            skip.FlowCastButton = true
-        end
-        if J.Count() >= 2 and J.Themed and J.Themed(2) then
-            buttons[#buttons + 1] = { b = 2, theme = J.Theme(2), pinned = J.Pinned and J.Pinned(2) or nil }
-            skip.FlowBuffButton = true
-        end
+    if keyStep == nil then keyStep = BP.KeyNow() end
+    local keyId = keyStep and BP.Id(keyStep) or nil
+    if cache.plan and cache.fight == fight and cache.keyId == keyId and GetTime() - cache.at < 0.2 then return cache.plan, cache.due end
+    local cands = BP.Candidates(fight)
+    if not fight then
+        local okW, w = pcall(BP.WorldStep)
+        if okW and w then table.insert(cands, 1, { step = w, kind = "world", score = 200, due = true }) end
     end
-    for b = J.FIRST_EXTRA, J.Count() do buttons[#buttons + 1] = { b = b, theme = J.Theme(b), pinned = J.Pinned and J.Pinned(b) or nil } end
-    local plan, due = {}, {}
-    if #buttons > 0 then
-        if best then plan, due = BP.AllocateBestFirst(BP.Candidates(fight), BP.BySize(buttons, onScreenSize), BP.OnOthers(skip))   -- (0.35.611: the biggest first)
-        else plan = BP.Allocate(BP.Candidates(fight), buttons, BP.OnOthers(skip)) end
+    local due = {}
+    for _, c in ipairs(cands) do
+        local id = c.due and BP.Id(c.step)
+        if id then due[id] = true end
     end
-    cache.at, cache.fight, cache.best, cache.keyId, cache.plan, cache.due = GetTime(), fight, best, keyId, plan, due
+    local plan = BP.WithUnits(BP.Allocate(cands, BP.Buttons(J, keyStep), {}), J.HealUnit)
+    cache.at, cache.fight, cache.keyId, cache.plan, cache.due = GetTime(), fight, keyId, plan, due
     return plan, due
 end
 function BP.Extras(fight) return BP.Plan(fight) end   -- (its first name: buttons 3 and 4)
--- The planned row for button 1 or 2, or nil (not planned: it chooses as it always has).
+-- Button b's planned row.
 function BP.Row(b, fight, keyStep)
-    local J = ns.buttons
-    if b <= 2 and not (J and J.Planned and J.Planned(b)) then return nil end
     return BP.Plan(fight, keyStep)[b]
 end
--- (0.35.603) A planned button's row and whether any of its presses is due now (Best first: a button
--- with nothing due goes away out of a fight, as buttons 3 and 4 do).
+-- (0.35.603) A button's row and whether any of its presses is due now (a button with nothing due
+-- goes away out of a fight).
 function BP.RowDue(b, fight)
     local row = BP.Row(b, fight)
     if not row then return nil, false end
@@ -651,25 +553,8 @@ function BP.RowDue(b, fight)
     end
     return row, false
 end
--- (0.35.603) Best first, out of a fight: button 1's key when your rotation has nothing for it: the
--- best of the pool, if it's due now (else nil: the button goes away, as it does). As a step the
--- target button can set (an item gets its type).
-function BP.BestKey()
-    local J = ns.buttons
-    if not (J and J.BestFirst and J.BestFirst()) then return nil end
-    local plan, due = BP.Plan(false, false)   -- (false: the plan picks the key: what the key holds now may be the last pick)
-    local s = plan and plan[1] and plan[1].key
-    if not (s and due and due[BP.Id(s)]) then return nil end
-    if s.item and not s.type then
-        local copy = {}
-        for k, v in pairs(s) do copy[k] = v end
-        copy.type = "item"
-        s = copy
-    end
-    return s
-end
--- (0.35.603) Best first: button 1's Shift, Ctrl, Alt and Ctrl + Shift as the target button sets them
--- ({ shift, ctrl, alt, more }), around its key. nil: not Best first.
+-- (0.35.603) Button 1's Shift, Ctrl, Alt and Ctrl + Shift as the target button sets them
+-- ({ shift, ctrl, alt, more }), around its key.
 function BP.TargetQueue(fight, keyStep)
     local row = BP.Row(1, fight, keyStep)
     if not row then return nil end
@@ -678,24 +563,20 @@ end
 
 function BP.Lines()
     local J = ns.buttons
-    local best = J and J.BestFirst and J.BestFirst()
-    local out = { best and "Flow button plan (Best first: every button, button 1's key first):"
-        or "Flow button plan (the buttons that take their presses from it; the others' spells kept off them):" }
+    local out = { "Flow button plan (each button's jobs; button 1's key is Flow's own pick):" }
     local okP, plan, due = pcall(BP.Plan, InCombatLockdown(), E.shown)
-    -- (0.35.618: every button that takes its presses from the plan: buttons 3 and 4, and 1 or 2 with a theme.)
     for b = 1, J and J.Count() or 0 do
-        if J.Planned and J.Planned(b) then
-            local row = okP and plan[b] or {}
-            local parts = {}
-            for i, slot in ipairs(BP.SLOTS) do
-                local s = row[slot]
-                local mark = (s and due and due[BP.Id(s)]) and "*" or ""
-                parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", mark)
-            end
-            out[#out + 1] = string.format("  button %d (%s): %s", b, J.Theme(b), table.concat(parts, ", "))
+        local row = okP and plan[b] or {}
+        local parts = {}
+        for i, slot in ipairs(BP.SLOTS) do
+            local s = row[slot]
+            local star = (s and due and due[BP.Id(s)]) and "*" or ""
+            parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", star)
         end
+        out[#out + 1] = string.format("  button %d (%s%s): %s", b, J.JobWords and J.JobWords(b) or "?", J.Only(b) and ", only these" or "", table.concat(parts, ", "))
     end
-    if best then out[#out + 1] = "  (* due now)" end
+    out[#out + 1] = "  (* due now)"
+    if not okP then out[#out + 1] = "  the plan failed: " .. tostring(plan) end
     -- (0.35.737) Whether Flow can see a poison or curse on you: the button with its cure shows only then.
     local r = E.debuffRead
     if r then

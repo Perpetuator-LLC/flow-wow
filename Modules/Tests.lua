@@ -20098,8 +20098,8 @@ ns:Register("test", "self button: an item on it pushes the spell it replaced ont
         -- hurt at the reload moved this one off Shift.)
         local wasCurrent = BB.Current
         BB.Current = nil
-        local okN, calmPlan   -- (0.35.612: as button 2 chooses by itself: Best first off)
-        with(ns.buttons, "BestFirst", function() return false end, function() okN, calmPlan = pcall(K.Now, false) end)
+        local okN, calmPlan   -- (0.35.843: as button 2 chooses without the plan, its fallback)
+        with(ns.buttons, "Planned", function() return false end, function() okN, calmPlan = pcall(K.Now, false) end)
         BB.Current = wasCurrent
         t:ok(okN and calmPlan.shift and calmPlan.shift.spell == "Test Spell 987654394", "out of one: the pushed-off spell is on the first press")
         BB.displaced = was
@@ -29015,7 +29015,7 @@ ns:Register("test", "group buffs: a buff button isn't held by your target, takes
     t:eq(seen.level, 29, "the rest of the situation as it is")
     t:eq(ctx.hostile, true, "(Flow's key still sees the enemy)")
     t:eq(E.GroupHeld({}, nil, seen, false, true), nil, "nothing holds the buffs then")
-    t:ok(ns:Get("buttonTheme", "self").takes.group == true, "the button with your buffs takes your group's too")
+    t:ok(ns:Get("buttonJob", "buffs").kinds.group == true, "the button with your buffs takes your group's too")
     local lines = E.GroupShortLines({
         { name = "Kenpapi", states = { { spell = "Mark of the Wild", state = "missing" }, { spell = "Thorns", state = "missing" } } },
         { name = "Kra", states = { { spell = "Mark of the Wild", state = "has a more powerful one (the game refused yours)" }, { spell = "Thorns", state = "not for them" } } },

@@ -16,7 +16,7 @@ Menu.WINDOW_TIPS = {
     Improvements = "Flow Improvements: what would help most now, best first: gear, bag room, skills, quests to hand in.",
     Professions = "Flow Professions: what to make next to skill up, what it takes, and where to get it.",
     Banker = "Flow Banker: what goes in and out of your bank, and what to sell. It opens at the bank by itself.",
-    Buttons = "Flow Buttons: how many Flow buttons you have, their keys, and what each one does.",
+    Buttons = "Flow Buttons: your buttons' keys; every button shows with its jobs, right-click one to change it.",
     SellerOverrides = "What you told Flow to sell or to keep, and what you bought back (Flow never sells that again): click a line to flip it, right-click to let Flow decide. Flow Banker's Withdraw, Overrides.",
     Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and its button tags it from range.",
 }
@@ -685,8 +685,8 @@ Menu.SECTIONS = { "Custom route", "Order", "Route", "Quests", "Nearest...", "Way
 -- how many, where they go and docking are on every button's right-click now; here, the window.
 function Menu.ButtonItems()
     return {
-        { text = "Flow Buttons: how many, where, jobs, keys... (or right-click any button)", disabled = InCombatLockdown(),
-          tip = "How many buttons (one does every job), where they go, which does which job, and each one's keys. Right-click any of Flow's buttons for how many and where they go. /flow jobs",
+        { text = "Set up your buttons (or right-click any of them)", disabled = InCombatLockdown(),
+          tip = "Every button shows with its jobs; right-click one to change what it does, how many there are and where they go. Flow Buttons opens for their keys. /flow jobs",
           func = function() if ns.buttonsView then ns.buttonsView:Open() end end },
     }
 end

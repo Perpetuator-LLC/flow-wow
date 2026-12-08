@@ -155,24 +155,23 @@ local function jobSteps(b, ctx, def)
     local Jm = J()
     local out = {}
     local function add(job, s) if s then out[job] = out[job] or {}; table.insert(out[job], s) end end
-    local mine = {}
-    for _, j in ipairs(Jm.Jobs()) do if Jm.Where(j.key) == b then mine[j.key] = true end end
+    local function mine(job) return Jm.Has(b, job) end
     local BB = ns.buffButton
-    local self = (mine.buffs or mine.recover or mine.cure) and BB and BB.JobSteps and select(2, pcall(BB.JobSteps)) or nil
+    local self = (mine("buffs") or mine("rest") or mine("cures")) and BB and BB.JobSteps and select(2, pcall(BB.JobSteps)) or nil
     if type(self) ~= "table" then self = {} end
-    if mine.heal then add("heal", X.HealStep(b)) end
-    if mine.cure then add("cure", self.cure) end
-    if mine.recover then add("recover", self.recover); add("recover", self.camp) end
-    if mine.buffs then add("buffs", self.buffs); add("buffs", self.items) end
-    if mine.group and ctx and def then
+    if mine("heal") then add("heal", X.HealStep(b)) end
+    if mine("cures") then add("cures", self.cure) end
+    if mine("rest") then add("rest", self.recover); add("rest", self.camp) end
+    if mine("buffs") then add("buffs", self.buffs); add("buffs", self.items) end
+    if mine("buffs") and ctx and def then
         asking = true
         local okF, f = pcall(E.FriendTarget, E, ctx, def)
         local okG, g = pcall(E.GroupBuff, E, ctx, def)
         asking = nil
-        add("group", okF and f or nil)
-        add("group", okG and g or nil)
+        add("buffs", okF and f or nil)
+        add("buffs", okG and g or nil)
     end
-    if mine.healOthers then add("healOthers", X.HealStep(b)) end
+    if mine("healOthers") then add("healOthers", X.HealStep(b)) end
     return out
 end
 -- Pure: button b's steps in Flow's order of jobs, each once (the same spell or item
@@ -205,11 +204,11 @@ end
 do
     local gb, ft = E.GroupBuff, E.FriendTarget
     function E:GroupBuff(...)
-        if not asking and J() and J().Where("group") >= J().FIRST_EXTRA then return nil end
+        if not asking and J() and J().Count() > 1 and not J().Has(1, "buffs") then return nil end
         return gb(self, ...)
     end
     function E:FriendTarget(...)
-        if not asking and J() and J().Where("group") >= J().FIRST_EXTRA then return nil end
+        if not asking and J() and J().Count() > 1 and not J().Has(1, "buffs") then return nil end
         return ft(self, ...)
     end
 end
@@ -400,7 +399,7 @@ local function build(b)
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
     btn:HookScript("OnClick", function(_, mouse, down)
-        if mouse == "RightButton" and not down and not InCombatLockdown() then J().OpenMenu() end
+        if mouse == "RightButton" and not down and not InCombatLockdown() then J().OpenMenu(nil, b) end
     end)
     local e = ns.ICON_EDGE or 3
     btn.edge = btn:CreateTexture(nil, "BACKGROUND")
@@ -454,16 +453,13 @@ local function build(b)
         ns.buttonTip.Register(b, function()
             local steps = btn.flowSteps or {}
             local more = {}
-            local jobs = {}
-            for _, j in ipairs(J().Jobs()) do if J().Where(j.key) == b then jobs[#jobs + 1] = j.def.name end end
-            more[#more + 1] = "Its jobs: " .. (#jobs > 0 and table.concat(jobs, ", ") or "none (give it some in Flow Buttons)")
-            if J().Where("healOthers") == b then
+            more[#more + 1] = "Its jobs: " .. J().JobWords(b) .. (J().Only(b) and " (only these)" or "")
+            if J().Has(b, "healOthers") or J().Has(b, "heal") then
                 more[#more + 1] = J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you."
             end
             -- (0.35.694) A button that buffs your group: each person's buffs, so "it isn't buffing them"
             -- can be told from "they have a stronger one".
-            local theme = ns:Get("buttonTheme", J().Theme(b))
-            if theme and (theme.takes == nil or theme.takes.group) and E.GroupShort then
+            if J().Has(b, "buffs") and E.GroupShort then
                 local okS, lines = pcall(E.GroupShort, E, E.Definition and E:Definition())
                 if okS and #lines > 0 then
                     more[#more + 1] = "Your group's buffs:"
@@ -474,7 +470,7 @@ local function build(b)
             return { step = btn.flowStep, presses = { shift = steps[2], ctrl = steps[3], alt = steps[4], more = steps[5] },
                      key = k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or k, more = more,
                      notes = not k and { "No key yet: Flow Settings, Your easy key." } or nil,
-                     menu = "Right-click: its options (what each button casts, how they sit)." }
+                     menu = "Right-click: its jobs and options." }
         end)
     end
     btn:Hide()
@@ -753,8 +749,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
                 if list[1] and list[1].spell and FS and FS.FightKey then list[1] = FS.FightKey(list[1], b) end
                 if not next(list) then list = nil end
             else
-                list = { J().Where("heal") == b and X.HealStep(b) or nil }
-                if J().Where("healOthers") == b then list[#list + 1] = X.HealStep(b) end
+                list = { (J().Has(b, "heal") or J().Has(b, "healOthers")) and X.HealStep(b) or nil }
                 list = X.FightSteps(X.Order({ x = list }, { { key = "x" } }))
             end
             setAction(b, list)
