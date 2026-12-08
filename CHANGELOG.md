@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.836
+
+- **Route planning is quicker, so the arrow should hitch far less when it plans again.** In the last session each plan took 43 ms on average and up to 92 ms, and the arrow's worst moment was 95 ms. Most of that was the planner trying hundreds of orders and adding up the whole trip again for each one. Now it reuses the start of the trip that a try didn't change, and drops a try as soon as it's longer than the best so far. The route it picks is exactly the same as before; a self-test compares the two on made-up trips. Flow also no longer works out the distance from you to each step twice, and checking your learned trips makes far less memory garbage.
+- `/flow perf` splits the arrow's "choosing the step" in three: getting ready to plan (zones and flight prices), the plan itself, and noting the new route. If one plan ever asks for more than 4,000 distances, it shows under "--- problems".
+
 ## 0.35.835
 
 - **Fixed: one quest objective filled the Flow Tracker with a step for each kind of creature.** Gelkis Alliance has one objective: get Friendly with the Gelkis by killing Magram centaur. The quest data lists the eleven kinds of Magram that count, and Flow made each kind its own step, so steps 1 to 11 all read "Gelkis Alliance: Slay Magram centaur...". Each step also said "talk to them", which was wrong. Magram Alliance had the same problem with the Gelkis centaur. Now it's one step: an area covering every spot where those creatures stand. The arrow takes you to the nearest spot, and the step is done when the objective is. For the two Desolace centaur quests that is 4 steps instead of 24, so the route there should drop from 29 steps to about 9.

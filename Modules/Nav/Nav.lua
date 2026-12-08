@@ -5029,6 +5029,11 @@ local function awayHint(p)
     return text, sub
 end
 
+-- (Timed for /flow perf: the parts of one arrow update. Up here so choose() can split its own part,
+-- "choosing the step", which was 95 ms at worst: the plan's options, the plan, and what's noted after.)
+N.ARROW_ROW = "arrow + minimap (2/s)"
+local arrowMark = ns.perf.Marker(N.ARROW_ROW)
+
 local function choose(p)
     -- "Do it where you stand" steps (e.g. crafting with no station) follow you.
     for _, goal in ipairs(goals) do
@@ -5056,7 +5061,9 @@ local function choose(p)
             -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
             local opts = N:Options()
             if opts and not opts.first and plan and plan[1] and plan[1].goal then opts.keep = plan[1].goal.key end
+            arrowMark("choosing: the plan's options (zones, flights priced)")
             ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, opts)
+            arrowMark("choosing: the plan (route: order steps)")
         end
         plan = ok and result or nil
         if not ok then N.lastError = "planner: " .. tostring(result) end
@@ -5071,6 +5078,7 @@ local function choose(p)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
         if ok and result and result[1] then pcall(N.NoteFirst, result, p) end
+        arrowMark("choosing: noting the plan (route record, party)")
     end
     N.plan = plan
     if plan and plan[1] then
@@ -6881,8 +6889,6 @@ local function updateProf(p)
     holder:Show()
 end
 
-N.ARROW_ROW = "arrow + minimap (2/s)"
-local arrowMark = ns.perf.Marker(N.ARROW_ROW)
 local function update()
     local cfg = ns.db.nav
     local mark = arrowMark
@@ -7342,6 +7348,7 @@ ns:OnLoad(function(saved)
     local acc, collectAcc, aimAcc = 0, 0, 0
     local dirtyLooked = false
     local timedUpdate = ns.perf.Wrap(N.ARROW_ROW, update)
+    ns.perf.PartsLabel(N.ARROW_ROW, "most in", 6)   -- (0.35.836: choosing the step is split in three, so six show)
     local timedAim = ns.perf.Wrap("arrow: turning (10/s)", N.Aim)
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function(_, dt)

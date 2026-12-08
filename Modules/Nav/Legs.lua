@@ -163,16 +163,29 @@ end
 -- Pure: the planner's answer for a trip from a to b ({ wx, wy }) of d
 -- straight yards. -> yards, and "exact" | "area"; nil when nothing is known.
 --   store, coarse: one continent's
+-- (0.35.836) A spot's two squares, worked out once per spot (the same spot table, where it still is): the
+-- planner asks this for a few thousand pairs of spots a plan, and each ask made four new strings
+-- (most of "ordering the steps"' 45 KB a second). Same keys as L.Cell.
+local cellMemo = setmetatable({}, { __mode = "k" })
+function L.CellsOf(pt)
+    local m = cellMemo[pt]
+    if m and m.wx == pt.wx and m.wy == pt.wy and m.c == L.CELL and m.C == L.COARSE then return m.k, m.K end
+    m = m or {}
+    m.wx, m.wy, m.c, m.C = pt.wx, pt.wy, L.CELL, L.COARSE
+    m.k, m.K = L.Cell(pt.wx, pt.wy), L.Cell(pt.wx, pt.wy, L.COARSE)
+    cellMemo[pt] = m
+    return m.k, m.K
+end
 function L.Lookup(store, coarse, a, b, d)
     if not (store and a and b and d and d >= L.MIN_YARDS) then return nil end
-    local ka, kb = L.Cell(a.wx, a.wy), L.Cell(b.wx, b.wy)
+    local ka, KA = L.CellsOf(a)
+    local kb, KB = L.CellsOf(b)
     local e = store[ka] and store[ka][kb]
     -- (The way back, when it wasn't a flight: a path is the same both ways.)
     local back = store[kb] and store[kb][ka]
     if back and back.m ~= "taxi" and (not e or back.s < e.s) then e = back end
     if e then return L.YardsOf(e, d), "exact" end
     if coarse and d >= L.COARSE_MIN then
-        local KA, KB = L.Cell(a.wx, a.wy, L.COARSE), L.Cell(b.wx, b.wy, L.COARSE)
         local r = coarse[KA] and coarse[KA][KB]
         if r then return math.max(d * L.FASTEST, math.min(d * L.SLOWEST, d * r)), "area" end
     end

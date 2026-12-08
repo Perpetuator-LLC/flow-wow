@@ -27976,6 +27976,85 @@ ns:Register("test", "perf: a route plan and a bag verdict are timed by part, and
     end
 end)
 
+ns:Register("test", "perf: the route's polish picks what it always picked with less work; the nearest spot from you is asked once; a trip's squares once a spot (0.35.836)", function(t)
+    local PL, L = ns.planner, ns.legs
+    -- The polish as it was before 0.35.836: every try walks the whole trip, the rules first.
+    local function slow(p, order, opts)
+        local best = PL._cost(p, order, opts)
+        local n = #order
+        for _ = 1, 6 do
+            local improved = false
+            for i = 1, n do
+                for j = 1, n do
+                    if i ~= j then
+                        local s = table.remove(order, i)
+                        table.insert(order, j, s)
+                        local keep = false
+                        if PL._valid(order, opts) then
+                            local c = PL._cost(p, order, opts)
+                            if c < best - 1 then best, improved, keep = c, true, true end
+                        end
+                        if not keep then table.remove(order, j); table.insert(order, i, s) end
+                    end
+                end
+            end
+            for i = 1, n - 1 do
+                for j = i + 1, n do
+                    for k = 0, math.floor((j - i) / 2) do order[i + k], order[j - k] = order[j - k], order[i + k] end
+                    local keep = false
+                    if PL._valid(order, opts) then
+                        local c = PL._cost(p, order, opts)
+                        if c < best - 1 then best, improved, keep = c, true, true end
+                    end
+                    if not keep then
+                        for k = 0, math.floor((j - i) / 2) do order[i + k], order[j - k] = order[j - k], order[i + k] end
+                    end
+                end
+            end
+            if not improved then break end
+        end
+        return order
+    end
+    -- Made-up trips (the same every run): 12 steps of 1-4 spots, some waiting for another, weighted.
+    local seed = 7
+    local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648 return seed % n end
+    local function keys(o) local out = {} for i, s in ipairs(o) do out[i] = s.key end return table.concat(out, " ") end
+    local p = { cont = 0, wx = 0, wy = 0 }
+    for layout = 1, 6 do
+        local stops = {}
+        for k = 1, 12 do
+            local pts = {}
+            for _ = 1, 1 + rnd(4) do pts[#pts + 1] = { cont = 0, wx = rnd(3000), wy = rnd(3000) } end
+            local deps = (k % 4 == 0) and { "s" .. (k - 3) } or nil
+            stops[k] = { key = "s" .. k, points = pts, goal = { key = "s" .. k, deps = deps, weight = 0.7 + rnd(9) / 10 } }
+        end
+        local opts = (layout % 2 == 0) and { tour = { s1 = true, s2 = true } } or {}
+        local a, b = {}, {}
+        for i, s in ipairs(stops) do a[i], b[i] = s, s end
+        slow(p, a, opts)
+        local _, asks = PL._improve(p, b, opts)
+        t:eq(keys(b), keys(a), "layout " .. layout .. ": the same order")
+        t:near(PL._cost(p, b, opts), PL._cost(p, a, opts), 1e-6, "layout " .. layout .. ": the same length")
+        t:ok(asks > 0, "layout " .. layout .. ": distances asked " .. tostring(asks))
+    end
+    -- A plan of one step with three spots: each spot's distance from you is asked once, in the cut.
+    local plan = PL:Plan(p, { { key = "one", text = "one", points = { { cont = 0, wx = 400, wy = 0 }, { cont = 0, wx = 100, wy = 0 },
+        { cont = 0, wx = 900, wy = 0 } } } }, { areaFirst = false, groups = false })
+    t:ok(plan and plan[1] and plan[1].point.wx == 100, "the nearest spot")
+    t:eq(PL.asked.far, 3, "three distances, not six")
+    t:ok(type(PL.ASK_WARN) == "number" and PL.ASK_WARN > 0, "a plan asking too many is noted")
+    -- A spot's squares: as L.Cell says, and again when the same spot has moved.
+    local pt = { wx = 130, wy = -40 }
+    local k1, K1 = L.CellsOf(pt)
+    t:eq(k1, L.Cell(130, -40), "its square")
+    t:eq(K1, L.Cell(130, -40, L.COARSE), "its neighbourhood")
+    pt.wx = 5130
+    t:eq((L.CellsOf(pt)), L.Cell(5130, -40), "moved: its new square")
+    -- The arrow's "choosing the step" is split in three, and six parts show.
+    local st = ns.perf.stats[ns.nav.ARROW_ROW]
+    t:eq(st and st.partsShown, 6, "the arrow shows six parts")
+end)
+
 ns:Register("test", "map paths: a point's place on the map is a fitted sum, as the game says (0.35.805)", function(t)
     local P = ns.mapPaths
     -- A map like the game's: its across from the world's y, its down from the world's x.

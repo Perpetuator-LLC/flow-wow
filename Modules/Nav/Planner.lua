@@ -86,6 +86,7 @@ local AIR_MIN = 300
 -- parts alone can't say whether that's many cheap answers or a few dear ones. Said beside its parts
 -- in /flow perf (P.AskedWords).
 P.asked = { far = 0, air = 0, legs = 0 }
+P.ASK_WARN = 4000   -- (0.35.836) distances one plan may ask before it's noted as a problem
 P.askedMost = { far = 0, air = 0, legs = 0 }
 local asked = P.asked
 
@@ -242,7 +243,7 @@ local function candidates(p, goals)
             local near = dk[pts[1]]
             for i = 1, n do dk[pts[i]] = nil end
             for i = n, MAX_POINTS + 1, -1 do pts[i] = nil end
-            stops[#stops + 1] = { goal = g, key = g.key, points = pts, near = near }
+            stops[#stops + 1] = { goal = g, key = g.key, points = pts, near = near, cut = pts }
         end
     end
     -- Chosen steps always make the cut, then milestones (class training: it
@@ -456,15 +457,57 @@ local function walk(p, order)
 end
 
 -- The same weighted cost, without the lists (the polish only needs this).
-local function cost(p, order)
+-- limit (0.35.836): stop adding once the cost has reached it (the caller
+-- only wants to know it's no better); nil: the whole cost.
+local function cost(p, order, limit)
     local from, total = p, 0
     for i = 1, #order do
         local s = order[i]
         local best, bd = nearest(from, s)
         total = total + bd * (s.goal.weight or 1)
+        if limit and total >= limit then return total end
         from = best
     end
     return total
+end
+
+-- (0.35.836) "route: order steps" took 43 ms a plan, 26 of them in ordering the steps: the polish below
+-- walked the whole trip for every order it tried, a few thousand walks a plan. Two things make a try
+-- cheap without changing what's chosen: the steps before the first one a try changed are where they
+-- were, so their part of the cost (and where they leave you) is kept from the order as it stands
+-- (fromAt, costAt), and a try stops adding once it can't beat the best (costFrom's limit). The rules
+-- (valid) are only checked for a try that is shorter.
+local fromAt, costAt = {}, {}
+-- The order's cost, keeping where each step starts from and the cost before it.
+local function prefix(p, order)
+    local from, total = p, 0
+    for k = 1, #order do
+        fromAt[k], costAt[k] = from, total
+        local s = order[k]
+        local best, bd = nearest(from, s)
+        total = total + bd * (s.goal.weight or 1)
+        from = best
+    end
+    return total
+end
+-- The cost of an order whose steps before `start` are as they were at the last prefix().
+local function costFrom(order, start, limit)
+    local from, total = fromAt[start], costAt[start]
+    for k = start, #order do
+        local s = order[k]
+        local best, bd = nearest(from, s)
+        total = total + bd * (s.goal.weight or 1)
+        if total >= limit then return total end
+        from = best
+    end
+    return total
+end
+-- A limit is only safe when no step's weight is below 0 (the cost then never falls as it's added up).
+local function noneBelow(order)
+    for i = 1, #order do
+        if (order[i].goal.weight or 1) < 0 then return false end
+    end
+    return true
 end
 
 local posOf = {}   -- (valid: each step's place in the order; reused)
@@ -558,9 +601,11 @@ end
 -- Tries each change in place and undoes it unless it's kept (no copy of
 -- the whole trip per try). Keeps the first change that saves over a yard,
 -- then carries on from there, until a pass finds nothing (or MAX_PASSES).
+local huge = math.huge
 local function improve(p, order)
-    local best = cost(p, order)
     local n = #order
+    local limited = noneBelow(order)
+    local best = prefix(p, order)
     for _ = 1, MAX_PASSES do
         local improved = false
         -- Move one step elsewhere.
@@ -570,9 +615,10 @@ local function improve(p, order)
                     local s = table.remove(order, i)
                     table.insert(order, j, s)
                     local keep = false
-                    if valid(order) then
-                        local c = cost(p, order)
-                        if c < best - 1 then best, improved, keep = c, true, true end
+                    local c = costFrom(order, i < j and i or j, limited and best - 1 or huge)
+                    if c < best - 1 and valid(order) then
+                        best, improved, keep = c, true, true
+                        prefix(p, order)
                     end
                     if not keep then table.remove(order, j); table.insert(order, i, s) end
                 end
@@ -583,9 +629,10 @@ local function improve(p, order)
             for j = i + 1, n do
                 reverse(order, i, j)
                 local keep = false
-                if valid(order) then
-                    local c = cost(p, order)
-                    if c < best - 1 then best, improved, keep = c, true, true end
+                local c = costFrom(order, i, limited and best - 1 or huge)
+                if c < best - 1 and valid(order) then
+                    best, improved, keep = c, true, true
+                    prefix(p, order)
                 end
                 if not keep then reverse(order, i, j) end
             end
@@ -594,7 +641,27 @@ local function improve(p, order)
     end
     return order
 end
-P._cost = function(p, order) nearPt, nearD = {}, {}; return cost(p, order) end   -- (tests)
+P._cost = function(p, order, opts)   -- (tests; opts: the options to price it with, else the last plan's)
+    local keep = OPT
+    if opts then OPT = opts end
+    nearPt, nearD = {}, {}
+    local ok, c = pcall(cost, p, order)
+    OPT = keep
+    if not ok then error(c, 0) end
+    return c
+end
+-- (tests) The polish on an order (in place), with these options; and how many distances it asked.
+P._improve = function(p, order, opts)
+    local keep = OPT
+    OPT = opts or {}
+    nearPt, nearD = {}, {}
+    asked.far = 0
+    local ok, err = pcall(improve, p, order)
+    OPT = keep
+    nearPt, nearD = {}, {}
+    if not ok then error(err, 0) end
+    return order, asked.far
+end
 
 -- (0.35.731) An optional step on the route keeps its place until it costs clearly more; one off it comes
 -- back only when it clearly costs less. In Thousand Needles "Learn the flight path: Brakkar" and "...:
@@ -712,6 +779,7 @@ function P.HubMove(order, h, j, late)
     return out
 end
 local function hubFix(p, order)
+    local limited = noneBelow(order)
     for _ = 1, P.HUB_ROUNDS do
         local base, _, pts = walk(p, order)
         local better
@@ -731,7 +799,8 @@ local function hubFix(p, order)
                         if want[order[i].key] then late[#late + 1] = i end
                     end
                     local try = P.HubMove(order, h, j, late)
-                    if valid(try) and cost(p, try) < base - 1 then better = try break end
+                    -- (0.35.836: the cost first, stopping at the limit; the rules only for a shorter one.)
+                    if cost(p, try, limited and base - 1 or nil) < base - 1 and valid(try) then better = try break end
                 end
             end
         end
@@ -910,6 +979,16 @@ function P:Plan(p, goals, opts)
     planMark("the cut: every spot's distance from you")
     if #stops == 0 then return nil end
     if OPT.groups ~= false and P.GroupsOn() then expand(p, stops) end
+    -- (0.35.836) The cut has already found each step's nearest spot from you (its spots are sorted by
+    -- that): kept as the answer to "nearest from you", so it isn't asked again. Not for a step split
+    -- into visits (its spots are a group's now).
+    do
+        local m, md = {}, {}
+        nearPt[p], nearD[p] = m, md
+        for _, s in ipairs(stops) do
+            if s.cut and s.points == s.cut and s.points[1] then m[s], md[s] = s.points[1], s.near end
+        end
+    end
     planMark("visits to groups of spots")
     -- (0.35.719) A step asked to go first that still waits for another step on the route (or isn't on
     -- it): no step could ever be "ready", and the greedy pass fell back to whichever was listed first:
@@ -1008,6 +1087,11 @@ function P:Plan(p, goals, opts)
     planMark("the rest (together, certain first, the lines)")
     local most = P.askedMost
     for k, v in pairs(asked) do if v > (most[k] or 0) then most[k] = v end end
+    -- (0.35.836) A plan that asks this many distances is a slow one coming back (6,839 in one plan before
+    -- 0.35.836): noted with the problems, once with a count.
+    if asked.far > P.ASK_WARN and ns.problems and ns.problems.Note then
+        pcall(ns.problems.Note, "perf", P.PERF, "one plan asked over " .. P.ASK_WARN .. " distances")
+    end
     if ns.perf.PartsLabel then ns.perf.PartsLabel(P.PERF, P.AskedWords(asked, most), 7) end
     return plan
 end
