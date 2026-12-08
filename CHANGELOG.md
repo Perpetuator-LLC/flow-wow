@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.833
+
+- **Fixed a self-test that called Flow's logo missing when it was there.** The Flow button on the world map and the minimap button show the logo cut to a circle. Once a picture is cut round, the game reports it by the name of the cut ("mask40") instead of the picture's file, so the test failed. Both buttons now draw their round icon the same way, and Flow keeps which picture each round icon shows, so a test or the diagnostics can tell. Nothing changes on screen.
+
 ## 0.35.832
 
 - **Your Flow key uses a quest's item on the creature you target, even a neutral one.** Kodo Roundup's kodos are neutral, so the game lets you attack them. When you targeted one to use the Kodo Kombobulator on it, Flow counted that as an enemy and the key switched to your rotation (a Wrath on the kodo). Now, when your step is to use something on certain creatures and you target one of them, the key uses the item first, wherever you are. You still get your spells when you target any other enemy. The key also uses the item anywhere in the kodos' area now, not only at Smeed's camp (0.35.830 moved the step there). The item's button on the quest's row in Flow Tracker doesn't depend on where you stand.

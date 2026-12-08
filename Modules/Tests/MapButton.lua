@@ -241,9 +241,13 @@ ns:Register("test", "logo: Flow's logo is on the map button, the minimap button,
     local want = probe:GetTexture()
     probe:SetTexture(nil); probe:Hide()
     t:ok(want ~= nil, "the logo's file is there")
+    -- (0.35.833: the map and minimap buttons' icons are masked round, and the game then names
+    -- them "mask40": the test failed on that name, not on the picture. Read through IconFile,
+    -- and a masked one by the file it was given.)
     local function has(tex, name)
         if not (tex and tex.GetTexture) then return end   -- (not made in this session: nothing to check)
-        t:eq(tex:GetTexture(), want, name .. " shows Flow's logo")
+        local got, byMask = ns.theme.IconFile(tex)
+        t:eq(got, byMask and logo or want, name .. " shows Flow's logo")
     end
     t:eq(ns.mapButton.ICON, logo, "the world map's Flow button takes it")
     if not InCombatLockdown() and WorldMapFrame then
@@ -253,4 +257,34 @@ ns:Register("test", "logo: Flow's logo is on the map button, the minimap button,
     has(_G.FlowAdviceButton and _G.FlowAdviceButton.icon, "the minimap button")
     has(_G.FlowTracker and _G.FlowTracker.header and _G.FlowTracker.header.icon, "Flow Tracker's title bar")
     has(_G.FlowMapRoute and _G.FlowMapRoute.header and _G.FlowMapRoute.header.icon, "Flow Router's title bar")
+end)
+
+-- (0.35.833) A round icon is masked, and the game names a masked texture by its mask ("mask40"),
+-- not its file: ns.theme.IconFile reads back the file RoundIcon gave it, and an unmasked one
+-- as the game names it.
+ns:Register("test", "theme: a round icon says which picture it shows, masked or not", function(t)
+    local T = ns.theme
+    -- Pure: stand-in textures, the game's answer given.
+    local function fake(name, file) return { GetTexture = function() return name end, flowFile = file } end
+    t:eq(T.IconFile(fake("mask40", T.LOGO)), T.LOGO, "a masked icon reads as the file it was given")
+    local _, byMask = T.IconFile(fake("mask7", T.LOGO))
+    t:ok(byMask, "and says it was read by its mask")
+    t:eq(T.IconFile(fake(12345, T.LOGO)), 12345, "an unmasked one reads as the game names it (a file number)")
+    t:eq(T.IconFile(fake("mask40", nil)), "mask40", "a mask with no file kept: the game's own answer")
+    t:eq(T.IconFile(nil), nil, "no texture: nothing")
+    -- In the game: a real texture, masked the same way the buttons are.
+    local tex = UIParent:CreateTexture(nil, "BACKGROUND")
+    local ok, masked = pcall(T.RoundIcon, tex, T.LOGO)
+    t:ok(ok, "RoundIcon runs: " .. tostring(masked))
+    t:eq(tex.flowFile, T.LOGO, "it keeps the file on the texture")
+    t:eq(tex.masked, masked and true or false, "and whether it's masked")
+    if ok then
+        local probe = UIParent:CreateTexture(nil, "BACKGROUND")
+        probe:SetTexture(T.LOGO)
+        local want = probe:GetTexture()
+        probe:SetTexture(nil); probe:Hide()
+        local got, byMask2 = T.IconFile(tex)
+        t:eq(got, byMask2 and T.LOGO or want, "IconFile names the logo, however the game names the texture")
+    end
+    tex:SetTexture(nil); tex:Hide()
 end)

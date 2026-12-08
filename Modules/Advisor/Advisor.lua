@@ -256,12 +256,7 @@ local function buildButton()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(21, 21)
     b.icon:SetPoint("CENTER")
-    b.icon:SetTexture(ns.theme.LOGO)   -- (0.35.827: Flow's logo; it was a spyglass)
-    if b.icon.SetMask then
-        pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    else
-        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    end
+    ns.theme.RoundIcon(b.icon, ns.theme.LOGO)   -- (0.35.827: Flow's logo; it was a spyglass)
 
     -- The standard minimap-button ring (sits offset to the top left by design).
     b.ring = b:CreateTexture(nil, "OVERLAY")

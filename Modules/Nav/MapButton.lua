@@ -208,10 +208,7 @@ function MB.Button()
     b.round = true
     b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetTexture(MB.ICON)
-    local masked = b.icon.SetMask and pcall(b.icon.SetMask, b.icon, MB.ROUND_MASK)
-    if not masked then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-    b.icon.masked = masked and true or false
+    ns.theme.RoundIcon(b.icon, MB.ICON, MB.ROUND_MASK)
     function b:Draw()
         local on, hot = MB.AllOn(), self:IsMouseOver()
         local look = ns.theme.ToggleLook(on, hot, ns.theme.route)

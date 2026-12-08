@@ -311,6 +311,31 @@ end
 -------------------------------------------------------------------------------
 ns.theme.LOGO = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\FlowLogo"
 
+-- A round icon: the picture masked to a circle (or, on a client without masks, its edges
+-- trimmed). (0.35.833) Once masked, the game names the texture by its mask ("mask40"), not
+-- by the file it shows, so anything that asks which picture an icon shows (a self-test, a
+-- diagnostics line) can't tell from GetTexture: the file is kept on the texture, and
+-- ns.theme.IconFile reads it back.
+ns.theme.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+function ns.theme.RoundIcon(tex, file, mask)
+    tex:SetTexture(file)
+    tex.flowFile = file
+    local masked = tex.SetMask and pcall(tex.SetMask, tex, mask or ns.theme.ROUND_MASK) or false
+    if not masked then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    tex.masked = masked and true or false
+    return tex.masked
+end
+-- Pure: which picture a texture shows, as GetTexture names an unmasked one (a path or a file
+-- number). A masked one reads by its mask, "mask" and a number: then the file it was given.
+function ns.theme.IconFile(tex)
+    if not (tex and tex.GetTexture) then return nil end
+    local got = tex:GetTexture()
+    if type(got) == "string" and got:find("^mask%d+$") and tex.flowFile ~= nil then
+        return tex.flowFile, true
+    end
+    return got, false
+end
+
 -------------------------------------------------------------------------------
 -- A blue glow while the mouse is over one of Flow's square buttons (0.35.381:
 -- "as the user hovers over Flow flight masters or Flow route it doesn't
