@@ -172,6 +172,19 @@ function S.FactRecords(lines)
                 out[#out + 1] = line("qoffer", { { "quest", tonumber(quest) }, { "npc", tonumber(npc) }, { "level", tonumber(level) },
                     { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) }, { "title", title } })
             end
+        elseif t == "R" then
+            -- (0.35.841) What a creature's kill does to a faction's reputation (RepKill.lua).
+            local npc, faction, lo, hi, b, name = l:match("^R|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if npc then
+                out[#out + 1] = line("fact", { { "type", "repkill" }, { "npc", tonumber(npc) }, { "faction", faction },
+                    { "lo", tonumber(lo) }, { "hi", tonumber(hi) }, { "bonus", tonumber(b) }, { "name", name ~= "" and name or nil } })
+            end
+        elseif t == "N" then
+            local npc, kills, name = l:match("^N|([^|]*)|([^|]*)|([^|]*)$")
+            if npc then
+                out[#out + 1] = line("fact", { { "type", "repnone" }, { "npc", tonumber(npc) }, { "kills", tonumber(kills) },
+                    { "name", name ~= "" and name or nil } })
+            end
         end
     end
     return out

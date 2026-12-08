@@ -459,6 +459,11 @@ Flow for WoW is a separate project from Flow Engine.
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.
 - **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",
   the quest data's chance for that very mob; hold Ctrl for what your looting has shown and which other mobs drop it.
+- **Reputation a kill**: a creature that counts for a step on your route says what a kill gives and costs
+  ("Flow: a kill gives +5 Gelkis Clan Centaur, -25 Magram Clan Centaur"); a reputation step's tooltip with Ctrl
+  lists every kind with its levels and amounts, says whether they all give the same, and about how many more
+  kills to your next standing. Learned from the game's own messages at your first kill of each kind, and
+  shared like the other game facts so every Flow player has it before theirs (`/flow rep`).
 - **A mob Flow holds off your route says so**: an elite or a quest too far above you, marked on its nameplate but
   not on your route yet, gets a line in its tooltip: "Flow isn't recommending this yet: level 33 elite, you're 32.
   Back on your route at level 36 or in a group. Some are fine solo: your call."

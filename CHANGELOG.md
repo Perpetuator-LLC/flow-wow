@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.841
+
+- **New: how much reputation a kill gives, and what it costs.** Point at a creature that counts for a
+  step on your route and its tooltip says "Flow: a kill gives +5 Gelkis Clan Centaur, -25 Magram Clan
+  Centaur". Hold Ctrl over a reputation step (Gelkis Alliance's "Slay Magram centaur") and it lists
+  every kind with its levels and what a kill gives, says when they all give the same (so the lowest
+  level is as good as any), and about how many more kills to your next standing.
+- The numbers come from the game's own messages: your first kill of each kind teaches it ("Rep per
+  kill: not seen yet. Kill one to learn it." until then). They're game facts, shared with
+  `/flow places share` like what trainers teach, so every Flow player gets them before their first
+  kill. `/flow rep` shows what Flow has learned and the game's last reputation messages.
+
 ## 0.35.840
 
 - **Fixed: a self-test of the early heal failed for players whose fights go badly.** The test now

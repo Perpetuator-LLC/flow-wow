@@ -4681,21 +4681,23 @@ function N.FooterLines(footer)
     end
     return out
 end
--- The lines the "stepNote" registrations have for a step ({ order, lines = fn(goal) -> { lines } or nil }),
--- by order, with a blank line before them. One that fails is left out.
-function N.StepNotes(goal)
-    local notes = {}
+-- The lines the "stepNote" registrations have for a step ({ order, lines = fn(goal, more) -> { lines } or nil,
+-- hidden }), by order, with a blank line before them. One that fails is left out. more: Ctrl is held; a
+-- note that has more to show with Ctrl says so (hidden), and the tooltip adds the "Hold Ctrl" hint (0.35.841).
+function N.StepNotes(goal, more)
+    local notes, hidden = {}, false
     for key, def in ns:Each("stepNote") do notes[#notes + 1] = { key = key, def = def } end
     table.sort(notes, function(a, b) return (a.def.order or 50) < (b.def.order or 50) end)
     local out = {}
     for _, n in ipairs(notes) do
-        local ok, lines = pcall(n.def.lines, goal)
+        local ok, lines, more_ = pcall(n.def.lines, goal, more)
+        if ok and more_ then hidden = true end
         if ok and type(lines) == "table" and #lines > 0 then
             out[#out + 1] = " "
             for _, l in ipairs(lines) do out[#out + 1] = tostring(l) end
         end
     end
-    return out
+    return out, hidden
 end
 
 -- Ctrl is Flow's one key for "more" (0.35.735: "I don't want there to be
@@ -4732,7 +4734,9 @@ function N:FillTooltip(tt, goal, footer, head)
     end
     -- (0.35.689) What other parts of Flow know about this step (registry "stepNote": the dungeon
     -- it's for and its quests, Dungeons.lua).
-    for _, l in ipairs(N.StepNotes(goal)) do tt:AddLine(l, 0.85, 0.85, 0.85, true) end
+    local notes, notesHidden = N.StepNotes(goal, more)
+    for _, l in ipairs(notes) do tt:AddLine(l, 0.85, 0.85, 0.85, true) end
+    if notesHidden then hidden = true end
     local id = tonumber(goal.key:match("^(%d+):")) or tonumber(goal.key:match("^pickup:(%d+)$"))
     if id then
         local objs = C_QuestLog and C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)

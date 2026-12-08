@@ -17,6 +17,8 @@
 --            where the list says it's due, doesn't have at all
 --   spots    where a quest's objective was done or the quest handed in,
 --            for quests the data can't place      (Quests/LearnedSpots.lua)
+--   rep      what a creature's kill gives and costs in reputation, from the
+--            game's own messages                  (Quests/RepKill.lua)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -165,10 +167,32 @@ function F.Lacking(list, names, known, level)
 end
 
 -- What came with Flow (Learned\Facts.lua, from players who shared).
+-- (0.35.841) Pure: one shared list's reputation a kill (RepKill.lua) added to `into`: what a creature's
+-- kill gives and costs ({ [npc] = { name, f = { [faction] = { lo, hi, b } } } }), and creatures seen to
+-- give none ({ [npc] = kills }).
+function F.SharedRep(into, data)
+    into.rep, into.none = into.rep or {}, into.none or {}
+    for npc, r in pairs(data and data.rep or {}) do
+        if type(npc) == "number" and type(r) == "table" then
+            local o = into.rep[npc] or { name = r.name, f = {} }
+            into.rep[npc] = o
+            for faction, f in pairs(r.f or {}) do
+                if type(f) == "table" and tonumber(f.lo) and tonumber(f.hi) then
+                    o.f[faction] = { lo = tonumber(f.lo), hi = tonumber(f.hi), b = f.b and true or nil }
+                end
+            end
+        end
+    end
+    for npc, k in pairs(data and data.none or {}) do
+        if type(npc) == "number" and tonumber(k) then into.none[npc] = math.max(into.none[npc] or 0, tonumber(k)) end
+    end
+    return into
+end
+
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.first or {}) do
             shared.first[class] = shared.first[class] or {}
@@ -192,6 +216,7 @@ function F.Shared()
             shared.spots[quest] = shared.spots[quest] or {}
             for index, pts in pairs(by) do shared.spots[quest][index] = pts end
         end
+        F.SharedRep(shared, data)
     end
     return shared
 end
@@ -260,6 +285,9 @@ end
 --   "Q|questID|index|map|x|y"         where an objective was done (index: a number, or "done")
 --   "O|questID|npcID|level|map|x|y|title"  a quest an NPC offers that the quest data doesn't have
 --                                     (NewQuests.lua; not one that's gone from its NPC)
+--   "R|npcID|faction|lo|hi|bonus|name"  what a kill of it does to a faction (lo..hi, a loss below 0;
+--                                     bonus 1: seen with a reputation bonus) (RepKill.lua, 0.35.841)
+--   "N|npcID|kills|name"              a creature seen to give no reputation in that many kills
 function F.ShareLines(facts, spots)
     local lines = {}
     local function clean(s) return type(s) == "string" and not s:find("[|\n\"\\]") and #s <= 64 end
@@ -295,6 +323,23 @@ function F.ShareLines(facts, spots)
             lines[#lines + 1] = string.format("O|%d|%d|%d|%d|%.4f|%.4f|%s", quest, e.n, tonumber(e.lv) or 0, e.m, e.x, e.y, e.t)
         end
     end
+    -- (0.35.841) Reputation a kill (RepKill.lua): one line a creature and faction; a creature seen to give
+    -- none only after a few kills (a standing at its cap gives none for a while).
+    for npc, r in pairs(facts and facts.rep or {}) do
+        if type(npc) == "number" and type(r) == "table" and (r.name == nil or clean(r.name)) then
+            local any = false
+            for faction, f in pairs(r.f or {}) do
+                if clean(faction) and type(f) == "table" and tonumber(f.lo) and tonumber(f.hi) then
+                    any = true
+                    lines[#lines + 1] = string.format("R|%d|%s|%d|%d|%d|%s", npc, faction, f.lo, f.hi, f.b and 1 or 0, r.name or "")
+                end
+            end
+            local none = ns.repKill and ns.repKill.SHARE_NONE or 3
+            if not any and next(r.f or {}) == nil and (tonumber(r.k) or 0) >= none then
+                lines[#lines + 1] = string.format("N|%d|%d|%s", npc, r.k, r.name or "")
+            end
+        end
+    end
     table.sort(lines)
     return lines
 end
@@ -316,6 +361,8 @@ function F.Lines()
     out[#out + 1] = string.format("  came with Flow (shared by players): %d trainer line(s), %d missing spell(s), %d quest(s) with spots",
         count(sh.spells), count(sh.lacks), (function() local n = 0; for _ in pairs(sh.spots) do n = n + 1 end; return n end)())
     out[#out + 1] = string.format("  first levels: %d of yours, %d came with Flow", count(own.first), count(sh.first))
+    local function n(t) local c = 0; for _ in pairs(t or {}) do c = c + 1 end; return c end
+    out[#out + 1] = string.format("  reputation a kill: %d creature(s) of yours, %d came with Flow (/flow rep)", n(own.rep), n(sh.rep))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do
             out[#out + 1] = string.format("  %s: no trainer had %s up to level %d", class, name, lv)

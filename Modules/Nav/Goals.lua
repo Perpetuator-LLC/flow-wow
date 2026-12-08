@@ -42,7 +42,7 @@ local function questLog()
                 q.complete = C_QuestLog.IsComplete and C_QuestLog.IsComplete(info.questID) or false
                 q.failed = readFailed(i, info.questID)
                 for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-                    q.objectives[#q.objectives + 1] = { text = o.text, finished = o.finished }
+                    q.objectives[#q.objectives + 1] = { text = o.text, finished = o.finished, type = o.type }   -- (type: "reputation": RepKill.lua)
                 end
                 out[#out + 1] = q
             end
@@ -53,8 +53,8 @@ local function questLog()
             if not isHeader and id then
                 local q = { id = id, title = title, complete = isComplete == 1, failed = ns.quests.Failed(nil, isComplete), objectives = {} }
                 for j = 1, GetNumQuestLeaderBoards(i) do
-                    local text, _, finished = GetQuestLogLeaderBoard(j, i)
-                    q.objectives[#q.objectives + 1] = { text = text, finished = finished }
+                    local text, otype, finished = GetQuestLogLeaderBoard(j, i)
+                    q.objectives[#q.objectives + 1] = { text = text, finished = finished, type = otype }
                 end
                 out[#out + 1] = q
             end
@@ -282,7 +282,7 @@ local function questGoals(db, q, goals, opts)
                 local npcRaw
                 what, npcRaw = npcSpawns(db, spawns, od.Id); verb = "Kill"
                 if what then targets[#targets + 1] = what end
-                if what then mobs[#mobs + 1] = { name = what, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel } end
+                if what then mobs[#mobs + 1] = { id = od.Id, name = what, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel } end
                 if what then mobIds[#mobIds + 1] = od.Id end
                 -- Elite mobs (Questie rank 1+): flagged and planned later; bring a friend.
                 if npcRaw and (npcRaw.rank or 0) >= 1 then elite = true end
@@ -300,7 +300,7 @@ local function questGoals(db, q, goals, opts)
                     local name, npcRaw = npcSpawns(db, spawns, npcId)
                     if name then
                         targets[#targets + 1] = name
-                        mobs[#mobs + 1] = { name = name, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel }
+                        mobs[#mobs + 1] = { id = npcId, name = name, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel }
                         mobIds[#mobIds + 1] = npcId
                         if npcRaw and (npcRaw.rank or 0) >= 1 then anyElite = true else anyNormal = true end
                     end
@@ -371,7 +371,7 @@ local function questGoals(db, q, goals, opts)
                     local dropper, npcRaw = npcSpawns(db, spawns, npcId)
                     if dropper then targets[#targets + 1] = dropper end
                     if dropper then
-                        mobs[#mobs + 1] = { name = dropper, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel,
+                        mobs[#mobs + 1] = { id = npcId, name = dropper, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel,
                                             rate = ns.quests.DropRate(db, od.Id, npcId) }
                         mobIds[#mobIds + 1] = npcId
                     end
@@ -850,6 +850,7 @@ local function questGoals(db, q, goals, opts)
                     npcs = crowd and #crowd.names > 0 and crowd.names or nil,
                     droppers = crowd and crowd.mobs or nil,
                     mobIds = crowd and #crowd.mobIds > 0 and crowd.mobIds or nil,
+                    rep = ns.quests.RepObjective(q.objectives, crowd and crowd.desc) or nil,   -- (0.35.841: rep a kill, RepKill.lua)
                     moreMobs = crowd and ns.quests.CrowdMore(crowd) or nil,   -- (hold Ctrl over the step: every kind)
                     spread = crowd and ns.quests.IsSpread(#points) or nil,
                     weight = crowd and ns.quests.IsSpread(#points) and ns.quests.SPREAD_WEIGHT or nil,
@@ -1421,7 +1422,7 @@ function ns.quests.Crowd(groups, get)
                 seen[name] = true
                 c.names[#c.names + 1] = name
                 local npc = e.kind == "monster" and e.ref and get and get("GetNPC", e.ref) or nil
-                c.mobs[#c.mobs + 1] = { name = name, min = type(npc) == "table" and npc.minLevel or nil,
+                c.mobs[#c.mobs + 1] = { id = e.kind == "monster" and e.ref or nil, name = name, min = type(npc) == "table" and npc.minLevel or nil,
                     max = type(npc) == "table" and npc.maxLevel or nil }
                 if e.kind == "monster" and e.ref then c.mobIds[#c.mobIds + 1] = e.ref end
             end
@@ -1433,6 +1434,15 @@ function ns.quests.Crowd(groups, get)
     local only = #(groups or {}) == 1 and groups[1] or nil
     c.desc = only and type(only.desc) == "string" and only.desc ~= "" and only.desc or nil
     return c
+end
+
+-- (0.35.841) Pure: is one of a quest's unfinished objectives a reputation? The game's type for it
+-- ("reputation"), or the quest data's words for the creatures ("... to increase your reputation with ...").
+function ns.quests.RepObjective(objectives, desc)
+    for _, o in ipairs(objectives or {}) do
+        if o.type == "reputation" and not o.finished then return true end
+    end
+    return type(desc) == "string" and desc:lower():find("reputation", 1, true) ~= nil
 end
 
 -- (0.35.835) Pure: one line a kind, "- Magram Scout (31-32)", by level then name.

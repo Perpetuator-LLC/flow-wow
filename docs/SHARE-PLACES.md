@@ -23,7 +23,10 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
 - what class trainers teach: the class, the spell, its rank, the level it asks and its price;
 - spells Flow's own class lists expected that no trainer had (Cure Poison at 14, for one);
 - where a quest's objective was done, or the quest handed in, for quests the quest data has no
-  place for: the quest's number and a map spot.
+  place for: the quest's number and a map spot;
+- what a creature's kill does to a faction's reputation (0.35.841): the creature's NPC number and
+  name, the faction and the amount (a loss below 0), marked when it was seen with a reputation
+  bonus; and creatures seen to give none in several kills.
 
 These are facts about the game, the same for every player. Again nothing about you. `/flow facts`
 shows what your Flow has learned.

@@ -8,6 +8,8 @@
     S  what a class trainer lists: class, spell, rank, the level it asks, its price
     L  a spell of Flow's class list that no trainer had up to a level
     Q  where a quest's objective was done or the quest handed in (quest number, map spot)
+    R  what a creature's kill does to a faction's reputation (NPC number, faction, amount, name)
+    N  a creature seen to give no reputation in a number of kills
   Nothing about the player.
 
 .USAGE
@@ -81,7 +83,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'S' -and $f.Count -eq 6) {
@@ -118,13 +120,40 @@ foreach ($l in $lines) {
         $x = Test-Coord $f[5]; $y = Test-Coord $f[6]
         if ($null -eq $x -or $null -eq $y) { $bad++; continue }
         $inOffers["$quest"] = @{ quest = $quest; npc = $npc; level = $level; map = $map; x = $x; y = $y; title = $f[7] }
+    } elseif ($f[0] -eq 'R' -and $f.Count -eq 7) {
+        # What a creature's kill does to a faction's reputation (Flow 0.35.841, RepKill.lua): a loss is below 0.
+        $npc = 0; $lo = 0; $hi = 0
+        if (-not [int]::TryParse($f[1], [ref]$npc) -or $npc -le 0 -or -not (Test-Name $f[2]) `
+            -or -not [int]::TryParse($f[3], [ref]$lo) -or -not [int]::TryParse($f[4], [ref]$hi) -or $lo -gt $hi `
+            -or [math]::Abs($lo) -gt 100000 -or [math]::Abs($hi) -gt 100000 -or ($f[5] -ne '0' -and $f[5] -ne '1') `
+            -or ($f[6] -ne '' -and -not (Test-Name $f[6]))) { $bad++; continue }
+        $key = "$npc|$($f[2])"
+        if ($inRep.ContainsKey($key)) { $o = $inRep[$key]; $o.lo = [math]::Min($o.lo, $lo); $o.hi = [math]::Max($o.hi, $hi) }
+        else { $inRep[$key] = @{ npc = $npc; faction = $f[2]; lo = $lo; hi = $hi; b = [int]$f[5]; name = $f[6] } }
+    } elseif ($f[0] -eq 'N' -and $f.Count -eq 4) {
+        # A creature seen to give no reputation in that many kills.
+        $npc = 0; $kills = 0
+        if (-not [int]::TryParse($f[1], [ref]$npc) -or $npc -le 0 -or -not [int]::TryParse($f[2], [ref]$kills) -or $kills -lt 1 `
+            -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
+        $inNone["$npc"] = @{ npc = $npc; kills = $kills; name = $f[3] }
     } else { $bad++ }
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}
 if (Test-Path $Out) {
-    foreach ($l in (Get-Content $Out)) {
+    foreach ($l in (Get-Content $Out -Encoding UTF8)) {
+        $m = [regex]::Match($l, '^\s*-- R\|(\d+)\|([^|]+)\|(-?\d+)\|(-?\d+)\|([01])\|(.*?)\s*$')
+        if ($m.Success) {
+            $rep[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ npc = [int]$m.Groups[1].Value; faction = $m.Groups[2].Value
+                lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value; b = [int]$m.Groups[5].Value; name = $m.Groups[6].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- N\|(\d+)\|(\d+)\|(.*?)\s*$')
+        if ($m.Success) {
+            $none[$m.Groups[1].Value] = @{ npc = [int]$m.Groups[1].Value; kills = [int]$m.Groups[2].Value; name = $m.Groups[3].Value }
+            continue
+        }
         $m = [regex]::Match($l, '^\s*-- S\|([A-Z]+)\|([^|]*)\|([^|]*)\|(\d+)\|(\d+)\s*$')
         if ($m.Success) {
             $spells[$m.Groups[1].Value + '|' + $m.Groups[2].Value + '|' + $m.Groups[3].Value] = @{
@@ -199,10 +228,32 @@ foreach ($key in $inOffers.Keys) {
     if (-not $offers.ContainsKey($key)) { $offers[$key] = $n; $added++ }
     elseif ($offers[$key].level -eq 0 -and $n.level -gt 0) { $offers[$key].level = $n.level; $updated++ }
 }
+# Reputation a kill: a base amount (no bonus) wins over one seen with a bonus; otherwise the lowest and
+# highest seen. A creature seen to give none: the most kills seen, and dropped once it's known to give any.
+foreach ($key in $inRep.Keys) {
+    $n = $inRep[$key]
+    if (-not $rep.ContainsKey($key)) { $rep[$key] = $n; $added++; continue }
+    $o = $rep[$key]
+    if ($o.b -eq 1 -and $n.b -eq 0) { $rep[$key] = $n; $updated++; continue }
+    if ($o.b -eq 0 -and $n.b -eq 1) { continue }
+    $changed = $false
+    if ($n.lo -lt $o.lo) { $o.lo = $n.lo; $changed = $true }
+    if ($n.hi -gt $o.hi) { $o.hi = $n.hi; $changed = $true }
+    if (-not $o.name -and $n.name) { $o.name = $n.name; $changed = $true }
+    if ($changed) { $updated++ }
+}
+foreach ($key in $inNone.Keys) {
+    $n = $inNone[$key]
+    if (-not $none.ContainsKey($key)) { $none[$key] = $n; $added++ }
+    elseif ($n.kills -gt $none[$key].kills) { $none[$key].kills = $n.kills; $updated++ }
+}
+$gives = @{}
+foreach ($r in $rep.Values) { $gives["$($r.npc)"] = $true }
+foreach ($key in @($none.Keys)) { if ($gives.ContainsKey($key)) { $none.Remove($key); $updated++ } }
 $spotCount = 0
 foreach ($v in $spots.Values) { $spotCount += $v.Count }
 Write-Host ("From {0}: {1} facts shared ({2} skipped as not valid)." -f $From, $lines.Count, $bad)
-Write-Host ("Learned\Facts.lua: {0} added, {1} updated; {2} trainer lines, {3} missing spells and {4} quest spots in all." -f $added, $updated, $spells.Count, $lacks.Count, $spotCount)
+Write-Host ("Learned\Facts.lua: {0} added, {1} updated; {2} trainer lines, {3} missing spells, {4} quest spots and {5} reputation-a-kill facts in all." -f $added, $updated, $spells.Count, $lacks.Count, $spotCount, ($rep.Count + $none.Count))
 if ($added + $updated -eq 0) { Write-Host "Nothing new: Flow already has all of these."; exit 0 }
 if ($DryRun) { Write-Host "(dry run: nothing written)"; exit 0 }
 
@@ -215,8 +266,8 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine('-- GENERATED by tools/share-facts.ps1 from game facts Flow players shared')
 [void]$sb.AppendLine('-- (/flow places share; docs/SHARE-PLACES.md). Do not edit by hand: run the')
 [void]$sb.AppendLine('-- script. Game facts only: what class trainers teach (spell, rank, level,')
-[void]$sb.AppendLine('-- price), spells they don''t have, and where quests were done. Nothing about')
-[void]$sb.AppendLine('-- the players.')
+[void]$sb.AppendLine('-- price), spells they don''t have, where quests were done, and what a creature''s')
+[void]$sb.AppendLine('-- kill gives in reputation. Nothing about the players.')
 foreach ($key in (Sorted $spells.Keys)) { $s = $spells[$key]; [void]$sb.AppendLine(('-- S|{0}|{1}|{2}|{3}|{4}' -f $s.class, $s.name, $s.rank, $s.level, $s.cost)) }
 foreach ($key in (Sorted $lacks.Keys)) { $s = $lacks[$key]; [void]$sb.AppendLine(('-- L|{0}|{1}|{2}' -f $s.class, $s.name, $s.level)) }
 foreach ($key in (Sorted $first.Keys)) { $s = $first[$key]; [void]$sb.AppendLine(('-- F|{0}|{1}|{2}' -f $s.class, $s.name, $s.level)) }
@@ -225,6 +276,10 @@ foreach ($key in (Sorted $spots.Keys)) {
     foreach ($p in $spots[$key]) { [void]$sb.AppendLine(('-- Q|{0}|{1}|{2}|{3}|{4}' -f $parts[0], $parts[1], $p.map, (Format-Num $p.x), (Format-Num $p.y))) }
 }
 $offerKeys = @($offers.Keys | Sort-Object { [int]$_ })
+$repKeys = @($rep.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|', 2)[1] })
+foreach ($key in $repKeys) { $r = $rep[$key]; [void]$sb.AppendLine(('-- R|{0}|{1}|{2}|{3}|{4}|{5}' -f $r.npc, $r.faction, $r.lo, $r.hi, $r.b, $r.name)) }
+$noneKeys = @($none.Keys | Sort-Object { [int]$_ })
+foreach ($key in $noneKeys) { $r = $none[$key]; [void]$sb.AppendLine(('-- N|{0}|{1}|{2}' -f $r.npc, $r.kills, $r.name)) }
 foreach ($key in $offerKeys) { $o = $offers[$key]; [void]$sb.AppendLine(('-- O|{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $o.quest, $o.npc, $o.level, $o.map, (Format-Num $o.x), (Format-Num $o.y), $o.title)) }
 [void]$sb.AppendLine('local _, ns = ...')
 [void]$sb.AppendLine('ns:Register("sharedFacts", "community", {')
@@ -281,6 +336,22 @@ foreach ($key in $offerKeys) {
     $o = $offers[$key]
     [void]$sb.AppendLine(('        [{0}] = {{ npcId = {1}, level = {2}, map = {3}, x = {4}, y = {5}, title = "{6}" }},' -f $o.quest, $o.npc, $o.level, $o.map, (Format-Num $o.x), (Format-Num $o.y), $o.title))
 }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    rep = {')
+$npcs = @($rep.Values | ForEach-Object { $_.npc } | Sort-Object -Unique)
+foreach ($npc in $npcs) {
+    $mine = @($repKeys | Where-Object { ($_ -split '\|')[0] -eq "$npc" })
+    $name = $mine | ForEach-Object { $rep[$_].name } | Where-Object { $_ } | Select-Object -First 1
+    $namePart = $(if ($name) { "name = `"$name`", " } else { '' })
+    $fs = @($mine | ForEach-Object {
+        $r = $rep[$_]
+        '["{0}"] = {{ lo = {1}, hi = {2}{3} }}' -f $r.faction, $r.lo, $r.hi, $(if ($r.b -eq 1) { ', b = true' } else { '' })
+    }) -join ', '
+    [void]$sb.AppendLine("        [$npc] = { $namePart" + "f = { $fs } },")
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    none = {')
+foreach ($key in $noneKeys) { [void]$sb.AppendLine(('        [{0}] = {1},' -f $none[$key].npc, $none[$key].kills)) }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('})')
 [IO.File]::WriteAllText($Out, $sb.ToString().Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
