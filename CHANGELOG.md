@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.838
+
+- **Fixed: a button set to buff your group showed Nature's Grasp, Entangling Roots and War Stomp.**
+  Presses a button's own jobs can't fill are filled with your other spells, and only attacks were kept
+  off a button that isn't for fighting. Now nothing you use in a fight (attacks, interrupts, stuns,
+  roots, defences) fills one, whatever your class: a spell counts as a fight spell by what it does (it
+  hurts an enemy) or its role (an interrupt, a defence), so Starfire no longer turns up on a heal button.
+  Fight buttons still take them.
+- **Fixed: button 2 healed you out of Cat Form in a fight.** At the pull, a button's key no longer holds
+  a spell that would drop your form or stealth (a heal or a buff in Cat Form, Bear Form, Ghost Wolf, or
+  while you're hidden), unless your health is already critical. Its key does nothing that fight; its
+  Shift, Ctrl and the rest stay where they always are, for when you mean it. Flow also stops suggesting
+  a heal in a fight while you're in a form, until your health is critical. It goes by what Flow has
+  seen each spell do in each form, so it works for every class with forms, stances or stealth.
+- **Hiding the press names hides "SHIFT +" too.** With "Show what Shift, Ctrl, Alt do beside each
+  button" off, holding a modifier no longer writes its name over a button's key.
+
 ## 0.35.837
 
 - **After a kill, button 1 rests you.** With nothing to fight (out of a fight, no enemy targeted, nothing

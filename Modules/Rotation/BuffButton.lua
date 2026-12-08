@@ -728,12 +728,12 @@ local function paint(s, bright)
     label:SetText(name)
     -- Docked: the held modifier on its own line above the bind ("CTRL +"
     -- over "E / MB4"); on its own: in the bind's place, as before.
-    local held = s and s.mod and BB.Docked() and ns.careKeys and ns.careKeys.LABEL[s.mod] or nil
+    local held = s and s.mod and BB.Docked() and ns.HeldTagShown() and ns.careKeys and ns.careKeys.LABEL[s.mod] or nil
     if modTag then
         modTag:SetText(held and (held .. " +") or "")
         modTag:SetShown(held ~= nil)
     end
-    keyText:SetText((not held and s and s.press) or keyLabel())
+    keyText:SetText((not held and s and s.press and ns.HeldTagShown()) or keyLabel())   -- (0.35.838: "SHIFT+" hidden with the press names)
     -- Its cooldown counted down, and red when its target is out of reach (as
     -- Flow's icon does it).
     local cd, reach = "", true
@@ -1452,6 +1452,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     if ns.buttons and ns.buttons.Planned and ns.buttons.Planned(2) and ns.buttonPlan then
         local okR, row = pcall(ns.buttonPlan.Row, 2, true)
         local k = okR and row and row.key
+        if k and k.spell and ns.formSpells and ns.formSpells.FightKey then k = ns.formSpells.FightKey(k, 2) end   -- (0.35.838)
         if k and (k.spell or k.item) then
             setAction(k)
             if not btn:IsShown() then btn:Show() end
@@ -1459,6 +1460,20 @@ ns:On("PLAYER_REGEN_DISABLED", function()
             setAction(nil)
         end
         return
+    end
+    -- (0.35.838) Not a spell that drops your form or stealth, unless your health is critical now: "E cast
+    -- a heal in combat that pulled me out of cat form". The key casts nothing this fight; its presses
+    -- (Shift, Ctrl...) stay where they are, for when you mean it.
+    if spell and E:Knows(spell) and ns.formSpells and ns.formSpells.FightKey then
+        local _, held = ns.formSpells.FightKey({ spell = spell, kind = care and "heal" or "buff" }, 2)
+        if held then
+            -- (Shown, dim, so its presses' icons stay beside it for the fight.)
+            setAction(nil)
+            current = BB.Idle()
+            pcall(paint, current, false)
+            if care and not btn:IsShown() then btn:Show() end
+            return
+        end
     end
     if spell and E:Knows(spell) then
         -- (0.35.565: the heal on a friendly target, else you; a buff kept for the fight on you.)

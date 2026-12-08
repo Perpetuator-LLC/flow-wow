@@ -684,7 +684,7 @@ function X.HeldTagMod(mod, step) return (mod and step) and mod or nil end
 -- (0.35.688) The held modifier above the key, and the cooldown sweep of what the press casts now.
 function X.PaintHeld(btn, mod, step)
     if not btn then return end
-    local text = X.HeldText(mod)
+    local text = ns.HeldTagShown() and X.HeldText(mod) or nil   -- (0.35.838: hidden with the press names)
     if btn.modTag then
         btn.modTag:SetText(text or "")
         btn.modTag:SetShown(text ~= nil)
@@ -747,6 +747,10 @@ ns:On("PLAYER_REGEN_DISABLED", function()
             local list
             if okP and plan then
                 list = BP.List(plan[b])
+                -- (0.35.838) Its key: not a spell that drops your form or stealth unless your health is
+                -- critical (FormSpells.lua FS.FightKey); its presses stay as they are.
+                local FS = ns.formSpells
+                if list[1] and list[1].spell and FS and FS.FightKey then list[1] = FS.FightKey(list[1], b) end
                 if not next(list) then list = nil end
             else
                 list = { J().Where("heal") == b and X.HealStep(b) or nil }

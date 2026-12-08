@@ -2138,3 +2138,111 @@ ns:Register("test", "click: Button 1 rests you after a fight, in the buttons' me
     local okK = pcall(BB.RestKey)
     t:ok(okK, "asking works")
 end)
+
+-- 0.35.838: "R is set to Buff your group only, yet shows Nature's Grasp, Entangling Roots and War Stomp."
+-- The filler kept attacks off a button that isn't for fighting, not the rest of the fight (utility), and
+-- your other spells came in as "other" whatever they were (Starfire on a heal button).
+ns:Register("test", "button plan: a button that isn't for fighting gets no fight spell to fill its presses", function(t)
+    local BP = ns.buttonPlan
+    t:ok(BP.Fights("attack") and BP.Fights("utility") and not BP.Fights("group") and not BP.Fights("other"), "attacks and utility are the fight's")
+    t:eq(BP.OtherKind("defensive", nil), "utility", "a defence (Barkskin) is the fight's utility, by its role")
+    t:eq(BP.OtherKind("interrupt", false), "utility", "an interrupt too")
+    t:eq(BP.OtherKind(nil, true), "attack", "a spell that hurts an enemy (Starfire) is an attack, by what it does")
+    t:eq(BP.OtherKind("cooldown", false), "other", "Innervate and the like: neither")
+    t:eq(BP.OtherKind(nil, nil), "other", "the game won't say: other")
+    local cands = {
+        { step = { spell = "Mark of the Wild" }, kind = "group", score = 76 },
+        { step = { spell = "War Stomp" }, kind = "utility", score = 72 },
+        { step = { spell = "Entangling Roots" }, kind = "utility", score = 71 },
+        { step = { spell = "Nature's Grasp" }, kind = "utility", score = 70 },
+        { step = { spell = "Starfire" }, kind = "attack", score = 19.99 },
+        { step = { spell = "Thorns" }, kind = "other", score = 19.98 },
+        { step = { spell = "Omen" }, kind = "other", score = 19.97 },
+    }
+    local row = BP.Allocate(cands, { { b = 3, theme = "others" } }, {})[3]
+    local fight = {}
+    for _, slot in ipairs(BP.SLOTS) do
+        local s = row[slot]
+        if s and (s.spell == "War Stomp" or s.spell == "Entangling Roots" or s.spell == "Nature's Grasp" or s.spell == "Starfire") then fight[#fight + 1] = s.spell end
+    end
+    t:eq(table.concat(fight, ","), "", "Buff your group: no War Stomp, Roots, Nature's Grasp or Starfire")
+    t:eq(row.key and row.key.spell, "Mark of the Wild", "its key: the group buff")
+    t:ok(row.shift and row.shift.spell == "Thorns" and row.ctrl and row.ctrl.spell == "Omen", "its presses still fill, with what isn't a fight spell")
+    local atk = BP.Allocate(cands, { { b = 4, theme = "attack" } }, {})[4]
+    local roots = false
+    for _, slot in ipairs(BP.SLOTS) do if atk[slot] and atk[slot].spell == "Entangling Roots" then roots = true end end
+    t:ok(atk.key.spell == "Starfire" and roots, "a fighting button takes them (Starfire as an attack, Roots to fill)")
+end)
+
+-- 0.35.838: "E cast a heal in combat that pulled me out of cat form." Every class's: forms, stances, stealth.
+ns:Register("test", "forms: in a fight, an easy key doesn't hold a spell that drops your form or stealth unless your health is critical", function(t)
+    local FS, E = ns.formSpells, ns.rotation
+    local heal = { spell = "Regrowth", kind = "heal" }
+    t:ok(FS.DropsOf(heal, "Cat Form", false, nil, nil, nil), "a heal in Cat Form, not seen yet: it drops it")
+    t:ok(not FS.DropsOf(heal, "Cat Form", false, { keep = { ["Cat Form"] = true } }, nil, nil), "seen keeping it: it doesn't")
+    t:ok(FS.DropsOf({ spell = "Wrath", kind = "damage" }, "Moonkin Form", false, { out = { ["Moonkin Form"] = true } }), "seen dropping it: it does")
+    t:ok(not FS.DropsOf({ spell = "Wrath", kind = "damage" }, "Moonkin Form", false, nil), "an attack not seen yet: kept (a form casts its own)")
+    t:ok(not FS.DropsOf({ spell = "Claw", kind = "heal" }, "Cat Form", false, nil, "Cat Form"), "the form's own ability keeps it")
+    t:ok(not FS.DropsOf({ item = "item:929" }, "Cat Form", false), "a potion or bandage keeps it")
+    t:ok(not FS.DropsOf(heal, "Battle Stance", false), "a stance isn't left by casting")
+    t:ok(FS.DropsOf({ spell = "Healing Wave", kind = "heal" }, "Ghost Wolf", false), "Ghost Wolf is left by a heal")
+    t:ok(FS.DropsOf(heal, nil, true, nil, nil, nil), "stealthed: a heal shows you")
+    t:ok(not FS.DropsOf({ spell = "Prowl" }, "Cat Form", true, nil, nil, "stealth"), "stealthed: the stealth spell doesn't")
+    t:ok(not FS.DropsOf({ spell = "Bear Form" }, "Cat Form", false, nil, nil, "form"), "a change of form is the point of it")
+    t:ok(not FS.DropsOf(heal, nil, false), "no form, not hidden: nothing to drop")
+    local s, held = FS.KeyStep(heal, true, false)
+    t:ok(s == nil and held, "drops it, not critical: the key holds nothing this fight")
+    s, held = FS.KeyStep(heal, true, true)
+    t:ok(s == heal and not held, "critical: the heal stays")
+    s = FS.KeyStep(heal, false, false)
+    t:ok(s == heal, "doesn't drop it: the heal stays")
+    t:ok(E.CriticalOf(40, false, 1) and not E.CriticalOf(39, false, 1), "critical from the low mark of Flow's estimate")
+    t:ok(E.CriticalOf(5, true, 1), "or the game's low-health warning")
+    t:ok(E.CriticalOf(25, false, 0.6), "sooner where your fights this size go badly")
+    -- The pull and the suggestion, Flow's own functions stood in for (never the game's).
+    local oldDrops, oldCrit, oldHeld = FS.Drops, E.Critical, FS.heldBack
+    local ok, err = pcall(function()
+        FS.Drops = function() return true end
+        E.Critical = function() return false end
+        local k, h = FS.FightKey({ spell = "Regrowth", kind = "heal" }, 2)
+        t:ok(k == nil and h and FS.heldBack and FS.heldBack[2] == "Regrowth", "at the pull in Cat Form: button 2's key holds nothing, and it's noted")
+        t:ok(not E.FormHealOK("Regrowth", {}, 20), "and Flow doesn't suggest the heal in the fight")
+        E.Critical = function() return true end
+        k = FS.FightKey({ spell = "Regrowth", kind = "heal" }, 3)
+        t:eq(k and k.spell, "Regrowth", "critical at the pull: the heal stays on the key")
+        t:ok(E.FormHealOK("Regrowth", {}, 45), "and is suggested")
+        FS.Drops = function() return false end
+        E.Critical = function() return false end
+        t:ok(E.FormHealOK("Regrowth", {}, 20), "out of a form: suggested as before")
+    end)
+    FS.Drops, E.Critical, FS.heldBack = oldDrops, oldCrit, oldHeld
+    t:ok(ok, "ran: " .. tostring(err))
+end)
+
+-- 0.35.838: "When the labels between the buttons (C+S, ALT, CTRL, SHIFT) are hidden, also hide the indicator
+-- showing which modifier is pressed now."
+ns:Register("test", "click: hiding the press names hides SHIFT + over a held key too", function(t)
+    local J, X = ns.buttons, ns.extraButtons
+    local item
+    for _, it in ipairs(J.MenuItems()) do
+        if it.text == "Show what Shift, Ctrl, Alt do beside each button" then item = it end
+    end
+    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
+    local saved = ns.db.buttonsDeck
+    local shown = {}
+    local fake = { modTag = { SetText = function(_, v) shown.text = v end, SetShown = function(_, v) shown.on = v end } }
+    local ok, err = pcall(function()
+        ns.db.buttonsDeck = true
+        X.PaintHeld(fake, "shift", nil)
+        t:ok(shown.on == true and shown.text == "SHIFT +", "names shown: SHIFT + over the key while Shift is held")
+        if item then item.func(item) end
+        t:ok(not ns.ShowDeck() and not ns.HeldTagShown(), "a click hides the names and the held tag")
+        X.PaintHeld(fake, "shift", nil)
+        t:ok(shown.on == false, "SHIFT + hidden with them")
+        if item then item.func(item) end
+        t:ok(ns.ShowDeck() and ns.HeldTagShown(), "a second click brings both back")
+    end)
+    if J.SetShowDeck and not InCombatLockdown() then pcall(J.SetShowDeck, saved ~= false) end
+    ns.db.buttonsDeck = saved
+    t:ok(ok, "ran: " .. tostring(err))
+end)

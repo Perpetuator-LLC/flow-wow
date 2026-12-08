@@ -100,6 +100,24 @@ function A.Cooldown(spell)
     return math.max(0, start + dur - GetTime())
 end
 
+-- (0.35.838) Does this spell hurt an enemy? true / false; nil when the game won't say. (The buttons
+-- sort your other spells into fight spells and the rest by it: ButtonPlan.lua BP.OtherKind.)
+function A.Harmful(spell)
+    if type(spell) ~= "string" and type(spell) ~= "number" then return nil end
+    if C_Spell and C_Spell.IsSpellHarmful then
+        local ok, v = pcall(C_Spell.IsSpellHarmful, spell)
+        if ok then
+            v = Safe(v)
+            if v ~= nil then return v and true or false end
+        end
+    end
+    if IsHarmfulSpell then
+        local ok, v = pcall(IsHarmfulSpell, spell)
+        if ok then return Safe(v) and true or false end
+    end
+    return nil
+end
+
 -- usable, notEnoughMana
 -- Unknown (secret) counts as usable: better to suggest than to go silent.
 function A.Usable(spell)

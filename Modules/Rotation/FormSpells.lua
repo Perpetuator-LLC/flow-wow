@@ -178,6 +178,78 @@ end
 -------------------------------------------------------------------------------
 -- The tooltip line, and /flow forms.
 -------------------------------------------------------------------------------
+-- Would it drop you out of what you're in? (0.35.838)
+--
+-- "E cast a heal in combat that pulled me out of cat form." In a fight, a spell that would drop your
+-- form, stance or stealth isn't put on an easy key, or suggested, unless the danger is worth it (your
+-- health critical: Engine E.Critical). Every class's: Flow's own record of what each spell did in each
+-- form first, then what kind of thing it is.
+-------------------------------------------------------------------------------
+-- Pure. step: { spell, kind } or { item }; form: the form or stance you're in (A.Form(), nil: none);
+-- stealthed: hidden now (Prowl, Stealth); rec: this spell's record (FS.Store()[spell]); ability: the
+-- form it's an ability of (FS.FormAbilities()[spell]); role: its ns.spellRoles role. -> true / false
+FS.KEEPS_KINDS = { damage = true, attack = true }   -- (an attack in a form is the form's own, or refused: it never drops it)
+function FS.DropsOf(step, form, stealthed, rec, ability, role)
+    if type(step) ~= "table" or type(step.spell) ~= "string" then return false end   -- (an item: a potion, a bandage, food keep it)
+    local spell = step.spell
+    if isFormSpell(spell) or role == "form" then return false end   -- (changing form is the point of it)
+    if stealthed then
+        -- (Casting anything but a stealth spell shows you.)
+        return not (role == "stealth" or role == "hide")
+    end
+    if type(form) ~= "string" then return false end
+    if rec and rec.out and rec.out[form] then return true end
+    if rec and rec.keep and rec.keep[form] then return false end
+    if ability == form then return false end
+    -- Not seen yet: a shapeshift (a druid's forms, Ghost Wolf) is left by a heal or a buff; a stance,
+    -- an aura or Shadowform isn't left by casting.
+    local shapeshift = form:find(" Form$") ~= nil or form == "Ghost Wolf"
+    if not shapeshift then return false end
+    return not FS.KEEPS_KINDS[step.kind or ""]
+end
+-- Would this step drop your form, stance or stealth now?
+function FS.Drops(step)
+    if type(step) ~= "table" or not step.spell then return false end
+    local form = A.Form and A.Form() or nil
+    local stealthed = false
+    if IsStealthed then
+        local ok, v = pcall(IsStealthed)
+        stealthed = (ok and A.Safe(v)) and true or false
+    end
+    if not form and not stealthed then return false end
+    local store = FS.Store() or {}
+    local role = ns.spellRoles and ns.spellRoles.Of(step.spell) or nil
+    return FS.DropsOf(step, form, stealthed, store[step.spell], FS.FormAbilities()[step.spell], role)
+end
+-- Pure: the step for an easy key's plain press in a fight: nil when it would drop your form and the
+-- danger isn't worth it (critical), else the step. -> step, true when it was held back
+function FS.KeyStep(step, drops, critical)
+    if step and drops and not critical then return nil, true end
+    return step, false
+end
+-- At the pull: what button b's plain key holds for the fight (nil: nothing, and why in the log).
+FS.heldBack = nil   -- { [b] = spell } this fight (diagnostics)
+function FS.FightKey(step, b)
+    local okD, drops = pcall(FS.Drops, step)
+    drops = okD and drops or false
+    local E = ns.rotation
+    local critical = false
+    if drops and E and E.Critical then
+        local okC, c = pcall(E.Critical)
+        critical = okC and c or false
+    end
+    local out, held = FS.KeyStep(step, drops, critical)
+    if held then
+        FS.heldBack = FS.heldBack or {}
+        FS.heldBack[b or 0] = step.spell
+        ns:Log("buttons", string.format("the pull: button %s's key holds nothing this fight: %s would take you out of %s (your health isn't critical; its presses stay)",
+            tostring(b), tostring(step.spell), tostring((A.Form and A.Form()) or "stealth")))
+    end
+    return out, held
+end
+ns:On("PLAYER_REGEN_ENABLED", function() FS.heldBack = nil end)
+
+-------------------------------------------------------------------------------
 
 -- The line for a spell, for your class: text, r, g, b; nil for a form
 -- spell itself, or a class that doesn't shift.

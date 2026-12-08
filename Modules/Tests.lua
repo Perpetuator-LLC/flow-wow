@@ -922,6 +922,8 @@ ns:Register("test", "rotation: heals early on Flow's hurt estimate (health is hi
     local pulling = { inCombat = false, hostile = true }
     local fight = { inCombat = true, hostile = true }
     local far = GetTime() + 100000   -- (a Rejuvenation you cast just now never counts here)
+    -- (0.35.838: not dropped for the form you happen to be in at the reload: E.FormHealOK has its own test)
+    with(ns.formSpells, "Drops", function() return false end, function()
     with(E, "Ready", function() return true end, function()
     with(ns.api, "SpellInfo", function(sp) return sp, nil, ms[sp] end, function()
     with(ns.api, "Buff", function() return false, 0 end, function()
@@ -940,6 +942,7 @@ ns:Register("test", "rotation: heals early on Flow's hurt estimate (health is hi
         t:eq(E:EarlyHeal(quiet, def, 8, far), nil, "HoT already on you: it's healing you")
         t:eq(E:EarlyHeal(fight, def, 10, far), nil, "HoT on you in a fight: nothing more yet")
     end) end) end)
+    end)
 end)
 
 ns:Register("test", "cast key: never locked to nothing for a fight", function(t)

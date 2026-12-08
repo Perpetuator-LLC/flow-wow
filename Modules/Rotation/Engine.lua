@@ -207,6 +207,33 @@ end
 -- Each fight's estimate goes in the log ("[heal]" lines, diagnostics).
 
 E.HURT = { outStart = 6, outBig = 15, inHot = 8, inHeal = 20, low = 40, regen = 1 / 3, eat = 3, max = 60 }
+-- (0.35.838) Pure: is your health critical, the danger worth leaving your form, stance or stealth for?
+-- The game's low-health warning, or Flow's estimate at the "low" mark (sooner where your fights this
+-- size go badly: k, Adapt.lua's scale).
+function E.CriticalOf(hurt, lowHealth, k)
+    if lowHealth == true then return true end
+    return (tonumber(hurt) or 0) >= E.HURT.low * (tonumber(k) or 1)
+end
+function E.Critical(ctx, hurt)
+    ctx = ctx or E.lastCtx or {}
+    local AD = ns.adapt
+    local k = 1
+    if AD and AD.On and AD.On() and AD.For and AD.Scale then
+        local okS, s = pcall(AD.For, ctx.attackers)
+        k = okS and AD.Scale(s) or 1
+    end
+    return E.CriticalOf(hurt or E.hurt, ctx.lowHealth == true or (A.LowHealthWarning and A.LowHealthWarning() == true), k)
+end
+-- (0.35.838) May a heal be suggested in this fight? Not one that drops your form, stance or stealth,
+-- unless your health is critical: "E cast a heal in combat that pulled me out of cat form" (and Flow
+-- advised Regrowth thousands of times in Cat Form where you went on clawing).
+function E.FormHealOK(spell, ctx, hurt)
+    local FS = ns.formSpells
+    if not (FS and FS.Drops) then return true end
+    local okD, drops = pcall(FS.Drops, { spell = spell, kind = "heal" })
+    if not (okD and drops) then return true end
+    return E.Critical(ctx, hurt)
+end
 -- How much a heal takes off the estimate (seconds of being hit it makes up
 -- for). Lowered in 0.35.95: after a 2-minute fight (low-health warning on)
 -- one Rejuvenation and one Healing Touch took the estimate to nearly 0, yet
@@ -361,6 +388,8 @@ function E:EarlyHeal(ctx, def, hurt, now)
     end
     local function heal(spell, why)
         if not spell then return nil end
+        -- (0.35.838: in a fight, not one that drops your form or stealth unless your health is critical.)
+        if ctx.inCombat and not E.FormHealOK(spell, ctx, hurt) then return nil end
         return { spell = spell, kind = "heal", fightType = ctx.fightType, early = true,
                  reason = string.format("%s (Flow's estimate: about %d s of hits since you last healed; it can't see your health)", why, hurt) }
     end

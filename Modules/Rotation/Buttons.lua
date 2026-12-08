@@ -406,6 +406,9 @@ J.LAYOUTS = {
 -- (0.35.583) The small icons beside every button (Shift, Ctrl, Alt, Ctrl + Shift): shown unless you
 -- turn them off ("let's make it a toggle inside of the menu"); the button's tooltip still says each.
 function ns.ShowDeck() return not (ns.db and ns.db.buttonsDeck == false) end
+-- (0.35.838) "SHIFT +" over a button's key while you hold Shift goes with them: "when the labels between
+-- the buttons are hidden, also hide the indicator showing which modifier is pressed now".
+function ns.HeldTagShown() return ns.ShowDeck() end
 function J.SetShowDeck(on)
     ns.db.buttonsDeck = on and true or false
     if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
@@ -550,7 +553,7 @@ function J.MenuItems()
         end
     end
     items[#items + 1] = { text = "Show what Shift, Ctrl, Alt do beside each button", checked = ns.ShowDeck(), stay = true, disabled = fight,
-        tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden; point at a button for them.",
+        tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too; point at a button for them.",
         refresh = function(it) it.checked = ns.ShowDeck() end,
         func = function() if not InCombatLockdown() then J.SetShowDeck(not ns.ShowDeck()) end end }
     -- (0.35.603) Best first: the best thing now on button 1's key, then the others' keys, then the presses.

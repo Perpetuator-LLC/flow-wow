@@ -83,6 +83,21 @@ function BP.Id(s)
     return s.spell and ("spell:" .. s.spell) or (s.item and ("item:" .. tostring(s.item):match("(%d+)"))) or nil
 end
 
+-- (0.35.838) The kinds of step you use in a fight, attack or defence ("Fight is anything used in
+-- combat"): attacks and utility (interrupts, stuns, roots, getting away). Pure.
+BP.FIGHT_KINDS = { attack = true, utility = true }
+function BP.Fights(kind) return BP.FIGHT_KINDS[kind] == true end
+-- Pure (0.35.838): the kind one of your other spells is, from its role and what it does, not from a
+-- class's list: an interrupt, a defence or an opener is utility; a spell that hurts an enemy is an
+-- attack (Starfire, Hurricane); anything else "other". role: ns.spellRoles' (nil: none); harmful:
+-- the game's word (nil: unknown).
+BP.FIGHT_ROLES = { interrupt = true, defensive = true, opener = true }
+function BP.OtherKind(role, harmful)
+    if role and BP.FIGHT_ROLES[role] then return "utility" end
+    if harmful == true then return "attack" end
+    return "other"
+end
+
 -- cands: { { step, kind, score, rare } }; buttons: { { b, theme, pinned = { [slot] = step } } }
 -- in order; seen: { [id] = true } already on other buttons (added to).
 --   -> { [b] = { key = step, shift = step, ctrl = step, alt = step, more = step } }
@@ -140,6 +155,10 @@ function BP.Allocate(cands, buttons, seen)
     for _, btn in ipairs(buttons or {}) do
         local mine = out[btn.b]
         local attacks = btn.theme == "attack" or btn.theme == "everything" or btn.theme == nil
+        -- (0.35.838) Nor anything else you use in a fight: "R is set to Buff your group only, yet shows
+        -- Nature's Grasp, Entangling Roots and War Stomp." Those are utility (stop it, get away), and the
+        -- filler only kept attacks off; Starfire came in the same way from your other spells. A fight
+        -- spell fills only a button that's for fighting (BP.Fights).
         -- (Plain ones from the key down, then rare ones from Ctrl + Shift up: Rebirth stays low.)
         -- (0.35.736: from the key, not Shift. An empty key took its Shift's spell below, which left
         -- Shift empty while spells were still to be had: a gap in the middle of the presses.)
@@ -148,7 +167,7 @@ function BP.Allocate(cands, buttons, seen)
             if not mine[slot] then
                 for _, e in ipairs(list) do
                     local id = BP.Id(e.c.step)
-                    if free(id) and not e.c.rare and (attacks or e.c.kind ~= "attack") then mine[slot] = e.c.step; seen[id] = true; break end
+                    if free(id) and not e.c.rare and (attacks or not BP.Fights(e.c.kind)) then mine[slot] = e.c.step; seen[id] = true; break end
                 end
             end
         end
@@ -157,7 +176,7 @@ function BP.Allocate(cands, buttons, seen)
             if not mine[slot] then
                 for _, e in ipairs(list) do
                     local id = BP.Id(e.c.step)
-                    if free(id) and e.c.rare and (attacks or e.c.kind ~= "attack") then mine[slot] = e.c.step; seen[id] = true; break end
+                    if free(id) and e.c.rare and (attacks or not BP.Fights(e.c.kind)) then mine[slot] = e.c.step; seen[id] = true; break end
                 end
             end
         end
@@ -408,7 +427,10 @@ function BP.Candidates(fight)
     for i, spell in ipairs(okK and list or {}) do
         if not have["spell:" .. spell] then
             -- (standby: a press to have, never a reason for the button to show by itself)
-            add({ spell = spell, kind = "other", unit = okK and units and units[spell] or nil, standby = true }, "other", 20 - i * 0.01, nil, false)
+            -- (0.35.838: an attack or a fight's utility by what it is, so it fills only a fight's button.)
+            local role = ns.spellRoles and ns.spellRoles.Of(spell) or nil
+            local kind = BP.OtherKind(role, ns.api.Harmful and ns.api.Harmful(spell) or nil)
+            add({ spell = spell, kind = "other", unit = okK and units and units[spell] or nil, standby = true }, kind, 20 - i * 0.01, nil, false)
         end
     end
     mark("every other spell")

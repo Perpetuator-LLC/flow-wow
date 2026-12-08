@@ -1142,7 +1142,7 @@ local function tick()
     -- holds another spell (ns.ShiftCue).
     local healSpell = ns.cast and ns.cast.HealSpell and ns.cast:HealSpell()
     local cue = ns.ShiftCue(advice, healSpell, swapped ~= nil, inCombat)
-    local tag = (swapped and ns.ModTag(Q.NAME[swapped], icon.joined)) or (cue == "press" and "Heal: SHIFT+") or nil
+    local tag = (swapped and ns.HeldTagShown() and ns.ModTag(Q.NAME[swapped], icon.joined)) or (cue == "press" and "Heal: SHIFT+") or nil   -- (0.35.838: the held one hidden with the press names)
     if tag ~= icon.shiftTag.cue then
         icon.shiftTag.cue = tag
         icon.shiftTag:SetShown(tag ~= nil)
