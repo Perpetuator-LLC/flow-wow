@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.839
+
+- **Fixed: after a fight, button 1's picture didn't show when its key took a weapon stone or another
+  buff item.** The key still used the item, but the icon failed to draw. Flow's own errors like this
+  one now go on the problems list (`/flow problems`) too, not only into `/flow rot why`.
+
 ## 0.35.838
 
 - **Fixed: a button set to buff your group showed Nature's Grasp, Entangling Roots and War Stomp.**

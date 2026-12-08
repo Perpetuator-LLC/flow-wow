@@ -991,7 +991,7 @@ local function render(s, cfg, glow)
 
     -- What lights up on your action bars: `glow`, the advice (in a fight,
     -- the spell to press on your bar while the icon shows the key's).
-    local key = tostring(s.spell or s.item or s.type) .. s.kind .. "|" .. tostring(glow and (glow.spell or glow.item))
+    local key = tostring(s.spell or s.item or s.type) .. tostring(s.kind) .. "|" .. tostring(glow and (glow.spell or glow.item))
     if key ~= current then
         current = key
         -- (A held spell isn't advice: no glow on your action bars.)
@@ -1170,7 +1170,11 @@ local function tick()
     -- item, or nil when a modifier has swapped another in or it counts down.
     E.iconShows = (view and not swapped and not view.countdown) and (view.spell or view.item) or nil
     local okR, err = pcall(render, view, cfg, advice or (not swapped and view) or nil)
-    if not okR then E.lastError, E.lastErrorAt = "display: " .. tostring(err), GetTime() end
+    if not okR then
+        E.lastError, E.lastErrorAt = "display: " .. tostring(err), GetTime()
+        -- (0.35.839) On the problems list too: "attempt to concatenate field 'kind'" lived only in /flow rot why.
+        if ns.problems and ns.problems.Caught then pcall(ns.problems.Caught, err) end
+    end
     pcall(E.UpdateQueued, view and view.spell)
     -- Swords badge while auto attack is on.
     -- (Also there, dim, in a fight or with an enemy targeted while it's off:

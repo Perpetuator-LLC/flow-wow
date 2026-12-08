@@ -2048,6 +2048,10 @@ ns:Register("test", "button 1 rests you after a kill, button 2 the next: no gap 
     t:eq(key and key.item, "item:1707", "button 1's key: the first (the food)")
     t:eq(key and key.type, "item", "as an item the key can use")
     t:ok(key and key.restKey, "marked as resting you")
+    -- (0.35.839) A buff item has no kind of its own: "Display.lua:994: attempt to concatenate field 'kind'".
+    local stone = BB.RestKeyOf({ { type = "item", item = "item:2862", label = "Put on your weapon: Rough Sharpening Stone" } }, true, false, false, false)
+    t:eq(stone and stone.kind, "buff", "a weapon stone on button 1's key gets a kind for its picture")
+    t:eq(stone and stone.type, "item", "and stays an item")
     t:eq(BB.RestKeyOf(list, true, false, true, false), nil, "an enemy targeted: button 1 is your fight's")
     t:eq(BB.RestKeyOf(list, true, true, false, false), nil, "in a fight: the key can't change")
     t:eq(BB.RestKeyOf(list, false, false, false, false), nil, "turned off: nothing")
@@ -2245,4 +2249,14 @@ ns:Register("test", "click: hiding the press names hides SHIFT + over a held key
     if J.SetShowDeck and not InCombatLockdown() then pcall(J.SetShowDeck, saved ~= false) end
     ns.db.buttonsDeck = saved
     t:ok(ok, "ran: " .. tostring(err))
+end)
+
+-- 0.35.839: the picture of button 1 failed on a step with no kind, and the error lived only in /flow rot
+-- why. A caught Lua error in a Flow file goes on the problems list, where the diagnostics show it.
+ns:Register("test", "problems: an error Flow's own display caught is on the list", function(t)
+    local P = ns.problems
+    if not (P and P.LuaParts) then t:ok(false, "the problems list is there") return end
+    local where, what = P.LuaParts("Interface/AddOns/Flow/Modules/Rotation/Display.lua:994: attempt to concatenate field 'kind' (a nil value)")
+    t:eq(where, "Modules/Rotation/Display.lua:994", "where: the file and line")
+    t:eq(what, "attempt to concatenate field 'kind' (a nil value)", "what: the game's own words")
 end)

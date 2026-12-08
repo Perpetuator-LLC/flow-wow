@@ -196,6 +196,8 @@ function BB.RestKeyOf(list, on, inCombat, hostile, planned1)
     for k, v in pairs(s) do copy[k] = v end
     if copy.item and not copy.type then copy.type = "item" end
     copy.restKey = true
+    -- (0.35.839) A buff item (a stone, an elixir) has no kind: the key's picture needs one (Display.lua).
+    copy.kind = copy.kind or "buff"
     return copy
 end
 -- Pure: what button 2 shows while button 1's key holds `keyStep`: the next of the list when button 1
