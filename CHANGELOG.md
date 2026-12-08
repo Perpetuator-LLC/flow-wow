@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.834
+
+- **Flow's tabs now stand on top of the game's windows, like folder tabs.** Each one used to sit a few pixels into the window's top edge, so it could end up behind the window, as the Flow Quest Log tab did on the map. Now its bottom edge rests on the window's top edge, so the tab and the window no longer overlap. This applies to every Flow tab: Flow Talents, Flow Key Bindings, Flow Professions, Flow Batch, Flow Improvements, Flow Quest Log on the map, Flow Banker on your bags and the bank, Flow Auctions, your gear set icons on your bags, and the Accept ticks on the quest window.
+- **Where a window's art sticks out above its frame**, such as a portrait or a title bar, the tab stands on the art.
+- **When a window is at the very top of your screen** (the map made full size, say), there's no room above it, so the tab drops just inside the window's top instead of going off the screen.
+- `/flow buttons` says where each tab stands: on the window's top edge, or inside it.
+
 ## 0.35.833
 
 - **Fixed a self-test that called Flow's logo missing when it was there.** The Flow button on the world map and the minimap button show the logo cut to a circle. Once a picture is cut round, the game reports it by the name of the cut ("mask40") instead of the picture's file, so the test failed. Both buttons now draw their round icon the same way, and Flow keeps which picture each round icon shows, so a test or the diagnostics can tell. Nothing changes on screen.

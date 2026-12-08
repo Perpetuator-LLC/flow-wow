@@ -24,7 +24,7 @@ local B = {}
 ns.acceptBar = B
 
 B.FRAMES = { "GossipFrame", "QuestFrame" }
-B.X, B.Y = 58, -3            -- from the window's top left: clear of its portrait
+B.X = 58                     -- from the window's top left: clear of its portrait
 B.ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 B.bars = {}
 
@@ -83,7 +83,6 @@ end
 function B.Build(frame)
     local bar = CreateFrame("Frame", nil, frame)
     bar:SetHeight(ns.theme.TITLE_H)
-    bar:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", B.X, B.Y)
     bar.head = ns.theme:TitleBar(bar, "Flow", B.ICON)
     bar.route = check(bar, "Accept Flow's route", B.ROUTE_TIP, B.SetRoute)
     bar.route:SetPoint("LEFT", bar.head.text, "RIGHT", 8, 0)
@@ -92,6 +91,10 @@ function B.Build(frame)
     local w = 9 + 16 + 6 + (bar.head.text:GetStringWidth() or 30) + 8 + 20 + (bar.route.label:GetStringWidth() or 110)
         + 8 + 20 + (bar.all.label:GetStringWidth() or 100) + 10
     bar:SetWidth(w)
+    -- Its bottom on the window's top edge, as every Flow tab (GB.PlaceTab, 0.35.834): nothing to stack.
+    local GB = ns.gameButtons
+    if GB and GB.PlaceTab then GB.PlaceTab(bar, GB.Window(frame), { side = "LEFT", x = B.X })
+    else bar:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", B.X, 0) end
     B.Show(bar)
     return bar
 end

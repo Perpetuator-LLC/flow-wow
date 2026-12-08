@@ -14,13 +14,16 @@
 --       tip = "...",
 --       click = function() ... end,          -- opens the view (or closes it)
 --       isOpen = function() return ... end,  -- optional: lit while it's open
---       x = -52, y = -1,                     -- optional: from the window's top right corner
---       above = true,                        -- optional: one strata above the window (the world map)
+--       x = -52,                             -- optional: from the window's top right corner
+--       above = true,                        -- optional: one strata above the window when the tab
+--                                            -- has to drop inside it (the world map, maximized)
 --   })
 --
 -- The button is a child of the frame it names, so the game shows and hides
 -- it with that frame, and it stands on the top edge of the window the frame
--- belongs to, near its right end (a tab: nothing of the window covers it). Flow only adds a
+-- belongs to, near its right end: its bottom on the top of what the window
+-- draws, like a folder tab, so nothing of the window covers it and nothing
+-- of it covers the window (GB.PlaceTab, 0.35.834). Flow only adds a
 -- child: it never moves, shows, hides or calls anything on the game's
 -- window, so nothing of the game's is tainted. Windows the game loads only
 -- when you first open them get their button then (ADDON_LOADED).
@@ -37,7 +40,7 @@ ns.gameButtons = GB
 -- It used to be a small dark button inside the title bar: the game reported
 -- it attached to the talent window, and the player asked for a button there.
 -- On top of the window nothing of the window's own can cover it.
-GB.X, GB.Y, GB.HEIGHT = -40, -3, 22
+GB.X, GB.HEIGHT = -40, 22
 GB.ICON = 14
 -- Pure: a tab's width for its words, with or without an icon.
 function GB.Width(textWidth, icon)
@@ -109,12 +112,158 @@ function GB.Where(label, left, bottom, strata, level, window)
         math.floor((bottom or -1) + 0.5), tostring(strata), level or 0, tostring(window or "a window with no name"))
 end
 
--- One line of /flow buttons.
-function GB.Line(def, path, shown)
+-- One line of /flow buttons. place: the tab's tabPlace (GB.PlaceTab), once it has been placed.
+function GB.Line(def, path, shown, place)
     if not path then
         return string.format("%s: its window isn't loaded yet (looked for %s)", def.label, table.concat(def.frames or {}, ", "))
     end
-    return string.format("%s: on %s%s", def.label, path, shown and ", showing now" or "")
+    return string.format("%s: on %s%s%s", def.label, path, shown and ", showing now" or "", GB.PlaceWords(place))
+end
+
+-------------------------------------------------------------------------------
+-- Where a tab stands (0.35.834)
+-------------------------------------------------------------------------------
+-- "I think all Flow tabs are going to look better if we just move them up a little bit. Then there isn't
+-- in front or behind on z-index: it's just aligned with the top of the WoW native window."
+-- Every Flow tab on a game window stood 3 pixels into the window's top edge, so which was drawn on top
+-- kept mattering: the Flow Quest Log tab went behind the map (0.35.806 put it a strata up), the Flow
+-- Talents tab behind the talent window's pieces (0.35.585 raised it over all of them). Now a tab's bottom
+-- sits on the top of what the window draws: no overlap, nothing to stack. Every tab goes through
+-- GB.PlaceTab: the gameButton tabs, the gear set icons on your bags, the accept ticks on the quest window.
+-- (The history: inside the title bar at 0.35.170, on top of the edge since 0.35.190, never back: one
+-- direction, not contributors flipping it, so no setting.)
+GB.REACH = 32   -- art more than this above a window's top isn't its frame (a menu, a tooltip)
+GB.INSIDE = 2   -- no room above the window on the screen: the tab's top this far under the window's top
+
+-- Pure: a tab's bottom from its window's top (y), and whether it's dropped inside. All in one scale:
+-- winTop the window's top, drawnTop the top of what the window draws over the tab's columns (its art can
+-- stand out of the frame: a portrait, a title bar), screenTop the screen's; h the tab's height.
+function GB.TabY(winTop, drawnTop, screenTop, h)
+    h = h or GB.HEIGHT
+    if not winTop then return 0, false end
+    local y = math.max(0, (drawnTop or winTop) - winTop)
+    if screenTop and winTop + y + h > screenTop + 0.5 then
+        return math.min(winTop, screenTop) - GB.INSIDE - h - winTop, true
+    end
+    return y, false
+end
+
+-- The top of what a window draws over left..right (in the window's scale; nil: all of it): the highest
+-- of its shown pieces, two deep, that cross its top edge (a piece standing wholly above it is someone
+-- else's tab), at most GB.REACH above it. nil when the game hasn't laid the window out.
+function GB.DrawnTop(win, left, right)
+    local okT, top = pcall(win.GetTop, win)
+    if not okT or type(top) ~= "number" then return nil end
+    local ws = win:GetEffectiveScale() or 1
+    local best = top
+    local function look(piece, scale)
+        local okR, l, b, w, h = pcall(piece.GetRect, piece)
+        if not (okR and l and b and w and h) then return end
+        local k = (scale or ws) / ws
+        l, b, w, h = l * k, b * k, w * k, h * k
+        local t = b + h
+        if t > best and t - top <= GB.REACH and b < top - 0.5 and (not left or l < right) and (not right or l + w > left) then
+            best = t
+        end
+    end
+    local function walk(f, depth)
+        local s = f:GetEffectiveScale() or ws
+        for _, r in ipairs({ f:GetRegions() }) do
+            pcall(function() if r:IsShown() then look(r, s) end end)
+        end
+        if depth >= 2 then return end
+        for _, c in ipairs({ f:GetChildren() }) do
+            pcall(function()
+                if not c.flowTab and c:IsShown() then
+                    look(c, c:GetEffectiveScale())
+                    walk(c, depth + 1)
+                end
+            end)
+        end
+    end
+    pcall(walk, win, 0)
+    return best
+end
+
+-- Pure: what /flow buttons says of where a tab stands (the diagnostics have it too).
+function GB.PlaceWords(p)
+    if not (p and p.y) then return "" end
+    if p.inside then return ", inside its top (no room above it on the screen)" end
+    if p.y > 0.5 then return string.format(", on its top edge (its art stands %d above the frame)", math.floor(p.y + 0.5)) end
+    return ", on its top edge"
+end
+
+local placed = {}   -- [tab] = true: every tab GB.PlaceTab has placed (the tests check them all)
+function GB.Placed()
+    local out = {}
+    for tab in pairs(placed) do out[#out + 1] = tab end
+    return out
+end
+
+-- Puts a tab where it goes now: on the window's top (or inside it), measured from what's drawn. Again
+-- each time the tab shows (the window may have moved, grown, or been maximized). Only Flow's tab moves.
+function GB.Replace(tab)
+    local p = tab and tab.tabPlace
+    if not p then return end
+    local win = p.win
+    -- (A Flow frame isn't protected, but its window may be: nothing moves in a fight; it stays where it
+    -- stood, and is placed again the next time it shows.)
+    if InCombatLockdown() and win.IsProtected and win:IsProtected() then return p.y, p.inside end
+    local ok, err = pcall(function()
+        local beside = p.beside and p.beside()
+        tab:ClearAllPoints()
+        if beside then
+            -- (Beside another tab, bottoms level: that tab already stands where tabs go.)
+            tab:SetPoint("BOTTOMRIGHT", beside, "BOTTOMLEFT", -(p.gap or 6), 0)
+            local o = beside.tabPlace or {}
+            p.y, p.inside = o.y, o.inside
+            return
+        end
+        local ws = win:GetEffectiveScale() or 1
+        local ts = tab:GetEffectiveScale() or ws
+        local w, h = (tab:GetWidth() or 0) * ts / ws, (tab:GetHeight() or GB.HEIGHT) * ts / ws
+        local x = p.x * ts / ws
+        local left, right
+        local wl, wr = win:GetLeft(), win:GetRight()
+        if p.side == "LEFT" then
+            if wl then left = wl + x; right = left + w end
+        elseif wr then right = wr + x; left = right - w end
+        local st = UIParent:GetTop()
+        local screenTop = st and st * UIParent:GetEffectiveScale() / ws
+        local y, inside = GB.TabY(win:GetTop(), GB.DrawnTop(win, left, right), screenTop, h)
+        p.y, p.inside = y, inside
+        local corner = p.side == "LEFT" and "LEFT" or "RIGHT"
+        tab:SetPoint("BOTTOM" .. corner, win, "TOP" .. corner, p.x, y * ws / ts)
+    end)
+    if not ok then ns:Log("buttons", "placing a tab: " .. tostring(err)) end
+    -- Standing on top, nothing overlaps: the window's own strata. Dropped inside, it's over the window's
+    -- pieces again: a strata up for a window whose pieces climb over its own (above: the world map).
+    if p.lift then GB.OnTop(tab, win, p.inside and p.above) end
+    return p.y, p.inside
+end
+
+-- (0.35.834) Every Flow tab on a game window is placed by this: its bottom on the window's top edge.
+-- tab: Flow's frame (a child of the window or of one of its parts); win: the window (GB.Window). opt:
+--   side = "RIGHT" (the default) or "LEFT": the corner x counts from; x: from it (GB.X);
+--   lift = true: over every piece of the window (GB.OnTop: a gameButton tab);
+--   above = true: and a strata up when it has to drop inside (the world map);
+--   beside = function() -> another tab or nil: stand left of that one, bottoms level (gap between them).
+function GB.PlaceTab(tab, win, opt)
+    opt = opt or {}
+    tab.flowTab = true
+    local p = tab.tabPlace or {}
+    tab.tabPlace = p
+    p.win, p.side, p.x, p.lift, p.above, p.beside, p.gap = win, opt.side or "RIGHT", opt.x or GB.X, opt.lift, opt.above, opt.beside, opt.gap
+    placed[tab] = true
+    if not p.hooked then
+        p.hooked = true
+        tab:HookScript("OnShow", function(self)
+            GB.Replace(self)
+            -- (And once the game has laid the window out: one shown this frame may not have its size yet.)
+            C_Timer.After(0, function() if self:IsVisible() then GB.Replace(self) end end)
+        end)
+    end
+    return GB.Replace(tab)
 end
 
 -------------------------------------------------------------------------------
@@ -211,11 +360,8 @@ local function make(key, def, frame)
     b.hover = b:CreateTexture(nil, "HIGHLIGHT")
     b.hover:SetAllPoints()
     b.hover:SetColorTexture(1, 1, 1, 0.12)
-    -- Its bottom edge a few pixels into the window's top edge: a tab on top of it.
-    b:SetPoint("BOTTOMRIGHT", win, "TOPRIGHT", def.x or GB.X, def.y or GB.Y)
     -- Over the window's own art (the game puts its title and close button at 510).
     b:SetFrameLevel(math.min((win:GetFrameLevel() or 1) + 520, 9990))
-    GB.OnTop(b, win, def.above)   -- (0.35.585: over every piece of the window, in its strata)
     -- A gold line round it, so it reads as a button.
     b.edge = {}
     for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -227,7 +373,8 @@ local function make(key, def, frame)
     end
     b:SetScript("OnClick", function() GB.Click(key) end)
     b:SetScript("OnShow", function(self)
-        GB.OnTop(self, win, def.above)   -- (0.35.585: again each time: the window may have been raised or rebuilt)
+        -- (GB.PlaceTab's own hook places it again: its bottom on the window's top, and over every piece of
+        -- the window again (0.35.585: the window may have been raised or rebuilt).)
         paint(self, def)
         if not self.logged then
             self.logged = true
@@ -244,6 +391,9 @@ local function make(key, def, frame)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Its bottom on the window's top edge, near its right end: a tab standing on it (0.35.834).
+    -- (After its OnShow is set: PlaceTab hooks it.)
+    GB.PlaceTab(b, win, { x = def.x, lift = true, above = def.above })
     paint(b, def)
     return b
 end
@@ -386,7 +536,7 @@ ns.commands.buttons = function(arg)
     for _, e in ipairs(GB.List()) do
         local b = buttons[e.key]
         -- (A second home for a view, on a window this client doesn't have: not worth a line.)
-        if b or not e.def.alt then print("  " .. GB.Line(e.def, paths[e.key], b and b:IsVisible())) end
+        if b or not e.def.alt then print("  " .. GB.Line(e.def, paths[e.key], b and b:IsVisible(), b and b.tabPlace)) end
     end
     if ns.mapOpen then
         for _, l in ipairs(ns.mapOpen.Lines()) do print("  " .. l) end

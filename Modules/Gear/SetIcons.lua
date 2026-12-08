@@ -204,16 +204,14 @@ local function makeBar(frame)
 end
 
 -- Where the row stands: on the bag window's top edge, to the left of the
--- Flow Banker tab (when that tab is there), its bottom on the edge like the tab's.
+-- Flow Banker tab (when that tab is there), its bottom on the edge like the tab's
+-- (GB.PlaceTab, as every Flow tab: 0.35.834).
 local function place(bar)
     local GB = ns.gameButtons
-    local tab = GB._Buttons and GB._Buttons().bags
-    bar:ClearAllPoints()
-    if tab and tab:IsShown() and tab:GetParent() == bar:GetParent() then
-        bar:SetPoint("BOTTOMRIGHT", tab, "BOTTOMLEFT", -6, 1)
-    else
-        bar:SetPoint("BOTTOMRIGHT", bar.win, "TOPRIGHT", GB.X, GB.Y + 1)
-    end
+    GB.PlaceTab(bar, bar.win, { beside = function()
+        local tab = GB._Buttons and GB._Buttons().bags
+        if tab and tab:IsShown() and tab:GetParent() == bar:GetParent() then return tab end
+    end })
 end
 
 function SI.Refresh()
@@ -221,7 +219,6 @@ function SI.Refresh()
     local sets = on and SI.Sets() or {}
     local size = SI.Size()
     for _, bar in pairs(bars) do
-        place(bar)
         bar:SetHeight(size)
         for i = 1, math.max(#sets, #bar.icons) do
             local s = sets[i]
@@ -243,6 +240,7 @@ function SI.Refresh()
             end
         end
         bar:SetWidth(math.max(10, #sets * (size + SI.GAP) - SI.GAP))
+        place(bar)   -- (once its size is known: GB.PlaceTab measures the window over its columns)
         bar:SetShown(on and #sets > 0)
     end
     SI.count = #sets
