@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.842
+
+- The reputation a kill gives (0.35.841) can now be read by other parts of Flow too, such as choosing
+  between rival factions' quests. Nothing changes on screen.
+
 ## 0.35.841
 
 - **New: how much reputation a kill gives, and what it costs.** Point at a creature that counts for a

@@ -189,6 +189,22 @@ function F.SharedRep(into, data)
     return into
 end
 
+-- (0.35.842) What one kill of a creature does to each faction, for other parts of Flow (choosing between
+-- rival factions' quests): { [faction name] = signed amount } (a loss below 0; the middle of what was seen
+-- when it varied). {} when it's known to give none; nil when no kill of it has been seen. Yours and what
+-- came with Flow (RepKill.lua RK.Of). of: stands in for RK.Of (tests).
+function F.RepOfKill(npcId, of)
+    of = of or (ns.repKill and ns.repKill.Of)
+    local r = of and of(npcId)
+    if not r then return nil end
+    local out = {}
+    for faction, f in pairs(r.f or {}) do
+        local mid = (f.lo + f.hi) / 2
+        out[faction] = mid >= 0 and math.floor(mid + 0.5) or -math.floor(-mid + 0.5)
+    end
+    return out
+end
+
 local shared
 function F.Shared()
     if shared then return shared end

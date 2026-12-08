@@ -217,3 +217,20 @@ ns:Register("test", "rep a kill: a reputation objective's step is marked, its cr
     local c = Q.Crowd(groups, function() return { minLevel = 31, maxLevel = 32 } end)
     t:eq(c.mobs[1] and c.mobs[1].id, SCOUT, "each kind carries its NPC number, for its reputation")
 end)
+
+-- 0.35.842: other parts of Flow (the rival-faction quests) read a kill's reputation through ns.facts.RepOfKill.
+ns:Register("test", "rep a kill: ns.facts.RepOfKill gives each faction's signed amount a kill", function(t)
+    local RK, F = ns.repKill, ns.facts
+    local known = {
+        [SCOUT] = { name = "Magram Scout", k = 3, f = { [GELKIS] = { lo = 5, hi = 6 }, [MAGRAM] = { lo = -25, hi = -25 } } },
+        [MAULER] = { name = "Magram Mauler", k = 4, f = {} },
+    }
+    local of = function(id) return known[id] and RK.Merge(known[id]) or nil end
+    local r = F.RepOfKill(SCOUT, of)
+    t:eq(r and r[GELKIS], 6, "a gain, the middle of what was seen (5-6)")
+    t:eq(r and r[MAGRAM], -25, "a loss below 0")
+    local none = F.RepOfKill(MAULER, of)
+    t:ok(type(none) == "table" and next(none) == nil, "known to give none: an empty table")
+    t:eq(F.RepOfKill(RUNNER, of), nil, "never seen: nil")
+    t:ok(pcall(F.RepOfKill, RUNNER), "with Flow's own records: doesn't fail")
+end)
