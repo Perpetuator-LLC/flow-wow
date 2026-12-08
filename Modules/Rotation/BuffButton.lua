@@ -185,6 +185,17 @@ function BB.RestList(o)
     add(o.buff); add(o.item)
     return out
 end
+-- Pure (0.35.845): what BB.RestList is made of for button 1's key after a kill. has1(job): button 1 has
+-- that job (the plan; nil: no plan, as 0.35.837 had it). With the plan, only what button 1's jobs take
+-- and never button 2's pick: button 1 took button 2's pick, the plan moved button 2 on to its next,
+-- button 1's list began with that one, and round again ("the buttons are freaking out").
+-- o = { pick, cure, rest, buff, item } -> the same, some left out.
+function BB.RestOptions(has1, o)
+    o = o or {}
+    if not has1 then return { pick = o.pick, cure = (not BB.JobHere or BB.JobHere("cure")) and o.cure or nil, rest = o.rest, buff = o.buff, item = o.item } end
+    return { cure = has1("cures") and o.cure or nil, rest = has1("rest") and o.rest or nil,
+        buff = has1("buffs") and o.buff or nil, item = has1("buffs") and o.item or nil }
+end
 -- Pure: button 1's key from the list: its first, as a step the target button can set (an item gets its
 -- type), marked restKey. nil: turned off, in a fight, an enemy targeted, or button 1 in the plan
 -- (a theme of its own or Best first: the plan fills it).
@@ -1222,12 +1233,17 @@ local function tick(_, dt)
         s = okR and row and anyDue and row.key or nil
         if fish then s = fish end
     end
-    -- (0.35.837) What's due about you, for button 1's key after a kill (BB.RestKey); when button 1 took
-    -- this button's pick, the next one is this button's.
-    local okL, list = pcall(BB.RestList, { pick = s, cure = jobHere("cure") and liveCure or nil,
-        rest = GetTime() - liveAt < 1 and liveRest or nil, buff = live, item = itemBuff })
+    -- (0.35.837) What's due about you, for button 1's key after a kill (BB.RestKey).
+    -- (0.35.845) With the plan: from button 1's own jobs, never this button's pick (BB.RestOptions).
+    local J = ns.buttons
+    local planned = ns.buttonPlan ~= nil and J ~= nil and J.Has ~= nil
+    local okL, list = pcall(BB.RestList, BB.RestOptions(planned and function(job) return J.Has(1, job) end or nil, {
+        pick = s, cure = liveCure, rest = GetTime() - liveAt < 1 and liveRest or nil, buff = live,
+        item = itemBuff or ((planned and J.Has(1, "buffs")) and pickItem(ctx) or nil) }))
     BB.restList, BB.restAt = okL and list or nil, GetTime()
-    s = BB.AfterKey(BB.restList, s, E.shown)
+    -- (Without the plan: when button 1 took this button's pick, the next one is this button's. With it,
+    -- the plan already keeps whatever button 1's key holds off this button: BP.Plan pins it.)
+    if not ns.buttonPlan then s = BB.AfterKey(BB.restList, s, E.shown) end
     BB.displaced = BB.Displaced(s, live, camp)
     -- Nothing due ("I don't want my self button always showing buffs: like the
     -- target button, if I need it show it, else what fits my target", 0.35.208):

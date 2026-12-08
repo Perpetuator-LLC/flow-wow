@@ -153,6 +153,18 @@ function J.Upgrade(m)
         if b and b >= 1 and b <= J.MAX then out.btn[b].jobs[J.Job(old)] = true end
     end
     out.btn[1].jobs.fight = true
+    -- (0.35.845) And the set-up kept for each other count (0.35.740: { jobs, theme } then): brought over
+    -- too, so going to three buttons gives back your three, not Flow's.
+    if type(m.byCount) == "table" then
+        out.byCount = {}
+        for c, s in pairs(m.byCount) do
+            if type(s) == "table" and type(s.btn) == "table" then
+                out.byCount[c] = s
+            elseif type(s) == "table" and type(s.jobs) == "table" then
+                out.byCount[c] = { btn = J.Upgrade({ count = c, jobs = s.jobs }).btn }
+            end
+        end
+    end
     return out
 end
 
@@ -236,6 +248,10 @@ function J.WithCountKept(map, n, role)
     if n ~= was then
         out.byCount[was] = { btn = copyBtns(map and map.btn), hover = copyList(map and map.hover) }
         local kept = out.byCount[n]
+        -- (0.35.845: one kept before 0.35.843, in a map 0.35.843 brought over without it.)
+        if type(kept) == "table" and type(kept.btn) ~= "table" and type(kept.jobs) == "table" then
+            kept = { btn = J.Upgrade({ count = n, jobs = kept.jobs }).btn }
+        end
         if type(kept) == "table" and type(kept.btn) == "table" then
             out.btn = copyBtns(kept.btn)
             out.hover = copyList(kept.hover)

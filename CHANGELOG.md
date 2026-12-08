@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.845
+
+- **Your buttons no longer take you out of Cat Form (or any form) by themselves.** Flow's key had
+  Hibernate and Soothe Animal on Alt and Ctrl + Shift, and an empty press could fill with a heal or a
+  buff. Pressing any of them dropped your form. Now no press holds a spell that would take you out of the
+  form you're in, unless healing or buffing is that button's own job (your heal button still heals). Out
+  of the form, Fight's roots and sleeps come back.
+- **Button 1's key after a kill stays put.** With Rest on button 1, its key began with what button 2 was
+  showing. Flow then moved button 2 on to its next thing, button 1 followed, and the two kept trading.
+  Button 1 now goes by its own jobs only, and button 2 never shows what button 1's key already casts.
+- **Your set-up from before 0.35.843 comes over whole.** The set-up you kept for each number of
+  buttons (two, three, four) comes over too, so going back to two buttons gives you your own two, not
+  Flow's.
+
 ## 0.35.844
 
 - **New: rival quests.** Some quests can't both be finished, because the work for one undoes your

@@ -2249,3 +2249,119 @@ ns:Register("test", "problems: an error Flow's own display caught is on the list
     t:eq(where, "Modules/Rotation/Display.lua:994", "where: the file and line")
     t:eq(what, "attempt to concatenate field 'kind' (a nil value)", "what: the game's own words")
 end)
+
+-- 0.35.845: "the buttons are freaking out". A cat's Flow key had Hibernate and Soothe Animal on Alt and
+-- Ctrl + Shift (Fight's rare ones) and could fill a press with a heal: each took you out of Cat Form.
+ns:Register("test", "button plan: no press takes you out of the form you're in, unless it's the button's own heal", function(t)
+    local BP = ns.buttonPlan
+    local function cands(inForm)
+        local d = inForm or nil
+        return {
+            { step = { spell = "Claw" }, kind = "attack", score = 100 },
+            { step = { spell = "Rake" }, kind = "attack", score = 98 },
+            { step = { spell = "Healing Touch" }, kind = "heal", score = 95, drops = d },
+            { step = { spell = "Rejuvenation" }, kind = "heal", score = 89, drops = d },
+            { step = { spell = "Mark of the Wild" }, kind = "buff", score = 75, drops = d },
+            { step = { spell = "Entangling Roots" }, kind = "utility", score = 71, drops = d },
+            { step = { spell = "Tiger's Fury" }, kind = "utility", score = 70 },
+            { step = { spell = "Hibernate" }, kind = "utility", score = 69, rare = true, drops = d },
+            { step = { spell = "Soothe Animal" }, kind = "utility", score = 68, rare = true, drops = d },
+        }
+    end
+    local function buttons()
+        return {
+            { b = 1, kinds = BP.KindsOf({ "fight", "world" }), fights = true, keyHeld = true, pinned = { key = { spell = "Claw" } } },
+            { b = 2, kinds = BP.KindsOf({ "heal", "cures", "rest" }) },
+        }
+    end
+    local function on(row)
+        local out = {}
+        for _, slot in ipairs(BP.SLOTS) do local s = row[slot]; if s then out[s.spell or s.item] = slot end end
+        return out
+    end
+    local plan = BP.Allocate(cands(true), buttons(), {})
+    local one = on(plan[1])
+    t:ok(one.Rake ~= nil and one["Tiger's Fury"] ~= nil, "in Cat Form, button 1: the cat's attack and Tiger's Fury")
+    t:ok(not (one["Entangling Roots"] or one.Hibernate or one["Soothe Animal"] or one["Healing Touch"] or one["Mark of the Wild"]),
+        "and nothing that takes you out of Cat Form")
+    t:eq(plan[2].key and plan[2].key.spell, "Healing Touch", "button 2 heals you all the same: its own job")
+    t:ok(not on(plan[2])["Mark of the Wild"], "nor is a buff that drops it a filler on button 2")
+    local caster = on(BP.Allocate(cands(false), buttons(), {})[1])
+    t:ok(caster["Entangling Roots"] ~= nil and (caster.Hibernate ~= nil or caster["Soothe Animal"] ~= nil), "out of a form: Roots, Hibernate and Soothe Animal are Fight's again")
+    -- What drops a form, as the plan asks (Flow's own api.Form stood in for: not the game's).
+    with(ns.api, "Form", function() return "Cat Form" end, function()
+        local drops = BP.DropsNow()
+        t:ok(drops ~= nil, "in Cat Form: the plan asks")
+        t:ok(drops and drops("Claw", "attack") == false, "an attack keeps Cat Form")
+        t:ok(drops and drops("Hibernate", "utility") == true and drops("Healing Touch", "heal") == true, "Hibernate and a heal drop it")
+    end)
+    with(ns.api, "Form", function() return nil end, function() t:ok(BP.DropsNow() == nil, "in no form: nothing to ask") end)
+    with(ns.api, "Form", function() return "Defensive Stance" end, function() t:ok(BP.DropsNow() == nil, "a stance isn't left by casting") end)
+end)
+
+-- 0.35.845: with Rest on button 1, its key after a kill began with button 2's pick; the plan then moved button 2 to
+-- its next, button 1 followed, and round again.
+ns:Register("test", "buttons: button 1's key after a kill is from its own jobs, never button 2's pick", function(t)
+    local BB = ns.buffButton
+    local o = { pick = { spell = "Mark of the Wild" }, cure = { spell = "Cure Poison" }, rest = { { item = "item:4536", food = true } },
+        buff = { spell = "Thorns" }, item = { item = "item:2454" } }
+    local restOnly = BB.RestOptions(function(job) return job == "rest" end, o)
+    t:ok(restOnly.pick == nil and restOnly.rest == o.rest and restOnly.cure == nil and restOnly.buff == nil and restOnly.item == nil,
+        "button 1 with Rest: only your rest")
+    local all = BB.RestOptions(function() return true end, o)
+    t:ok(all.pick == nil and all.cure == o.cure and all.buff == o.buff and all.item == o.item, "every job: all of it, but not button 2's pick")
+    t:ok(BB.RestOptions(nil, o).pick == o.pick, "without the plan: as 0.35.837 had it")
+    -- The loop: whatever button 2 picks, button 1's key stays the same.
+    local function first(pick)
+        local list = BB.RestList(BB.RestOptions(function() return true end, { pick = pick, rest = o.rest, buff = o.buff }))
+        local k = BB.RestKeyOf(list, true, false, false, false)
+        return k and (k.spell or k.item)
+    end
+    t:eq(first({ spell = "Rejuvenation" }), first({ spell = "Thorns" }), "button 2's pick doesn't move button 1's key")
+end)
+
+-- 0.35.845: the player's own set-up from before 0.35.843 (a cat-form druid's), with the one kept for two buttons.
+ns:Register("test", "buttons: an old set-up comes over with each count's; back to the default is Flow's own for your role", function(t)
+    local J = ns.buttons
+    local old = { count = 4, layout = "pairs", jobs = { fight = 1, gather = 1, heal = 2, cure = 2, recover = 2, buffs = 2, fishing = 2, group = 3, healOthers = 4 },
+        byCount = { [2] = { jobs = { fight = 1, heal = 2, recover = 2 } } } }
+    local m = J.Upgrade(old)
+    t:eq(J.JobWordsOf(m, 1), "Fight, Out in the world", "button 1 fights and does your route")
+    t:ok(not (J.HasOf(m, 2, "fight") or J.HasOf(m, 3, "fight") or J.HasOf(m, 4, "fight")), "only button 1 fights")
+    t:ok(J.HasOf(m, 2, "heal") and J.HasOf(m, 2, "cures") and J.HasOf(m, 2, "rest") and J.HasOf(m, 3, "buffs") and J.HasOf(m, 4, "healOthers"),
+        "heals, cures and rest on 2, the group's buffs on 3, group heals on 4")
+    local two = J.WithCountKept(m, 2, "dps")
+    t:ok(J.HasOf(two, 2, "heal") and J.HasOf(two, 2, "rest") and not J.HasOf(two, 2, "buffs"), "two buttons: the two you had, not Flow's")
+    -- A map 0.35.843 brought over, the old two left in the old shape.
+    local m843 = { v = 2, count = 4, btn = m.btn, byCount = { [2] = { jobs = { fight = 1, heal = 2 } } } }
+    local two843 = J.WithCountKept(m843, 2, "dps")
+    t:ok(J.HasOf(two843, 2, "heal") and not J.HasOf(two843, 2, "buffs"), "and from a map 0.35.843 brought over")
+    -- Back to the default, on the saved map.
+    local rot = {}
+    for k, v in pairs(ns.db.rotation or {}) do rot[k] = v end
+    with(ns.db, "buttons", J.WithOnly(m, 4, true), function()
+        with(ns.db, "buttonsAll", nil, function()
+            with(ns.db, "buttonsShare", nil, function()
+                with(ns.db, "buffButton", { enabled = true }, function()
+                    with(ns.db, "actions", {}, function()
+                        with(ns.db, "rotation", rot, function()
+                            with(J, "Role", function() return "dps" end, function()
+                                J.BackToDefault()
+                                local want = J.Default(4, "dps")
+                                local same = true
+                                for b = 1, 4 do
+                                    for _, j in ipairs(J.Jobs()) do
+                                        if J.Has(b, j.key) ~= (want[b].jobs[j.key] and true or false) then same = false end
+                                    end
+                                end
+                                t:ok(same, "every button's jobs are Flow's own for four (" .. J.JobWords(1) .. " / " .. J.JobWords(2) .. " / "
+                                    .. J.JobWords(3) .. " / " .. J.JobWords(4) .. ")")
+                                t:ok(J.Count() == 4 and not J.Only(4) and J.Map().layout == "pairs", "Only these jobs off; four buttons, where they were")
+                            end)
+                        end)
+                    end)
+                end)
+            end)
+        end)
+    end)
+end)

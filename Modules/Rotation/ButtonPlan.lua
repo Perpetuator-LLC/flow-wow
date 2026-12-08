@@ -109,10 +109,14 @@ function BP.Allocate(cands, buttons, seen)
     local function open(btn, slot) return out[btn.b][slot] == nil and not (slot == "key" and btn.keyHeld) end
     local function take(btn, slot, c) out[btn.b][slot] = c.step; seen[BP.Id(c.step)] = true end
     -- The best free one: of the button's jobs (mine), or a filler (not mine); rare or not.
+    -- (0.35.845) Never one that drops the form you're in (c.drops, BP.DropsNow), unless it's a job of the
+    -- button's own that isn't fighting: Hibernate and Soothe Animal on Alt and Ctrl + Shift of a cat's
+    -- Flow key, or a heal filling its Shift, took you out of Cat Form. Your heal button still heals.
     local function best(btn, mine, rare)
         for _, e in ipairs(list) do
             local c = e.c
-            if free(BP.Id(c.step)) and (c.rare and true or false) == rare then
+            if free(BP.Id(c.step)) and (c.rare and true or false) == rare
+                and not (c.drops and (not mine or BP.Fights(c.kind))) then
                 if mine then
                     if btn.kinds and btn.kinds[c.kind] then return c end
                 elseif not BP.JOB_ONLY[c.kind] and (btn.fights or not BP.Fights(c.kind)) then
@@ -227,7 +231,39 @@ BP.UTILITY = {
 }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
--- The candidates: { { step, kind, score, rare, due } }. fight: at the pull (only what a fight needs).
+-- (0.35.845) Would a step drop the shapeshift you're in now? -> fn(spell, kind) -> true / false; nil when
+-- you're in none (a stance or an aura isn't left by casting: nothing to ask). FormSpells.lua's rule
+-- (FS.DropsOf: Flow's record of what each spell did in each form, the form's own abilities, else what
+-- kind of thing it is: an attack keeps it), with the kind the plan gives the step. Not stealth: Prowl's
+-- opener is the form key's (Cast.lua), and every press would show you. Kept per form for a few seconds
+-- (the plan asks for every spell you know).
+local dropMemo = { form = nil, at = -math.huge, map = {} }
+function BP.DropsNow()
+    local FS, A = ns.formSpells, ns.api
+    if not (FS and FS.DropsOf and A and A.Form) then return nil end
+    local okF, form = pcall(A.Form)
+    form = okF and form or nil
+    if type(form) ~= "string" or not (form:find(" Form$") or form == "Ghost Wolf") then return nil end
+    local now = GetTime()
+    if dropMemo.form ~= form or now - dropMemo.at > 5 then dropMemo.form, dropMemo.at, dropMemo.map = form, now, {} end
+    local memo = dropMemo.map
+    local store = (FS.Store and FS.Store()) or {}
+    local okA, abil = pcall(function() return FS.FormAbilities and FS.FormAbilities() end)
+    abil = okA and type(abil) == "table" and abil or {}
+    return function(spell, kind)
+        local key = tostring(spell) .. "|" .. tostring(kind)
+        local v = memo[key]
+        if v == nil then
+            local role = ns.spellRoles and ns.spellRoles.Of and ns.spellRoles.Of(spell) or nil
+            local ok, d = pcall(FS.DropsOf, { spell = spell, kind = kind }, form, false, store[spell], abil[spell], role)
+            v = ok and d == true
+            memo[key] = v
+        end
+        return v
+    end
+end
+-- The candidates: { { step, kind, score, rare, due, drops } }. fight: at the pull (only what a fight needs).
+-- drops: casting it takes you out of the form you're in (BP.DropsNow).
 -- (0.35.603) due: worth doing now, for Best first: attacks with an enemy targeted or in a fight, heals
 -- while you're hurt, a buff, food or a group buff that's wanted (they're only here when they are), a
 -- cure for what's on you, bringing back the dead friend you target.
@@ -235,8 +271,13 @@ function BP.Candidates(fight)
     local out = {}
     mark()
     local def = E.Definition and E:Definition()
+    local okD, drops = pcall(BP.DropsNow)
+    drops = okD and drops or nil
     local function add(step, kind, score, rare, due)
-        if step and (step.spell or step.item) then out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil } end
+        if step and (step.spell or step.item) then
+            out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil,
+                drops = (drops and step.spell and drops(step.spell, kind)) or nil }
+        end
     end
     local ctx = E.lastCtx
     local hostile = fight or (ctx and ctx.hostile == true) or false
