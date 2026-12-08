@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.840
+
+- **Fixed: a self-test of the early heal failed for players whose fights go badly.** The test now
+  stands in for Flow's fight tuning, and checks the tuning on its own: where your fights against one
+  enemy often go badly, Flow suggests your HoT sooner. Nothing changes in play.
+
 ## 0.35.839
 
 - **Fixed: after a fight, button 1's picture didn't show when its key took a weapon stone or another
