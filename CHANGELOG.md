@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.847
+
+- **One cooldown display, not two.** Cooldowns in a row, the row that stands by itself wherever you put
+  it, is now the only one. The Spells coming back column beside button 1 is gone. What it had that the
+  row lacked comes with it: a spell whose effect is on you shows **"on"** with a green edge, first, for
+  every class (Prowl while you're hidden, Evasion while its buff is up). When the effect ends, its
+  cooldown shows straight away. Still only real cooldowns: the global cooldown and spells with no
+  cooldown of their own get no face.
+- **Move it even when nothing is cooling.** Hold Ctrl with the mouse over the row's place or over any
+  Flow button and it shows greyed, ready to drag, as the buttons do. Set-up mode shows it the same way.
+- It's on unless you turned it, or Spells coming back, off before. Untick Cooldowns in a row (Flow
+  Settings, Your easy key) to hide it.
+
 ## 0.35.846
 
 - **A third or fourth button with Rest and Buffs offers your food first**, then your buff on Shift

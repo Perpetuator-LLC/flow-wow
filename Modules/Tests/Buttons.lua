@@ -1914,26 +1914,32 @@ ns:Register("test", "spells coming back: which spells, which faces, in what orde
     t:ok(m ~= nil and m.dur == 10, "a global cooldown read in between doesn't end it")
 end)
 
-ns:Register("test", "click: Spells coming back, in the buttons' menu; the diagnostics say what's up", function(t)
-    local CB = ns.comingBack
-    if not CB then t:ok(false, "the strip is there") return end
-    local item
+-- (0.35.847: one cooldown display. Spells coming back has no tick or column of its own; Cooldowns in a row
+-- has the tick, and its "on" faces come from here.)
+ns:Register("test", "click: one cooldown display in the buttons' menu: Cooldowns in a row; the diagnostics say what's on", function(t)
+    local CB, CD = ns.comingBack, ns.cooldowns
+    if not (CB and CD) then t:ok(false, "both are there") return end
+    local item, old
     for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
-        if it.text == "Spells coming back beside the buttons" then item = it end
+        if it.text == "Cooldowns in a row" then item = it end
+        if it.text == "Spells coming back beside the buttons" then old = it end
     end
-    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
+    t:ok(old == nil, "no second display's tick")
+    t:ok(_G.FlowComingBack == nil, "and no second display")
+    t:ok(item ~= nil and type(item.func) == "function", "Cooldowns in a row's tick is in the buttons' right-click menu")
     if item then
-        local saved = ns.db.comingBack
-        local was = CB.On()
+        ns.db.cooldowns = ns.db.cooldowns or {}
+        local saved = ns.db.cooldowns.enabled
+        local was = CD.On()
         local ok, err = pcall(item.func, item)
         t:ok(ok, "a click works: " .. tostring(err))
-        t:eq(CB.On(), not was, "a click turns it the other way")
+        t:eq(CD.On(), not was, "a click turns it the other way")
         pcall(item.func, item)
-        t:eq(CB.On(), was, "and back")
-        ns.db.comingBack = saved
+        t:eq(CD.On(), was, "and back")
+        ns.db.cooldowns.enabled = saved
     end
     local lines = CB.Lines()
-    t:ok(lines[1]:find("spells coming back", 1, true) ~= nil, "its diagnostics line: " .. tostring(lines[1]))
+    t:ok(lines[1]:find("Cooldowns in a row", 1, true) ~= nil, "its diagnostics line says where they show: " .. tostring(lines[1]))
     t:ok(type(ns.commands.comingback) == "function", "/flow comingback")
 end)
 
@@ -1966,45 +1972,86 @@ ns:Register("test", "spells coming back: on while its effect is on you, its cool
     t:eq(CB.State(ended, 144, false), "cooling", "and counts down from there")
     local still = { start = 100, dur = 300, role = "defensive" }
     t:eq(CB.Ended(still, 115), still, "Evasion's 5 minutes still running when its 15 s end: it goes on from the cast")
-    -- Off to the side: past the button that reaches furthest right.
-    t:eq(CB.Outermost({ { name = "FlowCastButton", right = 500 }, { name = "FlowBuffButton", right = 640 }, { name = "FlowButton3", right = 600 } }),
-        "FlowBuffButton", "past the outermost button (with what stands beside it)")
-    t:eq(CB.Outermost({}), nil, "none shown: nil (it stands at its own spot)")
 end)
 
-ns:Register("test", "click: spells coming back stand in their own column off to the side; a Ctrl-drag keeps its place", function(t)
-    local CB = ns.comingBack
-    local row = _G.FlowComingBack
-    t:ok(CB ~= nil and row ~= nil, "the stack is there")
-    if not (CB and row) or InCombatLockdown() then return end
-    local savedPlace = ns.db.comingBackPlace
+-- 0.35.847: "two cooldown displays ... keep only the standalone one" (Cooldowns in a row), with the other's
+-- "on" while an effect is up; and "let me move it even when nothing is on cooldown: while I hold Ctrl and
+-- hover over it or any other Flow button, show it greyed".
+ns:Register("test", "cooldowns in a row: the one display, on by default, 'on' while an effect is on you", function(t)
+    local CD = ns.cooldowns
+    t:ok(CD.OnOf(nil, nil), "never set: on (Spells coming back was)")
+    t:ok(not CD.OnOf(nil, false), "Spells coming back turned off before: off")
+    t:ok(CD.OnOf(true, false), "the row turned on itself: on, whatever the other said")
+    t:ok(not CD.OnOf(false, nil), "the row turned off: off")
+    local watched = { { spell = "Prowl", role = "stealth" }, { spell = "Evasion", role = "defensive" }, { spell = "Battle Stance", role = "form" },
+        { spell = "Kick", role = "interrupt" } }
+    local active = { Prowl = true, Evasion = true, ["Battle Stance"] = true }
+    local cd = { Prowl = true, Evasion = true, Kick = true }
+    t:eq(table.concat(CD.OnSpells(watched, active, function(s) return cd[s] == true end), ","), "Evasion,Prowl",
+        "on you now with a cooldown of its own: Prowl while hidden, Evasion while up; a stance with none gets no face")
+    t:eq(#CD.OnSpells(watched, {}, function() return true end), 0, "nothing on you: no 'on' face")
+    -- When it shows greyed to be moved.
+    t:ok(not CD.PreviewWanted({ on = true, ctrl = false, lit = true }), "Ctrl not held: no")
+    t:ok(CD.PreviewWanted({ on = true, ctrl = true, lit = true }), "Ctrl held, the mouse over a Flow button: yes")
+    t:ok(CD.PreviewWanted({ on = true, ctrl = true, over = true }), "Ctrl held, the mouse over its place: yes")
+    t:ok(not CD.PreviewWanted({ on = true, ctrl = true }), "Ctrl held, the mouse elsewhere: no")
+    t:ok(CD.PreviewWanted({ on = true, ctrl = true, since = 1 }), "just after the mouse left a button, on its way to it: still yes")
+    t:ok(not CD.PreviewWanted({ on = true, ctrl = true, since = CD.PREVIEW_LINGER + 1 }), "a while after: no")
+    t:ok(CD.PreviewWanted({ on = true, setup = true }), "set-up mode: yes, as the buttons")
+    t:ok(not CD.PreviewWanted({ on = true, setup = true, combat = true, ctrl = true, lit = true }), "in a fight: never")
+    t:ok(not CD.PreviewWanted({ on = false, ctrl = true, lit = true }), "turned off: never")
+end)
+
+ns:Register("test", "click: Cooldowns in a row shows greyed with Ctrl over a Flow button, and a Ctrl-drag moves it", function(t)
+    local CD = ns.cooldowns
+    local row = CD._Row and CD._Row()
+    t:ok(row ~= nil and CD.handle ~= nil, "the row and its Ctrl-drag handle are there")
+    if not (row and CD.handle) or InCombatLockdown() then return end
+    ns.db.cooldowns = ns.db.cooldowns or {}
+    local c = ns.db.cooldowns
+    local saved = { enabled = c.enabled, point = c.point, scale = c.scale }
     local ok, err = pcall(function()
-        ns.db.comingBackPlace = nil
-        CB.Place()
-        local faces = { row:GetChildren() }
-        local _, rel, relPoint = faces[2]:GetPoint(1)
-        t:eq(rel, faces[1], "the second face hangs from the first")
-        t:eq(relPoint, "BOTTOM", "under it: a column, not a row beside button 1")
-        t:ok(CB.placedAs ~= "moved", "nobody moved it: it stands past the buttons")
-        -- What a release of a Ctrl-drag does: its place saved, and kept from then on.
-        t:ok(CB.handle ~= nil and type(CB.handle.Save) == "function", "it has a Ctrl-drag handle")
-        row:ClearAllPoints()
-        row:SetPoint("CENTER", UIParent, "CENTER", 200, 100)
-        CB.handle:Save()
-        t:ok(ns.db.comingBackPlace and ns.db.comingBackPlace.point ~= nil, "a drag's release saves where it is")
-        CB.Place()
-        t:eq(CB.placedAs, "moved", "then it stays where you put it")
-        local okU, errU = pcall(CB.handle:GetScript("OnMouseUp"), CB.handle, "LeftButton")
-        t:ok(okU, "a release with no drag going does nothing wrong: " .. tostring(errU))
-        local lines = CB.Lines()
+        c.enabled = true
+        -- Ctrl held, the mouse over a Flow button (Flow's own functions stood in for, not the game's).
+        with(ns, "MoveKeyDown", function() return true end, function()
+            with(ns, "MoveLit", function() return true end, function()
+                with(ns, "CursorAt", function() return -5000, -5000 end, function()
+                    CD.Refresh()
+                    t:ok(row:IsShown(), "it shows")
+                    if CD.previewing then
+                        local face = { row:GetChildren() }
+                        t:near(face[1]:GetAlpha(), CD.PREVIEW_ALPHA, 0.01, "greyed: nothing is cooling")
+                        t:ok(face[1].tex:IsDesaturated(), "and without colour")
+                    end
+                    CD.handle:Refresh()
+                    t:ok(CD.handle:IsShown(), "its handle is up to grab")
+                    -- A drag: begun on the handle, the row put somewhere else, let go.
+                    local began = CD.handle:BeginDrag()
+                    t:ok(began, "Ctrl + drag begins")
+                    row:ClearAllPoints()
+                    row:SetPoint("CENTER", UIParent, "CENTER", 150, 90)
+                    local okU, errU = pcall(CD.handle:GetScript("OnMouseUp"), CD.handle, "LeftButton")
+                    t:ok(okU, "let go: " .. tostring(errU))
+                    t:ok(c.point ~= nil and c.point ~= saved.point, "where it was let go is kept")
+                end)
+            end)
+        end)
+        -- Ctrl let go, the mouse elsewhere, a while later: greyed faces go (real ones would stay).
+        with(ns, "MoveKeyDown", function() return false end, function()
+            with(ns, "MoveLit", function() return false end, function()
+                CD.Refresh()
+                t:ok(not CD.previewing, "let go of Ctrl: not greyed any more")
+            end)
+        end)
         local said = false
-        for _, l in ipairs(lines) do if l:find("where you put it", 1, true) then said = true end end
-        t:ok(said, "the diagnostics say where it stands")
+        for _, l in ipairs(CD.Lines()) do if l:find("cooldowns in a row", 1, true) then said = true end end
+        t:ok(said, "/flow cooldowns says what it shows")
     end)
     t:ok(ok, "no error: " .. tostring(err))
-    ns.db.comingBackPlace = savedPlace
-    CB.placedAs = nil
-    pcall(CB.Place)
+    c.enabled, c.point, c.scale = saved.enabled, saved.point, saved.scale
+    if ns.RestorePlace then pcall(ns.RestorePlace, row, c, 66, -160) end
+    pcall(CD.Refresh)
+    if CD.handle then pcall(CD.handle.Refresh, CD.handle) end
 end)
 
 -- 0.35.837: "With no target after combat, Q still shows Claw ... the key and the top buttons switch to

@@ -60,16 +60,13 @@ Flow for WoW is a separate project from Flow Engine.
   Rake), then goes on to your usual attacks.
 - **Combo points on the nameplate**: a five-part bar under your target's health bar, in the
   game's own combo colour (`/flow combo`).
-- **Cooldowns in a row** (off until you tick it, under Your easy key): a face for each of your
-  spells on a long cooldown, soonest ready first, with the seconds left (`/flow cooldowns`).
-- **Spells coming back** (on unless you untick it, under Your easy key): a column of small faces off to
-  the side of the buttons (Ctrl-drag it where you like) for your spells on cooldown that matter for the next pull and that no Flow button shows now, every
-  class alike, chosen by what the spell is for: going in hidden (Stealth, Prowl), closing in (Charge,
-  Intercept, Feral Charge), stopping a cast (Kick, Pummel, Earth Shock), staying alive (Evasion, Shield
-  Wall) and long ones you plan around (Innervate, Recklessness), whatever form or stance you're in.
-  Prowl shows there while you run in Travel Form. Greyed with the seconds left; "on" with a green edge
-  while its effect is on you (stealthed, its buff up), the countdown only once a real cooldown runs; lit for
-  a moment when ready, then gone. Long cooldowns show only in their last 30 seconds (`/flow comingback`).
+- **Cooldowns in a row** (on unless you untick it, under Your easy key): your one cooldown display. It
+  stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
+  soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl
+  while you're hidden, Evasion while its buff is up) shows "on" with a green edge instead, chosen for
+  every class by what the spell is for (`/flow comingback` lists them). To move it when nothing is
+  cooling, hold Ctrl with the mouse over it or any Flow button, or turn on set-up mode: it shows greyed,
+  ready to drag. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen

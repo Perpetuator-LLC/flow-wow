@@ -93,9 +93,10 @@ A rotation may carry `overwhelmed`: rules like its priority list, tried (ahead o
 
 What a spell is for, every class's, is the `spellRole` registry (below), not a class's lists: button 2's
 key shows your `stealth` spell, dim, when nothing is due and your form allows it (`BB.Standby`,
-BuffButton.lua), and the "spells coming back" faces beside button 1 (`ns.comingBack`,
-`Modules/Rotation/ComingBack.lua`, `/flow comingback`) watch every known spell with a role, plus a
-rotation's own spells (lists and `formKeys`) with a cooldown of `CB.PLAN_SECS` or more.
+BuffButton.lua), and `ns.comingBack` (`Modules/Rotation/ComingBack.lua`, `/flow comingback`) watches every known spell
+with a role, plus a rotation's own spells (lists and `formKeys`), for which are on you now (`CB.ActiveNow`):
+Cooldowns in a row (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one cooldown display since
+0.35.847) shows those "on".
 
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,

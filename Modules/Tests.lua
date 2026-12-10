@@ -8523,9 +8523,10 @@ end)
 ns:Register("test", "settings: ticks that save 'off' as false turn off and back on", function(t)
     ns.db.sell, ns.db.perf, ns.db.nav = ns.db.sell or {}, ns.db.perf or {}, ns.db.nav or {}
     ns.db.buffButton = ns.db.buffButton or {}
-    local saved = { ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.comingBack, ns.db.buffButton.fillKey }
+    ns.db.cooldowns = ns.db.cooldowns or {}
+    local saved = { ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey }
     local labels = { "The Flow key opens clams, crates and boxes in your bags", "Ease off in raids, dungeons and battlegrounds",
-        "Hold hard and elite quests while solo", "Spells coming back beside the buttons", "Button 2 always shows its key" }
+        "Hold hard and elite quests while solo", "Cooldowns in a row", "Button 2 always shows its key" }
     for _, label in ipairs(labels) do
         local def
         for _, d in ipairs(ns.settings.extraChecks) do if d.label == label then def = d end end
@@ -8537,7 +8538,7 @@ ns:Register("test", "settings: ticks that save 'off' as false turn off and back 
             t:ok(okOn and def.get() == true, label .. ": and back on")
         end
     end
-    ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.comingBack, ns.db.buffButton.fillKey =
+    ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey =
         saved[1], saved[2], saved[3], saved[4], saved[5]
 end)
 
