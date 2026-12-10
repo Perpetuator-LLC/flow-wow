@@ -367,7 +367,8 @@ ns:Register("questSource", "questie", {
             local okN, npc = pcall(db.GetNPC, npcs[1])
             if not (okN and type(npc) == "table") then okN, npc = pcall(db.GetNPC, db, npcs[1]) end
             if okN and type(npc) == "table" then
-                starter = { id = npcs[1], name = npc.name, zoneId = zoneIdOf(npc.spawns), spawns = npc.spawns }
+                -- (0.35.860: and its path, when it walks one: WhoGives.lua.)
+                starter = { id = npcs[1], name = npc.name, zoneId = zoneIdOf(npc.spawns), spawns = npc.spawns, waypoints = npc.waypoints }
             end
         end
         return {
@@ -491,14 +492,32 @@ end
 -- on a later visit: skipped for a day), or nil (nothing new). Pure enough to
 -- test. (A day's skip that had run out was never renewed: the quest came back
 -- for good.)
-function Q.NoteOffer(id, onOffer, now)
+-- (0.35.860) info: { npc = their name, escort = true }, kept with it so the held
+-- step says who didn't offer it. An escort's giver missing it again is out
+-- walking someone else, back in minutes: ten minutes more, never a day.
+function Q.NoteOffer(id, onOffer, now, info)
     ns.db.quests.notOffered = ns.db.quests.notOffered or {}
     local list = ns.db.quests.notOffered
     if onOffer then list[id] = nil return nil end
     local e = type(list[id]) == "table" and list[id] or nil
-    if not e then list[id] = { firstAt = now } return "pause" end
+    local npc = type(info) == "table" and info.npc or nil
+    local escort = type(info) == "table" and info.escort or nil
+    if not e then list[id] = { firstAt = now, npc = npc, escort = escort } return "pause" end
+    e.npc, e.escort = npc or e.npc, escort or e.escort
     if e.hiddenAt and now - e.hiddenAt < NOT_OFFERED_HIDE then return nil end
+    if e.escort then
+        if now - (e.firstAt or 0) >= NOT_OFFERED_PAUSE then e.firstAt = now return "pause" end
+        return nil
+    end
     if now - (e.firstAt or 0) >= NOT_OFFERED_GAP then e.hiddenAt = now return "day" end
+    return nil
+end
+
+-- (0.35.860) When a quest its giver didn't offer is looked at again (a time), or nil.
+function Q.NotOfferedUntil(e)
+    if type(e) ~= "table" then return nil end
+    if e.hiddenAt then return e.hiddenAt + NOT_OFFERED_HIDE end
+    if e.firstAt then return e.firstAt + NOT_OFFERED_PAUSE end
     return nil
 end
 
@@ -537,6 +556,9 @@ local function checkOffers(event)
     local npc = Q:QuestieGet("GetNPC", npcId)
     if not npc or not npc.questStarts then return end
     local offered = Q.OfferedNow(event, direct)
+    -- (0.35.860) Every talk with a quest giver is kept: which window, how many
+    -- quests. "Showed no quests" is said on their quest's step (WhoGives.lua).
+    if ns.whoGives then pcall(ns.whoGives.NoteTalk, npcId, npc.name, event, offered, time()) end
     if not offered then return end   -- none of their quests on screen: nothing to conclude
     local now, changed = time(), false
     for _, id in ipairs(npc.questStarts) do
@@ -544,7 +566,8 @@ local function checkOffers(event)
         if qd and not completed[id] and not inLog[id] and Q.Expected(qd, id) then
             local name = qd.name
             local on = offered[id] or (name and offered[name]) or false
-            local verdict = Q.NoteOffer(id, on, now)
+            local escort = Q.IsEscortQuest and Q.IsEscortQuest(qd) or nil
+            local verdict = Q.NoteOffer(id, on, now, { npc = npc.name, escort = escort or nil })
             if verdict then
                 changed = true
                 ns:Log("quests", "not offered by " .. tostring(npc.name) .. ": " .. tostring(name) .. " (" .. id .. "), skipped for "
@@ -1083,6 +1106,22 @@ function Q:Missed()
 end
 
 function Q:MissedScanning() return running end
+
+-- (0.35.860) The quests Q:Missed leaves out only because their giver didn't
+-- offer them when you talked: { { quest, entry } }. The pickups source lists
+-- them as held, with the reason, instead of dropping them without a word.
+function Q:NotOfferedNow()
+    local out = {}
+    local list = ns.db.quests and ns.db.quests.notOffered
+    if not (missedCache and type(list) == "table") then return out end
+    for _, q in ipairs(missedCache) do
+        local e = list[q.id]
+        if type(e) == "table" and not inLog[q.id] and not completed[q.id] and not Q:Offered(q.id, q.raw) then
+            out[#out + 1] = { quest = q, entry = e }
+        end
+    end
+    return out
+end
 
 -------------------------------------------------------------------------------
 -- Quests that start from an item a mob drops ("This item begins a quest").

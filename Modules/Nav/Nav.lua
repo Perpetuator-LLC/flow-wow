@@ -836,8 +836,11 @@ local function gatherFrom(key, provider, list)
     end
     local ok, found = pcall(t.timed)
     if ok then
+        local name = ns.quests and ns.quests.NameGiver
         for _, goal in ipairs(found or {}) do
             goal.provider = key
+            -- (0.35.860) An Accept step names its giver, a hand-in who takes it (WhoGives.lua).
+            if name then pcall(name, goal) end
             resolvePoints(goal)
             list[#list + 1] = goal
         end
@@ -1054,6 +1057,12 @@ function N:Collect(gathered)
     if ns.overlap then
         local okO, errO = pcall(ns.overlap.Apply, shown)
         if not okO then ns:Log("nav", "overlap failed: " .. tostring(errO)) end
+    end
+    -- An escort comes before the steps along its path: they're done during it
+    -- (Escorts.lua, 0.35.860).
+    if ns.escorts then
+        local okE, errE = pcall(ns.escorts.Apply, shown)
+        if not okE then ns:Log("nav", "escorts failed: " .. tostring(errE)) end
     end
     -- Steps done in the same area are one group (Areas.lua, 0.35.431).
     if ns.areas then

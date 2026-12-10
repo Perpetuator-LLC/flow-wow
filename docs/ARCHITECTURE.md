@@ -136,6 +136,12 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    Before the search, `Modules/Nav/Overlap.lua` puts a quest to pick up before a step of yours
    when the quest's own objectives lie among that step's spots and its giver is within `O.GIVER`
    yards: the step gets the pickup as an order-only dep (`softDeps`) and the pickup `keep`.
+   `Modules/Nav/Escorts.lua` (0.35.860) then puts an escort (a pickup WhoGives.lua marked
+   `escortQuest`, or an escort step of your log) before every step of your log whose spots lie
+   within `ES.RADIUS` yards of its path (`ES.PathOf`: its NPC's waypoints, else a line from the giver
+   to the event's spot), the same way (`softDeps`, `keep`), unless the game has said it's timed
+   (`ns.db.quests.timed`, read at `QUEST_ACCEPTED`). Every Accept step names its giver and every
+   hand-in who takes it as it's gathered (`Modules/Quests/WhoGives.lua`, `WG.Name` in `gatherFrom`).
    `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
 2. **How to get to that step** (`Modules/Nav/Transit.lua`, 0.35.422 and 0.35.424). One leg is a

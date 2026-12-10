@@ -150,6 +150,7 @@ function D:Snapshot(reason, spread)
         { "legs", function() if c.legs then c.legs("") end end },
         { "areas", function() if c.areas then c.areas("") end end },
         { "overlap", function() if c.overlap then c.overlap("") end end },
+        { "escorts and givers", function() if c.escorts then c.escorts("") end end },   -- (0.35.860: Escorts.lua, WhoGives.lua)
         { "transit", function() if c.transit then c.transit("") end end },
         { "drops seen", function() if ns.dropLog then for _, l in ipairs(ns.dropLog.Lines()) do print(l) end end end },   -- (0.35.646: DropLog.lua)
         { "quicker way", function() if ns.betterRoute then for _, l in ipairs(ns.betterRoute.Lines()) do print(l) end end end },   -- (0.35.636: BetterRoute.lua)

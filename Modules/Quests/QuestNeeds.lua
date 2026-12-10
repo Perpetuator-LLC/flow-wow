@@ -27,10 +27,27 @@ ns:Register("questNeed", 98430, {
 
 -- An escort quest's note, from Questie's event objective ("Escort Perith
 -- Stormhoof out of Palemane Rock"), or nil for other quests.
-function Q.EscortNote(raw, giver)
+-- (0.35.860) Pure: do an objective's words say you go along with someone: escort
+-- them, travel with a caravan, protect or accompany them? English only, as the
+-- quest data's words are.
+Q.ESCORT_WORDS = { "escort", "caravan", "accompany", "protect" }
+function Q.EscortWords(text)
+    if type(text) ~= "string" then return false end
+    local low = text:lower()
+    for _, w in ipairs(Q.ESCORT_WORDS) do
+        if low:find(w, 1, true) then return true end
+    end
+    return false
+end
+-- Pure: is this quest (the quest data's record) one you go along with someone
+-- on? Its event objective's words say so.
+function Q.IsEscortQuest(raw)
     local te = type(raw) == "table" and raw.triggerEnd
-    local text = type(te) == "table" and te[1]
-    if type(text) ~= "string" or not text:lower():find("escort", 1, true) then return nil end
+    return Q.EscortWords(type(te) == "table" and te[1] or nil)
+end
+
+function Q.EscortNote(raw, giver)
+    if not Q.IsEscortQuest(raw) then return nil end
     return string.format("Escort quest: if another player is escorting %s, they're away for a few minutes. "
         .. "Wait by their spot, or come back later.", giver or "the giver")
 end

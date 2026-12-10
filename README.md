@@ -466,6 +466,14 @@ Flow for WoW is a separate project from Flow Engine.
 - **Quests done in the same place are picked up first**: when a quest you could pick up is done
   where a step of your route is (the same mobs, the same field) and its giver is close, Flow has
   you take it before that step, so one visit does both (`/flow overlap`).
+- **Escorts first, the steps along their path on the way**: an escort, or a caravan you travel
+  with, comes before the steps of your quests that lie along its path (its NPC's walk in the quest
+  data, else from the giver to where it ends), so you do them while you walk with it. A timed one
+  (the game says so once you've had it) is done on its own. Flow Settings, Quests; `/flow escorts`.
+- **Every Accept step says who gives it, every hand-in who takes it** ("Accept: X from Cork
+  Gizelton", "Turn in: X to Azore Aldamort"). A giver who walks a path is a step along that path,
+  marked "walks a path" with where you last saw them; a giver who showed you no quests, or a list
+  without yours, says so on the step instead of the route quietly moving on.
 - **How fast you kill** (`/flow speed`): your time per kill for each mob near your level, and by how many levels the
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.
 - **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",

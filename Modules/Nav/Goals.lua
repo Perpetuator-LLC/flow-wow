@@ -1521,9 +1521,16 @@ function ns.quests.FailedLines(title, giver)
 end
 -- Pure: is one of a quest's objectives still to do an escort ("Escort Gilthares
 -- Firebough back to Ratchet")? Read from the objective's words, so English only.
+-- (0.35.860: "Protect ..." and "Accompany ..." too. A word at the start, so a
+-- "Caravan Raider slain" isn't one.)
+local ESCORT_VERBS = { "escort", "protect", "accompany" }
 function ns.quests.IsEscort(objectives)
     for _, o in ipairs(objectives or {}) do
-        if not o.finished and type(o.text) == "string" and o.text:find("^%s*Escort ") then return true end
+        local first = not o.finished and type(o.text) == "string" and o.text:match("^%s*(%a+)%s") or nil
+        if first then
+            first = first:lower()
+            for _, v in ipairs(ESCORT_VERBS) do if first == v then return true end end
+        end
     end
     return false
 end
@@ -1544,7 +1551,7 @@ do
         for i = from, #goals do
             local g = goals[i]
             if g.kind ~= "turnin" and g.kind ~= "daily" and type(g.details) == "table" then
-                g.escort = true
+                g.escort, g.escortQuest = true, q.id   -- (0.35.860: Escorts.lua plans the steps on its path after it)
                 g.details[#g.details + 1] = ns.quests.EscortLine(opts.starter)
             end
         end
@@ -1689,31 +1696,58 @@ ns:Register("navGoal", "pickups", {
             local okA, set = pcall(ns.projection.Ahead, ns.projection, ordinary, ceiling)
             if okA and type(set) == "table" then ahead = set end
         end
-        for _, q in ipairs(ordinary) do
-            if (new or low) and (q.level or 0) >= floor and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
+        local function wanted(q)
+            return (new or low) and (q.level or 0) >= floor and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
-                and not (ns.quests.handOver and ns.quests.handOver[q.id]) then   -- (0.35.566: a quest of yours needs it: that step is made there)
-                local g = {
-                    key = "pickup:" .. q.id, weight = 0.9, level = q.level,
-                    npcs = q.starter.name and { q.starter.name } or nil,
-                    kind = isDaily(q.raw) and "daily" or "accept",
-                    points = spawnPoints(q.starter.spawns),
-                    title = q.name,
-                    text = "Accept: " .. (q.name or "quest"),
-                    details = { string.format("Level %d quest from %s.", q.level or 0, q.starter.name or "?"),
-                                "You haven't done it yet and it's still worth the XP." },
-                }
-                if ahead[q.id] then
-                    g.ahead = true
-                    g.details[2] = ns.projection.Line(q.id) or g.details[2]
+                and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
+        end
+        local WG = ns.whoGives
+        if WG then WG.watch, WG.interest = {}, {} end
+        local function pickupGoal(q)
+            local g = {
+                key = "pickup:" .. q.id, weight = 0.9, level = q.level,
+                npcs = q.starter.name and { q.starter.name } or nil,
+                kind = isDaily(q.raw) and "daily" or "accept",
+                points = spawnPoints(q.starter.spawns),
+                title = q.name,
+                text = "Accept: " .. (q.name or "quest"),
+                details = { string.format("Level %d quest from %s.", q.level or 0, q.starter.name or "?"),
+                            "You haven't done it yet and it's still worth the XP." },
+            }
+            if ahead[q.id] then
+                g.ahead = true
+                g.details[2] = ns.projection.Line(q.id) or g.details[2]
+            end
+            -- Where the giver is, whether it's an escort (they may be away
+            -- with someone else), and what they want you to have first
+            -- (Modules/Quests/QuestNeeds.lua).
+            if ns.quests.PickupNeed then ns.quests:PickupNeed(g, q.id, q.raw, q.starter.name) end
+            -- (0.35.860) Who gives it, whether they walk a path (the step is along
+            -- it), what your last talk with them showed (WhoGives.lua).
+            if WG then
+                local id = q.starter.id
+                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), WG.Talk(id), time())
+            end
+            -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
+            if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
+            return g
+        end
+        for _, q in ipairs(ordinary) do
+            if wanted(q) then goals[#goals + 1] = pickupGoal(q) end
+        end
+        -- (0.35.860) A quest its giver didn't offer when you talked is held, with
+        -- who and when, not dropped without a word ("Flow sent me to accept
+        -- Bodyguard for Hire, then switched").
+        if WG and ns.quests.NotOfferedNow then
+            for _, h in ipairs(ns.quests:NotOfferedNow()) do
+                local q = h.quest
+                if wanted(q) and not (ns.repeatables and ns.repeatables.Is and ns.repeatables.Is(q.raw)) then
+                    local g = pickupGoal(q)
+                    g.blockedBy = WG.NotOfferedText(q.starter.name, h.entry, ns.quests.NotOfferedUntil(h.entry),
+                        h.entry.escort or g.escortQuest ~= nil)
+                    g.blockedShort = "not offered"
+                    goals[#goals + 1] = g
                 end
-                -- Where the giver is, whether it's an escort (they may be away
-                -- with someone else), and what they want you to have first
-                -- (Modules/Quests/QuestNeeds.lua).
-                if ns.quests.PickupNeed then ns.quests:PickupNeed(g, q.id, q.raw, q.starter.name) end
-                -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
-                if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
-                goals[#goals + 1] = g
             end
         end
         if RP then RP.last, RP.skipped = {}, {} end

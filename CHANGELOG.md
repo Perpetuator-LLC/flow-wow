@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.35.860
+
+- **Every Accept step says who gives it, every hand-in who takes it.** "Accept: Bodyguard for Hire"
+  didn't say who to talk to, and "Turn in: Sceptre of Light" looked like going back to where the
+  sceptre was found. Now they read "Accept: Bodyguard for Hire from Cork Gizelton" and "Turn in:
+  Sceptre of Light to Azore Aldamort", for every quest, whoever (or whatever object) it is.
+- **A quest giver who walks a path says so.** When the quest data has the giver walking a road (a
+  caravan's master, a patrol), the step is along that road, its area drawn on the map, and it says
+  "walks a path": where you last saw them (pointed at or targeted) and how long ago, or "it moves;
+  look along the road".
+- **A giver who doesn't offer the quest is said, not skipped silently.** Flow keeps each talk with a
+  giver of your route's quests: which window the game showed and how many quests were on offer. A giver
+  who showed no quests at all says so on the step ("they may be walking another player's escort").
+  A quest their list didn't have stays in Flow Router, held, with who and when and when Flow looks
+  again, instead of the route quietly moving on. An escort's giver is out for minutes, so their quest
+  is looked at again in ten minutes, never a day.
+- **Escorts first, the kills along their path on the way.** An escort, or a caravan you travel with,
+  now comes before the steps of your quests whose places lie along its path (the NPC's walk in the
+  quest data, or the way from the giver to where it ends), so you do them while you walk with it
+  instead of killing them first and walking the same road again. A timed escort (the game says so once
+  you've had it) is done on its own, with nothing put beside it. Flow Settings, Quests: "Start an escort
+  before the steps along its path"; `/flow escorts` lists what it did, and the diagnostics have it.
+
 ## 0.35.859
 
 - **Flow no longer trips the game's taint log over tooltips.** The map pin's tooltip lines
