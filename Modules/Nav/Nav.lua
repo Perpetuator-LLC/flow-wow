@@ -3545,9 +3545,14 @@ end
 -- step's (QuestMarks.lua). Names, each once.
 function N.HereNames(plan, yards)
     local out, seen = {}, {}
+    -- (0.35.861: with every kind of an area's row, Areas.lua, so each counted creature is marked.)
+    local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     for _, i in ipairs(N.HereStops(plan, nil, yards)) do
-        for _, name in ipairs(plan[i].goal.npcs or {}) do
-            if not seen[name] then seen[name] = true; out[#out + 1] = name end
+        local goals = fold and fold.members[fold.leadOf[i]] or { plan[i].goal }
+        for _, g in ipairs(goals) do
+            for _, name in ipairs(g.npcs or {}) do
+                if not seen[name] then seen[name] = true; out[#out + 1] = name end
+            end
         end
     end
     return out
@@ -3555,12 +3560,20 @@ end
 
 function N:PlanLabels(plan)
     local out, pickups = {}, 0
+    -- (0.35.861) Numbered by rows: an area's kills on one row (Areas.lua, AR.FoldOf) share its number,
+    -- on the map too, and the rows after it count on from there.
+    local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     for i, s in ipairs(plan or {}) do
-        local isPickup = s.goal.key:find("^pickup:") ~= nil
-        if isPickup then pickups = pickups + 1 end
-        -- (The quest's level: shown and coloured as the game's map filter has it, QuestLevels.lua.)
-        out[i] = (isPickup and ("!" .. pickups) or tostring(i))
-            .. (s.goal.level and (ns.questLevels and ns.questLevels.For(s.goal.level) or string.format(" [%d]", s.goal.level)) or "")
+        local lead = fold and fold.leadOf[i] or i
+        if lead ~= i and out[lead] then
+            out[i] = out[lead]
+        else
+            local isPickup = s.goal.key:find("^pickup:") ~= nil
+            if isPickup then pickups = pickups + 1 end
+            -- (The quest's level: shown and coloured as the game's map filter has it, QuestLevels.lua.)
+            out[i] = (isPickup and ("!" .. pickups) or tostring(fold and fold.rowOf[i] or i))
+                .. (s.goal.level and (ns.questLevels and ns.questLevels.For(s.goal.level) or string.format(" [%d]", s.goal.level)) or "")
+        end
     end
     return out
 end
@@ -3640,8 +3653,17 @@ function N:StopVisible(i, pointed)
     if self:AreaMode() then return self:StopInArea(i) end
     local limit = self:StopsShown()
     -- (0.35.431: the whole group your next step leads shows, however few steps you asked for.)
-    if limit ~= nil and ns.areas and N.plan then limit = math.max(limit, ns.areas.Lead(N.plan)) end
-    return limit == nil or i <= limit
+    if limit == nil then return true end
+    -- (0.35.861) Counted in rows: an area's kills on one row (Areas.lua) are one, wherever its steps are.
+    return N.WithinRows(N.plan, i, limit, ns.areas and N.plan and ns.areas.Lead(N.plan) or 1)
+end
+-- Is plan index i on one of the first `rows` rows, or on the rows of the area group the plan
+-- starts with (lead: how many plan steps that group's run is, AR.Lead)? (Areas.lua, AR.FoldOf)
+function N.WithinRows(plan, i, rows, lead)
+    lead = lead or 1
+    local fold = ns.areas and ns.areas.FoldOf and plan and ns.areas.FoldOf(plan)
+    if not (fold and fold.rowOf[i]) then return i <= math.max(rows, lead) end
+    return fold.rowOf[i] <= math.max(rows, ns.areas.RowsUpTo(fold, lead))
 end
 -- Your next n steps (nil: all of them); this turns the area choice off.
 function N:SetStopsShown(n)
@@ -3684,7 +3706,8 @@ end
 
 -- "icon number text" for lists: the number is in the route colour for the step the arrow
 -- points at now, grey for the rest; the text takes the kind's colour.
-function N:FormatStop(i, goal, label)
+-- members: the steps of an area's row (Areas.lua, AR.FoldOf), nil for a step's own row.
+function N:FormatStop(i, goal, label, members)
     local kindName = self:StopKind(goal)
     local kind = ns.theme.kinds[kindName]
     local path = kind and kind.icon
@@ -3712,9 +3735,19 @@ function N:FormatStop(i, goal, label)
     -- trainer, and the row only said the quest's name).
     if goal.classQuest then where = where .. string.format(" |cff888888(for %s)|r", goal.classQuest) end
     -- One of an area's steps (Areas.lua): says how many there are here.
-    if goal.areaGroup and (goal.areaSize or 0) > 1 then where = where .. string.format(" |cff888888(this area: %d steps)|r", goal.areaSize) end
+    local text = goal.text or goal.title or "?"
+    -- (0.35.861) An area's kills on one row (Areas.lua, AR.FoldOf): every kind's count, then the quests.
+    local AR = ns.areas
+    local folded = members and #members > 1 and AR and AR.FoldText and AR.FoldText(members)
+    if folded then
+        local _, quests = AR.FoldText(members)
+        text = folded
+        where = where .. string.format(" |cff888888(%s)|r", table.concat(quests or {}, ", "))
+    elseif goal.areaGroup and (goal.areaSize or 0) > 1 then
+        where = where .. string.format(" |cff888888(this area: %d steps)|r", goal.areaSize)
+    end
     return string.format("%s|cff%s%s|r |cff%s%s|r%s", icon, numColor, label or tostring(i),
-        textColor, goal.text or goal.title or "?", where)
+        textColor, text, where)
 end
 
 -------------------------------------------------------------------------------
@@ -4742,6 +4775,10 @@ N.MORE_HINT = "Hold Ctrl for details"
 N.QUEST_TEXT_SHORT = 260   -- the quest's words, cut here unless Ctrl is held
 -- head: a line above the rest (the map's disc puts its label there).
 function N:FillTooltip(tt, goal, footer, head)
+    -- (0.35.861) A step of an area's row: the row's tooltip, every objective and its quest (Areas.lua).
+    local AR = ns.areas
+    local members = AR and AR.MembersOf and AR.MembersOf(N.plan, goal)
+    if members and #members > 1 then return AR.FillFold(tt, members, footer, head) end
     if head then tt:AddLine(head) end
     local more, hidden = N.MoreHeld(), false
     local kind = ns.theme.kinds[self:StopKind(goal)]
@@ -5140,7 +5177,16 @@ local function choose(p)
     N.plan = plan
     if plan and plan[1] then
         local s = plan[1]
-        return { goal = s.goal, point = s.point, d = dist(p.wx, p.wy, s.point.wx, s.point.wy) }
+        local pt, d = s.point, dist(p.wx, p.wy, s.point.wx, s.point.wy)
+        -- (0.35.861) The first row is an area's kills (Areas.lua): the nearest spot of any kind still to do,
+        -- when it's clearly nearer than the one the planner picked (so it doesn't flicker between two).
+        local AR = ns.areas
+        local members = AR and AR.FoldOf and AR.FoldOf(plan).members[1]
+        if members then
+            local okN, _, np, nd = pcall(AR.Nearest, members, function(g) return N:NearestSpot(g, p) end)
+            if okN and np and AR.Nearer(d, nd) then pt, d = np, nd end
+        end
+        return { goal = s.goal, point = pt, d = d, fold = members }
     end
     -- No plan (no planner, or it failed): the nearest step.
     local ranked = rank(p)
@@ -7007,7 +7053,7 @@ local function update()
         -- the next steps.
         if ns.questMarks and ns.questMarks.SetRouteTarget then
             local onRoute = N.plan and N.plan[1] and N.plan[1].goal.key == tk
-            pcall(ns.questMarks.SetRouteTarget, choice and choice.goal.npcs, N.NextStopNames(N.plan, tk, 5),
+            pcall(ns.questMarks.SetRouteTarget, choice and (choice.fold and ns.areas.FoldNpcs(choice.fold) or choice.goal.npcs), N.NextStopNames(N.plan, tk, 5),
                 onRoute and N.HereNames(N.plan) or nil)
         end
     end
@@ -7069,7 +7115,8 @@ local function update()
         ns.party:Done(partyId)
         ns:Print("reached a shared step: " .. (g.title or "?"))
     end
-    frame.text:SetText(g.text or g.title or "Next goal")
+    -- (0.35.861: an area's row says what it is in short: "Kill Hatefury: 6 kinds (2 quests)", Areas.lua.)
+    frame.text:SetText((choice.fold and ns.areas.FoldShort(choice.fold)) or g.text or g.title or "Next goal")
     -- A step with its own icon (craft here: the profession; use from your
     -- bags: a bag) shows it bouncing in the ring when you're there.
     if frame.arrow.SetCenterIcon then frame.arrow:SetCenterIcon(g.icon) end
@@ -7078,6 +7125,10 @@ local function update()
     -- arrow is a pulsing ring - unless one of the quest's mobs or NPCs has a
     -- nameplate on screen: then the arrow points straight at it.
     local here = choice.d < ARRIVED * 2 or N:InArea(g, p)
+    -- (0.35.861: an area's row: in the area of any of its kinds, Areas.lua.)
+    if not here and choice.fold then
+        for _, mg in ipairs(choice.fold) do if mg ~= g and N:InArea(mg, p) then here = true break end end
+    end
     if hop then here = hop.state == "in" end   -- (a worked group isn't "here" any more: the arrow points on)
     N.arrived = here
     -- On the step's own point, not just somewhere in its area. A big area
@@ -7093,7 +7144,7 @@ local function update()
     if here and g.area then _, spotD = N:NearestSpot(g, p) end
     if here then
         N.aim.on = false   -- (the ring, or a nameplate: nothing for N.Aim to turn)
-        local tgt = N:VisibleTarget(g)
+        local tgt = N:VisibleTarget(choice.fold and { npcs = ns.areas.FoldNpcs(choice.fold) } or g)
         if tgt then
             local ax, ay = frame:GetCenter()
             local s = frame:GetEffectiveScale()

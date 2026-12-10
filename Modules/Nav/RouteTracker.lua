@@ -186,6 +186,39 @@ end
 -- tracker lists every step around you and your waypoint, like the map; else
 -- your next N steps. One setting for both (Nav.lua N:AreaMode).
 function RT.Here() return ns.nav:AreaMode() end
+
+-- Pure: the rows of the plan steps that are "here" (N.HereStops), each row once, by its first step.
+--   fold: Areas.lua's AR.FoldOf(plan) (nil: a row per step)
+function RT.HereRows(plan, here, fold)
+    local out, seen = {}, {}
+    for _, pi in ipairs(here or {}) do
+        local lead = fold and fold.leadOf[pi] or pi
+        if plan[lead] and not seen[lead] then seen[lead] = true; out[#out + 1] = lead end
+    end
+    table.sort(out)
+    return out
+end
+
+-- Pure: which plan steps the Flow Tracker's rows show (each the first of its row), and how many rows
+-- the route may take (the rest go to blocked steps).
+--   fold: AR.FoldOf(plan) or nil; here: "everything here" is on; shown: Steps on the map (nil: all);
+--   lead: how many plan steps the group your next step leads is (AR.Lead); hereStops: N.HereStops.
+-- (0.35.431: the whole group your next step leads, however few steps you asked for. 0.35.861: in rows,
+-- an area's kills being one.)
+function RT.RowIndexes(plan, fold, here, shown, lead, hereStops)
+    if here then return RT.HereRows(plan, hereStops, fold), ROWS end
+    local rows = fold and fold.rows
+    if not rows then
+        rows = {}
+        for i in ipairs(plan or {}) do rows[i] = { i = i } end
+    end
+    local leadRows = fold and ns.areas.RowsUpTo(fold, lead or 1) or lead or 1
+    if leadRows < 1 then leadRows = 1 end
+    local want = shown and math.max(shown, leadRows) or ROWS
+    local idx = {}
+    for r = 1, math.min(#rows, want) do idx[r] = rows[r].i end
+    return idx, math.min(ROWS, math.max(shown or ROWS, leadRows))
+end
 RT._Frame = function() return frame end   -- (tests)
 function RT:SetHere(on) ns.nav:SetArea(on) end
 
@@ -531,8 +564,12 @@ function RT:Refresh()
     local h = frame.header
     local nBlocked = ns.nav and ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
     local busy = ns.nav and ns.nav.Busy and ns.nav.Busy()
+    -- (0.35.861) Counted in rows: an area's kills are one row (Areas.lua, AR.FoldOf).
+    local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
+    local nSteps = fold and #fold.rows or #plan
     local count = (RT.Here() and #plan > 0)
-        and string.format("%d here, %d steps", #ns.nav.HereStops(plan, ns.nav:PlayerPos()), #plan) or (#plan .. " steps")
+        and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold), nSteps)
+        or (nSteps .. " steps")
     local title, lockedText = RT.Title(count, busy, nBlocked)
     h.text:SetText(title)
     h.locked:SetText(lockedText)
@@ -551,14 +588,8 @@ function RT:Refresh()
         -- around you or it; they drop off as you finish them), or your next
         -- N as on the map, blocked ones after the route.
         local here = RT.Here()
-        local idx = here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or {}
-        if not here then
-            -- (0.35.431: the whole group your next step leads, however few steps you asked for.)
-            local want = ns.nav:StopsShown()
-            if want and ns.areas then want = math.max(want, ns.areas.Lead(plan)) end
-            for i = 1, math.min(#plan, want or ROWS) do idx[i] = i end
-        end
-        local nRows = here and ROWS or math.min(ROWS, math.max(ns.nav:StopsShown() or ROWS, ns.areas and ns.areas.Lead(plan) or 1))
+        local idx, nRows = RT.RowIndexes(plan, fold, here, ns.nav:StopsShown(), ns.areas and ns.areas.Lead(plan) or 1,
+            here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or nil)
         local nPlan = math.min(#idx, nRows)
         for i = 1, ROWS do
             local r = frame.rows[i]
@@ -568,11 +599,12 @@ function RT:Refresh()
             if s then
                 -- (row colour comes from FormatStop)
                 r.key, r.goal, r.blocked = s.goal.key, s.goal, nil
-                r.text:SetText(ns.nav:FormatStop(pi, s.goal, labels[pi]))
+                r.members = fold and fold.members[pi] or nil   -- (0.35.861: an area's kills, one row)
+                r.text:SetText(ns.nav:FormatStop(pi, s.goal, labels[pi], r.members))
                 r:Show()
                 shown = i
             elseif bl then
-                r.key, r.goal, r.blocked = bl.key, bl, bl
+                r.key, r.goal, r.blocked, r.members = bl.key, bl, bl, nil
                 local text, why = ns.nav:FormatBlocked(bl)
                 r.text:SetText(text .. "  " .. why)
                 r:Show()

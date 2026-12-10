@@ -37,7 +37,8 @@
 --   * the Flow Tracker and the map show the whole group while its first
 --     step is your next step, whatever "Steps on the map" is set to;
 --   * each of its lines ends "(this area: 4 steps)", and its card names the
---     others.
+--     others;
+--   * (0.35.861) its kills and collects, from any quest, are one row: below.
 -- Every mob of every quest in your log is marked anyway (QuestMarks.lua), so
 -- while you're in the area everything that counts is marked.
 --
@@ -217,12 +218,273 @@ function AR.Apply(goals)
     return #groups
 end
 
+-------------------------------------------------------------------------------
+-- An area's kills on one row (0.35.861).
+--
+-- "Hatefury and Befouled by Satyrs are both in my log ... the Flow Tracker
+-- lists about ten steps, one per objective, though they all amount to 'kill
+-- the satyrs here'." The nine objectives were one area group (above), planned
+-- together, and the Flow Tracker showed the whole group: one line each, as
+-- 0.35.431 and 0.35.438 had it. Nothing ever folded them.
+--
+-- Now the steps of one area group that are interchangeable work there (kill
+-- or collect, from any of your quests) show as one row, at the place of the
+-- first of them on the route:
+--   "Kill Hatefury: Rogue 0/7 + 0/2, Felsworn 0/7 + 0/2, Betrayer 0/7 ..."
+-- in the Flow Tracker, the Flow Router and the map (one number for all of
+-- them). Its tooltip names every objective and its quest; Ctrl adds each one's
+-- details. A finished objective drops out of the text; the row is there until
+-- the last of them is done. The arrow goes to the nearest spot of any of them.
+-- What isn't interchangeable keeps its own row: a hand-in, a pick-up, someone
+-- to talk to, an item to use, an elite, a single named mob (one spot, or one
+-- to kill).
+-- Only what's shown changes: the route is planned exactly as before (the
+-- planner already keeps the group together, P.Together).
+-------------------------------------------------------------------------------
+
+-- Pure: is this step interchangeable work in its area?
+function AR.Foldable(goal)
+    if type(goal) ~= "table" or not goal.areaGroup then return false end
+    if goal.kind ~= "kill" and goal.kind ~= "collect" then return false end
+    if goal.elite or goal.blockedBy or goal.anywhere or not goal.title then return false end
+    local _, need = AR.Count(goal)
+    if need == 1 then return false end                          -- one to kill: a named mob
+    if #(goal.points or {}) <= 1 then return false end          -- one spot: a named mob
+    return true
+end
+
+-- Pure: a step's count and what it's of: have, need (nil: none), name.
+function AR.Count(goal)
+    local text = tostring(goal and goal.text or "")
+    local have, need, rest = text:match("(%d+) %-> (%d+)%s*(.-)%s*$")
+    if not have then have, need, rest = text:match("(%d+)%s*/%s*(%d+)%s*(.-)%s*$") end
+    local name = goal and goal.target
+    if not name and rest and rest ~= "" then name = (rest:gsub("%s+slain$", "")) end
+    return tonumber(have), tonumber(need), tostring(name or (goal and (goal.title or goal.key)) or "?")
+end
+
+-- Pure: the plan's rows. plan: { { goal } }
+-- -> { rows = { { i = plan index, members = { goal, ... } (a folded row only) } },
+--      leadOf = { [plan index] = the plan index of its row }, rowOf = { [plan index] = row number },
+--      members = { [plan index of a folded row] = { goal, ... } } }
+function AR.Fold(plan, on)
+    local out = { rows = {}, leadOf = {}, rowOf = {}, members = {} }
+    if on == nil then on = AR.On() end
+    local count = {}
+    if on then
+        for _, s in ipairs(plan or {}) do
+            local g = s.goal
+            if AR.Foldable(g) then count[g.areaGroup] = (count[g.areaGroup] or 0) + 1 end
+        end
+    end
+    local byGroup = {}
+    for i, s in ipairs(plan or {}) do
+        local g = s.goal
+        local grp = on and AR.Foldable(g) and (count[g.areaGroup] or 0) >= 2 and g.areaGroup or nil
+        local row = grp and byGroup[grp]
+        if row then
+            row.members[#row.members + 1] = g
+        else
+            row = { i = i }
+            if grp then
+                row.members = { g }
+                byGroup[grp] = row
+                out.members[i] = row.members
+            end
+            out.rows[#out.rows + 1] = row
+            row.n = #out.rows
+        end
+        out.leadOf[i], out.rowOf[i] = row.i, row.n
+    end
+    return out
+end
+
+-- Pure: how many rows the plan's first n steps take up (the last row any of them is on).
+function AR.RowsUpTo(fold, n)
+    local most = 0
+    for k = 1, n or 0 do
+        local r = fold and fold.rowOf[k]
+        if not r then break end
+        if r > most then most = r end
+    end
+    return most
+end
+
+-- The rows of a plan, worked out once for each plan (Nav.lua replaces the
+-- plan, never changes it).
+local foldCache = setmetatable({}, { __mode = "k" })
+function AR.FoldOf(plan)
+    if type(plan) ~= "table" then return AR.Fold(nil, false) end
+    local on = AR.On()
+    local c = foldCache[plan]
+    if c and c.n == #plan and c.on == on then return c.fold end
+    local fold = AR.Fold(plan, on)
+    foldCache[plan] = { n = #plan, on = on, fold = fold }
+    return fold
+end
+
+-- The steps on the row this step is on in the plan (nil: a row of its own).
+function AR.MembersOf(plan, goal)
+    if not (plan and goal) then return nil end
+    local fold = AR.FoldOf(plan)
+    for i, s in ipairs(plan) do
+        if s.goal == goal or (s.goal and goal.key and s.goal.key == goal.key) then
+            return fold.members[fold.leadOf[i]]
+        end
+    end
+    return nil
+end
+
+-- Pure: the kinds of a row still to do, in route order.
+-- -> names, counts = { [name] = { "0/7", ... } }, quests (titles), kinds = { kill = true, ... }
+function AR.FoldParts(members)
+    local names, counts, quests, seenQ, kinds = {}, {}, {}, {}, {}
+    for _, g in ipairs(members or {}) do
+        local have, need, name = AR.Count(g)
+        if not (have and need and have >= need) then
+            if not counts[name] then counts[name] = {}; names[#names + 1] = name end
+            if have and need then table.insert(counts[name], string.format("%d/%d", have, need)) end
+            kinds[g.kind or "kill"] = true
+            if g.title and not seenQ[g.title] then seenQ[g.title] = true; quests[#quests + 1] = g.title end
+        end
+    end
+    return names, counts, quests, kinds
+end
+
+-- Pure: the first word every name shares ("Hatefury"), when each has more after it.
+function AR.CommonWord(names)
+    if #(names or {}) < 2 then return nil end
+    local word = tostring(names[1]):match("^(%S+)%s+%S")
+    if not word then return nil end
+    for _, n in ipairs(names) do
+        if tostring(n):sub(1, #word + 1) ~= word .. " " or #tostring(n) <= #word + 1 then return nil end
+    end
+    return word
+end
+
+local function verbOf(kinds)
+    if kinds.kill and kinds.collect then return "Kill and collect" end
+    return kinds.collect and "Collect" or "Kill"
+end
+
+-- Pure: the row's words: "Kill Hatefury: Rogue 0/7 + 0/2, Felsworn 0/7", and its quests.
+function AR.FoldText(members)
+    local names, counts, quests, kinds = AR.FoldParts(members)
+    if #names == 0 then return nil, quests end
+    local word = AR.CommonWord(names)
+    local parts = {}
+    for _, name in ipairs(names) do
+        local short = word and name:sub(#word + 2) or name
+        local c = counts[name]
+        parts[#parts + 1] = #c > 0 and (short .. " " .. table.concat(c, " + ")) or short
+    end
+    return string.format("%s %s: %s", verbOf(kinds), word or "here", table.concat(parts, ", ")), quests
+end
+
+-- Pure: the arrow's shorter words: "Kill Hatefury: 6 kinds (2 quests)".
+function AR.FoldShort(members)
+    local names, _, quests, kinds = AR.FoldParts(members)
+    if #names == 0 then return nil end
+    return string.format("%s %s: %d kinds%s", verbOf(kinds), AR.CommonWord(names) or "here", #names,
+        #quests > 1 and string.format(" (%d quests)", #quests) or "")
+end
+
+-- Pure: the tooltip's lines, { text, r, g, b } each. more: Ctrl held (each one's details).
+function AR.FoldLines(members, more)
+    local out = {}
+    local function add(text, r, g, b) out[#out + 1] = { text, r or 0.85, g or 0.85, b or 0.85 } end
+    local text = AR.FoldText(members)
+    add(text or "Done here", 1, 1, 1)
+    add("One row for this area: the arrow takes you to the nearest of them, and the row stays until the last is done.", 0.6, 0.6, 0.6)
+    local byQuest, order = {}, {}
+    for _, g in ipairs(members or {}) do
+        local q = g.title or "?"
+        if not byQuest[q] then byQuest[q] = {}; order[#order + 1] = q end
+        table.insert(byQuest[q], g)
+    end
+    for _, q in ipairs(order) do
+        add(" ")
+        add(q, 1, 0.82, 0.25)
+        for _, g in ipairs(byQuest[q]) do
+            local have, need, name = AR.Count(g)
+            local done = have and need and have >= need
+            local line = "  " .. name .. (need and string.format(" %d/%d", have, need) or "")
+            if done then add(line, 0.4, 0.9, 0.4) else add(line) end
+            if more then
+                for _, d in ipairs(g.details or {}) do
+                    if not d:find("^Quest: ") and not d:find("^Objective: ") and not d:find("^In this area with ") then
+                        add("    " .. d, 0.7, 0.7, 0.7)
+                    end
+                end
+                for _, l in ipairs(g.moreMobs or {}) do add("    " .. l, 0.7, 0.7, 0.7) end
+            end
+        end
+    end
+    if not more then add("Hold Ctrl: each one's mobs, spots and drop rates.", 0.5, 0.5, 0.5) end
+    return out
+end
+
+-- The tooltip of a row (the Flow Tracker's, the Flow Router's, a point on the map).
+function AR.FillFold(tt, members, footer, head)
+    local N = ns.nav
+    if head then tt:AddLine(head) end
+    local kind = ns.theme and ns.theme.kinds and ns.theme.kinds[(members[1] and members[1].kind) or "kill"]
+    tt:AddLine((kind and string.format("|T%s:16:16|t ", kind.icon) or "") .. "In this area", 1, 0.82, 0.25)
+    local more = N and N.MoreHeld and N.MoreHeld()
+    for i, l in ipairs(AR.FoldLines(members, more)) do tt:AddLine(l[1], l[2], l[3], l[4], i > 1) end
+    if footer and N and N.FooterLines then
+        tt:AddLine(" ")
+        for _, hint in ipairs(N.FooterLines(footer)) do tt:AddLine(hint, 0.55, 0.55, 0.55, true) end
+    end
+end
+
+-- Pure: the names over whose heads Flow's mark goes, each once.
+function AR.FoldNpcs(members)
+    local out, seen = {}, {}
+    for _, g in ipairs(members or {}) do
+        for _, n in ipairs(g.npcs or {}) do
+            if not seen[n] then seen[n] = true; out[#out + 1] = n end
+        end
+    end
+    return out
+end
+
+-- The nearest spot of any kind still to do on the row. spotOf(goal) -> point, yards.
+-- -> goal, point, yards (nil: none).
+function AR.Nearest(members, spotOf)
+    local bestG, bestP, bestD
+    for _, g in ipairs(members or {}) do
+        local have, need = AR.Count(g)
+        if not (have and need and have >= need) then
+            local pt, d = spotOf(g)
+            if pt and d and (not bestD or d < bestD) then bestG, bestP, bestD = g, pt, d end
+        end
+    end
+    return bestG, bestP, bestD
+end
+
+-- Pure: is a spot `nearest` yards away clearly nearer than the planned one `planned` yards away?
+AR.NEARER_SHARE, AR.NEARER_YARDS = 0.75, 30
+function AR.Nearer(planned, nearest)
+    if not (planned and nearest) then return false end
+    return nearest <= planned * AR.NEARER_SHARE and planned - nearest >= AR.NEARER_YARDS
+end
+
 -- /flow areas: the groups of the last plan (on | off).
 function AR.Lines()
     local out = { string.format("Flow: steps grouped by area: %s; %d group(s) in the last plan", AR.On() and "on" or "off", #(AR.last or {})) }
     for _, l in ipairs(AR.last or {}) do out[#out + 1] = "  " .. l end
     local plan = ns.nav and ns.nav.plan
-    if plan and #plan > 0 then out[#out + 1] = string.format("  your next step leads a group of %d", AR.Lead(plan)) end
+    if plan and #plan > 0 then
+        out[#out + 1] = string.format("  your next step leads a group of %d", AR.Lead(plan))
+        -- (0.35.861) The rows that fold an area's kills, as the Flow Tracker shows them.
+        local fold = AR.FoldOf(plan)
+        for _, row in ipairs(fold.rows) do
+            if row.members then
+                out[#out + 1] = string.format("  one row for %d steps at %d: %s", #row.members, row.i, tostring(AR.FoldText(row.members) or "done"))
+            end
+        end
+    end
     return out
 end
 ns.commands.areas = function(arg)
@@ -240,7 +502,7 @@ if ns.settings and ns.settings.AddCheck then
         label = "Do everything in an area together",
         note = "(steps done in the same place are one stop)",
         tip = "Steps of your quests that are done in the same place (the same field, the same camp) are one group: the route does all of it before going on, "
-            .. "and the Flow Tracker and the map show the whole group while it's next.",
+            .. "and the Flow Tracker and the map show the whole group while it's next, its kills and collects on one row.",
         get = function() return AR.On() end,
         set = function(on)
             ns.db.nav.areaGroups = on and true or false

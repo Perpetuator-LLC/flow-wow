@@ -2445,6 +2445,24 @@ function M.FoldWords(kind, steps, open)
     end
     return sign .. string.format("|cff9a9a9a%d turn-in%s waiting for their quest|r", n, n == 1 and "" or "s"), "|cffff7070click to show|r"
 end
+-- Pure: the route part of the list (0.35.861). plan: { { goal, leg } }; fold: Areas.lua's AR.FoldOf(plan) or nil.
+-- -> entries: { stop, i } for a step's own row; { stop, i, members, leg } for an area's kills on one row,
+--    at the first of them, with the yards of all of them.
+function M.RouteEntries(plan, fold)
+    local out, at = {}, {}
+    for i, s in ipairs(plan or {}) do
+        local lead = fold and fold.leadOf[i] or i
+        if lead == i then
+            local e = { stop = s, i = i, members = fold and fold.members[i] or nil }
+            if e.members then e.leg = s.leg or 0 end
+            out[#out + 1] = e
+            at[i] = e
+        elseif at[lead] then
+            at[lead].leg = (at[lead].leg or 0) + (s.leg or 0)
+        end
+    end
+    return out
+end
 -- Pure: the held part of the list. blocked: the held steps; open: { [kind] = true }.
 -- -> entries: { blocked = goal } for a row of its own or an opened fold's step, { fold = kind, steps } for a fold's line
 function M.FoldBlocked(blocked, open)
@@ -2563,9 +2581,11 @@ local function updateList()
     end
     local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
     local nBlocked = ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
+    -- (0.35.861) An area's kills are one row (Areas.lua): counted, listed and numbered as one.
+    local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     list.title:SetText(string.format("%s: %d steps, about %d yd%s%s",
         following and "Party route" or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
-        #plan, plan[#plan] and plan[#plan].cum or 0,
+        fold and #fold.rows or #plan, plan[#plan] and plan[#plan].cum or 0,
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or ""))
     if #plan == 0 then list.title:SetText("Nothing on this route right now. Try Route: Optimal (above).") end
@@ -2591,7 +2611,9 @@ local function updateList()
     -- hidden rows always get room (up to half the list), so a full route
     -- can't push them out of sight.
     local entries = {}
-    for i, s in ipairs(plan) do entries[#entries + 1] = { stop = s, i = i } end
+    -- (An area's kills: one row, at the first of them, its yards all of theirs.)
+    for _, e in ipairs(M.RouteEntries(plan, fold)) do entries[#entries + 1] = e end
+    local nRoute = #entries
     for _, e in ipairs(M.FoldBlocked(blocked, M.openFolds)) do entries[#entries + 1] = e end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
@@ -2616,13 +2638,13 @@ local function updateList()
     M.listOffset = M.ScrollClamp(M.listOffset, #entries, fit)
     M.listTotal, M.listFit = #entries, fit
     local off = M.listOffset
-    local note = M.ScrollNote(off, fit, #entries, #plan, #entries - #plan)
+    local note = M.ScrollNote(off, fit, #entries, nRoute, #entries - nRoute)
     list.more:SetText(note or "")
     list.more:SetShown(note ~= nil)
     local gameQuest = M.GameQuest()
     for i = 1, MAX_ROWS do
         local r, e = list.rows[i], entries[i + off]
-        r.fold, r.foldSteps = nil, nil
+        r.fold, r.foldSteps, r.members = nil, nil, nil
         if e and i <= fit and e.fold then
             -- (0.35.708) A fold's line: click opens or closes it.
             r.key, r.isHidden, r.blocked, r.goal = "fold:" .. e.fold, false, nil, nil
@@ -2644,9 +2666,10 @@ local function updateList()
             r.go.selected = M.IsGameQuest(s.goal.key, gameQuest)
             r.go:Paint(r.go:IsMouseOver())
             r.go:Show()
-            r.text:SetText(ns.nav:FormatStop(e.i, s.goal, labels[e.i]))
+            r.members = e.members   -- (0.35.861: an area's kills, one row: Areas.lua)
+            r.text:SetText(ns.nav:FormatStop(e.i, s.goal, labels[e.i], e.members))
             r.leg:SetWidth(0)
-            r.leg:SetText(string.format("+%d yd", s.leg or 0))
+            r.leg:SetText(string.format("+%d yd", e.leg or s.leg or 0))
             r:Show()
         elseif e and i <= fit and e.blocked then
             local b = e.blocked

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.861
+
+- **A camp's kills are one row.** With Hate the Hatefury and Befouled by Satyr in your log, Flow
+  Tracker listed nine steps, one per kind of satyr, though they all meant "kill the satyrs here". Flow
+  already knew they were one area and planned them together; it just showed them one by one. Now every
+  kill and collect done in the same place, from any of your quests, is one row with every count on it:
+  "Kill Hatefury: Rogue 3/7, Felsworn 1/2 + 0/7, Shadowstalker 0/2 (Befouled by Satyr, Hate the
+  Hatefury)". The same in Flow Router (with the yards of all of them) and on the map (one number).
+- **Its tooltip lists each objective under its quest**; hold Ctrl for each one's mobs, spots and drop
+  rates. A finished objective drops off the row; the row stays until the last one is done.
+- **The arrow goes to the nearest spot of any kind still to do**, says "Kill Hatefury: 6 kinds
+  (2 quests)", and every kind is marked over its head.
+- **What isn't the same work keeps its own row**: hand-ins, pick-ups, people to talk to, items to use,
+  elites, and a single named mob. Only what's shown changed: the route is planned exactly as before.
+  Turning off "Do everything in an area together" (Flow Settings, Finding your way) lists them one by
+  one again.
+
 ## 0.35.860
 
 - **Every Accept step says who gives it, every hand-in who takes it.** "Accept: Bodyguard for Hire"

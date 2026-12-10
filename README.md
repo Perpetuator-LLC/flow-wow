@@ -235,7 +235,9 @@ Flow for WoW is a separate project from Flow Engine.
   giver is deep in a cave (The Longwalkers). A quest in your log is always on the route: where
   the quest data has no place for an objective, the step goes to the game's own marker for the
   quest, or is listed with a lock and the reason. A class quest that teaches a spell (Bear Form)
-  is always a step, whatever zone it starts in. Profession trainers are read when you open
+  is always a step, whatever zone it starts in. Kills and collects done in the same camp, from
+  any of your quests, are one row ("Kill Hatefury: Rogue 3/7, Felsworn 1/2 + 0/7"), every count
+  on it and every objective in its tooltip. Profession trainers are read when you open
   them, so the next tier is only on the route once that trainer says you can learn it. Distances come with a travel time (by air when a
   flight is quicker; Flow learns flight masters as you fly). Optional, off by default: a faint
   profession arrow (profession steps on a route of their own, behind the main arrow), and

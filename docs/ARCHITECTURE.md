@@ -144,6 +144,9 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    hand-in who takes it as it's gathered (`Modules/Quests/WhoGives.lua`, `WG.Name` in `gatherFrom`).
    `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
+   What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one
+   row of the Flow Tracker, the Flow Router and the map's labels (`AR.FoldOf(plan)`: rows, `leadOf`,
+   `rowOf`, `members`); the plan itself keeps a step per objective.
 2. **How to get to that step** (`Modules/Nav/Transit.lua`, 0.35.422 and 0.35.424). One leg is a
    small graph of its own. Places: you, the step, every flight master you know, the inn your
    hearthstone is set to, where each travel spell you know lands. Ways, each costing its seconds:

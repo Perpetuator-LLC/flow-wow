@@ -147,10 +147,21 @@ function MK.Fill(tt, goal, opts)
     local n, s = MK.OnRoute(goal, N.plan)
     local spot = opts.spot or (s and s.point) or (N.Spot and N:Spot(goal)) or nil
     local yards = opts.yards or MK.Yards(spot)
-    local head = MK.Head(n, yards, MK.Why(MK.Context(goal, n)))
+    -- (0.35.861: "Step n" by rows, the number the Flow Tracker and the map show: Areas.lua, AR.FoldOf.)
+    local fold = n and ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(N.plan)
+    local head = MK.Head(fold and fold.rowOf[n] or n, yards, MK.Why(MK.Context(goal, n)))
     local muted = ns.theme and ns.theme.muted and ns.theme.muted.hex or "BBBBBB"
     head = headText(opts.head, head and ("|cff" .. muted .. head .. "|r"))
-    local also, cut = MK.AlsoLines(MK.StepsAt(N.plan, spot, MK.SAME_YARDS, goal.key), MK.CAP, N.MoreHeld and N.MoreHeld())
+    local at = MK.StepsAt(N.plan, spot, MK.SAME_YARDS, goal.key)
+    -- (0.35.861) Not the other steps of its own row (an area's kills, Areas.lua): its tooltip lists them.
+    local row = ns.areas and ns.areas.MembersOf and ns.areas.MembersOf(N.plan, goal)
+    if row then
+        local mine, kept = {}, {}
+        for _, g in ipairs(row) do mine[g] = true end
+        for _, e in ipairs(at) do if not mine[e.goal] then kept[#kept + 1] = e end end
+        at = kept
+    end
+    local also, cut = MK.AlsoLines(at, MK.CAP, N.MoreHeld and N.MoreHeld())
     N:FillTooltip(tt, goal, #also == 0 and opts.footer or nil, head)
     if #also > 0 then
         tt:AddLine(" ")
