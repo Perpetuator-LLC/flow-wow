@@ -14922,13 +14922,16 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
     local list = { { text = "A" }, { text = "   B", checked = true } }
     t:ok(S.FindMenuItem(list, "B") == list[2], "an entry is found again by its words")
     t:eq(S.FindMenuItem(list, "C"), nil, "one that's gone: none")
-    local groups = {}
+    local groups, topics = {}, {}
     for _, sec in ipairs(M.SettingsSections()) do
-        groups[sec.title] = sec.group
+        groups[sec.title], topics[sec.title] = sec.group, sec.topic
         local ok, items = pcall(sec.build)
         t:ok(ok and type(items) == "table", sec.title .. ": its entries build")
     end
-    t:eq(groups["Arrow"], "travel.arrow", "the arrow's look: under Travel and Questing, The arrow")
+    -- (0.35.850 kept both filings: a section stands in its group by use, and under its subject. This test
+    -- came from pull request 48, where subjects had replaced groups; it failed in game until 0.35.859.)
+    t:eq(groups["Arrow"], "route", "the arrow's look: under Finding your way")
+    t:eq(topics["Arrow"], "travel.arrow", "and filed by subject: Travel and Questing, The arrow")
     t:eq(groups["Key bindings"], nil, "key bindings aren't a second section: they're with the keys already")
     -- The page builds with them, and each button there runs.
     local f = S._Build and S._Build()

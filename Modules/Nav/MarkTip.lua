@@ -251,6 +251,9 @@ end
 
 -- Pure: does a tooltip line (several names can share one, a line each) say the game's pin words?
 function MK.HasPinWords(text, words)
+    -- (A line the game hides from add-ons is a secret: unwrapped first, never indexed;
+    -- it was, from the GameTooltip hook, and the taint log blamed Flow, 0.35.859.)
+    text = ns.api.Safe(text)
     if type(text) ~= "string" then return false end
     local want = tostring(words or MK.PIN_WORDS):lower()
     for line in (text .. "\n"):gmatch("(.-)\n") do
@@ -281,6 +284,8 @@ function MK.TipTexts(tt)
     for i = 1, n do
         local fs = name and _G[name .. "TextLeft" .. i]
         local ok, text = pcall(function() return fs and fs:GetText() end)
+        -- (A secret text is left out: Flow may not read it, and putting it back on Ctrl would spread it.)
+        if ok then text = ns.api.Safe(text) end
         out[i] = ok and type(text) == "string" and text or nil
     end
     return out, n

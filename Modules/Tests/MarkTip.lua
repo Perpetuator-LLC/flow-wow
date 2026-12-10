@@ -105,12 +105,28 @@ ns:Register("test", "mark tooltips: a herb or vein says what to gather and why i
     t:ok(has(tt.lines, "Pick Liferoot"), "and its tooltip goes through the node's lines: " .. show(tt.lines))
 end)
 
+local secretTip   -- (made once, the first time the test runs)
 ns:Register("test", "mark tooltips: the game's 'Map Pin' line is found, alone or among other names", function(t)
     local MK = ns.markTip
     t:ok(MK.HasPinWords("Map Pin", "Map Pin"), "alone")
     t:ok(MK.HasPinWords("Innkeeper Bates\nmap pin", "Map Pin"), "among the minimap's other names, any case")
     t:ok(not MK.HasPinWords("Map Pin Location", "Map Pin"), "not the pin's chat link words")
     t:ok(not MK.HasPinWords(nil, "Map Pin"), "nothing")
+    -- A line the game hides (a secret) is never indexed: the taint log blamed MarkTip for it (0.35.859).
+    local SECRET = "Map Pin"
+    local realSafe = ns.api.Safe
+    with(ns.api, "Safe", function(v) if v == SECRET then return nil end return realSafe(v) end, function()
+        local ok, got = pcall(MK.HasPinWords, SECRET, "Map Pin")
+        t:ok(ok and got == false, "a hidden line: unwrapped to nothing, not read")
+        secretTip = secretTip or CreateFrame("GameTooltip", "FlowTestMarkTipSecret", UIParent, "GameTooltipTemplate")
+        secretTip:SetOwner(UIParent, "ANCHOR_NONE")
+        secretTip:AddLine(SECRET)
+        secretTip:AddLine("Innkeeper Bates")
+        local texts = MK.TipTexts(secretTip)
+        secretTip:Hide()
+        t:eq(texts[1], nil, "and a tooltip's hidden line isn't kept")
+        t:eq(texts[2], "Innkeeper Bates", "its other lines are")
+    end)
     local lines = MK.TaxiLines({ text = "Turn in: Gelkis Alliance" }, 180, 1)
     t:eq(lines[1], "Flow: fly here for step 1", "the ringed flight master says what it's for")
     t:ok(has(lines, "It lands you about 180 yd from it."), "and how near it lands you")

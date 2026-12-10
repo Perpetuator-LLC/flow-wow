@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.859
+
+- **Flow no longer trips the game's taint log over tooltips.** The map pin's tooltip lines
+  (0.35.856) read every line of the game's tooltip to find "Map Pin"; a line the game hides from
+  add-ons (a secret value) is now left alone instead of read.
+- Two self-tests that failed in game are put right: the arrow's settings stand under Finding your way and
+  under Travel and Questing by subject (both kept since 0.35.850), and the game-window tab test measures
+  the art above a window at your UI scale, not only at scale 1.
+
 ## 0.35.858
 
 - **Edit your buttons the way the game's Edit Mode works.** Right-click any Flow button and choose

@@ -90,7 +90,11 @@ ns:Register("test", "game tabs: a tab's bottom touches its window's top edge, ar
         t:near(art, top + 16, 0.5, "the diagnostics see the art standing out of the frame")
         t:ok(type(name) == "string", "and name it")
         local m = GB.Measure(p.tab)
-        t:ok(m and math.abs(m.gap) < 0.5 and m.art and m.art > 15, "GB.Measure: touching, the art over it 16 above")
+        -- (GB.Measure counts in the window's effective scale, as the diagnostics print it: 16 of the window's
+        -- own units are 16 x that. The test took them as equal and failed at any UI scale but 1, 0.35.859.)
+        local ws = p.win:GetEffectiveScale() or 1
+        t:ok(m and math.abs(m.gap) < 0.5, "GB.Measure: touching")
+        t:near(m and m.art or -1, 16 * ws, 0.5, "GB.Measure: the art over it 16 of the window's units above")
         -- Two UI scales: the window and its tab scaled together (what the UI scale does), and a tab of
         -- another scale than its window's.
         for _, s in ipairs({ { 0.7, 1 }, { 1.3, 1 }, { 0.7, 1.5 } }) do
