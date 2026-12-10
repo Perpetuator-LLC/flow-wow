@@ -1153,7 +1153,7 @@ local function build(parent, filing)
     buttonsHelp:SetPoint("LEFT", buttonsView, "RIGHT", 10, 0)
     buttonsHelp:SetWidth(WIDTH - 220)
     buttonsHelp:SetJustifyH("LEFT")
-    buttonsHelp:SetText("Their keys; every button shows with its jobs (fight, heal, buffs, rest...): right-click one to change it.")
+    buttonsHelp:SetText("Edit mode: move them, how many, where they go, their keys. Right-click a button for its jobs (fight, heal, buffs, rest...).")
     y = y - 32
     -- Every other key: hover-to-bind mode (Modules/BindMode.lua), here so
     -- it's easy to find (also in the arrow's menu and /flow bind).

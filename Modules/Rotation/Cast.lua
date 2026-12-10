@@ -9,7 +9,7 @@
 --     change itself), otherwise whatever Flow suggested at the pull;
 --   * while locked, a small "key:" icon shows what your key will cast, so the
 --     big icon (Flow's live advice) and the key never get confused.
--- Move it: hold Ctrl and drag (out of combat).
+-- Move it: right-click it, Edit buttons, and drag it (out of combat; 0.35.858, it was Ctrl + drag).
 
 local _, ns = ...
 local A, E = ns.api, ns.rotation
@@ -414,7 +414,7 @@ local function build(cfg)
     btn:SetClampedToScreen(true)
     btn:RegisterForDrag("LeftButton")
     btn:SetScript("OnDragStart", function(self)
-        if ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving(); C.moving = true end
+        if ns.ButtonsEditing() and not InCombatLockdown() then self:StartMoving(); C.moving = true end   -- (0.35.858: in edit mode only)
     end)
     btn:SetScript("OnDragStop", function() C:EndMove() end)
     -- Right-click: the Flow key's options (recovery order, bandages, camp).
@@ -463,7 +463,9 @@ local function build(cfg)
         C.PlaceAdvice(C.labelsDocked)
     end
     -- Ctrl: drag to move, mouse wheel to resize (the icon too).
+    -- (0.35.858: in edit mode, right-click a button: Flow Buttons open. A right-click there is its menu.)
     C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
+        edit = true, menu = function() if ns.buttons and ns.buttons.OpenFor then ns.buttons.OpenFor(1) end end,
         also = function() return { E.icon } end,
         -- Docked: the one note goes under the self button too (0.35.247).
         noteUnder = function() return C.NoteUnder() end,

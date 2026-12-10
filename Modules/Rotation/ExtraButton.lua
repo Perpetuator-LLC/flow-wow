@@ -480,6 +480,7 @@ local function build(b)
     btns[b] = btn
     if ns.MoveHandle then
         btn.handle = ns:MoveHandle(btn, { name = "button " .. b, save = function() return J().Extra(b) end, tip = function(tt) ns.buttonTip.Fill(tt, b, true) end,
+            edit = true, menu = function() J().OpenFor(b) end,   -- (0.35.858: edit mode)
             fixed = function() return not X.Movable(b, J().Layout()) end,
             quiet = function() return not X.Movable(b, J().Layout()) end,
             -- (0.35.583: in Two pairs, button 4 is dragged with button 3; else with the target button.)

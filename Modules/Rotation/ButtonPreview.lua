@@ -2,6 +2,8 @@
 -- Flow - Rotation/ButtonPreview.lua
 -- Hold Ctrl (since 0.35.750 any modifier): all your Flow buttons, as they are (0.35.577; real ones since 0.35.584).
 -- Set-up mode (0.35.843): the same, kept up, each button with its number, key and jobs under it.
+-- (0.35.858) Set-up mode is Flow Buttons' edit mode now (ButtonsView.lua, ns.buttonEdit): one switch,
+-- the window open. PV.ShowAll is its part here; PV.SetSetup goes through ns.buttonEdit.
 --
 -- "It'd be nice if there was a way to pull up the Flow easy buttons ...
 -- holds Control ... drag and drop wherever." Then (0.35.584): "Control is
@@ -14,8 +16,9 @@
 -- Out of a fight, while you hold Ctrl, every Flow button shows, even one
 -- hidden because it has nothing to do now: the target button with what its
 -- key casts at the pull, the self button with its next buff. They're the real
--- buttons (Ctrl + their key casts as always; Ctrl + drag moves them). Let go
--- and a button with nothing to do goes again after PV.LINGER seconds.
+-- buttons (Ctrl + their key casts as always). Let go and a button with
+-- nothing to do goes again after PV.LINGER seconds, its small icons with it
+-- (PV.PressesUp: button 1's too, 0.35.858). Moving them is edit mode's now.
 -- Flow Settings, Easy keys turns it off.
 -------------------------------------------------------------------------------
 
@@ -56,6 +59,11 @@ end
 
 PV.active = false
 local upFor
+-- (0.35.858) Are the small icons beside the buttons up because the buttons are (a modifier held, the
+-- moment after you let go, or edit mode)? Every button asks this one: button 1's went the instant a
+-- modifier was let go (Display.lua asked "is one held now?") while the others' lingered with their
+-- buttons.
+function PV.PressesUp() return PV.active == true end
 local function begin()
     PV.active = true
     -- The secure buttons hidden with nothing to do: shown (out of a fight only), and their move handles.
@@ -72,6 +80,17 @@ local function finish()
     upFor = nil
     -- (Their own ticks hide the ones with nothing to do: Cast.lua, Display.lua, BuffButton.lua.)
 end
+-- One look: down (a modifier held, or edit mode), dt seconds since the last. (Its own function, so a
+-- self-test can step it without holding a key.)
+function PV.Step(down, dt)
+    if down then
+        upFor = nil
+        if not PV.active then begin() end
+    elseif PV.active then
+        upFor = (upFor or 0) + (dt or 0)
+        if not PV.Showing(false, upFor) then finish() end
+    end
+end
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function(_, dt)
     if InCombatLockdown() then
@@ -79,22 +98,16 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
         return
     end
     -- (0.35.750) Any modifier, not only Ctrl: "I'm using Shift to cast a heal and I don't know if I'm doing
-    -- the right one because it doesn't show." Moving stays Ctrl's (the handles show only with Ctrl).
-    local down = PV.setup or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing()))
-    if down then
-        upFor = nil
-        if not PV.active then begin() end
-    elseif PV.active then
-        upFor = (upFor or 0) + dt
-        if not PV.Showing(false, upFor) then finish() end
-    end
+    -- the right one because it doesn't show." (0.35.858: moving is edit mode's, ns.buttonEdit.)
+    PV.Step(PV.setup or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())), dt)
 end)
 PV._Begin, PV._Finish = begin, finish   -- (tests)
 
 -------------------------------------------------------------------------------
 -- (0.35.843) Set-up mode: every button you have shows, out of a fight, with its number, its key and
 -- its jobs under it ("one place to set up, on the buttons themselves"). Right-click any of them for
--- its menu (Buttons.lua J.MenuItems). The menu's "Set them up" turns it on and off; a fight ends it.
+-- its menu (Buttons.lua J.MenuItems). (0.35.858) It's edit mode: a button's "Edit buttons" opens it with
+-- Flow Buttons; closing that window ends it, and so does a fight.
 -------------------------------------------------------------------------------
 PV.setup = false
 PV.FRAMES = { "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }
@@ -141,15 +154,28 @@ function PV.Relabel()
         end
     end
 end
--- On or off (out of a fight only: the buttons can't be shown in one).
-function PV.SetSetup(on)
+-- Edit mode's part here (ns.buttonEdit calls it): every button up with its words, or (off) the empty
+-- ones gone at once. Out of a fight only: the buttons can't be shown or hidden in one.
+function PV.ShowAll(on)
     on = on and true or false
-    if on and InCombatLockdown() then return false end
+    if InCombatLockdown() then
+        if not on then PV.setup = false; PV.Relabel() end
+        return false
+    end
     PV.setup = on
-    if on and not PV.active then begin() end
-    if not on and PV.active then upFor = 0 end   -- (they go a moment later, as after a held key)
+    if on then begin() end   -- (again after a count change: a new button 2 shows too)
+    if not on and PV.active then finish() end   -- (0.35.858: closing edit mode hides the empty buttons at once)
+    if on and ns.extraButtons and ns.extraButtons.Refresh then pcall(ns.extraButtons.Refresh) end   -- (buttons 3 and 4 up first,
     PV.Relabel()
-    if on and not (ns.tests and ns.tests.running) then ns:Print("Set-up: every button shows with its jobs. Right-click one to change it; right-click, Set them up again when you're done.") end
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end                         -- then their words and handles)
+    return true
+end
+-- (Kept for old callers: the one switch is edit mode, ns.buttonEdit.)
+function PV.SetSetup(on)
+    local BE = ns.buttonEdit
+    if not BE then return PV.ShowAll(on) end
+    if on then return BE.Enter() end
+    BE.Leave()
     return true
 end
 PV._Labels = function() return labels end   -- (tests)
@@ -159,9 +185,9 @@ end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
-        note = "(even one with nothing to do now, showing what that key casts; Ctrl + drag moves it)",
+        note = "(even one with nothing to do now, showing what that key casts)",
         tip = "Out of a fight, while you hold Ctrl, Shift, Alt or Ctrl + Shift every Flow button shows, each with what that press casts, the real ones: the target button with what its key casts at the pull, "
-            .. "the self button with its next buff. Ctrl + drag moves a button, Ctrl + wheel sizes it. Let go and a button with nothing to do goes again a moment later.",
+            .. "the self button with its next buff. Let go and a button with nothing to do goes again a moment later, its small icons with it. To move them: right-click a button, Edit buttons.",
         get = function() return PV.On() end,
         set = function(on) ns.db.buttonsPreview = on and true or false end }
 end

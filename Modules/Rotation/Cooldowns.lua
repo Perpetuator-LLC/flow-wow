@@ -29,7 +29,7 @@
 -- the fight ends and times can be read again.
 --
 -- The faces are look-only: no mouse, nothing cast, nothing secure. Move
--- the row like Flow's other buttons: hold Ctrl and drag it.
+-- the row like Flow's other buttons: in edit mode (right-click a button, Edit buttons), drag it.
 --
 -- (0.35.847) The one cooldown display. "Spells coming back" (ComingBack.lua,
 -- a column that hung off button 1) showed the same waits a second time;
@@ -38,9 +38,9 @@
 -- while you're hidden, Evasion while its buff is up, a stance you stand in)
 -- shows "on" with a green edge, first, instead of a timer (ComingBack.lua
 -- CB.ActiveNow, every class by the spell's role); when it ends, its cooldown
--- is looked for at once. And it can be moved when nothing is cooling: hold
--- Ctrl out of a fight with the mouse over it or any Flow button (or turn on
--- set-up mode) and it shows greyed, as the buttons do, to drag.
+-- is looked for at once. And it can be moved when nothing is cooling: in
+-- edit mode (0.35.858; it was Ctrl over a Flow button) it shows greyed, as
+-- the buttons do, to drag.
 -- "Cooldowns in a row" in Flow Settings (Easy keys) turns it off. On by
 -- default since 0.35.847 (Spells coming back was), unless you had turned
 -- either one off.
@@ -60,7 +60,6 @@ CD.PROBE_AFTER = 1.6 -- a cast in a fight is given this long before its face is 
 CD.PROBE_KEEP = 900  -- a cast mark older than this (seconds) is forgotten
 CD.PREVIEW_FACES = 3 -- greyed faces shown to drag it by while nothing is cooling
 CD.PREVIEW_ALPHA = 0.5
-CD.PREVIEW_LINGER = 2.5   -- seconds it stays after the mouse leaves (as the buttons do: ButtonPreview PV.LINGER)
 
 local function cfg()
     ns.db.cooldowns = ns.db.cooldowns or {}
@@ -88,16 +87,12 @@ function CD.OnSpells(watched, active, hasCD)
     return out
 end
 
--- Pure (0.35.847): does the row show greyed, to be moved? o = { on, combat, setup (set-up mode),
--- ctrl (held), lit (the mouse is over a Flow button's handle: ns.MoveLit), over (the mouse is over the
--- row's place), since (seconds since it last was wanted; nil: never) }.
+-- Pure (0.35.847): does the row show greyed, to be moved? o = { on, combat, edit (edit mode: Flow Buttons
+-- open) }. (0.35.858: in edit mode only; Ctrl over a Flow button brought it up when Ctrl moved the buttons.)
 function CD.PreviewWanted(o)
     o = o or {}
     if not o.on or o.combat then return false end
-    if o.setup then return true end
-    if not o.ctrl then return false end
-    if o.lit or o.over then return true end
-    return o.since ~= nil and o.since < CD.PREVIEW_LINGER
+    return o.edit == true
 end
 
 -- Pure: the seconds left on a cooldown the game let Flow read, or nil
@@ -265,7 +260,7 @@ local function build()
         else faces[i]:SetPoint("LEFT", faces[i - 1], "RIGHT", CD.GAP, 0) end
     end
     if ns.MoveHandle then
-        CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end })
+        CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end, edit = true })   -- (0.35.858: moved in edit mode)
     end
     f:Hide()
     return f
@@ -343,19 +338,7 @@ local function hasCD(spell)
 end
 CD._HasCD = hasCD   -- (tests)
 
--- (0.35.847) Is the mouse over where the row stands (shown or not)?
-local function overRow()
-    if not (row and row.GetRect) then return false end
-    local okR, l, b, w, h = pcall(row.GetRect, row)
-    if not okR or not l then return false end
-    local x, y = ns.CursorAt()
-    local s = row:GetEffectiveScale()
-    if not (x and s and s > 0) then return false end
-    return ns.InsideRect(x / s, y / s, l, b, math.max(w or 0, CD.PREVIEW_FACES * CD.SIZE + (CD.PREVIEW_FACES - 1) * CD.GAP), h)
-end
-
 local wasOn = {}       -- [spell] = true: shown "on" at the last look
-local wantedAt         -- when the greyed row was last wanted
 CD.previewing = false
 
 local function tick()
@@ -422,14 +405,8 @@ local function tick()
         end
     end
     -- (0.35.847) Nothing cooling, and you're about to move it: greyed faces to grab.
-    local PV = ns.buttonPreview
     local inFight = InCombatLockdown() and true or false
-    local want = CD.PreviewWanted({ on = true, combat = inFight, setup = PV and PV.setup,
-        ctrl = ns.MoveKeyDown and ns.MoveKeyDown(), lit = ns.MoveLit and ns.MoveLit(), over = overRow(),
-        since = wantedAt and (now - wantedAt) or nil })
-    local direct = want and (PV and PV.setup or (ns.MoveLit and ns.MoveLit()) or overRow())
-    if direct then wantedAt = now end
-    if not want then wantedAt = nil end
+    local want = CD.PreviewWanted({ on = true, combat = inFight, edit = ns.ButtonsEditing and ns.ButtonsEditing() })
     CD.previewing = want and n == 0
     if CD.previewing then
         local okW, watched = pcall(function() return CB and CB.Watched and CB.Watched() or {} end)
@@ -454,7 +431,7 @@ local function tick()
         row:SetWidth(n * CD.SIZE + (n - 1) * CD.GAP)
         if not row:IsShown() then
             row:Show()
-            -- (Its Ctrl-drag handle comes with it, under the mouse now.)
+            -- (Its drag handle comes with it: edit mode.)
             if CD.previewing and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
         end
     end
@@ -527,7 +504,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "game hides cooldown times from add-ons, so the game's own frame draws those faces and counts them "
             .. "down, the way Flow's icon already does: the faces stay up. When nothing is cooling, nothing stands. "
             .. "A spell whose effect is on you (Prowl while you're hidden, Evasion while its buff is up) shows \"on\" with a green edge. "
-            .. "Hold Ctrl with the mouse over it or any Flow button and it shows, greyed if nothing is cooling: drag it where you want it. Off: no row.",
+            .. "To move it: right-click a Flow button, Edit buttons: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
         get = function() return CD.On() end,
         set = function(on)
             if on then cfg().enabled = true else cfg().enabled = false end
@@ -543,7 +520,7 @@ function CD.Lines()
     local out = { "cooldowns in a row: " .. state }
     out[#out + 1] = "  spells you know: " .. tostring(#known)
     out[#out + 1] = "  faces up now: " .. tostring(shownCount)
-    if CD.previewing then out[#out + 1] = "  greyed now, to be moved (Ctrl held over a Flow button or the row, or set-up mode)" end
+    if CD.previewing then out[#out + 1] = "  greyed now, to be moved (edit mode)" end
     for i = 1, shownCount do
         local face = faces[i]
         if face and face.spell then
@@ -562,5 +539,5 @@ ns.commands.cooldowns = function()
 end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Cooldowns in a row", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
-    "On unless you turn it off in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons. Hold Ctrl over a Flow button to drag it.",
+    "On unless you turn it off in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons. To move it: right-click a Flow button, Edit buttons.",
 } })

@@ -1,6 +1,8 @@
 -- Moving and resizing Flow's secure buttons (the Flow key): a handle that
 -- appears over the button while you hold Ctrl (ns.MoveKeyDown, Core.lua), out
 -- of combat. Drag it to move the button, turn the mouse wheel to resize it.
+-- (0.35.858) Flow's buttons and the cooldown row (opts.edit) have theirs in edit mode instead (Flow
+-- Buttons open), with no key held; a right-click on one there is the button's menu (opts.menu).
 -- (Kept out of Core.lua: the core holds registries and the event bus; this
 -- is UI, and the Flow key is its only user so far. Loaded after Theme.lua.)
 
@@ -49,6 +51,8 @@ end
 --   button) and it's turned off: its work goes back to that button.
 -- opts.spawn: { ready = fn() -> true while the second button is off, out = fn() -> its handle } on the
 --   first button (Flow's): Ctrl + right-drag on it turns the second one on and pulls it out under the mouse.
+-- opts.edit (0.35.858): moved in edit mode only (ns.ButtonsEditing), not with Ctrl; drawn all through it.
+-- opts.menu (0.35.858): fn opening the button's right-click menu, for a right-click on the handle.
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
@@ -82,6 +86,14 @@ function ns.DroppedOn(frame, onto)
     local e1, e2 = frame:GetEffectiveScale() or 1, onto:GetEffectiveScale() or 1
     return ns.InsideRect(x * e1, y * e1, l * e2, b * e2, w * e2, h * e2)
 end
+-- (0.35.858) "Let's just do it like WoW does": Flow's buttons and the cooldown row (opts.edit) move only in
+-- edit mode (Flow Buttons open: ButtonsView.lua, ns.buttonEdit), with no key held; other frames still on Ctrl.
+function ns.ButtonsEditing() return ns.buttonEdit ~= nil and ns.buttonEdit.active == true end
+-- Is this handle's move "key" down? (Ctrl, or edit mode for the buttons.)
+function ns.MoveKeyFor(opts)
+    if opts and opts.edit then return ns.ButtonsEditing() end
+    return ns.MoveKeyDown()
+end
 local handles = {}
 -- (0.35.608) "When we hold control ... not show like any of the special stuff, just make it show like
 -- all the spells that the user can cast. And then only if they hover the mouse over one of the flow
@@ -92,7 +104,7 @@ local hovering
 function ns.MoveLit() return hovering ~= nil or (ns.moveStats and ns.moveStats.dragging == true) or false end
 local function paintLit()
     local on = ns.MoveLit()
-    for _, h in ipairs(handles) do if h:IsShown() then h:SetAlpha(on and 1 or 0) end end
+    for _, h in ipairs(handles) do if h:IsShown() then h:SetAlpha((on or (h.opts and h.opts.edit and ns.ButtonsEditing())) and 1 or 0) end end   -- (0.35.858: drawn all through edit mode)
 end
 ns.PaintMoveLit = paintLit
 -- What happened this session, for the diagnostics (0.35.315: "I'm no longer
@@ -156,7 +168,7 @@ function ns:MoveHandle(target, opts)
     end
     -- Show while Ctrl is held (out of combat, button on screen).
     function h:Refresh()
-        local want = ns.HandleWanted(ns.MoveKeyDown(), InCombatLockdown(), target:IsShown(), opts.off and opts.off())
+        local want = ns.HandleWanted(ns.MoveKeyFor(opts), InCombatLockdown(), target:IsShown(), opts.off and opts.off())
         if want then
             self:ClearAllPoints()
             self:SetAllPoints(target)
@@ -170,7 +182,7 @@ function ns:MoveHandle(target, opts)
             self:Label()
             if not self:IsShown() then stats.shown = stats.shown + 1; stats.lastShown = (opts.name or "?") .. " at " .. date("%H:%M:%S") end
             self:Show()
-            self:SetAlpha(ns.MoveLit() and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button)
+            self:SetAlpha((ns.MoveLit() or (opts.edit and ns.ButtonsEditing())) and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button; 0.35.858: all through edit mode)
         elseif not (self.moving or self.via) then   -- (mid-drag it stays, so the release lands on it)
             self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil)   -- (0.35.716: a press left waiting could pull later)
             self:Hide()
@@ -218,7 +230,7 @@ function ns:MoveHandle(target, opts)
     end
     -- A drag begins (Ctrl held, out of combat). true when it did.
     function h:BeginDrag()
-        if InCombatLockdown() or not ns.MoveKeyDown() then return false end
+        if InCombatLockdown() or not ns.MoveKeyFor(opts) then return false end
         target:StartMoving()
         self.moving = true
         stats.dragging = true; paintLit()
@@ -229,7 +241,7 @@ function ns:MoveHandle(target, opts)
     end
     -- One wheel notch with Ctrl held: a tenth bigger or smaller.
     function h:Resize(delta)
-        if ns.MoveKeyDown() then self:ScaleBy(delta) end
+        if ns.MoveKeyFor(opts) then self:ScaleBy(delta) end
     end
     -- Resize keeping the centre still on the screen.
     function h:ScaleBy(delta)
@@ -283,7 +295,7 @@ function ns:MoveHandle(target, opts)
     -- undocks it at once, under the mouse, and moves it alone; let go without moving and it's docked again.
     function h:Pull()
         local pair = opts.pair
-        if not pair or InCombatLockdown() or not ns.MoveKeyDown() then return false end
+        if not pair or InCombatLockdown() or not ns.MoveKeyFor(opts) then return false end
         local wasDocked = pair.docked() and true or false
         local x, y = target:GetCenter()
         local e = target:GetEffectiveScale() or 1
@@ -320,7 +332,20 @@ function ns:MoveHandle(target, opts)
             if ns.guides then pcall(ns.guides.Drop, target) end   -- (only to put the lines away)
             if ns.screenChange then ns.screenChange.AfterDrag(target) end   -- (0.35.716: the game keeps no copy of its place)
         end
+        -- (0.35.858) In edit mode a right-click is the button's menu (its jobs): docked, it docks again first;
+        -- apart, it stays apart (Where they go docks it).
+        if opts.menu and opts.edit and ns.ButtonsEditing() then
+            if p.wasDocked then opts.pair.dock(true) end
+            self:OpenMenu()
+            return
+        end
         opts.pair.dock(true)
+    end
+    -- (0.35.858) opts.menu: the button's own right-click menu, for a right-click on its handle in edit mode.
+    function h:OpenMenu()
+        if not opts.menu or InCombatLockdown() then return false end
+        local ok = pcall(opts.menu)
+        return ok
     end
     -- (Unreleased) "Ctrl + right-click drag turns on the buff button." opts.spawn (Flow's button): a
     -- right-press while the self button is off waits; once the mouse has moved past ns.PULL_START the
@@ -335,7 +360,7 @@ function ns:MoveHandle(target, opts)
         local cx, cy = ns.CursorAt()
         local s = UIParent:GetEffectiveScale() or 1
         if not ns.PulledFar((cx - p.x) / s, (cy - p.y) / s) then return end
-        self.spawnPress = nil
+        self.spawnPress, self.menuPress = nil, nil
         ns.perf.SetOnUpdate(self, nil)
         local other = opts.spawn.out()
         if other and other:BeginDrag() then self.via = other end
@@ -343,12 +368,15 @@ function ns:MoveHandle(target, opts)
     h:SetScript("OnMouseDown", function(self, button)
         if button == "RightButton" and opts.pair then self:Pull() return end
         if button == "RightButton" and opts.spawn and opts.spawn.ready() then
-            if InCombatLockdown() or not ns.MoveKeyDown() then return end
+            if InCombatLockdown() or not ns.MoveKeyFor(opts) then return end
             local cx, cy = ns.CursorAt()
             self.spawnPress = { x = cx, y = cy }
+            self.menuPress = opts.menu ~= nil or nil   -- (0.35.858: let go before it's a drag: the menu)
             ns.perf.SetOnUpdate(self, self.SpawnWatch)
             return
         end
+        -- (0.35.858) A right-press with a menu waits for the right button up: the menu, not a drag.
+        if button == "RightButton" and opts.menu then self.menuPress = true return end
         -- Docked: a drag on the self button moves Flow's button, which it hangs from.
         local via = opts.dragVia and opts.dragVia()
         if via and via ~= self then
@@ -360,7 +388,8 @@ function ns:MoveHandle(target, opts)
     end)
     h:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" and self.pull then self:PullDone() return end
-        if self.spawnPress then self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil) return end
+        if self.spawnPress then self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil) end
+        if button == "RightButton" and self.menuPress then self.menuPress = nil; self:OpenMenu() return end
         local via = self.via
         if via then self.via = nil; via:Finish() return end
         self:Finish()
@@ -449,15 +478,23 @@ do
         if ctrlChanged() then stats.polled = stats.polled + 1 end
     end)
 end
-ns:On("PLAYER_REGEN_DISABLED", function()
+-- Every drag finished where it is, and the handles put away: at a fight's start (the last moment a
+-- secure button may still move) and when edit mode ends (0.35.858). atFight: no drop-to-turn-off then.
+-- editOnly: only the buttons' handles (edit mode's), the others left to Ctrl.
+function ns.FinishMoves(atFight, editOnly)
     for _, h in ipairs(handles) do
-        h.pull = nil
-        if h.via then h.via:Finish(true) end
-        h:Finish(true); h.moving = false; h.via = nil
-        h.spawnPress = nil; ns.perf.SetOnUpdate(h, nil)
-        h:Hide()
+        if not editOnly or (h.opts and h.opts.edit) then
+            h.pull = nil
+            if h.via then h.via:Finish(atFight) end
+            h:Finish(atFight); h.moving = false; h.via = nil
+            h.spawnPress, h.menuPress = nil, nil; ns.perf.SetOnUpdate(h, nil)
+            h:Hide()
+        end
     end
-end)
+    stats.dragging = nil
+    paintLit()
+end
+ns:On("PLAYER_REGEN_DISABLED", function() ns.FinishMoves(true) end)
 
 -- The diagnostics' "moving buttons" lines.
 function ns.MoveLines()

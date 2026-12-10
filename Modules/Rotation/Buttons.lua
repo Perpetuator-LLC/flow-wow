@@ -472,9 +472,11 @@ ns.commands.jobs = function(arg)
         if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return true end
         return false
     end
-    -- (0.35.843: with nothing after it, every button shows, ready to set up: right-click one.)
-    if arg == "" or arg == "setup" then
-        if not busy() and ns.buttonPreview and ns.buttonPreview.SetSetup then ns.buttonPreview.SetSetup(not ns.buttonPreview.setup) end
+    -- (0.35.843: with nothing after it, every button shows, ready to set up: right-click one. 0.35.858: edit mode.)
+    if arg == "" or arg == "setup" or arg == "edit" then
+        -- (0.35.858: edit mode, Flow Buttons open: in or out.)
+        local BE = ns.buttonEdit
+        if BE then if BE.active then BE.Leave() else BE.Enter() end end
     elseif arg == "keys" then
         if ns.buttonsView then ns.buttonsView:Open() end
     elseif arg == "print" then
@@ -496,7 +498,7 @@ ns.commands.jobs = function(arg)
         local key
         for _, j in ipairs(J.Jobs()) do if job and (j.key:lower() == job or J.Job(job) == j.key) then key = j.key end end
         if not (key and b) then
-            ns:Print("/flow jobs (set-up) | keys | <count> | <job> <button> [on|off] | swap <a> <b> | default | shared on|off | print")
+            ns:Print("/flow jobs (edit mode) | keys | <count> | <job> <button> [on|off] | swap <a> <b> | default | shared on|off | print")
             return
         end
         if busy() then return end
@@ -514,8 +516,8 @@ J.LAYOUTS = {
     { key = "row",    short = "Row",    name = "Row under the target button", tip = "The self button and the others side by side under the target button." },
     { key = "column", short = "Column", name = "Column",                      tip = "Each under the one before, as the self button sits under the target button." },
     { key = "beside", short = "Beside", name = "Beside the target button",    tip = "Buttons 3 and 4 beside the target button, on the side away from its small icons." },
-    { key = "pairs",  short = "Pairs",  name = "Two pairs",                   tip = "Buttons 1 and 2 one over the other, and 3 and 4 the same: Ctrl-drag button 3 to put its pair anywhere, the other side of the screen, say." },
-    { key = "free",   short = "Free",   name = "Free",                        tip = "Each where you put it: hold Ctrl and drag." },
+    { key = "pairs",  short = "Pairs",  name = "Two pairs",                   tip = "Buttons 1 and 2 one over the other, and 3 and 4 the same: in edit mode drag button 3 to put its pair anywhere, the other side of the screen, say." },
+    { key = "free",   short = "Free",   name = "Free",                        tip = "Each where you put it: in edit mode (right-click a button, Edit buttons), drag it." },
 }
 -- (0.35.583) The small icons beside every button (Shift, Ctrl, Alt, Ctrl + Shift): shown unless you
 -- turn them off ("let's make it a toggle inside of the menu"); the button's tooltip still says each.
@@ -595,7 +597,18 @@ function J.MenuItems(b)
     b = math.max(1, math.min(J.Count(), tonumber(b) or 1))
     local fight = InCombatLockdown()
     local count = J.Count()
-    local items = { { title = true, text = J.Title(b) .. ": its jobs" } }
+    -- (0.35.858) "Let's just do it like WoW does": Edit buttons, first under the button's name. Every button
+    -- shows, can be dragged, and Flow Buttons opens with how many, where they go and the rest; closing it ends edit mode.
+    local BE = ns.buttonEdit
+    local items = { { title = true, text = J.Title(b) }, { text = (BE and BE.active) and "Done editing the buttons" or "Edit buttons", disabled = fight,
+        tip = "Edit mode: every button shows, even an empty one, with its key and jobs; drag any of them, or the cooldown row, "
+            .. "and the mouse wheel over one sizes it. Flow Buttons opens with how many, where they go, their keys and the rest. Close it (Done, its X or Escape) to finish. Not in a fight.",
+        func = function()
+            local E = ns.buttonEdit
+            if not E then return end
+            if E.active then E.Leave() else E.Enter() end
+        end },
+        { title = true, text = "Its jobs" } }
     for _, j in ipairs(J.Jobs()) do
         local locked = (b == 1 and j.key == "fight") or count == 1
         local why = (count == 1 and " (One button does every job: add a button to split them.)")
@@ -652,11 +665,6 @@ function J.MenuItems(b)
         end
     end
     items[#items + 1] = { title = true, text = "All the buttons" }
-    local PV = ns.buttonPreview
-    items[#items + 1] = { text = "Set them up: show every button", checked = PV ~= nil and PV.setup == true, stay = true, disabled = fight,
-        tip = "Every button shows, even one with nothing to cast now, with its key and jobs written on it. Right-click one to set it up; Ctrl + drag moves it. Click again when you're done.",
-        refresh = function(it) it.checked = PV ~= nil and PV.setup == true end,
-        func = function() if PV and PV.SetSetup and not InCombatLockdown() then PV.SetSetup(not PV.setup) end end }
     items[#items + 1] = { text = "Show what Shift, Ctrl, Alt do beside each button", checked = ns.ShowDeck(), stay = true, disabled = fight,
         tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too; point at a button for them.",
         refresh = function(it) it.checked = ns.ShowDeck() end,
@@ -687,6 +695,12 @@ function J.OpenMenu(own, b)
     for _, it in ipairs(own or {}) do items[#items + 1] = it end
     ns.menu:Open(items)
     return true
+end
+-- (0.35.858) Button b's right-click menu, as a right-click on it opens it (button 1's has its own
+-- after-a-fight order first: BuffItems.lua). For a right-click on its handle in edit mode.
+function J.OpenFor(b)
+    if b == 1 and ns.buffItems and ns.buffItems.OpenMenu then return ns.buffItems:OpenMenu() end
+    return J.OpenMenu(nil, b)
 end
 -- Free undocks the self button; the other layouts dock it (the old "Dock it under Flow's icon").
 function J.DockFor(layout) return layout ~= "free" end

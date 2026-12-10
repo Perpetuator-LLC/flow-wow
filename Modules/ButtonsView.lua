@@ -7,20 +7,32 @@
 -- do the key binding for each of those."
 --
 -- (0.35.843) What each button does is set on the buttons themselves: right-click
--- one (Buttons.lua J.MenuItems), and its menu's "Set them up" shows every button
--- with its jobs (ButtonPreview.lua). This window is only for pressing a key for a
--- button: a row per button, its key and second key. Opening it turns set-up mode
--- on. Opened from Flow Settings (Easy keys: "Flow Buttons..."), the Flow menu's
+-- one (Buttons.lua J.MenuItems). This window was only for pressing a key for a
+-- button: a row per button, its key and second key. Opened from Flow Settings (Easy keys: "Flow Buttons..."), the Flow menu's
 -- Buttons, a button's "Key: ... (change)" and /flow jobs keys. Changes wait for
 -- the end of a fight.
+--
+-- (0.35.858) Edit mode, "like WoW does": right-click any Flow button, Edit buttons.
+-- This window is edit mode's dialog, and the two are one switch (ns.buttonEdit):
+-- while it's open every button shows (empty ones too) with its number, key and
+-- jobs, the small icons and the cooldown row show greyed, and all of them can be
+-- dragged (the mouse wheel over one sizes it; MoveHandle.lua opts.edit). The window
+-- holds how many buttons, where they go, the small icons' tick, each button's keys,
+-- Swap, Back to the default and Done. Closing it (Done, its X or Escape) ends edit
+-- mode and the empty buttons go. It won't open in a fight (the buttons can't move,
+-- show or hide then) and a fight starting closes it, finishing any drag first. This
+-- folds in 0.35.843's set-up mode and the old Ctrl + drag: one way, not three.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local V = {}
 ns.buttonsView = V
+local BE = { active = false }
+ns.buttonEdit = BE
 
 V.ROW = 26
-V.WIDTH = 420
+V.WIDTH = 460
+V.KEYS_TOP = -184   -- where the first key row starts, under how many, where they go and the icons' tick
 local frame
 
 local function J() return ns.buttons end
@@ -37,7 +49,7 @@ local function shortKey(key)
 end
 V.ShortKey = shortKey
 -- Pure: the window's height for n buttons.
-function V.Height(n) return 92 + (n or 1) * V.ROW + 40 end
+function V.Height(n) return -V.KEYS_TOP + (n or 1) * V.ROW + 104 end
 -- Pure: a button's row title. b: 1, 2, ...
 function V.Title(b)
     local name = J() and J().ButtonName(b) or ("button " .. b)
@@ -145,10 +157,47 @@ local function build()
     f.help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.help:SetPoint("TOPLEFT", 12, -34); f.help:SetPoint("TOPRIGHT", -12, -34)
     f.help:SetJustifyH("LEFT")
-    f.help:SetText("Each button's keys. What a button does: right-click it on your screen (its jobs, how many buttons, where they go).")
+    f.help:SetText("Edit mode: every button shows. Drag one to move it (the cooldown row too); the mouse wheel over one sizes it. "
+        .. "Right-click a button to set its jobs and Only these jobs. Done (or Escape) when you're finished.")
+
+    -- (0.35.858) How many, where they go, the small icons: as on every button's right-click.
+    local function heading(text, y)
+        local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        h:SetPoint("TOPLEFT", 12, y)
+        h:SetText(text)
+        return h
+    end
+    f.countLabel = heading("How many", -82)
+    f.counts = {}
+    for n = 1, 4 do
+        local c = small(f, tostring(n), 36)
+        c:SetPoint("TOPLEFT", 120 + (n - 1) * 40, -78)
+        c:SetScript("OnClick", function() V.SetCount(n) end)
+        tip(c, { n == 1 and "One button" or (n .. " buttons"), n == 1 and "It does every job." or "Each number keeps its own set-up; the first time, Flow's own." })
+        f.counts[n] = c
+    end
+    f.layoutLabel = heading("Where they go", -110)
+    f.layouts = {}
+    for i, l in ipairs(J().LAYOUTS) do
+        local c = small(f, l.short, 62)
+        c:SetPoint("TOPLEFT", 120 + (i - 1) * 64, -106)
+        c:SetScript("OnClick", function() V.SetLayout(l.key) end)
+        tip(c, { l.name, l.tip })
+        c.layout = l.key
+        f.layouts[i] = c
+    end
+    f.deck = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.deck:SetSize(24, 24)
+    f.deck:SetPoint("TOPLEFT", 8, -132)
+    f.deck.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.deck.label:SetPoint("LEFT", f.deck, "RIGHT", 2, 0)
+    f.deck.label:SetText("Show what Shift, Ctrl, Alt do beside each button")
+    f.deck:SetScript("OnClick", function(self) V.SetShowDeck(self:GetChecked() and true or false) end)
+    tip(f.deck, { "The small icons beside every button", "What Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too." })
+    f.keysLabel = heading("Keys", -162)
 
     f.rows = {}
-    local top = -72
+    local top = V.KEYS_TOP
     for b = 1, 4 do
         local row = {}
         row.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -179,10 +228,42 @@ local function build()
         f.rows[b] = row
     end
 
+    -- (0.35.858) Swap: everything one button does with another's (as "Swap with" on a button's menu).
+    f.swapLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.swapLabel:SetText("Swap button")
+    f.swapA = small(f, "1", 36)
+    f.swapA:SetPoint("LEFT", f.swapLabel, "RIGHT", 8, 0)
+    f.swapA:SetScript("OnClick", function() V.SwapPick("a") end)
+    f.swapWith = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.swapWith:SetPoint("LEFT", f.swapA, "RIGHT", 8, 0)
+    f.swapWith:SetText("with")
+    f.swapB = small(f, "2", 36)
+    f.swapB:SetPoint("LEFT", f.swapWith, "RIGHT", 8, 0)
+    f.swapB:SetScript("OnClick", function() V.SwapPick("b") end)
+    f.swapGo = small(f, "Swap", 70)
+    f.swapGo:SetPoint("LEFT", f.swapB, "RIGHT", 12, 0)
+    f.swapGo:SetScript("OnClick", function() V.DoSwap() end)
+    tip(f.swapA, { "Click: the next button" })
+    tip(f.swapB, { "Click: the next button" })
+    tip(f.swapGo, { "Swap them", "The two buttons swap what they do: their jobs, Only these jobs and hover. Their keys and places stay. Button 1 keeps Fight: it's the Flow key." })
+    f.swapPick = { a = 1, b = 2 }
+
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("BOTTOMLEFT", 12, 36)
     f.status:SetPoint("BOTTOMRIGHT", -12, 36)
     f.status:SetJustifyH("LEFT")
+    -- (0.35.858) Back to the default (asks once more first: never one stray click), and Done.
+    f.done = small(f, "Done", 80)
+    f.done:SetPoint("BOTTOMRIGHT", -12, 8)
+    f.done:SetScript("OnClick", function() BE.Leave() end)
+    tip(f.done, { "Done", "Edit mode ends: the empty buttons go, and everything stays where you put it." })
+    f.default = small(f, "Back to the default", 150)
+    f.default:SetPoint("RIGHT", f.done, "LEFT", -8, 0)
+    f.default:SetScript("OnClick", function() V.Default() end)
+    tip(f.default, function()
+        return { "Back to Flow's own set-up", "Every button's jobs as Flow sets them for your class and role (Only these jobs and hover off). Keys, places and how many stay.",
+                 J().DefaultWords(J().Count(), J().Role(), J().KeyWord) }
+    end)
     -- (0.35.563) A proposed key: saved only when you say so.
     f.save = small(f, "Save", 80)
     f.save:SetPoint("BOTTOMLEFT", 12, 8)
@@ -217,7 +298,7 @@ local function build()
     end)
     cap:Hide()
     f.cap = cap
-    f:SetScript("OnHide", function() cap:Hide() end)
+    f:SetScript("OnHide", function() cap:Hide(); BE.Off() end)   -- (0.35.858: closed any way, edit mode ends)
     f:Hide()
     return f
 end
@@ -229,6 +310,17 @@ function V:Fill()
     local Jm = J()
     local count = Jm.Count()
     f:SetSize(V.WIDTH, V.Height(count))
+    local fight = InCombatLockdown()
+    for n, c in ipairs(f.counts) do
+        if n == count then c:LockHighlight() else c:UnlockHighlight() end
+        c:SetEnabled(not fight)
+    end
+    local layout = Jm.Layout()
+    for _, c in ipairs(f.layouts) do
+        if count >= 2 and c.layout == layout then c:LockHighlight() else c:UnlockHighlight() end
+        c:SetEnabled(count >= 2 and not fight)   -- (one button: nowhere to put the others)
+    end
+    f.deck:SetChecked(ns.ShowDeck())
     for b = 1, 4 do
         local row, on = f.rows[b], b <= count
         row.title:SetShown(on)
@@ -239,23 +331,152 @@ function V:Fill()
             row.keys[2]:SetText(shortKey(Jm.KeyOf(b, 2)))
         end
     end
+    -- Swap: under the last key row; only with two buttons or more.
+    local sp = f.swapPick
+    sp.a, sp.b = V.SwapFix(sp.a, sp.b, count)
+    f.swapLabel:ClearAllPoints()
+    f.swapLabel:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 10)
+    local swaps = count >= 2
+    for _, w in ipairs({ f.swapLabel, f.swapA, f.swapWith, f.swapB, f.swapGo }) do w:SetShown(swaps) end
+    f.swapA:SetText(tostring(sp.a)); f.swapB:SetText(tostring(sp.b))
+    if not (f.defaultArmed and GetTime() - f.defaultArmed < V.ARM_SECS) then
+        f.defaultArmed = nil
+        f.default:SetText("Back to the default")
+    end
 end
 
--- Flow Buttons: the keys, and every button shown with its jobs (set-up mode) to right-click.
-function V:Open()
+-------------------------------------------------------------------------------
+-- (0.35.858) Edit mode: the one switch. On: this window open, every button shown and draggable. Off: the
+-- window closed (Done, its X, Escape, a fight), the empty buttons gone.
+-------------------------------------------------------------------------------
+BE.FIGHT_WORDS = "Flow's buttons can't be edited in a fight: the game doesn't let them move, show or hide then. Try again after it."
+-- In a fight? (Its own function, so a self-test can stand in for the game's.)
+function BE.InFight() return InCombatLockdown() end
+-- -> true when edit mode is on.
+function BE.Enter()
+    if BE.InFight() then
+        if not (ns.tests and ns.tests.running) then ns:Print(BE.FIGHT_WORDS) end
+        BE.refused = (BE.refused or 0) + 1
+        return false
+    end
     frame = frame or build()
+    BE.active = true
     frame:Show()
-    say(InCombatLockdown() and "|cffff7070In a fight: nothing here changes until it ends.|r" or "")
+    say("")
     V:Fill()
-    if ns.buttonPreview and ns.buttonPreview.SetSetup and not InCombatLockdown() then pcall(ns.buttonPreview.SetSetup, true) end
+    local PV = ns.buttonPreview
+    if PV and PV.ShowAll then pcall(PV.ShowAll, true) end
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+    if ns.PaintMoveLit then pcall(ns.PaintMoveLit) end
+    if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
+    return true
+end
+-- Close the window; edit mode ends with it (BE.Off, from its OnHide).
+function BE.Leave()
+    if frame and frame:IsShown() then frame:Hide() else BE.Off() end
+end
+-- Edit mode's end, however the window closed. atFight: a fight is starting.
+function BE.Off(atFight)
+    if not BE.active then return end
+    BE.active = false
+    if ns.cast and ns.cast.EndMove then pcall(ns.cast.EndMove, ns.cast) end   -- (a drag of button 1 itself)
+    if ns.FinishMoves then pcall(ns.FinishMoves, atFight and true or false, true) end   -- (a drag going: finished where it is)
+    local PV = ns.buttonPreview
+    if PV and PV.ShowAll then pcall(PV.ShowAll, false) end
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+    if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
+end
+-- A fight starting: the last moment a secure button may still move. Every drag is finished and edit mode
+-- ends (as ns.cast:EndMove does for a drag of button 1 itself).
+function BE.OnFight()
+    if not BE.active then return false end
+    BE.Off(true)
+    if frame and frame:IsShown() then frame:Hide() end
+    if not (ns.tests and ns.tests.running) then ns:Print("Edit mode closed: a fight started. Your buttons stay where they were.") end
+    return true
+end
+ns:On("PLAYER_REGEN_DISABLED", function() BE.OnFight() end)
+
+-- The window's own controls (each also a test's way in).
+V.ARM_SECS = 4   -- Back to the default: a second click within this many seconds puts it back
+local function after()
+    V:Fill()
+    local PV = ns.buttonPreview
+    if BE.active and PV and PV.ShowAll then pcall(PV.ShowAll, true) end   -- (a new button shows, its words are written)
+end
+function V.SetCount(n)
+    if busy() then return false end
+    J().SetCount(n)
+    say(string.format("%d button%s.", J().Count(), J().Count() == 1 and "" or "s"))
+    after()
+    return true
+end
+function V.SetLayout(key)
+    if busy() then return false end
+    J().SetLayout(key)
+    after()
+    return true
+end
+function V.SetShowDeck(on)
+    if busy() then return false end
+    J().SetShowDeck(on)
+    after()
+    return true
+end
+-- Pure: the two buttons to swap, each kept within 1..count and apart. -> a, b
+function V.SwapFix(a, b, count)
+    count = math.max(2, count or 2)
+    a = math.max(1, math.min(count, tonumber(a) or 1))
+    b = math.max(1, math.min(count, tonumber(b) or 2))
+    if a == b then b = (a % count) + 1 end
+    return a, b
+end
+-- Click on one of the two numbers: the next button (skipping the other one).
+function V.SwapPick(which)
+    local f = frame
+    if not f then return end
+    local sp, count = f.swapPick, J().Count()
+    local other = which == "a" and sp.b or sp.a
+    local nxt = (sp[which] % count) + 1
+    if nxt == other then nxt = (nxt % count) + 1 end
+    sp[which] = nxt
+    V:Fill()
+end
+function V.DoSwap()
+    local f = frame
+    if not f or busy() then return false end
+    local sp = f.swapPick
+    sp.a, sp.b = V.SwapFix(sp.a, sp.b, J().Count())
+    J().Swap(sp.a, sp.b)
+    say(string.format("Button %d and button %d swapped what they do.", sp.a, sp.b))
+    after()
+    return true
+end
+function V.Default()
+    local f = frame
+    if not f or busy() then return false end
+    if not (f.defaultArmed and GetTime() - f.defaultArmed < V.ARM_SECS) then
+        f.defaultArmed = GetTime()
+        f.default:SetText("Sure? Click again")
+        say("Back to the default: " .. J().DefaultWords(J().Count(), J().Role(), J().KeyWord))
+        return false
+    end
+    f.defaultArmed = nil
+    J().BackToDefault()
+    say("|cff66ff66Flow's own set-up is back.|r Keys, places and how many stayed.")
+    after()
+    return true
+end
+
+-- Flow Buttons: edit mode (0.35.858). nil in a fight (it won't open then).
+function V:Open()
+    if not BE.Enter() then return nil end
     return frame
 end
-function V:Toggle() if frame and frame:IsShown() then frame:Hide() else V:Open() end end
+function V:Toggle() if frame and frame:IsShown() then BE.Leave() else V:Open() end end
 -- A button's menu, "Key: ... (change)": the window, waiting for that key.
 function V.CaptureKey(b, n)
-    frame = frame or build()
-    frame:Show()
-    V:Fill()
+    if not BE.Enter() then return end
     startCapture(b, n or 1)
 end
 V._Frame = function() return frame end   -- (tests)

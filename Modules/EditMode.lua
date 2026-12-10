@@ -244,6 +244,14 @@ function E.Done()
     ns:Print("edit mode: your choices are kept.")
 end
 
+-- (0.35.858) The buttons' own edit mode (ButtonsView.lua, ns.buttonEdit): this one ends (Done) first.
+function E.EditButtons()
+    local BE = ns.buttonEdit
+    if not BE or E.InFight() then return false end
+    E.Done()
+    return BE.Enter()
+end
+
 -- Put back: everything as it was before edit mode.
 function E.PutBack()
     if not E.active then return end
@@ -424,6 +432,20 @@ local function buildOverlay()
     p.back:SetPoint("RIGHT", p.done, "LEFT", -8, 0)
     p.back:SetText("Put back")
     p.back:SetScript("OnClick", function() E.PutBack() end)
+    -- (0.35.858) Moving the buttons, how many and where: their own edit mode (Flow Buttons). This one
+    -- ends first, keeping what you picked, so the two never lie over each other.
+    p.buttons = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    p.buttons:SetSize(110, 24)
+    p.buttons:SetPoint("BOTTOMLEFT", 14, 12)
+    p.buttons:SetText("Edit buttons")
+    p.buttons:SetScript("OnClick", function() E.EditButtons() end)
+    p.buttons:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Edit buttons", 1, 0.82, 0)
+        GameTooltip:AddLine("Move Flow's buttons and the cooldown row, how many buttons, where they go, their keys. This edit mode ends first, keeping your choices.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    p.buttons:SetScript("OnLeave", function() GameTooltip:Hide() end)
     o.panel = p
     return o
 end

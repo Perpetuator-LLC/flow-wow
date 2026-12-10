@@ -6397,6 +6397,7 @@ ns:Register("test", "queue: four things on one key (Ctrl, Shift, Alt)", function
     t:ok(Q.Shows(bandage, false, false, nil), "healing up")
     t:ok(not Q.Shows(buff, false, false, nil), "idle: not shown (no clutter)")
     t:ok(Q.Shows(buff, false, false, "shift"), "a modifier held: shown, to see what it casts")
+    t:ok(Q.Shows(buff, false, false, nil, true), "let go a moment ago, the buttons still up: shown, as the other buttons' (0.35.858)")
     -- A slot that would only repeat the big icon isn't drawn.
     t:ok(ns.QueueDup({ spell = "Rejuvenation", unit = "player", kind = "heal" }, { spell = "Rejuvenation", kind = "heal" }), "the same heal as the key: once")
     t:ok(not ns.QueueDup({ spell = "Mark of the Wild", unit = "target", kind = "buff" }, buff), "the same buff on your target: a different press")
@@ -16293,9 +16294,9 @@ ns:Register("test", "moving buttons: Flow watches Ctrl itself; docked, a drag on
     t:ok(type(h.BeginDrag) == "function", "a handle can begin a drag")
     t:ok(h.opts.dragVia() == (BB.Docked() and ns.cast.handle or nil),
         "docked: a drag on the self button moves Flow's button; on its own, itself")
-    if not ns.MoveKeyDown() and not InCombatLockdown() then
+    if not ns.ButtonsEditing() and not InCombatLockdown() then
         pcall(h:GetScript("OnMouseDown"), h)
-        t:ok(not h.moving and not ns.cast.handle.moving and h.via == nil, "no Ctrl held: a press moves nothing")
+        t:ok(not h.moving and not ns.cast.handle.moving and h.via == nil, "out of edit mode: a press moves nothing (0.35.858)")
         pcall(h:GetScript("OnMouseUp"), h)
     end
 end)

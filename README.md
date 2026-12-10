@@ -43,7 +43,7 @@ Flow for WoW is a separate project from Flow Engine.
   key in `/flow settings`; it warns you about conflicts and never changes your own key bindings.
   In combat WoW freezes what a key casts, so at the pull Flow locks it to a real attack (a seal
   if none is up, then Judgement or Crusader Strike), never a heal. Ctrl, Shift and Alt + key cast the queue's three (above), in fights too.
-  Ctrl-drag to move the button; Ctrl + mouse wheel over it resizes it. While a swing spell
+  To move it: right-click it, Edit buttons, and drag it; the mouse wheel over it resizes it. While a swing spell
   waits for your next swing (a druid's Maul), the button blinks red, as the action bar does.
 - **The auto-attack badge** beside the target button shows the game's own Attack picture for
   your form, edged in your weapon's quality colour, and glows inside while you're swinging.
@@ -65,8 +65,7 @@ Flow for WoW is a separate project from Flow Engine.
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl
   while you're hidden, Evasion while its buff is up) shows "on" with a green edge instead, chosen for
   every class by what the spell is for (`/flow comingback` lists them). To move it when nothing is
-  cooling, hold Ctrl with the mouse over it or any Flow button, or turn on set-up mode: it shows greyed,
-  ready to drag. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
+  cooling, right-click a Flow button and choose Edit buttons: it shows greyed, ready to drag. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen
@@ -76,7 +75,7 @@ Flow for WoW is a separate project from Flow Engine.
   (`/flow selfbutton on`, a key with `/flow selfkey Q`) is a second, blue button for you: your
   heals, food, bandage, cures, buffs, weapon stones and oils. By default it's docked under the
   target button as one block, with Shift, Ctrl, Alt and C+S written once between the two rows;
-  Ctrl + mouse wheel over it gives it a size of its own, and Ctrl-dragging either one moves the
+  in edit mode the mouse wheel over it gives it a size of its own, and dragging either one moves the
   pair. Both have the same edge and size, and a cast bar along the bottom. With nothing due the
   self button still shows what its key casts, dim: your stealth spell where your form allows it (a
   rogue's Stealth, a druid's Prowl in Cat Form; its cooldown counting down on
@@ -99,26 +98,32 @@ Flow for WoW is a separate project from Flow Engine.
   button's empty presses empty; off, they take the next most useful spell of another job (never a
   fight spell on a button that doesn't fight). Button 1 is the Flow key: it always fights, and its key
   is always Flow's own pick. The same menu has hover heals, its keys, Swap with another button, how
-  many buttons, where they go, "Set them up" (every button shows with its number, key and jobs under
-  it, even one with nothing to do now), the same buttons on every character, and "Back to the default
+  many buttons, where they go, the same buttons on every character, and "Back to the default
   set-up": Flow's own for your count and role (a healer's second button heals the group). Each number
-  of buttons keeps its own set-up. Also `/flow jobs` (set-up), `/flow jobs swap 2 3`,
+  of buttons keeps its own set-up. Also `/flow jobs` (edit mode), `/flow jobs swap 2 3`,
   `/flow jobs buffs 3 on`, `/flow jobs default`, `/flow jobs print`.
-- **Flow Buttons** (`/flow jobs keys`, Flow Settings' "Flow Buttons...", the Flow menu's Buttons, or
-  "Key: ... (change)" on a button's menu): each button's two keys (click and press one: it's proposed,
-  and saved when you click Save; right-click clears it). Flow Settings' Easy keys has the same two keys
-  for buttons 1 to 4, with "Add a button".
+- **Edit buttons, as the game's Edit Mode does it** (0.35.858): right-click any Flow button and choose
+  Edit buttons (also in Flow Edit Mode, the Flow menu's Buttons and `/flow jobs`). Every button shows, an
+  empty one too, with its number, key and jobs under it; the small Shift, Ctrl, Alt icons and the cooldown
+  row show greyed; drag any of them, and the mouse wheel over a button sizes it. **Flow Buttons** opens
+  with it: how many buttons, where they go, the small icons' tick, each button's two keys (click and press
+  one: it's proposed, and saved when you click Save; right-click clears it), Swap, Back to the default
+  (asks once more) and Done. Right-click a button for its jobs and Only these jobs. Closing Flow Buttons
+  (Done, its X or Escape) ends edit mode and the empty buttons go: no separate switch. Not in a fight (the
+  game won't let the buttons move then); a fight starting ends it, any drag finished where it is. Flow
+  Settings' Easy keys has the same two keys for buttons 1 to 4, with "Add a button".
 - **A third and fourth button**: where they sit: a row under the target button (the self button beside
-  them), a column, beside the target button, two pairs, or free (Ctrl-drag). Like the first two, the key
+  them), a column, beside the target button, two pairs, or free (dragged in edit mode). Like the first two, the key
   casts the first of its jobs' steps and Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown
   as small icons beside the button.
-- **Hold Ctrl, Shift or Alt to see every Flow button** (and Ctrl to move them): out of a fight every button shows, each with what that press casts, the real ones, even
-  one with nothing to do now (button 1 with what its key casts at the pull); Ctrl + drag moves, Ctrl + wheel
-  sizes; let go and the idle ones go again a moment later.
+- **Hold Ctrl, Shift or Alt to see every Flow button**: out of a fight every button shows, each with what that press casts, the real ones, even
+  one with nothing to do now (button 1 with what its key casts at the pull); let go and the idle ones go
+  again a moment later, every button's small icons with them (button 1's too, since 0.35.858). Moving
+  them is edit mode's (above).
 - **Flow Edit Mode** (`/flow edit`, or the arrow's right-click menu, What Flow shows): everything Flow can
   show turns on at once with a box over each; click Hide on what you don't want. Done keeps it, Put back
-  returns everything to how it was. Ctrl + right-drag pulls the self button out of the Flow button (and
-  drops it back in).
+  returns everything to how it was. Its Edit buttons ends it and opens the buttons' own edit mode, where
+  a right-drag pulls the self button out of the Flow button (and dropping it back in puts it away).
 - **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
   button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
   "Heals on whoever your mouse is over" on a button's right-click and its heals go there instead.
@@ -340,7 +345,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **Ready and out of range on the target button**: sparks run round the button while its spell can be
   pressed now; a red wash and edge pulse over it, on top of any cooldown, while your target is out of
   range. Each has a tick in Flow Settings.
-- **Alignment lines**: Ctrl + drag a Flow button and a line shows when it is level with the middle
+- **Alignment lines**: drag a Flow button in edit mode and a line shows when it is level with the middle
   of the screen or with Flow's other button or the arrow; let go and it settles on the line. The
   arrow itself is a magnet: while you Ctrl + drag it, it jumps onto the middle of the screen (either
   way) or the middle of a Flow button and stays until you pull it away.

@@ -178,6 +178,141 @@ ns:Register("test", "click: set-up mode shows every button with its jobs under i
     pcall(PV.SetSetup, was)
 end)
 
+-- 0.35.858: "Let's just do it like WoW does": right-click a button, Edit buttons; a small window with the
+-- buttons' settings opens and everything can be moved; closing it leaves edit mode.
+ns:Register("test", "click: Edit buttons on a button's right-click enters edit mode with Flow Buttons; Done, its X and Escape leave it", function(t)
+    if InCombatLockdown() then return end
+    local J, V, PV, BE = ns.buttons, ns.buttonsView, ns.buttonPreview, ns.buttonEdit
+    local was = BE.active
+    if was then BE.Leave() end
+    local items = J.MenuItems(1)
+    local edit = items[2]
+    t:ok(edit and edit.text == "Edit buttons" and not edit.disabled, "the right-click menu: Edit buttons, near the top")
+    local okE, errE = pcall(edit.func)
+    t:ok(okE, "it runs: " .. tostring(errE))
+    local f = V._Frame()
+    t:ok(BE.active and f and f:IsShown(), "edit mode is on, and Flow Buttons shows")
+    t:ok(PV.setup and PV.active, "every button shows, with its words")
+    t:ok(ns.ButtonsEditing(), "and the buttons can be dragged (their handles move in edit mode)")
+    local h = ns.cast and ns.cast.handle
+    if h then
+        h:Refresh()
+        t:ok(h:IsShown() and h:GetAlpha() > 0.5, "button 1's handle is up and drawn, no key held")
+    end
+    local labels = PV._Labels()
+    if labels[1] then t:ok(labels[1]:IsShown(), "button 1's number, key and jobs under it") end
+    if f then
+        t:ok(f.counts and f.counts[1] and f.layouts and f.deck and f.swapGo and f.default and f.done, "the window: how many, where they go, the icons' tick, Swap, Back to the default, Done")
+        t:eq(f.head and f.head.text and f.head.text:GetText(), "Flow Buttons", "its title bar says Flow Buttons")
+        t:eq(J.MenuItems(1)[2].text, "Done editing the buttons", "in edit mode the menu entry ends it")
+        -- Done.
+        pcall(f.done:GetScript("OnClick"), f.done)
+        t:ok(not BE.active and not f:IsShown(), "Done: edit mode ends and the window closes")
+        t:ok(not PV.setup and not ns.ButtonsEditing(), "the buttons go back to showing only what they have, and stay put")
+        if h then h:Refresh(); t:ok(not h:IsShown(), "button 1's handle goes (Ctrl alone doesn't bring it up)") end
+        -- Its X.
+        BE.Enter()
+        pcall(f.closeButton:GetScript("OnClick"), f.closeButton)
+        t:ok(not BE.active and not f:IsShown(), "its X: edit mode ends")
+        -- Escape (the game hides a window listed in UISpecialFrames).
+        BE.Enter()
+        local listed = false
+        for _, n in ipairs(UISpecialFrames or {}) do if n == "FlowButtons" then listed = true end end
+        t:ok(listed, "Escape closes it (it's one of the game's close-on-Escape windows)")
+        f:Hide()
+        t:ok(not BE.active, "hidden any way: edit mode ends")
+    end
+    if was then BE.Enter() end
+end)
+
+ns:Register("test", "edit mode: refused in a fight, saying why; a fight starting leaves it and finishes any drag", function(t)
+    if InCombatLockdown() then return end
+    local BE, V = ns.buttonEdit, ns.buttonsView
+    local was = BE.active
+    if was then BE.Leave() end
+    local refused = BE.refused or 0
+    with(BE, "InFight", function() return true end, function()
+        t:ok(BE.Enter() == false and not BE.active, "in a fight: it won't open")
+        t:ok(V:Open() == nil, "nor Flow Buttons")
+    end)
+    t:eq(BE.refused, refused + 1 + 1, "each refusal counted (the words are printed outside the self-tests)")
+    t:ok(BE.FIGHT_WORDS:find("in a fight", 1, true) ~= nil and BE.FIGHT_WORDS:find("move", 1, true) ~= nil, "the words say why: the buttons can't move in a fight")
+    t:ok(BE.Enter() and BE.active, "out of a fight: it opens")
+    local finished
+    with(ns, "FinishMoves", function(atFight, editOnly) finished = { atFight, editOnly } end, function()
+        t:ok(BE.OnFight(), "a fight starting (PLAYER_REGEN_DISABLED): it closes")
+    end)
+    local f = V._Frame()
+    t:ok(not BE.active and not (f and f:IsShown()), "edit mode is off and the window gone")
+    t:ok(finished and finished[1] == true and finished[2] == true, "every button's drag finished first, as at a fight's start")
+    t:ok(not BE.OnFight(), "out of edit mode a fight changes nothing here")
+    if was then BE.Enter() end
+end)
+
+-- 0.35.858: "When I let go, the icons next to button 1 vanish at once. The others stay a little while and fade."
+ns:Register("test", "buttons: button 1's small icons linger after a modifier is let go, as button 2's do", function(t)
+    if InCombatLockdown() then return end
+    local PV, Q = ns.buttonPreview, ns.queue
+    if PV.setup then return end   -- (edit mode keeps them up anyway)
+    local wasActive = PV.active
+    PV._Begin()   -- (a modifier held: every button up)
+    t:ok(PV.PressesUp(), "held: up")
+    PV.Step(false, PV.LINGER / 2)   -- let go, a moment ago
+    t:ok(PV.active, "button 2 and the others: still up a moment after (they ask PV.active)")
+    t:ok(PV.PressesUp(), "button 1's icons: still up too, the same question")
+    t:ok(Q.Shows(nil, false, false, nil, PV.PressesUp()), "so button 1's queue shows, with nothing held")
+    PV.Step(false, PV.LINGER)   -- a while after
+    t:ok(not PV.active and not PV.PressesUp(), "a while after: all go together")
+    t:ok(not Q.Shows(nil, false, false, nil, PV.PressesUp()), "button 1's icons too")
+    if wasActive then PV._Begin() end
+end)
+
+ns:Register("test", "click: Flow Buttons' entries: how many, where they go, the small icons, Swap, Back to the default", function(t)
+    if InCombatLockdown() then return end
+    local J, V, BE = ns.buttons, ns.buttonsView, ns.buttonEdit
+    local was = BE.active
+    if not BE.Enter() then return end
+    local f = V._Frame()
+    local got = {}
+    local ok, err = pcall(function()
+        with(J, "SetCount", function(n) got.count = n end, function() pcall(f.counts[3]:GetScript("OnClick"), f.counts[3]) end)
+        t:eq(got.count, 3, "3: three buttons")
+        with(J, "SetLayout", function(l) got.layout = l end, function() pcall(f.layouts[2]:GetScript("OnClick"), f.layouts[2]) end)
+        t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
+        with(J, "SetShowDeck", function(on) got.deck = on end, function()
+            f.deck:SetChecked(not ns.ShowDeck())
+            pcall(f.deck:GetScript("OnClick"), f.deck)
+        end)
+        t:eq(got.deck, not ns.ShowDeck(), "the small icons' tick")
+        -- Swap: the two numbers, kept within your buttons and apart.
+        local a, b = V.SwapFix(3, 3, 4)
+        t:ok(a == 3 and b == 4, "the same button twice: the other moves on")
+        a, b = V.SwapFix(4, 2, 2)
+        t:ok(a == 2 and b == 1, "a number past your buttons comes back in")
+        with(J, "Count", function() return 4 end, function()
+            f.swapPick.a, f.swapPick.b = 1, 2
+            pcall(f.swapB:GetScript("OnClick"), f.swapB)
+            t:eq(f.swapPick.b, 3, "a click on the second number: the next button")
+            pcall(f.swapA:GetScript("OnClick"), f.swapA)
+            t:eq(f.swapPick.a, 2, "and on the first")
+            with(J, "Swap", function(x, y) got.swap = x .. ":" .. y end, function() pcall(f.swapGo:GetScript("OnClick"), f.swapGo) end)
+            t:eq(got.swap, "2:3", "Swap: those two swap what they do")
+        end)
+        -- Back to the default: asks once more first.
+        with(J, "BackToDefault", function() got.default = (got.default or 0) + 1 end, function()
+            f.defaultArmed = nil
+            pcall(f.default:GetScript("OnClick"), f.default)
+            t:ok(got.default == nil and f.default:GetText() == "Sure? Click again", "one click: it asks first, never one stray click")
+            pcall(f.default:GetScript("OnClick"), f.default)
+            t:eq(got.default, 1, "the second: Flow's own set-up is back")
+        end)
+    end)
+    t:ok(ok, "no error: " .. tostring(err))
+    f.swapPick.a, f.swapPick.b = 1, 2
+    if not was then BE.Leave() end
+    V:Fill()
+end)
+
 -- 0.35.555: buttons 3 and 4: where they sit; heals on hover; the group's buffs.
 ns:Register("test", "buttons: a third and fourth button: where they sit, heals on hover, your group's buffs off button 1", function(t)
     local J, X, E = ns.buttons, ns.extraButtons, ns.rotation
@@ -288,7 +423,7 @@ end)
 
 -- 0.35.564: right-click any button; Free frees the self button too.
 -- (0.35.843) "One place to set up, on the buttons themselves": every entry of a button's right-click, clicked.
-ns:Register("test", "click: right-click any button: its jobs, Only these jobs, swap, how many, where they go, set-up, back to the default", function(t)
+ns:Register("test", "click: right-click any button: edit buttons, its jobs, Only these jobs, swap, how many, where they go, back to the default", function(t)
     if InCombatLockdown() then return end
     local J = ns.buttons
     local key = J.Shared() and "buttonsAll" or "buttons"
@@ -332,9 +467,13 @@ ns:Register("test", "click: right-click any button: its jobs, Only these jobs, s
         t:eq(got.count, 2, "2 buttons")
         with(J, "SetLayout", function(l) got.layout = l end, function() pcall(find(items, "^" .. J.LAYOUTS[2].name .. "$").func) end)
         t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
-        local PV = ns.buttonPreview
-        with(PV, "SetSetup", function(on) got.setup = on end, function() pcall(find(items, "^Set them up").func) end)
-        t:eq(got.setup, not PV.setup, "Set them up turns set-up mode on")
+        local BE = ns.buttonEdit
+        t:ok(items[2] and items[2].text == (BE.active and "Done editing the buttons" or "Edit buttons"), "Edit buttons, first under the button's name (0.35.858)")
+        with(BE, "Enter", function() got.edit = true return true end, function()
+            with(BE, "Leave", function() got.edit = false end, function() pcall(items[2].func) end)
+        end)
+        t:eq(got.edit, not BE.active, "Edit buttons turns edit mode on")
+        t:ok(find(items, "^Set them up") == nil, "and no separate set-up mode (folded into edit mode)")
         with(J, "SetShared", function(on) got.shared = on end, function() pcall(find(items, "^The same buttons on every character$").func) end)
         t:eq(got.shared, not J.Shared(), "the same on every character")
         local back = find(items, "^Put Flow's set%-up back: ")
@@ -1586,28 +1725,39 @@ ns:Register("test", "click: Ctrl + drag on the docked small arrow moves the main
     f.stackSig = nil
 end)
 
-ns:Register("test", "click: Ctrl + right-press on the docked self button undocks it; let go without moving and it docks again", function(t)
+-- (0.35.858) In edit mode (no Ctrl): a right-click with no drag is the button's menu, docked again first.
+ns:Register("test", "click: in edit mode a right-press on the docked self button undocks it; let go without moving: docked again, and its menu", function(t)
     local BB = ns.buffButton
     local h = BB and BB.handle
     if not (h and h.opts and h.opts.pair) or InCombatLockdown() then return end
+    t:ok(h.opts.edit == true and h.opts.menu ~= nil, "button 2's handle moves in edit mode, and right-click there is its menu")
     local st = ns.moveStats or {}
     local keep = { drags = st.drags, lastDrag = st.lastDrag, saved = st.saved, lastSaved = st.lastSaved }   -- (0.35.716: put back after)
-    local docked, calls = true, {}
+    local docked, calls, menus = true, {}, 0
     local pair = { docked = function() return docked end, dock = function(on) docked = on; calls[#calls + 1] = on; return true end }
     with(h.opts, "pair", pair, function()
-        with(ns, "MoveKeyDown", function() return true end, function()
-            pcall(h:GetScript("OnMouseDown"), h, "RightButton")
-            t:eq(calls[1], false, "the right-press undocks it")
-            t:ok(h.pull ~= nil and h.pull.wasDocked == true, "and it's being pulled")
-            pcall(h:GetScript("OnMouseUp"), h, "RightButton")
-            t:eq(calls[2], true, "let go without moving: docked again")
-            t:ok(h.pull == nil and not h.moving, "nothing moving")
-            calls = {}
-            docked = false
-            pcall(h:GetScript("OnMouseDown"), h, "RightButton")
-            t:eq(#calls, 0, "apart already: a right-press doesn't undock again")
-            pcall(h:GetScript("OnMouseUp"), h, "RightButton")
-            t:eq(calls[1], true, "Ctrl + right-click on it apart: docked")
+        with(h.opts, "menu", function() menus = menus + 1 end, function()
+            with(ns, "ButtonsEditing", function() return false end, function()
+                pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+                t:eq(#calls, 0, "out of edit mode: a right-press pulls nothing (Ctrl no longer moves the buttons)")
+                pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+                calls, menus = {}, 0
+            end)
+            with(ns, "ButtonsEditing", function() return true end, function()
+                pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+                t:eq(calls[1], false, "the right-press undocks it")
+                t:ok(h.pull ~= nil and h.pull.wasDocked == true, "and it's being pulled")
+                pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+                t:eq(calls[2], true, "let go without moving: docked again")
+                t:eq(menus, 1, "and its menu opens: a right-click")
+                t:ok(h.pull == nil and not h.moving, "nothing moving")
+                calls, menus = {}, 0
+                docked = false
+                pcall(h:GetScript("OnMouseDown"), h, "RightButton")
+                t:eq(#calls, 0, "apart already: a right-press doesn't undock again")
+                pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+                t:ok(#calls == 0 and menus == 1, "a right-click on it apart: its menu; it stays apart (Where they go docks it)")
+            end)
         end)
     end)
     pcall(BB.Place)
@@ -1639,12 +1789,14 @@ ns:Register("test", "click: Ctrl + right-drag on the Flow button pulls the self 
     function other:Finish() self.done = self.done + 1 end
     local spawn = { ready = function() return true end, out = function() pulled = pulled + 1; return other end }
     local cx, cy, down = 100, 100, true
+    local menus = 0
     with(h.opts, "spawn", spawn, function()
-        with(ns, "MoveKeyDown", function() return true end, function()
+      with(h.opts, "menu", function() menus = menus + 1 end, function()
+        with(ns, "ButtonsEditing", function() return true end, function()   -- (0.35.858: edit mode, not Ctrl)
             with(ns, "CursorAt", function() return cx, cy end, function()
                 with(ns, "MouseHeld", function() return down end, function()
                     pcall(h:GetScript("OnMouseDown"), h, "RightButton")
-                    t:ok(h.spawnPress ~= nil and pulled == 0, "a Ctrl + right-press on the Flow button waits to see if it's a drag")
+                    t:ok(h.spawnPress ~= nil and pulled == 0, "a right-press on the Flow button in edit mode waits to see if it's a drag")
                     pcall(h.SpawnWatch, h, 0.01)
                     t:eq(pulled, 0, "not moved yet: the self button stays off")
                     cx = 120
@@ -1652,15 +1804,18 @@ ns:Register("test", "click: Ctrl + right-drag on the Flow button pulls the self 
                     t:eq(pulled, 1, "moved: the self button is turned on and pulled out")
                     t:ok(other.begun == 1 and h.via == other, "and this drag moves it")
                     pcall(h:GetScript("OnMouseUp"), h, "RightButton")
-                    t:ok(other.done == 1 and h.via == nil, "let go: it stays where it was dropped")
+                    t:ok(other.done == 1 and h.via == nil and menus == 0, "let go: it stays where it was dropped (no menu: it was a drag)")
                     cx, pulled = 100, 0
                     pcall(h:GetScript("OnMouseDown"), h, "RightButton")
                     down = false
                     pcall(h.SpawnWatch, h, 0.01)
                     t:ok(pulled == 0 and h.spawnPress == nil, "a right-click without a drag: nothing turned on")
+                    pcall(h:GetScript("OnMouseUp"), h, "RightButton")
+                    t:eq(menus, 1, "and button 1's menu opens")
                 end)
             end)
         end)
+      end)
     end)
     -- Dropped, free, over the Flow button: turned off, its spot not saved.
     local off, saved = 0, 0
@@ -1991,58 +2146,54 @@ ns:Register("test", "cooldowns in a row: the one display, on by default, 'on' wh
         "on you now with a cooldown of its own: Prowl while hidden, Evasion while up; a stance with none gets no face")
     t:eq(#CD.OnSpells(watched, {}, function() return true end), 0, "nothing on you: no 'on' face")
     -- When it shows greyed to be moved.
-    t:ok(not CD.PreviewWanted({ on = true, ctrl = false, lit = true }), "Ctrl not held: no")
-    t:ok(CD.PreviewWanted({ on = true, ctrl = true, lit = true }), "Ctrl held, the mouse over a Flow button: yes")
-    t:ok(CD.PreviewWanted({ on = true, ctrl = true, over = true }), "Ctrl held, the mouse over its place: yes")
-    t:ok(not CD.PreviewWanted({ on = true, ctrl = true }), "Ctrl held, the mouse elsewhere: no")
-    t:ok(CD.PreviewWanted({ on = true, ctrl = true, since = 1 }), "just after the mouse left a button, on its way to it: still yes")
-    t:ok(not CD.PreviewWanted({ on = true, ctrl = true, since = CD.PREVIEW_LINGER + 1 }), "a while after: no")
-    t:ok(CD.PreviewWanted({ on = true, setup = true }), "set-up mode: yes, as the buttons")
-    t:ok(not CD.PreviewWanted({ on = true, setup = true, combat = true, ctrl = true, lit = true }), "in a fight: never")
-    t:ok(not CD.PreviewWanted({ on = false, ctrl = true, lit = true }), "turned off: never")
+    -- (0.35.858: in edit mode only; Ctrl over a Flow button no longer, as Ctrl no longer moves them.)
+    t:ok(CD.PreviewWanted({ on = true, edit = true }), "edit mode: yes, as the buttons")
+    t:ok(not CD.PreviewWanted({ on = true, edit = false }), "out of edit mode: no")
+    t:ok(not CD.PreviewWanted({ on = true, edit = true, combat = true }), "in a fight: never")
+    t:ok(not CD.PreviewWanted({ on = false, edit = true }), "turned off: never")
 end)
 
-ns:Register("test", "click: Cooldowns in a row shows greyed with Ctrl over a Flow button, and a Ctrl-drag moves it", function(t)
+-- (0.35.858: in edit mode, as the buttons; it was Ctrl over a Flow button.)
+ns:Register("test", "click: Cooldowns in a row shows greyed in edit mode, and a drag there moves it", function(t)
     local CD = ns.cooldowns
     local row = CD._Row and CD._Row()
-    t:ok(row ~= nil and CD.handle ~= nil, "the row and its Ctrl-drag handle are there")
+    t:ok(row ~= nil and CD.handle ~= nil, "the row and its drag handle are there")
     if not (row and CD.handle) or InCombatLockdown() then return end
+    t:ok(CD.handle.opts.edit == true, "it moves in edit mode")
     ns.db.cooldowns = ns.db.cooldowns or {}
     local c = ns.db.cooldowns
     local saved = { enabled = c.enabled, point = c.point, scale = c.scale }
     local ok, err = pcall(function()
         c.enabled = true
-        -- Ctrl held, the mouse over a Flow button (Flow's own functions stood in for, not the game's).
-        with(ns, "MoveKeyDown", function() return true end, function()
-            with(ns, "MoveLit", function() return true end, function()
-                with(ns, "CursorAt", function() return -5000, -5000 end, function()
-                    CD.Refresh()
-                    t:ok(row:IsShown(), "it shows")
-                    if CD.previewing then
-                        local face = { row:GetChildren() }
-                        t:near(face[1]:GetAlpha(), CD.PREVIEW_ALPHA, 0.01, "greyed: nothing is cooling")
-                        t:ok(face[1].tex:IsDesaturated(), "and without colour")
-                    end
-                    CD.handle:Refresh()
-                    t:ok(CD.handle:IsShown(), "its handle is up to grab")
-                    -- A drag: begun on the handle, the row put somewhere else, let go.
-                    local began = CD.handle:BeginDrag()
-                    t:ok(began, "Ctrl + drag begins")
-                    row:ClearAllPoints()
-                    row:SetPoint("CENTER", UIParent, "CENTER", 150, 90)
-                    local okU, errU = pcall(CD.handle:GetScript("OnMouseUp"), CD.handle, "LeftButton")
-                    t:ok(okU, "let go: " .. tostring(errU))
-                    t:ok(c.point ~= nil and c.point ~= saved.point, "where it was let go is kept")
-                end)
-            end)
+        -- Edit mode on (Flow's own function stood in for: the real switch opens Flow Buttons).
+        with(ns, "ButtonsEditing", function() return true end, function()
+            CD.Refresh()
+            t:ok(row:IsShown(), "it shows")
+            if CD.previewing then
+                local face = { row:GetChildren() }
+                t:near(face[1]:GetAlpha(), CD.PREVIEW_ALPHA, 0.01, "greyed: nothing is cooling")
+                t:ok(face[1].tex:IsDesaturated(), "and without colour")
+            end
+            CD.handle:Refresh()
+            t:ok(CD.handle:IsShown() and CD.handle:GetAlpha() > 0.5, "its handle is up to grab, and drawn")
+            -- A drag: begun on the handle, the row put somewhere else, let go.
+            local began = CD.handle:BeginDrag()
+            t:ok(began, "a drag begins, no key held")
+            row:ClearAllPoints()
+            row:SetPoint("CENTER", UIParent, "CENTER", 150, 90)
+            local okU, errU = pcall(CD.handle:GetScript("OnMouseUp"), CD.handle, "LeftButton")
+            t:ok(okU, "let go: " .. tostring(errU))
+            t:ok(c.point ~= nil and c.point ~= saved.point, "where it was let go is kept")
         end)
-        -- Ctrl let go, the mouse elsewhere, a while later: greyed faces go (real ones would stay).
-        with(ns, "MoveKeyDown", function() return false end, function()
-            with(ns, "MoveLit", function() return false end, function()
+        -- Out of edit mode: greyed faces go (real ones would stay), and Ctrl alone doesn't grab it.
+        with(ns, "ButtonsEditing", function() return false end, function()
+            with(ns, "MoveKeyDown", function() return true end, function()
                 CD.Refresh()
-                t:ok(not CD.previewing, "let go of Ctrl: not greyed any more")
+                t:ok(not CD.previewing, "edit mode over: not greyed any more")
+                t:ok(not CD.handle:BeginDrag(), "and Ctrl alone doesn't move it")
             end)
         end)
+        pcall(CD.handle.Refresh, CD.handle)
         local said = false
         for _, l in ipairs(CD.Lines()) do if l:find("cooldowns in a row", 1, true) then said = true end end
         t:ok(said, "/flow cooldowns says what it shows")

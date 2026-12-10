@@ -204,6 +204,15 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 ### UI helpers
 
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
+- Buttons edit mode (0.35.858, `Modules/ButtonsView.lua`, `ns.buttonEdit`): one switch, the Flow Buttons window open.
+  `BE.Enter()` (refused in a fight, `BE.FIGHT_WORDS`), `BE.Leave()`; the window's OnHide calls `BE.Off`, and
+  `PLAYER_REGEN_DISABLED` calls `BE.OnFight` (drags finished first: `ns.FinishMoves(atFight, editOnly)`,
+  `MoveHandle.lua`). While on: `ns.buttonPreview.ShowAll(true)` shows every button with its words, and a
+  `ns:MoveHandle` made with `opts.edit` (the buttons, the cooldown row) is up, drawn and draggable with no key
+  held (`ns.ButtonsEditing`, `ns.MoveKeyFor(opts)`); `opts.menu` opens the button's right-click menu from its
+  handle (`ns.buttons.OpenFor(b)`). Ctrl no longer moves those; other frames still move on Ctrl. The small
+  icons beside every button ask one question, `ns.buttonPreview.PressesUp()` (button 1's through `Q.Shows`'
+  `up`), so all of them linger after a modifier is let go.
 - `ns.theme.LOGO` (`Modules/Theme.lua`, 0.35.827): Flow's logo, `Modules/Nav/Art/FlowLogo.tga` (64x64, made
   from `art/logo-candidates/4-three-currents.png`). Use it for what stands for Flow itself (the world map's
   Flow button, the minimap button, the Flow Tracker and Flow Router title bars, `## IconTexture`); other

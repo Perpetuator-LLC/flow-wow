@@ -1003,6 +1003,7 @@ local function build()
     -- seem to move them"); its wheel resizes it alone, and the one note under
     -- both is Flow's.)
     if ns.MoveHandle then BB.handle = ns:MoveHandle(btn, { name = "button 2", save = cfg, tip = function(tt) ns.buttonTip.Fill(tt, 2, true) end,
+        edit = true, menu = function() if ns.buttons and ns.buttons.OpenFor then ns.buttons.OpenFor(2) end end,   -- (0.35.858: edit mode)
         fixed = function() return BB.Docked() end, quiet = function() return BB.Docked() end,
         dragVia = function() return BB.Docked() and ns.cast and ns.cast.handle or nil end,
         wheel = function(delta) return BB.DockWheel(delta) end,

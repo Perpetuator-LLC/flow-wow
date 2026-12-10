@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.858
+
+- **Edit your buttons the way the game's Edit Mode works.** Right-click any Flow button and choose
+  **Edit buttons**. Every button shows, an empty one too, with its number, key and jobs under it; the
+  small Shift, Ctrl and Alt icons and the cooldown row show greyed; drag any of them where you want, and
+  the mouse wheel over a button sizes it. Flow Buttons opens beside them with how many buttons, where they
+  go, the small icons' tick, each button's keys, Swap, Back to the default (it asks once more) and Done.
+  Right-click a button there for its jobs and Only these jobs. Close Flow Buttons (Done, its X or Escape)
+  and edit mode ends: the empty buttons go, everything stays where you put it. There's no separate switch
+  to remember.
+- **One way to move the buttons.** The old "Set them up" on the buttons' menu and Ctrl + drag on a button
+  are folded into edit mode; Ctrl, Shift and Alt still show what each press casts. Flow Edit Mode has an
+  Edit buttons too, and so do the Flow menu's Buttons and `/flow jobs`.
+- **Not in a fight.** The game won't let Flow's buttons move, show or hide in one, so Edit buttons says so
+  and waits; a fight starting ends edit mode, finishing any drag where it is.
+- **Button 1's small icons stay a moment, like the others'.** Let go of Shift, Ctrl or Alt and the icons
+  beside button 1 vanished at once while the other buttons' stayed a little while; now they all go
+  together.
+
 ## 0.35.857
 
 - **No more flicker when you run the mouse down Flow Router.** The rows stood a pixel or two apart, and

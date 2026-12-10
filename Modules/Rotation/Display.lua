@@ -921,7 +921,7 @@ local function render(s, cfg, glow)
         clearGlows()
         if cfg.locked then icon:Hide() else
             icon.tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-            icon.text:SetText("Ctrl-drag me")
+            icon.text:SetText("Edit buttons: drag me")
             icon:Show()
         end
         return
@@ -1240,10 +1240,10 @@ local function tick()
         if icon.swing then ns.PlaceSwing(icon.swing, icon, joined, side) end
     end
     -- The queue's three icons: in a fight, with an enemy targeted, while you
-    -- heal up, or while you hold a modifier (Q.Shows).
+    -- heal up, or while you hold a modifier and a moment after (Q.Shows, 0.35.858: as every button).
     local ctx = E.lastCtx
     local show = icon:IsShown() and cfg.deck ~= false and Q ~= nil and (not ns.ShowDeck or ns.ShowDeck())   -- (0.35.583: the buttons' toggle)
-        and Q.Shows(s, inCombat, ctx and ctx.hostile, mod)
+        and Q.Shows(s, inCombat, ctx and ctx.hostile, mod, ns.buttonPreview ~= nil and ns.buttonPreview.PressesUp ~= nil and ns.buttonPreview.PressesUp())
     local now = GetTime()
     for i, slot in ipairs(icon.deck) do
         local name = Q and Q.ORDER[i]

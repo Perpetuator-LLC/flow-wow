@@ -285,8 +285,10 @@ end
 -- Is the queue worth showing? In a fight, with an enemy targeted, while you
 -- heal up, or while you hold a modifier to see what it would cast. Not while
 -- idle: three more icons for nothing would be clutter.
-function Q.Shows(main, inCombat, hostile, mod)
-    if inCombat or hostile or mod then return true end
+-- (0.35.858) up: the buttons are up for a modifier (held or let go a moment ago: ButtonPreview
+-- PV.PressesUp), so button 1's icons linger and go with the other buttons'.
+function Q.Shows(main, inCombat, hostile, mod, up)
+    if inCombat or hostile or mod or up then return true end
     return main ~= nil and main.kind == "heal"
 end
 
