@@ -658,13 +658,13 @@ function D.SetSellQuestChoice(on)
     D:Invalidate()
 end
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "loot", label = "Sell a quest item you chose to sell",
+    ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Sell a quest item you chose to sell",
         tip = "Ticked: a quest item you told Flow to sell (Shift-click in the Flow Banker) is sold at the next vendor. "
             .. "Unticked: your choice doesn't sell quest items; Flow's quest rules decide (a quest item your log uses is kept).",
         get = D.SellQuestChoice, set = D.SetSellQuestChoice }
 end
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "loot", label = "Keep materials for Skinning and Herbalism extras",
+    ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Keep materials for Skinning and Herbalism extras",
         tip = "A Camp Chair, a Field Guide, an Incense Candle: things those windows can make. You level Skinning and "
             .. "Herbalism by gathering, so Flow sells their materials like any spare unless this is ticked.",
         get = D.KeepExtras, set = function(on) ns.db.sell = ns.db.sell or {}; ns.db.sell.keepExtras = on and true or nil end }
@@ -840,7 +840,7 @@ end)
 -- Flow Settings, "Loot and selling".
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "loot",
+        group = "loot", topic = "bags",
         label = "Sell what has no auction price",
         note = "(off: hold green items for the auction house)",
         tip = "Green gear you have no use for goes to the auction house only when Flow has seen a "

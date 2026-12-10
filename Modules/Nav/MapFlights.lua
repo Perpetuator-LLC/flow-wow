@@ -796,7 +796,7 @@ ns:Register("mapLayer", "flights", {
 })
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", label = "Flight masters on the world map",
+    ns.settings:AddCheck{ group = "route", topic = "travel.flights", label = "Flight masters on the world map",
         tip = "Also in the right-click menu of the Flow button on the world map. " .. MF.TIP,
         get = MF.On, set = MF.Set }
 end

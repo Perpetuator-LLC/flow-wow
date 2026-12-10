@@ -143,7 +143,7 @@ ns:On("UNIT_AURA", function(unit)
 end)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", label = "Hide before eating when an enemy is near",
+    ns.settings:AddCheck{ group = "key", topic = "buffs", label = "Hide before eating when an enemy is near",
         tip = "With an enemy in sight, the self button suggests your hiding spell (Shadowmeld, Stealth) before food or drink, "
             .. "when eating doesn't undo it. A druid's Prowl needs Cat Form, which eating takes you out of, so it isn't offered.",
         get = function() return H.On() end,

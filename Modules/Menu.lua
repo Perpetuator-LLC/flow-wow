@@ -701,13 +701,13 @@ function Menu.SettingsSections()
         return (ok and type(res) == "table") and res or {}
     end
     local out = {}
-    out[#out + 1] = { group = "route", title = "Arrow", build = function()   -- (0.35.610: "it should just say arrow")
+    out[#out + 1] = { group = "route", topic = "travel.arrow", title = "Arrow", build = function()   -- (0.35.610: "it should just say arrow")
         local items = safe(nav.TravelMenuItems)
         for _, it in ipairs(safe(nav.ArrowMenuItems, nav)) do items[#items + 1] = it end
         return items
     end }
     -- (0.35.807) Flight paths: the route menu's group tick and the two under it (Menu.GroupItems).
-    out[#out + 1] = { group = "route", title = "Flight paths on the route", build = function()
+    out[#out + 1] = { group = "route", topic = "travel.flights", title = "Flight paths on the route", build = function()
         return Menu.GroupItems("flights")
     end }
     -- (Hover-to-bind and "show keys bound to spells" are Flow Settings' own

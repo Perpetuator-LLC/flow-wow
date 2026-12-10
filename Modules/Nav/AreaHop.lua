@@ -289,7 +289,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "route",
+        group = "route", topic = "travel.route",
         label = "Lead me from group to group in a quest's area",
         note = "(kill and collect steps)",
         tip = "In a kill or collect step's area the arrow is a ring. When you walk out of a group of its spots, or stand in one a while with no fight "

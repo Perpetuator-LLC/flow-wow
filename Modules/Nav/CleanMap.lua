@@ -170,7 +170,7 @@ ns:Register("setupItem", "cleanMap", {
 })
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", label = "Clean map", note = "(Questie's townsfolk icons off; Flow shows what your step needs)",
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Clean map", note = "(Questie's townsfolk icons off; Flow shows what your step needs)",
         tip = C.WHY .. " /flow cleanmap defaults: Questie's icons as Questie ships them.",
         get = function() return C.On() end,
         set = function(on) C.Set(on) end }

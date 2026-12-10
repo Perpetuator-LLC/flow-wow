@@ -531,7 +531,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "screen",
+        group = "screen", topic = "combat.plates",
         label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
         tip = "A small number on a badge at the right of each enemy's nameplate: your threat as a share of whoever it's attacking. "
@@ -541,7 +541,7 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) P.Set(on) end,
     })
     ns.settings:AddCheck({
-        group = "screen",
+        group = "screen", topic = "combat.plates",
         label = "Show the threat badge on your own too",
         note = "(not only in a group)",
         tip = "Alone, every mob you fight is on you, so the badge reads 100% on red. Handy to see how it looks; with a pet out it shows anyway.",

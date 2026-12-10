@@ -112,7 +112,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "loot",
+        group = "loot", topic = "bags",
         label = "Open a vendor's shop as soon as you talk to them",
         note = "(hold Ctrl to see their other lines)",
         tip = "A vendor who greets you with a list of things to say: Flow picks the shop for you. Not when they have a quest for you, or the list also offers an inn, a trainer, a flight, the bank or the auction house. Hold Ctrl or Shift as you click the vendor and Flow leaves the list alone.",

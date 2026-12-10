@@ -385,7 +385,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "screen",
+        group = "screen", topic = "combat.plates",
         label = "Combo points on your target's nameplate", editMode = true,
         note = "(rogue; druid in Cat Form)",
         tip = "A bar under your target's health bar, as wide as it, cut into a section for each combo point you can hold and filled a section a point, in the game's combo point colour.",

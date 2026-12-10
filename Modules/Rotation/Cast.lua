@@ -1052,7 +1052,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "combat.rotation",
         label = "The key follows your form in a fight",
         tip = "Change form in a fight (Bear Form after pulling as a caster) and your key and Ctrl + key cast that form's spells. Off: they keep what they had at the pull.",
         get = function() return C.FormKeyOn() end,

@@ -1117,7 +1117,7 @@ ns:On("PLAYER_LOGIN", function()
 end)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "quests", label = "Say which quests you could drop when you change continent",
+    ns.settings:AddCheck{ group = "quests", topic = "travel", label = "Say which quests you could drop when you change continent",
         tip = "When you come out on another continent (a zeppelin, a boat, the hearthstone), a line in chat names the quests you left behind "
             .. "that stand on their own and are above your level. /flow questlog left shows them with a Drop button. Nothing is dropped by itself.",
         get = QR.SayOn,

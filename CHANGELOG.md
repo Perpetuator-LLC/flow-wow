@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.850
+
+- **A target button for a named kill.** When your step names the one mob to kill, a button targets it for you. Off by default (Flow Settings, Easy keys).
+- **Search in Flow Settings.** Type a word and the page jumps to the settings that match, by their names, by other words for them ("junk", "hearth", "taxi") and by their help.
+- **Flow Settings can be filed by subject.** A new row at the top of the page, "Settings filed", picks how the page reads: by when you use them (as before, the usual) or by subject, in ten topics (General and Appearance, Travel, Combat and Class, Buffs and Recovery, Gear and Loot, Bags, Professions, Auctions, Party and Dungeons, Advanced), each with its sections. The same settings either way.
+- **Dungeon runs say when a quest starts inside.** A quest that starts from an item dropped inside, or from someone inside, says not to leave without it.
+- **A Dungeon Quests window.** Every dungeon, every quest for it, and the way through, in one place.
+  (Thanks, YourBIMpossible: pull request 48.)
+
 ## 0.35.849
 
 - **Flow's tabs sit right on top of the game's windows again.** Since 0.35.834 the Flow tabs on your

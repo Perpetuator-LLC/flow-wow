@@ -271,7 +271,7 @@ function W.Frame() return frame end   -- (tests)
 -------------------------------------------------------------------------------
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "screen", label = "Your whispers back in chat after a reload",
+    ns.settings:AddCheck{ group = "screen", topic = "general.chat", label = "Your whispers back in chat after a reload",
         tip = "The game empties the chat windows at a reload. Flow keeps your whispers and, after a reload or a login, puts the last few from the past day back into the chat window that shows whispers. "
             .. "Flow Whispers (/flow whispers) has all of them either way.",
         get = function() return W.ReplayOn() end,

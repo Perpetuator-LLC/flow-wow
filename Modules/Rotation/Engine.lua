@@ -2177,7 +2177,7 @@ ns:Register("window", "easybutton", { name = "Flow target button", order = 30,
 -- Flow Settings, "Easy keys".
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "combat.rotation",
         label = "Start auto attack at the pull",
         note = "(the first press at a new enemy)",
         tip = "Casting at an enemy doesn't start your auto attack on WoW: Forever, and your key can't change once "
@@ -2192,7 +2192,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "combat.rotation",
         label = "With several enemies on you, advise getting out of trouble first",
         note = "(a stun, a heal over time, Bear Form)",
         tip = "With three or more enemies on you, the target button's icon shows your class's way out before it shows more heals: for a druid War Stomp, Rejuvenation and Bear Form, then Demoralizing Roar and Swipe. "

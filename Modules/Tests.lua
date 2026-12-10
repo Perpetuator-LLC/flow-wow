@@ -3158,6 +3158,53 @@ ns:Register("test", "cooldowns in a row: what gets a face, and in what order", f
     t:eq(rows[3].spell, "Lay on Hands", "a tie: by name (2)")
 end)
 
+ns:Register("test", "target button: which steps qualify, the name on the face, the unit it aims at", function(t)
+    local TB = ns.targetButton
+    t:ok(type(TB) == "table", "the target button is there")
+    local db = { GetNPC = function(id) if id == 777 then return { name = "Hogger" } end end }
+    local quest = { ObjectiveData = { { Type = "monster", Id = 777 } } }
+    local open = { { text = "Hogger slain: 0/1", finished = false, numFulfilled = 0, numRequired = 1 } }
+    local goal = { kind = "kill", key = "424:1" }
+    local spec = TB.Spec(goal, quest, open, db)
+    t:ok(spec ~= nil and spec.name == "Hogger" and spec.npc == 777, "one named mob, one to kill, none killed: it qualifies")
+    t:eq(TB.Label(spec), "Target: Hogger", "the label names the mob")
+    -- The count is the discriminator: never a kill-count step.
+    t:eq(TB.Spec(goal, quest, { { text = "0/10", finished = false, numFulfilled = 0, numRequired = 10 } }, db), nil,
+        "ten to kill: no button, though it is one named kind of mob")
+    t:eq(TB.Spec(goal, quest, { { text = "9/10", finished = false, numFulfilled = 9, numRequired = 10 } }, db), nil,
+        "one still to get of ten: still no button (the count, not what's left)")
+    t:eq(TB.Spec(goal, quest, { { text = "1/1", finished = true, numFulfilled = 1, numRequired = 1 } }, db), nil,
+        "already killed: no button")
+    t:eq(TB.Spec(goal, quest, { { text = "Hogger slain", finished = false } }, db), nil,
+        "no count in the data: no button, never guessed")
+    -- The objective's shape: one npc, a monster, your own quest.
+    t:eq(TB.Spec(goal, { ObjectiveData = { { Type = "monster", Id = { 777, 778 } } } }, open, db), nil,
+        "two npcs named: no button")
+    t:eq(TB.Spec(goal, { ObjectiveData = { { Type = "item", Id = 777 } } }, open, db), nil,
+        "not a monster objective: no button")
+    t:eq(TB.Spec({ kind = "collect", key = "424:1" }, quest, open, db), nil, "not a kill step: no button")
+    t:eq(TB.Spec({ kind = "kill", key = "424:1", helping = "A friend" }, quest, open, db), nil,
+        "a party member's quest: no button (not read from your log)")
+    local spec2 = TB.Spec(goal, { ObjectiveData = { { Type = "monster", Id = { 777 } } } },
+        { { text = "0 / 1", finished = false } }, db)
+    t:ok(spec2 ~= nil and spec2.name == "Hogger", "the count read from the objective's own words when the game gives no numbers")
+    -- The name on the face: fits, packs onto two lines, or is cut short.
+    t:eq(TB.FaceWord("Hogger"), "Hogger", "a short name stands as it is")
+    t:eq(TB.FaceWord("Princess Mustabraids"), "Princess\nMustabraids", "a long name packs onto two lines")
+    t:eq(TB.FaceWord("MustabraidsXYZ"), "MustabraidsX…", "one long word is cut short")
+    t:eq(TB.FaceWord("  "), nil, "no name: no word")
+    -- The unit it aims at: a living one you can attack, by name.
+    local units = {
+        { token = "nameplate1", name = "Young Forest Bear", dead = false, attack = true },
+        { token = "nameplate2", name = "Hogger", dead = true, attack = true },
+        { token = "nameplate3", name = "hogger", dead = false, attack = true },
+        { token = "nameplate4", name = "Hogger", dead = false, attack = false },
+    }
+    t:eq(TB.MatchUnit("Hogger", units), "nameplate3", "the living, attackable one with its name (any case)")
+    t:eq(TB.MatchUnit("Hogger", {}), nil, "none in sight: no aim")
+    t:eq(TB.MatchUnit("Nobody", units), nil, "a name that isn't there: no aim")
+end)
+
 ns:Register("test", "Flow button: grey when you can't cast it, red out of range", function(t)
     -- Yang: show cooldowns, and grey it out when out of mana.
     local B = ns.ButtonTint
@@ -7306,6 +7353,30 @@ ns:Register("test", "dungeon key: the quests to get and who gives them are liste
     t:ok(okI and type(qi) == "table" and type(qi.name) == "string", "an unknown quest still gives a name")
 end)
 
+ns:Register("test", "dungeon key: a quest that starts inside says not to leave without it", function(t)
+    local D = ns.dungeons
+    t:eq(D.InsideNote({ item = true }), "starts from an item dropped inside: don't leave without it",
+        "an item start inside warns before it is walked past")
+    t:eq(D.InsideNote({ giver = "Foreman Inside" }), "from Foreman Inside, inside", "a giver inside is named as inside")
+    t:eq(D.InsideNote({}), nil, "no source known: no note")
+    t:eq(D.InsideNote(nil), nil, "no info: no note")
+    local names = {
+        [1] = { name = "Dropped Start", level = 24, item = true },
+        [2] = { name = "Giver Start", level = 25, giver = "Foreman Inside", zone = "The Deadmines" },
+        [3] = { name = "Plain Start", level = 26 },
+        [4] = { name = "Item Pickup", level = 22, item = true },
+    }
+    local function info(id) return names[id] end
+    local run = { name = "Test Run", ready = {}, pickups = { 4 }, inside = { 1, 2, 3 },
+        leadIns = {}, breadcrumbs = {} }
+    local lines = D.QuestLines(run, info)
+    t:eq(lines[1], "Pick up: Item Pickup (22) - starts from an item", "an item start outside keeps its plain words")
+    t:eq(lines[2], "Starts inside: Dropped Start (24) - starts from an item dropped inside: don't leave without it",
+        "the dropped start carries the warning")
+    t:eq(lines[3], "Starts inside: Giver Start (25) - from Foreman Inside, inside", "the giver start names its giver as inside")
+    t:eq(lines[4], "Starts inside: Plain Start (26)", "an inside quest with no known source keeps the plain line")
+end)
+
 ns:Register("test", "dungeon run route: only the run's steps, and where the far ones are", function(t)
     local D = ns.dungeons
     local run = { key = "9:", name = "Test Caverns", quests = { 10, 11 }, leadIns = { { id = 12 } },
@@ -8542,16 +8613,28 @@ ns:Register("test", "settings: ticks that save 'off' as false turn off and back 
         saved[1], saved[2], saved[3], saved[4], saved[5]
 end)
 
+-- A page of Flow Settings, built (or shown) filed by `filing`; puts the
+-- player's own filing back after `fn`.
+local function settingsPage(t, filing, fn)
+    local S = ns.settings
+    local mine = ns.db.settings and ns.db.settings.filing
+    local ok, err = pcall(S._Build, filing)
+    t:ok(ok, "the page builds filed by " .. filing .. (ok and "" or (": " .. tostring(err))))
+    if ok then pcall(fn) end
+    ns.db.settings.filing = mine
+    pcall(S._Build)
+end
+
 ns:Register("test", "settings: options are grouped by when you use them; WoW's own stay apart", function(t)
     local S = ns.settings
     local keys = {}
     for i, g in ipairs(S.GROUPS) do keys[i] = g.key end
     t:eq(table.concat(keys, " "), "key group route quests loot learn screen fun more", "the groups, in the order they're shown")
     local n = 0
-    for _, g in ipairs(S.GROUPS) do n = n + #S.ExtrasFor(g.key) end
+    for _, g in ipairs(S.GROUPS) do n = n + #S.ExtrasFor(g.key, "use") end
     t:eq(n, #S.extraChecks, "every tick another file added is in exactly one group")
     local function inGroup(label, key)
-        for _, x in ipairs(S.ExtrasFor(key)) do if x.label == label then return true end end
+        for _, x in ipairs(S.ExtrasFor(key, "use")) do if x.label == label then return true end end
         return false
     end
     t:ok(inGroup("Show Questie's tracker", "screen"), "Questie's tracker: On your screen")
@@ -8559,44 +8642,135 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     t:ok(inGroup("Flow buttons on WoW's windows", "screen"), "Flow's buttons on WoW's windows: On your screen")
     t:ok(inGroup("Finish the area you're in first", "route"), "the area-first tick: Finding your way")
     t:ok(inGroup("Self button beside Flow's icon", "key"), "the self button: Easy keys")
+    t:ok(inGroup("Target button for a named kill", "key"), "the named-kill button: Easy keys")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
-        t:eq(#S.ExtrasFor("more"), 2, "a tick with no group, or one Flow doesn't know: under More")
-        t:eq(#S.ExtrasFor("route"), 0, "and nowhere else")
+        t:eq(#S.ExtrasFor("more", "use"), 2, "a tick with no group, or one Flow doesn't know: under More")
+        t:eq(#S.ExtrasFor("route", "use"), 0, "and nowhere else")
     end)
-    -- The page itself (built here if you haven't opened it yet).
-    local ok, err = pcall(S._Build)
-    t:ok(ok, "the page builds" .. (ok and "" or (": " .. tostring(err))))
-    local heads = table.concat(S:Headings(), " | ")
-    t:ok(heads:find("Easy keys | In a group | Finding your way | Quests | Loot and selling | New spells and professions | On your screen", 1, true) ~= nil,
-        "headings by use: " .. heads)
-    local wow, screen = heads:find("Suggested WoW settings", 1, true), heads:find("On your screen", 1, true)
-    t:ok(wow and screen and wow > screen, "WoW's own settings come last, under their own heading")
-    local function has(label)
-        for _, c in ipairs(S:Checks()) do
-            if (c.label:GetText() or ""):find(label, 1, true) == 1 then return true end
+    with(S, "extraChecks", { { label = "z", group = "travel.map" } }, function()
+        t:eq(#S.ExtrasFor("route", "use"), 1, "a tick naming only a subject: in that subject's usual group")
+    end)
+    settingsPage(t, "use", function()
+        local heads = table.concat(S:Headings(), " | ")
+        t:ok(heads:find("Easy keys | In a group | Finding your way | Quests | Loot and selling | New spells and professions | On your screen", 1, true) ~= nil,
+            "headings by use: " .. heads)
+        local wow, screen = heads:find("Suggested WoW settings", 1, true), heads:find("On your screen", 1, true)
+        t:ok(wow and screen and wow > screen, "WoW's own settings come last, under their own heading")
+        local function has(label)
+            for _, c in ipairs(S:Checks()) do
+                if (c.label:GetText() or ""):find(label, 1, true) == 1 then return true end
+            end
+            return false
         end
+        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Flow buttons on WoW's windows",
+                                 "Turn in finished quests for you", "Shift + easy key heals you", "Show the Flow Tracker" }) do
+            t:ok(has(label), "the page has \"" .. label .. "\"")
+        end
+        -- click: the Path opacity slider.
+        local slider
+        for _, s in ipairs(S:Sliders()) do if s.name == "Path opacity" then slider = s end end
+        t:ok(slider ~= nil, "a Path opacity slider")
+        if slider then
+            with(ns.db.nav, "pathAlpha", nil, function()
+                local ran, why = pcall(slider:GetScript("OnValueChanged"), slider, 0.8)
+                t:ok(ran, "click: dragging it runs" .. (ran and "" or (": " .. tostring(why))))
+                t:near(ns.db.nav.pathAlpha or 0, 0.8, 1e-6, "and sets the path's opacity")
+                t:eq(slider.value:GetText(), "80%", "shown as a percentage")
+                slider.filling = true
+                pcall(slider:GetScript("OnValueChanged"), slider, 0.3)
+                slider.filling = false
+                t:near(ns.db.nav.pathAlpha or 0, 0.8, 1e-6, "the page filling itself in isn't a change of yours")
+            end)
+        end
+    end)
+end)
+
+-- 0.35.846 (pull request 48): the same settings filed by subject, a choice at the top of the page.
+ns:Register("test", "settings: filed by subject, the other way to read the page", function(t)
+    local S = ns.settings
+    local keys = {}
+    for i, g in ipairs(S.TOPICS) do keys[i] = g.key end
+    t:eq(table.concat(keys, " "), "general travel combat buffs gear bags professions auctions party advanced", "the topics, in the order they're shown")
+    local n = 0
+    for _, p in ipairs(S.PLACES) do n = n + #S.ExtrasFor(p.key, "subject") end
+    t:eq(n, #S.extraChecks, "every tick another file added is filed in exactly one place")
+    t:eq(#S.ExtrasUnfiled(), 0, "and every one names a subject, or a group that has one (an unfiled tick fails here)")
+    t:ok(S.PlaceKnown("travel.map") and not S.PlaceKnown("more"), "the places are the topics and their sections; no catch-all")
+    local function inPlace(label, key)
+        for _, x in ipairs(S.ExtrasFor(key, "subject")) do if x.label == label then return true end end
         return false
     end
-    for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Flow buttons on WoW's windows",
-                             "Turn in finished quests for you", "Shift + easy key heals you", "Show the Flow Tracker" }) do
-        t:ok(has(label), "the page has \"" .. label .. "\"")
+    t:ok(inPlace("Self button beside Flow's icon", "buffs"), "the self button: Buffs and Recovery, by subject not by its key")
+    t:ok(inPlace("Cooldowns in a row", "combat"), "the cooldown row: Combat and Class")
+    local trailAdded = false
+    for _, x in ipairs(S.extraChecks) do
+        if x.label:find("Clean trail on the world map", 1, true) then trailAdded = true end
     end
-    -- click: the Path opacity slider.
-    local slider
-    for _, s in ipairs(S:Sliders()) do if s.name == "Path opacity" then slider = s end end
-    t:ok(slider ~= nil, "a Path opacity slider")
-    if slider then
-        with(ns.db.nav, "pathAlpha", nil, function()
-            local ran, why = pcall(slider:GetScript("OnValueChanged"), slider, 0.8)
-            t:ok(ran, "click: dragging it runs" .. (ran and "" or (": " .. tostring(why))))
-            t:near(ns.db.nav.pathAlpha or 0, 0.8, 1e-6, "and sets the path's opacity")
-            t:eq(slider.value:GetText(), "80%", "shown as a percentage")
-            slider.filling = true
-            pcall(slider:GetScript("OnValueChanged"), slider, 0.3)
-            slider.filling = false
-            t:near(ns.db.nav.pathAlpha or 0, 0.8, 1e-6, "the page filling itself in isn't a change of yours")
-        end)
+    t:ok(not trailAdded, "the clean trail: a built-in row of The map and minimap, not added a second time")
+    t:ok(inPlace("Show Questie's tracker", "general.windows"), "Questie's tracker: Windows and buttons")
+    t:ok(inPlace("Finish the area you're in first", "travel.route"), "the area-first tick: The way there")
+    t:ok(inPlace("Restart WoW's sound when your speakers change", "advanced"), "the sound restart: Advanced and Diagnostics")
+    t:ok(inPlace("Make money at the auction house (experimental)", "auctions"), "the auction helper: Auctions and Prices")
+    with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
+        t:eq(#S.ExtrasUnfiled(), 2, "a tick with no topic, or one Flow doesn't know: unfiled, drawn last under Not filed yet")
+        t:eq(#S.ExtrasFor("travel", "subject"), 0, "and filed nowhere else")
+    end)
+    with(S, "extraChecks", { { label = "z", group = "loot" } }, function()
+        t:eq(#S.ExtrasFor("bags", "subject"), 1, "a tick naming only a group: under that group's usual subject")
+    end)
+    t:eq(S.PlaceOf({ group = "route", topic = "travel.map" }, "subject"), "travel.map", "both named: the subject by subject")
+    t:eq(S.PlaceOf({ group = "route", topic = "travel.map" }, "use"), "route", "and the group by use")
+    settingsPage(t, "subject", function()
+        local heads = table.concat(S:Headings(), " | ")
+        t:ok(heads:find("General and Appearance | Travel and Questing | Combat and Class | Buffs and Recovery | Gear and Loot | Bags, Vendors and Bank | Professions and Crafting | Auctions and Prices | Party and Dungeons | Advanced and Diagnostics", 1, true) ~= nil,
+            "headings by subject: " .. heads)
+        local wow, last = heads:find("Suggested WoW settings", 1, true), heads:find("Advanced and Diagnostics", 1, true)
+        t:ok(wow and last and wow > last, "WoW's own settings come last, under their own heading")
+        local function has(label)
+            for _, c in ipairs(S:Checks()) do
+                if (c.label:GetText() or ""):find(label, 1, true) == 1 then return true end
+            end
+            return false
+        end
+        for _, label in ipairs({ "Path moves along the route", "Show WoW's quest tracker", "Turn in finished quests for you",
+                                 "Shift + easy key heals you", "Show the Flow Tracker" }) do
+            t:ok(has(label), "the page has \"" .. label .. "\"")
+        end
+    end)
+end)
+
+ns:Register("test", "click: Settings filed, by use or by subject", function(t)
+    local S = ns.settings
+    t:eq(S.Filing(), (ns.db.settings.filing == "subject") and "subject" or "use", "the filing read back")
+    with(ns.db.settings, "filing", nil, function()
+        t:eq(S.Filing(), "use", "never chosen: by when you use them, the usual")
+    end)
+    local mine = ns.db.settings.filing
+    local ok = pcall(S._Build, "use")
+    t:ok(ok, "the page builds")
+    local f = S._Build()
+    local rowUse = f and f.filingRow
+    t:ok(rowUse ~= nil, "a Settings filed row at the top of the page")
+    if not rowUse then return end
+    local bySubject
+    for _, b in ipairs(rowUse.buttons) do if b.value == "subject" then bySubject = b end end
+    t:ok(bySubject ~= nil, "with a By subject button")
+    if bySubject then
+        local ran, why = pcall(bySubject:GetScript("OnClick"), bySubject)
+        t:ok(ran, "click: By subject runs" .. (ran and "" or (": " .. tostring(why))))
+        t:eq(ns.db.settings.filing, "subject", "and is kept")
+        local now = S._Build()
+        t:eq(now and now.filing, "subject", "the page shown is the one filed by subject")
+        local byUse
+        for _, b in ipairs(now and now.filingRow and now.filingRow.buttons or {}) do if b.value == "use" then byUse = b end end
+        if byUse then
+            local ran2 = pcall(byUse:GetScript("OnClick"), byUse)
+            t:ok(ran2 and ns.db.settings.filing == nil, "click: By when you use them goes back (saved as the usual)")
+            t:eq(S._Build().filing, "use", "and shows that page again")
+        end
     end
+    ns.db.settings.filing = mine
+    pcall(S._Build)
 end)
 
 ns:Register("test", "tracker: WoW's own quest tracker, shown or hidden as you set it", function(t)
@@ -14715,7 +14889,7 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
         local ok, items = pcall(sec.build)
         t:ok(ok and type(items) == "table", sec.title .. ": its entries build")
     end
-    t:eq(groups["Arrow"], "route", "the arrow's look: under Finding your way")
+    t:eq(groups["Arrow"], "travel.arrow", "the arrow's look: under Travel and Questing, The arrow")
     t:eq(groups["Key bindings"], nil, "key bindings aren't a second section: they're with the keys already")
     -- The page builds with them, and each button there runs.
     local f = S._Build and S._Build()
@@ -14731,6 +14905,69 @@ ns:Register("test", "click: what left the Flow menu is in Flow Settings, as tick
     -- Flow Meters in the Flow menu: one tick.
     local mi = ns.meters.MenuItems()
     t:eq(#mi, 1, "Flow Meters: shown or not, the rest on its own right-click")
+end)
+
+-------------------------------------------------------------------------------
+-- Settings search: a setting is found by its label, its other words and
+-- its group's words, then its note and help (Z-Flow's search, ported).
+-------------------------------------------------------------------------------
+
+ns:Register("test", "settings search: words find a setting by its label, its other words, then its help", function(t)
+    local S = ns.settings
+    -- Folding: accents and marks off, capitals down, the rest one space.
+    t:eq(S.SearchFold("Café  Junk!"), "cafe junk", "accents and marks fold away")
+    t:eq(S.SearchFold("Colour-Blind"), "colour blind", "a hyphen becomes a space")
+    t:eq(#S.SearchWords("auto sell  junk"), 3, "the words of a search")
+    t:eq(#S.SearchWords("   "), 0, "a blank search has no words")
+    -- The weights: the label most, other words and the group's next, help least.
+    local row = { label = "Flow Seller: auto-sell grey junk", note = "(also on the Flow Seller drawer)",
+        tip = "Sell the grey things in your bags on their own.",
+        groupWords = "Loot and selling at a corpse, at a vendor", synonyms = { "trash" } }
+    t:eq(S.SearchMatch(row, S.SearchWords("junk")), 4, "a word in the label counts most")
+    t:eq(S.SearchMatch(row, S.SearchWords("trash")), 2, "a word among its other words counts next")
+    t:eq(S.SearchMatch(row, S.SearchWords("vendor")), 2, "a word of its group counts next")
+    t:eq(S.SearchMatch(row, S.SearchWords("bags")), 1, "a word in its help counts least")
+    t:eq(S.SearchMatch(row, S.SearchWords("grey junk")), 8, "two label words add up")
+    t:eq(S.SearchMatch(row, S.SearchWords("junk zzz")), nil, "every word must be found")
+    t:eq(S.SearchMatch(row, S.SearchWords("zzz")), nil, "a word nowhere: no match")
+    t:eq(S.SearchMatch(row, {}), nil, "no words: no match")
+    -- The game's colour codes in a label never reach the match.
+    local coded = { label = "|cffffd200Steps|r", groupWords = "" }
+    t:eq(S.SearchMatch(coded, S.SearchWords("steps")), 4, "a coded label still matches its words")
+    t:eq(S.SearchMatch(coded, S.SearchWords("cffffd200")), nil, "the code itself is not a word")
+    -- The starter words: the US spelling finds the colour rows, and junk
+    -- finds the grey-junk tick by the table.
+    t:eq(S.SearchSynonymsFor("Arrow colour by distance")[1], "color", "color is spelled out for the colour rows")
+    t:eq(S.SearchSynonymsFor("No such setting"), nil, "a label with no other words: none")
+    -- A def's own synonyms are read by its label.
+    local before = #S.extraChecks
+    S:AddCheck({ group = "loot", label = "A tick the search test added", synonyms = { "detritus" },
+        get = function() return false end, set = function() end })
+    t:eq(#S.extraChecks, before + 1, "the def was added")
+    t:eq(S.SearchSynonymsFor("A tick the search test added")[1], "detritus", "a def's synonyms ride on its label")
+    S.extraChecks[#S.extraChecks] = nil
+    -- The page builds with its search box, and the search can see its rows:
+    -- built-ins and added ticks alike, each with the label it lights.
+    local f = S._Build and S._Build()
+    t:ok(f ~= nil and f.search ~= nil, "the page has its search box")
+    local rows = S:SearchRows()
+    t:eq(#rows, #S:Checks() + #S:Choices() + #S:Sliders(), "the search sees every row the helpers made (" .. #rows .. ")")
+    local minimap, seller = nil, nil
+    for _, r in ipairs(rows) do
+        if r.label == "Minimap frame" then minimap = r end
+        if r.label == "Flow Seller: auto-sell grey junk" then seller = r end
+        t:ok(r.mark ~= nil and type(r.y) == "number", "every row the search sees can be lit and jumped to")
+    end
+    t:ok(minimap ~= nil, "a built-in row is there (Minimap frame)")
+    t:ok(seller ~= nil, "the seller's tick is there")
+    if seller then
+        t:eq(S.SearchMatch(seller, S.SearchWords("junk")), 4, "on the page, junk finds the grey-junk tick by its label")
+        t:eq(S.SearchMatch(seller, S.SearchWords("trash")), 2, "and trash finds it by its other words")
+    end
+    if minimap then
+        t:ok(minimap.groupWords:find("Finding your way", 1, true) ~= nil, "a row knows its group's words")
+        t:eq(S.SearchMatch(minimap, S.SearchWords("compass")), 2, "compass finds the minimap frame by its other words")
+    end
 end)
 
 -------------------------------------------------------------------------------
@@ -14801,7 +15038,7 @@ end)
 
 ns:Register("test", "settings: the keys are named by button, and no entry is there twice", function(t)
     local S, M = ns.settings, ns.menu
-    t:eq(S.GROUPS[1].title, "Easy keys", "the first group is Easy keys")
+    t:eq(S.TOPICS[1].title, "General and Appearance", "the first topic is General and Appearance")
     local f = S._Build and S._Build()
     t:ok(f ~= nil, "Flow Settings builds")
     if f and f.keyNames then
@@ -21101,6 +21338,77 @@ ns:Register("test", "dungeons: each quest says what it is for you and the next t
     t:eq(cut[1] and #cut[1].list, 3, "the run lists all three quests")
     t:eq(cut[1] and DQ.Levels(cut[1].list), "14-15", "and so its levels")
     t:ok(pcall(DQ.Lines), "/flow dungeonquests builds")
+end)
+
+-------------------------------------------------------------------------------
+-- The Dungeon Quests window: the five groups, chain places, the list.
+-------------------------------------------------------------------------------
+
+ns:Register("test", "dungeons: the window's groups, chain places and lines", function(t)
+    local D, DW = ns.dungeons, ns.dungeonWindow
+    -- Chain places, from fake Questie quests.
+    local quests = {
+        [1] = { Id = 1, name = "First", nextQuestInChain = 2 },
+        [2] = { Id = 2, name = "Second", preQuestSingle = { 1 }, nextQuestInChain = 3 },
+        [3] = { Id = 3, name = "Third", preQuestGroup = { 2 } },
+        [4] = { Id = 4, name = "Alone" },
+    }
+    local get = function(id) return quests[id] end
+    t:eq(D.ChainText(quests[1], get), "Step 1 of 3", "the first of a chain")
+    t:eq(D.ChainText(quests[2], get), "Step 2 of 3", "the middle, walked both ways")
+    t:eq(D.ChainText(quests[3], get), "Step 3 of 3", "the last")
+    t:eq(D.ChainText(quests[4], get), nil, "a quest on its own: no chain place")
+    t:eq(D.ChainText(nil, get), nil, "no quest: nothing")
+    t:eq(D.ChainText(quests[1], nil), nil, "no reader: nothing")
+    -- The five groups, Z-Flow's way.
+    local rows = {
+        { kind = "on", name = "Logged", level = 20 },
+        { kind = "complete", name = "Hand In", level = 18 },
+        { kind = "get", name = "Fetch", level = 15 },
+        { kind = "chain", name = "Chained", level = 16 },
+        { kind = "inside", name = "Insider", level = 17 },
+        { kind = "later", name = "Later", level = 30 },
+        { kind = "cant", name = "Nope", level = 15 },
+        { kind = "done", name = "Did It", level = 14 },
+    }
+    local groups = DW.GroupRows(rows)
+    t:eq(#groups, 5, "five groups")
+    t:eq(groups[1].id, "log", "in your log first")
+    t:eq(#groups[1].rows, 2, "both log kinds together")
+    t:eq(groups[1].rows[1].name, "Hand In", "by level inside a group")
+    t:eq(#groups[2].rows, 2, "to pick up: plain, and after other quests")
+    t:eq(#groups[3].rows, 1, "inside")
+    t:eq(#groups[4].rows, 1, "later")
+    t:eq(groups[5].folded, true, "not for you starts folded")
+    t:eq(#groups[5].rows, 1, "and holds the ones not for you")
+    local listed = 0
+    for _, g in ipairs(groups) do listed = listed + #g.rows end
+    t:eq(listed, 7, "done is counted in the summary, not listed")
+    -- Notes and second lines.
+    t:eq(DW.NoteOf({ state = "unlock", info = { { id = 1, name = "First Part" }, { id = 2, name = "In Log", inLog = true } } }),
+        "First: First Part", "what comes first, the ones in your log left out")
+    t:eq(DW.NoteOf({ state = "nextrun", info = "from level 25" }), "from level 25", "the state's own words")
+    t:eq(DW.NoteOf({ state = "ready" }), nil, "nothing to add")
+    t:eq(DW.SubLine({ chain = "Step 2 of 3", giver = "Thrall", zone = "Orgrimmar" }),
+        "Step 2 of 3 \194\183 Thrall, Orgrimmar", "chain place, then who gives it")
+    t:eq(DW.SubLine({ item = true }), "starts from an item dropped inside", "an item start, no giver")
+    t:eq(DW.SubLine({}), nil, "nothing to say: no line")
+    -- The list and the line over the quests.
+    local catalog = { { name = "The Deadmines" }, { name = "Shadowfang Keep" }, { name = "Blackfathom Deeps" } }
+    t:eq(#DW.FilterCatalog(catalog, "keep"), 1, "the search finds by a part of the name")
+    t:eq(#DW.FilterCatalog(catalog, ""), 3, "an empty search lists them all")
+    t:eq(DW.RangeText({ minQ = 13, maxQ = 22 }), "13-22", "a range")
+    t:eq(DW.RangeText({ minQ = 15, maxQ = 15 }), "15", "one level")
+    t:eq(DW.RangeText({}), nil, "no levels read: nothing")
+    t:eq(DW.SummaryText("The Deadmines", "13-22", 9, 2),
+        "The Deadmines \226\128\148 quests level 13-22: 9 quests, 2 done", "the line over the quests")
+    t:eq(DW.SummaryText("Wailing Caverns", nil, 1, 0), "Wailing Caverns: 1 quest", "no levels, one quest, none done")
+    t:ok(type(ns.commands.dungeonwindow) == "function", "/flow dungeonwindow is there")
+    if D:Available() then
+        local found = false
+        for _, it in ipairs(D:MenuItems()) do if it.dungeonWindow then found = true end end
+        t:ok(found, "the Dungeons section of the menu opens the window")
+    end
 end)
 
 ns:Register("test", "click: a dungeon's three choices and its quest rows", function(t)

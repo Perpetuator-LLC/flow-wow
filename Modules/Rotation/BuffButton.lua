@@ -1547,7 +1547,7 @@ end
 -- Options > AddOns > Flow, under "Flow".
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "buffs",
         label = "Self button beside Flow's icon", frame = "FlowBuffButton",
         note = "(own key: /flow buffkey <key>)",
         tip = "Your buffs (auras, aspects, blessings, party buffs), weapon stones and oils, your bandage and "
@@ -1566,7 +1566,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "buffs",
         window = "buttons", label = "Self button always shows my next buff", editMode = true,
         note = "(off: only when something is due)",
         tip = "Off: the self button shows up when a buff, a stone, a bandage or food is due, and with an enemy targeted it "
@@ -1576,7 +1576,7 @@ if ns.settings and ns.settings.AddCheck then
     })
     -- (0.35.808) BB.FillKey: the key filled before its presses.
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "buffs",
         window = "buttons", label = "Button 2 always shows its key",
         note = "(dim when nothing is due: your form's ready spell, else your heal)",
         tip = "On: with nothing due, button 2 still shows what its key casts, dim, beside its Shift, Ctrl and Alt icons: "
@@ -1587,7 +1587,7 @@ if ns.settings and ns.settings.AddCheck then
     })
     -- (0.35.837) BB.RestKey: button 1's key after a kill.
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "buffs",
         window = "buttons", label = "Button 1 rests you after a fight",
         note = "(nothing to fight: drink, food, your heal, a buff on button 1, the next on button 2)",
         tip = "On: out of a fight with no enemy targeted and nothing from your rotation, button 1's key takes the first of what's "
@@ -1601,7 +1601,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key",
+        group = "key", topic = "buffs",
         label = "Dock the self button under the Flow icon",
         note = "(the two as one block)",
         tip = "The self button sits right under Flow's icon, its little icons under Flow's, with Shift, Ctrl, Alt and C+S written once between the two rows. Off: it stands where you put it.",

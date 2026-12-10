@@ -1,8 +1,11 @@
 -- Flow's settings: a page in the game's Options > AddOns > Flow (the
 -- Settings API; older clients: Interface Options). /flow settings opens it.
 --
--- Flow's own options are grouped by WHEN YOU USE THEM, not by which part of
--- Flow they belong to (0.35.170; they were one long list under "Flow"):
+-- Flow's own options are filed two ways, and the row at the top of the page
+-- picks which ("Settings filed", S.Filing; 0.35.846):
+--
+-- BY WHEN YOU USE THEM (the usual, 0.35.170; they were one long list under
+-- "Flow" before), S.GROUPS:
 --
 --   Easy keys      Click "Set key", press the key (modifiers and mouse
 --                  buttons 3-5 work). If the key already does something,
@@ -21,6 +24,15 @@
 --                  game's windows, tooltips, the intro.
 --   Just for fun   Bonus mode.
 --
+-- BY SUBJECT (pull request 48, YourBIMpossible: Z-Flow's topics, its
+-- Settings/Topics.lua), S.TOPICS: General and Appearance (Windows and
+-- buttons, Chat), Travel and Questing (The arrow, The way there, Flights
+-- and crossings, The map and minimap), Combat and Class (Next spell,
+-- Nameplates, Spells and trainers), Buffs and Recovery, Gear and Loot
+-- (Loot), Bags, Vendors and Bank, Professions and Crafting, Auctions and
+-- Prices, Party and Dungeons, Advanced and Diagnostics. The buttons and
+-- their keys stand first either way.
+--
 -- and, kept apart because they're the game's settings, not Flow's:
 --
 --   Suggested WoW settings
@@ -29,7 +41,22 @@
 --                  Flow suggests and why; "Use Flow's suggestions" sets all.
 --
 -- A new option goes in the group where a player would look for it while
--- doing that thing. From another file: S:AddCheck{ group = "route", ... }.
+-- doing that thing, and names the subject it belongs to as well. From
+-- another file: S:AddCheck{ group = "route", topic = "travel.map", ... }
+-- (a topic's key, or the topic and one of its sections joined by a dot).
+-- Name only the group and the subject is its group's usual one
+-- (S.GROUP_TOPIC); name only a subject (group = "travel.map", the way
+-- pull request 48 wrote them) and the group is that subject's usual one
+-- (S.TOPIC_GROUP). A tick with neither stands under "More" by use and
+-- "Not filed yet" by subject, and the settings self-test fails on it.
+--
+-- A search box at the top of the page finds a setting by its words: its
+-- label first, then other words for it (S.SYNONYMS, or synonyms = {...} on
+-- its AddCheck def) and its group's name, then its note and its help.
+-- Matching rows turn gold and the rest dim, and Enter goes to the next
+-- match: the page is built once at fixed positions, with hand-made rows
+-- (the keys, the buttons) between the rows the helpers make, so a search
+-- lights and jumps rather than moving anything.
 --
 -- Nothing here calls Blizzard's panel functions (ShowUIPanel/HideUIPanel on
 -- their frames): doing that from add-on code taints the game menu.
@@ -40,8 +67,8 @@ ns.settings = S
 
 local frame
 
--- The groups, in the order they're shown. "more" only shows when a file
--- added a tick without naming a group.
+-- The groups, by when you use them, in the order they're shown. "more" only
+-- shows when a file added a tick naming neither a group nor a subject.
 S.GROUPS = {
     { key = "key",    title = "Easy keys",                  note = "your buttons' keys, and what they cast" },
     { key = "group",  title = "In a group",                 note = "playing with other people" },
@@ -53,17 +80,116 @@ S.GROUPS = {
     { key = "fun",    title = "Just for fun" },
     { key = "more",   title = "More" },
 }
-local function groupKnown(key)
-    for _, g in ipairs(S.GROUPS) do if g.key == key then return true end end
-    return false
+local groupKnownSet = {}
+for _, g in ipairs(S.GROUPS) do groupKnownSet[g.key] = true end
+
+-- The topics, by subject, in the order they're shown (Z-Flow's list: its
+-- Settings/Topics.lua). A row names its place in `topic`: a topic's key
+-- ("travel"), or the topic and one of its sections joined by a dot
+-- ("travel.map"). There is no catch-all topic: a row naming no place on
+-- this list stands under "Not filed yet" (S.ExtrasUnfiled), and the
+-- settings self-test fails on it.
+S.TOPICS = {
+    { key = "general",    title = "General and Appearance",   note = "windows, buttons and chat", sections = {
+        { key = "windows", title = "Windows and buttons" },
+        { key = "chat",    title = "Chat" },
+    } },
+    { key = "travel",     title = "Travel and Questing",      note = "the arrow, the route and the map", sections = {
+        { key = "arrow",   title = "The arrow" },
+        { key = "route",   title = "The way there" },
+        { key = "flights", title = "Flights and crossings" },
+        { key = "map",     title = "The map and minimap" },
+    } },
+    { key = "combat",     title = "Combat and Class",         note = "the next spell, nameplates, your class", sections = {
+        { key = "rotation", title = "Next spell" },
+        { key = "plates",   title = "Nameplates" },
+        { key = "spells",   title = "Spells and trainers" },
+    } },
+    { key = "buffs",      title = "Buffs and Recovery",       note = "your buffs, and eating and drinking back up" },
+    { key = "gear",       title = "Gear and Loot",            note = "your gear, and what drops", sections = {
+        { key = "loot",    title = "Loot" },
+    } },
+    { key = "bags",       title = "Bags, Vendors and Bank",   note = "selling, your bags and the bank" },
+    { key = "professions", title = "Professions and Crafting", note = "learning and making things" },
+    { key = "auctions",   title = "Auctions and Prices",      note = "the auction house, and what things fetch" },
+    { key = "party",      title = "Party and Dungeons",       note = "playing with other people" },
+    { key = "advanced",   title = "Advanced and Diagnostics", note = "sound, speed, and sorting Flow out" },
+}
+-- The places on the page, in the order they're drawn: each topic, then
+-- its sections. (General and Appearance is the one exception in the
+-- drawing, not the filing: its Windows and buttons section is drawn at
+-- the top, over the buttons' keys, and the topic's own rows follow it --
+-- see build().)
+S.PLACES = {}
+local placeKnownSet = {}
+for _, t in ipairs(S.TOPICS) do
+    S.PLACES[#S.PLACES + 1] = { key = t.key, title = t.title, note = t.note }
+    placeKnownSet[t.key] = true
+    for _, s in ipairs(t.sections or {}) do
+        local key = t.key .. "." .. s.key
+        S.PLACES[#S.PLACES + 1] = { key = key, title = s.title, section = true }
+        placeKnownSet[key] = true
+    end
+end
+local function placeKnown(key)
+    return placeKnownSet[key] == true
 end
 
--- S:AddCheck{ group, label, note, tip, get, set }: one more tick box, at the
--- end of its group (a key from S.GROUPS; none, or one Flow doesn't know:
--- "More"). Add it before the page first opens (at file load).
+-- A tick that names only one of the two: where it goes in the other. A
+-- group's usual subject, and a subject's usual group (a section first,
+-- then its topic).
+S.GROUP_TOPIC = { key = "combat", group = "party", route = "travel.route", quests = "travel",
+    loot = "bags", learn = "combat.spells", screen = "general", fun = "general" }
+S.TOPIC_GROUP = { general = "screen", travel = "route", ["travel.flights"] = "route", ["travel.arrow"] = "route",
+    ["travel.route"] = "route", ["travel.map"] = "route", combat = "key", ["combat.spells"] = "learn",
+    ["combat.plates"] = "screen",
+    buffs = "key", gear = "loot", bags = "loot", professions = "learn", auctions = "loot",
+    party = "group", advanced = "screen" }
+
+-- How the page is filed: "use" (by when you use them, the usual) or
+-- "subject". Saved for the account: it's how you like to read the page.
+S.FILINGS = { "use", "subject" }
+function S.Filing()
+    local s = ns.db and ns.db.settings
+    return (s and s.filing == "subject") and "subject" or "use"
+end
+
+-- Pure: where a tick (or a menu section: anything with group and topic)
+-- stands when the page is filed by `filing`: a group's key by use, a place
+-- of S.PLACES by subject; by use, "more" when it names neither; by
+-- subject, nil (unfiled) when it names no place.
+function S.PlaceOf(def, filing)
+    if type(def) ~= "table" then
+        if filing == "subject" then return nil end
+        return "more"
+    end
+    local g, tp = def.group, def.topic
+    if filing == "subject" then
+        if placeKnown(tp) then return tp end
+        if placeKnown(g) then return g end                 -- (a subject named as the group, pull request 48's way)
+        local fromGroup = groupKnownSet[g] and S.GROUP_TOPIC[g]
+        return placeKnown(fromGroup) and fromGroup or nil
+    end
+    if groupKnownSet[g] then return g end
+    local subject = (placeKnown(g) and g) or (placeKnown(tp) and tp) or nil
+    if not subject then return "more" end
+    return S.TOPIC_GROUP[subject] or S.TOPIC_GROUP[subject:match("^[^.]+")] or "more"
+end
+
+-- Other words a setting is found by, named on its AddCheck def
+-- (synonyms = { "junk", ... }): the search reads them by the def's label.
+local defSynonyms = {}
+
+-- S:AddCheck{ group, topic, label, note, tip, get, set, synonyms }: one more
+-- tick box, at the end of its group (a key from S.GROUPS) when the page is
+-- filed by use, and of its topic (a place of S.PLACES) when it's filed by
+-- subject (S.PlaceOf). Add it before the page first opens (at file load).
 S.extraChecks = {}
 function S:AddCheck(def)
     self.extraChecks[#self.extraChecks + 1] = def
+    if type(def) == "table" and type(def.label) == "string" and type(def.synonyms) == "table" then
+        defSynonyms[def.label] = def.synonyms
+    end
 end
 -- Menu sections shown here (0.35.277). Pure: what kind of row an entry of
 -- a menu becomes: "check" (it has a tick), "action" (it does something),
@@ -111,15 +237,228 @@ function S.WindowRows(defs, window, title, extra)
 end
 function S:WindowItems(window, title, extra) return S.WindowRows(self.extraChecks, window, title, extra) end
 
--- The added ticks that belong to one group, in the order they were added.
-function S.ExtrasFor(key)
+-- The added ticks filed at one place, in the order they were added. key: a
+-- group's (filed by use) or a place's (by subject); filing: S.Filing()'s
+-- when not given.
+function S.ExtrasFor(key, filing)
+    filing = filing or S.Filing()
     local out = {}
     for _, x in ipairs(S.extraChecks) do
-        local g = groupKnown(x.group) and x.group or "more"
-        if g == key then out[#out + 1] = x end
+        if S.PlaceOf(x, filing) == key then out[#out + 1] = x end
     end
     return out
 end
+
+-------------------------------------------------------------------------------
+-- The search over the page's rows. Pure: no frames, no saved variables.
+-- Ported from Z-Flow's settings search (its Settings/Topics.lua): a row is
+-- found by its label, by other words for it and its group's words, and by
+-- its note and help, in that order of weight.
+-------------------------------------------------------------------------------
+
+-- Letters U+00C0 to U+00FF as plain ones, by the second byte of their two
+-- (\195 then \128 to \191). A space where there is no letter to give.
+local SEARCH_LATIN = "aaaaaaaceeeeiiiidnooooo ouuuuyts" .. "aaaaaaaceeeeiiiidnooooo ouuuuyty"
+
+-- Pure: text folded for matching: lower case, accents and marks off,
+-- anything that isn't a letter or a number becomes one space.
+function S.SearchFold(text)
+    if type(text) ~= "string" then return "" end
+    local s = text:gsub("\195([\128-\191])", function(b)
+        local at = b:byte() - 127
+        return SEARCH_LATIN:sub(at, at)
+    end)
+    s = s:gsub("\197[\146\147]", "oe")
+    s = s:gsub("\197[\160\161]", "s")
+    s = s:gsub("\197[\189\190]", "z")
+    s = s:gsub("\197\184", "y")
+    -- Marks written after their letter (U+0300 to U+036F) are dropped.
+    s = s:gsub("\204[\128-\191]", "")
+    s = s:gsub("\205[\128-\175]", "")
+    s = s:lower():gsub("[^%w]+", " ")
+    s = s:gsub("^ +", "")
+    s = s:gsub(" +$", "")
+    return s
+end
+
+-- Pure: the folded words of a typed search.
+function S.SearchWords(text)
+    local out = {}
+    for word in S.SearchFold(text):gmatch("%S+") do out[#out + 1] = word end
+    return out
+end
+
+-- A row's words with the game's colour and picture codes taken out, so
+-- they never reach the match.
+local function searchPlain(text)
+    local s = tostring(text or "")
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", "")
+    s = s:gsub("|T[^|]*|t", "")
+    s = s:gsub("|r", "")
+    return s
+end
+
+-- Other words a setting is found by, for the rows that name none of their
+-- own: keyed by the row's exact label. A starter pass, in Z-Flow's style:
+-- the word a player would type for the thing, which the label and the
+-- help between them don't already say. Add a row here (or synonyms = {...}
+-- on an AddCheck def) when a setting proves hard to find.
+S.SYNONYMS = {
+    -- Buffs and Recovery; Combat and Class
+    ["Heal yourself: hold"] = { "self cast", "selfcast", "modifier" },
+    ["Shift + easy key heals you"] = { "self heal", "emergency" },
+    ["Alt + easy key: healthstone or potion"] = { "emergency", "panic" },
+    ["Flow key does fishing and gathering steps"] = { "lure", "pole", "herbalism", "mining" },
+    ["Your role"] = { "tank", "healer", "dps", "spec" },
+    ["Cooldowns in a row"] = { "timers", "waits", "faces" },
+    -- Party and Dungeons
+    ["Ctrl + easy key: on a friend you target"] = { "ally" },
+    ["Target button buffs your group"] = { "raid" },
+    ["Accept group invites from friends"] = { "auto invite", "party invite" },
+    -- Travel and Questing
+    ["Arrow"] = { "pointer", "needle" },
+    ["Arrow colour by distance"] = { "color" },
+    ["Arrow follows paths you've walked"] = { "roads", "tracks" },
+    ["Finish a zone before leaving it"] = { "checklist", "complete zone", "stay" },
+    ["Steps"] = { "stops", "how many", "route" },
+    ["Show the route on the world map"] = { "trail", "line", "path", "dashes" },
+    ["Path opacity"] = { "alpha", "faint", "strength" },
+    ["Path moves along the route"] = { "dots", "drift", "animation", "animate" },
+    ["Clean trail on the world map"] = { "dashes", "discs", "dots", "zflow" },
+    ["Walked tracks join within"] = { "paths", "roads" },
+    ["Step areas on the minimap"] = { "circles", "quest areas" },
+    ["Minimap frame"] = { "border", "round", "square", "compass" },
+    ["Profession nodes near you"] = { "herbalism", "mining", "tracking" },
+    ["Colour-blind route colours"] = { "colorblind", "color" },
+    ["Show the paths you've walked on the world map"] = { "tracks", "roads", "history" },
+    ["Draw the walked paths made clean (roads)"] = { "tracks", "streets" },
+    ["Flight masters on the world map"] = { "taxi", "fly" },
+    ["Ring your next step's flight master on the flight map"] = { "taxi", "fly" },
+    ["Zone info when hovering the world map"] = { "level range", "fishing", "levels" },
+    ["World map: one mark a zone when zoomed out"] = { "discs", "zones" },
+    ["Clean map"] = { "questie", "declutter", "icons" },
+    -- Travel and Questing: turning in and accepting
+    ["Turn in finished quests for you"] = { "hand in", "auto turn in", "turnin" },
+    ["Accept Flow's route quests for you"] = { "auto accept", "pick up" },
+    ["Accept every quest for you"] = { "auto accept", "pick up", "all quests" },
+    ["Settings filed"] = { "group", "topic", "subject", "order", "layout" },
+    -- Bags, Vendors and Bank; Gear and Loot
+    ["Leave junk behind when looting"] = { "trash", "auto loot", "greys" },
+    ["Flow Seller: auto-sell at vendors"] = { "junk", "sell all", "trash" },
+    ["Flow Seller: auto-sell grey junk"] = { "junk", "trash", "greys" },
+    ["Flow Seller: auto-cleanup after selling"] = { "tidy", "clean up", "broom" },
+    -- Combat and Class; Professions and Crafting
+    ["New spells: offer to place or bind them"] = { "trainer", "learn", "rank" },
+    ["Upgrade spell ranks on your bars"] = { "trainer", "rank up", "higher rank" },
+    ["Profession reminders"] = { "trainer" },
+    -- General and Appearance; Advanced and Diagnostics
+    ["Tooltips where WoW shows them"] = { "step card", "hover" },
+    ["Intro on the arrow when you log in"] = { "splash", "login", "welcome" },
+    ["Keep what you typed in chat over a reload"] = { "history", "remember" },
+    ["Your whispers back in chat after a reload"] = { "history", "remember", "tells" },
+    ["Restart WoW's sound when your speakers change"] = { "audio", "headphones", "volume" },
+    -- The self button and the Flow key's extras
+    ["After a fight: eat and drink in one sit, or bandage when that covers it"] = { "food", "drink", "rest" },
+    ["Sit by a campfire for the camp buffs"] = { "cooking", "fire", "rest" },
+    ["Hide before eating when an enemy is near"] = { "stealth", "safe" },
+    ["Fishing on the self button, your weapon on the target button"] = { "pole", "lure" },
+    ["The Flow key casts your teleport or hearthstone"] = { "hearth", "home" },
+    ["The Flow key resurrects a dead friend you target"] = { "res", "revive" },
+    ["The Flow key skins a looted corpse"] = { "skinning", "leather" },
+    ["The Flow key opens clams, crates and boxes in your bags"] = { "lockboxes" },
+    ["Offer Find Herbs / Find Minerals on your Flow key"] = { "tracking", "nodes", "gathering" },
+    ["Hold hard and elite quests while solo"] = { "difficult", "later", "wait" },
+    ["Gear sets keep up with your upgrades"] = { "equipment", "outfit", "best gear" },
+    ["Make money at the auction house (experimental)"] = { "ah", "gold", "auctioneer" },
+    ["Say when you're in a zone you haven't picked"] = { "warning", "wrong zone" },
+}
+
+-- The other words for one row's label: its own def's first (AddCheck rows
+-- carry theirs with them), then the table's.
+function S.SearchSynonymsFor(label)
+    if type(label) ~= "string" then return nil end
+    local own = defSynonyms[label]
+    if own then return own end
+    return S.SYNONYMS[label]
+end
+
+-- A place's words for the middle of the search: its topic's title and
+-- note, and the place's own title when it is a section (so "arrow" finds
+-- the rows filed under The arrow, and "map" the ones under The map and
+-- minimap). "suggest" is the game's own settings, kept apart below
+-- Flow's. Filed by use, a group's title and note.
+local function searchPlaceWords(key)
+    if key == "suggest" then return "Suggested WoW settings the game's own settings" end
+    if type(key) ~= "string" then return "" end
+    if groupKnownSet[key] then
+        for _, g in ipairs(S.GROUPS) do
+            if g.key == key then return (g.title or "") .. " " .. (g.note or "") end
+        end
+    end
+    local topicKey = key:match("^[^.]+") or key
+    local words = ""
+    for _, t in ipairs(S.TOPICS) do
+        if t.key == topicKey then
+            words = (t.title or "") .. " " .. (t.note or "")
+            break
+        end
+    end
+    for _, p in ipairs(S.PLACES) do
+        if p.key == key and p.section then
+            words = words .. " " .. (p.title or "")
+            break
+        end
+    end
+    return words
+end
+
+-- Pure: how well a row matches a search, or nil when it doesn't. Every
+-- word must be found somewhere: a word in the label counts 4, one in the
+-- row's other words or its group's words counts 2, one in its note or its
+-- help counts 1. row: { label, note, tip, groupWords, synonyms }.
+function S.SearchMatch(row, words)
+    if type(row) ~= "table" or type(words) ~= "table" or #words == 0 then return nil end
+    local extra = {}
+    if type(row.synonyms) == "table" then
+        for i = 1, #row.synonyms do
+            if type(row.synonyms[i]) == "string" then extra[#extra + 1] = row.synonyms[i] end
+        end
+    end
+    if type(row.groupWords) == "string" then extra[#extra + 1] = row.groupWords end
+    local label = S.SearchFold(searchPlain(row.label))
+    local mid = S.SearchFold(table.concat(extra, " "))
+    local rest = S.SearchFold(searchPlain(row.note) .. " " .. searchPlain(row.tip))
+    local score = 0
+    for i = 1, #words do
+        local word = words[i]
+        if label:find(word, 1, true) then
+            score = score + 4
+        elseif mid:find(word, 1, true) then
+            score = score + 2
+        elseif rest:find(word, 1, true) then
+            score = score + 1
+        else
+            return nil
+        end
+    end
+    return score
+end
+
+-- The added ticks that name no subject on the list, by their topic or their
+-- group (S.PlaceOf). Filed by subject they are drawn last, under "Not filed
+-- yet" (by use: under More), so a tick is never hidden -- and the settings
+-- self-test fails while any exist.
+function S.ExtrasUnfiled()
+    local out = {}
+    for _, x in ipairs(S.extraChecks) do
+        if not S.PlaceOf(x, "subject") then out[#out + 1] = x end
+    end
+    return out
+end
+
+-- (Tests) is this a place a tick may name? A topic's key, or a topic and
+-- one of its sections joined by a dot.
+function S.PlaceKnown(key) return placeKnown(key) end
 
 local MODIFIER_KEYS = {
     LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true,
@@ -342,7 +681,21 @@ function S.SuggestWill(list)
     return string.format("Would change %d setting%s: %s.", n, n == 1 and "" or "s", table.concat(names, "; "))
 end
 
--- A group's heading; note: a few grey words beside it (when you'd use these).
+-- The search's rows: every row the helpers below make, in page order,
+-- with the words it is found by (see S.SearchMatch), the label the search
+-- lights, and where on the page it stands. build() says which place it
+-- is in as it goes (buildingPlace); a row made under no place still
+-- counts, with no place words.
+local searchRows = {}
+local buildingPlace
+local function noteSearchRow(text, note, tip, mark, y)
+    if not mark then return end
+    searchRows[#searchRows + 1] = { label = text, note = note, tip = tip,
+        groupWords = searchPlaceWords(buildingPlace), synonyms = S.SearchSynonymsFor(text),
+        mark = mark, y = y }
+end
+
+-- A topic's heading; note: a few grey words beside it (what the topic covers).
 local function heading(f, y, text, note)
     local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     h:SetPoint("TOPLEFT", 16, y)
@@ -359,6 +712,15 @@ local function heading(f, y, text, note)
     line:SetSize(WIDTH - 40, 1)
     line:SetColorTexture(1, 0.82, 0.25, 0.5)
     return y - 34
+end
+
+-- A section's heading inside its topic: smaller than a topic's, and not
+-- one of the page's headings (S:Headings is the topics, top to bottom).
+local function subheading(f, y, text)
+    local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h:SetPoint("TOPLEFT", 16, y)
+    h:SetText(text)
+    return y - 26
 end
 
 -- A tick box: label, grey note, tooltip; get() -> on, set(on).
@@ -390,6 +752,7 @@ local function check(f, y, text, note, tip, get, set)
         c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     frame.checks[#frame.checks + 1] = c
+    noteSearchRow(text, note, tip, c.label, y)
     return c, y - 28
 end
 
@@ -425,6 +788,7 @@ local function choices(f, y, text, tip, options, get, set, tipTitle)
         prev = b
     end
     frame.choices[#frame.choices + 1] = row
+    noteSearchRow(text, nil, tip, l, y)
     return row, y - 30
 end
 
@@ -470,10 +834,16 @@ local function slider(f, y, text, tip, min, max, step, get, set, fmt)
         s:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     frame.sliders[#frame.sliders + 1] = s
+    noteSearchRow(text, nil, tip, l, y)
     return s, y - 30
 end
 
-local function build(parent)
+-- One page of Flow Settings, filed by `filing` ("use" or "subject",
+-- S.Filing). Each way is built once, the first time it's wanted, and kept:
+-- switching shows the other (S.ShowPage). `frame` is the page in use.
+local pages = {}
+local function build(parent, filing)
+    filing = filing == "subject" and "subject" or "use"
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 0, -4)
     scroll:SetPoint("BOTTOMRIGHT", -28, 4)
@@ -481,17 +851,130 @@ local function build(parent)
     f:SetSize(WIDTH, 900)
     scroll:SetScrollChild(f)
     f.scroll = scroll
+    f.filing = filing
+    f.onParent = { scroll }   -- (what hangs on the canvas itself: shown and hidden with the page)
+    pages[filing] = f
     frame = f
     f.checks = {}
     f.choices = {}
     f.sliders = {}
+    searchRows = {}
+    f.searchRows = searchRows
+    buildingPlace = nil
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     f.title:SetPoint("TOPLEFT", 16, -12)
     f.title:SetText("Flow Settings  |cff888888v" .. (ns.Version and ns.Version() or "?") .. "|r")
 
-    -- Easy keys: the key itself first (the rest of the group follows below).
-    local y = heading(f, -52, S.GROUPS[1].title, S.GROUPS[1].note)
+    -- How the page is filed (0.35.846): by when you use them (the usual) or
+    -- by subject (pull request 48). Both stay: which reads better is a
+    -- matter of taste.
+    local y
+    f.filingRow, y = choices(f, -46, "Settings filed",
+        "By when you use them (the usual): Easy keys, In a group, Finding your way, Quests, Loot and selling, New spells and professions, On your screen. "
+            .. "By subject: General and Appearance, Travel and Questing, Combat and Class, Buffs and Recovery, Gear and Loot, Bags, Vendors and Bank, "
+            .. "Professions and Crafting, Auctions and Prices, Party and Dungeons, Advanced and Diagnostics. The same settings either way; only the order changes.",
+        { { "By when you use them", "use", 150 }, { "By subject", "subject", 90 } },
+        function() return S.Filing() end,
+        function(v) S.SetFiling(v) end)
+
+    -- The places' rows are drawn by the loop further down, from the
+    -- built-in rows (`rows`, each filed both ways) and the ticks other files
+    -- added (S:AddCheck). Two helpers first, shared with the top of the
+    -- page: a place's added ticks, and what moved here from the arrow's
+    -- menu under a place. (y is the page's cursor, shared by every builder
+    -- below.)
+    local function drawExtras(key)
+        for _, x in ipairs(S.ExtrasFor(key, filing)) do
+            _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
+        end
+    end
+    local function sectionsAt(key)
+        local out = {}
+        for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
+            if S.PlaceOf(sec, filing) == key then out[#out + 1] = sec end
+        end
+        return out
+    end
+    local function drawSections(key)
+        -- What moved here from the arrow's menu: a small heading, then its entries.
+        for _, sec in ipairs(sectionsAt(key)) do
+            local okB, list = pcall(sec.build)
+            local drawn = false
+            for _, it in ipairs(okB and list or {}) do
+                local kind = S.MenuRowKind(it)
+                if kind and not drawn then
+                    drawn = true
+                    local sub = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                    sub:SetPoint("TOPLEFT", 16, y - 6)
+                    sub:SetText(sec.title)
+                    y = y - 24
+                end
+                local text = S.MenuRowText(it)
+                local function current()
+                    local okN, now = pcall(sec.build)
+                    local cur = okN and S.FindMenuItem(now, text) or nil
+                    if cur and cur.refresh then pcall(cur.refresh, cur) end
+                    return cur
+                end
+                if kind == "check" then
+                    _, y = check(f, y, text, nil, it.tip,
+                        function() local cur = current(); return (cur and cur.checked) and true or false end,
+                        function() local cur = current(); if cur and cur.func then cur.func() end end)
+                elseif kind == "action" then
+                    local b = button(f, text, 420)
+                    b:SetPoint("TOPLEFT", 18, y)
+                    b:SetScript("OnClick", function()
+                        local cur = current()
+                        if cur and cur.func then pcall(cur.func) end
+                    end)
+                    f.menuButtons = f.menuButtons or {}
+                    f.menuButtons[#f.menuButtons + 1] = b
+                    y = y - 28
+                end
+            end
+        end
+    end
+    -- The built-in rows, each filed both ways: addRow(group, topic, draw) by
+    -- use and by subject, in the order they're drawn within a place. A row
+    -- added with after = true comes after the place's added ticks.
+    local rows = {}
+    local function addRow(group, topic, draw, after)
+        rows[#rows + 1] = { group = group, topic = topic, draw = draw, after = after }
+    end
+    local function rowsAt(key)
+        local out = {}
+        for _, r in ipairs(rows) do
+            if S.PlaceOf(r, filing) == key then out[#out + 1] = r end
+        end
+        return out
+    end
+    -- One place whole: its built-in rows, then its added ticks, then what
+    -- moved here from the menu, then its rows that come after the ticks.
+    local function drawPlace(key)
+        buildingPlace = key
+        local here = rowsAt(key)
+        for _, r in ipairs(here) do if not r.after then r.draw() end end
+        drawExtras(key)
+        drawSections(key)
+        for _, r in ipairs(here) do if r.after then r.draw() end end
+    end
+
+    -- The buttons and their keys stand at the top of the page (they are
+    -- the page's main job), under the first heading: Easy keys by use;
+    -- General and Appearance, Windows and buttons by subject. The rest of
+    -- that place follows them.
+    f.groupTop = {}
+    local first = filing == "subject" and "general.windows" or "key"
+    if filing == "subject" then
+        f.groupTop["general"] = y
+        y = heading(f, y, S.TOPICS[1].title, S.TOPICS[1].note)
+        f.groupTop["general.windows"] = y
+        y = subheading(f, y, "Windows and buttons")
+    else
+        f.groupTop["key"] = y
+        y = heading(f, y, S.GROUPS[1].title, S.GROUPS[1].note)
+    end
     local name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     name:SetPoint("TOPLEFT", 16, y - 4)
     name:SetText("Button 1 key:")
@@ -686,27 +1169,24 @@ local function build(parent)
     shownHelp:SetJustifyH("LEFT")
     shownHelp:SetText("Lists them in chat: keys that cast a spell at once, set from the Flow Spells list.")
     y = y - 32
+
+    -- Flow's own options: each place's built-in rows (below), then the
+    -- ticks other files added to it with S:AddCheck. Every row says where
+    -- it stands both ways: addRow(group by use, place by subject, draw).
+
+    -- Easy keys: what it casts in and around fights.
     -- Heals land on you when nobody friendly is targeted (the game's Auto
     -- Self Cast, in the setup suggestions); this key forces it on you anyway.
-    f.selfCastRow, y = choices(f, y, "Heal yourself: hold",
-        "Hold this while casting a heal to put it on yourself even with someone else targeted. With nobody friendly targeted, heals land on you with no key at all (Auto Self Cast, in Flow's suggestions below).",
-        { { "Alt", "ALT", 46 }, { "Ctrl", "CTRL", 46 }, { "Shift", "SHIFT", 50 }, { "None", "NONE", 50 } },
-        function() return GetModifiedClick and GetModifiedClick("SELFCAST") or "ALT" end,
-        function(v)
-            if InCombatLockdown() then ns:Print("can't change that in combat") return end
-            if SetModifiedClick then SetModifiedClick("SELFCAST", v) end
-            if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
-        end)
-
-    -- Flow's own options, grouped by when you use them (S.GROUPS), not by
-    -- which part of Flow they belong to. Each group: its built-in rows
-    -- (below), then the ticks other files added to it with S:AddCheck.
-    local _
-    local rows = {}
-
-    -- Easy keys: what it casts in and around fights. (The key itself,
-    -- hover-to-bind and "heal yourself" are above, under the same heading.)
-    rows.key = function()
+    addRow("key", "buffs", function()
+        f.selfCastRow, y = choices(f, y, "Heal yourself: hold",
+            "Hold this while casting a heal to put it on yourself even with someone else targeted. With nobody friendly targeted, heals land on you with no key at all (Auto Self Cast, in Flow's suggestions below).",
+            { { "Alt", "ALT", 46 }, { "Ctrl", "CTRL", 46 }, { "Shift", "SHIFT", 50 }, { "None", "NONE", 50 } },
+            function() return GetModifiedClick and GetModifiedClick("SELFCAST") or "ALT" end,
+            function(v)
+                if InCombatLockdown() then ns:Print("can't change that in combat") return end
+                if SetModifiedClick then SetModifiedClick("SELFCAST", v) end
+                if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+            end)
         _, y = check(f, y, "Shift + easy key heals you", "(works in fights too)",
             "The target button's key can't change what it casts during a fight (WoW's rule), so a heal Flow shows mid-fight can't be cast with it. Shift + your key always casts your fastest heal on you, fights included.",
             function() return ns.db.cast.shiftHeal ~= false end,
@@ -715,13 +1195,17 @@ local function build(parent)
             "Alt + your easy key uses your healthstone, or your best healing potion when you carry no healthstone, even when it's on none of your bars. It's set before the fight and can't switch during one.",
             function() return ns.db.cast.altItem ~= false end,
             function(on) ns.db.cast.altItem = on; if ns.cast and ns.cast._setEmergency then ns.cast._setEmergency() end end)
+    end)
+    addRow("key", "professions", function()
         _, y = check(f, y, "Flow key does fishing and gathering steps", "(/flow action)",
             "Out of combat at a fishing or gathering step, the key equips your pole, puts on a lure, casts and reels in; at veins and herbs it gathers.",
             function() return ns.db.actions.enabled ~= false end,
             function(on) ns.db.actions.enabled = on end)
-        -- Your role: what Flow plays you as (dps / heal / tank: one of your
-        -- class's specs each). "Why don't we have a section or an option to
-        -- set your spec?"
+    end)
+    -- Your role: what Flow plays you as (dps / heal / tank: one of your
+    -- class's specs each). "Why don't we have a section or an option to
+    -- set your spec?"
+    addRow("key", "combat", function()
         local cd = ns:ClassData()
         if cd and cd.specs then
             local opts, specNames = { { "Auto", "auto", 46 } }, {}
@@ -738,9 +1222,12 @@ local function build(parent)
                 function() return (ns.db.spec and ns.db.spec.role) or "auto" end,
                 function(v) ns.db.spec.role = v ~= "auto" and v or nil end)
         end
-        -- Paladins: the seal Flow suggests. Two rows of buttons, one choice.
-        local pal = select(2, UnitClass("player")) == "PALADIN" and ns:Get("rotation", "PALADIN")
-        if pal and pal.SetSeal then
+    end)
+    -- Paladins: the seal Flow suggests (two rows of buttons, one choice),
+    -- and the blessing Flow keeps on you.
+    local pal = select(2, UnitClass("player")) == "PALADIN" and ns:Get("rotation", "PALADIN")
+    if pal and pal.SetSeal then
+        addRow("key", "combat.spells", function()
             local tip = "Auto (the usual): by your role (\"Your role\" above). Tanking: Fury; DPS: Command once you have it; healing in a group: Wisdom; otherwise Righteousness. Pick a seal and Flow suggests that one instead (until you know it, its usual one). Or just cast the seal you want: in Auto, Flow suggests that one from then on while you play that role, until you cast another (with a seal picked here, a cast lasts the fight). Auto goes back to your role's and forgets the seals you cast. Also /flow seal. This character only."
             local get = function() return ns.db.paladinSeal or "auto" end
             local set = function(v) pal.SetSeal(v ~= "auto" and v or nil) end
@@ -750,17 +1237,19 @@ local function build(parent)
             f.sealRow2, y = choices(f, y, "", tip,
                 { { "Light", "Seal of Light", 50 }, { "Justice", "Seal of Justice", 60 },
                   { "Crusader", "Seal of the Crusader", 70 }, { "Fury", "Seal of Fury", 46 } }, get, set, "Paladin seal")
+        end)
+        addRow("key", "buffs", function()
             local btip = "The blessing Flow keeps on you. Auto (the usual): by your role (\"Your role\" above). Healing: Wisdom; tanking: Kings once you have it; otherwise Might. In Auto you can also just cast the blessing you want on yourself: Flow keeps that one for the role you're playing (Salvation, Light and Sanctuary too); Auto here forgets it. Pick one here and it stays, whatever you cast. Blessings on your group are separate. Also /flow blessing. This character only."
             f.blessRow, y = choices(f, y, "Paladin blessing", btip,
                 { { "Auto", "auto", 46 }, { "Might", "Blessing of Might", 54 },
                   { "Wisdom", "Blessing of Wisdom", 62 }, { "Kings", "Blessing of Kings", 50 } },
                 function() return ns.db.paladinBlessing or "auto" end,
                 function(v) pal.SetBlessing(v ~= "auto" and v or nil) end)
-        end
+        end)
     end
 
     -- In a group: what Flow does for and with the people you play with.
-    rows.group = function()
+    addRow("group", "party", function()
         _, y = check(f, y, "Ctrl + easy key: on a friend you target", "(heals and buffs)",
             "Your buffs and heals always go on you, even with a friend targeted. Ticked: with a friendly player targeted, Ctrl + your easy key casts the shown heal or buff on them. Otherwise (and with this off) Ctrl + key casts your second attack, or the next way to heal up between fights.",
             function() return ns.db.cast.ctrlTarget ~= false end,
@@ -780,10 +1269,10 @@ local function build(parent)
             "Invites from your friends list and Battle.net friends are accepted for you. Anyone else gets the usual popup.",
             function() return ns.db.invites.friends ~= false end,
             function(on) ns.db.invites.friends = on end)
-    end
+    end)
 
     -- Finding your way: the arrow, the order of the route, and the map.
-    rows.route = function()
+    addRow("route", "travel.arrow", function()
         f.arrowRow, y = choices(f, y, "Arrow",
             "Modern (default): a glossy chevron floating over its shadow; when you arrive, a glowing ring with ripples and a beam of light. 3D: the chevron of lines over a ring of pillars. Flat: the plain line arrow. All turn left and right; WoW: Forever gives no heights, so none can point up or down. Also in the arrow's right-click menu and /flow nav arrow.",
             { { "Modern", "modern", 64 }, { "3D", "3d", 40 }, { "Flat", "flat", 44 } },
@@ -797,6 +1286,8 @@ local function build(parent)
             "On (default): the arrow follows a path you've walked before when that's at most half again as long as the straight line (round a cliff, along a road), and the world map's dotted path bends with it. Into caves and buildings, and into places with their own way in (up Thunder Bluff by its lifts, into the next zone by its pass), it always takes the way you've used. Off: straight at the step, except those.",
             function() return ns.db.nav.arrowPaths ~= false end,
             function(on) ns.db.nav.arrowPaths = on end)
+    end)
+    addRow("route", "travel.route", function()
         _, y = check(f, y, "Finish a zone before leaving it", "(quests too low or high don't count)",
             "The route does this zone's quests before heading to the next zone. Quests too low (less XP) or 3+ levels above you don't hold you here, and a step just over the border or your class trainer can come any time. Waiting steps say \"(Westfall, after this zone)\".",
             function() return ns.db.nav.zoneFirst ~= false end,
@@ -807,6 +1298,8 @@ local function build(parent)
             { { "Next + its area", 1, 110 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", 0, 48 } },
             function() return ns.nav:AreaMode() and 1 or ns.nav:StopsShown() or 0 end,
             function(v) if v == "area" then ns.nav:SetArea(true) else ns.nav:SetStopsShown(v) end end)
+    end)
+    addRow("route", "travel.map", function()
         _, y = check(f, y, "Show the route on the world map", nil, nil,
             function() return ns.db.nav.mapLines ~= false end,
             function(on) ns.db.nav.mapLines = on end)
@@ -843,13 +1336,15 @@ local function build(parent)
             "Where ore and herbs your professions can gather spawn around you and your next step: tan (ore) and green (herb) clouds on the minimap, and \"Nearby: Iron Deposit x3\" under the Flow Tracker's steps (+skill when it still raises your skill).",
             function() return ns.db.nav.nearbyNodes ~= false end,
             function(on) ns.db.nav.nearbyNodes = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
+    end)
+    addRow("route", "travel.arrow", function()
         _, y = check(f, y, "Colour-blind route colours", "(safer colours)",
             "The arrow (and the trail to your next step) is coloured by distance: grey = in another zone, orange to green = closing in, blue = you're in the area. The route's colour shows its state: blue = Shortest path, purple = Most XP first, orange = Custom route (you picked the next step), green = your own waypoint (the arrow too, with \"Arrow colour by distance\" off). On: the same roles in colours that stay apart for the common kinds of colour blindness.",
             function() return ns.theme:ColorBlind() end, function(on) ns.theme:SetColorBlind(on) end)
-    end
+    end)
 
     -- Quests: at the NPC.
-    rows.quests = function()
+    addRow("quests", "travel", function()
         _, y = check(f, y, "Turn in finished quests for you", "(hold Ctrl at the NPC to skip)",
             "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick). Quests that take gold are left to you.",
             function() return ns.db.quests.autoTurnIn ~= false end,
@@ -864,14 +1359,16 @@ local function build(parent)
             "Flow accepts every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins stay yours (they spend things). Also a tick on the quest window.",
             function() return ns.db.quests.acceptAll == true end,
             function(on) ns.db.quests.acceptAll = on; barNow() end)
-    end
+    end)
 
     -- Loot and selling: at a corpse, at a vendor.
-    rows.loot = function()
+    addRow("loot", "gear.loot", function()
         _, y = check(f, y, "Leave junk behind when looting", "(Flow auto-loots the rest)",
             "Grey items stay in the corpse; everything else (money, quest items, gear, materials) is looted for you. The game's own Auto Loot can't skip junk, so Flow does the looting while this is on and gives it back when you turn this off. Hold Shift to loot by hand. With Skinning, leave it off: a corpse with junk still on it can't be skinned.",
             function() return ns.db.loot.skipJunk == true end,
             function(on) ns.lootFilter:SetEnabled(on) end)
+    end)
+    addRow("loot", "bags", function()
         _, y = check(f, y, "Flow Seller: auto-sell at vendors", "(also on the Flow Seller drawer)",
             "When you open a vendor, sell everything Flow marks to sell: up to 12 a visit, so you can buy any back (Flow then never sells it again).",
             function() return ns.db.sell.autoAll == true end,
@@ -884,10 +1381,10 @@ local function build(parent)
             "After the Flow Seller sells something, your bags are tidied with the game's Clean Up Bags (the broom on your bags).",
             function() return ns.db.sell.autoCleanup ~= false end,
             function(on) ns.db.sell.autoCleanup = on end)
-    end
+    end)
 
     -- New spells and professions: when you learn something.
-    rows.learn = function()
+    addRow("learn", "combat.spells", function()
         _, y = check(f, y, "New spells: offer to place or bind them", "(/flow newspell)",
             "When you learn a spell, a small card shows it for 10 s: put it on your bar, drag it where you want it, bind a key to it (you confirm first), or say you don't want it on your bars (Flow then stops asking).",
             function() return ns.db.spellbar.offer ~= false end,
@@ -896,15 +1393,18 @@ local function build(parent)
             "When you learn a higher rank of a spell, every action bar slot with an older rank of it gets the new one (after the fight, if you're in one). A lower rank you put back on purpose stays until you learn the next rank.",
             function() return ns.db.spellbar.upgradeRanks ~= false end,
             function(on) ns.db.spellbar.upgradeRanks = on end)
+    end)
+    addRow("learn", "professions", function()
         _, y = check(f, y, "Profession reminders", "(/flow prof remind)",
             "Now and then (after you log in, when you level up, when a skill reaches its cap, in a town with a trainer you need) a small card says what to learn or train next for your professions, and can point the arrow at the trainer. It closes by itself after 8 s.",
             function() return ns.db.prof.remind ~= false end,
             function(on) ns.db.prof.remind = on end)
-    end
+    end)
 
     -- On your screen: Flow's windows (registry "window"), then what other
-    -- files add (the trackers, Flow's buttons on the game's windows).
-    rows.screen = function()
+    -- files add (the trackers, Flow's buttons on the game's windows), then
+    -- the tooltips and the intro.
+    addRow("screen", "general.windows", function()
         local wins = {}
         for _, w in ns:Each("window") do wins[#wins + 1] = w end
         table.sort(wins, function(a, b) return (a.order or 50) < (b.order or 50) end)
@@ -914,94 +1414,81 @@ local function build(parent)
                 function() local ok, h = pcall(w.hidden); return not (ok and h) end,
                 function(on) pcall(on and w.show or w.hide) end)
         end
-        -- (After the ticks other files add: the trackers, Flow's buttons.)
-        return function()
-            _, y = check(f, y, "Tooltips where WoW shows them", "(and the step card)",
-                "Flow's tooltips and its step card open where WoW shows its own tooltips (the spot you set in Edit Mode or the interface options). Off: next to what you hover or click. A step card you dragged somewhere stays there. (The arrow's drawer opens beside the arrow, or where you Ctrl-dragged it.)",
-                function() return ns.TipsAtGameSpot() end,
-                function(on) ns.db.settings.tipsBeside = not on end)
-            _, y = check(f, y, "Intro on the arrow when you log in", "(/flow splash replays it)",
-                "After logging in or /reload the arrow spins, shows FLOW in its ring, and the version and status underneath.",
-                function() return ns.db.splash.enabled ~= false end,
-                function(on) ns.db.splash.enabled = on end)
-        end
+    end)
+    addRow("screen", "general", function()
+        _, y = check(f, y, "Tooltips where WoW shows them", "(and the step card)",
+            "Flow's tooltips and its step card open where WoW shows its own tooltips (the spot you set in Edit Mode or the interface options). Off: next to what you hover or click. A step card you dragged somewhere stays there. (The arrow's drawer opens beside the arrow, or where you Ctrl-dragged it.)",
+            function() return ns.TipsAtGameSpot() end,
+            function(on) ns.db.settings.tipsBeside = not on end)
+        _, y = check(f, y, "Intro on the arrow when you log in", "(/flow splash replays it)",
+            "After logging in or /reload the arrow spins, shows FLOW in its ring, and the version and status underneath.",
+            function() return ns.db.splash.enabled ~= false end,
+            function(on) ns.db.splash.enabled = on end)
+    end, true)
+
+    -- Just for fun: Bonus mode and its extras. (By subject it has no topic
+    -- of its own: optional presentation, so General and Appearance.)
+    if ns.bonus then
+        addRow("fun", "general", function()
+            _, y = check(f, y, "Bonus mode: extras just for fun", "(off by default; /flow bonus)",
+                "Turns on Flow's fun extras, listed below (each has its own switch).",
+                function() return ns.bonus:On() end,
+                function(on) ns.bonus:Set(on) end)
+            for _, x in ipairs(ns.bonus.EXTRAS) do
+                _, y = check(f, y, "   " .. x.label, "(needs Bonus mode)", x.why,
+                    function() return ns.db.bonus[x.key] ~= false end,
+                    function(on) ns.db.bonus[x.key] = on end)
+            end
+        end, true)
     end
 
-    -- Just for fun: Bonus mode and its extras.
-    rows.fun = function()
-        if not ns.bonus then return end
-        _, y = check(f, y, "Bonus mode: extras just for fun", "(off by default; /flow bonus)",
-            "Turns on Flow's fun extras, listed below (each has its own switch).",
-            function() return ns.bonus:On() end,
-            function(on) ns.bonus:Set(on) end)
-        for _, x in ipairs(ns.bonus.EXTRAS) do
-            _, y = check(f, y, "   " .. x.label, "(needs Bonus mode)", x.why,
-                function() return ns.db.bonus[x.key] ~= false end,
-                function(on) ns.db.bonus[x.key] = on end)
-        end
-    end
+    -- The first place, under the keys: Easy keys' rows by use, Windows and
+    -- buttons' by subject.
+    drawPlace(first)
 
-    if not ns.bonus then rows.fun = nil end   -- (no heading over nothing)
-    f.groupTop = {}
-    for i, g in ipairs(S.GROUPS) do
-        local extras = S.ExtrasFor(g.key)
-        if rows[g.key] or #extras > 0 then
-            -- (The first group's heading is drawn above, over the key itself.)
-            if i > 1 then
+    -- Every other place, in order, under its heading.
+    local function has(key)
+        return #rowsAt(key) > 0 or #S.ExtrasFor(key, filing) > 0 or #sectionsAt(key) > 0
+    end
+    if filing == "subject" then
+        -- Each topic's heading, then its sections'. (General and
+        -- Appearance's heading is at the top of the page; its own rows
+        -- follow Windows and buttons with no second heading.)
+        for _, p in ipairs(S.PLACES) do
+            if p.key ~= first and has(p.key) then
+                y = y - 10
+                if p.key ~= "general" then
+                    f.groupTop[p.key] = y
+                    if p.section then y = subheading(f, y, p.title) else y = heading(f, y, p.title, p.note) end
+                end
+                drawPlace(p.key)
+            end
+        end
+        -- Ticks that name no place on the list: drawn last, never hidden --
+        -- and the settings self-test fails while any stand here.
+        buildingPlace = nil
+        local unfiled = S.ExtrasUnfiled()
+        if #unfiled > 0 then
+            y = y - 10
+            y = heading(f, y, "Not filed yet", "added without a topic: file each under one")
+            for _, x in ipairs(unfiled) do
+                _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
+            end
+        end
+    else
+        for _, g in ipairs(S.GROUPS) do
+            if g.key ~= first and has(g.key) then
                 y = y - 10
                 f.groupTop[g.key] = y
                 y = heading(f, y, g.title, g.note)
+                drawPlace(g.key)
             end
-            -- A group's rows may hand back a function: the rows that come after the added ticks.
-            local after = rows[g.key] and rows[g.key]()
-            for _, x in ipairs(extras) do
-                _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
-            end
-            -- What moved here from the arrow's menu: a small heading, then its entries.
-            for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
-                if sec.group == g.key then
-                    local okB, list = pcall(sec.build)
-                    local drawn = false
-                    for _, it in ipairs(okB and list or {}) do
-                        local kind = S.MenuRowKind(it)
-                        if kind and not drawn then
-                            drawn = true
-                            local sub = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                            sub:SetPoint("TOPLEFT", 16, y - 6)
-                            sub:SetText(sec.title)
-                            y = y - 24
-                        end
-                        local text = S.MenuRowText(it)
-                        local function current()
-                            local okN, now = pcall(sec.build)
-                            local cur = okN and S.FindMenuItem(now, text) or nil
-                            if cur and cur.refresh then pcall(cur.refresh, cur) end
-                            return cur
-                        end
-                        if kind == "check" then
-                            _, y = check(f, y, text, nil, it.tip,
-                                function() local cur = current(); return (cur and cur.checked) and true or false end,
-                                function() local cur = current(); if cur and cur.func then cur.func() end end)
-                        elseif kind == "action" then
-                            local b = button(f, text, 420)
-                            b:SetPoint("TOPLEFT", 18, y)
-                            b:SetScript("OnClick", function()
-                                local cur = current()
-                                if cur and cur.func then pcall(cur.func) end
-                            end)
-                            f.menuButtons = f.menuButtons or {}
-                            f.menuButtons[#f.menuButtons + 1] = b
-                            y = y - 28
-                        end
-                    end
-                end
-            end
-            if type(after) == "function" then after() end
         end
     end
     y = y - 10
 
     -- Suggested WoW settings (Setup.lua rows)
+    buildingPlace = "suggest"
     f.suggestTop = y
     y = heading(f, y, "Suggested WoW settings", "the game's own settings, kept apart from Flow's")
     local intro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1092,6 +1579,88 @@ local function build(parent)
     y = y - 64
     f:SetHeight(-y + 20)
 
+    -- The search box, top right, over the title's line. Typing lights the
+    -- rows that match gold and dims the rest; the page scrolls to the best
+    -- match, and Enter goes to the next one. Clearing the box puts every
+    -- row back as it was. (Rows are lit and jumped to, never moved: the
+    -- page's rows stand at fixed positions, hand-made ones included.)
+    -- The box hangs on the page itself, not the scrolling child, so it
+    -- stays in reach after a jump; -40 puts its right edge over the
+    -- child's (the scroll bar's 28 and the child's spare 12).
+    local search = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    search:SetSize(170, 20)
+    search:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -40, -18)
+    search:SetAutoFocus(false)
+    search:SetMaxLetters(40)
+    f.search = search
+    local searchLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    searchLabel:SetPoint("RIGHT", search, "LEFT", -8, 0)
+    searchLabel:SetText("Search:")
+    local searchCount = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    searchCount:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -40, -42)
+    searchCount:SetWidth(240)
+    searchCount:SetJustifyH("RIGHT")
+    f.searchCount = searchCount
+    f.onParent[#f.onParent + 1] = search
+    f.onParent[#f.onParent + 1] = searchLabel
+    f.onParent[#f.onParent + 1] = searchCount
+    f.searchMatches = {}
+    f.searchAt = 0
+    local function searchJump(at)
+        local m = f.searchMatches[at]
+        if not m then return end
+        f.searchAt = at
+        f.scroll:SetVerticalScroll(math.max(0, -m.y - 10))
+        if #f.searchMatches > 1 then
+            searchCount:SetText(string.format("%d of %d matches", at, #f.searchMatches))
+        else
+            searchCount:SetText("1 match")
+        end
+    end
+    local function applySearch()
+        local words = S.SearchWords(search:GetText())
+        f.searchMatches = {}
+        f.searchAt = 0
+        if #words == 0 then
+            for _, r in ipairs(f.searchRows) do r.mark:SetTextColor(1, 1, 1) end
+            searchCount:SetText("")
+            return
+        end
+        local best = nil
+        local bestScore = 0
+        for _, r in ipairs(f.searchRows) do
+            local score = S.SearchMatch(r, words)
+            if score then
+                f.searchMatches[#f.searchMatches + 1] = r
+                r.mark:SetTextColor(1, 0.82, 0.25)
+                if score > bestScore then best, bestScore = #f.searchMatches, score end
+            else
+                r.mark:SetTextColor(0.45, 0.45, 0.45)
+            end
+        end
+        if #f.searchMatches == 0 then
+            searchCount:SetText("no match")
+            return
+        end
+        searchJump(best or 1)
+    end
+    search:SetScript("OnTextChanged", function() applySearch() end)
+    search:SetScript("OnEnterPressed", function(self)
+        local n = #f.searchMatches
+        if n == 0 then self:ClearFocus() return end
+        searchJump(f.searchAt % n + 1)
+    end)
+    search:SetScript("OnEscapePressed", function(self)
+        if (self:GetText() or "") ~= "" then self:SetText("") else self:ClearFocus() end
+    end)
+    search:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Find a setting")
+        GameTooltip:AddLine("Type the words for the setting you want: the rows that match turn gold, the rest dim, and the page goes to the best match. Enter goes to the next one.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    search:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- Key capture overlay (over the visible page).
     local cap = CreateFrame("Button", nil, parent)
     cap:SetAllPoints(parent)
@@ -1115,6 +1684,7 @@ local function build(parent)
     end)
     cap:Hide()
     f.capture = cap
+    f.onParent[#f.onParent + 1] = cap
 
     -- (f.slot: which key is being set, 1 or 2.)
     local function startCapture(slot)
@@ -1207,9 +1777,41 @@ S._build = build
 
 local canvas, category
 
--- (Tests) builds the page without opening it, so its rows can be checked.
-function S._Build()
-    if not frame and canvas then S._build(canvas) end
+-- Shows the page filed by `filing` (built the first time), and hides the
+-- other. Out of a fight only: it makes frames. -> the page, or nil.
+function S.ShowPage(filing)
+    filing = filing == "subject" and "subject" or "use"
+    if not canvas then return nil end
+    if not pages[filing] then
+        if InCombatLockdown() then return frame end
+        build(canvas, filing)
+    end
+    for k, p in pairs(pages) do
+        for _, bit in ipairs(p.onParent) do
+            if k == filing then
+                if bit ~= p.capture then bit:Show() end
+            else
+                bit:Hide()
+            end
+        end
+    end
+    frame = pages[filing]
+    return frame
+end
+
+-- Files the page by use or by subject (S.FILINGS), and shows it so.
+function S.SetFiling(v)
+    if v ~= "subject" and v ~= "use" then return end
+    if InCombatLockdown() then if frame then frame.status:SetText("Settings can't change in combat.") end return end
+    ns.db.settings = ns.db.settings or {}
+    ns.db.settings.filing = (v == "subject") and "subject" or nil
+    if canvas and frame then S.ShowPage(v); refresh() end
+end
+
+-- (Tests) builds the page without opening it, so its rows can be checked:
+-- filed as you have it, or by `filing`.
+function S._Build(filing)
+    if canvas then S.ShowPage(filing or S.Filing()) end
     return frame
 end
 
@@ -1218,7 +1820,7 @@ local function register()
     canvas.name = "Flow"
     canvas:SetSize(WIDTH + 40, 600)
     canvas:SetScript("OnShow", function(self)
-        if not frame then build(self) end
+        S.ShowPage(S.Filing())
         refresh()
     end)
     if Settings and Settings.RegisterCanvasLayoutCategory then
@@ -1241,7 +1843,7 @@ function S:Open(section)
         pcall(InterfaceOptionsFrame_OpenToCategory, canvas)  -- (older clients need it twice)
     end
     if not opened then return false end
-    if not frame and canvas then build(canvas) end
+    if canvas then S.ShowPage(S.Filing()) end
     refresh()
     if section == "suggest" and frame and frame.scroll and frame.suggestTop then
         C_Timer.After(0, function() frame.scroll:SetVerticalScroll(math.max(0, -frame.suggestTop - 10)) end)
@@ -1262,6 +1864,10 @@ end
 -- (Tests) the page's headings, top to bottom.
 function S:Headings()
     return frame and frame.headings or {}
+end
+-- (Tests) the rows the search can see, in page order.
+function S:SearchRows()
+    return frame and frame.searchRows or {}
 end
 
 ns:OnLoad(function(saved)

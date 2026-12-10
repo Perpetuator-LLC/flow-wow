@@ -540,7 +540,7 @@ ns:Register("gameButton", "character", {
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "screen",
+        group = "screen", topic = "general.windows",
         label = "Flow buttons on WoW's windows", editMode = true,
         note = "(Flow Talents on the talent window...)",
         tip = "A Flow tab on top of the game's talent window, spellbook, profession window and "

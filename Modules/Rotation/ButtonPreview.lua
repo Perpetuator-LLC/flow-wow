@@ -158,7 +158,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
 end)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
+    ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
         note = "(even one with nothing to do now, showing what that key casts; Ctrl + drag moves it)",
         tip = "Out of a fight, while you hold Ctrl, Shift, Alt or Ctrl + Shift every Flow button shows, each with what that press casts, the real ones: the target button with what its key casts at the pull, "
             .. "the self button with its next buff. Ctrl + drag moves a button, Ctrl + wheel sizes it. Let go and a button with nothing to do goes again a moment later.",

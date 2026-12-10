@@ -220,7 +220,7 @@ function T.Hook()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", label = "The minimap shows what your next step needs",
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "The minimap shows what your next step needs",
         note = "(banker, trainer, flight master...)",
         tip = "While your next step is at a banker, an auctioneer, a trainer, a flight master, a repairer, an innkeeper or a mailbox, Flow ticks that kind in the game's minimap tracking, and unticks it after. "
             .. "A kind you ticked yourself is left alone and stays on. The same tick is at the bottom of the game's tracking menu.",

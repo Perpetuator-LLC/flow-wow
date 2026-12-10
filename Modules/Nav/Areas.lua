@@ -236,7 +236,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "route",
+        group = "route", topic = "travel.route",
         label = "Do everything in an area together",
         note = "(steps done in the same place are one stop)",
         tip = "Steps of your quests that are done in the same place (the same field, the same camp) are one group: the route does all of it before going on, "

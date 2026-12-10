@@ -147,7 +147,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "loot",
+        group = "loot", topic = "bags",
         label = "A clear quality border on every bag item", editMode = true,
         note = "(grey, white, green, blue, purple)",
         tip = "A solid edge round each item in your bags in its quality's colour: grey for poor, white for common, green, blue, purple and up. "

@@ -3364,7 +3364,7 @@ N.TEXT_SIDE_TIP = "Neither ticked: above the arrow in the top half of your scree
 N.TEXT_SIDES = { { "above", "The arrow's text always above it", N.TEXT_SIDE_TIP }, { "below", "The arrow's text always below it", N.TEXT_SIDE_TIP } }
 if ns.settings and ns.settings.AddCheck then
     for _, s in ipairs(N.TEXT_SIDES) do
-        ns.settings:AddCheck{ group = "screen", label = s[2], tip = s[3],
+        ns.settings:AddCheck{ group = "screen", topic = "travel.arrow", label = s[2], tip = s[3],
             get = function() return N.TextSide() == s[1] end,
             set = function(on) N.SetTextSide(on and s[1] or nil) end }
     end
@@ -7656,7 +7656,7 @@ ns:Register("window", "arrow", { name = "Flow Arrow", order = 10,
 -- Options > AddOns > Flow, under "Flow".
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "route",
+        group = "route", topic = "travel.arrow",
         label = "Faint profession arrow", editMode = true,
         editPlace = "Arrow", frame = function() return N.arrowFrame and N.arrowFrame.prof end,   -- edit mode: its own box
         note = "(puts Professions on the route)",
@@ -7668,7 +7668,7 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) N:SetProfArrowShown(on, N.ProfShow() == "beside") end,
     })
     ns.settings:AddCheck({
-        group = "route",
+        group = "route", topic = "travel.arrow",
         label = "Profession arrow beside the main one",
         note = "(down and to its right)",
         tip = "The faint profession arrow (ticking this turns it on) sits down and to the right of the main arrow, with its words under it, "
@@ -7677,7 +7677,7 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) N:SetProfArrowShown(true, on) end,
     })
     ns.settings:AddCheck({
-        group = "route",
+        group = "route", topic = "travel.route",
         label = "Finish the selected zones first",
         note = "(tick them in the Flow menu, Zones)",
         tip = "On: the route does the zones ticked in the Flow menu (Zones) first, and the other zones' quests after them. "
@@ -7686,7 +7686,7 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) N.SetZonesFirst(on) end,
     })
     ns.settings:AddCheck({
-        group = "route",
+        group = "route", topic = "travel.route",
         label = "Finish the area you're in first",
         note = "(steps within 300 yd)",
         tip = "Off (default): the arrow follows the shortest whole trip. On: the route clears the steps "

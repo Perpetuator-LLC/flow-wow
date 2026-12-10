@@ -151,7 +151,7 @@ ns:Register("itemTipPart", "source", { order = 40, write = function(tt, _, id) i
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "loot",
+        group = "loot", topic = "gear",
         label = "Where an item comes from, on item tooltips",
         note = "(vendor or drop, and how many stack)",
         tip = "A line on every item's tooltip: who sells it and for how much (from Questie, and the prices Flow notes at vendors), "
