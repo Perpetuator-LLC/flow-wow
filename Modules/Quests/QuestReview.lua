@@ -875,6 +875,7 @@ local function build()
         b:SetHeight(QR.ROW_H - 1)
         b:SetPoint("TOPLEFT", 8, -TOP_ROWS - (i - 1) * QR.ROW_H)
         b:SetPoint("TOPRIGHT", -8, -TOP_ROWS - (i - 1) * QR.ROW_H)
+        ns.hoverList.Cover(b, QR.ROW_H, QR.ROW_H - 1)   -- (no gap between rows to point at: HoverList.lua)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.08)
         -- A quest in your log has a faint green ground in Zones: which ones am I on?
         b.mine = b:CreateTexture(nil, "BACKGROUND"); b.mine:SetAllPoints(); b.mine:SetColorTexture(0.3, 0.8, 0.3, 0.1); b.mine:Hide()

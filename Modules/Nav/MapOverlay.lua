@@ -2244,11 +2244,17 @@ local function buildList()
     --   row click   open it (its card)
     --   right-click menu
     f.rows = {}
+    -- (0.35.857) Pointing down the list: each row's mouse area covers the gap to
+    -- the next, and the map goes back to your step only once the mouse has left
+    -- the rows for a moment (HoverList.lua): no flicker of your step between rows.
+    M.hover = M.hover or ns.hoverList.New("Flow Router", function() M.HoverClear() end)
+    local hover = M.hover
     for i = 1, MAX_ROWS do
         local r = CreateFrame("Button", nil, f)
         r:SetHeight(ROW_H - 2)
         r:SetPoint("TOPLEFT", 8, -102 - (i - 1) * ROW_H)
         r:SetPoint("TOPRIGHT", -8, -102 - (i - 1) * ROW_H)
+        ns.hoverList.Cover(r, ROW_H, ROW_H - 2)
         r.hl = r:CreateTexture(nil, "HIGHLIGHT")
         r.hl:SetAllPoints()
         r.hl:SetColorTexture(1, 1, 1, 0.1)
@@ -2257,9 +2263,11 @@ local function buildList()
         r.go:SetScript("OnEnter", function(self)
             self:Paint(true); ns.nav:ClickCursor(true)
             local row = self:GetParent()
-            hoverKey = row.key
+            hover:Enter(self)
+            hoverKey, hoverSolo = row.key, false   -- (as it was when the row's own leave came first)
             ns.Tip(self, "ANCHOR_RIGHT")
             if self.active then
+                M:Preview(nil)   -- (another row's preview, kept while the mouse moved here, goes)
                 -- (0.35.786: the dot makes this step your whole route.)
                 local F = ns.focus
                 GameTooltip:AddLine("Where you're heading")
@@ -2281,9 +2289,8 @@ local function buildList()
         end)
         r.go:SetScript("OnLeave", function(self)
             self:Paint(false); ns.nav:ClickCursor(false)
-            hoverKey = nil
-            M:Preview(nil)
             GameTooltip:Hide()
+            hover:Leave(self)   -- (the step and its preview stay until the mouse settles elsewhere)
         end)
         r.go:SetScript("OnClick", function(self)
             local row = self:GetParent()
@@ -2337,12 +2344,16 @@ local function buildList()
             if not self.blocked then ns.nav:ClickCursor(true) end
             ns.nav:FillTooltip(GameTooltip, g, footer)
             GameTooltip:Show()
-            if not (self.isHidden or self.blocked) then hoverKey, hoverSolo = self.key, true; M:Redraw() end
+            if not (self.isHidden or self.blocked) then
+                hover:Enter(self)
+                hoverKey, hoverSolo, previewKey = self.key, true, nil   -- (a dot's preview, from this row or the last, goes)
+                M:Redraw()
+            end
         end)
-        r:SetScript("OnLeave", function()
+        r:SetScript("OnLeave", function(self)
             GameTooltip:Hide()
             ns.nav:ClickCursor(false)
-            if hoverKey then hoverKey, hoverSolo = nil, false; M:Redraw() end
+            hover:Leave(self)
         end)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetScript("OnClick", function(self, button)
@@ -2691,6 +2702,15 @@ function M.Hover(key)
     if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
 end
 function M._HoverKey() return hoverKey end
+function M._PreviewKey() return previewKey end
+
+-- The mouse has left the Flow Router's rows (and the grace has run out,
+-- HoverList.lua): the map goes back to the step you're heading to.
+function M.HoverClear()
+    if hoverKey == nil and previewKey == nil then return end
+    hoverKey, hoverSolo, previewKey = nil, false, nil
+    pcall(M.Redraw, M)
+end
 
 -- The step you point at: under the mouse, opened from the tracker, or previewed.
 local function pointedKey()

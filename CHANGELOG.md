@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.857
+
+- **No more flicker when you run the mouse down Flow Router.** The rows stood a pixel or two apart, and
+  in that gap nothing was pointed at, so the map jumped back to your current step between every two
+  rows: step A, your step, step B, your step, all the way down. Now each row's mouse area reaches down
+  to the next, and going back to your step waits a moment (0.15 s) after the mouse leaves a row, so
+  moving from one row to the next never flashes. Leave the list and it goes back as before.
+- The same for Flow Tracker (its step lit on the minimap and the map), and no gaps between the rows of
+  Flow Quest Log and Flow Quest Line either.
+
 ## 0.35.856
 
 - **The mark on your minimap says what to do there.** Flow puts the game's own map pin on your next step,

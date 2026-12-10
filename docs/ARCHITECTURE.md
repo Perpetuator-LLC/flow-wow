@@ -223,6 +223,12 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   clicked); it remembers the window it was opened from (`W.OpenerOf`) and closes with it
   (`W.Closed`, on OnHide). Each raise first lifts the title bar and what lies on it (the close X)
   above the window's other contents (`W.LiftBar`, `W.BarParts`).
+- `ns.hoverList` (`Modules/HoverList.lua`, 0.35.857): lists you point along (Flow Router, Flow Tracker,
+  Flow Quest Log, Flow Quest Line, Flow Dungeon Quests, menus) never fall back to the default between
+  rows. `HL.Cover(row, pitch, height)` stretches a row's mouse area over the gap to the next row;
+  `HL.New(name, clear)` gives a list `Enter(row)` / `Leave(row)`, and `clear()` (back to your step)
+  runs only `HL.GRACE` (0.15 s) after a leave with no other row entered. A new list that does something
+  on hover uses both; the self-test "hover list: neighbouring rows' mouse areas touch" checks the lists.
 - `ns:MoveHandle(button, opts)` (`Modules/MoveHandle.lua`): for secure buttons (the Flow key),
   which can't be dragged themselves or moved in a fight: a handle over the button while Ctrl is
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.

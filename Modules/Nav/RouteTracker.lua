@@ -189,6 +189,13 @@ function RT.Here() return ns.nav:AreaMode() end
 RT._Frame = function() return frame end   -- (tests)
 function RT:SetHere(on) ns.nav:SetArea(on) end
 
+-- The mouse has left the steps (and the grace has run out, HoverList.lua): the
+-- minimap and the map go back to the step you're heading to.
+function RT.HoverClear()
+    if ns.minimapPin and ns.minimapPin.SetHover then pcall(ns.minimapPin.SetHover, ns.minimapPin, nil) end
+    if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(nil) end
+end
+
 -- Right-click on the title: the tracker's own options, then the route's
 -- (Steps on the map among them).
 function RT.MenuItems()
@@ -344,11 +351,17 @@ local function build()
     f.body.chev = { f.body:CreateLine(nil, "BORDER"), f.body:CreateLine(nil, "BORDER") }
     for _, l in ipairs(f.body.chev) do l:SetThickness(1); l:SetColorTexture(1, 1, 1, 0.22) end
     f.rows = {}
+    -- (0.35.857) Pointing down the steps: each row's mouse area covers the gap to the
+    -- next, and the minimap and map go back to your step only once the mouse has
+    -- left the rows for a moment (HoverList.lua): no flicker between rows.
+    RT.hover = RT.hover or ns.hoverList.New("Flow Tracker", function() RT.HoverClear() end)
+    local hover = RT.hover
     for i = 1, ROWS do
         local r = CreateFrame("Button", nil, f.body)
         r:SetHeight(16)
         r:SetPoint("TOPLEFT", 8, -4 - (i - 1) * 17)
         r:SetPoint("TOPRIGHT", -6, -4 - (i - 1) * 17)
+        ns.hoverList.Cover(r, 17, 16)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.open = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -397,6 +410,7 @@ local function build()
         end)
         r:SetScript("OnEnter", function(self)
             if not self.goal then return end
+            hover:Enter(self)
             -- Its area lights up on the minimap (hover colour), next to the current step's.
             if ns.minimapPin and ns.minimapPin.SetHover then pcall(ns.minimapPin.SetHover, ns.minimapPin, self.goal) end
             if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(self.key) end   -- (and on the map, when it's open)
@@ -410,8 +424,7 @@ local function build()
         end)
         r:SetScript("OnLeave", function(self)
             GameTooltip:Hide(); self.open:Hide(); ns.nav:ClickCursor(false)
-            if ns.minimapPin and ns.minimapPin.SetHover then pcall(ns.minimapPin.SetHover, ns.minimapPin, nil) end
-            if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(nil) end
+            hover:Leave(self)   -- (its area stays lit until the mouse settles elsewhere: RT.HoverClear)
         end)
         f.rows[i] = r
     end

@@ -11400,6 +11400,7 @@ ns:Register("test", "route: kinds added later follow the older routes; the map l
         t:ok(pcall(r:GetScript("OnEnter"), r), "pointing at a tracker row runs")
         t:eq(M._HoverKey(), r.key, "a tracker row under the mouse: lit on the map")
         pcall(r:GetScript("OnLeave"), r)
+        ns.hoverList.Flush()   -- (0.35.857: it goes once the grace after leaving has run out)
         t:eq(M._HoverKey(), nil, "the mouse leaves: the map lights it no longer")
         M.Hover(was)
     end
