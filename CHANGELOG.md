@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.848
+
+- **No more hitch after looting with your bags shut.** Flow's bag marks rebuilt Flow Banker's lists
+  after every change to your bags, even with every bag closed and nothing to paint. That was a
+  60 ms stutter now and then while you played. Now the work waits until a bag or the bank opens, and
+  the marks are right the moment you look. The work is timed in `/flow perf` under its own name, so
+  the next slow run says which part was slow.
+- **The game's own quest levels in the diagnostics.** Each quest in your log now carries the level the
+  game gives it, beside the level in Flow's quest data, which Flow holds and orders by.
+  `tools\route-check.ps1` lists any quest where the two disagree.
+
 ## 0.35.847
 
 - **One cooldown display, not two.** Cooldowns in a row, the row that stands by itself wherever you put

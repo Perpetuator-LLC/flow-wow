@@ -216,6 +216,30 @@ if ($null -ne $hx -and $you.hcont -eq $cont -and (Num $you.hearthleft) -eq 0) {
     }
 }
 
+# --- quest levels: the game's against the quest data's (0.35.848) ----------------
+# "One of the three is level 35" when Flow's quest data said 33 for both grouped quests. Flow holds
+# and orders by the quest data's level (Goals.lua); where the game says otherwise, it's worth knowing.
+$levelRows = @()
+foreach ($q in $quests) {
+    if (-not $q.glevel) { continue }
+    $data = $null
+    foreach ($k in $goals.Keys) {
+        if ($k -match ('^' + $q.id + ':') -and $goals[$k].level) { $data = $goals[$k].level; break }
+    }
+    if ($data -and [int]$data -ne [int]$q.glevel) {
+        $levelRows += ("  {0} [{1}]: the game says level {2}, Flow's quest data {3}" -f $q.title, $q.id, $q.glevel, $data)
+    }
+}
+Write-Output ""
+if ($quests | Where-Object { $_.glevel }) {
+    if ($levelRows.Count -gt 0) {
+        Write-Output ("--- Quest levels: the game and Flow's quest data differ on {0} quest(s) (Flow holds and orders by the data's) ---" -f $levelRows.Count)
+        $levelRows | ForEach-Object { Write-Output $_ }
+    } else {
+        Write-Output "--- Quest levels: the game and Flow's quest data agree on every quest in your log ---"
+    }
+}
+
 # --- what looks missing --------------------------------------------------------
 Write-Output ""
 Write-Output "--- What isn't on the route ---"

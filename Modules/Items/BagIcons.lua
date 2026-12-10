@@ -546,10 +546,42 @@ local function refreshBank()
     end
 end
 B._eachBankButton = eachBankButton   -- (tests)
-local function refresh()
+-- (0.35.848) Timed as its own row with parts: "OnUpdate BagIcons.lua" took 60 ms now and then
+-- (x13 on 0.35.845) and couldn't say whether it was Flow Banker's lists or the slots' decisions.
+B.PERF = "bags: marks on the slots"
+local refresh = ns.perf.Wrap(B.PERF, function()
+    local mark = ns.perf.Marker(B.PERF)
+    mark()
     B.RefreshBankSet()
+    mark("Flow Banker's list")
     eachButton(function(b, bag, slot) pcall(paint, b, bag, slot) end)
+    mark("your bags' slots")
     refreshBank()
+    mark("the bank's slots")
+end)
+
+-- Pure: what the bag marks' tick does. dirty: something changed; open: the backpack is showing;
+-- anyShown: any bag frame or the bank is showing; bankShown: the bank is; roll: a random 0..1.
+-- -> "all" (Flow Banker's lists, your bags and the bank's slots), "bank" (only the bank's
+-- slots), "later" (changed, but nothing shows it: wait, still dirty, until a bag or the bank
+-- shows) or nil.
+-- (0.35.848: every loot (BAG_UPDATE_DELAYED) rebuilt Flow Banker's two lists with every bag
+-- shut, painting nothing: the 60 ms hitch while you play.)
+function B.TickWork(dirty, open, anyShown, bankShown, roll)
+    if dirty then return anyShown and "all" or "later" end
+    if open and (roll or 1) < 0.1 then return "all" end
+    if bankShown then return "bank" end
+    return nil
+end
+
+-- Any of the game's bag frames showing (the backpack, a bag of its own, the combined bags).
+function B.AnyBagShown()
+    if ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown() then return true end
+    for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+        local f = _G["ContainerFrame" .. i]
+        if f and f:IsShown() then return true end
+    end
+    return false
 end
 
 ns:OnLoad(function(saved)
@@ -568,10 +600,15 @@ ns:OnLoad(function(saved)
         local focus = B.FocusItem()
         if focus ~= B.lastFocus then B.lastFocus = focus; dirty = true end
         wasOpen = open
-        if dirty or (open and math.random() < 0.1) then
+        local bankShown = B.BankShown()
+        local work = B.TickWork(dirty, open, open or bankShown or B.AnyBagShown(), bankShown, math.random())
+        if work == "all" then
             dirty = false
             refresh()
-        elseif B.BankShown() then
+        elseif work == "later" then
+            -- (Flow Banker's grids read B.bankOut while the bank is shut: read again when next asked.)
+            B.bankOut, B.bankOutWhy = nil, nil
+        elseif work == "bank" then
             -- (The bank's tabs change what its slots hold with no event Flow
             -- hears: while it's open its slots are gone over every time.
             -- Decisions are remembered, so this is cheap.)

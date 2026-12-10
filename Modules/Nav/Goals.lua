@@ -38,7 +38,7 @@ local function questLog()
         for i = 1, C_QuestLog.GetNumQuestLogEntries() do
             local info = C_QuestLog.GetInfo(i)
             if info and not info.isHeader and info.questID then
-                local q = { id = info.questID, title = info.title, objectives = {} }
+                local q = { id = info.questID, title = info.title, level = info.level, objectives = {} }   -- (level: the game's own, 0.35.848)
                 q.complete = C_QuestLog.IsComplete and C_QuestLog.IsComplete(info.questID) or false
                 q.failed = readFailed(i, info.questID)
                 for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
@@ -49,9 +49,9 @@ local function questLog()
         end
     elseif GetNumQuestLogEntries then
         for i = 1, GetNumQuestLogEntries() do
-            local title, _, _, isHeader, _, isComplete, _, id = GetQuestLogTitle(i)
+            local title, qLevel, _, isHeader, _, isComplete, _, id = GetQuestLogTitle(i)
             if not isHeader and id then
-                local q = { id = id, title = title, complete = isComplete == 1, failed = ns.quests.Failed(nil, isComplete), objectives = {} }
+                local q = { id = id, title = title, level = qLevel, complete = isComplete == 1, failed = ns.quests.Failed(nil, isComplete), objectives = {} }
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, otype, finished = GetQuestLogLeaderBoard(j, i)
                     q.objectives[#q.objectives + 1] = { text = text, finished = finished, type = otype }

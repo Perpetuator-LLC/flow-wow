@@ -147,7 +147,10 @@ function X.Lines()
     -- Your quest log.
     local log = ns.quests and ns.quests.LogEntries and ns.quests.LogEntries() or {}
     for _, q in ipairs(log) do
-        add("quest", { { "id", q.id }, { "complete", q.complete and true or false }, { "failed", q.failed and true or false }, { "n", #(q.objectives or {}) }, { "title", q.title } })
+        -- (glevel, 0.35.848: the game's own level for it. "One of the three is level 35" when the quest
+        -- data said 33 for both grouped quests: route-check sets the two side by side.)
+        add("quest", { { "id", q.id }, { "complete", q.complete and true or false }, { "failed", q.failed and true or false }, { "n", #(q.objectives or {}) },
+            { "glevel", ns.api.Safe and ns.api.Safe(q.level) or nil }, { "title", q.title } })
         for i, o in ipairs(q.objectives or {}) do
             add("obj", { { "quest", q.id }, { "i", i }, { "done", o.finished and true or false }, { "text", o.text } })
         end
