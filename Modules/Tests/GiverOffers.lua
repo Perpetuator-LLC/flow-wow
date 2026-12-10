@@ -95,7 +95,9 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
         t:eq(g.offerAt, "start", "marked so (diagnostics)")
         t:eq(g.text, "Accept: Test Bodyguard (escort, where their path starts)", "its words say so")
         t:ok(g.details[1]:find("out on their path 487 yd from where it starts", 1, true)
-            and g.details[1]:find("They give it where their path starts (66.5, 37.5)", 1, true), "its card says why: " .. tostring(g.details[1]))
+            and g.details[1]:find("Cork Tester gives it where the escort's path starts (66.5, 37.5), once they've walked back there and reset", 1, true),
+            "its card says why: " .. tostring(g.details[1]))
+        t:eq(g.escortQuest, 987654834, "the escort is marked for the planner")
         t:ok(not g.details[1]:find("another player", 1, true), "and doesn't guess someone else is on it")
         -- Seen offering it (your fact or a shared one): there.
         local own = { [987654834] = { n = 987654835, yes = { { map = 1, x = 0.6, y = 0.4 } }, no = {} } }
@@ -103,10 +105,24 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
         WG.Decorate(s, q, points, nil, talk, 5060, { toWorld = toWorld, own = own, shared = {} })
         t:ok(#s.points == 1 and s.points[1].x == 0.6 and s.offerAt == "seen", "where they were seen to offer it")
         t:ok(s.details[1]:find("has offered this quest here before", 1, true) ~= nil, "and says so")
-        -- Nothing known: along the path, as 0.35.860 did.
+        -- (0.35.868) Nothing known yet: an escort's giver still has it where the path starts ("the caravan walked
+        -- to 45.4, 75.3, disappeared and reappeared, and then had the quest"), with where they were last seen.
         local p = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
-        WG.Decorate(p, q, points, nil, nil, 5060, { toWorld = toWorld, own = {}, shared = {} })
-        t:ok(p.patrol and #p.points == 3 and p.text:find("walks a path", 1, true), "nothing known yet: along the path")
+        WG.Decorate(p, q, points, { sub = "Kolkar Village", t = 5000 }, nil, 5060, { toWorld = toWorld, own = {}, shared = {} })
+        t:ok(p.offerAt == "start" and not p.patrol and #p.points == 1 and p.points[1] == START, "nothing known yet: where the escort's path starts")
+        t:ok(p.details[1]:find("once they've walked back there and reset (they disappear and come back): wait for them there", 1, true) ~= nil,
+            "its card says to wait there: " .. tostring(p.details[1]))
+        t:ok(p.details[2]:find("Last seen near Kolkar Village, 60 s ago", 1, true) ~= nil, "and where they were last seen: " .. tostring(p.details[2]))
+        t:ok((WG.OfferPlace({ START }, {}, {}, nil, toWorld, true)) == "start", "an escort: where the path starts, nothing else known")
+        -- A giver who wanders and isn't an escort's: along the path while nothing is known, the start after an empty talk out on it.
+        local wq = { id = 987654839, raw = {}, starter = q.starter }
+        local w = { key = "pickup:987654839", title = "Wander", text = "Accept: Wander", details = {} }
+        WG.Decorate(w, wq, points, nil, nil, 5060, { toWorld = toWorld, own = {}, shared = {} })
+        t:ok(w.patrol and #w.points == 3 and w.text:find("walks a path", 1, true), "a wanderer, nothing known: along the path")
+        local w2 = { key = "pickup:987654839", title = "Wander", text = "Accept: Wander", details = {} }
+        WG.Decorate(w2, wq, points, nil, talk, 5060, { toWorld = toWorld, own = {}, shared = {} })
+        t:ok(w2.offerAt == "start" and w2.details[1]:find("They give it where their path starts (66.5, 37.5)", 1, true) ~= nil,
+            "a wanderer with nothing out on the path: where it starts: " .. tostring(w2.details[1]))
         -- Nothing on the road before (a fact), and nothing right at the start since: the talk line says that.
         local again = { name = "Cork Tester", w = "GOSSIP_SHOW", n = 0, t = 5000, map = 1, x = 0.666, y = 0.376 }
         local r = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }

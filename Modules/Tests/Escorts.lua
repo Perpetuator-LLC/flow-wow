@@ -70,7 +70,9 @@ ns:Register("test", "givers: a giver who walks a path says it moves, and where y
         t:ok(spawns and #spawns[405] == 3 and #spawns[406] == 2, "as spawn tables, per zone")
         t:eq((WG.PathSpawns({ [405] = { { { 60, 30 } } } })), nil, "one point isn't a path")
         t:eq((WG.PathSpawns(nil)), nil, "no waypoints: none")
-        local q = { id = 987654802, raw = { triggerEnd = { "Escort the Test Caravan to the gate", {} } },
+        -- (0.35.868) A giver who wanders and isn't an escort's: along the path. (An escort's giver has the
+        -- step where the path starts: GiverOffers.lua.)
+        local q = { id = 987654802, raw = {},
             starter = { id = 987654803, name = "Cork Tester", spawns = { [405] = { { 60, 30 } } },
                 waypoints = { [405] = { { { 60, 30 }, { 62, 35 }, { 64, 40 } } } } } }
         local asked
@@ -78,17 +80,16 @@ ns:Register("test", "givers: a giver who walks a path says it moves, and where y
             asked = tables
             return { { map = 1443, x = 0.6, y = 0.3 }, { map = 1443, x = 0.62, y = 0.35 }, { map = 1443, x = 0.64, y = 0.4 } }
         end
-        local g = { key = "pickup:987654802", title = "Test Bodyguard", text = "Accept: Test Bodyguard (escort)", details = { "Level 35 quest." } }
+        local g = { key = "pickup:987654802", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = { "Level 35 quest." } }
         WG.Decorate(g, q, points, nil, nil, 1000)
         t:ok(g.patrol and g.area and #g.points == 3, "its step lies along the path (an area on the map)")
         t:ok(asked and #asked == 2, "its spawn and its path both")
-        t:eq(g.text, "Accept: Test Bodyguard (escort, walks a path)", "its words say it walks a path")
+        t:eq(g.text, "Accept: Test Bodyguard (walks a path)", "its words say it walks a path")
         t:ok(g.details[1]:find("Cork Tester walks a path: it moves; look along the road", 1, true) ~= nil, "never seen: look along the road")
-        t:eq(g.escortQuest, 987654802, "the escort is marked for the planner")
         t:eq(g.giver, "Cork Tester", "and its giver for the step's words")
         t:ok(WG.watch[987654803] ~= nil, "sightings of them are kept from now on")
         WG.Name(g)
-        t:eq(g.text, "Accept: Test Bodyguard from Cork Tester (escort, walks a path)", "named, then tagged")
+        t:eq(g.text, "Accept: Test Bodyguard from Cork Tester (walks a path)", "named, then tagged")
         -- Seen: where and how long ago.
         WG.NoteSeen(987654803, { map = 1443, x = 0.61, y = 0.33 }, "Kolkar Village", 1000)
         local seen = WG.Seen(987654803)

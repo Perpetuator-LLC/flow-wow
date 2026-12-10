@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.868
+
+- **An escort's giver who walks a path: the step waits where the path starts.** At the Desolace caravan,
+  the caravan walked to the end of its road, disappeared and came back, and only then offered its quest.
+  An escort's path is the escort itself, so its giver offers the quest where the path starts once they've
+  walked back there and reset. Flow now puts that Accept step there from the start, says to wait there,
+  and says where the giver was last seen. A giver who wanders and isn't an escort's still has the step
+  along their path.
+
 ## 0.35.867
 
 - **A quest giver who walks a path: the step goes where they give the quest.** Flow sent you to Cork
