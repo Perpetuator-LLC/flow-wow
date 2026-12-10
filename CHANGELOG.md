@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.862
+
+- **A /reload no longer changes where the route sends you.** Once you get near the step you're heading
+  to, Flow keeps it first until it's done. That hold was forgotten at a /reload, so the route after the
+  reload could pick another step: "Accept: Bodyguard for Hire" became "Befouled by Satyr" right at a
+  reload. Now the step you'd arrived at is held again after the reload, as long as it's still on the
+  route and you're still near it (within 900 yd, and held in the last 15 minutes).
+
 ## 0.35.861
 
 - **A camp's kills are one row.** With Hate the Hatefury and Befouled by Satyr in your log, Flow

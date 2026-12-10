@@ -249,3 +249,19 @@ ns:Register("test", "click: the escorts tick in Flow Settings turns the rule off
     t:ok(okOn and def.get() == true and ns.escorts.On(), "clicked on: back on")
     ns.db.nav.escortFirst = was
 end)
+
+-- (0.35.862) The switch the player saw: the /reload at 18:23:39 dropped the step they'd arrived at
+-- (Accept: Bodyguard for Hire), and the first plan after it put Befouled by Satyr first.
+ns:Register("test", "route: the step you'd arrived at is held again after a reload", function(t)
+    local RW = ns.routeWatch
+    local saved = { key = "pickup:5821", text = "Accept: Bodyguard for Hire", cont = 1, wx = 0, wy = 0, at = 10000 }
+    local present = { ["pickup:5821"] = true, ["1434:2"] = true }
+    local you = { cont = 1, wx = 300, wy = 0 }
+    t:eq(RW.Restored(saved, present, you, 10030, 10020), "pickup:5821", "right after the reload, back on the route, you're near: held again")
+    t:eq(RW.Restored(saved, { ["1434:2"] = true }, you, 10030, 10020), nil, "not on the route (yet, or done): not held")
+    t:eq(RW.Restored(saved, present, you, 10020 + RW.RELOAD_WAIT + 1, 10020), nil, "a minute after the load: the route has moved on")
+    t:eq(RW.Restored(saved, present, { cont = 1, wx = RW.FAR + 10, wy = 0 }, 10030, 10020), nil, "you've gone further than it holds")
+    t:eq(RW.Restored(saved, present, you, 10000 + RW.RELOAD_KEEP + 5, 10000 + RW.RELOAD_KEEP), nil, "held long ago (a reload the next day): not")
+    t:eq(RW.Restored(saved, present, { cont = 0, wx = 0, wy = 0 }, 10030, 10020), nil, "another continent: not")
+    t:eq(RW.Restored(nil, present, you, 10030, 10020), nil, "nothing saved: nothing")
+end)

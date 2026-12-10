@@ -42,12 +42,60 @@ function RW.Hold(cur, held, present, p, near, far)
     return nil
 end
 
+-- (0.35.862) Held over a reload. "Flow sent me to accept Bodyguard for Hire, then switched to Befouled by
+-- Satyr": the switch was the /reload at 18:23:39. The step you'd arrived at was held in memory only, so
+-- the first plan after the reload started from nothing and put another step first ("<- nothing" in the
+-- route changes, no broken promise). Now the held step is saved (per character, nav.arrivedHold, as the
+-- trip your hearthstone was used for is: nav.trip), and in the first RW.RELOAD_WAIT seconds after a load
+-- it's held again once it's back on the route, if you're still within RW.FAR yards of it and it was held
+-- less than RW.RELOAD_KEEP seconds ago.
+RW.RELOAD_WAIT = 60
+RW.RELOAD_KEEP = 900
+-- Pure: the saved hold to take up again, or nil. saved: { key, cont, wx, wy, at }; present: the route's
+-- keys; p: you; now: time(); loaded: time() of the load.
+function RW.Restored(saved, present, p, now, loaded)
+    if type(saved) ~= "table" or not saved.key or not (present and present[saved.key]) then return nil end
+    if not (now and loaded and now - loaded <= RW.RELOAD_WAIT) then return nil end
+    if not (saved.at and now - saved.at <= RW.RELOAD_KEEP) then return nil end
+    if not (type(p) == "table" and p.wx and saved.wx and saved.cont == p.cont) then return nil end
+    if dist(p.wx, p.wy, saved.wx, saved.wy) > RW.FAR then return nil end
+    return saved.key
+end
+RW.loadedAt = time and time() or 0
+local function saveHold(key, text, point)
+    if not (ns.db and ns.db.nav) then return end
+    local had = ns.db.nav.arrivedHold
+    if key and type(had) == "table" and had.key == key then
+        had.at = time()   -- (still held: only when)
+    elseif key and point then
+        ns.db.nav.arrivedHold = { key = key, text = text, cont = point.cont, wx = point.wx, wy = point.wy, at = time() }
+    elseif not key then
+        ns.db.nav.arrivedHold = nil
+    end
+end
+
 -- Called from N:Options with the step first now (N.current) and you: the key to keep first, or nil.
 function RW.Arrived(present, p)
     local N = ns.nav
     local c = N and N.current
+    -- Just reloaded: the step held before it, once it's back (see above).
+    local saved = ns.db and ns.db.nav and ns.db.nav.arrivedHold
+    if not RW.held and saved then
+        local back = RW.Restored(saved, present, p, time(), RW.loadedAt)
+        if back then
+            RW.held, RW.heldText = back, saved.text
+            ns:Log("nav", string.format("arrived: %s held again after the reload (you're within %d yd of it)", tostring(saved.text or back), RW.FAR))
+            if not (c and c.goal and c.goal.key == back) then
+                saved.at = time()
+                return back
+            end
+        elseif time() - (RW.loadedAt or 0) > RW.RELOAD_WAIT then
+            saveHold(nil)
+        end
+    end
     local cur = c and c.goal and c.point and { key = c.goal.key, cont = c.point.cont, wx = c.point.wx, wy = c.point.wy } or nil
     local key = RW.Hold(cur, RW.held, present, p)
+    if key and key == RW.held and c and c.point then saveHold(key, RW.heldText, c.point) end
     if key ~= RW.held then
         if key then
             ns:Log("nav", string.format("arrived: %s stays first until it's done (you're within %d yd of it)",
@@ -57,6 +105,7 @@ function RW.Arrived(present, p)
                 tostring(RW.heldText or RW.held), RW.FAR))
         end
         RW.held, RW.heldText = key, key and c.goal.text or nil
+        saveHold(key, RW.heldText, key and c.point or nil)
     end
     return key
 end
@@ -137,6 +186,8 @@ ns:OnLoad(function(saved)
     -- kept as the player's until 0.35.825 stopped the tests making them: dropped.
     RW.DropTestIgnored(saved.nav.firstIgnored)
 end)
+-- (0.35.862) The step you'd arrived at, kept over a reload: one character's (RW.Restored).
+ns:PerCharacter("nav.arrivedHold")
 -- Pure: drop the records whose time is a test's made-up clock (before 2001). -> how many dropped
 function RW.DropTestIgnored(list)
     local n = 0
