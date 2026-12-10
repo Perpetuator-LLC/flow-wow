@@ -27,6 +27,9 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
 - what a creature's kill does to a faction's reputation (0.35.841): the creature's NPC number and
   name, the faction and the amount (a loss below 0), marked when it was seen with a reputation
   bonus; and creatures seen to give none in several kills.
+- where a quest giver who walks a path (a caravan, a patrol) offered a quest, and where their
+  greeting had none of it on offer (0.35.867): the quest's number, the NPC number and a map spot.
+  Flow then puts that quest's Accept step where the giver gives it, for every player.
 
 These are facts about the game, the same for every player. Again nothing about you. `/flow facts`
 shows what your Flow has learned.

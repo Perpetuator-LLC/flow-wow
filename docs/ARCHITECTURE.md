@@ -143,6 +143,11 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    to the event's spot), the same way (`softDeps`, `keep`), unless the game has said it's timed
    (`ns.db.quests.timed`, read at `QUEST_ACCEPTED`). Every Accept step names its giver and every
    hand-in who takes it as it's gathered (`Modules/Quests/WhoGives.lua`, `WG.Name` in `gatherFrom`).
+   A giver who walks a path (0.35.867, `WG.OfferPlace`): the step goes where they were seen to offer it
+   (`ns.db.facts.givers`, shared as `G` lines), or where their path starts once a talk out on the path
+   showed no quests (`quests.giverTalk` keeps where you stood); along the path only while nothing is known.
+   "Another player's escort" is said only with evidence (`WG.Busy`), and a giver's empty greeting names
+   what the quest data says you lack (`Q:WhyNot(q, slack, true)`, `Q.WhyText`).
    `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one

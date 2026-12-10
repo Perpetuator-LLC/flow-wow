@@ -21,8 +21,8 @@
 --   * every talk with a giver of a quest on your route is kept: which window the
 --     game showed (a gossip, a quest list, a quest) and how many quests were on
 --     offer (WG.NoteTalk, from QuestData.lua's check). A giver who showed no
---     quests at all says so on the step ("showed no quests at 18:25: they may be
---     walking another player's escort"), and a quest the giver's list didn't
+--     quests at all says so on the step, with why when it's known (0.35.867: see
+--     "Where a giver gives their quest" below), and a quest the giver's list didn't
 --     have is held with the reason in Flow Router, not dropped without a word
 --     (WG.NotOfferedText).
 -- Nothing here names a quest, an NPC or a zone: it reads the quest data and
@@ -38,6 +38,9 @@ WG.TALK_KEEP = 1800   -- seconds: a talk older than this says nothing now
 WG.MAX_KEPT = 40      -- NPCs whose talks / sightings are kept
 WG.watch = {}         -- npc id -> name: givers of quests on your route who walk a path (sightings kept)
 WG.interest = {}      -- quest id -> true: escorts and moving givers seen by the last gather (diagnostics)
+WG.offerAt = {}        -- (0.35.867) quest id -> "seen" | "start": where the last gather put a walking giver's step
+
+local function clock(t) return date and date("%H:%M", t) or tostring(t) end
 
 -------------------------------------------------------------------------------
 -- Names on the steps
@@ -133,6 +136,26 @@ function WG.MovesLine(who, seen, now)
     return string.format("%s walks a path: it moves; look along the road (the map shows its path).", who)
 end
 
+-- (0.35.867) Pure: the step's line for a giver who walks a path, seen to offer the quest
+-- at the step's spots (yours or another Flow player's).
+function WG.SeenLine(who)
+    return string.format("%s walks a path, and has offered this quest here before: wait for them here.", who or "The giver")
+end
+
+-- (0.35.867) Pure: the step's line for a giver who walks a path and had nothing out on it.
+--   start: where they start ({ map, x, y }); talk, away: your talk out on the path and how
+--   far from the start it was (nil when only a shared fact says so).
+function WG.StartLine(who, start, talk, away)
+    who = who or "The giver"
+    local where = type(start) == "table" and start.x and string.format(" (%.1f, %.1f)", start.x * 100, start.y * 100) or ""
+    if type(talk) == "table" and talk.t and away then
+        return string.format("When you talked to %s at %s, out on their path %d yd from where it starts, the game showed no quests on offer. "
+            .. "They give it where their path starts%s: wait for them there.", who, clock(talk.t), math.floor(away + 0.5), where)
+    end
+    return string.format("%s walks a path, and out on it they've been found with no quests on offer: they give it where their path starts%s. "
+        .. "Wait for them there.", who, where)
+end
+
 -- Pure: one more tag in a step's words: "X (escort)" -> "X (escort, walks a path)".
 function WG.Tag(text, tag)
     if type(text) ~= "string" then return text end
@@ -148,23 +171,52 @@ end
 --   * the last talk with them, when it showed no quests.
 -- q: the quest source's entry ({ id, starter = { id, name, spawns, waypoints }, raw });
 -- points(spawnTables) -> map points; seen, talk: the records, or nil; now: time().
-function WG.Decorate(g, q, points, seen, talk, now)
+-- (0.35.867) opts: { why = what the quest data says you lack (or nil), toWorld, own, shared
+-- (tests: the facts and the map stand-in) }. A giver who walks a path has the step where
+-- they were seen to offer it, or where they start once they had nothing out on the path
+-- (WG.OfferPlace); along the path only while nothing is known.
+function WG.Decorate(g, q, points, seen, talk, now, opts)
     local st = type(q) == "table" and q.starter or nil
     if type(g) ~= "table" or type(st) ~= "table" then return g end
+    opts = opts or {}
     g.giver = st.name
     local escort = ns.quests.IsEscortQuest and ns.quests.IsEscortQuest(q.raw)
     if escort then g.escortQuest = q.id end
     local path = WG.PathSpawns(st.waypoints)
+    local starts = points and st.spawns and points({ st.spawns }) or nil
+    local ctx = { why = opts.why }
+    local said, quiet
     if path then
-        g.patrol, g.area = true, true
-        local pts = points and points({ st.spawns, path }) or nil
-        if pts and #pts > 0 then g.points = pts end
-        g.text = WG.Tag(g.text, "walks a path")
+        local yes, no = WG.OfferSpots(q.id, opts.own, opts.shared)
+        local kind, spots, away = WG.OfferPlace(starts, yes, no, talk, opts.toWorld)
         g.details = g.details or {}
-        table.insert(g.details, 1, WG.MovesLine(st.name, seen, now))
+        if kind == "seen" then
+            g.points = spots
+            g.offerAt = "seen"
+            WG.offerAt[q.id] = "seen"
+            quiet = true   -- an empty greeting out on the road says nothing more: they give it here
+            g.text = WG.Tag(g.text, "where they offer it")
+            table.insert(g.details, 1, WG.SeenLine(st.name))
+        elseif kind == "start" then
+            g.points = spots
+            g.offerAt = "start"
+            WG.offerAt[q.id] = "start"
+            g.text = WG.Tag(g.text, "where their path starts")
+            -- Talked to at the start since, and still nothing: the reason is elsewhere (the talk line says it).
+            local here = type(talk) == "table" and (talk.n or 0) == 0 and talk.map and WG.AwayYards(talk, spots, opts.toWorld)
+            if not (here and here <= WG.START_YARDS) then said = WG.StartLine(st.name, spots[1], away and talk or nil, away) end
+        else
+            g.patrol, g.area = true, true
+            local pts = points and points({ st.spawns, path }) or nil
+            if pts and #pts > 0 then g.points = pts end
+            g.text = WG.Tag(g.text, "walks a path")
+            table.insert(g.details, 1, WG.MovesLine(st.name, seen, now))
+        end
         if st.id then WG.watch[st.id] = st.name or true end
+    elseif type(talk) == "table" and talk.map then
+        ctx.busy = WG.Busy(escort, false, talk, starts, opts.toWorld)
     end
-    local said = WG.TalkLine(st.name, talk, now, escort)
+    if not quiet then said = said or WG.TalkLine(st.name, talk, now, ctx) end
     if said then
         g.details = g.details or {}
         table.insert(g.details, 1, said)
@@ -219,7 +271,10 @@ WG.WINDOW = { GOSSIP_SHOW = "a gossip window", QUEST_GREETING = "a quest list", 
 -- A talk with quest giver `id`: which window the game showed and the quests on
 -- offer (`offered` from Q.OfferedNow: { [id or title] = true }, or nil when none
 -- of their quests were on screen).
-function WG.NoteTalk(id, name, event, offered, now)
+-- (0.35.867) pos: where you stood ({ map, x, y }, the giver within reach), and say: the
+-- greeting's first words, so "showed no quests" can be told apart: out on their path,
+-- away from where they stand, or right where the quest data puts them.
+function WG.NoteTalk(id, name, event, offered, now, pos, say)
     if not (id and ns.db and ns.db.quests) then return end
     local ids, n = {}, 0
     for k in pairs(type(offered) == "table" and offered or {}) do
@@ -227,32 +282,195 @@ function WG.NoteTalk(id, name, event, offered, now)
     end
     if n == 0 then for k in pairs(type(offered) == "table" and offered or {}) do if type(k) == "string" then n = n + 1 end end end
     ns.db.quests.giverTalk = ns.db.quests.giverTalk or {}
-    ns.db.quests.giverTalk[id] = { name = name, w = event, n = n, ids = ids, t = now }
+    local e = { name = name, w = event, n = n, ids = ids, t = now }
+    if type(pos) == "table" and pos.map and pos.x and pos.y then e.map, e.x, e.y = pos.map, pos.x, pos.y end
+    if type(say) == "string" and say ~= "" then e.say = say:gsub("[\r\n]+", " "):sub(1, 120) end
+    ns.db.quests.giverTalk[id] = e
     trim(ns.db.quests.giverTalk)
+end
+
+-------------------------------------------------------------------------------
+-- Where a giver gives their quest (0.35.867)
+--
+-- The same druid found Cork Gizelton out on the caravan road: his greeting had
+-- no quests at all (20:28), and Rigger Gizelton's neither (20:46). The quest data
+-- asks nothing of you for Bodyguard for Hire (no race, no quest before it, level
+-- 30), so it wasn't a prerequisite: 0.35.860 had made the step "anywhere along his
+-- path", and out on the road he gives nothing. Where the quest data puts him (his
+-- spawn, the start of his path) is where he gives it.
+--
+-- So, for any giver, from what the game showed:
+--   * a giver who walks a path and showed no quests out on it (farther than
+--     WG.START_YARDS from every spot where they start) has the step where they
+--     start, and says so;
+--   * where a giver offered the quest is kept (a fact, shared with /flow places
+--     share), and once known the step is there;
+--   * "they may be walking another player's escort" only with evidence: an escort's
+--     giver who stands in one place (no path) found away from it;
+--   * at the right spot with nothing on offer: the step names what you lack, or says
+--     the game didn't say why and keeps it as a fact (shared), so the data gets put
+--     right for everyone.
+-------------------------------------------------------------------------------
+
+WG.START_YARDS = 60   -- a talk this near a spot where the giver starts is "where they start"
+WG.SPOT_KEEP = 4      -- spots kept per quest, of each kind (offered there / nothing there)
+
+local function toWorldDefault(map, x, y)
+    if ns.nav and ns.nav.ToWorld then return ns.nav:ToWorld(map, x, y) end
+    return nil
+end
+
+-- Pure: yards between two map spots ({ map, x, y }, 0-1), nil when they can't be compared.
+-- toWorld(map, x, y) -> cont, wx, wy (Nav's N:ToWorld; tests pass their own).
+function WG.Yards(a, b, toWorld)
+    if type(a) ~= "table" or type(b) ~= "table" then return nil end
+    toWorld = toWorld or toWorldDefault
+    local ca, ax, ay = toWorld(a.map, a.x, a.y)
+    local cb, bx, by = toWorld(b.map, b.x, b.y)
+    if not (ax and ay and bx and by) or ca ~= cb then return nil end
+    return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+end
+
+-- Pure: yards from `spot` to the nearest of `starts`, nil when none compares.
+function WG.AwayYards(spot, starts, toWorld)
+    local best
+    for _, p in ipairs(type(starts) == "table" and starts or {}) do
+        local d = WG.Yards(spot, p, toWorld)
+        if d and (not best or d < best) then best = d end
+    end
+    return best
+end
+
+-- Pure: a spot added to a list, unless one is already right there (within 0.02 of the
+-- map); at most WG.SPOT_KEEP (the oldest goes). -> true when added.
+function WG.AddSpot(list, spot)
+    if type(list) ~= "table" or type(spot) ~= "table" or not (spot.map and spot.x and spot.y) then return false end
+    for _, p in ipairs(list) do
+        if p.map == spot.map and math.abs(p.x - spot.x) < 0.02 and math.abs(p.y - spot.y) < 0.02 then return false end
+    end
+    list[#list + 1] = { map = spot.map, x = math.floor(spot.x * 10000 + 0.5) / 10000, y = math.floor(spot.y * 10000 + 0.5) / 10000 }
+    while #list > WG.SPOT_KEEP do table.remove(list, 1) end
+    return true
+end
+
+-- Pure enough: where quest `quest`'s giver `npc` did (yes) or didn't offer it, into
+-- `store` (ns.db.facts.givers: { [quest] = { n = npc, yes = { spots }, no = { spots } } }).
+function WG.NoteOfferSpot(store, quest, npc, yes, spot)
+    if type(store) ~= "table" or type(quest) ~= "number" then return false end
+    local e = store[quest] or { n = npc, yes = {}, no = {} }
+    store[quest] = e
+    e.n = npc or e.n
+    e.yes, e.no = e.yes or {}, e.no or {}
+    return WG.AddSpot(yes and e.yes or e.no, spot)
+end
+
+-- Where a quest's giver offered it and where they didn't: yours, then what came with
+-- Flow (Facts.lua F.Shared().givers). -> yes, no (lists of spots, maybe empty)
+function WG.OfferSpots(quest, own, shared)
+    own = own or (ns.db and ns.db.facts and ns.db.facts.givers) or {}
+    shared = shared or (ns.facts and ns.facts.Shared and ns.facts.Shared().givers) or {}
+    local yes, no = {}, {}
+    for _, src in ipairs({ own, shared }) do
+        local e = src[quest]
+        if type(e) == "table" then
+            for _, p in ipairs(e.yes or {}) do WG.AddSpot(yes, p) end
+            for _, p in ipairs(e.no or {}) do WG.AddSpot(no, p) end
+        end
+    end
+    return yes, no
+end
+
+-- Pure: where the step for a giver who walks a path goes, by what the game showed.
+--   starts: the spots where they start (their spawns); yes / no: spots where they did /
+--   didn't offer it (facts); talk: the last talk with them (giverTalk), or nil.
+-- -> "seen", spots     where they were seen to offer it
+--    "start", starts, away   they had nothing out on their path (away: yards from the start
+--                            of the nearest such spot, nil when only a shared fact says so)
+--    nil                along their path, as before (nothing known)
+function WG.OfferPlace(starts, yes, no, talk, toWorld)
+    if type(yes) == "table" and #yes > 0 then return "seen", yes end
+    if type(starts) ~= "table" or #starts == 0 then return nil end
+    local away
+    if type(talk) == "table" and (talk.n or 0) == 0 and talk.map and (talk.w == "GOSSIP_SHOW" or talk.w == "QUEST_GREETING") then
+        local d = WG.AwayYards(talk, starts, toWorld)
+        if d and d > WG.START_YARDS then away = d end
+    end
+    if away then return "start", starts, away end
+    for _, p in ipairs(type(no) == "table" and no or {}) do
+        local d = WG.AwayYards(p, starts, toWorld)
+        if d and d > WG.START_YARDS then return "start", starts, nil end
+    end
+    return nil
+end
+
+-- Pure: is there evidence the giver is out walking someone else's escort? An escort's
+-- giver who stands in one place (the quest data gives them no path) talked to, or seen,
+-- away from where they stand.
+function WG.Busy(escort, walks, spot, starts, toWorld)
+    if not escort or walks then return false end
+    local d = WG.AwayYards(spot, starts, toWorld)
+    return d ~= nil and d > WG.START_YARDS
+end
+
+-- What a talk with a quest giver showed about each of their quests, kept as facts
+-- (QuestData.lua's check, every talk). npc: the quest data's NPC ({ questStarts,
+-- spawns, waypoints }); offered: Q.OfferedNow's answer; detail: the quest on screen
+-- (a quest window), or nil; judge(questID) -> true for a quest they should be offering
+-- you (not done or in your log, and the quest data asks nothing you lack), and its name.
+-- Only givers who walk a path, and only a list on screen says "not here".
+function WG.NoteOffers(npcId, npc, event, offered, detail, pos, judge)
+    if not (type(npc) == "table" and type(pos) == "table" and pos.map and ns.db and ns.db.facts) then return 0 end
+    if not WG.PathSpawns(npc.waypoints) then return 0 end
+    ns.db.facts.givers = ns.db.facts.givers or {}
+    local list = event == "GOSSIP_SHOW" or event == "QUEST_GREETING"
+    local n = 0
+    for _, qid in ipairs(npc.questStarts or {}) do
+        local expected, name = false, nil
+        if judge then expected, name = judge(qid) end
+        local on = type(offered) == "table" and (offered[qid] or (name and offered[name]))
+        local yes = on or (detail ~= nil and detail == qid)
+        if yes then
+            if WG.NoteOfferSpot(ns.db.facts.givers, qid, npcId, true, pos) then n = n + 1 end
+        elseif list and expected then
+            if WG.NoteOfferSpot(ns.db.facts.givers, qid, npcId, false, pos) then
+                n = n + 1
+                ns:Log("facts", string.format("%s had no quest %d on offer at %.1f, %.1f", tostring(npc.name), qid, pos.x * 100, pos.y * 100))
+            end
+        end
+    end
+    return n
 end
 function WG.Talk(id) return id and ns.db and ns.db.quests and ns.db.quests.giverTalk and ns.db.quests.giverTalk[id] or nil end
 
-local function clock(t) return date and date("%H:%M", t) or tostring(t) end
-
 -- Pure: what the last talk with a pickup's giver says now, or nil. A talk that
--- showed no quests at all: they had nothing for you then (an escort's giver
--- out walking another player, most often).
-function WG.TalkLine(who, talk, now, escort)
+-- showed no quests at all says why, from what's known (0.35.867):
+--   ctx.why    what the quest data says you lack (Q.WhyText), named;
+--   ctx.busy   evidence they're out on another player's escort (WG.Busy);
+--   else       the game didn't say why, and Flow's data names nothing you lack.
+-- (0.35.860 said "they may be walking another player's escort" for any escort's
+-- giver, with nothing to show for it: Cork Gizelton was out on his path.)
+function WG.TalkLine(who, talk, now, ctx)
     if type(talk) ~= "table" or not talk.t or now - talk.t > WG.TALK_KEEP then return nil end
     if (talk.n or 0) > 0 then return nil end
+    ctx = type(ctx) == "table" and ctx or {}
     local line = string.format("When you talked to %s at %s, the game showed %s with no quests on offer", who or "the giver",
         clock(talk.t), WG.WINDOW[talk.w] or "a window")
-    if escort then return line .. ": they may be walking another player's escort. Wait by them, or come back in a few minutes." end
-    return line .. "."
+    if ctx.why then return line .. ": " .. ctx.why .. "." end
+    if ctx.busy then return line .. ", away from where they stand: they may be walking another player's escort. Wait where they stand: they come back." end
+    return line .. ". The game didn't say why, and Flow's quest data names nothing you lack: talk to them again later."
 end
 
 -- Pure: why a quest its giver didn't offer is held. e: the not-offered record
--- ({ firstAt, hiddenAt, npc, escort }); back: when Flow looks again.
-function WG.NotOfferedText(who, e, back, escort)
+-- ({ firstAt, hiddenAt, npc, escort, busy }); back: when Flow looks again; why: what
+-- the quest data says you lack (Q.WhyText), or nil. "Another player's escort" only
+-- with evidence (e.busy: WG.Busy when it was recorded).
+function WG.NotOfferedText(who, e, back, why)
     who = (type(e) == "table" and e.npc) or who or "its giver"
     local at = type(e) == "table" and (e.hiddenAt or e.firstAt) or nil
     local line = string.format("Not offered when you talked to %s%s", who, at and (" at " .. clock(at)) or "")
-    if escort then line = line .. ": they may be walking another player's escort" end
+    if type(why) == "string" and why ~= "" then line = line .. ": " .. why
+    elseif type(e) == "table" and e.busy then line = line .. ", away from where they stand: they may be walking another player's escort"
+    else line = line .. ": the game didn't say why" end
     return line .. (back and (". Flow looks again after " .. clock(back) .. ".") or ".")
 end
 

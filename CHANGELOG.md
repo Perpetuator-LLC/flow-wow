@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.867
+
+- **A quest giver who walks a path: the step goes where they give the quest.** Flow sent you to Cork
+  Gizelton out on the caravan road for Bodyguard for Hire, and he had no quests there. The quest asks
+  nothing of you (level 30, any race or faction, no quest before it). Now, when a giver who walks a
+  path shows no quests out on that path, the step moves to where the path starts and says why. Once
+  Flow has seen where a giver offers a quest, the step goes there.
+- **No more guessing that someone else is on an escort.** Every escort step said another player might
+  be escorting the giver, with nothing to show for it. Now Flow only says so when it has evidence: an
+  escort giver who normally stands in one place, found somewhere else. When a giver has nothing for you,
+  the step names what you lack (a quest to do first, another faction's quest, a reputation or a skill).
+  When nothing explains it, the step says the game didn't say why.
+- **Where givers offer their quests is shared.** `/flow places share` now includes where a walking
+  giver offered a quest and where they had none. That puts the step in the right place for every
+  player. The diagnostics now say where you stood when you talked to a giver, how far that was from
+  their spot, and what their greeting said.
+
 ## 0.35.866
 
 - **Flow notes what every button held at the pull.** At the start of each fight Flow now writes down

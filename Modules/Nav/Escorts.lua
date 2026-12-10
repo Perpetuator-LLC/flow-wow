@@ -383,9 +383,38 @@ function ES.Lines()
     local now = time()
     for npcId, t in pairs(ns.db.quests and ns.db.quests.giverTalk or {}) do
         if type(t) == "table" and t.t and now - t.t < 7200 then
-            out[#out + 1] = string.format("  talked to %s (npc %s) at %s: %s, %d quest(s) on offer", tostring(t.name), tostring(npcId),
-                date("%H:%M", t.t), WG and WG.WINDOW[t.w] or tostring(t.w), t.n or 0)
+            -- (0.35.867) Where you stood, how far that is from where the quest data starts them, and
+            -- their greeting's words: what tells "out on their path" from "right there, and nothing".
+            local where = ""
+            if t.map and t.x and t.y then
+                local away
+                local okN, npc = pcall(ns.quests.QuestieGet, ns.quests, "GetNPC", npcId)
+                if okN and type(npc) == "table" and npc.spawns and ns.quests.SpawnPoints and WG then
+                    local okP, starts = pcall(ns.quests.SpawnPoints, npc.spawns)
+                    if okP then away = WG.AwayYards(t, starts) end
+                end
+                where = string.format(" at %.1f, %.1f%s", t.x * 100, t.y * 100,
+                    away and string.format(" (%d yd from where the quest data starts them)", math.floor(away + 0.5)) or "")
+            end
+            out[#out + 1] = string.format("  talked to %s (npc %s) at %s: %s, %d quest(s) on offer%s%s", tostring(t.name), tostring(npcId),
+                date("%H:%M", t.t), WG and WG.WINDOW[t.w] or tostring(t.w), t.n or 0, where, t.say and (": \"" .. t.say .. "\"") or "")
         end
+    end
+    -- (0.35.867) Where givers who walk a path offered their quests, and where they had none (Facts.lua givers).
+    for quest, g in pairs(ns.db.facts and ns.db.facts.givers or {}) do
+        if type(g) == "table" then
+            local function spots(list)
+                local s = {}
+                for _, p in ipairs(list or {}) do s[#s + 1] = string.format("%.1f, %.1f", (p.x or 0) * 100, (p.y or 0) * 100) end
+                return #s > 0 and table.concat(s, "; ") or "none"
+            end
+            out[#out + 1] = string.format("  quest %s (giver npc %s): offered at %s; nothing on offer at %s", tostring(quest), tostring(g.n),
+                spots(g.yes), spots(g.no))
+        end
+    end
+    for id, kind in pairs(WG and WG.offerAt or {}) do
+        out[#out + 1] = string.format("  quest %s's step: %s", tostring(id), kind == "seen" and "where its giver was seen to offer it"
+            or "where its giver's path starts (they had nothing out on it)")
     end
     for npcId, s in pairs(ns.db.quests and ns.db.quests.giverSeen or {}) do
         if type(s) == "table" and s.t and now - s.t < 7200 then

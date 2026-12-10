@@ -1702,7 +1702,16 @@ ns:Register("navGoal", "pickups", {
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
         end
         local WG = ns.whoGives
-        if WG then WG.watch, WG.interest = {}, {} end
+        if WG then WG.watch, WG.interest, WG.offerAt = {}, {}, {} end
+        -- (0.35.867) What the quest data says you lack for a quest, in words (nil: nothing),
+        -- leaving out "its giver didn't offer it": a giver's empty greeting names it.
+        local function lacking(q)
+            local QD = ns.quests
+            if not (QD.WhyNot and QD.WhyText and type(q.raw) == "table") then return nil end
+            local okW, code, arg = pcall(QD.WhyNot, QD, q.raw, 0, true)
+            if not okW or not code then return nil end
+            return QD.WhyText(code, arg, UnitLevel("player"), function(id) local r = QD:QuestieGet("GetQuest", id) return r and r.name end)
+        end
         local function pickupGoal(q)
             local g = {
                 key = "pickup:" .. q.id, weight = 0.9, level = q.level,
@@ -1718,15 +1727,17 @@ ns:Register("navGoal", "pickups", {
                 g.ahead = true
                 g.details[2] = ns.projection.Line(q.id) or g.details[2]
             end
-            -- Where the giver is, whether it's an escort (they may be away
-            -- with someone else), and what they want you to have first
+            -- Where the giver is, whether it's an escort, and what they want
+            -- you to have first
             -- (Modules/Quests/QuestNeeds.lua).
             if ns.quests.PickupNeed then ns.quests:PickupNeed(g, q.id, q.raw, q.starter.name) end
             -- (0.35.860) Who gives it, whether they walk a path (the step is along
             -- it), what your last talk with them showed (WhoGives.lua).
             if WG then
                 local id = q.starter.id
-                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), WG.Talk(id), time())
+                local talk = WG.Talk(id)
+                local why = talk and (talk.n or 0) == 0 and lacking(q) or nil
+                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(), { why = why })
             end
             -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
             if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
@@ -1743,8 +1754,7 @@ ns:Register("navGoal", "pickups", {
                 local q = h.quest
                 if wanted(q) and not (ns.repeatables and ns.repeatables.Is and ns.repeatables.Is(q.raw)) then
                     local g = pickupGoal(q)
-                    g.blockedBy = WG.NotOfferedText(q.starter.name, h.entry, ns.quests.NotOfferedUntil(h.entry),
-                        h.entry.escort or g.escortQuest ~= nil)
+                    g.blockedBy = WG.NotOfferedText(q.starter.name, h.entry, ns.quests.NotOfferedUntil(h.entry), lacking(q))
                     g.blockedShort = "not offered"
                     goals[#goals + 1] = g
                 end

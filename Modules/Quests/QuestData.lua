@@ -502,8 +502,11 @@ function Q.NoteOffer(id, onOffer, now, info)
     local e = type(list[id]) == "table" and list[id] or nil
     local npc = type(info) == "table" and info.npc or nil
     local escort = type(info) == "table" and info.escort or nil
-    if not e then list[id] = { firstAt = now, npc = npc, escort = escort } return "pause" end
-    e.npc, e.escort = npc or e.npc, escort or e.escort
+    -- (0.35.867) busy: evidence the giver is out on another player's escort (WhoGives.lua WG.Busy),
+    -- as of this visit; the held step says so only then.
+    local busy = type(info) == "table" and info.busy or nil
+    if not e then list[id] = { firstAt = now, npc = npc, escort = escort, busy = busy } return "pause" end
+    e.npc, e.escort, e.busy = npc or e.npc, escort or e.escort, busy
     if e.hiddenAt and now - e.hiddenAt < NOT_OFFERED_HIDE then return nil end
     if e.escort then
         if now - (e.firstAt or 0) >= NOT_OFFERED_PAUSE then e.firstAt = now return "pause" end
@@ -558,7 +561,28 @@ local function checkOffers(event)
     local offered = Q.OfferedNow(event, direct)
     -- (0.35.860) Every talk with a quest giver is kept: which window, how many
     -- quests. "Showed no quests" is said on their quest's step (WhoGives.lua).
-    if ns.whoGives then pcall(ns.whoGives.NoteTalk, npcId, npc.name, event, offered, time()) end
+    -- (0.35.867) And where you stood and the greeting's words; where a giver who walks a
+    -- path did or didn't offer each quest is kept as a fact (shared: Facts.lua).
+    local WG = ns.whoGives
+    local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos() or nil
+    if WG then
+        local say
+        if event == "GOSSIP_SHOW" and C_GossipInfo and C_GossipInfo.GetText then say = ns.api.Safe(C_GossipInfo.GetText())
+        elseif event == "QUEST_GREETING" and GetGreetingText then say = ns.api.Safe(GetGreetingText()) end
+        pcall(WG.NoteTalk, npcId, npc.name, event, offered, time(), pos, type(say) == "string" and say or nil)
+        local detail = event == "QUEST_DETAIL" and GetQuestID and ns.api.Safe(GetQuestID()) or nil
+        pcall(WG.NoteOffers, npcId, npc, event, offered, detail, pos, function(qid)
+            local qd = Q:QuestieGet("GetQuest", qid)
+            if not qd or completed[qid] or inLog[qid] then return false, qd and qd.name end
+            return Q.Expected(qd, qid), qd.name
+        end)
+    end
+    local starts
+    if WG and pos and ns.quests.SpawnPoints and npc.spawns then
+        local okS, pts = pcall(ns.quests.SpawnPoints, npc.spawns)
+        if okS then starts = pts end
+    end
+    local walks = WG and WG.PathSpawns(npc.waypoints) ~= nil
     if not offered then return end   -- none of their quests on screen: nothing to conclude
     local now, changed = time(), false
     for _, id in ipairs(npc.questStarts) do
@@ -567,7 +591,8 @@ local function checkOffers(event)
             local name = qd.name
             local on = offered[id] or (name and offered[name]) or false
             local escort = Q.IsEscortQuest and Q.IsEscortQuest(qd) or nil
-            local verdict = Q.NoteOffer(id, on, now, { npc = npc.name, escort = escort or nil })
+            local busy = WG and escort and WG.Busy(true, walks, pos, starts) or nil
+            local verdict = Q.NoteOffer(id, on, now, { npc = npc.name, escort = escort or nil, busy = busy or nil })
             if verdict then
                 changed = true
                 ns:Log("quests", "not offered by " .. tostring(npc.name) .. ": " .. tostring(name) .. " (" .. id .. "), skipped for "
@@ -623,7 +648,8 @@ end
 -- scan asks this of thousands of quests): Q.WhyText says it.
 --   high (level), outgrown (level), gone, race, class, needs (quest), parent (quest), crumb (quest),
 --   crumbOn (quest), offered, exclusive (quest), eligible
-function Q:WhyNot(q, levelSlack)
+-- (0.35.867) ignoreOffered: leave out "its giver didn't offer it" (the held step names what else you lack).
+function Q:WhyNot(q, levelSlack, ignoreOffered)
     local level = UnitLevel("player")
     if (q.requiredLevel or 0) > level + (levelSlack or 0) then return "high", q.requiredLevel end
     local maxLevel = tonumber(q.requiredMaxLevel)
@@ -658,14 +684,14 @@ function Q:WhyNot(q, levelSlack)
     for _, crumb in ipairs(type(q.breadcrumbs) == "table" and q.breadcrumbs or {}) do
         if inLog[crumb] then return "crumbOn", crumb end
     end
-    if not Q:Offered(id, q) then return "offered" end  -- events, NPCs that don't offer it
+    if not ignoreOffered and not Q:Offered(id, q) then return "offered" end  -- events, NPCs that don't offer it
     for _, ex in ipairs(q.exclusiveTo or {}) do
         if done(ex) or inLog[ex] then return "exclusive", ex end
     end
     local D = ns.dungeons
     if D and D.Eligible then
-        local ok, fits = pcall(D.Eligible, q)
-        if ok and fits == false then return "eligible" end
+        local ok, fits, what = pcall(D.Eligible, q)
+        if ok and fits == false then return "eligible", what end   -- (0.35.867: and what, in words)
     end
     return nil
 end
@@ -684,7 +710,7 @@ function Q.WhyText(code, arg, level, nameOf)
     if code == "crumbOn" then return "hand in " .. name(arg) .. " first: it leads here" end
     if code == "offered" then return "not offered now: an event that's over, or its giver didn't offer it" end
     if code == "exclusive" then return "you took " .. name(arg) .. " instead" end
-    if code == "eligible" then return "needs a reputation, skill or spell you don't have" end
+    if code == "eligible" then return type(arg) == "string" and arg ~= "" and arg or "needs a reputation, skill or spell you don't have" end
     return nil
 end
 

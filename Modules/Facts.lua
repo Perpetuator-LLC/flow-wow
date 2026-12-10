@@ -19,6 +19,8 @@
 --            for quests the data can't place      (Quests/LearnedSpots.lua)
 --   rep      what a creature's kill gives and costs in reputation, from the
 --            game's own messages                  (Quests/RepKill.lua)
+--   givers   where a quest giver who walks a path offered a quest, and where
+--            their greeting had none of it         (Quests/WhoGives.lua, 0.35.867)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -41,6 +43,7 @@ ns:OnLoad(function(saved)
     saved.facts.spells = saved.facts.spells or {}
     saved.facts.lacks = saved.facts.lacks or {}
     saved.facts.first = saved.facts.first or {}
+    saved.facts.givers = saved.facts.givers or {}
 end)
 
 -- A spell's key: its name, with its rank where the game gives one.
@@ -205,10 +208,29 @@ function F.RepOfKill(npcId, of)
     return out
 end
 
+-- (0.35.867) Pure: one shared list's giver spots added to `into.givers`:
+-- { [quest] = { n = npc, yes = { { map, x, y } }, no = { ... } } } (data's spots as { map, x, y } or { m, x, y }).
+function F.SharedGivers(into, data)
+    into.givers = into.givers or {}
+    for quest, g in pairs(data and data.givers or {}) do
+        if type(quest) == "number" and type(g) == "table" then
+            local o = into.givers[quest] or { n = g.n, yes = {}, no = {} }
+            into.givers[quest] = o
+            for _, kind in ipairs({ "yes", "no" }) do
+                for _, p in ipairs(type(g[kind]) == "table" and g[kind] or {}) do
+                    local map, x, y = tonumber(p.map or p[1]), tonumber(p.x or p[2]), tonumber(p.y or p[3])
+                    if map and x and y then o[kind][#o[kind] + 1] = { map = map, x = x, y = y } end
+                end
+            end
+        end
+    end
+    return into
+end
+
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.first or {}) do
             shared.first[class] = shared.first[class] or {}
@@ -233,6 +255,8 @@ function F.Shared()
             for index, pts in pairs(by) do shared.spots[quest][index] = pts end
         end
         F.SharedRep(shared, data)
+        -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
+        F.SharedGivers(shared, data)
     end
     return shared
 end
@@ -304,6 +328,8 @@ end
 --   "R|npcID|faction|lo|hi|bonus|name"  what a kill of it does to a faction (lo..hi, a loss below 0;
 --                                     bonus 1: seen with a reputation bonus) (RepKill.lua, 0.35.841)
 --   "N|npcID|kills|name"              a creature seen to give no reputation in that many kills
+--   "G|questID|npcID|said|map|x|y"   where a giver who walks a path offered the quest (said 1) or had
+--                                     none of it on offer (said 0) (WhoGives.lua, 0.35.867)
 function F.ShareLines(facts, spots)
     local lines = {}
     local function clean(s) return type(s) == "string" and not s:find("[|\n\"\\]") and #s <= 64 end
@@ -356,6 +382,17 @@ function F.ShareLines(facts, spots)
             end
         end
     end
+    for quest, g in pairs(facts and facts.givers or {}) do
+        if type(quest) == "number" and type(g) == "table" and type(g.n) == "number" then
+            for kind, said in pairs({ yes = 1, no = 0 }) do
+                for _, p in ipairs(type(g[kind]) == "table" and g[kind] or {}) do
+                    if tonumber(p.map) and tonumber(p.x) and tonumber(p.y) then
+                        lines[#lines + 1] = string.format("G|%d|%d|%d|%d|%.4f|%.4f", quest, g.n, said, p.map, p.x, p.y)
+                    end
+                end
+            end
+        end
+    end
     table.sort(lines)
     return lines
 end
@@ -379,6 +416,7 @@ function F.Lines()
     out[#out + 1] = string.format("  first levels: %d of yours, %d came with Flow", count(own.first), count(sh.first))
     local function n(t) local c = 0; for _ in pairs(t or {}) do c = c + 1 end; return c end
     out[#out + 1] = string.format("  reputation a kill: %d creature(s) of yours, %d came with Flow (/flow rep)", n(own.rep), n(sh.rep))
+    out[#out + 1] = string.format("  where givers who walk a path offer their quests: %d quest(s) of yours, %d came with Flow", n(own.givers), n(sh.givers))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do
             out[#out + 1] = string.format("  %s: no trainer had %s up to level %d", class, name, lv)

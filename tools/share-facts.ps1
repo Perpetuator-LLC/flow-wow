@@ -10,6 +10,7 @@
     Q  where a quest's objective was done or the quest handed in (quest number, map spot)
     R  what a creature's kill does to a faction's reputation (NPC number, faction, amount, name)
     N  a creature seen to give no reputation in a number of kills
+    G  where a quest giver who walks a path offered a quest, or had none on offer (quest, NPC number, map spot)
   Nothing about the player.
 
 .USAGE
@@ -83,7 +84,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'S' -and $f.Count -eq 6) {
@@ -136,17 +137,35 @@ foreach ($l in $lines) {
         if (-not [int]::TryParse($f[1], [ref]$npc) -or $npc -le 0 -or -not [int]::TryParse($f[2], [ref]$kills) -or $kills -lt 1 `
             -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
         $inNone["$npc"] = @{ npc = $npc; kills = $kills; name = $f[3] }
+    } elseif ($f[0] -eq 'G' -and $f.Count -eq 7) {
+        # Where a giver who walks a path offered a quest (said 1) or had none on offer (said 0) (Flow 0.35.867, WhoGives.lua).
+        $quest = 0; $npc = 0; $map = 0
+        if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$npc) -or $npc -le 0 `
+            -or ($f[3] -ne '0' -and $f[3] -ne '1') -or -not [int]::TryParse($f[4], [ref]$map) -or $map -le 0) { $bad++; continue }
+        $x = Test-Coord $f[5]; $y = Test-Coord $f[6]
+        if ($null -eq $x -or $null -eq $y) { $bad++; continue }
+        $key = "$quest|$($f[3])"
+        if (-not $inGivers.ContainsKey($key)) { $inGivers[$key] = New-Object System.Collections.ArrayList }
+        [void]$inGivers[$key].Add(@{ npc = $npc; map = $map; x = $x; y = $y })
     } else { $bad++ }
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- R\|(\d+)\|([^|]+)\|(-?\d+)\|(-?\d+)\|([01])\|(.*?)\s*$')
         if ($m.Success) {
             $rep[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ npc = [int]$m.Groups[1].Value; faction = $m.Groups[2].Value
                 lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value; b = [int]$m.Groups[5].Value; name = $m.Groups[6].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- G\|(\d+)\|(\d+)\|([01])\|(\d+)\|([\d.]+)\|([\d.]+)\s*$')
+        if ($m.Success) {
+            $key = $m.Groups[1].Value + '|' + $m.Groups[3].Value
+            if (-not $givers.ContainsKey($key)) { $givers[$key] = New-Object System.Collections.ArrayList }
+            [void]$givers[$key].Add(@{ npc = [int]$m.Groups[2].Value; map = [int]$m.Groups[4].Value
+                x = [double]::Parse($m.Groups[5].Value, $inv); y = [double]::Parse($m.Groups[6].Value, $inv) })
             continue
         }
         $m = [regex]::Match($l, '^\s*-- N\|(\d+)\|(\d+)\|(.*?)\s*$')
@@ -247,6 +266,14 @@ foreach ($key in $inNone.Keys) {
     if (-not $none.ContainsKey($key)) { $none[$key] = $n; $added++ }
     elseif ($n.kills -gt $none[$key].kills) { $none[$key].kills = $n.kills; $updated++ }
 }
+# A giver's spot: added unless one is already right there, at most four per quest and kind.
+foreach ($key in $inGivers.Keys) {
+    if (-not $givers.ContainsKey($key)) { $givers[$key] = New-Object System.Collections.ArrayList }
+    foreach ($p in $inGivers[$key]) {
+        $near = $givers[$key] | Where-Object { $_.map -eq $p.map -and [math]::Abs($_.x - $p.x) -lt 0.02 -and [math]::Abs($_.y - $p.y) -lt 0.02 }
+        if (-not $near -and $givers[$key].Count -lt 4) { [void]$givers[$key].Add($p); $added++ }
+    }
+}
 $gives = @{}
 foreach ($r in $rep.Values) { $gives["$($r.npc)"] = $true }
 foreach ($key in @($none.Keys)) { if ($gives.ContainsKey($key)) { $none.Remove($key); $updated++ } }
@@ -280,6 +307,11 @@ $repKeys = @($rep.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -spli
 foreach ($key in $repKeys) { $r = $rep[$key]; [void]$sb.AppendLine(('-- R|{0}|{1}|{2}|{3}|{4}|{5}' -f $r.npc, $r.faction, $r.lo, $r.hi, $r.b, $r.name)) }
 $noneKeys = @($none.Keys | Sort-Object { [int]$_ })
 foreach ($key in $noneKeys) { $r = $none[$key]; [void]$sb.AppendLine(('-- N|{0}|{1}|{2}' -f $r.npc, $r.kills, $r.name)) }
+$giverKeys = @($givers.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|')[1] })
+foreach ($key in $giverKeys) {
+    $parts = $key -split '\|'
+    foreach ($p in $givers[$key]) { [void]$sb.AppendLine(('-- G|{0}|{1}|{2}|{3}|{4}|{5}' -f $parts[0], $p.npc, $parts[1], $p.map, (Format-Num $p.x), (Format-Num $p.y))) }
+}
 foreach ($key in $offerKeys) { $o = $offers[$key]; [void]$sb.AppendLine(('-- O|{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $o.quest, $o.npc, $o.level, $o.map, (Format-Num $o.x), (Format-Num $o.y), $o.title)) }
 [void]$sb.AppendLine('local _, ns = ...')
 [void]$sb.AppendLine('ns:Register("sharedFacts", "community", {')
@@ -352,6 +384,15 @@ foreach ($npc in $npcs) {
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    none = {')
 foreach ($key in $noneKeys) { [void]$sb.AppendLine(('        [{0}] = {1},' -f $none[$key].npc, $none[$key].kills)) }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    givers = {')
+$giverQuests = @($givers.Keys | ForEach-Object { [int](($_ -split '\|')[0]) } | Sort-Object -Unique)
+foreach ($quest in $giverQuests) {
+    $yes = $givers["$quest|1"]; $no = $givers["$quest|0"]
+    $npc = @(@($yes) + @($no) | Where-Object { $_ } | ForEach-Object { $_.npc })[0]
+    $fmt = { param($list) (@($list | Where-Object { $_ } | ForEach-Object { '{{ {0}, {1}, {2} }}' -f $_.map, (Format-Num $_.x), (Format-Num $_.y) }) -join ', ') }
+    [void]$sb.AppendLine(('        [{0}] = {{ n = {1}, yes = {{ {2} }}, no = {{ {3} }} }},' -f $quest, $npc, (& $fmt $yes), (& $fmt $no)))
+}
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('})')
 [IO.File]::WriteAllText($Out, $sb.ToString().Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))

@@ -22,11 +22,11 @@ local function keepQuests(fn)
         q[k] = copy
     end
     local WG = ns.whoGives
-    local watch, interest = WG.watch, WG.interest
-    WG.watch, WG.interest = {}, {}
+    local watch, interest, offerAt = WG.watch, WG.interest, WG.offerAt
+    WG.watch, WG.interest, WG.offerAt = {}, {}, {}
     local ok, err = pcall(fn)
     for k, v in pairs(was) do q[k] = v end
-    WG.watch, WG.interest = watch, interest
+    WG.watch, WG.interest, WG.offerAt = watch, interest, offerAt
     if not ok then error(err, 0) end
 end
 
@@ -199,12 +199,13 @@ ns:Register("test", "givers: a giver who offered nothing is recorded and said on
         WG.NoteTalk(987654820, "Cork Tester", "GOSSIP_SHOW", nil, 5000)
         local talk = WG.Talk(987654820)
         t:ok(talk and talk.n == 0 and talk.w == "GOSSIP_SHOW" and talk.name == "Cork Tester", "the talk is kept: which window, no quests")
-        local line = WG.TalkLine("Cork Tester", talk, 5060, true)
-        t:ok(line and line:find("showed a gossip window with no quests on offer", 1, true) and line:find("another player's escort", 1, true),
-            "an escort's giver with nothing: they may be out on another escort: " .. tostring(line))
-        t:eq(WG.TalkLine("Cork Tester", talk, 5000 + WG.TALK_KEEP + 1, true), nil, "an old talk says nothing")
+        local line = WG.TalkLine("Cork Tester", talk, 5060)
+        -- (0.35.867) No guess that someone else is on it without evidence (GiverOffers.lua tests that).
+        t:ok(line and line:find("showed a gossip window with no quests on offer", 1, true) and not line:find("another player's escort", 1, true),
+            "an escort's giver with nothing, nothing known: no guess: " .. tostring(line))
+        t:eq(WG.TalkLine("Cork Tester", talk, 5000 + WG.TALK_KEEP + 1), nil, "an old talk says nothing")
         WG.NoteTalk(987654821, "Lister", "QUEST_GREETING", { [5] = true, ["Other"] = true }, 5000)
-        t:eq(WG.TalkLine("Lister", WG.Talk(987654821), 5010, false), nil, "a list with quests: the not-offered check says the rest")
+        t:eq(WG.TalkLine("Lister", WG.Talk(987654821), 5010), nil, "a list with quests: the not-offered check says the rest")
         -- On the step.
         local g = { key = "pickup:987654822", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = { "Level 35 quest." } }
         WG.Decorate(g, { id = 987654822, raw = { triggerEnd = { "Escort the caravan" } },
@@ -219,8 +220,8 @@ ns:Register("test", "givers: a giver who offered nothing is recorded and said on
         t:eq(Q.NoteOffer(987654823, false, T0 + 700, { npc = "Cork Tester", escort = true }), "pause", "later: ten minutes more, never a day")
         Q.NoteOffer(987654824, false, T0, { npc = "Plain" })
         t:eq(Q.NoteOffer(987654824, false, T0 + 120, { npc = "Plain" }), "day", "any other quest: a day, as before")
-        local text = WG.NotOfferedText("Cork Tester", e, Q.NotOfferedUntil(e), true)
-        t:ok(text:find("Not offered when you talked to Cork Tester at", 1, true) and text:find("another player's escort", 1, true)
+        local text = WG.NotOfferedText("Cork Tester", e, Q.NotOfferedUntil(e))
+        t:ok(text:find("Not offered when you talked to Cork Tester at", 1, true) and text:find("the game didn't say why", 1, true)
             and text:find("Flow looks again after", 1, true), "the held step's reason: " .. text)
         t:eq(Q.NotOfferedUntil(e), e.firstAt + 600, "looked at again ten minutes after")
         t:ok(type(Q:NotOfferedNow()) == "table", "the held quests can be listed")

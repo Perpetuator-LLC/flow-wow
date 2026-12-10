@@ -2974,7 +2974,9 @@ ns:Register("test", "quests: pickup steps say escort, cave, and what the giver w
     -- Escort quests, from Questie's event objective.
     local escortRaw = { triggerEnd = { "Escort Perith Stormhoof out of Palemane Rock", {} } }
     local escort = Q.EscortNote(escortRaw, "Perith Stormhoof")
-    t:ok(escort and escort:find("another player is escorting Perith Stormhoof", 1, true) ~= nil, "an escort says so")
+    t:ok(escort and escort:find("you go along with Perith Stormhoof", 1, true) ~= nil, "an escort says so")
+    -- (0.35.867) Not "another player may be on it" on every escort: only with evidence (WG.Busy).
+    t:ok(escort and not escort:find("another player", 1, true), "and doesn't guess someone else is on it")
     t:eq(Q.EscortNote({ triggerEnd = { "Cleanse the Thunderhorn Water Well", {} } }, "X"), nil, "another event isn't an escort")
     t:eq(Q.EscortNote({}, "X"), nil, "a quest with no event")
     t:eq(Q.EscortNote(nil, "X"), nil, "no Questie data")

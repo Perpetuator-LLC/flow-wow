@@ -4,8 +4,9 @@
 --   * Where the giver is, when it's a trek: "deep in Palemane Rock".
 --   * What the giver wants you to carry first. While you don't have it, the
 --     pickup waits: off the route, listed in the Flow Router with the reason.
---   * Escort quests (any, from Questie's "Escort ..." objective): the giver
---     may be away walking another player out, for a few minutes.
+--   * Escort quests (any, from Questie's "Escort ..." objective): you go along
+--     with the giver. (Whether they're out on someone else's is said only with
+--     evidence: WhoGives.lua WG.Busy, 0.35.867.)
 --
 --   ns:Register("questNeed", <quest ID>, {
 --       where = "deep in Palemane Rock", -- shown after the step's name
@@ -46,10 +47,11 @@ function Q.IsEscortQuest(raw)
     return Q.EscortWords(type(te) == "table" and te[1] or nil)
 end
 
+-- (0.35.867) It used to say "if another player is escorting X, they're away" on every escort,
+-- and a player who found the giver with nothing on offer took it for the reason: it wasn't.
 function Q.EscortNote(raw, giver)
     if not Q.IsEscortQuest(raw) then return nil end
-    return string.format("Escort quest: if another player is escorting %s, they're away for a few minutes. "
-        .. "Wait by their spot, or come back later.", giver or "the giver")
+    return string.format("Escort quest: you go along with %s; stay near them until it's done.", giver or "the giver")
 end
 
 -- What you still need for a quest, as text ("a Fishing Pole"), and who sells

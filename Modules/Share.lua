@@ -185,6 +185,13 @@ function S.FactRecords(lines)
                 out[#out + 1] = line("fact", { { "type", "repnone" }, { "npc", tonumber(npc) }, { "kills", tonumber(kills) },
                     { "name", name ~= "" and name or nil } })
             end
+        elseif t == "G" then
+            -- (0.35.867) Where a giver who walks a path offered a quest (said 1) or had none on offer (WhoGives.lua).
+            local quest, npc, said, map, x, y = l:match("^G|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if quest then
+                out[#out + 1] = line("fact", { { "type", "giverspot" }, { "quest", tonumber(quest) }, { "npc", tonumber(npc) },
+                    { "said", tonumber(said) }, { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) } })
+            end
         end
     end
     return out
