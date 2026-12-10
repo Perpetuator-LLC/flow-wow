@@ -76,12 +76,136 @@ function L.Mode(targetName, names, canAttack, inCombat, exact)
 end
 
 -------------------------------------------------------------------------------
+-- The one mob your step names (0.35.854, from YourBIMpossible's pull request 48)
+-------------------------------------------------------------------------------
+-- "When the step you're heading to is killing one named mob, a button targets it." Pull request 48 built
+-- that as a second button (Rotation/TargetButton.lua) aimed at the mob's nameplate; Flow Look learned in
+-- 0.35.748 that the game ignores an add-on's button aimed that way (166 presses, none targeted), and it
+-- targets through a macro of yours instead. So the two are one now: with "Flow Look watches for the mob
+-- your step names" on, Flow Look looks for that mob, by its whole name, whenever you've typed no name of
+-- your own (yours always come first), and its key targets and tags it as it does any name.
+-- The reading is the pull request's: a kill step of your own route whose objective names exactly ONE npc
+-- in the quest data and asks for exactly one, none killed yet. A kill-count step never qualifies, and a
+-- step with no count in the data isn't guessed.
+
+-- A number or a list of them -> the whole ids above 0, as a list.
+local function idList(v)
+    local out = {}
+    if type(v) == "number" then v = { v } end
+    if type(v) ~= "table" then return out end
+    for _, n in ipairs(v) do
+        if type(n) == "number" and n > 0 and n == math.floor(n) then out[#out + 1] = n end
+    end
+    return out
+end
+-- A function of a Questie module, called both ways Questie writes them (db.Fn(id), db:Fn(id)).
+local function questieCall(qdb, fname, id)
+    if type(qdb) ~= "table" or type(qdb[fname]) ~= "function" then return nil end
+    local ok, r = pcall(qdb[fname], id)
+    if ok and type(r) == "table" then return r end
+    ok, r = pcall(qdb[fname], qdb, id)
+    if ok and type(r) == "table" then return r end
+    return nil
+end
+-- An objective's have and need: the game's numbers where it gives them, else read from its words.
+local function countsOf(obj)
+    local have = tonumber(obj.numFulfilled)
+    if have == nil then have = tonumber(obj.have) end
+    local need = tonumber(obj.numRequired)
+    if need == nil then need = tonumber(obj.need) end
+    if need == nil and ns.quests and ns.quests.Counts then
+        local h, n = ns.quests.Counts({ have = have, need = need, text = obj.text })
+        if have == nil then have = h end
+        need = n
+    end
+    return have, need
+end
+-- Pure: the quest id and objective a route goal stands for: a kill of your own ("quest:objective"), or nil.
+function L.StepKey(goal)
+    if type(goal) ~= "table" or goal.kind ~= "kill" or goal.helping or type(goal.key) ~= "string" then return nil end
+    local qid, oi = goal.key:match("^(%d+):(%d+)$")
+    if qid == nil then qid, oi = goal.key:match(":(%d+):(%d+)$") end
+    if qid == nil then return nil end
+    return tonumber(qid), tonumber(oi)
+end
+-- Pure: is this goal a single named kill, and which mob? goal: the route's step; quest: its Questie row;
+-- objectives: the log's (C_QuestLog.GetQuestObjectives); qdb: QuestieDB, for GetNPC. -> { name, npc,
+-- quest, objective } or nil.
+function L.StepSpec(goal, quest, objectives, qdb)
+    local qid, oi = L.StepKey(goal)
+    if qid == nil then return nil end
+    if type(quest) ~= "table" or type(quest.ObjectiveData) ~= "table" then return nil end
+    local od = quest.ObjectiveData[oi]
+    if type(od) ~= "table" or od.Type ~= "monster" then return nil end
+    local ids = idList(od.Id)
+    if #ids ~= 1 then return nil end
+    local obj = type(objectives) == "table" and objectives[oi] or nil
+    if type(obj) ~= "table" or obj.finished then return nil end
+    local have, need = countsOf(obj)
+    if need ~= 1 or have == nil or have >= need then return nil end
+    local npc = questieCall(qdb, "GetNPC", ids[1])
+    if type(npc) ~= "table" or type(npc.name) ~= "string" or npc.name == "" or npc.name:find("\n", 1, true) then return nil end
+    return { name = npc.name, npc = ids[1], quest = qid, objective = oi }
+end
+-- The spec for the step you're heading to now, or nil.
+local function stepSpecNow()
+    local N = ns.nav
+    local step = N and N.plan and N.plan[1]
+    local goal = step and step.goal
+    local qid = L.StepKey(goal)
+    if qid == nil then return nil end
+    local qdb = ns.quests and ns.quests.QuestieDB and ns.quests.QuestieDB()
+    local quest = qdb and questieCall(qdb, "GetQuest", qid)
+    if not quest then return nil end
+    local objectives
+    if C_QuestLog and C_QuestLog.GetQuestObjectives then
+        local ok, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
+        if ok then objectives = objs end
+    end
+    return L.StepSpec(goal, quest, objectives, qdb)
+end
+-- The spec, read again when the step changes, when your quest log does (L.StepDirty), or once a second.
+L.STEP_SECS = 1
+local stepFor, stepAt, stepKept
+function L.StepDirty() stepAt = nil end
+function L.StepNow()
+    local N = ns.nav
+    local step = N and N.plan and N.plan[1]
+    local key = step and step.goal and step.goal.key
+    local now = GetTime()
+    if key ~= stepFor or not stepAt or now - stepAt >= L.STEP_SECS then
+        stepFor, stepAt = key, now
+        local ok, spec = pcall(stepSpecNow)
+        stepKept = ok and spec or nil
+    end
+    return stepKept
+end
+-- Is "Flow Look watches for the mob your step names" on (this character's)?
+function L.StepOn() local d = db(); return d ~= nil and d.step == true end
+-- Pure: what Flow Look watches. d: its saved data; stepName: the step's one mob (nil: none, or off).
+-- -> names, exact, fromStep. What you typed always comes first; the step's mob is matched whole.
+function L.Watching(d, stepName)
+    d = d or {}
+    if #(d.names or {}) > 0 then return d.names, d.exact, false end
+    if type(stepName) == "string" and stepName ~= "" then return { stepName }, true, true end
+    return {}, d.exact, false
+end
+-- What it watches now.
+function L.Names()
+    local spec = L.StepOn() and L.StepNow() or nil
+    return L.Watching(db(), spec and spec.name)
+end
+
+-------------------------------------------------------------------------------
 -- Alerts
 -------------------------------------------------------------------------------
 local lastAlert = {}
-local function alert(name, where, map, x, y)
+-- (0.35.854) quiet: the mob your step names. The route already takes you there: no sound, no flash,
+-- no line in chat and no waypoint, only the button saying it's in sight.
+local function alert(name, where, map, x, y, quiet)
     L.lastSeenAt = GetTime()   -- (presses while it's in view: the diagnostics)
     local now = GetTime()
+    if quiet then return false end
     if not L.ShouldAlert(lastAlert[name], now) then return false end
     lastAlert[name] = now
     pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
@@ -127,18 +251,18 @@ end
 -- A nameplate (unit), seen: one of the names? (0.35.753: also for the nameplates already on screen when
 -- you set a name, and your target: "If I target it, it still doesn't flash or let me know.")
 function L.SeePlate(unit, where)
-    local d = db()
-    if not (d and #(d.names or {}) > 0 and unit) then return end
+    local names, exact, fromStep = L.Names()
+    if not (#names > 0 and unit) then return end
     local okN, name = pcall(UnitName, unit)
     name = okN and A.Safe(name) or nil
     -- (Whether the game lets Flow read nameplates' names at all: the diagnostics.)
     L.seen.platesAll = (L.seen.platesAll or 0) + 1
     if name then L.seen.platesNamed = (L.seen.platesNamed or 0) + 1 end
-    local hit = L.Match(name, d.names, d.exact)
+    local hit = L.Match(name, names, exact)
     if hit then
         L.seen.plates = L.seen.plates + 1
         if unit:find("^nameplate") then L.plates[unit] = name end
-        alert(name, where or "its nameplate")
+        alert(name, where or "its nameplate", nil, nil, nil, fromStep)
         if not InCombatLockdown() then L.SafeApply() end
     end
 end
@@ -163,15 +287,15 @@ end)
 
 -- The game's own marks on the minimap (rares, treasures): their names and where they are.
 local function vignettes()
-    local d = db()
-    if not (d and #(d.names or {}) > 0 and C_VignetteInfo and C_VignetteInfo.GetVignettes) then return end
+    local names, exact, fromStep = L.Names()
+    if not (#names > 0 and C_VignetteInfo and C_VignetteInfo.GetVignettes) then return end
     local okL, list = pcall(C_VignetteInfo.GetVignettes)
     if not (okL and type(list) == "table") then return end
     local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     for _, guid in ipairs(list) do
         local okI, info = pcall(C_VignetteInfo.GetVignetteInfo, guid)
         local name = okI and type(info) == "table" and A.Safe(info.name) or nil
-        local hit = L.Match(name, d.names, d.exact)
+        local hit = L.Match(name, names, exact)
         if hit then
             L.seen.vignettes = L.seen.vignettes + 1
             local x, y
@@ -179,7 +303,7 @@ local function vignettes()
                 local okP, pos = pcall(C_VignetteInfo.GetVignettePosition, guid, map)
                 if okP and pos and pos.GetXY then x, y = pos:GetXY() end
             end
-            alert(name, "on your minimap", x and map or nil, x, y)
+            alert(name, "on your minimap", x and map or nil, x, y, fromStep)
         end
     end
 end
@@ -219,7 +343,9 @@ function L.Tip(owner)
     local d = db() or {}
     ns.Tip(owner, "ANCHOR_BOTTOM")
     local mode = (btn and btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
-    for i, r in ipairs(L.TipRows(d.names, d.key, mode, IsControlKeyDown and IsControlKeyDown() or false)) do
+    local names, _, fromStep = L.Names()
+    if fromStep then GameTooltip:AddLine("Your step names it: " .. tostring(names[1]), 1, 1, 1) end
+    for i, r in ipairs(L.TipRows(names, d.key, mode, IsControlKeyDown and IsControlKeyDown() or false)) do
         if i == 1 then GameTooltip:AddLine(r, 1, 0.82, 0) else GameTooltip:AddLine(r, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, true) end
     end
     GameTooltip:Show()
@@ -393,7 +519,8 @@ function L.Apply()
     if not btn then build() end
     if not btn then return end
     local d = db()
-    local names = d and d.names or {}
+    local names, exact, fromStep = L.Names()
+    L.watched = table.concat(names, ",") .. (fromStep and ":step" or "")
     if #names == 0 then
         -- (0.35.746) "/flow look should open it": shown with nothing to look for yet, it does nothing
         -- when pressed and says to right-click it; "/flow look off" puts it away.
@@ -424,7 +551,7 @@ function L.Apply()
     --   * your target is it, and nobody else's: the next press casts the tag spell on it.
     -- Its first line clicks this button (Flow counts the press and says how it went); the button itself
     -- does nothing else.
-    local found = L.Match(tname, names, d.exact)
+    local found = L.Match(tname, names, exact)
     local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
     local free = found and canAttack and not L.Tapped("target")
     local tag = free and (L.TagSpell() or pullSpell()) or nil
@@ -433,9 +560,9 @@ function L.Apply()
     -- between presses). With one that is, it targets first and Flow checks before the tag on the next.
     local mode, quick = L.ModeFor(tag ~= nil, L.TagSpell(), L.AnyTapped(L.plates, L.Tapped))
     if mode == "both" then tag = quick end
-    local body = L.MacroBody(mode, names, d.exact, tag)
+    local body = L.MacroBody(mode, names, exact, tag)
     local macroOk = L.EnsureMacro(body)
-    local sig = mode .. ":" .. (tag or names[1]) .. ":" .. tostring(L.FreePlate(L.plates, L.Tapped)) .. ":" .. tostring(L.AnyTapped(L.plates, L.Tapped))
+    local sig = mode .. ":" .. (tag or names[1]) .. ":" .. (fromStep and "step:" or "") .. tostring(L.FreePlate(L.plates, L.Tapped)) .. ":" .. tostring(L.AnyTapped(L.plates, L.Tapped))
     if sig ~= btn.sig then
         btn.sig = sig
         for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
@@ -449,7 +576,8 @@ function L.Apply()
         else
             btn.icon:SetTexture(L.ICON)
             local tapped = L.AnyTapped(L.plates, L.Tapped)
-            btn.text:SetText(tapped and "Someone else's in sight: target first, then tag" or (plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
+            btn.text:SetText(tapped and "Someone else's in sight: target first, then tag" or (plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)"))
+                or (fromStep and ("Your step: " .. names[1])) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
         end
     end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
@@ -558,6 +686,8 @@ function L.MenuItems(d)
         if dd then dd.exact = not dd.exact or nil end
         L.SafeApply()
     end }
+    -- (0.35.854) The mob your step names, when you've typed none (pull request 48's target button).
+    items[#items + 1] = { text = "The mob your step names", checked = d.step == true, func = function() L.SetStep(not L.StepOn()) end }
     items[#items + 1] = { text = "Key: " .. ((d.key and d.key ~= "") and L.KeyText(d.key) or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
@@ -734,24 +864,24 @@ function L.NextTries(tries, found, last, now)
     return (tries or 0) + 1
 end
 function L.AfterPress()
-    local d = db()
-    if not (btn and d and #(d.names or {}) > 0) then return end
+    local names, exact = L.Names()
+    if not (btn and #names > 0) then return end
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
-    local found = L.Match(tname, d.names, d.exact) and tname or nil
+    local found = L.Match(tname, names, exact) and tname or nil
     -- (0.35.755) "It should reset that count after a few seconds of no action. It just keeps counting up."
     L.tries = L.NextTries(L.tries, found, L.lastTryAt, GetTime())
     L.lastTryAt = GetTime()
     local mode = (btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
-    local line, say = L.PressWords(L.tries, found, d.names[1], mode)
+    local line, say = L.PressWords(L.tries, found, names[1], mode)
     if found and L.lastFound == found then say = nil end   -- (said once, not at every press)
     L.lastFound = found
     -- (0.35.755) The tag cast on its nameplate: it isn't your target, but it's tagged.
     local c = L.current
     if not found and c and c.cast and btn.sig and btn.sig:find("^tag:") then
         local who = btn.sig:match("@(.+)$")
-        line = string.format("Tagged %s: %s", tostring(who and L.plates[who] or d.names[1]), c.cast)
-        say = (L.lastTagged ~= who) and ("Flow Look: " .. c.cast .. " on " .. tostring(who and L.plates[who] or d.names[1])) or nil
+        line = string.format("Tagged %s: %s", tostring(who and L.plates[who] or names[1]), c.cast)
+        say = (L.lastTagged ~= who) and ("Flow Look: " .. c.cast .. " on " .. tostring(who and L.plates[who] or names[1])) or nil
         L.lastTagged, L.tries = who, 0
     end
     btn.text:SetText(line)
@@ -760,12 +890,12 @@ end
 
 -- Your target changed: is it the name? Then the skull, and the button turns to the pull.
 ns:On("PLAYER_TARGET_CHANGED", function()
-    local d = db()
-    if not (d and #(d.names or {}) > 0) then return end
+    local names, exact, fromStep = L.Names()
+    if #names == 0 then return end
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
-    if L.Match(tname, d.names, d.exact) then
-        alert(tname, "your target")   -- (0.35.753: targeting it yourself says so too, once in 30 s)
+    if L.Match(tname, names, exact) then
+        alert(tname, "your target", nil, nil, nil, fromStep)   -- (0.35.753: targeting it yourself says so too, once in 30 s)
         if L.pressedAt and GetTime() - L.pressedAt < 1 then L.seen.targeted = L.seen.targeted + 1 end
         -- (0.35.743) No skull from Flow: on Forever a raid mark set from add-on code is blocked ("has been
         -- blocked from an action only available to the Blizzard UI": the player's own /run SetRaidTarget
@@ -797,8 +927,8 @@ ns.commands.look = function(arg)
     if not d then return end
     local what, v = L.Command(arg)
     if what == "off" then
-        d.names, d.shown = {}, nil
-        ns:Print("Flow Look: put away. /flow look brings it back.")
+        d.names, d.shown, d.step = {}, nil, nil
+        ns:Print("Flow Look: put away, and it no longer watches for the mob your step names. /flow look brings it back.")
     elseif what == "stop" then
         d.names = {}
         ns:Print("Flow Look: looking for nothing now. Right-click it to look for a name.")
@@ -829,6 +959,9 @@ function L.Lines()
     -- (0.35.746) Presses while it was in view tell "the game won't target by name" from "it wasn't there".
     out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
+    local spec = L.StepNow()
+    out[#out + 1] = string.format("  the mob your step names: %s; this step names %s%s", L.StepOn() and "watched" or "not watched",
+        spec and spec.name or "none", (spec and #(d.names or {}) > 0) and " (your own names come first)" or "")
     if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
     out[#out + 1] = string.format("  its macro (\"%s\", the key runs it): %s%s", L.MACRO, L.macroOk and "made" or "not made", L.macroError and (" (" .. L.macroError .. ")") or "")
     if L.macroBody then out[#out + 1] = "  its lines: " .. (L.macroBody:gsub("\n", " | ")) end
@@ -842,10 +975,57 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
     "Spam its button: it targets the name, then casts your pull spell on it. Ctrl + drag moves it. /flow look off puts it away.",
 } })
 
+-- (0.35.854) Turns watching for the mob your step names on or off (this character's).
+function L.SetStep(on)
+    local d = db()
+    if not d then return end
+    d.step = on and true or nil
+    L.StepDirty()
+    build()
+    L.SafeApply()
+    if on then pcall(vignettes); pcall(L.ScanPlates) end
+end
+-- (0.35.854) A new step, or its mob killed: Flow Look changes what it watches, out of a fight (a fight's
+-- end picks it up: PLAYER_REGEN_ENABLED). Looked at once a second, only while it's on.
+function L.StepTick()
+    if not L.StepOn() or InCombatLockdown() then return end
+    local names, _, fromStep = L.Names()
+    local now = table.concat(names, ",") .. (fromStep and ":step" or "")
+    if now == L.watched then return end
+    wipe(L.plates)   -- (the old name's nameplates in sight: not this one's)
+    L.SafeApply()
+    if fromStep then pcall(vignettes); pcall(L.ScanPlates) end
+end
+ns:On("QUEST_LOG_UPDATE", function() L.StepDirty() end)
+
 ns:OnLoad(function()
+    -- (0.35.854) Pull request 48's own tick, "Target button for a named kill" (0.35.850), before the two
+    -- became one: carried over to this character.
+    local old = ns.db and ns.db.targetButton
+    if type(old) == "table" then
+        local d = db()
+        if old.enabled == true and d then d.step = true end
+        ns.db.targetButton = nil
+    end
     build()
     if C_Timer and C_Timer.After then C_Timer.After(2, function() L.SafeApply() end) end
+    ns.perf.NewTicker(1, function() pcall(L.StepTick) end)
 end)
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "route", topic = "combat",
+        label = "Flow Look watches for the mob your step names",
+        note = "(its key targets and tags it)",
+        tip = "When the step you're heading to is killing one named mob (the quest names one creature and asks "
+            .. "for exactly that one), Flow Look looks for it by its whole name, as if you'd typed it: its button "
+            .. "under the arrow, and its key, target it and then tag it from range. A name you type yourself "
+            .. "(/flow look Name, or right-click it) always comes first. Quiet: no sound or chat line for it, as "
+            .. "the route already takes you there. Kill-count steps never count. This character's; off: as before.",
+        get = function() return L.StepOn() end,
+        set = function(on) L.SetStep(on) end,
+    })
+end
 
 -- (0.35.761) A mob in sight became someone else's (or dead): one press stops tagging until it's gone.
 ns:On("UNIT_FLAGS", function(unit)

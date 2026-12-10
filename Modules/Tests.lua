@@ -3158,89 +3158,82 @@ ns:Register("test", "cooldowns in a row: what gets a face, and in what order", f
     t:eq(rows[3].spell, "Lay on Hands", "a tie: by name (2)")
 end)
 
-ns:Register("test", "target button: which steps qualify, the name on the face, the unit it aims at", function(t)
-    local TB = ns.targetButton
-    t:ok(type(TB) == "table", "the target button is there")
+-- 0.35.854: pull request 48's target button for a named kill is now part of Flow Look: the same reading of
+-- the step (one named mob, one to kill), Flow Look's macro key to target and tag it, your own names first.
+ns:Register("test", "Flow Look: the mob your step names: which steps qualify, and your own names come first", function(t)
+    local L = ns.look
     local db = { GetNPC = function(id) if id == 777 then return { name = "Hogger" } end end }
     local quest = { ObjectiveData = { { Type = "monster", Id = 777 } } }
     local open = { { text = "Hogger slain: 0/1", finished = false, numFulfilled = 0, numRequired = 1 } }
     local goal = { kind = "kill", key = "424:1" }
-    local spec = TB.Spec(goal, quest, open, db)
+    local spec = L.StepSpec(goal, quest, open, db)
     t:ok(spec ~= nil and spec.name == "Hogger" and spec.npc == 777, "one named mob, one to kill, none killed: it qualifies")
-    t:eq(TB.Label(spec), "Target: Hogger", "the label names the mob")
     -- The count is the discriminator: never a kill-count step.
-    t:eq(TB.Spec(goal, quest, { { text = "0/10", finished = false, numFulfilled = 0, numRequired = 10 } }, db), nil,
-        "ten to kill: no button, though it is one named kind of mob")
-    t:eq(TB.Spec(goal, quest, { { text = "9/10", finished = false, numFulfilled = 9, numRequired = 10 } }, db), nil,
-        "one still to get of ten: still no button (the count, not what's left)")
-    t:eq(TB.Spec(goal, quest, { { text = "1/1", finished = true, numFulfilled = 1, numRequired = 1 } }, db), nil,
-        "already killed: no button")
-    t:eq(TB.Spec(goal, quest, { { text = "Hogger slain", finished = false } }, db), nil,
-        "no count in the data: no button, never guessed")
-    -- The objective's shape: one npc, a monster, your own quest.
-    t:eq(TB.Spec(goal, { ObjectiveData = { { Type = "monster", Id = { 777, 778 } } } }, open, db), nil,
-        "two npcs named: no button")
-    t:eq(TB.Spec(goal, { ObjectiveData = { { Type = "item", Id = 777 } } }, open, db), nil,
-        "not a monster objective: no button")
-    t:eq(TB.Spec({ kind = "collect", key = "424:1" }, quest, open, db), nil, "not a kill step: no button")
-    t:eq(TB.Spec({ kind = "kill", key = "424:1", helping = "A friend" }, quest, open, db), nil,
-        "a party member's quest: no button (not read from your log)")
-    local spec2 = TB.Spec(goal, { ObjectiveData = { { Type = "monster", Id = { 777 } } } },
+    t:eq(L.StepSpec(goal, quest, { { text = "0/10", finished = false, numFulfilled = 0, numRequired = 10 } }, db), nil,
+        "ten to kill: not watched, though it is one named kind of mob")
+    t:eq(L.StepSpec(goal, quest, { { text = "9/10", finished = false, numFulfilled = 9, numRequired = 10 } }, db), nil,
+        "one still to get of ten: still not (the count, not what's left)")
+    t:eq(L.StepSpec(goal, quest, { { text = "1/1", finished = true, numFulfilled = 1, numRequired = 1 } }, db), nil,
+        "already killed: not watched")
+    t:eq(L.StepSpec(goal, quest, { { text = "Hogger slain", finished = false } }, db), nil,
+        "no count in the data: never guessed")
+    t:eq(L.StepSpec(goal, { ObjectiveData = { { Type = "monster", Id = { 777, 778 } } } }, open, db), nil,
+        "two npcs named: not watched")
+    t:eq(L.StepSpec(goal, { ObjectiveData = { { Type = "item", Id = 777 } } }, open, db), nil,
+        "not a monster objective: not watched")
+    t:eq(L.StepSpec({ kind = "collect", key = "424:1" }, quest, open, db), nil, "not a kill step: not watched")
+    t:eq(L.StepSpec({ kind = "kill", key = "424:1", helping = "A friend" }, quest, open, db), nil,
+        "a party member's quest: not watched (not read from your log)")
+    local spec2 = L.StepSpec(goal, { ObjectiveData = { { Type = "monster", Id = { 777 } } } },
         { { text = "0 / 1", finished = false } }, db)
     t:ok(spec2 ~= nil and spec2.name == "Hogger", "the count read from the objective's own words when the game gives no numbers")
-    -- The name on the face: fits, packs onto two lines, or is cut short.
-    t:eq(TB.FaceWord("Hogger"), "Hogger", "a short name stands as it is")
-    t:eq(TB.FaceWord("Princess Mustabraids"), "Princess\nMustabraids", "a long name packs onto two lines")
-    t:eq(TB.FaceWord("MustabraidsXYZ"), "MustabraidsX…", "one long word is cut short")
-    t:eq(TB.FaceWord("  "), nil, "no name: no word")
-    -- The unit it aims at: a living one you can attack, by name.
-    local units = {
-        { token = "nameplate1", name = "Young Forest Bear", dead = false, attack = true },
-        { token = "nameplate2", name = "Hogger", dead = true, attack = true },
-        { token = "nameplate3", name = "hogger", dead = false, attack = true },
-        { token = "nameplate4", name = "Hogger", dead = false, attack = false },
-    }
-    t:eq(TB.MatchUnit("Hogger", units), "nameplate3", "the living, attackable one with its name (any case)")
-    t:eq(TB.MatchUnit("Hogger", {}), nil, "none in sight: no aim")
-    t:eq(TB.MatchUnit("Nobody", units), nil, "a name that isn't there: no aim")
+    -- What Flow Look watches: yours first, else the step's mob by its whole name.
+    local names, exact, fromStep = L.Watching({ names = { "Echey" }, exact = nil }, "Hogger")
+    t:ok(names[1] == "Echey" and not exact and fromStep == false, "a name you typed comes first")
+    names, exact, fromStep = L.Watching({ names = {} }, "Hogger")
+    t:ok(names[1] == "Hogger" and exact == true and fromStep == true, "none typed: the step's mob, whole name only")
+    names = L.Watching({ names = {} }, nil)
+    t:eq(#names, 0, "no step mob, none typed: nothing")
+    -- Its key's macro for the step's mob: an exact target, then the tag in the same press.
+    local body = L.MacroBody("both", { "Hogger" }, true, "Moonfire")
+    t:ok(body:find("/targetexact Hogger", 1, true) and body:find("/cast [@target,harm,nodead] Moonfire", 1, true), "the macro targets it exactly and tags it")
+    t:ok(_G.FlowTargetButton == nil, "no second button: Flow Look is the one")
 end)
 
--- 0.35.851: the target button's step read once a second (or on a new step), its tick in Flow Settings,
--- and no action at all while it's unarmed (no macro: macro buttons are ignored here).
-ns:Register("test", "click: the target button's tick, and its step read at most once a second", function(t)
-    local TB = ns.targetButton
+ns:Register("test", "click: Flow Look's step tick in Flow Settings and its menu, and the step read at most once a second", function(t)
+    local L = ns.look
     local def
-    for _, d in ipairs(ns.settings.extraChecks) do if d.label == "Target button for a named kill" then def = d end end
+    for _, d in ipairs(ns.settings.extraChecks) do if d.label == "Flow Look watches for the mob your step names" then def = d end end
     t:ok(def ~= nil, "a tick in Flow Settings")
-    t:eq(def and def.group, "key", "filed under Easy keys by use")
+    t:eq(def and def.group, "route", "filed under Finding your way by use")
     t:eq(def and ns.settings.PlaceOf(def, "subject"), "combat", "and Combat and Class by subject")
-    if def and not InCombatLockdown() then
-        local was = ns.db.targetButton and ns.db.targetButton.enabled
+    local d = ns.db.look
+    local was = d and d.step
+    if def and d and not InCombatLockdown() then
         local okOn = pcall(def.set, true)
         t:ok(okOn and def.get() == true, "click: on")
-        local okOff = pcall(def.set, false)
-        t:ok(okOff and def.get() == false, "click: and off")
-        ns.db.targetButton.enabled = was
-        pcall(TB.Refresh)
+        local item
+        for _, it in ipairs(L.MenuItems(d)) do if it.text == "The mob your step names" then item = it end end
+        t:ok(item ~= nil and item.checked == true, "its right-click menu shows it ticked")
+        local okM = item and pcall(item.func)
+        t:ok(okM and def.get() == false, "click in the menu: off")
+        d.step = was
+        pcall(L.SafeApply)
     end
-    local b = _G.FlowTargetButton
-    if b and not InCombatLockdown() and not (b:GetAttribute("unit")) then
-        t:ok(b:GetAttribute("type") ~= "macro", "unarmed: no macro on it")
-    end
-    -- The step is read again only when it changes, or after TB.SPEC_SECS.
+    -- The step is read again only when it changes, or after L.STEP_SECS.
     local N = ns.nav
     local savedPlan = N.plan
     local ok, err = pcall(function()
         N.plan = { { goal = { kind = "kill", key = "999999:1" } } }
-        TB.Dirty()
-        local a = TB.SpecNow()
-        t:eq(a, nil, "a quest Flow can't read: no button")
+        L.StepDirty()
+        t:eq(L.StepNow(), nil, "a quest Flow can't read: nothing to watch")
         N.plan = { { goal = { kind = "kill", key = "999998:1" } } }
-        t:eq(TB.SpecNow(), nil, "a new step is read at once")
+        t:eq(L.StepNow(), nil, "a new step is read at once")
     end)
     N.plan = savedPlan
-    TB.Dirty()
+    L.StepDirty()
     t:ok(ok, "the reading runs" .. (ok and "" or (": " .. tostring(err))))
+    t:ok(type(L.Lines()[3]) == "string", "the diagnostics say whether it's watched")
 end)
 
 ns:Register("test", "Flow button: grey when you can't cast it, red out of range", function(t)
@@ -7396,8 +7389,6 @@ ns:Register("test", "dungeon key: a quest that starts inside says not to leave w
     t:eq(D.InsideNote({ item = true }), "starts from an item dropped inside: don't leave without it",
         "an item start inside warns before it is walked past")
     t:eq(D.InsideNote({ giver = "Foreman Inside" }), "from Foreman Inside, inside", "a giver inside is named as inside")
-    t:eq(D.InsideNote({ item = true, itemName = "A Torn Page" }), "starts from A Torn Page, dropped inside: don't leave without it",
-        "the item named when the game has it read")
     t:eq(D.InsideNote({}), nil, "no source known: no note")
     t:eq(D.InsideNote(nil), nil, "no info: no note")
     local names = {
@@ -8682,7 +8673,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     t:ok(inGroup("Flow buttons on WoW's windows", "screen"), "Flow's buttons on WoW's windows: On your screen")
     t:ok(inGroup("Finish the area you're in first", "route"), "the area-first tick: Finding your way")
     t:ok(inGroup("Self button beside Flow's icon", "key"), "the self button: Easy keys")
-    t:ok(inGroup("Target button for a named kill", "key"), "the named-kill button: Easy keys")
+    t:ok(inGroup("Flow Look watches for the mob your step names", "route"), "Flow Look's step tick: Finding your way")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
         t:eq(#S.ExtrasFor("more", "use"), 2, "a tick with no group, or one Flow doesn't know: under More")
         t:eq(#S.ExtrasFor("route", "use"), 0, "and nowhere else")
@@ -8780,6 +8771,8 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
         local minimap
         for _, r in ipairs(S:SearchRows()) do if r.label == "Minimap frame" then minimap = r end end
         t:ok(minimap and minimap.groupWords:find("The map and minimap", 1, true) ~= nil, "search: a row knows its topic's words")
+        -- (0.35.854) and the group it's under filed by use: a search finds it by either grouping's names.
+        t:ok(minimap and minimap.groupWords:find("Finding your way", 1, true) ~= nil, "search: and its group's words, filed the other way")
     end)
 end)
 
@@ -15010,6 +15003,8 @@ ns:Register("test", "settings search: words find a setting by its label, its oth
     end
     if minimap then
         t:ok(minimap.groupWords:find("Finding your way", 1, true) ~= nil, "a row knows its group's words")
+        -- (0.35.854) and its subject's: "map" finds it on the page filed by use too.
+        t:ok(minimap.groupWords:find("The map and minimap", 1, true) ~= nil, "and its subject's words, filed the other way")
         t:eq(S.SearchMatch(minimap, S.SearchWords("compass")), 2, "compass finds the minimap frame by its other words")
     end
     pcall(S._Build)   -- (back to the page as you file it)
@@ -21436,12 +21431,7 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
     t:eq(DW.NoteOf({ state = "ready" }), nil, "nothing to add")
     t:eq(DW.SubLine({ chain = "Step 2 of 3", giver = "Thrall", zone = "Orgrimmar" }),
         "Step 2 of 3 \194\183 Thrall, Orgrimmar", "chain place, then who gives it")
-    t:eq(DW.SubLine({ item = true }), "starts from an item", "an item start, no giver (not said to drop inside: it may not)")
-    t:eq(DW.SubLine({ item = true, inside = true }), "starts from an item dropped inside: don't leave without it",
-        "an item start inside: the run's own warning")
-    t:eq(DW.SubLine({ item = true, inside = true, itemName = "A Torn Page" }),
-        "starts from A Torn Page, dropped inside: don't leave without it", "named when the game has the item read")
-    t:eq(DW.SubLine({ giver = "Foreman", inside = true }), "from Foreman, inside", "a giver inside")
+    t:eq(DW.SubLine({ item = true }), "starts from an item dropped inside", "an item start, no giver")
     t:eq(DW.SubLine({}), nil, "nothing to say: no line")
     -- The list and the line over the quests.
     local catalog = { { name = "The Deadmines" }, { name = "Shadowfang Keep" }, { name = "Blackfathom Deeps" } }

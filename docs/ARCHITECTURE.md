@@ -308,7 +308,7 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   subject): the page is filed one way or the other ("Settings filed" at its top, `S.Filing`,
   `ns.db.settings.filing`; 0.35.850), each way its own page built once (`S.ShowPage`). `S.PlaceOf(def, filing)`
   says where a tick stands, filling one name from the other (`S.GROUP_TOPIC`, `S.TOPIC_GROUP`); the page's own
-  rows are `addRow(group, topic, draw)` builders. A search box finds a row by its words (`S.SearchMatch`;
+  rows are `addRow(group, topic, draw)` builders. A search box finds a row by its words, and by the names of the places it stands in filed either way (0.35.854) (`S.SearchMatch`;
   `synonyms` and `S.SYNONYMS` add other words for it); `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.

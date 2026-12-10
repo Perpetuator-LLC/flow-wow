@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.854
+
+Pull request 48, after the maintainer's look:
+
+- **Flow Look can watch for the mob your step names.** Pull request 48's target button for a named kill
+  and Flow Look did the same job, so they're one now: with "Flow Look watches for the mob your step names"
+  ticked (Flow Settings, Finding your way, or Flow Look's right-click menu), when the step you're heading to
+  is killing one named mob (the quest names one creature and asks for exactly that one), Flow Look looks
+  for it by its whole name, and its button and key target it and tag it from range, as for a name you type.
+  A name you typed comes first. It's quiet: no sound or chat line for it, the route already takes you
+  there. Kill-count steps never count. The separate target button is gone (Flow Look's macro key targets
+  where an add-on's button can't); if you had ticked it, this is ticked for you.
+- **Search in Flow Settings finds a setting by either grouping's names**: "combat" finds the Combat and
+  Class settings on the page filed by when you use them, and "easy keys" the Easy keys ones on the page
+  filed by subject.
+- **The dungeon quest lines read as pull request 48 wrote them** ("starts from an item dropped inside"),
+  for the maintainer to look at.
+
 ## 0.35.853
 
 - **A flight goes on the route only once the route has settled.** Your diagnostics showed how the

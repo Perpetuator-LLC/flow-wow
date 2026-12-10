@@ -154,9 +154,6 @@ Flow for WoW is a separate project from Flow Engine.
   your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
   leave without it), later, not for you. Show on map, Plan the run, and Flow Dungeon Map for its inside
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
-- **A target button for a named kill** (off until you tick it, Flow Settings, Easy keys): when the step
-  you're heading to names one mob to kill, a button with its name targets it once its nameplate is on
-  your screen.
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, the world map's Flow button menu, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
@@ -507,6 +504,9 @@ Flow for WoW is a separate project from Flow Engine.
   nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
   arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it, then casts your pull
   spell on it (Flow can't set raid marks: /tm 8 in a macro of yours can). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
+  **The mob your step names** (off until you tick it, Flow Settings, Finding your way, or its right-click menu): when the
+  step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
+  typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).
 - **Your own waypoint** (Ctrl or Alt-click the map, `/way 45.2 63.1`, or "Point the arrow
   here") isn't a step on the route: the arrow turns green and points there along a green line
   on the map, then goes back to the route when you arrive or clear it.

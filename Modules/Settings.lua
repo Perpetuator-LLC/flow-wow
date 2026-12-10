@@ -688,10 +688,15 @@ end
 -- counts, with no place words.
 local searchRows = {}
 local buildingPlace
+-- (0.35.854) And where the row stands filed the other way (buildingAlso), so a search finds it by
+-- either grouping's names: "combat" on the page filed by use, "easy keys" on the one by subject.
+local buildingAlso
 local function noteSearchRow(text, note, tip, mark, y)
     if not mark then return end
+    local words = searchPlaceWords(buildingPlace)
+    if buildingAlso and buildingAlso ~= buildingPlace then words = words .. " " .. searchPlaceWords(buildingAlso) end
     searchRows[#searchRows + 1] = { label = text, note = note, tip = tip,
-        groupWords = searchPlaceWords(buildingPlace), synonyms = S.SearchSynonymsFor(text),
+        groupWords = words, synonyms = S.SearchSynonymsFor(text),
         mark = mark, y = y }
 end
 
@@ -844,6 +849,7 @@ end
 local pages = {}
 local function build(parent, filing)
     filing = filing == "subject" and "subject" or "use"
+    local other = filing == "subject" and "use" or "subject"   -- (the search finds a row by both: buildingAlso)
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 0, -4)
     scroll:SetPoint("BOTTOMRIGHT", -28, 4)
@@ -886,8 +892,10 @@ local function build(parent, filing)
     -- below.)
     local function drawExtras(key)
         for _, x in ipairs(S.ExtrasFor(key, filing)) do
+            buildingAlso = S.PlaceOf(x, other)
             _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
         end
+        buildingAlso = nil
     end
     local function sectionsAt(key)
         local out = {}
@@ -899,6 +907,7 @@ local function build(parent, filing)
     local function drawSections(key)
         -- What moved here from the arrow's menu: a small heading, then its entries.
         for _, sec in ipairs(sectionsAt(key)) do
+            buildingAlso = S.PlaceOf(sec, other)
             local okB, list = pcall(sec.build)
             local drawn = false
             for _, it in ipairs(okB and list or {}) do
@@ -954,10 +963,11 @@ local function build(parent, filing)
     local function drawPlace(key)
         buildingPlace = key
         local here = rowsAt(key)
-        for _, r in ipairs(here) do if not r.after then r.draw() end end
+        for _, r in ipairs(here) do if not r.after then buildingAlso = S.PlaceOf(r, other); r.draw() end end
         drawExtras(key)
         drawSections(key)
-        for _, r in ipairs(here) do if r.after then r.draw() end end
+        for _, r in ipairs(here) do if r.after then buildingAlso = S.PlaceOf(r, other); r.draw() end end
+        buildingAlso = nil
     end
 
     -- The buttons and their keys stand at the top of the page (they are

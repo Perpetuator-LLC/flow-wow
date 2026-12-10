@@ -102,25 +102,19 @@ function DW.NoteOf(e)
 end
 
 -- A row's second line, its parts joined: the wing, its place in its chain,
--- its note, and who gives it (or that an item starts it). A quest that
--- starts inside (p.inside) says so the way the run's menu does
--- (D.InsideNote: an item dropped in there is the one a run walks past).
+-- its note, and who gives it (or that an item starts it).
 function DW.SubLine(p)
     if type(p) ~= "table" then return nil end
     local bits = {}
     if p.wing then bits[#bits + 1] = p.wing end
     if p.chain then bits[#bits + 1] = p.chain end
     if p.note then bits[#bits + 1] = p.note end
-    local insideNote = p.inside and ns.dungeons and ns.dungeons.InsideNote
-        and ns.dungeons.InsideNote({ giver = p.giver, item = p.item, itemName = p.itemName }) or nil
-    if insideNote then
-        bits[#bits + 1] = insideNote
-    elseif p.giver then
+    if p.giver then
         local g = p.giver
         if p.zone then g = g .. ", " .. p.zone end
         bits[#bits + 1] = g
     elseif p.item then
-        bits[#bits + 1] = "starts from an item"
+        bits[#bits + 1] = "starts from an item dropped inside"
     end
     if #bits == 0 then return nil end
     return table.concat(bits, " \194\183 ")
@@ -207,7 +201,6 @@ function DW.RowsFor(run)
                 .. (goFor == e.id and "it." or "the first of those.") end
             local row = { id = e.id, name = e.name or who.name, level = e.level, state = e.state, kind = kind,
                 icon = DQ.ICONS[kind], wing = e.wing, giver = who.giver, zone = who.zone, item = who.item,
-                itemName = who.itemName, inside = kind == "inside",
                 chain = D.ChainOf(e.id), note = DW.NoteOf(e), lines = lines, point = point, pointNote = pointNote }
             row.sub = DW.SubLine(row)
             rows[#rows + 1] = row
