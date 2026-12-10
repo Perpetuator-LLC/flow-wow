@@ -1,6 +1,9 @@
 -- Self-tests for where Flow's tabs stand on the game's windows (GB.PlaceTab in Modules/GameButtons.lua,
 -- 0.35.834): "I think all Flow tabs are going to look better if we just move them up a little bit. Then
 -- there isn't in front or behind on z-index: it's just aligned with the top of the WoW native window."
+-- 0.35.849: "they're far too high, they float above the windows": the bottom on the window frame's own
+-- top, touching it, not on art standing out of it (a piece of the window whose rectangle reaches 16 above the frame,
+-- clear where it stands out).
 -- Same harness as Modules/Tests.lua. The window they make is their own, invisible, hidden again after;
 -- the views a click opens are closed again.
 
@@ -14,7 +17,7 @@ local function tabProbe()
         win:SetSize(300, 200)
         win:SetAlpha(0)
         win:SetFrameStrata("HIGH")
-        -- A portrait-like piece standing out of the top, and a texture of the window's own doing the same.
+        -- A border corner standing out of the top (clear where it stands out), and a texture doing the same.
         local art = CreateFrame("Frame", nil, win)
         art:SetSize(30, 30)
         local tex = win:CreateTexture(nil, "ARTWORK")
@@ -35,56 +38,78 @@ local function at(win, y)
     win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, y)
 end
 
-ns:Register("test", "game tabs: a tab's bottom goes on the top of what its window draws; no room above, it drops inside (0.35.834)", function(t)
+-- The gap between a tab's bottom and its window's top, in screen pixels (each in its own effective scale).
+local function gapOf(tab, win)
+    local b, t = tab:GetBottom(), win:GetTop()
+    if not (b and t) then return nil end
+    return b * tab:GetEffectiveScale() - t * win:GetEffectiveScale()
+end
+
+ns:Register("test", "game tabs: a tab's bottom touches its window's top edge, art standing out of it isn't counted; no room above, it drops inside (0.35.849)", function(t)
     local GB = ns.gameButtons
-    if not (GB and GB.TabY and GB.DrawnTop and GB.PlaceTab) then t:ok(false, "the helpers are there") return end
+    if not (GB and GB.TabY and GB.ArtAbove and GB.Measure and GB.PlaceTab) then t:ok(false, "the helpers are there") return end
     -- Pure: where its bottom goes, from the window's top.
-    local y, inside = GB.TabY(500, 500, 1200, 22)
-    t:ok(y == 0 and not inside, "plain window: its bottom on the window's top, nothing overlapping")
-    y, inside = GB.TabY(500, 507, 1200, 22)
-    t:ok(y == 7 and not inside, "art standing 7 out of the frame: the tab on the art")
-    y = GB.TabY(500, nil, 1200, 22)
-    t:eq(y, 0, "nothing measured: on the frame's top")
-    y, inside = GB.TabY(1190, 1190, 1200, 22)
+    local y, inside = GB.TabY(500, 1200, 22)
+    t:ok(y == 0 and not inside, "a window with room above: its bottom on the window's top, touching it")
+    y, inside = GB.TabY(1190, 1200, 22)
     t:ok(inside and 1190 + y + 22 == 1190 - GB.INSIDE, "no room above it on the screen: inside, its top just under the window's")
-    y, inside = GB.TabY(1210, 1210, 1200, 22)
+    y, inside = GB.TabY(1210, 1200, 22)
     t:ok(inside and 1210 + y + 22 <= 1200, "a window above the screen's top: the tab's top on the screen still")
-    t:eq(select(1, GB.TabY(nil, nil, 1200, 22)), 0, "a window not laid out yet: no error")
+    y, inside = GB.TabY(1178, 1200, 22)
+    t:ok(y == 0 and not inside, "just room enough: on top")
+    t:eq(select(1, GB.TabY(nil, 1200, 22)), 0, "a window not laid out yet: no error")
     t:eq(GB.PlaceWords({ y = 0 }), ", on its top edge", "/flow buttons says where it stands")
-    t:eq(GB.PlaceWords({ y = 7.2 }), ", on its top edge (its art stands 7 above the frame)", "and how far the art stands out")
     t:eq(GB.PlaceWords({ y = -24, inside = true }), ", inside its top (no room above it on the screen)", "or that it dropped inside")
     t:eq(GB.PlaceWords(nil), "", "a tab not placed yet: nothing")
+    t:eq(GB.PlaceWords({ y = 0 }, { bottom = 812.2, top = 812, gap = 0.2 }),
+        ", on its top edge (its bottom 812, the window's top 812: touching)", "the diagnostics: its bottom and the window's top")
+    t:eq(GB.PlaceWords({ y = 0 }, { bottom = 828, top = 812, gap = 16, art = 16, artName = "Corner" }),
+        ", on its top edge (its bottom 828, the window's top 812: +16); art over it 16 above the window, not counted: Corner",
+        "a gap, and the art over it, said")
 
     if InCombatLockdown() then t:ok(true, "(in a fight: the frames part waits)") return end
     local p = tabProbe()
     local ok, err = pcall(function()
+        p.win:SetScale(1)
+        p.tab:SetScale(1)
         at(p.win, -400)
         p.win:Show()
         local top = p.win:GetTop()
-        -- Art at the right end, standing 8 out of the frame, over the tab's columns.
-        p.art:ClearAllPoints(); p.art:SetPoint("TOPRIGHT", p.win, "TOPRIGHT", -20, 8); p.art:Show()
+        -- A corner at the right end, laid out 16 above the frame over the tab's columns (as the game's
+        -- metal border's are), and a texture 5 above.
+        p.art:ClearAllPoints(); p.art:SetPoint("TOPRIGHT", p.win, "TOPRIGHT", -20, 16); p.art:Show()
         p.tex:ClearAllPoints(); p.tex:SetPoint("TOPRIGHT", p.win, "TOPRIGHT", -60, 5); p.tex:Show()
-        t:near(GB.DrawnTop(p.win), top + 8, 0.5, "the window's drawn top: its highest piece crossing its top edge")
         GB.PlaceTab(p.tab, p.win, { x = -40, lift = true, above = true })
         t:ok(p.tab.flowTab and p.tab.tabPlace, "the tab is marked and its place kept")
-        t:near(p.tab:GetBottom(), top + 8, 0.5, "the tab's bottom on the art's top, not into it")
+        t:near(p.tab:GetBottom(), top, 0.5, "the tab's bottom on the window's top, not on the corner's rectangle 16 above")
+        t:near(gapOf(p.tab, p.win), 0, 0.5, "touching: no gap")
         t:ok(not p.tab.tabPlace.inside, "standing outside")
         t:eq(p.tab:GetFrameStrata(), "HIGH", "standing outside: in the window's own strata (nothing to stack)")
-        -- The art elsewhere along the top: only what's over the tab's columns counts.
-        p.art:ClearAllPoints(); p.art:SetPoint("TOPLEFT", p.win, "TOPLEFT", 20, 8)
-        p.tex:Hide()
-        GB.Replace(p.tab)
-        t:near(p.tab:GetBottom(), top, 0.5, "art at the other end: the tab on the frame's own top")
-        -- Wholly above the window (someone else's tab), or far up (a menu): not the window's frame.
-        p.art:ClearAllPoints(); p.art:SetPoint("BOTTOMRIGHT", p.win, "TOPRIGHT", -20, 0)
-        t:near(GB.DrawnTop(p.win), top, 0.5, "a piece standing wholly on top of the window doesn't count")
+        -- The art is still seen, for the diagnostics.
+        local art, name = GB.ArtAbove(p.win)
+        t:near(art, top + 16, 0.5, "the diagnostics see the art standing out of the frame")
+        t:ok(type(name) == "string", "and name it")
+        local m = GB.Measure(p.tab)
+        t:ok(m and math.abs(m.gap) < 0.5 and m.art and m.art > 15, "GB.Measure: touching, the art over it 16 above")
+        -- Two UI scales: the window and its tab scaled together (what the UI scale does), and a tab of
+        -- another scale than its window's.
+        for _, s in ipairs({ { 0.7, 1 }, { 1.3, 1 }, { 0.7, 1.5 } }) do
+            p.win:SetScale(s[1]); p.tab:SetScale(s[2])
+            GB.Replace(p.tab)
+            t:near(gapOf(p.tab, p.win), 0, 0.5, string.format("window scale %.1f, tab scale %.1f: still touching", s[1], s[2]))
+        end
+        p.win:SetScale(1); p.tab:SetScale(1)
+        p.art:Hide(); p.tex:Hide()
+        -- A piece wholly above the window (someone else's tab), or far up (a menu): not even art of it.
+        p.art:ClearAllPoints(); p.art:SetPoint("BOTTOMRIGHT", p.win, "TOPRIGHT", -20, 0); p.art:Show()
+        t:near(GB.ArtAbove(p.win), top, 0.5, "a piece standing wholly on top of the window isn't its art")
         p.art:SetHeight(80); p.art:ClearAllPoints(); p.art:SetPoint("TOPRIGHT", p.win, "TOPRIGHT", -20, 50)
-        t:near(GB.DrawnTop(p.win), top, 0.5, "nor one reaching more than " .. GB.REACH .. " above it")
+        t:near(GB.ArtAbove(p.win), top, 0.5, "nor one reaching more than " .. GB.REACH .. " above it")
         p.art:SetHeight(30); p.art:Hide()
-        -- A Flow tab doesn't count as the window's art (it'd climb on itself, or on the others).
+        -- A Flow tab doesn't count as the window's art.
         p.other.flowTab = true
         p.other:ClearAllPoints(); p.other:SetPoint("TOPRIGHT", p.win, "TOPRIGHT", -40, 10)
-        t:near(GB.DrawnTop(p.win), top, 0.5, "a Flow tab crossing the top isn't measured")
+        t:near(GB.ArtAbove(p.win), top, 0.5, "a Flow tab crossing the top isn't the window's art")
         -- At the top of the screen: inside, still on the screen, a strata up (above = true).
         at(p.win, -5)
         GB.Replace(p.tab)
@@ -93,24 +118,31 @@ ns:Register("test", "game tabs: a tab's bottom goes on the top of what its windo
         t:ok(p.tab:GetTop() <= sTop + 0.5, "and stays on the screen")
         t:near(p.tab:GetTop(), p.win:GetTop() - GB.INSIDE, 0.5, "its top just under the window's")
         t:eq(p.tab:GetFrameStrata(), GB.Above("HIGH"), "inside, over the window again: a strata up for a window that asks for it")
+        p.win:SetScale(1.3)
+        GB.Replace(p.tab)
+        t:ok(p.tab.tabPlace.inside and p.tab:GetTop() * p.tab:GetEffectiveScale() <= sTop * UIParent:GetEffectiveScale() + 0.5,
+            "a bigger scale, still no room: inside and on the screen")
+        p.win:SetScale(1)
         at(p.win, 10)
         GB.Replace(p.tab)
         t:ok(p.tab:GetTop() <= sTop + 0.5, "a window pushed above the screen's top: the tab still on the screen")
         at(p.win, -400)
         GB.Replace(p.tab)
         t:ok(not p.tab.tabPlace.inside and p.tab:GetFrameStrata() == "HIGH", "room again: back on top, in the window's strata")
+        t:near(gapOf(p.tab, p.win), 0, 0.5, "and touching again")
         -- Beside another tab: bottoms level.
         GB.PlaceTab(p.other, p.win, { beside = function() return p.tab end })
         t:near(p.other:GetBottom(), p.tab:GetBottom(), 0.5, "a row beside a tab: its bottom level with the tab's")
         t:near(p.other:GetRight(), p.tab:GetLeft() - 6, 0.5, "to its left")
     end)
     t:ok(ok, "the frames part ran: " .. tostring(err or ""))
+    p.win:SetScale(1); p.tab:SetScale(1)
     p.win:Hide()
 end)
 
-ns:Register("test", "game tabs: every Flow tab on a game window stands on its top edge (0.35.834)", function(t)
+ns:Register("test", "game tabs: every Flow tab on a game window touches its top edge, at two scales (0.35.849)", function(t)
     local GB = ns.gameButtons
-    if not (GB and GB.Placed) then t:ok(false, "the helpers are there") return end
+    if not (GB and GB.Placed and GB.Measure) then t:ok(false, "the helpers are there") return end
     local built, waiting = 0, 0
     for _, e in ipairs(GB.List()) do
         local b = GB._Buttons()[e.key]
@@ -121,6 +153,7 @@ ns:Register("test", "game tabs: every Flow tab on a game window stands on its to
     end
     t:ok(true, string.format("(%d tab(s) built, %d whose window isn't loaded)", built, waiting))
     local checked, measured = 0, 0
+    local fight = InCombatLockdown()
     for _, tab in ipairs(GB.Placed()) do
         local p = tab.tabPlace
         local point, rel, relPoint, _, y = tab:GetPoint(1)
@@ -133,18 +166,28 @@ ns:Register("test", "game tabs: every Flow tab on a game window stands on its to
         else
             t:ok(rel == p.win and tostring(point):find("^BOTTOM") and tostring(relPoint):find("^TOP"),
                 name .. ": its bottom on its window's top")
-            t:ok(p.inside or (y or 0) >= 0, name .. ": not into the window (" .. tostring(y) .. ")")
-            if p.win:IsVisible() and tab:IsVisible() and not p.inside and not InCombatLockdown() then
+            t:ok(p.inside or math.abs(y or 0) < 0.01, name .. ": on the edge itself, not above it or into it (" .. tostring(y) .. ")")
+            if not fight and not p.inside and GB.Measure(tab) then
+                -- Measured, and again at two scales of its own (Flow's frame: the window isn't touched).
+                local own = tab:GetScale()
+                for _, s in ipairs({ own, 0.75, 1.4 }) do
+                    tab:SetScale(s)
+                    GB.Replace(tab)
+                    local m = GB.Measure(tab)
+                    if m and not p.inside then
+                        t:near(m.gap, 0, 0.5, string.format("%s: its bottom touches its window's top at scale %.2f", name, s))
+                    end
+                end
+                tab:SetScale(own)
                 GB.Replace(tab)
-                local ws, ts = p.win:GetEffectiveScale(), tab:GetEffectiveScale()
-                local l, r = tab:GetLeft() * ts / ws, tab:GetRight() * ts / ws
-                t:near(tab:GetBottom() * ts / ws, GB.DrawnTop(p.win, l, r), 0.5, name .. ": its bottom on the top of what the window draws")
-                t:eq(tab:GetFrameStrata(), p.win:GetFrameStrata(), name .. ": in the window's strata (it covers nothing of it)")
                 measured = measured + 1
+                if p.win:IsVisible() and tab:IsVisible() then
+                    t:eq(tab:GetFrameStrata(), p.win:GetFrameStrata(), name .. ": in the window's strata (it covers nothing of it)")
+                end
             end
         end
     end
-    t:ok(checked >= built, string.format("(%d tab(s) checked, %d measured on a window open now)", checked, measured))
+    t:ok(checked >= built, string.format("(%d tab(s) checked, %d measured)", checked, measured))
 end)
 
 ns:Register("test", "click: every Flow tab on a game window still opens its view, and closes it (0.35.834)", function(t)

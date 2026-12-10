@@ -240,7 +240,7 @@ function SI.Refresh()
             end
         end
         bar:SetWidth(math.max(10, #sets * (size + SI.GAP) - SI.GAP))
-        place(bar)   -- (once its size is known: GB.PlaceTab measures the window over its columns)
+        place(bar)   -- (once its size is known: GB.PlaceTab needs its height to tell whether it fits above)
         bar:SetShown(on and #sets > 0)
     end
     SI.count = #sets

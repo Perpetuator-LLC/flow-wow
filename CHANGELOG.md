@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.849
+
+- **Flow's tabs sit right on top of the game's windows again.** Since 0.35.834 the Flow tabs on your
+  bags and the talent window (and any window drawn the same way) floated about 16 pixels
+  above it. Flow stood each tab on the highest piece of the window's art, measured by its rectangle,
+  and a piece of that art reaches 16 pixels above the window where nothing is drawn. Now
+  every tab's bottom touches the window's own top edge, like a folder tab, at any UI scale; with no
+  room above the window on the screen it still drops just inside. `/flow buttons` (and the
+  diagnostics) give each tab's bottom and its window's top, so a gap shows up by itself.
+
 ## 0.35.848
 
 - **No more hitch after looting with your bags shut.** Flow's bag marks rebuilt Flow Banker's lists
