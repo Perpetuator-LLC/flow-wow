@@ -685,7 +685,7 @@ Menu.SECTIONS = { "Custom route", "Order", "Route", "Quests", "Nearest...", "Way
 -- how many, where they go and docking are on every button's right-click now; here, the window.
 function Menu.ButtonItems()
     return {
-        { text = "Set up your buttons (or right-click any of them)", disabled = InCombatLockdown(),
+        { text = "Flow Buttons: set up your buttons (or right-click any of them)", disabled = InCombatLockdown(),
           tip = "Every button shows with its jobs; right-click one to change what it does, how many there are and where they go. Flow Buttons opens for their keys. /flow jobs",
           func = function() if ns.buttonsView then ns.buttonsView:Open() end end },
     }

@@ -189,9 +189,12 @@ function X.Order(byJob, jobs)
     end
     return out
 end
+-- (0.35.846) The order a button's steps go in: what the plan's scores say (ButtonPlan.lua: food 88
+-- before a buff 75), not the menu's order of jobs, which puts Buffs above Rest. Eating comes first.
+X.STEP_ORDER = { { key = "fight" }, { key = "heal" }, { key = "healOthers" }, { key = "cures" }, { key = "rest" }, { key = "buffs" }, { key = "world" } }
 -- The steps for button b now (the first is the key's; nil: nothing).
 function X.Steps(b, ctx, def)
-    local list = X.Order(jobSteps(b, ctx, def), J().Jobs())
+    local list = X.Order(jobSteps(b, ctx, def), X.STEP_ORDER)
     return #list > 0 and list or nil
 end
 -- (Kept for what asks for just the key's step.)

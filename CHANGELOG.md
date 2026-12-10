@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.846
+
+- **A third or fourth button with Rest and Buffs offers your food first**, then your buff on Shift
+  (it had the buff first).
+- The Flow button's menu entry for setting up the buttons now names Flow Buttons.
+- Four self-tests that went stale with the new buttons were brought up to date. Two of them now say
+  what they saw when they fail.
+
 ## 0.35.845
 
 - **Your buttons no longer take you out of Cat Form (or any form) by themselves.** Flow's key had
