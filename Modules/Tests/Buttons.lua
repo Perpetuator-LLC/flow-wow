@@ -2412,3 +2412,39 @@ ns:Register("test", "buttons: an old set-up comes over with each count's; back t
         end)
     end)
 end)
+
+-- 0.35.855: "The Prowl cooldown icon still shows after I enter Prowl; while I'm stealthed it keeps resetting to
+-- 10 seconds." A cooldown the game starts again at every look while the effect lasts is held: "on", then the
+-- real countdown once it stops moving. Told from the reads alone, for any spell.
+ns:Register("test", "cooldowns in a row: a cooldown held by its effect shows 'on', then the real countdown; others as before", function(t)
+    local CD = ns.cooldowns
+    t:ok(CD.Restarted({ start = 100, dur = 10 }, 100.2, 10), "started again before the last ran out: held")
+    t:ok(not CD.Restarted({ start = 100, dur = 10 }, 100, 10), "the same start read twice: not held")
+    t:ok(not CD.Restarted({ start = 100, dur = 10 }, 111, 10), "cast again after it ran out: a new cooldown, not held")
+    t:ok(not CD.Restarted(nil, 100, 10), "first read: not held")
+    -- Prowl: in at 100, prowling till 105, the game reading a fresh 10 s at every look.
+    local mem = { seen = {}, held = {} }
+    local function step(start, now) return CD.Step(mem, "Prowl", start, 10, now) end
+    local first = step(100, 100)
+    t:ok(type(first) == "number", "the first look: a cooldown like any other (" .. tostring(first) .. ")")
+    t:eq(step(100.2, 100.2), "on", "the effect is up and the start keeps moving: on, no timer")
+    t:eq(step(100.4, 100.4), "on", "still on")
+    t:eq(step(104.8, 104.8), "on", "still on, five seconds in (not 10 s again)")
+    t:eq(step(105, 105), "on", "the effect ends at 105: the last move")
+    t:eq(step(105, 105.2), "on", "a moment after (no flicker to a timer between looks)")
+    local real = step(105, 105 + CD.HELD_KEEP + 0.1)
+    t:ok(type(real) == "number" and math.abs(real - (10 - CD.HELD_KEEP - 0.1)) < 0.01, "then the real countdown from when it ended: " .. tostring(real))
+    t:near(step(105, 110), 5, 0.01, "5 s left at 110")
+    t:eq(step(105, 115.1), nil, "ready at 115: no face")
+    -- An ordinary cooldown: Dash, 5 minutes, its start never moves.
+    local dash = { seen = {}, held = {} }
+    t:near(CD.Step(dash, "Dash", 100, 300, 100.2), 299.8, 0.01, "Dash: a timer")
+    t:near(CD.Step(dash, "Dash", 100, 300, 100.4), 299.6, 0.01, "counting down")
+    t:near(CD.Step(dash, "Dash", nil, nil, 150), 250, 0.01, "in a fight the game hides it: counted from what Flow read")
+    t:ok(dash.held.Dash == nil, "never held")
+    -- The global cooldown read in between doesn't count as a move.
+    local g = { seen = {}, held = {} }
+    CD.Step(g, "Kick", 100, 10, 100)
+    t:near(CD.Step(g, "Kick", 103, 1.5, 103), 7, 0.01, "a global cooldown read: Kick keeps its own 7 s")
+    t:ok(g.held.Kick == nil, "and isn't held")
+end)

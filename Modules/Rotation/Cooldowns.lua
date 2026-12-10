@@ -130,6 +130,7 @@ end
 local known = {}       -- every spell name in your spellbook, sorted
 local seen = {}        -- [name] = { start, dur }: the last real read of its cooldown
 local casts = {}       -- [name] = when you cast it (for spells first seen cooling in a fight)
+local mem = { seen = seen, held = {} }   -- (0.35.855: CD.Step's memory; held: [name] = when its start last moved)
 
 local function rescanKnown()
     if not CD.On() then known = {}; return end   -- (off: no spellbook reads at all)
@@ -141,6 +142,42 @@ local function rescanKnown()
     known = {}
     for name in pairs(set) do known[#known + 1] = name end
     table.sort(known)
+end
+
+-- (0.35.855) A cooldown the game holds while the spell's effect lasts. "The Prowl cooldown icon still
+-- shows after I enter Prowl; while I'm stealthed it keeps resetting to 10 seconds." Some spells start
+-- their cooldown only when their effect ends (Prowl, Stealth, Shadowmeld...); while it's on you the game
+-- reports a fresh cooldown at every look. Told from what the game says, for every spell alike, never a
+-- list: a cooldown that starts again before the one before it has run out is held. It shows "on" while
+-- it keeps moving, and the real countdown from the moment it stops (the effect ended then). The aura
+-- itself isn't needed: on this client it can be hidden (ComingBack.lua CB.ActiveNow reads it, and Flow's
+-- own record of the cast where it is hidden, for the spells whose start doesn't move).
+CD.MOVE_EPS = 0.05   -- seconds a start must move by to count (two reads of one cooldown agree closer)
+CD.HELD_KEEP = 0.6   -- seconds "on" stays after the start last moved (a look is every CD.TICK)
+-- Pure: did the cooldown restart while the last one still ran? prev: { start, dur } read before.
+function CD.Restarted(prev, start, dur)
+    if type(prev) ~= "table" or type(prev.start) ~= "number" or type(prev.dur) ~= "number" then return false end
+    if type(start) ~= "number" or type(dur) ~= "number" then return false end
+    if math.abs(prev.dur - dur) > 0.5 then return false end
+    return start > prev.start + CD.MOVE_EPS and start < prev.start + prev.dur
+end
+-- Pure: one read of one spell, with what Flow remembers of it. mem = { seen = { [name] = { start, dur } },
+-- held = { [name] = when its start last moved } } (changed). start, dur: the game's read (nil: hidden, a
+-- fight). -> "on" (held by its effect), seconds left (a real countdown), or nil (no face).
+function CD.Step(mem, name, start, dur, now)
+    local prev = mem.seen[name]
+    local left = CD.Left(start, dur, now)
+    if left then
+        if CD.Restarted(prev, start, dur) then mem.held[name] = now end
+        mem.seen[name] = { start = start, dur = dur }
+    elseif prev then
+        left = CD.Left(prev.start, prev.dur, now)
+        if not left then mem.seen[name] = nil end
+    end
+    local at = mem.held[name]
+    if at and now - at <= CD.HELD_KEEP and left then return "on" end
+    if at and now - at > CD.HELD_KEEP then mem.held[name] = nil end
+    return left
 end
 
 -- The rows for this look, in two kinds:
@@ -163,22 +200,14 @@ local function scan(now)
     for _, name in ipairs(names) do
         local start, dur
         if names == known then start, dur = A.CooldownRaw(name) end
-        local left = CD.Left(start, dur, now)
-        if left then
-            seen[name] = { start = start, dur = dur }
-            timed[#timed + 1] = { spell = name, left = left }
+        -- (0.35.855: one held by its effect comes back "on": CD.Step.)
+        local got = CD.Step(mem, name, start, dur, now)
+        if got == "on" then
+            timed[#timed + 1] = { spell = name, left = 0, held = true }
             timedSet[name] = true
-        else
-            local sv = seen[name]
-            if sv then
-                local leftFromMemory = CD.Left(sv.start, sv.dur, now)
-                if leftFromMemory then
-                    timed[#timed + 1] = { spell = name, left = leftFromMemory }
-                    timedSet[name] = true
-                else
-                    seen[name] = nil
-                end
-            end
+        elseif got then
+            timed[#timed + 1] = { spell = name, left = got }
+            timedSet[name] = true
         end
     end
     local probes = {}
@@ -373,7 +402,20 @@ local function tick()
         if not onNow[spell] and not seen[spell] then casts[spell] = now - CD.PROBE_AFTER - 0.01 end
     end
     wasOn = onNow
-    for _, r in ipairs(timed) do offer(r.spell) end
+    for _, r in ipairs(timed) do
+        if r.held then
+            -- (0.35.855) Held by its effect: "on", never the cooldown the game keeps starting again.
+            onNow[r.spell] = true
+            if not placed[r.spell] and n < CD.MAX_FACES then
+                paintOn(faces[n + 1], r.spell)
+                faces[n + 1]:Show()
+                n = n + 1
+                placed[r.spell] = true
+            end
+        else
+            offer(r.spell)
+        end
+    end
     for _, p in ipairs(probes) do
         if n < CD.MAX_FACES then
             if not offer(p.spell) then casts[p.spell] = nil end   -- the game drew nothing: not cooling

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.855
+
+- **Prowl no longer counts down while you prowl.** Some spells start their cooldown only when their
+  effect ends (Prowl, Stealth, Shadowmeld and others like them). While you were hidden, the game kept
+  reporting a fresh 10 seconds at every look, so Cooldowns in a row kept showing 10 again. Flow now
+  notices a cooldown that starts again before the last one ran out. That spell shows **"on"** while
+  the effect lasts, then the real countdown from the moment it ends. This goes by what the game
+  reports, not a list of spells, so it works for every class. It works even where the game hides your
+  auras. Ordinary cooldowns are unchanged.
+
 ## 0.35.854
 
 Pull request 48, after the maintainer's look:
