@@ -48,7 +48,9 @@ ns:Register("test", "hover list: neighbouring rows' mouse areas touch, in every 
     local function check(name, rows, shownOnly)
         if not rows or #rows < 2 then return end
         local gap, n = HL.WidestGap(rows, not shownOnly)
-        if n >= 2 then t:eq(gap, 0, name .. ": no gap between rows (" .. n .. " rows)") end
+        -- (0.35.863) Within a hundredth of a pixel: the game's sizes come back with float noise
+        -- (7e-05 in Flow Router at UI scale 0.64), a gap no mouse falls into.
+        if n >= 2 then t:near(gap, 0, 0.01, name .. ": no gap between rows (" .. n .. " rows)") end
     end
     local M = ns.mapOverlay
     check("Flow Router", M and M._ListRows and M._ListRows())

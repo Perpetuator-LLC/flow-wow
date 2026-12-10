@@ -4230,7 +4230,8 @@ function N.NoteFirst(result, p)
     if lastFirst and lastFirst.key == s.goal.key then return end
     local now = { key = s.goal.key, text = s.goal.text, yards = dist(p.wx, p.wy, s.point.wx, s.point.wy),
                   -- (0.35.852: where it is, and the step a travel step leads to, for a broken promise below)
-                  cont = s.point.cont, wx = s.point.wx, wy = s.point.wy, leads = ns.planner and ns.planner.LeadsTo(s.goal) or nil }
+                  cont = s.point.cont, wx = s.point.wx, wy = s.point.wy, leads = ns.planner and ns.planner.LeadsTo(s.goal) or nil,
+                  spots = type(s.goal.points) == "table" and #s.goal.points or nil }   -- (0.35.863: RouteWatch's record)
     local old
     if lastFirst then
         old = { key = lastFirst.key, text = lastFirst.text }

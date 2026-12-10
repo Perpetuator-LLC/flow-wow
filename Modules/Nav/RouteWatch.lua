@@ -332,12 +332,18 @@ RW.THEMES = {
     came = "a new step came onto the route and went first",
     cost = "a shorter order (the planner), clear enough to change",
     travel = "a flight or zeppelin you went for lost the step it was for",
+    waits = "the step was made to wait for another (an escort or a pickup put before it)",   -- (0.35.863)
+    cut = "the step fell out of the steps planned (the cut to the nearest)",                -- (0.35.863)
     other = "reordered, cause not known",
 }
+-- c.keep: the planner's P.KeepWhy for the step you were heading to (0.35.863): it couldn't stay first
+-- because it waited for another step, or wasn't planned at all.
 function RW.Theme(c)
     if type(c) ~= "table" then return "other" end
     local key = tostring(c.newKey or "")
     if c.forcedBy == "urgent" then return "urgent" end
+    if c.keep == "waits" then return "waits" end
+    if c.keep == "cut" then return "cut" end
     if c.travel and not c.steadyWon then return "travel" end   -- (0.35.852)
     if key:find("^cross:") or key:find("^ride:") then return "crossing" end
     local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true,
@@ -390,11 +396,23 @@ function RW.CheckPromise(old, new, e)
     if not RW.Broken(c) then return nil end
     local PL = ns.planner
     local steady = PL and PL.steady
-    local steadyWon = steady and steady.newKey == new.key and not steady.kept
+    -- (0.35.863) This plan's word on keeping the old step first (Planner.lua P.KeepWhy). When the keep rule
+    -- didn't weigh it, P.steady is an older plan's and says nothing about this change.
+    local kw = PL and PL.keepWhy
+    if kw and kw.key ~= old.key then kw = nil end
+    local steadyWon = steady and steady.newKey == new.key and not steady.kept and not (kw and kw.code ~= "weighed")
     local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
-                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel })
+                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code })
     local more = {}
     if old.travel then more[#more + 1] = string.format("you were %d yd from it", math.floor(old.yards + 0.5)) end
+    if kw and kw.text then more[#more + 1] = "kept first? no: " .. kw.text
+    elseif not kw then more[#more + 1] = "the keep-first rule wasn't asked (no step to keep)" end
+    -- (0.35.863) How near the new step was, and over how many spots: a step spread along a road (a giver
+    -- who walks a path) is near wherever you are on that road.
+    if new.yards then
+        more[#more + 1] = string.format("the new step %d yd from you%s", math.floor(new.yards + 0.5),
+            (new.spots and new.spots > 1) and string.format(" (its nearest of %d spots)", new.spots) or "")
+    end
     -- (0.35.852) What the route forced, besides the first step: this hub's pickups before you leave.
     local tour = ns.nav and ns.nav.lastTour
     if tour and tour[new.key] then more[#more + 1] = "a quest to pick up here before you leave" end

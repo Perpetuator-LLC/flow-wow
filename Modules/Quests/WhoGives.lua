@@ -48,8 +48,11 @@ WG.interest = {}      -- quest id -> true: escorts and moving givers seen by the
 -- named already or nobody is known.
 function WG.Named(text, title, word, who)
     if type(text) ~= "string" or type(who) ~= "string" or who == "" then return text end
-    if text:find(who, 1, true) then return text end
+    -- (0.35.863) Named already only when the words "from <who>" / "to <who>" are there: a giver whose
+    -- name is anywhere else in the text ("A" in "Accept", a giver named in the quest's title) was taken
+    -- for named, and the step said nobody.
     local phrase = " " .. word .. " " .. who
+    if text:find(phrase, 1, true) then return text end
     if type(title) == "string" and title ~= "" then
         local _, e = text:find(title, 1, true)
         if e then return text:sub(1, e) .. phrase .. text:sub(e + 1) end

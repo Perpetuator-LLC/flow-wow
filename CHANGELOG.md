@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.865
+
+- **An item that starts a quest stops being offered once you have the quest.** A Shipping Label showed
+  on the Flow buttons to read and accept its quest, and it kept showing after you'd accepted it. The
+  label stays in your bags because its quest asks you to carry it. Now any item that starts a quest is
+  dropped from your Flow key and buttons as soon as that quest is in your log or done. Flow learns which
+  quest an item starts from the game, from reading the item, from the quest data, or from a quest in
+  your log that asks for that item.
+- **Accept steps name their giver more reliably.** A giver whose name appeared anywhere in the step's
+  text (in the quest's title, say) was taken as named already, so the step said nobody.
+- **Broken promises say more about why.** When the route turns away from a step you were heading to,
+  the record now says whether that step could stay first. It might have been made to wait for another
+  step (an escort along its way), or dropped from the steps planned. The record also says how near the
+  new step was, and over how many spots. A case like Sceptre of Light giving way to Bodyguard for Hire
+  is then sorted rather than "cause not known".
+- Self-test: the gap check between list rows allows the game's float noise (a hundredth of a pixel).
+
 ## 0.35.864
 
 - **Holding Shift, Ctrl or Alt no longer swaps the big icon.** The big icon of every Flow button stays on

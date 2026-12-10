@@ -126,6 +126,14 @@ local function now()
 end
 ns:On("BAG_UPDATE_DELAYED", function() cacheAt = -10 end)
 
+-- (0.35.863) A label whose quest you've taken (or done) is read: it stays in your bags (its quest asks
+-- you to carry it), and the key went on offering to read it. Skipped here, so a crate after it in your
+-- bags is still offered (Actions.lua drops any such item too: StarterItems.lua).
+function CR.LabelRead(id)
+    local SI = ns.starterItems
+    return (SI and SI.Gone and SI.Gone(id)) and true or false
+end
+
 -- The Flow key: read, fill, or read the label.
 ns:Register("action", "crate:use", { order = 2.6, get = function(ctx)
     if ctx.fishing or UnitIsDeadOrGhost("player") then return nil end
@@ -133,7 +141,7 @@ ns:Register("action", "crate:use", { order = 2.6, get = function(ctx)
         local icon = ns.api and ns.api.ItemIcon and ns.api.ItemIcon(e.id)
         if e.kind == "unread" then
             return { type = "item", item = "item:" .. e.id, icon = icon, label = "Read the Waylaid Crate's label" }
-        elseif e.kind == "label" then
+        elseif e.kind == "label" and not CR.LabelRead(e.id) then
             return { type = "item", item = "item:" .. e.id, icon = icon, label = "Read the Shipping Label (its quest hands the crate in)" }
         elseif e.kind == "fill" and e.pick then
             return { type = "item", item = "item:" .. e.id, icon = icon,
@@ -169,8 +177,10 @@ function CR.Lines()
     for _, e in ipairs(CR.Now()) do
         local list = {}
         for _, b in ipairs(e.bundles or {}) do list[#list + 1] = b.n .. " " .. b.name end
-        out[#out + 1] = string.format("  %s [%d]: %s%s%s", e.name, e.id, e.kind, #list > 0 and (" (takes one of: " .. table.concat(list, ", ") .. ")") or "",
-            e.pick and string.format("; fill with %d %s, %d spare", e.pick.n, e.pick.name, e.spare or 0) or "")
+        local SI = ns.starterItems
+        out[#out + 1] = string.format("  %s [%d]: %s%s%s%s", e.name, e.id, e.kind, #list > 0 and (" (takes one of: " .. table.concat(list, ", ") .. ")") or "",
+            e.pick and string.format("; fill with %d %s, %d spare", e.pick.n, e.pick.name, e.spare or 0) or "",
+            (e.kind == "label" and SI and SI.Words) and ("; " .. SI.Words(e.id)) or "")
     end
     if #out == 1 then out[#out + 1] = "  none" end
     return out

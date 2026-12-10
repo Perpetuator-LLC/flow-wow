@@ -977,7 +977,8 @@ ns:Register("action", "quest:item", { order = 43, get = function(ctx)
     if not X.QuestItemNow(g.key, ctx.at or onIt, item, item and count(item) or 0, (enemyTargeted() and not onIt) and true or false,
         (IsMounted and IsMounted()) and true or false, ns.db.actions.questItem) then return nil end
     local name = (A.ItemInfo and A.ItemInfo(item)) or "your quest item"
-    local s = { type = "item", item = "item:" .. item, icon = itemIcon(item), label = "Use " .. name }
+    -- (questUse: used for a quest in your log, so an item that also starts it is still offered: StarterItems.lua)
+    local s = { type = "item", item = "item:" .. item, icon = itemIcon(item), label = "Use " .. name, questUse = true }
     if onIt then
         s.urgent = true   -- (before your rotation's spell: you're about to use it on them, not fight them)
         s.reason = "Your target is one this step has you use " .. name .. " on"
@@ -1591,6 +1592,8 @@ function X:Current()
         end
         if ok and s and X.OnBuffOnly(s, ns.buffButton ~= nil and ns.buffButton.Fishes ~= nil and ns.buffButton.Fishes(), X.FishOnTarget()) then s = nil end
         if ok and s and elsewhere and (s.spell or s.item) then s = nil end
+        -- (0.35.863) An item that starts a quest you have taken or done isn't offered (StarterItems.lua).
+        if ok and s and s.item and ns.starterItems and not ns.starterItems.Offer(s) then s = nil end
         if ok and s then
             s.kind, s.key = "action", e.key
             return s

@@ -949,6 +949,35 @@ function P.FirstReady(first, stops)
     return true
 end
 
+-- (0.35.863) Pure: why the step first in the last plan (keep) was or wasn't weighed for keeping this
+-- plan. A broken promise of theme "other" (Desolace: Turn in: Sceptre of Light gave way to Accept:
+-- Bodyguard for Hire as Shipping Label came in) couldn't say whether this rule ran at all.
+-- asked: a step asked first (OPT.first); firstKey: the best order's first step; stops: this plan's.
+-- -> nil (nothing to keep), or { key, code, text }: code "asked" (another step was asked first), "first"
+-- (it's first anyway), "cut" (it isn't among the steps planned), "waits" (it waits for another step
+-- planned: text names it), "weighed" (P.KeepFirst decides: P.steady says how).
+function P.KeepWhy(keep, asked, firstKey, stops)
+    if not keep then return nil end
+    if asked then return { key = keep, code = "asked", text = "another step was asked first (" .. tostring(asked) .. ")" } end
+    if firstKey == keep then return { key = keep, code = "first" } end
+    local keys, mine = {}, nil
+    for _, s in ipairs(stops or NONE) do
+        keys[s.key] = s
+        if s.key == keep then mine = s end
+    end
+    if not mine then return { key = keep, code = "cut", text = "it wasn't among the steps planned (the cut to the nearest)" } end
+    local g = mine.goal or NONE
+    for _, dep in ipairs(g.deps or NONE) do
+        local d = keys[dep]
+        if d and dep ~= keep then
+            local soft = type(g.softDeps) == "table" and g.softDeps[dep]
+            return { key = keep, code = "waits", dep = dep, text = "it waited for " .. tostring(d.goal and d.goal.text or dep)
+                .. (soft and " (put before it: an escort or a pickup on its way)" or "") }
+        end
+    end
+    return { key = keep, code = "weighed" }
+end
+
 -- (0.35.763) The step first now stays first unless another order is clearly quicker.
 -- "The map arrow keeps showing us where we're going, and then when we get close to it, it changes
 -- it ... it was telling us to go there and then do a flight ... before we even got into the town, it
@@ -1039,6 +1068,7 @@ function P:Plan(p, goals, opts)
     asked.far, asked.air, asked.legs = 0, 0, 0
     planMark()
     P.firstRefused = nil   -- (this plan's own, below)
+    P.keepWhy = nil        -- (the same)
     OPT = {}   -- (a copy: the area rule adds to it)
     for k, v in pairs(opts or {}) do OPT[k] = v end
     OPT.near = nil
@@ -1124,6 +1154,7 @@ function P:Plan(p, goals, opts)
     end
     -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
     -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
+    P.keepWhy = P.KeepWhy(OPT.keep, OPT.first, order[1] and order[1].key, stops)   -- (0.35.863, for RouteWatch)
     local keptFirst
     if OPT.keep and not OPT.first and order[1] and order[1].key ~= OPT.keep and P.FirstReady(OPT.keep, stops) then
         local newCost = cost(p, order)

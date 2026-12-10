@@ -49,6 +49,9 @@ ns:Register("test", "givers: an Accept step names its giver, a hand-in who takes
     t:eq(two.text, "Accept: Pair", "two possible givers and no giver of its own: nothing guessed")
     local own = WG.Name({ key = "pickup:8", title = "Pair", text = "Accept: Pair", npcs = { "A", "B" }, giver = "A" })
     t:eq(own.text, "Accept: Pair from A", "the step's own giver wins")
+    -- (0.35.863) A name found elsewhere in the text isn't "named already".
+    local inTitle = WG.Name({ key = "pickup:9", title = "Rexxar's Errand", text = "Accept: Rexxar's Errand", npcs = { "Rexxar" } })
+    t:eq(inTitle.text, "Accept: Rexxar's Errand from Rexxar", "a giver whose name is in the quest's title is still named")
     -- As the route gathers its steps, whoever made them.
     local list = {}
     local okG = pcall(ns.nav._gatherFrom, "test:givers", { collect = function()
