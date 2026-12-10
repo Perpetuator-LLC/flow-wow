@@ -2,7 +2,7 @@
 -- Settings API; older clients: Interface Options). /flow settings opens it.
 --
 -- Flow's own options are filed two ways, and the row at the top of the page
--- picks which ("Settings filed", S.Filing; 0.35.846):
+-- picks which ("Settings filed", S.Filing; 0.35.850):
 --
 -- BY WHEN YOU USE THEM (the usual, 0.35.170; they were one long list under
 -- "Flow" before), S.GROUPS:
@@ -866,11 +866,11 @@ local function build(parent, filing)
     f.title:SetPoint("TOPLEFT", 16, -12)
     f.title:SetText("Flow Settings  |cff888888v" .. (ns.Version and ns.Version() or "?") .. "|r")
 
-    -- How the page is filed (0.35.846): by when you use them (the usual) or
+    -- How the page is filed (0.35.850): by when you use them (the usual) or
     -- by subject (pull request 48). Both stay: which reads better is a
     -- matter of taste.
     local y
-    f.filingRow, y = choices(f, -46, "Settings filed",
+    f.filingRow, y = choices(f, -58, "Settings filed",
         "By when you use them (the usual): Easy keys, In a group, Finding your way, Quests, Loot and selling, New spells and professions, On your screen. "
             .. "By subject: General and Appearance, Travel and Questing, Combat and Class, Buffs and Recovery, Gear and Loot, Bags, Vendors and Bank, "
             .. "Professions and Crafting, Auctions and Prices, Party and Dungeons, Advanced and Diagnostics. The same settings either way; only the order changes.",

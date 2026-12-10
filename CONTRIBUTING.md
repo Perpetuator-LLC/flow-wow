@@ -87,7 +87,8 @@ fixes after the merge (the full list, with the version each one bit in, is in
 - **One character's choice is saved per character**: `ns:PerCharacter("section.field")`.
 - **A new option joins the group it belongs to** and looks like its neighbours: a tick among
   ticks, in the settings group where a player would look for it while doing that thing
-  (`S:AddCheck{ group = "route", ... }`, see `Modules/Settings.lua`).
+  (`S:AddCheck{ group = "route", topic = "travel.map", ... }`: the topic is where it stands when
+  the page is filed by subject; see `Modules/Settings.lua`).
 - **Tests don't depend on you**: not on being out of a fight, alive, on an English client, or
   on your own route ticks. Pass values in, and put back everything the test changes, including
   anything a module remembers between calls.

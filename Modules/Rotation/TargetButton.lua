@@ -41,9 +41,12 @@
 -- button and the cooldown row it is off until you ask for it, so a new
 -- button never appears on the screen of a player who never asked.
 --
--- Not run in game: see PR-DESCRIPTION.md. The in-fight behaviour above
--- is by construction (every change is behind the combat check), not
--- observed.
+-- It isn't one of the buttons' jobs (0.35.843's plan: Buttons.lua): it
+-- stands apart, its own secure button, and never changes what buttons 1 to
+-- 4 cast. Its press targets; your keys then fight as always.
+-- (0.35.851) Unarmed it has no action (type nil), as the self button does;
+-- the step is read again when it changes or once a second, not on every
+-- look (the nameplates are looked at four times a second).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -239,6 +242,24 @@ local function currentSpec()
     return TB.Spec(goal, quest, objectives, db)
 end
 
+-- The spec, read again when the step you're heading to changes, when your
+-- quest log changes (TB.Dirty), or once a second.
+TB.SPEC_SECS = 1
+local specFor, specAt, specKept
+function TB.Dirty() specAt = nil end
+function TB.SpecNow()
+    local N = ns.nav
+    local step = N and N.plan and N.plan[1]
+    local key = step and step.goal and step.goal.key
+    local now = GetTime()
+    if key ~= specFor or not specAt or now - specAt >= TB.SPEC_SECS then
+        specFor, specAt = key, now
+        local ok, spec = pcall(currentSpec)
+        specKept = ok and spec or nil
+    end
+    return specKept
+end
+
 -- The units on nameplates around you, in MatchUnit's shape. Names are
 -- read through ns.api.Safe, as Nav.lua's VisibleTarget reads them; no
 -- plate is measured (Forever refuses that: "restricted regions").
@@ -251,9 +272,10 @@ local function seenUnits()
         local token = plate.namePlateUnitToken
         if token == nil and plate.UnitFrame then token = plate.UnitFrame.unit end
         if token ~= nil and UnitExists(token) then
+            -- (Unwrapped first: a value the game hides can't be tested.)
             local row = { token = token, name = A.Safe(UnitName(token)), dead = false, attack = false }
-            if UnitIsDead(token) then row.dead = true end
-            if UnitCanAttack("player", token) then row.attack = true end
+            if A.Safe(UnitIsDead(token)) then row.dead = true end
+            if A.Safe(UnitCanAttack("player", token)) then row.attack = true end
             out[#out + 1] = row
         end
     end
@@ -276,9 +298,8 @@ local function build()
     -- ("*" covers Shift, Ctrl and Alt + right-click too).
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
-    -- Unarmed until a mob is in sight: a press does nothing.
-    btn:SetAttribute("type", "macro")
-    btn:SetAttribute("macrotext", "")
+    -- Unarmed until a mob is in sight: no action, a press does nothing.
+    btn:SetAttribute("type", nil)
     local back = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
     back:SetPoint("TOPLEFT", -1, 1); back:SetPoint("BOTTOMRIGHT", 1, -1)
     back:SetColorTexture(0, 0, 0, 0.85)   -- (the cooldown faces' backing)
@@ -327,7 +348,7 @@ local function tick()
         shownSpec, aimedUnit, armed = nil, nil, nil
         return
     end
-    local spec = currentSpec()
+    local spec = TB.SpecNow()
     if not spec then
         if btn:IsShown() then btn:Hide() end
         shownSpec, aimedUnit, armed = nil, nil, nil
@@ -337,8 +358,7 @@ local function tick()
         word:SetText(TB.FaceWord(spec.name))
         shownSpec = spec
         -- A new name: drop the old aim first, then re-aim below.
-        btn:SetAttribute("type", "macro")
-        btn:SetAttribute("macrotext", "")
+        btn:SetAttribute("type", nil)
         btn:SetAttribute("unit", nil)
         aimedUnit = nil
         armed = false
@@ -350,8 +370,7 @@ local function tick()
             btn:SetAttribute("type", "target")
             btn:SetAttribute("unit", token)
         else
-            btn:SetAttribute("type", "macro")
-            btn:SetAttribute("macrotext", "")
+            btn:SetAttribute("type", nil)
             btn:SetAttribute("unit", nil)
         end
         aimedUnit = token
@@ -404,7 +423,7 @@ ns:OnLoad(function()
 end)
 
 ns:On("PLAYER_REGEN_ENABLED", function() tick() end)   -- a fight's end: the deferred re-aim lands
-ns:On("QUEST_LOG_UPDATE", function() tick() end)
+ns:On("QUEST_LOG_UPDATE", function() TB.Dirty(); tick() end)
 ns:On("PLAYER_ENTERING_WORLD", function() tick() end)
 
 if ns.settings and ns.settings.AddCheck then

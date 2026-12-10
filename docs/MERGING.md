@@ -55,6 +55,13 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
      merging 32 then adds its bullet inside that numbered section, with no conflict. Diff the two
      heads' changelogs (`git diff refs/pr/33 refs/pr/32 -- CHANGELOG.md`) and move the upper one's
      lines into a section of its own (0.35.406).
+   - **A pull request that changes a choice the maintainer made** (pull request 48 re-filed every
+     setting by subject, in one-line `group = "..."` changes across 67 files): don't pick one. Take
+     our side of each file, keep theirs beside it as a second field (`topic = "..."`, added by a
+     script from their diff, never by hand), and make the two ways a setting with ours the default
+     (0.35.850).
+   - **A pull request based far back meets lint rules added since** (pull request 48: two untimed
+     OnUpdates). Lint the merged tree, not their branch, and fix it in the merge.
 6. **Review what came in** (the list below), as its own pass after everything is merged: a
    later pull request often fixes or changes an earlier one. Reviewing can be handed to
    sub-agents, one per pull request, each given the diff and this list; they report, the
@@ -97,7 +104,7 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | A distance or range question asked in a fight (`CheckInteractDistance`) | Forbidden in combat on anything but an enemy: a "blocked action" popup. Go through `ns.rotation.Near` (0.35.159, again in 0.35.169). |
 | Work on a tick (the 10-a-second display, every refresh of an open window) that reads buffs, bags or the whole plan | The slowdown. Once a second, out of a fight, or kept until its inputs change (0.35.169: buffs read ten times a second). |
 | A setting about one character saved account-wide | `ns:PerCharacter("section.field")` next to its `ns:OnLoad` (0.35.169: "Only the dungeon run"). |
-| A new option that doesn't follow the group it joins (a radio button among ticks) | The route's "includes" are ticks since 0.35.157; settings are grouped by use since 0.35.170. |
+| A new option that doesn't follow the group it joins (a radio button among ticks) | The route's "includes" are ticks since 0.35.157; settings are grouped by use since 0.35.170, and name their subject too (`topic`, 0.35.850). |
 | An item matched by its ID only | Forever's IDs differ from classic's. By ID or by name (0.35.169: the enchanting rods). |
 | A test that depends on the player (in a fight, dead, their route ticks, their language) or leaves something behind | It fails for the next player, or at the next run. Pass values in; put back what you change (0.35.170: the press audit test counted its own leftover). |
 | A test that stands in for a game global or a game frame's method (`with(_G, ...)`, `with(WorldMapFrame, "IsShown", ...)`) | Taints it for the session and blocks the Flow key or the map. Stand in for a Flow function that asks instead (`M.MapOpen`, 0.35.716). Lint refuses both. |

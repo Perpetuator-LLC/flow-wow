@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/DungeonWindow.lua
--- The Dungeon Quests window: every dungeon on the left, and on the right
+-- Flow Dungeon Quests: every dungeon on the left, and on the right
 -- every quest Flow knows for the one you pick, grouped by what it is for
 -- you — in your log, to pick up before you go, starts inside, later, not
 -- for you. Two buttons do the pathing: "Show on map" puts your waypoint
@@ -14,8 +14,14 @@
 -- The key badge stays as it is; this is the standing place it never had.
 --
 -- Reading only, and it opens only when asked: the Dungeons section of the
--- arrow's menu, or /flow dungeonwindow. Nothing here is on the route, and
--- nothing opens itself.
+-- arrow's menu, its button on Flow Dungeon Map, or /flow dungeonwindow.
+-- Nothing here is on the route, and nothing opens itself.
+--
+-- (0.35.851) Beside Flow Dungeon Map, not a tab of it: the map is the inside
+-- of one dungeon (its picture, bosses and loot); this is the list of every
+-- dungeon's quests and what to do about each. They share no rows, so each
+-- has a button that opens the other on the same dungeon (DW:OpenMap here,
+-- "Quests..." there).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -96,19 +102,25 @@ function DW.NoteOf(e)
 end
 
 -- A row's second line, its parts joined: the wing, its place in its chain,
--- its note, and who gives it (or that an item starts it).
+-- its note, and who gives it (or that an item starts it). A quest that
+-- starts inside (p.inside) says so the way the run's menu does
+-- (D.InsideNote: an item dropped in there is the one a run walks past).
 function DW.SubLine(p)
     if type(p) ~= "table" then return nil end
     local bits = {}
     if p.wing then bits[#bits + 1] = p.wing end
     if p.chain then bits[#bits + 1] = p.chain end
     if p.note then bits[#bits + 1] = p.note end
-    if p.giver then
+    local insideNote = p.inside and ns.dungeons and ns.dungeons.InsideNote
+        and ns.dungeons.InsideNote({ giver = p.giver, item = p.item, itemName = p.itemName }) or nil
+    if insideNote then
+        bits[#bits + 1] = insideNote
+    elseif p.giver then
         local g = p.giver
         if p.zone then g = g .. ", " .. p.zone end
         bits[#bits + 1] = g
     elseif p.item then
-        bits[#bits + 1] = "starts from an item dropped inside"
+        bits[#bits + 1] = "starts from an item"
     end
     if #bits == 0 then return nil end
     return table.concat(bits, " \194\183 ")
@@ -195,6 +207,7 @@ function DW.RowsFor(run)
                 .. (goFor == e.id and "it." or "the first of those.") end
             local row = { id = e.id, name = e.name or who.name, level = e.level, state = e.state, kind = kind,
                 icon = DQ.ICONS[kind], wing = e.wing, giver = who.giver, zone = who.zone, item = who.item,
+                itemName = who.itemName, inside = kind == "inside",
                 chain = D.ChainOf(e.id), note = DW.NoteOf(e), lines = lines, point = point, pointNote = pointNote }
             row.sub = DW.SubLine(row)
             rows[#rows + 1] = row
@@ -216,11 +229,10 @@ DW.shownGen = nil      -- what the window last drew, to redraw on a change
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonWindow", UIParent)
     f:SetSize(680, 470)
-    f:SetFrameStrata("DIALOG")
     f:SetPoint("CENTER", 0, 20)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
+    ns.theme:PaintGround(f.bg, 0.94)   -- (the panels' ground, either skin)
     f.head = ns.theme:TitleBar(f, "Flow Dungeon Quests", "Interface\\Icons\\INV_Misc_Map_01")
     f:EnableMouse(true)
     ns.db.nav = ns.db.nav or {}
@@ -285,6 +297,19 @@ local function build()
     f.plan:SetPoint("LEFT", f.showMap, "RIGHT", 8, 0)
     f.plan:SetText("Plan the run")
     f.plan:SetScript("OnClick", function() DW:PlanRun() end)
+    -- The same dungeon's inside: Flow Dungeon Map.
+    f.mapButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.mapButton:SetSize(140, 22)
+    f.mapButton:SetPoint("LEFT", f.plan, "RIGHT", 8, 0)
+    f.mapButton:SetText("Flow Dungeon Map")
+    f.mapButton:SetScript("OnClick", function() DW:OpenMap() end)
+    f.mapButton:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Flow Dungeon Map")
+        GameTooltip:AddLine("The inside of this dungeon: the game's map of it (or Flow's plan), its bosses and their loot.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.mapButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Stay current while it's open: a run prepared elsewhere, a quest
     -- handed in, the index finishing.
@@ -559,6 +584,12 @@ function DW:ShowOnMap()
     end
 end
 
+-- "Flow Dungeon Map": the picked dungeon's inside, in the other window.
+function DW:OpenMap()
+    local run = DW.run
+    if ns.dungeonMap and ns.dungeonMap.Show then ns.dungeonMap:Show(run and run.name or nil) end
+end
+
 -- "Plan the run": prepare each of this dungeon's runs (a wing at a time,
 -- the way the key badge prepares one) that isn't on your route already.
 function DW:PlanRun()
@@ -585,7 +616,13 @@ function DW:Show(arg)
         end
     end
     DW:Refresh()
-    f:Show()
+    -- (Shown, or brought forward when it's open and refilled from another window: Windows.lua.)
+    if f:IsShown() and ns.windows then ns.windows.Refilled(f) else f:Show() end
 end
+DW._Frame = function() return frame end
 
 ns.commands.dungeonwindow = function(arg) DW:Show(arg) end
+ns:Register("help", "dungeonwindow", { order = 40, title = "Flow Dungeon Quests", lines = {
+    "/flow dungeonwindow [name] - every dungeon's quests: in your log, to pick up before you go, starting inside, later. "
+        .. "Show on map, Plan the run (its pickups and entrance on your route), and Flow Dungeon Map for its inside.",
+} })

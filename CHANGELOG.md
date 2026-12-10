@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.851
+
+Fixes from the review of pull request 48:
+
+- **Flow Dungeon Quests and Flow Dungeon Map open each other.** Flow Dungeon Quests has a Flow Dungeon Map
+  button for the dungeon you picked, and Flow Dungeon Map a "Quests..." button for the one it shows. They
+  stay two windows: the map is the inside of one dungeon (its picture, bosses and loot), the quests window
+  the list of every dungeon's quests, and they share no rows. The arrow's menu names it Flow Dungeon Quests,
+  and it stacks and comes forward like every Flow window, in the skin you picked.
+- **"Don't leave without it" only for a quest that starts inside.** A quest started by an item somewhere
+  else no longer says the item drops inside, and the warning names the item when the game has it read.
+- **The target button for a named kill** has no action at all while its mob isn't in sight (it held an
+  empty macro), reads hidden values safely, and looks the step up once a second instead of four times.
+
 ## 0.35.850
 
 - **A target button for a named kill.** When your step names the one mob to kill, a button targets it for you. Off by default (Flow Settings, Easy keys).

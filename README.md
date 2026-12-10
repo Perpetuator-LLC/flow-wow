@@ -150,6 +150,13 @@ Flow for WoW is a separate project from Flow Engine.
 - **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map
   draws the squares you've walked through in it (kept for all your characters, more each run),
   with you and the bosses you beat marked. It needs the game to say where you are inside.
+- **Flow Dungeon Quests**: every dungeon on the left, and every quest Flow knows for the one you pick: in
+  your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
+  leave without it), later, not for you. Show on map, Plan the run, and Flow Dungeon Map for its inside
+  (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
+- **A target button for a named kill** (off until you tick it, Flow Settings, Easy keys): when the step
+  you're heading to names one mob to kill, a button with its name targets it once its nameplate is on
+  your screen.
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, the world map's Flow button menu, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
@@ -831,7 +838,8 @@ Flow for WoW is a separate project from Flow Engine.
 - **Each character keeps its own**: fights, trainer, recipes, profession plan, role, hidden
   steps and the like are saved per character, so "Ways to improve" and the route are about the
   character you're on. Settings, learned trails and NPC places are shared by all of them.
-- **Options > AddOns > Flow**: Flow's options, grouped by when you use them (easy keys: the
+- **Options > AddOns > Flow**: Flow's options, with a search box, grouped by when you use them
+  (or, picked at the top of the page, filed by subject in ten topics) (easy keys: the
   target and self buttons' four keys, hover-to-bind and the keys bound to spells; in
   a group, finding your way, quests, loot and selling, new spells and professions, what's on
   your screen), and, kept apart, Flow's suggested WoW

@@ -287,8 +287,13 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `layout-local.txt` overruled Flow's). Save a place with `ns.PinToScreen(frame, point)`: from the
   nearest edge or the middle (`ns.EdgeAnchor`), never from the bottom-left corner. `/flow screen`
   lists them; `/flow screen fix` puts them back now.
-- `ns.settings:AddCheck{ group, window, label, tip, get, set }` (`Modules/Settings.lua`): a Flow Settings
-  tick in its group; `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
+- `ns.settings:AddCheck{ group, topic, window, label, tip, get, set, synonyms }` (`Modules/Settings.lua`): a Flow
+  Settings tick in its group (`S.GROUPS`, by when you use it) and its topic (`S.TOPICS` and `S.PLACES`, by
+  subject): the page is filed one way or the other ("Settings filed" at its top, `S.Filing`,
+  `ns.db.settings.filing`; 0.35.850), each way its own page built once (`S.ShowPage`). `S.PlaceOf(def, filing)`
+  says where a tick stands, filling one name from the other (`S.GROUP_TOPIC`, `S.TOPIC_GROUP`); the page's own
+  rows are `addRow(group, topic, draw)` builders. A search box finds a row by its words (`S.SearchMatch`;
+  `synonyms` and `S.SYNONYMS` add other words for it); `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
   (0.35.714) `editMode = true` lists a tick in Flow Edit Mode (`Modules/EditMode.lua`, `/flow edit`): every
@@ -506,6 +511,9 @@ diagnostics' "--- rival quests" shows what each rule read.
 (`DA.Bases`, `DA.Path`: `Interface\WorldMap\<Name>\<Name><floor>_<tile>`), once a version, after working out how a missing
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them
 ("art:<floor>" for a floor) where the game's map list has none.
+`Modules/Nav/DungeonWindow.lua` (`ns.dungeonWindow`, Flow Dungeon Quests, pull request 48, 0.35.850) lists every dungeon
+(`D:Catalog`) and one dungeon's quests (`D:QuestList`) grouped by what each is for you (`DW.GroupRows`), with Show on map,
+Plan the run and a button to Flow Dungeon Map on the same dungeon (and Flow Dungeon Map has "Quests..." back: `DM:OpenQuests`).
 `Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,

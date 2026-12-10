@@ -306,7 +306,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
-  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions, Flow Prices, Flow Trader, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
+  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions, Flow Prices, Flow Trader, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
   Seller"), and give any new view one the same way.
 
 ## Every change
@@ -336,8 +336,10 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    that thing (`S.GROUPS` in `Modules/Settings.lua`: Your easy key, In a group, Finding your
    way, Quests, Loot and selling, New spells and professions, On your screen), not in a group
    named after the part of Flow that implements it. From another file:
-   `ns.settings:AddCheck{ group = "route", ... }`. The game's own settings stay apart, under
-   "Suggested WoW settings".
+   `ns.settings:AddCheck{ group = "route", topic = "travel.map", ... }`: `topic` is where it
+   stands when a player files the page by subject (`S.TOPICS`, the other choice since 0.35.850;
+   pull request 48), and the settings self-test fails on one that resolves to no subject. The
+   game's own settings stay apart, under "Suggested WoW settings".
 7. **A new Flow view that goes with one of the game's windows** gets a button on that window:
    one `ns:Register("gameButton", ...)` (`Modules/GameButtons.lua`). The view stays closed until
    it's clicked.

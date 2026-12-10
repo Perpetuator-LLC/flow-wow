@@ -343,6 +343,20 @@ local function build()
     pick:SetText("Dungeons...")
     pick:SetScript("OnClick", function() DM:OpenPicker() end)
     f.pick = pick
+    -- (0.35.851) This dungeon's quests, in Flow Dungeon Quests (DungeonWindow.lua, pull request 48).
+    local quests = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    quests:SetSize(80, 20)
+    quests:SetPoint("RIGHT", pick, "LEFT", -6, 0)
+    quests:SetText("Quests...")
+    quests:SetScript("OnClick", function() DM:OpenQuests() end)
+    quests:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Flow Dungeon Quests")
+        GameTooltip:AddLine("Every quest Flow knows for this dungeon: what you have, what to pick up before you go, what starts inside.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    quests:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.questsButton = quests
 
     -- The floors: one button each, the one shown lit.
     f.floors = {}
@@ -574,6 +588,10 @@ function DM:Show(asked)
     DM:ShowMap(name, DM.MapFor(name))
     -- Nothing to show: the list, at once.
     if not name and C_Timer and C_Timer.After then C_Timer.After(0.05, function() pcall(DM.OpenPicker, DM) end) end
+end
+-- "Quests...": the dungeon shown here, in Flow Dungeon Quests.
+function DM:OpenQuests()
+    if ns.dungeonWindow and ns.dungeonWindow.Show then ns.dungeonWindow:Show(frame and frame.dungeon or nil) end
 end
 function DM:Toggle(asked)
     if frame and frame:IsShown() and not (asked and asked ~= "") then frame:Hide() return end

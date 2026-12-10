@@ -3205,6 +3205,44 @@ ns:Register("test", "target button: which steps qualify, the name on the face, t
     t:eq(TB.MatchUnit("Nobody", units), nil, "a name that isn't there: no aim")
 end)
 
+-- 0.35.851: the target button's step read once a second (or on a new step), its tick in Flow Settings,
+-- and no action at all while it's unarmed (no macro: macro buttons are ignored here).
+ns:Register("test", "click: the target button's tick, and its step read at most once a second", function(t)
+    local TB = ns.targetButton
+    local def
+    for _, d in ipairs(ns.settings.extraChecks) do if d.label == "Target button for a named kill" then def = d end end
+    t:ok(def ~= nil, "a tick in Flow Settings")
+    t:eq(def and def.group, "key", "filed under Easy keys by use")
+    t:eq(def and ns.settings.PlaceOf(def, "subject"), "combat", "and Combat and Class by subject")
+    if def and not InCombatLockdown() then
+        local was = ns.db.targetButton and ns.db.targetButton.enabled
+        local okOn = pcall(def.set, true)
+        t:ok(okOn and def.get() == true, "click: on")
+        local okOff = pcall(def.set, false)
+        t:ok(okOff and def.get() == false, "click: and off")
+        ns.db.targetButton.enabled = was
+        pcall(TB.Refresh)
+    end
+    local b = _G.FlowTargetButton
+    if b and not InCombatLockdown() and not (b:GetAttribute("unit")) then
+        t:ok(b:GetAttribute("type") ~= "macro", "unarmed: no macro on it")
+    end
+    -- The step is read again only when it changes, or after TB.SPEC_SECS.
+    local N = ns.nav
+    local savedPlan = N.plan
+    local ok, err = pcall(function()
+        N.plan = { { goal = { kind = "kill", key = "999999:1" } } }
+        TB.Dirty()
+        local a = TB.SpecNow()
+        t:eq(a, nil, "a quest Flow can't read: no button")
+        N.plan = { { goal = { kind = "kill", key = "999998:1" } } }
+        t:eq(TB.SpecNow(), nil, "a new step is read at once")
+    end)
+    N.plan = savedPlan
+    TB.Dirty()
+    t:ok(ok, "the reading runs" .. (ok and "" or (": " .. tostring(err))))
+end)
+
 ns:Register("test", "Flow button: grey when you can't cast it, red out of range", function(t)
     -- Yang: show cooldowns, and grey it out when out of mana.
     local B = ns.ButtonTint
@@ -7358,6 +7396,8 @@ ns:Register("test", "dungeon key: a quest that starts inside says not to leave w
     t:eq(D.InsideNote({ item = true }), "starts from an item dropped inside: don't leave without it",
         "an item start inside warns before it is walked past")
     t:eq(D.InsideNote({ giver = "Foreman Inside" }), "from Foreman Inside, inside", "a giver inside is named as inside")
+    t:eq(D.InsideNote({ item = true, itemName = "A Torn Page" }), "starts from A Torn Page, dropped inside: don't leave without it",
+        "the item named when the game has it read")
     t:eq(D.InsideNote({}), nil, "no source known: no note")
     t:eq(D.InsideNote(nil), nil, "no info: no note")
     local names = {
@@ -8685,7 +8725,7 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     end)
 end)
 
--- 0.35.846 (pull request 48): the same settings filed by subject, a choice at the top of the page.
+-- 0.35.850 (pull request 48): the same settings filed by subject, a choice at the top of the page.
 ns:Register("test", "settings: filed by subject, the other way to read the page", function(t)
     local S = ns.settings
     local keys = {}
@@ -8736,6 +8776,10 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
                                  "Shift + easy key heals you", "Show the Flow Tracker" }) do
             t:ok(has(label), "the page has \"" .. label .. "\"")
         end
+        -- The search works on this page too, with the topics' words.
+        local minimap
+        for _, r in ipairs(S:SearchRows()) do if r.label == "Minimap frame" then minimap = r end end
+        t:ok(minimap and minimap.groupWords:find("The map and minimap", 1, true) ~= nil, "search: a row knows its topic's words")
     end)
 end)
 
@@ -14948,7 +14992,7 @@ ns:Register("test", "settings search: words find a setting by its label, its oth
     S.extraChecks[#S.extraChecks] = nil
     -- The page builds with its search box, and the search can see its rows:
     -- built-ins and added ticks alike, each with the label it lights.
-    local f = S._Build and S._Build()
+    local f = S._Build and S._Build("use")   -- (filed by use: the groups' words below)
     t:ok(f ~= nil and f.search ~= nil, "the page has its search box")
     local rows = S:SearchRows()
     t:eq(#rows, #S:Checks() + #S:Choices() + #S:Sliders(), "the search sees every row the helpers made (" .. #rows .. ")")
@@ -14968,6 +15012,7 @@ ns:Register("test", "settings search: words find a setting by its label, its oth
         t:ok(minimap.groupWords:find("Finding your way", 1, true) ~= nil, "a row knows its group's words")
         t:eq(S.SearchMatch(minimap, S.SearchWords("compass")), 2, "compass finds the minimap frame by its other words")
     end
+    pcall(S._Build)   -- (back to the page as you file it)
 end)
 
 -------------------------------------------------------------------------------
@@ -21391,7 +21436,12 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
     t:eq(DW.NoteOf({ state = "ready" }), nil, "nothing to add")
     t:eq(DW.SubLine({ chain = "Step 2 of 3", giver = "Thrall", zone = "Orgrimmar" }),
         "Step 2 of 3 \194\183 Thrall, Orgrimmar", "chain place, then who gives it")
-    t:eq(DW.SubLine({ item = true }), "starts from an item dropped inside", "an item start, no giver")
+    t:eq(DW.SubLine({ item = true }), "starts from an item", "an item start, no giver (not said to drop inside: it may not)")
+    t:eq(DW.SubLine({ item = true, inside = true }), "starts from an item dropped inside: don't leave without it",
+        "an item start inside: the run's own warning")
+    t:eq(DW.SubLine({ item = true, inside = true, itemName = "A Torn Page" }),
+        "starts from A Torn Page, dropped inside: don't leave without it", "named when the game has the item read")
+    t:eq(DW.SubLine({ giver = "Foreman", inside = true }), "from Foreman, inside", "a giver inside")
     t:eq(DW.SubLine({}), nil, "nothing to say: no line")
     -- The list and the line over the quests.
     local catalog = { { name = "The Deadmines" }, { name = "Shadowfang Keep" }, { name = "Blackfathom Deeps" } }
@@ -21409,6 +21459,75 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
         for _, it in ipairs(D:MenuItems()) do if it.dungeonWindow then found = true end end
         t:ok(found, "the Dungeons section of the menu opens the window")
     end
+end)
+
+-- 0.35.851: Flow Dungeon Quests and Flow Dungeon Map open each other on the same dungeon.
+ns:Register("test", "click: Flow Dungeon Quests and Flow Dungeon Map link to each other", function(t)
+    local DW, DM = ns.dungeonWindow, ns.dungeonMap
+    if not (DW and DM) then t:ok(false, "both windows loaded") return end
+    if InCombatLockdown() then return end
+    local mapShown, questsShown
+    local wasMapShow, wasQuestsShow = DM.Show, DW.Show
+    local hadQuests = DW._Frame() and DW._Frame():IsShown()
+    local selWas = DW.selected
+    DM.Show = function(_, name) mapShown = name or "(none)" end
+    local ok, err = pcall(function()
+        DW.run = { name = "The Deadmines", runKeys = {}, list = {} }
+        wasQuestsShow(DW)
+        local f = DW._Frame()
+        t:ok(f and f.mapButton, "Flow Dungeon Quests has a Flow Dungeon Map button")
+        if f and f.mapButton then
+            DW.run = { name = "The Deadmines", runKeys = {}, list = {} }
+            local ran, why = pcall(f.mapButton:GetScript("OnClick"), f.mapButton)
+            t:ok(ran, "click: it runs" .. (ran and "" or (": " .. tostring(why))))
+            t:eq(mapShown, "The Deadmines", "and opens Flow Dungeon Map on that dungeon")
+        end
+        -- Its own rows: a dungeon on the left, a folded group's heading, a quest (its giver on your waypoint).
+        local left = f and f.listRows[2]
+        if left and left:IsShown() then
+            local ran = pcall(left:GetScript("OnClick"), left)
+            t:ok(ran and DW.selected == left.key, "click: a dungeon on the left is picked")
+        end
+        for _, h in ipairs(f and f.headers or {}) do
+            if h:IsShown() and h.groupId then
+                local before = DW.openGroups[h.groupId] and true or false
+                local ran = pcall(h:GetScript("OnClick"), h)
+                t:ok(ran and (DW.openGroups[h.groupId] and true or false) ~= before, "click: a folded group opens or closes")
+                DW.openGroups[h.groupId] = before or nil
+                break
+            end
+        end
+        local W = ns.waypoint
+        for _, b in ipairs(f and f.rows or {}) do
+            if b:IsShown() and b.row and b.row.point and W then
+                local set, was = nil, W.Set
+                W.Set = function(_, map) set = map end
+                local ran = pcall(b:GetScript("OnClick"), b)
+                W.Set = was
+                t:ok(ran and set == b.row.point.map, "click: a quest row puts your waypoint on its giver")
+                break
+            end
+        end
+        if f and not hadQuests then f:Hide() end
+    end)
+    DM.Show = wasMapShow
+    DW.selected = selWas
+    t:ok(ok, "the window opened" .. (ok and "" or (": " .. tostring(err))))
+    DW.Show = function(_, name) questsShown = name or "(none)" end
+    local ok2, err2 = pcall(function()
+        local had = DM._Frame() and DM._Frame():IsShown()
+        DM:ShowMap("The Deadmines", nil)
+        local m = DM._Frame()
+        t:ok(m and m.questsButton, "Flow Dungeon Map has a Quests button")
+        if m and m.questsButton then
+            local ran, why = pcall(m.questsButton:GetScript("OnClick"), m.questsButton)
+            t:ok(ran, "click: it runs" .. (ran and "" or (": " .. tostring(why))))
+            t:eq(questsShown, "The Deadmines", "and opens Flow Dungeon Quests on the dungeon shown")
+        end
+        if m and not had then m:Hide() end
+    end)
+    DW.Show = wasQuestsShow
+    t:ok(ok2, "the map opened" .. (ok2 and "" or (": " .. tostring(err2))))
 end)
 
 ns:Register("test", "click: a dungeon's three choices and its quest rows", function(t)

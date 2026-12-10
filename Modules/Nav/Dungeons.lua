@@ -1809,6 +1809,9 @@ function D.QuestInfo(id)
         info.zone = zone and ns.quests:ZoneName(zone) or nil
     elseif q.Starts and q.Starts.Item and q.Starts.Item[1] then
         info.item = true
+        -- (0.35.851) Its name when the game has it read, for "don't leave without <it>".
+        local okI, itemName = pcall(function() return ns.api.ItemInfo(q.Starts.Item[1]) end)
+        if okI and type(itemName) == "string" and itemName ~= "" then info.itemName = itemName end
     elseif q.Starts and q.Starts.GameObject and q.Starts.GameObject[1] then
         local o = ns.quests:QuestieGet("GetObject", q.Starts.GameObject[1])
         info.giver = o and o.name or nil
@@ -1825,9 +1828,11 @@ end
 -- is not in your log and not handed in, so the line never restates a
 -- quest already picked up. (QuestInfo does not carry the item's name, so
 -- the item is not named; Z-Flow names it when it has been read and falls
--- back to this same unnamed form when it hasn't.)
+-- back to this same unnamed form when it hasn't; 0.35.851: so does Flow,
+-- with info.itemName.)
 function D.InsideNote(info)
     if not info then return nil end
+    if info.item and info.itemName then return "starts from " .. info.itemName .. ", dropped inside: don't leave without it" end
     if info.item then return "starts from an item dropped inside: don't leave without it" end
     if info.giver then return "from " .. info.giver .. ", inside" end
     return nil
@@ -2476,8 +2481,8 @@ function D:MenuItems()
             func = function() ns.dungeonMap:Show() end }
     end
     if ns.dungeonWindow then
-        items[#items + 1] = { text = "Dungeon Quests window", dungeonWindow = true,
-            tipLines = { "Dungeon Quests", "Every dungeon, and every quest Flow knows for the one you pick: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
+        items[#items + 1] = { text = "Flow Dungeon Quests", dungeonWindow = true,
+            tipLines = { "Flow Dungeon Quests", "Every dungeon, and every quest Flow knows for the one you pick: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
             func = function() ns.dungeonWindow:Show() end }
     end
     items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,
