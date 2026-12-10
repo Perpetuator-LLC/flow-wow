@@ -618,6 +618,10 @@ function J.MenuItems(b)
             refresh = function(it) it.checked = J.Has(b, j.key) end,
             func = function() if not InCombatLockdown() and not locked then J.SetJobOn(b, j.key, not J.Has(b, j.key)) end end }
     end
+    -- (0.35.864) A line under the jobs: above it each tick adds spells to the button; below it, how the
+    -- button behaves ("so it's clear you're no longer adding things to the button"). A rule, not a
+    -- separator: it stays inside the "Its jobs" pop-out (Menu.Fold).
+    items[#items + 1] = { rule = true }
     items[#items + 1] = { text = "Only these jobs", checked = J.Only(b), stay = true, disabled = fight,
         tip = "Ticked: this button casts its own jobs and nothing else; a press they don't fill stays empty. "
             .. "Not ticked: an empty press takes the next most useful spell of another job (never a fight spell, unless the button fights).",

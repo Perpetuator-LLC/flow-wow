@@ -392,6 +392,8 @@ local function paint()
             end)
             ic:SetScript("OnLeave", function() GameTooltip:Hide() end)
             ic.slot = slot
+            -- (0.35.864) Its ring: green while its press is held, as on every Flow button (HeldRing.lua).
+            ns.heldRing.Make(ic)
             icons[slot] = ic
         end
         if ic then
@@ -442,7 +444,19 @@ local function paint()
             end
         end
     end
+    -- (0.35.864) The press you'd cast now ringed green, as on every button (HeldRing.lua: one path).
+    ns.heldRing.PaintDeck(K.DeckEntries(), ns.heldRing.Mod())
 end
+-- The self button's small icons, for the ring (HeldRing.lua).
+function K.DeckEntries()
+    local out = {}
+    for _, slot in ipairs(K.SLOTS) do
+        local ic = icons[slot]
+        if ic then out[#out + 1] = { slot = slot, frame = ic, label = ic.label } end
+    end
+    return out
+end
+ns:Register("pressDeck", "self button", function() return K.DeckEntries() end)
 
 -- Sets the four presses. Out of a fight (and in the last moment before one).
 function K.Apply(fight)

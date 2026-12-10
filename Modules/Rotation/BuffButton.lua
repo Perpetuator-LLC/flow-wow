@@ -1182,7 +1182,10 @@ local function tick(_, dt)
     -- modifiers should update the self button as well", 0.35.228).
     -- (0.35.736) Only the picture changes: it stays as bright (and its sparks as they were) as the
     -- key itself. Holding Ctrl lit the button up and ran its sparks, so they came and went with Ctrl.
-    local heldStep = ns.careKeys and ns.careKeys.HeldStep and ns.careKeys.HeldStep() or nil
+    -- (0.35.864) Only with "Show the modifier's spell on the big button" ticked (HeldRing.lua, off by
+    -- default); else the icon stays its key's own and the held press is ringed among the small icons.
+    local HR = ns.heldRing
+    local heldStep = ns.careKeys and ns.careKeys.HeldStep and ns.careKeys.HeldStep(HR.BigMod(HR.Mod()) or false) or nil
     if heldStep and btn:IsShown() then
         paint(heldStep, BB.HeldBright(BB.lastBright, InCombatLockdown()))
         BB.heldShown = true

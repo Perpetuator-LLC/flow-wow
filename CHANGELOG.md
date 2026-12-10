@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.864
+
+- **Holding Shift, Ctrl or Alt no longer swaps the big icon.** The big icon of every Flow button stays on
+  what its key casts; the small icon you'd cast with the modifiers you hold is ringed green instead. If
+  you liked the swap, tick "Show the modifier's spell on the big button" (in Flow Buttons, on any
+  button's right-click under More for the buttons, or Flow Settings, Easy keys). It's off by default.
+  The swap had been on since 0.35.137 and spread to every button over time; it was never switched off
+  before, so this is the first time it's a choice.
+- **Every Flow button rings the press you'd cast now.** Only button 1 drew the green ring round the
+  small icon for the modifiers you hold. Now buttons 2, 3 and 4 do too: hold Ctrl + Shift and the C+S
+  icon is ringed on each of them. It changes the moment you press or let go of a modifier, in a fight
+  too (only the pictures change, never what a button casts).
+- **A line under the jobs on a button's right-click.** In Its jobs, a line now sits above "Only these
+  jobs": the ticks above it add spells to the button, the ones below change how it behaves.
+
 ## 0.35.863
 
 - **Flow Seller stands on top of the vendor window.** Since 0.35.759 it stood under the vendor window,

@@ -231,7 +231,7 @@ local function buildIcon(cfg)
             local held = (i == 4) and "CTRL + SHIFT" or MODS[i]
             GameTooltip:AddLine(string.format("%s + your key: %s", held, tostring(e.spell or e.label or "your item")), 1, 0.82, 0)
             if e.reason then GameTooltip:AddLine(e.reason, 1, 1, 1, true) end
-            GameTooltip:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine("Hold " .. held .. (ns.heldRing.BigOn() and ": the big icon shows it." or ": this icon is ringed green.") .. " In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         d:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1031,24 +1031,12 @@ end
 
 -- One slot's icon, cooldown, tint and ring. state: "advised" (Flow says
 -- press it now: gold, pulsing), "held" (its modifier is down: green), nil.
+-- (0.35.864) The ring is every button's own path now (HeldRing.lua HR.Paint): buttons 2 to 4 ring theirs too.
 local function drawSlot(slot, e, now, state)
     slot.tex:SetTexture(stepIcon(e) or "Interface\\Icons\\INV_Misc_QuestionMark")
     -- Its cooldown; grey: cooling down, can't be cast now, or none left; red: out of range.
     ns.PaintStatus(slot.tex, slot.timer, e, now, slot.cd)
-    if state ~= slot.state then
-        slot.state = state
-        if state == "advised" then
-            local c = ns.pulse.COLOR
-            slot.ring:SetColorTexture(c[1], c[2], c[3], 1); slot.ring:Show(); ns.pulse.Add(slot.ring)
-            slot.mod:SetTextColor(c[1], c[2], c[3])
-        elseif state == "held" then
-            ns.pulse.Remove(slot.ring); slot.ring:SetColorTexture(0.4, 1, 0.4, 1); slot.ring:Show()
-            slot.mod:SetTextColor(0.4, 1, 0.4)
-        else
-            ns.pulse.Remove(slot.ring); slot.ring:Hide()
-            slot.mod:SetTextColor(0.85, 0.85, 0.85)
-        end
-    end
+    ns.heldRing.Paint(slot, state, slot.mod)
 end
 
 -- Timed apart for /flow perf, so a slow tick says which part costs: picking
@@ -1120,13 +1108,16 @@ local function tick()
         if okF and fed then view = fed end
     end
     -- The queue: what Ctrl, Shift and Alt + your key cast (Cast.lua has them
-    -- set; Queue.lua decides). Holding one swaps its spell into the big
-    -- icon, with the modifier's name beside it ("CTRL+").
+    -- set; Queue.lua decides). Holding one rings its small icon green
+    -- (HeldRing.lua, as on every button); with "Show the modifier's spell on
+    -- the big button" ticked (0.35.864: off by default) it also swaps its
+    -- spell into the big icon, with the modifier's name beside it ("CTRL+").
     local Q = ns.queue
+    local HR = ns.heldRing
     local slots = ns.cast and ns.cast.Slots and ns.cast:Slots() or EMPTY
-    local mod = Q and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
+    local mod = HR.Mod()
     local swapped
-    if Q then view, swapped = Q.ModView(view, slots, mod, inCombat) end
+    if Q then view, swapped = Q.ModView(view, slots, HR.BigMod(mod), inCombat) end
     if swapped and not view.icon then view.icon = stepIcon(view) end
     -- Which press does what Flow advises now (in a fight): its slot pulses,
     -- and the corner icon stays away (Cast.lua).
@@ -1252,11 +1243,13 @@ local function tick()
         if e and swapped ~= name and ns.QueueDup(e, view) then e = nil end
         slot.entry = e
         if e then
-            local okS, errS = pcall(drawSlot, slot, e, now, (swapped == name and "held") or (E.adviceSlot == name and "advised") or nil)
+            slot.advised = E.adviceSlot == name
+            local okS, errS = pcall(drawSlot, slot, e, now, ns.heldRing.State(name, mod, slot.advised))
             if not okS then E.lastError, E.lastErrorAt = "queue icon: " .. tostring(errS), GetTime() end
             slot:Show()
         else
-            if slot.state then ns.pulse.Remove(slot.ring); slot.ring:Hide(); slot.state = nil end
+            slot.advised = false
+            ns.heldRing.Paint(slot, nil, slot.mod)
             slot:Hide()
         end
     end
@@ -1345,6 +1338,14 @@ end
 
 local statusElapsed = 1
 local timedStatus = ns.perf.Wrap("status icons (1/s)", renderStatus)   -- (/flow perf)
+-- (0.35.864) Button 1's small icons, for the ring every button shares (HeldRing.lua): repainted the
+-- moment a modifier goes down or up, as buttons 2 to 4's are; the tick paints them as its spells change.
+ns:Register("pressDeck", "target button", function()
+    local out = {}
+    local Q = ns.queue
+    for i, slot in ipairs(icon and icon.deck or {}) do out[#out + 1] = { slot = Q and Q.ORDER[i], frame = slot, label = slot.mod } end
+    return out
+end)
 ns:OnLoad(function(saved)
     icon = buildIcon(saved.rotation)
     E.icon = icon  -- for the cast button (Cast.lua)

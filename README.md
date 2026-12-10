@@ -22,7 +22,7 @@ Flow for WoW is a separate project from Flow Engine.
   fast gold pulse heal now. A big cooldown timer sits on the icon (and, when it suggests
   re-casting a buff, the buff's last 30 seconds in light blue), and a crossed-swords badge on
   its right shows auto attack is on. A line by the icon always names the spell the press casts
-  ("Wrath", "Regrowth on Beryl"), and changes to a held modifier's spell.
+  ("Wrath", "Regrowth on Beryl").
 - **Auto attack at the pull**: with a new enemy targeted and no fight yet, the first press of
   your key turns auto attack on (the game's own Start Attack: on, never off), and your opener
   comes with the next press. WoW: Forever doesn't start it when you cast, and the key can't
@@ -35,7 +35,8 @@ Flow for WoW is a separate project from Flow Engine.
   healthstone or healing potion (without one, the spell that holds or stops your target), and
   **C+S** (Ctrl and Shift together) another spell Flow may ask for in the fight, so its
   advice is on a key and not only on your bar. Hold
-  a modifier and the big icon becomes that spell. In a fight they are all set at the pull;
+  a modifier and its small icon is ringed green, on every Flow button (with "Show the modifier's
+  spell on the big button" ticked, the big icon becomes that spell too). In a fight they are all set at the pull;
   the one Flow advises pulses gold. A class says what its fights use (`fightKeys`). Each small
   icon shows its cooldown (the game's own sweep and countdown, so it works in a fight), goes
   grey when it can't be cast and red when out of range.

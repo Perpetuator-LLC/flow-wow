@@ -202,7 +202,7 @@ local function pressOf(btn, b, button)
         if slot and K.HeldStep then s = K.HeldStep(slot) elseif BB and BB.Current then s = BB.Current() end
     else
         local X, Q = ns.extraButtons, ns.queue
-        local mod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
+        local mod = Q and ns.heldRing.Mod() or nil   -- (0.35.864: the press held, ringed on its small icon whether or not the big icon shows it)
         local i = X and X.HeldIndex and X.HeldIndex(mod)
         s = (i and btn.flowSteps and btn.flowSteps[i]) or btn.flowStep
     end

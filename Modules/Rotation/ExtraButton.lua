@@ -316,15 +316,11 @@ local function show(b, list)
     local btn = btns[b]
     local s = list and list[1]
     btn.flowStep, btn.flowSteps = s, list
-    -- (0.35.584: a modifier held: that press's picture, so the redraw doesn't undo it.)
-    local Q = ns.queue
-    local heldMod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
-    local hi = X.HeldIndex and X.HeldIndex(heldMod)
-    local heldStep = hi and list and list[hi] or nil
-    btn.icon:SetTexture(stepIcon(heldStep or s) or "Interface\\Icons\\INV_Misc_QuestionMark")
-    -- (0.35.736) "CTRL +" only when that press casts something, as the held-key watcher below
-    -- decides: the two disagreed on a press with nothing on it, and button 4's flashed.
-    X.PaintHeld(btn, X.HeldTagMod(heldMod, heldStep), heldStep or s)
+    -- (0.35.584: a modifier held: that press's picture, so the redraw doesn't undo it. 0.35.864: only
+    -- with "Show the modifier's spell on the big button" ticked; else the key's own, its press ringed.)
+    local HR = ns.heldRing
+    local mod = HR.Mod()
+    X.PaintButtonMod(btn, HR.BigMod(mod), true)
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
     local k = J().KeyOf(b, 1)
@@ -343,6 +339,8 @@ local function show(b, list)
         local ps = list and list[i + 1]
         if on and ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end
     end
+    -- (0.35.864) The press you'd cast now ringed green, as on button 1 (HeldRing.lua: one path for all).
+    HR.PaintDeck(X.DeckEntries(btn), mod)
 end
 -- Pure: which edge "SHIFT +" keeps in line with the key: the one nearest the button.
 function X.ModTagPoint(side) return side == "right" and "RIGHT" or "LEFT" end
@@ -440,6 +438,10 @@ local function build(b)
         p.mod:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(sz * 0.3)), "OUTLINE")
         p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1)
         p.mod:SetText(X.LABELS[i])
+        p.mod:SetTextColor(ns.heldRing.LABEL[1], ns.heldRing.LABEL[2], ns.heldRing.LABEL[3])
+        -- (0.35.864) Its ring: green while its press is held, as button 1's small icons have.
+        p.slot = X.PRESS_SLOT[i]
+        ns.heldRing.Make(p)
         -- (0.35.736) Hover: what that press casts, as button 1's small icons say it ("if I hover over
         -- the other ones, I don't get the tooltip").
         p.press = i
@@ -694,38 +696,64 @@ function X.PaintHeld(btn, mod, step)
         else pcall(btn.sweep.SetCooldown, btn.sweep, 0, 0) end
     end
 end
+-- (0.35.864) Which press is held, on buttons 3 and 4: the big icon (only with "Show the modifier's spell
+-- on the big button" ticked: HeldRing.lua HR.BigMod) and "CTRL +" over the key. Painted when a modifier
+-- goes down or up (MODIFIER_STATE_CHANGED: HR.Refresh calls X.PaintMods) and when a button's spells change
+-- (show); it was polled 20 times a second. Only pictures change, so it works in a fight too.
 local heldWas = {}
-local heldDriver = CreateFrame("Frame")
-local heldAcc, sweepAcc = 0, 0
-ns.perf.SetOnUpdate(heldDriver, function(_, dt)
-    heldAcc = heldAcc + dt
-    sweepAcc = sweepAcc + dt
-    if heldAcc < 0.05 then return end
-    heldAcc = 0
-    local Q = ns.queue
-    local mod = Q and Q.HeldMod and Q.HeldMod(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown()) or nil
-    for b, btn in pairs(btns) do
-        if shown[b] and btn:IsShown() then
-            local i = X.HeldIndex(mod)
-            local s = i and btn.flowSteps and btn.flowSteps[i] or nil
-            local key = s and (tostring(s.spell or s.item)) or false
-            if heldWas[b] ~= key then
-                heldWas[b] = key
-                if s then
-                    btn.icon:SetTexture(stepIcon(s) or "Interface\\Icons\\INV_Misc_QuestionMark")
-                    btn.icon:SetDesaturated(false)
-                elseif btn.flowStep then
-                    btn.icon:SetTexture(stepIcon(btn.flowStep) or "Interface\\Icons\\INV_Misc_QuestionMark")
-                    btn.icon:SetDesaturated(false)
-                end
-                X.PaintHeld(btn, X.HeldTagMod(mod, s), s or btn.flowStep)
-            elseif sweepAcc >= 0.25 then
-                -- (In a fight the four-a-second redraw stops: the sweep is kept up here, as button 2's is.)
-                X.PaintHeld(btn, X.HeldTagMod(mod, s), s or btn.flowStep)
-            end
-        end
+-- Pure: a press's slot name for press i (1: Shift ... 4: Ctrl + Shift), as Queue.lua's Q.ORDER has them.
+X.PRESS_SLOT = { "shift", "ctrl", "alt", "more" }
+-- A button's small icons, for the ring (HeldRing.lua HR.PaintDeck).
+function X.DeckEntries(btn)
+    local out = {}
+    for i, p in ipairs(btn and btn.presses or {}) do out[#out + 1] = { slot = X.PRESS_SLOT[i], frame = p, label = p.mod } end
+    return out
+end
+-- Button btn's big icon and tag for big (the held modifier the big icon follows, nil: the key's own).
+-- force: paint even when the press is the same (its spells just changed).
+function X.PaintButtonMod(btn, big, force)
+    if not btn then return end
+    local i = X.HeldIndex(big)
+    local s = i and btn.flowSteps and btn.flowSteps[i] or nil
+    btn.heldStep, btn.heldTag = s, X.HeldTagMod(big, s)
+    local key = s and tostring(s.spell or s.item) or false
+    if heldWas[btn] == key and not force then return end
+    heldWas[btn] = key
+    local pic = s or btn.flowStep
+    if force then
+        btn.icon:SetTexture(stepIcon(pic) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    elseif pic then
+        btn.icon:SetTexture(stepIcon(pic) or "Interface\\Icons\\INV_Misc_QuestionMark")
+        btn.icon:SetDesaturated(false)
     end
-    if sweepAcc >= 0.25 then sweepAcc = 0 end
+    -- (0.35.736) "CTRL +" only when that press casts something: the two redraws agree.
+    X.PaintHeld(btn, btn.heldTag, pic)
+end
+-- Every shown button, as what's held is now (mod: given, else read).
+function X.PaintMods(mod)
+    if mod == nil then mod = ns.heldRing.Mod() end
+    local big = ns.heldRing.BigMod(mod)
+    for b, btn in pairs(btns) do
+        if shown[b] then X.PaintButtonMod(btn, big) end
+    end
+end
+ns:Register("pressDeck", "buttons 3 and 4", function()
+    local out = {}
+    for b, btn in pairs(btns) do
+        if shown[b] then for _, e in ipairs(X.DeckEntries(btn)) do out[#out + 1] = e end end
+    end
+    return out
+end)
+-- (In a fight the four-a-second redraw stops: the sweep of what the press casts now is kept up here.)
+local heldDriver = CreateFrame("Frame")
+local sweepAcc = 0
+ns.perf.SetOnUpdate(heldDriver, function(_, dt)
+    sweepAcc = sweepAcc + dt
+    if sweepAcc < 0.25 then return end
+    sweepAcc = 0
+    for b, btn in pairs(btns) do
+        if shown[b] and btn:IsShown() then X.PaintHeld(btn, btn.heldTag, btn.heldStep or btn.flowStep) end
+    end
 end)
 
 -- Pure: what a button keeps at the pull: its heals (they still matter in a fight), in order;

@@ -186,7 +186,7 @@ end)
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
         note = "(even one with nothing to do now, showing what that key casts)",
-        tip = "Out of a fight, while you hold Ctrl, Shift, Alt or Ctrl + Shift every Flow button shows, each with what that press casts, the real ones: the target button with what its key casts at the pull, "
+        tip = "Out of a fight, while you hold Ctrl, Shift, Alt or Ctrl + Shift every Flow button shows, the press you'd cast ringed green on each (its spell on the big icon too with \"Show the modifier's spell on the big button\"), the real ones: the target button with what its key casts at the pull, "
             .. "the self button with its next buff. Let go and a button with nothing to do goes again a moment later, its small icons with it. To move them: right-click a button, Edit buttons.",
         get = function() return PV.On() end,
         set = function(on) ns.db.buttonsPreview = on and true or false end }

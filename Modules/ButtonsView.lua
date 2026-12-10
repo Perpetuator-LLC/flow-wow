@@ -32,7 +32,7 @@ ns.buttonEdit = BE
 
 V.ROW = 26
 V.WIDTH = 460
-V.KEYS_TOP = -184   -- where the first key row starts, under how many, where they go and the icons' tick
+V.KEYS_TOP = -208   -- where the first key row starts, under how many, where they go and the two ticks (0.35.864: -184)
 local frame
 
 local function J() return ns.buttons end
@@ -194,7 +194,18 @@ local function build()
     f.deck.label:SetText("Show what Shift, Ctrl, Alt do beside each button")
     f.deck:SetScript("OnClick", function(self) V.SetShowDeck(self:GetChecked() and true or false) end)
     tip(f.deck, { "The small icons beside every button", "What Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too." })
-    f.keysLabel = heading("Keys", -162)
+    -- (0.35.864) Whether the big icon follows a held modifier (HeldRing.lua; off by default: the small
+    -- icon you'd cast is ringed green instead).
+    f.bigMod = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.bigMod:SetSize(24, 24)
+    f.bigMod:SetPoint("TOPLEFT", 8, -156)
+    f.bigMod.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.bigMod.label:SetPoint("LEFT", f.bigMod, "RIGHT", 2, 0)
+    f.bigMod.label:SetText("Show the modifier's spell on the big button")
+    f.bigMod:SetScript("OnClick", function(self) V.SetBigMod(self:GetChecked() and true or false) end)
+    tip(f.bigMod, { "Show the modifier's spell on the big button", "Ticked: while you hold Shift, Ctrl, Alt or Ctrl + Shift, each button's big icon becomes what that press casts. "
+        .. "Not ticked: the big icon stays on its key's own spell, and the small icon you'd cast is ringed green on every button." })
+    f.keysLabel = heading("Keys", -186)
 
     f.rows = {}
     local top = V.KEYS_TOP
@@ -321,6 +332,7 @@ function V:Fill()
         c:SetEnabled(count >= 2 and not fight)   -- (one button: nowhere to put the others)
     end
     f.deck:SetChecked(ns.ShowDeck())
+    f.bigMod:SetChecked(ns.heldRing.BigOn())
     for b = 1, 4 do
         local row, on = f.rows[b], b <= count
         row.title:SetShown(on)
@@ -420,6 +432,12 @@ end
 function V.SetShowDeck(on)
     if busy() then return false end
     J().SetShowDeck(on)
+    after()
+    return true
+end
+function V.SetBigMod(on)
+    if busy() then return false end
+    ns.heldRing.SetBig(on)
     after()
     return true
 end

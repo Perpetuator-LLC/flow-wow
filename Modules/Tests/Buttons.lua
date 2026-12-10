@@ -2599,3 +2599,194 @@ ns:Register("test", "cooldowns in a row: a cooldown held by its effect shows 'on
     t:near(CD.Step(g, "Kick", 103, 1.5, 103), 7, 0.01, "a global cooldown read: Kick keeps its own 7 s")
     t:ok(g.held.Kick == nil, "and isn't held")
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.864: the big icon swaps to a held modifier's spell only with its setting on (off by default); a line
+-- above "Only these jobs"; every button rings the press you'd cast now (HeldRing.lua, one path).
+-------------------------------------------------------------------------------
+
+-- A step with its own picture (stepIcon reads `icon` first), so the big icon can be compared.
+local KEY_PIC, CTRL_PIC = "Interface\\Icons\\Spell_Nature_Rejuvenation", "Interface\\Icons\\Spell_Nature_HealingTouch"
+local function picOf(path)
+    local tex = UIParent:CreateTexture(nil, "BACKGROUND")
+    tex:SetTexture(path)
+    local id = tex:GetTexture()
+    tex:SetTexture(nil); tex:Hide()
+    return id
+end
+
+ns:Register("test", "buttons: the big icon follows a held modifier only with \"Show the modifier's spell on the big button\" (off by default)", function(t)
+    local HR, Q, X, K = ns.heldRing, ns.queue, ns.extraButtons, ns.careKeys
+    with(ns.db, "buttonsModSwap", nil, function() t:ok(not HR.BigOn(), "never set: off") end)
+    t:eq(HR.BigMod("ctrl", false), nil, "off: Ctrl held, the big icon follows nothing")
+    t:eq(HR.BigMod("ctrl", true), "ctrl", "on: it follows Ctrl")
+    t:eq(HR.BigMod(nil, true), nil, "on, nothing held: the key's own")
+    -- Button 1: the view it draws.
+    local key = { spell = "Wrath", kind = "damage" }
+    local slots = { ctrl = { spell = "Moonfire", kind = "damage" } }
+    local v, m = Q.ModView(key, slots, HR.BigMod("ctrl", false))
+    t:ok(v == key and m == nil, "button 1, off: Ctrl held, its big icon stays Wrath")
+    v, m = Q.ModView(key, slots, HR.BigMod("ctrl", true))
+    t:ok(v and v.spell == "Moonfire" and m == "ctrl", "button 1, on: it becomes Moonfire")
+    -- Button 2: the press it would paint.
+    t:eq(K.HeldStep(HR.BigMod("shift", false) or false), nil, "button 2, off: no press painted over its key")
+    -- Buttons 3 and 4, live: what their big icon shows with Ctrl held.
+    local btn = X._Buttons()[3] or X._Buttons()[4]
+    if not btn then t:ok(true, "(buttons 3 and 4 not built)") return end
+    local savedStep, savedSteps = btn.flowStep, btn.flowSteps
+    local steps = { { spell = "Test Key", icon = KEY_PIC }, { spell = "Test Shift" }, { spell = "Test Ctrl", icon = CTRL_PIC } }
+    local keyPic, ctrlPic = picOf(KEY_PIC), picOf(CTRL_PIC)
+    local ok, err = pcall(function()
+        btn.flowStep, btn.flowSteps = steps[1], steps
+        X.PaintButtonMod(btn, nil, true)
+        t:eq(btn.icon:GetTexture(), keyPic, "nothing held: the key's own picture")
+        X.PaintButtonMod(btn, HR.BigMod("ctrl", false))
+        t:eq(btn.icon:GetTexture(), keyPic, "off, Ctrl held: the big icon doesn't change")
+        t:eq(btn.heldTag, nil, "and no CTRL + over its key")
+        X.PaintButtonMod(btn, HR.BigMod("ctrl", true))
+        t:eq(btn.icon:GetTexture(), ctrlPic, "on, Ctrl held: the big icon is the Ctrl press")
+        t:eq(btn.heldTag, "ctrl", "with CTRL + over its key")
+        X.PaintButtonMod(btn, nil)
+        t:eq(btn.icon:GetTexture(), keyPic, "let go: the key's own again")
+    end)
+    btn.flowStep, btn.flowSteps = savedStep, savedSteps
+    pcall(X.PaintButtonMod, btn, HR.BigMod(HR.Mod()), true)
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "click: the setting's tick in Flow Buttons and on every button's right-click", function(t)
+    if InCombatLockdown() then return end
+    local HR, J, V, BE = ns.heldRing, ns.buttons, ns.buttonsView, ns.buttonEdit
+    local label = "Show the modifier's spell on the big button"
+    local found
+    for _, it in ipairs(J.MenuItems(1)) do if it.text == label then found = it end end
+    t:ok(found ~= nil, "on a button's right-click, under More for the buttons")
+    local placed
+    for _, def in ipairs(ns.settings.extraChecks or {}) do if def.label == label then placed = def end end
+    t:ok(placed and placed.group == "key" and placed.topic == "general.windows", "in Easy keys, filed under Windows and buttons")
+    local was, saved = BE.active, ns.db.buttonsModSwap
+    if not BE.Enter() then return end
+    local f = V._Frame()
+    local ok, err = pcall(function()
+        t:ok(f.bigMod ~= nil, "Flow Buttons has the tick")
+        ns.db.buttonsModSwap = nil
+        V:Fill()
+        t:ok(not f.bigMod:GetChecked(), "off by default, and the tick says so")
+        f.bigMod:SetChecked(true)
+        pcall(f.bigMod:GetScript("OnClick"), f.bigMod)
+        t:eq(ns.db.buttonsModSwap, true, "ticking it: on")
+        t:ok(HR.BigOn(), "the buttons follow it")
+        f.bigMod:SetChecked(false)
+        pcall(f.bigMod:GetScript("OnClick"), f.bigMod)
+        t:eq(ns.db.buttonsModSwap, false, "unticking it: off")
+    end)
+    ns.db.buttonsModSwap = saved
+    if not was then BE.Leave() end
+    V:Fill()
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "click: a button's right-click has a line directly above Only these jobs, inside Its jobs", function(t)
+    if InCombatLockdown() then return end
+    local J, Menu = ns.buttons, ns.menu
+    local jobs = {}
+    for _, j in ipairs(J.Jobs()) do jobs[j.def.name] = true end
+    for b = 1, J.Count() do
+        local items = J.MenuItems(b)
+        local at
+        for i, it in ipairs(items) do if it.text == "Only these jobs" then at = i end end
+        t:ok(at and items[at - 1] and items[at - 1].rule == true, "button " .. b .. ": a line right above Only these jobs")
+        t:ok(at and items[at - 2] and jobs[items[at - 2].text], "button " .. b .. ": and the last job right above the line")
+    end
+    -- On screen: the pop-out of Its jobs draws it as a line.
+    local ok, err = pcall(function()
+        t:ok(Menu:Open(J.MenuItems(1), { section = "Its jobs" }), "the menu opens")
+        local _, fly = Menu._Rows()
+        local at
+        for i, r in ipairs(fly or {}) do if r:IsShown() and r.item and r.item.text == "Only these jobs" then at = i end end
+        local line = at and fly[at - 1]
+        t:ok(line and line.item and line.item.rule == true and line.line:IsShown(), "the pop-out shows a line just above Only these jobs")
+    end)
+    Menu.HideSection(); Menu:Close()
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "buttons: every button rings the press its modifiers would cast, and only pictures change", function(t)
+    local HR, X = ns.heldRing, ns.extraButtons
+    t:eq(HR.State("ctrl", "ctrl", false), "held", "its press held: green")
+    t:eq(HR.State("ctrl", "more", true), "advised", "another held, Flow advises it: gold")
+    t:eq(HR.State("more", "more", true), "held", "held wins over advised: it's what the key casts now")
+    t:eq(HR.State("shift", nil, false), nil, "nothing held: no ring")
+    for _, key in ipairs({ "target button", "self button", "buttons 3 and 4" }) do
+        t:ok(type(ns:Get("pressDeck", key)) == "function", key .. ": its small icons are on the one path")
+    end
+    -- A deck of four, as any button has: the ring follows what's held. Never a secure attribute.
+    local sets = 0
+    local deck = {}
+    for _, slot in ipairs({ "shift", "ctrl", "alt", "more" }) do
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetSize(20, 20); f:Show()
+        f.SetAttribute = function() sets = sets + 1 end   -- (our own frame: counts any attempt)
+        f.mod = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        HR.Make(f)
+        deck[#deck + 1] = { slot = slot, frame = f, label = f.mod }
+    end
+    local function ringed()
+        local out = {}
+        for _, e in ipairs(deck) do if e.frame.ring:IsShown() then out[#out + 1] = e.slot .. "=" .. tostring(e.frame.ringState) end end
+        return table.concat(out, ",")
+    end
+    HR.PaintDeck(deck, "more")
+    t:eq(ringed(), "more=held", "Ctrl + Shift held: the C+S icon ringed green")
+    local r, g = deck[4].label:GetTextColor()
+    t:ok(r < 0.5 and g > 0.9, "and its press name green")
+    HR.PaintDeck(deck, "ctrl")
+    t:eq(ringed(), "ctrl=held", "Ctrl alone: the ring moves to Ctrl")
+    deck[1].frame.advised = true
+    HR.PaintDeck(deck, nil)
+    t:eq(ringed(), "shift=advised", "let go: only the advised one, in gold")
+    deck[1].frame.advised = nil
+    deck[2].frame:Hide()
+    HR.PaintDeck(deck, "ctrl")
+    t:eq(ringed(), "", "a hidden icon is never ringed")
+    t:eq(sets, 0, "no secure attribute was touched (pictures only: the same in a fight)")
+    for _, e in ipairs(deck) do pcall(ns.pulse.Remove, e.frame.ring); e.frame:Hide() end
+    -- The real buttons: what they cast is the same before and after a repaint with every modifier.
+    local names = { "type", "spell", "item", "unit" }
+    for _, p in ipairs(X.PRESSES) do for _, a in ipairs({ "type", "spell", "item" }) do names[#names + 1] = p.mod .. "-" .. a .. "1" end end
+    local function attrs()
+        local out = {}
+        for _, n in ipairs({ "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }) do
+            local b = _G[n]
+            if b then for _, a in ipairs(names) do out[#out + 1] = n .. "." .. a .. "=" .. tostring(b:GetAttribute(a)) end end
+        end
+        return table.concat(out, ";")
+    end
+    local before = attrs()
+    local saved = ns.db.buttonsModSwap
+    local ok, err = pcall(function()
+        for _, on in ipairs({ false, true }) do
+            ns.db.buttonsModSwap = on
+            for _, mod in ipairs({ "shift", "ctrl", "alt", "more", false }) do HR.Refresh(mod or nil) end
+        end
+    end)
+    ns.db.buttonsModSwap = saved
+    HR.Refresh()
+    t:ok(ok, "every deck repaints: " .. tostring(err))
+    t:eq(attrs(), before, "what every button casts is unchanged")
+    -- The real decks: each shown icon is ringed for its own press only.
+    local wrong = {}
+    for key, fn in ns:Each("pressDeck") do
+        local okD, entries = pcall(fn)
+        if okD then
+            HR.PaintDeck(entries, "alt")
+            for _, e in ipairs(entries) do
+                local f = e.frame
+                local want = (f and f:IsShown()) and HR.State(e.slot, "alt", f.advised) or nil
+                if f and f.ringState ~= want then wrong[#wrong + 1] = key .. ":" .. tostring(e.slot) end
+            end
+        end
+    end
+    HR.Refresh()
+    t:eq(table.concat(wrong, ","), "", "Alt held: on every button, its Alt icon and only that one is ringed")
+end)
