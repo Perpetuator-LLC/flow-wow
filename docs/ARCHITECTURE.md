@@ -322,6 +322,14 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   line wrapped at `ns.TIP_WIDTH`. A tooltip a Flow frame opens with its own `SetOwner` calls
   `ns.TipOwn(tt, owner)` after it. One that still comes out wider than `ns.TIP_MAX_W` (an unwrapped
   line) is wrapped again as it shows (`ns.FitTip`; never an item's, spell's or unit's tooltip).
+- Marks (`Modules/Nav/MarkTip.lua`, `ns.markTip`, 0.35.856): every mark Flow draws says what it's for, in
+  the step's own words. `MK.Fill(tt, goal, { spot, yards, footer, head })` is the Flow Tracker's step
+  tooltip (`N:FillTooltip`) with "Step 3, 240 yd (why)" above it and "Also here:" (the other steps within
+  `MK.SAME_YARDS`, `MK.CAP` of them, Ctrl for all) under it; `MK.Own` for your waypoint, `MK.Node` for a
+  herb or vein. The game's own map pin (Flow's on your step, GamePin.lua, or yours) and the flight master
+  Flow rings (TaxiMark.lua) keep the game's tooltip: a `GameTooltip` hook adds Flow's lines after its
+  "Map Pin" (`MK.OnGameTip`; overlays on a game frame: `MK.Overlay(key, fn(tt, owner))`). A new mark uses
+  these, not its own lines.
 - Menus (`Modules/Menu.lua`, `ns.menu:Open(items, opts)`): a row with `opens = true` opens a menu of
   its own, one level down. Every level below the first starts with "< <the level above>" and, two or
   more down, "<< <the first level>" (`Menu.BackRows`), in its folded sections' pop-outs too; going

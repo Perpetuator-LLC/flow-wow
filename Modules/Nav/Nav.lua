@@ -6893,7 +6893,7 @@ local function updateProf(p)
             local okN, near = pcall(ns.nearby.NearYou, choice and 300 or 900, 1)
             local s = okN and near and near[1] and near[1].spot
             if s then
-                pt, goal, color = { wx = s.wx, wy = s.wy, cont = s.cont }, { key = "nearby:" .. s.name, text = s.name }, ns.nearby.COLOR[s.prof]
+                pt, goal, color = { wx = s.wx, wy = s.wy, cont = s.cont }, (ns.markTip and ns.markTip.NodeGoal(s) or { key = "nearby:" .. s.name, text = s.name }), ns.nearby.COLOR[s.prof]
             end
         end
         -- (0.35.698) On the minimap only there's no arrow: no violet ring on a spot in view.

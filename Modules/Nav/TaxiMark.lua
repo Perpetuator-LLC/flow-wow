@@ -151,7 +151,7 @@ function TM.ShowAt(button, text)
 end
 
 function TM.Hide()
-    if ring then ring:Hide(); ring.target = nil end
+    if ring then ring:Hide(); ring.target, ring.goal, ring.yd = nil, nil, nil end
 end
 
 -- The flight map is open: ring the flight master for your next step.
@@ -183,6 +183,7 @@ function TM.Mark(tries)
         return
     end
     TM.ShowAt(button, TM.Label(cur.goal and (cur.goal.text or cur.goal.title)))
+    ring.goal, ring.yd = cur.goal, yd   -- (the game's tooltip for that flight master says what it's for: MarkTip.lua)
     TM.last = string.format("ringed %s (%s), %d yd from your next step", name, which, math.floor((yd or 0) + 0.5))
     ns:Log("flight", "flight map: " .. TM.last)
 end

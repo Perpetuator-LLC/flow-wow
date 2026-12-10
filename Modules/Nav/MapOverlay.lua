@@ -229,7 +229,14 @@ local function stepTip(self)
     -- A disc wears no words beside it: its label (the step's type icon,
     -- number and quest level) heads its tooltip instead, so pointing at a
     -- disc says everything pointing at a pin did.
-    ns.nav:FillTooltip(GameTooltip, self.stop.goal, M.STEP_FOOTER, (trailOn() and self.full) or nil)
+    -- (0.35.856) With its number on the route, how far, why it's there, and the other steps at the same
+    -- spot (MarkTip.lua): the points of steps at one spot lie on top of each other.
+    local head = (trailOn() and self.full) or nil
+    local MK = ns.markTip
+    if not (MK and pcall(MK.Fill, GameTooltip, self.stop.goal, { footer = M.STEP_FOOTER, head = head, spot = self.stop.point })) then
+        GameTooltip:ClearLines()
+        ns.nav:FillTooltip(GameTooltip, self.stop.goal, M.STEP_FOOTER, head)
+    end
     GameTooltip:Show()
 end
 M._stepTip = stepTip   -- (tests)
@@ -699,8 +706,14 @@ local function blobEnter(self)
         if b.goal == self.goal then b.tex:SetVertexColor(b.color[1], b.color[2], b.color[3], 0.45) end
     end
     ns.Tip(self, "ANCHOR_CURSOR")
-    GameTooltip:AddLine(string.format("|cffffffff%s|r  %s", self.label or "", self.goal.text or self.goal.title or ""), nil, nil, nil, true)
-    ns.nav:FillTooltip(GameTooltip, self.goal, "Click: open it. Right-click: menu.")
+    -- (0.35.856: its number, how far, why, and the other steps there: MarkTip.lua.)
+    local MK = ns.markTip
+    local footer = "Click: open it. Right-click: menu."
+    if not (MK and pcall(MK.Fill, GameTooltip, self.goal, { footer = footer, head = self.label and ("|cffffffff" .. self.label .. "|r") or nil })) then
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(string.format("|cffffffff%s|r  %s", self.label or "", self.goal.text or self.goal.title or ""), nil, nil, nil, true)
+        ns.nav:FillTooltip(GameTooltip, self.goal, footer)
+    end
     GameTooltip:Show()
 end
 -- Ctrl pressed or let go over a step (its point or its area): its tooltip
@@ -1248,9 +1261,12 @@ local function makeWaypointPin()
     p:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
         local w = ns.waypoint and ns.waypoint:Get()
-        GameTooltip:AddLine("Your waypoint" .. ((w and w.note) and (": " .. w.note) or ""))
-        GameTooltip:AddLine("Not a step on the route: the arrow points here in green until you get there.", 1, 1, 1, true)
-        GameTooltip:AddLine("Right-click: clear it.", 0.8, 0.8, 0.8, true)
+        -- (0.35.856: the same words as on the minimap and the game's pin, MarkTip.lua.)
+        if not (ns.markTip and pcall(ns.markTip.Own, GameTooltip, w, { footer = "Right-click: clear it." })) then
+            GameTooltip:AddLine("Your waypoint" .. ((w and w.note) and (": " .. w.note) or ""))
+            GameTooltip:AddLine("Not a step on the route: the arrow points here in green until you get there.", 1, 1, 1, true)
+            GameTooltip:AddLine("Right-click: clear it.", 0.8, 0.8, 0.8, true)
+        end
         GameTooltip:Show()
     end)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1304,8 +1320,14 @@ local function makeProfPin()
     p.text:SetPoint("LEFT", p, "RIGHT", 3, 0)
     p:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Profession: " .. (self.label or "next step"))
-        GameTooltip:AddLine("Where the faint profession arrow points. The dotted path is your next profession steps.", 1, 1, 1, true)
+        -- (0.35.856) The profession step's own tooltip (MarkTip.lua), then what the pin is.
+        local MK = ns.markTip
+        if not (self.goal and MK and pcall(MK.Fill, GameTooltip, self.goal)) then
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("Profession: " .. (self.label or "next step"))
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Where the faint profession arrow points. The dotted path is your next profession steps.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1353,7 +1375,7 @@ local function drawProf(c, mapID)
     profPin.hole:SetVertexColor(col[1], col[2], col[3], 1)
     profPin.dot:Hide()
     local g = first[3] or {}
-    profPin.label = g.text or g.title
+    profPin.label, profPin.goal = g.text or g.title, first[3]
     if trailOn() then
         profPin.text:SetText("")   -- (the clean-trail look: no words beside the mark; its tooltip still names it)
     else

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.856
+
+- **The mark on your minimap says what to do there.** Flow puts the game's own map pin on your next step,
+  so the game draws its marker with the little up and down arrows; pointing at it only said "Map Pin".
+  Now Flow's lines follow: the step's own words ("Turn in: Gelkis Alliance"), its number on the route and
+  how far ("Step 1, 240 yd"), why it's there when Flow knows (you picked it, held because you got there or
+  used your hearthstone for it, optional, a profession step on the minimap only), and every other step at
+  the same spot ("Also here:", four of them and "and 2 more"). Hold Ctrl for the details, as on any step.
+  A pin you set yourself says it's yours.
+- **Every mark Flow draws says the same.** Flow's ring and arrow on the minimap, the world map's step
+  points and quest areas, the profession pin and your waypoint all use the Flow Tracker's step tooltip
+  now, with the step's number, the distance and the other steps at that spot. A herb or vein ring on the
+  minimap says what to gather ("Pick Liferoot"), your skill and what it needs, whether it still raises it,
+  and that it's marked while you pass, not a step. The flight master Flow rings on the flight map says, in
+  the game's own tooltip, which step it's for and how near it lands you.
+
 ## 0.35.855
 
 - **Prowl no longer counts down while you prowl.** Some spells start their cooldown only when their

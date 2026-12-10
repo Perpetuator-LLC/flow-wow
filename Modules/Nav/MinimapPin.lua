@@ -165,8 +165,14 @@ local function makePin(name)
     pin:SetScript("OnEnter", function(self)
         if not self.goal then return end
         ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Flow: " .. (self.goal.text or self.goal.title or "next step"), 1, 1, 1, true)
-        if self.yards then GameTooltip:AddLine(string.format("%d yd", self.yards), 0.8, 0.8, 0.8) end
+        -- (0.35.856) The step's own tooltip, as in the Flow Tracker: its number, how far, why it's there and
+        -- every other step at the spot (MarkTip.lua). It was "Flow: <step>" and the yards.
+        local MK = ns.markTip
+        local ok = MK and pcall(MK.Fill, GameTooltip, self.goal, { yards = self.yards, spot = self.spot })
+        if not ok then
+            GameTooltip:AddLine("Flow: " .. (self.goal.text or self.goal.title or "next step"), 1, 1, 1, true)
+            if self.yards then GameTooltip:AddLine(string.format("%d yd", self.yards), 0.8, 0.8, 0.8) end
+        end
         GameTooltip:Show()
     end)
     pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -504,9 +510,16 @@ local function nodeIcon(i)
     b:SetScript("OnEnter", function(self)
         local s = self.spot
         if not s then return end
+        ns.Tip(self, "ANCHOR_RIGHT")
+        -- (0.35.856) What to gather and why it's marked ("Pick Liferoot", your skill, the profession step it's
+        -- for, "on the minimap only"): MarkTip.lua, the same lines as the minimap's profession pin.
+        local MK = ns.markTip
+        if MK and pcall(MK.Node, GameTooltip, s, { d = self.d, look = self.look, seen = P.NodeSeen(), merged = self.merged }) then
+            GameTooltip:Show()
+            return
+        end
         local NB = ns.nearby
         local c = NB and NB.COLOR[s.prof] or { 1, 1, 1 }
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TipOwn(GameTooltip, self)
         GameTooltip:AddLine(s.name, c[1], c[2], c[3])
         GameTooltip:AddLine(string.format("%s %d%s", s.prof, s.skill or 1, self.skillUp and ": still raises your skill" or ""), 1, 1, 1)
         if self.look == "far" then
@@ -672,7 +685,7 @@ function P:Update(p, pt, goal, col, here)
     pin:SetAlpha((edge and not gamePin and look ~= "arrow") and 0.8 or 1)
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", Minimap, "CENTER", x, y)
-    pin.goal, pin.yards = goal, math.floor(math.sqrt(east * east + south * south))
+    pin.goal, pin.yards, pin.spot = goal, math.floor(math.sqrt(east * east + south * south)), pt
     pin:Show()
 end
 
@@ -721,7 +734,7 @@ function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.3
     profPin:SetAlpha(1)
     profPin:ClearAllPoints()
     profPin:SetPoint("CENTER", Minimap, "CENTER", x, y)
-    profPin.goal, profPin.yards = goal, math.floor(math.sqrt(east * east + south * south))
+    profPin.goal, profPin.yards, profPin.spot = goal, math.floor(math.sqrt(east * east + south * south)), pt
     profPin:Show()
 end
 function P.ProfPin() return profPin end   -- (tests)
@@ -749,3 +762,19 @@ ns.commands.nodes = function(arg)
     end
     ns:Print(string.format("herb and ore rings open within %d yd; nearer than that the minimap shows whether one is up. /flow nodes seen <yards> to change it.", P.NodeSeen()))
 end
+
+-- (0.35.856) Ctrl down or up over the minimap's step mark: its tooltip again, with or without the details,
+-- as on any step (N.MoreHeld).
+function P.CtrlChanged()
+    if not (GameTooltip and GameTooltip:IsShown()) then return false end
+    for _, f in ipairs({ pin, profPin }) do
+        if f and f:IsShown() and GameTooltip:IsOwned(f) then
+            local enter = f:GetScript("OnEnter")
+            if enter then enter(f); return true end
+        end
+    end
+    return false
+end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if key == "LCTRL" or key == "RCTRL" then pcall(P.CtrlChanged) end
+end)

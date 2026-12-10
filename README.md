@@ -564,7 +564,9 @@ Flow for WoW is a separate project from Flow Engine.
   (`!2`); labels push each other apart so they don't overlap. Point at a step to light it and the trail in and out of it red; hold Ctrl over it for every mob and its drop rate; Shift-click it to share the spot in chat. Quest areas are drawn as clouds
   with borders; the minimap shows your current step's area the same way. On the minimap the
   step in view is ringed with small dots, the middle left clear for the game's own icon and its
-  above/below arrow. Hover a step in the Flow Router and the map shows that step alone.
+  above/below arrow. Hover a step in the Flow Router and the map shows that step alone. Every mark
+  says what it's for when you point at it, the game's own map pin on your step included: the step's
+  words, its number on the route and how far, why it's there, and every other step at the same spot.
 - **Step card**: Flow's view of a step (drag it by its title). Its "Show on map" and "Select in
   quest log" links open the map when it's closed (the game opens its own window: Flow passes
   your click to the game's own button, so its code never runs the map). The arrow's own panel is a drawer
