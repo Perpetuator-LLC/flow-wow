@@ -1,8 +1,21 @@
 # Changelog
 
+## 0.35.870
+
+- **The Desolace caravan has two givers, and Flow now tells them apart.** Cork Gizelton gives Bodyguard for
+  Hire (level 35) at the north end of the road. Rigger Gizelton walks with him and gives Gizelton Caravan
+  (level 38) at the south end. A player sent for the first talked to the caravan and took the second. Any
+  step whose giver walks a path now names the others who walk the same path, the quests they give and where,
+  and says to check the quest's name before accepting.
+- **The quest window warns you about a quest Flow isn't planning.** When it offers one that isn't on the route
+  (too high for you, say), Flow says so in chat before you accept, and names the step Flow sent you for.
+- **Escorts follow your Quest levels setting again.** 0.35.869 held every escort until you reached its own
+  level, after a death that turned out to be on the level 38 quest, not the level 35 one. Now an escort waits
+  only once Flow has seen what attacks it: until you're within 2 levels of the strongest.
+
 ## 0.35.869
 
-- **An escort waits until you're strong enough for it.** A level 33 took a level 35 escort and was killed a
+- **An escort waits until you're strong enough for it.** A level 33 took a level 38 escort and was killed a
   short way down the road by level 37 to 40 attackers. An escort can't be paused once it sets off, and its
   ambushes come in packs, so Flow no longer suggests one above your level when you're on your own (in a
   group it's your call). While you're on an escort, Flow notes the level of the strongest enemy that attacks

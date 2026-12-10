@@ -115,6 +115,72 @@ function WG.PathSpawns(waypoints)
     return out, n
 end
 
+-- (0.35.870) Pure: one key for a path, the same for every NPC who walks it together (a caravan's
+-- people share one path in the quest data): its zones, how many points, and the first point, rounded.
+-- nil when there's no path.
+function WG.PathKey(waypoints)
+    local spots, n = WG.PathSpawns(waypoints)
+    if not spots then return nil end
+    local zones = {}
+    for zone in pairs(spots) do zones[#zones + 1] = zone end
+    table.sort(zones, function(a, b) return tostring(a) < tostring(b) end)
+    local parts = { tostring(n) }
+    for _, zone in ipairs(zones) do
+        local c = spots[zone][1]
+        parts[#parts + 1] = string.format("%s:%d:%d", tostring(zone), math.floor(c[1] * 10 + 0.5), math.floor(c[2] * 10 + 0.5))
+    end
+    return table.concat(parts, "/")
+end
+
+-- (0.35.870) Pure: who walks each path, from the quest source's list ({ { id, name, level, starter =
+-- { id, name, spawns, waypoints } }, ... }, every level: a companion's quest may be above you).
+-- -> { [path key] = { [npc id] = { name, spawns, quests = { { id, name, level }, ... } } } }
+function WG.Companions(list)
+    local out = {}
+    for _, q in ipairs(list or {}) do
+        local st = type(q) == "table" and q.starter or nil
+        local key = type(st) == "table" and st.id and WG.PathKey(st.waypoints) or nil
+        if key then
+            out[key] = out[key] or {}
+            local who = out[key][st.id]
+            if not who then who = { name = st.name, spawns = st.spawns, quests = {} } out[key][st.id] = who end
+            who.quests[#who.quests + 1] = { id = q.id, name = q.name, level = q.level }
+        end
+    end
+    return out
+end
+
+-- (0.35.870) Pure: the line naming the others who walk a giver's path and give other quests, or nil.
+-- "Flow's telling me to go talk to the same guy": at the Desolace caravan Rigger Gizelton gave the level 38
+-- Gizelton Caravan where Cork Gizelton's Bodyguard for Hire was expected; both walk with the caravan.
+--   st: the giver ({ id, name, waypoints }); quest: this quest's id; byKey: WG.Companions;
+--   startOf(spawns) -> { map, x, y } or nil (where each of the others starts).
+function WG.CompanionLine(st, quest, byKey, startOf)
+    local key = type(st) == "table" and type(byKey) == "table" and WG.PathKey(st.waypoints) or nil
+    local group = key and byKey[key]
+    if not group then return nil end
+    local ids = {}
+    for id in pairs(group) do if id ~= st.id then ids[#ids + 1] = id end end
+    if #ids == 0 then return nil end
+    table.sort(ids)
+    local parts = {}
+    for _, id in ipairs(ids) do
+        local who = group[id]
+        local qs = {}
+        for _, oq in ipairs(who.quests) do
+            if oq.id ~= quest then qs[#qs + 1] = string.format("%s (level %d)", oq.name or "?", oq.level or 0) end
+        end
+        if #qs > 0 then
+            local s = startOf and who.spawns and startOf(who.spawns) or nil
+            parts[#parts + 1] = string.format("%s gives %s%s", who.name or "another", table.concat(qs, ", "),
+                type(s) == "table" and s.x and string.format(" where their path starts (%.1f, %.1f)", s.x * 100, s.y * 100) or "")
+        end
+    end
+    if #parts == 0 then return nil end
+    return string.format("Not the only one on this path: %s. This quest is %s's: talk to them, and check the quest's name before you accept.",
+        table.concat(parts, "; "), st.name or "the giver")
+end
+
 -- Pure: "4 min", "40 s", "2 h".
 function WG.Ago(secs)
     secs = math.max(0, math.floor(secs or 0))
@@ -185,9 +251,9 @@ end
 -- q: the quest source's entry ({ id, starter = { id, name, spawns, waypoints }, raw });
 -- points(spawnTables) -> map points; seen, talk: the records, or nil; now: time().
 -- (0.35.867) opts: { why = what the quest data says you lack (or nil), toWorld, own, shared
--- (tests: the facts and the map stand-in) }. A giver who walks a path has the step where
--- they were seen to offer it, or where they start once they had nothing out on the path
--- (WG.OfferPlace); along the path only while nothing is known.
+-- (tests: the facts and the map stand-in), companions (WG.Companions, 0.35.870) }.
+-- A giver who walks a path has the step where they were seen to offer it, else where their
+-- path starts (an escort's, or once they had nothing out on it: WG.OfferPlace), else along it.
 function WG.Decorate(g, q, points, seen, talk, now, opts)
     local st = type(q) == "table" and q.starter or nil
     if type(g) ~= "table" or type(st) ~= "table" then return g end
@@ -227,6 +293,12 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
             g.text = WG.Tag(g.text, "walks a path")
             table.insert(g.details, 1, WG.MovesLine(st.name, seen, now))
         end
+        -- (0.35.870) Others who walk the same path and give other quests, named, so the right one is talked to.
+        local other = WG.CompanionLine(st, q.id, opts.companions, function(sp)
+            local pts = points and points({ sp }) or nil
+            return pts and pts[1] or nil
+        end)
+        if other then g.details[#g.details + 1] = other end
         if st.id then WG.watch[st.id] = st.name or true end
     elseif type(talk) == "table" and talk.map then
         ctx.busy = WG.Busy(escort, false, talk, starts, opts.toWorld)

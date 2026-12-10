@@ -1703,6 +1703,12 @@ ns:Register("navGoal", "pickups", {
         end
         local WG = ns.whoGives
         if WG then WG.watch, WG.interest, WG.offerAt = {}, {}, {} end
+        -- (0.35.870) Who walks each path, every level included: a caravan's other givers are named on its step.
+        local companions
+        if WG and WG.Companions then
+            local okC, c = pcall(WG.Companions, ordinary)
+            companions = okC and c or nil
+        end
         -- (0.35.867) What the quest data says you lack for a quest, in words (nil: nothing),
         -- leaving out "its giver didn't offer it": a giver's empty greeting names it.
         local function lacking(q)
@@ -1737,10 +1743,10 @@ ns:Register("navGoal", "pickups", {
                 local id = q.starter.id
                 local talk = WG.Talk(id)
                 local why = talk and (talk.n or 0) == 0 and lacking(q) or nil
-                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(), { why = why })
+                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(), { why = why, companions = companions })
             end
-            -- (0.35.869) An escort waits until you're its level, or near what attacked it (EscortFoes.lua).
-            if g.escortQuest and ns.escortFoes then pcall(ns.escortFoes.Hold, g, q.id, q.level) end
+            -- (0.35.869) An escort waits until you're near what attacked it (EscortFoes.lua).
+            if g.escortQuest and ns.escortFoes then pcall(ns.escortFoes.Hold, g, q.id) end
             -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
             if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
             return g

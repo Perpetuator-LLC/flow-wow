@@ -275,6 +275,23 @@ function AT.StillUp(kind, id)
     return true
 end
 
+-- (0.35.870) Pure: what to say in chat when a quest window offers one Flow leaves for a reason (more: its
+-- words, AT.WhyOff), or nil. "As soon as I saw them I talked to them, they had the quest, but when I accepted
+-- it, it was the higher level quest": Rigger Gizelton's level 38 Gizelton Caravan, where Flow's step was Cork
+-- Gizelton's Bodyguard for Hire. plan: the route ({ { goal = { key, text } } }); its first step is named
+-- when it's an Accept step of another quest.
+function AT.WrongWords(title, id, more, plan)
+    if type(more) ~= "string" or more == "" then return nil end
+    local s = string.format("%s isn't on Flow's route: %s.", tostring(title or "This quest"), more)
+    local first = type(plan) == "table" and plan[1] and plan[1].goal or nil
+    if type(first) == "table" and type(first.key) == "string" and first.key:find("^pickup:")
+        and first.key ~= ("pickup:" .. tostring(id)) and type(first.text) == "string" then
+        s = s .. " Flow's step is " .. first.text .. "."
+    end
+    return s
+end
+AT.warned = {}   -- quest (id or title) -> true: said once a session
+
 -- After an offer's quests were judged: "wait" asks again in a moment (the route first reads the game),
 -- "leave" says it's yours. since: when the wait began (nil: this is the first look). again(since): judge
 -- the same window again. id: the quest's id when the window gives one; level: the level the game's list
@@ -284,6 +301,13 @@ local function settle(kind, page, verdict, title, why, since, again, id, level)
     if verdict == "leave" then
         local ok, more = pcall(AT.WhyOff, id, level)
         if ok and more then why = why .. ": " .. more end
+        -- (0.35.870) On the page with the Accept button, say so before it's taken (once a quest a session).
+        local k = id or title
+        if kind == "detail" and ok and more and k and not AT.warned[k] then
+            local N = ns.nav
+            local okW, words = pcall(AT.WrongWords, title, id, more, N and N.plan)
+            if okW and words then AT.warned[k] = true; ns:Print(words) end
+        end
     end
     if not (since and verdict == "wait") then   -- (the first wait and the outcome, not every look between)
         note(kind, title, verdict, why .. (waited > 0 and string.format(", after %.1f s", waited) or ""))

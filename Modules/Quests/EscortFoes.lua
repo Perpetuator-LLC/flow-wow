@@ -2,20 +2,21 @@
 -- Flow - Quests/EscortFoes.lua
 -- An escort waits until you're strong enough for what attacks it (0.35.869).
 --
--- A level 33 druid in Desolace: "Flow told me to accept Bodyguard for Hire
--- (level 35). We got about a football field down the road, and a bunch of
--- level 37s and 40s spawned and smashed me. We're going to have to be a higher
--- level before we do that."
+-- A level 33 druid in Desolace: "When I accepted that, we got about a football
+-- field down the road, and a bunch of level 37s and 40s spawned and smashed me."
+-- (The quest taken was the level 38 Gizelton Caravan, from the caravan's other
+-- giver: the diagnostics' "took" line. 0.35.869 also planned every escort from
+-- its own level with no Quest levels allowance; 0.35.870 took that out, since the
+-- death was on a quest already above the limit, and the player wants the level 35
+-- one at 33: the Quest levels setting decides, as for any quest.)
 --
 -- An escort can't be paused: once it walks, its ambushes come in packs, often
 -- above the quest's own level, and you can't pull them one at a time. So:
---   * an escort is planned only from its own level (no "Quest levels" slack
---     above you: EF.Need), solo; in a group it's yours to judge;
 --   * while an escort is in your log and you fight, the levels of the enemies
 --     fighting you are kept for that quest (ns.db.facts.escortFoes, account-
 --     wide, shared with /flow places share as A lines), and the escort then
 --     waits until you're within EF.MARGIN levels of the strongest;
---   * the held step says which: its level, or what attacked it last time.
+--   * solo only; in a group it's yours to judge. The held step names the attacker.
 -- Nothing here names a quest or a creature: it reads the quest log, the
 -- nameplates in the fight and the quest data's level.
 -------------------------------------------------------------------------------
@@ -27,27 +28,21 @@ ns.escortFoes = EF
 EF.MARGIN = 2        -- an escort waits until the strongest attacker seen is at most this many levels above you
 EF.SKULL = 10        -- a "??" enemy (level -1) counts as this many levels above you
 
--- Pure: the level an escort is planned from. questLevel: the quest's; foe: { hi, name } or nil.
-function EF.Need(questLevel, foe)
-    local need = tonumber(questLevel) or 0
+-- Pure: the level an escort waits for, or nil (nothing known: the Quest levels setting decides, as for
+-- any quest). foe: { hi, name } or nil.
+function EF.Need(foe)
     local hi = type(foe) == "table" and tonumber(foe.hi) or nil
-    if hi and hi - EF.MARGIN > need then need = hi - EF.MARGIN end
-    return need
+    return hi and hi - EF.MARGIN or nil
 end
 
 -- Pure: why an escort waits, or nil when it doesn't. level: yours; grouped: in a party.
 -- -> text, the level it comes back at
-function EF.Held(questLevel, foe, level, grouped)
+function EF.Held(foe, level, grouped)
     if grouped then return nil end
-    local need = EF.Need(questLevel, foe)
-    if not level or level >= need then return nil end
-    local hi = type(foe) == "table" and tonumber(foe.hi) or nil
-    if hi and hi - EF.MARGIN >= (tonumber(questLevel) or 0) then
-        return string.format("escort: it was attacked by level %d%s when it was tried: back on the route at level %d (or in a group)",
-            hi, type(foe.name) == "string" and foe.name ~= "" and (" (" .. foe.name .. ")") or "", need), need
-    end
-    return string.format("level %d escort: it can't be paused once it walks, and its ambushes come in packs: back on the route at level %d (or in a group)",
-        tonumber(questLevel) or 0, need), need
+    local need = EF.Need(foe)
+    if not (need and level) or level >= need then return nil end
+    return string.format("escort: it was attacked by level %d%s when it was tried, and it can't be paused once it walks: back on the route at level %d (or in a group)",
+        foe.hi, type(foe.name) == "string" and foe.name ~= "" and (" (" .. foe.name .. ")") or "", need), need
 end
 
 -- Pure enough: an enemy of level `lv` fought you on escort `quest`; the strongest is kept.
@@ -73,12 +68,12 @@ function EF.Of(quest, own, shared)
 end
 
 -- An escort's pickup held while you're below it (once taken, it's yours: its steps are never held mid-walk).
--- Changes `g` in place; questLevel: the quest's level. -> true when held.
-function EF.Hold(g, quest, questLevel)
+-- Changes `g` in place. -> true when held.
+function EF.Hold(g, quest)
     if type(g) ~= "table" or g.blockedBy then return false end
     local level = UnitLevel and ns.api.Safe(UnitLevel("player")) or nil
     local grouped = IsInGroup and IsInGroup() or false
-    local text, need = EF.Held(questLevel, EF.Of(quest), level, grouped)
+    local text, need = EF.Held(EF.Of(quest), level, grouped)
     if not text then return false end
     g.blockedBy, g.blockedShort, g.heldAt = text, "at level " .. need, need
     return true
@@ -148,8 +143,8 @@ function EF.Lines()
     local function add(src, label)
         for quest, e in pairs(src or {}) do
             if type(e) == "table" then
-                out[#out + 1] = string.format("  escort %s: attacked by up to level %s%s (%s): planned from level %d", tostring(quest), tostring(e.hi),
-                    e.name and (" " .. e.name) or "", label, EF.Need(nil, e))
+                out[#out + 1] = string.format("  escort %s: attacked by up to level %s%s (%s): waits for level %s", tostring(quest), tostring(e.hi),
+                    e.name and (" " .. e.name) or "", label, tostring(EF.Need(e)))
             end
         end
     end

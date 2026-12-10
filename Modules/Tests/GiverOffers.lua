@@ -209,3 +209,52 @@ ns:Register("test", "givers: where a walking giver offered a quest, or had none,
         t:ok(pcall(ns.escorts.Lines), "the diagnostics' escorts and givers section builds")
     end)
 end)
+
+-- (0.35.870) "Flow's telling me to go talk to the same guy": a caravan's two givers walk one path; at one end
+-- Rigger Gizelton gave the level 38 Gizelton Caravan where Cork Gizelton's Bodyguard for Hire was expected.
+ns:Register("test", "givers: others who walk the same path are named on the step, and a wrong quest is called out", function(t)
+    local WG, AT = ns.whoGives, ns.autoTurnIn
+    local road = { [405] = { { { 66.5, 37.5 }, { 60, 45 }, { 45.4, 75.3 } } } }
+    local other = { [406] = { { { 10, 10 }, { 12, 12 } } } }
+    t:ok(WG.PathKey(road) ~= nil and WG.PathKey(road) == WG.PathKey({ [405] = { { { 66.5, 37.5 }, { 60, 45 }, { 45.4, 75.3 } } } }),
+        "the same path, the same key")
+    t:ok(WG.PathKey(road) ~= WG.PathKey(other) and WG.PathKey(nil) == nil, "another path, another key; none without one")
+    local cork = { id = 987654860, name = "Cork Tester", spawns = { [405] = { { 66.5, 37.5 } } }, waypoints = road }
+    local rigger = { id = 987654861, name = "Rigger Tester", spawns = { [405] = { { 45.4, 75.3 } } }, waypoints = road }
+    local loner = { id = 987654862, name = "Loner", spawns = { [406] = { { 10, 10 } } }, waypoints = other }
+    local list = {
+        { id = 987654870, name = "Test Bodyguard", level = 35, starter = cork },
+        { id = 987654871, name = "Test Caravan", level = 38, starter = rigger },
+        { id = 987654872, name = "Elsewhere", level = 30, starter = loner },
+    }
+    local by = WG.Companions(list)
+    local startOf = function(sp) local c = sp[405] and sp[405][1] return c and { map = 1, x = c[1] / 100, y = c[2] / 100 } or nil end
+    local line = WG.CompanionLine(cork, 987654870, by, startOf)
+    t:ok(line and line:find("Rigger Tester gives Test Caravan (level 38) where their path starts (45.4, 75.3)", 1, true)
+        and line:find("This quest is Cork Tester's", 1, true), "the other giver and their quest named: " .. tostring(line))
+    t:ok(not (line or ""):find("Elsewhere", 1, true), "a giver on another path isn't")
+    t:eq(WG.CompanionLine(loner, 987654872, by, startOf), nil, "walking alone: no line")
+    -- On the step itself.
+    local g = { key = "pickup:987654870", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
+    local q = { id = 987654870, raw = { triggerEnd = { "Escort the Test Caravan past the village", {} } }, starter = cork }
+    local points = function(tables)
+        local out = {}
+        for _, tb in ipairs(tables) do for _, cs in pairs(tb) do for _, c in ipairs(cs) do
+            if type(c[1]) == "number" then out[#out + 1] = { map = 1, x = c[1] / 100, y = c[2] / 100 }
+            else for _, cc in ipairs(c) do out[#out + 1] = { map = 1, x = cc[1] / 100, y = cc[2] / 100 } end end
+        end end end
+        return out
+    end
+    local okD = pcall(WG.Decorate, g, q, points, nil, nil, 5000, { toWorld = function(_, x, y) return 1, x * 1000, y * 1000 end,
+        own = {}, shared = {}, companions = by })
+    local found
+    for _, d in ipairs(g.details) do if d:find("Rigger Tester gives Test Caravan", 1, true) then found = true end end
+    t:ok(okD and found, "the step's card names them")
+    -- The quest window.
+    local plan = { { goal = { key = "pickup:987654870", text = "Accept: Test Bodyguard from Cork Tester" } } }
+    local words = AT.WrongWords("Test Caravan", 987654871, "a level 38 quest, 5 above your level 33", plan)
+    t:eq(words, "Test Caravan isn't on Flow's route: a level 38 quest, 5 above your level 33. Flow's step is Accept: Test Bodyguard from Cork Tester.",
+        "the quest window's warning names Flow's step")
+    t:eq(AT.WrongWords("Test Caravan", 987654871, nil, plan), nil, "no reason known: nothing said")
+    t:ok(not AT.WrongWords("Test Bodyguard", 987654870, "x", plan):find("Flow's step", 1, true), "the step's own quest isn't named against itself")
+end)
