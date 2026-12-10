@@ -263,11 +263,14 @@ function RW.OnTheWay(toNew, newToOld, toOld)
     if not (toNew and newToOld and toOld) or toOld < 0 then return false end
     return toNew + newToOld <= toOld * 1.2 + 150
 end
--- Pure: was a promise broken? c: { progress, elapsed, onRoute, onTheWay, picked }
+-- Pure: was a promise broken? c: { progress, elapsed, onRoute, onTheWay, picked, atTravel }
+-- (0.35.852: atTravel: you stood at the flight master or tower of a travel step: you'd gone for it,
+-- however short the walk there was.)
+RW.AT_TRAVEL = 150   -- yards from a travel step's spot
 function RW.Broken(c)
     if type(c) ~= "table" or not c.onRoute or c.picked or c.onTheWay then return false end
-    local went = (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50)
-    return went
+    local went = (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50) or c.atTravel
+    return went and true or false
 end
 -- Pure: the kind of rule that took over. c: { newKey, newText, added = { texts }, forcedBy, oldAway, steadyWon }
 RW.THEMES = {
@@ -277,15 +280,18 @@ RW.THEMES = {
     zone = "the step went behind your zones (the zone rule)",
     came = "a new step came onto the route and went first",
     cost = "a shorter order (the planner), clear enough to change",
+    travel = "a flight or zeppelin you went for lost the step it was for",
     other = "reordered, cause not known",
 }
 function RW.Theme(c)
     if type(c) ~= "table" then return "other" end
     local key = tostring(c.newKey or "")
     if c.forcedBy == "urgent" then return "urgent" end
+    if c.travel and not c.steadyWon then return "travel" end   -- (0.35.852)
     if key:find("^cross:") or key:find("^ride:") then return "crossing" end
     local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true,
-                    ["flight step"] = true }   -- (0.35.807: N:Options put a flight step first, FlightStep.lua)
+                    ["flight step"] = true,    -- (0.35.807: N:Options put a flight step first, FlightStep.lua)
+                    frozen = true }            -- (0.35.852: at the flight master, the flight map open: RouteSettle.lua)
     if holds[c.forcedBy or ""] then return "hold" end
     if c.oldAway then return "zone" end
     for _, a in ipairs(c.added or {}) do if a == c.newText then return "came" end end
@@ -325,16 +331,22 @@ function RW.CheckPromise(old, new, e)
     local start = RW.trip0
     if not (old and start and start.key == old.key and old.yards and old.yards >= 0 and start.yards) then return nil end
     local wayTo = ns.nav and ns.nav.Goals and RW.WayTo(ns.nav:Goals(), new.key, old.key)
+    -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
-                onTheWay = wayTo or RW.OnTheWay(new.yards, old.newToOld, old.yards),
-                picked = e.why == "you picked it" or e.forcedBy == "you picked it" }
+                onTheWay = wayTo or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
+                picked = e.why == "you picked it" or e.forcedBy == "you picked it",
+                atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil }
     if not RW.Broken(c) then return nil end
     local PL = ns.planner
     local steady = PL and PL.steady
     local steadyWon = steady and steady.newKey == new.key and not steady.kept
     local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
-                             oldAway = old.away, steadyWon = steadyWon })
+                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel })
     local more = {}
+    if old.travel then more[#more + 1] = string.format("you were %d yd from it", math.floor(old.yards + 0.5)) end
+    -- (0.35.852) What the route forced, besides the first step: this hub's pickups before you leave.
+    local tour = ns.nav and ns.nav.lastTour
+    if tour and tour[new.key] then more[#more + 1] = "a quest to pick up here before you leave" end
     if e.forcedBy then more[#more + 1] = "asked first: " .. tostring(e.forcedBy) end
     if old.away then more[#more + 1] = "it now waits " .. tostring(old.away) end
     if steadyWon and PL.SteadyWords then more[#more + 1] = PL.SteadyWords(steady) end
@@ -406,6 +418,8 @@ function RW.Changed(old, new, steps, why, now)
         local refused = PL and PL.firstRefused and PL.firstRefused.key == RW.forced.key
         if refused then
             e.waits = true   -- (0.35.719: it waits for another step: planned without it, Planner.lua P.FirstReady)
+        elseif PL and PL.travelHold and PL.travelHold.released and PL.travelHold.key == RW.forced.key then
+            e.letGo = true   -- (0.35.852: a travel step let go, clearly beaten: Planner.lua, not a planner fault)
         elseif RW.forced.key ~= new.key then
             e.ignored = true
             -- (0.35.731) Where it went instead: step N of the plan, or not on it at all.

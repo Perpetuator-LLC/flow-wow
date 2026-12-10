@@ -87,7 +87,17 @@ function FS.Held(held, key, now, secs)
 end
 
 -- Pure: the step the route's next leg is for: the first in the plan that isn't a flight or a zeppelin.
+-- (0.35.852) While a flight or zeppelin step leads the plan, the step it was made for, wherever the plan
+-- puts it: before, the flight's step was read again from whatever came second, so a quest near the flight
+-- master took Thunder Bluff's place and the flight step left the route as you stood there.
 function FS.Target(plan)
+    local first = plan and plan[1] and plan[1].goal
+    local leads = first and ns.planner and ns.planner.LeadsTo(first)
+    if leads then
+        for _, e in ipairs(plan) do
+            if e.goal and e.goal.key == leads then return e end
+        end
+    end
     for _, e in ipairs(plan or {}) do
         local k = e.goal and e.goal.key
         if type(k) == "string" and not k:find("^fly:") and not k:find("^ride:") then return e end
@@ -133,6 +143,9 @@ function FS.Goal(fly, node, master, target, way, fmt)
             details[#details + 1] = "The quickest way of all: " .. ns.transit.Say(way) .. "."
         end
     end
+    -- (0.35.852) A step near you that the flight put off: named here, not switched to.
+    local also = ns.routeSettle and ns.routeSettle.AlsoWords(fly.also)
+    if also then details[#details + 1] = also end
     details[#details + 1] = "It leaves the route once you've taken off. Off: untick \"Add flights to the route\" (Flight paths, in the route menu or Flow Settings)."
     return {
         key = "fly:" .. tostring(fly.from) .. ">" .. tostring(fly.to), kind = "flight", weight = 1,
@@ -199,6 +212,9 @@ function FS.Step(me)
         npcs = okS and list or nil
     end
     FS.current.stepAt = now
+    -- (0.35.852) The step near you this flight put off (Planner.lua P.travelHold), for the card.
+    local th = ns.planner and ns.planner.travelHold
+    if th and th.also and th.forKey == target.goal.key and not th.released then fly.also = th.also end
     return FS.Goal(fly, node, FS.Master(npcs, node), target.goal, way, N.FormatSeconds)
 end
 

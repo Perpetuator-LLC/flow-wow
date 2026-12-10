@@ -75,6 +75,15 @@ end
 --           learned nothing about it. "exact": you made this trip, and what
 --           it took is the answer. "area": trips between these two
 --           neighbourhoods took that much longer than the straight line.
+--   keep  = key: the step first in the last plan; it stays first unless another order is clearly
+--           quicker (P.KeepFirst); keepCostly = true: it's a costly one to start (a flight, a
+--           crossing, your hearthstone, a dungeon, a long walk out of the zone), so the margin is
+--           P.COSTLY_FRAC and P.COSTLY_YARDS (0.35.852, RouteSettle.lua)
+--   release = true: a travel step asked first (by Flow, not your pick) may be let go when the
+--           route without it is clearly quicker (the costly margin) and that has settled
+--   challenger = function(key) -> may key take over the first step now? (the settling window,
+--           RouteSettle.lua RS.Challenger; nil key: none this plan)
+--   (set by P:Plan: after = the step a travel step asked first leads to: it comes straight after it)
 local OPT = {}
 
 -- A flight never beats a short walk: below this the straight line is the
@@ -142,10 +151,14 @@ end
 
 -- Finish the zone first: an away step may not come while a here step is left.
 local function waits(key, hereLeft)
-    return hereLeft and OPT.away and OPT.away[key] and not (OPT.tour and OPT.tour[key]) and key ~= OPT.first
+    return hereLeft and OPT.away and OPT.away[key] and not (OPT.tour and OPT.tour[key]) and key ~= OPT.first and key ~= OPT.after
 end
 
-local function forced(key) return OPT.first == key or (OPT.tour and OPT.tour[key]) end
+-- (0.35.852: the step a travel step asked first leads to is forced too: it comes straight after it.)
+local function forced(key) return OPT.first == key or (OPT.after ~= nil and OPT.after == key) or (OPT.tour and OPT.tour[key]) end
+-- (0.35.852) A step that always makes the cut: forced, or the step first in the last plan and the
+-- step it leads to (else the step shown first could fall out of the 30 nearest and be dropped unweighed).
+local function inCut(key) return forced(key) or (OPT.keep ~= nil and key == OPT.keep) or (OPT.keepAfter ~= nil and key == OPT.keepAfter) end
 
 -- Finish the area first: a step outside it waits while an area step is left
 -- (your own pick and milestones like class training never wait).
@@ -260,8 +273,8 @@ local function candidates(p, goals)
         -- Durotar were nearer than the Barrens steps they were meant to wait
         -- for, took their places among the 30, and the route was Durotar.)
         local away = OPT.away
-        local fa = P.CutRank(forced(a.key), a.goal.milestone or a.goal.keep or P.KeepsPlace(a.key), away and away[a.key])
-        local fb = P.CutRank(forced(b.key), b.goal.milestone or b.goal.keep or P.KeepsPlace(b.key), away and away[b.key])
+        local fa = P.CutRank(inCut(a.key), a.goal.milestone or a.goal.keep or P.KeepsPlace(a.key), away and away[a.key])
+        local fb = P.CutRank(inCut(b.key), b.goal.milestone or b.goal.keep or P.KeepsPlace(b.key), away and away[b.key])
         if fa ~= fb then return fa > fb end
         return a.near * (a.goal.weight or 1) < b.near * (b.goal.weight or 1)
     end)
@@ -269,7 +282,7 @@ local function candidates(p, goals)
     local kept, keptKeys, allKeys = {}, {}, {}
     for _, s in ipairs(stops) do allKeys[s.key] = true end
     for i = 1, #stops do
-        if i <= MAX_STOPS or forced(stops[i].key) or stops[i].goal.keep then
+        if i <= MAX_STOPS or inCut(stops[i].key) or stops[i].goal.keep then
             kept[#kept + 1] = stops[i]; keptKeys[stops[i].key] = true
         end
     end
@@ -516,19 +529,22 @@ local function valid(order)
     for k in pairs(pos) do pos[k] = nil end
     -- (A step with several visits: its place is its last one, so what waits
     -- for it waits for all of them. Your own first pick goes by its first.)
-    local firstAt
+    local firstAt, afterAt
     for i, s in ipairs(order) do
         pos[s.key] = i
         if not firstAt and s.key == OPT.first then firstAt = i end
+        if not afterAt and OPT.after ~= nil and s.key == OPT.after then afterAt = i end
     end
     if OPT.first and firstAt and firstAt ~= 1 then return false end
+    -- (0.35.852) A travel step asked first: the step it leads to straight after it.
+    if OPT.after and afterAt and firstAt and afterAt ~= firstAt + 1 then return false end
     local lastTour, firstOther = 0, math.huge
     for i, s in ipairs(order) do
         for _, dep in ipairs(s.goal.deps or {}) do
             if pos[dep] and pos[dep] > i then return false end
         end
         if OPT.tour then
-            if OPT.tour[s.key] or s.key == OPT.first then lastTour = i
+            if OPT.tour[s.key] or s.key == OPT.first or (OPT.after ~= nil and s.key == OPT.after) then lastTour = i
             elseif i < firstOther then firstOther = i end
         end
     end
@@ -561,11 +577,12 @@ local function greedy(p, stops)
     local from = p   -- where you are at this point of the trip
     while #remaining > 0 do
         for k in pairs(left) do left[k] = nil end
-        local tourLeft, firstLeft, hereLeft, nearLeft = false, false, false, false
+        local tourLeft, firstLeft, hereLeft, nearLeft, afterLeft = false, false, false, false, false
         for _, s in ipairs(remaining) do
             left[s.key] = true
             if OPT.tour and OPT.tour[s.key] then tourLeft = true end
             if s.key == OPT.first then firstLeft = true end
+            if OPT.after ~= nil and s.key == OPT.after then afterLeft = true end
             if OPT.here and OPT.here[s.key] then hereLeft = true end
             if OPT.near and OPT.near[s.key] then nearLeft = true end
         end
@@ -575,7 +592,9 @@ local function greedy(p, stops)
             for _, dep in ipairs(s.goal.deps or {}) do if left[dep] then ready = false end end
             -- Your chosen step first, then the rest of the tour, then the others.
             if firstLeft and s.key ~= OPT.first then ready = false end
-            if tourLeft and not (OPT.tour[s.key] or s.key == OPT.first) then ready = false end
+            -- (0.35.852: a travel step asked first, then the step it leads to, before anything else.)
+            if not firstLeft and afterLeft and #order > 0 and s.key ~= OPT.after then ready = false end
+            if tourLeft and not (OPT.tour[s.key] or s.key == OPT.first or s.key == OPT.after) then ready = false end
             if waits(s.key, hereLeft) then ready = false end   -- this zone first
             if waitsArea(s, nearLeft) then ready = false end   -- this area first
             if ready then
@@ -946,13 +965,62 @@ function P.KeepFirst(newCost, keptCost, frac, yards)
     if type(newCost) ~= "number" or type(keptCost) ~= "number" then return false end
     return keptCost <= newCost * (1 + (frac or P.KEEP_FRAC)) + (yards or P.KEEP_YARDS)
 end
+-- (0.35.852) A costly first step (a flight, a crossing, your hearthstone, a dungeon, a long walk out of
+-- the zone: RouteSettle.lua RS.Costly) is replaced only when the other order saves this much: walking
+-- to a flight master and being sent elsewhere at the last moment costs far more than a few yards.
+P.COSTLY_FRAC = 0.4
+P.COSTLY_YARDS = 1000
+-- Pure: the step a travel step (a flight, a zeppelin or boat) leads to: its goal.before, or nil.
+function P.LeadsTo(goal)
+    if type(goal) ~= "table" or not goal.before then return nil end
+    local key = tostring(goal.key or "")
+    if goal.kind == "flight" or goal.flightFor or key:find("^fly:") or key:find("^ride:") or key:find("^cross:") then return goal.before end
+    return nil
+end
+-- Pure: can `after` go straight after `first`? It's among the stops, and nothing it waits for but
+-- `first` is still among them.
+function P.AfterReady(after, first, stops)
+    local keys, mine = {}, nil
+    for _, s in ipairs(stops or NONE) do
+        keys[s.key] = true
+        if s.key == after then mine = s end
+    end
+    if not mine then return false end
+    for _, dep in ipairs(mine.goal and mine.goal.deps or NONE) do
+        if keys[dep] and dep ~= first and dep ~= after then return false end
+    end
+    return true
+end
+-- Pure: a travel step let go goes just before the step it leads to (it's taken on the way there, not
+-- walked to first). order: visits ({ key }); -> a new order, or `order` when nothing moves.
+function P.TravelLater(order, travelKey, forKey)
+    local from, to
+    for i, s in ipairs(order or NONE) do
+        if s.key == travelKey and not from then from = i end
+        if s.key == forKey and not to then to = i end
+    end
+    if not (from and to and from < to - 1) then return order end
+    local out = {}
+    for i, s in ipairs(order) do
+        if i == to then out[#out + 1] = order[from] end
+        if i ~= from then out[#out + 1] = s end
+    end
+    return out
+end
 -- Pure: the words for the diagnostics. s: P.steady.
 function P.SteadyWords(s)
     if type(s) ~= "table" then return nil end
     local saves = math.floor((s.keptCost or 0) - (s.newCost or 0) + 0.5)
+    if s.kept and s.settling then
+        return string.format("kept %s first while %s settles: it has won %d plan(s) of the %d it needs (it would save %d yd of %d)",
+            tostring(s.keptText), tostring(s.newText), s.settling, ns.routeSettle and ns.routeSettle.CONFIRM_PLANS or 3, saves, math.floor((s.keptCost or 0) + 0.5))
+    end
     if s.kept then
-        return string.format("kept %s first: %s first would save only %d yd of %d (a change needs %d%% and %d yd)",
-            tostring(s.keptText), tostring(s.newText), saves, math.floor((s.keptCost or 0) + 0.5), math.floor(P.KEEP_FRAC * 100 + 0.5), P.KEEP_YARDS)
+        local frac, yards = P.KEEP_FRAC, P.KEEP_YARDS
+        if s.costly then frac, yards = P.COSTLY_FRAC, P.COSTLY_YARDS end
+        return string.format("kept %s first: %s first would save only %d yd of %d (a change needs %d%% and %d yd%s)",
+            tostring(s.keptText), tostring(s.newText), saves, math.floor((s.keptCost or 0) + 0.5), math.floor(frac * 100 + 0.5), yards,
+            s.costly and (", it's " .. tostring(s.costly)) or "")
     end
     return string.format("%s first now, over %s: it saves %d yd of %d", tostring(s.newText), tostring(s.keptText), saves, math.floor((s.keptCost or 0) + 0.5))
 end
@@ -975,6 +1043,16 @@ function P:Plan(p, goals, opts)
     for k, v in pairs(opts or {}) do OPT[k] = v end
     OPT.near = nil
     nearPt, nearD = {}, {}   -- the nearest-spot answers are for this plan only
+    -- (0.35.852) A travel step first (asked for, or first in the last plan): the step it leads to comes
+    -- straight after it, so the flight to Thunder Bluff keeps Thunder Bluff next (RouteSettle.lua).
+    local function leadsTo(key)
+        if not key then return nil end
+        for _, g in ipairs(goals or NONE) do if g.key == key then return P.LeadsTo(g) end end
+        return nil
+    end
+    OPT.after = leadsTo(OPT.first)
+    OPT.keepAfter = (not OPT.first) and leadsTo(OPT.keep) or nil
+    local challenged   -- (the settling window was asked this plan)
     local stops = candidates(p, goals)
     planMark("the cut: every spot's distance from you")
     if #stops == 0 then return nil end
@@ -998,29 +1076,93 @@ function P:Plan(p, goals, opts)
         P.firstRefused = { key = OPT.first, at = GetTime and GetTime() or 0 }
         OPT.first = nil
     end
+    if OPT.after and not (OPT.first and P.AfterReady(OPT.after, OPT.first, stops)) then OPT.after = nil end
     local order = build(p, stops)
     planMark("ordering the steps")
+    -- (0.35.852) A travel step Flow asked first holds the step it leads to next. It's let go only when the
+    -- route without it is clearly quicker (the costly margin) and that has settled (OPT.challenger), and
+    -- never when it was your own pick or you're at it (OPT.release unset). A step near you that it put off
+    -- is offered on its card instead ("Also here", P.travelHold.also).
+    P.travelHold = nil
+    if OPT.after then
+        local hold = { key = OPT.first, forKey = OPT.after }
+        local tFirst, tAfter = OPT.first, OPT.after
+        OPT.first, OPT.after = nil, nil
+        local free = build(p, stops)
+        OPT.first, OPT.after = tFirst, tAfter
+        -- The step the free order would do instead: its first that isn't the travel step, if that comes
+        -- before the step the travel step leads to (the flight first, then a quest by the flight master,
+        -- is the same change).
+        local f1
+        for _, s in ipairs(free) do
+            if s.key == tAfter then break end
+            if s.key ~= tFirst then f1 = s break end
+        end
+        if f1 then
+            local keptCost, freeCost = cost(p, order), cost(p, free)
+            hold.freeKey, hold.freeText = f1.key, f1.goal and f1.goal.text or f1.key
+            hold.keptCost, hold.freeCost = keptCost, freeCost
+            local better = OPT.release and not P.KeepFirst(freeCost, keptCost, P.COSTLY_FRAC, P.COSTLY_YARDS)
+            local settled = false
+            if better then
+                challenged = true
+                settled = not OPT.challenger or OPT.challenger(f1.key)
+            end
+            if settled then
+                order, hold.released = P.TravelLater(free, tFirst, tAfter), true
+                OPT.first, OPT.after = nil, nil
+                -- (for RouteWatch: a shorter order took over, theme "cost")
+                P.steady = { kept = false, key = tFirst, keptText = tFirst, newKey = f1.key, newText = hold.freeText,
+                             newCost = freeCost, keptCost = keptCost, costly = "a trip" }
+                ns:Log("nav", string.format("travel: %s let go: %s first saves %d yd of %d", tostring(tFirst), tostring(hold.freeText),
+                    math.floor(keptCost - freeCost + 0.5), math.floor(keptCost + 0.5)))
+            elseif type(f1.near) == "number" and f1.near <= (ns.routeSettle and ns.routeSettle.ALSO_YARDS or 600) then
+                hold.also = { key = f1.key, text = hold.freeText, yards = f1.near }
+            end
+        end
+        P.travelHold = hold
+    end
     -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
     -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
     local keptFirst
     if OPT.keep and not OPT.first and order[1] and order[1].key ~= OPT.keep and P.FirstReady(OPT.keep, stops) then
         local newCost = cost(p, order)
         OPT.first = OPT.keep
+        OPT.after = OPT.keepAfter and P.AfterReady(OPT.keepAfter, OPT.keep, stops) and OPT.keepAfter or nil
         local alt = build(p, stops)
         local keptCost = cost(p, alt)
-        local keep = alt[1] and alt[1].key == OPT.keep and valid(alt) and P.KeepFirst(newCost, keptCost)
+        -- (0.35.852) A costly step first needs the bigger margin; a travel step always is one.
+        local costly = OPT.keepCostly or (OPT.after and "a trip") or nil
+        local fits = alt[1] and alt[1].key == OPT.keep and valid(alt)
+        local keep = fits and P.KeepFirst(newCost, keptCost, costly and P.COSTLY_FRAC or nil, costly and P.COSTLY_YARDS or nil)
+        -- (0.35.852) The settling window: the new first step shows once it has won a few plans in a row.
+        local settling
+        if fits and not keep and OPT.challenger then
+            challenged = true
+            local allowed, plans = OPT.challenger(order[1].key)
+            if not allowed then keep, settling = true, plans or 1 end
+        end
         local keptText
         for _, s in ipairs(alt) do if s.key == OPT.keep then keptText = s.goal and s.goal.text break end end
         local steady = { kept = keep and true or false, key = OPT.keep, keptText = keptText or OPT.keep,
             newKey = order[1].key, newText = order[1].goal and order[1].goal.text or order[1].key,
-            newCost = newCost, keptCost = keptCost }
-        if not (P.steady and P.steady.key == steady.key and P.steady.newKey == steady.newKey and P.steady.kept == steady.kept) then
+            newCost = newCost, keptCost = keptCost, costly = costly, settling = settling }
+        if not (P.steady and P.steady.key == steady.key and P.steady.newKey == steady.newKey and P.steady.kept == steady.kept
+                and (P.steady.settling ~= nil) == (settling ~= nil)) then
             ns:Log("nav", "steady: " .. tostring(P.SteadyWords(steady)))
         end
         P.steady = steady
         if keep then order, keptFirst = alt, true
-        else OPT.first = nil end
+        else OPT.first, OPT.after = nil, nil end
+    elseif OPT.keep and not OPT.first and order[1] and order[1].key == OPT.keep and OPT.keepAfter
+        and P.AfterReady(OPT.keepAfter, OPT.keep, stops) and not (order[2] and order[2].key == OPT.keepAfter) then
+        -- (0.35.852) A travel step first by itself: the step it leads to straight after it.
+        OPT.first, OPT.after = OPT.keep, OPT.keepAfter
+        local alt = build(p, stops)
+        if alt[1] and alt[1].key == OPT.keep and valid(alt) then order, keptFirst = alt, true
+        else OPT.first, OPT.after = nil, nil end
     end
+    if OPT.challenger and not challenged then pcall(OPT.challenger, nil) end   -- (the step shown won: settling starts again)
     planMark("keeping the first step")
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.

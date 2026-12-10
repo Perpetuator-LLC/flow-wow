@@ -189,7 +189,9 @@ hold, zone, came, cost, other). Themes are counted across sessions (`ns.db.nav.p
    home waits for the steps here unless the hearthstone brings you back (0.35.773); a step you rode a
    zeppelin or boat for stays first when you land, as one a flight or the hearthstone was used for
    (`N.Commit`, 0.35.775); the zone you stand in counts for your own quests (0.35.774); a new first step
-   must save 15% and 200 yd (`P.KeepFirst`, 0.35.763).
+   must save 15% and 200 yd (`P.KeepFirst`, 0.35.763); a flight or zeppelin step keeps the step it leads to
+   next, a costly first step needs 40% and 1000 yd, a new first step shows once it has settled, and the step
+   is frozen at the flight master (`Modules/Nav/RouteSettle.lua`, 0.35.852).
 2. Theme `other` means the record can't tell the cause: add what would tell it (a field in
    `RW.CheckPromise`, a line in the log), the same change, so the next one is sorted.
 3. A theme that keeps growing after a fix means the fix was too narrow: look at all its records together.

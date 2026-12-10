@@ -270,6 +270,19 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   (`RW.Theme`), counted for good in `ns.db.nav.promises`, the diagnostics' "broken promises" section, and
   a problem entry. A zeppelin or boat taken for a step holds it first when you land (`C.ride`, `C.RideState`,
   `goal.landFor`, Crossings.lua `C.Tick` -> `N.Commit(key, "zeppelin" | "crossing")`).
+- Settling and costly steps (`Modules/Nav/RouteSettle.lua`, `ns.routeSettle`, 0.35.852): a travel step first
+  (`P.LeadsTo`: a flight or zeppelin step with `before`) has the step it leads to straight after it (`OPT.after`
+  in `valid` and `greedy`, exempt from the zone, area and hub-pickup rules) and `FS.Target` reads that step,
+  not whatever the plan puts second. Flow's own travel step (`OPT.release`) is let go only when the order
+  without it saves `P.COSTLY_FRAC` and `P.COSTLY_YARDS` and that has settled; it then goes just before its
+  step (`P.TravelLater`), else a step near you it put off is `P.travelHold.also`, a line on the flight's card.
+  A costly step kept first (`RS.Costly`: a flight, a crossing, your hearthstone, a dungeon, a long walk out
+  of the zone; `OPT.keepCostly` from `RS.CostlyNow`) needs the same margin in `P.KeepFirst`. A new first step
+  shows only once it has won `RS.CONFIRM_PLANS` plans or `RS.CONFIRM_SECS` (`OPT.challenger` =
+  `RS.Challenger`, `RS.Confirm`). Frozen (`RS.FrozenKey`, first in `N:Options` after your pick): the flight
+  map open, talking to the step's NPC (`goal.npcs`), or within `RS.FREEZE_YARDS` of a travel step. The keep
+  and its step always make the cut (`inCut`). A travel step that leaves while the step it led to is still on
+  the route is a broken promise (`old.travel`, theme `travel`). `/flow diag` has "route settling".
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

@@ -4186,7 +4186,9 @@ function N.NoteFirst(result, p)
     local s = result[1]
     if not (s and s.goal and s.point) then return end
     if lastFirst and lastFirst.key == s.goal.key then return end
-    local now = { key = s.goal.key, text = s.goal.text, yards = dist(p.wx, p.wy, s.point.wx, s.point.wy) }
+    local now = { key = s.goal.key, text = s.goal.text, yards = dist(p.wx, p.wy, s.point.wx, s.point.wy),
+                  -- (0.35.852: where it is, and the step a travel step leads to, for a broken promise below)
+                  cont = s.point.cont, wx = s.point.wx, wy = s.point.wy, leads = ns.planner and ns.planner.LeadsTo(s.goal) or nil }
     local old
     if lastFirst then
         old = { key = lastFirst.key, text = lastFirst.text }
@@ -4198,6 +4200,22 @@ function N.NoteFirst(result, p)
                 old.onRoute, old.away = true, r.goal.awayZone
                 if r.point.cont == s.point.cont then old.newToOld = dist(s.point.wx, s.point.wy, r.point.wx, r.point.wy) end
                 break
+            end
+        end
+        -- (0.35.852) A flight or zeppelin step that left the route while the step it led to is still on it:
+        -- you walked to the flight master for that step, and the route turned away. Its promise is that step's.
+        -- (Still on the route or not, a step by the flight master isn't "on the way" to the flight: old.travel.)
+        if lastFirst.leads then old.travel, old.leads = true, lastFirst.leads end
+        if not old.onRoute and lastFirst.leads then
+            for _, r in ipairs(result) do
+                if r.goal and r.goal.key == lastFirst.leads then
+                    old.onRoute = true
+                    if lastFirst.wx and lastFirst.cont == p.cont then
+                        old.yards = dist(p.wx, p.wy, lastFirst.wx, lastFirst.wy)
+                        if s.point.cont == lastFirst.cont then old.newToOld = dist(s.point.wx, s.point.wy, lastFirst.wx, lastFirst.wy) end
+                    end
+                    break
+                end
             end
         end
         old.yards = old.yards or -1
@@ -4833,6 +4851,13 @@ function N:Options(sel)
     for _, g in ipairs(goals) do present[g.key] = true end
     local first = sel.first and present[sel.first] and sel.first or nil
     local by = first and "you picked it" or nil
+    -- (0.35.852) Frozen: the flight map open, talking to the step's NPC, or standing at a flight or
+    -- zeppelin step's flight master or tower: the step first now stays, whatever comes up (RouteSettle.lua).
+    -- "I clicked the flight master, nearly took the flight, and right then it sent me elsewhere."
+    if not first and main and not sel.noHold and ns.routeSettle and ns.routeSettle.FrozenKey then
+        local okZ, key = pcall(ns.routeSettle.FrozenKey, present, self:PlayerPos())
+        if okZ and key and not (sel.tour and not sel.tour[key]) then first, by = key, "frozen" end
+    end
     -- (0.35.631) A trip you spent your hearthstone (or a flight) on: its step stays first until it's
     -- done. "It was telling me to Hearth so that I could go and turn in a quest ... So I Hearthed, and
     -- then after a little bit, Flow rerouted me and said that I should go back to Ashenvale ... I just
@@ -4963,6 +4988,7 @@ function N:Options(sel)
     -- (0.35.424: a trip is priced over every flight master and travel spell you
     -- know, Transit.lua, not by the flight masters nearest its two ends.)
     N.planHere, N.planAway = here, away   -- (the zones check in /flow nav why)
+    if main then N.lastTour = tour end    -- (0.35.852: this hub's pickups, for a broken promise's record)
     local okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end)
     return { first = first, tour = tour, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
@@ -4970,7 +4996,10 @@ function N:Options(sel)
              -- (Trips you've made, and how long they took: Legs.lua.)
              legs = ns.legs and ns.legs.PlanLegs() or nil,
              -- (0.35.731: the optional steps on the route now keep their place a little longer: P.OptionalLimit.)
-             kept = N.optionalKept }
+             kept = N.optionalKept,
+             -- (0.35.852: a travel step Flow put first may be let go when clearly beaten; never your pick,
+             -- a trip already spent, urgent, or frozen: Planner.lua OPT.release.)
+             release = (by == "flight step" or by == "arrived" or by == "settling") or nil }
 end
 
 -- A plan as if you had picked this step (for previews on the map / advice list).
@@ -5070,7 +5099,16 @@ local function choose(p)
         else
             -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
             local opts = N:Options()
-            if opts and not opts.first and plan and plan[1] and plan[1].goal then opts.keep = plan[1].goal.key end
+            if opts and not opts.first and plan and plan[1] and plan[1].goal then
+                opts.keep = plan[1].goal.key
+                -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
+                -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
+                if ns.routeSettle and ns.routeSettle.CostlyNow then
+                    local okC, why = pcall(ns.routeSettle.CostlyNow, plan[1], p)
+                    opts.keepCostly = okC and why or nil
+                end
+            end
+            if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
             arrowMark("choosing: the plan's options (zones, flights priced)")
             ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, opts)
             arrowMark("choosing: the plan (route: order steps)")

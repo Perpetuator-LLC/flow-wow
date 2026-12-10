@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.852
+
+- **The route no longer changes its mind at the flight master.** Flow sent you to the flight master
+  to fly to Thunder Bluff. Once the flight came first, its destination was worked out again from
+  whatever the route put second. "Finish this zone first" and "pick up this hub's quests before you
+  leave" put any nearby quest there, so a quest next to the flight master (Sceptre of Light) took
+  Thunder Bluff's place and the flight vanished as you stood there. Now:
+  - A flight or zeppelin step keeps the step it's for straight after it, whatever else is near.
+  - Once you're at the flight master or zeppelin tower, have the flight map open, or are talking to
+    the step's NPC, that step stays put. Only your own pick changes it.
+  - A flight, a zeppelin, your hearthstone, a dungeon or a long walk out of the zone is only replaced
+    when the other way saves a lot (40% and 1000 yards), not 15% and 200.
+  - A new first step shows only once it has settled: it has to win three times in a row, or keep
+    winning for 20 seconds. A step that wins once and then loses never shows.
+  - A quest near you that the flight put off is named on the flight's card ("Also here: Sceptre of
+    Light, 120 yd") instead of the route switching to it.
+  - A flight or zeppelin that loses its destination after you've walked to it now counts as a broken
+    promise in the diagnostics, so any case that still gets through will show up there.
+
 ## 0.35.851
 
 Fixes from the review of pull request 48:

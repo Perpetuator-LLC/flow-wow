@@ -455,11 +455,8 @@ end
 function C.RideStep(me)
     local N, T = ns.nav, ns.transit
     if not (N and T and T.Way and N.plan and me) then return nil end
-    local target
-    for _, e in ipairs(N.plan) do
-        local k = e.goal and e.goal.key
-        if type(k) == "string" and not k:find("^ride:") and not k:find("^fly:") then target = e break end
-    end
+    -- (0.35.852: the step a zeppelin step leading the plan was made for, as a flight's: FlightStep.lua FS.Target.)
+    local target = ns.flightStep and ns.flightStep.Target(N.plan)
     if not (target and target.point and target.point.wx and target.point.cont == me.cont) then return nil end
     local ok, way = pcall(T.Way, me, target.point)
     if not (ok and way and way.kind == "ride" and way.dock and way.point) then return nil end
