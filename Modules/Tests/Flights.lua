@@ -216,7 +216,15 @@ ns:Register("test", "route: the flight step is the travel planner's flight, held
                 with(T, "Way", function(_, pt, walk) asked = { pt = pt, walk = walk } return way end, function()
                     with(ns.db, "flights", { ["Freewind Post, Thousand Needles"] = { cont = 1, wx = -5407.7, wy = -2414.3 } }, function()
                         local collect = ns:Get("navGoal", "flight").collect
+                        -- (0.35.853) A new flight waits until the route has settled on its step (RouteSettle.lua RS.TravelReady).
+                        local RS = ns.routeSettle
+                        local savedCand, savedPending = FS.cand, RS.pending
+                        FS.cand, RS.pending = nil, nil
+                        local okW, waiting = pcall(collect)
+                        t:ok(okW and waiting == nil and FS.cand and FS.cand.key == "123:done", "a new flight waits for the route to settle on its step")
+                        FS.cand = { key = "123:done", since = -10000, v = -1, asked = true }   -- (its step first long since)
                         local ok, list = pcall(collect)
+                        FS.cand, RS.pending = savedCand, savedPending
                         t:ok(ok and type(list) == "table" and list[1], "a step" .. (ok and "" or (": " .. tostring(list))))
                         local g = ok and list and list[1]
                         t:eq(g and g.text, "Fly from Freewind Post to Thunder Bluff", "fly from Freewind Post to Thunder Bluff")

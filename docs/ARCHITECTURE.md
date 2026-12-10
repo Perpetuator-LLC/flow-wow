@@ -283,6 +283,9 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   map open, talking to the step's NPC (`goal.npcs`), or within `RS.FREEZE_YARDS` of a travel step. The keep
   and its step always make the cut (`inCut`). A travel step that leaves while the step it led to is still on
   the route is a broken promise (`old.travel`, theme `travel`). `/flow diag` has "route settling".
+  A flight step goes up only once its step has led the route `RS.TRAVEL_SETTLE` seconds and a later plan, with
+  nothing waiting to settle in its place (`RS.TravelReady`, `FS.cand`, 0.35.853); the arrow's own way still
+  leads to the flight master meanwhile.
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.853
+
+- **A flight goes on the route only once the route has settled.** Your diagnostics showed how the
+  Shadowprey Village switch began. Three seconds after you logged in, the route had you flying to
+  Thunder Bluff for a bank errand. The quests to pick up nearby (Sceptre of Light) hadn't come in yet;
+  when they did, they took the flight's place as you opened the flight map. Now the flight step goes
+  up only once the step it's for has led the route for a few seconds, across another plan, with
+  nothing waiting to take over. The arrow still points the way meanwhile. Once a flight is shown, it
+  stays (0.35.852).
+
 ## 0.35.852
 
 - **The route no longer changes its mind at the flight master.** Flow sent you to the flight master

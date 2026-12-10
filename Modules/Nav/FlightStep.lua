@@ -196,6 +196,24 @@ function FS.Step(me)
     way = ok and way or nil
     local now = GetTime()
     local fly = FS.Flight(way)
+    -- (0.35.853) A flight is put on the route only once the route has settled on the step it's for: that step
+    -- first for RS.TRAVEL_SETTLE seconds and a later plan, with nothing waiting to take its place. At 16:54:21
+    -- the route started with a bank errand in Thunder Bluff; three seconds later Sceptre of Light's pickup came
+    -- in, and the flight had already gone up at 16:54:24. Once shown, it stays (FS.Target, RouteSettle.lua).
+    local shown = FS.current and FS.current.forKey == target.goal.key and FS.current.stepAt
+    if fly and not shown and ns.routeSettle and ns.routeSettle.TravelReady then
+        local RS = ns.routeSettle
+        local ready
+        ready, FS.cand = RS.TravelReady(FS.cand, target.goal.key, now, N.planVersion, RS.pending)
+        if not ready then
+            FS.current = nil
+            if FS.cand and not FS.cand.asked and C_Timer and N.RequestCollect then
+                FS.cand.asked = true
+                C_Timer.After(RS.TRAVEL_SETTLE + 1, function() pcall(N.RequestCollect, "a flight settling") end)
+            end
+            return nil
+        end
+    end
     if fly then
         FS.current = { forKey = target.goal.key, from = fly.from, to = fly.to, at = now, sec = way.sec, walkSec = way.walkSec }
     else
@@ -263,6 +281,10 @@ function FS.Lines()
             g.npcs and g.npcs[1] or "the flight point", pt and pt.map and "the flight master Flow knows" or "the flight point itself")
     else
         out[#out + 1] = "  no flight step: the way to your next step has no flight in it"
+    end
+    local cand = FS.cand
+    if cand and not FS.last then
+        out[#out + 1] = string.format("  waiting to settle: a flight for %s, first for %d s", tostring(cand.key), math.floor(GetTime() - (cand.since or 0)))
     end
     if cur and cur.at then
         out[#out + 1] = string.format("  last chosen %d s ago: %s to %s for %s", math.floor(GetTime() - cur.at), tostring(cur.from), tostring(cur.to), tostring(cur.forKey))

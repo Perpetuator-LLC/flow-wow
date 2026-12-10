@@ -76,6 +76,18 @@ function RS.CostlyNow(e, p)
     return RS.Costly(e.goal, yards, travel, otherZone)
 end
 
+-- (0.35.853) Pure: may a travel step for `key` go up now? cand: { key, since, v } (the candidate so far);
+-- v: the plan's number (N.planVersion); pending: RS.pending. Ready once `key` has led the route for
+-- RS.TRAVEL_SETTLE seconds, a later plan still has it, and no other step is waiting to settle in its place.
+RS.TRAVEL_SETTLE = 8
+function RS.TravelReady(cand, key, now, v, pending)
+    if not key then return false, nil end
+    if not (type(cand) == "table" and cand.key == key) then return false, { key = key, since = now or 0, v = v or 0 } end
+    local ready = (now or 0) - (cand.since or 0) >= RS.TRAVEL_SETTLE and (v or 0) > (cand.v or 0)
+        and not (type(pending) == "table" and pending.key ~= key)
+    return ready, cand
+end
+
 -- Pure: settling. pending: { key, since, plans, at } (nil: none); key: the step the planner would put
 -- first instead of the one shown (nil: none this plan). -> allowed (show it now), pending (to keep).
 function RS.Confirm(pending, key, now, plans, secs)

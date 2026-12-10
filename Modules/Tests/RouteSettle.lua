@@ -175,3 +175,20 @@ ns:Register("test", "route settling: a flight step that lost its step while you 
     ns.db.nav.promises, RW.promisesNow, RW.trip0, P.steady = saved, now, trip0, steady
     if not ok then error(err, 0) end
 end)
+
+ns:Register("test", "route settling: a flight goes up only once the route has settled on its step (the login at Shadowprey Village)", function(t)
+    local RS = ns.routeSettle
+    -- 16:54:21 the bank errand in Thunder Bluff first (plan 1); 16:54:24 the pickups came in (plan 2).
+    local ready, cand = RS.TravelReady(nil, "bank", 100, 1, nil)
+    t:ok(not ready and cand and cand.key == "bank", "just first: no flight yet")
+    ready = RS.TravelReady(cand, "bank", 103, 2, nil)
+    t:ok(not ready, "3 s later: still no flight")
+    ready = RS.TravelReady(cand, "bank", 100 + RS.TRAVEL_SETTLE, 1, nil)
+    t:ok(not ready, "long enough, but no plan since: no flight")
+    ready = RS.TravelReady(cand, "bank", 100 + RS.TRAVEL_SETTLE, 3, { key = "pickup:sceptre", plans = 1 })
+    t:ok(not ready, "another step waiting to take its place: no flight")
+    ready = RS.TravelReady(cand, "bank", 100 + RS.TRAVEL_SETTLE, 3, nil)
+    t:ok(ready, "first for " .. RS.TRAVEL_SETTLE .. " s, a later plan, nothing waiting: the flight goes up")
+    ready, cand = RS.TravelReady(cand, "pickup:sceptre", 120, 4, nil)
+    t:ok(not ready and cand.key == "pickup:sceptre", "the step changed: it starts again")
+end)
