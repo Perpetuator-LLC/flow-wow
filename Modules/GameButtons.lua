@@ -569,6 +569,11 @@ end
 
 ns.commands.buttons = function(arg)
     arg = (arg or ""):lower()
+    -- (0.35.866) /flow buttons pull: what each easy button held at the last pull, and why (PullRecord.lua).
+    if arg == "pull" and ns.pullRecord then
+        for i, l in ipairs(ns.pullRecord.PrintLines()) do if i == 1 then ns:Print(l) else print(l) end end
+        return
+    end
     if arg == "on" or arg == "off" then GB:Set(arg == "on") end
     GB:Attach()
     ns:Print("Flow buttons on WoW's windows: " .. (GB.On() and "on" or "off") .. "  (/flow buttons on|off)")
@@ -591,4 +596,5 @@ end
 ns:Register("help", "buttons", { order = 47, title = "Flow buttons on WoW's windows", lines = {
     "A Flow tab on top of the talent window, spellbook, profession window and character window opens the Flow view that goes with it.",
     "/flow buttons on|off: all of them. /flow buttons: which windows they found.",
+    "/flow buttons pull: what each of your easy buttons held at the last pull, and why.",
 } })

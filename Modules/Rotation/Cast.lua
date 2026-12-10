@@ -539,6 +539,7 @@ function C:AnyHeal() return anyHeal end
 -- Wrath, not your heal.
 -------------------------------------------------------------------------------
 local SLOT_BUTTON = { ctrl = "ctrl", shift = "heal", alt = "emerg", more = "more" }
+C.SLOT_BUTTON = SLOT_BUTTON   -- (0.35.866: read by the pull record, PullRecord.lua)
 -- The modifiers each slot is pressed with ("more": Ctrl and Shift together).
 local SLOT_MODS = { ctrl = { "CTRL" }, shift = { "SHIFT" }, alt = { "ALT" }, more = { "CTRL", "SHIFT" } }
 C.SLOTS = { "ctrl", "shift", "alt", "more" }
@@ -735,6 +736,10 @@ function C:SetKeyCommand(cmd)
     self:ApplyKey()
 end
 function C:KeyCommand() return keyCommand end
+-- (0.35.866) The spell the key was locked to at the pull (nil: none), and the game's own assistant
+-- spell if this client has one: read by the pull record (PullRecord.lua).
+function C.Locked() return lockedSpell end
+function C.Assistant() return assistantSpell() end
 
 -- What the key still does in this fight, for the icon when nothing new is
 -- suggested: { spell, kind = "held", label }, or nil (nothing, or the

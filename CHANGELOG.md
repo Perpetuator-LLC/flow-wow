@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.866
+
+- **Flow notes what every button held at the pull.** At the start of each fight Flow now writes down
+  what each of your easy buttons will cast for that fight: the key and its Shift, Ctrl, Alt and
+  Ctrl + Shift presses. Beside each it says why it's there. It might be the class's spell for the fight
+  (Claw in Cat Form) or the plan's pick with its score. It might be another job's spell filling an empty
+  press, your form's spell, or a key left empty because its spell would take you out of your form. It
+  also notes your form, whether you're stealthed, and your target. Nothing about the buttons
+  changes: this only reads them. It's for finding out why a button held something odd in a fight (Cower
+  locked on E, Prowl on a modifier). Flow keeps the last 20 fights for each character with the
+  diagnostics, and a death report now says what was on your keys. `/flow buttons pull` shows the last
+  one.
+
 ## 0.35.865
 
 - **An item that starts a quest stops being offered once you have the quest.** A Shipping Label showed

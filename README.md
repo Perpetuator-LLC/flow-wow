@@ -717,6 +717,12 @@ Flow for WoW is a separate project from Flow Engine.
   suggests your hiding spell before food or drink when eating doesn't undo it (Shadowmeld,
   Stealth); a druid's Prowl isn't, since eating takes you out of Cat Form. Flow learns from the
   game whether eating kept you hidden (`/flow hideeat`).
+- **What your buttons held at the pull** (`/flow buttons pull`): at the start of every fight Flow
+  notes what each of your easy buttons and each Shift, Ctrl, Alt and Ctrl + Shift press was set to
+  cast for that fight, and why (the class's spell for the fight, the plan's pick and its score, your
+  form's spell, a key held back because it would drop your form), with your form, stealth and
+  target. The last 20 fights are kept with the diagnostics, and a death report says what was on
+  your keys.
 - **Flow Meters**: small lists from the game's own counts. Right-click them to choose:
   - **Meters**: any of threat on your target (pets too), damage per second, total damage, healing per
     second, total healing, damage taken, interrupts and deaths; one or several.

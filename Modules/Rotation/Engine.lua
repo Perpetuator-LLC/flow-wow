@@ -2160,6 +2160,8 @@ ns:On("PLAYER_DEAD", function()
     for sp, n in pairs(t.seen) do seen[#seen + 1] = sp .. " x" .. n end
     ns:Log("death", "  Flow suggested: " .. (#seen > 0 and table.concat(seen, ", ") or "nothing"))
     ns:Log("death", "  you cast: " .. (#t.casts > 0 and table.concat(t.casts, ", ") or "nothing"))
+    -- (0.35.866) What each button held at the pull, and why (PullRecord.lua): for the post-mortem.
+    if ns.pullRecord then ns:Log("death", ns.pullRecord.DeathLine()) end
     -- In chat: what went wrong.
     ns:Print("|cffff6060You died.|r " .. summary)
     for _, f in ipairs(findings) do print("  - " .. f) end
