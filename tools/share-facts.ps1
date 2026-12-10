@@ -11,6 +11,7 @@
     R  what a creature's kill does to a faction's reputation (NPC number, faction, amount, name)
     N  a creature seen to give no reputation in a number of kills
     G  where a quest giver who walks a path offered a quest, or had none on offer (quest, NPC number, map spot)
+    A  the strongest enemy that attacked an escort (quest, its level, its name)
   Nothing about the player.
 
 .USAGE
@@ -84,7 +85,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'S' -and $f.Count -eq 6) {
@@ -137,6 +138,12 @@ foreach ($l in $lines) {
         if (-not [int]::TryParse($f[1], [ref]$npc) -or $npc -le 0 -or -not [int]::TryParse($f[2], [ref]$kills) -or $kills -lt 1 `
             -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
         $inNone["$npc"] = @{ npc = $npc; kills = $kills; name = $f[3] }
+    } elseif ($f[0] -eq 'A' -and $f.Count -eq 4) {
+        # The strongest enemy that attacked an escort (Flow 0.35.869, EscortFoes.lua).
+        $quest = 0; $lv = 0
+        if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$lv) -or $lv -lt 1 -or $lv -gt 90 `
+            -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
+        if (-not $inFoes.ContainsKey("$quest") -or $inFoes["$quest"].hi -lt $lv) { $inFoes["$quest"] = @{ quest = $quest; hi = $lv; name = $f[3] } }
     } elseif ($f[0] -eq 'G' -and $f.Count -eq 7) {
         # Where a giver who walks a path offered a quest (said 1) or had none on offer (said 0) (Flow 0.35.867, WhoGives.lua).
         $quest = 0; $npc = 0; $map = 0
@@ -151,13 +158,18 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- R\|(\d+)\|([^|]+)\|(-?\d+)\|(-?\d+)\|([01])\|(.*?)\s*$')
         if ($m.Success) {
             $rep[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ npc = [int]$m.Groups[1].Value; faction = $m.Groups[2].Value
                 lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value; b = [int]$m.Groups[5].Value; name = $m.Groups[6].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- A\|(\d+)\|(\d+)\|(.*?)\s*$')
+        if ($m.Success) {
+            $foes[$m.Groups[1].Value] = @{ quest = [int]$m.Groups[1].Value; hi = [int]$m.Groups[2].Value; name = $m.Groups[3].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- G\|(\d+)\|(\d+)\|([01])\|(\d+)\|([\d.]+)\|([\d.]+)\s*$')
@@ -266,6 +278,12 @@ foreach ($key in $inNone.Keys) {
     if (-not $none.ContainsKey($key)) { $none[$key] = $n; $added++ }
     elseif ($n.kills -gt $none[$key].kills) { $none[$key].kills = $n.kills; $updated++ }
 }
+# An escort's attacker: the highest level seen.
+foreach ($key in $inFoes.Keys) {
+    $n = $inFoes[$key]
+    if (-not $foes.ContainsKey($key)) { $foes[$key] = $n; $added++ }
+    elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
+}
 # A giver's spot: added unless one is already right there, at most four per quest and kind.
 foreach ($key in $inGivers.Keys) {
     if (-not $givers.ContainsKey($key)) { $givers[$key] = New-Object System.Collections.ArrayList }
@@ -307,6 +325,8 @@ $repKeys = @($rep.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -spli
 foreach ($key in $repKeys) { $r = $rep[$key]; [void]$sb.AppendLine(('-- R|{0}|{1}|{2}|{3}|{4}|{5}' -f $r.npc, $r.faction, $r.lo, $r.hi, $r.b, $r.name)) }
 $noneKeys = @($none.Keys | Sort-Object { [int]$_ })
 foreach ($key in $noneKeys) { $r = $none[$key]; [void]$sb.AppendLine(('-- N|{0}|{1}|{2}' -f $r.npc, $r.kills, $r.name)) }
+$foeKeys = @($foes.Keys | Sort-Object { [int]$_ })
+foreach ($key in $foeKeys) { $e = $foes[$key]; [void]$sb.AppendLine(('-- A|{0}|{1}|{2}' -f $e.quest, $e.hi, $e.name)) }
 $giverKeys = @($givers.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|')[1] })
 foreach ($key in $giverKeys) {
     $parts = $key -split '\|'
@@ -384,6 +404,13 @@ foreach ($npc in $npcs) {
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    none = {')
 foreach ($key in $noneKeys) { [void]$sb.AppendLine(('        [{0}] = {1},' -f $none[$key].npc, $none[$key].kills)) }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    escortFoes = {')
+foreach ($key in $foeKeys) {
+    $e = $foes[$key]
+    $namePart = $(if ($e.name) { ", name = `"$($e.name)`"" } else { '' })
+    [void]$sb.AppendLine(('        [{0}] = {{ hi = {1}{2} }},' -f $e.quest, $e.hi, $namePart))
+}
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    givers = {')
 $giverQuests = @($givers.Keys | ForEach-Object { [int](($_ -split '\|')[0]) } | Sort-Object -Unique)

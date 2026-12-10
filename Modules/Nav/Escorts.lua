@@ -416,6 +416,11 @@ function ES.Lines()
         out[#out + 1] = string.format("  quest %s's step: %s", tostring(id), kind == "seen" and "where its giver was seen to offer it"
             or "where its giver's path starts (they had nothing out on it)")
     end
+    -- (0.35.869) What attacked each escort, and the level it's planned from (EscortFoes.lua).
+    if ns.escortFoes then
+        local okF, lines = pcall(ns.escortFoes.Lines)
+        for _, l in ipairs(okF and lines or {}) do out[#out + 1] = l end
+    end
     for npcId, s in pairs(ns.db.quests and ns.db.quests.giverSeen or {}) do
         if type(s) == "table" and s.t and now - s.t < 7200 then
             out[#out + 1] = string.format("  saw npc %s at %s near %s (%.1f, %.1f)", tostring(npcId), date("%H:%M", s.t), tostring(s.sub or "?"),

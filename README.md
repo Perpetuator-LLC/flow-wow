@@ -232,7 +232,7 @@ Flow for WoW is a separate project from Flow Engine.
   objectives, quests to pick up, trainers you can afford, and profession steps) and points you
   along it. It learns trails as you walk, follows them around hills and rivers, and learns cave
   entrances so it sends you in through the door, not over the top. A quest step says when it's
-  an escort (its giver may be away walking another player out, for a few minutes) or when the
+  an escort (waiting where an escort's path starts, and until you're strong enough for it) or when the
   giver is deep in a cave (The Longwalkers). A quest in your log is always on the route: where
   the quest data has no place for an objective, the step goes to the game's own marker for the
   quest, or is listed with a lock and the reason. A class quest that teaches a spell (Bear Form)
@@ -473,6 +473,8 @@ Flow for WoW is a separate project from Flow Engine.
   with, comes before the steps of your quests that lie along its path (its NPC's walk in the quest
   data, else from the giver to where it ends), so you do them while you walk with it. A timed one
   (the game says so once you've had it) is done on its own. Flow Settings, Quests; `/flow escorts`.
+  An escort waits, solo, until you're its level and within 2 levels of the strongest enemy that attacked
+  it (learned in the fight, shared); its giver's step is where the escort's path starts.
 - **Every Accept step says who gives it, every hand-in who takes it** ("Accept: X from Cork
   Gizelton", "Turn in: X to Azore Aldamort"). A giver who walks a path is a step along that path,
   marked "walks a path" with where you last saw them; a giver who showed you no quests, or a list

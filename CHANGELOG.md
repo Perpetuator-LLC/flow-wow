@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.869
+
+- **An escort waits until you're strong enough for it.** A level 33 took a level 35 escort and was killed a
+  short way down the road by level 37 to 40 attackers. An escort can't be paused once it sets off, and its
+  ambushes come in packs, so Flow no longer suggests one above your level when you're on your own (in a
+  group it's your call). While you're on an escort, Flow notes the level of the strongest enemy that attacks
+  it. After that, the escort waits until you're within 2 levels of that enemy. The held step in Flow Router
+  says which reason applies and the level it comes back at.
+- **The attacker levels are shared too** with `/flow places share`, so the escort waits at the right level
+  for every player.
+
 ## 0.35.868
 
 - **An escort's giver who walks a path: the step waits where the path starts.** At the Desolace caravan,

@@ -30,6 +30,8 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
 - where a quest giver who walks a path (a caravan, a patrol) offered a quest, and where their
   greeting had none of it on offer (0.35.867): the quest's number, the NPC number and a map spot.
   Flow then puts that quest's Accept step where the giver gives it, for every player.
+- the strongest enemy that attacked an escort (0.35.869): the quest's number, its level and its name, so the
+  escort waits until players are strong enough.
 
 These are facts about the game, the same for every player. Again nothing about you. `/flow facts`
 shows what your Flow has learned.

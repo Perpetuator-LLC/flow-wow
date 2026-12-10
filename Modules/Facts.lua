@@ -21,6 +21,8 @@
 --            game's own messages                  (Quests/RepKill.lua)
 --   givers   where a quest giver who walks a path offered a quest, and where
 --            their greeting had none of it         (Quests/WhoGives.lua, 0.35.867)
+--   escortFoes  the strongest enemy that attacked an escort, by its level
+--            (Quests/EscortFoes.lua, 0.35.869)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -230,7 +232,7 @@ end
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.first or {}) do
             shared.first[class] = shared.first[class] or {}
@@ -257,6 +259,13 @@ function F.Shared()
         F.SharedRep(shared, data)
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
+        -- (0.35.869) The strongest enemy that attacked an escort (EscortFoes.lua): the highest level wins.
+        for quest, e in pairs(data.escortFoes or {}) do
+            if type(quest) == "number" and type(e) == "table" and tonumber(e.hi) then
+                local o = shared.escortFoes[quest]
+                if not o or o.hi < tonumber(e.hi) then shared.escortFoes[quest] = { hi = tonumber(e.hi), name = e.name } end
+            end
+        end
     end
     return shared
 end
@@ -330,6 +339,7 @@ end
 --   "N|npcID|kills|name"              a creature seen to give no reputation in that many kills
 --   "G|questID|npcID|said|map|x|y"   where a giver who walks a path offered the quest (said 1) or had
 --                                     none of it on offer (said 0) (WhoGives.lua, 0.35.867)
+--   "A|questID|level|name"           the strongest enemy that attacked an escort (EscortFoes.lua, 0.35.869)
 function F.ShareLines(facts, spots)
     local lines = {}
     local function clean(s) return type(s) == "string" and not s:find("[|\n\"\\]") and #s <= 64 end
@@ -380,6 +390,11 @@ function F.ShareLines(facts, spots)
             if not any and next(r.f or {}) == nil and (tonumber(r.k) or 0) >= none then
                 lines[#lines + 1] = string.format("N|%d|%d|%s", npc, r.k, r.name or "")
             end
+        end
+    end
+    for quest, e in pairs(facts and facts.escortFoes or {}) do
+        if type(quest) == "number" and type(e) == "table" and tonumber(e.hi) and (e.name == nil or clean(e.name)) then
+            lines[#lines + 1] = string.format("A|%d|%d|%s", quest, tonumber(e.hi), e.name or "")
         end
     end
     for quest, g in pairs(facts and facts.givers or {}) do

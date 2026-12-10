@@ -1739,6 +1739,8 @@ ns:Register("navGoal", "pickups", {
                 local why = talk and (talk.n or 0) == 0 and lacking(q) or nil
                 pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(), { why = why })
             end
+            -- (0.35.869) An escort waits until you're its level, or near what attacked it (EscortFoes.lua).
+            if g.escortQuest and ns.escortFoes then pcall(ns.escortFoes.Hold, g, q.id, q.level) end
             -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
             if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
             return g

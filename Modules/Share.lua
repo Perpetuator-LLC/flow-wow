@@ -185,6 +185,13 @@ function S.FactRecords(lines)
                 out[#out + 1] = line("fact", { { "type", "repnone" }, { "npc", tonumber(npc) }, { "kills", tonumber(kills) },
                     { "name", name ~= "" and name or nil } })
             end
+        elseif t == "A" then
+            -- (0.35.869) The strongest enemy that attacked an escort (EscortFoes.lua).
+            local quest, lv, name = l:match("^A|([^|]*)|([^|]*)|([^|]*)$")
+            if quest then
+                out[#out + 1] = line("fact", { { "type", "escortfoe" }, { "quest", tonumber(quest) }, { "level", tonumber(lv) },
+                    { "name", name ~= "" and name or nil } })
+            end
         elseif t == "G" then
             -- (0.35.867) Where a giver who walks a path offered a quest (said 1) or had none on offer (WhoGives.lua).
             local quest, npc, said, map, x, y = l:match("^G|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")

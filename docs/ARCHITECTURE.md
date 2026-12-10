@@ -149,6 +149,9 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    talk out on the path showed no quests (`quests.giverTalk` keeps where you stood); along the path otherwise.
    "Another player's escort" is said only with evidence (`WG.Busy`), and a giver's empty greeting names
    what the quest data says you lack (`Q:WhyNot(q, slack, true)`, `Q.WhyText`).
+   An escort's pickup is held, solo, below its own level or within `EF.MARGIN` of the strongest enemy that
+   attacked it (`Modules/Quests/EscortFoes.lua`, 0.35.869: `ns.db.facts.escortFoes`, read from the nameplates in
+   a fight while an escort is in your log, shared as `A` lines).
    `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one
