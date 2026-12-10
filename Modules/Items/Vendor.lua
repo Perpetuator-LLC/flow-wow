@@ -422,7 +422,7 @@ local function build()
     f.close:SetSize(80, 24)
     f.close:SetPoint("BOTTOMRIGHT", -10, 10)
     f.close:SetText("Close")
-    -- (0.35.759) Close folds it to its title bar under the vendor window (with no tab on your bags, a
+    -- (0.35.759) Close folds it to its title bar by the vendor window (with no tab on your bags, a
     -- hidden one would be gone until the next vendor).
     f.close:SetScript("OnClick", function() V.visitCollapsed = true; V:Refresh() end)
     f:Hide()
@@ -455,8 +455,9 @@ function V:Refresh()
     if collapsed then
         for _, p in ipairs(parts) do p:Hide() end
         f.room:Hide()
-        -- Folded to its title bar, under the vendor window (0.35.759: no tab on your bags any more).
+        -- Folded to its title bar, by the vendor window (V.Place: on top by default, 0.35.863; no tab on your bags since 0.35.759).
         f:SetHeight(ns.theme.TITLE_H)
+        V.Place(f)
         f:Show()
         return
     end
@@ -570,6 +571,7 @@ function V:Refresh()
     end
     y = y - 38
     f:SetHeight(-y)
+    V.Place(f)   -- (open, it may not fit above the vendor window: beside it then)
 
     local anything = (junkOn and #junk > 0) or #proposed > 0
     f.sellAll:SetEnabled(anything)
@@ -664,12 +666,142 @@ function V:SellRoom()
     V:Refresh()
 end
 
--- (0.35.759) Under the vendor window, its left edges lined up ("I prefer it under the vendor window").
-function V.PlaceUnder(f)
-    if not f then return end
+-------------------------------------------------------------------------------
+-- Where Flow Seller stands at a vendor (0.35.863)
+-------------------------------------------------------------------------------
+-- Its place has moved back and forth: beside the vendor window (0.12 to 0.35.758), under it (0.35.759:
+-- "I prefer it under the vendor window"; it covered the vendor's Merchant and Buyback tabs there), and
+-- now "they're supposed to be at the top". So it's a setting with both places (Flow Settings, Loot and
+-- selling: "Flow Seller under the vendor window"), on top by default. Either way it clears the tabs on
+-- that window, the game's own and Flow's, and takes the window's scale. When there's no room on the
+-- screen for it there (open in full above a window near the top), it stands beside the window, tops level.
+V.GAP = 2   -- between the Seller and the window (or the tab it clears)
+
+-- "top" (the default) or "under".
+function V.PlaceSetting() return (ns.db.sell and ns.db.sell.place == "under") and "under" or "top" end
+function V.SetPlaceSetting(under)
+    ns.db.sell = ns.db.sell or {}
+    ns.db.sell.place = under and "under" or nil
+    if panel and panel:IsShown() then V.Place(panel) end
+end
+
+-- Pure: where the Seller goes, all in the window's scale. want: "top" or "under"; winTop/winBottom the
+-- window's edges; tabsTop the highest top of a tab standing on the window's top (nil: none), tabsBottom
+-- the lowest bottom of one hanging under its bottom (nil: none); screenTop the screen's top (the bottom is
+-- 0); h the Seller's height. Returns the spot ("top", "under" or "beside") and its y from the window:
+-- top, the Seller's bottom above the window's top; under, its top from the window's bottom; beside, its
+-- top from the window's top (lowered to stay on the screen).
+function V.SpotFor(want, winTop, winBottom, tabsTop, tabsBottom, screenTop, h)
+    h = h or ns.theme.TITLE_H
+    if want == "under" then
+        local top = math.min(winBottom, tabsBottom or winBottom) - V.GAP
+        if top - h >= -0.5 then return "under", top - winBottom end
+    else
+        local bottom = math.max(winTop, tabsTop or winTop) + V.GAP
+        if not screenTop or bottom + h <= screenTop + 0.5 then return "top", bottom - winTop end
+    end
+    local y = 0
+    if screenTop and winTop > screenTop then y = screenTop - winTop end
+    return "beside", y
+end
+
+-- A frame's rectangle in another scale (ws): left, bottom, right, top. nil when it isn't laid out.
+local function rectIn(fr, ws)
+    local ok, l, b, w, h = pcall(fr.GetRect, fr)
+    if not (ok and l and b and w and h) then return nil end
+    local k = (fr:GetEffectiveScale() or ws) / ws
+    return l * k, b * k, (l + w) * k, (b + h) * k
+end
+V._RectIn = rectIn
+
+-- The tabs on a window: the game's own (a shown child named ...Tab1, ...Tab2: the vendor's Merchant and
+-- Buyback) and Flow's (GB.PlaceTab's, on this window and standing on it). Returns the list (each
+-- { l, b, r, t, name } in the window's scale), the highest top of those above the window's top and the
+-- lowest bottom of those under its bottom.
+function V.TabsOf(win)
+    local ws = win:GetEffectiveScale() or 1
+    local okT, wt = pcall(win.GetTop, win)
+    local okB, wb = pcall(win.GetBottom, win)
+    if not (okT and okB and wt and wb) then return {}, nil, nil end
+    local list, top, bottom = {}, nil, nil
+    local function add(fr, name)
+        local l, b, r, t = rectIn(fr, ws)
+        if not l then return end
+        list[#list + 1] = { l = l, b = b, r = r, t = t, name = name }
+        if t > wt + 0.5 and (not top or t > top) then top = t end
+        if b < wb - 0.5 and (not bottom or b < bottom) then bottom = b end
+    end
+    for _, c in ipairs({ win:GetChildren() }) do
+        pcall(function()
+            local name = c.GetName and c:GetName()
+            if name and name:find("Tab%d+$") and c:IsShown() then add(c, name) end
+        end)
+    end
+    local GB = ns.gameButtons
+    for _, tab in ipairs(GB and GB.Placed and GB.Placed() or {}) do
+        pcall(function()
+            if tab.tabPlace and tab.tabPlace.win == win and tab:IsShown() then add(tab, "a Flow tab") end
+        end)
+    end
+    return list, top, bottom
+end
+
+-- Puts the Seller (f) at its place by the vendor window (win: MerchantFrame unless the tests pass one;
+-- want: the setting unless given), in the window's scale. Sets f.spot. Again at every Refresh: open, it's
+-- taller and may not fit above.
+function V.Place(f, win, want)
+    if not f then return nil end
+    win = win or MerchantFrame
     f:ClearAllPoints()
-    if MerchantFrame then f:SetPoint("TOPLEFT", MerchantFrame, "BOTTOMLEFT", 0, -4)
-    else f:SetPoint("CENTER", UIParent, "CENTER", 0, -120) end
+    if not win then
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, -120)
+        f.spot = nil
+        return nil
+    end
+    local ok, err = pcall(function()
+        local ws = win:GetEffectiveScale() or 1
+        local us = UIParent:GetEffectiveScale() or 1
+        -- (Its parent is UIParent: this makes its scale the window's, so its offsets are in the window's too.)
+        f:SetScale(ws / us)
+        local wt, wb = win:GetTop(), win:GetBottom()
+        local spot, y = "top", V.GAP
+        if wt and wb then
+            local _, tabsTop, tabsBottom = V.TabsOf(win)
+            local st = UIParent:GetTop()
+            spot, y = V.SpotFor(want or V.PlaceSetting(), wt, wb, tabsTop, tabsBottom, st and st * us / ws, f:GetHeight())
+        end
+        f.spot = spot
+        if spot == "top" then f:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 0, y)
+        elseif spot == "under" then f:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 0, y)
+        else f:SetPoint("TOPLEFT", win, "TOPRIGHT", V.GAP, y) end
+    end)
+    if not ok then
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 0, V.GAP)
+        f.spot = "top"
+        ns:Log("sell", "placing Flow Seller: " .. tostring(err))
+    end
+    if f == panel and f.spot ~= V.lastSpot then
+        V.lastSpot = f.spot
+        ns:Log("sell", "Flow Seller stands " .. V.SpotWords(f.spot, V.PlaceSetting()))
+    end
+    return f.spot
+end
+
+-- Pure: where it stands, in words (the log, the diagnostics).
+function V.SpotWords(spot, want)
+    if spot == "top" then return "on top of the vendor window" end
+    if spot == "under" then return "under the vendor window" end
+    if spot == "beside" then return "beside the vendor window (no room " .. (want == "under" and "under" or "above") .. " it on the screen)" end
+    return "in the middle of the screen (no vendor window)"
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "loot", topic = "bags", label = "Flow Seller under the vendor window",
+        tip = "Ticked: Flow Seller stands under the vendor window, below its Merchant and Buyback tabs. "
+            .. "Unticked (the default): on top of it. Where there's no room on the screen, it stands beside the window.",
+        synonyms = { "seller", "vendor", "place", "top", "bottom" },
+        get = function() return V.PlaceSetting() == "under" end, set = V.SetPlaceSetting }
 end
 
 -- The panel, built the first time it's needed (a vendor, or the tests).
@@ -697,8 +829,7 @@ end
 function V.NextCollapsed(open) return open and true or false end
 function V:Toggle()
     if not merchantOpen then return false end
-    local f = V:Panel()
-    if f:GetNumPoints() == 0 then V.PlaceUnder(f) end
+    V:Panel()
     V.visitCollapsed = V.NextCollapsed(V.IsOpen())
     V:Refresh()
     return true
@@ -706,7 +837,7 @@ end
 -- (0.35.759) No tab on your bags any more: "The Flow Seller tab only shows up on my bags ... when I talk
 -- to a vendor, it'd be nice if it was on top of the vendor window ... I prefer it under the vendor window
 -- ... the one in Banker could have the same view, Seller overrides ... then we don't need a Flow Seller tab
--- on my bags." At a vendor it stands under the vendor window, folded to its title bar or open (a click on
+-- on my bags." At a vendor it stands by the vendor window (V.Place: on top, or under it), folded to its title bar or open (a click on
 -- the title bar), and your overrides are Flow Banker's Withdraw, Overrides, from anywhere (Windows,
 -- Seller overrides, in Flow's menus).
 -- (Kept for the log: what the game's other tabs did at this vendor.)
@@ -804,8 +935,7 @@ ns:On("MERCHANT_SHOW", function()
     -- Next frame, once the vendor window is on screen to anchor to.
     C_Timer.After(0, function()
         if not merchantOpen then return end
-        panel:ClearAllPoints()
-        V.PlaceUnder(panel)   -- (0.35.759: under the vendor window)
+        V.Place(panel)   -- (0.35.863: on top of the vendor window, or under it: a setting)
         -- Junk first, then what Flow marks to sell, one at a time (V.Sell);
         -- the bags are tidied when it's done (finish), then your gear repaired.
         local junk, proposed = V:Candidates()

@@ -814,7 +814,7 @@ Flow for WoW is a separate project from Flow Engine.
   loots everything but grey items and closes the window, with a note by your cursor naming what
   it left; open the corpse again to take it by hand. Not for skinners: a corpse with junk still
   on it can't be skinned, and Flow says so when you have Skinning.
-- **Flow Seller** (under the vendor window; fold it with its title bar; your overrides anywhere: Windows, Seller overrides): at a vendor Flow auto-sells grey junk and everything else it marks "sell"
+- **Flow Seller** (on top of the vendor window, or under it with a tick under Loot and selling; fold it with its title bar; your overrides anywhere: Windows, Seller overrides): at a vendor Flow auto-sells grey junk and everything else it marks "sell"
   (outgrown gear, food and drink you've outgrown...), 12 a visit, the size of the buyback tab.
   One item at a time, all the junk first, so your own items are the last sold and the ones the
   buyback tab keeps; "Buy back" lists only what the vendor still holds. With your bags nearly full it offers

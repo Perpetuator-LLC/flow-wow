@@ -1648,14 +1648,17 @@ ns:Register("test", "drop tip with Ctrl: each mob that drops it, its levels and 
     t:eq(#DT.DropperLines(nil), 0, "none known: no lines")
 end)
 
-ns:Register("test", "click: Flow Seller stands under the vendor window, Close folds it; Seller overrides in Windows opens Flow Banker's overrides", function(t)
+local sellerProbe   -- (made once)
+ns:Register("test", "click: Flow Seller stands by the vendor window where its setting says (0.35.863), Close folds it; Seller overrides in Windows opens Flow Banker's overrides", function(t)
     local V = ns.vendor
-    local f = CreateFrame("Frame", nil, UIParent)
+    sellerProbe = sellerProbe or CreateFrame("Frame", nil, UIParent)
+    local f = sellerProbe
     f:SetSize(10, 10)
-    V.PlaceUnder(f)
-    local point, rel, relPoint = f:GetPoint(1)
+    local spot = V.Place(f)
+    local point, rel = f:GetPoint(1)
     if MerchantFrame then
-        t:ok(point == "TOPLEFT" and rel == MerchantFrame and relPoint == "BOTTOMLEFT", "under the vendor window, left edges lined up")
+        t:ok(rel == MerchantFrame and (spot == V.PlaceSetting() or spot == "beside"),
+            "by the vendor window, where the setting says (" .. tostring(spot) .. ", " .. tostring(point) .. ")")
     else
         t:ok(point == "CENTER", "no vendor window: the middle of the screen")
     end

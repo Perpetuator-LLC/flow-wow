@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.863
+
+- **Flow Seller stands on top of the vendor window.** Since 0.35.759 it stood under the vendor window,
+  where its title bar covered the vendor's Merchant and Buyback tabs. Now it sits on top of the window,
+  above any Flow tab there, and at the window's own size. Its place has moved before (beside the window,
+  then under it), so it's a setting now: **Flow Settings, Loot and selling, "Flow Seller under the vendor
+  window"**. Under the window, it now sits below the vendor's tabs instead of on them. When there's no room
+  on the screen (open in full above a vendor window near the top of the screen), it stands beside the window.
+
 ## 0.35.862
 
 - **A /reload no longer changes where the route sends you.** Once you get near the step you're heading
