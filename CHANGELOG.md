@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.889
+
+- **/flow talents has a levelling build for every class.** Flow had one for the druid only. The paladin,
+  hunter, mage, priest, rogue, shaman, warlock and warrior now get one too (Classes/TalentBuilds.lua): every
+  point in order, the level it comes at and why. These were written from general knowledge of each class, not
+  read from the game: a talent the game doesn't have under that name is listed as "left out" and skipped.
+  Flow still never spends a point without asking you first.
+  (Thanks, YourBIMpossible: pull request 55.)
+
 ## 0.35.888
 
 Fixes from the review of pull requests 49 to 54:

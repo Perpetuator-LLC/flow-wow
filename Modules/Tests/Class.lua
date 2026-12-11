@@ -33,3 +33,23 @@ ns:Register("test", "spec: a druid's chosen role beats Feral talents, which beat
     t:eq(both(nil, nil), "dps/class", "Auto, no talents: the class's role")
     t:ok(not ns.DruidWantsBear(both(nil, talent):match("^(%a+)"), true, false), "Auto Feral: no Bear Form asked for")
 end)
+
+ns:Register("test", "talents: every class Flow has a build for gives a role, three trees and points that fit 51", function(t)
+    local T = ns.talents
+    if not T then t:ok(false, "Talents.lua not loaded") return end
+    for _, class in ipairs({ "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local b = ns:Get("talentBuild", class)
+        t:ok(b ~= nil, class .. " has a levelling build")
+        if b then
+            t:ok(b.role == "dps" or b.role == "tank" or b.role == "heal", class .. " build names a role")
+            t:eq(#(b.trees or {}), 3, class .. " build names its three trees")
+            local picks = T.Picks(b)
+            t:ok(#picks > 0 and #picks <= 51, class .. " build: " .. #picks .. " points, none past level 60")
+            local bad
+            for _, e in ipairs(b.order) do
+                if type(e[1]) ~= "string" or e[1] == "" or type(e[2]) ~= "number" or e[2] < 1 or not e.why then bad = tostring(e[1]) end
+            end
+            t:ok(bad == nil, class .. " build: every talent has a name, points and a reason" .. (bad and (" (" .. bad .. ")") or ""))
+        end
+    end
+end)
