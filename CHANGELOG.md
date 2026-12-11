@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's right-click menu and a round button of its own appears under it: click for the dungeon map, right-click to pick a dungeon. Off until you tick it; the menu entries stay as they were.
+
 ## 0.35.880
 
 - **A flight you take keeps the step it was for.** Taking a flight at a flight master never held the step

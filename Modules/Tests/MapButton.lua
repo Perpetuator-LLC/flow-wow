@@ -288,3 +288,21 @@ ns:Register("test", "theme: a round icon says which picture it shows, masked or 
     end
     tex:SetTexture(nil); tex:Hide()
 end)
+
+-- "Can we make a separate button on the map for dungeons instead of it being in the same Flow menu button? Make it optional."
+ns:Register("test", "map button: the Dungeons button is optional, off until ticked, and its menu row follows it", function(t)
+    local MB = ns.mapButton
+    with(ns.db.nav, "dungeonButton", nil, function()
+        t:ok(not MB.DungeonButtonOn(), "off by default")
+        local function row()
+            for _, it in ipairs(MB.MenuItems()) do if it.text == "Dungeons button on the map" then return it end end
+        end
+        local r = row()
+        t:ok(r ~= nil and r.checked == false and r.stay == true, "a tick in the Flow button's menu, unticked, keeping the menu open")
+        r.func()
+        t:ok(MB.DungeonButtonOn() and row().checked == true, "ticking turns it on")
+        MB.SetDungeonButton(false)
+        t:ok(not MB.DungeonButtonOn(), "and off again")
+    end)
+    t:ok(#MB.DungeonTipLines() >= 3, "its tooltip says what click and right-click do")
+end)

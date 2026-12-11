@@ -46,6 +46,16 @@ ns.mapButton = MB
 -- Everything Flow draws on the world map: on unless switched off.
 function MB.AllOn() return not (ns.db and ns.db.nav and ns.db.nav.mapRoute == false) end
 
+-- The Dungeons button (optional, off until you tick it in the Flow button's menu): its own round button under
+-- the Flow one, for the dungeon maps, so they need no trip through the menu. nav.dungeonButton.
+function MB.DungeonButtonOn() return (ns.db and ns.db.nav and ns.db.nav.dungeonButton == true) or false end
+function MB.SetDungeonButton(on)
+    ns.db.nav.dungeonButton = on and true or false
+    if MB.dungeonButton then
+        if on then MB.dungeonButton:Show() else MB.dungeonButton:Hide() end
+    end
+end
+
 -- Pure: a registry kind's entries in menu order ({ key, def }); `list` for the tests.
 function MB.Sorted(list)
     table.sort(list, function(a, b)
@@ -153,6 +163,11 @@ function MB.MenuItems()
         if ok and it then items[#items + 1] = it
         else ns:Log("menu", "the Flow map button's " .. tostring(e.key) .. ": " .. tostring(it)) end
     end
+    items[#items + 1] = { rule = true }
+    items[#items + 1] = { text = "Dungeons button on the map", checked = MB.DungeonButtonOn(), stay = true,
+        tip = "A round button of its own under this one: click for the dungeon map, right-click to pick a dungeon.",
+        func = function() MB.SetDungeonButton(not MB.DungeonButtonOn()) end,
+        refresh = function(row) row.checked = MB.DungeonButtonOn() end }
     return items
 end
 function MB.SafeMenuItems()
@@ -247,6 +262,57 @@ function MB.Button()
     return b
 end
 
+-- The Dungeons button: the Flow button's look, a different picture (the dungeon key), under it.
+MB.DUNGEON_ICON = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\DungeonKey"
+-- Pure: its tooltip's lines.
+function MB.DungeonTipLines()
+    return { "Flow Dungeons",
+             "Click: the map of the dungeon you're in, or of your next run",
+             "Right-click: pick a dungeon",
+             "(Optional: Flow button, right-click, \"Dungeons button on the map\")" }
+end
+function MB.DungeonButton()
+    if MB.dungeonButton then return MB.dungeonButton end
+    if not WorldMapFrame then return nil end
+    local b = CreateFrame("Button", "FlowDungeonMapButton", WorldMapFrame)
+    b:SetSize(MB.SIZE, MB.SIZE)
+    b:SetFrameStrata("HIGH")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.round = true
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    ns.theme.RoundIcon(b.icon, MB.DUNGEON_ICON, MB.ROUND_MASK)
+    function b:Draw()
+        local look = ns.theme.ToggleLook(true, self:IsMouseOver(), ns.theme.route)
+        self.look = look
+        self.round = true
+        local MO = ns.mapOverlay
+        if MO and MO.PaintToggle then MO.PaintToggle(self, look) end
+        local s = (self:GetWidth() or MB.SIZE) * MB.ICON_SHARE
+        self.icon:ClearAllPoints()
+        if self.mmGround then self.icon:SetPoint("CENTER", self.mmGround, "CENTER", 0, 0)
+        else self.icon:SetPoint("CENTER") end
+        self.icon:SetSize(s, s)
+    end
+    b:SetScript("OnClick", function(_, mouse)
+        local DM = ns.dungeonMap
+        if not DM then return end
+        if mouse == "RightButton" then pcall(DM.OpenPicker, DM) else pcall(DM.Show, DM) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        self:Draw()
+        ns.Tip(self, "ANCHOR_RIGHT")
+        for i, line in ipairs(MB.DungeonTipLines()) do
+            if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
+            else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
+    MB.dungeonButton = b
+    pcall(b.Draw, b)
+    return b
+end
+
 -- While the map is open: the button in its place (again now and then: another add-on's buttons
 -- in the corner may come or go), and its look kept up with the route's colour.
 MB.PLACE_EVERY = 3
@@ -260,6 +326,19 @@ function MB.Tick()
     if (not b.placedAt or now - b.placedAt > MB.PLACE_EVERY) and M and M.PlaceCorner then
         b.placedAt = now
         pcall(M.PlaceCorner, b, 1)
+    end
+    -- The Dungeons button, if you ticked it: under the Flow one.
+    if MB.DungeonButtonOn() and not (InCombatLockdown() and not MB.dungeonButton) then
+        local d = MB.DungeonButton()
+        if d then
+            d:Show()
+            if (not d.placedAt or now - d.placedAt > MB.PLACE_EVERY) and M and M.PlaceCorner then
+                d.placedAt = now
+                pcall(M.PlaceCorner, d, 2)
+            end
+        end
+    elseif MB.dungeonButton and MB.dungeonButton:IsShown() then
+        MB.dungeonButton:Hide()
     end
     local ck = tostring(MB.AllOn()) .. ":" .. tostring(M and M.ColKey and M.ColKey(ns.theme.route))
     if b.ck ~= ck then b.ck = ck; pcall(b.Draw, b) end
