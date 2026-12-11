@@ -45,7 +45,7 @@ ns:Register("test", "chat copy: plain text has the bare address, no codes", func
     local CC = ns.chatCopy
     local line = "|cffffff00[Trade]|r hi " .. CC.Link("wowhead.com") .. " |Hplayer:Bob|h[Bob]|h"
     local plain = CC.Plain(line)
-    t:eq(plain, "[Trade] hi wowhead.com Bob", "colours out, our link as the address, another link as its text")
+    t:eq(plain, "[Trade] hi wowhead.com [Bob]", "colours out, our link as the address, another link as its text")
     local _, n = CC.Wrap(line)
     t:eq(n, 0, "a line already wrapped isn't wrapped again")
 end)
