@@ -149,3 +149,86 @@ ns:Register("test", "click: the form-hold setting is on every button's right-cli
     end
     ns.db.buttonsFormHold = old
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.877: the buttons stay up after a fight, and each heal starts the time again from when it lands
+-------------------------------------------------------------------------------
+ns:Register("test", "buttons: after a fight they stay up AF.SECS, a heal keeps them up and starts it again as it lands", function(t)
+    local AF = ns.afterFight
+    local S = AF.SECS
+    local saved = { untilT = AF.untilT, castFrom = AF.castFrom, channel = AF.channel, now = AF.Now }
+    local ok, err = pcall(function()
+        local clock = 1000
+        AF.Now = function() return clock end
+        AF.untilT, AF.castFrom, AF.channel = nil, nil, false
+        t:ok(not AF.UpAt(AF.untilT, AF.castFrom, clock), "before any fight: not up")
+        t:ok(not AF.Began(clock) and AF.castFrom == nil, "a heal with no fight just ended brings nothing up")
+        AF.FightEnded(1000)
+        t:ok(AF.UpAt(AF.untilT, AF.castFrom, 1000 + S - 0.1), "the fight ended: up for " .. S .. " s")
+        t:ok(not AF.UpAt(AF.untilT, AF.castFrom, 1000 + S + 0.1), "and gone after")
+        -- Regrowth: begun 5 s later, a 2 s cast.
+        t:ok(AF.Began(1005), "a heal begun while up")
+        t:ok(AF.UpAt(AF.untilT, AF.castFrom, 1000 + S + 1), "up all the while it's cast, past the first " .. S .. " s")
+        t:ok(AF.Landed(1007), "it lands")
+        t:ok(AF.UpAt(AF.untilT, AF.castFrom, 1007 + S - 0.1) and not AF.UpAt(AF.untilT, AF.castFrom, 1007 + S + 0.1),
+            "up " .. S .. " s from when it landed")
+        -- Several in a row: an instant one, then a bandage's channel.
+        AF.Landed(1012)
+        t:ok(AF.UpAt(AF.untilT, AF.castFrom, 1012 + S - 0.1), "an instant heal: again from when it landed")
+        AF.Began(1015, true)
+        t:ok(AF.channel and AF.UpAt(AF.untilT, AF.castFrom, 1023), "a bandage: up while its channel runs")
+        AF.Landed(1023)
+        t:ok(AF.UpAt(AF.untilT, AF.castFrom, 1023 + S - 0.1) and not AF.UpAt(AF.untilT, AF.castFrom, 1023 + S + 0.1), "and " .. S .. " s from its end")
+        -- A cast the game never said ended doesn't keep them up for good.
+        AF.FightEnded(2000)
+        AF.Began(2001)
+        t:ok(not AF.UpAt(AF.untilT, AF.castFrom, 2001 + AF.MAX_CAST + 0.1), "a cast with no end: up at most " .. AF.MAX_CAST .. " s")
+        -- Long after: a heal brings nothing up.
+        AF.castFrom = nil
+        t:ok(not AF.Began(3000) and not AF.Landed(3000), "a heal long after the fight: nothing comes up")
+    end)
+    AF.untilT, AF.castFrom, AF.channel, AF.Now = saved.untilT, saved.castFrom, saved.channel, saved.now
+    t:ok(ok, "ran: " .. tostring(err))
+    local def = { heals = { "Regrowth", "Healing Touch" }, hots = { "Rejuvenation" } }
+    t:ok(AF.IsHeal("Regrowth", def) and AF.IsHeal("Rejuvenation", def), "your class's heals and heals over time")
+    t:ok(AF.IsHeal("Flash of Light", nil, "heal"), "any spell whose role is a heal (every class)")
+    t:ok(AF.IsHeal("First Aid", nil) and AF.IsHeal("Heavy Wool Bandage", nil) and AF.IsHeal("Greater Healing Potion", nil), "a bandage or a healing potion")
+    t:ok(not AF.IsHeal("Wrath", def) and not AF.IsHeal(nil, def), "an attack isn't")
+end)
+
+ns:Register("test", "click: after a fight every button is up (as while you hold a modifier), the tick turns it off", function(t)
+    local AF, PV, X = ns.afterFight, ns.buttonPreview, ns.extraButtons
+    if InCombatLockdown() then t:ok(true, "(in a fight: skipped)") return end
+    local saved = { untilT = AF.untilT, castFrom = AF.castFrom, now = AF.Now, active = PV.active, on = ns.db.buttonsAfterFight }
+    local ok, err = pcall(function()
+        local clock = 5000
+        AF.Now = function() return clock end
+        ns.db.buttonsAfterFight = nil
+        AF.FightEnded(clock)
+        t:ok(PV.AfterFight(), "the fight just ended: the buttons are wanted")
+        PV.Step(PV.AfterFight(), 0.1)
+        t:ok(PV.active and PV.PressesUp(), "every button up, its small icons too")
+        t:ok(X.Wanted(false, false, PV.active), "a button with nothing due stays")
+        clock = clock + AF.SECS + 1
+        t:ok(not PV.AfterFight(), AF.SECS .. " s on, no heal: no longer wanted (the usual fade follows)")
+        -- The tick, as a click on it (every button's More for the buttons).
+        local found
+        local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "buttons", "More for the buttons")
+        for _, it in ipairs(okW and rows or {}) do
+            if it.text == "Keep the buttons up after a fight while you heal" then found = it end
+        end
+        t:ok(found ~= nil and found.checked, "the tick is on a button's right-click, on by default")
+        if found then
+            pcall(found.func, found)
+            AF.FightEnded(clock)
+            t:ok(not AF.On() and not PV.AfterFight(), "a click turns it off: nothing kept up")
+            pcall(found.func, found)
+            t:ok(AF.On(), "a second click turns it back on")
+        end
+        t:ok(AF.Line():find("after a fight", 1, true) ~= nil, "the diagnostics line")
+    end)
+    AF.untilT, AF.castFrom, AF.Now = saved.untilT, saved.castFrom, saved.now
+    ns.db.buttonsAfterFight = saved.on
+    if PV.active and not saved.active then PV._Finish() end
+    t:ok(ok, "ran: " .. tostring(err))
+end)

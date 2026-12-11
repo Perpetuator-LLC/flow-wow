@@ -91,6 +91,10 @@ function PV.Step(down, dt)
         if not PV.Showing(false, upFor) then finish() end
     end
 end
+function PV.AfterFight()
+    local AF = ns.afterFight
+    return AF ~= nil and AF.Up() or false
+end
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function(_, dt)
     if InCombatLockdown() then
@@ -99,7 +103,9 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     end
     -- (0.35.750) Any modifier, not only Ctrl: "I'm using Shift to cast a heal and I don't know if I'm doing
     -- the right one because it doesn't show." (0.35.858: moving is edit mode's, ns.buttonEdit.)
-    PV.Step(PV.setup or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())), dt)
+    -- (0.35.877) And for a while after a fight, while you heal (AfterFight.lua: "keep them up for 5 to 10
+    -- seconds after combat; each heal restarts that timer").
+    PV.Step(PV.setup or PV.AfterFight() or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())), dt)
 end)
 PV._Begin, PV._Finish = begin, finish   -- (tests)
 

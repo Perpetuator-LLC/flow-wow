@@ -103,6 +103,12 @@ Flow for WoW is a separate project from Flow Engine.
   set-up": Flow's own for your count and role (a healer's second button heals the group). Each number
   of buttons keeps its own set-up. Also `/flow jobs` (edit mode), `/flow jobs swap 2 3`,
   `/flow jobs buffs 3 on`, `/flow jobs default`, `/flow jobs print`.
+- **Buttons you can count on after a fight** (0.35.875 to 0.35.877): a click on any small icon casts its
+  press (a heal on a friendly target, else you). A button whose job is healing or curing keeps its key in a
+  form ("In a form, a heal button's key waits until your health is critical" brings back the wait). When a
+  fight ends, every button stays up for a few seconds with its small icons, and each heal or bandage you cast
+  keeps them up and starts the time again from when it lands ("Keep the buttons up after a fight while you
+  heal"; AfterFight.lua).
 - **Edit buttons, as the game's Edit Mode does it** (0.35.858): right-click any Flow button and choose
   Edit buttons (also in Flow Edit Mode, the Flow menu's Buttons and `/flow jobs`). Every button shows, an
   empty one too, with its number, key and jobs under it; the small Shift, Ctrl, Alt icons and the cooldown

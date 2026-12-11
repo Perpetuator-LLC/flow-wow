@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.877
+
+- **Your buttons stay up after a fight while you heal.** When a fight ended, a button with nothing to do went
+  away at once. Where the game hides your health, Flow couldn't tell you were hurt, so the heal button
+  disappeared while you were still healing. Now every Flow button stays up for 7 seconds after a fight (then
+  fades as usual), small icons too. Each heal, bandage or healing potion you cast keeps them up while you
+  cast it, and the 7 seconds start again when it lands, so you can heal several times in a row. A heal
+  cast at any other time doesn't bring them up. Turn it off with "Keep the buttons up after a fight while
+  you heal" (right-click a button, More for the buttons). The diagnostics have an "after a fight" line.
+
 ## 0.35.876
 
 - **Fixed: a question mark on R and F in Cat Form fights.** At the pull, a button's key was emptied for the
