@@ -475,7 +475,8 @@ Flow for WoW is a separate project from Flow Engine.
   (the game says so once you've had it) is done on its own. Flow Settings, Quests; `/flow escorts`.
   An escort waits, solo, until you're within 2 levels of the strongest enemy that attacked it (learned in
   the fight, shared); its giver's step is where the escort's path starts, and names anyone else walking
-  that path with a quest of their own (a caravan's other giver). The quest window says when the quest on
+  that path with a quest of their own (a caravan's other giver). If they aren't there within 2 minutes, the route
+  goes on and brings the step back in 10 minutes, or as soon as you see them. The quest window says when the quest on
   offer isn't on the route, and names Flow's step.
 - **Every Accept step says who gives it, every hand-in who takes it** ("Accept: X from Cork
   Gizelton", "Turn in: X to Azore Aldamort"). A giver who walks a path is a step along that path,

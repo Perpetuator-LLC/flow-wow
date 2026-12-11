@@ -344,9 +344,80 @@ local function sighting(unit)
     if not (id and WG.watch[id]) then return end
     local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
     if pos then WG.NoteSeen(id, pos, GetSubZoneText and GetSubZoneText() or nil, time()) end
+    -- (0.35.872) A giver you waited for and moved on from is back: their step comes back now.
+    for _, rec in pairs(ns.db.quests.giverAway or {}) do
+        if type(rec) == "table" and rec.npc == id and ns.nav and ns.nav.RequestCollect then
+            ns.nav.RequestCollect("a giver you waited for is back")
+            break
+        end
+    end
 end
 ns:On("UPDATE_MOUSEOVER_UNIT", function() pcall(sighting, "mouseover") end)
 ns:On("PLAYER_TARGET_CHANGED", function() pcall(sighting, "target") end)
+-- (0.35.872) And their nameplate, when the game shows friendly ones.
+ns:On("NAME_PLATE_UNIT_ADDED", function(unit) pcall(sighting, unit) end)
+
+-------------------------------------------------------------------------------
+-- Waiting where their path starts (0.35.872)
+-------------------------------------------------------------------------------
+-- "Have them go to the spawn point and just say wait until they spawn, or go do another quest. That's the
+-- hard thing: should we go on to another one and come back?" Flow can't know when a caravan gets back, so:
+-- at the step where a giver's path starts, you wait up to WG.WAIT_SECS (the step says until when); if they
+-- haven't been seen (pointed at, targeted, a nameplate) or talked to by then, the step is held for
+-- WG.AWAY_SECS and the route goes on to other steps. Seeing them again brings it straight back.
+WG.WAIT_SECS = 120
+WG.AWAY_SECS = 600
+WG.arrive = {}   -- quest id -> when you came within WG.START_YARDS of its start (this session)
+
+-- Pure but for its records: the step `g` of quest `q` (its giver `npc`), you at `pos` at `now`.
+--   seen, talk: the giver's last sighting and talk records (or nil); store: giverAway; arrive: WG.arrive.
+-- -> "held", text (moved on: hold it) | "waiting", text (you're there: a line for its card) | nil
+function WG.AwayCheck(g, quest, npc, who, pos, now, seen, talk, store, arrive, toWorld)
+    if type(g) ~= "table" or g.offerAt ~= "start" or type(g.points) ~= "table" or not g.points[1] then return nil end
+    if type(store) ~= "table" or type(arrive) ~= "table" or not now then return nil end
+    who = who or "The giver"
+    local function since(rec, t) return type(rec) == "table" and rec.t and rec.t >= t end
+    local rec = store[quest]
+    if type(rec) == "table" then
+        if since(seen, rec.t) or since(talk, rec.t) or now - (rec.t or 0) >= WG.AWAY_SECS then
+            store[quest] = nil
+        else
+            return "held", string.format("%s wasn't where their path starts when you waited there (%s): back on the route at %s, "
+                .. "or as soon as you see them", who, clock(rec.t), clock(rec.t + WG.AWAY_SECS))
+        end
+    end
+    local d = type(pos) == "table" and WG.Yards(pos, g.points[1], toWorld) or nil
+    if not d then return nil end
+    if d > WG.START_YARDS * 2 then arrive[quest] = nil return nil end
+    if d > WG.START_YARDS then return nil end
+    arrive[quest] = arrive[quest] or now
+    local came = arrive[quest]
+    if since(seen, came) or since(talk, came) then return nil end
+    if now - came >= WG.WAIT_SECS then
+        store[quest] = { t = now, npc = npc }
+        arrive[quest] = nil
+        return "held", string.format("%s wasn't where their path starts when you waited there (%s): back on the route at %s, "
+            .. "or as soon as you see them", who, clock(now), clock(now + WG.AWAY_SECS))
+    end
+    return "waiting", string.format("Waiting for %s here: if they don't come by %s, Flow goes on to other steps and brings this "
+        .. "back in %d minutes (or as soon as you see them).", who, clock(came + WG.WAIT_SECS), math.floor(WG.AWAY_SECS / 60))
+end
+
+-- The same on a pickup step, from the saved records and where you are (Goals.lua). -> true when held.
+function WG.Away(g, q, pos, now)
+    local st = type(q) == "table" and q.starter or nil
+    if not (st and ns.db and ns.db.quests) then return false end
+    ns.db.quests.giverAway = ns.db.quests.giverAway or {}
+    local kind, text = WG.AwayCheck(g, q.id, st.id, st.name, pos, now, WG.Seen(st.id), WG.Talk(st.id), ns.db.quests.giverAway, WG.arrive)
+    if kind == "held" and not g.blockedBy then
+        g.blockedBy, g.blockedShort = text, "not back yet"
+        return true
+    elseif kind == "waiting" then
+        g.details = g.details or {}
+        table.insert(g.details, 1, text)
+    end
+    return false
+end
 
 -------------------------------------------------------------------------------
 -- Talks with givers
@@ -573,6 +644,7 @@ ns:OnLoad(function(saved)
 end)
 ns:PerCharacter("quests.giverTalk")
 ns:PerCharacter("quests.giverSeen")
+ns:PerCharacter("quests.giverAway")   -- (0.35.872: a giver you waited for at the start of their path)
 
 -- (Every step gets its giver named as it's gathered: Nav.lua's gatherFrom.)
 ns.quests.NameGiver = WG.Name

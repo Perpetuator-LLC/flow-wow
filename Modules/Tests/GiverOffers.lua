@@ -258,3 +258,39 @@ ns:Register("test", "givers: others who walk the same path are named on the step
     t:eq(AT.WrongWords("Test Caravan", 987654871, nil, plan), nil, "no reason known: nothing said")
     t:ok(not AT.WrongWords("Test Bodyguard", 987654870, "x", plan):find("Flow's step", 1, true), "the step's own quest isn't named against itself")
 end)
+
+-- (0.35.872) "Have them go to the spawn point and just say wait until they spawn, or go do another quest."
+ns:Register("test", "givers: waiting where their path starts, then on to other steps, back when seen", function(t)
+    local WG = ns.whoGives
+    local toWorld = function(_, x, y) return 1, x * 1000, y * 1000 end
+    local START = { map = 1, x = 0.665, y = 0.375 }
+    local HERE = { map = 1, x = 0.665, y = 0.380 }   -- 5 yd off
+    local FAR = { map = 1, x = 0.41, y = 0.79 }
+    local function step() return { key = "pickup:987654890", offerAt = "start", points = { START }, details = {} } end
+    local store, arrive = {}, {}
+    local function check(pos, now, seen, talk)
+        return WG.AwayCheck(step(), 987654890, 987654891, "Cork Tester", pos, now, seen, talk, store, arrive, toWorld)
+    end
+    t:eq(check(FAR, 1000), nil, "far off: nothing")
+    local kind, text = check(HERE, 1000)
+    t:ok(kind == "waiting" and text:find("Waiting for Cork Tester here", 1, true) and text:find("brings this back in 10 minutes", 1, true),
+        "there: wait, and says until when: " .. tostring(text))
+    kind = check(HERE, 1000 + WG.WAIT_SECS - 1)
+    t:eq(kind, "waiting", "still within the wait")
+    kind, text = check(HERE, 1000 + WG.WAIT_SECS)
+    t:ok(kind == "held" and text:find("wasn't where their path starts", 1, true) and store[987654890] and store[987654890].npc == 987654891,
+        "not seen by then: held, the route goes on: " .. tostring(text))
+    t:eq((check(FAR, 1300)), "held", "still held while you're away")
+    t:eq(check(FAR, 1300, { t = 1250 }), nil, "seen since: back on the route")
+    t:eq(store[987654890], nil, "and the record is gone")
+    -- Held, then the time runs out.
+    store[987654890] = { t = 2000, npc = 987654891 }
+    t:eq((check(FAR, 2000 + WG.AWAY_SECS)), nil, "after WG.AWAY_SECS: back by itself")
+    -- Seen while you wait: no hold.
+    store, arrive = {}, {}
+    check(HERE, 3000)
+    t:eq(check(HERE, 3000 + WG.WAIT_SECS, { t = 3010 }), nil, "they came while you waited: not held")
+    -- Only a step at the start of a path.
+    local other = { key = "pickup:1", points = { START }, details = {} }
+    t:eq(WG.AwayCheck(other, 1, 2, "X", HERE, 5000, nil, nil, {}, {}, toWorld), nil, "a step that isn't at a path's start: nothing")
+end)

@@ -1709,6 +1709,7 @@ ns:Register("navGoal", "pickups", {
             local okC, c = pcall(WG.Companions, ordinary)
             companions = okC and c or nil
         end
+        local herePos = ns.nav.PlayerPos and ns.nav:PlayerPos() or nil   -- (0.35.872: waiting where a giver's path starts)
         -- (0.35.867) What the quest data says you lack for a quest, in words (nil: nothing),
         -- leaving out "its giver didn't offer it": a giver's empty greeting names it.
         local function lacking(q)
@@ -1744,6 +1745,8 @@ ns:Register("navGoal", "pickups", {
                 local talk = WG.Talk(id)
                 local why = talk and (talk.n or 0) == 0 and lacking(q) or nil
                 pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(), { why = why, companions = companions })
+                -- (0.35.872) Waited where their path starts and they didn't come: on to other steps for a while.
+                if WG.Away then pcall(WG.Away, g, q, herePos, time()) end
             end
             -- (0.35.869) An escort waits until you're near what attacked it (EscortFoes.lua).
             if g.escortQuest and ns.escortFoes then pcall(ns.escortFoes.Hold, g, q.id) end

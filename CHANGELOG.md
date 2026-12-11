@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.872
+
+- **Waiting for a giver where their path starts, then moving on.** When a step sends you to where a walking
+  giver's path starts (a caravan's), the step says you're waiting for them and until when. If they don't come
+  within 2 minutes, Flow goes on to your other steps and brings this one back in 10 minutes. If you see them
+  sooner (point at them, target them, or their nameplate shows), it comes back at once. Its reason in the Flow
+  Router says when it's back.
+
 ## 0.35.871
 
 - **Later: hide a step for 30 minutes.** Right-click a step (on the map, in the Flow Router or the Flow Tracker,

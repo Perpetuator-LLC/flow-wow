@@ -155,6 +155,8 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    NPCs who walk the same path (`WG.PathKey`, `WG.Companions`: a caravan's givers) are named on each other's
    steps with their quests (`WG.CompanionLine`, 0.35.870); a quest window offering a quest the route leaves
    says so in chat once, naming the route's Accept step (`AT.WrongWords`).
+   At a path's start, `WG.AwayCheck` waits `WG.WAIT_SECS` for the giver, then holds the step `WG.AWAY_SECS`
+   (`quests.giverAway`, per character) until they're seen (mouseover, target, nameplate) (0.35.872).
    `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one
