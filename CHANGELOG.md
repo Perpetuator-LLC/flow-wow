@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The crafting plan says where to learn a recipe you don't know.** "Learn first: 5 x Smelt Tin (from skill 65)"
+  now ends with who teaches it, what it costs and what skill it needs ("Brock teaches it, 1s; your Mining must be
+  65"). It comes from the profession trainer's own window, kept the first time you open it; nothing is shipped or
+  guessed, and a recipe no trainer you've seen teaches shows no hint. Ported from Z-Flow's recipe sources. Not
+  checked in game yet.
+
 ## 0.35.890
 
 Fixes from the review of pull request 55:

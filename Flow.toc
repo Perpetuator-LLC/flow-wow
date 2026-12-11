@@ -173,6 +173,7 @@ Modules\Crafting\Recipes.lua
 Modules\Crafting\CraftAim.lua
 Modules\Crafting\SkillPlan.lua
 Modules\Crafting\CraftPlan.lua
+Modules\Crafting\RecipeSources.lua
 Modules\Quests\QuestBuy.lua
 Modules\Quests\DropLog.lua
 Modules\Quests\DropTip.lua
@@ -304,6 +305,7 @@ Modules\Tests\TrailsAndFloors.lua
 Modules\Tests\DungeonBosses.lua
 Modules\Tests\BossTables.lua
 Modules\Tests\ProfShow.lua
+Modules\Tests\RecipeSources.lua
 Modules\Tests\LeftoverQuests.lua
 Modules\Tests\WorkSpots.lua
 Modules\Tests\GameTabs.lua
