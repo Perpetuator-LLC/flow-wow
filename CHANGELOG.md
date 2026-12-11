@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior get a first rotation.** Flow had none for them, so the key had nothing to suggest. Now each has upkeep buffs out of a fight (armor, shouts, shields, aspects), auto attack, a short single-target attack list, a few group attacks, self-heals for Priest and Shaman, and an interrupt or stun on Alt. Written from the Z-Flow class research, which was general knowledge and not read from the game: expect to adjust it. Damage-over-time spells, pets, stealth, stances and wands are left out for now. A spell you don't know yet is skipped.
+
 ## 0.35.881
 
 - **Nothing on your buttons throws you out of Aquatic Form.** In Aquatic Form your keys held Wrath, Starfire,

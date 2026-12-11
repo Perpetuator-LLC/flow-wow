@@ -1,0 +1,208 @@
+-- Rotations for the seven classes Flow had none for: Hunter, Mage, Priest,
+-- Rogue, Shaman, Warlock, Warrior.
+--
+-- Where this comes from: the Z-Flow class packs (ZFlow/Classes/<Class>.lua)
+-- hold the spell lists, upkeep buffs, heals and interrupts. Those were written
+-- from general knowledge of the classes and marked "first guess": NOTHING here
+-- was read from the game, a guide or another addon, and none of it has been
+-- tried in the client. Treat every list as a first draft to be checked in play.
+--
+-- What is carried over, and what is not:
+--   * kept: self buffs (armor, shouts, shields) out of a fight, auto attack,
+--     the single-target attack list, a group attack, self-heals, and the
+--     Alt key's interrupt or stun;
+--   * left out on purpose: damage-over-time spells (no debuff read here, so
+--     they would be suggested again and again), pets, stealth and stances,
+--     channelled spells, wands, and anything cast on another player.
+--
+-- Safety: every rule names a spell, and the engine skips a spell you don't
+-- know, so the lists can run ahead of your level. Rules read only the engine's
+-- own context and ns.api (Buff, IsCurrent), which cope with hidden values.
+
+local _, ns = ...
+local A = ns.api
+
+-- Is any of `names` on you with more than `secs` left? (A.Buff copes with
+-- auras the game hides; then it answers from what you cast.)
+local function haveAny(names, secs)
+    local set = {}
+    for _, n in ipairs(names) do set[n] = true end
+    local found, left = A.Buff("player", function(n) return n and set[n] or false end)
+    if not found then return false end
+    return (left or 0) > secs
+end
+
+-- A buff rule: out of a fight, none of `group` up (or under `secs` left).
+local function upkeep(spell, group, secs, reason)
+    return { spell = spell, kind = "buff", reason = reason or "Keep it up",
+        when = function(c) return not c.inCombat and not haveAny(group, secs or 0) end }
+end
+
+-- A self buff that is one of several (armors, auras): only the first one in
+-- `group` you know is asked for; `group` is best first.
+local function oneOf(group, secs, reason)
+    local out = {}
+    for _, spell in ipairs(group) do
+        out[#out + 1] = {
+            spell = spell, kind = "buff", reason = reason,
+            when = function(c)
+                if c.inCombat then return false end
+                for _, better in ipairs(group) do
+                    if better == spell then break end
+                    if c.engine:Knows(better) then return false end
+                end
+                return not haveAny(group, secs or 0)
+            end,
+        }
+    end
+    return out
+end
+
+local function hit(spell, reason, when)
+    return { spell = spell, target = true, reason = reason, adaptive = false,
+        when = when or function(c) return c.hostile end }
+end
+
+local function melee()
+    return {
+        { spell = "Attack", target = true, reason = "Start attacking",
+          when = function(c) return c.hostile and not A.IsCurrent("Attack") end },
+        { spell = "Auto Attack", target = true, reason = "Start attacking",
+          when = function(c) return c.hostile and not A.IsCurrent("Auto Attack") end },
+    }
+end
+
+local function join(...)
+    local out = {}
+    for _, list in ipairs({ ... }) do
+        for _, rule in ipairs(list) do out[#out + 1] = rule end
+    end
+    return out
+end
+
+local function inFight(c) return c.inCombat and true or false end
+
+-- Rogue finishers need combo points; ask the game, and say nothing if it
+-- won't tell.
+local function comboPoints()
+    if not GetComboPoints then return nil end
+    local ok, n = pcall(GetComboPoints, "player", "target")
+    if not ok then return nil end
+    return A.Safe(n)
+end
+
+-- The registration -----------------------------------------------------------
+
+local function register(class, def)
+    -- Never replace a rotation another file already registered for the class.
+    if ns:Get("rotation", class) then return end
+    ns:Register("rotation", class, def)
+end
+
+local function fightKeys(ctrl, alt)
+    return function() return { ctrl = ctrl, alt = alt } end
+end
+
+register("MAGE", {
+    heals = {},
+    fightKeys = fightKeys({ "Fire Blast", "Frost Nova" }, { "Counterspell" }),
+    priority = join(
+        oneOf({ "Mage Armor", "Ice Armor", "Frost Armor" }, 30, "No armor on"),
+        { upkeep("Arcane Intellect", { "Arcane Intellect", "Arcane Brilliance" }, 60, "Arcane Intellect missing or running out") },
+        {
+            hit("Fire Blast", "Fire Blast: instant damage"),
+            hit("Frostbolt", "Frostbolt: damage, and it slows"),
+            hit("Fireball", "Fireball", function(c) return c.hostile and not c.engine:Knows("Frostbolt") end),
+        }),
+    priorities = {
+        aoe = join(
+            oneOf({ "Mage Armor", "Ice Armor", "Frost Armor" }, 30, "No armor on"),
+            { { spell = "Arcane Explosion", reason = "Several enemies", when = inFight } },
+            { hit("Fire Blast", "Fire Blast: instant damage"), hit("Frostbolt", "Frostbolt"),
+              hit("Fireball", "Fireball", function(c) return c.hostile and not c.engine:Knows("Frostbolt") end) }),
+    },
+})
+
+register("PRIEST", {
+    heals = { "Flash Heal", "Heal", "Greater Heal", "Lesser Heal" },
+    fightKeys = fightKeys({ "Mind Blast", "Smite" }, { "Psychic Scream" }),
+    priority = join(
+        { upkeep("Power Word: Fortitude", { "Power Word: Fortitude", "Prayer of Fortitude" }, 60, "Fortitude missing or running out"),
+          upkeep("Inner Fire", { "Inner Fire" }, 0, "Inner Fire is off") },
+        {
+            hit("Mind Blast", "Mind Blast"),
+            hit("Smite", "Smite"),
+        }),
+})
+
+register("SHAMAN", {
+    heals = { "Lesser Healing Wave", "Healing Wave" },
+    fightKeys = fightKeys({ "Stormstrike", "Earth Shock" }, { "Earth Shock" }),
+    priority = join(
+        melee(),
+        { upkeep("Lightning Shield", { "Lightning Shield", "Water Shield" }, 0, "No shield on") },
+        {
+            hit("Stormstrike", "Stormstrike"),
+            hit("Earth Shock", "Earth Shock"),
+            hit("Lightning Bolt", "Lightning Bolt", function(c) return c.hostile and not c.engine:Knows("Stormstrike") end),
+        }),
+})
+
+register("WARLOCK", {
+    heals = {},
+    fightKeys = fightKeys({ "Shadow Bolt" }, {}),
+    priority = join(
+        oneOf({ "Fel Armor", "Demon Armor", "Demon Skin" }, 30, "No armor on"),
+        { hit("Shadow Bolt", "Shadow Bolt") }),
+})
+
+register("WARRIOR", {
+    heals = {},
+    fightKeys = fightKeys({ "Mortal Strike", "Bloodthirst", "Heroic Strike" }, { "Pummel", "Shield Bash" }),
+    priority = join(
+        { upkeep("Battle Shout", { "Battle Shout" }, 30, "Battle Shout missing or running out") },
+        melee(),
+        {
+            hit("Execute", "Execute"),
+            hit("Mortal Strike", "Mortal Strike"),
+            hit("Bloodthirst", "Bloodthirst"),
+            hit("Heroic Strike", "Heroic Strike: spend rage"),
+        }),
+    priorities = {
+        aoe = join(
+            { upkeep("Battle Shout", { "Battle Shout" }, 30, "Battle Shout missing or running out") },
+            melee(),
+            { { spell = "Thunder Clap", reason = "Several enemies", when = inFight },
+              { spell = "Whirlwind", reason = "Several enemies", when = inFight } },
+            { hit("Heroic Strike", "Heroic Strike: spend rage") }),
+    },
+})
+
+register("ROGUE", {
+    heals = {},
+    fightKeys = fightKeys({ "Sinister Strike", "Eviscerate" }, { "Kick" }),
+    priority = join(
+        melee(),
+        {
+            hit("Eviscerate", "Eviscerate: spend your combo points", function(c)
+                local cp = comboPoints()
+                return c.hostile and cp ~= nil and cp >= 4
+            end),
+            hit("Sinister Strike", "Sinister Strike: build combo points"),
+        }),
+})
+
+register("HUNTER", {
+    heals = {},
+    fightKeys = fightKeys({ "Arcane Shot", "Raptor Strike" }, { "Concussive Shot" }),
+    priority = join(
+        { upkeep("Aspect of the Hawk", { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Cheetah",
+            "Aspect of the Viper", "Aspect of the Wolf", "Aspect of the Beast", "Aspect of the Pack",
+            "Aspect of the Wild", "Aspect of the Fox", "Aspect of the Eagle" }, 0, "No aspect on") },
+        {
+            hit("Raptor Strike", "Raptor Strike: they're in melee range"),
+            hit("Arcane Shot", "Arcane Shot"),
+            { spell = "Auto Shot", target = true, reason = "Start shooting",
+              when = function(c) return c.hostile and not A.IsCurrent("Auto Shot") end },
+        }),
+})

@@ -282,6 +282,7 @@ Classes\Paladin\Rotation.lua
 Classes\Druid\Data.lua
 Classes\Druid\Spells.lua
 Classes\Druid\Rotation.lua
+Classes\Others\Rotations.lua
 
 # Your character and Flow's route, as lines a script can read (tools\route-check.ps1)
 Modules\Export.lua
@@ -291,6 +292,7 @@ Modules\Share.lua
 # Self-tests (/flow test; also saved in the diagnostics on every /reload)
 Modules\Tests.lua
 Modules\Tests\Class.lua
+Modules\Tests\ClassRotations.lua
 Modules\Tests\Buttons.lua
 Modules\Tests\MapPaths.lua
 Modules\Tests\Flights.lua
