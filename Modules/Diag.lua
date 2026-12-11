@@ -219,6 +219,7 @@ function D:Snapshot(reason, spread)
         { "mailbox", function() if c.mail then c.mail("") end end },   -- (0.35.666: Ledger.lua L.MailLines)
         { "deaths", function() if ns.deaths then for _, l in ipairs(ns.deaths.Lines()) do print(l) end end end },
         { "pull", function() if ns.pullRecord then for _, l in ipairs(ns.pullRecord.Lines()) do print(l) end end end },   -- (0.35.866: what each button held at each pull, PullRecord.lua)
+        { "no fight", function() if ns.noFight then for _, l in ipairs(ns.noFight.Lines()) do print(l) end end end },   -- (0.35.880: spells kept off a fight's presses, NoFight.lua)
         { "after a fight", function() if ns.afterFight then print(ns.afterFight.Line()) end end },   -- (0.35.877: the buttons kept up after a fight, AfterFight.lua)
         { "second key", function() if c.carekeys then c.carekeys("") end end },
         { "power bars", function() if c.powerbar then c.powerbar("") end end },

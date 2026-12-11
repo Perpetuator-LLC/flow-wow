@@ -180,6 +180,24 @@ function FS.First(goals, first, by, prev)
     return nil
 end
 
+-- (0.35.880) Pure: the flight you stand at stays the way to its step. At the Orgrimmar flight master, 2 yd
+-- from "Fly from Orgrimmar to Splintertree Post" (for Blackfathom Deeps), the quickest way became "hearth to
+-- Freewind Post, then fly to Zoram'gar": the step changed to that flight (a new key), the one you stood at
+-- left the route (two broken promises, theme "cut"), and the route turned away to a turn-in in the Barrens.
+-- A way that's quicker by a little isn't worth walking away from the flight master you reached.
+-- cur: FS.current ({ forKey, from, to }); key: the step the flight is for now; fly: this plan's flight
+-- ({ from, to }) or nil; me: you; flights: ns.db.flights (each { cont, wx, wy }); yards: how near.
+-- -> { from, to } to keep, or nil (not at it, another step, or the same flight anyway).
+FS.AT = 100   -- yards from the flight point: you're at its flight master
+function FS.KeepHere(cur, key, fly, me, flights, yards)
+    if type(cur) ~= "table" or not key or cur.forKey ~= key or not (cur.from and cur.to) then return nil end
+    if fly and fly.from == cur.from and fly.to == cur.to then return nil end
+    local node = type(flights) == "table" and flights[cur.from] or nil
+    if not (type(me) == "table" and me.wx and type(node) == "table" and node.wx and node.cont == me.cont) then return nil end
+    if dist(me.wx, me.wy, node.wx, node.wy) > (yards or FS.AT) then return nil end
+    return { from = cur.from, to = cur.to }
+end
+
 -- The step now, or nil. me: N:PlayerPos().
 function FS.Step(me)
     local N, T = ns.nav, ns.transit
@@ -196,6 +214,17 @@ function FS.Step(me)
     way = ok and way or nil
     local now = GetTime()
     local fly = FS.Flight(way)
+    -- (0.35.880) At the flight master of the flight shown for this step: that flight stays.
+    local kept = FS.KeepHere(FS.current, target.goal.key, fly, me, ns.db.flights)
+    if kept then
+        if not (FS.current.keptLogged) then
+            FS.current.keptLogged = true
+            ns:Log("nav", string.format("flight step: kept %s to %s: you're at its flight master (the quickest way now: %s)",
+                tostring(kept.from), tostring(kept.to), fly and (tostring(fly.from) .. " to " .. tostring(fly.to)) or "no flight"))
+        end
+        fly, way = nil, nil
+        FS.current.at = now
+    end
     -- (0.35.853) A flight is put on the route only once the route has settled on the step it's for: that step
     -- first for RS.TRAVEL_SETTLE seconds and a later plan, with nothing waiting to take its place. At 16:54:21
     -- the route started with a bank errand in Thunder Bluff; three seconds later Sceptre of Light's pickup came

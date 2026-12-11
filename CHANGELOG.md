@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.880
+
+- **A flight you take keeps the step it was for.** Taking a flight at a flight master never held the step
+  you flew for (only rides without a flight map did): you flew from Crossroads to Zoram'gar Outpost for
+  Blackfathom Deeps, and in the air the route turned to a turn-in back at Crossroads, then sent you to fly
+  back. Now the step you flew for stays first until it's done, as after a hearthstone.
+- **The flight you're standing at stays the way.** At the Orgrimmar flight master the route swapped the
+  flight for "hearth to Freewind Post, then fly" and turned away. Once you're at a flight's flight master,
+  that flight stays the way to its step.
+- **No Prowl on a button in a fight.** Prowl could land on a press of a Fight button (button 1's Shift,
+  button 2's key while prowling), where the game only says "You are in combat". In a fight those presses
+  now hold the next spell of their list. Prowl and Stealth are known; any other spell the game refuses with
+  "You are in combat" is remembered and kept off a fight's presses too. Out of a fight they're offered as
+  before.
+- The arrow's way no longer counts as "flipping back and forth" while you're on a flight.
+
 ## 0.35.879
 
 - **Choose what any press casts.** Flow Buttons (right-click a button, Edit buttons) has a new Casts column:

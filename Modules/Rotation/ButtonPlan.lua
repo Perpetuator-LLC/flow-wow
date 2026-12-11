@@ -334,7 +334,10 @@ function BP.Candidates(fight)
     -- from (0.35.866): where it came from, for the pull record (PullRecord.lua): lock, list (the
     -- class's presses for your form, Q.MoreList), interrupt, quick, hot, heal, potion, utility, rez,
     -- cure, rest, camp, buff, buffitem, friend, groupbuff, other (and route, BP.Plan).
+    -- (0.35.880) In a fight: never a spell the game won't cast in one (Prowl, NoFight.lua).
+    local NF = ns.noFight
     local function add(step, kind, score, rare, due, from)
+        if fight and step and step.spell and NF and NF.No(step.spell) then return end
         if step and (step.spell or step.item) then
             out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil,
                 drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from }
@@ -617,7 +620,9 @@ end
 -- "Button 1's Shift, Ctrl, Alt are your class's own for your form" (ns.db.buttonsClassPresses, on) turns it
 -- off: the plan deals them as 0.35.843 to 0.35.877 did (each spell still keeps its press).
 function BP.ClassOn() return not (ns.db and ns.db.buttonsClassPresses == false) end
-function BP.ClassPresses(def, slots)
+-- (0.35.880) fight: at the pull and in a fight, never a spell the game won't cast there (Prowl on Ctrl +
+-- Shift while you prowl: the next of the form's list instead, NoFight.lua).
+function BP.ClassPresses(def, slots, fight)
     local C = ns.cast
     if not (type(def) == "table" and type(def.fightKeys) == "function" and C and C.FormPlan) then return nil end
     slots = slots or BP.ClassSlots()
@@ -626,7 +631,10 @@ function BP.ClassPresses(def, slots)
     local okL, lock = pcall(function() return def.pullLock and def.pullLock(nil, E) end)
     local okD, drops = pcall(BP.DropsNow)
     drops = okD and drops or nil
-    local function can(spell) return knows(spell) and not (drops and drops(spell, "utility")) end
+    local NF = ns.noFight
+    local function can(spell)
+        return knows(spell) and not (drops and drops(spell, "utility")) and not (fight and NF and NF.No(spell))
+    end
     local entry = { key = okL and lock or nil, ctrl = keys.ctrl, shift = keys.shift, alt = keys.alt, more = keys.more }
     local okP, _, plan = pcall(C.FormPlan, {}, { none = entry }, can, slots)
     local p = okP and type(plan) == "table" and plan[0] or nil
@@ -717,7 +725,7 @@ function BP.Plan(fight, keyStep)
     -- (0.35.878) Button 1's presses from your class, your own pins (0.35.879), and each spell's press.
     local def = E.Definition and E:Definition()
     local okC, class = false, nil
-    if BP.ClassOn() then okC, class = pcall(BP.ClassPresses, def) end
+    if BP.ClassOn() then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
     local pins = BP.PinsNow and BP.PinsNow(cands) or nil
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
     local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())

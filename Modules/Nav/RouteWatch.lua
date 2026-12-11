@@ -240,6 +240,10 @@ function RW.NoteHowFlip(text, a, b, now, why)
     if e and ns.Version then e.v = ns.Version() end
     return e
 end
+-- (0.35.880) Pure: does the arrow's way count as a flip now? Not on a flight: you aren't walking, and the
+-- way to a step after you land changes as you fly over trails and gates ("Turn in: Shipping Label: gate and
+-- path, 5 times" in 16 s of a flight to Zoram'gar; three of the session's six were in the air).
+function RW.HowCounts(onTaxi) return not onTaxi end
 function RW.NoteHow(key, text, how, now, why)
     if not key then return nil end
     local c = RW.HowChange(lastHow, key, how, now)

@@ -4250,6 +4250,15 @@ function N.FlightBegun()
     if N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time())
     elseif ns.flightStep and ns.flightStep.Begun then pcall(ns.flightStep.Begun) end
 end
+-- (0.35.880) Pure: has this flight just begun (call N.FlightBegun once)? trip: N.taxiTrip; onTaxi: in the
+-- air now. A flight taken at a flight map has its trip made by the TakeTaxiNode hook before you leave the
+-- ground, so "a trip that wasn't there a moment ago" never held for one: no flight from a flight master
+-- ever kept its step (the snapshot of 10 Dec: Crossroads to Zoram'gar for Blackfathom Deeps, and in the
+-- air the route turned to a turn-in back at Crossroads; no "trip:" line all session). The trip is marked
+-- once it has begun (trip.begun, kept with it through a /reload).
+function N.TripBegins(trip, onTaxi)
+    return (onTaxi and type(trip) == "table" and not trip.partial and not trip.begun) and true or false
+end
 
 -- Pure: the words for a change of first step. old/new: { key, text, yards }.
 function N.FirstWords(old, new, held)
@@ -7073,10 +7082,12 @@ local function update()
     end
     -- On a flight, however it started (a flight map, or a word to someone who
     -- carries you): N.taxiTrip, for the arrow's words below.
-    local wasTrip = N.taxiTrip
-    N.NoteTaxi((UnitOnTaxi and UnitOnTaxi("player")) and true or false, GetTime(),
-        function() return ns.rides and ns.rides.Here(p) or nil end, ns.db.nav)
-    if N.taxiTrip and not wasTrip and not N.taxiTrip.partial then pcall(N.FlightBegun) end   -- (0.35.631: a flight holds its step)
+    local onTaxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+    N.NoteTaxi(onTaxi, GetTime(), function() return ns.rides and ns.rides.Here(p) or nil end, ns.db.nav)
+    if N.TripBegins(N.taxiTrip, onTaxi) then   -- (0.35.631: a flight holds its step; 0.35.880: a flight map's too)
+        N.taxiTrip.begun = true
+        pcall(N.FlightBegun)
+    end
     mark("flights")
 
     -- Dead: the arrow turns red and points back to your corpse.
@@ -7131,7 +7142,8 @@ local function update()
     local wx, wy, how, length = steer(p, choice)
     mark("the way there")
     -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
-    if ns.routeWatch and ns.routeWatch.NoteHow then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy) end
+    -- (0.35.880) Not in the air: you aren't walking it (half the flips kept were on a flight, RW.HowCounts).
+    if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy) end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.
     local hop
