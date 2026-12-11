@@ -445,6 +445,19 @@ function BI.FightNear(ctx, now)
     return BI.Killing(ctx, now) or enemyTargeted()
 end
 
+-- Does your main hand have a stone or oil on it now? WoW: Forever can hand this back hidden (a secret
+-- value): testing one errors, and the step, always run under a pcall, then never showed: no weightstone
+-- suggested. Hidden counts as "none known", so the stone is still suggested. has: the game's answer (tests).
+function BI.WeaponEnchanted(has)
+    if has == nil then
+        if not GetWeaponEnchantInfo then return false end
+        local ok, h = pcall(GetWeaponEnchantInfo)
+        if not ok then return false end
+        has = h
+    end
+    return A.Safe(has) and true or false
+end
+
 -- The buff item step. preview: also when no fight is near (the self button
 -- shows the next one, faded, so you can pick your moment); the step then has
 -- soon = true. Without preview, nothing until you're about to fight, so the
@@ -456,7 +469,7 @@ function BI.ItemStep(ctx, preview)
     if not killing and not preview then return nil end
     local items = BI.Rescore(carried())
     if #items == 0 then return nil end
-    local enchanted = GetWeaponEnchantInfo and GetWeaponEnchantInfo() and true or false
+    local enchanted = BI.WeaponEnchanted()
     -- (0.35.588: Well Fed with under a minute left counts as gone, so its food comes up before it runs out.)
     local it = BI.Pick(items, function(spell)
         local on, left = A.Buff("player", spell)
