@@ -2632,8 +2632,14 @@ ns:Register("test", "threat on nameplates: the colour stays inside the badge's l
     local ok, f = pcall(P._LabelFor, plate, "player")
     t:ok(ok and f, "a badge is built: " .. tostring(not ok and f or ""))
     if ok and f and f.edge then
-        local _, _, _, x, y = f.bg:GetPoint(1)
-        t:ok(x == P.INSET and y == -P.INSET, "the colour starts inside the line")
+        -- (the client may hand back offsets snapped to the pixel grid, and points in any order: find TOPLEFT, near enough)
+        local x, y
+        for i = 1, (f.bg:GetNumPoints() or 0) do
+            local pt, _, _, px, py = f.bg:GetPoint(i)
+            if pt == "TOPLEFT" then x, y = px, py end
+        end
+        t:ok(x and y and math.abs(x - P.INSET) < 0.5 and math.abs(y + P.INSET) < 0.5,
+            "the colour starts inside the line: " .. tostring(x) .. "," .. tostring(y))
         f.text:SetText("95%")
         P.secretBars = nil
         P.PaintHidden(f, 95, false)

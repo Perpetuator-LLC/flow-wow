@@ -160,7 +160,7 @@ function S:Command(arg)
             print(string.format("  |cff%s%s|r: %s", ns.ROLE_COLOR[r], ns.ROLE_LABEL[r],
                 name and (name .. " (" .. from .. ")") or "none, compared with what you wear"))
         end
-        print("  /flow gear set <dps|heal|tank> <set name>   use an Equipment Manager set")
-        print("  /flow gear save <dps|heal|tank>              save what you wear as that set")
+        print("  /flow gear set <dps/heal/tank> <set name>   use an Equipment Manager set")
+        print("  /flow gear save <dps/heal/tank>            save what you wear as that set")
     end
 end

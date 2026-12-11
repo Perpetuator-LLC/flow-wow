@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow plays you as this", with the fastest levelling spec as a note after it. The self-tests no longer lean on your live character (map pin look, druid forms, boss tables, map paths), so `/flow test` gives the same answer on any character.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't

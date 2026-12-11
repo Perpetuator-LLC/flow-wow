@@ -141,7 +141,8 @@ ns:Register("test", "click: Flow Dungeon Map lists the bosses and their drops be
     local read = function(id, boss, role) return DB.LootRow(id, { name = "Item " .. id, quality = 2 }, nil, nil, 0, role) end
     with(DA, "ArtFor", art, function()
         with(DB, "InstanceOf", function(name) if name == "Test Deeps" then return inst, "met" end end, function()
-            with(DB, "ReadItem", read, function()
+            -- (A fresh view: a saved "Upgrades only" would hide these stubbed drops, which judge as no gain.)
+            with(ns.db, "bossView", {}, function() with(DB, "ReadItem", read, function()
                 local ok, err = pcall(DM.ShowMap, DM, "Test Deeps", nil)
                 t:ok(ok, "drawn (" .. tostring(err) .. ")")
                 local f = DM._Frame()
@@ -163,7 +164,7 @@ ns:Register("test", "click: Flow Dungeon Map lists the bosses and their drops be
                 end
                 t:ok(f.note:GetText():find("listed at the right", 1, true), "the words say where the bosses are")
                 pcall(f.closeButton:GetScript("OnClick"), f.closeButton)
-            end)
+            end) end)
         end)
     end)
     if wasShown then pcall(DM.Show, DM) end

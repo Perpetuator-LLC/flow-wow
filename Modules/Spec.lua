@@ -228,14 +228,20 @@ local function describe()
     local d = ns:ClassData()
     if not d then ns:Print("no spec advice for your class yet."); return end
     local rec = d.leveling.role
+    local mine, source = ns:LevelingRole(), ns:RoleSource()
+    if mine ~= rec and d.specs[mine] then
+        -- Your own spec leads: a Protection paladin is played as a tank,
+        -- so Flow says so first and the levelling pick is only a note.
+        ns:Print(string.format("your spec: |cff%s%s|r (%s, %s); Flow plays you as this.",
+            ns.ROLE_COLOR[mine], d.specs[mine].name, ns.ROLE_LABEL[mine],
+            source == "chosen" and "your choice" or "your talents") .. ns.SpecUntestedNote(d))
+        print(string.format("  Fastest solo levelling would be %s (%s); keep yours if you like it.",
+            d.specs[rec].name, ns.ROLE_LABEL[rec]))
+        return
+    end
     ns:Print(string.format("recommended levelling spec: |cff%s%s|r (%s)%s",
         ns.ROLE_COLOR[rec], d.specs[rec].name, ns.ROLE_LABEL[rec], ns.SpecUntestedNote(d)))
     for _, line in ipairs(d.leveling.why) do print("  - " .. line) end
-    local mine, source = ns:LevelingRole(), ns:RoleSource()
-    if mine ~= rec and d.specs[mine] then
-        print(string.format("  Your role: |cff%s%s|r (%s, %s).", ns.ROLE_COLOR[mine], ns.ROLE_LABEL[mine],
-            d.specs[mine].name, source == "chosen" and "your choice" or "your talents"))
-    end
     local _, class = UnitClass("player")
     print(ns:Get("talentBuild", class or "")
         and "  Point by point: /flow talents (Flow Talents: what to take now and at each level)."
@@ -268,7 +274,7 @@ ns.commands.spec = function(arg)
         ns:Print("role: automatic (your talents; before talents, the recommended levelling spec)")
     else
         describe()
-        print("  Your role: /flow spec dps|heal|tank|auto, or Settings, Easy keys, \"Your role\"")
+        print("  Your role: /flow spec dps, heal, tank or auto; or Settings, Easy keys, \"Your role\"")
     end
 end
 
