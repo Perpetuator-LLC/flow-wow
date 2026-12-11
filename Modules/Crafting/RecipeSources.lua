@@ -25,7 +25,7 @@ ns.recipeSources = RS
 local STATE = { available = "available", unavailable = "unavailable", used = "known" }
 
 local function whole(n)
-    return type(n) == "number" and n == n and n >= 0 and n < math.huge
+    return type(n) == "number" and n >= 0 and n < 1e9 and n % 1 == 0
 end
 
 -- Pure: a trainer's services as lists per profession.

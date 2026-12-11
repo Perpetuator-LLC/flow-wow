@@ -15,7 +15,7 @@ ns:Register("test", "recipe sources: a trainer's window becomes one list per pro
         { name = "Smelt Iron", category = "unavailable", profession = "Mining", skill = 125, cost = 2000 },
         { name = "Nameless line", category = "available", profession = nil },
         { name = "", category = "available", profession = "Mining" },
-        { name = "Bad cost", category = "available", profession = "Mining", skill = -3, cost = 0 / 0 },
+        { name = "Bad cost", category = "available", profession = "Mining", skill = -3, cost = 2.5 },
     })
     t:ok(lists.Mining ~= nil and #lists.Mining.rows == 4, "four usable rows under Mining")
     t:eq(lists.Mining.rows[1].state, "known", "a lesson you've used reads as known")
