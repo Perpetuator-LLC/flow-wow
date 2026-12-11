@@ -282,6 +282,7 @@ Classes\Paladin\Rotation.lua
 Classes\Druid\Data.lua
 Classes\Druid\Spells.lua
 Classes\Druid\Rotation.lua
+Classes\TalentBuilds.lua
 
 # Your character and Flow's route, as lines a script can read (tools\route-check.ps1)
 Modules\Export.lua

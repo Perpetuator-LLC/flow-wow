@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **/flow talents has a levelling build for every class.** Flow had one for the druid only. The paladin,
+  hunter, mage, priest, rogue, shaman, warlock and warrior now get one too (Classes/TalentBuilds.lua): every
+  point in order, the level it comes at and why. These were written from general knowledge of each class, not
+  read from the game: a talent the game doesn't have under that name is listed as "left out" and skipped.
+  Flow still never spends a point for you.
+
 ## 0.35.881
 
 - **Nothing on your buttons throws you out of Aquatic Form.** In Aquatic Form your keys held Wrath, Starfire,
