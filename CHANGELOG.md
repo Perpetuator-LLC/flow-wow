@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.874
+
+- **Flow Dungeon Map's loot as tables, with a note for each boss.** Each boss is a small table now: its name,
+  then a short note on how to beat it, then its drops indented under it in columns: the item, its slot or
+  type, and how much better it is than what you wear (green and lit when it's an upgrade).
+- **Judge the drops for any of your specs.** "For:" above the list picks the spec (a druid's Feral (Cat),
+  Feral (Bear) or Restoration, or any of them); it starts at the role Flow plays you as. "Upgrades only" hides
+  everything that isn't better.
+- **Boss notes.** At most three sentences each: what the boss does and what to watch for, in Flow's own
+  words, for every boss from Ragefire Chasm to Maraudon. Click a note to copy it (Ctrl+C), or press Party /
+  Raid beside the boss to say it in your group's chat (greyed out when you're alone; Flow never says it by
+  itself). Right-click a boss or its note to edit the note: your words are kept for every character on the
+  account, and "Flow's words again" brings the original back.
+- **Drop chances, learned from what you loot (not tested yet, off by default).** Turn on "Drop chances on Flow
+  Dungeon Map" in Flow Settings, Loot and selling: a Drop column says how often each item dropped off the
+  corpses of that boss you looted, as a count ("2 of 5") until Flow has seen 10, then a share. Never a made-up
+  number: "-" until you've looted the boss.
+
 ## 0.35.873
 
 - **The arrow walks you along a giver's path to where it starts.** On the way to a walking giver's start (a

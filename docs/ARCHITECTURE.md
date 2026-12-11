@@ -68,6 +68,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `mapLayer` | any | `{ order, label, tip, get = fn() -> bool, set = fn(on), under = "<mapLayer key>", refresh = fn() }` | (0.35.810) Something Flow draws on the world map, as a tick in the right-click menu of the one Flow button in the map's top left corner (`Modules/Nav/MapButton.lua`, `ns.mapButton`). A click on that button turns everything Flow draws there on or off (`MB.AllOn()`, saved as `ns.db.nav.mapRoute`, also `/flow map on|off`); a layer checks `ns.mapButton.AllOn()` (or `MB.Shows(key)`) before drawing, and `refresh` shows or hides what it drew when the switch flips. `under`: a choice indented under another tick, greyed while it's off. Ticking one while everything is hidden turns the switch back on. Registered: `route`, `overview`, `cleanTrail` (MapOverlay, MapTrail), `flights`, `paths`, `pathsClean`, `zones`, `zonesHere` |
 | `mapView` | any | `{ order, label = "Flow <Name>", tip, open = fn() }` | A Flow view that goes with the world map: "Open <label>" in the same menu (`dungeonMap`, `dungeonList`, `questLog`, `router`). No tab or button of its own on the map: the one Flow button keeps it uncluttered |
 | `noAutoAttack` | an enemy's name | `{ why }` | An enemy the pull's "Start attacking" press is left out for (`E:EngageStep`, `Modules/Rotation/Engine.lua`): a boss whose shield hurts whoever hits it, one you mustn't wake. Everyone else: the first press at a new enemy, before the fight, turns auto attack on (the game's Start Attack), unless "Start auto attack at the pull" is off |
+| `bossNote` | a boss's creature number | `{ name = "Ghamoo-ra", text = "at most three sentences" }` | (0.35.874) Flow's own note under a boss on Flow Dungeon Map (`Modules/Nav/BossNotes.lua`, data in `BossNotesData.lua`): in Flow's words, never copied; shown only when `name` matches what the game calls that boss. A player's edit (right-click > Edit) is kept for the account and shown instead |
 | `walledMap` | uiMapID | `{ why, lift = true }` | A map you can't walk into in a straight line: a city on a mesa or behind walls (`Modules/Nav/Gates.lua` registers the six capitals). A spot on it is its own region; into or out of it the arrow, the planner and the map's path go by a gate. A gate into one is learned only on the way in; with `lift = true` (Thunder Bluff) only when a lift carried you (you stood still as the map changed), not when the map flipped as you walked its rim |
 | `navGate` | any | `{ cont, wx, wy, a = uiMapID, b = uiMapID }` | A way between two regions (a lift, a city gate, a pass between zones) shipped with Flow. The ones you walk through yourself are learned and saved (`ns.db.nav.gates`); `G.Via(a, b)` answers with the gates between two spots, the planner's `walk` option and `N.LegVia` use it. `/flow gates` |
 | `travelSpell` | spell name | `{ map = uiMapID, class = "DRUID", from = "where you learn it" }` | A spell that takes you to a far zone (`Modules/Nav/TravelSpells.lua`: a druid's Teleport: Moonglade). A step on that map, while you're elsewhere and know the spell, is one cast away: the planner's `port` option counts it so, the arrow says "cast ...". One way only |
@@ -589,7 +590,20 @@ Plan the run and a button to Flow Dungeon Map on the same dungeon (and Flow Dung
 `DB.Ordered`: learned from your target dying and the corpses you loot; add-ons get no combat log on Forever) and each drop
 read from the game as it runs (`DB.LootRow`, `DB.SortLoot`: `ns.gear:Compare` for the spec marks, `ns.quests:QuestItems()`,
 `ns.api.Count`; redrawn on `GET_ITEM_INFO_RECEIVED`). Learned names, orders and drops are the account's
-(`ns.db.dungeonBosses`: `names`, `order`, `inst`, `drops`); the run you're in is the character's (`ns.db.bossRun`).
+(`ns.db.dungeonBosses`: `names`, `order`, `inst`, `drops`, `loots`); the run you're in is the character's (`ns.db.bossRun`).
+(0.35.874) Each boss is a small table: `DB.Lines(built, dungeon, opts)` gives the boss, its note, a header (`cols`) and its
+drops (indented by `DB.INDENT`), with columns for the slot (`DB.SlotText`), the drop chance (`DB.DropText`: "-", "2 of 5"
+until `DB.DROP_MIN` corpses looted, then a share; only with "Drop chances" on, off by default and not tested) and the
+upgrade for the spec picked at the top (`DB.Specs`, `DB.SpecItems`, `DB.GainFor`, `DB.UpText`; "any" = the best of the
+class's specs). The spec and "Upgrades only" are the character's (`ns.db.bossView`: `role`, `upOnly`; `DB.ViewRole`
+starts at `ns:LevelingRole()`).
+`Modules/Nav/BossNotes.lua` (`ns.bossNotes`) is the note under each boss: Flow's own words (`bossNote` registrations in
+`Modules/Nav/BossNotesData.lua`, by creature number with the name they were written for; `BN.NoteOf` hides one whose name
+doesn't match the boss's, and the diagnostics list it as TO FIX), or the player's edit (`ns.db.bossNotes.edits`, shared by
+the account: right-click > Edit, `BN.Save`, `BN.Reset`). Copy: `BN.OpenCopy` puts it in a box with the words selected for
+Ctrl+C. Party / Raid: `BN.Send` splits it into chat lines (`BN.ChatLines`, 250 letters) and says them through
+`BN.SendChat` (Flow's one wrapper of `SendChatMessage`) in `BN.Channel` (raid, party, or nowhere: greyed out alone), only on
+a click.
 
 `Modules/Crafting/CraftPlan.lua` (`ns.craftPlan`, Flow Crafting Plan) sets your stock against the skill
 plan's steps (`SP._simulate`) in order: `CP.Stages`, `CP.Status`, `CP.Order`, `CP.Lines` are pure.

@@ -21,6 +21,16 @@
 --     VanCleef, and three rares from outside first).
 -- Learned names, orders and drops are game facts, kept for the account (ns.db.dungeonBosses); the run
 -- you're in is your character's (ns.db.bossRun).
+--
+-- (0.35.874) "Organise the gear like tables ... is it an upgrade for Feral Cat, Feral Bear, Restoration ...
+-- drop chances ... boss notes." Each boss is a small table now: its name, Flow's note under it
+-- (BossNotes.lua: copy it, say it in party or raid chat, right-click to edit), then its drops indented
+-- under a header, in columns: the item, its slot or type, how often it dropped (opt-in, below) and how
+-- much better it is for the spec picked at the top ("For: ..."; your class's specs, or any of them,
+-- starting at the role Flow plays you as; kept per character in ns.db.bossView). "Upgrades only" hides
+-- the rest. Drop chances: the game doesn't give them and Flow ships none, so they're learned from the
+-- corpses you loot (ns.db.dungeonBosses.loots, per boss): "-" with none, "2 of 5" until DB.DROP_MIN
+-- looted, then a share. Off by default and marked not tested (Flow Settings, Loot and selling).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -35,19 +45,27 @@ DB.ICON = 16
 DB.RUN_GAP = 3 * 3600    -- back inside after longer than this: a new run
 DB.REDRAW = 0.3          -- seconds to wait for more items to arrive before drawing again
 DB.MAX_DROPS = 30        -- drops seen kept per boss
+DB.DROP_MIN = 10         -- corpses looted before a drop shows as a share ("40%") and not a count ("2 of 5")
+DB.INDENT = 16           -- the drops' indent under their boss
+DB.COL_SLOT, DB.COL_DROP, DB.COL_UP = 96, 44, 60   -- the columns' widths at the right of a drop
 
 ns:OnLoad(function(saved)
     saved.dungeonBosses = saved.dungeonBosses or {}
     saved.bossRun = saved.bossRun or {}
+    saved.bossView = saved.bossView or {}
 end)
 ns:PerCharacter("bossRun")   -- the run you're in is yours; what was learned of the bosses is the account's
+ns:PerCharacter("bossView")  -- the spec the drops are judged for, and "Upgrades only": this character's
 
 local function store()
     local s = ns.db.dungeonBosses
     if type(s) ~= "table" then s = {}; ns.db.dungeonBosses = s end
     s.names, s.order, s.inst, s.drops = s.names or {}, s.order or {}, s.inst or {}, s.drops or {}
+    s.loots = s.loots or {}
     return s
 end
+local function view() ns.db.bossView = ns.db.bossView or {}; return ns.db.bossView end
+DB.View = view
 DB.Store = store
 local function runNow() ns.db.bossRun = ns.db.bossRun or {}; return ns.db.bossRun end
 
@@ -189,14 +207,14 @@ end
 
 -- Pure: one drop as a row. info: { name, quality } from the game (name nil: not sent yet); cmp: the gear
 -- comparison (ns.gear:Compare) or nil; quest: Flow's quest item entry ({ quest, inLog }) or nil; have: how
--- many you carry; role: the spec you level as; seen: dropped for you, off this boss.
+-- many you carry; role: the spec the drops are judged for ("any": the best of them); seen: dropped for
+-- you, off this boss. info.slot: its slot or type (DB.SlotText).
 function DB.LootRow(id, info, cmp, quest, have, role, seen)
     info = info or {}
-    local row = { id = id, name = info.name, quality = info.quality, loaded = info.name ~= nil, seen = seen }
+    local row = { id = id, name = info.name, quality = info.quality, loaded = info.name ~= nil, seen = seen, slot = info.slot }
     if cmp and cmp.canUse and cmp.diffs then
         row.diffs = cmp.diffs
-        local gain = cmp.diffs[role or "dps"]
-        if gain and ns.SpecTrend(gain) == "up" then row.gain = gain end
+        row.gain, row.gainRole = DB.GainFor(cmp.diffs, role or "dps")
     end
     if quest and quest.quest then row.quest, row.inLog = quest.quest, quest.inLog end
     if (tonumber(have) or 0) > 0 then row.have = tonumber(have) end
@@ -234,7 +252,105 @@ function DB.TipLines(r, roleLabel)
     if r.have then out[#out + 1] = string.format("Flow: you carry %d", r.have) end
     if r.seen then out[#out + 1] = string.format("Flow: this boss has dropped it for you %d time%s", r.seen, r.seen == 1 and "" or "s") end
     if r.notListed then out[#out + 1] = "Flow: not in Flow's loot list for this boss: the game dropped it anyway" end
+    if r.dropWords then out[#out + 1] = "Flow: " .. r.dropWords end
     return out
+end
+
+-- Pure: how much better an item is for a role (a score difference that counts as better, else nil), and
+-- for which role. role "any": the best of the three.
+function DB.GainFor(diffs, role)
+    if type(diffs) ~= "table" then return nil end
+    if role == "any" then
+        local best, at
+        for _, r in ipairs({ "dps", "tank", "heal" }) do
+            local d = diffs[r]
+            if d and ns.SpecTrend(d) == "up" and (not best or d > best) then best, at = d, r end
+        end
+        return best, at
+    end
+    local d = diffs[role]
+    if d and ns.SpecTrend(d) == "up" then return d, role end
+    return nil
+end
+
+-- Pure: the upgrade column's words: "+4.2" (green) better, "-1.3" (red) worse, "=" (grey) about the same,
+-- "" for what isn't gear for you. role "any": the best spec's, with its icon (icon(role) -> text).
+function DB.UpText(row, role, icon)
+    local d = row and row.diffs
+    if not d then return "" end
+    local val, at
+    if role == "any" then
+        val, at = row.gain, row.gainRole
+        if not val then
+            for _, r in ipairs({ "dps", "tank", "heal" }) do
+                if d[r] and (not val or d[r] > val) then val, at = d[r], r end
+            end
+        end
+    else
+        val, at = d[role], role
+    end
+    if not val then return "" end
+    local trend = ns.SpecTrend(val)
+    local text = trend == "up" and string.format("|cff66ff66+%.1f|r", val)
+        or trend == "down" and string.format("|cffff6666%.1f|r", val) or "|cff999999=|r"
+    if role == "any" and at and icon then text = (icon(at) or "") .. " " .. text end
+    return text
+end
+
+-- Pure: the drop column. drops: times it dropped off the corpses you looted; loots: how many you looted.
+-- -> the words, and a sentence for the tooltip (nil with none). Never a share made up from too few.
+function DB.DropText(drops, loots, min)
+    min = min or DB.DROP_MIN
+    loots, drops = tonumber(loots) or 0, tonumber(drops) or 0
+    if loots <= 0 then return "-", nil end
+    local said = string.format("dropped %d of the %d time%s you looted this boss", drops, loots, loots == 1 and "" or "s")
+    if loots < min then return string.format("%d of %d", drops, loots), said end
+    local pct = drops * 100 / loots
+    if drops > 0 and pct < 1 then return "<1%", said end
+    return string.format("%d%%", math.floor(pct + 0.5)), said
+end
+
+-- Pure: an item's slot or type for its column, from what the game says of it: armour by its kind and slot
+-- ("Leather Hands"), a weapon by its kind ("Two-Handed Maces"), gear else by its slot ("Finger"), the rest
+-- by its type ("Recipe", "Quest"). slotName(equipLoc) -> the game's word for the slot.
+local ARMOUR = { Cloth = true, Leather = true, Mail = true, Plate = true }
+function DB.SlotText(equipLoc, itemType, subType, classID, slotName)
+    local slot = equipLoc and equipLoc ~= "" and slotName and slotName(equipLoc) or nil
+    if classID == 2 and subType and subType ~= "" then return subType end
+    if slot then
+        if classID == 4 and subType and ARMOUR[subType] then return subType .. " " .. slot end
+        return slot
+    end
+    if classID == 9 then return itemType end          -- (a recipe: "Recipe", whatever the profession)
+    if subType and subType ~= "" and subType ~= "Junk" and subType ~= "Other" then return subType end
+    return itemType
+end
+
+-- Pure: the specs to judge the drops for: your class's, one per role (damage, tank, healer), then any of
+-- them. specs: class data's { dps = { name }, ... } (nil: the plain roles); label(role) -> its name.
+function DB.Specs(specs, label)
+    local out = {}
+    for _, role in ipairs({ "dps", "tank", "heal" }) do
+        local s = specs and specs[role]
+        if s or not specs then out[#out + 1] = { role = role, name = s and s.name or (label and label(role)) or role } end
+    end
+    out[#out + 1] = { role = "any", name = "Any of your specs" }
+    return out
+end
+
+-- The spec picked at the top (else the role Flow plays you as).
+function DB.ViewRole()
+    local r = view().role
+    if r == "any" or r == "dps" or r == "tank" or r == "heal" then return r end
+    return ns.LevelingRole and ns:LevelingRole() or "dps"
+end
+function DB.ViewName(role)
+    role = role or DB.ViewRole()
+    if role == "any" then return "any of your specs" end
+    return ns.RoleName and ns:RoleName(role) or role
+end
+function DB.DropsOn()
+    return ns.db and ns.db.settings and ns.db.settings.bossDropChance == true or false
 end
 
 -------------------------------------------------------------------------------
@@ -330,6 +446,8 @@ function DB.OnLoot()
     for npc, got in pairs(seenNpc) do
         if got.guid and not DB.looted[got.guid] then
             DB.looted[got.guid] = true
+            -- (0.35.874) Each corpse looted counts, for the drop chances: what it dropped over how often.
+            s.loots[npc] = (s.loots[npc] or 0) + 1
             local d = s.drops[npc] or {}
             local kinds = 0
             for _ in pairs(d) do kinds = kinds + 1 end
@@ -360,8 +478,10 @@ ns:On("LOOT_OPENED", function() pcall(DB.OnLoot) end)
 local QUALITY = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
 
 -- One drop of the list, read from the game now.
+local function slotName(loc) local s = _G[loc]; return type(s) == "string" and s ~= "" and s or nil end
+
 function DB.ReadItem(id, boss, role, quests)
-    local name, link, quality = A.ItemInfo(id)
+    local name, link, quality, _, _, itemType, subType, _, equipLoc, _, _, classID = A.ItemInfo(id)
     name, link, quality = A.Safe(name), A.Safe(link), A.Safe(quality)
     if not name and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     local cmp
@@ -369,29 +489,34 @@ function DB.ReadItem(id, boss, role, quests)
         local ok, c = pcall(ns.gear.Compare, ns.gear, link)
         cmp = ok and c or nil
     end
-    local seen
+    local seen, looted = nil, 0
     for _, npc in ipairs(boss.npcs or {}) do
         local d = store().drops[npc]
         if d and d[id] then seen = (seen or 0) + d[id] end
+        looted = looted + (store().loots[npc] or 0)
     end
-    local row = DB.LootRow(id, { name = name, quality = quality }, cmp, quests and quests[id], A.Count and A.Count(id) or 0, role, seen)
+    local slot = name and DB.SlotText(A.Safe(equipLoc), A.Safe(itemType), A.Safe(subType), A.Safe(classID), slotName) or nil
+    local row = DB.LootRow(id, { name = name, quality = quality, slot = slot }, cmp, quests and quests[id], A.Count and A.Count(id) or 0, role, seen)
     row.link = link
+    row.drop, row.dropWords = DB.DropText(seen, looted)
+    if not DB.DropsOn() then row.dropWords = nil end
     return row
 end
 
--- Everything the list shows for a dungeon. -> { inst, how, bosses = { { name, source, place, i, rows } },
---   items, loading, names = { game, journal, questie, none } } or nil (Flow has no boss list for it)
-function DB.Build(name)
+-- Everything the list shows for a dungeon. role: the spec the drops are judged for (default: the one picked
+-- at the top). -> { inst, how, role, bosses = { { name, source, place, i, rows, boss, note, noteSource,
+--   noteWhy } }, items, loading, names = { game, journal, questie, none } } or nil (no boss list for it)
+function DB.Build(name, role)
     local inst, how = DB.InstanceOf(name)
     if not inst then return nil end
     local s = store()
-    local role = ns.LevelingRole and ns:LevelingRole() or "dps"
+    role = role or DB.ViewRole()
     local quests
     if ns.quests and ns.quests.QuestItems then
         local ok, q = pcall(ns.quests.QuestItems, ns.quests)
         quests = ok and q or nil
     end
-    local out = { inst = inst, how = how, bosses = {}, items = 0, loading = 0, names = { game = 0, journal = 0, questie = 0, none = 0 } }
+    local out = { inst = inst, how = how, role = role, bosses = {}, items = 0, loading = 0, names = { game = 0, journal = 0, questie = 0, none = 0 } }
     for _, o in ipairs(DB.Ordered(inst, s.order[inst.id])) do
         local b = o.boss
         local bname, source = DB.NameOf(b, { learned = s.names, journal = DB.JournalBoss, questie = questieName })
@@ -419,13 +544,21 @@ function DB.Build(name)
             out.items = out.items + 1
             if not r.loaded then out.loading = out.loading + 1 end
         end
-        out.bosses[#out.bosses + 1] = { name = bname, source = source, place = o.place, i = o.i, rows = rows }
+        local entry = { name = bname, source = source, place = o.place, i = o.i, rows = rows, boss = b }
+        if ns.bossNotes then
+            local okN, text, nsrc, why = pcall(ns.bossNotes.For, b, bname)
+            if okN then entry.note, entry.noteSource, entry.noteWhy = text, nsrc, why end
+        end
+        out.bosses[#out.bosses + 1] = entry
     end
     return out
 end
 
--- Pure: the list's lines, top to bottom: { kind = "head"|"boss"|"item"|"none", text, ... }.
-function DB.Lines(built, dungeon)
+-- Pure: the list's lines, top to bottom: { kind = "head"|"boss"|"note"|"cols"|"item"|"none", text, ... }.
+-- opts (optional): upOnly = only the drops better for the spec; spec = its name (for "nothing better for").
+-- Each boss: its name, its note, then a header and its drops (indented under it).
+function DB.Lines(built, dungeon, opts)
+    opts = opts or {}
     local out = {}
     if not built then
         out[#out + 1] = { kind = "none", text = string.format("Flow has no list of %s's bosses.", tostring(dungeon or "this dungeon")) }
@@ -438,15 +571,44 @@ function DB.Lines(built, dungeon)
     for n, b in ipairs(built.bosses) do
         if met > 0 and n == met + 1 then out[#out + 1] = { kind = "head", text = "Not beaten yet:" } end
         out[#out + 1] = { kind = "boss", text = string.format("%d. %s", n, b.name or "A boss Flow can't name yet"), boss = b }
-        if #b.rows == 0 then out[#out + 1] = { kind = "none", text = "  drops nothing Flow knows of" } end
-        for _, r in ipairs(b.rows) do out[#out + 1] = { kind = "item", row = r } end
+        if b.note then out[#out + 1] = { kind = "note", text = b.note, boss = b, yours = b.noteSource == "yours" } end
+        local shown = {}
+        for _, r in ipairs(b.rows) do
+            if not opts.upOnly or r.gain then shown[#shown + 1] = r end
+        end
+        if #b.rows == 0 then out[#out + 1] = { kind = "none", text = "drops nothing Flow knows of" }
+        elseif #shown == 0 then out[#out + 1] = { kind = "none", text = "nothing better for " .. tostring(opts.spec or "your spec"), hidden = #b.rows }
+        else
+            out[#out + 1] = { kind = "cols" }
+            for _, r in ipairs(shown) do out[#out + 1] = { kind = "item", row = r } end
+        end
     end
     return out
 end
 
-local function roleLabel()
-    local role = ns.LevelingRole and ns:LevelingRole() or "dps"
-    return ns.RoleName and ns:RoleName(role) or role
+-- Pure: each kind of line's height (a note's and a heading's follow their words, measured when drawn).
+DB.LINE_H = { boss = 22, cols = 14, item = 18, none = 16, head = 18, note = 16 }
+
+local function roleLabel() return DB.ViewName() end
+
+local function roleIcon(role) return ns.RoleIcon and ns:RoleIcon(role, 12) or role end
+
+-- A column's words in a line.
+local function col(r, w, justify)
+    local fs = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetWidth(w)
+    fs:SetJustifyH(justify)
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function smallButton(r, text, w)
+    local b = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+    b:SetSize(w, 18)
+    b:SetText(text)
+    if b.GetFontString and b:GetFontString() then b:GetFontString():SetFontObject("GameFontNormalSmall") end
+    b:Hide()
+    return b
 end
 
 local function line(f, i)
@@ -455,24 +617,48 @@ local function line(f, i)
     if r then return r end
     r = CreateFrame("Button", nil, f.bossList)
     r:SetHeight(DB.ROW_H)
-    r:SetPoint("TOPLEFT", 0, -(i - 1) * DB.ROW_H)
-    r:SetPoint("RIGHT", f.bossList, "RIGHT", 0, 0)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.bg:Hide()
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(DB.ICON, DB.ICON)
-    r.icon:SetPoint("LEFT", 2, 0)
-    r.note = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.note:SetPoint("RIGHT", -2, 0)
-    r.note:SetJustifyH("RIGHT")
+    r.up = col(r, DB.COL_UP, "RIGHT")
+    r.up:SetPoint("RIGHT", -2, 0)
+    r.drop = col(r, DB.COL_DROP, "RIGHT")
+    r.drop:SetPoint("RIGHT", r.up, "LEFT", -4, 0)
+    r.slot = col(r, DB.COL_SLOT, "LEFT")
     r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.text:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
-    r.text:SetPoint("RIGHT", r.note, "LEFT", -4, 0)
     r.text:SetJustifyH("LEFT")
-    r.text:SetWordWrap(false)
-    r.badge = ns.SpecBadge and ns:SpecBadge(r, 8) or nil
-    if r.badge then r.badge:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 3, 0) end
+    -- (The boss's buttons: its note copied, or said in your group's chat.)
+    r.send = smallButton(r, "Party", 48)
+    r.send:SetPoint("RIGHT", -2, 0)
+    r.copy = smallButton(r, "Copy", 46)
+    r.copy:SetPoint("RIGHT", r.send, "LEFT", -4, 0)
+    r.copy:SetScript("OnClick", function(self) DB.CopyNote(self:GetParent()) end)
+    r.send:SetScript("OnClick", function(self) DB.SendNote(self:GetParent()) end)
+    r.copy:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        ns.TipLines(GameTooltip, { "Copy the note", "Opens it in a box with the words selected: press Ctrl+C." })
+        GameTooltip:Show()
+    end)
+    r.send:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        local ch = ns.bossNotes and ns.bossNotes.ChannelNow()
+        ns.TipLines(GameTooltip, ch and { "Say the note in " .. (ch == "RAID" and "raid" or "party") .. " chat", "Only when you click: Flow never says it by itself." }
+            or { "Say the note in party chat", "You're not in a group: join a party or raid to say it." })
+        GameTooltip:Show()
+    end)
+    r.copy:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.send:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnEnter", function(self) DB.Tip(self) end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r:SetScript("OnClick", function(self)
+    r:SetScript("OnClick", function(self, button)
+        -- (Right-click a boss or its note: copy, say, edit. Left-click a note: copy it.)
+        if self.boss and ns.bossNotes and (button == "RightButton" or self.isNote) then
+            if button == "RightButton" then ns.bossNotes.OpenMenu(f, self.boss) else DB.CopyNote(self) end
+            return
+        end
         -- (Shift-click: the item's link in the chat box, the way the game's own lists do it.)
         if self.item and self.item.link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
             ChatEdit_InsertLink(self.item.link)
@@ -482,13 +668,29 @@ local function line(f, i)
     return r
 end
 
--- A row's tooltip: the game's own for an item, with Flow's lines under it.
+-- The note of a line's boss, copied or said.
+function DB.CopyNote(r)
+    local f = DM._Frame and DM._Frame()
+    if not (r and r.boss and r.boss.note and ns.bossNotes and f) then return nil end
+    return ns.bossNotes.OpenCopy(f, r.boss)
+end
+function DB.SendNote(r)
+    if not (r and r.boss and r.boss.note and ns.bossNotes) then return 0 end
+    return ns.bossNotes.Send(r.boss.name, r.boss.note)
+end
+
+-- A line's tooltip: the game's own for an item, with Flow's lines under it.
 function DB.Tip(row)
     local tip = ns.Tip(row, "ANCHOR_RIGHT")
     if row.item then
         local ok = pcall(tip.SetHyperlink, tip, row.item.link or ("item:" .. row.item.id))
         if not ok then tip:AddLine("item " .. tostring(row.item.id)) end
         for _, l in ipairs(DB.TipLines(row.item, roleLabel())) do tip:AddLine(l, 0.4, 0.8, 1, true) end
+    elseif row.isNote and row.boss then
+        tip:AddLine(row.boss.name or "Boss")
+        ns.TipLine(tip, row.boss.noteSource == "yours" and "Your own note (kept for every character on this account)."
+            or "Flow's own short summary, written for Flow: what to know to beat it.", 0.7, 0.7, 0.7)
+        ns.TipLine(tip, "Click: copy it. Right-click: say it in your group's chat, or edit it.", 0.4, 0.8, 1)
     elseif row.boss then
         local b = row.boss
         tip:AddLine(b.name or "A boss Flow can't name yet")
@@ -496,6 +698,12 @@ function DB.Tip(row)
         else tip:AddLine("Not beaten yet: Flow learns where it comes in a run when you beat it.", 1, 1, 1, true) end
         if b.source == "questie" then tip:AddLine("Its name is from Questie; the game will say it when you meet it.", 0.7, 0.7, 0.7, true) end
         if not b.name then tip:AddLine("Target it once and Flow learns its name.", 0.7, 0.7, 0.7, true) end
+        tip:AddLine(b.note and "Right-click: copy, say or edit its note." or "Right-click: write a note for it.", 0.4, 0.8, 1, true)
+    elseif row.isCols then
+        local words = { "The drops", "Slot: where it's worn, or what it is." }
+        if DB.DropsOn() then words[#words + 1] = "Drop: how often it dropped off the corpses of this boss you looted (\"2 of 5\" until Flow has seen enough)." end
+        words[#words + 1] = "Upgrade: how much better than what you wear, for " .. roleLabel() .. " (pick another spec at the top)."
+        ns.TipLines(tip, words)
     else
         tip:AddLine(row.text:GetText() or "")
     end
@@ -503,55 +711,195 @@ function DB.Tip(row)
     return tip
 end
 
+local function anchorText(r, left, wrap, width)
+    r.text:ClearAllPoints()
+    r.text:SetWordWrap(wrap)
+    if wrap then
+        r.text:SetPoint("TOPLEFT", r, "TOPLEFT", left, -2)
+        r.text:SetWidth(width - left - 4)
+    else
+        r.text:SetWidth(0)
+        r.text:SetPoint("LEFT", r, "LEFT", left, 0)
+    end
+end
+
 -- Draws the list for a dungeon at the window's right. -> the lines drawn
 function DB.Draw(f, name)
     if not (f and f.bossList) then return {} end
-    local okB, built = pcall(DB.Build, name)
+    pcall(DB.Controls, f)
+    local role = DB.ViewRole()
+    local okB, built = pcall(DB.Build, name, role)
     if not okB then
         ns:Log("dungeon", "bosses: couldn't list " .. tostring(name) .. ": " .. tostring(built))
         built = nil
     end
     DB.last = { name = name, built = built }
-    local lines = DB.Lines(built, name)
+    local lines = DB.Lines(built, name, { upOnly = view().upOnly, spec = DB.ViewName(role) })
+    local width = f.bossList:GetWidth()
+    local drops = DB.DropsOn()
+    local channel = ns.bossNotes and ns.bossNotes.ChannelNow()
+    local good = ns.theme.good
+    local y = 0
     for i, l in ipairs(lines) do
         local r = line(f, i)
-        r.item, r.boss = nil, nil
+        r.item, r.boss, r.isNote, r.isCols = nil, nil, nil, nil
         r.icon:SetTexCoord(0, 1, 0, 1)
-        r.note:SetText("")
-        if r.badge then r.badge:Hide() end
+        r.icon:Hide(); r.bg:Hide()
+        r.slot:SetText(""); r.drop:SetText(""); r.up:SetText("")
+        r.copy:Hide(); r.send:Hide()
+        local h = DB.LINE_H[l.kind] or DB.ROW_H
         if l.kind == "item" then
             local it = l.row
             r.item = it
+            r.icon:ClearAllPoints()
+            r.icon:SetPoint("LEFT", DB.INDENT, 0)
             r.icon:SetTexture(A.ItemIcon(it.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
             r.icon:Show()
+            anchorText(r, DB.INDENT + DB.ICON + 4, false)
+            r.slot:ClearAllPoints()
+            r.slot:SetPoint("RIGHT", drops and r.drop or r.up, "LEFT", -6, 0)
+            r.text:SetPoint("RIGHT", r.slot, "LEFT", -4, 0)
             local hex = QUALITY[it.quality or 1] or "ffffff"
-            r.text:SetText(it.loaded and ("|cff" .. hex .. it.name .. "|r") or "|cff888888Loading...|r")
-            r.note:SetText(DB.RowNote(it))
-            if r.badge and it.diffs then r.badge:Set(it.diffs) end
-            r.text:SetPoint("LEFT", r.icon, "RIGHT", 4 + ((r.badge and r.badge:IsShown()) and 32 or 0), 0)
+            local note = DB.RowNote(it)
+            r.text:SetText((it.loaded and ("|cff" .. hex .. it.name .. "|r") or "|cff888888Loading...|r") .. (note ~= "" and ("  " .. note) or ""))
+            r.slot:SetText(it.slot and ("|cffbbbbbb" .. it.slot .. "|r") or "")
+            if drops then r.drop:SetText("|cffcccccc" .. tostring(it.drop or "-") .. "|r") end
+            r.up:SetText(DB.UpText(it, role, roleIcon))
+            -- (An upgrade for the spec picked: the line lit faintly green.)
+            if it.gain then r.bg:SetColorTexture(good[1], good[2], good[3], 0.10); r.bg:Show() end
         elseif l.kind == "boss" then
             r.boss = l.boss
+            r.icon:ClearAllPoints()
+            r.icon:SetPoint("LEFT", 2, 0)
             r.icon:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
             r.icon:Show()
-            r.text:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
+            anchorText(r, DB.ICON + 6, false)
             r.text:SetText("|cffffd200" .. l.text .. "|r")
-        else
-            r.icon:Hide()
-            r.text:SetPoint("LEFT", r, "LEFT", 2, 0)
+            if l.boss.note then
+                r.copy:Show(); r.send:Show()
+                r.send:SetText(channel == "RAID" and "Raid" or "Party")
+                if channel then r.send:Enable() else r.send:Disable() end
+                r.text:SetPoint("RIGHT", r.copy, "LEFT", -4, 0)
+            else
+                r.text:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+            end
+            r.bg:SetColorTexture(1, 1, 1, 0.04); r.bg:Show()
+        elseif l.kind == "note" then
+            r.boss, r.isNote = l.boss, true
+            anchorText(r, DB.INDENT, true, width)
+            r.text:SetText("|cffd9cfb0" .. l.text .. "|r" .. (l.yours and "  |cff888888(your words)|r" or ""))
+            h = math.max(h, math.ceil((r.text:GetStringHeight() or 12) + 6))
+        elseif l.kind == "cols" then
+            r.isCols = true
+            anchorText(r, DB.INDENT + DB.ICON + 4, false)
+            r.slot:ClearAllPoints()
+            r.slot:SetPoint("RIGHT", drops and r.drop or r.up, "LEFT", -6, 0)
+            r.text:SetPoint("RIGHT", r.slot, "LEFT", -4, 0)
+            r.text:SetText("|cff888888Item|r")
+            r.slot:SetText("|cff888888Slot|r")
+            if drops then r.drop:SetText("|cff888888Drop|r") end
+            r.up:SetText("|cff888888Upgrade|r")
+        elseif l.kind == "head" then
+            anchorText(r, 2, true, width)
             r.text:SetText("|cffaaaaaa" .. l.text .. "|r")
+            h = math.max(h, math.ceil((r.text:GetStringHeight() or 12) + 6))
+        else
+            anchorText(r, DB.INDENT, false)
+            r.text:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+            r.text:SetText("|cffaaaaaa" .. tostring(l.text) .. "|r")
         end
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", f.bossList, "TOPLEFT", 0, -y)
+        r:SetPoint("RIGHT", f.bossList, "RIGHT", 0, 0)
+        r:SetHeight(h)
+        r.lineKind = l.kind
+        y = y + h
         r:Show()
     end
     for i = #lines + 1, #(f.bossRows or {}) do f.bossRows[i]:Hide() end
-    f.bossList:SetHeight(math.max(1, #lines * DB.ROW_H))
+    f.bossList:SetHeight(math.max(1, y))
     f.bossDungeon = name
     DB.waiting = built and built.loading > 0 or false
     return lines
 end
 
+-------------------------------------------------------------------------------
+-- The bar over the list: which spec the drops are judged for, and "Upgrades only"
+-------------------------------------------------------------------------------
+-- Pure: the "For:" menu. specs: DB.Specs; current: the role picked; pick(role) is called by a click.
+function DB.SpecItems(specs, current, pick)
+    local items = { { title = true, text = "Judge the drops for", tipLines = { "Judge the drops for",
+        "The Upgrade column and the green lines say how much better each drop is for this spec than what you wear (Flow's gear scores)." } } }
+    for _, s in ipairs(specs or {}) do
+        items[#items + 1] = { text = s.name, radio = true, checked = s.role == current, func = function() pick(s.role) end }
+    end
+    return items
+end
+
+function DB.Pick(role)
+    view().role = role
+    DB.Redraw()
+end
+function DB.SetUpOnly(on)
+    view().upOnly = on and true or nil
+    DB.Redraw()
+end
+
+function DB.Controls(f)
+    if f.bossSpec then
+        f.bossSpec:SetText("For: " .. DB.ViewName())
+        f.bossUpOnly:SetChecked(view().upOnly == true)
+        return
+    end
+    local spec = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    spec:SetSize(220, 20)
+    spec:SetPoint("BOTTOMLEFT", f.bossScroll, "TOPLEFT", 0, 4)
+    spec:SetScript("OnClick", function()
+        if not (ns.menu and ns.menu.Open) then return end
+        local d = ns.ClassData and ns:ClassData()
+        ns.menu:Open(DB.SpecItems(DB.Specs(d and d.specs, function(r) return ns.ROLE_LABEL[r] end), DB.ViewRole(), DB.Pick))
+    end)
+    spec:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        ns.TipLines(GameTooltip, { "Which spec the drops are judged for", "Starts as the role Flow plays you as. The Upgrade column, the green lines and \"Upgrades only\" follow it." })
+        GameTooltip:Show()
+    end)
+    spec:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.bossSpec = spec
+    local up = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    up:SetSize(22, 22)
+    up:SetPoint("LEFT", spec, "RIGHT", 10, 0)
+    up.label = up:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    up.label:SetPoint("LEFT", up, "RIGHT", 2, 0)
+    up.label:SetText("Upgrades only")
+    up:SetScript("OnClick", function(self) DB.SetUpOnly(self:GetChecked() and true or false) end)
+    up:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        ns.TipLines(GameTooltip, { "Upgrades only", "Only the drops better than what you wear for the spec picked. Bosses and their notes stay." })
+        GameTooltip:Show()
+    end)
+    up:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.bossUpOnly = up
+    spec:SetText("For: " .. DB.ViewName())
+    up:SetChecked(view().upOnly == true)
+end
+
+-- The list drawn again now (a click), if it's shown.
+function DB.Redraw()
+    local f = DM._Frame and DM._Frame()
+    if f and f:IsShown() and f.bossDungeon then
+        local ok, err = pcall(DB.Draw, f, f.bossDungeon)
+        if not ok then ns:Log("dungeon", "bosses: " .. tostring(err)) end
+        return ok
+    end
+    return false
+end
+
 -- Something changed (an item arrived, a boss was beaten): the list drawn again, once, a moment later.
+-- now: at once (a note saved, a click).
 local pending = false
-function DB.Changed()
+function DB.Changed(now)
+    if now then return DB.Redraw() end
     if pending or not (C_Timer and C_Timer.After) then return end
     local f = DM._Frame and DM._Frame()
     if not (f and f:IsShown() and f.bossDungeon) then return end
@@ -563,6 +911,8 @@ function DB.Changed()
     end)
 end
 ns:On("GET_ITEM_INFO_RECEIVED", function() if DB.waiting then DB.Changed() end end)
+-- (Joining or leaving a group: the Party / Raid buttons lit or greyed.)
+ns:On("GROUP_ROSTER_UPDATE", function() DB.Changed() end)
 
 -- Flow Dungeon Map's window calls this when it draws a dungeon (DungeonMap.lua).
 function DM.DrawBosses(f, name) return DB.Draw(f, name) end
@@ -611,12 +961,45 @@ function DM.BossLines()
         out[#out + 1] = b and string.format("  last listed: %s (instance %d, found by %s): %d bosses (names: game %d, journal %d, Questie %d, none %d), %d drops, %d still loading",
                 tostring(last.name), b.inst.id, tostring(b.how), #b.bosses, b.names.game, b.names.journal, b.names.questie, b.names.none, b.items, b.loading)
             or string.format("  last listed: %s: Flow has no boss list for it", tostring(last.name))
+        if b then
+            -- (0.35.874) The notes: how many bosses had one, and any of Flow's filed under the wrong name.
+            local notes, yours, wrong = 0, 0, {}
+            for _, x in ipairs(b.bosses) do
+                if x.note then notes = notes + 1 end
+                if x.noteSource == "yours" then yours = yours + 1 end
+                if x.noteWhy == "mismatch" then wrong[#wrong + 1] = tostring(x.name) .. " (" .. tostring(x.boss and x.boss.npcs and x.boss.npcs[1]) .. ")" end
+            end
+            out[#out + 1] = string.format("  notes: %d of %d bosses (%d your own); judged for %s; upgrades only %s; drop chances %s",
+                notes, #b.bosses, yours, tostring(b.role), view().upOnly and "on" or "off", DB.DropsOn() and "on" or "off")
+            if #wrong > 0 then out[#out + 1] = "  TO FIX: Flow's note filed under another boss's name, not shown: " .. table.concat(wrong, ", ") end
+        end
     end
+    local looted, kinds = 0, 0
+    for _, n in pairs(s.loots) do looted = looted + n; kinds = kinds + 1 end
+    local flowNotes, edits = 0, 0
+    if ns.bossNotes then flowNotes, edits = ns.bossNotes.Counts() end
+    out[#out + 1] = string.format("  boss notes: %d of Flow's, %d edited by you; corpses looted for drop chances: %d of %d boss(es)", flowNotes, edits, looted, kinds)
     return out
 end
 
 ns:Register("help", "dungeonbosses", { order = 53, title = "Flow Dungeon Map's bosses and loot", lines = {
-    "Right of the map: the dungeon's bosses, each with what it drops. The spec marks say better or worse than what each spec wears; Quest, that a quest of yours needs it; and how many you carry.",
+    "Right of the map: the dungeon's bosses, each with Flow's short note on how to beat it and a table of what it drops: the item, its slot, and how much better it is than what you wear.",
+    "\"For:\" at the top picks the spec the drops are judged for (your class's, or any of them); \"Upgrades only\" hides the rest.",
+    "Click a note to copy it (Ctrl+C), or press Party / Raid beside the boss to say it in your group's chat. Right-click a boss or its note to edit the note: your words are kept for the account.",
+    "Drop chances (Flow Settings, Loot and selling; not tested yet) are learned from the corpses you loot: a count until Flow has seen enough, then a share.",
     "The game doesn't say where bosses stand, so they're listed, not on the picture. The order is the one you beat them in, learned each run; until then, the loot list's.",
     "Point at a drop for the game's tooltip; shift-click it to link it in chat.",
 } })
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "loot", topic = "gear.loot", label = "Drop chances on Flow Dungeon Map (not tested yet)",
+        tip = "A Drop column in each boss's table: how often each item dropped off the corpses of that boss you looted. A count (\"2 of 5\") until Flow has seen "
+            .. DB.DROP_MIN .. ", then a share. Learned only from what you loot: never a made-up number. Not tested in game yet, so it's off until you try it.",
+        synonyms = { "drop rate", "loot table", "boss loot" },
+        get = DB.DropsOn,
+        set = function(on)
+            ns.db.settings = ns.db.settings or {}
+            ns.db.settings.bossDropChance = on and true or nil
+            DB.Changed(true)
+        end }
+end

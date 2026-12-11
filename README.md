@@ -153,6 +153,13 @@ Flow for WoW is a separate project from Flow Engine.
   the order you beat them (learned each run), each with what it drops: the game's names, icons and
   tooltips, your spec marks (better or worse than what you wear), "Quest" for what a quest of yours needs,
   how many you carry, and drops the game gave you that the list didn't have.
+- **Boss tables, notes and drop chances** (0.35.874): each boss on Flow Dungeon Map is a small table: its name,
+  Flow's own short note on how to beat it (click to copy it with Ctrl+C, Party / Raid to say it in your group's
+  chat, right-click to edit it: your words are kept for the account), then its drops indented under it in
+  columns: item, slot, drop chance and how much better it is than what you wear. "For:" picks the spec it's
+  judged for (your class's, or any of them; it starts at your role), "Upgrades only" hides the rest. Drop
+  chances are learned from the corpses you loot (a count until there's enough, never a made-up number; off by
+  default, not tested yet: Flow Settings, Loot and selling). Notes so far for the dungeons up to Maraudon.
 - **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map
   draws the squares you've walked through in it (kept for all your characters, more each run),
   with you and the bosses you beat marked. It needs the game to say where you are inside.

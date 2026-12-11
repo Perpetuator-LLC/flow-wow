@@ -45,7 +45,7 @@ function DM.FloorLayout(n, room)
     local w = math.min(DM.FLOOR_W, math.floor((room - (n - 1) * DM.FLOOR_GAP) / n))
     return w, w < 60
 end
-DM.SIDE_W = 300                   -- the boss list at the right (DungeonBosses.lua)
+DM.SIDE_W = 470                   -- the boss list at the right (DungeonBosses.lua; 0.35.874: wider, for its tables)
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -384,7 +384,7 @@ local function build()
     f.canvas:SetSize(DM.MAX_W, DM.MAX_H)
     -- (0.35.819) The bosses and what each drops, in a list at the right (DungeonBosses.lua).
     f.bossScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.bossScroll:SetPoint("TOPLEFT", f, "TOPLEFT", DM.MAX_W + 20, -66)
+    f.bossScroll:SetPoint("TOPLEFT", f, "TOPLEFT", DM.MAX_W + 20, -94)   -- (0.35.874: under the "For:" bar)
     f.bossScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 8)
     f.bossList = CreateFrame("Frame", nil, f.bossScroll)
     f.bossList:SetSize(DM.SIDE_W - 30, 1)
