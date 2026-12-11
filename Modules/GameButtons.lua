@@ -574,6 +574,12 @@ ns.commands.buttons = function(arg)
         for i, l in ipairs(ns.pullRecord.PrintLines()) do if i == 1 then ns:Print(l) else print(l) end end
         return
     end
+    -- (0.35.879) /flow buttons pins: the presses you gave a spell in Flow Buttons (ButtonPins.lua).
+    if arg == "pins" and ns.buttonPins then
+        for i, l in ipairs(ns.buttonPins.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+        if ns.afterFight then print("  " .. ns.afterFight.Line()) end
+        return
+    end
     if arg == "on" or arg == "off" then GB:Set(arg == "on") end
     GB:Attach()
     ns:Print("Flow buttons on WoW's windows: " .. (GB.On() and "on" or "off") .. "  (/flow buttons on|off)")

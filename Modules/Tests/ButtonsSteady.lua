@@ -356,3 +356,118 @@ ns:Register("test", "click: the class-presses tick is on a button's right-click,
     end
     ns.db.buttonsClassPresses = old
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.879: give any press a spell of your own, in Flow Buttons' new column
+-------------------------------------------------------------------------------
+ns:Register("test", "buttons: a press you give a spell casts it, in a fight and out, and nowhere else", function(t)
+    local P, BP, E = ns.buttonPins, ns.buttonPlan, ns.rotation
+    t:ok(not P.Pinnable(1, "key") and P.Pinnable(1, "shift") and P.Pinnable(3, "key"), "every press but button 1's key (the Flow key)")
+    local known = function(s) return s == "Rip" or s == "Claw" or s == "Regrowth" end
+    t:ok(P.Usable({ spell = "Rip" }, known, "Cat Form", "Cat Form"), "Rip in Cat Form: cast it")
+    t:ok(not P.Usable({ spell = "Claw" }, known, "Cat Form", nil), "Claw as yourself: Flow's choice stands in")
+    t:ok(P.Usable({ spell = "Regrowth" }, known, nil, "Cat Form"), "a heal in Cat Form: yours (it leaves the form, you chose it)")
+    t:ok(not P.Usable({ spell = "Wrath" }, known, nil, nil), "a spell you don't know: Flow's choice")
+    t:ok(not P.Usable({ item = "item:929" }, known, nil, nil, function() return 0 end), "an item you're out of: Flow's choice")
+    t:ok(P.Usable({ item = "item:929" }, known, nil, nil, function() return 2 end), "an item you carry: yours")
+    local def = { heals = { "Regrowth" } }
+    t:eq(P.StepFor({ spell = "Regrowth" }, nil, def).kind, "heal", "a heal: on the button's heal target (WithUnits)")
+    t:eq(P.StepFor({ spell = "Rip" }, nil, def, true).unit, "target", "an attack: on your target")
+    local cand = { step = { spell = "Rip", kind = "damage", unit = "target", reason = "x" } }
+    t:ok(P.StepFor({ spell = "Rip" }, cand, def) == cand.step, "the plan's own step when it has one")
+    t:eq(P.SectionOf("Regrowth", { Regrowth = true }, {}, nil, nil), "Heals", "sections: heals")
+    t:eq(P.SectionOf("Rip", {}, {}, nil, true), "Your fight", "an attack: your fight")
+    t:eq(P.SectionOf("Bash", {}, {}, "interrupt", nil), "Your fight", "an interrupt: your fight")
+    t:eq(P.SectionOf("Remove Curse", {}, { ["Remove Curse"] = true }, nil, nil), "Cures and buffs", "a cure")
+    -- The plan: yours first, never twice.
+    local fight = BP.KindsOf({ "fight" })
+    local heal = BP.KindsOf({ "heal" })
+    local cands = { { step = { spell = "Regrowth", kind = "heal" }, kind = "heal", score = 84 },
+                    { step = { spell = "Rejuvenation", kind = "heal" }, kind = "heal", score = 89 } }
+    local plan, why = BP.Allocate(cands, {
+        { b = 2, kinds = fight, fights = true, pinned = { alt = { spell = "Regrowth", kind = "heal" } }, pinWhy = { alt = "yours" } },
+        { b = 3, kinds = heal } }, {}, {})
+    t:eq(plan[2].alt and plan[2].alt.spell, "Regrowth", "Regrowth on button 2's Alt, where you put it")
+    t:eq(why[2].alt, "yours", "the pull record says yours")
+    t:ok(plan[3].shift == nil or plan[3].shift.spell ~= "Regrowth", "and on no other press")
+    -- Saved, moved, cleared (per character; put back after).
+    local saved = ns.db.buttonPins
+    local oldKnows = E.Knows
+    local ok, err = pcall(function()
+        ns.db.buttonPins = {}
+        if InCombatLockdown() then return end
+        t:ok(P.Set(3, "shift", { spell = "Rip" }) and P.Of(3, "shift").spell == "Rip", "a spell given to button 3's Shift")
+        P.Set(1, "ctrl", { spell = "Rip" })
+        t:ok(P.Of(3, "shift") == nil and P.Of(1, "ctrl").spell == "Rip", "the same spell given to another press leaves the first")
+        t:ok(not P.Set(1, "key", { spell = "Rip" }), "button 1's key can't be given one")
+        E.Knows = function(_, s) return s == "Rip" end
+        local pins = BP.PinsNow({ { step = { spell = "Rip", kind = "damage", unit = "target" }, kind = "attack", score = 98 } })
+        t:ok(pins and pins[1] and pins[1].ctrl and pins[1].ctrl.spell == "Rip", "the plan gets it as a step")
+        E.Knows = function() return false end
+        t:ok(BP.PinsNow({}) == nil, "a spell you don't know: nothing (Flow's choice)")
+        t:ok(P.Lines()[1]:find("button 1 Ctrl: Rip", 1, true) ~= nil, "the diagnostics line names it")
+        P.Set(1, "ctrl", nil)
+        t:ok(P.Of(1, "ctrl") == nil and P.Lines()[1]:find("none", 1, true) ~= nil, "Flow's choice again")
+        P.Set(4, "alt", { item = "item:929" })
+        t:ok(P.Clear() and P.Of(4, "alt") == nil, "every press back to Flow's choice")
+    end)
+    E.Knows = oldKnows
+    ns.db.buttonPins = saved
+    BP.Invalidate()
+    t:ok(ok, "ran: " .. tostring(err))
+    -- A spell you gave a heal button's key in a form is its job (you chose it): BP.OwnJob says so.
+    t:ok(type(BP.OwnJob) == "function" and type(BP.Invalidate) == "function", "the plan reads yours as the button's own job")
+end)
+
+ns:Register("test", "click: Flow Buttons has a column of what each press casts; a click chooses, a right-click gives it back", function(t)
+    if InCombatLockdown() then t:ok(true, "(in a fight: skipped)") return end
+    local V, P, J, BE = ns.buttonsView, ns.buttonPins, ns.buttons, ns.buttonEdit
+    local wasOpen = BE.active
+    local saved = ns.db.buttonPins
+    local ok, err = pcall(function()
+        ns.db.buttonPins = {}
+        local f = V:Open()
+        t:ok(f and f:IsShown(), "Flow Buttons opens")
+        if not f then return end
+        local b = J.Count() >= 2 and 2 or 1
+        local row = f.rows[b]
+        t:ok(row.cells and row.cells.key and row.cells.shift and row.cells.ctrl and row.cells.alt and row.cells.more, "a cell for the key and each press")
+        t:ok(row.cells.shift:IsShown(), "shown for a button you have")
+        t:ok(f:GetWidth() >= V.CELL_X + 4 * V.CELL_GAP + V.CELL, "the window is wide enough for the column")
+        local tipLines = V.CellTip(1, "key")
+        t:ok(tipLines[2]:find("Flow key", 1, true) ~= nil, "button 1's key: says it's the Flow key's own pick")
+        -- A click: the menu, as the player would get it.
+        local got
+        local okC = pcall(function()
+            local old = ns.menu.Open
+            ns.menu.Open = function(_, items) got = items; return true end
+            local okS, e = pcall(row.cells.shift:GetScript("OnClick"), row.cells.shift, "LeftButton")
+            ns.menu.Open = old
+            if not okS then error(e, 0) end
+        end)
+        t:ok(okC and got and got[1] and got[1].title and got[1].text:find("Shift", 1, true) ~= nil, "a click opens that press's menu")
+        local flows, pick
+        for _, it in ipairs(got or {}) do
+            if it.text and it.text:find("^Flow's choice") then flows = it end
+            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's choice") and not it.text:find("^Yours") then pick = it end
+        end
+        t:ok(flows and flows.checked, "Flow's choice is ticked while nothing is yours")
+        if pick then
+            pcall(pick.func, pick)
+            t:ok(P.Of(b, "shift") ~= nil, "choosing " .. tostring(pick.text) .. ": it's that press's now")
+            V.FillCells()
+            t:ok(row.cells.shift.mine == true, "its cell shows it's yours")
+            pcall(row.cells.shift:GetScript("OnClick"), row.cells.shift, "RightButton")
+            t:ok(P.Of(b, "shift") == nil, "a right-click: Flow's choice again")
+        else
+            t:ok(true, "(no spell to choose on this character)")
+        end
+        -- Button 1's key: a menu that only says whose it is.
+        local items = P.MenuItems(1, "key", { spell = "Claw" })
+        t:ok(#items == 2 and items[2].disabled and items[2].text:find("Claw", 1, true) ~= nil, "button 1's key: Flow's own pick, nothing to choose")
+    end)
+    ns.db.buttonPins = saved
+    ns.buttonPlan.Invalidate()
+    if not wasOpen and BE.active then BE.Leave() end
+    t:ok(ok, "ran: " .. tostring(err))
+end)

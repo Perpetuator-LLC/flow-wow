@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.879
+
+- **Choose what any press casts.** Flow Buttons (right-click a button, Edit buttons) has a new Casts column:
+  the key and the four presses of every button, each showing what it casts now. Click one to give it the spell
+  or item you want, picked from your fight, your heals, your cures and buffs, and your items. Right-click it to
+  give it back to Flow. A press you chose has an orange edge, always casts your spell (in a fight and out of
+  one), and that spell isn't put on any other press. Button 1's key stays the Flow key's own pick. A spell you
+  don't know any more, or an item you've run out of, goes back to Flow's choice until you have it again. Your
+  choices are kept for each character. `/flow buttons pins` lists them.
+
 ## 0.35.878
 
 - **Your presses stop moving.** Button 1's Shift, Ctrl, Alt and Ctrl + Shift are your class's own for the form

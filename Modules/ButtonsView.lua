@@ -31,8 +31,13 @@ local BE = { active = false }
 ns.buttonEdit = BE
 
 V.ROW = 26
-V.WIDTH = 460
-V.KEYS_TOP = -208   -- where the first key row starts, under how many, where they go and the two ticks (0.35.864: -184)
+V.WIDTH = 610      -- (0.35.879: 460, and a column for what each press casts)
+V.KEYS_TOP = -222   -- where the first key row starts, under how many, where they go, the two ticks and the presses' names (0.35.864: -184; 0.35.879: -208)
+-- (0.35.879) What each button's key and presses cast, a cell each: "add a column for what each button and press
+-- does, so I see the whole layout in one place and can change any slot's assignment" (ButtonPins.lua).
+V.CELL_X, V.CELL, V.CELL_GAP = 412, 22, 38
+V.CELL_SLOTS = { "key", "shift", "ctrl", "alt", "more" }
+V.CELL_LABELS = { key = "Key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "C+S" }
 local frame
 
 local function J() return ns.buttons end
@@ -206,6 +211,14 @@ local function build()
     tip(f.bigMod, { "Show the modifier's spell on the big button", "Ticked: while you hold Shift, Ctrl, Alt or Ctrl + Shift, each button's big icon becomes what that press casts. "
         .. "Not ticked: the big icon stays on its key's own spell, and the small icon you'd cast is ringed green on every button." })
     f.keysLabel = heading("Keys", -186)
+    f.castsLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.castsLabel:SetPoint("TOPLEFT", V.CELL_X, -186)
+    f.castsLabel:SetText("Casts (click to choose)")
+    for i, slot in ipairs(V.CELL_SLOTS) do
+        local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        l:SetPoint("TOP", f, "TOPLEFT", V.CELL_X + (i - 1) * V.CELL_GAP + V.CELL / 2, -205)
+        l:SetText(V.CELL_LABELS[slot])
+    end
 
     f.rows = {}
     local top = V.KEYS_TOP
@@ -235,6 +248,27 @@ local function build()
                 return { key and keyText(key) or "No key yet", (n == 2 and "Second key. " or "") .. "Click: press a new key (it's proposed, then saved when you click Save). Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." }
             end)
             row.keys[n] = k
+        end
+        -- (0.35.879) A cell for each press: its icon; an orange edge when it's one you chose. Click: choose.
+        row.cells = {}
+        for i, slot in ipairs(V.CELL_SLOTS) do
+            local c = CreateFrame("Button", nil, f)
+            c:SetSize(V.CELL, V.CELL)
+            c:SetPoint("TOPLEFT", V.CELL_X + (i - 1) * V.CELL_GAP, top - (b - 1) * V.ROW)
+            c.edge = c:CreateTexture(nil, "BACKGROUND")
+            c.edge:SetPoint("TOPLEFT", -2, 2); c.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+            c.edge:SetColorTexture(0.25, 0.25, 0.3, 1)
+            c.icon = c:CreateTexture(nil, "ARTWORK")
+            c.icon:SetAllPoints()
+            c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+            c.hl:SetAllPoints()
+            c.hl:SetColorTexture(1, 1, 1, 0.25)
+            c.b, c.slot = b, slot
+            c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            c:SetScript("OnClick", function(self, mb) V.CellClick(self.b, self.slot, mb) end)
+            tip(c, function() return V.CellTip(b, slot) end)
+            row.cells[slot] = c
         end
         f.rows[b] = row
     end
@@ -310,6 +344,14 @@ local function build()
     cap:Hide()
     f.cap = cap
     f:SetScript("OnHide", function() cap:Hide(); BE.Off() end)   -- (0.35.858: closed any way, edit mode ends)
+    -- (0.35.879) The presses' cells follow what the buttons cast (a change of form, a buff gone), once a second.
+    local cellsAcc = 0
+    ns.perf.SetOnUpdate(f, function(_, dt)
+        cellsAcc = cellsAcc + dt
+        if cellsAcc < 1 then return end
+        cellsAcc = 0
+        pcall(V.FillCells)
+    end)
     f:Hide()
     return f
 end
@@ -342,7 +384,9 @@ function V:Fill()
             row.keys[1]:SetText(shortKey(Jm.KeyOf(b, 1)))
             row.keys[2]:SetText(shortKey(Jm.KeyOf(b, 2)))
         end
+        for _, c in pairs(row.cells or {}) do c:SetShown(on) end
     end
+    V.FillCells()
     -- Swap: under the last key row; only with two buttons or more.
     local sp = f.swapPick
     sp.a, sp.b = V.SwapFix(sp.a, sp.b, count)
@@ -355,6 +399,84 @@ function V:Fill()
         f.defaultArmed = nil
         f.default:SetText("Back to the default")
     end
+end
+
+-------------------------------------------------------------------------------
+-- (0.35.879) The presses' cells
+-------------------------------------------------------------------------------
+-- What button b's press casts now (the plan, out of a fight), and whether it's one you chose.
+function V.CellStep(b, slot)
+    local BP = ns.buttonPlan
+    if not BP then return nil end
+    local okP, plan = pcall(BP.Plan, InCombatLockdown(), nil)
+    local row = okP and type(plan) == "table" and plan[b] or nil
+    return row and row[slot] or nil
+end
+local function iconOf(s)
+    if type(s) ~= "table" then return nil end
+    if s.icon then return s.icon end
+    if s.spell then
+        local ok, t = pcall(function() return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(s.spell) end)
+        if ok and t then return t end
+        return nil
+    end
+    local id = s.item and tonumber(tostring(s.item):match("(%d+)"))
+    local ok, t = pcall(function() return id and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) end)
+    return ok and t or nil
+end
+V.IconOf = iconOf
+function V.FillCells()
+    local f = frame
+    if not (f and f.rows) then return end
+    local P = ns.buttonPins
+    local T = ns.theme
+    for b = 1, 4 do
+        for slot, c in pairs(f.rows[b].cells or {}) do
+            if c:IsShown() then
+                local s = V.CellStep(b, slot)
+                local pic = iconOf(s)
+                c.icon:SetTexture(pic or "Interface\\Icons\\INV_Misc_QuestionMark")
+                c.icon:SetDesaturated(s == nil)
+                c.icon:SetAlpha(s and 1 or 0.35)
+                local mine = P and P.Of(b, slot) ~= nil
+                local col = mine and (T and T.arrow) or nil   -- (Flow's accent: one you chose)
+                if col then c.edge:SetColorTexture(col[1], col[2], col[3], 1) else c.edge:SetColorTexture(0.25, 0.25, 0.3, 1) end
+                c.step, c.mine = s, mine
+            end
+        end
+    end
+end
+-- Its tooltip: the press, what it casts, whose choice, what a click does.
+function V.CellTip(b, slot)
+    local P = ns.buttonPins
+    local s = V.CellStep(b, slot)
+    local name = P and P.Name(s) or tostring(s and (s.spell or s.item))
+    local lines = { string.format("%s, %s: %s", V.Title(b), P and P.NAMES[slot] or slot, s and name or "nothing now") }
+    if b == 1 and slot == "key" then
+        lines[#lines + 1] = "Button 1's key is the Flow key: Flow's own pick (your rotation, your route, resting after a kill)."
+    elseif P and P.Of(b, slot) then
+        lines[#lines + 1] = "Yours: you chose " .. P.Name(P.Of(b, slot)) .. " for this press. Click to change it; right-click: Flow's choice again."
+    else
+        lines[#lines + 1] = "Flow's choice, from the button's jobs. Click to choose a spell for this press yourself."
+    end
+    return lines
+end
+-- A click on a cell: the menu of spells (ButtonPins.lua P.MenuItems); a right-click: Flow's choice again.
+function V.CellClick(b, slot, mb)
+    local P = ns.buttonPins
+    if not P or busy() then return false end
+    if mb == "RightButton" then
+        if P.Of(b, slot) and P.Set(b, slot, nil) then
+            say(string.format("%s's %s: Flow's choice again.", V.Title(b), P.NAMES[slot]))
+            P.Changed()
+        end
+        return true
+    end
+    if not ns.menu then return false end
+    local ok, items = pcall(P.MenuItems, b, slot, V.CellStep(b, slot))
+    if not ok then ns:Log("buttons", "press menu: " .. tostring(items)) return false end
+    ns.menu:Open(items)
+    return true
 end
 
 -------------------------------------------------------------------------------

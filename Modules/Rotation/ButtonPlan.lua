@@ -753,10 +753,14 @@ function BP.OwnJob(b, step, fight)
     local J = ns.buttons
     local id = BP.Id(step)
     if not (J and id) then return false end
-    local _, _, byId = BP.Explain(fight ~= false, nil)
+    local plan, why, byId = BP.Explain(fight ~= false, nil)
+    -- (0.35.879) A spell you gave the key yourself (Flow Buttons) is the button's job: you chose it.
+    if why[b] and why[b].key == "yours" and plan[b] and BP.Id(plan[b].key) == id then return true end
     local c = byId[id]
     return BP.IsOwn(c and c.kind, BP.KindsOf(J.JobsOf(b))) and true or false
 end
+-- (0.35.879) The plan worked out again at the next ask (a pin changed).
+function BP.Invalidate() cache.at = -1 end
 function BP.Extras(fight) return BP.Plan(fight) end   -- (its first name: buttons 3 and 4)
 -- Button b's planned row.
 function BP.Row(b, fight, keyStep)
@@ -792,6 +796,8 @@ function BP.Lines()
         for i, slot in ipairs(BP.SLOTS) do
             local s = row[slot]
             local star = (s and due and due[BP.Id(s)]) and "*" or ""
+            local w = okP and cache.plan == plan and cache.why and cache.why[b] and cache.why[b][slot]   -- (0.35.879: yours, class, home)
+            if s and (w == "yours" or w == "class" or w == "home") then star = star .. " (" .. w .. ")" end
             parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", star)
         end
         out[#out + 1] = string.format("  button %d (%s%s): %s", b, J.JobWords and J.JobWords(b) or "?", J.Only(b) and ", only these" or "", table.concat(parts, ", "))
