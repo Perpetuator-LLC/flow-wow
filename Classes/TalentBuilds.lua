@@ -1,15 +1,22 @@
--- Levelling builds for the classes Flow has no class folder for yet, so
--- /flow talents (Modules/Talents.lua) lays a build over their trees too.
--- Druid's build is in Classes/Druid/Data.lua, read from the game. These are
--- NOT read from the game: written from general knowledge of each class
--- (ported from the Z-Flow class packs). A talent the game doesn't have under
--- that name is shown as "left out" in the window and skipped. Flow never
--- spends a point for you. When a class gets its own folder, give it a build
--- read from the game (/flow talents dump) and drop its entry here.
+-- Levelling builds for every class but the druid, so /flow talents
+-- (Modules/Talents.lua) lays a build over their trees too. The druid's build
+-- is in Classes/Druid/Data.lua, read from the game. These are NOT read from
+-- the game: written from general knowledge of each class (ported from the
+-- Z-Flow class packs), so each is marked untested and Flow Talents says so
+-- ("not checked in game yet"), in the window and in the confirmation before
+-- spending. A talent the game doesn't have under that name is shown as "left
+-- out" and skipped. Flow spends a point only after you confirm it. When a
+-- build has been checked in game (/flow talents dump), give it its own
+-- registration without `untested` and drop its entry here.
 
 local _, ns = ...
 
-ns:Register("talentBuild", "HUNTER", {
+local function build(class, b)
+    b.untested = true   -- (Flow Talents: "not checked in game yet")
+    ns:Register("talentBuild", class, b)
+end
+
+build("HUNTER", {
     name = "Beast Mastery levelling build",
     role = "dps",
     trees = { "Beast Mastery", "Marksmanship", "Survival" },
@@ -28,7 +35,7 @@ ns:Register("talentBuild", "HUNTER", {
     },
 })
 
-ns:Register("talentBuild", "MAGE", {
+build("MAGE", {
     name = "Frost levelling build",
     role = "dps",
     trees = { "Arcane", "Fire", "Frost" },
@@ -48,7 +55,7 @@ ns:Register("talentBuild", "MAGE", {
     },
 })
 
-ns:Register("talentBuild", "PALADIN", {
+build("PALADIN", {
     name = "Retribution levelling build",
     role = "dps",
     trees = { "Holy", "Protection", "Retribution" },
@@ -68,7 +75,7 @@ ns:Register("talentBuild", "PALADIN", {
     },
 })
 
-ns:Register("talentBuild", "PRIEST", {
+build("PRIEST", {
     name = "Shadow levelling build",
     role = "dps",
     trees = { "Discipline", "Holy", "Shadow" },
@@ -88,7 +95,7 @@ ns:Register("talentBuild", "PRIEST", {
     },
 })
 
-ns:Register("talentBuild", "ROGUE", {
+build("ROGUE", {
     name = "Combat levelling build",
     role = "dps",
     trees = { "Assassination", "Combat", "Subtlety" },
@@ -107,7 +114,7 @@ ns:Register("talentBuild", "ROGUE", {
     },
 })
 
-ns:Register("talentBuild", "SHAMAN", {
+build("SHAMAN", {
     name = "Enhancement levelling build",
     role = "dps",
     trees = { "Elemental", "Enhancement", "Restoration" },
@@ -126,7 +133,7 @@ ns:Register("talentBuild", "SHAMAN", {
     },
 })
 
-ns:Register("talentBuild", "WARLOCK", {
+build("WARLOCK", {
     name = "Affliction levelling build",
     role = "dps",
     trees = { "Affliction", "Demonology", "Destruction" },
@@ -143,7 +150,7 @@ ns:Register("talentBuild", "WARLOCK", {
     },
 })
 
-ns:Register("talentBuild", "WARRIOR", {
+build("WARRIOR", {
     name = "Arms levelling build",
     role = "dps",
     trees = { "Arms", "Fury", "Protection" },

@@ -334,11 +334,20 @@ StaticPopupDialogs["FLOW_TALENTS"] = {
     end,
     timeout = 0, whileDead = false, hideOnEscape = true, preferredIndex = 3,
 }
+-- What a build not yet checked in game says, beside its name and before spending (0.35.890).
+T.UNTESTED = "(not checked in game yet: written from general knowledge)"
+-- Pure: the confirmation's text. bld: the build (an untested one says so before you spend).
+function T.AskText(list, bld)
+    local text = string.format("Spend %d talent point%s on:\n\n|cffffd200%s|r\n\nA talent can only be taken back with a respec.",
+        #list, #list == 1 and "" or "s", T.Names(list))
+    if bld and bld.untested then
+        text = text .. "\n\n|cffff8080This build hasn't been checked in game yet: look at each talent before you spend.|r"
+    end
+    return text
+end
 function T.Ask(list)
     if not (list and #list > 0) then return end
-    local dialog = StaticPopup_Show("FLOW_TALENTS", string.format(
-        "Spend %d talent point%s on:\n\n|cffffd200%s|r\n\nA talent can only be taken back with a respec.",
-        #list, #list == 1 and "" or "s", T.Names(list)))
+    local dialog = StaticPopup_Show("FLOW_TALENTS", T.AskText(list, T.Build()))
     if dialog then dialog.data = list end
 end
 
@@ -480,6 +489,8 @@ function T.View(nodes, unspent, bld, level)
         return v
     end
     v.what = string.format("%s  |cff888888(%s at level 60)|r", bld.name or "Levelling build", table.concat(ends, " / "))
+    -- (0.35.889: the builds of pull request 55 were written from general knowledge, not read from the game.)
+    if bld.untested then v.what = v.what .. "  |cffff8080" .. T.UNTESTED .. "|r" end
     if #gone > 0 then
         v.gone = gone
         v.what = v.what .. "  |cffff8080(not in this game, left out: " .. table.concat(gone, ", ") .. ")|r"

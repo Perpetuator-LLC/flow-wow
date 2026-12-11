@@ -53,3 +53,25 @@ ns:Register("test", "talents: every class Flow has a build for gives a role, thr
         end
     end
 end)
+
+-- (0.35.890, review of pull request 55) The builds written from general knowledge say so where the build shows
+-- and before spending; one read from the game (the druid's) doesn't; nothing is spent without the confirmation.
+ns:Register("test", "talents: a build not checked in game says so, in Flow Talents and before spending", function(t)
+    local T = ns.talents
+    if not T then t:ok(false, "Talents.lua not loaded") return end
+    for _, class in ipairs({ "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local b = ns:Get("talentBuild", class)
+        t:ok(b ~= nil and b.untested == true, class .. ": marked not checked in game")
+    end
+    local druid = ns:Get("talentBuild", "DRUID")
+    t:ok(druid ~= nil and not druid.untested, "the druid's build, read from the game, isn't")
+    local nodes = { { name = "Claws", x = 100, y = 10, rank = 0, max = 5 } }
+    local v = T.View(nodes, 0, { name = "Test", untested = true, order = { { "Claws", 5, why = "x" } } }, 11)
+    t:ok(v.what:find(T.UNTESTED, 1, true) ~= nil, "the window says it isn't checked in game")
+    v = T.View(nodes, 0, { name = "Test", order = { { "Claws", 5, why = "x" } } }, 11)
+    t:ok(v.what:find(T.UNTESTED, 1, true) == nil, "a checked build says nothing")
+    local list = { { name = "Claws" } }
+    t:ok(T.AskText(list, { untested = true }):find("hasn't been checked in game", 1, true) ~= nil, "the confirmation says it too")
+    t:ok(T.AskText(list, {}):find("hasn't been checked", 1, true) == nil, "...only for an unchecked build")
+    t:ok(T.AskText(list, nil):find("Spend 1 talent point on", 1, true) ~= nil, "the confirmation asks before spending")
+end)

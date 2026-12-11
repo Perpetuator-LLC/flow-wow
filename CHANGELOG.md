@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.890
+
+Fixes from the review of pull request 55:
+
+- **Flow Talents says when a build hasn't been checked in game.** The new builds (every class but the druid)
+  show "not checked in game yet" beside their name, and the confirmation before spending points says it too,
+  so you can look at each talent first. The druid's build, read from the game, shows nothing new.
+
 ## 0.35.889
 
 - **/flow talents has a levelling build for every class.** Flow had one for the druid only. The paladin,
