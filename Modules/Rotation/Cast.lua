@@ -1095,6 +1095,13 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         local s = E.current
         local def = E:Definition()
         local spell = def and def.pullLock and def.pullLock(s, E) or (s and s.spell)
+        -- (0.35.881) In a form your class has no list for (Aquatic Form), nothing that would take you out
+        -- of it: the key stays empty (FormsNoList.lua; the pull record had Wrath there).
+        local FN = ns.formsNoList
+        if FN and FN.PullLock then
+            local okN, kept = pcall(FN.PullLock, spell)
+            if okN then spell = kept end
+        end
         spell = C.FightLock(spell, C.HasStartAttack())
         if spell and s and spell == s.spell then setAction(s)
         elseif spell then setAction({ spell = spell })

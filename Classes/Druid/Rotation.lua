@@ -463,6 +463,12 @@ ns:Register("rotation", "DRUID", {
     -- in the middle of a fight (Cast.lua: the key follows your form).
     formKeys = function() return druidForms() end,
 
+    -- (0.35.881) What a form the lists above don't describe can cast (Modules/Rotation/FormsNoList.lua):
+    -- in Aquatic Form and Travel Form, nothing but a change of form (and an item: a potion). A form left
+    -- out here gets the same: only what Flow has seen keep it, or a button's own heal or cure, or your pin.
+    -- (The pull record had Wrath on the key and caster and cat spells on every press in Aquatic Form.)
+    formCasts = { ["Aquatic Form"] = {}, ["Travel Form"] = {} },
+
     -- Default priority (first match wins).
     priority = join(buffs, melee, cat, bear, roots, casterDamage),
 

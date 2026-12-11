@@ -54,6 +54,12 @@ function PV.TargetStep()
     local def = E and E.Definition and E:Definition()
     local ok, spell = pcall(function() return def and def.pullLock and def.pullLock(nil, E) end)
     if not (ok and spell) then return nil end
+    -- (0.35.881) Not one that would take you out of a form your class has no list for (FormsNoList.lua).
+    local FN = ns.formsNoList
+    if FN and FN.LockOf then
+        local okN, kept = pcall(FN.LockOf, spell)
+        if okN and not kept then return nil end
+    end
     return { spell = spell, kind = "damage", reason = "What your key casts at the pull (shown while you hold a modifier)", preview = true }
 end
 

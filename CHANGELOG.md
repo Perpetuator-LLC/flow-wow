@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.881
+
+- **Nothing on your buttons throws you out of Aquatic Form.** In Aquatic Form your keys held Wrath, Starfire,
+  Shred and other spells that take you out of the water form or do nothing there: Flow has no spell list
+  for it and used the caster's. Now, in any form Flow has no list for (Aquatic Form, Travel Form, a shaman's
+  Ghost Wolf, any other), a press only holds what Flow has seen you cast there and stay in the form, the
+  form's own abilities, your heal button's heal or cure button's cure, a potion, or a spell you chose for
+  that press yourself. Button 1's key stays empty rather than take you out of the form.
+- **Flow learns what the game won't cast in a form.** A spell the game answers with "You are in shapeshift
+  form" stays off that form's presses from then on, and its tooltip says so.
+- The pull record says which form had no list and what was kept off ("no list: Aquatic Form, kept off
+  Wrath, ..."), and the diagnostics have a "forms without a list" section.
+
 ## 0.35.880
 
 - **A flight you take keeps the step it was for.** Taking a flight at a flight master never held the step

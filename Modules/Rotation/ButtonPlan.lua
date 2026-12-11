@@ -308,18 +308,27 @@ function BP.DropsNow()
     local store = (FS.Store and FS.Store()) or {}
     local okA, abil = pcall(function() return FS.FormAbilities and FS.FormAbilities() end)
     abil = okA and type(abil) == "table" and abil or {}
+    -- (0.35.881) A form your class has no list for (Aquatic Form): only what's seen or said to keep it.
+    local bare, casts = false, nil
+    local FN = ns.formsNoList
+    if FN and FN.For then
+        local okB, b, c = pcall(FN.For, form)
+        if okB then bare, casts = b, c end
+    end
     return function(spell, kind)
         local key = tostring(spell) .. "|" .. tostring(kind)
         local v = memo[key]
         if v == nil then
             local role = ns.spellRoles and ns.spellRoles.Of and ns.spellRoles.Of(spell) or nil
-            local ok, d = pcall(FS.DropsOf, { spell = spell, kind = kind }, form, false, store[spell], abil[spell], role)
+            local ok, d = pcall(FS.DropsOf, { spell = spell, kind = kind }, form, false, store[spell], abil[spell], role, bare, casts)
             v = ok and d == true
             memo[key] = v
         end
         return v
     end
 end
+-- (0.35.881) Worked out again at the next ask (tests; a spell the game just refused in your form).
+function BP.ForgetDrops() dropMemo.form, dropMemo.at, dropMemo.map = nil, -math.huge, {} end
 -- The candidates: { { step, kind, score, rare, due, drops } }. fight: at the pull (only what a fight needs).
 -- drops: casting it takes you out of the form you're in (BP.DropsNow).
 -- (0.35.603) due: worth doing now, for Best first: attacks with an enemy targeted or in a fight, heals

@@ -111,7 +111,9 @@ Flow for WoW is a separate project from Flow Engine.
   heal"; AfterFight.lua). Each spell keeps its press (button 1's presses are your class's own for your form;
   the others go back where they first were). Flow Buttons has a Casts column: click a press to give it the spell
   you want, right-click for Flow's choice again (per character; /flow buttons pins). In a fight no press holds
-  a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua).
+  a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua). In a form
+  Flow has no spell list for (Aquatic Form, Travel Form, Ghost Wolf) no press holds a spell that would take you
+  out of it, unless it's that button's own heal or cure or you pinned it (FormsNoList.lua).
 - **Edit buttons, as the game's Edit Mode does it** (0.35.858): right-click any Flow button and choose
   Edit buttons (also in Flow Edit Mode, the Flow menu's Buttons and `/flow jobs`). Every button shows, an
   empty one too, with its number, key and jobs under it; the small Shift, Ctrl, Alt icons and the cooldown

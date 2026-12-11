@@ -62,6 +62,19 @@ function FS.Note(store, spell, form, kept)
     -- (Seen both ways in one form: the latest wins; the game can change.)
     local other = kept and "out" or "keep"
     if r[other] then r[other][form] = nil end
+    if kept and r.no then r.no[form] = nil end   -- (0.35.881: cast in it after all)
+    return true
+end
+-- (0.35.881) Pure: the game refused the spell in this form ("You are in shapeshift form": FormsNoList.lua
+-- learns it). It's kept off every press in that form, as one that drops it. -> true when it's news.
+function FS.NoteNo(store, spell, form)
+    if not (store and type(spell) == "string" and type(form) == "string") then return false end
+    local r = store[spell] or {}
+    store[spell] = r
+    r.no = r.no or {}
+    if r.no[form] then return false end
+    r.no[form] = true
+    if r.keep then r.keep[form] = nil end
     return true
 end
 
@@ -86,6 +99,11 @@ end
 function FS.Words(rec, ability)
     local keep = rec and names(rec.keep)
     local out = rec and names(rec.out)
+    local no = rec and names(rec.no)
+    if no then
+        local more = (out and ("; takes you out of " .. out) or "") .. (keep and ("; keeps you in " .. keep) or "")
+        return string.format("Flow: the game won't cast it in %s%s", no, more), 1, 0.6, 0.2
+    end
     if out and keep then return string.format("Flow: takes you out of %s; keeps you in %s", out, keep), 1, 0.6, 0.2 end
     if out then return string.format("Flow: takes you out of %s", out), 1, 0.6, 0.2 end
     if keep then return string.format("Flow: keeps you in %s", keep), 0.4, 1, 0.4 end
@@ -188,8 +206,13 @@ end
 -- Pure. step: { spell, kind } or { item }; form: the form or stance you're in (A.Form(), nil: none);
 -- stealthed: hidden now (Prowl, Stealth); rec: this spell's record (FS.Store()[spell]); ability: the
 -- form it's an ability of (FS.FormAbilities()[spell]); role: its ns.spellRoles role. -> true / false
+-- (0.35.881) bare: a shapeshift your class has no spell list for (Aquatic Form, Travel Form, Ghost Wolf:
+-- FormsNoList.lua FN.For); casts: { [spell] = true }, what the class says that form casts (its formCasts).
+-- In one, a spell not seen to keep it, not its own ability and not on that list counts as dropping it,
+-- attacks too: "an attack in a form is the form's own" holds only for a form with a list (the pull record
+-- had Wrath on the key and caster spells on every press in Aquatic Form).
 FS.KEEPS_KINDS = { damage = true, attack = true }   -- (an attack in a form is the form's own, or refused: it never drops it)
-function FS.DropsOf(step, form, stealthed, rec, ability, role)
+function FS.DropsOf(step, form, stealthed, rec, ability, role, bare, casts)
     if type(step) ~= "table" or type(step.spell) ~= "string" then return false end   -- (an item: a potion, a bandage, food keep it)
     local spell = step.spell
     if isFormSpell(spell) or role == "form" then return false end   -- (changing form is the point of it)
@@ -199,8 +222,10 @@ function FS.DropsOf(step, form, stealthed, rec, ability, role)
     end
     if type(form) ~= "string" then return false end
     if rec and rec.out and rec.out[form] then return true end
+    if rec and rec.no and rec.no[form] then return true end   -- (0.35.881: the game refused it here)
     if rec and rec.keep and rec.keep[form] then return false end
     if ability == form then return false end
+    if bare then return not (type(casts) == "table" and casts[spell]) end
     -- Not seen yet: a shapeshift (a druid's forms, Ghost Wolf) is left by a heal or a buff; a stance,
     -- an aura or Shadowform isn't left by casting.
     local shapeshift = form:find(" Form$") ~= nil or form == "Ghost Wolf"
@@ -219,7 +244,13 @@ function FS.Drops(step)
     if not form and not stealthed then return false end
     local store = FS.Store() or {}
     local role = ns.spellRoles and ns.spellRoles.Of(step.spell) or nil
-    return FS.DropsOf(step, form, stealthed, store[step.spell], FS.FormAbilities()[step.spell], role)
+    local bare, casts = false, nil
+    local FN = ns.formsNoList
+    if form and FN and FN.For then
+        local okB, b, c = pcall(FN.For, form)
+        if okB then bare, casts = b, c end
+    end
+    return FS.DropsOf(step, form, stealthed, store[step.spell], FS.FormAbilities()[step.spell], role, bare, casts)
 end
 -- Pure: the step for an easy key's plain press in a fight: nil when it would drop your form and the
 -- danger isn't worth it (critical), else the step. -> step, true when it was held back
@@ -298,15 +329,17 @@ function FS.Lines()
     local class = myClass()
     if not FS.Shifts(class) then return { "forms: your class doesn't shift form" } end
     local store = FS.Store(class) or {}
-    local keep, out = {}, {}
+    local keep, out, no = {}, {}, {}
     for spell, r in pairs(store) do
         for form in pairs(r.out or {}) do out[#out + 1] = spell .. " (" .. form .. ")" end
         for form in pairs(r.keep or {}) do keep[#keep + 1] = spell .. " (" .. form .. ")" end
+        for form in pairs(r.no or {}) do no[#no + 1] = spell .. " (" .. form .. ")" end
     end
-    table.sort(keep); table.sort(out)
+    table.sort(keep); table.sort(out); table.sort(no)
     local lines = { "forms: what Flow has seen your spells do (cast one in a form and it's learned)" }
     lines[#lines + 1] = "  takes you out of the form: " .. (#out > 0 and table.concat(out, ", ") or "none seen yet")
     lines[#lines + 1] = "  keeps you in it: " .. (#keep > 0 and table.concat(keep, ", ") or "none seen yet")
+    if #no > 0 then lines[#lines + 1] = "  the game won't cast it in the form: " .. table.concat(no, ", ") end
     local abil = {}
     for spell, form in pairs(FS.FormAbilities(class)) do abil[#abil + 1] = spell .. " (" .. form .. ")" end
     table.sort(abil)

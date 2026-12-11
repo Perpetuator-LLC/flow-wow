@@ -27,7 +27,9 @@
 --   ?        none of these: something else set it (worth a look)
 -- With the plan's score and where the step came from (ButtonPlan's candidates: list = the class's
 -- presses for your form, Q.MoreList; "list:stealth" while stealthed, the list turned round so Prowl
--- comes first). Also your form, stealth, target and group.
+-- comes first). Also your form, stealth, target and group, and (0.35.881) in a form your class has no
+-- spell list for, which spells were kept off its presses: "no list: Aquatic Form, kept off Wrath, ..."
+-- (FormsNoList.lua).
 --
 -- One pass at the pull, nothing on a timer. It reads attributes only: it never sets one. Kept per
 -- character, the last PR.MAX pulls (ns.db.pulls). In the diagnostics: a "[pull]" line in the log at
@@ -244,6 +246,11 @@ function PR.Take(frames, ctx, count)
     ctx = ctx or PR.Context(sit)
     count = count or (ns.buttons and ns.buttons.Count and ns.buttons.Count()) or 1
     local rec = { at = date("%H:%M:%S"), sit = sit, buttons = {} }
+    local FN = ns.formsNoList
+    if FN and FN.Record then
+        local okN, nl = pcall(FN.Record, ctx and ctx.byId)
+        rec.noList = okN and nl or nil
+    end
     for b = 1, math.min(count, #PR.FRAMES) do
         local f = frames(b)
         local entry = { presses = {} }
@@ -304,6 +311,9 @@ function PR.Line(rec)
             parts[#parts + 1] = "b" .. b .. " " .. table.concat(p, " ")
         end
     end
+    local FN = ns.formsNoList
+    local nl = FN and FN.Text and FN.Text(rec.noList)
+    if nl then parts[#parts + 1] = nl end
     return table.concat(parts, " || ")
 end
 
@@ -344,6 +354,9 @@ function PR.PrintLines(rec)
             out[#out + 1] = string.format("  button %d%s: %s", b, e.shown == false and " (hidden)" or "", table.concat(p, ", "))
         end
     end
+    local FN = ns.formsNoList
+    local nl = FN and FN.Text and FN.Text(rec.noList)
+    if nl then out[#out + 1] = "  " .. nl .. " (they'd take you out of it)" end
     out[#out + 1] = "  (lock: the class's spell for the fight; deal / rare / fill / up: the plan; form: the form's; held: it would drop your form; ?: something else)"
     return out
 end
