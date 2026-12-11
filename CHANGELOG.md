@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.882
+
+- **The clean trail is on by default.** The world map draws the route as still dashes, numbered discs and a gold X
+  on the step you're heading to. Untick "Clean trail on the world map" in Flow Settings, Finding your way (or in
+  the Flow button's right-click menu on the map) to get the drifting dots and labels back; if you had turned it
+  off, it stays off.
+  (Thanks, YourBIMpossible: pull request 49.)
+
 ## 0.35.881
 
 - **Nothing on your buttons throws you out of Aquatic Form.** In Aquatic Form your keys held Wrath, Starfire,
