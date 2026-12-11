@@ -42,9 +42,8 @@
 --   still brightens its legs (M.Brighten feeds the same leg.alpha).
 --
 -- The setting: "Clean trail on the world map" (ns.db.nav.cleanTrail),
--- OFF unless you turn it on -- a new on-screen look is opt-in, the rule
--- Flow's own second button follows (BuffButton.lua: a player who didn't
--- ask isn't surprised by one). While it's on, "Path moves along the
+-- ON unless you turn it off (the tick in Flow Settings, Travel): an unset
+-- setting reads as on, only an explicit false is off. While it's on, "Path moves along the
 -- route" has nothing to move (the dashes stand still, as Z-Flow's do)
 -- and "Path opacity" still sets how strongly the dashes draw. Turning
 -- it off brings the dots, labels and patches back exactly as they were:
@@ -65,9 +64,9 @@ MT.THICKNESS = 2.5              -- a dash's thickness (MapOverlay's line() uses 
 MT.X_COLOR = ns.theme and ns.theme.arrow or { 0xE6 / 255, 0x9F / 255, 0, hex = "E69F00" }   -- (Flow's accent, from ns.theme)
 MT.MAX_DASHES = 900             -- a pool cap: past it the rest goes undrawn (a full-map leg is some 31 dashes)
 
--- The look is on: the setting, read the way Flow reads its opt-ins.
+-- The look is on: unless the setting is explicitly false.
 function MT.On()
-    return ns.db ~= nil and ns.db.nav ~= nil and ns.db.nav.cleanTrail == true
+    return ns.db ~= nil and ns.db.nav ~= nil and ns.db.nav.cleanTrail ~= false
 end
 function MT.SetOn(on)
     if on then ns.db.nav.cleanTrail = true else ns.db.nav.cleanTrail = false end

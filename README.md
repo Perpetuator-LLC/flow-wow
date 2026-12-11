@@ -385,7 +385,7 @@ Flow for WoW is a separate project from Flow Engine.
   the route is ordered by those times instead of the straight line (`/flow legs`).
 - **Zone info on the world map**: hover a zone on a continent map for its name, level range (coloured
   against your level) and the fishing skill its waters need; hold Ctrl for the fish and how often.
-- **Clean trail on the world map** (off until you tick it, Flow Settings, Finding your way): the route as
+- **Clean trail on the world map** (on; untick it in Flow Settings, Finding your way, for the dots and labels): the route as
   still dashes, each step a numbered disc, an X on the step you're heading to.
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The clean trail is on by default.** The world map draws the route as still dashes, numbered discs and a gold X
+  on the step you're heading to. Untick "Clean trail on the world map" in Flow Settings, Travel, to get the drifting
+  dots and labels back; a choice you already made stays as it was.
+
 ## 0.35.879
 
 - **Choose what any press casts.** Flow Buttons (right-click a button, Edit buttons) has a new Casts column:

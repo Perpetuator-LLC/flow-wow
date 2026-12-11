@@ -1387,14 +1387,14 @@ end)
 ns:Register("test", "map trail: dashes, the X, and the number in the disc", function(t)
     local MT = ns.mapTrail
     if not MT then t:ok(false, "map trail loaded") return end
-    -- Off unless turned on (a new look is opt-in).
+    -- On unless turned off: an unset setting reads as on, only an explicit false is off.
     local saved = ns.db.nav.cleanTrail
     ns.db.nav.cleanTrail = nil
-    t:ok(not MT.On(), "off by default")
-    MT.SetOn(true)
-    t:ok(MT.On(), "on when the tick is set")
+    t:ok(MT.On(), "on by default")
     MT.SetOn(false)
-    t:ok(not MT.On(), "off again")
+    t:ok(not MT.On(), "off when the tick is cleared")
+    MT.SetOn(true)
+    t:ok(MT.On(), "on again")
     ns.db.nav.cleanTrail = saved
     -- Dashes: a leg of 0.1 of the map is dash, gap, dash, gap, dash, gap
     -- and a last short dash cut at the leg's end (0.02 on, 0.012 off).
