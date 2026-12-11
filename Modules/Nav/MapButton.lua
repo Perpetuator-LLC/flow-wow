@@ -90,12 +90,27 @@ function MB.DungeonMinimap()
     b.hl:SetBlendMode("ADD")
     b:SetMovable(true)
     b:RegisterForDrag("LeftButton")
-    b:SetScript("OnDragStart", function(self) if ns.MoveKeyDown and ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving() end end)
+    b:SetScript("OnDragStart", function(self)
+        if ns.MoveKeyDown and ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving(); self.moving = true end
+    end)
+    -- Only a real move is kept: a drag without the move key never moved it, and its point is still the
+    -- minimap's, which read back against UIParent would put it somewhere else at the next login.
     b:SetScript("OnDragStop", function(self)
+        if not self.moving then return end
+        self.moving = nil
         self:StopMovingOrSizing()
         local a, _, r, px, py = self:GetPoint()
         ns.db.nav.dungeonMiniPoint = { a, r, px, py }
+        if ns.screenChange then ns.screenChange.AfterDrag(self) end   -- (the game keeps no copy of its own)
     end)
+    -- Put back where you left it after login and when the screen changes, as the Flow minimap button is.
+    if ns.Placed then
+        ns.Placed(b, function()
+            local q = ns.db.nav.dungeonMiniPoint
+            if q then b:ClearAllPoints(); b:SetPoint(q[1], UIParent, q[2], q[3], q[4]) end
+        end)
+    end
+    b:Hide()   -- (made hidden: SetDungeonMinimap and the login timer show it when it's ticked)
     b:SetScript("OnClick", function(_, mouse)
         local DM = ns.dungeonMap
         if not DM then return end
@@ -377,6 +392,7 @@ function MB.DungeonButton()
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
+    b:Hide()   -- (made hidden: MB.Tick shows it while the map is open and it is ticked)
     MB.dungeonButton = b
     pcall(b.Draw, b)
     return b
@@ -438,5 +454,21 @@ function MB.Lines()
             l and tostring(math.floor(l + 0.5)) or "?", t and tostring(math.floor(t + 0.5)) or "?")
     end
     return { string.format("Flow button on the world map: %s; %s; %s", MB.AllOn() and "on" or "off (everything hidden)",
-        table.concat(parts, ", "), where) }
+        table.concat(parts, ", "), where),
+        string.format("Dungeons button: on the map %s, on the minimap %s", MB.DungeonButtonOn() and "on" or "off", MB.DungeonMinimapOn() and "on" or "off") }
+end
+
+-- The two Dungeons buttons in Flow Settings too, beside the map's other ticks (the Flow button's menu has them
+-- as well): both off until ticked.
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Dungeons button on the world map",
+        note = "(under the Flow button: click for Flow Dungeon Map)",
+        tip = "A round button of its own under the Flow button on the world map: click for the dungeon map, right-click to pick a dungeon. Also in the Flow button's right-click menu.",
+        get = function() return MB.DungeonButtonOn() end,
+        set = function(on) MB.SetDungeonButton(on) end }
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Dungeons button on the minimap",
+        note = "(on the minimap's rim; hold the move key and drag to place it)",
+        tip = "The same Dungeons button on the minimap's rim: click for Flow Dungeon Map, right-click to pick a dungeon.",
+        get = function() return MB.DungeonMinimapOn() end,
+        set = function(on) MB.SetDungeonMinimap(on) end }
 end

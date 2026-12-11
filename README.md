@@ -389,7 +389,7 @@ Flow for WoW is a separate project from Flow Engine.
 - **Zone info on the world map**: hover a zone on a continent map for its name, level range (coloured
   against your level) and the fishing skill its waters need; hold Ctrl for the fish and how often.
 - **Clean trail on the world map** (on; untick it in Flow Settings, Finding your way, for the dots and labels): the route as
-  still dashes, each step a numbered disc, an X on the step you're heading to.
+  still dashes, each step a numbered disc, a gold ring on the step you're heading to.
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Quest levels beside steps** follow the game's own map filter (Show quest levels, Quest difficulty
@@ -589,7 +589,9 @@ Flow for WoW is a separate project from Flow Engine.
   (remembered; also `/flow map off` and `on`). Right-click it for a tick for each thing Flow draws
   (route, steps and quest areas; one mark a zone when zoomed out; clean trail; flight masters;
   paths you've walked; the zone info card) and to open Flow Dungeon Map, Flow Quest Log or Flow
-  Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`).
+  Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`). Optional
+  **Dungeons buttons** (off until ticked, there or in Flow Settings, Finding your way): one under the Flow
+  button and one on the minimap's rim; click for Flow Dungeon Map, right-click to pick a dungeon.
 - **Flight masters on the world map** (a tick in the Flow button's menu): green rings for the flight paths you have, light blue for the
   ones you don't have yet (free: talk to them once), and the flight your next step is quicker by
   in the route's colour, joined by a line. Hover one for who and what. Click one for where you

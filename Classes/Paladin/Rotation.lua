@@ -204,11 +204,44 @@ local function pickBlessing(engine, role, learned, up)
     return preferred(knows, role, chosen, learned) or roleBlessing(knows, role)
 end
 
--- The blessing on you now (one of the six), or nil. (Greater Blessings count as the blessing.)
-local function blessingUp()
-    for _, b in ipairs(BLESSINGS) do
-        if A.Buff("player", function(n) return isWanted(n, b) end) then return b end
+-- Pure: the blessing (one of the six) among aura names, or nil. (Greater Blessings count as the blessing.)
+local function blessingIn(names)
+    for _, n in ipairs(names) do
+        for _, b in ipairs(BLESSINGS) do
+            if isWanted(n, b) then return b end
+        end
     end
+end
+
+-- The blessing of YOURS on you now, or nil. Only your own casts ("HELPFUL|PLAYER"): another paladin's
+-- Kings on you stacks with yours, so it mustn't stop Flow asking for your Wisdom. Nil when the game won't
+-- say (a hidden name, an error): then Flow goes by your role as before. Read at most once a second: the
+-- six blessing rules each ask, on every look at the rotation.
+local upAt, upWas
+local function blessingUp()
+    local now = GetTime()
+    if upAt and now - upAt < 1 then return upWas end
+    upAt, upWas = now, nil
+    local names = {}
+    for i = 1, 40 do
+        local name
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL|PLAYER")
+            if not ok then return nil end
+            if not a then break end
+            name = A.Safe(a.name)
+        elseif UnitBuff then
+            local ok, n = pcall(UnitBuff, "player", i, "PLAYER")
+            if not ok or not n then break end
+            name = A.Safe(n)
+        else
+            break
+        end
+        if name == nil then return nil end
+        names[#names + 1] = name
+    end
+    upWas = blessingIn(names)
+    return upWas
 end
 
 -- Pure: did a cast go on you? name: the target name the game gave as you
@@ -493,6 +526,7 @@ ns:Register("rotation", "PALADIN", {
     SetSeal = setSeal,     -- (settings)
     wantFury = wantFury,   -- (tests)
     pickBlessing = pickBlessing,         -- (tests)
+    blessingIn = blessingIn,             -- (tests)
     SetBlessing = setBlessing,           -- (settings)
     needBlessing = needBlessing,         -- (tests)
     Preferred = preferred,               -- (tests)

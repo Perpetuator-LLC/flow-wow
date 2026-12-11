@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.888
+
+Fixes from the review of pull requests 49 to 54:
+
+- **Paladins in a group: another paladin's blessing on you doesn't stop Flow asking for yours.** Only a
+  blessing you cast yourself counts as the one to keep (0.35.886); blessings from different paladins stack.
+- **The Dungeons buttons are in Flow Settings too** (Finding your way, beside the map's other ticks), still off
+  until you tick them. Dragging the minimap one without the move key no longer saves a wrong place for it, and
+  it's put back where you left it when the screen changes size.
+
 ## 0.35.887
 
 - **The weightstone (or sharpening stone) is suggested again before a fight.** The game can hide whether your
@@ -16,12 +26,17 @@
 
 ## 0.35.885
 
-- **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's right-click menu and a round button of its own appears under it: click for the dungeon map, right-click to pick a dungeon. Off until you tick it; the menu entries stay as they were. "Dungeons button on the minimap" puts the same button on the minimap's rim (move key + drag to place it).
+- **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's
+  right-click menu and a round button of its own appears under it: click for Flow Dungeon Map, right-click to
+  pick a dungeon. Off until you tick it; the menu entries stay as they were. "Dungeons button on the minimap"
+  puts the same button on the minimap's rim (hold the move key and drag to place it).
   (Thanks, YourBIMpossible: pull request 52.)
 
 ## 0.35.884
 
-- **The cooldown row can be moved and resized in edit mode while a real cooldown is showing.** Its handle (drag, mouse wheel) was only brought up with the greyed preview, so when a real cooldown raised the row in edit mode there was nothing for the wheel to land on. It comes up with the row whenever you're in edit mode.
+- **The cooldown row can be moved and resized in edit mode while a real cooldown is showing.** Its handle
+  (drag, mouse wheel) only came up with the greyed preview; now it comes up with the row whenever you're in
+  edit mode.
   (Thanks, YourBIMpossible: pull request 51.)
 
 ## 0.35.883
