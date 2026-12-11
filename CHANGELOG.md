@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.873
+
+- **The arrow walks you along a giver's path to where it starts.** On the way to a walking giver's start (a
+  caravan's), when their path is on your way, the arrow joins it and leads along it, so you may meet them on
+  the road. The arrow's panel says so. If the path isn't on your way, the arrow goes straight to the start as
+  before. An escort's giver met on the road still gives the quest only once back at the start, but you'll
+  see where they are.
+
 ## 0.35.872
 
 - **Waiting for a giver where their path starts, then moving on.** When a step sends you to where a walking

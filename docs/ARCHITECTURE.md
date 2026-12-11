@@ -157,6 +157,8 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    says so in chat once, naming the route's Accept step (`AT.WrongWords`).
    At a path's start, `WG.AwayCheck` waits `WG.WAIT_SECS` for the giver, then holds the step `WG.AWAY_SECS`
    (`quests.giverAway`, per character) until they're seen (mouseover, target, nameplate) (0.35.872).
+   On the way, the arrow leads along the giver's path when it's within `WG.LEAD_DETOUR` of the straight line
+   (`g.leadPath`, `WG.LeadPoint`, `WG.LeadFor` from Nav.lua's steer, 0.35.873).
    `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one

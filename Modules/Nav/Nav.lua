@@ -5536,6 +5536,7 @@ end
 local function steer(p, choice)
     local pt = choice.point
     local direct = choice.d
+    N.leadHint = nil
     -- A step a cast away (Teleport: Moonglade): the panel and the arrow say so.
     local TS = ns.travelSpells
     if TS then
@@ -5609,6 +5610,17 @@ local function steer(p, choice)
         if toGate > ARRIVED then
             local wx, wy, how = steerTo(p, gate, toGate, choice.goal.key .. ":gate", false)
             return wx, wy, how == "path" and "path" or "gate", via.yards
+        end
+    end
+    -- (0.35.873) A walking giver's step where their path starts: along their path when it's on the way
+    -- (you may meet them on it), WhoGives.lua WG.LeadFor.
+    local WG = ns.whoGives
+    if WG and WG.LeadFor and choice.goal.leadPath then
+        local okL, lead, words = pcall(WG.LeadFor, choice.goal, p, pt)
+        if okL and lead then
+            N.leadHint = words
+            local wx, wy, how = steerTo(p, lead, dist(p.wx, p.wy, lead.wx, lead.wy), choice.goal.key .. ":lead", false)
+            return wx, wy, how, direct
         end
     end
     -- A step inside a cave while you're outside: never straight at it (that
@@ -6062,6 +6074,7 @@ local function showPanel()
     end
     if N.portHint then lines[#lines + 1] = "|cff66ccff" .. N.portHint .. "|r" end
     if N.rideHint then lines[#lines + 1] = "|cff66ccff" .. N.rideHint .. "|r" end
+    if N.leadHint then lines[#lines + 1] = "|cff66ccff" .. N.leadHint .. "|r" end   -- (0.35.873)
     -- Your hearthstone, when Flow's estimate says it's clearly the quicker
     -- way (against the ride, where there is one).
     local hs = ns.hearth and ns.hearth.Advice and current.point and current.point.map

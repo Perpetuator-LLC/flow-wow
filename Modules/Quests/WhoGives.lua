@@ -286,6 +286,9 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
             if not (here and here <= WG.START_YARDS) then said = WG.StartLine(st.name, spots[1], away and talk or nil, away, escort) end
             local moved = WG.LastSeenLine(seen, now)
             if moved then table.insert(g.details, 1, moved) end
+            -- (0.35.873) The path itself, in its order, for the arrow to lead along (WG.LeadFor).
+            local okP, lp = pcall(ns.quests.SpreadPoints, { path }, WG.LEAD_POINTS, {})
+            if okP and type(lp) == "table" and #lp >= 2 then g.leadPath = lp end
         else
             g.patrol, g.area = true, true
             local pts = points and points({ st.spawns, path }) or nil
@@ -310,6 +313,70 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
     end
     if escort or path then WG.interest[q.id] = true end
     return g
+end
+
+-------------------------------------------------------------------------------
+-- Along their path toward where it starts (0.35.873)
+-------------------------------------------------------------------------------
+-- "Walk the user along the path, because there is a possibility that they'll find them on the path, and
+-- if they're not there, have them go to the spawn point." When a walking giver's path is on your way to
+-- where it starts (no more than WG.LEAD_DETOUR of the straight line), the arrow joins it and leads along
+-- it, WG.LEAD_AHEAD yards at a time, then on to the start. An escort's giver met on the road doesn't offer
+-- it there (they reset at the start first), but you see where they are; another giver may.
+WG.LEAD_POINTS = 80     -- at most this many of the path's points kept, in order
+WG.LEAD_NEAR = 80       -- yards: within this of the path you're on it; farther, the arrow joins it first
+WG.LEAD_AHEAD = 60      -- yards ahead along the path the arrow points
+WG.LEAD_DETOUR = 1.3    -- the way by the path may be this much longer than straight to the start
+
+local function yd(a, b) return math.sqrt((a.wx - b.wx) ^ 2 + (a.wy - b.wy) ^ 2) end
+-- Pure: where the arrow points on the way to `start` along `path` (world points { cont, wx, wy }, in the
+-- path's order), you at `p`. -> point, "join" | "along", or nil (not on the way: straight to the start).
+function WG.LeadPoint(p, path, start)
+    if not (type(p) == "table" and p.wx and type(start) == "table" and start.wx and start.cont == p.cont and type(path) == "table") then return nil end
+    local pts = {}
+    for _, q in ipairs(path) do if type(q) == "table" and q.wx and q.cont == p.cont then pts[#pts + 1] = q end end
+    if #pts < 2 then return nil end
+    local direct = yd(p, start)
+    if direct <= WG.START_YARDS * 2 then return nil end
+    local s, sd, i, id
+    for k, q in ipairs(pts) do
+        local a, b = yd(q, start), yd(q, p)
+        if not sd or a < sd then s, sd = k, a end
+        if not id or b < id then i, id = k, b end
+    end
+    if i == s or sd > WG.START_YARDS * 2 then return nil end
+    local dir = (s > i) and 1 or -1
+    local along = 0
+    for k = i, s - dir, dir do along = along + yd(pts[k], pts[k + dir]) end
+    if id + along > WG.LEAD_DETOUR * direct then return nil end
+    if id > WG.LEAD_NEAR then return pts[i], "join" end
+    local acc = 0
+    for k = i, s - dir, dir do
+        acc = acc + yd(pts[k], pts[k + dir])
+        if acc >= WG.LEAD_AHEAD then return pts[k + dir], "along" end
+    end
+    return nil
+end
+
+-- The arrow's lead for step `g` (its leadPath, put in world points once), you at `p`, its spot `pt`.
+-- -> point, the words for the arrow's panel; or nil.
+function WG.LeadFor(g, p, pt, toWorld)
+    if type(g) ~= "table" or type(g.leadPath) ~= "table" then return nil end
+    if not g.leadWorld then
+        local w = {}
+        toWorld = toWorld or function(map, x, y) return ns.nav:ToWorld(map, x, y) end
+        for _, q in ipairs(g.leadPath) do
+            local cont, wx, wy = toWorld(q.map, q.x, q.y)
+            if cont and wx then w[#w + 1] = { cont = cont, wx = wx, wy = wy } end
+        end
+        g.leadWorld = w
+    end
+    local lead, how = WG.LeadPoint(p, g.leadWorld, pt)
+    if not lead then return nil end
+    local who = g.giver or "the giver"
+    local words = (how == "join" and "To their path, then along it" or "Along their path") .. " toward where it starts: you may meet " .. who .. " on it."
+    if g.escortQuest then words = words .. " (They give the quest only once back at the start.)" end
+    return lead, words
 end
 
 -- The NPC ID in a unit's GUID ("Creature-0-...-11625-..."), or nil.

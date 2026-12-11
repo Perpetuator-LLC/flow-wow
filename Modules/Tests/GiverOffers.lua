@@ -294,3 +294,30 @@ ns:Register("test", "givers: waiting where their path starts, then on to other s
     local other = { key = "pickup:1", points = { START }, details = {} }
     t:eq(WG.AwayCheck(other, 1, 2, "X", HERE, 5000, nil, nil, {}, {}, toWorld), nil, "a step that isn't at a path's start: nothing")
 end)
+
+-- (0.35.873) "Walk the user along the path, because there is a possibility that they'll find them on the path."
+ns:Register("test", "givers: the arrow leads along a walking giver's path toward where it starts, when it's on the way", function(t)
+    local WG = ns.whoGives
+    -- A straight road north: y from 0 to 1000 in 50 yd steps; the giver starts at its north end (y = 1000).
+    local road = {}
+    for k = 0, 20 do road[#road + 1] = { cont = 1, wx = 0, wy = k * 50 } end
+    local start = { cont = 1, wx = 0, wy = 1000 }
+    local pt, how = WG.LeadPoint({ cont = 1, wx = 10, wy = 100 }, road, start)
+    t:ok(pt and how == "along" and pt.wy > 100 and pt.wy <= 200, "on the road: a point ahead along it, toward the start")
+    pt, how = WG.LeadPoint({ cont = 1, wx = 150, wy = 300 }, road, start)
+    t:ok(pt and how == "join" and pt.wy == 300, "beside the road, near enough: join it first")
+    t:eq(WG.LeadPoint({ cont = 1, wx = 900, wy = 100 }, road, start), nil, "the road isn't on the way: straight to the start")
+    t:eq(WG.LeadPoint({ cont = 1, wx = 0, wy = 950 }, road, start), nil, "at the start already: straight there")
+    t:eq(WG.LeadPoint({ cont = 2, wx = 0, wy = 100 }, road, start), nil, "another continent: nothing")
+    -- Walking the other way along the path's order (the start is its first point).
+    local back = {}
+    for k = #road, 1, -1 do back[#back + 1] = road[k] end
+    pt = WG.LeadPoint({ cont = 1, wx = 0, wy = 100 }, back, start)
+    t:ok(pt and pt.wy > 100, "the path's order either way: still toward the start")
+    -- On a step: its words, and an escort's note.
+    local g = { giver = "Cork Tester", escortQuest = 1, leadPath = { { map = 1, x = 0, y = 0 }, { map = 1, x = 0, y = 0.5 }, { map = 1, x = 0, y = 1 } } }
+    local lead, words = WG.LeadFor(g, { cont = 1, wx = 0, wy = 20 }, start, function(_, x, y) return 1, x * 1000, y * 1000 end)
+    t:ok(lead and words:find("Along their path toward where it starts: you may meet Cork Tester on it", 1, true)
+        and words:find("only once back at the start", 1, true), "its words: " .. tostring(words))
+    t:eq(WG.LeadFor({ giver = "X" }, { cont = 1, wx = 0, wy = 0 }, start), nil, "a step with no path: nothing")
+end)
