@@ -192,11 +192,23 @@ end
 -- blessing); else, in Auto, the one you last cast on yourself while
 -- playing this role; else your role's. role: nil = ns:LevelingRole().
 -- learned: the cast ones (tests; nil = this character's).
-local function pickBlessing(engine, role, learned)
+-- `up`: the blessing of yours already on you (nil: none, or not read). You can have only one of your own
+-- blessings on yourself at a time, so in Auto the one that is up is the one to keep: Flow never asks for a
+-- second, which would only replace it (Kings cast from button 2, then "put Wisdom on").
+local function pickBlessing(engine, role, learned, up)
     local knows = knowsWith(engine)
     role = myRole(role)
     if learned == nil then learned = ns.db and ns.db.paladinBlessingCast end
-    return preferred(knows, role, ns.db and ns.db.paladinBlessing, learned) or roleBlessing(knows, role)
+    local chosen = ns.db and ns.db.paladinBlessing
+    if not (chosen and knows(chosen)) and up and IS_BLESSING[up] and knows(up) then return up end
+    return preferred(knows, role, chosen, learned) or roleBlessing(knows, role)
+end
+
+-- The blessing on you now (one of the six), or nil. (Greater Blessings count as the blessing.)
+local function blessingUp()
+    for _, b in ipairs(BLESSINGS) do
+        if A.Buff("player", function(n) return isWanted(n, b) end) then return b end
+    end
 end
 
 -- Pure: did a cast go on you? name: the target name the game gave as you
@@ -306,7 +318,7 @@ local buffs = {
 -- One rule per blessing; only the one pickBlessing chooses can fire.
 for _, b in ipairs(BLESSINGS) do
     buffs[#buffs + 1] = { spell = b, kind = "buff", reason = "Blessing missing or running out",
-        when = function(c) return not c.inCombat and pickBlessing(c.engine, c.role) == b and needBlessing(b) end }
+        when = function(c) return not c.inCombat and pickBlessing(c.engine, c.role, nil, blessingUp()) == b and needBlessing(b) end }
 end
 -- One rule per seal; only the one pickSeal chooses can fire.
 for _, seal in ipairs(SEALS) do
