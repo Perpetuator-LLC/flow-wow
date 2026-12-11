@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The clean trail's discs are smaller, and the step you're heading to has a gold ring, not an X.** The numbered discs were 22 pixels across and covered the map; they're 14 now. The X's two strokes sat over the disc, and hovering the step made the game's own pin under it fight Flow's tooltip (two tooltips flashing); the ring is the disc's own edge, nothing over it.
+
 ## 0.35.880
 
 - **A flight you take keeps the step it was for.** Taking a flight at a flight master never held the step

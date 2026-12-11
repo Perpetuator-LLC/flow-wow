@@ -60,7 +60,7 @@ ns.mapTrail = MT
 
 MT.DASH, MT.GAP = 0.02, 0.012   -- in shares of the shown map's width
 MT.X_HALF = 0.012               -- the X's half-size, in shares
-MT.DISC = 22                    -- a disc's size (the pins' own scale applies)
+MT.DISC = 14                    -- a disc's size (the pins' own scale applies)
 MT.THICKNESS = 2.5              -- a dash's thickness (MapOverlay's line() uses the same)
 MT.X_COLOR = ns.theme and ns.theme.arrow or { 0xE6 / 255, 0x9F / 255, 0, hex = "E69F00" }   -- (Flow's accent, from ns.theme)
 MT.MAX_DASHES = 900             -- a pool cap: past it the rest goes undrawn (a full-map leg is some 31 dashes)
