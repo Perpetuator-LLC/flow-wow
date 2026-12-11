@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's right-click menu and a round button of its own appears under it: click for the dungeon map, right-click to pick a dungeon. Off until you tick it; the menu entries stay as they were.
+- **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's right-click menu and a round button of its own appears under it: click for the dungeon map, right-click to pick a dungeon. Off until you tick it; the menu entries stay as they were. "Dungeons button on the minimap" puts the same button on the minimap's rim (move key + drag to place it).
 
 ## 0.35.880
 
