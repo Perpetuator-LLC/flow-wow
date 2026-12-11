@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The cooldown row can be moved and resized in edit mode while a real cooldown is showing.** Its handle (drag, mouse wheel) was only brought up with the greyed preview, so when a real cooldown raised the row in edit mode there was nothing for the wheel to land on. It comes up with the row whenever you're in edit mode.
+
 ## 0.35.880
 
 - **A flight you take keeps the step it was for.** Taking a flight at a flight master never held the step
