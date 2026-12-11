@@ -421,6 +421,7 @@ local function build()
                       func = function()
                           if ns.crossings and ns.crossings.CanLead(g) then ns.crossings.Lead(g) else ns.nav:Select(g.key) end
                       end },
+                    ns.nav.LaterItem(g),
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
                 -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.

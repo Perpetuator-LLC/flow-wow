@@ -332,6 +332,7 @@ local function pin(c, x, y, label, color, stop, top, target)
                     { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
                     { text = "Add to custom route (go here next)", func = function() ns.nav:Select(g.key) end },
                     { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
+                    ns.nav.LaterItem(g),
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                     { sep = true },
                 }
@@ -748,6 +749,7 @@ local function blobClick(self, button)
             { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
             { text = "Add to custom route (go here next)", func = function() ns.nav:Select(g.key) end },
             { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
+            ns.nav.LaterItem(g),
             { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
         }
         ns.menu:Open(items)
@@ -2378,6 +2380,7 @@ local function buildList()
                           if ns.crossings and ns.crossings.CanLead(g) then ns.crossings.Lead(g) else ns.nav:Select(g.key) end
                       end },
                     { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
+                    ns.nav.LaterItem(g),
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
                 local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
@@ -2694,7 +2697,9 @@ local function updateList()
             local h = e.hidden
             r.key, r.isHidden, r.blocked, r.goal = h.key, true, nil, h
             r.go:Hide()
-            r.text:SetText("|cff777777(hidden) " .. (h.text or h.title or "?") .. "|r")
+            -- (0.35.871) A step hidden for a while says when it comes back.
+            local until_ = ns.nav.HiddenUntilText and ns.nav.HiddenUntilText(ns.db.nav.hidden and ns.db.nav.hidden[h.key])
+            r.text:SetText("|cff777777(" .. (until_ or "hidden") .. ") " .. (h.text or h.title or "?") .. "|r")
             r.leg:SetWidth(0)
             r.leg:SetText("|cff777777click to show|r")
             r:Show()

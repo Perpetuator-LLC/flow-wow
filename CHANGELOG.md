@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.871
+
+- **Later: hide a step for 30 minutes.** Right-click a step (on the map, in the Flow Router or the Flow Tracker,
+  or on the arrow) and pick "Later: hide for 30 minutes". The route moves on to other steps, and that step comes
+  back by itself when the time is up. Use it for a giver who isn't back yet (a caravan still on the road) or a
+  mob that's just been killed. Hidden steps in the Flow Router say when they come back. "Hide this step"
+  still hides a step until you show it again.
+
 ## 0.35.870
 
 - **The Desolace caravan has two givers, and Flow now tells them apart.** Cork Gizelton gives Bodyguard for

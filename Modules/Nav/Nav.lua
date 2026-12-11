@@ -961,7 +961,9 @@ function N:Collect(gathered)
     if ns.dungeons then list = ns.dungeons:FilterInside(list) end
     -- Steps you hid (right-click on the map) stay out of the route; they're
     -- kept in N.hiddenGoals so the map panel can list and unhide them.
+    -- (0.35.871) A step hidden for a while (Later: N:HideFor) comes back on its own when its time is up.
     local hidden = ns.db.nav.hidden or {}
+    N.ExpireHidden(hidden, time())
     local shown, hiddenGoals = {}, {}
     for _, g in ipairs(list) do
         if hidden[g.key] then hiddenGoals[#hiddenGoals + 1] = g else shown[#shown + 1] = g end
@@ -2142,6 +2144,38 @@ function N.HoldUnpayable(kept, blocked)
         end
     end
     return out
+end
+
+-- (0.35.871) "Instead of just hide, hide the step for 30 minutes": a step you can't do yet (a giver who
+-- walks a caravan's road and isn't back, a mob that's been killed) comes back by itself.
+N.LATER_SECS = 30 * 60
+-- Pure: drops the timed hides whose time is up (a plain hide is `true` and stays). -> how many came back.
+function N.ExpireHidden(hidden, now)
+    local n = 0
+    for key, v in pairs(type(hidden) == "table" and hidden or {}) do
+        if type(v) == "number" and now and v <= now then hidden[key] = nil; n = n + 1 end
+    end
+    return n
+end
+-- Pure: the words for a timed hide's return, or nil for a plain hide.
+function N.HiddenUntilText(v)
+    if type(v) ~= "number" then return nil end
+    return "back at " .. date("%H:%M", v)
+end
+function N:HideFor(key, secs)
+    if not key then return end
+    secs = secs or N.LATER_SECS
+    ns.db.nav.hidden = ns.db.nav.hidden or {}
+    if ns.db.nav.hidden[key] == true then return end   -- (hidden for good already: that stays)
+    local back = time() + secs
+    ns.db.nav.hidden[key] = back
+    ns:Print(string.format("hidden for %d minutes: it's back on the route at %s (or unhide it in the Flow Router)", math.floor(secs / 60 + 0.5), date("%H:%M", back)))
+    C_Timer.After(secs + 1, function() N.planDirty = true; pcall(N.Collect, N) end)
+    self:Collect()
+end
+-- The menu entry next to "Hide this step".
+function N.LaterItem(g)
+    return { text = "Later: hide for 30 minutes", func = function() N:HideFor(g and g.key) end }
 end
 
 function N:Unhide(key)
@@ -6363,6 +6397,7 @@ local function buildArrow()
                 local g = current.goal
                 items[#items + 1] = { title = true, text = g.text or g.title or "This step" }
                 items[#items + 1] = { text = "Open it", func = function() N:OpenStop(g) end }
+                items[#items + 1] = N.LaterItem(g)
                 items[#items + 1] = { text = "Hide this step", func = function() N:Hide(g.key) end }
                 items[#items + 1] = { sep = true }
             end

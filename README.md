@@ -562,7 +562,7 @@ Flow for WoW is a separate project from Flow Engine.
   list with an arrow that points the way the quest log button's does): the route list,
   just right of the map (and so of the quest log; either or both can be open),
   with a "Route:" dropdown (what the route includes, and the order). Hover a step for details, click it for its step card, use the
-  `^` handle to route from that step (it stays marked red), right-click to hide it or "Point
+  `^` handle to route from that step (it stays marked red), right-click to hide it (or "Later": hidden for 30 minutes, then back by itself) or "Point
   the arrow here".
 - **One Flow button on the world map** (top left, a round button in the game's ring, as
   Questie's; point at it for Flow's version): click it to hide everything Flow draws on the map, click again to bring it back

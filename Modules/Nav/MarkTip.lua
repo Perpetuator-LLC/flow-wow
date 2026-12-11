@@ -49,7 +49,7 @@ function MK.Why(ctx)
     if ctx.optional then out[#out + 1] = "optional" end
     if ctx.profession == "minimap" then out[#out + 1] = "profession step, on the minimap only"
     elseif ctx.profession then out[#out + 1] = "profession step, beside the route" end
-    if ctx.hidden then out[#out + 1] = "you hid it" end
+    if ctx.hidden then out[#out + 1] = ctx.hiddenUntil and ("you hid it for a while: " .. ctx.hiddenUntil) or "you hid it" end
     return out
 end
 
@@ -122,7 +122,10 @@ function MK.Context(goal, n)
         ctx.profession = (N.ProfShow and N.ProfShow()) or "route"
     end
     local hidden = ns.db and ns.db.nav and ns.db.nav.hidden
-    if hidden and goal.key and hidden[goal.key] then ctx.hidden = true end
+    if hidden and goal.key and hidden[goal.key] then
+        ctx.hidden = true
+        ctx.hiddenUntil = N and N.HiddenUntilText and N.HiddenUntilText(hidden[goal.key]) or nil   -- (0.35.871)
+    end
     return ctx
 end
 
