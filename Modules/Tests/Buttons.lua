@@ -55,8 +55,15 @@ ns:Register("test", "buttons: a job on, off, on several buttons; Only these jobs
     local J = ns.buttons
     local four = { v = 2, count = 4, btn = J.Default(4, "dps"), layout = "row" }
     local on = J.WithJobOn(four, 3, "buffs", true)
-    t:ok(J.HasOf(on, 3, "buffs") and J.HasOf(on, 4, "buffs") and not J.HasOf(four, 3, "buffs"), "Buffs on button 3 too: on two buttons (the map it came from is left alone)")
-    t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3,4", "its buttons, in order")
+    t:ok(J.HasOf(on, 3, "buffs") and not J.HasOf(on, 4, "buffs") and J.HasOf(four, 4, "buffs"), "Buffs ticked on button 3 moves there: one button only (the map it came from is left alone)")
+    t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3", "its one button")
+    t:eq(table.concat(J.ButtonsOfMap(J.WithJobOn(four, 3, "fight", true), "fight"), ","), "1,2,3", "Fight can be on several buttons")
+    -- A set-up saved with Buffs and Out in the world on buttons 1 and 2: both go to button 2.
+    local dup = { v = 2, count = 2, btn = { { jobs = { fight = true, buffs = true, world = true } }, { jobs = { heal = true, buffs = true, world = true } } } }
+    local tidy, moved = J.Tidy(dup)
+    t:ok(not J.HasOf(tidy, 1, "buffs") and J.HasOf(tidy, 2, "buffs") and not J.HasOf(tidy, 1, "world") and J.HasOf(tidy, 2, "world"), "tidied: Buffs and Out in the world on button 2 only")
+    t:eq(moved and #moved or 0, 2, "two jobs moved, each said")
+    t:ok(select(2, J.Tidy(tidy)) == nil, "a tidy set-up is left alone")
     local off = J.WithJobOn(four, 4, "buffs", false)
     t:ok(not J.ButtonsOfMap(off, "buffs")[1], "off: nobody buffs")
     t:ok(J.HasOf(J.WithJobOn(four, 1, "fight", false), 1, "fight"), "button 1 keeps Fight: it's the Flow key")
