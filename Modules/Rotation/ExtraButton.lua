@@ -654,6 +654,7 @@ local function refresh()
                 local ok, l = pcall(X.Steps, b, ctx, def)
                 list = ok and l or nil
             end
+            btn.heldPic = nil   -- (a key held at the pull is the fight's alone)
             setAction(b, list)
             mark("presses")
             show(b, list)
@@ -751,7 +752,7 @@ function X.PaintButtonMod(btn, big, force)
     local key = s and tostring(s.spell or s.item) or false
     if heldWas[btn] == key and not force then return end
     heldWas[btn] = key
-    local pic = s or btn.flowStep
+    local pic = s or btn.flowStep or btn.heldPic   -- (0.35.876: a key held for the fight shows its spell, greyed)
     if force then
         btn.icon:SetTexture(stepIcon(pic) or "Interface\\Icons\\INV_Misc_QuestionMark")
     elseif pic then
@@ -810,7 +811,13 @@ ns:On("PLAYER_REGEN_DISABLED", function()
                 -- (0.35.838) Its key: not a spell that drops your form or stealth unless your health is
                 -- critical (FormSpells.lua FS.FightKey); its presses stay as they are.
                 local FS = ns.formSpells
-                if list[1] and list[1].spell and FS and FS.FightKey then list[1] = FS.FightKey(list[1], b) end
+                if list[1] and list[1].spell and FS and FS.FightKey then
+                    local was = list[1]
+                    local out, held = FS.FightKey(was, b)
+                    list[1] = out
+                    -- (0.35.876) Held: its spell, greyed, instead of a question mark ("R and F show a ?").
+                    if btns[b] then btns[b].heldPic = held and was or nil end
+                end
                 if not next(list) then list = nil end
             else
                 list = { (J().Has(b, "heal") or J().Has(b, "healOthers")) and X.HealStep(b) or nil }

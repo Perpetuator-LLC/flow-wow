@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.876
+
+- **Fixed: a question mark on R and F in Cat Form fights.** At the pull, a button's key was emptied for the
+  whole fight if its spell would take you out of your form, even on the button whose job is healing. So the
+  heal button showed "?" and couldn't heal. Now a button whose job is healing or curing keeps its heal or cure
+  on its key in a form too. Pressing it takes you out of the form, as it would from your bar. A heal still
+  never lands on a fight button's key. If you liked the old way, tick "In a form, a heal button's key waits
+  until your health is critical" (right-click a button, More for the buttons). A key held like that now
+  shows its spell greyed, not a question mark.
+
 ## 0.35.875
 
 - **Fixed: a click on a small icon didn't cast.** The small icons beside buttons 3 and 4 were only pictures,

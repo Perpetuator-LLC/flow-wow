@@ -2391,8 +2391,10 @@ ns:Register("test", "forms: in a fight, an easy key doesn't hold a spell that dr
     t:ok(E.CriticalOf(5, true, 1), "or the game's low-health warning")
     t:ok(E.CriticalOf(25, false, 0.6), "sooner where your fights this size go badly")
     -- The pull and the suggestion, Flow's own functions stood in for (never the game's).
-    local oldDrops, oldCrit, oldHeld = FS.Drops, E.Critical, FS.heldBack
+    local BP = ns.buttonPlan
+    local oldDrops, oldCrit, oldHeld, oldOwn = FS.Drops, E.Critical, FS.heldBack, BP.OwnJob
     local ok, err = pcall(function()
+        BP.OwnJob = function() return false end   -- (0.35.876: a heal that isn't the button's own job)
         FS.Drops = function() return true end
         E.Critical = function() return false end
         local k, h = FS.FightKey({ spell = "Regrowth", kind = "heal" }, 2)
@@ -2406,7 +2408,7 @@ ns:Register("test", "forms: in a fight, an easy key doesn't hold a spell that dr
         E.Critical = function() return false end
         t:ok(E.FormHealOK("Regrowth", {}, 20), "out of a form: suggested as before")
     end)
-    FS.Drops, E.Critical, FS.heldBack = oldDrops, oldCrit, oldHeld
+    FS.Drops, E.Critical, FS.heldBack, BP.OwnJob = oldDrops, oldCrit, oldHeld, oldOwn
     t:ok(ok, "ran: " .. tostring(err))
 end)
 

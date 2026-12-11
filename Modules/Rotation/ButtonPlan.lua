@@ -601,6 +601,22 @@ function BP.Explain(fight, keyStep)
     end
     return plan, mine and cache.why or {}, byId
 end
+-- (0.35.876) Pure: is a step one of a button's own jobs that isn't fighting (a heal on a heal button, a
+-- cure on a cure button)? kind: the plan's kind for it (a candidate's); kinds: the button's
+-- (BP.KindsOf). A fight's own spells (attacks, utility) are never "own" here: those are the fight's.
+function BP.IsOwn(kind, kinds)
+    return kind ~= nil and type(kinds) == "table" and kinds[kind] == true and not BP.Fights(kind)
+end
+-- Is the step on button b one of its own jobs that isn't fighting? Reads the plan just made (its 0.2 s
+-- cache: at the pull, the fight's). false when the plan doesn't know the step.
+function BP.OwnJob(b, step, fight)
+    local J = ns.buttons
+    local id = BP.Id(step)
+    if not (J and id) then return false end
+    local _, _, byId = BP.Explain(fight ~= false, nil)
+    local c = byId[id]
+    return BP.IsOwn(c and c.kind, BP.KindsOf(J.JobsOf(b))) and true or false
+end
 function BP.Extras(fight) return BP.Plan(fight) end   -- (its first name: buttons 3 and 4)
 -- Button b's planned row.
 function BP.Row(b, fight, keyStep)

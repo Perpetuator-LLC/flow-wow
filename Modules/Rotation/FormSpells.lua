@@ -223,10 +223,20 @@ function FS.Drops(step)
 end
 -- Pure: the step for an easy key's plain press in a fight: nil when it would drop your form and the
 -- danger isn't worth it (critical), else the step. -> step, true when it was held back
-function FS.KeyStep(step, drops, critical)
-    if step and drops and not critical then return nil, true end
+-- (0.35.876) own: the step is the button's own job, not a fight's (a heal on your heal button, a cure on
+-- your cure button): it stays on the key, unless hold (the setting "In a form, a heal button's key waits")
+-- says otherwise. "R and F show a question mark in Cat Form": both keys were held all fight, so the heal
+-- button couldn't heal. 0.35.838 held them for "E cast a heal in combat that pulled me out of cat form",
+-- a heal that had landed on a fight button's key; since 0.35.845 the plan never puts one there
+-- (ButtonPlan.lua BP.Allocate), so only a button's own heal or cure was still being held.
+function FS.KeyStep(step, drops, critical, own, hold)
+    if step and drops and not critical and (not own or hold) then return nil, true end
     return step, false
 end
+-- (0.35.876) Off by default: a heal button heals, a cure button cures, in a form too (pressing it leaves
+-- the form, as it would from your bar). On: 0.35.838's way, its key does nothing that fight in a form until
+-- your health is critical (its Shift, Ctrl and the rest stay).
+function FS.HoldOwn() return ns.db and ns.db.buttonsFormHold == true end
 -- At the pull: what button b's plain key holds for the fight (nil: nothing, and why in the log).
 FS.heldBack = nil   -- { [b] = spell } this fight (diagnostics)
 function FS.FightKey(step, b)
@@ -238,7 +248,12 @@ function FS.FightKey(step, b)
         local okC, c = pcall(E.Critical)
         critical = okC and c or false
     end
-    local out, held = FS.KeyStep(step, drops, critical)
+    local own = false
+    if drops and b and ns.buttonPlan and ns.buttonPlan.OwnJob then
+        local okO, o = pcall(ns.buttonPlan.OwnJob, b, step, true)
+        own = okO and o or false
+    end
+    local out, held = FS.KeyStep(step, drops, critical, own, FS.HoldOwn())
     if held then
         FS.heldBack = FS.heldBack or {}
         FS.heldBack[b or 0] = step.spell
@@ -300,4 +315,15 @@ function FS.Lines()
 end
 ns.commands.forms = function()
     for i, l in ipairs(FS.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+end
+
+-- (0.35.876) Both ways the buttons have had: a heal button heals in a form (the default, what the player
+-- asked for: "heals should always be where I expect them"), or waits (0.35.838's).
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+        label = "In a form, a heal button's key waits until your health is critical",
+        tip = "Ticked: in Cat Form, Bear Form, Ghost Wolf or stealth, a button whose job is healing or curing does nothing on its plain key in a fight "
+            .. "until your health is critical (its Shift, Ctrl and the rest still cast). Not ticked: it heals or cures as on your bar, which takes you out of the form.",
+        get = function() return FS.HoldOwn() end,
+        set = function(on) ns.db.buttonsFormHold = on and true or false end }
 end

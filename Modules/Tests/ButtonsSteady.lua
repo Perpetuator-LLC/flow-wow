@@ -82,3 +82,70 @@ ns:Register("test", "click: every button's small icons are secure buttons set to
         t:ok(ok and said, "pointing at a small icon says a click casts it")
     end
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.876: a heal button's key heals in a form (R and F showed "?" all fight in Cat Form)
+-------------------------------------------------------------------------------
+ns:Register("test", "buttons: in a form, a button's own heal or cure stays on its key; a heal that isn't its job waits", function(t)
+    local FS, BP = ns.formSpells, ns.buttonPlan
+    local heal = { spell = "Rejuvenation", kind = "heal" }
+    local s, held = FS.KeyStep(heal, true, false, true, false)
+    t:ok(s == heal and not held, "Cat Form, the heal button's own heal: on its key")
+    s, held = FS.KeyStep(heal, true, false, true, true)
+    t:ok(s == nil and held, "with \"waits until critical\" ticked: held, as 0.35.838 did")
+    s, held = FS.KeyStep(heal, true, false, false, false)
+    t:ok(s == nil and held, "a heal that isn't the button's job: held (\"E healed me out of Cat Form\")")
+    s, held = FS.KeyStep(heal, true, true, false, false)
+    t:ok(s == heal and not held, "critical: any heal stays")
+    -- Whose job: the plan's kind against the button's.
+    local healer = BP.KindsOf({ "heal", "healOthers" })
+    local curer = BP.KindsOf({ "cures", "buffs", "rest", "world" })
+    local fighter = BP.KindsOf({ "fight" })
+    t:ok(BP.IsOwn("heal", healer), "a heal on button 3 (Heal yourself): its own")
+    t:ok(BP.IsOwn("cure", curer), "Remove Curse on button 4 (Cures): its own")
+    t:ok(not BP.IsOwn("heal", fighter), "a heal on a fight button: not its own")
+    t:ok(not BP.IsOwn("attack", fighter) and not BP.IsOwn("utility", fighter), "a fight's own spells: never \"own\" here (they're the fight's)")
+    t:ok(not BP.IsOwn(nil, healer), "a step the plan doesn't know: not its own")
+    -- The pull, Flow's own functions stood in for: button 3's Rejuvenation in Cat Form.
+    local oldDrops, oldCrit, oldHeld, oldOwn = FS.Drops, ns.rotation.Critical, FS.heldBack, BP.OwnJob
+    local oldHold = ns.db.buttonsFormHold
+    local ok, err = pcall(function()
+        FS.Drops = function() return true end
+        ns.rotation.Critical = function() return false end
+        BP.OwnJob = function(b) return b == 3 end
+        ns.db.buttonsFormHold = nil
+        local k, h = FS.FightKey(heal, 3)
+        t:ok(k == heal and not h, "the pull in Cat Form: button 3's key keeps Rejuvenation")
+        k, h = FS.KeyStep(heal, true, false, false, FS.HoldOwn())
+        t:ok(k == nil and h, "the same heal where it isn't the job: held")
+        ns.db.buttonsFormHold = true
+        k, h = FS.FightKey(heal, 3)
+        t:ok(k == nil and h, "with the setting ticked: held")
+    end)
+    FS.Drops, ns.rotation.Critical, FS.heldBack, BP.OwnJob = oldDrops, oldCrit, oldHeld, oldOwn
+    ns.db.buttonsFormHold = oldHold
+    t:ok(ok, "ran: " .. tostring(err))
+end)
+
+ns:Register("test", "click: the form-hold setting is on every button's right-click, off by default", function(t)
+    local FS = ns.formSpells
+    local old = ns.db.buttonsFormHold
+    ns.db.buttonsFormHold = nil
+    t:ok(not FS.HoldOwn(), "off by default: a heal button heals in a form")
+    local found
+    local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "buttons", "More for the buttons")
+    for _, it in ipairs(okW and rows or {}) do
+        if type(it.text) == "string" and it.text:find("heal button's key waits", 1, true) then found = it end
+        for _, sub in ipairs(type(it.sub) == "table" and it.sub or {}) do
+            if type(sub.text) == "string" and sub.text:find("heal button's key waits", 1, true) then found = sub end
+        end
+    end
+    t:ok(found ~= nil, "it's under More for the buttons")
+    if found and found.func then
+        local okC = pcall(found.func, found)
+        t:ok(okC and FS.HoldOwn(), "a click ticks it")
+        pcall(found.func, found)
+        t:ok(not FS.HoldOwn(), "a second click unticks it")
+    end
+    ns.db.buttonsFormHold = old
+end)
