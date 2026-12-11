@@ -5248,6 +5248,7 @@ ns:Register("test", "buff items: used when you're about to kill a lot, if not on
     local fed = function(spell) return spell == BI.WELL_FED end
     t:eq(BI.Pick(items, fed, 7, false, true).id, 1, "Well Fed: the elixir, when its buff is missing")
     t:eq(BI.Pick(items, all, 7, false, true).id, 2, "buff on: a sharpening stone for a sword")
+    t:ok(BI.WeaponEnchanted(true) and not BI.WeaponEnchanted(false) and not BI.WeaponEnchanted(nil == 1), "the main-hand enchant answer: true only when it is on")
     t:eq(BI.Pick(items, all, 4, false, true).id, 3, "a weightstone for a mace")
     t:eq(BI.Pick(items, all, 7, true, true), nil, "the weapon has one already, Well Fed: nothing")
     t:eq(BI.Pick(items, fedOnly, 7, true, true).id, 4, "not Well Fed: eat")

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.887
+
+- **The weightstone (or sharpening stone) is suggested again before a fight.** The game can hide whether your
+  weapon already has one on it, and that hidden answer stopped the step from showing at all. Hidden now counts
+  as "none on", so the stone comes up.
+  (Thanks, YourBIMpossible: pull request 54.)
+
 ## 0.35.886
 
 - **Paladins: Flow keeps the blessing already on you.** You can have only one of your own blessings on
