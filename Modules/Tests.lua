@@ -1405,6 +1405,7 @@ ns:Register("test", "map trail: dashes, the X, and the number in the disc", func
     t:ok(math.abs(d[4][3] - 0.1) < 1e-9, "last dash ends at the leg's end")
     t:eq(#MT.Dash(0.5, 0.5, 0.51, 0.5), 1, "a leg shorter than a dash is one dash")
     t:eq(#MT.Dash(0.5, 0.5, 0.5, 0.5), 0, "a leg of no length is none")
+    t:ok(MT.DISC <= 16, "the numbered disc is small: it doesn't bury the map")
     -- The X: two strokes through the point, X_HALF a side.
     local x = MT.X(0.5, 0.5)
     t:eq(#x, 2, "two strokes")

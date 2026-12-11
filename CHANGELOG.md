@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.883
+
+- **The clean trail's discs are smaller, and the step you're heading to has a gold ring, not an X.** The
+  numbered discs were 22 pixels across and covered the map; they're 14 now. Pointing at a step on the map no
+  longer makes two tooltips flash: only the path is drawn again, never the step under your mouse.
+  (Thanks, YourBIMpossible: pull request 50.)
+
 ## 0.35.882
 
 - **The clean trail is on by default.** The world map draws the route as still dashes, numbered discs and a gold X

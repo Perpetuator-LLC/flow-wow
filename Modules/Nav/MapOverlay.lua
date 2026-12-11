@@ -271,22 +271,11 @@ local function pin(c, x, y, label, color, stop, top, target)
         p.text:SetPoint("LEFT", p, "RIGHT", 3, 0)
         -- The clean-trail look's face: the step's number inside the disc,
         -- and the gold X's two strokes over the step you're heading to.
-        p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        p.num = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         p.num:SetPoint("CENTER", p, "CENTER", 0, 0)
         p.num:Hide()
-        p.xl1 = p:CreateLine(nil, "ARTWORK")
-        p.xl1:SetThickness(2.5)
-        local xc = ns.theme.arrow   -- the X: Flow's accent (MapTrail.X_COLOR)
-        p.xl1:SetColorTexture(xc[1], xc[2], xc[3], 1)
-        p.xl1:SetStartPoint("TOPLEFT", p, 0, 0)
-        p.xl1:SetEndPoint("BOTTOMRIGHT", p, 0, 0)
-        p.xl1:Hide()
-        p.xl2 = p:CreateLine(nil, "ARTWORK")
-        p.xl2:SetThickness(2.5)
-        p.xl2:SetColorTexture(xc[1], xc[2], xc[3], 1)
-        p.xl2:SetStartPoint("TOPRIGHT", p, 0, 0)
-        p.xl2:SetEndPoint("BOTTOMLEFT", p, 0, 0)
-        p.xl2:Hide()
+        -- (The step you're heading to wears a gold ring on the disc's own edge, not an X over it: the X's
+        -- strokes sat over the disc and the game's own pin under it fought for the tooltip.)
         -- Like a row in the Flow Router list: hover = the step's details (and
         -- it's highlighted), click = open it, right-click = menu. Previewing
         -- and changing the route is only the ^ handle in the list.
@@ -308,7 +297,9 @@ local function pin(c, x, y, label, color, stop, top, target)
             pcall(M.Brighten, nil)
             GameTooltip:Hide()
             if trailOn() then
-                self:SetSize(ns.mapTrail.DISC, ns.mapTrail.DISC); self.edge:SetVertexColor(0, 0, 0, 0.9)
+                self:SetSize(ns.mapTrail.DISC, ns.mapTrail.DISC)
+                local rc = self.ring or { 0, 0, 0, 0.9 }
+                self.edge:SetVertexColor(rc[1], rc[2], rc[3], rc[4] or 1)
             elseif self.isTarget then
                 self:SetSize(M.TARGET_SIZE, M.TARGET_SIZE)                   -- faint white ring: where you're heading
                 self.edge:SetVertexColor(1, 1, 1, M.TARGET_RING_ALPHA)
@@ -392,17 +383,18 @@ local function pin(c, x, y, label, color, stop, top, target)
         local D = ns.mapTrail.DISC
         p:SetSize(D, D)
         p.edge:ClearAllPoints(); p.edge:SetPoint("TOPLEFT", -2, 2); p.edge:SetPoint("BOTTOMRIGHT", 2, -2)
-        p.edge:SetVertexColor(0, 0, 0, 0.9)
+        p.ring = (target and not top) and ns.theme.arrow or nil   -- gold edge: where you're heading
+        local rc = p.ring or { 0, 0, 0, 0.9 }
+        p.edge:SetVertexColor(rc[1], rc[2], rc[3], rc[4] or 1)
         p.hole:Hide()
         p.bg:ClearAllPoints(); p.bg:SetAllPoints()
         p.text:Hide()
         if p.leader then p.leader:Hide() end   -- (a leader left by the labelled look)
         p.num:SetText(ns.mapTrail.Number(label) or "")
         p.num:Show()
-        if target and not top then p.xl1:Show(); p.xl2:Show() else p.xl1:Hide(); p.xl2:Hide() end
     else
         p.num:Hide()
-        p.xl1:Hide(); p.xl2:Hide()
+        p.ring = nil
         p.text:Show()
     end
     p.bg:SetVertexColor(color[1], color[2], color[3], 1)
@@ -621,7 +613,9 @@ function M.Brighten(id)
         if leg.alpha ~= want or (leg.hot or false) ~= hot then leg.base, leg.alpha, leg.hot, any = base, want, hot or nil, true end
     end
     if any then
-        if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
+        -- Only the path is drawn again (dashes or dots), never the pins: a full redraw hid and re-laid the
+        -- pin under the mouse, so it left and entered at once and the tooltips flashed.
+        if M._DrawTrail then pcall(M._DrawTrail) else pcall(drawDots) end
     end
     return any
 end
