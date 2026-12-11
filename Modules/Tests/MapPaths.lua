@@ -573,9 +573,11 @@ ns:Register("test", "gear: a swap Flow suggested isn't suggested back; map: a ho
     legs[2] = { 0, 0, 1, 1, from = 2, to = 3, alpha = 0.5, color = { 1, 1, 1 } }
     legs[3] = { 0, 0, 1, 1, from = 3, to = 4, alpha = 0.5, color = { 1, 1, 1 } }
     local wasOpen, wasRedraw = M.MapOpen, M.Redraw
-    M.Redraw = function() end   -- (Flow's own: a real redraw would make the legs again from your route)
+    local redraws = 0
+    M.Redraw = function() redraws = redraws + 1 end   -- (Flow's own: a real redraw would make the legs again from your route)
     M.MapOpen = function() return false end
     pcall(M.Brighten, 2)
+    t:ok(redraws == 0, "pointing at a step redraws the path only, never the pins (the pin under the mouse would leave and enter again: two tooltips flashing)")
     t:ok(legs[1].hot and legs[2].hot and not legs[3].hot, "pointing at step 2: the leg in and the leg out")
     legs[1].hot, legs[1].alpha = nil, 0.5   -- (as a redraw would make it again)
     M.ApplyHot()

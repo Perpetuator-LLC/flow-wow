@@ -613,7 +613,9 @@ function M.Brighten(id)
         if leg.alpha ~= want or (leg.hot or false) ~= hot then leg.base, leg.alpha, leg.hot, any = base, want, hot or nil, true end
     end
     if any then
-        if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
+        -- Only the path is drawn again (dashes or dots), never the pins: a full redraw hid and re-laid the
+        -- pin under the mouse, so it left and entered at once and the tooltips flashed.
+        if M._DrawTrail then pcall(M._DrawTrail) else pcall(drawDots) end
     end
     return any
 end

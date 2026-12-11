@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The clean trail's discs are smaller, and the step you're heading to has a gold ring, not an X.** The numbered discs were 22 pixels across and covered the map; they're 14 now. The X's two strokes sat over the disc, and hovering the step made the game's own pin under it fight Flow's tooltip (two tooltips flashing); the ring is the disc's own edge, nothing over it.
+- **The clean trail's discs are smaller, and the step you're heading to has a gold ring, not an X.** The numbered discs were 22 pixels across and covered the map; they're 14 now. The X's two strokes sat over the disc, and hovering the step made the game's own pin under it fight Flow's tooltip (two tooltips flashing); the ring is the disc's own edge, nothing over it. Pointing at a step also redraws only the path now, never the pins: the full redraw re-laid the pin under the mouse, which left and entered again and flashed the tooltips (the X was not the cause).
 
 ## 0.35.880
 
