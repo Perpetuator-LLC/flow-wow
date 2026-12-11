@@ -87,6 +87,13 @@ function CD.OnSpells(watched, active, hasCD)
     return out
 end
 
+-- Pure: does the row's move/size handle need drawing again as the row comes up? In edit mode always: a real
+-- cooldown brought the row up (not only the greyed preview), and the handle, made while it was hidden, stayed away,
+-- so the wheel had nothing to land on.
+function CD.EditHandleWanted(previewing, editing)
+    return previewing == true or editing == true
+end
+
 -- Pure (0.35.847): does the row show greyed, to be moved? o = { on, combat, edit (edit mode: Flow Buttons
 -- open) }. (0.35.858: in edit mode only; Ctrl over a Flow button brought it up when Ctrl moved the buttons.)
 function CD.PreviewWanted(o)
@@ -432,7 +439,7 @@ local function tick()
         if not row:IsShown() then
             row:Show()
             -- (Its drag handle comes with it: edit mode.)
-            if CD.previewing and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+            if CD.EditHandleWanted(CD.previewing, ns.ButtonsEditing and ns.ButtonsEditing()) and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
         end
     end
 end

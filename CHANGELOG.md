@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.884
+
+- **The cooldown row can be moved and resized in edit mode while a real cooldown is showing.** Its handle (drag, mouse wheel) was only brought up with the greyed preview, so when a real cooldown raised the row in edit mode there was nothing for the wheel to land on. It comes up with the row whenever you're in edit mode.
+  (Thanks, YourBIMpossible: pull request 51.)
+
 ## 0.35.883
 
 - **The clean trail's discs are smaller, and the step you're heading to has a gold ring, not an X.** The

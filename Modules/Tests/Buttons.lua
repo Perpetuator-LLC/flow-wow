@@ -2150,6 +2150,8 @@ ns:Register("test", "cooldowns in a row: the one display, on by default, 'on' wh
     t:ok(CD.PreviewWanted({ on = true, edit = true }), "edit mode: yes, as the buttons")
     t:ok(not CD.PreviewWanted({ on = true, edit = false }), "out of edit mode: no")
     t:ok(not CD.PreviewWanted({ on = true, edit = true, combat = true }), "in a fight: never")
+    t:ok(CD.EditHandleWanted(false, true), "edit mode, a real cooldown brought the row up: its handle comes too (the wheel resizes it)")
+    t:ok(not CD.EditHandleWanted(false, false), "out of edit mode: no handle")
     t:ok(not CD.PreviewWanted({ on = false, edit = true }), "turned off: never")
 end)
 
