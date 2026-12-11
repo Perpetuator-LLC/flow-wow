@@ -48,6 +48,7 @@ Modules\TabComplete.lua
 Modules\Splash.lua
 Modules\Settings.lua
 Modules\Chat.lua
+Modules\ChatCopy.lua
 Modules\Whispers.lua
 Modules\ChatHistory.lua
 Modules\Camera.lua
@@ -258,6 +259,7 @@ Modules\Nav\MarkTip.lua
 Modules\Nav\ZoneNotice.lua
 Modules\Items\Banker.lua
 Modules\Report.lua
+Modules\Feedback.lua
 Modules\Items\Posting.lua
 Modules\Items\Trader.lua
 Modules\Items\Ledger.lua
@@ -297,6 +299,7 @@ Modules\Tests\MapPaths.lua
 Modules\Tests\Flights.lua
 Modules\Tests\MapButton.lua
 Modules\Tests\EditMode.lua
+Modules\Tests\ChatFeedback.lua
 Modules\Tests\ParkedQuestItems.lua
 Modules\Tests\MenuBack.lua
 Modules\Tests\Windows.lua
