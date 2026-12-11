@@ -208,6 +208,8 @@ Modules\Nav\DungeonArt.lua
 Modules\Nav\DungeonWalk.lua
 Modules\Nav\DungeonPlan.lua
 Modules\Nav\DungeonBosses.lua
+Modules\Nav\DungeonVisit.lua
+Modules\Nav\BossFight.lua
 Modules\Nav\BossNotes.lua
 Modules\Nav\BossNotesData.lua
 Modules\Nav\DungeonQuests.lua
@@ -303,6 +305,7 @@ Modules\Tests\Windows.lua
 Modules\Tests\TrailsAndFloors.lua
 Modules\Tests\DungeonBosses.lua
 Modules\Tests\BossTables.lua
+Modules\Tests\DungeonFight.lua
 Modules\Tests\ProfShow.lua
 Modules\Tests\LeftoverQuests.lua
 Modules\Tests\WorkSpots.lua
