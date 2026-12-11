@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.875
+
+- **Fixed: a click on a small icon didn't cast.** The small icons beside buttons 3 and 4 were only pictures,
+  so clicking button 3's Regrowth did nothing. Each one is now a real button: a click casts what its Shift,
+  Ctrl, Alt or Ctrl + Shift press casts. On every button, a heal you click lands on a friendly player you
+  target, else on you. Before, the icons beside buttons 1 and 2 gave the game a name it doesn't know, and
+  with hover on, the heal went to "whoever the mouse is over", which was the icon itself. Pointing at a
+  small icon says a click casts it.
+
 ## 0.35.874
 
 - **Flow Dungeon Map's loot as tables, with a note for each boss.** Each boss is a small table now: its name,

@@ -401,6 +401,7 @@ local function paint()
                 n = n + 1
                 ic.step = s
                 local kind, what, unit = K.Attributes(s)
+                unit = ns.ClickUnit(unit)   -- (0.35.875: "auto" and "mouseover" mean nobody to a click on the icon)
                 local text = tostring(kind) .. ":" .. tostring(what) .. "@" .. tostring(unit)
                 if text ~= ic.set then
                     ic.set = text

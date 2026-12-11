@@ -713,3 +713,19 @@ function ns.SecureUnit(u)
     if u == "auto" then return nil end
     return u
 end
+-- (0.35.875) The unit for a click with the mouse on one of a button's small icons. "Clicking one of the
+-- smaller buttons to heal didn't cast on me": the icons beside buttons 1 and 2 wrote "auto" itself as the
+-- unit, a name the game doesn't know, so the heal went nowhere; and with hover on, the mouse is over the
+-- icon, so "mouseover" is nobody. Both become the game's own choice: a friendly player you target, else
+-- you (or you, when the game is set not to put a heal on you by itself). autoSelf: that game setting
+-- (nil: read it).
+function ns.ClickUnit(u, autoSelf)
+    if u == "auto" or u == "mouseover" then
+        if autoSelf == nil then
+            local J = ns.buttons
+            autoSelf = not (J and J.AutoSelfCast) or J.AutoSelfCast()
+        end
+        return (not autoSelf) and "player" or nil
+    end
+    return u
+end

@@ -175,6 +175,7 @@ function S.Sync(fight)
         local b = S.buttons[slot]
         if b then
             local kind, what, unit = C.SlotAttributes(slots[slot])
+            unit = ns.ClickUnit(unit)   -- (0.35.875: "auto" and "mouseover" mean nobody to a click on the icon)
             local text = S.Text(kind, what, unit)
             if text ~= b.text then
                 b.text = text

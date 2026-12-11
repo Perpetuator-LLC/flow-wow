@@ -258,6 +258,21 @@ function X.KeysFor(key)
     return out
 end
 local function unitOf(s) return ns.SecureUnit(s.unit or "player") end
+-- (0.35.875) Pure: the secure attributes of a small icon's own button, for a click on it: what its press
+-- casts, on the unit a click means (ns.ClickUnit: a heal on a friendly target, else you; the mouse is on the
+-- icon, so never "whoever it's over"). Every name set (false: cleared). autoSelf: the game's setting (nil: read).
+function X.PressAttrs(s, autoSelf)
+    local out = { type = false, spell = false, item = false, unit = false }
+    if not s then return out end
+    if s.spell then
+        out.type, out.spell = "spell", s.spell
+        out.unit = ns.ClickUnit(s.unit or "player", autoSelf) or false
+    elseif s.item then
+        out.type, out.item = "item", s.item
+        if s.unit then out.unit = ns.ClickUnit(s.unit, autoSelf) or false end
+    end
+    return out
+end
 local function setAction(b, list)
     local btn = btns[b]
     if InCombatLockdown() or not btn then return end
@@ -271,6 +286,9 @@ local function setAction(b, list)
     if text == btn.flowText then return end
     btn.flowText = text
     for name, v in pairs(X.Attrs(list, unitOf)) do btn:SetAttribute(name, v or nil) end
+    for i, p in ipairs(btn.presses or {}) do
+        for name, v in pairs(X.PressAttrs(list and list[i + 1])) do p:SetAttribute(name, v or nil) end
+    end
 end
 local function spellIcon(spell)
     if not spell then return nil end
@@ -428,7 +446,20 @@ local function build(b)
     btn.presses = {}
     for i = 1, #X.PRESSES do
         local sz = X.DECK[i] or 22
-        local p = CreateFrame("Frame", nil, btn)
+        -- (0.35.875) A button of the game's secure kind, so a click on the icon casts what its press casts,
+        -- as button 1's and button 2's small icons do: "every button and small press should be click-castable".
+        -- They were pictures: a click on button 3's Regrowth did nothing. Set with the button (X.PressAttrs),
+        -- out of a fight and at the pull; a right-click casts nothing.
+        local p = CreateFrame("Button", "FlowButton" .. b .. "Press" .. i, btn, "SecureActionButtonTemplate")
+        p:RegisterForClicks("AnyUp", "AnyDown")
+        p:SetAttribute("*type2", "macro")
+        p:SetAttribute("*macrotext2", "")
+        p.hl = p:CreateTexture(nil, "HIGHLIGHT")
+        p.hl:SetAllPoints()
+        p.hl:SetColorTexture(1, 1, 1, 0.25)
+        p:HookScript("PostClick", function(self, mouse)
+            if mouse ~= "RightButton" and ns.ranks then ns.ranks.Clicked("a click on a small icon beside button " .. b, self:GetAttribute("spell")) end
+        end)
         p:SetSize(sz, sz)
         p:SetPoint("BOTTOMRIGHT", btn, "BOTTOMLEFT", -X.DECK_FIRST, 0)
         p.tex = p:CreateTexture(nil, "ARTWORK")
@@ -671,6 +702,7 @@ function X.PressTip(owner, s, i, b)
     GameTooltip:AddLine(string.format("%s + button %d's key: %s%s", held, b or 0, tostring(name),
         ns.buttonTip and ns.buttonTip.On and ns.buttonTip.On(s) or ""), 1, 0.82, 0)
     if s.reason then GameTooltip:AddLine(s.reason, 1, 1, 1, true) end
+    GameTooltip:AddLine("Click: cast it" .. ((s.kind == "heal") and " (on a friendly player you target, else you)." or "."), 1, 0.65, 0)
     GameTooltip:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
     -- (0.35.784) What Flow wrote, before the game shows it (the self-test tells Flow's part from the game's).
     X.lastTip = {}
