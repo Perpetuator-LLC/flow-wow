@@ -46,6 +46,81 @@ ns.mapButton = MB
 -- Everything Flow draws on the world map: on unless switched off.
 function MB.AllOn() return not (ns.db and ns.db.nav and ns.db.nav.mapRoute == false) end
 
+-- The Dungeons button (optional, off until you tick it in the Flow button's menu): its own round button under
+-- the Flow one, for the dungeon maps, so they need no trip through the menu. nav.dungeonButton.
+function MB.DungeonButtonOn() return (ns.db and ns.db.nav and ns.db.nav.dungeonButton == true) or false end
+-- The same button on the minimap's rim (optional too, off until ticked): nav.dungeonMinimap. Drag it with
+-- the move key held; where you drop it is kept (nav.dungeonMiniPoint).
+MB.MINI_ANGLE = 250
+function MB.DungeonMinimapOn() return (ns.db and ns.db.nav and ns.db.nav.dungeonMinimap == true) or false end
+function MB.SetDungeonMinimap(on)
+    ns.db.nav.dungeonMinimap = on and true or false
+    if on then MB.DungeonMinimap():Show() elseif MB.miniButton then MB.miniButton:Hide() end
+end
+function MB.DungeonMinimap()
+    if MB.miniButton then return MB.miniButton end
+    local b = CreateFrame("Button", "FlowDungeonMiniButton", UIParent)
+    b:SetSize(32, 32)
+    b:SetFrameStrata("MEDIUM")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local p = ns.db.nav.dungeonMiniPoint
+    local mm = _G.Minimap
+    local x, y
+    if ns.advisor and ns.advisor.MinimapSpot and mm and mm.GetWidth then x, y = ns.advisor.MinimapSpot(mm:GetWidth(), MB.MINI_ANGLE) end
+    if p then b:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    elseif mm and x then b:SetPoint("CENTER", mm, "CENTER", x, y)
+    else b:SetPoint("CENTER", UIParent, "CENTER", 52, -190) end
+    b.back = b:CreateTexture(nil, "BACKGROUND")
+    b.back:SetSize(24, 24)
+    b.back:SetPoint("CENTER")
+    b.back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    b.back:SetVertexColor(0, 0, 0, 0.85)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(19, 19)
+    b.icon:SetPoint("CENTER")
+    ns.theme.RoundIcon(b.icon, MB.DUNGEON_ICON)
+    b.ring = b:CreateTexture(nil, "OVERLAY")
+    b.ring:SetSize(52, 52)
+    b.ring:SetPoint("TOPLEFT", -1, 1)
+    b.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetSize(28, 28)
+    b.hl:SetPoint("CENTER")
+    b.hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    b.hl:SetBlendMode("ADD")
+    b:SetMovable(true)
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", function(self) if ns.MoveKeyDown and ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving() end end)
+    b:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local a, _, r, px, py = self:GetPoint()
+        ns.db.nav.dungeonMiniPoint = { a, r, px, py }
+    end)
+    b:SetScript("OnClick", function(_, mouse)
+        local DM = ns.dungeonMap
+        if not DM then return end
+        if mouse == "RightButton" then pcall(DM.OpenPicker, DM) else pcall(DM.Show, DM) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_LEFT")
+        for i, line in ipairs(MB.DungeonTipLines()) do
+            if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
+            else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    MB.miniButton = b
+    return b
+end
+
+function MB.SetDungeonButton(on)
+    ns.db.nav.dungeonButton = on and true or false
+    if MB.dungeonButton then
+        if on then MB.dungeonButton:Show() else MB.dungeonButton:Hide() end
+    end
+end
+
 -- Pure: a registry kind's entries in menu order ({ key, def }); `list` for the tests.
 function MB.Sorted(list)
     table.sort(list, function(a, b)
@@ -153,6 +228,15 @@ function MB.MenuItems()
         if ok and it then items[#items + 1] = it
         else ns:Log("menu", "the Flow map button's " .. tostring(e.key) .. ": " .. tostring(it)) end
     end
+    items[#items + 1] = { rule = true }
+    items[#items + 1] = { text = "Dungeons button on the minimap", checked = MB.DungeonMinimapOn(), stay = true,
+        tip = "The same button on the minimap's rim. Hold the move key and drag to place it.",
+        func = function() MB.SetDungeonMinimap(not MB.DungeonMinimapOn()) end,
+        refresh = function(row) row.checked = MB.DungeonMinimapOn() end }
+    items[#items + 1] = { text = "Dungeons button on the map", checked = MB.DungeonButtonOn(), stay = true,
+        tip = "A round button of its own under this one: click for the dungeon map, right-click to pick a dungeon.",
+        func = function() MB.SetDungeonButton(not MB.DungeonButtonOn()) end,
+        refresh = function(row) row.checked = MB.DungeonButtonOn() end }
     return items
 end
 function MB.SafeMenuItems()
@@ -247,6 +331,57 @@ function MB.Button()
     return b
 end
 
+-- The Dungeons button: the Flow button's look, a different picture (the dungeon key), under it.
+MB.DUNGEON_ICON = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\DungeonKey"
+-- Pure: its tooltip's lines.
+function MB.DungeonTipLines()
+    return { "Flow Dungeons",
+             "Click: the map of the dungeon you're in, or of your next run",
+             "Right-click: pick a dungeon",
+             "(Optional: Flow button, right-click, \"Dungeons button on the map\")" }
+end
+function MB.DungeonButton()
+    if MB.dungeonButton then return MB.dungeonButton end
+    if not WorldMapFrame then return nil end
+    local b = CreateFrame("Button", "FlowDungeonMapButton", WorldMapFrame)
+    b:SetSize(MB.SIZE, MB.SIZE)
+    b:SetFrameStrata("HIGH")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.round = true
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    ns.theme.RoundIcon(b.icon, MB.DUNGEON_ICON, MB.ROUND_MASK)
+    function b:Draw()
+        local look = ns.theme.ToggleLook(true, self:IsMouseOver(), ns.theme.route)
+        self.look = look
+        self.round = true
+        local MO = ns.mapOverlay
+        if MO and MO.PaintToggle then MO.PaintToggle(self, look) end
+        local s = (self:GetWidth() or MB.SIZE) * MB.ICON_SHARE
+        self.icon:ClearAllPoints()
+        if self.mmGround then self.icon:SetPoint("CENTER", self.mmGround, "CENTER", 0, 0)
+        else self.icon:SetPoint("CENTER") end
+        self.icon:SetSize(s, s)
+    end
+    b:SetScript("OnClick", function(_, mouse)
+        local DM = ns.dungeonMap
+        if not DM then return end
+        if mouse == "RightButton" then pcall(DM.OpenPicker, DM) else pcall(DM.Show, DM) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        self:Draw()
+        ns.Tip(self, "ANCHOR_RIGHT")
+        for i, line in ipairs(MB.DungeonTipLines()) do
+            if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
+            else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
+    MB.dungeonButton = b
+    pcall(b.Draw, b)
+    return b
+end
+
 -- While the map is open: the button in its place (again now and then: another add-on's buttons
 -- in the corner may come or go), and its look kept up with the route's colour.
 MB.PLACE_EVERY = 3
@@ -261,6 +396,19 @@ function MB.Tick()
         b.placedAt = now
         pcall(M.PlaceCorner, b, 1)
     end
+    -- The Dungeons button, if you ticked it: under the Flow one.
+    if MB.DungeonButtonOn() and not (InCombatLockdown() and not MB.dungeonButton) then
+        local d = MB.DungeonButton()
+        if d then
+            d:Show()
+            if (not d.placedAt or now - d.placedAt > MB.PLACE_EVERY) and M and M.PlaceCorner then
+                d.placedAt = now
+                pcall(M.PlaceCorner, d, 2)
+            end
+        end
+    elseif MB.dungeonButton and MB.dungeonButton:IsShown() then
+        MB.dungeonButton:Hide()
+    end
     local ck = tostring(MB.AllOn()) .. ":" .. tostring(M and M.ColKey and M.ColKey(ns.theme.route))
     if b.ck ~= ck then b.ck = ck; pcall(b.Draw, b) end
 end
@@ -272,6 +420,10 @@ ns:OnLoad(function()
         if acc < 0.5 then return end
         acc = 0
         if WorldMapFrame and WorldMapFrame:IsShown() then pcall(MB.Tick) end
+    end)
+    -- the minimap button, if you ticked it, is there from login (the tick above only runs with the map open)
+    C_Timer.After(2, function()
+        if MB.DungeonMinimapOn() then pcall(function() MB.DungeonMinimap():Show() end) end
     end)
 end)
 

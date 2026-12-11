@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.885
+
+- **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's right-click menu and a round button of its own appears under it: click for the dungeon map, right-click to pick a dungeon. Off until you tick it; the menu entries stay as they were. "Dungeons button on the minimap" puts the same button on the minimap's rim (move key + drag to place it).
+  (Thanks, YourBIMpossible: pull request 52.)
+
 ## 0.35.884
 
 - **The cooldown row can be moved and resized in edit mode while a real cooldown is showing.** Its handle (drag, mouse wheel) was only brought up with the greyed preview, so when a real cooldown raised the row in edit mode there was nothing for the wheel to land on. It comes up with the row whenever you're in edit mode.
