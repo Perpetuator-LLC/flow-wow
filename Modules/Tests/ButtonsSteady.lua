@@ -232,3 +232,127 @@ ns:Register("test", "click: after a fight every button is up (as while you hold 
     if PV.active and not saved.active then PV._Finish() end
     t:ok(ok, "ran: " .. tostring(err))
 end)
+
+-------------------------------------------------------------------------------
+-- 0.35.878: the presses keep their spells: button 1's from your class for your form, every other spell on
+-- the press it had first in this form
+-------------------------------------------------------------------------------
+ns:Register("test", "buttons: a spell keeps its press when another comes and goes (each spell's home)", function(t)
+    local BP = ns.buttonPlan
+    local fight = BP.KindsOf({ "fight" })
+    local function cand(spell, score) return { step = { spell = spell, kind = "damage", unit = "target" }, kind = "attack", score = score } end
+    local function buttons() return { { b = 2, kinds = fight, fights = true } } end
+    local function at(row) local o = {} for _, slot in ipairs(BP.SLOTS) do o[#o + 1] = row[slot] and row[slot].spell or "-" end return table.concat(o, ",") end
+    local homes = {}
+    -- The pull record's button 2 in Cat Form: Rip, then War Stomp (the interrupt), then Dash, Nature's Grasp...
+    local full = { cand("Rip", 98), cand("War Stomp", 92), cand("Dash", 96), cand("Rake", 88) }
+    local first = BP.Allocate(full, buttons(), {}, homes)[2]
+    t:eq(at(first), "Rip,Dash,War Stomp,-,Rake", "the first time: dealt by score (key, Shift, Ctrl, then Ctrl + Shift before Alt)")
+    -- War Stomp on cooldown at the next pull: the game says it can't be cast, so it isn't a candidate.
+    local noStop = { cand("Rip", 98), cand("Dash", 96), cand("Rake", 88) }
+    local second = BP.Allocate(noStop, buttons(), {}, homes)[2]
+    t:eq(second.key and second.key.spell, "Rip", "Rip stays on the key")
+    t:eq(second.shift and second.shift.spell, "Dash", "Dash stays on Shift")
+    t:eq(second.more and second.more.spell, "Rake", "Rake stays on Ctrl + Shift: it doesn't move up into War Stomp's Ctrl")
+    t:ok(second.ctrl == nil, "War Stomp's Ctrl waits for it")
+    local _, why = BP.Allocate(full, buttons(), {}, homes)
+    local back = BP.Allocate(full, buttons(), {}, homes)[2]
+    t:eq(at(back), at(first), "War Stomp back: everything where it was")
+    t:eq(why[2].ctrl, "home", "and the pull record says each went home")
+    -- Without homes (every earlier caller): as before, Rake moves up.
+    local old = BP.Allocate(noStop, buttons(), {})[2]
+    t:eq(old.ctrl and old.ctrl.spell, "Rake", "without homes the old deal is unchanged")
+    -- A newcomer doesn't take a press that's another spell's home.
+    local newcomer = BP.Allocate({ cand("Rip", 98), cand("Dash", 96), cand("Cower", 95), cand("Rake", 88) }, buttons(), {}, homes)[2]
+    t:ok(newcomer.ctrl and newcomer.ctrl.spell == "Cower" and homes["spell:Cower"] == nil, "Cower may use War Stomp's empty Ctrl, but doesn't make it its home")
+    -- A spell whose home no longer fits isn't put there (a fight spell homed on a button that no longer fights).
+    local heal = BP.KindsOf({ "heal" })
+    local moved = BP.Allocate(full, { { b = 2, kinds = heal, only = true } }, {}, homes)[2]
+    t:ok(moved.key == nil and moved.shift == nil, "a heal-only button never takes a fight spell home")
+    -- Your route's steps never get one (they change as you go).
+    local h2 = {}
+    BP.Allocate({ { step = { item = "item:5", kind = "use" }, kind = "world", score = 200 } }, { { b = 4, kinds = BP.KindsOf({ "world" }) } }, {}, h2)
+    t:ok(next(h2) == nil, "a route step has no home")
+end)
+
+ns:Register("test", "buttons: button 1's presses are your class's for your form, in a fight and out of one", function(t)
+    local BP, E = ns.buttonPlan, ns.rotation
+    -- A class like the druid in Cat Form (Classes/Druid/Rotation.lua's lists), stood in as a plain table.
+    local def = {
+        pullLock = function() return "Claw" end,
+        fightKeys = function() return { ctrl = { "Ferocious Bite", "Rip", "Rake" }, shift = { "Rake", "Rip" },
+            alt = { "Faerie Fire (Feral)", "Faerie Fire", "Dash" }, more = { "Rip", "Prowl" } } end,
+    }
+    local known = { Claw = true, Rake = true, Rip = true, ["Ferocious Bite"] = true, ["Faerie Fire"] = true, Dash = true, Prowl = true }
+    local oldKnows, oldDrops = E.Knows, BP.DropsNow
+    local ok, err = pcall(function()
+        E.Knows = function(_, spell) return known[spell] == true end
+        BP.DropsNow = function() return nil end
+        local p = BP.ClassPresses(def, { "ctrl", "shift", "alt", "more" })
+        t:ok(p ~= nil, "a class with its own presses gives them")
+        t:eq(p and p.shift and p.shift.spell, "Ferocious Bite", "Shift: Ferocious Bite (ready the moment you have combo points)")
+        t:eq(p and p.ctrl and p.ctrl.spell, "Rake", "Ctrl: Rake (a bleed)")
+        t:eq(p and p.alt and p.alt.spell, "Faerie Fire", "Alt: Faerie Fire (the first of its list you know)")
+        t:eq(p and p.more and p.more.spell, "Rip", "Ctrl + Shift: Rip")
+        -- Never Claw again (it's the key's), and never one that drops the form.
+        BP.DropsNow = function() return function(spell) return spell == "Faerie Fire" end end
+        p = BP.ClassPresses(def, { "ctrl", "shift", "alt", "more" })
+        t:eq(p and p.alt and p.alt.spell, "Dash", "Faerie Fire would drop the form here: the next on Alt's list")
+        -- Button 1 that heals keeps Shift and Alt for its heal and potion.
+        local slots = BP.ClassSlots({ Has = function(b, job) return b == 1 and job == "heal" end })
+        t:eq(table.concat(slots, ","), "ctrl,more", "button 1 with Heal yourself: only Ctrl and Ctrl + Shift are the class's")
+        slots = BP.ClassSlots({ Has = function() return false end })
+        t:eq(table.concat(slots, ","), "ctrl,shift,alt,more", "otherwise all four")
+        t:ok(BP.ClassPresses({ pullLock = def.pullLock }, slots) == nil, "a class without its own presses: none (the plan deals, homes keep them)")
+    end)
+    E.Knows, BP.DropsNow = oldKnows, oldDrops
+    t:ok(ok, "ran: " .. tostring(err))
+    -- On the plan: the class's presses go first and stay whatever the candidates do.
+    local fight = BP.KindsOf({ "fight" })
+    local class = { shift = { spell = "Ferocious Bite" }, ctrl = { spell = "Rake" }, alt = { spell = "Faerie Fire" }, more = { spell = "Rip" } }
+    local function b1(keySpell, cands)
+        local btns = { { b = 1, kinds = fight, fights = true, keyHeld = true, keyRepeat = true,
+            pinned = { key = { spell = keySpell }, shift = class.shift, ctrl = class.ctrl, alt = class.alt, more = class.more },
+            pinWhy = { shift = "class", ctrl = "class", alt = "class", more = "class" } } }
+        return BP.Allocate(cands, btns, {}, {})
+    end
+    local c1 = { { step = { spell = "Prowl" }, kind = "attack", score = 97 }, { step = { spell = "Cower" }, kind = "attack", score = 95 } }
+    local plan, why = b1("Claw", c1)
+    t:eq(plan[1].shift.spell .. "," .. plan[1].ctrl.spell .. "," .. plan[1].alt.spell .. "," .. plan[1].more.spell, "Ferocious Bite,Rake,Faerie Fire,Rip",
+        "the pull record's Prowl, Cower, Ferocious Bite and War Stomp: now the class's own")
+    t:eq(why[1].shift, "class", "the pull record says why: class")
+    plan = b1("Rake", {})
+    t:eq(plan[1].key.spell .. "/" .. plan[1].ctrl.spell, "Rake/Rake", "Flow's pick on the key for a moment: the press under it doesn't move")
+    -- The set-up's string changes with your pins and jobs (the homes start again), not with what's due.
+    local a = BP.Sig({ { b = 2, kinds = fight } })
+    local b = BP.Sig({ { b = 2, kinds = BP.KindsOf({ "heal" }) } })
+    local c = BP.Sig({ { b = 2, kinds = fight, pinned = { shift = { spell = "Rip" } }, pinWhy = { shift = "yours" } } })
+    t:ok(a ~= b and a ~= c and a == BP.Sig({ { b = 2, kinds = fight } }), "the set-up's string: by jobs and pins")
+    -- Homes are per form.
+    BP.ForgetHomes()
+    local cat = BP.HomesFor("x", "Cat Form")
+    cat["spell:Rip"] = { b = 2, slot = "key" }
+    t:ok(BP.HomesFor("x", "none")["spell:Rip"] == nil and BP.HomesFor("x", "Cat Form")["spell:Rip"] ~= nil, "Cat Form's homes are Cat Form's")
+    t:ok(BP.HomesFor("y", "Cat Form")["spell:Rip"] == nil, "a changed set-up: they start again")
+    BP.ForgetHomes()
+end)
+
+ns:Register("test", "click: the class-presses tick is on a button's right-click, on by default, and off goes back to the deal", function(t)
+    local BP = ns.buttonPlan
+    local old = ns.db.buttonsClassPresses
+    ns.db.buttonsClassPresses = nil
+    t:ok(BP.ClassOn(), "on by default")
+    local found
+    local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "buttons", "More for the buttons")
+    for _, it in ipairs(okW and rows or {}) do
+        if it.text == "Button 1's Shift, Ctrl, Alt are your class's own for your form" then found = it end
+    end
+    t:ok(found ~= nil, "under More for the buttons")
+    if found then
+        pcall(found.func, found)
+        t:ok(not BP.ClassOn(), "a click: off")
+        pcall(found.func, found)
+        t:ok(BP.ClassOn(), "again: on")
+    end
+    ns.db.buttonsClassPresses = old
+end)

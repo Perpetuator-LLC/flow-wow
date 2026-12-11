@@ -939,7 +939,12 @@ end
 -- Which modifiers a change of form swaps right now.
 function C.FormSlots()
     local moved = ns.careKeys and ns.careKeys.Moved and ns.careKeys.Moved()
-    return moved and C.FORM_SLOTS or { "ctrl", "more" }
+    if moved then return C.FORM_SLOTS end
+    -- (0.35.878) Since 0.35.843 button 1's Shift and Alt are its heal's and potion's only when button 1 heals;
+    -- otherwise all four are its form's attacks, as at the pull (ButtonPlan.lua BP.ClassSlots, one rule).
+    local BP = ns.buttonPlan
+    if BP and BP.ClassSlots then return BP.ClassSlots() end
+    return { "ctrl", "more" }
 end
 
 local formHeader, formCond, formSwitched

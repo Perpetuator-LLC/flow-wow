@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.878
+
+- **Your presses stop moving.** Button 1's Shift, Ctrl, Alt and Ctrl + Shift are your class's own for the form
+  you're in again, as they were before buttons could be set up. They're the same in every fight and out of one.
+  A cat has Claw on the key, Ferocious Bite on Shift (ready the moment you have combo points), Rake on Ctrl,
+  Faerie Fire on Alt and Rip on Ctrl + Shift. They are also what the key switches to when you change form
+  mid-fight. On the other buttons, each spell keeps the press it first had in your form. Before, a spell on
+  cooldown at the pull (War Stomp) or a buff that was already on shifted every press after it along. Now its
+  press waits for it, and the rest stay where they were. Flow forgets those places when you change a
+  button's jobs. Untick "Button 1's Shift, Ctrl, Alt are your class's own for your form" (right-click a button,
+  More for the buttons) to have Flow deal them as the other buttons. The pull record says "class" or "home"
+  for each one.
+
 ## 0.35.877
 
 - **Your buttons stay up after a fight while you heal.** When a fight ended, a button with nothing to do went

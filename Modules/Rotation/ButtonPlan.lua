@@ -91,10 +91,17 @@ BP.JOB_ONLY = { world = true }
 -- seen: { [id] = true } already on a key somewhere (added to).
 --   -> { [b] = { key = step, shift = step, ctrl = step, alt = step, more = step } },
 --      and why each press got its step (0.35.866, for the pull record, PullRecord.lua):
---      { [b] = { [slot] = "pin" | "rare" | "deal" | "fill" | "up" } }
+--      { [b] = { [slot] = "pin" | "class" | "yours" | "home" | "rare" | "deal" | "fill" | "up" } }
 -- The best first, by score; a spell keeps its press from one moment to the next while the scores
 -- do (what's due now isn't moved ahead: "a press keeps its spell" beats a press that jumps).
-function BP.Allocate(cands, buttons, seen)
+-- (0.35.878) A button's pinned presses may say why (btn.pinWhy[slot]: "class", your class's own press for
+-- this form on button 1; "yours", one you gave it in Flow Buttons), and button 1's presses may repeat its
+-- key (the key is Flow's pick of the moment; the presses stay put). homes: { [id] = { b, slot } } (added
+-- to): the press each spell had first in this form ("spells move between buttons ... the same kind of
+-- fight suggests very different spells"): it goes back there whenever that press is free and it fits,
+-- before anything is dealt, so a spell that comes and goes (an interrupt on cooldown, a buff that's on)
+-- doesn't shift the others along. A press belongs to the first spell homed there.
+function BP.Allocate(cands, buttons, seen, homes)
     seen = seen or {}
     buttons = buttons or {}
     local list = {}
@@ -127,12 +134,37 @@ function BP.Allocate(cands, buttons, seen)
             end
         end
     end
-    -- Pinned slots first: they're Flow's or yours.
+    -- Pinned slots first: they're Flow's or yours (in press order, so the same one wins every time).
     for _, btn in ipairs(buttons) do
         out[btn.b], why[btn.b] = {}, {}
-        for slot, s in pairs(btn.pinned or {}) do
+        local keyId = btn.pinned and BP.Id(btn.pinned.key)
+        for _, slot in ipairs(BP.SLOTS) do
+            local s = btn.pinned and btn.pinned[slot]
             local id = BP.Id(s)
-            if id and not seen[id] then out[btn.b][slot] = s; seen[id] = true; why[btn.b][slot] = "pin" end
+            if id and (not seen[id] or (slot ~= "key" and id == keyId and btn.keyRepeat)) then
+                out[btn.b][slot] = s; seen[id] = true
+                why[btn.b][slot] = btn.pinWhy and btn.pinWhy[slot] or "pin"
+            end
+        end
+    end
+    -- (0.35.878) Each spell back on its own press, if it's free and the spell still fits the button.
+    local byB = {}
+    for _, btn in ipairs(buttons) do byB[btn.b] = btn end
+    local function fits(btn, c, slot)
+        if slot == "key" and btn.keyHeld then return false end
+        if c.rare and not BP.RARE_SLOTS[slot] then return false end   -- (a rare one stays on Alt or Ctrl + Shift)
+        local mine = btn.kinds and btn.kinds[c.kind] and true or false
+        if c.drops and (not mine or BP.Fights(c.kind)) then return false end
+        if mine then return true end
+        return not btn.only and not BP.JOB_ONLY[c.kind] and (btn.fights or not BP.Fights(c.kind)) and true or false
+    end
+    if homes then
+        for _, e in ipairs(list) do
+            local c = e.c
+            local id = BP.Id(c.step)
+            local h = id and homes[id]
+            local btn = h and byB[h.b]
+            if btn and free(id) and open(btn, h.slot) and fits(btn, c, h.slot) then take(btn, h.slot, c, "home") end
         end
     end
     -- Rare ones of each button's jobs: Alt, then Ctrl + Shift ("Rebirth ... a very rare one, so it
@@ -163,6 +195,27 @@ function BP.Allocate(cands, buttons, seen)
             if not btn.only and open(btn, slot) then
                 local c = best(btn, false, false) or (BP.RARE_SLOTS[slot] and best(btn, false, true)) or nil
                 if c then take(btn, slot, c, "fill") end
+            end
+        end
+    end
+    -- (0.35.878) Where each spell is now becomes its home, if it has none and no other spell's home is
+    -- that press (Flow's route steps aside: they change as you go). Before the key's move up below: that
+    -- move lasts only while the key has nothing of its own.
+    if homes then
+        local claimed = {}
+        for _, h in pairs(homes) do claimed[h.b .. ":" .. h.slot] = true end
+        for _, btn in ipairs(buttons) do
+            for _, slot in ipairs(BP.SLOTS) do
+                local s, w = out[btn.b][slot], why[btn.b][slot]
+                local id = BP.Id(s)
+                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and not claimed[btn.b .. ":" .. slot] then
+                    local kind
+                    for _, e in ipairs(list) do if e.c.step == s then kind = e.c.kind break end end
+                    if kind ~= "world" then
+                        homes[id] = { b = btn.b, slot = slot }
+                        claimed[btn.b .. ":" .. slot] = true
+                    end
+                end
             end
         end
     end
@@ -545,19 +598,99 @@ function BP.WithUnits(plan, unitOf)
     return plan
 end
 
+-- (0.35.878) Which of button 1's presses follow your class's own for your form: all four, unless button 1
+-- also heals (then Shift and Alt are its heal's and potion's, as the key's form handler leaves them:
+-- Cast.lua C.FormSlots asks this too).
+function BP.ClassSlots(J)
+    J = J or ns.buttons
+    if J and J.Has and J.Has(1, "heal") then return { "ctrl", "more" } end
+    return { "ctrl", "shift", "alt", "more" }   -- (Cast.lua C.FORM_SLOTS order: the lists are picked from in this order)
+end
+-- (0.35.878) Button 1's presses as your class has them for the form you're in (its fightKeys: in Cat Form
+-- Claw on the key, Ferocious Bite on Shift, Rake on Ctrl, Faerie Fire on Alt, Rip on Ctrl + Shift), out of
+-- a fight and in one alike: the same ones the key's form handler swaps in when your form changes mid-fight
+-- (Cast.lua C.FormPlan). "There was a point where these were not moving at all": until 0.35.843 button 1's
+-- presses came from these lists; since then from the plan's deal, which an interrupt on cooldown or a
+-- change of form reshuffled (the pull record: Prowl on Shift, Cower on Ctrl, Ferocious Bite on Alt).
+-- Never one that drops the form you're in (0.35.845). -> { [slot] = step } or nil (a class without them:
+-- the plan deals, and each spell keeps its press, BP.Allocate's homes).
+-- "Button 1's Shift, Ctrl, Alt are your class's own for your form" (ns.db.buttonsClassPresses, on) turns it
+-- off: the plan deals them as 0.35.843 to 0.35.877 did (each spell still keeps its press).
+function BP.ClassOn() return not (ns.db and ns.db.buttonsClassPresses == false) end
+function BP.ClassPresses(def, slots)
+    local C = ns.cast
+    if not (type(def) == "table" and type(def.fightKeys) == "function" and C and C.FormPlan) then return nil end
+    slots = slots or BP.ClassSlots()
+    local okK, keys = pcall(def.fightKeys, E)
+    if not okK or type(keys) ~= "table" then return nil end
+    local okL, lock = pcall(function() return def.pullLock and def.pullLock(nil, E) end)
+    local okD, drops = pcall(BP.DropsNow)
+    drops = okD and drops or nil
+    local function can(spell) return knows(spell) and not (drops and drops(spell, "utility")) end
+    local entry = { key = okL and lock or nil, ctrl = keys.ctrl, shift = keys.shift, alt = keys.alt, more = keys.more }
+    local okP, _, plan = pcall(C.FormPlan, {}, { none = entry }, can, slots)
+    local p = okP and type(plan) == "table" and plan[0] or nil
+    if not p then return nil end
+    local out = {}
+    for _, slot in ipairs(slots) do
+        if p[slot] then out[slot] = { spell = p[slot], kind = "damage", unit = "target", reason = "Your class's own press for this form" } end
+    end
+    return next(out) and out or nil
+end
 -- The buttons as the plan deals to them, from the map: every button you have, in order.
 -- keyStep: button 1's key (Flow's pick, kept off the other buttons); its key is never dealt.
-function BP.Buttons(J, keyStep)
+-- class: button 1's presses from your class (BP.ClassPresses); pins: { [b] = { [slot] = step } }, the
+-- presses you gave a spell in Flow Buttons (0.35.879); both are placed before anything is dealt.
+function BP.Buttons(J, keyStep, class, pins)
     local out = {}
     for b = 1, J.Count() do
         local jobs = J.JobsOf(b)
         local set = {}
         for _, j in ipairs(jobs) do set[j] = true end
+        local pinned, pinWhy = {}, {}
+        if b == 1 and BP.Id(keyStep) then pinned.key = keyStep end
+        for slot, s in pairs(b == 1 and class or {}) do pinned[slot], pinWhy[slot] = s, "class" end
+        for slot, s in pairs(pins and pins[b] or {}) do
+            if not (b == 1 and slot == "key") then pinned[slot], pinWhy[slot] = s, "yours" end
+        end
         out[#out + 1] = { b = b, kinds = BP.KindsOf(jobs), only = J.Only(b) or nil, fights = set.fight or nil,
-            keyHeld = b == 1 or nil, pinned = (b == 1 and BP.Id(keyStep)) and { key = keyStep } or nil }
+            keyHeld = b == 1 or nil, keyRepeat = b == 1 or nil, pinned = next(pinned) and pinned or nil, pinWhy = pinWhy }
     end
     return out
 end
+-- (0.35.878) Pure: the buttons' set-up as one string: the homes are kept while it stays the same.
+function BP.Sig(buttons)
+    local parts = {}
+    for _, btn in ipairs(buttons or {}) do
+        local kinds = {}
+        for k in pairs(btn.kinds or {}) do kinds[#kinds + 1] = k end
+        table.sort(kinds)
+        local pins = {}
+        for _, slot in ipairs(BP.SLOTS) do
+            local w = btn.pinWhy and btn.pinWhy[slot]
+            if w == "yours" then pins[#pins + 1] = slot .. "=" .. tostring(BP.Id(btn.pinned[slot])) end
+        end
+        parts[#parts + 1] = string.format("%d:%s:%s:%s", btn.b, table.concat(kinds, ","), btn.only and "only" or "", table.concat(pins, ","))
+    end
+    return table.concat(parts, "|")
+end
+-- (0.35.878) Each spell's press, kept per form (Cat Form's are Cat Form's) for the session and forgotten
+-- when a button's jobs or your pins change: { sig, [formKey] = { [id] = { b, slot } } }.
+BP.homes = { sig = nil, byForm = {} }
+function BP.FormKey()
+    local A = ns.api
+    local okF, form = pcall(function() return A and A.Form and A.Form() end)
+    local okS, st = pcall(function() return IsStealthed and IsStealthed() end)
+    st = okS and A and A.Safe and A.Safe(st) == true
+    return tostring(okF and form or "none") .. (st and "+stealth" or "")
+end
+function BP.HomesFor(sig, formKey)
+    local H = BP.homes
+    if H.sig ~= sig then H.sig, H.byForm = sig, {} end
+    H.byForm[formKey] = H.byForm[formKey] or {}
+    return H.byForm[formKey]
+end
+function BP.ForgetHomes() BP.homes.sig, BP.homes.byForm = nil, {} end
 
 local cache = { at = -1, fight = nil, plan = nil }
 -- The plan now: { [b] = row }, { [id] = true } for the steps that are due. Worked out at most every
@@ -581,7 +714,14 @@ function BP.Plan(fight, keyStep)
         local id = c.due and BP.Id(c.step)
         if id then due[id] = true end
     end
-    local dealt, why = BP.Allocate(cands, BP.Buttons(J, keyStep), {})
+    -- (0.35.878) Button 1's presses from your class, your own pins (0.35.879), and each spell's press.
+    local def = E.Definition and E:Definition()
+    local okC, class = false, nil
+    if BP.ClassOn() then okC, class = pcall(BP.ClassPresses, def) end
+    local pins = BP.PinsNow and BP.PinsNow(cands) or nil
+    local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
+    local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
+    local dealt, why = BP.Allocate(cands, buttons, {}, homes)
     local plan = BP.WithUnits(dealt, J.HealUnit)
     cache.at, cache.fight, cache.keyId, cache.plan, cache.due = GetTime(), fight, keyId, plan, due
     cache.why, cache.cands = why, cands
@@ -665,4 +805,14 @@ function BP.Lines()
             r.ok or 0, r.failed or 0, r.hidden or 0, r.lastSeen and (r.lastSeen .. " at " .. tostring(r.lastAt)) or "none this session")
     end
     return out
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+        label = "Button 1's Shift, Ctrl, Alt are your class's own for your form",
+        tip = "Ticked: button 1's presses are your class's for the form you're in, the same every fight and out of one (a cat: Ferocious Bite on Shift, Rake on Ctrl, "
+            .. "Faerie Fire on Alt, Rip on Ctrl + Shift). Not ticked: Flow deals them from everything you can cast, as the other buttons. Either way a spell keeps the press it had, "
+            .. "and Flow Buttons lets you give any press a spell of your own.",
+        get = function() return BP.ClassOn() end,
+        set = function(on) ns.db.buttonsClassPresses = on and true or false end }
 end

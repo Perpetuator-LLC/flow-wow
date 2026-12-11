@@ -13,6 +13,9 @@
 --   pick     button 1's key: the rotation's own pick (a class without a pull lock)
 --   helper   button 1's key: the game's own assistant spell
 --   pin      the plan kept it there (button 1's key on the plan)
+--   class    button 1's press: your class's own for this form (0.35.878, BP.ClassPresses)
+--   yours    a spell you gave that press in Flow Buttons (0.35.879)
+--   home     the press the spell had first in this form, kept (0.35.878, BP.Allocate's homes)
 --   deal     the plan dealt it to this button as one of its jobs' own (BP.Allocate)
 --   rare     the plan dealt it to Alt or Ctrl + Shift as a rare one of the button's jobs
 --   fill     the plan filled an empty press with another job's spell
