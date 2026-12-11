@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.886
+
+- **Paladins: Flow keeps the blessing already on you.** You can have only one of your own blessings on
+  yourself at a time, so in Auto the one you put on (Kings from button 2, say) is the one Flow keeps up,
+  instead of asking for your role's and replacing it. A blessing you chose in Flow Settings still wins.
+  (Thanks, YourBIMpossible: pull request 53.)
+
 ## 0.35.885
 
 - **A Dungeons button on the world map (optional).** Tick "Dungeons button on the map" in the Flow button's right-click menu and a round button of its own appears under it: click for the dungeon map, right-click to pick a dungeon. Off until you tick it; the menu entries stay as they were. "Dungeons button on the minimap" puts the same button on the minimap's rim (move key + drag to place it).

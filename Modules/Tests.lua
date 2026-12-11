@@ -5069,6 +5069,8 @@ ns:Register("test", "paladin: seal, blessing and Righteous Fury follow your role
         t:eq(def.pickBlessing(knowsAll, "tank", {}), "Blessing of Kings", "tanking: Kings")
         t:eq(def.pickBlessing(noKings, "tank", {}), "Blessing of Might", "tanking without Kings yet: Might")
         t:eq(def.pickBlessing(knowsAll, "heal", {}), "Blessing of Wisdom", "healing: Wisdom")
+        t:eq(def.pickBlessing(knowsAll, "heal", {}, "Blessing of Kings"), "Blessing of Kings", "Auto: the blessing already on you stays (one at a time)")
+        t:eq(def.pickBlessing(noKings, "heal", {}, "Blessing of Kings"), "Blessing of Wisdom", "...unless you don't know it")
         local learned = { tank = "Blessing of Wisdom" }
         t:eq(def.pickBlessing(knowsAll, "tank", learned), "Blessing of Wisdom", "Auto: the one you cast as a tank")
         t:eq(def.pickBlessing(knowsAll, "dps", learned), "Blessing of Might", "...only while you tank")
