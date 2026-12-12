@@ -460,10 +460,26 @@ ns:Register("test", "click: Flow Buttons has a column of what each press casts; 
             if not okS then error(e, 0) end
         end)
         t:ok(okC and got and got[1] and got[1].title and got[1].text:find("Shift", 1, true) ~= nil, "a click opens that press's menu")
+        -- (0.35.910) It lists the conditions; "Always" opens the spells, as the cell itself did before.
+        local always
+        for _, it in ipairs(got or {}) do
+            if it.opens and it.text and it.text:find("^Always") then always = it end
+        end
+        t:ok(always ~= nil, "the menu has 'Always' (any form, in a fight or out)")
+        got = nil
+        if always then
+            local old = ns.menu.Open
+            ns.menu.Open = function(_, items) got = items; return true end
+            pcall(always.func)
+            ns.menu.Open = old
+        end
         local flows, pick
+        local can, form = P.UsableNow(), P.FormNow()
         for _, it in ipairs(got or {}) do
             if it.text and it.text:find("^Flow's choice") then flows = it end
-            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's choice") and not it.text:find("^Yours") then pick = it end
+            -- (One you can cast in the form you're in: the cell shows what holds now.)
+            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's choice") and not it.text:find("^Yours")
+                and can({ spell = it.text }, form) then pick = it end
         end
         t:ok(flows and flows.checked, "Flow's choice is ticked while nothing is yours")
         if pick then

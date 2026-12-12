@@ -860,17 +860,19 @@ local function formSnippet()
         parts[#parts + 1] = string.format([[
     v = self:GetAttribute("%s-" .. newstate)
     if v and v ~= "" then
+        local u = self:GetAttribute("%su-" .. newstate)
+        if u == "auto" then u = nil elseif not u or u == "" then u = "target" end
         b:SetAttribute("*type-%s", "spell")
         b:SetAttribute("*spell-%s", v)
-        b:SetAttribute("*unit-%s", "target")
+        b:SetAttribute("*unit-%s", u)
         local d = self:GetFrameRef("deck-%s")
         if d then
             d:SetAttribute("type", "spell")
             d:SetAttribute("spell", v)
-            d:SetAttribute("unit", "target")
+            d:SetAttribute("unit", u)
         end
     end
-]], slot, name, name, name, slot)
+]], slot, slot, name, name, name, slot)
     end
     return table.concat(parts)
 end
@@ -961,7 +963,12 @@ function C.SetFormKeys()
         local ok, k = pcall(def.formKeys, E)
         keys = ok and k or nil
     end
-    if not keys and not formHeader then return false end   -- (a class with no forms: no handler at all)
+    -- (0.35.910) A spell you gave one of button 1's presses for a form (Flow Buttons) sets the handler up
+    -- too, for any class (a warrior's stances, a rogue's Stealth): ButtonPins.lua P.Overlay.
+    local P = ns.buttonPins
+    local okH, pinForms = pcall(function() return P and P.HasFormPins and P.HasFormPins(1) end)
+    pinForms = okH and pinForms or false
+    if not keys and not formHeader and not pinForms then return false end   -- (a class with no forms: no handler at all)
     if not formHeader then
         local ok, h = pcall(CreateFrame, "Frame", "FlowFormKey", UIParent, "SecureHandlerStateTemplate")
         if not ok or not h or not h.SetFrameRef then
@@ -974,12 +981,25 @@ function C.SetFormKeys()
         h:SetAttribute("_onstate-flowform", formSnippet())
     end
     local slots = C.FormSlots()
-    local cond, plan = C.FormPlan(A.StanceSpells(), keys, function(spell) return E:Knows(spell) end, slots)
+    local stances = A.StanceSpells()
+    local cond, plan = C.FormPlan(stances, keys, function(spell) return E:Knows(spell) end, slots)
+    -- (0.35.910) Your own spells for button 1's presses, per form, in a fight: over the class's.
+    local okO, mine = pcall(function()
+        if not (P and P.Overlay and P.Store) then return 0 end
+        return P.Overlay(plan, stances, P.Store()[1], C.FORM_SLOTS, P.UsableNow(), C.FORM_STATES, C.STEALTH_STATE)
+    end)
+    mine = okO and tonumber(mine) or 0
+    if not okO then ns:Log("rotation", "form key: your presses per form: " .. tostring(mine)) end
+    local has = keys ~= nil or mine > 0
     for i = 0, C.STEALTH_STATE do
-        local p = keys and plan[i]
+        local p = has and plan[i]
         formHeader:SetAttribute("key-" .. i, p and p.key or "")
         for _, slot in ipairs(C.FORM_SLOTS) do
-            formHeader:SetAttribute(slot .. "-" .. i, p and p[slot] or "")
+            local spell = p and p[slot]
+            formHeader:SetAttribute(slot .. "-" .. i, spell or "")
+            -- (Who it goes on: a heal on your heal target, the game's choice for "auto"; else your target.)
+            local okU, unit = pcall(function() return spell and P and P.OverlayUnit and P.OverlayUnit(spell) end)
+            formHeader:SetAttribute(slot .. "u-" .. i, okU and unit or "")
         end
     end
     if cond ~= formCond then
@@ -988,7 +1008,7 @@ function C.SetFormKeys()
         formCond = cond
         ns:Log("rotation", "form key: watching " .. cond)
     end
-    C.formPlan = keys and plan or nil
+    C.formPlan = has and plan or nil
     return true
 end
 C._FormHeader = function() return formHeader end   -- (tests)

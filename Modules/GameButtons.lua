@@ -582,7 +582,8 @@ ns.commands.buttons = function(arg)
         for i, l in ipairs(ns.pullRecord.PrintLines()) do if i == 1 then ns:Print(l) else print(l) end end
         return
     end
-    -- (0.35.879) /flow buttons pins: the presses you gave a spell in Flow Buttons (ButtonPins.lua).
+    -- (0.35.879) /flow buttons pins: the presses you gave a spell in Flow Buttons (ButtonPins.lua), each by form and
+    -- situation (0.35.910).
     if arg == "pins" and ns.buttonPins then
         for i, l in ipairs(ns.buttonPins.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
         if ns.afterFight then print("  " .. ns.afterFight.Line()) end

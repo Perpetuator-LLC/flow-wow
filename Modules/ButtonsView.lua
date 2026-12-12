@@ -264,6 +264,11 @@ local function build()
             c.hl = c:CreateTexture(nil, "HIGHLIGHT")
             c.hl:SetAllPoints()
             c.hl:SetColorTexture(1, 1, 1, 0.25)
+            -- (0.35.910) "+n": other forms or situations have a spell of yours on this press too.
+            c.more = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+            c.more:SetPoint("BOTTOMRIGHT", 3, -3)
+            c.more:SetTextColor(1, 0.82, 0)
+            c.more:Hide()
             c.b, c.slot = b, slot
             c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             c:SetScript("OnClick", function(self, mb) V.CellClick(self.b, self.slot, mb) end)
@@ -430,6 +435,7 @@ function V.FillCells()
     if not (f and f.rows) then return end
     local P = ns.buttonPins
     local T = ns.theme
+    local fight = InCombatLockdown()
     for b = 1, 4 do
         for slot, c in pairs(f.rows[b].cells or {}) do
             if c:IsShown() then
@@ -438,15 +444,24 @@ function V.FillCells()
                 c.icon:SetTexture(pic or "Interface\\Icons\\INV_Misc_QuestionMark")
                 c.icon:SetDesaturated(s == nil)
                 c.icon:SetAlpha(s and 1 or 0.35)
-                local mine = P and P.Of(b, slot) ~= nil
+                -- (0.35.910) Yours for the form you're in now (and out of a fight); +n: other conditions have one.
+                local pin, key
+                if P and P.Now then pin, key = P.Now(b, slot, fight) end
+                local mine = pin ~= nil
+                local others = P and P.Others and P.Others(b, slot, key) or 0
                 local col = mine and (T and T.arrow) or nil   -- (Flow's accent: one you chose)
                 if col then c.edge:SetColorTexture(col[1], col[2], col[3], 1) else c.edge:SetColorTexture(0.25, 0.25, 0.3, 1) end
-                c.step, c.mine = s, mine
+                if c.more then
+                    c.more:SetText(others > 0 and ("+" .. others) or "")
+                    c.more:SetShown(others > 0)
+                end
+                c.step, c.mine, c.others = s, mine, others
             end
         end
     end
 end
--- Its tooltip: the press, what it casts, whose choice, what a click does.
+-- Its tooltip: the press, what it casts, whose choice, every condition you gave it a spell for, what a
+-- click does.
 function V.CellTip(b, slot)
     local P = ns.buttonPins
     local s = V.CellStep(b, slot)
@@ -454,28 +469,54 @@ function V.CellTip(b, slot)
     local lines = { string.format("%s, %s: %s", V.Title(b), P and P.NAMES[slot] or slot, s and name or "nothing now") }
     if b == 1 and slot == "key" then
         lines[#lines + 1] = "Button 1's key is the Flow key: Flow's own pick (your rotation, your route, resting after a kill)."
-    elseif P and P.Of(b, slot) then
-        lines[#lines + 1] = "Yours: you chose " .. P.Name(P.Of(b, slot)) .. " for this press. Click to change it; right-click: Flow's choice again."
-    else
-        lines[#lines + 1] = "Flow's choice, from the button's jobs. Click to choose a spell for this press yourself."
+        return lines
     end
+    local pin, nowKey
+    if P and P.Now then pin, nowKey = P.Now(b, slot, InCombatLockdown()) end
+    if pin then
+        lines[#lines + 1] = string.format("Yours now (%s): %s.", P.CondName(nowKey), P.Name(pin))
+    else
+        lines[#lines + 1] = "Flow's choice now, from the button's jobs."
+    end
+    local conds = P and P.Conds and P.Conds(b, slot)
+    if conds then
+        lines[#lines + 1] = "Your spells for this press:"
+        local keys = {}
+        for key in pairs(conds) do keys[#keys + 1] = key end
+        table.sort(keys, function(x, y) return P.CondName(x) < P.CondName(y) end)
+        local formPin = false
+        for _, key in ipairs(keys) do
+            lines[#lines + 1] = string.format("  %s: %s%s", P.CondName(key), P.Name(conds[key]), key == nowKey and " (now)" or "")
+            if P.Split(key) then formPin = true end
+        end
+        if formPin then
+            lines[#lines + 1] = b == 1 and "A change of form in a fight swaps it (a spell; an item stays as it was at the pull)."
+                or "In a fight a change of form doesn't change buttons 2 to 4: the game lets them keep only what they had at the pull."
+        end
+    end
+    lines[#lines + 1] = "Click: a spell for each form and situation. Right-click: the one in use now back to Flow's choice."
     return lines
 end
--- A click on a cell: the menu of spells (ButtonPins.lua P.MenuItems); a right-click: Flow's choice again.
+-- A click on a cell: every condition (each form, in a fight, out of one) and what it casts there; each
+-- opens the spells (ButtonPins.lua P.CondMenu, P.MenuItems). A right-click: the condition in use now back
+-- to Flow's choice.
 function V.CellClick(b, slot, mb)
     local P = ns.buttonPins
     if not P or busy() then return false end
     if mb == "RightButton" then
-        if P.Of(b, slot) and P.Set(b, slot, nil) then
-            say(string.format("%s's %s: Flow's choice again.", V.Title(b), P.NAMES[slot]))
+        local pin, key
+        if P.Now then pin, key = P.Now(b, slot, InCombatLockdown()) end
+        if pin and P.Set(b, slot, nil, key) then
+            say(string.format("%s's %s (%s): Flow's choice again.", V.Title(b), P.NAMES[slot], P.CondName(key)))
             P.Changed()
         end
         return true
     end
     if not ns.menu then return false end
-    local ok, items = pcall(P.MenuItems, b, slot, V.CellStep(b, slot))
+    local function build() return P.CondMenu(b, slot, V.CellStep(b, slot)) end
+    local ok, items = pcall(build)
     if not ok then ns:Log("buttons", "press menu: " .. tostring(items)) return false end
-    ns.menu:Open(items)
+    ns.menu:Open(items, { again = build })
     return true
 end
 

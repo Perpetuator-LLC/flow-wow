@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.910
+
+- **A spell for each form and situation on any press.** In Flow Buttons' Casts column, a click on a press now
+  lists every condition: Always, In a fight, Out of a fight, No form and each form your character has (the
+  game's own: Cat Form, Bear Form, Travel Form, a warrior's stances, a rogue's Stealth, Ghost Wolf), and each
+  form in a fight or out of one. Each shows the spell you gave it, or "Flow's choice"; click one to pick its
+  spell, right-click it to give it back to Flow. The most specific one wins (Cat Form in a fight, then Cat
+  Form, then In a fight, then Always), and one that can't be cast where you are gives way to the next. The
+  press's icon shows what it casts in the form you're in now, a small "+2" says other conditions have spells
+  of yours, and its tooltip lists them all. A spell that takes you out of your form is allowed: your choice.
+  Spells you gave a press before are kept, under Always. `/flow buttons pins` lists them by condition.
+- **In a fight:** changing form swaps button 1's presses to the spells you chose for that form (an item you
+  chose stays as it was at the pull). Buttons 2 to 4 keep what they had at the pull until the fight ends: the
+  game doesn't let Flow change them mid-fight, so their form spells apply out of a fight and at the pull.
+
 ## 0.35.909
 
 - **The route sticks with a step it held for you after a flight.** At Camp Taurajo the first step went back

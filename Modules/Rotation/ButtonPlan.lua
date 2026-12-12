@@ -738,7 +738,7 @@ function BP.Plan(fight, keyStep)
     local def = E.Definition and E:Definition()
     local okC, class = false, nil
     if BP.ClassOn() then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
-    local pins = BP.PinsNow and BP.PinsNow(cands) or nil
+    local pins = BP.PinsNow and BP.PinsNow(cands, fight) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
     local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
     local dealt, why = BP.Allocate(cands, buttons, {}, homes)

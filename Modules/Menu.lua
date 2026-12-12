@@ -1,6 +1,6 @@
 -- A small context menu in Flow's own style (dark panel, accent edge).
 --   ns.menu:Open(items)   at the cursor
--- items: { text, func, checked = bool|nil, radio = bool, disabled = bool,
+-- items: { text, func, checked = bool|nil, radio = bool, disabled = bool, right = fn (a right-click),
 --          title = bool, sep = true, stay = bool, tip = "...", refresh = fn }
 -- The first section (the thing you clicked) is shown open; every later
 -- section is one row, and its entries pop out beside the menu when you
@@ -107,6 +107,7 @@ local function row(parent, list, i)
     if r then return r end
     r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW_H)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")   -- (0.35.910: an entry with `right` takes a right-click)
     r.hl = r:CreateTexture(nil, "HIGHLIGHT")
     r.hl:SetAllPoints()
     r.hl:SetColorTexture(1, 1, 1, 0.1)
@@ -351,7 +352,8 @@ layout = function(f, list, items)
             if okW and type(tw) == "number" and tw + Menu.Indent(it) > widest then widest = tw + Menu.Indent(it) end
         end
         r.item = it
-        r:SetScript("OnClick", function(self)
+        r:SetScript("OnClick", function(self, mb)
+            if mb == "RightButton" then Menu.RightClick(it) return end
             if it.section then Menu.ShowSection(it, self) else Menu.Click(it) end
         end)
         -- Pointing at a section's row pops it out; pointing at any other row
@@ -487,6 +489,19 @@ function Menu.Click(it)
         if not ok then ns:Print("menu: " .. tostring(err)) end
     end
     if it.stay and frame and frame:IsShown() then Menu:Redraw() end
+end
+-- (0.35.910) A right-click on an entry with `right` (a function): it runs, and the menu is built again
+-- where it is (its `again`), so the entry shows what changed. Any other entry: nothing.
+function Menu.RightClick(it)
+    if not (it and type(it.right) == "function") or it.disabled then return false end
+    local ok, err = pcall(it.right)
+    if not ok then ns:Print("menu: " .. tostring(err)) return false end
+    if Menu.again and frame and frame:IsShown() then
+        local okL, lvl = pcall(Menu.LevelOf, it)   -- (a row of a pop-out: that pop-out stays open)
+        local okA, fresh = pcall(Menu.again)
+        if okA and type(fresh) == "table" then Menu:Open(fresh, { keep = true, again = Menu.again, section = okL and lvl and lvl.section or nil }) end
+    elseif frame and frame:IsShown() then Menu:Redraw() end
+    return true
 end
 function Menu:Redraw()
     for _, it in ipairs(self.items or {}) do

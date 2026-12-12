@@ -112,7 +112,10 @@ Flow for WoW is a separate project from Flow Engine.
   keeps them up and starts the time again from when it lands ("Keep the buttons up after a fight while you
   heal"; AfterFight.lua). Each spell keeps its press (button 1's presses are your class's own for your form;
   the others go back where they first were). Flow Buttons has a Casts column: click a press to give it the spell
-  you want, right-click for Flow's choice again (per character; /flow buttons pins). In a fight no press holds
+  you want for each form (the game's own: Cat Form, Bear Form, a stance, Stealth, No form) and each situation
+  (in a fight, out of one), the more specific one winning; right-click for Flow's choice again (per character;
+  /flow buttons pins). A change of form in a fight swaps button 1's presses to yours; buttons 2 to 4 keep what they
+  had at the pull (0.35.910). In a fight no press holds
   a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua). In a form
   Flow has no spell list for (Aquatic Form, Travel Form, Ghost Wolf) no press holds a spell that would take you
   out of it, unless it's that button's own heal or cure or you pinned it (FormsNoList.lua).
