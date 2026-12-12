@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.914
+
+- **The press audit tells two quick presses of a button apart.** Pressing button 4's key and then Alt + key
+  within a third of a second counted as one press, so its "icon Remove Curse, cast Thorns" lines may only mean the
+  key's Remove Curse had nothing to cure and the Alt press cast Thorns. Each press of a button is now judged on
+  its own, a spell the game refused to cast counts as refused, and each kept line says which press it was
+  ("button 4 (Alt):").
+
 ## 0.35.913
 
 - **No taint from Flow's tabs on the game's windows.** Measuring how far a window's art stands above it could

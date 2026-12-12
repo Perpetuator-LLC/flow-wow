@@ -72,7 +72,8 @@ end
 -- fight for 0.3 s; advice Moonfire".
 function Au.Line(r)
     local fight = r.combat and (r.sinceFight and string.format("in a fight for %.1f s", r.sinceFight) or "in a fight") or "not in a fight"
-    return string.format("%s%s icon %s, key set to %s%s, cast %s; %s%s%s%s", r.at or "?", r.b and (" button " .. r.b .. ":") or "",
+    return string.format("%s%s icon %s, key set to %s%s, cast %s; %s%s%s%s", r.at or "?",
+        r.b and (" button " .. r.b .. (r.press and (" (" .. Au.PressName(r.press) .. ")") or "") .. ":") or "",
         tostring(r.icon), tostring(r.set), r.unit and (" on " .. tostring(r.unit)) or "",
         tostring(r.cast or "nothing"), fight, r.advice and ("; advice " .. r.advice) or "",
         r.lockedTo and ("; locked to " .. r.lockedTo) or "", r.shot and "; screenshot" or "")
@@ -171,6 +172,28 @@ function Au.CareSlot(button, names)
     return nil
 end
 
+-- (0.35.914) Which press of a button a click was: button 2's presses are clicks of their own names
+-- ("careshift"), buttons 3 and 4 have one click name and the modifier held picks the press. Pure:
+-- button: the click's name; mod: the modifier held (HeldRing.Mod: "shift", "ctrl", "alt", "more" or nil).
+function Au.PressId(button, mod)
+    return tostring(button or "LeftButton") .. (mod and ("+" .. mod) or "")
+end
+-- Pure: a press's words in a kept line ("LeftButton+alt" -> "Alt", "careshift" -> "careshift").
+local MODWORD = { shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
+function Au.PressName(id)
+    local button, mod = tostring(id):match("^([^+]*)%+?(.*)$")
+    if mod ~= "" then return MODWORD[mod] or mod end
+    if button == "LeftButton" or button == "" then return "key" end
+    return button
+end
+-- Pure: a second click this soon is the same press (key down, key up) only when it's the same press of
+-- the same button. Another press of it is a press of its own: before 0.35.914 a quick Alt (Thorns) after
+-- the key (Remove Curse, which the game refused) was taken as the key's cast: "icon Remove Curse, key set
+-- to Remove Curse on player, cast Thorns", button 4, x6 on 0.35.899.
+function Au.SamePress(prev, b, id, now)
+    return prev ~= nil and prev.b == b and prev.press == id and now - (prev.t or -math.huge) < Au.REPEAT
+end
+
 local function settleOther(cast)
     if not other then return end
     local d = db()
@@ -179,7 +202,8 @@ local function settleOther(cast)
     d.others[kind] = (d.others[kind] or 0) + 1
     if other.kept then other.kept.cast = cast end
     if kind == "other" or (kind == "key" and other.icon ~= nil) then
-        local r = other.kept or { at = date("%H:%M:%S"), icon = other.icon, set = other.set, b = other.b, unit = other.unit, combat = other.combat }
+        local r = other.kept or { at = date("%H:%M:%S"), icon = other.icon, set = other.set, b = other.b, press = other.press,
+            unit = other.unit, combat = other.combat }
         r.cast = cast
         if not other.kept then r.shot = shoot() or nil; keep(r) end
         ns:Log("press", "button " .. other.b .. ": " .. Au.Line(r))
@@ -213,13 +237,15 @@ local function onClick(btn, button)
     local b = Au.OTHERS[btn:GetName() or ""]
     if not b or button == "RightButton" then return end
     local now = GetTime()
-    if other and other.b == b and now - other.t < Au.REPEAT then return end
+    local okM, mod = pcall(function() return ns.heldRing and ns.heldRing.Mod() or nil end)
+    local id = Au.PressId(button, okM and mod or nil)
+    if Au.SamePress(other, b, id, now) then return end
     if other then settleOther(nil) end
     local okP, p = pcall(pressOf, btn, b, button)
     if not okP then return end
-    other = { t = now, b = b, icon = p.icon, set = p.set, unit = p.unit, combat = InCombatLockdown() and true or false }
+    other = { t = now, b = b, press = id, icon = p.icon, set = p.set, unit = p.unit, combat = InCombatLockdown() and true or false }
     if not Au.Agree(p.icon, p.set) then
-        local r = { at = date("%H:%M:%S"), icon = p.icon, set = p.set, b = b, unit = p.unit, combat = other.combat }
+        local r = { at = date("%H:%M:%S"), icon = p.icon, set = p.set, b = b, press = id, unit = p.unit, combat = other.combat }
         r.shot = shoot() or nil
         keep(r)
         other.kept = r
@@ -304,3 +330,20 @@ ns:On("UI_ERROR_MESSAGE", function(_, message)
         if p and now - (p.t or 0) <= Au.REFUSE_SECS and not p.refused then p.refused = text or true end
     end
 end)
+
+-- (0.35.914) Pure: a failed cast of the spell a press was set to is that press refused, though the game
+-- showed no error words for it (a cure with nothing to cure). p: the press; spell: the spell that failed.
+function Au.FailedFor(p, spell, now)
+    return p ~= nil and spell ~= nil and not p.refused and now - (p.t or 0) <= Au.REFUSE_SECS
+        and (p.set == spell or p.icon == spell)
+end
+for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
+    ns:On(event, function(unit, _, spellID)
+        if unit ~= "player" then return end
+        local spell = (A.SpellInfo(A.Safe(spellID) or 0))
+        local now = GetTime()
+        for _, p in ipairs({ last, other }) do
+            if Au.FailedFor(p, spell, now) then p.refused = "failed" end
+        end
+    end)
+end

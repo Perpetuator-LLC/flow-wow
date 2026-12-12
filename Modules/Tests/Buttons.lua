@@ -2794,3 +2794,33 @@ ns:Register("test", "buttons: every button rings the press its modifiers would c
     HR.Refresh()
     t:eq(table.concat(wrong, ","), "", "Alt held: on every button, its Alt icon and only that one is ringed")
 end)
+
+-- 0.35.914: "button 4: icon Remove Curse, key set to Remove Curse on player, cast Thorns" (x6 on 0.35.899,
+-- out of a fight). A second click of a button within 0.3 s was taken as the same press whatever its
+-- modifier, so a quick Alt (Thorns) after the key (Remove Curse, refused: nothing to cure) was judged as
+-- the key's cast. Now only the same press of the same button is; a failed cast of the pressed spell is
+-- a refusal too; the kept line names the press.
+ns:Register("test", "press audit: another press of a button right after is its own press; a failed cast is a refusal", function(t)
+    local Au = ns.audit
+    local key = Au.PressId("LeftButton", nil)
+    local alt = Au.PressId("LeftButton", "alt")
+    t:ok(key ~= alt, "the key and Alt + key are two presses of button 4")
+    local prev = { b = 4, press = key, t = 10 }
+    t:ok(Au.SamePress(prev, 4, key, 10.1), "the key again 0.1 s later: the same press (key down, key up)")
+    t:ok(not Au.SamePress(prev, 4, alt, 10.1), "Alt + key 0.1 s later: a press of its own")
+    t:ok(not Au.SamePress(prev, 3, key, 10.1), "another button: its own")
+    t:ok(not Au.SamePress(prev, 4, key, 10.5), "the key 0.5 s later: a new press")
+    t:ok(not Au.SamePress(nil, 4, key, 10), "nothing before: a new press")
+    t:ok(not Au.SamePress({ b = 2, press = "careshift", t = 10 }, 2, "carectrl", 10.1), "button 2's Shift and Ctrl: two presses")
+    t:eq(Au.PressName(alt), "Alt", "the kept line says Alt")
+    t:eq(Au.PressName(key), "key", "or the key")
+    t:eq(Au.PressName("careshift"), "careshift", "button 2's click name as it is")
+    local line = Au.Line({ at = "20:28:05", b = 4, press = alt, icon = "Thorns", set = "Thorns", unit = "player", cast = "Thorns" })
+    t:ok(line:find("button 4 (Alt):", 1, true) ~= nil, "the line: " .. line)
+    local press = { t = 10, set = "Remove Curse", icon = "Remove Curse" }
+    t:ok(Au.FailedFor(press, "Remove Curse", 10.2), "Remove Curse failed right after its press: refused")
+    t:ok(not Au.FailedFor(press, "Thorns", 10.2), "another spell failing: not this press")
+    t:ok(not Au.FailedFor(press, "Remove Curse", 11), "too late: not this press")
+    press.refused = "failed"
+    t:eq(Au.Judge(press, "Thorns"), "nothing", "refused, then Thorns from another press: nothing, not something else")
+end)
