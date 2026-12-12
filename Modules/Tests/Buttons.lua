@@ -972,20 +972,23 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
     local cfg = ns.db.nav
     local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap   -- (0.35.640: and the minimap only, or every reload took it away)
     with(N, "Collect", function() end, function()
+        -- (Unreleased: the echo replaced the small arrow beside; "beside" is the echo now.)
         N:SetProfMode("beside")
-        t:ok(cfg.profArrow == true and cfg.profArrowSide == true and N.ProfMode() == "beside", "beside: the faint arrow, beside")
+        t:ok(cfg.profArrow == true and cfg.profArrowSide == nil and N.ProfMode() == "under", "the old 'beside': the echo")
         N:SetProfMode("under")
-        t:ok(cfg.profArrow == true and cfg.profArrowSide == false and N.ProfMode() == "under", "under: not beside too")
+        t:ok(cfg.profArrow == true and N.ProfMode() == "under", "under: the echo")
         N:SetProfMode("route")
-        t:ok(cfg.profArrow == false and cfg.profArrowSide == false and N.ProfMode() == "route", "on the route: neither")
+        t:ok(cfg.profArrow == false and N.ProfMode() == "route", "on the route: no arrow")
+        cfg.profArrow, cfg.profMinimap, cfg.profArrowSide = true, nil, true
+        t:eq(N.ProfMode(), "under", "a saved 'beside' loads as the echo")
         N:SetProfArrowSide(true)
-        t:eq(N.ProfMode(), "beside", "Flow Settings' 'beside' tick turns the faint arrow on with it")
+        t:eq(N.ProfMode(), "under", "the old 'beside' call turns the echo on")
         N:SetProfArrow(false)
-        t:eq(N.ProfMode(), "route", "and the faint arrow off takes 'beside' with it")
+        t:eq(N.ProfMode(), "route", "and the faint arrow off")
         local ok, items = pcall(M.KindItems)
         local modes = 0
         for _, it in ipairs(ok and items or {}) do if it.profMode then modes = modes + 1; t:ok(it.radio and it.minor, it.text .. ": one of a choice") end end
-        t:eq(modes, 4, "four choices under Professions (0.35.632: on the minimap only too)")
+        t:eq(modes, 3, "three choices under Professions (0.35.632: on the minimap only too; the echo the one arrow)")
     end)
     cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = arrow, side, mini
     t:eq(M.SectionState({ { text = "Current quests", checked = true }, { text = "  on the route", radio = true, checked = true, minor = true } }), "on",
@@ -1005,8 +1008,9 @@ ns:Register("test", "professions' arrow: Flow Settings' ticks turn it on from th
         if def.label == "Faint profession arrow" then rows.faint = def end
         if def.label == "Profession arrow beside the main one" then rows.beside = def end
     end
-    t:ok(rows.faint ~= nil and rows.beside ~= nil, "both profession-arrow ticks are in Flow Settings")
-    if not (rows.faint and rows.beside) then return end
+    t:ok(rows.faint ~= nil, "the profession-arrow tick is in Flow Settings")
+    t:ok(rows.beside == nil, "and no 'beside' tick: the echo replaced the small arrow")
+    if not rows.faint then return end
     local included = false
     local includes = function(_, kind) return kind == "professions" and included end
     local setKind = function(_, kind, on) if kind == "professions" then included = on end end
@@ -1015,23 +1019,14 @@ ns:Register("test", "professions' arrow: Flow Settings' ticks turn it on from th
             with(N, "SetKind", setKind, function()
                 -- The default after the 0.35.632 migration, with Professions off the route.
                 cfg.profArrow, cfg.profMinimap, cfg.profArrowSide = true, true, false
-                t:ok(not rows.faint.get() and not rows.beside.get(), "the default: neither tick shows as ticked")
+                t:ok(not rows.faint.get(), "the default: the tick shows as unticked")
                 rows.faint.set(true)
-                t:eq(N.ProfShow(), "under", "ticking 'Faint profession arrow' draws the needle under the main arrow")
+                t:eq(N.ProfShow(), "under", "ticking 'Faint profession arrow' draws the echo")
                 t:ok(included, "and puts Professions on the route, as the menu's choice does")
-                t:ok(rows.faint.get() and not rows.beside.get(), "the tick shows what is drawn")
-                rows.beside.set(true)
-                t:eq(N.ProfShow(), "beside", "ticking 'beside' moves it beside the main arrow")
-                t:ok(rows.faint.get() and rows.beside.get(), "both ticks show")
-                rows.beside.set(false)
-                t:eq(N.ProfShow(), "under", "unticking 'beside' puts it back under")
+                t:ok(rows.faint.get(), "the tick shows what is drawn")
                 rows.faint.set(false)
                 t:eq(N.ProfShow(), "minimap", "unticking the faint arrow goes back to the minimap-only default")
                 t:ok(not rows.faint.get(), "and the tick shows it")
-                -- 'beside' straight from the default turns the arrow on with it.
-                rows.beside.set(true)
-                t:eq(N.ProfShow(), "beside", "ticking 'beside' from the default draws the small arrow")
-                rows.faint.set(false)
                 cfg.profArrow, cfg.profMinimap, cfg.profArrowSide = false, nil, false
                 rows.faint.set(false)
                 t:eq(N.ProfShow(), "route", "unticking with no arrow showing leaves 'on the route' alone")
@@ -1081,19 +1076,29 @@ ns:Register("test", "item tooltips: short with a Ctrl hint, everything with Ctrl
 end)
 
 -- 0.35.599: "make it so it is the exact same as the regular arrow just a scaled down smaller version and a different color"
-ns:Register("test", "professions' arrow beside: the main arrow, smaller, violet; under: the needle", function(t)
+-- (Unreleased: the echo, the main arrow at its own size, tucked under it or slid out below.)
+ns:Register("test", "professions' arrow: the echo is the main arrow, violet, tucked under it or slid below", function(t)
     local N = ns.nav
     local f = N.arrowFrame
     if not (f and f.prof) or InCombatLockdown() then t:ok(true, "no arrow here (or in a fight)"); return end
-    local was = f.prof.side
+    local was, slid, free = f.prof.side, f.prof.slid, ns.db.nav.profFree
+    ns.db.nav.profFree = nil
+    f.prof.slid = false
     N.PlaceProf(f, true)
     local mini = f.prof.mini
-    t:ok(mini ~= nil and f.prof.arrow == mini and mini ~= f.prof.needle, "beside: a copy of the main arrow")
+    t:ok(mini ~= nil and f.prof.arrow == mini and mini ~= f.prof.needle, "the echo: a copy of the main arrow")
     t:ok(mini and mini.body ~= nil == (f.arrow.body ~= nil), "made the way the main arrow is (your arrow style)")
     t:ok(mini and mini.r and math.abs(mini.r - ns.theme.profSide[1]) < 0.01, "in its own colour")
-    t:ok(math.abs(f.prof:GetScale() - 1) < 0.01, "its words not shrunk")
-    N.PlaceProf(f, false)
-    t:ok(f.prof.arrow == f.prof.needle and not (mini and mini:IsShown()), "under: the long needle, the copy hidden")
+    t:ok(mini and math.abs(mini:GetScale() - 1) < 0.01, "the main arrow's size")
+    t:ok(math.abs(f.prof:GetAlpha() - N.ECHO_ALPHA) < 0.01, "see-through")
+    t:ok(f.prof:GetFrameLevel() < f:GetFrameLevel(), "behind the main arrow")
+    local _, rel, _, x, y = f.prof:GetPoint(1)
+    t:ok(rel == f and math.abs(x) < 0.5 and math.abs(y + N.ECHO_NEST) < 0.5, "tucked: just under the main arrow's middle")
+    f.prof.slid = true
+    N.PlaceProf(f, true)
+    _, rel, _, x, y = f.prof:GetPoint(1)
+    t:ok(rel == f and math.abs(x) < 0.5 and math.abs(y + (f:GetHeight() + N.ARROW_GAP)) < 0.5, "slid: below the main arrow, a gap between")
+    ns.db.nav.profFree, f.prof.slid = free, slid
     N.PlaceProf(f, was and true or false)
     f.stackSig = nil
 end)
@@ -1222,14 +1227,14 @@ ns:Register("test", "professions' small arrow: a move always ends; its right-cli
         if it.text == "The name above it" then above = it end   -- (0.35.610: its options, flat)
         if it.radio and (it.text or ""):find("arrow") then modes = modes + 1 end
     end
-    t:ok(above ~= nil and modes >= 3, "its menu: the kinds of arrow and where its words go")
+    t:ok(above ~= nil and modes >= 2, "its menu: the echo, Docked, and where its words go")
     if not (f and f.prof and f.prof.drag) or InCombatLockdown() then return end
     local cfg = ns.db.nav
     local was, side, free, freeAt = cfg.profTextAbove, f.prof.side, cfg.profFree, cfg.profFreeAt
     N.PlaceProf(f, true)
     t:ok(pcall(above.func) and N.ProfWordsAbove(), "a click puts them above")
     local p, rel, rp = f.prof.text:GetPoint(1)
-    t:ok(p == "BOTTOM" and rel == f.prof and rp == "TOP", "above the small arrow")
+    t:ok(p == "BOTTOM" and rel == f.prof and rp == "TOP", "above the echo")
     -- A move that's going ends when the mouse button is up, Ctrl or not.
     ns.nav.testing = true   -- (0.35.613: its pretend drags stay out of your log)
     f.prof.drag.moving, f.prof.drag.grab = true, { 0, 0 }
@@ -1305,7 +1310,7 @@ ns:Register("test", "arrow menus: the profession arrow's options are Docked or F
     local items = N.ProfMenuItems()
     local docked, free, heads = nil, nil, 0
     for _, it in ipairs(items) do
-        if it.text == "Docked: beside the main arrow" then docked = it end
+        if it.text == "Docked: with the main arrow" then docked = it end
         if it.text == "Free: Ctrl + drag it anywhere" then free = it end
         if it.title then heads = heads + 1 end
     end
@@ -1314,7 +1319,7 @@ ns:Register("test", "arrow menus: the profession arrow's options are Docked or F
     local was, at = ns.db.nav.profFree, ns.db.nav.profFreeAt
     ns.db.nav.profFreeAt = { "CENTER", "CENTER", 10, 10 }
     N.SetProfFree(false)
-    t:ok(not N.ProfFree() and ns.db.nav.profFreeAt == nil, "Docked: back beside the main arrow, its free place forgotten")
+    t:ok(not N.ProfFree() and ns.db.nav.profFreeAt == nil, "Docked: back with the main arrow, its free place forgotten")
     ns.db.nav.profFree, ns.db.nav.profFreeAt = was, at
     local f = N.arrowFrame
     if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
@@ -1337,7 +1342,7 @@ end)
 ns:Register("test", "small arrow: lines round Docked and Free; held by the alignment lines", function(t)
     local N = ns.nav
     local items, at = N.ProfMenuItems(), {}
-    for i, it in ipairs(items) do if it.text == "Docked: beside the main arrow" then at.docked = i end; if it.text == "Free: Ctrl + drag it anywhere" then at.free = i end end
+    for i, it in ipairs(items) do if it.text == "Docked: with the main arrow" then at.docked = i end; if it.text == "Free: Ctrl + drag it anywhere" then at.free = i end end
     t:ok(at.docked and items[at.docked - 1].caption and items[at.docked - 2].rule and at.free == at.docked + 1 and items[at.free + 1].rule, "a line above Docked and below Free")
     local f = N.arrowFrame
     if f and f.prof and f.prof.drag and not InCombatLockdown() and ns.guides.On() and f.prof:IsVisible() then   -- (the lines hold only what's on screen)
@@ -1345,7 +1350,9 @@ ns:Register("test", "small arrow: lines round Docked and Free; held by the align
         ns.db.nav.profFree = true   -- (Free: a Ctrl + drag moves it alone. Docked, it moves both arrows.)
         N.PlaceProf(f, true)
         with(ns, "MoveKeyDown", function() return true end, function()
-            pcall(f.prof.drag:GetScript("OnMouseDown"), f.prof.drag, "LeftButton")
+            with(N, "EchoTakesMouse", function() return true end, function()   -- (shown or not, here)
+                pcall(f.prof.drag:GetScript("OnMouseDown"), f.prof.drag, "LeftButton")
+            end)
         end)
         t:ok(f.prof.drag.viaGuides == true, "a Ctrl + drag on the Free arrow is held by the alignment lines")
         N.testing = true; pcall(f.prof.drag.Finish); N.testing = nil   -- (0.35.613: out of your log)
@@ -1517,7 +1524,7 @@ ns:Register("test", "professions: on the minimap only first of four; the herbs n
                 kinds.p = false
                 N:SetProfShow("minimap")
                 t:ok(kinds.p == true, "the minimap only keeps Professions on (0.35.632: off the route, named in the Flow Tracker)")
-                N:SetProfShow("beside")
+                N:SetProfShow("under")
                 t:ok(kinds.p == true, "so does an arrow")
             end)
         end)
@@ -1634,15 +1641,15 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
             if text == "Profession steps" and it.caption then at.prof = i end
             if it.profMode then at.ways = (at.ways or 0) + 1; at.firstWay = at.firstWay or i end
             if text == "Profession steps" and it.kind == "professions" then at.label = i end   -- (0.35.773: was "Professions")
-            if text == "The small profession arrow" then at.small = i end
+            if text == "The profession echo" then at.small = i end
             if text == "Text under the faint profession arrow" then at.faint = i end
         end
         t:ok(at.colour and at.above and at.above > at.colour, "the arrow's text sides with its look")
         t:eq(above, 1, "listed once (not again among the window's ticks)")
         -- (0.35.632: "arrow probably doesn't need those profession steps. Those can just go into the route options.")
         t:eq(at.prof, nil, "no Profession steps heading in the arrow's menu")
-        t:eq(at.small, nil, "nor the small arrow's own (its own menu has them)")
-        t:ok(at.label and at.ways == 4 and at.firstWay == at.label + 1, "under Route, the Profession steps tick: its four ways right under it")
+        t:eq(at.small, nil, "nor the echo's own (its own menu has them)")
+        t:ok(at.label and at.ways == 3 and at.firstWay == at.label + 1, "under Route, the Profession steps tick: its three ways right under it")
         t:ok(at.firstWay and got[at.firstWay].indent and got[at.firstWay].radio, "indented radio buttons")
         t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
     end
@@ -1688,7 +1695,7 @@ ns:Register("test", "moving: Ctrl + drag moves the group, Ctrl + right-drag pull
     t:ok(not ns.PulledFar(2, 3), "a slip of the hand: still a click")
     t:ok(ns.PulledFar(4, 0) and ns.PulledFar(0, -5) and ns.PulledFar(3, 3), "a few points: a drag")
     t:ok(N.ProfMoveTip(false):find("move both arrows", 1, true) and N.ProfMoveTip(false):find("right-drag", 1, true), "docked: its tooltip says both move, right-drag pulls it away")
-    t:ok(N.ProfMoveTip(true):find("right-click: back beside", 1, true), "Free: its tooltip says how to dock it")
+    t:ok(N.ProfMoveTip(true):find("right-click: back under", 1, true), "Free: its tooltip says how to dock it")
     t:ok(ns.PullTip(true):find("both buttons", 1, true) and ns.PullTip(true):find("right-drag", 1, true), "the docked self button: drag both, right-drag pulls it")
     t:ok(ns.PullTip(false):find("Right-click", 1, true), "apart: right-click docks it")
 end)
@@ -1703,6 +1710,8 @@ ns:Register("test", "click: Ctrl + drag on the docked small arrow moves the main
     cfg.profFree, cfg.profFreeAt = nil, nil
     N.PlaceProf(f, true)
     N.testing = true
+    local takes = N.EchoTakesMouse
+    N.EchoTakesMouse = function() return true end   -- (the echo slid out: it has the mouse)
     with(ns, "MoveKeyDown", function() return true end, function()
         pcall(drag:GetScript("OnMouseDown"), drag, "LeftButton")
         t:ok(drag.group == true and not drag.moving, "a Ctrl + press on the docked small arrow takes the main arrow")
@@ -1718,6 +1727,7 @@ ns:Register("test", "click: Ctrl + drag on the docked small arrow moves the main
         t:ok(not N.ProfFree(), "let go without moving: a click, docked again")
         t:ok(drag.press == nil and not drag.moving, "and nothing moving")
     end)
+    N.EchoTakesMouse = takes
     N.testing = nil
     cfg.profFree, cfg.profFreeAt, cfg.point = free, freeAt, point
     if type(point) == "table" then f:ClearAllPoints(); pcall(f.SetPoint, f, point[1], UIParent, point[2], point[3], point[4]) end
