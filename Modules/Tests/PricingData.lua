@@ -98,13 +98,14 @@ ns:Register("test", "auction book: the prices at 5-50% of the units, the deep pr
     local id = 999999901
     local reg = ns:Get("auctionRead", "book")
     t:ok(reg and reg.search and reg.listing and reg.done, "it follows whole reads and searches")
-    local old = B.live[id]
+    local old, oldPlayer = B.live[id], B.playerAt
     pcall(reg.search, id, rows, true)
     local fp = B.ForPost(id, 393)
     t:ok(fp and fp.src == "search", "a post now goes with this visit's search")
     t:eq(fp and fp.ahead, 4, "4 units under ours (our own 7 aren't in the book)")
     t:eq(fp and fp.s and fp.s.ours, 7, "ours counted apart")
-    B.live[id] = old
+    t:ok(B.playerAt ~= oldPlayer, "a search Flow didn't ask for is the player's own: Flow's looks wait")
+    B.live[id], B.playerAt = old, oldPlayer
 end)
 
 ns:Register("test", "post log: a sale letter for two posts, an expiry and the game's sale line find their posts", function(t)
@@ -146,4 +147,102 @@ ns:Register("test", "post log: a sale letter for two posts, an expiry and the ga
     t:ok(ns:Get("ledgerEntry", "postLog") ~= nil, "it follows the ledger")
     local ok, lines = pcall(PL.Lines, 3)
     t:ok(ok and type(lines) == "table" and tostring(lines[1]):find("Flow: posts kept", 1, true) ~= nil, "the diagnostics' lines build" .. (ok and "" or (": " .. tostring(lines))))
+end)
+
+-- (0.35.923) What sells, who sells it, how soon we're undercut (AuctionBook.lua B.Observe, Market.lua).
+ns:Register("test", "auction market: units gone between two looks, and the sellers at the cheapest", function(t)
+    local B = ns.auctionBook
+    local prev = { { price = 100, q = 5 }, { price = 110, q = 10 }, { price = 120, q = 20 } }
+    local cur = { { price = 95, q = 3 }, { price = 110, q = 4 }, { price = 120, q = 25 } }
+    t:eq(B.Gone(prev, cur), 11, "5 gone at 100 and 6 at 110; the new 3 at 95 and the 5 more at 120 hide nothing")
+    t:eq(B.Gone(prev, {}), 35, "sold out: everything went")
+    t:eq(B.Gone(nil, cur), 0, "no look before: nothing to compare")
+    local a, n = B.Sellers({ { price = 100, o = "A" }, { price = 100, o = "B" }, { price = 104, o = "C" }, { price = 110, o = "D" }, { price = 100, o = "A" } }, 100)
+    t:eq(a, 2, "2 sellers at the cheapest (one of them twice)")
+    t:eq(n, 3, "3 within 5% of it")
+    t:eq(B.Sellers({ { price = 100 } }, 100), nil, "the game named nobody: not known")
+    local d = B.AddSample({}, 1, 1, 1, 2)
+    B.AddSample(d, 2, 2, 2, 2); B.AddSample(d, 3, 3, 3, 2)
+    t:eq(#d, 6, "at most 2 comparisons kept")
+    t:eq(d[1], 2, "the oldest goes")
+    local dm = B.Demand({ 0, 10, 3600, 0, 5, 300 })
+    t:near(dm.perHour, 15 / 3900 * 3600, 0.01, "units gone an hour over all looks")
+    t:near(dm.short, 60, 0.01, "and between looks minutes apart (nearly all bought)")
+    t:eq(dm.n, 2, "two comparisons")
+    t:eq(B.Demand({}), nil, "none: nothing to say")
+    -- A look compared with the one before (Flow's own saved market, put back after).
+    local id = 999999902
+    local db = ns.db.ah
+    local hadMkt = db.mkt ~= nil
+    local m = B.Market()
+    local hadKey = next(m) ~= nil
+    local e = { lv = { t = 1000, src = "read", l = B.Flat(prev) } }
+    B.Observe(id, e, cur, 1600, "search", nil)
+    t:ok(m[id] and m[id].d[2] == 11 and m[id].d[3] == 600, "11 gone in 10 minutes, kept")
+    t:eq(e.lv.t, 1600, "and this look is the one the next is compared with")
+    B.Observe(id, e, cur, 1660, "search", nil)
+    t:eq(#m[id].d, 3, "a look a minute later isn't compared")
+    B.Observe(id, e, cur, 1660 + 13 * 3600, "read", nil, { sm = 4, s5 = 6 })
+    t:eq(#m[id].d, 3, "nor one 13 hours later (too much happens between)")
+    t:eq(m[id].sm, 4, "a whole read's sellers at the cheapest are kept")
+    m[id] = nil
+    if not hadKey then db.mkt[ns.auction.RealmKey()] = nil end
+    if not hadMkt then db.mkt = nil end
+end)
+
+ns:Register("test", "post log: how soon a post at the front was undercut", function(t)
+    local PL = ns.postLog
+    local function post(n, ahead, house)
+        return PL.Make(n, { t = 0, id = 4232, name = "Medium Hide", qty = 3, each = 393 },
+            { house = house, src = "flow", hours = 24, book = { src = "search", age = 10, s = { u = 100, mn = 397 }, ahead = ahead } })
+    end
+    local list = { post(1, 0, "Horde"), post(2, 4, "Horde"), post(3, 0, "Neutral") }
+    local same = { { price = 393, q = 5 }, { price = 400, q = 10 } }
+    t:eq(PL.SeenIn(list, 4232, same, 30, "Horde"), 0, "a look within the minute after posting doesn't count")
+    PL.SeenIn(list, 4232, same, 600, "Horde")
+    t:eq(list[1].ok, 600, "10 minutes on, others at the same price only: still in front")
+    t:eq(list[1].cut, nil, "not undercut")
+    PL.SeenIn(list, 4232, { { price = 390, q = 2 } }, 2400, "Horde")
+    t:eq(list[1].cut, 2400, "40 minutes on, 2 under ours: undercut")
+    PL.SeenIn(list, 4232, { { price = 380, q = 2 } }, 3000, "Horde")
+    t:eq(list[1].cut, 2400, "only the first time counts")
+    t:ok(not list[2].cut and not list[2].ok, "a post with units under it from the start isn't followed")
+    t:ok(not list[3].cut and not list[3].ok, "nor a look at another house")
+    local st = PL.ItemStats(list, 4232, 2 * 86400)
+    t:eq(st.posts, 3, "3 posts of it")
+    t:eq(st.front, 1, "1 at the front, followed")
+    t:eq(st.cut[1], 40, "undercut after 40 minutes")
+    local line = PL.Line(list[1], function(c) return c .. "c" end, function() return "12-11" end)
+    t:ok(line:find("undercut after 40 min", 1, true) ~= nil, "in its line: " .. line)
+end)
+
+ns:Register("test", "auction market: Flow looks again at what you sell every 5 minutes, never while you search", function(t)
+    local M, B, PL = ns.market, ns.auctionBook, ns.postLog
+    local ids = M.Pick({ 5, 6 }, { { id = 6 }, { id = 7 }, { id = 8 } }, function(id) return id ~= 8 end, 3)
+    t:eq(table.concat(ids, ","), "5,6,7", "what you have up first, then what you hold that's listed there")
+    t:eq(#M.Pick({ 5, 6 }, { { id = 7 } }, function() return true end, 2), 2, "at most so many a round")
+    local now = 100000
+    t:eq(M.Due(now, now - M.EVERY, 0, true, true, false), true, "5 minutes on: look again")
+    t:eq(select(2, M.Due(now, now - 100, 0, true, true, false)), "not yet", "not sooner")
+    t:eq(select(2, M.Due(now, now - M.EVERY, now - 30, true, true, false)), "you're searching", "not while you search yourself")
+    t:eq(select(2, M.Due(now, now - M.EVERY, 0, true, true, true)), "searching", "not while Flow's own searches run")
+    t:eq(select(2, M.Due(now, now - M.EVERY, 0, false, true, false)), "off", "not when it's turned off")
+    t:eq(select(2, M.Due(now, now - M.EVERY, 0, true, false, false)), "can't search here", "not where it can't search")
+    local was = M.On()
+    M.SetOn(false); t:eq(M.On(), false, "the tick box turns it off")
+    M.SetOn(true); t:eq(M.On(), true, "and on")
+    M.SetOn(was)
+    local found
+    for _, def in ipairs(ns.settings and ns.settings.extraChecks or {}) do
+        if tostring(def.label):find("every 5 minutes at the auction house", 1, true) then found = def end
+    end
+    t:ok(found and found.group == "loot" and found.topic == "auctions", "its tick box is with loot and selling, filed under auctions")
+    local list = { PL.Make(1, { t = 0, id = 4232, name = "Medium Hide", qty = 1, each = 393 }, { book = { s = { u = 1 }, ahead = 0 } }) }
+    list[1].cut = 2400
+    local line = M.Line("Medium Hide", { sm = 3, s5 = 5, st = now - 60 }, B.Demand({ 0, 10, 3600 }), PL.ItemStats(list, 4232, now), now)
+    t:ok(line:find("10.0 gone an hour", 1, true) and line:find("3 sellers at the cheapest", 1, true) and line:find("undercut median 40 min", 1, true),
+        "an item in one line: " .. line)
+    local ok, lines = pcall(M.Lines, 5)
+    t:ok(ok and tostring(lines[1]):find("Flow: the market at", 1, true) ~= nil, "the diagnostics' lines build" .. (ok and "" or (": " .. tostring(lines))))
+    t:ok(type(ns.commands.market) == "function", "/flow market")
 end)

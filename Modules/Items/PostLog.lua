@@ -120,6 +120,48 @@ function PL.Heard(list, name, now)
     return best
 end
 
+-- (0.35.923) A later look at the item's listings (others' only, cheapest first): a post that went up at
+-- the front (no unit under it) and still has units for sale is "undercut" the first time a look shows
+-- someone else's units under its price: p.cut = seconds after posting. Until then p.ok = the latest
+-- look that still had it in front (so a post never undercut says for how long at least). Only looks at
+-- the same house, a minute or more after the post, within its auction's hours. -> posts changed
+function PL.SeenIn(list, id, levels, t, house)
+    local changed = 0
+    for _, p in ipairs(list or {}) do
+        if p.id == id and open(p) and not p.cut and p.bk and p.bk.ahead == 0 and p.house == house
+            and (p.lines or 0) < p.qty and t - (p.t or t) >= 60 and t - (p.t or t) <= (p.hrs or 48) * 3600 then
+            local under = 0
+            for _, l in ipairs(levels or {}) do if p.each and l.price < p.each then under = under + l.q end end
+            if under > 0 then p.cut = t - p.t else p.ok = t - p.t end
+            changed = changed + 1
+        end
+    end
+    return changed
+end
+function PL.Seen(id, levels, t, house) return PL.SeenIn(store().list, id, levels, t, house) end
+
+-- Pure: one item's posts, summed: { posts, old (posted over 24 h ago), in24 (of those, a buyer found
+-- within 24 h), heard = { hours to the first sale... }, cut = { minutes to undercut... }, front (posts at the
+-- front that a look followed), name }. since: only posts from then on.
+function PL.ItemStats(list, id, now, since)
+    local s = { posts = 0, old = 0, in24 = 0, heard = {}, cut = {}, front = 0 }
+    for _, p in ipairs(list or {}) do
+        if p.id == id and (p.t or 0) >= (since or 0) then
+            s.posts, s.name = s.posts + 1, p.name
+            if now - (p.t or now) >= 86400 then
+                s.old = s.old + 1
+                if p.heard and p.heard - p.t <= 86400 then s.in24 = s.in24 + 1 end
+            end
+            if p.heard then s.heard[#s.heard + 1] = (p.heard - p.t) / 3600 end
+            if p.cut then s.cut[#s.cut + 1] = p.cut / 60 end
+            if p.cut or p.ok then s.front = s.front + 1 end
+        end
+    end
+    table.sort(s.heard); table.sort(s.cut)
+    return s
+end
+function PL.Stats(id, now, since) return PL.ItemStats(store().list, id, now or time(), since) end
+
 -- Item IDs posted since `since`.
 function PL.RecentOf(list, since)
     local out = {}
@@ -144,6 +186,8 @@ function PL.Line(p, coin, date)
     end
     local out = {}
     if p.heard then out[#out + 1] = string.format("first sale %.1f h after posting (chat%s)", (p.heard - (p.t or 0)) / 3600, (p.lines or 0) > 1 and (", " .. p.lines .. " lines") or "") end
+    if p.cut then out[#out + 1] = string.format("undercut after %d min", math.floor(p.cut / 60))
+    elseif p.ok then out[#out + 1] = string.format("still the cheapest %d min after", math.floor(p.ok / 60)) end
     if (p.sold or 0) > 0 then out[#out + 1] = string.format("%d sold%s", p.sold, p.merged and " (one letter with another post)" or "") end
     if (p.back or 0) > 0 then out[#out + 1] = string.format("%d %s", p.back, p.backKind == "cancelled" and "cancelled" or "back unsold") end
     parts[#parts + 1] = (#out > 0 and table.concat(out, ", ") or "open")

@@ -331,6 +331,11 @@ Flow for WoW is a separate project from Flow Engine.
   item's listings stood at the last reads and this visit's search. A neutral town's auction house
   (Booty Bay, Gadgetzan, Everlook) keeps its prices apart from your faction's, and Flow Auctions
   posts only from a price it read at this visit.
+- **What sells, and how fast**: `/flow market` lists, item by item, how many units went an hour between
+  Flow's looks at the auction house (bought or taken down; looks minutes apart are nearly all
+  purchases), how many sellers sit at the cheapest price, and for your own posts how many sold within a
+  day, how soon the first one sold and how soon someone listed under you. While the auction house is
+  open Flow looks up what you sell again every 5 minutes for this (a tick box under Loot and selling).
 - **Share what Flow learns (opt-in)**: Flow asks once whether to share. If you say yes, each
   session's records are left in Flow's saved data for Flow Hub's uploader (`flowup`, on your PC)
   to send: a WoW add-on can't send anything itself. They are your quests and where they're done,

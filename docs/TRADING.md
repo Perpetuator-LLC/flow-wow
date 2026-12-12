@@ -35,6 +35,18 @@ between sessions. (Started 2026-12-02.)
 - **Which house**: prices are kept per realm and house since 0.35.919: a neutral town's house
   (Booty Bay, Gadgetzan, Everlook) goes under `<realm>-Neutral`. The log says at each visit which
   house it was and why (the auctioneer's faction, the map). Reads from before that are mixed in.
+- **What sells here** (0.35.923, `Modules/Items/Market.lua`, `/flow market`, the diagnostics' "market"):
+  each look at a followed item (a whole read or a search) against the one before at that house, 2 minutes
+  to 12 hours apart: the units fewer at each of the earlier look's cheapest 12 prices are "gone" (bought or
+  taken down; a cheaper relist counts as gone too). Kept as units and seconds, 30 comparisons an item, in
+  Flow's own data (`ns.db.ah.mkt`), with the rate over looks under 15 minutes apart (nearly all
+  bought). While the house is open Flow looks up what you have for sale and what you hold again every 5
+  minutes (`M.EVERY`, at most 15 items, not within a minute of a search of your own).
+- **Sellers at the cheapest** (0.35.923): at each whole read, how many sellers list at the cheapest price
+  and within 5% of it: a count, never a name.
+- **How soon we're undercut** (0.35.923): a post that went up with nothing under it gets `cut` (seconds
+  until a look first showed someone else's units under its price) or `ok` (the last look that still had
+  it in front).
 
 ## What we've learned
 

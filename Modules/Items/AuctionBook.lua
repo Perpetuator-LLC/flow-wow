@@ -126,6 +126,40 @@ function B.Words(s, coin)
         coin(s.p10), coin(s.p25), coin(s.p50), s.dp and coin(s.dp) or "-", s.u)
 end
 
+-- (0.35.923) Pure: units gone from the book between two looks: at each price of the earlier look, how many
+-- fewer the later one has (bought, or taken down). New listings at another price don't hide a sale; a
+-- seller who takes his down and lists cheaper counts as gone. prev: the earlier look's cheapest levels
+-- (B.Unflat of `lv`: only those were kept, so only those are compared); cur: the later look, whole.
+function B.Gone(prev, cur)
+    local at = {}
+    for _, l in ipairs(cur or {}) do at[l.price] = (at[l.price] or 0) + l.q end
+    local gone = 0
+    for _, l in ipairs(prev or {}) do
+        local d = l.q - (at[l.price] or 0)
+        if d > 0 then gone = gone + d end
+    end
+    return gone
+end
+
+-- (0.35.923) Pure: how many sellers at the cheapest price, and within 5% of it. rows: { { price, q, o } }
+-- (o: the seller's name, only while reading; never kept). -> at, near; nil, nil when the game named nobody.
+function B.Sellers(rows, mn)
+    if not (mn and rows) then return nil, nil end
+    local at, near, named = {}, {}, false
+    for _, r in ipairs(rows) do
+        if r.o then
+            named = true
+            if r.price <= mn then at[r.o] = true end
+            if r.price <= mn * 1.05 then near[r.o] = true end
+        end
+    end
+    if not named then return nil, nil end
+    local a, n = 0, 0
+    for _ in pairs(at) do a = a + 1 end
+    for _ in pairs(near) do n = n + 1 end
+    return a, n
+end
+
 -------------------------------------------------------------------------------
 -- Which items
 -------------------------------------------------------------------------------
@@ -171,7 +205,8 @@ ns:Register("auctionRead", "book", {
             bk.ours = bk.ours + count
             return
         end
-        bk.rows[#bk.rows + 1] = { price = math.floor(buyout / count + 0.5), q = count }
+        -- (o: who's selling, to count sellers at the cheapest when the read is done; never saved.)
+        bk.rows[#bk.rows + 1] = { price = math.floor(buyout / count + 0.5), q = count, o = owner ~= nil and ns.api.Safe(owner) or nil }
         bk.n = bk.n + 1
     end,
     done = function(at)
@@ -186,12 +221,13 @@ ns:Register("auctionRead", "book", {
             local levels = B.Levels(bk.rows)
             local s = B.Summary(levels, bk.n)
             s.t, s.ours = at, bk.ours > 0 and bk.ours or nil
+            s.sm, s.s5 = B.Sellers(bk.rows, s.mn)
             local e = prices[id]
             -- (An item the history has never seen and nobody lists: nothing to keep.)
             if type(e) == "table" or s.u > 0 then
                 if type(e) ~= "table" then e = {}; prices[id] = e end
                 e.b = B.Push(e.b or {}, s)
-                if s.u > 0 then e.lv = { t = at, src = "read", l = B.Flat(levels) } end
+                B.Observe(id, e, levels, at, "read", house, s)
                 kept = kept + 1
             end
         end
@@ -210,12 +246,77 @@ ns:Register("auctionRead", "book", {
         local s = B.Summary(levels, nil)
         s.t, s.ours = time(), mine > 0 and mine or nil
         local AH = ns.auction
-        B.live[id] = { at = s.t, levels = levels, s = s, complete = complete, house = AH and AH.House and AH.House() or nil }
+        local house = AH and AH.House and AH.House() or nil
+        B.live[id] = { at = s.t, levels = levels, s = s, complete = complete, house = house }
+        -- (A search Flow didn't ask for is yours, in the game's window: Flow's own looks wait a while.)
+        if not (AH and AH.Pending and AH.Pending(id)) then B.playerAt = s.t end
         local prices = AH and AH.Prices and AH:Prices(true)
         local e = type(prices) == "table" and prices[id] or nil
-        if type(e) == "table" and s.u > 0 then e.lv = { t = s.t, src = "search", l = B.Flat(levels) } end
+        -- (A search that may have stopped short isn't compared: missing rows would read as sold.)
+        if type(e) == "table" and complete ~= false then B.Observe(id, e, levels, s.t, "search", house) end
     end,
 })
+
+-------------------------------------------------------------------------------
+-- (0.35.923) Each look, against the one before: what went, who's selling, and our posts
+-------------------------------------------------------------------------------
+B.GAP_MIN, B.GAP_MAX = 120, 12 * 3600   -- looks closer than this aren't compared; further apart, too much happens between
+B.SAMPLES = 30                          -- comparisons kept an item
+
+-- Flow's own record of an item's market at the house you stand at, in Flow's saved data (not the price
+-- history, which loads only at the auction house), so the diagnostics and /flow market always have it:
+--   ns.db.ah.mkt[realm-house][itemID] = { d = { t, gone, seconds, ... }, sm, s5, st, nm }
+function B.Market(key)
+    if not (ns.db and ns.db.ah) then return nil end
+    local AH = ns.auction
+    key = key or (AH and AH.RealmKey and AH.RealmKey()) or "?"
+    ns.db.ah.mkt = ns.db.ah.mkt or {}
+    ns.db.ah.mkt[key] = ns.db.ah.mkt[key] or {}
+    return ns.db.ah.mkt[key]
+end
+
+-- Pure: one more comparison onto a flat list { t, gone, secs, ... }, at most `max` kept.
+function B.AddSample(d, t, gone, secs, max)
+    d[#d + 1], d[#d + 2], d[#d + 3] = t, gone, secs
+    while #d > 3 * (max or B.SAMPLES) do table.remove(d, 1); table.remove(d, 1); table.remove(d, 1) end
+    return d
+end
+
+-- Pure: units gone an hour from the samples. -> { perHour, hours, n, short (per hour over looks under 15
+-- minutes apart: nearly all bought), shortHours } (nil when there's nothing).
+function B.Demand(d)
+    local g, s, gs, ss, n = 0, 0, 0, 0, 0
+    for i = 1, #(d or {}) - 2, 3 do
+        local gone, secs = d[i + 1], d[i + 2]
+        g, s, n = g + gone, s + secs, n + 1
+        if secs <= 900 then gs, ss = gs + gone, ss + secs end
+    end
+    if s <= 0 then return nil end
+    return { perHour = g / s * 3600, hours = s / 3600, n = n, short = ss > 0 and gs / ss * 3600 or nil, shortHours = ss / 3600 }
+end
+
+-- A new look at item `id` (its whole book, `levels`): compared with the one before at this house (e.lv),
+-- then kept as the one before for the next; the sellers of a whole read noted; our posts told.
+function B.Observe(id, e, levels, t, src, house, s)
+    local m = B.Market()
+    local mk = m and m[id]
+    local prev = e.lv
+    if prev and prev.t and t - prev.t >= B.GAP_MIN and t - prev.t <= B.GAP_MAX then
+        if not mk then mk = { d = {} }; m[id] = mk end
+        B.AddSample(mk.d, t, B.Gone(B.Unflat(prev.l), levels), t - prev.t)
+    end
+    if s and s.sm and m then
+        if not mk then mk = { d = {} }; m[id] = mk end
+        mk.sm, mk.s5, mk.st = s.sm, s.s5, t
+    end
+    if mk and not mk.nm then
+        local name = ns.api.ItemInfo and ns.api.ItemInfo(id)
+        mk.nm = type(name) == "string" and name or nil
+    end
+    e.lv = { t = t, src = src, l = B.Flat(levels) }
+    local PL = ns.postLog
+    if PL and PL.Seen then pcall(PL.Seen, id, levels, t, house) end
+end
 
 -- The book to set beside a post of `id` at `each` now: this visit's search if there is one, else the
 -- last whole read's summary. -> { src = "search"|"read", age (s), s (summary), ahead (units under

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.923
+
+- **What sells, and how fast: `/flow market`.** The game shows listings, never purchases. Now Flow compares each look at an
+  item with the one before at the same auction house: the units gone from each price were bought, or taken down.
+  While the auction house is open, Flow looks up what you have for sale and what you hold again every 5 minutes
+  (at most 15 items, and not while you search yourself), and looks minutes apart are nearly all purchases. A tick
+  box under Loot and selling turns that off. `/flow market` lists, item by item:
+  - how many units went an hour, and over how many hours of looks;
+  - how many sellers list at the cheapest price, and within 5% of it (a count: no names are kept);
+  - for your own posts of it: how many sold within a day, how soon the first sale came, and how soon someone
+    listed under you (`/flow posts` shows it for each post).
+- The diagnostics carry the same list, so a report shows what sells.
+
 ## 0.35.922
 
 - **A recipe Flow saved with no materials is no longer taken as made from nothing.** Blacksmithing and
