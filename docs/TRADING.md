@@ -60,6 +60,38 @@ between sessions. (Started 2026-12-02.)
   Favor. Favor buys recipes (30-45), bags, later a mount; it isn't tradeable. Blizzard said on
   2026-11-19 they're looking at changing it.
 
+## Where we price, against what sold (measured 2026-12-11)
+
+From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the mail letters, 24 whole reads):
+
+- **What a read keeps**: per item, only the cheapest unit price (`f`, `h`), and the units and auctions
+  listed at the last two whole reads. Price levels (units at each price) are kept only for watched items
+  (`/flow exp watch`, four so far). So no percentile, mean or median of a past read can be worked out.
+- **A neutral auction house's reads are in the Horde history.** Three whole reads (29 Nov 16:34 and 19:27,
+  5 Dec 19:50) held 4,700-5,000 items against ~7,100. Only 6-7% of their prices agreed within 2% with the
+  Horde reads either side (median 1.5x apart); the two on 29 Nov agreed with each other (66%). Flow keys
+  prices by realm and faction, so these show in Flow Prices' chart and count as "the cheapest".
+- **One sale letter can be several posts.** Commodity buyers take the cheapest units first, and our 1 + 6
+  Medium Hide at 3.93s came back as one "x7" letter. A letter's time is when the mailbox was read, not
+  the sale.
+- **We almost never post above the cheapest, and expiries follow the item, not the price.** Of 78 posts
+  with a Horde whole read at most 2 h before: 69 at or under its cheapest (60 sold, 9 expired: vendor
+  gear, Hi-Explosive Bombs, Shredder pages at 4-7x the region's sale price, a claw, a writ); 9 above (7
+  sold, 2 expired: a bomb at 1.00x, Rusted Chain Boots at 1.32x).
+- **The leak is posting under the market.** 26 sold posts went under 0.95x the freshest cheapest Flow had
+  seen: about 1.58g after the cut, at 1% under it instead. Deadly Throwing Axe 76s (48.75s against 1.30g),
+  Kingsblood ~35s (posted at 1.69s seven times while reads said 2.00-2.49s: cause not known yet), Wool Cloth
+  30s (the whole-silver rounding fixed in 0.35.653).
+- **Medium Hide**: the Horde cheapest went 3.00s (30 Nov), 3.69 and 3.97 (4 Dec), 4.88 (5 Dec, a search),
+  5.00 (7 Dec), 4.25 (10 Dec; 1,441 listed in 316 auctions). We posted 1 at 3.65s (cheapest 3.69s, sold
+  within 1.2 h) and 7 at 3.93s from a read 19 h old. Flow's own search 18 s after the post saw 4.88s, so
+  ours were 20% under the live price. All 7 went in one purchase. The 3.25s point in the chart on
+  5 Dec is the neutral house. Region (TSM): average sale 3.36-3.69s, 420-610 sold a day.
+- **Reads are too far apart to count sales.** 21 Horde whole reads in 13 days: 0.3-7.6 h apart within a
+  session (13 pairs under 12 h, the shortest auction), 20-80 h between sessions. In the watched items'
+  short gaps, what vanished was at the cheapest levels (Mystic Medium Armor Kit: 4 units, then 11, all but
+  one at 5.94-5.97s). Bought and cancelled can't be told apart.
+
 ## The experiments (posted 2026-12-02, about 23:00, 48-hour auctions)
 
 `/flow exp` in game shows each one's posts, sales, hours to sell and deposits.
