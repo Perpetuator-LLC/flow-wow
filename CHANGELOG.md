@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.893
+
+- **Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior get a first rotation.** Flow had none for them, so the key had nothing to suggest. Now each has upkeep buffs out of a fight (armor, shouts, shields, aspects), auto attack, a short single-target attack list, a few group attacks, self-heals for Priest and Shaman, and an interrupt or stun on Alt. Written from the Z-Flow class research, which was general knowledge and not read from the game: expect to adjust it. Damage-over-time spells, pets, stealth, stances and wands are left out for now. A spell you don't know yet is skipped.
+  (Thanks, YourBIMpossible: pull request 57.)
+
 ## 0.35.892
 
 - **Flow knows your class's levelling spec and what to wear, whatever your class.** Hunter, Mage, Priest,
