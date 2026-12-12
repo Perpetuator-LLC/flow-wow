@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.904
+
+- A self-test of the Flow Router's step dots failed when the world map was open at a reload; the dots
+  themselves were fine.
+
 ## 0.35.903
 
 - **The pull record says the day and Flow's version of each pull** (`/flow buttons pull` and the

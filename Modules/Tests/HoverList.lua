@@ -175,7 +175,9 @@ ns:Register("test", "hover list: pointing down Flow Tracker's and Flow Router's 
                 script(r1, "OnEnter")
                 t:eq(M._HoverKey(), g1.key, "router: the first row's step is lit")
                 if r1.go then
-                    script(r1, "OnLeave"); script(r1.go, "OnEnter")
+                    -- (0.35.904) The row's OnEnter redraws the map, and a redraw lists the rows again: the top
+                    -- row's dot is "where you're heading" once more (an open map failed this). Not that dot.
+                    script(r1, "OnLeave"); r1.go.active = false; script(r1.go, "OnEnter")
                     t:eq(M._PreviewKey(), g1.key, "router: its dot previews the route through it")
                     script(r1.go, "OnLeave"); script(r1, "OnEnter")
                     t:eq(M._PreviewKey(), nil, "router: back on the row, the preview goes")
