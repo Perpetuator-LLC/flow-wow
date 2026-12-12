@@ -2336,6 +2336,35 @@ ns:Register("test", "click: Button 1 rests you after a fight, in the buttons' me
     t:ok(okK, "asking works")
 end)
 
+-- "Now my number two button is only showing Purify instead of all of my buffs that I need": a paladin's
+-- button 2 with Rest, Buffs, Cures and "Only these jobs". Blessings, seals, the aura and Righteous Fury
+-- came in as "other" fillers (the class's buff rules are only a candidate while one is missing), so
+-- "Only these jobs" kept them all off and Purify, a cure, was the only press left.
+ns:Register("test", "button plan: a class's own buffs are the Buffs job's, on a button with only its jobs", function(t)
+    local BP = ns.buttonPlan
+    local def = { priority = {
+        { spell = "Devotion Aura", kind = "buff" }, { spell = "Righteous Fury", kind = "buff" },
+        { spell = "Blessing of Might", kind = "buff" }, { spell = "Seal of Righteousness", kind = "buff" },
+        { spell = "Attack", target = true },
+    }, priorities = { aoe = { { spell = "Blessing of Kings", kind = "buff" } } } }
+    local set = BP.ClassBuffs(def)
+    t:ok(set["Blessing of Might"] and set["Seal of Righteousness"] and set["Devotion Aura"] and set["Righteous Fury"] and set["Blessing of Kings"], "the class's buff rules are its buffs")
+    t:ok(not set["Attack"], "an attack isn't")
+    t:eq(BP.OtherKind(nil, nil, true), "buff", "a class buff filler is a buff")
+    t:eq(BP.OtherKind("defensive", nil, true), "utility", "a defence stays the fight's (Blessing of Protection)")
+    local cands = { { step = { spell = "Purify" }, kind = "cure", score = 59 } }
+    for i, spell in ipairs({ "Blessing of Might", "Seal of Righteousness", "Devotion Aura", "Righteous Fury" }) do
+        cands[#cands + 1] = { step = { spell = spell, standby = true }, kind = BP.OtherKind(nil, nil, set[spell]), score = 20 - i * 0.01 }
+    end
+    local kinds = BP.KindsOf({ "rest", "buffs", "cures", "world" })
+    local plan = BP.Allocate(cands, { { b = 1, kinds = BP.KindsOf({ "fight" }), only = true, fights = true, keyHeld = true },
+        { b = 2, kinds = kinds, only = true } }, {})
+    local on2 = {}
+    for _, slot in ipairs(BP.SLOTS) do local s = plan[2][slot]; if s then on2[s.spell] = true end end
+    t:ok(on2["Purify"], "Purify is still on button 2 (Cures)")
+    t:ok(on2["Blessing of Might"] and on2["Seal of Righteousness"] and on2["Devotion Aura"] and on2["Righteous Fury"], "and the blessing, seal, aura and Righteous Fury are on it with it")
+end)
+
 -- 0.35.838: "R is set to Buff your group only, yet shows Nature's Grasp, Entangling Roots and War Stomp."
 -- The filler kept attacks off a button that isn't for fighting, not the rest of the fight (utility), and
 -- your other spells came in as "other" whatever they were (Starfire on a heal button).

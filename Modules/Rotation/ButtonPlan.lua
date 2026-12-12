@@ -77,10 +77,31 @@ function BP.Fights(kind) return BP.FIGHT_KINDS[kind] == true end
 -- attack (Starfire, Hurricane); anything else "other". role: ns.spellRoles' (nil: none); harmful:
 -- the game's word (nil: unknown).
 BP.FIGHT_ROLES = { interrupt = true, defensive = true, opener = true }
-function BP.OtherKind(role, harmful)
+function BP.OtherKind(role, harmful, classBuff)
     if role and BP.FIGHT_ROLES[role] then return "utility" end
     if harmful == true then return "attack" end
+    -- (A class's own buff, a paladin's blessings, seals, aura and Righteous Fury: the Buffs job's, so a
+    -- button with Buffs and "Only these jobs" keeps them. As "other" only Purify was left on button 2.)
+    if classBuff then return "buff" end
     return "other"
+end
+-- Pure: your class's own buffs, from its rules of kind "buff" (def.priority, def.priorities) and
+-- def.buffs. -> { [spell] = true }
+function BP.ClassBuffs(def)
+    local out = {}
+    if type(def) ~= "table" then return out end
+    local function scan(list)
+        for _, r in ipairs(type(list) == "table" and list or {}) do
+            if type(r) == "table" and r.kind == "buff" and type(r.spell) == "string" then out[r.spell] = true end
+        end
+    end
+    scan(def.priority)
+    for _, list in pairs(type(def.priorities) == "table" and def.priorities or {}) do scan(list) end
+    for _, v in ipairs(type(def.buffs) == "table" and def.buffs or {}) do
+        local spell = type(v) == "table" and (v.spell or v[1]) or v
+        if type(spell) == "string" then out[spell] = true end
+    end
+    return out
 end
 -- Never a filler on a button that hasn't the job: your route's steps go where "Out in the world" is.
 BP.JOB_ONLY = { world = true }
@@ -442,12 +463,14 @@ function BP.Candidates(fight)
     local have = {}
     for _, c in ipairs(out) do local id = BP.Id(c.step); if id then have[id] = true end end
     local okK, list, units = pcall(BP.OtherSpellsNow, def)
+    local okB, classBuffs = pcall(BP.ClassBuffs, def)
+    classBuffs = okB and classBuffs or {}
     for i, spell in ipairs(okK and list or {}) do
         if not have["spell:" .. spell] then
             -- (standby: a press to have, never a reason for the button to show by itself)
             -- (0.35.838: an attack or a fight's utility by what it is, so it fills only a fight's button.)
             local role = ns.spellRoles and ns.spellRoles.Of(spell) or nil
-            local kind = BP.OtherKind(role, ns.api.Harmful and ns.api.Harmful(spell) or nil)
+            local kind = BP.OtherKind(role, ns.api.Harmful and ns.api.Harmful(spell) or nil, classBuffs[spell])
             add({ spell = spell, kind = "other", unit = okK and units and units[spell] or nil, standby = true }, kind, 20 - i * 0.01, nil, false, "other")
         end
     end
