@@ -559,17 +559,27 @@ local refresh = ns.perf.Wrap(B.PERF, function()
     refreshBank()
     mark("the bank's slots")
 end)
+-- (0.35.906) The now-and-then repaint while the backpack is open: your bags' slots only. It rebuilt
+-- Flow Banker's list too, about every 3 s, and that list is the slow part (up to 60 ms, x8 on 0.35.890);
+-- an item whose details come late already marks the bags changed (GET_ITEM_INFO_RECEIVED), so the list
+-- is built again then.
+local refreshSlots = ns.perf.Wrap(B.PERF, function()
+    local mark = ns.perf.Marker(B.PERF)
+    mark()
+    eachButton(function(b, bag, slot) pcall(paint, b, bag, slot) end)
+    mark("your bags' slots")
+end)
 
 -- Pure: what the bag marks' tick does. dirty: something changed; open: the backpack is showing;
 -- anyShown: any bag frame or the bank is showing; bankShown: the bank is; roll: a random 0..1.
--- -> "all" (Flow Banker's lists, your bags and the bank's slots), "bank" (only the bank's
--- slots), "later" (changed, but nothing shows it: wait, still dirty, until a bag or the bank
+-- -> "all" (Flow Banker's lists, your bags and the bank's slots), "slots" (your bags' slots only,
+-- 0.35.906), "bank" (only the bank's slots), "later" (changed, but nothing shows it: wait, still dirty, until a bag or the bank
 -- shows) or nil.
 -- (0.35.848: every loot (BAG_UPDATE_DELAYED) rebuilt Flow Banker's two lists with every bag
 -- shut, painting nothing: the 60 ms hitch while you play.)
 function B.TickWork(dirty, open, anyShown, bankShown, roll)
     if dirty then return anyShown and "all" or "later" end
-    if open and (roll or 1) < 0.1 then return "all" end
+    if open and (roll or 1) < 0.1 then return "slots" end
     if bankShown then return "bank" end
     return nil
 end
@@ -605,6 +615,8 @@ ns:OnLoad(function(saved)
         if work == "all" then
             dirty = false
             refresh()
+        elseif work == "slots" then
+            refreshSlots()
         elseif work == "later" then
             -- (Flow Banker's grids read B.bankOut while the bank is shut: read again when next asked.)
             B.bankOut, B.bankOutWhy = nil, nil

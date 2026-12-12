@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.906
+
+- **Less stutter with your bags open.** Every few seconds Flow repainted the marks on your bag slots and
+  rebuilt Flow Banker's whole list with them, the slow part (up to 60 ms, a hitch you can see). Now that
+  repaint does your slots only; Flow Banker's list is built again when something in your bags changes.
+
 ## 0.35.905
 
 - When Flow holds back an upgrade because it just had you take that item off, its note in the
