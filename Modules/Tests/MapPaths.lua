@@ -589,6 +589,16 @@ ns:Register("test", "gear: a swap Flow suggested isn't suggested back; map: a ho
     for i, l in ipairs(kept) do legs[i] = l end
 end)
 
+-- 0.35.905: the swap loop's problem said "see the log"; the next read of the diagnostics had only the log's
+-- last 60 lines, long past it. The problem line itself names the two items, the role and the form.
+ns:Register("test", "gear: a swap loop's problem line names the items, the role and the form", function(t)
+    local X, P = ns.actions, ns.problems
+    local s = X.LoopText(101, 202, "dps", 3)
+    t:ok(s:find("item 101", 1, true) and s:find("item 202", 1, true), "both items: " .. s)
+    t:ok(s:find("role dps", 1, true) and s:find("form 3", 1, true), "the role and the form")
+    t:eq(P.Safe(s), s, "nothing a shared record would scrub (item numbers and a role only)")
+end)
+
 -- 0.35.722: "start showing the repeatable quest symbol ... in the Flow Router ... the Flow Tracker ... and on the
 -- icons in my inventory ... if it's in both ... show both the yellow and the blue."
 ns:Register("test", "quests: the repeatable mark on steps and bag items, both marks for an item both use", function(t)

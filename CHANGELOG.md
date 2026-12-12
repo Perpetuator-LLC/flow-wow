@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.905
+
+- When Flow holds back an upgrade because it just had you take that item off, its note in the
+  diagnostics names both items, your role and your form, rather than pointing at a log line that's long
+  gone by the time anyone reads it.
+
 ## 0.35.904
 
 - A self-test of the Flow Router's step dots failed when the world map was open at a reload; the dots

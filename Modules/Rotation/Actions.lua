@@ -905,8 +905,14 @@ local function noteLoop(id, link, G)
     ns:Log("gear", string.format("swap loop held: Flow had you take off item %s for item %s %.0f s ago, and would suggest it back (role %s, form %s; against what you wear now: %s)",
         tostring(id), tostring(r and r.by), GetTime() - (r and r.at or 0), tostring(ns:LevelingRole()), tostring(form), table.concat(scores, ", ")))
     if ns.problems and ns.problems.Note then
-        ns.problems.Note("gear", "swap loop", "Flow suggested putting back gear it had just had you take off (see the log)")
+        ns.problems.Note("gear", "swap loop", X.LoopText(id, r and r.by, ns:LevelingRole(), form))
     end
+end
+-- Pure: the swap loop's problem line, with the items and the role (0.35.905: it said "see the log", and
+-- by the next read the log's last 60 lines had long passed it). Item numbers and the role only.
+function X.LoopText(id, by, role, form)
+    return string.format("Flow suggested putting back item %s, which it had just had you take off for item %s (role %s, form %s)",
+        tostring(id), tostring(by), tostring(role), tostring(form))
 end
 
 function X.FindUpgrades(weaponsOnly)
