@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.891
+
+- **Trainer spell lists for Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior.** Flow only knew the trainer
+  spells for Paladin and Druid, so for the other seven classes the advisor could not say "go train X, it improves
+  A, B", and the class trainer was not told apart from other trainers. Classes/ClassSpells.lua now lists each
+  class's trainer spells (level, spell, what it improves, and a note where it comes from a class quest or needs a
+  stance or reagent), taken from the Z-Flow class packs. These are first guesses, not read from the game: the
+  advisor still learns the real list when you open the trainer, and that list wins. Spells with no trainer level
+  (talents, Attack, Auto Shot, wand Shoot) are left out. Test in Tests/Class.lua.
+  (Thanks, YourBIMpossible: pull request 56.)
+
 ## 0.35.890
 
 Fixes from the review of pull request 55:
