@@ -158,6 +158,14 @@ Flow for WoW is a separate project from Flow Engine.
   you carry (the default), or push to the training cap (the route then plans the materials).
 - **`/flow report`**: a short problem report to copy out of the game (version, class and level,
   Flow's checks on itself, failed self-tests). Nothing is sent, and it never has your name or realm.
+- **`/flow feedback`** (Flow Feedback): pick a problem, a suggestion or an idea, type a few lines, and get one block
+  of text in Flow Copy to paste into an issue. Nothing is sent; your name, emails and file paths are taken out.
+- **Copy chat text**: `/flow chat copy [n]` puts the main chat window's last lines in Flow Copy. A Copy button on
+  the chat window and clickable web addresses in chat are in Flow Settings, On your screen (off at first, not
+  checked in game yet). From YourBIMpossible's pull request 61.
+- **Last run and bosses beaten** (dungeon entry): walking into a dungeon, Flow says how long your last run there
+  took and, coming back mid-run, which bosses this visit has beaten. **Flow Boss Drops** (off at first, not
+  tested yet: Loot and selling) shows a boss's drops during its fight. From YourBIMpossible's pull request 60.
 - **A plan of the dungeon, and its guide**: where the game has no map of a dungeon (on WoW: Forever,
   none), Flow Dungeon Map draws a plan from where things stand inside: the bosses as numbered skulls in
   the order you meet them, gold marks for what your quests need, ! for who gives a quest inside. Under
@@ -187,7 +195,8 @@ Flow for WoW is a separate project from Flow Engine.
   version and shows what it finds, every floor whose picture is whole (up to 20); the diagnostics say which it found, and for a dungeon without one, the names it tried.
 - **Flow Crafting Plan**: your crafting professions in the order to work on them, each step set
   against what you've saved in your bags and bank: ready, ready in part, short, or a recipe to
-  learn first (the "Crafting plan" button in Flow Professions, `/flow craftplan`). Materials are
+  learn first (the "Crafting plan" button in Flow Professions, `/flow craftplan`). A recipe to learn says who
+  teaches it, its price and the skill it needs, once you've opened that trainer (pull request 59). Materials are
   kept only as far as the plan and the guide need them; the rest is sold.
 - **Flow Batch**: a tab on any profession window (smelting, curing hides, bandages...) lists
   everything your bags hold the materials for, with how many you can make. Tick the ones you

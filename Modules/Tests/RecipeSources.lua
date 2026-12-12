@@ -55,3 +55,9 @@ ns:Register("test", "recipe sources: the plan line carries the hint only for a r
     st.can = 5
     t:ok(CP.StageLine(st, nil, "Brock teaches it"):find("teaches", 1, true) == nil, "a known recipe's line has no hint")
 end)
+
+-- (0.35.898, review of pull request 59) A lesson's state is one character's: the lists are kept per character.
+ns:Register("test", "recipe sources: what a trainer showed is kept per character", function(t)
+    t:ok(ns:Get("charData", "recipeSources") ~= nil, "recipeSources is per character")
+    t:ok(type(ns.db.recipeSources) == "table", "and made at load")
+end)

@@ -38,6 +38,9 @@ function FB.Clean(text, names, max)
     text = text:gsub("|", "")
     text = text:gsub("[%w%._%%%+%-]+@[%w%-]+%.[%w%.%-]+", "(email)")
     text = text:gsub("%a:[\\/][^%s]*", "(path)")
+    -- (0.35.898) and a Mac or Linux path ("/Users/you/...", "~/..."): a word that starts with a folder.
+    -- A slash command ("/flow chat") has no second slash and stays.
+    text = text:gsub("%S+", function(w) if w:find("^~?/[^/%s]+/") then return "(path)" end end)
     text = text:gsub("[%z\1-\8\11\12\14-\31\127]", "")
     text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
     text = text:gsub("[ \t]+\n", "\n"):gsub("\n\n\n+", "\n\n")
@@ -104,24 +107,22 @@ end
 
 local win
 local function build()
-    local f = CreateFrame("Frame", "FlowFeedbackFrame", UIParent, "BackdropTemplate")
+    -- (0.35.898, review of pull request 61) A Flow window like the others: the theme's ground and title bar
+    -- (which makes it a Flow window: Windows.lua sets its strata), named Flow Feedback.
+    local f = CreateFrame("Frame", "FlowFeedbackFrame", UIParent)
     f:SetSize(460, 300)
     f:SetPoint("CENTER")
-    f:SetFrameStrata("DIALOG")
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f:SetBackdropColor(0.06, 0.07, 0.09, 0.96)
-    f:SetBackdropBorderColor(0.2, 0.22, 0.26, 1)
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.95)
     f:EnableMouse(true)
     ns:MakeMovable(f, {}, true)   -- Ctrl-drag moves it (not saved: it opens in the middle)
     tinsert(UISpecialFrames, "FlowFeedbackFrame")
     f.kind = "problem"
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("Flow Feedback")
+    f.head = ns.theme:TitleBar(f, "Flow Feedback", "Interface\\Icons\\INV_Letter_15")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     close:SetScript("OnClick", function() f:Hide() end)
+    f.close = close
 
     f.kindBtns = {}
     local prev
@@ -164,11 +165,13 @@ local function build()
     make:SetPoint("BOTTOMLEFT", 12, 12)
     make:SetText("Make the text")
     make:SetScript("OnClick", function() FB.Make() end)
+    f.make = make
     local clear = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     clear:SetSize(80, 24)
     clear:SetPoint("LEFT", make, "RIGHT", 6, 0)
     clear:SetText("Clear")
     clear:SetScript("OnClick", function() edit:SetText(""); edit:ClearFocus() end)
+    f.clear = clear
     return f
 end
 
@@ -191,6 +194,8 @@ function FB.Open()
     win:Show()
     win.edit:SetFocus()
 end
+-- The window, once opened (the click tests).
+function FB.Window() return win end
 
 ns.commands.feedback = function() FB.Open() end
 

@@ -78,20 +78,18 @@ end
 -- The frame
 -------------------------------------------------------------------------------
 local frame
+F.TITLE = "Flow Boss Drops"
 local function build()
     if frame then return frame end
-    local f = CreateFrame("Frame", "FlowBossFight", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    -- (0.35.898, review of pull request 60) A Flow window like the others: the theme's ground and title bar
+    -- (which makes it a Flow window, Windows.lua), named "Flow Boss Drops". Still look only: no clicks.
+    local f = CreateFrame("Frame", "FlowBossFight", UIParent)
     f:SetSize(F.WIDTH, 40)
     f:SetPoint("RIGHT", UIParent, "RIGHT", -24, 60)
-    f:SetFrameStrata("MEDIUM")
     f:EnableMouse(false)
-    if f.SetBackdrop then
-        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        f:SetBackdropColor(0, 0, 0, 0.7)
-        f:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-    end
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.title:SetPoint("TOPLEFT", 8, -6)
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.85)
+    f.head = ns.theme:TitleBar(f, F.TITLE, "Interface\\Icons\\INV_Misc_Bag_10")
+    f.title = f.head.text
     f.rows = {}
     f:Hide()
     frame = f
@@ -102,7 +100,7 @@ local function row(f, i)
     local fs = f.rows[i]
     if not fs then
         fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetPoint("TOPLEFT", 8, -(22 + (i - 1) * F.ROW_H))
+        fs:SetPoint("TOPLEFT", 8, -(ns.theme.TITLE_H + 4 + (i - 1) * F.ROW_H))
         fs:SetJustifyH("LEFT")
         f.rows[i] = fs
     end
@@ -119,7 +117,7 @@ function F.Show(encounterId, encounterName)
     if not entry or #(entry.rows or {}) == 0 then return false end
     local title, lines, more = F.Lines(entry, built.role)
     local f = build()
-    f.title:SetText(title .. " drops")
+    f.title:SetText(F.TITLE .. ": " .. title)
     for i = 1, math.max(#lines, #f.rows) do
         local fs = row(f, i)
         fs:SetText(lines[i] or "")
@@ -132,7 +130,7 @@ function F.Show(encounterId, encounterName)
         fs:SetText(string.format("|cffaaaaaa... and %d more (Flow Dungeon Map)|r", more))
         fs:Show()
     end
-    f:SetHeight(28 + shown * F.ROW_H)
+    f:SetHeight(ns.theme.TITLE_H + 10 + shown * F.ROW_H)
     f:Show()
     return true
 end

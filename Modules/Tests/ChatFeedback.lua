@@ -79,3 +79,92 @@ ns:Register("test", "feedback: the block says what it is, and nothing typed make
     t:ok(table.concat(lines, "\n"):find("WRONG", 1, true) == nil, "an idea doesn't")
     t:ok(#table.concat(lines, "\n") <= FB.MAX_BYTES + 8, "within the size limit")
 end)
+
+local function with(tbl, key, value, fn)
+    local old = tbl[key]
+    tbl[key] = value
+    local ok, err = pcall(fn)
+    tbl[key] = old
+    if not ok then error(err, 0) end
+end
+
+-- (0.35.898, review of pull request 61) A Mac or Linux path goes too; a slash command stays.
+ns:Register("test", "feedback: a Mac or Linux path is taken out, a slash command stays", function(t)
+    local FB = ns.feedback
+    local text = FB.Clean("logs in /Users/someone/Library/x.txt and ~/wow/x, typed /flow chat copy", {})
+    t:ok(not text:find("someone", 1, true), "a /Users path is gone")
+    t:ok(not text:find("~/wow", 1, true), "a ~/ path is gone")
+    t:ok(text:find("/flow chat copy", 1, true) ~= nil, "a slash command stays")
+end)
+
+-- The chat window's button and the clickable addresses start off (not checked in game); /flow chat copy works anyway.
+ns:Register("test", "click: chat copy's settings start off, the button copies, /flow chat copy works with it off", function(t)
+    local CC = ns.chatCopy
+    local saved = ns.db.chatCopy
+    ns.db.chatCopy = {}
+    t:ok(not CC.CopyOn() and not CC.UrlsOn(), "both off at first")
+    local out, n = CC.Wrap("see wowhead.com")
+    t:ok(n == 1 and out ~= nil, "(the words still know an address)")
+    local shown
+    with(CC, "Text", function() return "line one" end, function()
+        with(ns.copyBox, "Show", function(_, what, text) shown = { what, text } end, function()
+            t:ok(CC.Copy(30) == true, "/flow chat copy works with the button off")
+        end)
+    end)
+    t:ok(shown and shown[2] == "line one", "the lines go to Flow Copy")
+    local rows = {}
+    for _, d in ipairs(ns.settings and ns.settings.extraChecks or {}) do
+        if d.get == CC.CopyOn then rows.copy = d elseif d.get == CC.UrlsOn then rows.urls = d end
+    end
+    t:ok(rows.copy and rows.urls, "two settings")
+    for key, d in pairs(rows) do
+        t:eq(d.group, "screen", key .. ": in On your screen")
+        t:eq(d.topic, "general.chat", key .. ": filed under Chat")
+        t:ok(d.label:find("not checked in game", 1, true) ~= nil, key .. ": says it isn't checked in game")
+    end
+    if rows.copy and _G.ChatFrame1 then
+        pcall(rows.copy.set, true)
+        local b = CC.Button()
+        t:ok(b and b:IsShown(), "ticked: the Copy button is on the chat window")
+        local copied
+        with(CC, "Copy", function(lines) copied = lines end, function()
+            local ok = pcall(b:GetScript("OnClick"), b)
+            t:ok(ok and copied == CC.LINES, "a click copies the last lines")
+        end)
+        pcall(rows.copy.set, false)
+        t:ok(not b:IsShown(), "unticked: the button is gone")
+    end
+    ns.db.chatCopy = saved
+    CC.SyncButton()
+end)
+
+ns:Register("test", "click: Flow Feedback's kind buttons, Make the text, Clear and close", function(t)
+    local FB = ns.feedback
+    local had = FB.Window()
+    FB.Open()
+    local f = FB.Window()
+    t:ok(f and f:IsShown(), "/flow feedback opens it")
+    if not f then return end
+    f.edit:ClearFocus()
+    t:ok(f.head and f.head.flowTitleBar and f.head.text:GetText() == "Flow Feedback", "a Flow window named Flow Feedback")
+    pcall(f.kindBtns.idea:GetScript("OnClick"), f.kindBtns.idea)
+    t:eq(f.kind, "idea", "a kind button picks the kind")
+    t:ok(not f.kindBtns.idea:IsEnabled() and f.kindBtns.problem:IsEnabled(), "the picked one is pressed in")
+    local before = f.edit:GetText()
+    f.edit:SetText("a better map")
+    local shown
+    with(ns, "Print", function() end, function()
+        with(ns.copyBox, "Show", function(_, what, lines) shown = { what, lines } end, function()
+            local ok = pcall(f.make:GetScript("OnClick"), f.make)
+            t:ok(ok, "Make the text runs")
+        end)
+    end)
+    t:ok(shown and type(shown[2]) == "table" and shown[2][1] == "Flow feedback: IDEA", "the block goes to Flow Copy, nowhere else")
+    pcall(f.clear:GetScript("OnClick"), f.clear)
+    t:eq(f.edit:GetText(), "", "Clear empties it")
+    f.edit:SetText(before or "")
+    pcall(f.kindBtns.problem:GetScript("OnClick"), f.kindBtns.problem)
+    pcall(f.close:GetScript("OnClick"), f.close)
+    t:ok(not f:IsShown(), "the X closes it")
+    if had then f:Hide() end
+end)

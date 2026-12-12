@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.898
+
+Fixes from the review of pull requests 59 to 61:
+
+- **The chat window's Copy button and clickable web addresses start off.** Neither has been tried in the game
+  yet (one changes every chat line, the other sits on your chat window), so both are ticks in Flow Settings,
+  On your screen, marked "not checked in game yet". `/flow chat copy` works either way.
+- **Flow Feedback and Flow Boss Drops look like Flow's other windows**: the same title bar, background and
+  stacking. Flow Feedback also takes out a Mac or Linux folder path ("/Users/...") as it does a Windows one.
+- **Where to learn a recipe is kept per character**, since which lessons you know is one character's.
+
 ## 0.35.897
 
 Fixes from the review of pull requests 56 to 58 (the seven classes Flow had no data for):
@@ -17,7 +28,7 @@ Fixes from the review of pull requests 56 to 58 (the seven classes Flow had no d
 - **Copy chat text and web addresses.** A small Copy button on the main chat window (and `/flow chat copy [n]`)
   puts its last lines in Flow's copy window, as plain text. A web address someone types in chat becomes a link:
   click it and the address is put in the copy window. Nothing is opened or sent. Two switches in Flow Settings,
-  On your screen. (Modules/ChatCopy.lua)
+  On your screen (off at first since 0.35.898). (Modules/ChatCopy.lua)
 - **`/flow feedback`.** Pick what it is (a problem, a suggestion, an idea), type a few lines, and get one block
   of text to copy and send. Your character's name, emails and file paths are taken out; nothing is sent from the
   game. (Modules/Feedback.lua)

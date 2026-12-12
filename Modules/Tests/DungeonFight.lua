@@ -63,3 +63,45 @@ ns:Register("test", "boss fight panel: the boss is found by its encounter number
     t:eq(select(1, F.Lines(nil, "dps")), nil, "no boss: no panel")
     t:ok(DB.UpText ~= nil, "it reads the dungeon map's own upgrade words")
 end)
+
+local function with(tbl, key, value, fn)
+    local old = tbl[key]
+    tbl[key] = value
+    local ok, err = pcall(fn)
+    tbl[key] = old
+    if not ok then error(err, 0) end
+end
+
+-- (0.35.898, review of pull request 60) The setting is filed under Loot and selling and starts off; the panel is a
+-- Flow window named Flow Boss Drops, with the theme's title bar, and goes away when the fight ends.
+ns:Register("test", "click: the boss drops setting, and Flow Boss Drops opens as a Flow window", function(t)
+    local F, DM, DB = ns.bossFight, ns.dungeonMap, ns.dungeonBosses
+    local def
+    for _, d in ipairs(ns.settings and ns.settings.extraChecks or {}) do
+        if d.get == F.On then def = d end
+    end
+    t:ok(def ~= nil, "the setting is there")
+    if not def then return end
+    t:eq(def.group, "loot", "in Loot and selling")
+    t:eq(def.topic, "gear.loot", "filed under Loot")
+    local was = ns.db.settings and ns.db.settings.bossFightLoot
+    local ok = pcall(def.set, false)
+    t:ok(ok and not F.On(), "unticked: off")
+    t:ok(F.Show(594, "Edwin VanCleef") == false, "off: no panel")
+    pcall(def.set, true)
+    t:ok(F.On(), "ticked: on")
+    local built = { role = "dps", bosses = { { name = "Edwin VanCleef", boss = { e = 594 },
+        rows = { { id = 1, name = "Cape", loaded = true, quality = 3 } } } } }
+    local shown
+    with(DM, "Inside", function() return "The Deadmines" end, function()
+        with(DB, "Build", function() return built end, function() shown = F.Show(594, nil) end)
+    end)
+    t:ok(shown and F.Shown(), "a pull of a boss Flow knows shows the panel")
+    local f = _G.FlowBossFight
+    t:ok(f and f.head and f.head.flowTitleBar, "with the theme's title bar")
+    t:ok(f and tostring(f.title:GetText()):find("^Flow Boss Drops") ~= nil, "named Flow Boss Drops")
+    t:ok(f and not f:IsMouseEnabled(), "look only: it takes no clicks")
+    F.Hide()
+    t:ok(not F.Shown(), "the fight's end hides it")
+    if ns.db.settings then ns.db.settings.bossFightLoot = was end
+end)

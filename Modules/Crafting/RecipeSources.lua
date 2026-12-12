@@ -22,6 +22,11 @@ local _, ns = ...
 local RS = {}
 ns.recipeSources = RS
 
+-- (0.35.898, review of pull request 59) Per character: a lesson's state ("known", "learn it now")
+-- is this character's, so another character's list would say the wrong thing.
+ns:OnLoad(function(saved) saved.recipeSources = saved.recipeSources or {} end)
+ns:PerCharacter("recipeSources")
+
 local STATE = { available = "available", unavailable = "unavailable", used = "known" }
 
 local function whole(n)

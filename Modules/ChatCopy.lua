@@ -12,11 +12,12 @@
 -- What is already inside a link (an item, a player, another add-on's link) is never looked into, so those stay
 -- the same bytes. Chat text is data: it is never run and never used as a pattern.
 --
--- Two switches in Flow Settings (On your screen), both on at first. Off means not there: the filter does
+-- Two switches in Flow Settings (On your screen), both off at first (0.35.898). Off means not there: the filter does
 -- nothing and the button is hidden.
 --
 -- The link is "|Hflowurl:<address>|h[<address>]|h", read by a hook that runs after the game's own click
--- handler (hooksecurefunc), so nothing of the game's is replaced. Adapted from Z-Flow's Chat part 1 (Flow
+-- handler (hooksecurefunc), so nothing of the game's is replaced. (0.35.898: not tried in the game; whether the game's own
+-- handler takes a link type it doesn't know quietly is the first thing to check when it is.) Adapted from Z-Flow's Chat part 1 (Flow
 -- has no client layer, so the game calls are made here, guarded).
 -------------------------------------------------------------------------------
 
@@ -42,8 +43,11 @@ CC.TLDS = {
     dev = true, xyz = true,
 }
 
+-- (0.35.898, review of pull request 61) Both off until you turn them on: neither has been tried in the game,
+-- and one changes every chat line and the other puts a button on the chat window. /flow chat copy works
+-- either way: it only opens Flow Copy when you ask.
 local function setting(key)
-    return not (ns.db and ns.db.chatCopy and ns.db.chatCopy[key] == false)
+    return ns.db and ns.db.chatCopy and ns.db.chatCopy[key] == true or false
 end
 function CC.CopyOn() return setting("copy") end
 function CC.UrlsOn() return setting("urls") end
@@ -175,10 +179,6 @@ end
 -------------------------------------------------------------------------------
 
 function CC.Copy(n)
-    if not CC.CopyOn() then
-        ns:Print("copying chat text is off: turn on \"Copy chat text\" in Flow Settings (On your screen)")
-        return false
-    end
     local text, why = CC.Text(n)
     if not text then ns:Print(why .. ".") return false end
     if ns.copyBox then ns.copyBox:Show("chat", text) end
@@ -214,6 +214,9 @@ local function syncButton()
     end
     button:SetShown(CC.CopyOn())
 end
+-- The Copy button, once made (the click tests), and making or hiding it as the setting says.
+function CC.Button() return button end
+function CC.SyncButton() return pcall(syncButton) end
 
 ns:OnLoad(function(saved) saved.chatCopy = saved.chatCopy or {} end)
 
@@ -251,12 +254,12 @@ ns:Register("help", "chatcopy", { order = 16, title = "Copy chat text", lines = 
 } })
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "screen", topic = "general.chat", label = "Copy chat text (a Copy button on the chat window)",
-        tip = "A small Copy button on the main chat window, and /flow chat copy: the last lines of chat in a box you can select.",
+    ns.settings:AddCheck{ group = "screen", topic = "general.chat", label = "A Copy button on the chat window (not checked in game yet)",
+        tip = "A small Copy button on the main chat window: its last lines in a box you can select (Flow Copy). /flow chat copy does the same with this off.",
         get = CC.CopyOn,
-        set = function(on) ns.db.chatCopy = ns.db.chatCopy or {}; ns.db.chatCopy.copy = on and true or false; pcall(syncButton) end }
-    ns.settings:AddCheck{ group = "screen", topic = "general.chat", label = "Clickable web addresses in chat",
+        set = function(on) ns.db.chatCopy = ns.db.chatCopy or {}; ns.db.chatCopy.copy = on and true or nil; pcall(syncButton) end }
+    ns.settings:AddCheck{ group = "screen", topic = "general.chat", label = "Clickable web addresses in chat (not checked in game yet)",
         tip = "A web address someone types in chat becomes a link. Click it and the address is put in a box, ready to copy. Nothing is opened for you.",
         get = CC.UrlsOn,
-        set = function(on) ns.db.chatCopy = ns.db.chatCopy or {}; ns.db.chatCopy.urls = on and true or false end }
+        set = function(on) ns.db.chatCopy = ns.db.chatCopy or {}; ns.db.chatCopy.urls = on and true or nil end }
 end
