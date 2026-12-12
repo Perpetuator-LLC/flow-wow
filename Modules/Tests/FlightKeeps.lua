@@ -24,22 +24,31 @@ ns:Register("test", "route: a flight taken at a flight map begins once, and hold
     t:ok(not N.TripBegins({ start = 1, partial = true }, true), "first seen in the air after a login: not a flight you took")
     t:ok(not N.TripBegins(nil, true), "no trip: nothing")
     -- It begins: the step the flight step was for is held first (N.Commit), as a hearthstone's is.
-    local committed
-    local savedCur = FS.current
-    local ok, err = pcall(function()
-        with(N, "fly", nil, function()
-            with(N, "Collect", function() end, function()
-                with(N, "Commit", function(key, why) committed = { key = key, why = why } end, function()
-                    FS.current = { forKey = "pickup:6565", from = "Crossroads, The Barrens", to = "Zoram'gar Outpost, Ashenvale", at = GetTime(), stepAt = GetTime() }
-                    N.FlightBegun()
+    -- (0.35.918) The flight taken (N.taxiTrip) is the test's own: on 910 it read the player's last real
+    -- flight, to Thunder Bluff, and FS.Elsewhere rightly refused to hold a step for Zoram'gar.
+    local function begin(takenTo)
+        local committed
+        local savedCur = FS.current
+        local ok, err = pcall(function()
+            with(N, "taxiTrip", { from = "Crossroads, The Barrens", to = takenTo, start = 100, begun = true }, function()
+                with(N, "fly", nil, function()
+                    with(N, "Collect", function() end, function()
+                        with(N, "Commit", function(key, why) committed = { key = key, why = why } end, function()
+                            FS.current = { forKey = "pickup:6565", from = "Crossroads, The Barrens", to = "Zoram'gar Outpost, Ashenvale", at = GetTime(), stepAt = GetTime() }
+                            N.FlightBegun()
+                        end)
+                    end)
                 end)
             end)
         end)
-    end)
-    FS.current = savedCur
-    t:ok(ok, "ran: " .. tostring(err))
+        FS.current = savedCur
+        t:ok(ok, "ran: " .. tostring(err))
+        return committed
+    end
+    local committed = begin("Zoram'gar Outpost, Ashenvale")
     t:eq(committed and committed.key, "pickup:6565", "the step the flight was for stays first")
     t:eq(committed and committed.why, "flight", "held as a flight")
+    t:eq(begin("Thunder Bluff, Mulgore"), nil, "a flight somewhere else: its step isn't held")
 end)
 
 ns:Register("test", "route: at the flight master, the flight you stand at stays the way to its step", function(t)

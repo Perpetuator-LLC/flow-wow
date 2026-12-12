@@ -1369,18 +1369,40 @@ end)
 ns:Register("test", "map: the step you're heading to has a white ring, the rest black", function(t)
     local c = WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
     if not c then t:ok(true, "(no map canvas)") return end
-    local stop = { goal = { key = "test:pin", text = "test" } }
-    local p = ns.mapOverlay._pin(c, 0.5, 0.5, "1", ns.theme.route, stop, nil, true)
-    local r, g, b = p.edge:GetVertexColor()
-    t:ok(r > 0.99 and g > 0.99 and b > 0.99, "heading there: white ring")
-    t:ok(p.hole:IsShown(), "with the (o) gap and dot")
-    t:ok(p:GetWidth() <= 12.5, "small, not a giant dot")
-    local _, _, _, a = p.edge:GetVertexColor()
-    t:ok(a and a < 0.6, "the white ring is faint")
-    p = ns.mapOverlay._pin(c, 0.6, 0.6, "2", ns.theme.route, stop, nil, false)
-    r, g, b = p.edge:GetVertexColor()
-    t:ok(r < 0.01 and g < 0.01 and b < 0.01, "other steps: black ring")
-    p:Hide()
+    -- (0.35.918) The look is the test's own: the white ring is the labelled look's. With the clean-trail
+    -- look on (the player's choice on 910) the step you're heading to wears the arrow's gold ring instead,
+    -- and this test failed on a setting, not a bug. Both looks are checked; the player's is put back.
+    local savedLook = ns.db.nav.cleanTrail
+    local made = {}
+    local function pin(...) local p = ns.mapOverlay._pin(...); made[#made + 1] = p; return p end
+    local ok, err = pcall(function()
+        ns.db.nav.cleanTrail = false
+        local stop = { goal = { key = "test:pin", text = "test" } }
+        local p = pin(c, 0.5, 0.5, "1", ns.theme.route, stop, nil, true)
+        local r, g, b = p.edge:GetVertexColor()
+        t:ok(r > 0.99 and g > 0.99 and b > 0.99, "heading there: white ring")
+        t:ok(p.hole:IsShown(), "with the (o) gap and dot")
+        t:ok(p:GetWidth() <= 12.5, "small, not a giant dot")
+        local _, _, _, a = p.edge:GetVertexColor()
+        t:ok(a and a < 0.6, "the white ring is faint")
+        p = pin(c, 0.6, 0.6, "2", ns.theme.route, stop, nil, false)
+        r, g, b = p.edge:GetVertexColor()
+        t:ok(r < 0.01 and g < 0.01 and b < 0.01, "other steps: black ring")
+        -- The clean-trail look: a numbered disc, the arrow's gold ring where you're heading, black elsewhere.
+        ns.db.nav.cleanTrail = true
+        local gold = ns.theme.arrow
+        p = pin(c, 0.5, 0.5, "1", ns.theme.route, stop, nil, true)
+        r, g, b = p.edge:GetVertexColor()
+        t:ok(math.abs(r - gold[1]) < 0.01 and math.abs(g - gold[2]) < 0.01 and math.abs(b - gold[3]) < 0.01,
+            "clean trail: heading there wears the arrow's gold ring")
+        t:ok(p.num:IsShown() and not p.hole:IsShown(), "clean trail: the number in the disc, no (o) gap")
+        p = pin(c, 0.6, 0.6, "2", ns.theme.route, stop, nil, false)
+        r, g, b = p.edge:GetVertexColor()
+        t:ok(r < 0.01 and g < 0.01 and b < 0.01, "clean trail: other steps black")
+    end)
+    for _, p in ipairs(made) do p:Hide() end
+    ns.db.nav.cleanTrail = savedLook
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
     if WorldMapFrame:IsShown() then ns.mapOverlay:Redraw() end
 end)
 

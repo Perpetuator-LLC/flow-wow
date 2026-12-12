@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.918
+
+- Two self-tests no longer fail because of how you play. The map pin test now checks both map looks (the
+  plain one's faint white ring and the clean trail's ring in the arrow's colour) and puts your choice back. The flight
+  test no longer reads your own last flight. It failed on 910 because you'd just flown to Thunder Bluff.
+  Nothing you see changes.
+
 ## 0.35.917
 
 - **Vendor or auction house: Flow shows its numbers.** Where Flow says an item goes to a vendor instead of the
