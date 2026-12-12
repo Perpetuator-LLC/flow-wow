@@ -949,6 +949,32 @@ function P.FirstReady(first, stops)
     return true
 end
 
+-- (0.35.909) Pure: what to ask first in place of a step that waits for another (P.FirstReady false): the
+-- first step it waits for that's on the route and ready, through what that one waits for in turn (a few
+-- deep). -> key or nil. Asked first by a flight (held: flight) at Camp Taurajo, The Corrupter waited for the
+-- flight on to Thunder Bluff; the ask was dropped, the step 14 yd away went first, the flight step (made for
+-- the route's first step) left with it, the ask came back: the first step flipped every minute (x15). Kept
+-- through what it waits for, the promise holds: the flight first, then The Corrupter.
+function P.ReadyDep(first, stops)
+    local byKey = {}
+    for _, s in ipairs(stops or NONE) do byKey[s.key] = byKey[s.key] or s end
+    local seen = {}
+    local function walk(key, depth)
+        if depth > 4 or seen[key] then return nil end
+        seen[key] = true
+        local s = byKey[key]
+        for _, dep in ipairs(s and s.goal and s.goal.deps or NONE) do
+            if dep ~= key and byKey[dep] then
+                if P.FirstReady(dep, stops) then return dep end
+                local r = walk(dep, depth + 1)
+                if r then return r end
+            end
+        end
+        return nil
+    end
+    return walk(first, 1)
+end
+
 -- (0.35.863) Pure: why the step first in the last plan (keep) was or wasn't weighed for keeping this
 -- plan. A broken promise of theme "other" (Desolace: Turn in: Sceptre of Light gave way to Accept:
 -- Bodyguard for Hire as Shipping Label came in) couldn't say whether this rule ran at all.
@@ -1102,9 +1128,13 @@ function P:Plan(p, goals, opts)
     -- it): no step could ever be "ready", and the greedy pass fell back to whichever was listed first:
     -- "the route was asked to start with one step (arrived) and started with another", six times in a
     -- session. Then it isn't forced, and the route is planned as it would be without it.
+    -- (0.35.909) Unless what it waits for can go first: then that does (P.ReadyDep), and a travel step
+    -- holds the step it leads to next, as when asked for itself.
     if OPT.first and not P.FirstReady(OPT.first, stops) then
-        P.firstRefused = { key = OPT.first, at = GetTime and GetTime() or 0 }
-        OPT.first = nil
+        local via = P.ReadyDep(OPT.first, stops)
+        P.firstRefused = { key = OPT.first, via = via, at = GetTime and GetTime() or 0 }
+        OPT.first = via
+        OPT.after = via and leadsTo(via) or nil
     end
     if OPT.after and not (OPT.first and P.AfterReady(OPT.after, OPT.first, stops)) then OPT.after = nil end
     local order = build(p, stops)

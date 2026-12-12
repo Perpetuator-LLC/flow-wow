@@ -900,7 +900,7 @@ function N:Collect(gathered)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
     -- step it's the way to, Crossings.lua).
     pcall(N.ApplyBefore, list)
-    -- (0.35.908) An objective that counts crates you fill (CrateSteps.lua): get the materials and fill them
+    -- (0.35.909) An objective that counts crates you fill (CrateSteps.lua): get the materials and fill them
     -- first; the objective, and so its turn-in, waits for those steps.
     if ns.crateSteps and ns.crateSteps.Apply then
         local okC, errC = pcall(ns.crateSteps.Apply, list)
@@ -4256,7 +4256,13 @@ end)
 -- A flight the arrow led you to: held the same way (called when a flight begins).
 -- (0.35.807: or the flight step the route had you walk to, FlightStep.lua.)
 function N.FlightBegun()
-    if N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time())
+    -- (0.35.909) Not when the flight goes somewhere else than the one the arrow led you to (FS.Elsewhere).
+    local FSt = ns.flightStep
+    local to = N.taxiTrip and N.taxiTrip.to or nil
+    if N.fly and N.flyFor and FSt and FSt.Elsewhere and FSt.Elsewhere(N.fly.to, to) then
+        ns:Log("nav", string.format("trip: you flew to %s, not %s as the arrow had it: %s isn't held first",
+            tostring(to), tostring(N.fly.to), tostring(N.flyFor)))
+    elseif N.fly and N.flyFor then N.Commit(N.flyFor, "flight", time())
     elseif ns.flightStep and ns.flightStep.Begun then pcall(ns.flightStep.Begun) end
 end
 -- (0.35.880) Pure: has this flight just begun (call N.FlightBegun once)? trip: N.taxiTrip; onTaxi: in the

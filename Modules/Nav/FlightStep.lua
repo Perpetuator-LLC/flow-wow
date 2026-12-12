@@ -278,10 +278,21 @@ ns:Register("navGoal", "flight", {
     end,
 })
 
--- Pure: the step a flight that just began was for (nil: none). cur: FS.current; now: GetTime().
-function FS.BegunFor(cur, now, keep)
+-- (0.35.909) Pure: did the flight taken go somewhere else than the one planned? planned, taken: flight
+-- points' names (taken: the flight map's choice, N.taxiTrip.to; nil when the game didn't say). The step was
+-- "Fly from Crossroads to Sun Rock Retreat" for The Corrupter; you flew to Camp Taurajo, and The Corrupter
+-- was still held first as the flight's step ("held: flight") all the way from there.
+function FS.Elsewhere(planned, taken)
+    if not (planned and taken) then return false end
+    return FS.Short(planned) ~= FS.Short(taken)
+end
+
+-- Pure: the step a flight that just began was for (nil: none). cur: FS.current; now: GetTime();
+-- to: where the flight goes (nil: not known). A flight somewhere else isn't for it (FS.Elsewhere).
+function FS.BegunFor(cur, now, keep, to)
     if type(cur) ~= "table" or not cur.forKey or not cur.stepAt then return nil end
     if now - cur.stepAt > (keep or FS.KEEP) then return nil end
+    if FS.Elsewhere(cur.to, to) then return nil end
     return cur.forKey
 end
 
@@ -289,7 +300,13 @@ end
 -- first until it's done (N.Commit), and the flight step leaves the route now, not at the next refresh.
 function FS.Begun()
     local N = ns.nav
-    local key = FS.BegunFor(FS.current, GetTime())
+    local to = N and N.taxiTrip and N.taxiTrip.to or nil
+    local cur = FS.current
+    local key = FS.BegunFor(cur, GetTime(), nil, to)
+    if not key and cur and FS.Elsewhere(cur.to, to) then
+        ns:Log("nav", string.format("trip: you flew to %s, not %s as the flight step had it: %s isn't held first",
+            tostring(to), tostring(cur.to), tostring(cur.forKey)))
+    end
     FS.current = nil
     if not N then return nil end
     if key and N.Commit then N.Commit(key, "flight", time()) end

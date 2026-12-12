@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.909
+
+- **The route sticks with a step it held for you after a flight.** At Camp Taurajo the first step went back
+  and forth every minute between The Corrupter (held after your flight) and a step a few yards away: The
+  Corrupter needed the flight on to Thunder Bluff first, so Flow set it aside, and the flight step went
+  with it. Now, when a step Flow keeps first needs another step done first, that one goes first: here the
+  flight, then The Corrupter. The same goes for a step you picked or arrived at.
+- **A flight somewhere else doesn't hold the route's step.** The route had you fly from the Crossroads to
+  Sun Rock Retreat for The Corrupter; you flew to Camp Taurajo instead, and Flow still held The Corrupter
+  first as if you'd taken that flight. Now only the flight the route (or the arrow) chose holds its step.
+
 ## 0.35.908
 
 - **"You're Hired!" and other quests that want crates filled.** When a quest asks for Waylaid Crates delivered and

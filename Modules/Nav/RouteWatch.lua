@@ -287,7 +287,8 @@ function RW.MoreLine(e)
     if e.removed and #e.removed > 0 then parts[#parts + 1] = "went: " .. list(e.removed) end
     if e.forced then
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
-            .. (e.waits and ", but it waits for another step: planned without it" or "")
+            .. ((e.waits and e.via) and (", but it waits for " .. tostring(e.via) .. ": that goes first") or "")
+            .. ((e.waits and not e.via) and ", but it waits for another step: planned without it" or "")
             .. ((e.ignored and e.forcedAt) and string.format(", it was step %d of the plan", e.forcedAt) or "")
             .. ((e.ignored and e.forcedAt == false) and ", and it wasn't on the plan at all" or "")
     end
@@ -491,6 +492,7 @@ function RW.Changed(old, new, steps, why, now)
         local refused = PL and PL.firstRefused and PL.firstRefused.key == RW.forced.key
         if refused then
             e.waits = true   -- (0.35.719: it waits for another step: planned without it, Planner.lua P.FirstReady)
+            e.via = PL.firstRefused.via   -- (0.35.909: or what it waits for goes first, P.ReadyDep)
         elseif PL and PL.travelHold and PL.travelHold.released and PL.travelHold.key == RW.forced.key then
             e.letGo = true   -- (0.35.852: a travel step let go, clearly beaten: Planner.lua, not a planner fault)
         elseif RW.forced.key ~= new.key then

@@ -247,3 +247,41 @@ ns:Register("test", "route: the flight step is the travel planner's flight, held
     FS.current, FS.last = saved, nil
     t:ok(type(FS.Lines()) == "table", "its diagnostics line builds")
 end)
+
+-- 0.35.909: at Camp Taurajo the first step flipped every minute (x15) between The Corrupter, held first by a
+-- flight, and a step 14 yd away. The Corrupter waited for the flight on to Thunder Bluff, so the ask was
+-- dropped, the flight step went with it, and the ask came back. And the flight taken (to Camp Taurajo) wasn't
+-- the flight step's (to Sun Rock Retreat), yet The Corrupter was held first by it.
+ns:Register("test", "route: a step asked first that waits for another puts that one first; a flight elsewhere holds nothing", function(t)
+    local P, RW, FS = ns.planner, ns.routeWatch, ns.flightStep
+    local fly = { key = "fly:A>B", goal = { key = "fly:A>B" } }
+    local corr = { key = "1481:1", goal = { key = "1481:1", deps = { "fly:A>B" } } }
+    local near = { key = "near", goal = { key = "near" } }
+    t:eq(P.ReadyDep("1481:1", { near, fly, corr }), "fly:A>B", "what it waits for, ready: that one")
+    local pick = { key = "pick", goal = { key = "pick" } }
+    local obj = { key = "obj", goal = { key = "obj", deps = { "pick" } } }
+    local done = { key = "done", goal = { key = "done", deps = { "obj" } } }
+    t:eq(P.ReadyDep("done", { done, obj, pick }), "pick", "through what that waits for: the pickup")
+    t:eq(P.ReadyDep("1481:1", { near, corr }), nil, "what it waits for isn't on the route: nothing")
+    local loopA = { key = "x", goal = { key = "x", deps = { "y" } } }
+    local loopB = { key = "y", goal = { key = "y", deps = { "x" } } }
+    t:eq(P.ReadyDep("x", { loopA, loopB }), nil, "steps waiting for each other: nothing, and no endless walk")
+    -- The whole plan: the near step is nearer, but the flight goes first, then the step it's for.
+    local goals = {
+        { key = "near", points = { { cont = 0, wx = 14, wy = 0 } } },
+        { key = "fly:A>B", fly = { from = "A", to = "B" }, flightFor = "1481:1", points = { { cont = 0, wx = 20, wy = 0 } } },
+        { key = "1481:1", deps = { "fly:A>B" }, points = { { cont = 0, wx = 3000, wy = 0 } } } }
+    local plan = P:Plan({ cont = 0, wx = 0, wy = 0 }, goals, { first = "1481:1" })
+    t:ok(plan and plan[1] and plan[1].goal.key == "fly:A>B", "planned with the flight first: " .. tostring(plan and plan[1] and plan[1].goal.key))
+    t:ok(P.firstRefused and P.firstRefused.key == "1481:1" and P.firstRefused.via == "fly:A>B", "the planner says what went first in its place")
+    t:ok(RW.MoreLine({ forced = "1481:1", forcedBy = "flight", waits = true, via = "fly:A>B" }):find("waits for fly:A>B: that goes first", 1, true) ~= nil,
+        "route changes say so")
+    t:ok(RW.MoreLine({ forced = "b", forcedBy = "arrived", waits = true }):find("planned without it", 1, true) ~= nil, "and when nothing can: as before")
+    -- A flight elsewhere.
+    t:ok(FS.Elsewhere("Sun Rock Retreat, Stonetalon Mountains", "Camp Taurajo, The Barrens"), "to Camp Taurajo, planned Sun Rock: elsewhere")
+    t:ok(not FS.Elsewhere("Sun Rock Retreat, Stonetalon Mountains", "Sun Rock Retreat"), "the same place, named short: not")
+    t:ok(not FS.Elsewhere("Sun Rock Retreat", nil), "the game didn't say where: not (held as before)")
+    local cur = { forKey = "1481:1", stepAt = 100, to = "Sun Rock Retreat, Stonetalon Mountains" }
+    t:eq(FS.BegunFor(cur, 150, nil, "Camp Taurajo, The Barrens"), nil, "a flight elsewhere: not for its step")
+    t:eq(FS.BegunFor(cur, 150, nil, "Sun Rock Retreat, Stonetalon Mountains"), "1481:1", "the flight it was for: held")
+end)
