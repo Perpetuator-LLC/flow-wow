@@ -225,6 +225,7 @@ Modules\AskClaude.lua
 Modules\Bonus.lua
 Modules\Nav\MapOverlay.lua
 Modules\Nav\MapButton.lua
+Modules\Nav\GroupFinderTab.lua
 Modules\Nav\MapTrail.lua
 Modules\Nav\MapFlights.lua
 Modules\Nav\MapPaths.lua
