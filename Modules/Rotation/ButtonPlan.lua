@@ -221,18 +221,21 @@ function BP.Allocate(cands, buttons, seen, homes)
     end
     -- (0.35.579) Nothing left for a key: the first press moves up (one that isn't rare, if any), so a
     -- key never sits empty while its presses cast.
+    -- (0.35.902) Never one that's pinned there (yours, the class's, Flow's): a spell you gave button 2's
+    -- Alt went up onto its key whenever the button had nothing else, so it wasn't where you put it.
     local rareStep = {}
     for _, e in ipairs(list) do if e.c.rare then rareStep[e.c.step] = true end end
+    local function pinnedHere(btn, slot) return btn.pinned and btn.pinned[slot] ~= nil and out[btn.b][slot] == btn.pinned[slot] end
     for _, btn in ipairs(buttons) do
         local mine = out[btn.b]
         if not mine.key and not btn.keyHeld then
             local from
             for _, slot in ipairs(BP.SPLIT) do
                 local s = mine[slot]
-                if slot ~= "key" and s and not rareStep[s] then from = slot break end
+                if slot ~= "key" and s and not rareStep[s] and not pinnedHere(btn, slot) then from = slot break end
             end
             if not from then
-                for _, slot in ipairs(BP.SPLIT) do if slot ~= "key" and mine[slot] then from = slot break end end
+                for _, slot in ipairs(BP.SPLIT) do if slot ~= "key" and mine[slot] and not pinnedHere(btn, slot) then from = slot break end end
             end
             if from then
                 mine.key, mine[from] = mine[from], nil

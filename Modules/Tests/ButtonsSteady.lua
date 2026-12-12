@@ -390,12 +390,25 @@ ns:Register("test", "buttons: a press you give a spell casts it, in a fight and 
     t:eq(plan[2].alt and plan[2].alt.spell, "Regrowth", "Regrowth on button 2's Alt, where you put it")
     t:eq(why[2].alt, "yours", "the pull record says yours")
     t:ok(plan[3].shift == nil or plan[3].shift.spell ~= "Regrowth", "and on no other press")
+    -- (0.35.902) Button 2 has nothing else: its empty key doesn't take your Alt's spell up.
+    t:ok(plan[2].key == nil, "button 2's key stays empty rather than take yours up")
+    local plan2 = BP.Allocate({ { step = { spell = "Rip", kind = "damage" }, kind = "attack", score = 90 } }, {
+        { b = 2, kinds = fight, fights = true, pinned = { alt = { spell = "Regrowth", kind = "heal" } }, pinWhy = { alt = "yours" } } }, {}, {})
+    t:ok(plan2[2].key and plan2[2].key.spell == "Rip" and plan2[2].alt.spell == "Regrowth", "with a spell of its own, that goes on the key and yours stays")
+    local plan3 = BP.Allocate({}, { { b = 2, kinds = fight, fights = true, pinned = { alt = { spell = "Regrowth" }, shift = { spell = "Rip" } },
+        pinWhy = { alt = "yours", shift = "yours" } } }, {}, {})
+    t:ok(plan3[2].key == nil and plan3[2].shift.spell == "Rip" and plan3[2].alt.spell == "Regrowth", "two of yours: both stay put")
     -- Saved, moved, cleared (per character; put back after).
     local saved = ns.db.buttonPins
     local oldKnows = E.Knows
+    -- (0.35.902) Rip is a Cat Form ability: in another form (a reload in Travel Form) the plan rightly
+    -- leaves it to Flow, so the form's abilities are stood in for (Flow's own function, not the game's).
+    local FS = ns.formSpells
+    local oldAbil = FS and FS.FormAbilities
     local ok, err = pcall(function()
         ns.db.buttonPins = {}
         if InCombatLockdown() then return end
+        if FS then FS.FormAbilities = function() return {} end end
         t:ok(P.Set(3, "shift", { spell = "Rip" }) and P.Of(3, "shift").spell == "Rip", "a spell given to button 3's Shift")
         P.Set(1, "ctrl", { spell = "Rip" })
         t:ok(P.Of(3, "shift") == nil and P.Of(1, "ctrl").spell == "Rip", "the same spell given to another press leaves the first")
@@ -412,6 +425,7 @@ ns:Register("test", "buttons: a press you give a spell casts it, in a fight and 
         t:ok(P.Clear() and P.Of(4, "alt") == nil, "every press back to Flow's choice")
     end)
     E.Knows = oldKnows
+    if FS then FS.FormAbilities = oldAbil end
     ns.db.buttonPins = saved
     BP.Invalidate()
     t:ok(ok, "ran: " .. tostring(err))

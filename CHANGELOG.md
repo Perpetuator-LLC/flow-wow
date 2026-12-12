@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.902
+
+- **A spell you give a press stays on that press.** When a button had nothing else to do, Flow moved the
+  first of its presses up onto the empty key, and that included a spell you'd given it yourself in Flow
+  Buttons: Regrowth you put on button 2's Alt ended up on its key. Your presses now stay where you put
+  them; only Flow's own picks move up.
+
 ## 0.35.901
 
 - **The bars under the Flow Tracker no longer sit on top of each other.** With a custom route on and a
