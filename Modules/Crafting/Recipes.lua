@@ -35,8 +35,9 @@ end
 
 -- Every saved recipe settled (what was saved before 0.35.922 too), and a list filed under
 -- no name dropped (the classic call once said "" for the window: 14 Nov, First Aid's
--- recipes under ""). Returns how many recipes it marked.
-function R.SettleAll(crafting)
+-- recipes under ""). Returns how many recipes it marked. book: ns.db.recipeBook (0.35.924):
+-- a recipe left without materials takes them from there, when the book has it whole.
+function R.SettleAll(crafting, book)
     local marked = 0
     if type(crafting) ~= "table" then return marked end
     local blank = crafting[""]
@@ -49,6 +50,9 @@ function R.SettleAll(crafting)
                 if type(r) == "table" and r.partial and not was then marked = marked + 1 end
             end
         end
+    end
+    for prof, d in pairs(crafting) do
+        if type(d) == "table" and type(d.recipes) == "table" and type(book) == "table" then R.FillFromBook(d.recipes, book[prof]) end
     end
     return marked
 end
@@ -96,7 +100,7 @@ local function readClassic()
             recipes[name] = R.Settle(r)
         end
     end
-    return prof, rank, recipes, "classic"
+    return prof, rank, recipes, "classic", recipes
 end
 
 -- A recipe's materials from its schematic (newest API), into r.reagents.
@@ -127,10 +131,12 @@ local function readModern()
         prof, rank = profName(info and info.professionName), info and info.skillLevel
     end
     if not prof then return end
-    local recipes, reader = {}, "none"
+    local recipes, reader, all = {}, "none", {}
     for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
         local info = T.GetRecipeInfo(id)
-        if info and info.learned then
+        -- (0.35.924) Every recipe the window lists goes to the recipe book, the ones not
+        -- learned yet too; only the learned ones are yours.
+        if info and type(info.name) == "string" then
             local r = { diff = info.difficulty or DIFF[info.relativeDifficulty], reagents = {} }
             if T.GetRecipeItemLink then r.item = itemId(T.GetRecipeItemLink(id)) end
             if T.GetRecipeNumReagents and T.GetRecipeReagentItemLink and T.GetRecipeReagentInfo then
@@ -147,11 +153,123 @@ local function readModern()
                 schematicReagents(T.GetRecipeSchematic, id, r)
             end
             -- (Neither: no materials read, and R.Settle says so.)
-            recipes[info.name] = R.Settle(r)
+            all[info.name] = R.Settle(r)
+            if info.learned then recipes[info.name] = r end
         end
     end
-    return prof, rank, recipes, reader
+    return prof, rank, recipes, reader, all
 end
+
+-------------------------------------------------------------------------------
+-- (0.35.924) Whose window is open. Clicking a profession another player linked in chat
+-- opens the same window with their recipes and their skill; Flow read it as yours, so it
+-- would have saved their list as your recipes (and their materials as yours to keep).
+-------------------------------------------------------------------------------
+
+-- What the game's calls say about the open window: { linked, guild, npc, asked = "..." }.
+-- Each is true/false, or nil when this client has no such call (the diagnostics say which).
+local function ask(fn)
+    if type(fn) ~= "function" then return nil end
+    local ok, v = pcall(fn)
+    if not ok then return nil end
+    v = ns.api and ns.api.Safe and ns.api.Safe(v) or v
+    if v == nil then return nil end
+    return v and true or false
+end
+function R.WindowFlags()
+    local T = C_TradeSkillUI or {}
+    local f = {
+        linked = ask(T.IsTradeSkillLinked), guild = ask(T.IsTradeSkillGuild), npc = ask(T.IsNPCCrafting),
+    }
+    if f.linked == nil then f.linked = ask(IsTradeSkillLinked) end
+    if f.guild == nil then f.guild = ask(IsTradeSkillGuild) end
+    local bits = {}
+    for _, k in ipairs({ "linked", "guild", "npc" }) do bits[#bits + 1] = k .. "=" .. tostring(f[k]) end
+    f.asked = table.concat(bits, " ")
+    return f
+end
+
+-- Pure: is the window for `prof` at `rank` yours? flags: R.WindowFlags(); mine: the
+-- professions you have ({ [name] = true }); skill: your rank in it (nil: unknown).
+-- Returns true/false and the reason. The game's own answer first; without one, a
+-- profession you don't have isn't yours, and (only then) neither is another skill.
+function R.Judge(prof, rank, flags, mine, skill)
+    flags = flags or {}
+    if flags.linked then return false, "linked" end
+    if flags.guild then return false, "guild" end
+    if flags.npc then return false, "npc" end
+    if type(mine) == "table" and next(mine) ~= nil and not mine[prof] then return false, "not your profession" end
+    local said = flags.linked ~= nil or flags.guild ~= nil or flags.npc ~= nil
+    if not said and type(rank) == "number" and type(skill) == "number" and skill > 0 and rank ~= skill then
+        return false, string.format("skill %d, yours %d", rank, skill)
+    end
+    return true, said and "the game says yours" or "yours (the game has no call to say)"
+end
+
+-- The open window: yours? (and the reason; nil: no window named). For Reagents.lua too.
+function R.OpenIsMine(prof, rank)
+    prof = prof or R.OpenName()
+    if not prof then return nil, "no window" end
+    local A = ns.api
+    local mine = A and A.ProfessionSet and A.ProfessionSet() or nil
+    local skill
+    if A and A.Skill then
+        local r, _, unsure = A.Skill(prof)
+        if not unsure then skill = r end
+    end
+    return R.Judge(prof, rank, R.WindowFlags(), mine, skill)
+end
+
+-------------------------------------------------------------------------------
+-- (0.35.924) The recipe book: every recipe Flow has seen whole in any profession window (yours,
+-- one linked in chat, the ones you haven't learned), for every character on the account. A
+-- recipe's materials are the game's, the same for everyone, so a recipe of yours whose
+-- materials weren't read takes them from here.
+--   ns.db.recipeBook[<profession>][<recipe>] = { item, reagents = { [itemID] = n }, seenAt }
+-------------------------------------------------------------------------------
+
+-- Pure: the whole ones of `all` into book[prof]. Returns how many were new or changed.
+function R.Book(book, prof, all, now)
+    if type(book) ~= "table" or type(prof) ~= "string" or type(all) ~= "table" then return 0 end
+    local n = 0
+    for name, r in pairs(all) do
+        if type(r) == "table" and not r.partial and type(r.reagents) == "table" and next(r.reagents) then
+            book[prof] = book[prof] or {}
+            local had = book[prof][name]
+            local same = type(had) == "table" and had.item == r.item and type(had.reagents) == "table"
+            if same then
+                for id, q in pairs(r.reagents) do if had.reagents[id] ~= q then same = false end end
+                for id in pairs(had.reagents) do if r.reagents[id] == nil then same = false end end
+            end
+            local copy = {}
+            for id, q in pairs(r.reagents) do copy[id] = q end
+            book[prof][name] = { item = r.item, reagents = copy, seenAt = now }
+            if not same then n = n + 1 end
+        end
+    end
+    return n
+end
+
+-- Pure: recipes of yours without all their materials take them from book[prof]
+-- (marked fromBook). Returns how many it filled.
+function R.FillFromBook(recipes, bookProf)
+    if type(recipes) ~= "table" or type(bookProf) ~= "table" then return 0 end
+    local n = 0
+    for name, r in pairs(recipes) do
+        local b = bookProf[name]
+        if type(r) == "table" and r.partial and type(b) == "table" and type(b.reagents) == "table" and next(b.reagents) then
+            local copy = {}
+            for id, q in pairs(b.reagents) do copy[id] = q end
+            r.reagents, r.partial, r.fromBook = copy, nil, true
+            r.item = r.item or b.item
+            n = n + 1
+        end
+    end
+    return n
+end
+
+-- The last window read this session, for the diagnostics.
+R.lastWindow = nil
 
 -- The profession whose window is open, by the name the readers above file
 -- recipes under (nil: none, or the game doesn't say). For Reagents.lua.
@@ -168,13 +286,29 @@ function R.OpenName()
     return nil
 end
 
-function R:Record()
-    local ok, prof, rank, recipes, reader = pcall(readClassic)
-    if not (ok and prof) then ok, prof, rank, recipes, reader = pcall(readModern) end
-    if not (ok and prof and recipes and next(recipes)) then return end
+-- read: a reader in place of the window (tests).
+function R:Record(read)
+    local ok, prof, rank, recipes, reader, all
+    if read then ok, prof, rank, recipes, reader, all = pcall(read)
+    else
+        ok, prof, rank, recipes, reader, all = pcall(readClassic)
+        if not (ok and prof) then ok, prof, rank, recipes, reader, all = pcall(readModern) end
+    end
+    if not (ok and prof and recipes) then return end
+    local now = time()
+    local book = ns.db.recipeBook
+    local added = R.Book(book, prof, all, now)
+    local okMine, mine, why = pcall(R.OpenIsMine, prof, rank)
+    if not okMine then mine, why = false, "couldn't tell: " .. tostring(mine) end
+    local nAll = 0
+    for _ in pairs(all or {}) do nAll = nAll + 1 end
+    R.lastWindow = { prof = prof, rank = rank, mine = mine, why = why, asked = R.WindowFlags().asked,
+                     recipes = nAll, added = added, at = now }
+    if not mine or not next(recipes) then return end
     local old = ns.db.crafting[prof]
     R.Merge(type(old) == "table" and old.recipes, recipes)
-    ns.db.crafting[prof] = { rank = rank, seenAt = time(), reader = reader, recipes = recipes }
+    R.FillFromBook(recipes, book and book[prof])
+    ns.db.crafting[prof] = { rank = rank, seenAt = now, reader = reader, recipes = recipes }
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("profession window read") end
 end
 
@@ -207,6 +341,30 @@ function R.Lines(crafting, now)
         end
         out[#out + 1] = line
     end
+    -- (0.35.924) The recipe book, and whose the last window was.
+    local book = ns.db and ns.db.recipeBook
+    if type(book) == "table" then
+        local bits, total = {}, 0
+        local names = {}
+        for prof in pairs(book) do names[#names + 1] = prof end
+        table.sort(names)
+        for _, prof in ipairs(names) do
+            local k = 0
+            for _ in pairs(type(book[prof]) == "table" and book[prof] or {}) do k = k + 1 end
+            total = total + k
+            bits[#bits + 1] = prof .. " " .. k
+        end
+        out[#out + 1] = string.format("  recipe book (all your characters, from every window, linked ones too): %d recipes%s", total,
+            #bits > 0 and (": " .. table.concat(bits, ", ")) or "")
+    end
+    local w = R.lastWindow
+    if w then
+        out[#out + 1] = string.format("  last window this session: %s, skill %s, %s (%s); the game's calls: %s; %d recipes, %d new in the book",
+            tostring(w.prof), tostring(w.rank or "?"), w.mine and "yours: saved as your recipes" or "not yours: only the book", tostring(w.why),
+            tostring(w.asked), w.recipes or 0, w.added or 0)
+    else
+        out[#out + 1] = "  last window this session: none opened"
+    end
     return out
 end
 
@@ -218,10 +376,11 @@ end
 
 ns:OnLoad(function(saved)
     saved.crafting = saved.crafting or {}
-    R.SettleAll(saved.crafting)
+    saved.recipeBook = saved.recipeBook or {}   -- every character's (game facts)
+    R.SettleAll(saved.crafting, saved.recipeBook)
 end)
 -- (Recipes adopted from the old shared data come at login.)
-ns:On("PLAYER_LOGIN", function() if ns.db then R.SettleAll(ns.db.crafting) end end)
+ns:On("PLAYER_LOGIN", function() if ns.db then R.SettleAll(ns.db.crafting, ns.db.recipeBook) end end)
 -- Your recipes are your character's. From the old shared data, a character
 -- takes the professions it has (checked at login, when the game knows).
 ns:PerCharacter("crafting", { later = true, adopt = function(old, _, current)

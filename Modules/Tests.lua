@@ -1722,6 +1722,65 @@ ns:Register("test", "recipes: a recipe saved with no materials is never made fro
     t:ok(text:find(R.READERS.classic, 1, true) and not text:find("Cooking[^\n]*without"), "Cooking read whole: " .. text)
 end)
 
+ns:Register("test", "recipes: a profession linked in chat is someone else's, its recipes go to the book (0.35.924)", function(t)
+    local R = ns.recipes
+    local mine = { Cooking = true, Skinning = true }
+    -- The game's answer first.
+    t:eq(R.Judge("Cooking", 130, { linked = true }, mine, 130), false, "linked: not yours, even at your skill")
+    t:eq(select(2, R.Judge("Cooking", 130, { linked = true }, mine, 130)), "linked", "and says why")
+    t:eq(R.Judge("Cooking", 130, { npc = true }, mine, 130), false, "an NPC's window: not yours")
+    t:eq(R.Judge("Cooking", 300, { linked = false, guild = false }, mine, 130), true, "the game says yours: yours, whatever the skill")
+    -- Without it: a profession you don't have isn't yours; a different skill isn't either.
+    t:eq(R.Judge("Blacksmithing", 9, {}, mine, nil), false, "Blacksmithing: you don't have it")
+    t:eq(R.Judge("Cooking", 300, {}, mine, 130), false, "no call to ask: Cooking at 300 when yours is 130")
+    t:eq(R.Judge("Cooking", 130, {}, mine, 130), true, "your own window")
+    t:eq(R.Judge("Cooking", 130, {}, {}, nil), true, "professions not known yet: taken as yours")
+    -- The book keeps what's whole, from any window; your recipes take from it.
+    local book = {}
+    local all = {
+        ["Herb Baked Egg"] = { item = 6888, reagents = { [6889] = 1, [2678] = 1 } },
+        ["Coyote Steak"] = { item = 2684, reagents = {}, partial = true },
+    }
+    t:eq(R.Book(book, "Cooking", all, 100), 1, "one whole recipe into the book")
+    t:eq(book.Cooking["Coyote Steak"], nil, "one read short isn't")
+    t:eq(R.Book(book, "Cooking", all, 200), 0, "the same again: nothing new")
+    t:eq(book.Cooking["Herb Baked Egg"].seenAt, 200, "but seen again")
+    t:ok(book.Cooking["Herb Baked Egg"].reagents ~= all["Herb Baked Egg"].reagents, "a copy")
+    local own = { ["Herb Baked Egg"] = R.Settle({ diff = "easy", reagents = {} }),
+                  ["Roast Raptor"] = R.Settle({ diff = "optimal", reagents = {} }) }
+    t:eq(R.FillFromBook(own, book.Cooking), 1, "filled from the book")
+    t:eq(own["Herb Baked Egg"].reagents[6889], 1, "the egg's materials")
+    t:eq(own["Herb Baked Egg"].partial, nil, "whole now")
+    t:eq(own["Herb Baked Egg"].fromBook, true, "marked as from the book")
+    t:eq(own["Herb Baked Egg"].item, 6888, "and what it makes")
+    t:eq(own["Roast Raptor"].partial, true, "not in the book: still partial")
+    -- At load too.
+    local crafting = { Cooking = { recipes = { ["Herb Baked Egg"] = { reagents = {} } } } }
+    R.SettleAll(crafting, book)
+    t:eq(crafting.Cooking.recipes["Herb Baked Egg"].reagents[2678], 1, "a saved recipe without materials takes the book's at load")
+    -- Record: a linked window goes only to the book. Stand in for Flow's own calls, not the game's.
+    local savedCooking, savedBook, savedLast = ns.db.crafting.Cooking, ns.db.recipeBook, R.lastWindow
+    ns.db.recipeBook = {}
+    with(R, "OpenIsMine", function() return false, "linked" end, function()
+        with(R, "WindowFlags", function() return { linked = true, asked = "linked=true" } end, function()
+            local function read()
+                local r = { ["Mightfish Steak"] = { item = 13934, reagents = { [13889] = 1 } } }
+                return "Cooking", 300, r, "modern", r
+            end
+            local okR = pcall(R.Record, R, read)
+            t:ok(okR, "ran")
+        end)
+    end)
+    t:ok(ns.db.recipeBook.Cooking and ns.db.recipeBook.Cooking["Mightfish Steak"] ~= nil, "a linked window's recipe is in the book")
+    t:ok(ns.db.crafting.Cooking == savedCooking, "and your own Cooking untouched")
+    -- The diagnostics say whose the last window was.
+    R.lastWindow = { prof = "Cooking", rank = 300, mine = false, why = "linked", asked = "linked=true guild=nil npc=nil", recipes = 1, added = 1 }
+    local text = table.concat(R.Lines({}, 0), "\n")
+    t:ok(text:find("not yours: only the book (linked)", 1, true) and text:find("linked=true", 1, true), "last window line: " .. text)
+    t:ok(text:find("recipe book", 1, true) and text:find("Cooking 1", 1, true), "book line: " .. text)
+    ns.db.crafting.Cooking, ns.db.recipeBook, R.lastWindow = savedCooking, savedBook, savedLast
+end)
+
 ns:Register("test", "route: low-level quests ticked keeps grey quests and ignores XP", function(t)
     -- (The old Completionist route; /flow nav quests|optimal|complete still set the ticks.)
     local db, N = ns.db.nav, ns.nav

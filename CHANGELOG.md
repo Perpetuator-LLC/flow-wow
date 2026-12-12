@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.924
+
+- **Clicking a profession another player linked in chat no longer saves their recipes as yours.** Flow read
+  every profession window as your own, so a linked one would have replaced your recipes with theirs and
+  kept their materials for you. Flow now asks the game whose window it is (and, where the game can't say,
+  goes by whether you have that profession at that skill).
+- **A recipe book for all your characters.** Every profession window you open, your own, the recipes
+  you haven't learned yet, and anyone's linked profession, teaches Flow what each recipe is made from.
+  A recipe of yours whose materials Flow couldn't read takes them from the book, so plans, Flow Batch and
+  the crafting margins can use it. Open linked professions freely: the more you open, the more it knows.
+- The diagnostics' "recipes read" section counts the book and says whose the last window was and what
+  the game's calls answered.
+
 ## 0.35.923
 
 - **What sells, and how fast: `/flow market`.** The game shows listings, never purchases. Now Flow compares each look at an

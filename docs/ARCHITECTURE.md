@@ -639,6 +639,14 @@ Ctrl+C. Party / Raid: `BN.Send` splits it into chat lines (`BN.ChatLines`, 250 l
 `BN.SendChat` (Flow's one wrapper of `SendChatMessage`) in `BN.Channel` (raid, party, or nowhere: greyed out alone), only on
 a click.
 
+`Modules/Crafting/Recipes.lua` (`ns.recipes`) reads each profession window: your recipes (`ns.db.crafting`, per character;
+`R:Known(prof)`) and, from 0.35.924, the **recipe book** (`ns.db.recipeBook[prof][recipe] = { item, reagents, seenAt }`,
+shared by the account): every recipe seen whole in any window, the ones you haven't learned and other players' linked
+professions too. `R.OpenIsMine` / `R.Judge` say whose the window is (the game's linked / guild / NPC calls first; without
+them, a profession you don't have, or a skill not yours): only your own is saved as your recipes, and only it feeds the
+materials kept for you (`Modules/Items/Reagents.lua`). A recipe of yours without all its materials (`partial`, and an
+empty list always is: `R.Settle`) takes them from the book (`R.FillFromBook`, marked `fromBook`). Diagnostics: "recipes read".
+
 `Modules/Crafting/CraftPlan.lua` (`ns.craftPlan`, Flow Crafting Plan) sets your stock against the skill
 plan's steps (`SP._simulate`) in order: `CP.Stages`, `CP.Status`, `CP.Order`, `CP.Lines` are pure.
 

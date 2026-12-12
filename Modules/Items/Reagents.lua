@@ -73,6 +73,10 @@ local function scanModern()
 end
 
 local function scan()
+    -- (0.35.924) Another player's window (a profession linked in chat) isn't what you craft
+    -- with: its materials aren't yours to keep (Recipes.lua R.OpenIsMine; the recipe book has them).
+    local okMine, mine = pcall(function() return ns.recipes and ns.recipes.OpenIsMine and ns.recipes.OpenIsMine() end)
+    if okMine and mine == false then return end
     -- Each scanner checks for its own API; whichever this client has runs.
     pcall(scanModern)
     pcall(scanClassic)
