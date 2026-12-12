@@ -38,11 +38,12 @@ local function at(win, y)
     win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, y)
 end
 
--- The gap between a tab's bottom and its window's top, in screen pixels (each in its own effective scale).
+-- The gap between a tab's bottom and its window's border (the frame's top and GB.LIP, 0.35.899), in screen
+-- pixels (each in its own effective scale).
 local function gapOf(tab, win)
     local b, t = tab:GetBottom(), win:GetTop()
     if not (b and t) then return nil end
-    return b * tab:GetEffectiveScale() - t * win:GetEffectiveScale()
+    return b * tab:GetEffectiveScale() - (t + ns.gameButtons.LIP) * win:GetEffectiveScale()
 end
 
 ns:Register("test", "game tabs: a tab's bottom touches its window's top edge, art standing out of it isn't counted; no room above, it drops inside (0.35.849)", function(t)
@@ -50,21 +51,21 @@ ns:Register("test", "game tabs: a tab's bottom touches its window's top edge, ar
     if not (GB and GB.TabY and GB.ArtAbove and GB.Measure and GB.PlaceTab) then t:ok(false, "the helpers are there") return end
     -- Pure: where its bottom goes, from the window's top.
     local y, inside = GB.TabY(500, 1200, 22)
-    t:ok(y == 0 and not inside, "a window with room above: its bottom on the window's top, touching it")
+    t:ok(y == GB.LIP and not inside, "a window with room above: its bottom on the window's border, GB.LIP above the frame")
     y, inside = GB.TabY(1190, 1200, 22)
     t:ok(inside and 1190 + y + 22 == 1190 - GB.INSIDE, "no room above it on the screen: inside, its top just under the window's")
     y, inside = GB.TabY(1210, 1200, 22)
     t:ok(inside and 1210 + y + 22 <= 1200, "a window above the screen's top: the tab's top on the screen still")
-    y, inside = GB.TabY(1178, 1200, 22)
-    t:ok(y == 0 and not inside, "just room enough: on top")
-    t:eq(select(1, GB.TabY(nil, 1200, 22)), 0, "a window not laid out yet: no error")
+    y, inside = GB.TabY(1200 - 22 - GB.LIP, 1200, 22)
+    t:ok(y == GB.LIP and not inside, "just room enough: on top")
+    t:eq(select(1, GB.TabY(nil, 1200, 22)), GB.LIP, "a window not laid out yet: no error")
     t:eq(GB.PlaceWords({ y = 0 }), ", on its top edge", "/flow buttons says where it stands")
     t:eq(GB.PlaceWords({ y = -24, inside = true }), ", inside its top (no room above it on the screen)", "or that it dropped inside")
     t:eq(GB.PlaceWords(nil), "", "a tab not placed yet: nothing")
     t:eq(GB.PlaceWords({ y = 0 }, { bottom = 812.2, top = 812, gap = 0.2 }),
-        ", on its top edge (its bottom 812, the window's top 812: touching)", "the diagnostics: its bottom and the window's top")
+        ", on its top edge (its bottom 812, the window's border 812: touching)", "the diagnostics: its bottom and the window's border")
     t:eq(GB.PlaceWords({ y = 0 }, { bottom = 828, top = 812, gap = 16, art = 16, artName = "Corner" }),
-        ", on its top edge (its bottom 828, the window's top 812: +16); art over it 16 above the window, not counted: Corner",
+        ", on its top edge (its bottom 828, the window's border 812: +16); art over it 16 above the window, not counted: Corner",
         "a gap, and the art over it, said")
 
     if InCombatLockdown() then t:ok(true, "(in a fight: the frames part waits)") return end
@@ -81,7 +82,7 @@ ns:Register("test", "game tabs: a tab's bottom touches its window's top edge, ar
         p.tex:ClearAllPoints(); p.tex:SetPoint("TOPRIGHT", p.win, "TOPRIGHT", -60, 5); p.tex:Show()
         GB.PlaceTab(p.tab, p.win, { x = -40, lift = true, above = true })
         t:ok(p.tab.flowTab and p.tab.tabPlace, "the tab is marked and its place kept")
-        t:near(p.tab:GetBottom(), top, 0.5, "the tab's bottom on the window's top, not on the corner's rectangle 16 above")
+        t:near(p.tab:GetBottom(), top + GB.LIP, 0.5, "the tab's bottom on the border, GB.LIP above the frame's top, not on the corner's rectangle 16 above")
         t:near(gapOf(p.tab, p.win), 0, 0.5, "touching: no gap")
         t:ok(not p.tab.tabPlace.inside, "standing outside")
         t:eq(p.tab:GetFrameStrata(), "HIGH", "standing outside: in the window's own strata (nothing to stack)")
@@ -144,6 +145,40 @@ ns:Register("test", "game tabs: a tab's bottom touches its window's top edge, ar
     p.win:Hide()
 end)
 
+-- 0.35.899: "they're still off by like 3 or 4 pixels. They're just a little low": the game's metal border
+-- stands about 3 of the window's units above its frame, so the tab's bottom goes there, at any scale.
+ns:Register("test", "game tabs: a tab stands 3 of its window's units above the frame's top, on the border, at the player's UI scale too (0.35.899)", function(t)
+    local GB = ns.gameButtons
+    if not (GB and GB.TabY and GB.Replace) then t:ok(false, "the helpers are there") return end
+    t:eq(GB.LIP, 3, "the border's outer line: 3 of the window's units above its frame")
+    t:eq(select(1, GB.TabY(500, 1200, 22)), 3, "room above: the tab's bottom 3 above the window's top")
+    t:ok(select(2, GB.TabY(1200 - 22 - 2, 1200, 22)), "2 short of room for the tab and the lip: it drops inside")
+    if InCombatLockdown() then t:ok(true, "(in a fight: the frames part waits)") return end
+    local p = tabProbe()
+    local ok, err = pcall(function()
+        at(p.win, -400)
+        p.win:Show()
+        p.art:Hide(); p.tex:Hide()
+        p.tab:SetScale(1)
+        GB.PlaceTab(p.tab, p.win, { x = -40, lift = true })
+        -- 0.64 is the player's UIParent scale on a 4K screen (the diagnostics' "--- screen"); the window's
+        -- scale multiplies it, as the UI scale does.
+        for _, s in ipairs({ 0.64, 1, 1.25 }) do
+            p.win:SetScale(s)
+            GB.Replace(p.tab)
+            local ws = p.win:GetEffectiveScale()
+            local up = p.tab:GetBottom() * p.tab:GetEffectiveScale() - p.win:GetTop() * ws
+            t:near(up, 3 * ws, 0.05, string.format("window scale %.2f: its bottom 3 window units (%.2f on the screen) above the frame", s, 3 * ws))
+            t:ok(not p.tab.tabPlace.inside, string.format("window scale %.2f: standing on top", s))
+            local m = GB.Measure(p.tab)
+            t:ok(m and math.abs(m.gap) < 0.05, string.format("window scale %.2f: /flow buttons says touching the border", s))
+        end
+    end)
+    t:ok(ok, "the frames part ran: " .. tostring(err or ""))
+    p.win:SetScale(1); p.tab:SetScale(1)
+    p.win:Hide()
+end)
+
 ns:Register("test", "game tabs: every Flow tab on a game window touches its top edge, at two scales (0.35.849)", function(t)
     local GB = ns.gameButtons
     if not (GB and GB.Placed and GB.Measure) then t:ok(false, "the helpers are there") return end
@@ -170,7 +205,8 @@ ns:Register("test", "game tabs: every Flow tab on a game window touches its top 
         else
             t:ok(rel == p.win and tostring(point):find("^BOTTOM") and tostring(relPoint):find("^TOP"),
                 name .. ": its bottom on its window's top")
-            t:ok(p.inside or math.abs(y or 0) < 0.01, name .. ": on the edge itself, not above it or into it (" .. tostring(y) .. ")")
+            local lip = GB.LIP * (p.win:GetEffectiveScale() or 1) / (tab:GetEffectiveScale() or 1)
+            t:ok(p.inside or math.abs((y or 0) - lip) < 0.01, name .. ": on the border itself, not above it or into it (" .. tostring(y) .. ")")
             if not fight and not p.inside and GB.Measure(tab) then
                 -- Measured, and again at two scales of its own (Flow's frame: the window isn't touched).
                 local own = tab:GetScale()

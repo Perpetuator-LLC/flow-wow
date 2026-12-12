@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.899
+
+- **Flow's tabs on the game's windows sit right on the border now.** They stood on the window's frame, a
+  few pixels low: the metal border the game draws reaches 3 of the window's units above it. Every Flow tab (Flow
+  Talents, Flow Key Bindings, Flow Improvements, Flow Quest Log on the map, Flow Banker, Flow Auctions, your
+  gear set icons, the quest window's Accept ticks) moved up by that much, at any UI scale. `/flow buttons`
+  measures from the border's top now.
+
 ## 0.35.898
 
 Fixes from the review of pull requests 59 to 61:

@@ -21,9 +21,10 @@
 --
 -- The button is a child of the frame it names, so the game shows and hides
 -- it with that frame, and it stands on the top edge of the window the frame
--- belongs to, near its right end: its bottom on the window's top edge,
--- touching it like a folder tab, so nothing of the window covers it and nothing
--- of it covers the window (GB.PlaceTab, 0.35.834, 0.35.849). Flow only adds a
+-- belongs to, near its right end: its bottom on the window's top edge (the
+-- border's outer line, GB.LIP above the frame: 0.35.899), touching it like a
+-- folder tab, so nothing of the window covers it and nothing of it covers the
+-- window (GB.PlaceTab, 0.35.834, 0.35.849). Flow only adds a
 -- child: it never moves, shows, hides or calls anything on the game's
 -- window, so nothing of the game's is tainted. Windows the game loads only
 -- when you first open them get their button then (ADDON_LOADED).
@@ -142,18 +143,24 @@ end
 -- add-on which of its pixels are clear, so the frame's own top is the edge: the game's windows draw their
 -- border's outer line there (before 0.35.834 the tabs stood 3 into it and covered it). The art above it
 -- is still measured, only for the diagnostics (GB.ArtAbove).
+-- 0.35.899: "they're still off by like 3 or 4 pixels. They're just a little low": the metal border's
+-- outer line stands a little above the frame's own top (the game lays its border pieces out about 3 of
+-- the window's units above it), so a tab standing on the frame's top had its bottom 3 behind the border.
+-- Every tab now stands GB.LIP above the frame's top. It's in the window's own units, so it grows and
+-- shrinks with the border at any UI scale and window scale.
 GB.REACH = 32   -- art more than this above a window's top isn't its frame (a menu, a tooltip)
 GB.INSIDE = 2   -- no room above the window on the screen: the tab's top this far under the window's top
+GB.LIP = 3      -- the border's outer line above the window frame's top, in the window's units: the tab's bottom
 
 -- Pure: a tab's bottom from its window's top (y), and whether it's dropped inside. All in one scale:
--- winTop the window's top, screenTop the screen's; h the tab's height. On the top edge: y = 0.
+-- winTop the window's top, screenTop the screen's; h the tab's height. On the top edge: y = GB.LIP.
 function GB.TabY(winTop, screenTop, h)
     h = h or GB.HEIGHT
-    if not winTop then return 0, false end
-    if screenTop and winTop + h > screenTop + 0.5 then
+    if not winTop then return GB.LIP, false end
+    if screenTop and winTop + GB.LIP + h > screenTop + 0.5 then
         return math.min(winTop, screenTop) - GB.INSIDE - h - winTop, true
     end
-    return 0, false
+    return GB.LIP, false
 end
 
 -- Diagnostics only (0.35.849: not where a tab goes): the highest of a window's shown pieces, two deep,
@@ -205,9 +212,9 @@ function GB.ArtAbove(win, left, right)
     return best, name
 end
 
--- Where a tab stands now, measured: its bottom and its window's top, in screen pixels (the window's
--- effective scale), the gap between them, and the art above the window over the tab (not counted).
--- nil when either isn't laid out.
+-- Where a tab stands now, measured: its bottom and its window's border (the frame's top and GB.LIP), in
+-- screen pixels (the window's effective scale), the gap between them, and the art above the window over
+-- the tab (not counted). nil when either isn't laid out.
 function GB.Measure(tab)
     local p = tab and tab.tabPlace
     if not (p and p.win) then return nil end
@@ -217,7 +224,8 @@ function GB.Measure(tab)
         local wt, tb, tl, tr = win:GetTop(), tab:GetBottom(), tab:GetLeft(), tab:GetRight()
         if not (wt and tb) then return nil end
         local art, artName = GB.ArtAbove(win, tl and tl * ts / ws, tr and tr * ts / ws)
-        return { bottom = tb * ts, top = wt * ws, gap = tb * ts - wt * ws,
+        local edge = (wt + GB.LIP) * ws
+        return { bottom = tb * ts, top = edge, gap = tb * ts - edge,
             art = artName and art and (art - wt) * ws or nil, artName = artName }
     end)
     return ok and m or nil
@@ -228,7 +236,7 @@ function GB.PlaceWords(p, m)
     if not (p and p.y) then return "" end
     local s = p.inside and ", inside its top (no room above it on the screen)" or ", on its top edge"
     if m and m.gap then
-        s = s .. string.format(" (its bottom %d, the window's top %d: %s)", math.floor(m.bottom + 0.5), math.floor(m.top + 0.5),
+        s = s .. string.format(" (its bottom %d, the window's border %d: %s)", math.floor(m.bottom + 0.5), math.floor(m.top + 0.5),
             math.abs(m.gap) < 0.5 and "touching" or string.format("%+d", math.floor(m.gap + 0.5)))
         if m.art and m.art >= 0.5 then
             s = s .. string.format("; art over it %d above the window, not counted: %s", math.floor(m.art + 0.5), tostring(m.artName))
