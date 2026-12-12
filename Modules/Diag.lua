@@ -129,6 +129,7 @@ function D:Snapshot(reason, spread)
         { "crates", function() if ns.crates then for _, l in ipairs(ns.crates.Lines()) do print(l) end end end },   -- (0.35.654: Crates.lua)
         { "prof plan", function() c.professions("plan") end },
         { "skills", function() if c.skills then c.skills("") end end },
+        { "recipes read", function() if ns.recipes and ns.recipes.Lines then for _, l in ipairs(ns.recipes.Lines(nil, time())) do print(l) end end end },   -- (0.35.922: Recipes.lua)
         { "talents", function() c.talents("dump") end },
         { "fights", function() c.fights("") end },
         { "choices", function() if c.choices then c.choices("") end end },

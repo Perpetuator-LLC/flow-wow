@@ -117,6 +117,10 @@ reagents at their own prices):
   as recipes are learned.
 - Six Blacksmithing and Mining recipes (Rough Copper Vest, Copper Rod, Copper Bracers, the two rough
   stones, Smelt Copper) are saved with no reagents and not marked `partial`, so their margins can't be read.
+  Why: those windows were last read on 7 November, by a Flow from before 10 November that had no way to
+  read materials on this client and no `partial` flag; they weren't opened since. From 0.35.922 a recipe
+  with no materials is marked `partial` (when read, at load, and when learned at a trainer), and the
+  diagnostics' "recipes read" section lists them. Opening Blacksmithing and Mining once reads them again.
 
 ## The experiments (posted 2026-12-02, about 23:00, 48-hour auctions)
 

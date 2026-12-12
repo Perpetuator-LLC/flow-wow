@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.922
+
+- **A recipe Flow saved with no materials is no longer taken as made from nothing.** Blacksmithing and
+  Mining recipes read by an older Flow (Copper Rod, Rough Sharpening Stone, Smelt Copper and three more)
+  were saved with an empty list of materials. Now a recipe whose materials Flow doesn't know is marked as
+  not fully read, so plans, Flow Batch and the crafting margins leave it out until you open that
+  profession's window again, which reads it afresh. A recipe learned at a trainer is marked the same way
+  until you open the window, and a later read that comes back short keeps the materials read before.
+- The diagnostics have a "recipes read" section: each profession, when and how its window was read, and
+  the recipes whose materials are missing.
+
 ## 0.35.921
 
 - **Flow Auctions posts only from a price it read at this visit.** On 5 December seven Medium Hide went up at

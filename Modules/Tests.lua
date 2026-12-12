@@ -1673,7 +1673,53 @@ ns:Register("test", "recipes: learning one at a trainer clears its step", functi
     local known = R:Known("First Aid")
     t:ok(known["Heavy Linen Bandage"] ~= nil, "now known")
     t:ok(not R:MarkKnown("Not A Recipe"), "unknown names are ignored")
+    t:eq(known["Heavy Linen Bandage"].partial, true, "noted at the trainer: materials not read yet (0.35.922)")
     ns.db.crafting["First Aid"] = saved
+end)
+
+ns:Register("test", "recipes: a recipe saved with no materials is never made from nothing (0.35.922)", function(t)
+    -- Sooth's Blacksmithing and Mining, read on 7 Nov 2026 before Flow could read their materials:
+    -- six recipes with reagents = {} and no partial. Tables of its own: no saved data is touched.
+    local R = ns.recipes
+    local crafting = {
+        [""] = { rank = 0, recipes = { ["Linen Bandage"] = { reagents = { [2589] = 1 } } } },
+        Blacksmithing = { rank = 9, seenAt = 1794105823, recipes = {
+            ["Copper Rod"] = { diff = "optimal", item = 6217, reagents = {} },
+            ["Rough Sharpening Stone"] = { diff = "optimal", item = 2862 },
+        } },
+        Cooking = { rank = 50, seenAt = 1794105823, reader = "classic", recipes = {
+            ["Roasted Boar Meat"] = { diff = "easy", item = 2888, reagents = { [769] = 1 } },
+        } },
+        active = { Blacksmithing = true },
+    }
+    t:eq(R.SettleAll(crafting), 2, "the two with no materials marked")
+    t:eq(crafting.Blacksmithing.recipes["Copper Rod"].partial, true, "empty list: partial")
+    t:eq(type(crafting.Blacksmithing.recipes["Rough Sharpening Stone"].reagents), "table", "no list at all: an empty one")
+    t:eq(crafting.Blacksmithing.recipes["Rough Sharpening Stone"].partial, true, "and partial")
+    t:eq(crafting.Cooking.recipes["Roasted Boar Meat"].partial, nil, "one read whole stays as it is")
+    t:eq(crafting[""], nil, "a list filed under no name dropped")
+    t:eq(crafting.active.Blacksmithing, true, "other crafting data untouched")
+    t:eq(R.SettleAll(crafting), 0, "twice: nothing more")
+    -- What reads recipes leaves them out of what can be made.
+    if ns.craftBatch and ns.craftBatch.CanMake then
+        t:eq(ns.craftBatch.CanMake(crafting.Blacksmithing.recipes["Copper Rod"], function() return 99 end), 0, "Flow Batch: can't make it")
+    end
+    -- A new read that comes back short keeps the earlier whole one.
+    local old = { A = { reagents = { [2840] = 2 } }, B = { reagents = {}, partial = true } }
+    local new = { A = R.Settle({ reagents = {} }), B = R.Settle({ reagents = {} }), C = { reagents = { [1] = 1 } } }
+    R.Merge(old, new)
+    t:eq(new.A.reagents[2840], 2, "short read: the earlier materials kept")
+    t:eq(new.A.partial, nil, "and it's whole again")
+    t:ok(new.A.reagents ~= old.A.reagents, "a copy")
+    t:eq(new.B.partial, true, "nothing earlier to keep: still partial")
+    t:eq(new.C.reagents[1], 1, "a whole read stays")
+    -- The diagnostics line says which are missing and how the window was read.
+    local lines = R.Lines(crafting, 1794105823 + 3 * 86400)
+    local text = table.concat(lines, "\n")
+    t:ok(text:find("Blacksmithing: skill 9", 1, true) and text:find("(3 d ago)", 1, true)
+        and text:find("a Flow before 0.35.922", 1, true), "when and by what: " .. text)
+    t:ok(text:find("2 without all materials", 1, true) and text:find("Copper Rod, Rough Sharpening Stone", 1, true), "which: " .. text)
+    t:ok(text:find(R.READERS.classic, 1, true) and not text:find("Cooking[^\n]*without"), "Cooking read whole: " .. text)
 end)
 
 ns:Register("test", "route: low-level quests ticked keeps grey quests and ignores XP", function(t)
