@@ -12,6 +12,7 @@
 local _, ns = ...
 
 ns:Register("class", "HUNTER", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Marksmanship" },
     },
@@ -42,6 +43,7 @@ ns:Register("class", "HUNTER", {
 })
 
 ns:Register("class", "MAGE", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Frost" },
     },
@@ -73,6 +75,7 @@ ns:Register("class", "MAGE", {
 })
 
 ns:Register("class", "PRIEST", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Shadow" },
         heal = { name = "Holy" },
@@ -114,6 +117,7 @@ ns:Register("class", "PRIEST", {
 })
 
 ns:Register("class", "ROGUE", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Combat / Assassination / Subtlety" },
     },
@@ -148,6 +152,7 @@ ns:Register("class", "ROGUE", {
 })
 
 ns:Register("class", "SHAMAN", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Enhancement" },
         heal = { name = "Restoration" },
@@ -195,6 +200,7 @@ ns:Register("class", "SHAMAN", {
 })
 
 ns:Register("class", "WARLOCK", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Affliction" },
     },
@@ -226,6 +232,7 @@ ns:Register("class", "WARLOCK", {
 })
 
 ns:Register("class", "WARRIOR", {
+    untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {
         dps  = { name = "Arms / Fury" },
         tank = { name = "Protection" },

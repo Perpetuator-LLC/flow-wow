@@ -23,7 +23,7 @@ registry first, or add one.
 |---|---|
 | `Flow.toc` | Load order. Every new file must be listed here or WoW never loads it. |
 | `Core.lua` | Event bus (`ns:On`), registries, saved data (`ns:OnLoad`), `/flow` commands (`ns.commands.x`). |
-| `Classes/<Class>/` | Class data, trainer spells, rotation. Paladin and Druid so far: adding a class is a great first contribution. |
+| `Classes/<Class>/` | Class data, trainer spells, rotation. Paladin and Druid so far, read from the game; the other seven have first guesses in `Classes/ClassData.lua`, `ClassSpells.lua` and `Others/Rotations.lua` (marked untested). A class folder of your own is a great first contribution. |
 | `Modules/Rotation/` | Rotation engine, cast button/key, the Forever API shims (`Compat.lua`, `ns.api`). |
 | `Modules/Nav/` | Route: goals (`Goals.lua`), planner, arrow and panels (`Nav.lua`), world map (`MapOverlay.lua`), tracker. |
 | `Modules/Crafting/` | Profession guides, recorded recipes, skill plans that become route steps. |

@@ -60,3 +60,50 @@ ns:Register("test", "rotation: a mage asks for the best armor it knows, once", f
     -- (With an armor already on you nothing is asked: the count is 0 or 1, never 2.)
     t:ok(asking({ ["Mage Armor"] = true, ["Ice Armor"] = true, ["Frost Armor"] = true }) <= 1, "three armors known: at most one asked")
 end)
+
+-- (0.35.897, review of pull request 57) The seven rotations are first guesses: Flow uses them only
+-- once you turn them on, and every suggestion says it hasn't been checked in game. The druid's and
+-- the paladin's, checked in game, are used as before and say nothing new.
+ns:Register("test", "rotation: a first-guess rotation is off until you turn it on, and says it isn't checked", function(t)
+    local E = ns.rotation
+    for _, class in ipairs(CLASSES) do
+        local def = ns:Get("rotation", class)
+        t:ok(def and def.untested == true, class .. ": marked not checked in game")
+        t:eq(E.InUse(def, false), nil, class .. ": not used while the setting is off")
+        t:ok(E.InUse(def, true) == def, class .. ": used once it's on")
+        local bad
+        for _, r in ipairs(def and rules(def) or {}) do
+            if not tostring(r.reason):find(E.UNTESTED, 1, true) then bad = r.spell end
+        end
+        t:ok(bad == nil, class .. ": every suggestion says it isn't checked" .. (bad and (" (" .. bad .. ")") or ""))
+    end
+    for _, class in ipairs({ "DRUID", "PALADIN" }) do
+        local def = ns:Get("rotation", class)
+        t:ok(def and not def.untested, class .. ": not marked")
+        t:ok(E.InUse(def, false) == def, class .. ": used with the setting off")
+        local said
+        for _, list in ipairs({ def and def.priority or {} }) do
+            for _, r in ipairs(list) do if tostring(r.reason or ""):find(E.UNTESTED, 1, true) then said = r.spell end end
+        end
+        t:ok(said == nil, class .. ": its suggestions say nothing new")
+    end
+    t:eq(E.InUse(nil, true), nil, "no rotation: none")
+end)
+
+ns:Register("test", "click: the first-guess rotation setting turns on and off, and is filed under Easy keys", function(t)
+    local E = ns.rotation
+    local def
+    for _, d in ipairs(ns.settings and ns.settings.extraChecks or {}) do
+        if d.label == E.FIRST_GUESS_LABEL then def = d end
+    end
+    t:ok(def ~= nil, "the setting is there")
+    if not def then return end
+    t:eq(def.group, "key", "in Easy keys")
+    t:eq(def.topic, "combat.rotation", "filed under Next spell")
+    local was = ns.db.rotation.firstGuess
+    local ok = pcall(def.set, true)
+    t:ok(ok and def.get() == true and E.FirstGuessOn(), "ticked: on")
+    ok = pcall(def.set, false)
+    t:ok(ok and def.get() == false and ns.db.rotation.firstGuess == nil, "unticked: off, nothing kept")
+    ns.db.rotation.firstGuess = was
+end)

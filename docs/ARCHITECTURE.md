@@ -107,6 +107,14 @@ Cooldowns in a row (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one co
    - `Rotation.lua`: `ns:Register("rotation", "<TOKEN>", {...})`.
 2. List the files in `Flow.toc` under "Classes".
 
+The other seven classes (0.35.891 to 0.35.893, pull requests 56 to 58) have first guesses in shared files
+instead of folders: `Classes/ClassData.lua` (class data, `untested = true`: `/flow spec` says "not checked
+in game yet"), `Classes/ClassSpells.lua` (trainer spells; the trainer's own list wins as for every class)
+and `Classes/Others/Rotations.lua` (rotations, `untested = true`). A rotation marked `untested` is used only
+when the player turns on "A first rotation for your class" (Easy keys; `ns.rotation.InUse`, read by
+`E:Definition`), and each of its suggestions says it isn't checked in game. When a class gets a folder of
+its own, read from the game, drop its entries there.
+
 The TOC listing is the only shared file a new class touches. WoW loads only the files the
 TOC lists, so that one line is unavoidable.
 

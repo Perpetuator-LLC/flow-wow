@@ -4,8 +4,10 @@
 
 A levelling companion addon for **World of Warcraft: Forever**. It suggests what to press, plans
 your route, judges your gear, sorts your bags, plans your professions and learns from how you
-play. It started with the paladin and is built so other classes can be added without changing
-existing code.
+play. It started with the paladin and the druid, read from the game, and is built so other classes can
+be added without changing existing code. The other seven classes have first guesses (levelling spec and
+stat weights, trainer spells, and a rotation that stays off until you turn on "A first rotation for your
+class" in Flow Settings, Easy keys), each marked "not checked in game yet".
 
 Flow for WoW is a separate project from Flow Engine.
 

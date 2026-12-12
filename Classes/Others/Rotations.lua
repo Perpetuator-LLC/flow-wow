@@ -93,10 +93,35 @@ end
 
 -- The registration -----------------------------------------------------------
 
+-- (0.35.897, review of pull request 57) Every rotation here is a first guess: it is marked
+-- untested, so Flow uses it only when you turn it on (ns.rotation.InUse, Flow Settings, Easy
+-- keys), and each suggestion's reason says it hasn't been checked in game.
+local function mark(list)
+    for _, rule in ipairs(list or {}) do
+        if not rule.untestedSaid then
+            rule.untestedSaid = true
+            rule.reason = (rule.reason or rule.spell) .. " (" .. ns.rotation.UNTESTED .. ")"
+        end
+    end
+end
+
 local function register(class, def)
     -- Never replace a rotation another file already registered for the class.
     if ns:Get("rotation", class) then return end
+    def.untested = true
+    mark(def.priority)
+    for _, list in pairs(def.priorities or {}) do mark(list) end
     ns:Register("rotation", class, def)
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", label = ns.rotation.FIRST_GUESS_LABEL,
+        tip = "Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior: what your key suggests, written from general "
+            .. "knowledge of the class and never tried in the game. Off, your key suggests nothing for these classes, "
+            .. "as before. Druid and Paladin aren't changed by this.",
+        synonyms = { "rotation", "first guess", "untested rotation" },
+        get = function() return ns.rotation.FirstGuessOn() end,
+        set = function(on) ns.db.rotation.firstGuess = on and true or nil end }
 end
 
 local function fightKeys(ctrl, alt)

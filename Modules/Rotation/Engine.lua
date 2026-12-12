@@ -26,7 +26,26 @@ local REACTION = 1.0  -- seconds we allow you to notice and press the key
 -- ns:Register("rotation", CLASS_TOKEN, def). See docs/ARCHITECTURE.md.
 function E:Definition()
     local _, class = UnitClass("player")
-    return ns:Get("rotation", class)
+    return E.InUse(ns:Get("rotation", class))
+end
+
+-- (0.35.897, review of pull request 57) A rotation written from general knowledge and never
+-- run in the game (def.untested: Classes/Others/Rotations.lua) is used only once you turn it on
+-- (Flow Settings, Easy keys): until then your class has no rotation, as before. Stable over
+-- flaky: a key that casts a wrong first guess is worse than a key you know is empty.
+E.UNTESTED = "not checked in game yet"
+E.FIRST_GUESS_LABEL = "A first rotation for your class (" .. E.UNTESTED .. ")"
+function E.FirstGuessOn()
+    return ns.db and ns.db.rotation and ns.db.rotation.firstGuess == true or false
+end
+-- Pure but for the setting: the rotation if Flow may use it, else nil.
+function E.InUse(def, on)
+    if type(def) ~= "table" then return nil end
+    if def.untested then
+        if on == nil then on = E.FirstGuessOn() end
+        if not on then return nil end
+    end
+    return def
 end
 
 function E:KnownSpells() return known end
@@ -1741,7 +1760,15 @@ end)
 function E:Explain()
     local out = {}
     local def = self:Definition()
-    if not def then return { "No rotation registered for your class." } end
+    if not def then
+        local _, class = UnitClass("player")
+        local held = ns:Get("rotation", class or "")
+        if held and held.untested then
+            return { "Flow has a first rotation for your class, " .. E.UNTESTED .. ". It's off: turn on \""
+                .. E.FIRST_GUESS_LABEL .. "\" in Flow Settings (Easy keys) to try it." }
+        end
+        return { "No rotation registered for your class." }
+    end
     local n = 0
     for _ in pairs(known) do n = n + 1 end
     out[#out + 1] = string.format("Known spells: %d. Last error: %s", n, tostring(self.lastError or "none"))

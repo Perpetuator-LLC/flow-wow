@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.897
+
+Fixes from the review of pull requests 56 to 58 (the seven classes Flow had no data for):
+
+- **The new rotations stay off until you turn them on.** Hunter, Mage, Priest, Rogue, Shaman, Warlock and
+  Warrior's rotations were written from general knowledge and have never been tried in the game, so your key
+  suggests nothing for these classes until you tick "A first rotation for your class (not checked in game
+  yet)" in Flow Settings, Easy keys. Once on, every suggestion's description says it isn't checked in game,
+  and `/flow rot why` says where to turn it on. The druid and the paladin are not affected.
+- **`/flow spec` says when your class's advice isn't checked in game.** The seven classes' levelling spec and
+  stat weights are first guesses; the druid's and the paladin's say nothing new.
+
 ## 0.35.896
 
 - **Copy chat text and web addresses.** A small Copy button on the main chat window (and `/flow chat copy [n]`)
@@ -44,8 +56,7 @@
   class yet" and the gear scoring had no stat weights to judge with. Now each has its specs, the spec
   Flow suggests while levelling (and why), per-role stat weights, and the weapon speed melee roles like.
   The data is ported from the Z-Flow class packs and is not read from the game: written from general
-  knowledge of each class, so the numbers are first guesses. Nothing else changes: no rotation, spell
-  list or talent build comes with it (Paladin and Druid keep their own data).
+  knowledge of each class, so the numbers are first guesses. Paladin and Druid keep their own data.
   (Thanks, YourBIMpossible: pull request 58.)
 
 ## 0.35.891

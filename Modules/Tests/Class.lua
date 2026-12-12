@@ -129,3 +129,14 @@ ns:Register("test", "class data: the classes without a folder have specs, a leve
     t:ok(ns:Get("class", "PALADIN").specs.dps.name == "Retribution", "paladin keeps its own")
     t:ok(ns:Get("class", "DRUID").specs.heal.name == "Restoration", "druid keeps its own")
 end)
+
+-- (0.35.897, review of pull request 58) /flow spec says when a class's data isn't checked in game.
+ns:Register("test", "spec: class data written from general knowledge says so; the druid's and paladin's don't", function(t)
+    for _, class in ipairs({ "HUNTER", "MAGE", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local d = ns:Get("class", class)
+        t:ok(ns.SpecUntestedNote(d):find("not checked in game", 1, true) ~= nil, class .. ": says it isn't checked")
+    end
+    t:eq(ns.SpecUntestedNote(ns:Get("class", "DRUID")), "", "druid: nothing new")
+    t:eq(ns.SpecUntestedNote(ns:Get("class", "PALADIN")), "", "paladin: nothing new")
+    t:eq(ns.SpecUntestedNote(nil), "", "no class data: nothing")
+end)

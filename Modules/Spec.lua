@@ -218,12 +218,18 @@ local function unspentPoints()
     return 0
 end
 
+-- (0.35.897, review of pull request 58) Class data written from general knowledge
+-- (Classes/ClassData.lua: untested) says so after the spec; the druid's and paladin's don't.
+function ns.SpecUntestedNote(d)
+    return (type(d) == "table" and d.untested) and "  |cffff8080(not checked in game yet: written from general knowledge)|r" or ""
+end
+
 local function describe()
     local d = ns:ClassData()
     if not d then ns:Print("no spec advice for your class yet."); return end
     local rec = d.leveling.role
-    ns:Print(string.format("recommended levelling spec: |cff%s%s|r (%s)",
-        ns.ROLE_COLOR[rec], d.specs[rec].name, ns.ROLE_LABEL[rec]))
+    ns:Print(string.format("recommended levelling spec: |cff%s%s|r (%s)%s",
+        ns.ROLE_COLOR[rec], d.specs[rec].name, ns.ROLE_LABEL[rec], ns.SpecUntestedNote(d)))
     for _, line in ipairs(d.leveling.why) do print("  - " .. line) end
     local mine, source = ns:LevelingRole(), ns:RoleSource()
     if mine ~= rec and d.specs[mine] then
