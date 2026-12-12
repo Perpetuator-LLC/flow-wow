@@ -111,7 +111,7 @@ function V:Candidates()
             local count, locked = stackCount(bag, slot)
             if not locked then
                 local e = { bag = bag, slot = slot, link = link, id = v.item.id,
-                            price = v.item.sellPrice * count, reason = v.reason,
+                            price = v.item.sellPrice * count, reason = v.reason, facts = v.price,
                             diffs = v.item.gear and v.item.gear.canUse and v.item.gear.diffs or nil }
                 if v.item.quality == 0 then junk[#junk + 1] = e else proposed[#proposed + 1] = e end
             end
@@ -255,6 +255,18 @@ end
 -- Drawer UI
 -------------------------------------------------------------------------------
 
+-- (0.35.917) Pure: the sell log's line for one item sold, with the numbers it was decided on and the
+-- price's age, so the diagnostics answer "the auction house had it for more":
+--   "  sold Spiked Chain Shield of the Wolf: tradeable gear ...; vendor 25.2s, cheapest listing 28s: Flow
+--   auctions it from about 61s (price: any suffix, seen 1 day ago)"
+function V.SoldLine(e, now)
+    local line = "  sold " .. tostring(e.link and e.link:match("%[(.-)%]") or e.id or "?") .. ": " .. tostring(e.reason or "no reason kept")
+    local D = ns.disposition
+    local seen = e.facts and D and D.PriceSeen and D.PriceSeen(e.facts, now)
+    if seen then line = line .. " (price: " .. seen .. ")" end
+    return line
+end
+
 local ROW_H = 22
 
 local function makeRow(parent)
@@ -287,6 +299,10 @@ local function makeRow(parent)
         ns.Tip(self, "ANCHOR_LEFT")
         GameTooltip:SetHyperlink(self.link)
         if self.reason then GameTooltip:AddLine("Flow: " .. self.reason, 1, 0.82, 0.25, true) end
+        -- (0.35.917) The numbers it was decided on, with the price's age (Disposition.lua D.PriceWords).
+        local D = ns.disposition
+        local words = self.facts and D and D.PriceWords and D.PriceWords(self.facts, time(), ns.auction and ns.auction.Money or nil)
+        if words then GameTooltip:AddLine(words, 0.75, 0.7, 0.55, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -487,7 +503,7 @@ function V:Refresh()
         local r, e = f.propRows[i], proposed[i]
         if e then
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", 10, y); y = y - ROW_H
-            r.link, r.reason = e.link, e.reason
+            r.link, r.reason, r.facts = e.link, e.reason, e.facts
             -- C_Item.GetItemIcon wants an item location, not a link: use the by-ID call.
             local id = e.link and tonumber(e.link:match("item:(%d+)"))
             local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
@@ -522,7 +538,7 @@ function V:Refresh()
         local r, e = f.soldRows[i], back[#back - i + 1]   -- newest first
         if e then
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", 10, y); y = y - ROW_H
-            r.link, r.reason = e.link, nil
+            r.link, r.reason, r.facts = e.link, nil, nil
             -- C_Item.GetItemIcon wants an item location, not a link: use the by-ID call.
             local id = e.link and tonumber(e.link:match("item:(%d+)"))
             local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
@@ -1008,7 +1024,7 @@ finish = function(q, stopped)
     for _, e in ipairs(q.sold) do
         if not e.junk and said < 15 then
             said = said + 1
-            ns:Log("sell", "  sold " .. tostring(e.link and e.link:match("%[(.-)%]") or e.id or "?") .. ": " .. tostring(e.reason or "no reason kept"))
+            ns:Log("sell", V.SoldLine(e, time()))
         end
     end
     D:Invalidate()

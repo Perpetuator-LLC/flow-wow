@@ -48,7 +48,9 @@ between sessions. (Started 2026-12-02.)
   vendor-or-auction rule for gear, recipes and other tradeable leftovers (`D.WorthAuction`) asks for
   about 2.4x the vendor price (what's left after the cut and a 30% fee at least twice the vendor
   price, and 1s more); trade goods always go to the auction house. Its price is the cheapest of the
-  item ID, **any suffix**: "of Intellect" can't be priced on its own yet.
+  item ID, **any suffix**: "of Intellect" can't be priced on its own yet. Since 0.35.917 the reason
+  says the numbers (`D.AuctionNeed` gives the rule and its words one threshold): "Vendor 25.2s. Cheapest
+  listing 28s (any suffix, seen 1 day ago). Flow auctions it from about 61s."
 - **Crowded markets don't move.** Thousands of Hi-Explosive Bombs listed: no room to play.
 - **The house's cut is 5%** (from your sale letters); the deposit comes back when an item sells.
 - **Limited stock means limited stock.** Sewa Mistrunner had no Strong Fishing Pole on

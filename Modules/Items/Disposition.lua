@@ -110,15 +110,22 @@ function D:FindInBags(link)
 end
 
 -- Market price from an auction addon if one is installed (Auctionator), else nil.
-function D:AuctionPrice(link)
+-- (0.35.917) D:AuctionQuote also says where it came from, for the words beside it: price, at (time() Flow
+-- read it; nil: Auctionator's, whose age Flow can't tell), own (Flow's own read: the cheapest listing of
+-- the item, any suffix).
+function D:AuctionQuote(link)
     if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemLink then
         local ok, p = pcall(Auctionator.API.v1.GetAuctionPriceByItemLink, "Flow", link)
-        if ok and type(p) == "number" then return p end
+        if ok and type(p) == "number" then return p, nil, false end
     end
     -- Flow's own prices from the auction houses you've opened (Items/Auction.lua).
     local id = link and tonumber(link:match("item:(%d+)"))
-    return id and ns.auction and ns.auction:Price(id) or nil
+    if not (id and ns.auction and ns.auction.Price) then return nil end
+    local p, at = ns.auction:Price(id)
+    if p then return p, at, true end
+    return nil
 end
+function D:AuctionPrice(link) return (self:AuctionQuote(link)) end
 
 -------------------------------------------------------------------------------
 -- Deciding
@@ -752,11 +759,75 @@ function D.Cut()
     local ok, c = pcall(L and L.Cut or function() return D.AH_CUT end)
     return ok and tonumber(c) or D.AH_CUT
 end
+-- (0.35.917) Pure: the least cheapest listing that's worth it: what's left after the cut and the fee
+-- (net = listing x (1 - cut) - fee x vendor) at least twice the vendor's price and a silver more. The
+-- rule and the words both read this one number, so "Flow auctions it from about 61s" is what it
+-- decides by. ("I just sold a bunch of stuff and the AH had it for more, so what is the criteria":
+-- the reason said only "the auction house wouldn't pay enough more than a vendor".)
+function D.AuctionNeed(vendorPrice, cut)
+    vendorPrice = math.max(0, tonumber(vendorPrice) or 0)
+    local keep = 1 - (cut or D.AH_CUT)
+    if keep <= 0 then return math.huge end
+    return math.max(vendorPrice * (2 + D.AH_FEE), vendorPrice * (1 + D.AH_FEE) + 100) / keep
+end
 function D.WorthAuction(ahPrice, vendorPrice, cut)
     if type(ahPrice) ~= "number" or ahPrice <= 0 then return false end
-    vendorPrice = vendorPrice or 0
-    local net = ahPrice * (1 - (cut or D.AH_CUT)) - vendorPrice * D.AH_FEE
-    return net >= vendorPrice * 2 and net - vendorPrice >= 100
+    return ahPrice >= D.AuctionNeed(vendorPrice, cut) - 1e-6
+end
+
+-- (0.35.917) Pure: the numbers a vendor-or-auction verdict went by, kept on it (v.price) for the words
+-- wherever it shows: ah (copper; nil: none seen), vendor, need (D.AuctionNeed), at (when Flow read the
+-- price; nil: not known), own (false: Auctionator's), worth (D.WorthAuction's answer), held (no price,
+-- and held for the auction house by the setting).
+function D.PriceFacts(ahPrice, vendorPrice, cut, seen, held)
+    local ah = type(ahPrice) == "number" and ahPrice > 0 and ahPrice or nil
+    seen = type(seen) == "table" and seen or {}
+    return { ah = ah, vendor = math.max(0, tonumber(vendorPrice) or 0), need = D.AuctionNeed(vendorPrice, cut),
+             at = seen.at, own = seen.own, worth = D.WorthAuction(ah, vendorPrice, cut), held = (not ah and held) or nil }
+end
+local function ago(seconds)
+    local AH = ns.auction
+    if AH and AH.Ago then return AH.Ago(seconds) end
+    return string.format("%d h ago", math.floor(math.max(0, seconds or 0) / 3600))
+end
+local function coins(money, c) return (money or ns.Money)(math.floor((tonumber(c) or 0) + 0.5)) end
+local function vendorWords(p, money)
+    return p.vendor > 0 and ("vendor " .. coins(money, p.vendor)) or "no vendor price"
+end
+-- Pure: where the price came from and how old it is: "any suffix, seen 1 day ago" (Flow's own reads keep
+-- the cheapest listing of the item whatever its suffix). nil: no price. now: time().
+function D.PriceSeen(p, now)
+    if type(p) ~= "table" or not p.ah then return nil end
+    if p.own == false then return "Auctionator's price" end
+    if p.at and now then return "any suffix, seen " .. ago(now - p.at) end
+    return "any suffix"
+end
+-- Pure: the short words, part of the verdict's reason (no age: a verdict is kept a while):
+-- "vendor 25.2s, cheapest listing 28s: Flow auctions it from about 61s".
+function D.PriceReason(p, money)
+    if type(p) ~= "table" then return nil end
+    if not p.ah then
+        if p.held then return "no auction price seen yet (" .. vendorWords(p, money) .. "): check the auction house before vendoring" end
+        return "no auction price seen yet: " .. vendorWords(p, money)
+    end
+    if p.worth then return string.format("cheapest listing %s, %s: worth posting", coins(money, p.ah), vendorWords(p, money)) end
+    return string.format("%s, cheapest listing %s: Flow auctions it from about %s", vendorWords(p, money), coins(money, p.ah),
+        coins(money, math.ceil(p.need)))
+end
+-- Pure: all of it, for a tooltip and the sell log: "Vendor 25.2s. Cheapest listing 28s (any suffix, seen
+-- 1 day ago). Flow auctions it from about 61s." now: time().
+function D.PriceWords(p, now, money)
+    if type(p) ~= "table" then return nil end
+    local vendor = vendorWords(p, money)
+    if not p.ah then
+        if p.held then return "No auction price seen yet (" .. vendor .. "): check the auction house before vendoring." end
+        return "No auction price seen yet: " .. vendor .. "."
+    end
+    local seen = D.PriceSeen(p, now)
+    local listing = "Cheapest listing " .. coins(money, p.ah) .. (seen and (" (" .. seen .. ")") or "")
+    if p.worth then return listing .. ", " .. vendor .. ": worth posting." end
+    return string.format("%s%s. %s. Flow auctions it from about %s.", vendor:sub(1, 1):upper(), vendor:sub(2), listing,
+        coins(money, math.ceil(p.need)))
 end
 
 -- With no price known: the vendor (the default), or hold it for the auction
@@ -767,20 +838,12 @@ function D.VendorUnpriced() return not (ns.db.sell and ns.db.sell.vendorUnpriced
 -- there on a price that's worth it, else to the vendor (or held, by the
 -- setting). what: "crafting material none of your professions use"...
 --   -> verdict. ahCandidate marks what the price scan should look up.
-function D.AuctionOrVendor(ahPrice, vendorPrice, what, vendorUnpriced, money, cut)
-    if D.WorthAuction(ahPrice, vendorPrice, cut) then
-        return { action = "ah", ahCandidate = true,
-                 reason = string.format("%s; about %s each at the auction house", what, (money or ns.Money)(math.floor(ahPrice))) }
-    end
-    if ahPrice then
-        return { action = "sell", ahCandidate = true,
-                 reason = what .. "; the auction house wouldn't pay enough more than a vendor" }
-    end
-    if vendorUnpriced then
-        return { action = "sell", ahCandidate = true,
-                 reason = what .. "; no auction price known, so to a vendor" }
-    end
-    return { action = "ah", ahCandidate = true, reason = what .. "; check the auction house before vendoring" }
+-- (0.35.917: the reason says the numbers, D.PriceReason; v.price keeps them for the words with the
+-- price's age. seen: { at, own }, D:AuctionQuote's.)
+function D.AuctionOrVendor(ahPrice, vendorPrice, what, vendorUnpriced, money, cut, seen)
+    local p = D.PriceFacts(ahPrice, vendorPrice, cut, seen, not vendorUnpriced)
+    local action = (p.worth or p.held) and "ah" or "sell"
+    return { action = action, ahCandidate = true, price = p, reason = tostring(what) .. "; " .. D.PriceReason(p, money) }
 end
 
 local function auctionOrVendor(i, what)
@@ -792,8 +855,9 @@ local function auctionOrVendor(i, what)
         local gave, why = P.GaveUp(id)
         if gave then return { action = "sell", reason = what .. "; " .. why .. ": to a vendor" } end
     end
-    return D.AuctionOrVendor(D:AuctionPrice(i.link), i.sellPrice, what, D.VendorUnpriced(),
-        ns.auction and ns.auction.Money or nil, D.Cut())
+    local price, at, own = D:AuctionQuote(i.link)
+    return D.AuctionOrVendor(price, i.sellPrice, what, D.VendorUnpriced(),
+        ns.auction and ns.auction.Money or nil, D.Cut(), { at = at, own = own })
 end
 
 -- Ammunition (arrows, bullets) for a class that can't shoot it.
@@ -1214,7 +1278,9 @@ reg("unneededGear", 50, function(i)
     if i.bound == false and i.quality >= 3 and not D:AuctionPrice(i.link) then
         -- Rare or better, tradeable, and no price known: never to a vendor
         -- unseen (a blue drop can be worth far more than its vendor price).
-        return { action = "ah", ahCandidate = true, reason = "tradeable rare gear: check the auction house before vendoring" }
+        local p = D.PriceFacts(nil, i.sellPrice, D.Cut(), nil, true)
+        return { action = "ah", ahCandidate = true, price = p,
+                 reason = "tradeable rare gear; " .. D.PriceReason(p, ns.auction and ns.auction.Money or nil) }
     end
     if i.bound == false and i.quality >= 2 then
         return auctionOrVendor(i, "tradeable gear that's no better than yours for any role")
@@ -1245,7 +1311,7 @@ function D.InventoryRows(slots)
         local r = byKey[key]
         if not r then
             r = { id = s.id, name = s.name, action = s.action, reason = s.reason, rule = s.rule, sell = s.sell,
-                  quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, destroy = s.destroy, count = 0, stacks = 0 }
+                  quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, ahAt = s.ahAt, destroy = s.destroy, count = 0, stacks = 0 }
             byKey[key] = r
             rows[#rows + 1] = r
         end
@@ -1260,14 +1326,17 @@ function D.InventoryRows(slots)
     return rows
 end
 
--- Pure: one row as text. money(copper) -> "1s 20c".
-function D.InventoryLine(r, money)
+-- Pure: one row as text. money(copper) -> "1s 20c". now: time() (0.35.917: when the auction price was
+-- read, "auction 28s each, seen 1 day ago"; nil: time()).
+function D.InventoryLine(r, money, now)
     money = money or ns.Money
     local bits = { QUALITY[r.quality or 1] or "?" }
     if r.kind and r.kind ~= "" then bits[#bits + 1] = r.kind end
     if r.bound then bits[#bits + 1] = "soulbound" end
     bits[#bits + 1] = (r.sell or 0) > 0 and ("vendor " .. money(r.sell) .. " each") or "no vendor price"
-    if r.ah then bits[#bits + 1] = "auction " .. money(r.ah) .. " each" end
+    if r.ah then
+        bits[#bits + 1] = "auction " .. money(r.ah) .. " each" .. (r.ahAt and (", seen " .. ago((now or time()) - r.ahAt)) or "")
+    end
     return string.format("%-5s %3d x %s [%s] in %d slot%s (%s): %s {%s}", ACTION_SHORT[r.action] or tostring(r.action),
         r.count, tostring(r.name), tostring(r.id), r.stacks, r.stacks == 1 and "" or "s", table.concat(bits, ", "),
         tostring(r.reason), tostring(r.rule or "no rule"))
@@ -1337,8 +1406,8 @@ function D:Inventory()
             id = tonumber(link:match("item:(%d+)")), name = link:match("%[(.-)%]"), count = stackOf(bag, slot),
             action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
             sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
-            ah = self:AuctionPrice(link),
         }
+        slots[#slots].ah, slots[#slots].ahAt = self:AuctionQuote(link)
     end)
     return D.InventoryRows(slots), used, total
 end

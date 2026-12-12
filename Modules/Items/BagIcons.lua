@@ -652,6 +652,15 @@ ns.commands.bags = function(arg)
     end
 end
 
+-- (0.35.917) Under Ctrl (the part's second line): the numbers a vendor-or-auction verdict went by, with
+-- how old the price is: "Vendor 25.2s. Cheapest listing 28s (any suffix, seen 1 day ago). Flow auctions
+-- it from about 61s."
+function B.PriceTip(tooltip, v)
+    local words = type(v) == "table" and v.price and D.PriceWords(v.price, time(), ns.auction and ns.auction.Money or nil)
+    if words then tooltip:AddLine("  " .. words, 0.75, 0.7, 0.55, true) end
+    return words
+end
+
 -- Tooltip line for items in your bags: what Flow would do, and why.
 local ACTION_COLOR = { equip = "66ff66", keep = "ffd200", sell = "ffbf33", ah = "66ccff", de = "bf80ff" }
 ns:Register("itemTip", "disposition", function(tooltip, link)
@@ -668,6 +677,7 @@ ns:Register("itemTip", "disposition", function(tooltip, link)
         if not out then out, why = bankOutSet() end
         bv = B.BankVerdict(bv, out[bid], why and why[bid] or nil)
         tooltip:AddLine(B.TipLine(D.LABEL[bv.action] or bv.action, ACTION_COLOR[bv.action], bv.reason, false), 0.9, 0.9, 0.9, true)
+        B.PriceTip(tooltip, bv)
         tooltip:Show()
         return
     end
@@ -676,6 +686,7 @@ ns:Register("itemTip", "disposition", function(tooltip, link)
     local id = tonumber(tostring(l):match("item:(%d+)"))
     local toBank = v.action == "keep" and B.ToBank(id, B.bankSet, B.FocusItem())
     tooltip:AddLine(B.TipLine(D.LABEL[v.action] or v.action, ACTION_COLOR[v.action], v.reason, toBank), 0.9, 0.9, 0.9, true)
+    B.PriceTip(tooltip, v)
     tooltip:Show()
 end)
 

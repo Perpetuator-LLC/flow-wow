@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.917
+
+- **Vendor or auction house: Flow shows its numbers.** Where Flow says an item goes to a vendor instead of the
+  auction house, it no longer says only "the auction house wouldn't pay enough more than a vendor". It gives the
+  prices it went by: "vendor 25.2s, cheapest listing 28s: Flow auctions it from about 61s". Hold Ctrl over the
+  item (or point at its row in the Flow Seller) for how old that price is: "Vendor 25.2s. Cheapest listing 28s
+  (any suffix, seen 1 day ago). Flow auctions it from about 61s." An item going to the auction house says
+  "cheapest listing 1.2g, vendor 25.2s: worth posting", and one with no price yet says "no auction price seen
+  yet: vendor 25.2s". The cheapest listing is for the item whatever its suffix ("of the Wolf", "of
+  Intellect"), so a listing for your suffix may ask more. `/flow inventory` and the sell log show the price's
+  age too. The rule itself hasn't changed.
+
 ## 0.35.916
 
 - **Inside a dungeon, the Flow Tracker shows that dungeon.** It used to show nothing there: every objective
