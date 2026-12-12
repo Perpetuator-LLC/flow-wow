@@ -1781,6 +1781,29 @@ ns:Register("test", "recipes: a profession linked in chat is someone else's, its
     ns.db.crafting.Cooking, ns.db.recipeBook, R.lastWindow = savedCooking, savedBook, savedLast
 end)
 
+ns:Register("test", "recipes: Flow Batch lists nothing in another player's window (0.35.925)", function(t)
+    local R, B, H = ns.recipes, ns.craftBatch, ns.craftHint
+    if not (B and B.CurrentRows and H) then t:ok(false, "Flow Batch is there") return end
+    local savedCooking = ns.db.crafting.Cooking
+    ns.db.crafting.Cooking = { rank = 130, recipes = {
+        ["Herb Baked Egg"] = { item = 6888, diff = "easy", reagents = { [6889] = 1 } } } }
+    local bagsHave = ns.api.Count
+    with(ns.api, "Count", function(id) if id == 6889 then return 5 end return bagsHave(id) end, function()
+        with(H, "OpenProfession", function() return "Cooking", {} end, function()
+            with(R, "OpenIsMine", function() return true, "yours" end, function()
+                local rows = B.CurrentRows()
+                t:ok(#rows >= 1, "your own Cooking window: what your bags make (" .. #rows .. ")")
+            end)
+            with(R, "OpenIsMine", function() return false, "linked" end, function()
+                local rows, prof = B.CurrentRows()
+                t:eq(#rows, 0, "a linked Cooking window: nothing of yours to make in it")
+                t:eq(prof, "Cooking", "but it still says which window it is")
+            end)
+        end)
+    end)
+    ns.db.crafting.Cooking = savedCooking
+end)
+
 ns:Register("test", "route: low-level quests ticked keeps grey quests and ignores XP", function(t)
     -- (The old Completionist route; /flow nav quests|optimal|complete still set the ticks.)
     local db, N = ns.db.nav, ns.nav

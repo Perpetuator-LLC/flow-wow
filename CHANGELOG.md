@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.925
+
+- **Flow Batch lists nothing to make in another player's profession window.** With a linked Cooking window
+  open it listed your own Cooking recipes, and Make couldn't start them there.
+- The self-test of the Flow tabs on game windows no longer fails after you've opened a profession window:
+  it clicked Flow Batch's tab at the reload with no profession open, where Flow Batch rightly stays shut.
+
 ## 0.35.924
 
 - **Clicking a profession another player linked in chat no longer saves their recipes as yours.** Flow read

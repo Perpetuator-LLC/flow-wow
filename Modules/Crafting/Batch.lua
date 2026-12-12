@@ -106,7 +106,10 @@ end
 function B.CurrentRows()
     local prof, win = profession()
     if not prof then return {}, nil, nil end
-    local known = ns.recipes and ns.recipes:Known(prof)
+    -- (0.35.925) Another player's window (a profession linked in chat): nothing of yours to make in it.
+    local R = ns.recipes
+    if R and R.OpenIsMine and R.OpenIsMine(prof) == false then return {}, prof, win end
+    local known = R and R:Known(prof)
     return B.Rows(known), prof, win
 end
 
@@ -327,6 +330,7 @@ ns:Register("gameButton", "batch", {
     x = -180,
     tip = "Make several things at once: tick the recipes you want (smelting, curing hides, anything your bags have the materials for), set a count or leave it for all you can, and press Make for each.",
     isOpen = function() return frame and frame:IsShown() end,
+    needsWindow = true,   -- (it lists the open profession window's recipes: shut without one)
     click = function() B:Toggle() end,
 })
 

@@ -247,6 +247,14 @@ ns:Register("test", "click: every Flow tab on a game window still opens its view
             local before = isOpen and opened(isOpen)
             local okC, err = pcall(b:GetScript("OnClick"), b, "LeftButton")
             t:ok(okC, e.def.label .. ": the click runs: " .. tostring(err or ""))
+            -- (0.35.925) A view that lists what its game window shows (needsWindow: Flow Batch, the
+            -- open profession's recipes) rightly stays shut with that window closed, and then its tab
+            -- can't be clicked anyway. Its tab was there because a profession window had been opened
+            -- earlier in the session (11 Dec, linked professions), and the test failed at the reload.
+            if isOpen and e.def.needsWindow and not (b.IsVisible and b:IsVisible()) then
+                t:ok(true, e.def.label .. ": its window is closed, so its view can't open now")
+                isOpen = nil
+            end
             if isOpen then
                 t:ok(opened(isOpen) ~= before, e.def.label .. ": the click " .. (before and "closes" or "opens") .. " its view")
             end
