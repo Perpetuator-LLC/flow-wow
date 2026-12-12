@@ -105,6 +105,19 @@ From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the 
   short gaps, what vanished was at the cheapest levels (Mystic Medium Armor Kit: 4 units, then 11, all but
   one at 5.94-5.97s). Bought and cancelled can't be told apart.
 
+## Crafting to sell (measured 2026-12-11)
+
+Sooth's 41 known recipes (`Recipes.lua`) against the latest Horde prices (what it makes x 0.95, less the
+reagents at their own prices):
+- Best: Herb Baked Egg +3.18s, Camp Chair +2.22s, Fish Bowl +1.31s, Silk Bandage +0.90s; everything else
+  under +0.5s.
+- Most cooking and first aid lose against selling the materials: Coyote Steak -10.8s (reagents 13.75s,
+  sells 3.08s), Woolen Tourniquet -5.5s, Heavy Wool Bandage -3.6s, Dig Rat Stew -2.3s, Wool Bandage -1.8s.
+- At this level crafting to sell isn't where the gold is: selling what you gather raw is. Read it again
+  as recipes are learned.
+- Six Blacksmithing and Mining recipes (Rough Copper Vest, Copper Rod, Copper Bracers, the two rough
+  stones, Smelt Copper) are saved with no reagents and not marked `partial`, so their margins can't be read.
+
 ## The experiments (posted 2026-12-02, about 23:00, 48-hour auctions)
 
 `/flow exp` in game shows each one's posts, sales, hours to sell and deposits.
