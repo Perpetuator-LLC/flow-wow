@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.896
+
+- **Copy chat text and web addresses.** A small Copy button on the main chat window (and `/flow chat copy [n]`)
+  puts its last lines in Flow's copy window, as plain text. A web address someone types in chat becomes a link:
+  click it and the address is put in the copy window. Nothing is opened or sent. Two switches in Flow Settings,
+  On your screen. (Modules/ChatCopy.lua)
+- **`/flow feedback`.** Pick what it is (a problem, a suggestion, an idea), type a few lines, and get one block
+  of text to copy and send. Your character's name, emails and file paths are taken out; nothing is sent from the
+  game. (Modules/Feedback.lua)
+  (Thanks, YourBIMpossible: pull request 61.)
+
 ## 0.35.895
 
 - **Dungeon entry says how your last run went.** Walking into a dungeon Flow knows, under its quest lines it now
