@@ -799,3 +799,69 @@ if ns.settings and ns.settings.AddCheck then
             if RT.Refresh then pcall(RT.Refresh, RT) end
         end })
 end
+
+-------------------------------------------------------------------------------
+-- Bars that hang under the Flow Tracker (0.35.901)
+--
+-- The custom route bar ("Custom route: ... x clear", Focus.lua) and the quicker-way
+-- bar (BetterRoute.lua) each anchored themselves to the tracker's bottom, so with
+-- both up the second was drawn over the first. Every bar that hangs under the
+-- tracker registers here with its order (lower: nearer the tracker), and they are
+-- laid one under another, again whenever one shows or hides or the tracker does.
+--   RT.Hang(bar, order, away)  away(bar): where the bar goes while the tracker is
+--                              hidden (none: it stays where it is, or hides with it).
+-------------------------------------------------------------------------------
+RT.BAR_GAP = 2      -- screen units between the tracker and a bar, and between bars
+RT.hung = {}        -- { bar = frame, order = n, away = fn }, sorted by order
+
+-- Pure: the shown bars, in order. -> list of entries
+function RT.HungShown(list)
+    local out = {}
+    for _, e in ipairs(list) do if e.bar:IsShown() then out[#out + 1] = e end end
+    return out
+end
+
+local stacking = false
+function RT.StackBars()
+    if stacking then return end   -- (anchoring a bar may show it: no second pass from its OnShow)
+    stacking = true
+    local ok, err = pcall(function()
+        local t = _G.FlowTracker
+        local up = t and t:IsShown()
+        local prev = t
+        for _, e in ipairs(RT.HungShown(RT.hung)) do
+            if up then
+                e.bar:ClearAllPoints()
+                e.bar:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -RT.BAR_GAP)
+                e.bar:SetPoint("TOPRIGHT", prev, "BOTTOMRIGHT", 0, -RT.BAR_GAP)
+                prev = e.bar
+            elseif e.away then
+                e.away(e.bar)
+            end
+        end
+    end)
+    stacking = false
+    if not ok then error(err, 0) end
+end
+
+local hookedTracker
+local function restack() RT.StackBars() end
+function RT.Hang(bar, order, away)
+    local found
+    for _, e in ipairs(RT.hung) do if e.bar == bar then found = e end end
+    if not found then
+        found = { bar = bar }
+        RT.hung[#RT.hung + 1] = found
+        bar:HookScript("OnShow", restack)
+        bar:HookScript("OnHide", restack)
+    end
+    found.order, found.away = order or 50, away
+    table.sort(RT.hung, function(a, b) return a.order < b.order end)
+    local t = _G.FlowTracker
+    if t and hookedTracker ~= t then
+        hookedTracker = t
+        t:HookScript("OnShow", restack)
+        t:HookScript("OnHide", restack)
+    end
+    RT.StackBars()
+end

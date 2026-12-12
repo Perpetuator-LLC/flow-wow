@@ -27,6 +27,7 @@ BR.EVERY = 15     -- seconds between looks while a trip is held
 BR.SAVE = 300     -- yards shorter, at least, to be worth a word
 BR.offer = nil    -- { key, text, held, heldText, saves, alt (the plan) }
 BR.declined = {}  -- ["alt>held"] = true
+BR.LEFT, BR.PAD, BR.BUTTON_H = 8, 4, 18   -- the bar's words in from the left, the room around them, its buttons' height
 
 -- Pure: the yards a plan covers (its last step's running total).
 function BR.Length(plan)
@@ -119,7 +120,7 @@ end
 local bar
 local function button(parent, text, fn)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(62, 18)
+    b:SetSize(62, BR.BUTTON_H)
     b:SetText(text)
     b:SetScript("OnClick", fn)
     return b
@@ -137,10 +138,12 @@ function BR.Bar()
     local o = ns.theme and ns.theme.arrow or { 1, 0.6, 0.2 }
     f.edge:SetColorTexture(o[1], o[2], o[3], 1)
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.text:SetPoint("TOPLEFT", 8, -4); f.text:SetPoint("TOPRIGHT", -4, -4)
-    f.text:SetJustifyH("LEFT")
+    -- (0.35.901: its width is set by BR.Fit, and the bar is as tall as the words wrap, so
+    -- a second line never runs under the buttons.)
+    f.text:SetPoint("TOPLEFT", BR.LEFT, -BR.PAD)
+    f.text:SetJustifyH("LEFT"); f.text:SetWordWrap(true)
     f.show = button(f, "Show", function() BR.Show() end)
-    f.show:SetPoint("BOTTOMLEFT", 8, 4)
+    f.show:SetPoint("BOTTOMLEFT", BR.LEFT, BR.PAD)
     f.take = button(f, "Take it", function() BR.Take() end)
     f.take:SetPoint("LEFT", f.show, "RIGHT", 4, 0)
     f.keep = button(f, "Keep mine", function() BR.Keep() end)
@@ -162,26 +165,45 @@ function BR.Bar()
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Under the tracker its width follows the tracker's: the words wrap again, and the height with them.
+    f:SetScript("OnSizeChanged", function(self, w)
+        if w and math.abs(w - (self.fitW or 0)) > 0.5 then BR.Fit(self, w) end
+    end)
     f:Hide()
     bar = f
     return f
+end
+
+-- Pure: the bar's height for words this tall: room above them, the buttons' row under them.
+function BR.BarHeight(textH)
+    return BR.PAD + math.max(tonumber(textH) or 0, 12) + BR.PAD + BR.BUTTON_H + BR.PAD
+end
+-- The words wrapped to the bar's width, and the bar made as tall as they are.
+function BR.Fit(f, w)
+    w = tonumber(w)
+    if not w or w < 60 then w = tonumber(f:GetWidth()) or 300 end
+    if w < 60 then w = 300 end
+    f.fitW = w
+    f.text:SetWidth(w - BR.LEFT - BR.PAD)
+    f:SetHeight(BR.BarHeight(f.text:GetStringHeight()))
+end
+-- Where the bar goes while the Flow Tracker is hidden: under the arrow.
+function BR.Away(f)
+    f:ClearAllPoints()
+    local a = ns.nav and ns.nav.arrowFrame
+    if a then f:SetPoint("TOP", a, "BOTTOM", 0, -40) else f:SetPoint("CENTER", 0, -200) end
+    f:SetWidth(300)
+    BR.Fit(f, 300)
 end
 function BR.Paint()
     if not BR.offer then if bar then bar:Hide() end return end
     local f = BR.Bar()
     f.text:SetText(BR.Words(BR.offer))
     f.show:SetText(BR.showing and "Hide" or "Show")
-    f:ClearAllPoints()
-    local t = _G.FlowTracker
-    if t and t:IsShown() then
-        f:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
-        f:SetPoint("TOPRIGHT", t, "BOTTOMRIGHT", 0, -4)
-    else
-        local a = ns.nav and ns.nav.arrowFrame
-        if a then f:SetPoint("TOP", a, "BOTTOM", 0, -40) else f:SetPoint("CENTER", 0, -200) end
-        f:SetWidth(300)
-    end
     f:Show()
+    -- Under the Flow Tracker, after the custom route bar (RouteTracker.lua stacks them), or by the arrow.
+    if ns.routeTracker and ns.routeTracker.Hang then ns.routeTracker.Hang(f, 20, BR.Away) else BR.Away(f) end
+    BR.Fit(f, f:GetWidth())
 end
 
 ns:OnLoad(function()

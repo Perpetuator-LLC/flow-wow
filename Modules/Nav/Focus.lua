@@ -757,9 +757,7 @@ function F.UpdateBar()
     local bar = F.bar
     if not bar then
         bar = CreateFrame("Button", "FlowCustomRouteBar", tracker)
-        bar:SetHeight(16)
-        bar:SetPoint("TOPLEFT", tracker, "BOTTOMLEFT", 0, -2)
-        bar:SetPoint("TOPRIGHT", tracker, "BOTTOMRIGHT", 0, -2)
+        bar:SetHeight(16)   -- (placed by ns.routeTracker.Hang below: first under the tracker, other bars under it)
         bar.bg = bar:CreateTexture(nil, "BACKGROUND")
         bar.bg:SetAllPoints()
         local c = ns.theme.BAR
@@ -785,6 +783,7 @@ function F.UpdateBar()
         end)
         bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
         F.bar = bar
+        if ns.routeTracker and ns.routeTracker.Hang then ns.routeTracker.Hang(bar, 10) end
     end
     local on = F.Active()
     if on then

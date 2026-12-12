@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.901
+
+- **The bars under the Flow Tracker no longer sit on top of each other.** With a custom route on and a
+  quicker way offered, the "A quicker way" bar was drawn over the custom route bar, so its first line was
+  hidden. Every bar that hangs under the Flow Tracker now goes one under another (the custom route bar
+  first), and moves up when one above it goes.
+- **"A quicker way" is as tall as its words.** A long step name wraps onto a second line, and the bar
+  grows to fit it, so the words never run under the Show, Take it and Keep mine buttons.
+
 ## 0.35.900
 
 - **"Clear custom route, add this dungeon" really leaves just that dungeon.** On Razorfen Kraul, whose

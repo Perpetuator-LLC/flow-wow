@@ -267,6 +267,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   clicked); it remembers the window it was opened from (`W.OpenerOf`) and closes with it
   (`W.Closed`, on OnHide). Each raise first lifts the title bar and what lies on it (the close X)
   above the window's other contents (`W.LiftBar`, `W.BarParts`).
+- Bars under the Flow Tracker (`Modules/Nav/RouteTracker.lua`, 0.35.901): a bar that hangs under the
+  tracker (the custom route bar, the quicker-way bar) never anchors itself; it calls
+  `ns.routeTracker.Hang(bar, order, away)` and `RT.StackBars` lays the shown ones one under another
+  by order (lower: nearer the tracker), again whenever one, or the tracker, shows or hides. `away(bar)`
+  places it while the tracker is hidden. A bar with words that wrap is as tall as they are (`BR.Fit`).
 - `ns.hoverList` (`Modules/HoverList.lua`, 0.35.857): lists you point along (Flow Router, Flow Tracker,
   Flow Quest Log, Flow Quest Line, Flow Dungeon Quests, menus) never fall back to the default between
   rows. `HL.Cover(row, pitch, height)` stretches a row's mouse area over the gap to the next row;
