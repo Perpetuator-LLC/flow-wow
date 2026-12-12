@@ -574,6 +574,21 @@ function F.AddDungeon(run)
     changed("added the dungeon run " .. tostring(run.name))
     return run.name or "a dungeon run"
 end
+-- "Clear custom route, add this dungeon" (Dungeons.lua D:SetRunMode, from every dungeon menu: the Flow
+-- Tracker's, the Flow Router's, the arrow's, Flow Quest Line's). The custom route becomes this run alone:
+-- the other lines go, and so does a step you picked to go first ("Go here next"), which would otherwise
+-- keep the old route's first step. Asked again, it starts over the same way (a custom route that was
+-- waiting looks again). Your own waypoint stays: it's yours, not the route's.
+-- -> the run's name, or nil (no run)
+function F.SetDungeonOnly(run)
+    if not (type(run) == "table" and run.key) then return nil end
+    F.Clear("clear custom route, add this dungeon: " .. tostring(run.name))
+    local N = ns.nav
+    -- (Before the run is added: clearing a pick puts the order back to your usual one, and adding the run
+    -- makes it Custom again.)
+    if N and (N.selection or ns.db.nav.selectedKey) and N.ClearSelection then pcall(N.ClearSelection, N) end
+    return F.AddDungeon(run)
+end
 function F.RemoveDungeon(key)
     local mine = lines()
     for i = #mine, 1, -1 do
@@ -674,6 +689,20 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
             end
         end
     end
+    -- (With a dungeon run among your lines: the run's own steps, its pickups and entrance. Only the runs
+    -- that are lines give steps here, Dungeons.lua D.OnRouteNow.)
+    -- 0.35.900: these are the line's own steps, so they count before the check below. "Clear custom route,
+    -- add this dungeon" on Razorfen Kraul gave a custom route whose quests were all inside the dungeon and
+    -- whose hand-ins waited for them: with the entrance not counted, nothing of it could be done, the
+    -- custom route waited and the usual route showed, every step of it. "It did not clear the route."
+    local dungeonLine = F.AnyDungeon()
+    if dungeonLine then
+        local has = {}
+        for _, g in ipairs(out) do has[g.key] = true end
+        for _, g in ipairs(list) do
+            if g.provider == "dungeon" and not has[g.key] then out[#out + 1] = g; has[g.key] = true end
+        end
+    end
     local linesOnly = out
     -- Nothing of your lines can be done from here (0.35.367: "I feel like I
     -- lost my arrow ... I clicked on First Aid 141 of 150 in Flow
@@ -707,15 +736,12 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     local has = {}
     for _, g in ipairs(out) do has[g.key] = true end
     F.errands = 0
-    -- (With a dungeon run among your lines: the run's own steps, its pickups and entrance.)
-    local dungeonLine = false
-    for _, line in ipairs(mine) do if line.dungeon then dungeonLine = true end end
     -- (0.35.786: not with "only this step": that's the whole route, and nothing else on the map.)
     local only = F.OnlyOne()
     for _, g in ipairs(list) do
-        if not has[g.key] and not only then
-            if dungeonLine and g.provider == "dungeon" then out[#out + 1] = g
-            elseif F.Errand(g, F.Replaces) and F.FlightFits(g, g.routeKind == "flightpaths" and yardsTo(g) or nil) then out[#out + 1] = g; F.errands = F.errands + 1 end
+        if not has[g.key] and not only
+            and F.Errand(g, F.Replaces) and F.FlightFits(g, g.routeKind == "flightpaths" and yardsTo(g) or nil) then
+            out[#out + 1] = g; F.errands = F.errands + 1
         end
     end
     F.kept, F.of = #out, #list
@@ -883,6 +909,12 @@ function F.DumpLines()
             ids and ("quests " .. table.concat(ids, ", ")) or (line.dungeon and ("the dungeon run " .. tostring(line.dungeon) .. " (not worked out yet)") or ("step " .. tostring(line.key))), line.stop and (" (ends before " .. line.stop .. ")") or "")
     end
     if F.of then out[#out + 1] = string.format("  the last gathering kept %d of %d step(s), %d of them errands", F.kept or 0, F.of, F.errands or 0) end
+    -- (0.35.900) Whether it's in force now or waiting with your usual route showing: "it didn't clear the
+    -- route" was a custom route that waited, and only the log said so.
+    if #mine > 0 then
+        out[#out + 1] = F.idle and ("  now: waiting, your usual route shows: " .. tostring(F.idleWhy or "nothing of it can be done here"))
+            or "  now: in force (the route is its steps and the errands ticked for it)"
+    end
     local ticks = {}
     for kind in ns:Each("routeKind") do
         if not F.Replaces(kind) then ticks[#ticks + 1] = kind .. (F.KindOn(kind) and " on" or " off") end

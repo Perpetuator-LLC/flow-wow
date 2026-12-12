@@ -21604,6 +21604,123 @@ ns:Register("test", "click: a dungeon's three choices and its quest rows", funct
     if ns.nav.RequestCollect then ns.nav.RequestCollect("test done") end
 end)
 
+-- 0.35.900: "I right-clicked on the Flow Tracker, went to Dungeon, Razorfen Kraul, and clicked Clear
+-- custom route, add this dungeon. It did not clear the route ... same thing from the Flow Router." The
+-- run's quests were all inside the dungeon, their hand-ins waited for them, and the entrance didn't
+-- count as the line's own step: nothing of the custom route could be done, so it waited and the usual
+-- route showed in full.
+ns:Register("test", "custom route: a dungeon run whose quests are all inside is still a route: the entrance", function(t)
+    local F, D, N = ns.focus, ns.dungeons, ns.nav
+    local mine, log, sorter = ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter
+    local run = { key = "test:run-987654391", name = "Test Kraul", quests = { 987654392, 987654393 } }
+    ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter = { { dungeon = run.key, title = run.name } }, {}, "custom"
+    F.idle, F.stuck = nil, nil
+    local here = { { map = 1, cont = 1, wx = 0, wy = 0 } }
+    local list = {
+        { key = "987654392:1", blockedBy = "Inside Test Kraul: a dungeon", points = {} },
+        { key = "987654392:done", text = "Turn in: a quest of the run" },                         -- (no place yet)
+        { key = "987654393:1", blockedBy = "Inside Test Kraul: a dungeon", points = {} },
+        { key = "dungeon:" .. run.key, provider = "dungeon", points = here, text = "Enter Test Kraul (D)" },
+        { key = "987654394:1", routeKind = "quests", points = here, text = "another quest" },
+        { key = "pickup:987654395", routeKind = "newQuests", points = here, text = "another quest to pick up" },
+        { key = "train:test", routeKind = "training", points = here, text = "your class trainer" },
+    }
+    local okF, out
+    with(D, "Run", function(_, key) return key == run.key and run or nil end, function()
+        with(N, "PlayerPos", function() return nil end, function()
+            okF, out = pcall(F.Filter, list, true)
+        end)
+    end)
+    t:ok(okF, "the route is cut" .. (okF and "" or (": " .. tostring(out))))
+    local keys = {}
+    for _, g in ipairs(okF and out or {}) do keys[g.key] = true end
+    t:ok(not F.idle, "the custom route is in force, not waiting behind your usual route")
+    t:ok(keys["dungeon:" .. run.key], "the dungeon's entrance is on it")
+    t:ok(keys["987654392:1"] and keys["987654392:done"], "with its quests' steps")
+    t:ok(not keys["987654394:1"] and not keys["pickup:987654395"], "and nothing of your other quests")
+    t:ok(keys["train:test"], "an errand ticked for custom routes still rides along")
+    ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter = mine, log, sorter
+    F.idle, F.stuck, F.idleWhy = nil, nil, nil
+    pcall(F.UpdateBar)
+end)
+
+-- The same entry from every place it's offered: the Flow Tracker's right-click menu, the Flow Router's
+-- menu (its drop-down opens the Flow menu's sections, which the arrow's and a step's right-click menus
+-- end with too), and Flow Quest Line's dungeon badge (which opens the dungeon's own menu straight away). Each starts from a custom route with other lines in
+-- it and a step picked to go first.
+ns:Register("test", "click: Clear custom route, add this dungeon leaves only that dungeon, from every menu", function(t)
+    local D, M, F, N = ns.dungeons, ns.menu, ns.focus, ns.nav
+    local runs = D:Available() and D:Runs()
+    local run = runs and runs[1]
+    if not run then t:ok(true, "(no dungeon run at your level to open)") return end
+    if InCombatLockdown() then return end
+    local was, only = ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly
+    local focusWas, focusLogWas, sorterWas = ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter
+    local selWas, selKeyWas = N.selection, ns.db.nav.selectedKey
+    local long = ns.db.nav.dungeonLong
+    local longWas = type(long) == "table" and long[run.dungeon]
+    local collect, say = N.Collect, ns.Print
+    N.Collect, ns.Print = function() end, function() end
+    local function messy()
+        ns.db.nav.focus = { { quest = 987654396, title = "Another quest line" }, { key = "test:step-987654397", title = "A step you picked" } }
+        ns.db.nav.focusLog, ns.db.nav.sorter = {}, "custom"
+        N.selection, ns.db.nav.selectedKey = { first = "test:step-987654397" }, "test:step-987654397"
+        ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly = {}, nil
+    end
+    -- The run's row in a menu's Dungeons section: it opens the run's own menu (D.RunItems).
+    local function rowIn(items)
+        for _, it in ipairs(items or {}) do if it.run == run.key and it.opens then return it end end
+    end
+    local places = {
+        { "the Flow Tracker", function() return rowIn(ns.routeTracker.MenuItems()) and D.RunItems(run) end },
+        { "the Flow Router", function() return rowIn(M:RouteItems()) and D.RunItems(run) end },
+        { "Flow Quest Line", function() return D.RunItems(run) end },
+    }
+    local ok, err = pcall(function()
+        for _, place in ipairs(places) do
+            messy()
+            local okI, items = pcall(place[2])
+            t:ok(okI and type(items) == "table", place[1] .. ": the dungeon's menu is reached" .. (okI and "" or (": " .. tostring(items))))
+            local choice
+            for _, it in ipairs(okI and items or {}) do if it.mode == "only" then choice = it end end
+            t:ok(choice and choice.text == D.ONLY_TEXT, place[1] .. ": " .. D.ONLY_TEXT .. " is there")
+            if choice then
+                M:Open(items)
+                t:ok(pcall(M.Click, choice), place[1] .. ": the click runs")
+                local lines = ns.db.nav.focus or {}
+                t:ok(#lines == 1 and lines[1].dungeon == run.key, place[1] .. ": the custom route is that dungeon alone")
+                t:eq(N.selection, nil, place[1] .. ": the step picked to go first is cleared")
+                t:eq(ns.db.nav.sorter, "custom", place[1] .. ": the order says Custom route")
+                t:eq(D:RunMode(run.key), "only", place[1] .. ": the dungeon's choice reads Clear custom route, add this dungeon")
+                -- What the route keeps: the run's entrance, and none of another quest's steps.
+                local entrance = { key = "dungeon:" .. run.key, provider = "dungeon", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } }
+                local other = { key = "987654396:1", routeKind = "quests", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } }
+                local okF, out
+                with(N, "PlayerPos", function() return nil end, function() okF, out = pcall(F.Filter, { other, entrance }, true) end)
+                local keys = {}
+                for _, g in ipairs(okF and out or {}) do keys[g.key] = true end
+                t:ok(okF and keys[entrance.key] and not keys[other.key] and not F.idle,
+                    place[1] .. ": the route is the dungeon's steps" .. (okF and "" or (": " .. tostring(out))))
+                -- Asked again: the same, not undone.
+                t:ok(pcall(M.Click, choice) and #ns.db.nav.focus == 1 and ns.db.nav.focus[1].dungeon == run.key, place[1] .. ": a second click keeps it")
+                M:Close()
+            end
+        end
+    end)
+    N.Collect, ns.Print = collect, say
+    t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
+    pcall(M.Close, M)
+    ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly = was, only
+    ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter = focusWas, focusLogWas, sorterWas
+    N.selection, ns.db.nav.selectedKey = selWas, selKeyWas
+    if type(ns.db.nav.dungeonLong) == "table" then ns.db.nav.dungeonLong[run.dungeon] = longWas or nil end
+    F.idle, F.stuck, F.idleWhy = nil, nil, nil
+    D.dirty = true
+    pcall(F.UpdateBar)
+    if ns.theme and ns.theme.UpdateRoute then ns.theme:UpdateRoute() end
+    if N.RequestCollect then N.RequestCollect("test done") end
+end)
+
 -------------------------------------------------------------------------------
 -- 0.35.427: steps outside your zones never push steps inside them off the
 -- plan, and a zone that's off never offers a quest to pick up.

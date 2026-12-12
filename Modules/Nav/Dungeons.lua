@@ -2278,12 +2278,9 @@ function D:SetRunMode(run, mode)
         leaveCustom()
         if self:IsPrepared(run.key) then self:Unprepare(run.key) end
     elseif mode == "only" then
-        if F and F.AddDungeon and F.Clear then
+        if F and F.SetDungeonOnly then
             ns.db.nav.dungeonOnly = nil
-            if not (F.OnlyDungeon and F.OnlyDungeon(run.key)) then
-                F.Clear("only this dungeon")
-                F.AddDungeon(run)
-            end
+            F.SetDungeonOnly(run)
             if ns.nav and ns.nav.Collect then ns.nav:Collect() end
         else
             self:SetRunOnly(run.key)

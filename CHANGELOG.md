@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.900
+
+- **"Clear custom route, add this dungeon" really leaves just that dungeon.** On Razorfen Kraul, whose
+  quests are all done inside, your custom route became the dungeon, but Flow didn't count its entrance as
+  something you could do, so the custom route sat "waiting" and your whole usual route showed again. The
+  entrance now counts: the route is the way to the dungeon, its quests, and the errands you ticked for
+  custom routes (training, selling, repairs, your bank, flights). It's the same from every menu that offers
+  it (the Flow Tracker's, the Flow Router's, the arrow's, Flow Quest Line's). A step you'd picked to go
+  first is cleared with the rest. Your own waypoint stays where you put it.
+- `/flow focus` and the diagnostics say whether your custom route is in force or waiting, and why.
+
 ## 0.35.899
 
 - **Flow's tabs on the game's windows sit right on the border now.** They stood on the window's frame, a
