@@ -77,6 +77,10 @@ ns:Register("test", "crates: no materials: get them first, then fill, and the de
     t:eq(mats and mats.text, "Get 10 Kingsblood for Waylaid Crate: Journeyman Herbs", "the bundle you're nearest to (3 of 10)")
     t:ok(mats and mats.blockedBy and mats.blockedBy:find("you have 3 of 10 Kingsblood", 1, true) ~= nil, "off the route with what you have: " .. tostring(mats and mats.blockedBy))
     t:ok(mats and mats.blockedBy:find("20 Peacebloom", 1, true) ~= nil, "and the other bundles it takes")
+    -- (0.35.915: route-check had it as "CHECK: other reason": it says where they come from, last.)
+    t:ok(mats and mats.blockedBy:sub(-#CS.GET) == CS.GET, "and where they come from: gather or buy them")
+    t:ok(mats and mats.blockedBy:find("^you have %d+ of %d+ .*: gather them, or buy them at the auction house$") ~= nil,
+        "in the words route-check sorts as expected")
     t:eq(fill and fill.text, "Fill Waylaid Crate: Journeyman Herbs: 10 Kingsblood", "then fill it: short and specific")
     t:eq(fill and fill.deps and fill.deps[1], "crate:mats:" .. HERBS, "filling waits for the materials")
     local fl = s["crate:fill:" .. FLOWER]

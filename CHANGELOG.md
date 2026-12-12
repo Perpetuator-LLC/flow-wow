@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.915
+
+- **A crate's missing materials say where they come from.** "Get 10 Stranglekelp for Waylaid Crate" now reads
+  "you have 1 of 10 Stranglekelp: gather them, or buy them at the auction house".
+
 ## 0.35.914
 
 - **The press audit tells two quick presses of a button apart.** Pressing button 4's key and then Alt + key

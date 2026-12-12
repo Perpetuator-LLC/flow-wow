@@ -38,6 +38,9 @@ end)
 
 local function lower(s) return type(s) == "string" and s:lower() or "" end
 
+-- The end of a materials step's reason: where they come from (tools/route-check.ps1 reads it).
+CS.GET = ": gather them, or buy them at the auction house"
+
 -- Pure: an objective's own words from its step text ("You're Hired!: 1 -> 3 Waylaid Crates delivered" with the
 -- title "You're Hired!" -> "1 -> 3 Waylaid Crates delivered"), so a word of the quest's title never counts.
 function CS.Words(g)
@@ -123,15 +126,17 @@ function CS.CrateSteps(e, stock, questTitle)
     local key = "crate:mats:" .. e.id
     fill.deps = { key }
     local have = bags + bank
+    -- (0.35.915) Where they come from, in the reason: the step has no place, so the route can't send you
+    -- (route-check listed it as "CHECK: other reason"). CS.GET's words also tell route-check it's expected.
     return { { key = key, kind = "collect", anywhere = true, crate = e.id,
         text = string.format("Get %d %s for %s", b.n, b.name, e.name),
-        details = { why, "It takes one of: " .. listOf(e.bundles) .. "." },
-        blockedBy = string.format("you have %d of %d %s%s", have, b.n, b.name,
+        details = { why, "It takes one of: " .. listOf(e.bundles) .. ".", "Gather them, or buy them at the auction house." },
+        blockedBy = string.format("you have %d of %d %s%s%s", have, b.n, b.name,
             #e.bundles > 1 and string.format(" (or one of: %s)", listOf((function()
                 local others = {}
                 for _, o in ipairs(e.bundles) do if o ~= b then others[#others + 1] = o end end
                 return others
-            end)(), 3)) or ""),
+            end)(), 3)) or "", CS.GET),
         blockedShort = "get materials" },
         fill }, fillKey
 end
