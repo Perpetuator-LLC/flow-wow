@@ -706,6 +706,8 @@ Flow for WoW is a separate project from Flow Engine.
   and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
 - **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
   Shipping Label, for a hand-in that pays Merchant's Favor.
+  A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
+  first; delivering it and handing the quest in wait until they're filled.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
   is free for what comes out; with nearly full bags Flow Improvements names the stacks worth least that
   Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`.

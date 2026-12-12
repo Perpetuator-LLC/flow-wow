@@ -900,6 +900,12 @@ function N:Collect(gathered)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
     -- step it's the way to, Crossings.lua).
     pcall(N.ApplyBefore, list)
+    -- (0.35.908) An objective that counts crates you fill (CrateSteps.lua): get the materials and fill them
+    -- first; the objective, and so its turn-in, waits for those steps.
+    if ns.crateSteps and ns.crateSteps.Apply then
+        local okC, errC = pcall(ns.crateSteps.Apply, list)
+        if not okC then ns:Log("nav", "crate steps: " .. tostring(errC)) end
+    end
     -- (0.35.844) Rival quests (Rivals.lua): only one side of a pair whose work undoes the other's
     -- standing is planned; the other's steps are held with the reason.
     if ns.rivals and ns.rivals.Apply then

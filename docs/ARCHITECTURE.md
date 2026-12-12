@@ -590,6 +590,17 @@ after it); `RV.Apply` (Nav.lua's Collect) holds the other's steps with the reaso
 "rival" for an offer (never taken for you; `RV.Say` tells you why); Flow Quest Log marks it "Could drop" or "can't finish"
 (`rival`); advisor "rivalQuests" says to drop or abandon it. Pairs seen are kept in `ns.db.quests.rivals` (account). The
 diagnostics' "--- rival quests" shows what each rule read.
+`Modules/Items/CrateSteps.lua` (`ns.crateSteps`, 0.35.908) plans quests that count crates you fill ("1/3 Waylaid Crates
+delivered"). `CS.Apply` (Nav.lua's Collect, before the rival quests) finds each objective whose own words (`CS.Words`, the
+title left out) name a family of crate in your bags (`CR.Family`: "Waylaid Crate" of "Waylaid Crate: Journeyman Herbs");
+while you carry fewer ready to deliver than it still asks for, `CS.Plan` makes each crate's steps (`CS.CrateSteps`: read its
+label; `Bank: take out` its materials; or `Get 10 Kingsblood for ...`, blocked with what you have; then `Fill ...: 10
+Kingsblood`, the Flow key's crate:use) and adds their keys to the objective's `deps`, so `N.HoldForDropped` holds the
+objective and its turn-in with "first: ..." until the crates are filled. The game's count still decides when it's done.
+What a hand-in of the family takes (QUEST_PROGRESS's required items) is kept by item number once the objective's count goes
+down after it (`CS.Confirm`; `ns.db.crates.handIn`, account), and such items in your bags count as ready. A crate a quest
+wants is filled from everything in your bags (`CR.wanted`, `e.forQuest`), not only what's spare. The crate's list is read
+from its bag slot (`C_TooltipInfo.GetBagItem`); what can't be read is printed word for word in the diagnostics' "--- crates".
 `Modules/Nav/DungeonArt.lua` (`ns.dungeonArt`, 0.35.793) looks for each dungeon's picture in the game's files by name
 (`DA.Bases`, `DA.Path`: `Interface\WorldMap\<Name>\<Name><floor>_<tile>`), once a version, after working out how a missing
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them

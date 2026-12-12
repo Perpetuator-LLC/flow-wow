@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.908
+
+- **"You're Hired!" and other quests that want crates filled.** When a quest asks for Waylaid Crates delivered and
+  the crates in your bags still need filling, the route now has a step for each crate: take its materials out of
+  the bank, or "Get 10 Kingsblood for Waylaid Crate: Journeyman Herbs" (for example; listed with what you have), then "Fill
+  Waylaid Crate: Journeyman Herbs: 10 Kingsblood" (your Flow key does it). Delivering the crates and handing the
+  quest in stay off the route, marked "first: ...", until they're filled. A crate a quest wants may use
+  materials your professions keep. If you hid the delivery step earlier, unhide it in the Flow Router.
+- **A crate's list of materials is read from the crate in your bags** (not checked in game yet). When Flow still can't read
+  it, the diagnostics now hold the crate's words so it can be fixed.
+
 ## 0.35.907
 
 - **A custom route of dungeon runs alone keeps to the dungeon.** After "Clear custom route, add this dungeon"
