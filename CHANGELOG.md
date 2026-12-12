@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.892
+
+- **Flow knows your class's levelling spec and what to wear, whatever your class.** Hunter, Mage, Priest,
+  Rogue, Shaman, Warlock and Warrior had no class entry, so `/flow spec` said "no spec advice for your
+  class yet" and the gear scoring had no stat weights to judge with. Now each has its specs, the spec
+  Flow suggests while levelling (and why), per-role stat weights, and the weapon speed melee roles like.
+  The data is ported from the Z-Flow class packs and is not read from the game: written from general
+  knowledge of each class, so the numbers are first guesses. Nothing else changes: no rotation, spell
+  list or talent build comes with it (Paladin and Druid keep their own data).
+  (Thanks, YourBIMpossible: pull request 58.)
+
 ## 0.35.891
 
 - **Trainer spell lists for Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior.** Flow only knew the trainer

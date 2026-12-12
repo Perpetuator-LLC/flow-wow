@@ -98,3 +98,34 @@ ns:Register("test", "class: trainer spells for the seven classes without a Spell
     t:ok(warrior.Rend and not mage.Rend, "Rend is a warrior's")
     t:ok(hunter["Raptor Strike"] and not hunter.Attack, "Attack is nobody's")
 end)
+
+ns:Register("test", "class data: the classes without a folder have specs, a levelling spec and weights", function(t)
+    -- Classes/ClassData.lua (ported from the Z-Flow class packs). Everything Flow reads
+    -- from the class entry must be there, or /flow spec and the gear scoring break.
+    local classes = { "HUNTER", "MAGE", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }
+    local seen = {}
+    for _, class in ipairs(classes) do
+        local d = ns:Get("class", class)
+        t:ok(d ~= nil, class .. " is registered")
+        if d then
+            local rec = d.leveling and d.leveling.role
+            t:ok(rec and d.specs[rec] and d.specs[rec].name, class .. ": the levelling role has a spec to name")
+            t:ok(ns.ROLE_COLOR[rec or ""], class .. ": the levelling role is dps, heal or tank")
+            t:ok(type(d.leveling.why) == "table" and #d.leveling.why > 0, class .. ": says why")
+            for role in pairs(d.specs) do
+                local w = d.weights and d.weights[role]
+                t:ok(type(w) == "table" and next(w) ~= nil, class .. ": stat weights for " .. role)
+                for stat, v in pairs(w or {}) do
+                    if type(v) ~= "number" then seen[#seen + 1] = class .. "." .. role .. "." .. stat end
+                end
+            end
+            for role, s in pairs(d.weaponSpeed or {}) do
+                -- Gear/Analyzers.lua knows slow and fast; anything else is scored as "near 2.6 s".
+                t:ok(d.specs[role] and (s.prefer == "slow" or s.prefer == "fast"), class .. ": weapon speed for " .. role)
+            end
+        end
+    end
+    t:eq(#seen, 0, "every weight is a number: " .. table.concat(seen, ", "))
+    t:ok(ns:Get("class", "PALADIN").specs.dps.name == "Retribution", "paladin keeps its own")
+    t:ok(ns:Get("class", "DRUID").specs.heal.name == "Restoration", "druid keeps its own")
+end)
