@@ -184,6 +184,16 @@ function F.Errand(goal, replaces)
     if type(goal) ~= "table" or goal.routeKind == nil or goal.forQuests then return false end
     return not replaces(goal.routeKind)
 end
+-- (0.35.907) On a custom route of dungeon runs alone ("Clear custom route, add this dungeon"), only the
+-- errands that get you ready for the trip ride along: training, selling, repairs, the bank, flights. A kind
+-- registered with withDungeon = false (professions, repeatable hand-ins) is an activity of its own and
+-- stays off, whatever its tick: the player chose Razorfen Kraul and the route's first steps were "Pick
+-- Bruiseweed: Herbalism 192 -> 225" and Mangletooth's Blood Shard blessing.
+-- Pure: def: the kind's registration; dungeonsOnly: every line is a dungeon run.
+function F.WithDungeonDef(def, dungeonsOnly)
+    if not dungeonsOnly then return true end
+    return not (type(def) == "table" and def.withDungeon == false)
+end
 -- A flight path to learn only rides along when you're all but standing at it
 -- (0.35.386: "I walked a little too close to the bat handler in Silverpine
 -- and it tried to route me there instead of letting me do my quest; my quest
@@ -548,6 +558,13 @@ function F.AnyDungeon()
     for _, line in ipairs(lines()) do if line.dungeon then return true end end
     return false
 end
+-- Are your lines dungeon runs and nothing else? (F.WithDungeonDef)
+function F.DungeonsOnly()
+    local mine = lines()
+    if #mine == 0 then return false end
+    for _, line in ipairs(mine) do if not line.dungeon then return false end end
+    return true
+end
 -- Pure: does the dungeon key show now? suggest: the setting; custom: you're on
 -- a custom route; inCustom: the run it would show is one of its lines.
 function F.KeyShows(suggest, custom, inCustom)
@@ -738,9 +755,11 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     F.errands = 0
     -- (0.35.786: not with "only this step": that's the whole route, and nothing else on the map.)
     local only = F.OnlyOne()
+    local dungeonsOnly = F.DungeonsOnly()
     for _, g in ipairs(list) do
         if not has[g.key] and not only
-            and F.Errand(g, F.Replaces) and F.FlightFits(g, g.routeKind == "flightpaths" and yardsTo(g) or nil) then
+            and F.Errand(g, F.Replaces) and F.WithDungeonDef(ns:Get("routeKind", g.routeKind), dungeonsOnly)
+            and F.FlightFits(g, g.routeKind == "flightpaths" and yardsTo(g) or nil) then
             out[#out + 1] = g; F.errands = F.errands + 1
         end
     end
@@ -915,8 +934,12 @@ function F.DumpLines()
             or "  now: in force (the route is its steps and the errands ticked for it)"
     end
     local ticks = {}
-    for kind in ns:Each("routeKind") do
-        if not F.Replaces(kind) then ticks[#ticks + 1] = kind .. (F.KindOn(kind) and " on" or " off") end
+    local dungeonsOnly = F.DungeonsOnly()
+    for kind, def in ns:Each("routeKind") do
+        if not F.Replaces(kind) then
+            ticks[#ticks + 1] = kind .. (F.KindOn(kind) and " on" or " off")
+                .. (F.WithDungeonDef(def, dungeonsOnly) and "" or " (kept off: dungeon runs alone)")
+        end
     end
     table.sort(ticks)
     out[#out + 1] = "  errands on a custom route: " .. table.concat(ticks, ", ")

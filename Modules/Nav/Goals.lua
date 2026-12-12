@@ -2087,7 +2087,7 @@ ns:Register("routeKind", "newQuests", { order = 20, default = true, custom = "li
 -- (0.35.419: "that recent fix for repeatable quests, perhaps we make that a
 -- toggle in the Route includes?" The step of 0.35.411 belonged to no kind, so
 -- nothing could turn it off.)
-ns:Register("routeKind", "repeatables", { order = 61, default = true,
+ns:Register("routeKind", "repeatables", { order = 61, default = true, withDungeon = false,
     label = "Repeatable hand-ins (when you carry what they take)", short = "repeatable hand-ins",
     -- (0.35.597: says what it never does: "What I don't want it telling me to do is accept repeatable quests".)
     tip = "On: one step at an NPC with repeatable hand-ins (Mangletooth's Blood Shard blessings), only while you carry or bank what they take and it's on your way. "
@@ -2108,7 +2108,7 @@ ns:Register("routeKind", "training", { order = 40, default = true,
         .. "and a recipe your profession plan needs from a trainer (Silk Bandage for First Aid).",
     match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) end })
 
-ns:Register("routeKind", "professions", { order = 50, default = false, custom = false,   -- (0.35.586: nodes only by default)
+ns:Register("routeKind", "professions", { order = 50, default = false, custom = false, withDungeon = false,   -- (0.35.586: nodes only by default)
     label = "Profession steps", short = "professions",   -- (0.35.773: "Professions" is the window, Menu.lua)
     tip = "Profession trainers, and gathering, fishing and crafting stops when a skill is behind your level. "
         .. "Off (the usual since 0.35.586): herbs and ore near you show on the minimap and in the Flow Tracker, and the route doesn't go for them. "

@@ -2235,7 +2235,7 @@ D.MODES = {
     { key = "with", text = "With my questing",
       tip = "Flow plans this dungeon along with everything else: the quests you can pick up for it go on your route (and a short chain that opens one, up to 3 quests), and after them the entrance. Your other steps stay." },
     { key = "only", text = "Clear custom route, add this dungeon",
-      tip = "Clears your custom route and makes it just this dungeon's quest chains (the order then says Custom route): every quest you can get for it, the chains of other quests that open them (up to 6 quests each), then the entrance. Errands on the way stay: training, selling, repairs, your bank. Other dungeons stay ticked: they're back on your route when you go back to Shortest or Most XP." },
+      tip = "Clears your custom route and makes it just this dungeon's quest chains (the order then says Custom route): every quest you can get for it, the chains of other quests that open them (up to 6 quests each), then the entrance. Errands on the way stay: training, selling, repairs, your bank (not profession steps or repeatable hand-ins). Other dungeons stay ticked: they're back on your route when you go back to Shortest or Most XP." },
 }
 D.ONLY_TEXT = D.MODES[3].text
 D.ADD_TEXT = "Add this dungeon to custom route"

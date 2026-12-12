@@ -21624,21 +21624,39 @@ ns:Register("test", "custom route: a dungeon run whose quests are all inside is 
         { key = "987654394:1", routeKind = "quests", points = here, text = "another quest" },
         { key = "pickup:987654395", routeKind = "newQuests", points = here, text = "another quest to pick up" },
         { key = "train:test", routeKind = "training", points = here, text = "your class trainer" },
+        -- (The player's screenshot: these two came first, ticked for custom routes.)
+        { key = "skill:test-987654398", provider = "skillplan", routeKind = "professions", points = here, text = "Pick Bruiseweed: Herbalism 192 -> 225" },
+        { key = "repeat:Test-987654399", routeKind = "repeatables", points = here, text = "Mangletooth: Agamaggan's Agility" },
     }
-    local okF, out
-    with(D, "Run", function(_, key) return key == run.key and run or nil end, function()
-        with(N, "PlayerPos", function() return nil end, function()
-            okF, out = pcall(F.Filter, list, true)
+    local function cut()
+        local okF, out
+        with(D, "Run", function(_, key) return key == run.key and run or nil end, function()
+            with(N, "PlayerPos", function() return nil end, function()
+                okF, out = pcall(F.Filter, list, true)
+            end)
         end)
-    end)
-    t:ok(okF, "the route is cut" .. (okF and "" or (": " .. tostring(out))))
-    local keys = {}
-    for _, g in ipairs(okF and out or {}) do keys[g.key] = true end
+        t:ok(okF, "the route is cut" .. (okF and "" or (": " .. tostring(out))))
+        local keys = {}
+        for _, g in ipairs(okF and out or {}) do keys[g.key] = true end
+        return keys
+    end
+    local keys = cut()
     t:ok(not F.idle, "the custom route is in force, not waiting behind your usual route")
     t:ok(keys["dungeon:" .. run.key], "the dungeon's entrance is on it")
     t:ok(keys["987654392:1"] and keys["987654392:done"], "with its quests' steps")
     t:ok(not keys["987654394:1"] and not keys["pickup:987654395"], "and nothing of your other quests")
-    t:ok(keys["train:test"], "an errand ticked for custom routes still rides along")
+    t:ok(keys["train:test"], "an errand that gets you ready (a trainer) still rides along")
+    t:ok(not keys["skill:test-987654398"], "a profession step doesn't, though its kind is ticked for custom routes")
+    t:ok(not keys["repeat:Test-987654399"], "nor a repeatable hand-in")
+    t:ok(ns:Get("routeKind", "professions").withDungeon == false and ns:Get("routeKind", "repeatables").withDungeon == false,
+        "(professions and repeatable hand-ins are the kinds marked so)")
+    t:ok(F.WithDungeonDef({ withDungeon = false }, false), "beside other lines the kind's tick decides, as before")
+    t:ok(F.WithDungeonDef({}, true), "a kind not marked rides along with dungeon runs")
+    -- With another line beside the run: the errands are the usual ones again.
+    table.insert(ns.db.nav.focus, { key = "test:step-987654390", title = "A step you picked" })
+    keys = cut()
+    t:ok(not F.DungeonsOnly(), "(a step beside the run: not dungeon runs alone)")
+    t:ok(keys["skill:test-987654398"] and keys["dungeon:" .. run.key], "then a profession step that passed its tick rides along as before, beside the run")
     ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter = mine, log, sorter
     F.idle, F.stuck, F.idleWhy = nil, nil, nil
     pcall(F.UpdateBar)

@@ -2192,6 +2192,9 @@ end
 -- custom (0.35.377) is what the kind does on a custom route: "lines" for the
 -- quest kinds (your picked lines stand in for them), false for a kind that
 -- starts unticked there (professions), nothing for one that starts ticked.
+-- withDungeon = false (0.35.907): a kind that's an activity of its own, not
+-- getting ready for a trip (professions, repeatable hand-ins): it doesn't ride
+-- along on a custom route of dungeon runs alone, whatever its tick (Focus.lua).
 -- A step takes the first kind that matches it (lowest order first). A step
 -- no kind claims is always on the route: a dungeon run you prepared and
 -- party steps are there because you asked for them.

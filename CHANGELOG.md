@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.907
+
+- **A custom route of dungeon runs alone keeps to the dungeon.** After "Clear custom route, add this dungeon"
+  on Razorfen Kraul, "Pick Bruiseweed: Herbalism 192 -> 225" and Mangletooth's Blood Shard blessing would
+  still have come along, because those kinds were ticked for custom routes. With only dungeon runs on your custom
+  route, the errands that get you ready still come along (training, selling, repairs, your bank, flights),
+  but profession steps and repeatable hand-ins stay off until you add something else or leave it. `/flow focus`
+  marks the kinds kept off.
+
 ## 0.35.906
 
 - **Less stutter with your bags open.** Every few seconds Flow repainted the marks on your bag slots and
