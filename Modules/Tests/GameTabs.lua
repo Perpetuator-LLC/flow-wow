@@ -258,3 +258,35 @@ ns:Register("test", "click: every Flow tab on a game window still opens its view
     ns.Print = said
     t:ok(true, "(" .. clicked .. " tab(s) clicked)")
 end)
+
+-- 0.35.913: a piece of a game window that answers with values the game hides (secrets) is passed over,
+-- not measured: maths on a secret is blocked and logged as taint from Flow, even in a pcall
+-- (taint.log on 0.35.910: "GameButtons.lua:179 look()", from the tab tests' measuring). The window and
+-- its pieces are made up here; ns.api.Safe (Flow's own) stands in for the game's secret check.
+ns:Register("test", "taint: a game window's art with values the game hides isn't measured (0.35.913)", function(t)
+    local GB = ns.gameButtons
+    if not (GB and GB.Plain and GB.ArtAbove) then t:ok(false, "the helpers are there") return end
+    local HIDDEN = 98765.25
+    local function piece(l, b, w, h)
+        return { IsShown = function() return true end, GetRect = function() return l, b, w, h end,
+            GetName = function() return "piece" end }
+    end
+    local regions = {}
+    local win = { GetTop = function() return 100 end, GetEffectiveScale = function() return 1 end,
+        GetRegions = function() return unpack(regions) end, GetChildren = function() end }
+    local A = ns.api
+    local safe = A.Safe
+    A.Safe = function(v) if v == HIDDEN then return nil end return v end
+    local ok, err = pcall(function()
+        t:ok(GB.Plain(1, nil, 2), "plain values (nil too): fine")
+        t:ok(not GB.Plain(1, HIDDEN), "one hidden value: not")
+        regions = { piece(10, HIDDEN, 20, 30) }
+        t:eq((GB.ArtAbove(win)), 100, "a piece with a hidden bottom: passed over, the window's own top")
+        regions = { piece(10, 95, 20, 10), piece(10, HIDDEN, 20, 30) }
+        t:eq((GB.ArtAbove(win)), 105, "a plain piece beside it is still measured")
+        win.GetTop = function() return HIDDEN end
+        t:eq(GB.ArtAbove(win), nil, "a window whose own top is hidden: not laid out, as far as Flow knows")
+    end)
+    A.Safe = safe
+    t:ok(ok, "no error: " .. tostring(err))
+end)

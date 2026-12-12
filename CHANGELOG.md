@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.913
+
+- **No taint from Flow's tabs on the game's windows.** Measuring how far a window's art stands above it could
+  do maths on a value the game hides, which the game blocks and blames on Flow (taint.log, from the self-test).
+  A piece with hidden values is now passed over.
+
 ## 0.35.912
 
 - **Flow Boss Drops takes no clicks again.** It's meant to be look only, so a click goes through it to the

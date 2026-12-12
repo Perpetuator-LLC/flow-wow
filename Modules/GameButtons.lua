@@ -167,14 +167,29 @@ end
 -- that cross its top edge over left..right (in the window's scale; nil: all of it), at most GB.REACH
 -- above it, and that piece's name. A piece standing wholly above the window is someone else's tab.
 -- nil when the game hasn't laid the window out; the window's own top when nothing stands out.
+-- (0.35.913) Pure: none of the values is one the game hides (a secret: a piece of a window laid out
+-- from a hidden value answers GetRect with them). Maths on one is blocked and written to taint.log
+-- as taint from Flow, even inside a pcall ("GameButtons.lua:179 look()", 0.35.910's self-test).
+-- nil is fine: it's checked for after.
+function GB.Plain(...)
+    local safe = ns.api and ns.api.Safe
+    if not safe then return true end
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if v ~= nil and safe(v) == nil then return false end
+    end
+    return true
+end
+
 function GB.ArtAbove(win, left, right)
     local okT, top = pcall(win.GetTop, win)
-    if not okT or type(top) ~= "number" then return nil end
+    if not okT or not GB.Plain(top) or type(top) ~= "number" then return nil end
     local ws = win:GetEffectiveScale() or 1
+    if not GB.Plain(ws) then return nil end
     local best, bestPiece = top, nil
     local function look(piece, scale)
         local okR, l, b, w, h = pcall(piece.GetRect, piece)
-        if not (okR and l and b and w and h) then return end
+        if not (okR and GB.Plain(l, b, w, h, scale) and l and b and w and h) then return end
         local k = (scale or ws) / ws
         l, b, w, h = l * k, b * k, w * k, h * k
         local t = b + h
@@ -184,6 +199,7 @@ function GB.ArtAbove(win, left, right)
     end
     local function walk(f, depth)
         local s = f:GetEffectiveScale() or ws
+        if not GB.Plain(s) then return end
         for _, r in ipairs({ f:GetRegions() }) do
             pcall(function() if r:IsShown() then look(r, s) end end)
         end
@@ -222,7 +238,7 @@ function GB.Measure(tab)
         local win = p.win
         local ws, ts = win:GetEffectiveScale() or 1, tab:GetEffectiveScale() or 1
         local wt, tb, tl, tr = win:GetTop(), tab:GetBottom(), tab:GetLeft(), tab:GetRight()
-        if not (wt and tb) then return nil end
+        if not (GB.Plain(ws, ts, wt, tb, tl, tr) and wt and tb) then return nil end
         local art, artName = GB.ArtAbove(win, tl and tl * ts / ws, tr and tr * ts / ws)
         local edge = (wt + GB.LIP) * ws
         return { bottom = tb * ts, top = edge, gap = tb * ts - edge,
