@@ -12293,9 +12293,10 @@ ns:Register("test", "click: Flow Auctions opens, lists, and posts nothing away f
     local def = ns:Get("gameButton", "auctionhouse")
     t:ok(def and def.label == "Flow Auctions", "a Flow Auctions button is registered for the auction window")
     if P.AtHouse() or InCombatLockdown() then return end   -- (never press Post at a real auction house)
-    local was = P._Frame() and P._Frame():IsShown()
+    local putBack = ns.auctionHub.Keep()
     local okO, err = pcall(P.Open, P)
-    t:ok(okO and P._Frame() and P._Frame():IsShown(), "the window opens" .. (okO and "" or (": " .. tostring(err))))
+    t:ok(okO and P._Frame() and P._Frame():IsShown() and ns.auctionHub.IsOpen() and ns.auctionHub.view == "sell",
+        "the window opens, on Flow Auctions' Sell view (0.35.920)" .. (okO and "" or (": " .. tostring(err))))
     local posted, why = P:Post({ id = 2318, name = "Light Leather", count = 1, each = 100, vendor = 15 })
     t:ok(posted == false and why == "open the auction house first", "away from an auction house nothing is posted")
     local f = P._Frame()
@@ -12304,7 +12305,7 @@ ns:Register("test", "click: Flow Auctions opens, lists, and posts nothing away f
     local okD = pcall(function() f.durations[3]:GetScript("OnClick")(f.durations[3]) end)
     t:ok(okD and P.Duration() == 3, "48 h on a click")
     ns.db.ah.duration = nil
-    if not was then f:Hide() end
+    putBack()
 end)
 
 -------------------------------------------------------------------------------
@@ -18462,16 +18463,16 @@ ns:Register("test", "click: Flow Trader opens from the auction house's tab; a bu
     t:ok(def and def.label == "Flow Trader", "a Flow Trader tab is registered for the auction house")
     t:ok(def.x and def.x < ns.gameButtons.X, "to the left of the Flow Auctions tab, not on it")
     if InCombatLockdown() then return end
-    local was = T._Frame() and T._Frame():IsShown()
+    local putBack = ns.auctionHub.Keep()
     local deals, job = T.deals, T.job
     T.deals = { { id = 2589, name = "Linen Cloth", kind = "vendor", qty = 20, cost = 200, gain = 60, limit = 13 } }
     local filterWas = ns.db.trader.filter
     ns.db.trader.filter = "all"   -- (0.35.528: every kind of deal shows)
-    if was then T._Frame():Hide() end
+    pcall(ns.auctionHub.Hide, ns.auctionHub)
     local ok, err = pcall(def.click)
     t:ok(ok, "a click on the tab runs" .. (ok and "" or (": " .. tostring(err))))
     local f = T._Frame()
-    t:ok(f and f:IsShown(), "the window is up")
+    t:ok(f and f:IsShown() and ns.auctionHub.IsOpen() and ns.auctionHub.view == "buy", "the window is up: Flow Auctions on Buy (0.35.920)")
     if f then
         local r = f.rows[1]
         for _, row in ipairs(f.rows) do if row.deal == T.deals[1] then r = row end end   -- (your route's own purchases come first)
@@ -18495,7 +18496,8 @@ ns:Register("test", "click: Flow Trader opens from the auction house's tab; a bu
     end
     T.deals, T.job = deals, job
     ns.db.trader.filter = filterWas
-    if f then T:Fill(); if was then f:Show() end end
+    if f then T:Fill() end
+    putBack()
     local okL, lines = pcall(T.Lines)
     t:ok(okL and lines[2]:find("this client: search", 1, true), "/flow trader says which auction calls this client has" .. (okL and "" or (": " .. tostring(lines))))
     t:eq(type(ns.auction.Busy()), "boolean", "the auction reader says whether it's busy")
@@ -23716,8 +23718,6 @@ ns:Register("test", "click: the auction house has one Flow tab, with a Summary, 
     if InCombatLockdown() or P.AtHouse() then return end   -- (never press Post at a real auction house)
     local hf = H._Frame()
     local hubWas = hf and hf:IsShown()
-    local pWas = P._Frame() and P._Frame():IsShown()
-    local tWas = T._Frame() and T._Frame():IsShown()
     local view = H.view
     if hubWas then H:Hide() end
     local ok, err = pcall(def.click)
@@ -23753,8 +23753,6 @@ ns:Register("test", "click: the auction house has one Flow tab, with a Summary, 
     end
     H.view = view
     if hubWas then pcall(H.Show, H, view) end
-    if pWas and P._Frame() then P._Frame():Show() end
-    if tWas and T._Frame() then T._Frame():Show() end
 end)
 
 -------------------------------------------------------------------------------
@@ -23802,52 +23800,6 @@ ns:Register("test", "auctions: a thing marked for the auction house is offered t
     v = D.SurplusVerdict(3, "for Skinning: Camp Chair", 33, nil, money, true)
     t:ok(v.action == "sell" and v.rule == "surplusMaterial", "what's over your professions' need follows the same rule")
     t:ok(pcall(P.List), "the list builds")
-end)
-
--------------------------------------------------------------------------------
--- 0.35.472: under Flow Auctions' bar the Sell and Buy lists have no title bar
--- of their own.
--------------------------------------------------------------------------------
-
-ns:Register("test", "click: docked under Flow Auctions' bar, the Sell and Buy lists drop their own title and close button", function(t)
-    local H, P, T = ns.auctionHub, ns.posting, ns.trader
-    t:eq(H.DockOffset(24), 24, "a docked list is pulled up by its title bar's height: no gap where the title was")
-    local fake = { head = { SetShown = function(self, v) self.on = v end }, closeButton = { SetShown = function(self, v) self.on = v end } }
-    H.Bare(fake, true)
-    t:ok(fake.head.on == false and fake.closeButton.on == false and fake.flowDocked == true, "docked: its title and close button are hidden")
-    H.Bare(fake, false)
-    t:ok(fake.head.on == true and fake.closeButton.on == true and fake.flowDocked == nil, "by itself again: both back")
-    t:ok(pcall(H.Bare, nil, true), "no window yet: nothing happens")
-    if InCombatLockdown() or P.AtHouse() then return end
-    local hf = H._Frame()
-    local hubWas, view = hf and hf:IsShown(), H.view
-    local pWas = P._Frame() and P._Frame():IsShown()
-    local tWas = T._Frame() and T._Frame():IsShown()
-    pcall(H.Show, H, "sell")
-    hf = H._Frame()
-    local pf = P._Frame()
-    if hf and pf then
-        t:ok(pf:IsShown() and not pf.head:IsShown() and not pf.closeButton:IsShown(), "Sell: the list shows without \"Flow Auctions\" over it a second time")
-        t:ok(hf:GetFrameLevel() > pf:GetFrameLevel(), "the bar lies over the strip where the list's title was")
-        t:near(pf:GetWidth(), hf:GetWidth(), 1, "and the list is as wide as the bar")
-    end
-    if ns.db.trader then
-        pcall(H.Show, H, "buy")
-        local tf = T._Frame()
-        if tf then t:ok(tf:IsShown() and not tf.head:IsShown() and not tf.closeButton:IsShown(), "Buy: the same, no \"Flow Trader\" title") end
-        if pf then t:ok(pf.head:IsShown() or not pf:IsShown(), "the list that was put away has its title back") end
-    end
-    pcall(H.Hide, H)
-    pf = P._Frame()
-    if pf then
-        pf:Show()
-        t:ok(pf.head:IsShown() and pf.closeButton:IsShown(), "opened by itself after that, a list is a whole window again")
-        pf:Hide()
-    end
-    H.view = view
-    if hubWas then pcall(H.Show, H, view) end
-    if pWas and P._Frame() then P._Frame():Show() end
-    if tWas and T._Frame() then T._Frame():Show() end
 end)
 
 -------------------------------------------------------------------------------
@@ -26561,7 +26513,7 @@ end)
 ns:Register("test", "click: Flow Trader's filters switch what the table shows", function(t)
     if InCombatLockdown() then return end
     local T = ns.trader
-    local was = T._Frame() and T._Frame():IsShown()
+    local putBack = ns.auctionHub.Keep()
     local saved, filterWas = T.deals, ns.db.trader.filter
     T.deals = { { id = 2589, name = "Linen Cloth", kind = "vendor", qty = 20, cost = 200, gain = 60, limit = 13 },
                 { id = 2592, name = "Wool Cloth", kind = "resell", qty = 5, cost = 100, gain = 80, usual = 170, resale = 100 } }
@@ -26594,8 +26546,8 @@ ns:Register("test", "click: Flow Trader's filters switch what the table shows", 
     T.deals, ns.db.trader.filter = saved, filterWas
     if f then
         pcall(T.Fill, T)
-        if not was then f:Hide() end
     end
+    putBack()
 end)
 
 -- 0.35.655: the trading plan's step 1, selling what you hold. Two Eggscilloscope Prototypes (70s each,
@@ -27365,10 +27317,10 @@ ns:Register("test", "auctions: your own count and price for an item's next post"
     end)
 end)
 
-local dragProbe   -- (made once: a test may not make a new frame every run)
-ns:Register("test", "click: Flow Auctions' count and price boxes, and a docked list's drag moves the whole window", function(t)
+ns:Register("test", "click: Flow Auctions' count and price boxes, and a drag on the Sell page moves the whole window", function(t)
     if InCombatLockdown() then return end
     local P, H = ns.posting, ns.auctionHub
+    local putBack = ns.auctionHub.Keep()
     local okO = pcall(P.Open, P)
     local f = P._Frame and P._Frame()
     t:ok(okO and f ~= nil, "Flow Auctions opens")
@@ -27389,17 +27341,11 @@ ns:Register("test", "click: Flow Auctions' count and price boxes, and a docked l
         t:eq(P.Yours(2389) and P.Yours(2389).count, 1, "Enter in the count box keeps 1")
     end)
     pcall(P.Fill, P)
-    -- The drag, docked and not.
-    dragProbe = dragProbe or CreateFrame("Frame")
-    local g = dragProbe
-    g:SetMovable(true)
-    local own = function() end
-    g:SetScript("OnDragStart", own)
-    H.DockDrag(g, true)
-    t:ok(g:GetScript("OnDragStart") ~= own, "docked: its drag is the whole window's")
-    H.DockDrag(g, false)
-    t:eq(g:GetScript("OnDragStart"), own, "undocked: its own again")
-    if f:IsShown() and not (H.IsOpen and H.IsOpen()) then f:Hide() end
+    -- The drag (0.35.920: the page is part of the window; its drag moves the window, never the page alone).
+    t:ok(f.flowHubDrag and type(f:GetScript("OnDragStart")) == "function", "a drag on the Sell page is the whole window's")
+    t:ok(not f:IsMovable(), "the page has no place of its own to be dragged to")
+    t:eq(f:GetParent(), H._Frame(), "it's made inside Flow Auctions' window")
+    putBack()
 end)
 
 -- 0.35.538: sharing combat logs is an answer of its own (a log names everyone around you).
@@ -27477,6 +27423,7 @@ end)
 ns:Register("test", "click: each Flow Auctions row has Post N and Post 1", function(t)
     if InCombatLockdown() then return end
     local P = ns.posting
+    local putBack = ns.auctionHub.Keep()
     local okO = pcall(P.Open, P)
     local f = P._Frame and P._Frame()
     if not (okO and f) then t:ok(false, "Flow Auctions opens") return end
@@ -27492,7 +27439,7 @@ ns:Register("test", "click: each Flow Auctions row has Post N and Post 1", funct
         end)
     end
     pcall(P.Fill, P)
-    if f:IsShown() and not (ns.auctionHub and ns.auctionHub.IsOpen and ns.auctionHub.IsOpen()) then f:Hide() end
+    putBack()
 end)
 
 -- 0.35.540: "It would be super helpful if on the items it said if the item can be
@@ -27542,6 +27489,7 @@ end)
 ns:Register("test", "click: Flow Auctions' gold, silver and copper boxes take Tab, and a changed box keeps the price", function(t)
     if InCombatLockdown() then return end
     local P = ns.posting
+    local putBack = ns.auctionHub.Keep()
     local okO = pcall(P.Open, P)
     local f = P._Frame and P._Frame()
     t:ok(okO and f ~= nil, "Flow Auctions opens")
@@ -27570,8 +27518,7 @@ ns:Register("test", "click: Flow Auctions' gold, silver and copper boxes take Ta
         t:eq(P.Yours(2389) and P.Yours(2389).each, nil, "all three emptied: Flow's price again")
     end)
     pcall(P.Fill, P)
-    local H = ns.auctionHub
-    if f:IsShown() and not (H and H.IsOpen and H.IsOpen()) then f:Hide() end
+    putBack()
 end)
 
 -- 0.35.542: two files set /flow share (party quest sharing and "share what Flow
@@ -27607,6 +27554,7 @@ end)
 ns:Register("test", "click: Flow Auctions' boxes have room inside and between them", function(t)
     if InCombatLockdown() then return end
     local P = ns.posting
+    local putBack = ns.auctionHub.Keep()
     local okO = pcall(P.Open, P)
     local f = P._Frame and P._Frame()
     t:ok(okO and f ~= nil, "Flow Auctions opens")
@@ -27623,8 +27571,7 @@ ns:Register("test", "click: Flow Auctions' boxes have room inside and between th
     local _, _, _, _, y1 = f.rows[1]:GetPoint(1)
     local _, _, _, _, y2 = f.rows[2]:GetPoint(1)
     t:eq(math.floor((y1 or 0) - (y2 or 0) + 0.5), P.ROW_STEP, "rows a little apart")
-    local H = ns.auctionHub
-    if f:IsShown() and not (H and H.IsOpen and H.IsOpen()) then f:Hide() end
+    putBack()
 end)
 
 -- 0.35.544: six size tests read every frame 1.08 times its size; the screen line says why.

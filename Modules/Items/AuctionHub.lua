@@ -16,9 +16,18 @@
 --   Sell     the list of what Flow would post, with a button for each (the
 --            window that was "Flow Auctions")
 --   Buy      listings worth buying, a button for each (it was "Flow Trader")
--- The Sell and Buy lists are the same windows as before, docked under the
--- bar; this file only shows one of them at a time. Buying stays a click per
--- purchase on its own view: nothing on the Summary spends your gold.
+-- The Sell and Buy lists are pages of this one window (0.35.920), shown one at
+-- a time under the bar. Buying stays a click per purchase on its own view:
+-- nothing on the Summary spends your gold.
+--
+-- (0.35.920) "The Summary, Sell, Buy, and the buttons at the very top go behind
+-- the bottom frame until I click on the top frame. So it appears that you still
+-- have two separate frames there." They were: the bar was one Flow window and
+-- each list another, docked under it, each with its own title bar (hidden),
+-- position and place in the stack, so a click on a list raised the list over
+-- the bar. Now the lists are made inside this frame (P.Page, T.Page): one
+-- window, raised, dragged, shown and hidden whole, its rect the bar and the
+-- page together. Only this frame is a Flow window.
 
 local _, ns = ...
 local H = {}
@@ -33,7 +42,8 @@ H.VIEWS = {
 H.view = "sum"
 H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
-H.BUTTON_W = 250            -- (0.35.730) the buttons on the Summary's rows and the bar (0.35.732: was 130,
+H.BAR_H = 48                -- (0.35.920) the bar's height on Sell and Buy: the page starts under it
+H.BUTTON_W = 250           -- (0.35.730) the buttons on the Summary's rows and the bar (0.35.732: was 130,
                             -- "Buy for my route (none)" ran off it; now each also names its item and price)
 
 -- (0.35.732) "On the buttons, it would be nice if it display the name, a proper wow item link with color
@@ -121,10 +131,6 @@ end
 function H.NextToPost(sell) return sell and sell[1] or nil end
 
 local frame
-local function parts()
-    local P, T = ns.posting, ns.trader
-    return P, T, P and P._Frame and P._Frame() or nil, T and T._Frame and T._Frame() or nil
-end
 
 local function build()
     local f = CreateFrame("Frame", "FlowAuctionHub", UIParent)
@@ -260,58 +266,50 @@ function H.SetCheck(def, on)
     if frame and frame:IsShown() then H:Fill() end
 end
 
--- A list's own title bar and close button, on or off (0.35.471: "it's just
--- weird that you have the titles underneath it ... those extra headers should
--- go away"). Docked, the bar above is its title and its close button.
-function H.Bare(f, bare)
-    if not f then return end
-    if f.head then f.head:SetShown(not bare) end
-    if f.closeButton then f.closeButton:SetShown(not bare) end
-    f.flowDocked = bare and true or nil
-    H.DockDrag(f, bare)
+-- (0.35.537) "It actually moved the bottom part of the Flow Auctions, not the entire thing ... Those
+-- should be part of the same window": Ctrl + drag on a page moves the whole window. (The page itself
+-- never moves: it has no place of its own.)
+function H.PageDrag(f)
+    if not (f and f.SetScript) or f.flowHubDrag then return end
+    f.flowHubDrag = true
+    if f.RegisterForDrag then f:RegisterForDrag("LeftButton") end
+    f:SetScript("OnDragStart", function()
+        if frame and ns.MoveKeyDown() and not InCombatLockdown() then frame:StartMoving() end
+    end)
+    f:SetScript("OnDragStop", function()
+        if not frame then return end
+        frame:StopMovingOrSizing()
+        local a, _, b, x, y = frame:GetPoint()
+        ns.db.ah.hubPoint = { a, b, x, y }
+        if ns.screenChange then ns.screenChange.AfterDrag(frame) end   -- (0.35.547: the game keeps no copy of its own)
+    end)
 end
--- While a list is docked, Ctrl + drag on it moves the whole Flow Auctions
--- window (0.35.537: "it actually moved the bottom part of the Flow Auctions,
--- not the entire thing ... Those should be part of the same window"). Its own
--- drag (it moved itself, away from the bar) comes back when it's undocked.
-function H.DockDrag(f, docked)
-    if not (f and f.GetScript and f.SetScript) then return end
-    if docked then
-        if not f.flowOwnDrag then f.flowOwnDrag = { start = f:GetScript("OnDragStart"), stop = f:GetScript("OnDragStop") } end
-        f:SetScript("OnDragStart", function()
-            if frame and ns.MoveKeyDown() then frame:StartMoving() end
-        end)
-        f:SetScript("OnDragStop", function()
-            if not frame then return end
-            frame:StopMovingOrSizing()
-            local a, _, b, x, y = frame:GetPoint()
-            ns.db.ah.hubPoint = { a, b, x, y }
-            if ns.screenChange then ns.screenChange.AfterDrag(frame) end   -- (0.35.547: the game keeps no copy of its own)
-        end)
-    elseif f.flowOwnDrag then
-        f:SetScript("OnDragStart", f.flowOwnDrag.start)
-        f:SetScript("OnDragStop", f.flowOwnDrag.stop)
-        f.flowOwnDrag = nil
-    end
-end
--- Pure: how far a docked list is pulled up under the bar: by its title bar's
--- height, so the strip where its title was is covered and no gap shows.
-function H.DockOffset(titleHeight) return (titleHeight or 0) end
 
--- One of the two lists under the bar, the other put away.
+-- Pure: the window's height. pageH: the page under the bar (nil on the Summary: summaryH).
+function H.HeightWith(pageH, summaryH)
+    if not pageH then return summaryH end
+    return H.BAR_H + pageH
+end
+
+-- One of the two pages under the bar, the other put away. (0.35.920: a page is part of this frame and
+-- lies inside it, under the bar: nothing of it overlaps the tabs, and no level is set by hand.)
 local function dock(show, hide)
-    if hide then
-        if hide:IsShown() then hide:Hide() end
-        H.Bare(hide, false)
-    end
+    if hide and hide:IsShown() then hide:Hide() end
     if show then
-        H.Bare(show, true)
+        H.PageDrag(show)
         show:ClearAllPoints()
-        show:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, H.DockOffset(ns.theme.TITLE_H))
-        show:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, H.DockOffset(ns.theme.TITLE_H))
-        -- (The bar lies over the strip where the list's title was.)
-        frame:SetFrameLevel((show:GetFrameLevel() or 1) + 20)
+        show:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -H.BAR_H)
+        show:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -H.BAR_H)
+        show:Show()
     end
+end
+-- The two pages (nil: not made yet). make: "sell" or "buy", that page is made inside this window
+-- the first time. -> the Sell page, the Buy page
+function H.Pages(make)
+    local P, T = ns.posting, ns.trader
+    if make == "sell" and frame and P and P.Page then pcall(P.Page, frame) end
+    if make == "buy" and frame and T and T.Page then pcall(T.Page, frame) end
+    return P and P._Frame and P._Frame() or nil, T and T._Frame and T._Frame() or nil
 end
 
 -- (0.35.730) "There's 3 rows on the summary ... right across on the right side from 2 sell should be post
@@ -354,12 +352,13 @@ end
 function H:Fill()
     local f = frame
     if not f then return end
-    local P, T, pf, tf = parts()
+    local P, T = ns.posting, ns.trader
+    local pf, tf = H.Pages(H.view)
     for key, tb in pairs(f.tabs) do
         if key == H.view then tb.text:SetTextColor(1, 0.82, 0) else tb.text:SetTextColor(0.6, 0.6, 0.6) end
     end
     local summary = H.view == "sum"
-    f:SetHeight(summary and (56 + H.LINES * 26 + H.CHECKS_H) or 48)
+    local summaryH = 56 + H.LINES * 26 + H.CHECKS_H
     for _, l in ipairs(f.lines) do l:SetShown(summary) end
     H.Place(f, summary)
     f.status:SetShown(summary)
@@ -368,15 +367,16 @@ function H:Fill()
         b:SetChecked(b.def.get() and true or false)
     end
     if H.view == "sell" then
-        if P and P.Open then pcall(P.Open, P) end
-        pf = P and P._Frame and P._Frame() or nil
+        if pf then pcall(P.Fill, P) end
         dock(pf, tf)
+        f:SetHeight(H.HeightWith(pf and pf:GetHeight() or 0, summaryH))
     elseif H.view == "buy" then
-        if T and T.Show then pcall(T.Show, T) end
-        tf = T and T._Frame and T._Frame() or nil
+        if tf then pcall(T.Fill, T) end
         dock(tf, pf)
+        f:SetHeight(H.HeightWith(tf and tf:GetHeight() or 0, summaryH))
     else
         dock(nil, pf); dock(nil, tf)
+        f:SetHeight(summaryH)
         local okS, sell = pcall(function() return P and P.List and P.List() or {} end)
         local okN, needs = pcall(function() return T and T.Needs and T.Needs() or {} end)
         local atHouse = P and P.AtHouse and P.AtHouse() or false
@@ -494,13 +494,20 @@ function H:Show(view)
 end
 function H:Hide()
     H.Light(nil)
-    local _, _, pf, tf = parts()
-    -- (Put away with their own titles back on: opened by themselves they're whole windows.)
-    if pf then pf:Hide(); H.Bare(pf, false) end
-    if tf then tf:Hide(); H.Bare(tf, false) end
+    local pf, tf = H.Pages()
+    if pf then pf:Hide() end
+    if tf then tf:Hide() end
     if frame then frame:Hide() end
 end
 function H.IsOpen() return frame ~= nil and frame:IsShown() end
+-- (0.35.920) For the tests: opening the Sell or Buy list opens this window. -> a function that puts it
+-- back as it was (open on its view, or shut).
+function H.Keep()
+    local open, view = H.IsOpen(), H.view
+    return function()
+        if open then pcall(H.Show, H, view) else pcall(H.Hide, H) end
+    end
+end
 function H._FrameForTests() return frame end
 function H:Toggle()
     if H.IsOpen() then H:Hide() else H:Show("sum") end

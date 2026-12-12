@@ -230,5 +230,24 @@ foreach ($f in $luaFiles) {
 }
 if ($andor -eq 0) { "no 'and false or' / 'and nil or'" }
 
-if ($andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+# (0.35.920) A window is made toplevel only by Modules\Windows.lua, when it becomes a Flow window (its title
+# bar, or ns.windows.Register): a frame made toplevel by hand is raised by the game apart from the window
+# it's part of. Flow Auctions' bar and its Sell and Buy lists were three such windows, docked together:
+# "the Summary, Sell, Buy, and the buttons at the very top go behind the bottom frame until I click on the
+# top frame". (The self-test "windows: no Flow window is made inside another Flow window" checks the rest.)
+$toplevel = 0
+foreach ($f in $luaFiles) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    if ($rel -match '^Modules\\(Windows\.lua|Tests)') { continue }
+    foreach ($s in (Select-String -Path $f.FullName -Pattern ':SetToplevel\(')) {
+        $code = ($s.Line -split '--', 2)[0]
+        if ($code -match ':SetToplevel\(') {
+            "{0}:{1}: SetToplevel by hand: a Flow window is made toplevel by its title bar (ns.theme:TitleBar) or ns.windows.Register, and a part of a window never is: {2}" -f $rel, $s.LineNumber, $s.Line.Trim()
+            $toplevel = 1
+        }
+    }
+}
+if ($toplevel -eq 0) { "no window made toplevel by hand" }
+
+if ($toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

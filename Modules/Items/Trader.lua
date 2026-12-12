@@ -805,27 +805,18 @@ end)
 -------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
-local function build()
-    local f = CreateFrame("Frame", "FlowTrader", UIParent)
-    f:SetSize(T.WIDTH, 132 + T.ROWS * 22)   -- (0.35.528: a table, with filters and a header)
-    f:SetFrameStrata("DIALOG")
-    f:SetPoint("CENTER", UIParent, "CENTER", 420, 40)
+-- (0.35.920) Flow Auctions' Buy page, made inside its window (parent: AuctionHub.lua's frame). It was a
+-- window of its own ("Flow Trader") docked under the bar and raised apart from it. No title bar, strata,
+-- position or close button of its own: the window has those.
+local function build(parent)
+    local f = CreateFrame("Frame", "FlowTrader", parent)
+    f:SetSize(T.WIDTH, 108 + T.ROWS * 22)   -- (0.35.528: a table, with filters and a header)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
-    f.head = ns.theme:TitleBar(f, "Flow Trader", "Interface\\Icons\\INV_Misc_Coin_02")
     f:EnableMouse(true)
-    local p = ns.db.trader.point
-    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
-        if key == "point" then ns.db.trader.point = v end end }), true)
-    tinsert(UISpecialFrames, "FlowTrader")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-    f.closeButton = close   -- (AuctionHub.lua hides it, and the title, while this list is docked under its bar)
-    close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 10, -30); f.note:SetPoint("TOPRIGHT", -10, -30)
+    f.note:SetPoint("TOPLEFT", 10, -6); f.note:SetPoint("TOPRIGHT", -10, -6)
     f.note:SetJustifyH("LEFT")
     -- (0.35.528) The filters: all, vendor flips, resale, for your route.
     f.filters = {}
@@ -1009,16 +1000,23 @@ ns:On("GET_ITEM_INFO_RECEIVED", function()
     C_Timer.After(0.2, function() if T.frame and T.frame:IsShown() then pcall(T.Fill, T) end end)
 end)
 
+-- The Buy page, made inside Flow Auctions' window (parent) the first time.
+function T.Page(parent)
+    if not T.frame and parent and ns.db.trader then T.frame = build(parent) end
+    return T.frame
+end
+-- (0.35.920) Opened by itself (/flow trader show, its tab): Flow Auctions on its Buy view, the one window.
 function T:Show()
-    if not ns.db.trader then return end
-    T.frame = T.frame or build()
-    T:Fill()
-    T.frame:Show()
+    local H = ns.auctionHub
+    if ns.db.trader and H then H:Show("buy") end
 end
 function T:Toggle()
-    if T.frame and T.frame:IsShown() then T.frame:Hide() return end
-    T:Show()
+    local H = ns.auctionHub
+    if not H then return end
+    if H.IsOpen() and H.view == "buy" then H:Hide() else T:Show() end
 end
+-- Pure: the Buy page is what's showing. open: Flow Auctions is; view: its view.
+function T.ShowingIn(open, view) return open and view == "buy" or false end
 function T._Frame() return T.frame end
 
 ns:Register("gameButton", "auctiontrader", {
@@ -1031,7 +1029,10 @@ ns:Register("gameButton", "auctiontrader", {
     -- still opens the list, for /flow buttons and the tests.)
     when = function() return false end,
     tip = "Listings under a vendor's price, or at half an item's usual price or less, from Flow's last read of the auction house. A button buys each; every payment is your click.",
-    isOpen = function() return T.frame ~= nil and T.frame:IsShown() end,
+    isOpen = function()
+        local H = ns.auctionHub
+        return H ~= nil and T.ShowingIn(H.IsOpen(), H.view)
+    end,
     click = function() T:Toggle() end,
 })
 

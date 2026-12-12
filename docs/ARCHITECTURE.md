@@ -267,7 +267,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   it) comes forward, and again a frame later (`W.Flush`, after the game's own raise of the window
   clicked); it remembers the window it was opened from (`W.OpenerOf`) and closes with it
   (`W.Closed`, on OnHide). Each raise first lifts the title bar and what lies on it (the close X)
-  above the window's other contents (`W.LiftBar`, `W.BarParts`).
+  above the window's other contents (`W.LiftBar`, `W.BarParts`). 0.35.920: a window with views or pages
+  is **one** window: every page is made inside it (Flow Auctions' Sell and Buy lists, `P.Page(hub)`,
+  `T.Page(hub)`), never a window of its own docked beside or under it, which is raised apart and lies
+  behind or over the rest. Only `Windows.lua` makes a frame toplevel (lint), and the self-test "windows:
+  no Flow window is made inside another Flow window" fails on a registered window inside another.
 - Bars under the Flow Tracker (`Modules/Nav/RouteTracker.lua`, 0.35.901): a bar that hangs under the
   tracker (the custom route bar, the quicker-way bar) never anchors itself; it calls
   `ns.routeTracker.Hang(bar, order, away)` and `RT.StackBars` lays the shown ones one under another

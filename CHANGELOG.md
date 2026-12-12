@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.920
+
+- **Flow Auctions is one window.** The Summary, Sell and Buy words and the buttons at the top no longer slip
+  behind the list under them until you click the top. The Sell and Buy lists were windows of their own,
+  docked under the bar, and a click on a list brought it up over the bar. Now they're pages of Flow Auctions
+  itself: it comes up, moves and closes all together, above or below another window as a whole. Everything
+  on it works as before, and it stays where you put it. `/flow auctions show` and `/flow trader show` open
+  Flow Auctions on its Sell or Buy view.
+
 ## 0.35.919
 
 - A flight Flow puts on your route always waits a few seconds first, so it doesn't come up while the route is

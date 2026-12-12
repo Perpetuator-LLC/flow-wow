@@ -523,27 +523,20 @@ end)
 local frame
 local function money(c) return ns.Money(c) end
 
-local function build()
-    local f = CreateFrame("Frame", "FlowAuctions", UIParent)
-    f:SetSize(600, 96 + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
-    f:SetFrameStrata("DIALOG")
-    local p = ns.db.ah.postPoint
-    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("LEFT", UIParent, "LEFT", 40, -120) end
+-- (0.35.920) The Sell page of Flow Auctions, made inside its window (parent: AuctionHub.lua's frame).
+-- It was a window of its own docked under the bar, raised apart from it: "the Summary, Sell, Buy, and
+-- the buttons at the very top go behind the bottom frame until I click on the top frame". No title bar,
+-- strata, position or close button of its own: the window has those.
+local function build(parent)
+    local f = CreateFrame("Frame", "FlowAuctions", parent)
+    f:SetSize(600, 72 + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
-    f.head = ns.theme:TitleBar(f, "Flow Auctions", "Interface\\Icons\\INV_Misc_Coin_01")
     f:EnableMouse(true)
-    ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
-        if key == "point" then ns.db.ah.postPoint = v end end }), true)
-    tinsert(UISpecialFrames, "FlowAuctions")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-    f.closeButton = close   -- (AuctionHub.lua hides it, and the title, while this list is docked under its bar)
-    close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 10, -28)
-    f.note:SetPoint("TOPRIGHT", -10, -28)
+    f.note:SetPoint("TOPLEFT", 10, -4)
+    f.note:SetPoint("TOPRIGHT", -10, -4)
     f.note:SetJustifyH("LEFT")
     f.rows = {}
     -- (0.35.537) A box for the price each and one for how many; 0.35.539: what you type
@@ -597,7 +590,7 @@ local function build()
     for i = 1, P.ROWS do
         local r = CreateFrame("Frame", nil, f)
         r:SetHeight(20)
-        r:SetPoint("TOPLEFT", 10, -48 - (i - 1) * P.ROW_STEP)
+        r:SetPoint("TOPLEFT", 10, -24 - (i - 1) * P.ROW_STEP)
         r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
         -- Right to left: Post 1, Post N (the count in the box), the count, the price.
         r.one = button(r, 52, "Post 1", function(row)
@@ -788,13 +781,20 @@ function P:Click(row)
     return ok, why
 end
 
+-- The Sell page, made inside Flow Auctions' window (parent) the first time.
+function P.Page(parent)
+    if not frame and parent then frame = build(parent) end
+    return frame
+end
+-- (0.35.920) Opened by itself (/flow auctions show): Flow Auctions on its Sell view, the one window.
 function P:Open()
-    frame = frame or build()
-    P:Fill()
-    frame:Show()
+    local H = ns.auctionHub
+    if H then H:Show("sell") end
 end
 function P:Toggle()
-    if frame and frame:IsShown() then frame:Hide() else P:Open() end
+    local H = ns.auctionHub
+    if not H then return end
+    if H.IsOpen() and H.view == "sell" then H:Hide() else H:Show("sell") end
 end
 function P._Frame() return frame end
 
