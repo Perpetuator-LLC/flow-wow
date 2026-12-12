@@ -40,6 +40,15 @@ between sessions. (Started 2026-12-02.)
     ~9.9s);
   - many vendor goods sell for *less* than a vendor charges (vials, Mild Spices, Nightcrawlers,
     food and water): never buy those to resell.
+- **Green gear's cheapest listing sits at about its vendor price.** Four random-suffix greens
+  vendored on 2026-12-11 (Pathfinder Vest, Spiked Chain Shield and Shoulder Pads, Pagan Mitts) had
+  three weeks of whole reads at 1.0-1.6x their vendor price (the mitts up to 2.2x; one day's spike
+  apart): at the cheapest, the auction house would have paid about 5s more for the four, before any
+  deposit lost. Flow's
+  vendor-or-auction rule for gear, recipes and other tradeable leftovers (`D.WorthAuction`) asks for
+  about 2.4x the vendor price (what's left after the cut and a 30% fee at least twice the vendor
+  price, and 1s more); trade goods always go to the auction house. Its price is the cheapest of the
+  item ID, **any suffix**: "of Intellect" can't be priced on its own yet.
 - **Crowded markets don't move.** Thousands of Hi-Explosive Bombs listed: no room to play.
 - **The house's cut is 5%** (from your sale letters); the deposit comes back when an item sells.
 - **Limited stock means limited stock.** Sewa Mistrunner had no Strong Fishing Pole on
