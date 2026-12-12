@@ -75,7 +75,7 @@ function CP.Order(plans)
 end
 
 -- Pure: one stage as a line. name(itemID) -> its name.
-function CP.StageLine(st, name)
+function CP.StageLine(st, name, hint)
     local function mats(short)
         local parts = {}
         for _, m in ipairs(st.mats) do
@@ -88,7 +88,9 @@ function CP.StageLine(st, name)
     local what = string.format("%s%d x %s", span, st.crafts, tostring(st.recipe))
     local status = CP.Status(st)
     if status == "learn" then
-        return string.format("   |cff999999Learn first:|r %s%s", what, st.learn and string.format(" (from skill %d)", st.learn) or "")
+        return string.format("   |cff999999Learn first:|r %s%s%s", what,
+            st.learn and string.format(" (from skill %d)", st.learn) or "",
+            hint and (": " .. hint) or "")
     elseif status == "ready" then
         return string.format("   |cff33e64dReady:|r %s (%s)", what, mats(false))
     elseif status == "part" then
@@ -106,7 +108,11 @@ function CP.Lines(plans, name)
             out[#out + 1] = head .. "  |cff999999" .. p.note .. "|r"
         else
             out[#out + 1] = string.format("%s  %d to %d", head, p.rank or 0, p.target or 0)
-            for _, st in ipairs(p.stages or {}) do out[#out + 1] = CP.StageLine(st, name) end
+            for _, st in ipairs(p.stages or {}) do
+                -- Where a recipe you don't know comes from, when a trainer showed it (RecipeSources.lua).
+                local hint = (not st.known) and ns.recipeSources and ns.recipeSources.LearnHint(p.prof, st.recipe) or nil
+                out[#out + 1] = CP.StageLine(st, name, hint)
+            end
             local first = p.stages and p.stages[1]
             if first and (CP.Status(first) == "ready" or CP.Status(first) == "part") then ready = ready + 1 end
         end

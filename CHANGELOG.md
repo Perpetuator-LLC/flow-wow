@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.894
+
+- **The crafting plan says where to learn a recipe you don't know.** "Learn first: 5 x Smelt Tin (from skill 65)"
+  now ends with who teaches it, what it costs and what skill it needs ("Brock teaches it, 1s; your Mining must be
+  65"). It comes from the profession trainer's own window, kept the first time you open it; nothing is shipped or
+  guessed, and a recipe no trainer you've seen teaches shows no hint. Ported from Z-Flow's recipe sources. Not
+  checked in game yet.
+  (Thanks, YourBIMpossible: pull request 59.)
+
 ## 0.35.893
 
 - **Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior get a first rotation.** Flow had none for them, so the key had nothing to suggest. Now each has upkeep buffs out of a fight (armor, shouts, shields, aspects), auto attack, a short single-target attack list, a few group attacks, self-heals for Priest and Shaman, and an interrupt or stun on Alt. Written from the Z-Flow class research, which was general knowledge and not read from the game: expect to adjust it. Damage-over-time spells, pets, stealth, stances and wands are left out for now. A spell you don't know yet is skipped.
