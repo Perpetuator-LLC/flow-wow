@@ -194,6 +194,8 @@ function Adv._ForgetSaid() wipe(saidAt) end   -- (tests)
 function Adv:Print(limit, auto)
     local shown, hidden = self:Shown()
     if auto then
+        -- advice off: nothing said by itself in chat either (only /flow advice asks for it)
+        if not (ns.db.advisor and ns.db.advisor.enabled) then return end
         shown = Adv.Unsaid(shown, saidAt, GetTime() - Adv.SAID_FOR)
         if #shown == 0 then return end
     end
