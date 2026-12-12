@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.903
+
+- **The pull record says the day and Flow's version of each pull** (`/flow buttons pull` and the
+  diagnostics), so a pull from before an update can be told from one after it.
+- The pull record's "no list" line (a form like Aquatic or Travel Form) comes only from your real pull,
+  never from the form you happened to reload in.
+
 ## 0.35.902
 
 - **A spell you give a press stays on that press.** When a button had nothing else to do, Flow moved the

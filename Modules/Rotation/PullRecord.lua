@@ -211,6 +211,11 @@ function PR.Context(situation)
         if ok then ctx.plan, ctx.why, ctx.byId = plan, why, byId end
     end
     ctx.held = FS and FS.heldBack or nil
+    local FN = ns.formsNoList
+    if FN and FN.Record then
+        local okN, nl = pcall(FN.Record, ctx.byId)
+        ctx.noList = okN and nl or nil
+    end
     -- (The form driver: this form's spells, as a change of form would set them.)
     if C and C.formPlan then
         local index = 0
@@ -245,12 +250,13 @@ function PR.Take(frames, ctx, count)
     local sit = PR.Situation()
     ctx = ctx or PR.Context(sit)
     count = count or (ns.buttons and ns.buttons.Count and ns.buttons.Count()) or 1
-    local rec = { at = date("%H:%M:%S"), sit = sit, buttons = {} }
-    local FN = ns.formsNoList
-    if FN and FN.Record then
-        local okN, nl = pcall(FN.Record, ctx and ctx.byId)
-        rec.noList = okN and nl or nil
-    end
+    -- (0.35.903) The day and Flow's version too: the pulls kept span sessions and versions, and a read
+    -- of the diagnostics couldn't tell whether a pull ran before or after a fix.
+    local rec = { at = date("%H:%M:%S"), day = date("%m-%d"), v = ns.Version and ns.Version() or nil, sit = sit, buttons = {} }
+    -- (0.35.903) The form without a list comes with the context (PR.Context reads your form now), so a
+    -- pull a test makes up isn't given the form you happened to reload in: a reload in Travel Form put a
+    -- "no list" line under the test's own pull.
+    rec.noList = ctx and ctx.noList or nil
     for b = 1, math.min(count, #PR.FRAMES) do
         local f = frames(b)
         local entry = { presses = {} }
@@ -295,10 +301,17 @@ function PR.PressText(e)
     if e.note then tags[#tags + 1] = e.note end
     return string.format("%s(%s)", tostring(e.what), table.concat(tags, " "))
 end
+-- Pure: when a pull was, as "12-10 21:30:10 v0.35.903" (a pull kept from before 0.35.903: the time only).
+function PR.When(rec)
+    local s = tostring(rec.at or "?")
+    if rec.day then s = rec.day .. " " .. s end
+    if rec.v then s = s .. " v" .. tostring(rec.v) end
+    return s
+end
 -- Pure: a pull as one line.
 function PR.Line(rec)
     if type(rec) ~= "table" then return "no pull recorded yet" end
-    local parts = { string.format("#%s %s %s", tostring(rec.id or "?"), tostring(rec.at or "?"), PR.SituationText(rec.sit)) }
+    local parts = { string.format("#%s %s %s", tostring(rec.id or "?"), PR.When(rec), PR.SituationText(rec.sit)) }
     for b = 1, #PR.FRAMES do
         local e = rec.buttons and rec.buttons[b]
         if e then
@@ -342,7 +355,7 @@ PR.NAMES = { key = "key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "C
 function PR.PrintLines(rec)
     rec = rec or PR.Last()
     if not rec then return { "no pull recorded yet: one is kept at the start of each fight" } end
-    local out = { string.format("the last pull (#%s at %s): %s", tostring(rec.id or "?"), tostring(rec.at or "?"), PR.SituationText(rec.sit)) }
+    local out = { string.format("the last pull (#%s at %s): %s", tostring(rec.id or "?"), PR.When(rec), PR.SituationText(rec.sit)) }
     for b = 1, #PR.FRAMES do
         local e = rec.buttons and rec.buttons[b]
         if e then

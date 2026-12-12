@@ -109,6 +109,25 @@ ns:Register("test", "pull record: stealthed, the key is the opener and the list 
     t:eq((PR.Rule(2, "key", { item = "item:6256" }, ctx)), "pole", "button 2 is your weapon back")
 end)
 
+-- 0.35.903: the record's "no list" form came from the form you were in, even for a test's own pull (a
+-- reload in Travel Form failed "/flow buttons pull: a line per button"); and the pulls kept span days
+-- and versions, so each says its day and Flow's version.
+ns:Register("test", "pull record: a made-up pull gets no form from you; each pull says its day and version", function(t)
+    local PR = ns.pullRecord
+    local frames, ctx = scene({ n = 0 })
+    local rec = PR.Take(frames, ctx, 4)
+    t:eq(rec.noList, nil, "the test's own context has no form without a list: none, whatever form you're in")
+    ctx.noList = { form = "Aquatic Form", spells = { "Wrath" }, more = 0 }
+    t:eq(PR.Take(frames, ctx, 4).noList, ctx.noList, "the context's own is kept")
+    t:ok(type(rec.day) == "string" and rec.day:match("^%d%d%-%d%d$") ~= nil, "the day: " .. tostring(rec.day))
+    t:ok(rec.v ~= nil, "Flow's version: " .. tostring(rec.v))
+    t:eq(PR.When({ at = "21:30:10", day = "12-10", v = "0.35.903" }), "12-10 21:30:10 v0.35.903", "as words")
+    t:eq(PR.When({ at = "21:30:10" }), "21:30:10", "one kept from before: the time only")
+    t:ok(PR.Line({ id = 3, at = "21:30:10", day = "12-10", v = "0.35.903", buttons = {} }):find("^#3 12%-10 21:30:10 v0%.35%.899 ") ~= nil, "the [pull] line starts with it")
+    local okC, live = pcall(PR.Context, PR.Situation())
+    t:ok(okC and type(live) == "table", "the live context still reads: " .. tostring(not okC and live or ""))
+end)
+
 ns:Register("test", "pull record: the last 20 are kept, numbered", function(t)
     local PR = ns.pullRecord
     local store = {}
