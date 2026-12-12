@@ -198,6 +198,17 @@ function FS.KeepHere(cur, key, fly, me, flights, yards)
     return { from = cur.from, to = cur.to }
 end
 
+-- (0.35.919) Pure: the flight waiting to settle (FS.cand, RS.TravelReady) after this plan. wanted: the
+-- quickest way to the step has a flight in it now; ready: it settled and goes on the route. It lives only
+-- while each plan still wants that flight: shown, or no longer wanted, it's gone. On 910 the flight for the
+-- class trainer was shown at 20:45:55 and taken, and the candidate stayed: 43 minutes later the diagnostics
+-- still said "waiting to settle: a flight for train:class, first for 2601 s", and a new flight for that
+-- step would have counted as settled at once.
+function FS.CandAfter(cand, wanted, ready)
+    if not wanted or ready then return nil end
+    return cand
+end
+
 -- The step now, or nil. me: N:PlayerPos().
 function FS.Step(me)
     local N, T = ns.nav, ns.transit
@@ -205,7 +216,7 @@ function FS.Step(me)
     if UnitOnTaxi and UnitOnTaxi("player") then return nil end
     local target = FS.Target(N.plan)
     local pt = target and target.point
-    if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current = nil return nil end
+    if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current, FS.cand = nil, nil return nil end
     -- The walk it's weighed against: by the gates, as the arrow would walk it (Nav.lua steer, 0.35.785).
     local direct = dist(me.wx, me.wy, pt.wx, pt.wy)
     local via = ns.gates and ns.gates.Via and ns.gates.Via(me, pt) or nil
@@ -230,10 +241,12 @@ function FS.Step(me)
     -- the route started with a bank errand in Thunder Bluff; three seconds later Sceptre of Light's pickup came
     -- in, and the flight had already gone up at 16:54:24. Once shown, it stays (FS.Target, RouteSettle.lua).
     local shown = FS.current and FS.current.forKey == target.goal.key and FS.current.stepAt
+    if not fly then FS.cand = FS.CandAfter(FS.cand, false, false) end
     if fly and not shown and ns.routeSettle and ns.routeSettle.TravelReady then
         local RS = ns.routeSettle
         local ready
         ready, FS.cand = RS.TravelReady(FS.cand, target.goal.key, now, N.planVersion, RS.pending)
+        FS.cand = FS.CandAfter(FS.cand, true, ready)
         if not ready then
             FS.current = nil
             if FS.cand and not FS.cand.asked and C_Timer and N.RequestCollect then
@@ -307,7 +320,7 @@ function FS.Begun()
         ns:Log("nav", string.format("trip: you flew to %s, not %s as the flight step had it: %s isn't held first",
             tostring(to), tostring(cur.to), tostring(cur.forKey)))
     end
-    FS.current = nil
+    FS.current, FS.cand = nil, nil   -- (0.35.919: the flight began: nothing waits to settle)
     if not N then return nil end
     if key and N.Commit then N.Commit(key, "flight", time()) end
     if N.Collect then pcall(N.Collect, N) end

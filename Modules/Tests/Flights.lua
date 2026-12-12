@@ -198,6 +198,12 @@ ns:Register("test", "route: the flight step is the travel planner's flight, held
     t:eq(FS.BegunFor({ forKey = "a", stepAt = 100 }, 150), "a", "a flight taken while its step was on the route: for that step")
     t:eq(FS.BegunFor({ forKey = "a", stepAt = 100 }, 100 + FS.KEEP + 1), nil, "long after: not")
     t:eq(FS.BegunFor(nil, 100), nil, "no flight step: nothing")
+    -- (0.35.919) The flight waiting to settle lives only while each plan still wants it.
+    local cand = { key = "train:class", since = 100, v = 1 }
+    t:eq(FS.CandAfter(cand, true, false), cand, "still wanted, not settled: it keeps waiting")
+    t:eq(FS.CandAfter(cand, true, true), nil, "settled and shown: nothing waits")
+    t:eq(FS.CandAfter(cand, false, false), nil, "no flight wanted now: nothing waits (a later one starts afresh)")
+    t:eq(FS.CandAfter(nil, true, false), nil, "nothing waiting: nothing")
     local tgt = FS.Target({ { goal = { key = "fly:A>B" } }, { goal = { key = "ride:x" } }, { goal = { key = "123:done" } } })
     t:eq(tgt and tgt.goal.key, "123:done", "the step the next leg is for: past the flight and zeppelin steps")
     -- The source, with the travel planner saying fly (Flow's own functions stood in for, never the game's).
@@ -224,7 +230,10 @@ ns:Register("test", "route: the flight step is the travel planner's flight, held
                         t:ok(okW and waiting == nil and FS.cand and FS.cand.key == "123:done", "a new flight waits for the route to settle on its step")
                         FS.cand = { key = "123:done", since = -10000, v = -1, asked = true }   -- (its step first long since)
                         local ok, list = pcall(collect)
+                        -- (0.35.919) Shown: it no longer waits (910's "waiting to settle ... for 2601 s").
+                        local candShown = FS.cand
                         FS.cand, RS.pending = savedCand, savedPending
+                        t:eq(candShown, nil, "once the flight is shown, nothing waits to settle")
                         t:ok(ok and type(list) == "table" and list[1], "a step" .. (ok and "" or (": " .. tostring(list))))
                         local g = ok and list and list[1]
                         t:eq(g and g.text, "Fly from Freewind Post to Thunder Bluff", "fly from Freewind Post to Thunder Bluff")

@@ -28,7 +28,7 @@ ns:Register("test", "route: a flight taken at a flight map begins once, and hold
     -- flight, to Thunder Bluff, and FS.Elsewhere rightly refused to hold a step for Zoram'gar.
     local function begin(takenTo)
         local committed
-        local savedCur = FS.current
+        local savedCur, savedCand = FS.current, FS.cand
         local ok, err = pcall(function()
             with(N, "taxiTrip", { from = "Crossroads, The Barrens", to = takenTo, start = 100, begun = true }, function()
                 with(N, "fly", nil, function()
@@ -41,7 +41,7 @@ ns:Register("test", "route: a flight taken at a flight map begins once, and hold
                 end)
             end)
         end)
-        FS.current = savedCur
+        FS.current, FS.cand = savedCur, savedCand
         t:ok(ok, "ran: " .. tostring(err))
         return committed
     end

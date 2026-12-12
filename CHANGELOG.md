@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.919
+
+- A flight Flow puts on your route always waits a few seconds first, so it doesn't come up while the route is
+  still settling. That wait used to be skipped for a step Flow had already flown you toward earlier in the
+  session. Each new flight now waits afresh. The diagnostics also no longer show a long-gone flight as
+  "waiting to settle".
+
 ## 0.35.918
 
 - Two self-tests no longer fail because of how you play. The map pin test now checks both map looks (the
