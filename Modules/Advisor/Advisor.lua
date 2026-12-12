@@ -370,7 +370,11 @@ end
 ns:OnLoad(function(saved)
     saved.advisor = saved.advisor or {}
     saved.advisor.hidden = saved.advisor.hidden or {}
-    if saved.advisor.enabled == nil then saved.advisor.enabled = true end
+    -- off unless you turn it on (/flow advice on); one-time switch-off for saves that took the old on default
+    if not saved.advisor.offByDefault then
+        saved.advisor.enabled = false
+        saved.advisor.offByDefault = true
+    end
     button = buildButton()
 end)
 ns:PerCharacter("advisor.hidden")   -- what you hid is about your character
