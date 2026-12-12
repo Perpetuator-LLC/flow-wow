@@ -340,7 +340,11 @@ function W.Register(f, opts)
     -- windows opened from it close with it. Most windows set their own OnShow or
     -- OnDragStart after their title bar made them a window (ns:MakeMovable does): that
     -- would drop the hook, so it's put back after.
+    -- (0.35.912) Hooking OnMouseDown turns the mouse on: a window made look only (Flow Boss Drops,
+    -- EnableMouse(false), clicks go through to the game) took clicks again. It keeps its choice.
+    local lookOnly = f.IsMouseEnabled and not f:IsMouseEnabled()
     for name, fn in pairs(W.HOOKED) do f:HookScript(name, fn) end
+    if lookOnly then f:EnableMouse(false) end
     hooksecurefunc(f, "SetScript", function(self, name)
         if W.HOOKED[name] then self:HookScript(name, W.HOOKED[name]) end
     end)

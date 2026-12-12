@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.912
+
+- **Flow Boss Drops takes no clicks again.** It's meant to be look only, so a click goes through it to the
+  game in a boss fight; becoming a Flow window had turned its mouse back on. Any Flow window made look only
+  stays that way.
+
 ## 0.35.911
 
 - **Your custom route's history is yours again.** A self-test wrote "a line removed: Cure Poison" into it

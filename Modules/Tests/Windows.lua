@@ -241,3 +241,22 @@ ns:Register("test", "click: a Flow window's close X lies above its own contents 
     end
     pairDone(a, b)
 end)
+
+-- 0.35.912: a window made look only (EnableMouse(false): clicks go through it to the game) stays look only
+-- when its title bar makes it a Flow window: hooking OnMouseDown had turned the mouse on (Flow Boss Drops
+-- failed "look only: it takes no clicks" on 0.35.910). One that takes clicks keeps them.
+local lookOnlyWin
+ns:Register("test", "windows: a look-only window stays look only once it's a Flow window", function(t)
+    if not lookOnlyWin then
+        lookOnlyWin = CreateFrame("Frame", nil, UIParent)
+        lookOnlyWin:SetSize(100, 40); lookOnlyWin:SetAlpha(0)
+        lookOnlyWin:EnableMouse(false)
+        ns.theme:TitleBar(lookOnlyWin, "Flow Test Look")
+        lookOnlyWin:Hide()
+    end
+    t:ok(ns.windows.known[lookOnlyWin] == true, "its title bar made it a Flow window")
+    t:ok(not lookOnlyWin:IsMouseEnabled(), "it still takes no clicks")
+    local a = windowPair()
+    t:ok(a:IsMouseEnabled(), "a window that takes clicks still does")
+    noClick()
+end)
