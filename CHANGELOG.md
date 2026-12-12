@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.911
+
+- **Your custom route's history is yours again.** A self-test wrote "a line removed: Cure Poison" into it
+  (the diagnostics' "what happened to it last") at every test run; it now keeps a history of its own. The
+  pull record's self-test also looked for the wrong version number and failed on 0.35.910.
+
 ## 0.35.910
 
 - **A spell for each form and situation on any press.** In Flow Buttons' Casts column, a click on a press now

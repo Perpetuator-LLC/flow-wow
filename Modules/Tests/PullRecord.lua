@@ -123,7 +123,7 @@ ns:Register("test", "pull record: a made-up pull gets no form from you; each pul
     t:ok(rec.v ~= nil, "Flow's version: " .. tostring(rec.v))
     t:eq(PR.When({ at = "21:30:10", day = "12-10", v = "0.35.903" }), "12-10 21:30:10 v0.35.903", "as words")
     t:eq(PR.When({ at = "21:30:10" }), "21:30:10", "one kept from before: the time only")
-    t:ok(PR.Line({ id = 3, at = "21:30:10", day = "12-10", v = "0.35.903", buttons = {} }):find("^#3 12%-10 21:30:10 v0%.35%.899 ") ~= nil, "the [pull] line starts with it")
+    t:ok(PR.Line({ id = 3, at = "21:30:10", day = "12-10", v = "0.35.903", buttons = {} }):find("^#3 12%-10 21:30:10 v0%.35%.903 ") ~= nil, "the [pull] line starts with it")
     local okC, live = pcall(PR.Context, PR.Situation())
     t:ok(okC and type(live) == "table", "the live context still reads: " .. tostring(not okC and live or ""))
 end)

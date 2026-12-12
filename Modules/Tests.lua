@@ -27636,12 +27636,18 @@ ns:Register("test", "arrow: the dungeon run's line only on the dungeon route; a 
     t:ok(all:find("dungeon entry for Blackfathom Deeps", 1, true) ~= nil, "a dungeon line has the dungeon route's choice under it")
     t:ok(all:find("Clear your custom route", 1, true) ~= nil, "and it can be cleared")
     -- Taking one out (of two): the other stays.
-    with(ns.db.nav, "focus", { { title = "Cure Poison", quest = 987654001 }, { title = "Other", quest = 987654002 } }, function()
-        local okR = pcall(items[2].func)
-        removed = ns.db.nav.focus
-        -- (0.35.705: by its quest, not its title: with a custom route of yours active, titles are filled from the quest data.)
-        t:ok(okR and #removed == 1 and removed[1].quest == 987654002, "Take out: that line goes, the rest stays")
+    -- (0.35.911: inside a history of its own: "a line removed: Cure Poison" went into the player's custom route
+    -- history, the diagnostics' "what happened to it last", at every test run since 0.35.546.)
+    local history = ns.db.nav.focusLog
+    with(ns.db.nav, "focusLog", {}, function()
+        with(ns.db.nav, "focus", { { title = "Cure Poison", quest = 987654001 }, { title = "Other", quest = 987654002 } }, function()
+            local okR = pcall(items[2].func)
+            removed = ns.db.nav.focus
+            -- (0.35.705: by its quest, not its title: with a custom route of yours active, titles are filled from the quest data.)
+            t:ok(okR and #removed == 1 and removed[1].quest == 987654002, "Take out: that line goes, the rest stays")
+        end)
     end)
+    t:ok(ns.db.nav.focusLog == history, "your custom route's history is left as it was")
     -- The lines on the arrow, as they'd show.
     if not (_G.FlowNavArrow and not InCombatLockdown()) then return end
     with(F, "Active", function() return true end, function()
