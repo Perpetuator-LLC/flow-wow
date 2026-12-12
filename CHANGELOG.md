@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.35.921
+
+- **Flow Auctions posts only from a price it read at this visit.** On 5 December seven Medium Hide went up at
+  3.93s from a price Flow had read 19 hours before; its own look-up of the item came back 18 seconds later
+  with 4.88s as the cheapest. Now, when Flow's price for an item is older than this visit (and over 15
+  minutes old), a click on Post or Post next looks it up first and says so: "Flow's price for it is from
+  19 h ago: looking it up now, click again in a moment". A price you typed yourself is posted as you set it.
+- **A neutral town's auction house keeps its own prices.** Booty Bay, Gadgetzan and Everlook have one house
+  for both factions, with different listings. Flow kept every house's prices together, so Flow Prices
+  showed a cheapest Medium Hide of 3.25s that only Gadgetzan had. Now a neutral house's prices are kept
+  apart while you stand at it; your own faction's are used everywhere else. Prices read before this
+  version are still mixed in.
+- **Each post, and what became of it.** `/flow posts` lists your posts (the last 1,000 for each
+  character). Each one shows:
+  - how the listings stood when you posted: the cheapest, the prices at 10%, 25% and half of the units
+    listed, and how many units were cheaper than yours;
+  - how old Flow's price was, and at which auction house;
+  - when the game said "A buyer has been found" (how long it really took to sell, not when you next
+    opened the mailbox);
+  - what the letters brought, including one letter that paid for two of your posts at once.
+- **How an item's listings stand, not only the cheapest.** For what's in your bags, what you posted in
+  the last 30 days and what you watch, each full read of the auction house now keeps how many are listed,
+  the cheapest and how many at that price, the prices at 5%, 10%, 25% and half of the units, the average
+  and the dearest. Your own listings aren't counted. Each look-up of an item keeps its listings until you
+  log out. `/flow book <item>` shows them. This is the data a pricing test will need; nothing about the
+  price Flow asks has changed.
+
 ## 0.35.920
 
 - **Flow Auctions is one window.** The Summary, Sell and Buy words and the buttons at the top no longer slip

@@ -40,14 +40,56 @@ local open = false
 -- Without the FlowPrices add-on (not installed, or turned off) the history stays in FlowDB, as before.
 -------------------------------------------------------------------------------
 AH.HISTORY_ADDON = "FlowPrices"
--- The realm and faction prices are kept under ("-Horde" when the game names no realm).
+-------------------------------------------------------------------------------
+-- (0.35.919) Which auction house. The towns of the Steamwheedle Cartel (Booty Bay, Gadgetzan, Everlook)
+-- have one house for both factions, with its own listings and prices. Flow kept prices by realm and
+-- faction only, so three whole reads of a neutral house (29 Nov twice, 5 Dec: ~5,000 items against
+-- ~7,100, only 6-7% of prices within 2% of the Horde reads either side) went into the Horde history:
+-- Flow Prices drew a cheapest Medium Hide of 3.25s that our own market never had. Now a neutral house's
+-- prices go under "<realm>-Neutral", while you stand at it; everything else stays your faction's.
+-- It goes by the auctioneer's faction (the game's word), else by the zone (classic map IDs of
+-- Stranglethorn Vale, Tanaris, Winterspring and anything inside them). Both are logged at each visit.
+-------------------------------------------------------------------------------
+AH.NEUTRAL_MAPS = { [1434] = true, [1446] = true, [1452] = true }
+AH.house = nil   -- "Neutral" while a neutral house is open; nil: your faction's
+-- Pure: the house's name: your faction, or "Neutral". npcFaction: UnitFactionGroup("npc") (nil: not
+-- said); maps: the map you stand on and its parents, innermost first; faction: yours.
+function AH.HouseOf(npcFaction, maps, faction)
+    if npcFaction ~= nil and npcFaction == faction then return faction end
+    for _, m in ipairs(maps or {}) do
+        if AH.NEUTRAL_MAPS[m] then return "Neutral" end
+    end
+    return faction
+end
+-- The map you stand on and its parents, innermost first.
+function AH.MapChain()
+    local out = {}
+    local CM = C_Map
+    if not (CM and CM.GetBestMapForUnit) then return out end
+    local ok, m = pcall(CM.GetBestMapForUnit, "player")
+    m = ok and tonumber(m) or nil
+    while m and #out < 8 do
+        out[#out + 1] = m
+        local okI, info = pcall(CM.GetMapInfo, m)
+        m = okI and type(info) == "table" and tonumber(info.parentMapID) or nil
+        if m == 0 then m = nil end
+    end
+    return out
+end
+-- The realm and faction prices are kept under ("-Horde" when the game names no realm); a neutral
+-- house's while you stand at one ("-Neutral"). faction: your own, always.
 local function realmKey()
     local r = GetRealmName and GetRealmName() or ""
     if r == "" and GetNormalizedRealmName then r = GetNormalizedRealmName() or "" end
     local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
-    return r .. "-" .. faction, faction
+    return r .. "-" .. (AH.house or faction), faction, r .. "-" .. faction
 end
 AH.RealmKey = realmKey
+-- The house open now, or the one you'd sell at: "Horde", "Alliance" or "Neutral".
+function AH.House()
+    local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
+    return AH.house or faction
+end
 
 -- The latest prices (always loaded).
 local function latest()
@@ -137,11 +179,29 @@ end
 
 -- The history, when it's loaded (nil: not this session).
 AH.hist, AH.where = nil, nil
+-- (0.35.919) The whole saved store ({ [house key] = items }), and which house's AH.hist is.
+AH.root, AH.histKey = nil, nil
+-- The latest prices of the house now (a neutral one has its own: ns.db.ah.now["<realm>-Neutral"]), from
+-- its history, for whatever a session without the history missed.
+local function catchUp(items)
+    local l = latest()
+    for id, e in pairs(items or {}) do
+        if type(e) == "table" and e.price and (l.t[id] == nil or (tonumber(e.at) or 0) > l.t[id]) then l.p[id], l.t[id] = e.price, e.at end
+    end
+    knownCount = nil
+end
 -- Loads the history (the FlowPrices add-on), once a session, never while you log out. -> the store, or nil
+-- (0.35.919) Once loaded, the house you stand at picks which part of it: your faction's, or a neutral one's.
 function AH.LoadHistory(why)
-    if AH.hist then return AH.hist end
+    local key, faction, home = realmKey()
+    if AH.hist and AH.histKey == key then return AH.hist end
+    if AH.root then
+        AH.root[key] = AH.root[key] or {}
+        AH.hist, AH.histKey = AH.root[key], key
+        catchUp(AH.hist)
+        return AH.hist
+    end
     if ns.loggingOut then return nil end
-    local key, faction = realmKey()
     local clock = debugprofilestop or function() return 0 end
     local t0 = clock()
     local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
@@ -159,27 +219,24 @@ function AH.LoadHistory(why)
         AH.where = "Flow's own saved data (the FlowPrices add-on " .. tostring(okL and (reason or "didn't load") or "couldn't be asked") .. ")"
     end
     -- What FlowDB still holds moves in (once), and older copies of your faction's join this realm's.
+    -- (0.35.919: always into your faction's own, `home`, even when this load happens at a neutral house.)
     local moved = 0
     if root ~= ns.db.ah.prices and type(ns.db.ah.prices) == "table" then
-        moved = AH.Fold(root, ns.db.ah.prices, key, faction)
+        moved = AH.Fold(root, ns.db.ah.prices, home, faction)
         ns.db.ah.prices = nil
     end
     local others = {}
     for realm, items in pairs(root) do
-        if realm ~= key and realm:sub(-#faction - 1) == "-" .. faction then others[realm] = items end
+        if realm ~= home and realm:sub(-#faction - 1) == "-" .. faction then others[realm] = items end
     end
     if next(others) then
         for realm in pairs(others) do root[realm] = nil end
-        moved = moved + AH.Fold(root, others, key, faction)
+        moved = moved + AH.Fold(root, others, home, faction)
     end
     root[key] = root[key] or {}
-    AH.hist = root[key]
+    AH.root, AH.hist, AH.histKey = root, root[key], key
     -- The latest prices from it (the first time, and whatever a session without them missed).
-    local l = latest()
-    for id, e in pairs(AH.hist) do
-        if type(e) == "table" and e.price and (l.t[id] == nil or (tonumber(e.at) or 0) > l.t[id]) then l.p[id], l.t[id] = e.price, e.at end
-    end
-    knownCount = nil
+    catchUp(AH.hist)
     AH.loadMs = clock() - t0
     ns:Log("ah", string.format("price history loaded (%s) from %s in %.0f ms%s", tostring(why or "?"), AH.where, AH.loadMs,
         moved > 0 and string.format("; %d item(s) moved in", moved) or ""))
@@ -187,13 +244,16 @@ function AH.LoadHistory(why)
 end
 -- The history to read: loaded (asked for now, unless `noLoad`), else what's known without it: a view of
 -- the latest prices ({ [id] = { price, at } }), kept for the session, never saved.
-local view
+local view, viewKey
 local function history(why, noLoad)
-    if AH.hist then return AH.hist end
-    if not noLoad then
+    local key = realmKey()
+    if AH.hist and AH.histKey == key then return AH.hist end
+    -- (0.35.919: loaded already, another house: picking its part costs nothing, so even with noLoad.)
+    if not noLoad or AH.root then
         local ok, h = pcall(AH.LoadHistory, why)
         if ok and h then return h end
     end
+    if viewKey ~= key then view, viewKey = nil, key end
     if not view then
         view = {}
         local l = latest()
@@ -440,7 +500,7 @@ function AH.NewCalls()
     local out = {}
     for _, name in ipairs({ "SendSearchQuery", "MakeItemKey", "GetCommoditySearchResultInfo", "GetItemSearchResultInfo",
                             "GetNumItemSearchResults", "ReplicateItems", "GetNumReplicateItems", "GetReplicateItemInfo",
-                            "IsThrottledMessageSystemReady", "SendBrowseQuery" }) do
+                            "IsThrottledMessageSystemReady", "SendBrowseQuery", "GetNumCommoditySearchResults", "HasFullCommoditySearchResults" }) do
         out[#out + 1] = name .. "=" .. ((CA and CA[name]) and "yes" or "no")
     end
     return table.concat(out, ", ")
@@ -512,7 +572,7 @@ local function readFull()
     end
     ns.db.ah.lastFull = time()
     ns:Print(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
-    ns:Log("ah", string.format("full scan: %d listings, %d items", full.n, kept))
+    ns:Log("ah", string.format("full scan: %d listings, %d items, at the %s house", full.n, kept, AH.House()))
     if ns.trader then pcall(ns.trader.ReadDone) end
     for _, r in ns:Each("auctionRead") do
         if r.done then pcall(r.done, time()) end
@@ -552,13 +612,20 @@ local function nextSearch()
     local okK, key = pcall(CA.MakeItemKey, item.id)
     if not okK or not key then C_Timer.After(0, nextSearch) return end
     one.id, one.at, one.key = item.id, GetTime(), key
-    AH.searched = (AH.searched or 0) + 1
+    if not item.quick then AH.searched = (AH.searched or 0) + 1 end
     local ok, err = pcall(CA.SendSearchQuery, key, {}, false)
     if not ok then ns:Log("ah", "search failed: " .. tostring(err)); one.id = nil end
-    -- (No answer: on to the next.)
+    -- (No answer: on to the next. 0.35.919: it counts as looked at, with nothing listed.)
     local asked = one.at
-    C_Timer.After(AH.TIMEOUT, function() if one.id == item.id and one.at == asked then nextSearch() end end)
+    C_Timer.After(AH.TIMEOUT, function()
+        if one.id == item.id and one.at == asked then AH.looked[item.id] = time(); nextSearch() end
+    end)
 end
+-- (0.35.919) This visit's searches, { [itemID] = time answered }: Flow Auctions posts only from a price
+-- read this visit (Posting.lua P.Fresh). On 5 Dec 7 Medium Hide went up at 3.93s from a read 19 hours
+-- old; Flow's own search of it came back 18 seconds later with 4.88s as the cheapest.
+AH.looked = {}
+AH.FRESH = 900   -- seconds: a price younger than this is used as it is
 local function answered(row)
     if not one.id then return end
     local unit = AH.UnitFrom(row)
@@ -566,17 +633,78 @@ local function answered(row)
         keep({ [one.id] = unit })
         AH.priced = (AH.priced or 0) + 1
     end
+    AH.looked[one.id] = time()
     one.id = nil
     C_Timer.After(AH.STEP, nextSearch)
 end
+-- Is Flow looking this item up, or about to?
+function AH.Pending(id)
+    if not id then return false end
+    if one.id == id then return true end
+    for _, q in ipairs(queue) do if q.id == id then return true end end
+    return false
+end
+-- When this visit's search of it answered (nil: not yet this visit).
+function AH.LookedAt(id) return id and AH.looked[id] or nil end
+-- Look it up now, ahead of the rest. -> true when a search is under way (or already queued).
+function AH.LookNow(id, name)
+    if not (open and id and CA and CA.SendSearchQuery and CA.MakeItemKey) or classic() then return false end
+    if AH.Pending(id) then return true end
+    table.insert(queue, 1, { id = id, name = name, quick = true })
+    if not one.id then nextSearch() end
+    return true
+end
+AH.CanLook = function() return open and CA ~= nil and CA.SendSearchQuery ~= nil and not classic() end
+
+-- (0.35.919) Pure: every row of a search's answer as { price, q, ours }, cheapest first. get(i) -> the
+-- game's row (a commodity's { unitPrice, quantity, numOwnerItems } or an item's { buyoutAmount, quantity,
+-- containsOwnerItem }); n: how many rows. Rows without a buyout are left out.
+function AH.Rows(n, get)
+    local out = {}
+    for i = 1, math.min(tonumber(n) or 0, 2000) do
+        local ok, row = pcall(get, i)
+        local unit = ok and AH.UnitFrom(row) or nil
+        local q = ok and type(row) == "table" and tonumber(row.quantity) or nil
+        if unit and q and q > 0 then
+            local ours = tonumber(row.numOwnerItems) or (row.containsOwnerItem == true and q) or 0
+            out[#out + 1] = { price = math.floor(unit + 0.5), q = q, ours = math.min(q, ours) }
+        end
+    end
+    table.sort(out, function(a, b) return a.price < b.price end)
+    return out
+end
+-- Each search's whole answer to whoever follows reads (the "auctionRead" registry's `search`): the book of
+-- that item now, at this house. Your own searches in the game's window count too.
+local function tellSearch(id, rows, complete)
+    if not (id and #rows > 0) then return end
+    for _, r in ns:Each("auctionRead") do
+        if r.search then pcall(r.search, id, rows, complete) end
+    end
+end
 ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
-    if not (one.id and CA and CA.GetCommoditySearchResultInfo) then return end
-    local ok, row = pcall(CA.GetCommoditySearchResultInfo, itemID or one.id, 1)
+    if not (CA and CA.GetCommoditySearchResultInfo) then return end
+    local id = itemID or one.id
+    if id and CA.GetNumCommoditySearchResults then
+        local okN, n = pcall(CA.GetNumCommoditySearchResults, id)
+        local okC, all = pcall(CA.HasFullCommoditySearchResults or function() return nil end, id)
+        tellSearch(id, AH.Rows(okN and n or 0, function(i) return CA.GetCommoditySearchResultInfo(id, i) end), okC and all or nil)
+    end
+    -- (Another item's answer (a search of your own in the game's window) isn't the one Flow asked for.)
+    if not one.id or (itemID and itemID ~= one.id) then return end
+    local ok, row = pcall(CA.GetCommoditySearchResultInfo, id, 1)
     answered(ok and row or nil)
 end)
 ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
-    if not (one.id and CA and CA.GetItemSearchResultInfo) then return end
-    local ok, row = pcall(CA.GetItemSearchResultInfo, itemKey or one.key, 1)
+    if not (CA and CA.GetItemSearchResultInfo) then return end
+    local key = itemKey or one.key
+    local id = type(key) == "table" and tonumber(key.itemID) or one.id
+    if key and id and CA.GetNumItemSearchResults then
+        local okN, n = pcall(CA.GetNumItemSearchResults, key)
+        local okC, all = pcall(CA.HasFullItemSearchResults or function() return nil end, key)
+        tellSearch(id, AH.Rows(okN and n or 0, function(i) return CA.GetItemSearchResultInfo(key, i) end), okC and all or nil)
+    end
+    if not one.id or id ~= one.id then return end
+    local ok, row = pcall(CA.GetItemSearchResultInfo, key, 1)
     answered(ok and row or nil)
 end)
 
@@ -647,8 +775,27 @@ AH.SCAN_EVERY = 300
 function AH.ScanDue(last, now, every)
     return last == nil or (now - last) >= (every or AH.SCAN_EVERY)
 end
+-- (0.35.919) Which house this is, said in the log each visit with what decided it.
+function AH.NoteHouse()
+    local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
+    local okF, npc = pcall(UnitFactionGroup, "npc")
+    npc = okF and ns.api.Safe(npc) or nil
+    local maps = AH.MapChain()
+    local house = AH.HouseOf(npc, maps, faction)
+    local was = AH.house
+    AH.house = (house == "Neutral") and "Neutral" or nil
+    if was ~= AH.house then
+        view, knownCount = nil, nil
+        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    end
+    ns:Log("ah", string.format("auction house: %s (the auctioneer's faction: %s; map %s)", house, tostring(npc or "not said"), table.concat(maps, " < ")))
+    return house
+end
 ns:On("AUCTION_HOUSE_SHOW", function()
     open = true
+    AH.openedAt = time()
+    wipe(AH.looked)
+    pcall(AH.NoteHouse)
     pcall(AH.LoadHistory, "the auction house")   -- (0.35.772: the history, for this session)
     C_Timer.After(1, function()
         if not open or not AH.ScanDue(ns.db.ah.lastScan, time()) then return end
@@ -667,6 +814,12 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
     end
     full.busy = false
     open = false; wipe(queue); pending = nil
+    one.id = nil
+    -- (0.35.919) Away from a neutral house: your own faction's prices again.
+    if AH.house then
+        AH.house, view, knownCount = nil, nil, nil
+        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    end
 end)
 ns:On("AUCTION_ITEM_LIST_UPDATE", function()
     if not open or not classic() then return end

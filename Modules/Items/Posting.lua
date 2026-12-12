@@ -433,11 +433,43 @@ function P.FeeLine(deposit, duration, coin)
     return string.format("Fee (deposit): %s for %d h. You get it back if it sells; it's lost if it comes back unsold.", coin(deposit), hours)
 end
 
+-- (0.35.919) Pure: may Flow post at the price it has? "ok", "wait" (its search is under way) or "look"
+-- (the price is older than this visit and no search of it is coming: ask one). On 5 Dec, 7 Medium Hide
+-- went up at 3.93s from a read 19 hours old; Flow's own search came back 18 s later with 4.88s.
+--   priceAt: when Flow's price was seen; lookedAt: when this visit's search answered (nil: none);
+--   pending: a search of it is queued or running; openedAt: when this visit began; now: time();
+--   canLook: this house can be searched (else the old price is all there is: "ok").
+function P.Fresh(priceAt, lookedAt, pending, openedAt, now, canLook, fresh)
+    if pending then return "wait" end
+    if lookedAt and lookedAt >= (openedAt or 0) then return "ok" end
+    if priceAt and (now or 0) - priceAt <= (fresh or 900) then return "ok" end
+    if not canLook then return "ok" end
+    return "look"
+end
+-- Pure: what the player is told when Flow holds a post back. age: seconds since the price was seen (nil: none).
+function P.FreshWhy(state, age)
+    if state == "wait" then return "Flow is still looking up its price here: click again in a moment" end
+    return string.format("Flow's price for it is %s: looking it up now, click again in a moment",
+        age and ("from " .. (ns.auction and ns.auction.Ago and ns.auction.Ago(age) or (math.floor(age / 60) .. " min ago"))) or "not from this visit")
+end
+
 -- Posts one row. Only from your click, at an open auction house.
 -- -> true, or false and why.
 function P:Post(row)
     if not open then return false, "open the auction house first" end
     if not (CA and CA.PostItem and CA.GetItemCommodityStatus) then return false, "this client has no posting calls" end
+    -- (0.35.919) Flow's own price only from this visit's look at it (your own price is yours to post).
+    local AH = ns.auction
+    if not row.yours and AH and AH.Price then
+        local _, at = AH:Price(row.id)
+        local now = time()
+        local state = P.Fresh(at, AH.LookedAt(row.id), AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH)
+        if state ~= "ok" then
+            if state == "look" then AH.LookNow(row.id, row.name) end
+            ns:Log("ah", string.format("post held: %s, price from %s (%s)", tostring(row.name), at and AH.Ago(now - at) or "never", state))
+            return false, P.FreshWhy(state, at and (now - at) or nil)
+        end
+    end
     local loc = locate(row.id)
     if not loc then return false, "it isn't in your bags any more" end
     if CA.IsSellItemValid then
@@ -777,7 +809,8 @@ function P:Click(row)
         frame.status:SetText(ok and string.format("|cff66ff66Posted %d x %s at %s each.|r", row.count, tostring(row.name), money(row.each))
             or ("|cffff7070" .. tostring(row.name) .. ": " .. tostring(why) .. "|r"))
     end
-    if ok and C_Timer then C_Timer.After(1, function() if frame and frame:IsShown() then P:Fill() end end) end
+    -- (0.35.919: also after a post held for its price's look-up, so the window shows the new price.)
+    if C_Timer then C_Timer.After(ok and 1 or 2.5, function() if frame and frame:IsShown() then P:Fill() end end) end
     return ok, why
 end
 

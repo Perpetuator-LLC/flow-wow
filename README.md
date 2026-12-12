@@ -324,6 +324,13 @@ Flow for WoW is a separate project from Flow Engine.
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
   one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Each post and what became of it**: `/flow posts` lists your posts, each with how the listings
+  stood when you posted (the cheapest, the price at 10%, 25% and 50% of the units, how many were
+  under yours), how old Flow's price was, which auction house, when the game said it sold, and
+  what the letters brought (one letter can be several posts). `/flow book <item>` shows how an
+  item's listings stood at the last reads and this visit's search. A neutral town's auction house
+  (Booty Bay, Gadgetzan, Everlook) keeps its prices apart from your faction's, and Flow Auctions
+  posts only from a price it read at this visit.
 - **Share what Flow learns (opt-in)**: Flow asks once whether to share. If you say yes, each
   session's records are left in Flow's saved data for Flow Hub's uploader (`flowup`, on your PC)
   to send: a WoW add-on can't send anything itself. They are your quests and where they're done,

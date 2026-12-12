@@ -22,6 +22,19 @@ between sessions. (Started 2026-12-02.)
 - **Your own trades**: the ledger (`Modules/Items/Ledger.lua`): Flow Trader's buys, every
   auction letter (sold, won, back unsold), every post. `/flow trades`, the Ctrl tooltip,
   Flow Prices' bottom section.
+- **Each post with its market** (0.35.919, `Modules/Items/PostLog.lua`, `/flow posts`, the
+  diagnostics' "posts"): the book beside it (this visit's search or the last whole read: cheapest,
+  p10, p25, median, deep price, units listed, units under ours), how old Flow's price was, the house,
+  who posted it, when the game's "A buyer has been found" line came (time to sell, not the mailbox's
+  time) and what the letters brought (merged letters split back to posts). 1,000 kept per character.
+- **The book per read** (0.35.919, `Modules/Items/AuctionBook.lua`, `/flow book <item>`): for items
+  in your bags, posted in the last 30 days or watched, each whole read keeps units, auctions, the
+  cheapest and how many at it, the price at 5/10/25/50% of the units, the mean, the dearest and the
+  deep price (the first price with max(5, 3% of units) under it); your own listings left out. Kept
+  30 reads per item, per house, in FlowPrices (`b`; the cheapest 12 levels of the last look in `lv`).
+- **Which house**: prices are kept per realm and house since 0.35.919: a neutral town's house
+  (Booty Bay, Gadgetzan, Everlook) goes under `<realm>-Neutral`. The log says at each visit which
+  house it was and why (the auctioneer's faction, the map). Reads from before that are mixed in.
 
 ## What we've learned
 

@@ -228,7 +228,7 @@ function X.NotePost(id, name, qty, each)
         local okV, vendor = pcall(L.VendorOf, name)
         vendor = okV and vendor or nil
         local rate = L.DepositRate and L.DepositRate() or 0.2
-        pcall(L.Posted, id, name, qty, each, vendor and math.floor(rate * vendor * (tonumber(qty) or 1) + 0.5) or nil, vendor)
+        pcall(L.Posted, id, name, qty, each, vendor and math.floor(rate * vendor * (tonumber(qty) or 1) + 0.5) or nil, vendor, "game")
     end
 end
 

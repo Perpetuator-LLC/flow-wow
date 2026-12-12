@@ -1,0 +1,245 @@
+-------------------------------------------------------------------------------
+-- Every post, with what the market looked like and what became of it (0.35.919).
+--
+-- "We do see where our trades happen ... I want to figure out how to look at this like an experiment and
+-- maximize profits by placing our price where it will probably sell." Reading the ledger for that
+-- (docs/TRADING.md, "Where we price, against what sold") hit four walls:
+--   * a sale letter names no post: one letter can be several posts bought together (Medium Hide x7 was
+--     our 1 + 6 at 3.93s), and its time is when you opened the mailbox, not when it sold;
+--   * nothing said how the listings stood when we posted, nor how old the price we posted from was;
+--   * when it sold was heard in chat, but kept only as the latest per item;
+--   * the ledger keeps 500 entries, letters included: posts from ten days before were gone.
+-- So each post gets its own record here, per character, PL.MAX kept:
+--   when, the item, how many, the price, the deposit, the house (your faction's or a neutral one), who
+--   posted it (Flow Auctions or the game's window), for how long, how old Flow's price was, and the book
+--   beside it (AuctionBook.lua: this visit's search, else the last whole read: the cheapest, the 10%, 25%
+--   and 50% prices, the deep price, how many listed, how many under ours);
+--   then: when the game first said "A buyer has been found" for it (the cheapest of your open posts of
+--   that item is the one a buyer takes), and what the letters brought: sold, back unsold, or cancelled,
+--   with how many and whether one letter covered several posts.
+-- `/flow posts` and the diagnostics show them.
+-------------------------------------------------------------------------------
+local _, ns = ...
+local A = ns.api
+local PL = {}
+ns.postLog = PL
+
+PL.MAX = 1000
+PL.EXPIRE_MIN = 11 * 3600   -- an "expired" letter can't be for a post younger than the shortest auction
+
+ns:OnLoad(function(saved)
+    saved.postLog = saved.postLog or {}
+end)
+ns:PerCharacter("postLog")
+local function store()
+    ns.db.postLog = ns.db.postLog or {}
+    local s = ns.db.postLog
+    s.list, s.n = s.list or {}, s.n or 0
+    return s
+end
+
+-------------------------------------------------------------------------------
+-- Pure parts
+-------------------------------------------------------------------------------
+-- A post's record. e: the ledger's post entry ({ t, id, name, qty, each, deposit }); ctx: { house, src,
+-- hours, priceAt, book } (book: AuctionBook's B.ForPost).
+function PL.Make(n, e, ctx)
+    ctx = ctx or {}
+    local r = { n = n, t = e.t, id = e.id, name = e.name, qty = math.max(1, tonumber(e.qty) or 1), each = tonumber(e.each),
+                dep = tonumber(e.deposit), house = ctx.house, src = ctx.src, hrs = ctx.hours, pAt = ctx.priceAt, sold = 0, back = 0 }
+    local b = ctx.book
+    if b and b.s then
+        r.bk = { src = b.src, age = math.floor(b.age or 0), mn = b.s.mn, p10 = b.s.p10, p25 = b.s.p25, p50 = b.s.p50,
+                 u = b.s.u, dp = b.s.dp, ahead = b.ahead }
+    end
+    return r
+end
+
+local function open(p) return not p.out end
+local function left(p) return p.qty - (p.sold or 0) - (p.back or 0) end
+local function settle(p, t)
+    if left(p) <= 0 then
+        p.out = ((p.sold or 0) > 0 and (p.back or 0) > 0) and "part" or ((p.sold or 0) > 0 and "sold" or (p.backKind or "expired"))
+        p.outT = t
+    end
+end
+
+-- A sale letter: `qty` at `unit` each onto the open posts of that item at that price (within 1c), oldest
+-- first. -> the posts it covered, and how many it couldn't place (a post Flow didn't see).
+function PL.Sold(list, name, qty, unit, t)
+    local need, touched = qty or 0, {}
+    for _, p in ipairs(list or {}) do
+        if need <= 0 then break end
+        if p.name == name and open(p) and (p.t or 0) <= (t or 0) and p.each and unit and math.abs(p.each - unit) <= 1 then
+            local take = math.min(need, left(p))
+            if take > 0 then
+                p.sold, need = (p.sold or 0) + take, need - take
+                p.paidAt = t
+                touched[#touched + 1] = p
+                settle(p, t)
+            end
+        end
+    end
+    if #touched > 1 then for _, p in ipairs(touched) do p.merged = true end end
+    return touched, need
+end
+
+-- A letter bringing `qty` back (kind "expired" or "cancelled"): onto the oldest open posts of that item
+-- (an expired one only onto posts at least PL.EXPIRE_MIN old). -> the posts, how many it couldn't place.
+function PL.Back(list, name, qty, kind, t)
+    local need, touched = qty or 0, {}
+    for _, p in ipairs(list or {}) do
+        if need <= 0 then break end
+        if p.name == name and open(p) and (kind ~= "expired" or (t or 0) - (p.t or 0) >= PL.EXPIRE_MIN) then
+            local take = math.min(need, left(p))
+            if take > 0 then
+                p.back, need = (p.back or 0) + take, need - take
+                p.backKind = kind
+                touched[#touched + 1] = p
+                settle(p, t)
+            end
+        end
+    end
+    return touched, need
+end
+
+-- The game said "A buyer has been found for your auction of <name>": the post a buyer takes first is
+-- the cheapest of your open ones (oldest first at one price) that hasn't had as many lines as units.
+-- -> that post, or nil
+function PL.Heard(list, name, now)
+    local best
+    for _, p in ipairs(list or {}) do
+        if p.name == name and open(p) and (p.t or 0) <= (now or 0) and (p.lines or 0) < left(p) + (p.sold or 0) then
+            if not best or (p.each or 0) < (best.each or 0) then best = p end
+        end
+    end
+    if best then
+        best.lines = (best.lines or 0) + 1
+        best.heard = best.heard or now
+    end
+    return best
+end
+
+-- Item IDs posted since `since`.
+function PL.RecentOf(list, since)
+    local out = {}
+    for _, p in ipairs(list or {}) do if p.id and (p.t or 0) >= (since or 0) then out[p.id] = true end end
+    return out
+end
+function PL.RecentIds(since) return PL.RecentOf(store().list, since) end
+
+-- Pure: a post in one line. coin(copper) -> text; date(t) -> text.
+function PL.Line(p, coin, date)
+    local parts = { string.format("#%d %s %s x%d @%s (%s, %s%s)", p.n or 0, date(p.t or 0), tostring(p.name), p.qty or 1, coin(p.each or 0),
+        tostring(p.house or "?"), tostring(p.src or "?"), p.hrs and (", " .. p.hrs .. " h") or "") }
+    if p.pAt then parts[#parts + 1] = string.format("price seen %.1f h before", ((p.t or 0) - p.pAt) / 3600) end
+    local b = p.bk
+    if b then
+        parts[#parts + 1] = string.format("book (%s, %d min old): %s%s", tostring(b.src), math.floor((b.age or 0) / 60),
+            (b.u or 0) > 0 and string.format("min %s, p10 %s, p25 %s, median %s, deep %s, %d listed", coin(b.mn or 0), coin(b.p10 or 0),
+                coin(b.p25 or 0), coin(b.p50 or 0), b.dp and coin(b.dp) or "-", b.u) or "none listed",
+            b.ahead and string.format(", %d under ours", b.ahead) or "")
+    else
+        parts[#parts + 1] = "no book"
+    end
+    local out = {}
+    if p.heard then out[#out + 1] = string.format("first sale %.1f h after posting (chat%s)", (p.heard - (p.t or 0)) / 3600, (p.lines or 0) > 1 and (", " .. p.lines .. " lines") or "") end
+    if (p.sold or 0) > 0 then out[#out + 1] = string.format("%d sold%s", p.sold, p.merged and " (one letter with another post)" or "") end
+    if (p.back or 0) > 0 then out[#out + 1] = string.format("%d %s", p.back, p.backKind == "cancelled" and "cancelled" or "back unsold") end
+    parts[#parts + 1] = (#out > 0 and table.concat(out, ", ") or "open")
+    return table.concat(parts, " | ")
+end
+
+-- Pure: the totals. -> { posts, sold, part, back, open, heard = { hours... }, stale (Flow's posts from a
+-- price over an hour old), first (time of the oldest) }
+function PL.Totals(list)
+    local t = { posts = 0, sold = 0, part = 0, back = 0, open = 0, heard = {}, stale = 0 }
+    for _, p in ipairs(list or {}) do
+        t.posts = t.posts + 1
+        t.first = t.first or p.t
+        if p.out == "sold" then t.sold = t.sold + 1
+        elseif p.out == "part" then t.part = t.part + 1
+        elseif p.out then t.back = t.back + 1
+        else t.open = t.open + 1 end
+        if p.heard and p.t then t.heard[#t.heard + 1] = (p.heard - p.t) / 3600 end
+        if p.src == "flow" and p.pAt and p.t and p.t - p.pAt > 3600 then t.stale = t.stale + 1 end
+    end
+    table.sort(t.heard)
+    return t
+end
+
+-------------------------------------------------------------------------------
+-- Following the ledger and the game
+-------------------------------------------------------------------------------
+function PL.Add(e, src)
+    if not (type(e) == "table" and e.name) then return nil end
+    local s = store()
+    s.n = s.n + 1
+    local AH, B, P = ns.auction, ns.auctionBook, ns.posting
+    local priceAt
+    if AH and AH.Price and e.id then
+        local _, at = AH:Price(e.id)
+        priceAt = at
+    end
+    local d = P and P.Duration and src == "flow" and P.Duration() or nil
+    local book
+    if B and B.ForPost and e.id then
+        local ok, bk = pcall(B.ForPost, e.id, tonumber(e.each), e.t)
+        book = ok and bk or nil
+    end
+    local r = PL.Make(s.n, e, { house = AH and AH.House and AH.House() or nil, src = src, hours = d and ({ 12, 24, 48 })[d] or nil,
+                                priceAt = priceAt, book = book })
+    s.list[#s.list + 1] = r
+    while #s.list > PL.MAX do table.remove(s.list, 1) end
+    return r
+end
+
+ns:Register("ledgerEntry", "postLog", {
+    add = function(e)
+        if e.kind == "post" then
+            PL.Add(e, e.src == "game" and "game" or "flow")
+        elseif e.kind == "sale" then
+            local q = math.max(1, tonumber(e.qty) or 1)
+            local bid = tonumber(e.bid)
+            if bid and bid > 0 then
+                local touched, unplaced = PL.Sold(store().list, e.name, q, bid / q, e.t or time())
+                if #touched > 1 or unplaced > 0 then
+                    ns:Log("ah", string.format("sale letter %s x%d at %d each: %d post(s)%s", tostring(e.name), q, math.floor(bid / q + 0.5), #touched,
+                        unplaced > 0 and string.format(", %d not from a post Flow kept", unplaced) or ""))
+                end
+            end
+        elseif e.kind == "expired" or e.kind == "cancelled" then
+            PL.Back(store().list, e.name, math.max(1, tonumber(e.qty) or 1), e.kind, e.t or time())
+        end
+    end,
+})
+
+ns:On("CHAT_MSG_SYSTEM", function(msg)
+    local P = ns.posting
+    if not (P and P.Parse) then return end
+    local what, name = P.Parse(A.Safe(msg), _G.ERR_AUCTION_SOLD_S, _G.ERR_AUCTION_EXPIRED_S)
+    if what == "sold" then PL.Heard(store().list, name, time()) end
+end)
+
+-------------------------------------------------------------------------------
+-- Showing it
+-------------------------------------------------------------------------------
+PL.SHOW = 20
+function PL.Lines(n)
+    local s = store()
+    local tot = PL.Totals(s.list)
+    local med = #tot.heard > 0 and tot.heard[math.floor((#tot.heard + 1) / 2)] or nil
+    local out = { string.format("Flow: posts kept: %d%s; sold %d, partly %d, back %d, open %d; first sale heard %s; Flow's posts from a price over 1 h old: %d",
+        tot.posts, tot.first and (" since " .. date("%Y-%m-%d", tot.first)) or "", tot.sold, tot.part, tot.back, tot.open,
+        med and string.format("for %d, median %.1f h after posting", #tot.heard, med) or "for none yet", tot.stale) }
+    local coin = ns.Money
+    local function when(t) return date("%m-%d %H:%M", t) end
+    for i = math.max(1, #s.list - (n or PL.SHOW) + 1), #s.list do
+        out[#out + 1] = "  " .. PL.Line(s.list[i], coin, when)
+    end
+    return out
+end
+ns.commands.posts = function(arg)
+    local n = tonumber(arg)
+    for _, l in ipairs(PL.Lines(n)) do print(l) end
+end

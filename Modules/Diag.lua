@@ -217,6 +217,7 @@ function D:Snapshot(reason, spread)
         { "health fade", function() if c.healthfade then c.healthfade("") end end },
         { "trader", function() if c.trader then c.trader("") end end },
         { "trades", function() if c.trades then c.trades("") end end },
+        { "posts", function() if ns.postLog then for _, l in ipairs(ns.postLog.Lines()) do print(l) end end end },   -- (0.35.919: each post, its book and what became of it, PostLog.lua)
         { "mailbox", function() if c.mail then c.mail("") end end },   -- (0.35.666: Ledger.lua L.MailLines)
         { "deaths", function() if ns.deaths then for _, l in ipairs(ns.deaths.Lines()) do print(l) end end end },
         { "pull", function() if ns.pullRecord then for _, l in ipairs(ns.pullRecord.Lines()) do print(l) end end end },   -- (0.35.866: what each button held at each pull, PullRecord.lua)

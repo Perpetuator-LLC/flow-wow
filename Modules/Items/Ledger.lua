@@ -233,6 +233,11 @@ function L.Add(e)
     e.t = e.t or (time and time()) or 0
     table.insert(s.entries, e)
     while #s.entries > L.MAX do table.remove(s.entries, 1) end
+    -- (0.35.919) Whoever follows the ledger (the "ledgerEntry" registry: PostLog.lua keeps each post with
+    -- what became of it, apart from these 500).
+    for _, r in ns:Each("ledgerEntry") do
+        if r.add then pcall(r.add, e) end
+    end
     return true
 end
 
@@ -402,11 +407,11 @@ function L.ReturnOf(subject, expiredFmt, cancelledFmt)
     return nil
 end
 
--- Flow Auctions posted something.
-function L.Posted(id, name, qty, each, deposit, vendor)
+-- Something was posted: by Flow Auctions, or (src "game", 0.35.919) in the game's own window.
+function L.Posted(id, name, qty, each, deposit, vendor, src)
     if not name then return false end
     return L.Add({ kind = "post", id = id, name = name, qty = tonumber(qty) or 1, each = tonumber(each),
-                   deposit = tonumber(deposit), vendor = tonumber(vendor), src = "flow" })
+                   deposit = tonumber(deposit), vendor = tonumber(vendor), src = src or "flow" })
 end
 
 -- Pure: the auction house against the vendor, item by item.
