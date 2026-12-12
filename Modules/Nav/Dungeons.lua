@@ -1434,6 +1434,16 @@ local function onEnter()
         if i == 1 then ns:Print(l) else print("  " .. l) end
         ns:Log("quests", "dungeon entry: " .. l)
     end
+    -- (DungeonVisit.lua: your last run here, and the bosses this visit has beaten already.)
+    local V, DB = ns.dungeonVisit, ns.dungeonBosses
+    if V and V.Lines then
+        local okI, inst = pcall(function() return DB and DB.InstanceOf(here) end)
+        local okV, extra = pcall(V.Lines, here, okI and inst and inst.bosses and #inst.bosses or nil)
+        for i, l in ipairs(okV and extra or {}) do
+            if i == 1 and #lines == 0 then ns:Print(here .. ": " .. l) else print("  " .. l) end
+            ns:Log("quests", "dungeon entry: " .. l)
+        end
+    end
 end
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
     ns:On(ev, function() if C_Timer then C_Timer.After(4, onEnter) end end)

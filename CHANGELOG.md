@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.895
+
+- **Dungeon entry says how your last run went.** Walking into a dungeon Flow knows, under its quest lines it now
+  adds "Last run here: 32 minutes, 3 bosses, 2 days ago" (a run is timed from the first time you're inside to the
+  last time Flow saw you there; a short step outside is the same run), and, coming back mid-run, which bosses
+  this visit has beaten (Nav/DungeonVisit.lua, ported from Z-Flow; not tested in game yet).
+- **A boss's drops during its fight (off by default).** Flow Settings, Loot and selling: "Show a boss's drops
+  during its fight". Pulling a dungeon boss Flow knows shows a small look-only panel of what it drops,
+  upgrades for you first, and it goes away when the fight ends (Nav/BossFight.lua, ported from Z-Flow; it
+  reuses Flow Dungeon Map's list, so no new data; not tested in game yet).
+  (Thanks, YourBIMpossible: pull request 60.)
+
 ## 0.35.894
 
 - **The crafting plan says where to learn a recipe you don't know.** "Learn first: 5 x Smelt Tin (from skill 65)"
