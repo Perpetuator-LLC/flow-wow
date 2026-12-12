@@ -31,14 +31,17 @@ local function readFailed(index, questID)
     end)
     return ok and failed == true
 end
--- Your quest log: { { id, title, complete, failed, objectives = { {text, finished} } } }
+-- Your quest log: { { id, title, complete, failed, header, objectives = { {text, finished} } } }
+-- header: the log's heading the quest stands under (its zone or dungeon, as the game files it; 0.35.916).
 local function questLog()
     local out = {}
+    local header
     if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
         for i = 1, C_QuestLog.GetNumQuestLogEntries() do
             local info = C_QuestLog.GetInfo(i)
+            if info and info.isHeader then header = info.title end
             if info and not info.isHeader and info.questID then
-                local q = { id = info.questID, title = info.title, level = info.level, objectives = {} }   -- (level: the game's own, 0.35.848)
+                local q = { id = info.questID, title = info.title, level = info.level, header = header, objectives = {} }   -- (level: the game's own, 0.35.848)
                 q.complete = C_QuestLog.IsComplete and C_QuestLog.IsComplete(info.questID) or false
                 q.failed = readFailed(i, info.questID)
                 for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
@@ -50,8 +53,9 @@ local function questLog()
     elseif GetNumQuestLogEntries then
         for i = 1, GetNumQuestLogEntries() do
             local title, qLevel, _, isHeader, _, isComplete, _, id = GetQuestLogTitle(i)
+            if isHeader then header = title end
             if not isHeader and id then
-                local q = { id = id, title = title, level = qLevel, complete = isComplete == 1, failed = ns.quests.Failed(nil, isComplete), objectives = {} }
+                local q = { id = id, title = title, level = qLevel, header = header, complete = isComplete == 1, failed = ns.quests.Failed(nil, isComplete), objectives = {} }
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, otype, finished = GetQuestLogLeaderBoard(j, i)
                     q.objectives[#q.objectives + 1] = { text = text, finished = finished, type = otype }
@@ -62,6 +66,9 @@ local function questLog()
     end
     return out
 end
+-- (0.35.916) The same for other files: the Flow Tracker's dungeon group reads it (DungeonTracker.lua), and its
+-- tests stand in for it.
+ns.quests.Log = questLog
 
 -- (0.35.637) What using an item does, as the game names it ("Bind Chapter 1"), or nil while the game
 -- hasn't sent the item yet (asked for, so the next look has it).

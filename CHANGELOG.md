@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.35.916
+
+- **Inside a dungeon, the Flow Tracker shows that dungeon.** It used to show nothing there: every objective
+  done inside a dungeon is kept off the route, and the game doesn't say where you stand inside. Now it's one
+  group under the dungeon's name: every quest in your log that's done in there, with its objectives' counts
+  ("Blueleaf Tubers 3/6 Blueleaf Tuber"; done ones tick off and finished quests go to the bottom), the next
+  boss ("Next boss: Agathelos the Raging 4 of 9"), and drops of the bosses still ahead that are better for you
+  or that a quest of yours needs. A quest's item sits on its row. Click the dungeon's name or a quest for Flow
+  Dungeon Quests; click the boss or a drop (or Shift-click anything) for Flow Dungeon Map.
+- **Leaving with a quest not done says so.** Come out of a dungeon with one of its quests unfinished and Flow
+  says it once, in chat and in the middle of the screen: "Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber". (Flow
+  can't tell when you're heading for the way out, because the game doesn't say where you are inside, so it's
+  said as you come out; a release after a death doesn't count.)
+- **In a fight, Flow's windows work.** The Flow Tracker's rows, Flow Dungeon Quests and Flow Dungeon Map open,
+  scroll and click in a fight. Right-click menus still wait until the fight is over, as before, but no longer
+  in silence: the tooltip says so, and a right-click on a window says it once a fight. The new tick "Flow's
+  menus open in a fight" (Flow Settings, On your screen) lets the menus of Flow's windows open in a fight; the
+  menus of Flow's buttons never do.
+- The dungeon group can be turned off: "In a dungeon, the Flow Tracker shows its quests and bosses" (In a group,
+  and the Flow Tracker's right-click menu). `/flow dungeontracker` shows what it lists, and so do the diagnostics.
 ## 0.35.915
 
 - **A crate's missing materials say where they come from.** "Get 10 Stranglekelp for Waylaid Crate" now reads

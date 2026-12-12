@@ -325,13 +325,14 @@ local function build()
     -- Left-click: open or fold it. Right-click: its menu.
     h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     h:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then ns.menu:Open(RT.MenuItems()) return end
+        if button == "RightButton" then ns.menu:Open(RT.MenuItems(), { fightOK = true }) return end
         RT:Open(db().open == "flow" and "none" or "flow")
     end)
     h:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Flow Tracker", 1, 1, 1)
         GameTooltip:AddLine("Click: open or fold it. Right-click: its menu. Ctrl-drag: move it.", 0.8, 0.8, 0.8, true)
+        RT.AddFightNote(GameTooltip, "It moves only out of a fight.")
         local locked = ns.nav and ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
         if locked > 0 then
             GameTooltip:AddLine(string.format("The lock: %d step%s held back for now (no money for it yet, no known place...). The Flow Router lists them with the reason.",
@@ -405,6 +406,7 @@ local function build()
         r.text:SetHeight(16); r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
         r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.08)
         r:SetScript("OnClick", function(self, button)
+            if self.entry then return RT.ClickEntry(self, button) end   -- (a group's row: DungeonTracker.lua)
             if not self.goal then return end
             -- Its area lights up on the minimap (hover colour), next to the current step's.
             if ns.minimapPin and ns.minimapPin.SetHover then pcall(ns.minimapPin.SetHover, ns.minimapPin, self.goal) end
@@ -435,7 +437,7 @@ local function build()
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
-                ns.menu:Open(items)
+                ns.menu:Open(items, { fightOK = true })
             elseif self.blocked then
                 ns:Print((g.text or "that step") .. ": " .. (self.blocked.blockedBy or "blocked"))
             else
@@ -443,6 +445,15 @@ local function build()
             end
         end)
         r:SetScript("OnEnter", function(self)
+            if self.entry then
+                ns.Tip(self, "ANCHOR_LEFT")
+                for k, l in ipairs(self.entry.tip or {}) do
+                    if k == 1 then GameTooltip:AddLine(l, 1, 1, 1) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, true) end
+                end
+                if self.entry.click then self.open:Show(); ns.nav:ClickCursor(true) end
+                GameTooltip:Show()
+                return
+            end
             if not self.goal then return end
             hover:Enter(self)
             -- Its area lights up on the minimap (hover colour), next to the current step's.
@@ -454,11 +465,12 @@ local function build()
             ns.nav:FillTooltip(GameTooltip, self.goal, self.blocked
                 and "Joins the route by itself once that's sorted. Right-click: menu."
                 or "Click: open it. Right-click: menu. (Change the route on the world map.)")
+            RT.AddFightNote(GameTooltip)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", function(self)
             GameTooltip:Hide(); self.open:Hide(); ns.nav:ClickCursor(false)
-            hover:Leave(self)   -- (its area stays lit until the mouse settles elsewhere: RT.HoverClear)
+            if not self.entry then hover:Leave(self) end   -- (its area stays lit until the mouse settles elsewhere: RT.HoverClear)
         end)
         f.rows[i] = r
     end
@@ -544,6 +556,46 @@ RT.ITEM_ROOM = 18   -- room at a row's right end for its quest item
 -- the lock means.
 --   count: "1 here, 29 steps"; busy: the route is being worked out; nBlocked: locked steps
 -- -> title, locked ("" when nothing is locked)
+-------------------------------------------------------------------------------
+-- A group in place of the route (0.35.916): a `trackerGroup` registration whose
+-- rows(max) returns rows (and the title's words) takes the tracker while it has
+-- any; nil gives it back to the route. Inside a dungeon, DungeonTracker.lua's.
+-- Its rows are plain buttons: a click calls the row's click(row, button), which
+-- opens a Flow window, so they work in a fight.
+-------------------------------------------------------------------------------
+RT.groupFailed = {}
+-- -> rows, title, the group's key; or nil
+function RT.Group(max)
+    for key, def in ns:Each("trackerGroup") do
+        if type(def) == "table" and def.rows then
+            local ok, rows, title = pcall(def.rows, max)
+            if not ok and not RT.groupFailed[key] then
+                RT.groupFailed[key] = true
+                ns:Log("tracker", "group " .. tostring(key) .. " failed: " .. tostring(rows))
+            end
+            if ok and type(rows) == "table" and #rows > 0 then return rows, title, key end
+        end
+    end
+    return nil
+end
+function RT.ClickEntry(row, button)
+    local e = row.entry
+    if not (e and e.click) then return false end
+    local ok, err = pcall(e.click, e, button)
+    if not ok then ns:Log("tracker", "a group's row: " .. tostring(err)) end
+    return ok
+end
+-- In a fight, a tooltip of something with a right-click menu says whether the menu waits (Menu.lua).
+-- extra: more words for a fight (what else waits).
+function RT.AddFightNote(tip, extra)
+    local M = ns.menu
+    if not (M and M.FightNote and M.InFight and M.InFight()) then return false end
+    local note = M.FightNote(true, M.InFightOn and M.InFightOn())
+    if note then tip:AddLine(note, 1, 0.6, 0.3, true) end
+    if extra then tip:AddLine(extra, 1, 0.6, 0.3, true) end
+    return true
+end
+
 RT.LOCK = "Interface\\Buttons\\LockButton-Locked-Up"
 function RT.Title(count, busy, nBlocked)
     return string.format("Flow Tracker  |cff888888%s|r", busy and "updating route..." or tostring(count or "")),
@@ -568,7 +620,11 @@ function RT:Refresh()
     -- (0.35.861) Counted in rows: an area's kills are one row (Areas.lua, AR.FoldOf).
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     local nSteps = fold and #fold.rows or #plan
-    local count = (RT.Here() and #plan > 0)
+    -- (0.35.916) A group in place of the route: inside a dungeon, its quests and bosses (DungeonTracker.lua).
+    local group, groupTitle = RT.Group(ROWS)
+    RT.groupShown = group ~= nil
+    local count = group and (groupTitle or "")
+        or (RT.Here() and #plan > 0)
         and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold), nSteps)
         or (nSteps .. " steps")
     local title, lockedText = RT.Title(count, busy, nBlocked)
@@ -582,7 +638,20 @@ function RT:Refresh()
     h.pm:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
     frame.body:SetShown(open)
     local shown = 0
-    if open then
+    if open and group then
+        for i = 1, ROWS do
+            local r, e = frame.rows[i], group[i]
+            if e then
+                r.entry, r.key, r.goal, r.blocked, r.members = e, e.key, nil, nil, nil
+                r.text:SetText(e.text or "")
+                r:Show()
+                shown = i
+            else
+                r.entry = nil
+                r:Hide()
+            end
+        end
+    elseif open then
         local labels = ns.nav:PlanLabels(plan)
         local blocked = ns.nav.blockedGoals or {}
         -- Which steps: everything to do here (the next step and the steps
@@ -597,6 +666,7 @@ function RT:Refresh()
             local pi = (i <= nPlan) and idx[i] or nil
             local s = pi and plan[pi] or nil
             local bl = (not s and not here and i <= nRows) and blocked[i - nPlan] or nil
+            r.entry = nil
             if s then
                 -- (row colour comes from FormatStop)
                 r.key, r.goal, r.blocked = s.goal.key, s.goal, nil
@@ -631,11 +701,11 @@ function RT:Refresh()
     for i = 1, ROWS do frame.rows[i].open:SetPoint("RIGHT", items[i] and -(RT.ITEM_ROOM) or 0, 0) end
     -- "Nearby: Iron Deposit x3 +skill" under the steps (not part of the rail).
     local line, counts, drop
-    if open and ns.nearby then line, counts, drop = ns.nearby.Now() end
+    if open and ns.nearby and not group then line, counts, drop = ns.nearby.Now() end
     -- (0.35.632) On the minimap only, the next profession step leads the line: "It should still be at
     -- the top, just above my next step."
     local NV = ns.nav
-    local profChoice = open and NV and NV.ProfMode and NV.ProfMode() == "minimap" and NV.profChoice or nil
+    local profChoice = open and not group and NV and NV.ProfMode and NV.ProfMode() == "minimap" and NV.profChoice or nil
     local profText = RT.ProfLine(profChoice)
     if profText then line = line and (profText .. "  |cff888888-|r  " .. line) or profText end
     local nb = frame.nearby
@@ -667,7 +737,7 @@ function RT:Refresh()
         nb:Hide()
     end
     local extra = line and (17 + (top > 0 and RT.NEARBY_PAD or 0)) or 0   -- (0.35.649: the room above it too)
-    local note = open and ns.nav and ns.nav.zoneNote
+    local note = open and not group and ns.nav and ns.nav.zoneNote
     if note then
         frame.zone:SetText(note .. ", then the next zone")
         frame.zone:ClearAllPoints()

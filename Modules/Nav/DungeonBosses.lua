@@ -857,7 +857,7 @@ function DB.Controls(f)
     spec:SetScript("OnClick", function()
         if not (ns.menu and ns.menu.Open) then return end
         local d = ns.ClassData and ns:ClassData()
-        ns.menu:Open(DB.SpecItems(DB.Specs(d and d.specs, function(r) return ns.ROLE_LABEL[r] end), DB.ViewRole(), DB.Pick))
+        ns.menu:Open(DB.SpecItems(DB.Specs(d and d.specs, function(r) return ns.ROLE_LABEL[r] end), DB.ViewRole(), DB.Pick), { fightOK = true })
     end)
     spec:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")

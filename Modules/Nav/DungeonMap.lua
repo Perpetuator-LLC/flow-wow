@@ -579,7 +579,7 @@ function DM.PickItems(names, current, show)
 end
 function DM:OpenPicker()
     if not (ns.menu and ns.menu.Open) then return end
-    ns.menu:Open(DM.PickItems(DM.AllNames(), frame and frame.dungeon, function(n) DM:Show(n) end))
+    ns.menu:Open(DM.PickItems(DM.AllNames(), frame and frame.dungeon, function(n) DM:Show(n) end), { fightOK = true })
 end
 function DM:Show(asked)
     local inName = DM.Inside()

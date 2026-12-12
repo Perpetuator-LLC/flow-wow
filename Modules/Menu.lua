@@ -518,15 +518,39 @@ end
 -- (0.35.608) "I also don't really think we should be allowing context menu opening during combat ... We
 -- never want something to open accidentally in combat." No Flow menu opens in a fight (a right-click
 -- on the arrow, a button, the meters, the tracker); after it, they do. -> false when it didn't open.
-function Menu.CanOpen(inCombat) return not inCombat end
+-- (0.35.916) "In combat, I can't look at the dungeon quest, even though I'm tanking ... it'd be nice if I
+-- could have some of that stuff open and interact with it, even while we're in the middle of combat." Both
+-- wishes stand: by default no menu opens in a fight (0.35.608's), and "Flow's menus open in a fight" (On your
+-- screen) lets the menus of Flow's windows open in one (the Flow Tracker's, Flow Dungeon Map's: callers pass
+-- opts.fightOK). The menus of Flow's buttons never do: their entries change the buttons, which the game locks
+-- in a fight. allowed: this menu may open in a fight now.
+function Menu.CanOpen(inCombat, allowed) return not inCombat or allowed == true end
+-- In a fight now (the tests stand in for it).
+function Menu.InFight() return InCombatLockdown() and true or false end
+function Menu.InFightOn() return ns.db and ns.db.settings and ns.db.settings.menusInFight == true or false end
+Menu.FIGHT_NOTE = "In a fight, Flow's right-click menus wait until it's over. To open the menus of Flow's windows in a fight, "
+    .. "tick \"Flow's menus open in a fight\" (Flow Settings, On your screen). Clicks work in a fight either way."
+-- Pure: the words a tooltip adds about a right-click menu: nil when it opens now. inCombat: a fight is on;
+-- on: the setting.
+function Menu.FightNote(inCombat, on)
+    if inCombat and not on then return Menu.FIGHT_NOTE end
+    return nil
+end
 -- opts (all optional): again = a function that builds these items anew (going back to them);
 -- home = { name, section, build }: where this menu belongs when it's opened by itself (its
 -- "< name" row opens build() with that section popped out); section = a folded section to pop
--- out at once; keep = (Back) the levels above stay as they are.
+-- out at once; keep = (Back) the levels above stay as they are; fightOK = a Flow window's menu, which
+-- "Flow's menus open in a fight" lets open in one.
 function Menu:Open(items, opts)
-    if not Menu.CanOpen(InCombatLockdown()) then
+    if not Menu.CanOpen(Menu.InFight(), opts and opts.fightOK and Menu.InFightOn()) then
         Menu.refused = (Menu.refused or 0) + 1
         Menu.pending = nil
+        -- (0.35.916) A window's menu isn't refused in silence: once a fight, the right-click says why nothing
+        -- opened. (Not for the buttons' menus: a stray right-click on a button mid-fight is what 0.35.608 was about.)
+        if opts and opts.fightOK and not Menu.toldThisFight then
+            Menu.toldThisFight = true
+            ns:Print(Menu.FIGHT_NOTE)
+        end
         return false
     end
     opts = opts or {}
@@ -1054,3 +1078,25 @@ function Menu:RouteItems()
     return { { title = true, text = "Route" },
              { text = "(something went wrong here: it's logged)", disabled = true } }
 end
+
+-- (0.35.916) A new fight: a refused window menu may say why again.
+ns:On("PLAYER_REGEN_ENABLED", function() Menu.toldThisFight = nil end)
+-- The choice (0.35.916). Here, not at file level: this file loads before Flow Settings does.
+ns:OnLoad(function()
+    if not (ns.settings and ns.settings.AddCheck) then return end
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows",
+        label = "Flow's menus open in a fight",
+        note = "(the Flow Tracker's and Flow Dungeon Map's right-click menus)",
+        tip = "Off (Flow's usual): no Flow menu opens in a fight, so nothing opens by accident while you fight. On: the right-click "
+            .. "menus of Flow's windows (the Flow Tracker, Flow Dungeon Map's boss notes and spec pick) open in a fight too. "
+            .. "The menus of Flow's buttons never do: what they change, the game locks in a fight. Clicks on the Flow Tracker's "
+            .. "rows and in Flow Dungeon Quests and Flow Dungeon Map work in a fight either way.",
+        synonyms = { "combat", "right-click", "context menu" },
+        get = function() return Menu.InFightOn() end,
+        set = function(on)
+            ns.db.settings = ns.db.settings or {}
+            ns.db.settings.menusInFight = on and true or nil
+        end,
+    })
+end)

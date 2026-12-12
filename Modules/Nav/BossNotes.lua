@@ -314,7 +314,7 @@ function BN.OpenMenu(f, b)
             if ns.dungeonBosses and ns.dungeonBosses.Changed then ns.dungeonBosses.Changed(true) end
         end,
     })
-    return ns.menu:Open(items) ~= false
+    return ns.menu:Open(items, { fightOK = true }) ~= false
 end
 
 -- For the diagnostics: how many notes Flow has, how many you changed, and how many didn't match their boss.

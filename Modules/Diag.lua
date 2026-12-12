@@ -143,6 +143,7 @@ function D:Snapshot(reason, spread)
         { "rides", function() if c.rides then c.rides("") end end },
         { "crossings", function() if c.crossings then c.crossings("") end end },
         { "dungeon map", function() if c.dungeonmap then c.dungeonmap("print") end end },
+        { "dungeon tracker", function() if ns.dungeonTracker then for _, l in ipairs(ns.dungeonTracker.Lines()) do print(l) end end end },   -- (0.35.916: DungeonTracker.lua)
         { "minimap tiles", function() if ns.mapTiles then for _, l in ipairs(ns.mapTiles.Lines()) do print(l) end end end },   -- (0.35.633: MapTiles.lua)
         { "tab complete", function() for i, l in ipairs(ns.tabComplete and ns.tabComplete.Lines() or {}) do if i == 1 then ns:Print(l) else print(l) end end end },
         { "minimap tracking", function() if c.tracking then c.tracking("") end end },

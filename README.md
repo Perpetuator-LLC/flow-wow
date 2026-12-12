@@ -187,6 +187,14 @@ Flow for WoW is a separate project from Flow Engine.
 - **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map
   draws the squares you've walked through in it (kept for all your characters, more each run),
   with you and the bosses you beat marked. It needs the game to say where you are inside.
+- **The Flow Tracker inside a dungeon** (0.35.916): one group under the dungeon's name: every quest in your log
+  done there with its objectives' counts (done ones tick off), the next boss, and drops of the bosses ahead that
+  are better for you or that a quest of yours needs. Click it for Flow Dungeon Quests, Shift-click or click the
+  boss for Flow Dungeon Map: in a fight too. Leaving with one of its quests not done, Flow says so
+  ("Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber"). Off in Flow Settings, In a group. `/flow dungeontracker`.
+- **Flow's windows in a fight** (0.35.916): the Flow Tracker's rows, Flow Dungeon Quests and Flow Dungeon Map
+  open, scroll and click in a fight. Right-click menus still wait until the fight is over (said in the tooltip);
+  "Flow's menus open in a fight" (On your screen) lets the windows' menus open in one. The buttons' never do.
 - **Flow Dungeon Quests**: every dungeon on the left, and every quest Flow knows for the one you pick: in
   your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
   leave without it), later, not for you. Show on map, Plan the run, and Flow Dungeon Map for its inside

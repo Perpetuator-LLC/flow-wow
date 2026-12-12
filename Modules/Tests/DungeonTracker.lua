@@ -1,0 +1,209 @@
+-- Self-tests for the Flow Tracker's dungeon group (Nav/DungeonTracker.lua, 0.35.916) and for Flow's windows in a
+-- fight (Menu.lua's "Flow's menus open in a fight"). Same harness as Modules/Tests.lua. They stand in for Flow's
+-- own functions only (ns.quests.Log, ns.dungeons.Of, ns.dungeonMap.Inside, ns.InFight, ns.menu.InFight), never
+-- for a game function.
+
+local _, ns = ...
+
+local function with(tbl, key, value, fn)
+    local old = tbl[key]
+    tbl[key] = value
+    local ok, err = pcall(fn)
+    tbl[key] = old
+    if not ok then error(err, 0) end
+end
+
+-- A quest log as ns.quests.Log gives it: inside Razorfen Kraul, one to do (filed under the dungeon by Flow's
+-- data), one finished, one Flow's data doesn't know but the log files under the dungeon, one elsewhere.
+local function log()
+    return {
+        { id = 555, title = "Fields of Grief", header = "The Barrens", objectives = { { text = "Fields: 1/4", finished = false } } },
+        { id = 1221, title = "Blueleaf Tubers", level = 26, header = "The Barrens", objectives = {
+            { text = "Blueleaf Tuber: 3/6", finished = false }, { text = "Snufflenose Gopher: 1/1", finished = true } } },
+        { id = 1102, title = "A Vengeful Fate", level = 34, header = "Razorfen Kraul", complete = true,
+          objectives = { { text = "Razorfen Battleguard Heart: 1/1", finished = true } } },
+        { id = 999, title = "Going, Going, Guano!", header = "Razorfen Kraul", objectives = { { text = "Kraul Guano: 0/1", finished = false } } },
+    }
+end
+local function dungeonOf(id) return (id == 1221 or id == 1102) and "Razorfen Kraul" or nil end
+local function built()
+    return { bosses = {
+        { name = "Roogug", boss = { npcs = { 1 } }, rows = {} },
+        { name = "Agathelos the Raging", note = "Turn him away from the group.", boss = { npcs = { 2 } }, rows = {
+            { name = "Swine Fists", loaded = true, quality = 2, gain = 2.5, diffs = { tank = 2.5 } },
+            { name = "Junk Shoulders", loaded = true, quality = 2 } } },
+        { name = "Charlga Razorflank", boss = { npcs = { 3 } }, rows = {
+            { name = "Charlga's Head", loaded = true, quality = 1, quest = "The Crone", inLog = true } } },
+    } }
+end
+
+ns:Register("test", "dungeon tracker: the group lists this dungeon's quests from your log, ticks done ones, the next boss and drops for you", function(t)
+    local DT = ns.dungeonTracker
+    t:eq(DT.Short("Blueleaf Tuber: 3/6"), "3/6 Blueleaf Tuber", "a count reads first")
+    t:eq(DT.Short("Free the prisoner"), "Free the prisoner", "words with no count stay")
+    t:ok(DT.Belongs({ id = 1221, header = "The Barrens" }, "Razorfen Kraul", dungeonOf), "Flow's dungeon data files it here")
+    t:ok(DT.Belongs({ id = 999, header = "Razorfen Kraul" }, "Razorfen Kraul", dungeonOf), "the log's own heading files it here")
+    t:ok(DT.Belongs({ id = 1, header = "Deadmines" }, "The Deadmines", nil), "'The' doesn't count")
+    t:ok(not DT.Belongs({ id = 555, header = "The Barrens" }, "Razorfen Kraul", dungeonOf), "a quest of another zone isn't")
+
+    local rows, title = DT.Rows("Razorfen Kraul", log(), { dungeonOf = dungeonOf, built = built(), killed = { [1] = true }, max = 10 })
+    t:eq(rows[1].kind, "head", "the group is headed by the dungeon")
+    t:ok(rows[1].text:find("Razorfen Kraul", 1, true) and rows[1].text:find("2 to do", 1, true), "with what's left to do: " .. rows[1].text)
+    t:eq(title, "in Razorfen Kraul, 2 to do", "the tracker's title says where")
+    local quests = {}
+    for _, r in ipairs(rows) do if r.kind == "quest" then quests[#quests + 1] = r end end
+    t:eq(#quests, 3, "the three quests of the dungeon, not the Barrens one")
+    t:eq(quests[1].quest, 1221, "to do first, in your log's order")
+    t:ok(quests[1].text:find("3/6 Blueleaf Tuber", 1, true) ~= nil, "its objective with its count: " .. quests[1].text)
+    t:ok(not quests[1].text:find("Gopher", 1, true), "a done objective ticks off the row")
+    local ticked = false
+    for _, l in ipairs(quests[1].tip) do if l:find("Snufflenose Gopher", 1, true) and l:find("ReadyCheck", 1, true) then ticked = true end end
+    t:ok(ticked, "and shows ticked in its tooltip")
+    t:eq(quests[1].key, "1221:1", "the row is keyed by its quest (its quest item sits on it)")
+    t:eq(quests[2].quest, 999, "the one only the log files here is listed")
+    t:eq(quests[3].quest, 1102, "a finished quest goes to the bottom")
+    t:ok(quests[3].text:find("done", 1, true) ~= nil, "ticked off as done: " .. quests[3].text)
+    local boss, loot = nil, {}
+    for _, r in ipairs(rows) do
+        if r.kind == "boss" then boss = r end
+        if r.kind == "loot" then loot[#loot + 1] = r end
+    end
+    t:ok(boss and boss.text:find("Agathelos the Raging", 1, true) and boss.text:find("2 of 3", 1, true), "the next boss is the first not beaten: " .. tostring(boss and boss.text))
+    t:eq(boss and boss.open, "map", "the boss opens Flow Dungeon Map")
+    t:eq(#loot, 2, "an upgrade and a quest's drop, not the rest")
+    t:ok(loot[1] and loot[1].text:find("Swine Fists", 1, true), "the next boss's upgrade first")
+    t:ok(loot[2] and loot[2].text:find("Charlga's Head", 1, true), "then a drop a quest of yours needs")
+
+    -- Everything beaten; few rows: the quests are cut with "and N more", the boss line kept.
+    local all = DT.Rows("Razorfen Kraul", log(), { dungeonOf = dungeonOf, built = built(), killed = { [1] = true, [2] = true, [3] = true }, max = 3 })
+    t:ok(#all <= 3, "never more rows than the tracker has")
+    t:ok(all[#all].kind == "boss" and all[#all].text:find("All 3 bosses beaten", 1, true), "every boss beaten says so")
+    t:eq(all[2].kind, "more", "the quests that don't fit are counted")
+    local byName = DT.Rows("Razorfen Kraul", {}, { built = built(), killedNames = { roogug = true } })
+    local nb
+    for _, r in ipairs(byName) do if r.kind == "boss" then nb = r end end
+    t:ok(nb and nb.text:find("Agathelos", 1, true), "a boss beaten by the game's encounter name counts too")
+    t:eq(byName[2].kind, "more", "no quest here: it says so")
+    local none = DT.Rows("Razorfen Kraul", {}, {})
+    t:eq(#none, 2, "no boss list: the head and the note only")
+
+    -- Leaving: once, as you come out alive.
+    t:eq(DT.LeftLines("Razorfen Kraul", log(), dungeonOf)[1], "Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber", "the words when you leave")
+    t:eq(#DT.LeftLines("Razorfen Kraul", log(), dungeonOf), 2, "a finished quest isn't named")
+    local was = DT.wasIn
+    DT.wasIn = nil
+    t:eq(DT.Moved("Razorfen Kraul", false, log(), dungeonOf), nil, "going in says nothing")
+    t:eq(DT.Moved(nil, true, log(), dungeonOf), nil, "a release after a death isn't leaving")
+    local left, lines = DT.Moved(nil, false, log(), dungeonOf)
+    t:eq(left, "Razorfen Kraul", "coming out alive: said")
+    t:eq(lines and #lines, 2, "with each quest not done")
+    t:eq(DT.Moved(nil, false, log(), dungeonOf), nil, "once")
+    DT.wasIn = was
+end)
+
+-- The view's own pieces, standing in for what Flow reads (never the game).
+local function inRFK(fn)
+    local DT, DM, Q, D = ns.dungeonTracker, ns.dungeonMap, ns.quests, ns.dungeons
+    with(DM, "Inside", function() return "Razorfen Kraul" end, function()
+      -- (Flow Dungeon Map learns the dungeon you stand in: not from a stand-in, over what it learned for real.)
+      with(DM, "Learn", function() return nil end, function()
+        with(Q, "Log", log, function()
+            with(D, "Of", dungeonOf, function()
+                with(DT, "Built", function() return built() end, function()
+                    with(ns, "InFight", function() return true end, function()
+                        with(ns.menu, "InFight", function() return true end, fn)
+                    end)
+                end)
+            end)
+        end)
+      end)
+    end)
+end
+
+ns:Register("test", "click: in a fight, the Flow Tracker's dungeon group opens Flow Dungeon Quests and Flow Dungeon Map", function(t)
+    local RT, DW, DM = ns.routeTracker, ns.dungeonWindow, ns.dungeonMap
+    local f = RT._Frame and RT._Frame()
+    if not f then t:ok(true, "the Flow Tracker isn't built yet (4 s after login)") return end
+    local tr = ns.db.tracker
+    local wasOpen, wasEnabled, wasGroup = tr.open, tr.enabled, tr.dungeonGroup
+    local qWas = DW._Frame and DW._Frame() and DW._Frame():IsShown()
+    local mWas = DM._Frame and DM._Frame() and DM._Frame():IsShown()
+    tr.open, tr.enabled, tr.dungeonGroup = "flow", true, nil
+    local ok, err = pcall(inRFK, function()
+        RT:Refresh()
+        t:ok(RT.groupShown, "inside, the tracker shows the dungeon's group")
+        local head = f.rows[1]
+        t:eq(head.entry and head.entry.kind, "head", "its first row is the dungeon")
+        t:ok(tostring(f.header.text:GetText()):find("in Razorfen Kraul", 1, true) ~= nil, "the title says where")
+        local blue
+        for i = 1, #f.rows do if f.rows[i].entry and f.rows[i].entry.quest == 1221 then blue = f.rows[i] end end
+        t:ok(blue and blue:IsShown() and tostring(blue.text:GetText()):find("3/6", 1, true), "Blueleaf Tubers with its count")
+        -- A click on the dungeon, in a fight: Flow Dungeon Quests.
+        if DW._Frame() then DW._Frame():Hide() end
+        local okC, errC = pcall(head:GetScript("OnClick"), head, "LeftButton")
+        t:ok(okC, "the click runs: " .. tostring(errC))
+        t:ok(DW._Frame() and DW._Frame():IsShown(), "Flow Dungeon Quests opens in a fight")
+        -- The boss: Flow Dungeon Map.
+        local bossRow
+        for i = 1, #f.rows do if f.rows[i].entry and f.rows[i].entry.kind == "boss" then bossRow = f.rows[i] end end
+        if DM._Frame() then DM._Frame():Hide() end
+        local okB, errB = pcall(bossRow and bossRow:GetScript("OnClick") or error, bossRow, "LeftButton")
+        t:ok(okB, "the boss click runs: " .. tostring(errB))
+        t:ok(DM._Frame() and DM._Frame():IsShown(), "Flow Dungeon Map opens in a fight")
+        -- Pointing at a row in a fight: its tooltip, no error.
+        local okE = pcall(blue:GetScript("OnEnter"), blue)
+        t:ok(okE, "a row's tooltip shows in a fight")
+        pcall(blue:GetScript("OnLeave"), blue)
+        -- Turned off: the route again.
+        tr.dungeonGroup = false
+        RT:Refresh()
+        t:ok(not RT.groupShown and not f.rows[1].entry, "off: the tracker shows the route")
+    end)
+    tr.open, tr.enabled, tr.dungeonGroup = wasOpen, wasEnabled, wasGroup
+    if DW._Frame() and not qWas then DW._Frame():Hide() end
+    if DM._Frame() and not mWas then DM._Frame():Hide() end
+    pcall(RT.Refresh, RT)
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "click: in a fight a window's menu waits unless ticked, a button's always, and it says why once", function(t)
+    local M = ns.menu
+    t:ok(M.CanOpen(false) and not M.CanOpen(true), "no menu in a fight by default (0.35.608)")
+    t:ok(M.CanOpen(true, true), "allowed: it opens in a fight")
+    t:ok(M.FightNote(true, false) ~= nil and M.FightNote(true, true) == nil and M.FightNote(false, false) == nil, "the tooltip's note only when it waits")
+    local def
+    for _, d in ipairs(ns.settings and ns.settings.extraChecks or {}) do
+        if d.label == "Flow's menus open in a fight" then def = d end
+    end
+    t:ok(def ~= nil and def.group == "screen" and def.topic == "general.windows", "the tick is in On your screen")
+    local dg
+    for _, d in ipairs(ns.settings and ns.settings.extraChecks or {}) do
+        if d.label == "In a dungeon, the Flow Tracker shows its quests and bosses" then dg = d end
+    end
+    t:ok(dg ~= nil and dg.group == "group" and dg.topic == "party", "the dungeon group's tick is in In a group")
+    ns.db.settings = ns.db.settings or {}
+    local was, told, printWas = ns.db.settings.menusInFight, M.toldThisFight, ns.Print
+    local said = 0
+    local ok, err = pcall(function()
+        with(M, "InFight", function() return true end, function()
+            with(ns, "Print", function() said = said + 1 end, function()
+                ns.db.settings.menusInFight = nil
+                M.toldThisFight = nil
+                local items = { { title = true, text = "Test" }, { text = "Nothing", func = function() end } }
+                t:eq(M:Open(items, { fightOK = true }), false, "a window's menu waits in a fight")
+                t:eq(said, 1, "and says why")
+                M:Open(items, { fightOK = true })
+                t:eq(said, 1, "once a fight")
+                t:eq(M:Open(items), false, "a button's menu waits")
+                t:eq(said, 1, "without a word (a stray right-click mid-fight)")
+                if def then def.set(true) end
+                t:ok(M:Open(items, { fightOK = true }) ~= false, "ticked: a window's menu opens in a fight")
+                M:Close()
+                t:eq(M:Open(items), false, "ticked: a button's menu still waits")
+            end)
+        end)
+    end)
+    ns.db.settings.menusInFight, M.toldThisFight, ns.Print = was, told, printWas
+    M:Close()
+    t:ok(ok, "no error: " .. tostring(err))
+end)
