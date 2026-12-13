@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Advice is off by default, and off means off.** With advice off nothing is printed in chat by itself either (`/flow advice` still asks for it). Saves that took the old "on" default are switched off once; `/flow advice on` turns it back on.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
