@@ -3909,9 +3909,10 @@ N.ZoneNameOf = zoneName
 -- Travel by air: the flight masters this character can fly to (read when
 -- you open a flight map), how long each flight took (for the whole account),
 -- and the time to a step by air when that beats going on foot.
--- Assumes the flight masters you know on a continent connect, which is how
--- the game's flight network works for the paths you have learned; the stops
--- on the way are read from each flight map you open (FlightNet.lua).
+-- A flight between two flight paths of yours is planned only where the game
+-- has shown it (0.35.943, FlightNet.lua FN.Shown: a flight path can be yours
+-- with nothing of yours joining it, Moonglade's); the stops on the way are
+-- read from each flight map you open (FlightNet.lua).
 -------------------------------------------------------------------------------
 
 ns:OnLoad(function(saved)
@@ -4034,9 +4035,10 @@ function N.FlightJoined(from, to)
     local key = tostring(db.flights) .. ":" .. tostring(db.flightReach) .. ":" .. tostring(N.flightGen or 0)
     local now = GetTime and GetTime() or 0
     if groupsKept.key ~= key or now - groupsKept.at > 30 then
-        local times, reach = db.flightTimes or {}, db.flightReach
+        local times = db.flightTimes or {}
         groupsKept.groups = N.FlightGroups(db.flights, N.HOP, function(a, b)
-            return times[a .. ">" .. b] ~= nil or times[b .. ">" .. a] ~= nil or N.CanFly(reach, a, b) == true
+            -- (0.35.943: not what the flight map marks "reachable": that only says the flight path is yours.)
+            return times[a .. ">" .. b] ~= nil or times[b .. ">" .. a] ~= nil
         end)
         groupsKept.key, groupsKept.at = key, now
     end
@@ -4067,11 +4069,14 @@ end
 -- Seconds a flight takes: what it took last time, else a guess from the
 -- straight distance at the rate your flights have gone.
 function N.FlightSeconds(from, to)
-    local said = N.CanFly(ns.db.flightReach, from, to)
-    if said == false then return nil end   -- (0.35.765: the game said no)
-    local times = ns.db.flightTimes
-    local flown = times and (times[from .. ">" .. to] or times[to .. ">" .. from])
-    if said == nil and not flown and not N.FlightJoined(from, to) then return nil end   -- (0.35.767: nothing joins them; a flight you've taken always counts)
+    -- (0.35.943) Only a flight the game has shown: a route on a flight map, a chain of its connections
+    -- through flight paths you have, one you've flown; with no flight map read at either end, the old guess
+    -- by nearness (FlightNet.lua FN.Shown). What the flight map marks "reachable" (N.CanFly, 0.35.765) isn't
+    -- asked any more: it says the flight path is yours, not that a flight joins it to where you stand.
+    local FN = ns.flightNet
+    if FN and FN.CanFly then
+        if not FN.CanFly(from, to) then return nil end
+    elseif not N.FlightJoined(from, to) then return nil end
     local a, b = ns.db.flights[from], ns.db.flights[to]
     local guess = (a and b and a.cont == b.cont) and (N.FlightYards(from, to) / (ns.db.flightRate or N.FLIGHT_RATE) + N.FLIGHT_OVERHEAD) or nil
     local t = ns.db.flightTimes and ns.db.flightTimes[from .. ">" .. to]
@@ -4236,7 +4241,8 @@ ns:On("TAXIMAP_OPENED", function()
     if here and reach then
         N.LearnReach(ns.db.flightReach, here, reach, ns.db.flights)
         local no = N.CantReach(ns.db.flightReach, here, ns.db.flights)
-        ns:Log("flight", string.format("flight map at %s: %d place(s); flight paths you have that the game says you can't fly to from here: %s",
+        -- (0.35.943: this mark isn't asked for the route any more, FN.Shown: it turned out to say "not yours", not "no flight from here".)
+        ns:Log("flight", string.format("flight map at %s: %d place(s); flight paths you have that the flight map marks unreachable: %s",
             tostring(here), (function() local c = 0 for _ in pairs(reach) do c = c + 1 end return c end)(), #no > 0 and table.concat(no, ", ") or "none"))
         N.flightGen = (N.flightGen or 0) + 1
     end

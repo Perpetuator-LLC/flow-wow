@@ -93,29 +93,132 @@ end
 --   me: { cont, wx, wy }; targets: { { cont, wx, wy } } on the other continent
 --   -> { key, cr, from (the end you board at), to (where you land), board,
 --        land (their world spots), yards } or nil when none joins the two
-function C.Best(list, me, targets)
+--   onward (0.35.943, optional): C.OnwardFn's answer, the way on from a landing as you can really
+--   travel it; without it the straight line. The crossing kept also says: near (the yards on), on (that
+--   way: C.Onward) and target (the step it's nearest to).
+function C.Best(list, me, targets, onward)
     local best
     for _, e in ipairs(list or {}) do
         for _, way in ipairs({ { "a", "b" }, { "b", "a" } }) do
             local board, land = e[way[1]], e[way[2]]
             if board and land and board.cont == me.cont and land.cont ~= me.cont then
-                local near
-                for _, t in ipairs(targets or {}) do
-                    if t.cont == land.cont then
-                        local d = dist(land.wx, land.wy, t.wx, t.wy)
-                        if not near or d < near then near = d end
-                    end
-                end
+                local near, on, target = C.NearestOn(land, targets, onward)
                 if near then
                     local yards = dist(me.wx, me.wy, board.wx, board.wy) + near
                     if not best or yards < best.yards then
-                        best = { key = e.key, cr = e.cr, from = e.cr[way[1]], to = e.cr[way[2]], board = board, land = land, yards = yards }
+                        best = { key = e.key, cr = e.cr, from = e.cr[way[1]], to = e.cr[way[2]], board = board, land = land, yards = yards,
+                                 near = near, on = on, target = target }
                     end
                 end
             end
         end
     end
     return best
+end
+
+-------------------------------------------------------------------------------
+-- The way on from where a crossing or a cast lands (0.35.943)
+--
+-- "Flow just told me to use my Moonglade portal and fly to Org, but I don't
+-- have the connecting flight path!" In Dun Morogh, with one step left in
+-- Orgrimmar and the hearthstone ready and set to Freewind Post, the route said
+-- "Cast Teleport: Moonglade". Each way across was measured by the straight line
+-- from where it lands to the nearest step: Moonglade is 6,200 yd from Orgrimmar
+-- and Freewind Post 7,300, so the teleport won. But from Freewind Post it's a
+-- flight, and from Moonglade this druid could fly nowhere. Now the way on is
+-- priced as the route prices any trip: the walk (by the ways between zones),
+-- the flights you can take from there (Transit.lua, which flies only what the
+-- game has shown: FlightNet.lua FN.Shown), or someone who carries you (the
+-- druids' flight out of Moonglade, Rides.lua), whichever is least. And the step
+-- says which it counts on: "Cast Teleport: Moonglade, then the druids' flight
+-- to Thunder Bluff".
+-------------------------------------------------------------------------------
+C.PRICE = 12        -- the steps nearest a landing (by the straight line) whose way on is priced
+C.THEN_MIN = 500    -- yards on foot from a landing worth a word in the step's text
+
+-- Pure: the way on from a landing to a step. land, t: { cont, wx, wy, map };
+--   walk(a, b) -> yards by the ways between zones (Gates.lua G.PlanWalk); air(a, b) -> yards, the first
+--   and last place of the way (Transit.lua T.PlanCost); ride(a, b) -> a ride's way (Rides.lua R.Way).
+--   -> { yards, how = "foot" | "fly" | "ride", foot = the walk, from, to (fly), ride (the way) }
+function C.Onward(land, t, walk, air, ride)
+    local foot = dist(land.wx, land.wy, t.wx, t.wy)
+    local maps = land.map and t.map and land.map ~= t.map
+    if walk and maps then
+        local ok, w = pcall(walk, land, t)
+        if ok and type(w) == "number" and w > foot then foot = w end
+    end
+    local best = { yards = foot, how = "foot", foot = foot }
+    if air then
+        local ok, yd, from, to = pcall(air, land, t)
+        if ok and type(yd) == "number" and yd < best.yards then best = { yards = yd, how = "fly", foot = foot, from = from, to = to } end
+    end
+    if ride and maps then
+        local ok, w = pcall(ride, land, t)
+        if ok and type(w) == "table" and type(w.yards) == "number" and w.yards < best.yards then best = { yards = w.yards, how = "ride", foot = foot, ride = w } end
+    end
+    return best
+end
+-- The same with what you know now: a function (land, t) -> the way on.
+function C.OnwardFn()
+    local T, G, RD = ns.transit, ns.gates, ns.rides
+    local air = T and T.Cost and T.Cost() or nil
+    local walk = G and G.PlanWalk and G.PlanWalk() or nil
+    local ride = RD and RD.Way and function(a, b) return (RD.Way(a, b)) end or nil
+    return function(land, t) return C.Onward(land, t, walk, air, ride) end
+end
+-- Pure: the step a landing is nearest to, by the way on. -> yards, the way (C.Onward), the step's spot
+--   targets: { { cont, wx, wy, map, text } }; onward: as above (nil: the straight line)
+function C.NearestOn(land, targets, onward, keep)
+    local list = {}
+    for _, t in ipairs(targets or {}) do
+        if t.cont == land.cont and t.wx then list[#list + 1] = { t = t, d = dist(land.wx, land.wy, t.wx, t.wy) } end
+    end
+    if #list == 0 then return nil end
+    table.sort(list, function(x, y) return x.d < y.d end)
+    if not onward then return list[1].d, { yards = list[1].d, how = "foot", foot = list[1].d }, list[1].t end
+    local best, way, target
+    for i = 1, math.min(#list, keep or C.PRICE) do
+        local ok, w = pcall(onward, land, list[i].t)
+        if not (ok and type(w) == "table" and type(w.yards) == "number") then w = { yards = list[i].d, how = "foot", foot = list[i].d } end
+        if not best or w.yards < best then best, way, target = w.yards, w, list[i].t end
+    end
+    return best, way, target
+end
+-- Pure: the way on in words, for the step's own text: "the druids' flight to Thunder Bluff",
+-- "fly Freewind Post to Orgrimmar", "6200 yd on foot"; nil for a short walk.
+--   flyWords(from, to) -> "fly A to B" (Transit.lua T.OnwardWords)
+function C.ThenWords(on, flyWords)
+    if type(on) ~= "table" then return nil end
+    if on.how == "ride" and on.ride then
+        local r = on.ride
+        local words = tostring(r.say or ("a ride to " .. tostring(r.toName or "there")))
+        local fly = r.onFrom and flyWords and flyWords(r.onFrom, r.onTo) or nil
+        return fly and (words .. ", then " .. fly) or words
+    end
+    if on.how == "fly" then return (flyWords and flyWords(on.from, on.to)) or "a flight from there" end
+    if (on.yards or 0) >= C.THEN_MIN then return string.format("%d yd on foot", math.floor((on.yards or 0) / 100 + 0.5) * 100) end
+    return nil
+end
+-- Pure: the same leg by leg, for the step's details and the diagnostics; each flight with why it counts.
+--   canFly(from, to) -> true | false, the reason in words
+function C.OnwardLine(on, flyWords, canFly)
+    if type(on) ~= "table" then return "the way on isn't known" end
+    local function fly(from, to)
+        local words = flyWords and flyWords(from, to) or nil
+        if not words then return "by a flight or a cast from there" end
+        local _, why = false, nil
+        if canFly then _, why = canFly(from, to) end
+        return words .. (why and (" (" .. tostring(why) .. ")") or "")
+    end
+    if on.how == "ride" and on.ride then
+        local r = on.ride
+        return string.format("%d yd to %s, %s%s; worth %d yd of running in all (on foot %d)", math.floor(r.toNpc or 0), tostring(r.name),
+            tostring(r.say or r.how or "a ride"), r.onFrom and (", then " .. fly(r.onFrom, r.onTo)) or ", then on foot", math.floor(on.yards or 0), math.floor(on.foot or 0))
+    end
+    if on.how == "fly" then
+        return string.format("%s; worth %d yd of running in all (on foot %d)", fly(on.from, on.to), math.floor(on.yards or 0), math.floor(on.foot or 0))
+    end
+    return string.format("%d yd on foot (no flight or ride from there that you can take is quicker)", math.floor(on.yards or 0))
 end
 
 -- How early the crossing comes (the planner: distance x weight; under 1 is
@@ -164,21 +267,22 @@ end
 C.CAST_YARDS = 120
 -- Pure: the best cast to `cont`: { cast, yards, near } or nil.
 --   casts: { { kind = "hearth" | "spell", spell, name, land = { cont, wx, wy } } }
-function C.BestCast(casts, cont, targets)
-    local best
+--   onward (0.35.943, optional): the way on from where it lands as you can really travel it
+--   (C.OnwardFn); without it the straight line. -> the best, and every cast weighed ({ cast, yards,
+--   near, on = the way on, target = the step it's nearest to }), for the diagnostics
+function C.BestCast(casts, cont, targets, onward)
+    local best, all = nil, {}
     for _, ca in ipairs(casts or {}) do
         if ca.land and ca.land.cont == cont then
-            local near
-            for _, t in ipairs(targets or {}) do
-                if t.cont == cont then
-                    local d = dist(ca.land.wx, ca.land.wy, t.wx, t.wy)
-                    if not near or d < near then near = d end
-                end
+            local near, on, target = C.NearestOn(ca.land, targets, onward)
+            if near then
+                local e = { cast = ca, yards = C.CAST_YARDS + near, near = near, on = on, target = target }
+                all[#all + 1] = e
+                if not best or e.yards < best.yards then best = e end
             end
-            if near and (not best or C.CAST_YARDS + near < best.yards) then best = { cast = ca, yards = C.CAST_YARDS + near, near = near } end
         end
     end
-    return best
+    return best, all
 end
 -- Pure: does the cast beat the ride? (No ride: yes.)
 function C.CastWins(castYards, rideYards)
@@ -186,8 +290,11 @@ function C.CastWins(castYards, rideYards)
     return rideYards == nil or castYards < rideYards
 end
 -- Pure: "Hearthstone to The Crossroads (95 steps wait in Kalimdor)".
-function C.CastText(cast, n, continent)
+--   thenWords (0.35.943): the way on from where it lands (C.ThenWords), so you see what Flow counts on:
+--   "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff (1 step waits in Kalimdor)"
+function C.CastText(cast, n, continent, thenWords)
     local how = cast.kind == "hearth" and ("Hearthstone to " .. tostring(cast.name or "your inn")) or ("Cast " .. tostring(cast.spell))
+    if thenWords and thenWords ~= "" then how = how .. ", then " .. thenWords end
     return string.format("%s (%d step%s wait%s in %s)", how, n, n == 1 and "" or "s", n == 1 and "s" or "", tostring(continent or "another continent"))
 end
 -- Pure: a list of step keys as { [key] = true } (nil for none).
@@ -284,7 +391,12 @@ function C.List()
     for key, cr in ns:Each("crossing") do
         if C.Usable(cr, faction) then
             local l = learned[key] or {}
-            local a, b = l.a or world(cr.a), l.b or world(cr.b)
+            -- (0.35.943: each end with its map, for the way on from it: C.Onward. A copy: l.a is saved data.)
+            local function at(known, def)
+                local w = known or world(def)
+                return w and { cont = w.cont, wx = w.wx, wy = w.wy, map = def.map } or nil
+            end
+            local a, b = at(l.a, cr.a), at(l.b, cr.b)
             if a and b then out[#out + 1] = { key = key, cr = cr, a = a, b = b, learned = (l.a or l.b) and true or false } end
         end
     end
@@ -316,7 +428,10 @@ function C.Gather(lists, contOf)
                     by[cont] = e
                     e.goals[#e.goals + 1] = g
                     for _, pt in ipairs(g.points or {}) do
-                        if pt.wx and pt.cont == cont and #e.targets < 60 then e.targets[#e.targets + 1] = { cont = cont, wx = pt.wx, wy = pt.wy } end
+                        -- (0.35.943: with its map and the step's words, for the way on to it: C.Onward.)
+                        if pt.wx and pt.cont == cont and #e.targets < 60 then
+                            e.targets[#e.targets + 1] = { cont = cont, wx = pt.wx, wy = pt.wy, map = pt.map, text = g.text or g.title or g.key }
+                        end
                     end
                 end
             end
@@ -343,9 +458,31 @@ ns:Register("navGoal", "crossing", {
         local casts = C.Casts(me)
         if #list == 0 and #casts == 0 then return nil end
         local goals = {}
+        -- (0.35.943) The way on from each landing, as you can really travel it; and what was weighed, for the diagnostics.
+        local okO, onward = pcall(C.OnwardFn)
+        onward = okO and onward or nil
+        local T, FN = ns.transit, ns.flightNet
+        local flyWords = T and T.OnwardWords or nil
+        local function canFly(from, to)
+            if not (FN and FN.CanFly) then return nil end
+            local can, why = FN.CanFly(from, to)
+            return can, FN.WHY and FN.WHY[why] or why
+        end
+        local weighed = {}
         for cont, e in pairs(C.Waiting(me)) do
-            local best = C.Best(list, me, e.targets)
-            local byCast = C.BestCast(casts, cont, e.targets)
+            local best = C.Best(list, me, e.targets, onward)
+            local byCast, tried = C.BestCast(casts, cont, e.targets, onward)
+            local won = (byCast and C.CastWins(byCast.yards, best and best.yards)) and byCast or nil
+            for _, c in ipairs(tried or {}) do
+                weighed[#weighed + 1] = string.format("to %s, %s: %d yd for the cast + %d on to %s: %s%s", C.NAMES[cont] or tostring(cont),
+                    c.cast.kind == "hearth" and ("hearthstone to " .. tostring(c.cast.name)) or tostring(c.cast.spell), C.CAST_YARDS, math.floor(c.near),
+                    tostring(c.target and c.target.text or "the nearest step"), C.OnwardLine(c.on, flyWords, canFly), c == won and " [chosen]" or "")
+            end
+            if best then
+                weighed[#weighed + 1] = string.format("to %s, %s %s to %s: %d yd to board + %d on to %s: %s%s", C.NAMES[cont] or tostring(cont),
+                    tostring(best.cr.how), tostring(best.from.name), tostring(best.to.name), math.floor(best.yards - (best.near or 0)), math.floor(best.near or 0),
+                    tostring(best.target and best.target.text or "the nearest step"), C.OnwardLine(best.on, flyWords, canFly), won and "" or " [chosen]")
+            end
             if byCast and C.CastWins(byCast.yards, best and best.yards) then
                 -- (0.35.379) Your hearthstone or a travel spell is the shorter way over.
                 local n, ca = #e.goals, byCast.cast
@@ -359,6 +496,9 @@ ns:Register("navGoal", "crossing", {
                 details[#details + 1] = ca.kind == "hearth"
                     and string.format("Your hearthstone is ready and set to %s, about %d yd from the nearest of them.", tostring(ca.name), byCast.near)
                     or string.format("%s lands about %d yd from the nearest of them.", tostring(ca.spell), byCast.near)
+                -- (0.35.943) What Flow counts on from there, leg by leg.
+                details[#details + 1] = string.format("From there to %s: %s.", tostring(byCast.target and byCast.target.text or "the nearest of them"),
+                    C.OnwardLine(byCast.on, flyWords, canFly))
                 details[#details + 1] = best and string.format("Shorter than the %s from %s (about %d yd of running against %d).", tostring(best.cr.how), tostring(best.from.name), byCast.yards, best.yards)
                     or "No zeppelin or boat joins them from here."
                 details[#details + 1] = picked and "You picked it: it's your next step." or "It comes after what's left to do here. \"Go here next\" on it to go now."
@@ -366,7 +506,7 @@ ns:Register("navGoal", "crossing", {
                     key = key, kind = "merchant", weight = 1, toCont = cont,
                     cast = { kind = ca.kind, spell = ca.spell, text = ca.kind == "hearth" and ("Use your hearthstone (" .. tostring(ca.name) .. ")") or ("Cast " .. tostring(ca.spell)) },
                     points = { { cont = me.cont, wx = me.wx, wy = me.wy, map = me.map, x = me.x, y = me.y } },
-                    title = "Crossing", text = C.CastText(ca, n, C.NAMES[cont]),
+                    title = "Crossing", text = C.CastText(ca, n, C.NAMES[cont], C.ThenWords(byCast.on, flyWords)),
                     details = details, forQuests = C.QuestsOf(e.goals),
                     deps = (not picked) and C.HereKeys(N:Goals(), function(g)
                         local ok, away = pcall(N.AwayCont, g, me.cont)
@@ -387,6 +527,8 @@ ns:Register("navGoal", "crossing", {
                 for i = 1, math.min(5, n) do details[#details + 1] = "- " .. tostring(e.goals[i].text or e.goals[i].title or e.goals[i].key) end
                 if n > 5 then details[#details + 1] = string.format("- and %d more", n - 5) end
                 details[#details + 1] = string.format("Board at %s; it lands at %s. It comes by every few minutes.", tostring(best.from.place or best.from.name), tostring(best.to.place or best.to.name))
+                details[#details + 1] = string.format("From there to %s: %s.", tostring(best.target and best.target.text or "the nearest of them"),
+                    C.OnwardLine(best.on, flyWords, canFly))
                 local toBoard = dist(me.wx, me.wy, best.board.wx, best.board.wy)
                 local back = C.HearthBack(me.cont)
                 local weight = C.Weight(toBoard, back)
@@ -418,7 +560,7 @@ ns:Register("navGoal", "crossing", {
         -- (0.35.768) A zeppelin on this continent that the way to your next step starts with: a step at its tower.
         local okR, ride = pcall(C.RideStep, me)
         if okR and ride then goals[#goals + 1] = ride end
-        C.last = goals
+        C.last, C.weighed = goals, weighed
         return goals
     end,
 })
@@ -481,12 +623,14 @@ function C.Casts(me)
     if H and H.BindPoint and C.HearthReady() and ns.api.Count(H.ITEM) > 0 then
         local ok, p, bind = pcall(H.BindPoint, H)
         local land = ok and p and world(p) or nil
+        if land then land.map = p.map end   -- (0.35.943: for the way on from it, C.Onward)
         if land and land.cont ~= me.cont then out[#out + 1] = { kind = "hearth", name = bind, land = land } end
     end
     if TS and TS.Mine then
         local ok, mine = pcall(TS.Mine)
         for _, s in ipairs(ok and mine or {}) do
             local land = world({ map = s.map, x = 0.5, y = 0.5 })
+            if land then land.map = s.map end
             if land and land.cont ~= me.cont then out[#out + 1] = { kind = "spell", spell = s.name, name = s.name, land = land } end
         end
     end
@@ -636,6 +780,9 @@ function C.Lines()
         for _, ca in ipairs(C.Casts(me)) do names[#names + 1] = (ca.kind == "hearth" and "hearthstone to " or "") .. tostring(ca.name) end
         out[#out + 1] = "  casts that cross from here: " .. (#names > 0 and table.concat(names, ", ") or "none (hearthstone not ready, or set on this continent; no travel spell that lands across the sea)")
     end
+    -- (0.35.943) Every way across that was weighed at the last look, with the way on it was priced by.
+    out[#out + 1] = "  weighed at the last look (the cost here + the way on from the landing, in yards of running):" .. (#(C.weighed or {}) == 0 and " nothing" or "")
+    for _, l in ipairs(C.weighed or {}) do out[#out + 1] = "    " .. l end
     if #(C.last or {}) == 0 then out[#out + 1] = "  nothing of yours waits on another continent (or no crossing joins them)" end
     return out
 end
@@ -652,5 +799,6 @@ end
 ns:Register("help", "crossings", { order = 38, title = "Crossing to another continent", lines = {
     "While steps of yours wait on another continent, your route gets a step at the zeppelin tower or dock that gets you there, by the crossing that makes the whole trip shortest. It comes after what's left to do here.",
     "When your hearthstone (ready, and set over there) or a travel spell such as Teleport: Moonglade gets you nearer your steps than the zeppelin would, the step is that cast: the arrow shows its icon and your Flow key casts it.",
+    "Nearer means by the way on from where it lands, as you can really travel it: on foot, by flights the game has shown you, or the druids' flight out of Moonglade. The step says which: \"Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff\".",
     "The boarding places are Classic's and may be a little off: Flow corrects each from where you actually board. /flow crossings lists them. Route includes has a tick for the step.",
 } })

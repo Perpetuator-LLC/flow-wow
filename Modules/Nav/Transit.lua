@@ -587,18 +587,19 @@ end
 -- Pure: the seconds from spot a to spot b by the places, or nil when there's no such way.
 --   fromA: T.Nearest of the flight masters by the walk from a, plus the casts ({ i, sec });
 --   toB: T.Nearest of all places by the walk on to b
+--   -> seconds, and (0.35.943) the places it goes in and out by (indexes; in by a cast: cast = true)
 function T.Through(fromA, toB, D)
-    local best
+    local best, bx, by
     for _, x in ipairs(fromA) do
         local row = D[x.i]
         for _, y in ipairs(toB) do
             if x.i ~= y.i or x.cast then
                 local s = x.sec + row[y.i] + y.sec
-                if s < huge and (not best or s < best) then best = s end
+                if s < huge and (not best or s < best) then best, bx, by = s, x, y end
             end
         end
     end
-    return best
+    return best, bx, by
 end
 
 -- The planner's answer for one plan (Planner: air): the trip from spot a to
@@ -639,9 +640,36 @@ function T.PlanCost()
             tb = T.Nearest(places, function(m) return walkOut(m, s) end, speed, T.NEAR)
             to[b] = tb
         end
-        local sec = T.Through(fa, tb, D)
-        return sec and sec * speed or nil
+        local sec, x, y = T.Through(fa, tb, D)
+        if not sec then return nil end
+        -- (0.35.943) Also the first and last place of the way (a flight master's name; "@spell:..." for a
+        -- cast, "@ride:..." for a zeppelin tower), for the words of a way on (T.OnwardWords).
+        return sec * speed, x and places[x.i] and places[x.i].name or nil, y and places[y.i] and places[y.i].name or nil
     end
+end
+
+-- (0.35.943) The same answer, kept a few seconds for the parts of Flow that price a way on from where
+-- something lands (a cast across the sea: Crossings.lua; a ride: Rides.lua) between plans.
+T.KEEP_COST = 5
+local costKept = { at = -100, fn = nil, key = nil }
+function T.Cost()
+    local now = GetTime and GetTime() or 0
+    local FN = ns.flightNet
+    local key = tostring(FN and FN.gen) .. ":" .. tostring(ns.nav and ns.nav.flightGen) .. ":" .. tostring(ns.db and ns.db.flights)
+    if costKept.key ~= key or now - costKept.at > T.KEEP_COST then
+        local ok, fn = pcall(T.PlanCost)
+        costKept.fn, costKept.at, costKept.key = ok and fn or nil, now, key
+    end
+    return costKept.fn
+end
+
+-- Pure: a way by the travel graph in words, from the places it goes in and out by:
+-- "fly Freewind Post to Orgrimmar"; nil when it isn't a flight between two flight masters.
+function T.OnwardWords(from, to)
+    if type(from) ~= "string" or type(to) ~= "string" or from == to then return nil end
+    if from:sub(1, 1) == "@" or to:sub(1, 1) == "@" then return nil end
+    local function short(name) return (name:match("^([^,]+)")) end
+    return string.format("fly %s to %s", short(from), short(to))
 end
 
 -- /flow transit: the way to your next step, place by place.
@@ -655,15 +683,11 @@ function T.Lines()
     local inn, cast, left = T.Hearth()
     local out = { string.format("Flow: travel: %d flight master(s), %d travel spell(s); hearthstone: %s", masters, #landings,
         inn and (tostring(cast.name) .. (left > 0 and string.format(", %s left", N.FormatSeconds(left)) or ", ready")) or ("not counted (" .. tostring(cast) .. ")")) }
-    -- (0.35.765) Flights the game said no to, at the flight maps you opened (Nav.lua, N.LearnReach).
-    local reach, known = ns.db and ns.db.flightReach, ns.db and ns.db.flights
-    local nos = {}
-    for from in pairs(reach or {}) do
-        local no = N.CantReach and N.CantReach(reach, from, known) or {}
-        if #no > 0 then nos[#nos + 1] = string.format("from %s: %s", tostring(from), table.concat(no, ", ")) end
-    end
-    table.sort(nos)
-    out[#out + 1] = "  flights the game says you can't take: " .. (#nos > 0 and table.concat(nos, "; ") or "none seen (each flight map you open says)")
+    -- (0.35.943) Which flights count is in "flight routes" (FlightNet.lua FN.Lines): a flight is planned
+    -- only where the game has shown it. This line listed what the flight maps marked "unreachable"
+    -- (0.35.765), which turned out to mean "not yours when the map was read", and was stale by the next
+    -- flight path you learned.
+    out[#out + 1] = "  which flights count: the \"flight routes\" section of the diagnostics"
     if not (cur and cur.point and p) then out[#out + 1] = "  no next step to travel to"; return out end
     for _, l in ipairs(landings) do places[#places + 1] = l end
     if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end

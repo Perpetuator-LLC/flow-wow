@@ -1778,19 +1778,22 @@ ns:Register("test", "travel: a flight the game says you can't take is never plan
     t:eq(N.CanFly(all, "Flow Test Bay", "Flow Test Camp"), true, "Booty Bay to Grom'gol: yes")
     t:eq(N.CanFly(all, "Flow Test Camp", "Flow Test Far"), nil, "never told: not known (taken as before)")
     t:eq(table.concat(N.CantReach(all, "Flow Test Bay", { ["Flow Test City"] = {} }), ","), "Flow Test City", "for the log")
-    -- N.FlightSeconds goes by it (saved data restored).
-    local savedReach, savedFlights = ns.db.flightReach, ns.db.flights
+    -- N.FlightSeconds (saved data restored). (0.35.943: it goes by the routes the flight maps showed,
+    -- FlightNet.lua FN.Shown, not by this mark: "reachable" turned out to mean "the flight path is yours".)
+    local savedReach, savedFlights, savedRoutes = ns.db.flightReach, ns.db.flights, ns.db.flightRoutes
     local okRun, err = pcall(function()
         ns.db.flights = { ["Flow Test Bay"] = { cont = 0, wx = -14450, wy = 500 }, ["Flow Test City"] = { cont = 0, wx = 1570, wy = 270 } }
         ns.db.flightReach = {}
         -- (0.35.767) Nothing said yet, and no flight path of yours in between: no flight guessed.
         t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "15,000 yd and nothing between: no flight guessed (Booty Bay to The Sepulcher)")
         ns.db.flightReach = { ["Flow Test Bay"] = { ["Flow Test City"] = true } }
-        t:ok(N.FlightSeconds("Flow Test Bay", "Flow Test City") ~= nil, "the game said yes: a flight, however far")
-        ns.db.flightReach = all
-        t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "the game said no: no flight")
+        t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "marked reachable on the flight map: still no flight (the mark says the path is yours)")
+        ns.db.flightRoutes = { ["Flow Test Bay"] = { ["Flow Test City"] = { "Flow Test Bay", "Flow Test City" } } }
+        t:ok(N.FlightSeconds("Flow Test Bay", "Flow Test City") ~= nil, "the flight map showed a route: a flight, however far")
+        ns.db.flightRoutes = { ["Flow Test Bay"] = { ["Flow Test Camp"] = { "Flow Test Bay", "Flow Test Camp" } } }
+        t:eq(N.FlightSeconds("Flow Test Bay", "Flow Test City"), nil, "its flight map showed routes, none to there: no flight")
     end)
-    ns.db.flightReach, ns.db.flights = savedReach, savedFlights
+    ns.db.flightReach, ns.db.flights, ns.db.flightRoutes = savedReach, savedFlights, savedRoutes
     -- Groups of joined flight paths: a chain of short hops joins; a gap doesn't; a flight you took does.
     local known = { A = { cont = 0, wx = 0, wy = 0 }, B = { cont = 0, wx = 4000, wy = 0 }, C = { cont = 0, wx = 8000, wy = 0 },
                     D = { cont = 0, wx = 20000, wy = 0 }, E = { cont = 1, wx = 100, wy = 0 } }

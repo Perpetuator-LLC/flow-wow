@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.35.943
+
+- **Flow no longer sends you by a flight you can't take, or a teleport with no way on** (not checked in
+  game yet). "Flow just told me to use my Moonglade portal and fly to Org, but I don't have the
+  connecting flight path!" A druid in Dun Morogh with one step left in Orgrimmar, the hearthstone ready
+  and set to Freewind Post, was told "Cast Teleport: Moonglade", and in Moonglade "Fly from Moonglade to
+  Orgrimmar". Two things were wrong:
+  - **Which flights there are.** Moonglade's flight path is a druid's from level 10, but its only
+    flights go to Everlook and Bloodvenom Post; until you've learned one of those, nothing joins it to
+    your other flight paths. Flow went by the flight map's own mark for each place, "reachable", and on
+    this game that mark only means "this flight path is yours": every flight map called Moonglade
+    reachable, while none had a route to it. **Now a flight is planned only where a flight map has shown
+    the route**: a route it gave from either end, or a chain of connections it drew through flight
+    paths you have, or a flight you've flown. A flight map read since you last learned a flight path,
+    with no route to a place, means no. Where nothing shows a flight, the trip costs the walk. (Only
+    with no flight map read at either end, on data from before last week, does Flow still guess by how
+    near two flight paths are.) The world map's flight lines say the same: a line between two flight
+    paths of yours that nothing joins is red and says why.
+  - **Which way across the sea.** Your hearthstone, a travel spell and the zeppelin were compared by the
+    straight line from where each lands to your nearest step. Moonglade is 6,200 yards from Orgrimmar
+    and Freewind Post 7,300, so the teleport won, though Freewind Post is one flight away and Moonglade
+    was a walk through Felwood. **Now each is weighed by the way on as you can really travel it**: on
+    foot by the ways between zones, by the flights you can take from there, or by the druids' own
+    flight out of Moonglade (to Thunder Bluff, or Rut'theran Village), which is now counted with a
+    flight on from where it lands. Here the hearthstone wins.
+  - **The step says what it counts on**: "Hearthstone to Freewind Post, then fly Freewind Post to
+    Orgrimmar (1 step waits in Kalimdor)", "Cast Teleport: Moonglade, then the druids' flight to Thunder
+    Bluff", or "..., then 6200 yd on foot". Its details give the way on leg by leg, and for each flight
+    why Flow takes it to be one. A zeppelin's or boat's details say the same.
+  - In Moonglade, a step in Orgrimmar now leads you to Bunthen Plainswind (his flight, then a flight
+    on from Thunder Bluff) instead of to a flight master who can't take you there.
+  - Teleport: Moonglade is no longer marked as a place no flight leaves from: once you have Everlook or
+    Bloodvenom Post, flying on from Moonglade is planned like any flight.
+  - For the diagnostics: "flight routes" counts your pairs of flight paths by the rule that decided
+    each and names the flight paths nothing joins ("Moonglade (its flight map showed routes only to
+    Bloodvenom Post, Everlook: not yours yet)"); `/flow crossings` lists every way across that was
+    weighed with the way on it was priced by; and a flight step the flight map turns out not to offer
+    is kept as a problem by itself.
+
 ## 0.35.942
 
 - **Shift + your key (and Ctrl + Shift + your key) work after you change form in a fight** (not checked

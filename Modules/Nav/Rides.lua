@@ -25,9 +25,9 @@ R.TALK = 40       -- what the talk and the take-off are worth, in running yards
 
 -- (The classic map numbers: Moonglade 1450, Thunder Bluff 1456, Teldrassil 1438.)
 ns:Register("ride", "Bunthen Plainswind", { from = 1450, to = 1456, land = { 0.47, 0.50 }, toName = "Thunder Bluff",
-    class = "DRUID", faction = "Horde", how = "he flies druids to Thunder Bluff, free" })
+    class = "DRUID", faction = "Horde", how = "he flies druids to Thunder Bluff, free", say = "the druids' flight to Thunder Bluff" })
 ns:Register("ride", "Silva Fil'naveth", { from = 1450, to = 1438, land = { 0.58, 0.94 }, toName = "Rut'theran Village, below Darnassus",
-    class = "DRUID", faction = "Alliance", how = "she flies druids to Rut'theran Village, free" })
+    class = "DRUID", faction = "Alliance", how = "she flies druids to Rut'theran Village, free", say = "the druids' flight to Rut'theran Village" })
 
 -- Pure: what a ride costs in running yards: to the one who takes you, the
 -- flight, and on from where you land.
@@ -75,7 +75,7 @@ local function all()
         list = {}
         for name, r in ns:Each("ride") do
             list[#list + 1] = { name = name, from = r.from, to = r.to, land = r.land, toName = r.toName,
-                                class = r.class, faction = r.faction, how = r.how }
+                                class = r.class, faction = r.faction, how = r.how, say = r.say }
         end
         table.sort(list, function(x, y) return x.name < y.name end)
     end
@@ -140,7 +140,13 @@ end
 -- be measured (nobody knows where the NPC stands, or b is on another
 -- continent): still worth naming.
 --   spotOf, landOf: (tests) stand-ins for R.Spot and R.Landing
-function R.Way(a, b, class, faction, spotOf, landOf)
+--   onward (0.35.943): (land, b) -> yards, and the first and last place of that way: what the trip on
+--   from the landing costs by the flights you can take (Transit.lua T.Cost), used when it beats the run.
+--   nil: what you know now (with stand-ins: the run alone); false: the run alone. The way then says
+--   onFrom, onTo: the flight on ("Thunder Bluff, Mulgore" to "Orgrimmar, Durotar"). "Use my Moonglade
+--   portal and fly to Org": from where the druids' flight lands, Orgrimmar is one more flight, and
+--   priced as a run it lost to walking out of Moonglade.
+function R.Way(a, b, class, faction, spotOf, landOf, onward)
     if class == nil then class, faction = me() end
     local r = R.Fits(a, b, all(), zoneOf, class, faction)
     if not r then return nil end
@@ -149,9 +155,16 @@ function R.Way(a, b, class, faction, spotOf, landOf)
     if a.cont and npc.cont and a.cont ~= npc.cont then return nil, r end
     if b.cont and land.cont and b.cont ~= land.cont then return nil, r end
     local toNpc = dist(a, npc)
-    local cost = R.Cost(toNpc, dist(npc, land), dist(land, b))
+    local on, onFrom, onTo = dist(land, b), nil, nil
+    if onward == nil and not spotOf then onward = ns.transit and ns.transit.Cost and ns.transit.Cost() or nil end
+    if onward then
+        local ok, yd, from, to = pcall(onward, land, b)
+        if ok and type(yd) == "number" and yd < on then on, onFrom, onTo = yd, from, to end
+    end
+    local cost = R.Cost(toNpc, dist(npc, land), on)
     if cost >= dist(a, b) then return nil end   -- (a step next door: walk)
-    return { name = r.name, how = r.how, toName = r.toName, point = npc, toNpc = toNpc, yards = cost }
+    return { name = r.name, how = r.how, say = r.say, toName = r.toName, point = npc, toNpc = toNpc, yards = cost,
+             onward = on, onFrom = onFrom, onTo = onTo }
 end
 
 -- The planner's answer for one plan: a leg out of a ride's zone costs the

@@ -326,9 +326,22 @@ local function routeOf(a, b)
 end
 MF.RouteOf = routeOf
 
+-- (0.35.943) Two flight paths of yours that no flight joins (Moonglade and Orgrimmar, with neither Everlook
+-- nor Bloodvenom Post learned): FlightNet.lua FN.CanFly. -> false and why in words; true otherwise.
+function MF.Joined(a, b)
+    local FN = ns.flightNet
+    if not (FN and FN.CanFly and MF.CanFly(a, b)) then return MF.CanFly(a, b) end
+    local ok, can, why = pcall(FN.CanFly, a.name, b.name)
+    if ok and can == false then return false, FN.WHY and FN.WHY[why] or tostring(why) end
+    return true
+end
 -- The flight between two pins, in words, from what you've flown.
 local function flightText(a, b)
     local N = ns.nav
+    local joined, whyNot = MF.Joined(a, b)
+    if not joined and whyNot then
+        return MF.Short(a.name) .. " to " .. MF.Short(b.name) .. ": no flight joins them for you yet (" .. whyNot .. ")", false
+    end
     local flown = ns.db.flightTimes and ns.db.flightTimes[a.name .. ">" .. b.name]
     -- (A time that isn't a flight, a 52-minute one: N.FlightSeconds passes it over, and so does this.)
     if flown and N and N.FlightSeconds then
@@ -613,7 +626,7 @@ function MF.DrawLinks(c, where, base)
         end
         for _, name in ipairs(net.straight) do
             local pin = MF.byName[name]
-            local can = MF.CanFly(from, pin)
+            local can = MF.Joined(from, pin)
             local chosen = name == MF.hoverTo
             addLine(a, where[name], can and T.flightHave or T.flightCant, chosen and 1 or (can and 0.45 or 0.8), chosen, name)
         end

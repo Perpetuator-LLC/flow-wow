@@ -21505,7 +21505,7 @@ ns:Register("test", "transit: hearthstone then a flight, a travel spell then a f
 
     -- The spells Flow knows of.
     t:ok(ns:Get("travelSpell", "Teleport: Orgrimmar") ~= nil and ns:Get("travelSpell", "Teleport: Stormwind") ~= nil, "a mage's teleports are listed")
-    t:eq(ns:Get("travelSpell", "Teleport: Moonglade").fly, false, "Moonglade's has no flight on")
+    t:eq(ns:Get("travelSpell", "Teleport: Moonglade").fly, nil, "Moonglade's flights on are what the flight maps show (0.35.943: it was marked as having none)")
     -- With what you really know: each part builds, and changes nothing.
     t:ok(pcall(T.Spells), "your travel spells")
     t:ok(pcall(T.Hearth), "your hearthstone")

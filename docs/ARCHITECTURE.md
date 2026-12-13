@@ -76,7 +76,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `walledMap` | uiMapID | `{ why, lift = true }` | A map you can't walk into in a straight line: a city on a mesa or behind walls (`Modules/Nav/Gates.lua` registers the six capitals). A spot on it is its own region; into or out of it the arrow, the planner and the map's path go by a gate. A gate into one is learned only on the way in; with `lift = true` (Thunder Bluff) only when a lift carried you (you stood still as the map changed), not when the map flipped as you walked its rim |
 | `navGate` | any | `{ cont, wx, wy, a = uiMapID, b = uiMapID }` | A way between two regions (a lift, a city gate, a pass between zones) shipped with Flow. The ones you walk through yourself are learned and saved (`ns.db.nav.gates`); `G.Via(a, b)` answers with the gates between two spots, the planner's `walk` option and `N.LegVia` use it. `/flow gates` |
 | `travelSpell` | spell name | `{ map = uiMapID, class = "DRUID", from = "where you learn it" }` | A spell that takes you to a far zone (`Modules/Nav/TravelSpells.lua`: a druid's Teleport: Moonglade). A step on that map, while you're elsewhere and know the spell, is one cast away: the planner's `port` option counts it so, the arrow says "cast ...". One way only |
-| `ride` | NPC name | `{ from = uiMapID, to = uiMapID, land = { x, y }, toName, class, faction, how = "he flies druids to Thunder Bluff, free" }` | Someone who carries you out of a far zone (`Modules/Nav/Rides.lua`: the druids' flight masters in Moonglade). While you're in `from` and the step is outside it, the leg costs: to the NPC, the flight, on from `land` (the planner's `ride` option), and the arrow leads to the NPC and names them. Where the NPC stands is looked up like any NPC's (`ns.places:Points`). `/flow rides`. |
+| `ride` | NPC name | `{ from = uiMapID, to = uiMapID, land = { x, y }, toName, class, faction, how = "he flies druids to Thunder Bluff, free", say = "the druids' flight to Thunder Bluff" }` | Someone who carries you out of a far zone (`Modules/Nav/Rides.lua`: the druids' flight masters in Moonglade). While you're in `from` and the step is outside it, the leg costs: to the NPC, the flight, on from `land` (the planner's `ride` option; on from `land` by the flights you can take from there when that beats the run, 0.35.943: `R.Way`'s `onward`, `T.Cost`), and the arrow leads to the NPC and names them. `say` is its words in a step's text. Where the NPC stands is looked up like any NPC's (`ns.places:Points`). `/flow rides`. |
 | `innkeeper` | any | `{ name, id, town, inn, zone = GetZoneText(), city = true, also = { "a city's district" } }` | An inn for the route's "Set hearthstone" step (`Modules/Hearth.lua`). `H.Offer(here, home, yards)` decides: a city beats a village, a village near your city home isn't offered back. `H.BeforeTrips` makes a step that's a travel spell away wait for it. The game's own name for a home is learned when you set it at a listed innkeeper. |
 | `itemTipPart` | any | `{ order, write = fn(tooltip, link, itemID), brief = fn(lines) -> { indexes }, anyTooltip = bool }` | A part of Flow's lines on an item tooltip (`Modules/Items/ItemTip.lua`, `ns.itemTip`): one hook asks each part, writing to a stand-in (`tooltip.flowReal` is the real one), and lays them out. Short by default: a thin rule, each part's brief lines (default its first), "Hold Ctrl for details"; holding Ctrl (or the setting off): every line, a rule between parts. Ctrl redraws the tooltip at once. Parts: gear (20), have (30), source (40), auction (50); the older `itemTip` registrations (`fn(tooltip, link)`) are parts too (`IT.ORDER`). |
 | `bagMark` | any | `{ group = "action" or "kind", order, build = fn(parent) -> region, wants = fn(ctx) -> bool, paint = fn(region, ctx), x, y }` | A mark on a bag slot (`Modules/Items/BagIcons.lua`). The group decides the corner (`B.CORNER`): `action`, what Flow will do with the item (use it for your step, bank, sell, auction house, disenchant), top left; `kind`, what it is (a quest item, a profession's material), top right. In each corner the first mark (lowest `order`) whose `wants` is true shows. `ctx = { v = D:Decide's answer, id, focus, bank }` |
@@ -200,6 +200,20 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    yards along the stops the game flies (`Modules/Nav/FlightNet.lua`, 0.35.625: read from each
    flight map you open, `ns.db.flightRoutes` per character and `ns.db.flightHops` for the account),
    at the speed your flights have gone. The world map draws the same routes (`MapFlights.lua`).
+   **Which flights there are** (0.35.943, `FN.Shown` / `FN.CanFly`, asked by `N.FlightSeconds`): a
+   flight between two flight paths of yours is planned only where the game has shown it. In order:
+   a route a flight map gave between them (at either end): yes; a flight map read whole at one end
+   since you last learned a flight path (`ns.db.flightRead[from] = { at, known, routes, bad }`,
+   `FN.Fresh`) with no route to the other: no; a chain of connections the game drew
+   (`flightHops`) through flight paths you have: yes; a flight you've flown (`flightTimes`): yes;
+   the game has shown anything at either end and none of those: no (it costs the walk); nothing
+   read at either end (data from before 0.35.824): the old guess, flight paths of yours each
+   within `N.HOP` yards (`N.FlightJoined`). The flight map's own mark for a place
+   (`Enum.FlightPathState`, kept in `ns.db.flightReach`) is **not** asked: on Forever "reachable"
+   means "this flight path is yours", not "you can fly there from here" (a Horde druid's
+   Moonglade, with neither Everlook nor Bloodvenom Post learned, was marked reachable on every
+   flight map while no map had a route to it). The diagnostics' "flight routes" count the pairs
+   by rule and name the flight paths nothing joins (`FN.Alone`).
 
 ### Route weights
 
@@ -570,10 +584,20 @@ A crossing whose two ends are on one continent (Grom'gol to Undercity, optional 
 crossing to another continent (`C.Best` takes only one that lands on another continent); it's a step (`ride:<key>`, `C.RideStep`)
 only while the quickest way to the route's next step starts with it, and the travel planner takes it (its `goal.before` = the step
  it's for: `N.ApplyBefore` adds the zeppelin step to that step's `deps`, so the planner puts the tower first) (`T.Shuttles`: its
-towers are `dock` places, the ride a way of kind `"ride"`, and the arrow leads to the tower). Flights go by what the game
-said at each flight map you opened (`N.LearnReach`, `ns.db.flightReach[from][to]`, per character; `N.CanFly`): a flight
-it said you can't take is never planned (`N.FlightSeconds` returns nil), one it never said anything of is taken as possible.
-Boats, zeppelins, flights, gates and casts are still separate pieces that the travel planner joins per trip.
+towers are `dock` places, the ride a way of kind `"ride"`, and the arrow leads to the tower). Flights go by the routes the
+flight maps showed (`FN.Shown`, above; until 0.35.943 by the flight map's "reachable" mark, `N.LearnReach` / `N.CanFly`, which
+only says a flight path is yours).
+**The way on from a landing** (0.35.943): a crossing and a cast in its place (`C.Best`, `C.BestCast`) are weighed by what
+they cost here plus the way on from where they land to the nearest step, and that way on is priced as the route prices a
+trip (`C.OnwardFn` -> `C.Onward(land, step, walk, air, ride)`: the walk by the ways between zones `G.PlanWalk`, the flights
+and casts of the travel graph `T.Cost` (a kept `T.PlanCost`, which also returns the first and last place of the way), a
+ride `R.Way`; the least wins), for the `C.PRICE` steps nearest the landing by the line (`C.NearestOn`). It was the straight
+line: Teleport: Moonglade beat a ready hearthstone at Freewind Post for a step in Orgrimmar. The step's text says the way
+on (`C.ThenWords`, `C.CastText`: "Cast Teleport: Moonglade, then the druids' flight to Thunder Bluff"), its details give it
+leg by leg with why each flight counts (`C.OnwardLine`), and `/flow crossings` lists every way weighed (`C.weighed`).
+Boats, zeppelins, flights, gates, rides and casts are still separate pieces that the travel planner joins per trip: a ride
+isn't a way of the travel graph (`T.Edges`), so "cast, ride, then fly" is priced for a crossing but the arrow's
+"Quicker: ..." line can't offer it.
 
 `Modules/Nav/FlightStep.lua` (`ns.flightStep`, 0.35.807): the same for a flight. While the travel planner's quickest way
 to the route's next step (`T.Way`, weighed against the walk by the gates as the arrow's `steer` weighs it) has a flight in

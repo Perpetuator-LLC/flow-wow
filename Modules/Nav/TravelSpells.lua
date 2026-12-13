@@ -21,10 +21,14 @@ ns.travelSpells = TS
 TS.YARDS = 120   -- what a ten-second cast is worth, in running yards
 
 -- (The classic map numbers; Moonglade is 1450.)
--- fly = false: no flight path leaves from where it lands (Moonglade's flight
--- masters only carry druids home: Rides.lua), so the travel graph (Transit.lua)
--- doesn't fly on from there.
-ns:Register("travelSpell", "Teleport: Moonglade", { map = 1450, class = "DRUID", from = "your class trainer, from level 10", fly = false })
+-- fly = false on a spell: no flight path leaves from where it lands, so the
+-- travel graph (Transit.lua) doesn't walk on to a flight master from there.
+-- (0.35.943: Moonglade had it, wrongly. It has a flight master like any place,
+-- whose flights go to Everlook and Bloodvenom Post; whether you can fly on from
+-- it is what the flight maps have shown, FlightNet.lua FN.Shown, as anywhere.
+-- The druids' own flyers, who carry you to Thunder Bluff or Rut'theran Village
+-- with no flight path at all, are rides: Rides.lua.)
+ns:Register("travelSpell", "Teleport: Moonglade", { map = 1450, class = "DRUID", from = "your class trainer, from level 10" })
 -- A mage's teleports (0.35.424): each lands in a city, with its flight master
 -- a walk away. (Classic's names and levels; they need a Rune of Teleportation,
 -- which Flow doesn't check.)

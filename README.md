@@ -468,7 +468,12 @@ Flow for WoW is a separate project from Flow Engine.
   (the quests on your route there, and the kills you get with quests, as you've levelled so far). It waits in
   your log, locked, until then.
 - **A cast across the sea**: when your hearthstone (ready, set over there) or Teleport: Moonglade gets you
-  nearer your steps than the zeppelin, the crossing step is that cast, on your Flow key.
+  nearer your steps than the zeppelin, the crossing step is that cast, on your Flow key. Nearer by the way
+  you can really travel on from where it lands (on foot, flights the game has shown you, the druids'
+  flight out of Moonglade), and the step says which: "Cast Teleport: Moonglade, then the druids' flight
+  to Thunder Bluff".
+- **Only flights you can take**: a flight is planned between two flight paths of yours only where a flight
+  map has shown a route (a flight path can be yours with nothing joining it yet, as Moonglade's).
 - **No "Set hearthstone" where you're passing through**: only in a zone ticked under the Flow Router's Zones.
 - **A trip you spent your hearthstone on stays the trip**: the step a hearthstone or flight the arrow
   suggested was for stays first until it's done. If a quicker order turns up meanwhile, a bar under the

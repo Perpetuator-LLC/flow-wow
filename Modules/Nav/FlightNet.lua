@@ -162,6 +162,133 @@ function FN.Route(from, to)
 end
 
 -------------------------------------------------------------------------------
+-- Can you fly from one flight path of yours to another? (0.35.943)
+--
+-- "Flow just told me to use my Moonglade portal and fly to Org, but I don't
+-- have the connecting flight path!" A Horde druid has Moonglade's flight path
+-- from level 10; its only flights go to Everlook and Bloodvenom Post, and until
+-- one of those is learned nothing joins it to the rest. Flow flew through it
+-- all the same, for two reasons:
+--   * the flight map's own mark for a place ("reachable": Nav.lua N.LearnReach)
+--     turned out to mean "you have this flight path", not "you can fly there
+--     from here": six flight maps said Moonglade could be reached, while none
+--     of them had a route to it and Moonglade's own had routes to Everlook and
+--     Bloodvenom Post alone (the saved data of 12 Dec);
+--   * with nothing said, two flight paths within N.HOP yards counted as joined
+--     (Moonglade is 5,200 yd from Splintertree Post).
+-- What the game does say truly is its routes (GetNumRoutes, read above): a
+-- route exists exactly when flight paths you have join the two. So, in order:
+--   1. a route the flight map showed between them (at either end): yes;
+--   2. a flight map read at one end, whole, since you last learned a flight
+--      path, with no route to the other: no;
+--   3. a chain of connections the game has drawn, through flight paths you
+--      have: yes;
+--   4. a flight you've flown (its time is kept): yes;
+--   5. the game has shown something at either end, and none of the above: no
+--      (what isn't shown costs the walk, never a flight);
+--   6. no flight map read at either end yet (data from before 0.35.824): the
+--      old guess, a chain of flight paths of yours each within N.HOP yards.
+-------------------------------------------------------------------------------
+ns:OnLoad(function(saved) saved.flightRead = saved.flightRead or {} end)
+ns:PerCharacter("flightRead")   -- [from] = { at, known = flight paths you had, routes = places with a route, bad = routes that didn't add up }
+
+FN.WHY = {
+    route = "the flight map showed this route",
+    chain = "over connections the flight maps have shown, through flight paths you have",
+    flown = "you've flown it",
+    noroute = "its flight map showed no route between them",
+    unseen = "no flight map has shown a way between them",
+    guess = "a guess (no flight map read at either end yet): flight paths of yours near enough to join",
+    far = "no flight map read at either end yet, and no flight path of yours near enough joins them",
+    cont = "not on one continent",
+}
+
+-- Pure: is one reading still the game's answer? meta: ns.db.flightRead[from]; knownN: the flight paths you have now.
+function FN.Fresh(meta, knownN)
+    return type(meta) == "table" and (meta.routes or 0) > 0 and (meta.bad or 0) == 0 and meta.known == knownN
+end
+
+-- Pure: the rule above. o: { routes, hops, pos(name), read, knownN, flown(a, b), near(a, b) }
+-- -> true | false, why (a key of FN.WHY)
+function FN.Shown(from, to, o)
+    if not (from and to) or from == to then return false, "unseen" end
+    o = o or {}
+    local routes, hops = o.routes or {}, o.hops or {}
+    local a, b = o.pos and o.pos(from), o.pos and o.pos(to)
+    if a and b and a.cont ~= b.cont then return false, "cont" end
+    if (routes[from] and routes[from][to]) or (routes[to] and routes[to][from]) then return true, "route" end
+    local read = o.read or {}
+    if FN.Fresh(read[from], o.knownN) or FN.Fresh(read[to], o.knownN) then return false, "noroute" end
+    if FN.Path(from, to, nil, hops, o.pos) then return true, "chain" end
+    if o.flown and o.flown(from, to) then return true, "flown" end
+    local function spoken(name) return (routes[name] and next(routes[name]) ~= nil) or (hops[name] and next(hops[name]) ~= nil) or false end
+    if spoken(from) or spoken(to) then return false, "unseen" end
+    if o.near and o.near(from, to) then return true, "guess" end
+    return false, "far"
+end
+
+-- The same for you now, kept until Flow learns something (the planner asks for the same pairs many times a plan).
+local canKept, canKey, canAt = {}, nil, -100
+local function canOpts()
+    local db, N = ns.db, ns.nav
+    local n = 0
+    for _, f in pairs(db.flights or {}) do if type(f) == "table" and f.wx then n = n + 1 end end
+    local times = db.flightTimes or {}
+    return { routes = db.flightRoutes, hops = db.flightHops, pos = posNow, read = db.flightRead, knownN = n,
+             flown = function(x, y) return times[x .. ">" .. y] ~= nil or times[y .. ">" .. x] ~= nil end,
+             near = function(x, y) return N and N.FlightJoined and N.FlightJoined(x, y) or false end }
+end
+FN.Opts = canOpts
+function FN.CanFly(from, to)
+    if not (from and to and ns.db) then return false, "unseen" end
+    local db = ns.db
+    local key = table.concat({ tostring(FN.gen), tostring(ns.nav and ns.nav.flightGen or 0), tostring(db.flights), tostring(db.flightRoutes),
+        tostring(db.flightHops), tostring(db.flightRead), tostring(db.flightTimes) }, ":")
+    local now = GetTime and GetTime() or 0
+    if canKey ~= key or now - canAt > 30 then canKept, canKey, canAt = {}, key, now end
+    local k = from .. ">" .. to
+    local c = canKept[k]
+    if not c then
+        local can, why = FN.Shown(from, to, canOpts())
+        c = { can = can, why = why }
+        canKept[k] = c
+    end
+    return c.can, c.why
+end
+
+-- Pure: did the route count on a flight this flight map doesn't offer? stepKey: the route's first step
+-- ("fly:Moonglade>Orgrimmar, Durotar", FlightStep.lua); here: the flight master whose map was read;
+-- list: its routes. -> the place it named, or nil. Noted as a problem (Problems.lua), so the next
+-- such case shows in the diagnostics by itself.
+function FN.Refused(stepKey, here, list)
+    if type(stepKey) ~= "string" or type(list) ~= "table" or not here then return nil end
+    local from, to = stepKey:match("^fly:(.-)>(.+)$")
+    if from == here and to and next(list) ~= nil and not list[to] then return to end
+    return nil
+end
+
+-- Pure: the flight paths you have that nothing joins to any other of yours, each with what its own flight
+-- map showed. names: yours, sorted; can(a, b) -> true | false; routes: ns.db.flightRoutes; has(name)
+-- -> { "Moonglade (its flight map showed routes only to Everlook, Bloodvenom Post: not yours yet)" }
+function FN.Alone(names, can, routes, has)
+    local out = {}
+    for _, a in ipairs(names or {}) do
+        local joined = false
+        for _, b in ipairs(names) do
+            if a ~= b and can(a, b) then joined = true break end
+        end
+        if not joined and #names > 1 then
+            local tos = {}
+            for to in pairs(routes and routes[a] or {}) do if not (has and has(to)) then tos[#tos + 1] = short(to) end end
+            table.sort(tos)
+            out[#out + 1] = short(a) .. (#tos > 0 and (" (its flight map showed routes only to " .. table.concat(tos, ", ") .. ": not yours yet)")
+                or " (no flight map has shown a way to it)")
+        end
+    end
+    return out
+end
+
+-------------------------------------------------------------------------------
 -- Reading the open flight map.
 -------------------------------------------------------------------------------
 
@@ -210,9 +337,10 @@ function FN.ReadRoutes()
     local best
     for _, t in ipairs(tables) do
         local out, why, good = FN.ReadWith(t.names, here)
-        if not best or good > best.good then best = { out = out, why = why, good = good, how = t.how } end
+        if not best or good > best.good then best = { out = out, why = why, good = good, how = t.how, seen = FN.lastSeen } end
     end
     if not best then return nil, here, "the flight map lists no places" end
+    FN.lastSeen = best.seen   -- (0.35.943: of the numbering kept, for FN.Fresh)
     return best.out, here, best.why .. "; numbered by " .. best.how
 end
 
@@ -265,6 +393,7 @@ function FN.ReadWith(names, here)
             end
         end
     end
+    seen.bad = bad
     FN.lastSeen = seen
     local why = string.format("%d place(s) on the map, %d with a route from the game%s%s", seen.places, seen.routes,
         bad > 0 and string.format("; %d didn't add up, e.g. %s", bad, seen.example) or "",
@@ -298,7 +427,17 @@ ns:On("TAXIMAP_OPENED", function()
         local new = 0
         if list and here then
             new = FN.Learn(ns.db.flightHops, ns.db.flightRoutes, here, list)
+            -- (0.35.943) What this reading is worth later (FN.Fresh): the flight paths you had, the routes it gave.
+            local seen, n = FN.lastSeen or {}, 0
+            for _, f in pairs(ns.db.flights or {}) do if type(f) == "table" and f.wx then n = n + 1 end end
+            ns.db.flightRead = ns.db.flightRead or {}
+            ns.db.flightRead[here] = { at = time(), known = n, routes = seen.routes or 0, bad = seen.bad or 0 }
             FN.gen = FN.gen + 1
+            if ns.nav then ns.nav.planDirty = true end   -- (a flight the route counted on may not be one)
+            local cur = ns.nav and ns.nav.current
+            if FN.Refused(cur and cur.goal and cur.goal.key, here, list) and ns.problems and ns.problems.Note then
+                ns.problems.Note("route", "flight", "the route's flight step named a flight its flight map doesn't offer (see flight routes)")
+            end
         end
         local line = FN.Note(here, list, why, new)
         ns:Log("flight", line)
@@ -320,6 +459,38 @@ end
 function FN.Lines()
     local hops, from = FN.Counts()
     local last = ns.db.flightReadLast
-    return { string.format("Flow: flight routes: read from %d flight map(s), %d connection(s); last read: %s", from, hops,
+    local out = { string.format("Flow: flight routes: read from %d flight map(s), %d connection(s); last read: %s", from, hops,
         last and string.format("%s %s", date("%d %b %H:%M", last.at or 0), tostring(last.line)) or "none yet (open a flight map at a flight master)") }
+    -- (0.35.943) By which rule each pair of your flight paths counts as a flight or not, and the ones nothing joins.
+    local names = {}
+    for name, f in pairs(ns.db.flights or {}) do if type(f) == "table" and f.wx then names[#names + 1] = name end end
+    table.sort(names)
+    local o = canOpts()
+    local fresh = 0
+    for _, name in ipairs(names) do if FN.Fresh(o.read and o.read[name], o.knownN) then fresh = fresh + 1 end end
+    local by, no = {}, {}
+    for i, a in ipairs(names) do
+        for j = i + 1, #names do
+            local b = names[j]
+            local pa, pb = posNow(a), posNow(b)
+            if pa and pb and pa.cont == pb.cont then
+                local can, why = FN.CanFly(a, b)
+                by[why] = (by[why] or 0) + 1
+                if not can and #no < 12 then no[#no + 1] = string.format("%s - %s (%s)", short(a), short(b), why) end
+            end
+        end
+    end
+    local parts = {}
+    for _, why in ipairs({ "route", "chain", "flown", "guess", "noroute", "unseen", "far" }) do
+        if by[why] then parts[#parts + 1] = string.format("%s %d", why, by[why]) end
+    end
+    out[#out + 1] = string.format("  a flight is planned only where the game has shown it: %d flight path(s) of yours, %d of their flight maps read since you last learned one; pairs on one continent: %s",
+        #names, fresh, #parts > 0 and table.concat(parts, ", ") or "none")
+    for _, why in ipairs({ "route", "chain", "flown", "guess", "noroute", "unseen", "far" }) do
+        if by[why] then out[#out + 1] = string.format("    %s: %s", why, FN.WHY[why]) end
+    end
+    local alone = FN.Alone(names, function(a, b) return (FN.CanFly(a, b)) end, ns.db.flightRoutes, function(name) return posNow(name) ~= nil end)
+    out[#out + 1] = "  flight paths of yours that nothing joins to the rest: " .. (#alone > 0 and table.concat(alone, "; ") or "none")
+    if #no > 0 then out[#out + 1] = "  not flown, e.g.: " .. table.concat(no, "; ") end
+    return out
 end
