@@ -2,6 +2,11 @@
 
 ## 0.35.956
 
+- **The profession arrow is an echo of the main arrow.** The same arrow art, violet and see-through, behind the main arrow and pointing to your profession step. Close to the main arrow's heading it tucks under it; further off it slides out below with its own tooltip and click. It replaces both the needle under the main arrow and the small arrow beside it; a saved "beside" loads as the echo.
+  (Thanks, BIMpossible: pull request 64.)
+
+## 0.35.956
+
 - **Your Buffs** (from Z-Flow). A small strip under your player frame lists the buffs on you with the time left, soonest first, and names one of your own that ran out so you can cast it again. Drag it to move it (no snapping; it stays put by the corner it grows from); `/flow buffs down|up|right|left` picks which way the rows run. A tick in Flow Settings, and one in Flow Buttons beside how many buttons.
   (Thanks, BIMpossible: pull request 68.)
 

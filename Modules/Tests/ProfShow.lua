@@ -71,7 +71,7 @@ ns:Register("test", "professions: on the minimap only (or an arrow of their own)
     local cfg = ns.db.nav
     local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap
     with(N, "Includes", function(_, kind) return kind == "professions" end, function()
-        for _, way in ipairs({ { "minimap", true, nil, true }, { "under", true, false, nil }, { "beside", true, true, nil }, { "route", false, false, nil } }) do
+        for _, way in ipairs({ { "minimap", true, nil, true }, { "under", true, false, nil }, { "under", true, true, nil }, { "route", false, false, nil } }) do
             cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = way[2], way[3], way[4]
             t:eq(N.ProfMode(), way[1], way[1] .. ": the way read back")
             t:eq(N:ProfPointerOn(), way[2], way[1] .. (way[2] and ": profession steps split off the main route" or ": on the main route"))

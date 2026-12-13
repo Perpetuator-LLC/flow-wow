@@ -389,4 +389,5 @@ Modules\Tests\OneChoice.lua
 Modules\Tests\DungeonRuns.lua
 Modules\Tests\Shortfall.lua
 Modules\Tests\YourBuffs.lua
+Modules\Tests\ArrowEcho.lua
 Modules\LoadEnd.lua
