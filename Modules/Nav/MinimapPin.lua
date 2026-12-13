@@ -216,6 +216,7 @@ local function toMini(p, wx, wy)
     local scale, c, s = view()
     return toMiniWith(p, wx, wy, scale, c, s)
 end
+P.ToMini = toMini   -- (MinimapFrame.lua: the party and dungeon markers)
 
 -------------------------------------------------------------------------------
 -- Areas on the minimap: the same areas as the world map, as soft clouds
@@ -658,12 +659,35 @@ function P:Update(p, pt, goal, col, here)
     P.lastP, P.lastGoal = p, goal
     P.hereColor = (here and col) or nil
     pcall(P.UpdateAreas, P, p, goal)
-    if ns.db.nav.minimapPin == false or not (p and pt and pt.wx and pt.cont == p.cont) then pin:Hide() return end
+    local MF = ns.minimapFrame
+    if not (p and pt and pt.wx and pt.cont == p.cont) then
+        -- Arrived: the groove dot stays where it was, in the "here" colour (Z-Flow's rule).
+        if MF then
+            if here and col then MF:ColourDot("step", col) else MF:HideDot("step") end
+        end
+        pin:Hide()
+        return
+    end
     local x, y, _, east, south = toMini(p, pt.wx, pt.wy)
-    if not x then pin:Hide() return end
+    if not x then pin:Hide(); if MF then MF:HideDot("step") end return end
     local radius = Minimap:GetWidth() / 2
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - P.EDGE_INSET
+    local pinOn = ns.db.nav.minimapPin ~= false
+    -- One marker per target (owner, 2026-12-11: the rim arrow and the groove dot both
+    -- pointed at the same step). With the frame on and "Step / waypoint" ticked, a spot
+    -- past the edge (or every spot, with the pin off) is the frame's groove marker, in the
+    -- arrow's colour (green: your waypoint, a party member you follow); in view, the pin.
+    if MF and MF.Placement then
+        if MF.Placement(MF.Applied(), MF.KindOn("step", ns.db.nav), edge, pinOn) == "groove" then
+            local dc = col or ((goal and (goal.key == "user:wp" or goal.key == "user:follow")) and ns.theme.waypoint or ns.theme.route)
+            MF:SetDot("step", x, y, dc)
+            pin:Hide()
+            return
+        end
+        MF:HideDot("step")
+    end
+    if not pinOn then pin:Hide() return end
     local GP = ns.gamePin
     local gamePin = edge and GP ~= nil and GP.Shown ~= nil and GP.Shown() or false
     local look = P.Look(edge, gamePin)
@@ -718,12 +742,29 @@ function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.3
         profPin.turn = nil
         profPin:SetTurn(P.RING_TURN)
     end
-    if ns.db.nav.minimapPin == false or not (p and pt and pt.wx and pt.cont == p.cont) then profPin:Hide() return end
+    local MF = ns.minimapFrame
+    if not (p and pt and pt.wx and pt.cont == p.cont) then
+        profPin:Hide(); if MF then MF:HideDot("prof") end
+        return
+    end
     local x, y, _, east, south = toMini(p, pt.wx, pt.wy)
-    if not x then profPin:Hide() return end
+    if not x then profPin:Hide(); if MF then MF:HideDot("prof") end return end
     local radius = Minimap:GetWidth() / 2
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - 6
+    local pinOn = ns.db.nav.minimapPin ~= false
+    -- The frame's violet groove marker, while a profession arrow of your own is on (Z-Flow: the
+    -- marker goes with the profession arrow) and "Profession" is ticked: one marker per target,
+    -- as the step's (the groove past the edge, the pin in view).
+    if MF and MF.Placement then
+        if MF.Placement(MF.Applied(), (not noArrow) and MF.KindOn("prof", ns.db.nav), edge, pinOn) == "groove" then
+            MF:SetDot("prof", x, y, ns.theme.profPointer)
+            profPin:Hide()
+            return
+        end
+        MF:HideDot("prof")
+    end
+    if not pinOn then profPin:Hide() return end
     local look = P.ProfLook(edge, not noArrow)
     if not look then profPin:Hide() return end
     if edge then local inset = P.ArrowInset(P.PROF_ARROW_SIZE); x, y = x / d * (radius - inset), y / d * (radius - inset) end
@@ -742,6 +783,7 @@ function P.ProfPin() return profPin end   -- (tests)
 function P:Hide()
     if pin then pin:Hide() end
     if profPin then profPin:Hide() end
+    if ns.minimapFrame then ns.minimapFrame:HideDot("step"); ns.minimapFrame:HideDot("prof") end
     P.hereColor = nil
     lastSig = nil   -- draw again next time
     for i = 1, nDiscs do discs[i]:Hide() end

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.957
+
+- **Minimap frame markers.** With Flow's minimap frame on, the step, your profession step, a party member and a dungeon each get a marker in the frame's groove, toward where they are (red for your corpse while you run back). "Minimap markers: Dots / Small arrows" in Settings under Minimap frame, or `/flow nav markers dots|arrows`; each marker has its own tick. One marker per target: past the minimap's edge the groove marker replaces the rim arrow.
+  (Thanks, BIMpossible: pull request 66.)
+
 ## 0.35.956
 
 - **The profession arrow is an echo of the main arrow.** The same arrow art, violet and see-through, behind the main arrow and pointing to your profession step. Close to the main arrow's heading it tucks under it; further off it slides out below with its own tooltip and click. It replaces both the needle under the main arrow and the small arrow beside it; a saved "beside" loads as the echo.

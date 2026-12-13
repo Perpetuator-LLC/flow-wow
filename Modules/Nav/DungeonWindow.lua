@@ -568,6 +568,7 @@ local function leftRow(f, i)
     b.mapIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self)
         DW.selected = self.key
+        DW.picked = self.key   -- (your own pick: the minimap frame's dungeon marker points at it)
         DW:Refresh()
     end)
     b:SetScript("OnEnter", function(self)
