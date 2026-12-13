@@ -1,4 +1,6 @@
 <Bindings>
     <Binding name="CLICK FlowCastButton:LeftButton" header="FLOW">
     </Binding>
+    <Binding name="CLICK FlowDungeonMapKey:LeftButton">
+    </Binding>
 </Bindings>

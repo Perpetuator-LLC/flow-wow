@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.928
+
+- **Flow Dungeon Map in one press, on the quest you need next.** Inside a dungeon the Flow Tracker has a map
+  button on its title bar and a **Map** button on the dungeon's line: click either to open Flow Dungeon Map,
+  click again to close it. It works in a fight.
+- **A key for it**: "Flow Dungeon Map" is on the Flow Key Bindings panel (`/flow bind`: point at it and press a
+  key) and in the game's own Key Bindings, under Flow. The key opens and closes the map, in a fight too.
+- **The map opens on your next quest there**: a bar across the top says it and what's left ("Next: Blueleaf
+  Tubers  3/6 Blueleaf Tuber"), and, when Flow knows, the boss that drops what it needs or that it asks you
+  to kill. That boss is lit in the boss list (scrolled into view) and on the plan; the quest's marks are lit
+  and the others dimmed. Click the bar for Flow Dungeon Quests.
+- **Map on each quest in Flow Dungeon Quests**, and Shift-click on a quest's line in the Flow Tracker, show that
+  quest on Flow Dungeon Map.
+- Fixed: inside a dungeon the Flow Tracker's title said "updating route..." while the route was being worked
+  out, instead of where you are ("in Razorfen Kraul, 2 to do").
+
 ## 0.35.927
 
 - **The route keeps its word over a logout.** Flow told you to hearth for a step, you hearthed and logged

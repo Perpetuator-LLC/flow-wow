@@ -320,6 +320,9 @@ local function build()
     -- The title ("Flow Tracker  3 here, 30 steps") stops short of them:
     -- it's cut off with "..." rather than drawn over them.
     h.text:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
+    -- (0.35.928) A group's own button, before the lock: inside a dungeon, Flow Dungeon Map (DungeonTracker.lua).
+    h.groupBtn = RT.MakeButton(h, 16)
+    h.groupBtn:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
     h.text:SetJustifyH("LEFT")
     h.text:SetWordWrap(false)
     -- Left-click: open or fold it. Right-click: its menu.
@@ -564,7 +567,54 @@ RT.ITEM_ROOM = 18   -- room at a row's right end for its quest item
 -- opens a Flow window, so they work in a fight.
 -------------------------------------------------------------------------------
 RT.groupFailed = {}
--- -> rows, title, the group's key; or nil
+-- (0.35.928) A group's button: on the tracker's title bar (the group's `button`) and on a row (the row's
+-- `button`). def = { icon, words (optional, beside the icon), tip = lines or function() -> lines,
+-- click = function(button, mouseButton) }. A plain Flow button: it works in a fight.
+function RT.MakeButton(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(size, size)
+    b.icon:SetPoint("LEFT")
+    b.words = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    b.words:SetPoint("LEFT", b.icon, "RIGHT", 2, 0)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 0.82, 0.1, 0.25)
+    b:SetScript("OnClick", function(self, mb)
+        local def = self.def
+        if not (def and def.click) then return end
+        local ok, err = pcall(def.click, self, mb)
+        if not ok then ns:Log("tracker", "a group's button: " .. tostring(err)) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        local def = self.def
+        if not def then return end
+        local lines = type(def.tip) == "function" and def.tip() or def.tip or {}
+        ns.Tip(self, "ANCHOR_LEFT")
+        for k, l in ipairs(lines) do
+            if k == 1 then GameTooltip:AddLine(l, 1, 1, 1) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, true) end
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    return b
+end
+-- Shows a button for def (nil: hidden). -> shown?
+function RT.SetButton(b, def)
+    if not b then return false end
+    b.def = def
+    if not def then b:Hide() return false end
+    b.icon:SetTexture(def.icon or "Interface\\Icons\\INV_Misc_Map_01")
+    b.words:SetText(def.words or "")
+    local size = b:GetHeight()
+    b:SetWidth(size + ((def.words and def.words ~= "") and (2 + math.ceil(b.words:GetStringWidth() or 0)) or 0))
+    b:Show()
+    return true
+end
+-- -> rows, title, the group's key, its registration; or nil
 function RT.Group(max)
     for key, def in ns:Each("trackerGroup") do
         if type(def) == "table" and def.rows then
@@ -573,7 +623,7 @@ function RT.Group(max)
                 RT.groupFailed[key] = true
                 ns:Log("tracker", "group " .. tostring(key) .. " failed: " .. tostring(rows))
             end
-            if ok and type(rows) == "table" and #rows > 0 then return rows, title, key end
+            if ok and type(rows) == "table" and #rows > 0 then return rows, title, key, def end
         end
     end
     return nil
@@ -621,8 +671,14 @@ function RT:Refresh()
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     local nSteps = fold and #fold.rows or #plan
     -- (0.35.916) A group in place of the route: inside a dungeon, its quests and bosses (DungeonTracker.lua).
-    local group, groupTitle = RT.Group(ROWS)
+    local group, groupTitle, _, groupDef = RT.Group(ROWS)
     RT.groupShown = group ~= nil
+    -- (0.35.928) The route being redone is nothing to a group: its title stays ("in Razorfen Kraul", not
+    -- "updating route...": the click test failed on that at a reload, while the route was worked out).
+    if group then busy = false end
+    -- The group's button on the title bar (inside a dungeon: Flow Dungeon Map), before the lock.
+    local gb = RT.SetButton(h.groupBtn, groupDef and groupDef.button or nil)
+    h.text:SetPoint("RIGHT", gb and h.groupBtn or h.locked, "LEFT", -4, 0)
     local count = group and (groupTitle or "")
         or (RT.Here() and #plan > 0)
         and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold), nSteps)
@@ -644,6 +700,8 @@ function RT:Refresh()
             if e then
                 r.entry, r.key, r.goal, r.blocked, r.members = e, e.key, nil, nil, nil
                 r.text:SetText(e.text or "")
+                if e.button and not r.btn then r.btn = RT.MakeButton(r, 14); r.btn:SetPoint("RIGHT", 0, 0) end
+                RT.SetButton(r.btn, e.button)
                 r:Show()
                 shown = i
             else
@@ -667,6 +725,7 @@ function RT:Refresh()
             local s = pi and plan[pi] or nil
             local bl = (not s and not here and i <= nRows) and blocked[i - nPlan] or nil
             r.entry = nil
+            RT.SetButton(r.btn, nil)
             if s then
                 -- (row colour comes from FormatStop)
                 r.key, r.goal, r.blocked = s.goal.key, s.goal, nil
@@ -698,7 +757,12 @@ function RT:Refresh()
         local okI, res = pcall(ns.questItems.Layout, ns.questItems, frame.rows, open)
         if okI and type(res) == "table" then items = res end
     end
-    for i = 1, ROWS do frame.rows[i].open:SetPoint("RIGHT", items[i] and -(RT.ITEM_ROOM) or 0, 0) end
+    for i = 1, ROWS do
+        local r = frame.rows[i]
+        -- (A group row's button, 0.35.928: the text stops short of it, as of a quest's item.)
+        local btn = r.btn and r.btn:IsShown() and (r.btn:GetWidth() + 4) or 0
+        r.open:SetPoint("RIGHT", items[i] and -(RT.ITEM_ROOM) or -btn, 0)
+    end
     -- "Nearby: Iron Deposit x3 +skill" under the steps (not part of the rail).
     local line, counts, drop
     if open and ns.nearby and not group then line, counts, drop = ns.nearby.Now() end

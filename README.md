@@ -192,6 +192,12 @@ Flow for WoW is a separate project from Flow Engine.
   are better for you or that a quest of yours needs. Click it for Flow Dungeon Quests, Shift-click or click the
   boss for Flow Dungeon Map: in a fight too. Leaving with one of its quests not done, Flow says so
   ("Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber"). Off in Flow Settings, In a group. `/flow dungeontracker`.
+- **Flow Dungeon Map in one press, on the quest you need next** (0.35.928): inside a dungeon, the map button on
+  the Flow Tracker's title bar and on the dungeon's line (or your key: "Flow Dungeon Map" in Flow Key Bindings,
+  `/flow bind`, or the game's Key Bindings under Flow) opens Flow Dungeon Map, and again closes it, in a fight too.
+  It opens on your next quest there: a bar across the map says what's left and the boss that drops it or that it
+  asks you to kill, when Flow knows; its marks and that boss are lit. Map on a quest in Flow Dungeon Quests, or
+  Shift-click on its line in the Flow Tracker, shows that one.
 - **Flow's windows in a fight** (0.35.916): the Flow Tracker's rows, Flow Dungeon Quests and Flow Dungeon Map
   open, scroll and click in a fight. Right-click menus still wait until the fight is over (said in the tooltip);
   "Flow's menus open in a fight" (On your screen) lets the windows' menus open in one. The buttons' never do.

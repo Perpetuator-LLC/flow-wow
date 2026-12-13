@@ -63,19 +63,19 @@ function DM.PlanFrom(src)
         local name = src.name("npc", npc) or ("Boss " .. i)
         local spot = DM.SpotsIn(src.spawns("npc", npc), src.areas, 1)[1]
         bosses[#bosses + 1] = { order = i, name = name, placed = spot ~= nil }
-        if spot then points[#points + 1] = { kind = "boss", x = spot.x, y = spot.y, area = spot.area, name = name, order = i } end
+        if spot then points[#points + 1] = { kind = "boss", x = spot.x, y = spot.y, area = spot.area, name = name, order = i, npc = npc } end
     end
     for _, q in ipairs(src.quests or {}) do
         for _, need in ipairs(q.needs or {}) do
             for _, spot in ipairs(DM.SpotsIn(src.spawns(need.kind, need.id), src.areas, DM.PLAN_SPOTS)) do
                 points[#points + 1] = { kind = "need", x = spot.x, y = spot.y, area = spot.area,
-                    name = need.what or src.name(need.kind, need.id) or "?", quest = q.name }
+                    name = need.what or src.name(need.kind, need.id) or "?", quest = q.name, questId = q.id }
             end
         end
         if q.giver then
             local spot = DM.SpotsIn(src.spawns("npc", q.giver), src.areas, 1)[1]
             if spot then points[#points + 1] = { kind = "giver", x = spot.x, y = spot.y, area = spot.area,
-                name = src.name("npc", q.giver) or "?", quest = q.name } end
+                name = src.name("npc", q.giver) or "?", quest = q.name, questId = q.id } end
         end
     end
     local count = {}
@@ -212,6 +212,13 @@ local function needsOf(db, id)
     end
     return out
 end
+-- (0.35.928) What a quest needs inside, for Flow Dungeon Map's "your next quest" (DungeonFocus.lua): {} without Questie.
+function DM.NeedsOf(id)
+    local db = qdb()
+    if not (db and id) then return {} end
+    local ok, out = pcall(needsOf, db, id)
+    return ok and out or {}
+end
 
 -- The plan's source for a dungeon by name, or nil (no Questie, or its dungeon list not read yet).
 function DM.PlanSource(name)
@@ -296,6 +303,8 @@ function DM.DrawPlan(f, name)
         b:ClearAllPoints()
         b:SetPoint("CENTER", f.canvas, "TOPLEFT", x, -y)
         b.num:SetText("")
+        b.point = p   -- (0.35.928: your next quest's marks are lit, DungeonFocus.lua)
+        b:SetAlpha(1)
         if p.kind == "boss" then
             b:SetSize(DM.PIN, DM.PIN)
             b.icon:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")

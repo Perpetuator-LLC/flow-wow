@@ -820,6 +820,8 @@ function DB.Draw(f, name)
     f.bossList:SetHeight(math.max(1, y))
     f.bossDungeon = name
     DB.waiting = built and built.loading > 0 or false
+    -- (0.35.928) The quest Flow Dungeon Map is on: its boss and drop lit again (DungeonFocus.lua).
+    if DM.LightBosses then pcall(DM.LightBosses, f, false) end
     return lines
 end
 

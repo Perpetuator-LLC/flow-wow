@@ -97,6 +97,7 @@ function DT.QuestRow(q, name)
     else
         text = string.format("|cffffd200%s|r  %s", title, table.concat(DT.Left(q), ", "))
         tip[#tip + 1] = "Done in " .. tostring(name) .. ": finish it before you leave."
+        tip[#tip + 1] = "Shift-click: Flow Dungeon Map on this quest (its marks and its boss lit)."
     end
     return { kind = "quest", text = text, tip = tip, quest = q.id, key = q.id and (q.id .. ":1") or nil, state = state, open = "quests" }
 end
@@ -155,7 +156,7 @@ function DT.Rows(name, log, opts)
     local room = max - 1 - bossRows - math.min(#loot, 1)
     local headTip = { tostring(name),
         #ordered == 0 and "None of your quests is done in here." or string.format("Your quests done in here: %d, %d still to do.", #ordered, todo),
-        "Click: Flow Dungeon Quests (every quest of this dungeon). Shift-click: Flow Dungeon Map (its bosses and drops).",
+        "Click: Flow Dungeon Quests (every quest of this dungeon). Map, or Shift-click: Flow Dungeon Map, on your next quest here.",
         "Works in a fight." }
     local head = string.format("|cffffd200%s|r", tostring(name))
     if todo > 0 then head = head .. string.format("  |cffff9040%d to do|r", todo)
@@ -276,7 +277,11 @@ function DT.Collect(max)
         rowText = F and F.RowText,
         tipLines = DB and DB.TipLines and function(r) return DB.TipLines(r, DB.ViewName and DB.ViewName() or nil) end,
     })
-    for _, r in ipairs(rows) do r.dungeon = name; r.click = DT.Click end
+    for _, r in ipairs(rows) do
+        r.dungeon = name; r.click = DT.Click
+        -- (0.35.928) The dungeon's line carries the map button (DungeonFocus.lua): one click, in a fight too.
+        if r.kind == "head" and ns.dungeonFocus then r.button = ns.dungeonFocus.ROW_BUTTON end
+    end
     return rows, title
 end
 
@@ -289,7 +294,9 @@ function DT.OpenQuests(name)
     if not ok then ns:Log("dungeon", "tracker: Flow Dungeon Quests: " .. tostring(err)) end
     return ok
 end
-function DT.OpenMap(name)
+-- Flow Dungeon Map on this dungeon, on a quest of it (quest: its id) or your next (0.35.928, DungeonFocus.lua).
+function DT.OpenMap(name, quest)
+    if ns.dungeonFocus then return ns.dungeonFocus.Show(name, quest) end
     local DM = ns.dungeonMap
     if not (DM and DM.Show) then return false end
     local ok, err = pcall(DM.Show, DM, name)
@@ -300,11 +307,13 @@ end
 -- A click on one of the group's rows (the Flow Tracker calls it). Shift: Flow Dungeon Map whatever the row.
 function DT.Click(row, _, shift)
     if shift == nil then shift = IsShiftKeyDown and IsShiftKeyDown() and true or false end
-    if row.open == "map" or shift then return DT.OpenMap(row.dungeon) end
+    if row.open == "map" or shift then return DT.OpenMap(row.dungeon, row.quest) end
     return DT.OpenQuests(row.dungeon)
 end
 
-ns:Register("trackerGroup", "dungeon", { order = 10, rows = function(max) return DT.Collect(max) end })
+-- (0.35.928) The map button on the Flow Tracker's title bar while you're inside (RouteTracker.lua RT.SetButton).
+ns:Register("trackerGroup", "dungeon", { order = 10, rows = function(max) return DT.Collect(max) end,
+    button = ns.dungeonFocus and ns.dungeonFocus.BUTTON or nil })
 
 -- Leaving with a quest of the dungeon not done: said once, as you come out alive. (A release after a death
 -- isn't leaving: you'll be back.)

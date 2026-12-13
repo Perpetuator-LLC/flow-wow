@@ -389,10 +389,23 @@ local function questRow(f, i)
     b.level:SetPoint("TOPRIGHT", -4, -4)
     b.sub = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.sub:SetPoint("TOPLEFT", 26, -19)
-    b.sub:SetWidth(392)
+    b.sub:SetWidth(340)
     b.sub:SetJustifyH("LEFT")
     b.sub:SetWordWrap(false)
     b.sub:SetTextColor(0.65, 0.65, 0.65)
+    -- (0.35.928) This quest on Flow Dungeon Map: what it needs lit, and the boss where it's done (DungeonFocus.lua).
+    b.mapBtn = CreateFrame("Button", nil, b, "UIPanelButtonTemplate")
+    b.mapBtn:SetSize(46, 16)
+    b.mapBtn:SetPoint("BOTTOMRIGHT", -4, 2)
+    b.mapBtn:SetText("Map")
+    b.mapBtn:SetScript("OnClick", function(self) DW:QuestOnMap(self:GetParent().row) end)
+    b.mapBtn:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Flow Dungeon Map, on this quest")
+        GameTooltip:AddLine("Its marks lit on the dungeon's plan, and the boss where it's done when Flow knows it. Works in a fight.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b.mapBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnEnter", function(self)
         if not self.row then return end
         ns.Tip(self, "ANCHOR_RIGHT")
@@ -580,7 +593,17 @@ end
 -- "Flow Dungeon Map": the picked dungeon's inside, in the other window.
 function DW:OpenMap()
     local run = DW.run
+    if ns.dungeonFocus then return ns.dungeonFocus.Show(run and run.name or nil) end   -- (on your next quest there, 0.35.928)
     if ns.dungeonMap and ns.dungeonMap.Show then ns.dungeonMap:Show(run and run.name or nil) end
+end
+
+-- (0.35.928) A quest's Map button: Flow Dungeon Map on the picked dungeon, on that quest.
+function DW:QuestOnMap(row)
+    local run = DW.run
+    if not (row and run and run.name) then return false end
+    if ns.dungeonFocus then return ns.dungeonFocus.Show(run.name, row.id, row.name) end
+    if ns.dungeonMap and ns.dungeonMap.Show then ns.dungeonMap:Show(run.name) end
+    return true
 end
 
 -- "Plan the run": prepare each of this dungeon's runs (a wing at a time,

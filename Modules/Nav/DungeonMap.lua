@@ -546,10 +546,17 @@ function DM:ShowMap(name, map)
             if fl.map == map then b:LockHighlight() else b:UnlockHighlight() end
         end
     end
+    -- (0.35.928) Which quest it's on, picked before the boss list draws (it lights that quest's boss).
+    if DM.PickFocus then pcall(DM.PickFocus, name) end
     -- (0.35.819) The bosses and their drops, at the right (DungeonBosses.lua).
     if DM.DrawBosses then
         local okB, err = pcall(DM.DrawBosses, f, name)
         if not okB then ns:Log("dungeon", "bosses: " .. tostring(err)) end
+    end
+    -- (0.35.928) Your next quest here, its marks and its boss lit (DungeonFocus.lua).
+    if DM.DrawFocus then
+        local okF, err = pcall(DM.DrawFocus, f, name)
+        if not okF then ns:Log("dungeon", "focus: " .. tostring(err)) end
     end
     f:Show()
     pcall(DM.PlaceMe)

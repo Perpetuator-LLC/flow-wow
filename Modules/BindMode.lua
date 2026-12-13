@@ -82,7 +82,7 @@ local function refresh()
         end
     end
     panel.list:SetText(#lines > 0 and table.concat(lines, "\n") or "|cff888888No changes yet. Hover a button and press a key.|r")
-    panel:SetHeight(math.max(140, 100 + #lines * 14))
+    panel:SetHeight(math.max(140, 100 + #lines * 14) + (panel.keyRoom or 0))
     panel.save:SetEnabled(#staged > 0)
     for _, o in ipairs(overlays) do
         local names = {}
@@ -256,6 +256,41 @@ local function addOverlays()
     if _G.FlowCastButton and _G.FlowCastButton:IsVisible() then
         overlayFor(_G.FlowCastButton, FLOW_CAST, "Flow cast button")
     end
+    -- (0.35.928) Flow's keys with no button on your bars (Flow Dungeon Map): one on the panel each.
+    for _, k in ipairs(B.KeyButtons(panel)) do overlayFor(k, k.def.cmd, k.def.label) end
+end
+
+-- Flow's own keys (`bindKey` registrations: { cmd = a binding's name, label, tip, order }), in order.
+function B.Keys()
+    local out = {}
+    for key, def in ns:Each("bindKey") do
+        if type(def) == "table" and def.cmd then out[#out + 1] = { key = key, def = def } end
+    end
+    table.sort(out, function(a, b) return (a.def.order or 50) < (b.def.order or 50) end)
+    return out
+end
+-- The panel's buttons for them, in a row under its help line. -> the buttons shown
+function B.KeyButtons(f)
+    if not f then return {} end
+    f.keys = f.keys or {}
+    local shown = {}
+    for i, k in ipairs(B.Keys()) do
+        local b = f.keys[i]
+        if not b then
+            b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            b:SetSize(150, 20)
+            b:SetPoint("TOPLEFT", 12 + (i - 1) * 156, -46)
+            f.keys[i] = b
+        end
+        b.def = k.def
+        b:SetText(k.def.label or k.key)
+        b:Show()
+        shown[#shown + 1] = b
+    end
+    for i = #shown + 1, #f.keys do f.keys[i]:Hide() end
+    f.list:SetPoint("TOPLEFT", 12, #shown > 0 and -72 or -50)
+    f.keyRoom = #shown > 0 and 22 or 0
+    return shown
 end
 
 -------------------------------------------------------------------------------

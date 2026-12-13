@@ -130,11 +130,12 @@ ns:Register("test", "click: in a fight, the Flow Tracker's dungeon group opens F
     local mWas = DM._Frame and DM._Frame() and DM._Frame():IsShown()
     tr.open, tr.enabled, tr.dungeonGroup = "flow", true, nil
     local ok, err = pcall(inRFK, function()
-        RT:Refresh()
+      -- (0.35.928) At a reload the route is being worked out: the title said "updating route..." and this failed.
+      with(ns.nav, "Busy", function() return true end, function() RT:Refresh() end)
         t:ok(RT.groupShown, "inside, the tracker shows the dungeon's group")
         local head = f.rows[1]
         t:eq(head.entry and head.entry.kind, "head", "its first row is the dungeon")
-        t:ok(tostring(f.header.text:GetText()):find("in Razorfen Kraul", 1, true) ~= nil, "the title says where")
+        t:ok(tostring(f.header.text:GetText()):find("in Razorfen Kraul", 1, true) ~= nil, "the title says where, while the route is redone too: " .. tostring(f.header.text:GetText()))
         local blue
         for i = 1, #f.rows do if f.rows[i].entry and f.rows[i].entry.quest == 1221 then blue = f.rows[i] end end
         t:ok(blue and blue:IsShown() and tostring(blue.text:GetText()):find("3/6", 1, true), "Blueleaf Tubers with its count")
@@ -205,5 +206,161 @@ ns:Register("test", "click: in a fight a window's menu waits unless ticked, a bu
     end)
     ns.db.settings.menusInFight, M.toldThisFight, ns.Print = was, told, printWas
     M:Close()
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+-------------------------------------------------------------------------------
+-- (0.35.928) Flow Dungeon Map one press away inside a dungeon, on the quest you need next (DungeonFocus.lua).
+-------------------------------------------------------------------------------
+ns:Register("test", "dungeon focus: the map opens on your next quest here, with the boss that drops it or that it asks you to kill", function(t)
+    local DF = ns.dungeonFocus
+    local q = DF.Next("Razorfen Kraul", log(), dungeonOf)
+    t:eq(q and q.id, 1221, "the first quest of your log done here and not finished")
+    t:eq(DF.Next("Razorfen Kraul", { log()[1], log()[3] }, dungeonOf), nil, "only finished ones (or none) here: nothing")
+    local drops = DF.Where("The Crone", {}, built())
+    t:ok(drops and drops.name == "Charlga Razorflank" and drops.order == 3 and drops.why == "drops", "the boss whose drop the quest needs")
+    local kill = DF.Where("Somebody's Head", { { kind = "npc", id = 2 }, { kind = "object", id = 2 } }, built())
+    t:ok(kill and kill.name == "Agathelos the Raging" and kill.why == "kill", "the boss the quest asks you to kill")
+    t:eq(DF.Where("Blueleaf Tubers", { { kind = "npc", id = 77 } }, built()), nil, "no boss of it: Flow doesn't say one")
+    local focus = DF.Make("Razorfen Kraul", q, kill, true)
+    local words = DF.Banner(focus, 0)
+    t:ok(words:find("Blueleaf Tubers", 1, true) and words:find("3/6 Blueleaf Tuber", 1, true), "the bar says the quest and what's left: " .. words)
+    t:ok(not words:find("Gopher", 1, true), "not what's done")
+    t:ok(words:find("kill", 1, true) and words:find("Agathelos the Raging", 1, true) and words:find("(boss 2)", 1, true), "and where it's done")
+    local noWhere = DF.Banner(DF.Make("Razorfen Kraul", q, nil, true), 3)
+    t:ok(noWhere:find("the lit marks", 1, true) ~= nil, "no boss known but marks on the plan: it points to them")
+    t:ok(DF.Banner(DF.Make("Razorfen Kraul", { id = 5, title = "Later" }, nil, false), 0):find("not in your quest log", 1, true) ~= nil, "a quest picked that you don't have says so")
+    t:eq(DF.Banner(nil), nil, "no quest: no bar")
+    t:ok(DF.Mine({ kind = "need", questId = 1221 }, focus), "a mark of the quest is lit")
+    t:ok(DF.Mine({ kind = "giver", quest = "Blueleaf Tubers" }, focus), "by its name too")
+    t:ok(not DF.Mine({ kind = "need", questId = 999, quest = "Going, Going, Guano!" }, focus), "another quest's mark isn't")
+    t:ok(DF.Mine({ kind = "boss", npc = 2, name = "Agathelos the Raging" }, focus), "the boss where it's done is")
+    t:ok(not DF.Mine({ kind = "boss", npc = 3, name = "Charlga Razorflank" }, focus), "another boss isn't")
+end)
+
+-- Restores what the focus tests change.
+local function keepFocus(fn)
+    local DF, DM = ns.dungeonFocus, ns.dungeonMap
+    local asked, shown = DF.asked, DF.shown
+    local mWas = DM._Frame and DM._Frame() and DM._Frame():IsShown()
+    local ok, err = pcall(fn)
+    DF.asked, DF.shown = asked, shown
+    if DM._Frame() and not mWas then DM._Frame():Hide() end
+    if not ok then error(err, 0) end
+end
+
+ns:Register("test", "click: in a fight, the Flow Tracker's map buttons open Flow Dungeon Map on your next quest and close it", function(t)
+    local RT, DM, DF = ns.routeTracker, ns.dungeonMap, ns.dungeonFocus
+    local f = RT._Frame and RT._Frame()
+    if not f then t:ok(true, "the Flow Tracker isn't built yet (4 s after login)") return end
+    local tr = ns.db.tracker
+    local wasOpen, wasEnabled, wasGroup = tr.open, tr.enabled, tr.dungeonGroup
+    tr.open, tr.enabled, tr.dungeonGroup = "flow", true, nil
+    local ok, err = pcall(keepFocus, function()
+        inRFK(function()
+            RT:Refresh()
+            local tb = f.header.groupBtn
+            t:ok(tb and tb:IsShown() and tb.def == DF.BUTTON, "inside, the title bar has the map button")
+            local rb = f.rows[1].btn
+            t:ok(rb and rb:IsShown() and rb.def == DF.ROW_BUTTON, "and the dungeon's line has Map")
+            t:ok(rb and tostring(rb.words:GetText()) == "Map", "in words")
+            for _, b in ipairs({ tb, rb }) do
+                if b then
+                    if DM._Frame() then DM._Frame():Hide() end
+                    DF.asked = { dungeon = "Razorfen Kraul", id = 999 }   -- (a quest picked earlier: the button goes back to your next)
+                    local okC, errC = pcall(b:GetScript("OnClick"), b, "LeftButton")
+                    t:ok(okC, "the click runs: " .. tostring(errC))
+                    local m = DM._Frame()
+                    t:ok(m and m:IsShown(), "Flow Dungeon Map opens in a fight")
+                    t:eq(DF.shown and DF.shown.id, 1221, "on your next quest here")
+                    t:ok(m and m.focusBar and m.focusBar:IsShown() and tostring(m.focusBar.text:GetText()):find("Blueleaf Tubers", 1, true),
+                        "the bar across the map says it: " .. tostring(m and m.focusBar and m.focusBar.text:GetText()))
+                    local okE = pcall(b:GetScript("OnEnter"), b)
+                    t:ok(okE and GameTooltip:IsShown(), "its tooltip shows in a fight")
+                    pcall(b:GetScript("OnLeave"), b)
+                    pcall(b:GetScript("OnClick"), b, "LeftButton")
+                    t:ok(not m:IsShown(), "a second click closes it")
+                end
+            end
+            -- Shift-click on a quest's line: the map on that quest.
+            local guano
+            for i = 1, #f.rows do if f.rows[i].entry and f.rows[i].entry.quest == 999 then guano = f.rows[i] end end
+            if guano then
+                local okS = pcall(ns.dungeonTracker.Click, guano.entry, "LeftButton", true)
+                t:ok(okS and DM._Frame():IsShown() and DF.shown and DF.shown.id == 999, "Shift-click on a quest: the map on that quest")
+            end
+        end)
+        -- Out of a dungeon: no button.
+        tr.dungeonGroup = false
+        RT:Refresh()
+        t:ok(not f.header.groupBtn:IsShown(), "the route again: no map button on the title bar")
+    end)
+    tr.open, tr.enabled, tr.dungeonGroup = wasOpen, wasEnabled, wasGroup
+    pcall(RT.Refresh, RT)
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "click: the Flow Dungeon Map key opens and closes it in a fight, and is on the Flow Key Bindings panel", function(t)
+    local DF, DM, B = ns.dungeonFocus, ns.dungeonMap, ns.bind
+    local key = _G[DF.KEY_BUTTON]
+    t:ok(key ~= nil and key:GetScript("OnClick") ~= nil, "Flow's key button is there for the binding")
+    t:eq(_G["BINDING_NAME_" .. DF.BINDING], "Flow Dungeon Map (open or close)", "the game's Key Bindings name it, under Flow")
+    local listed
+    for _, k in ipairs(B.Keys()) do if k.def.cmd == DF.BINDING then listed = k end end
+    t:ok(listed ~= nil and listed.def.label == "Flow Dungeon Map", "Flow Key Bindings lists it")
+    t:ok(DF.KeyLine():find("key", 1, true) ~= nil, "the tooltips say your key, or where to set one")
+    local ok, err = pcall(keepFocus, function()
+        inRFK(function()
+            if DM._Frame() then DM._Frame():Hide() end
+            key:Click()
+            t:ok(DM._Frame() and DM._Frame():IsShown(), "the key opens Flow Dungeon Map in a fight")
+            t:eq(DF.shown and DF.shown.id, 1221, "on your next quest")
+            key:Click()
+            t:ok(not DM._Frame():IsShown(), "and closes it")
+        end)
+    end)
+    t:ok(ok, "no error: " .. tostring(err))
+    -- The panel: a button for it, under the help line (only out of a fight: bindings don't change in one).
+    if InCombatLockdown() or B:Active() then t:ok(true, "in a fight or binding now: the panel isn't opened") return end
+    local okP, errP = pcall(function()
+        B:Start()
+        local panel = _G.FlowBindPanel
+        local btn = panel and panel.keys and panel.keys[1]
+        t:ok(btn and btn:IsShown() and btn:GetText() == "Flow Dungeon Map", "the panel shows Flow Dungeon Map to hover")
+        t:ok(btn and btn.flowBindOverlay and btn.flowBindOverlay:IsShown(), "ready for a key, like a bar's button")
+    end)
+    B:Stop()
+    t:ok(okP, "no error: " .. tostring(errP))
+end)
+
+ns:Register("test", "click: a quest's Map button in Flow Dungeon Quests shows that quest on Flow Dungeon Map", function(t)
+    local DW, DM, DF = ns.dungeonWindow, ns.dungeonMap, ns.dungeonFocus
+    local qWas = DW._Frame and DW._Frame() and DW._Frame():IsShown()
+    local runWas = DW.run
+    local ok, err = pcall(keepFocus, function()
+        inRFK(function()
+            DW:Show("Razorfen Kraul")
+            local w = DW._Frame()
+            local row
+            for _, b in ipairs(w and w.rows or {}) do if b:IsShown() and b.row and b.mapBtn then row = b break end end
+            if row then
+                if DM._Frame() then DM._Frame():Hide() end
+                local okC, errC = pcall(row.mapBtn:GetScript("OnClick"), row.mapBtn, "LeftButton")
+                t:ok(okC, "the click runs: " .. tostring(errC))
+                t:ok(DM._Frame() and DM._Frame():IsShown(), "Flow Dungeon Map opens")
+                t:eq(DF.shown and DF.shown.id, row.row.id, "on that quest")
+            else
+                t:ok(true, "no quest rows (no Questie): the button's own call instead")
+            end
+            -- The call itself, with a quest you don't have yet.
+            DW.run = { name = "Razorfen Kraul" }
+            if DM._Frame() then DM._Frame():Hide() end
+            t:ok(DW:QuestOnMap({ id = 1100, name = "Lonebrow's Journal" }), "the Map button's call")
+            t:eq(DF.shown and DF.shown.id, 1100, "on that quest, in your log or not")
+            t:ok(DF.shown and not DF.shown.inLog, "and it knows you don't have it")
+        end)
+    end)
+    DW.run = runWas
+    if DW._Frame() and not qWas then DW._Frame():Hide() end
     t:ok(ok, "no error: " .. tostring(err))
 end)
