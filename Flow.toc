@@ -61,6 +61,7 @@ Modules\BindMode.lua
 Modules\AutoPush.lua
 Modules\NewSpell.lua
 Modules\Hearth.lua
+Modules\InfoBar.lua
 Modules\Spec.lua
 Modules\Talents.lua
 Modules\Professions.lua
@@ -364,4 +365,5 @@ Modules\Tests\Hitches.lua
 Modules\Tests\FarmLog.lua
 Modules\Tests\ButtonsQuiet.lua
 Modules\Tests\DecideWarm.lua
+Modules\Tests\InfoBar.lua
 Modules\LoadEnd.lua
