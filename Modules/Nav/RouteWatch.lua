@@ -306,6 +306,7 @@ function RW.MoreLine(e)
     local function list(t) return #t > 3 and (table.concat({ t[1], t[2], t[3] }, "; ") .. string.format(" and %d more", #t - 3)) or table.concat(t, "; ") end
     if e.added and #e.added > 0 then parts[#parts + 1] = "came in: " .. list(e.added) end
     if e.removed and #e.removed > 0 then parts[#parts + 1] = "went: " .. list(e.removed) end
+    if e.took then parts[#parts + 1] = "a quicker way, taken by " .. (e.took == "countdown" and "the countdown" or "your click") end
     if e.forced then
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
             .. ((e.waits and e.via) and (", but it waits for " .. tostring(e.via) .. ": that goes first") or "")
@@ -362,13 +363,26 @@ RW.THEMES = {
     waits = "the step was made to wait for another (an escort or a pickup put before it)",   -- (0.35.863)
     cut = "the step fell out of the steps planned (the cut to the nearest)",                -- (0.35.863)
     login = "the step first when you logged out (or reloaded) wasn't first after it",       -- (0.35.927)
+    countdown = "a quicker way was taken by the countdown, not by your click (Flow Settings: Take a quicker way by itself)",   -- (0.35.945)
     other = "reordered, cause not known",
 }
+-- (0.35.945) A quicker way taken (BetterRoute.lua BR.Take): the hold on `held` ended, by "click" (Take it:
+-- your pick, no broken promise) or by "countdown" (nobody clicked: recorded, as its own theme, so the
+-- record shows how far you'd gone for the step each time; it isn't a problem to fix, you can turn it off).
+RW.TOOK_SECS = 60   -- the change of first step that follows comes with the next plan; later ones aren't its doing
+function RW.Took(held, how, now) RW.took = held and { held = held, how = how, t = now or time() } or nil end
+-- Pure: is a change away from the step `oldKey` at `now` the doing of that take? -> "click", "countdown" or nil
+function RW.TookHow(took, oldKey, now, secs)
+    if type(took) ~= "table" or not oldKey or took.held ~= oldKey then return nil end
+    if (now or 0) - (took.t or 0) > (secs or RW.TOOK_SECS) or (now or 0) < (took.t or 0) then return nil end
+    return took.how
+end
 -- c.keep: the planner's P.KeepWhy for the step you were heading to (0.35.863): it couldn't stay first
 -- because it waited for another step, or wasn't planned at all.
 function RW.Theme(c)
     if type(c) ~= "table" then return "other" end
     local key = tostring(c.newKey or "")
+    if c.took == "countdown" then return "countdown" end   -- (0.35.945: whatever went first, the countdown let it)
     if c.forcedBy == "urgent" then return "urgent" end
     if c.login then return "login" end   -- (0.35.927: whatever took over, it did so across a logout)
     if c.keep == "waits" then return "waits" end
@@ -429,7 +443,8 @@ function RW.CheckPromise(old, new, e)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
                 onTheWay = wayTo or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
-                picked = e.why == "you picked it" or e.forcedBy == "you picked it" or RW.ChoiceChanged(start),
+                -- (0.35.945: Take it, clicked on the quicker-way bar, is your pick too.)
+                picked = e.why == "you picked it" or e.forcedBy == "you picked it" or e.took == "click" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
     if not RW.Broken(c) then return nil end
     local PL = ns.planner
@@ -440,8 +455,10 @@ function RW.CheckPromise(old, new, e)
     if kw and kw.key ~= old.key then kw = nil end
     local steadyWon = steady and steady.newKey == new.key and not steady.kept and not (kw and kw.code ~= "weighed")
     local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
-                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code, login = old.login })
+                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code, login = old.login,
+                             took = e.took })
     local more = {}
+    if e.took == "countdown" then more[#more + 1] = "a quicker way, taken by the countdown (nobody clicked)" end
     if old.login then more[#more + 1] = "first at logout" .. (old.loginWhy and (" (held: " .. tostring(old.loginWhy) .. ")") or "") end
     if old.travel then more[#more + 1] = string.format("you were %d yd from it", math.floor(old.yards + 0.5)) end
     if kw and kw.text then more[#more + 1] = "kept first? no: " .. kw.text
@@ -468,7 +485,8 @@ function RW.CheckPromise(old, new, e)
         RW.KeepPromise(ns.db.nav.promises, p)
     end
     ns:Log("nav", "broken promise: " .. RW.PromiseLine(p))
-    if ns.problems and ns.problems.Note then
+    -- (0.35.945: the countdown's is counted and logged, not a problem: it's a setting doing what it says.)
+    if theme ~= "countdown" and ns.problems and ns.problems.Note then
         ns.problems.Note("route", "broken promise", "the route turned away from a step you'd travelled toward: " .. tostring(RW.THEMES[theme] or theme))
     end
     return p
@@ -520,6 +538,13 @@ function RW.Changed(old, new, steps, why, now)
                 level = level, steps = steps, why = why, zone = zone, yards = new.yards and math.floor(new.yards + 0.5) }
     -- (0.35.938) The step before isn't on the route any more (Nav.lua N.NoteFirst looks for it): it was done.
     if old and old.gone then e.fromGone = true end
+    -- (0.35.945) A quicker way was just taken over this step: by your click or by the countdown.
+    local took = RW.TookHow(RW.took, old and old.key, e.t)
+    if took then
+        e.took, RW.took = took, nil
+        ns:Log("nav", string.format("better route: the route now starts with %s, not %s: taken by %s", tostring(new.text or new.key),
+            tostring(old.text or old.key), took == "countdown" and "the countdown" or "your click"))
+    end
     -- What came and went since the plan before, and what Flow asked to put first.
     if RW.lastDiff then e.added, e.removed, RW.lastDiff = RW.lastDiff.added, RW.lastDiff.removed, nil end
     if RW.forced then

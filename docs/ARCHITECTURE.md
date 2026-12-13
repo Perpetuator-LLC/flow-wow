@@ -353,6 +353,16 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   after Keep mine, or `BR.IGNORE` seconds unanswered (`BR.Age`), another needs `BR.Better` (twice
   the saving and 1000 yd more); an offer on screen stays down to `BR.STAY`; `BR.On` / the
   settings tick turns offers off (`ns.db.nav.quickerWay == false`).
+  The countdown (0.35.945): an offer is taken by itself after `BR.COUNT` seconds, as Take it would
+  (`BR.Take("countdown")`). `BR.Tick(left, dt, state)` is the whole decision (pure): "off" (the tick
+  "Take a quicker way by itself after 5 seconds" is off, `BR.Auto`, `ns.db.nav.quickerAuto == false`:
+  the offer waits and `BR.Age` applies), "fight", "showing" (Show's preview), "hover" (the mouse over
+  the bar), "unseen" (the bar not on screen), each of which starts it again from `BR.COUNT`, "run",
+  "take". `BR.CountWords` / `BR.Text` are the bar's words, `BR.Burn` its shrinking line; `BR.Run`
+  (every `BR.STEP` while an offer is up, from `BR.State`) drives it. `BR.Take` tells RouteWatch who
+  took it (`RW.Took`, read once by `RW.Changed` through `RW.TookHow`): a click is your pick (no broken
+  promise), the countdown's is recorded as theme `countdown` (counted and logged, not noted as a
+  problem). Takes are counted in `ns.db.nav.quickerTakes` and shown by `BR.Lines`.
 - Arrived, and every change kept (`Modules/Nav/RouteWatch.lua`, 0.35.704): within `RW.NEAR` yards of
   the step the route has you heading to, `N:Options` keeps it first until it's done or you're over
   `RW.FAR` away (after a step you picked, a held trip and an urgent step). Each change of first step

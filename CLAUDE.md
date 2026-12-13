@@ -184,7 +184,8 @@ doesn't ("it told me to go to Undercity, I got here, and now it says take the ze
 (or spent `RW.PROMISE_SECS` heading there), it's still on the route, and another step went first that
 isn't on the way to it and isn't one you picked. Each record keeps the yards and seconds you put in, the
 yards left, what took over and a **theme**, the kind of rule that did it (`RW.Theme`: urgent, crossing,
-hold, zone, came, cost, travel, waits, cut, login, other). Themes are counted across sessions (`ns.db.nav.promises`).
+hold, zone, came, cost, travel, waits, cut, login, countdown, other; `countdown` is a quicker way taken
+by its 5-second countdown, a setting doing what it says: counted, not a problem). Themes are counted across sessions (`ns.db.nav.promises`).
 
 **Every time you read the diagnostics, read "--- broken promises" and fix by theme, not by case:**
 1. Find the rule behind the theme (the theme says which kind) and change the rule so every case of that

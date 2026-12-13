@@ -29001,6 +29001,8 @@ ns:Register("test", "click: a quicker way while your route is held: offered, sho
     t:ok(BR.Words(o):find("Step 824:done first, about 1000 yd shorter", 1, true) ~= nil, BR.Words(o))
     -- The bar's buttons, clicked.
     local trip, saved, declined, offer = N.trip, ns.db.nav.trip, BR.declined, BR.offer
+    -- (0.35.945: Take it is counted and told to RouteWatch; a test's click is put back.)
+    local takes, lastTake, took = ns.db.nav.quickerTakes, BR.lastTake, ns.routeWatch.took
     BR.declined = {}
     local ok, err = pcall(function()
         with(ns.mapOverlay, "Preview", function() end, function()   -- (the map's own drawing isn't this test's)
@@ -29027,6 +29029,7 @@ ns:Register("test", "click: a quicker way while your route is held: offered, sho
         end)
     end)
     N.trip, ns.db.nav.trip, BR.declined = trip, saved, declined
+    ns.db.nav.quickerTakes, BR.lastTake, ns.routeWatch.took = takes, lastTake, took
     BR.offer = offer
     pcall(BR.Paint)
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))

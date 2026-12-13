@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.945
+
+- **A quicker way is taken by itself after 5 seconds** (not checked in game yet). "What if the auto
+  accept the faster route had like a burn down timer that would auto accept after 5 seconds, so the
+  user can cancel, or it'll just auto accept?" The bar under the Flow Tracker now says "Taking the
+  quicker way in 5..." and counts down, with a line under it that shrinks; at zero it does what
+  Take it does, and says so in chat.
+  - **Keep mine** cancels it and keeps your route. **Take it** takes it at once. **Show** still draws
+    it on your map.
+  - It can't run out while you can't answer: it doesn't count down in a fight ("Taking the quicker
+    way 5 s after the fight"), while your mouse is over the bar or while Show has it on your map, and
+    it starts again from 5 after each.
+  - You're not asked more often for it: one held step still gets one offer.
+  - Rather be asked? Flow Settings, Finding your way: untick "Take a quicker way by itself after 5
+    seconds". Then your route stays until you choose, and an offer left alone for two minutes goes
+    away, as before.
+  - For the diagnostics: a route changed by the countdown is recorded as that (not as your pick), and
+    the "quicker way" lines count how many were taken by the countdown and how many by a click.
+
 ## 0.35.944
 
 - **A step that sends you to someone now starts with their name** (not checked in game yet). "I'm over
