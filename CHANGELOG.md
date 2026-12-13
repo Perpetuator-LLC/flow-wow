@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.952
+
+- **Settings export and import as a line of text** (from Z-Flow). `/flow export settings` shows Flow's ticks as one line in Flow Copy; `/flow import settings` opens a paste box with a preview (how many change, are skipped, stay the same) and Apply, refused in combat. The text is only read against a fixed format, never run.
+  (Thanks, BIMpossible: pull request 71.)
+
 ## 0.35.951
 
 - **A search box on the macro icon window** (from Z-Flow). Type a spell or item name, or part of an icon's file name; All, Spells and Items filter. The matches show in the game's own grid, so a click picks the icon as usual. It never makes or edits a macro.
