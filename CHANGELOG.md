@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.955
+
+- **Crafting: what you're missing for recipes you know.** Flow Batch lists, under Make, the recipes you're close to: each missing material with how many, and who sells it when a vendor does. A material's tooltip says which of your recipes use it: how many more you need, or how many you can make.
+  (Thanks, BIMpossible: pull request 73.)
+
 ## 0.35.954
 
 - **Flow Dungeon Quests shows your runs** (from Z-Flow). Under the route choices: the bosses killed this visit (while you're inside), your last run's time there and your average.

@@ -297,7 +297,14 @@ function B:Refresh()
     frame.make:ClearAllPoints(); frame.make:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -y)
     frame.make:SetText(B.ButtonText(queue, busy))
     frame.make:SetEnabled(#queue > 0 and not busy and not InCombatLockdown())
-    frame:SetHeight(y + 32)
+    y = y + 32
+    -- What you're close to making, and what's missing (Shortfall.lua).
+    local S = ns.craftShort
+    if S and S.Draw then
+        local ok, h = pcall(S.Draw, frame, prof, y, WIDTH)
+        if ok and type(h) == "number" then y = h end
+    end
+    frame:SetHeight(y)
 end
 
 function B:Open()
