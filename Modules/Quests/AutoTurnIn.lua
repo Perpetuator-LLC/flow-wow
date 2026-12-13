@@ -160,7 +160,7 @@ end
 -- fromPlayer (another player offers it), party (they're in your group), shared (accepting your party's
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
 -- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds),
--- rival (words: it undoes a quest you're on, Rivals.lua) }
+-- rival (words: it undoes a quest you're on, Rivals.lua), sharedAll, fit, fitWhy (a shared quest: QS.Fit) }
 -- -> "accept" | "wait" | "leave" (yours: not Flow's kind of quest) | "rival" (it undoes a quest you're on:
 -- Rivals.lua says so) | "skip" (Flow isn't to act), and why.
 function AT.Decide(o)
@@ -168,7 +168,15 @@ function AT.Decide(o)
     if o.held then return "skip", "Ctrl or Shift held: yours this time" end
     if o.free ~= nil and o.free <= 0 then return "skip", "your quest log is full" end
     if o.fromPlayer then
-        if o.party and o.shared then return "accept", "your party shared it" end
+        if o.party and o.shared then
+            -- (0.35.950) A shared quest is chosen too (QuestShare.lua, QS.Fit): a rival of a quest you're
+            -- on is never taken, and one that doesn't fit you (far from your level, nowhere Flow could
+            -- lead you, your log nearly full) is left on its window for you, unless "Accept everything
+            -- my party shares" is ticked (o.sharedAll). fit nil: nothing known of it, taken as before.
+            if o.rival then return "rival", o.rival end
+            if o.sharedAll or o.fit == nil or o.fit == true then return "accept", "your party shared it" end
+            return "leave", o.fitWhy or "a shared quest that doesn't fit you"
+        end
         return "skip", "another player offers it"
     end
     if o.repeatable then return "skip", "a repeatable hand-in" end

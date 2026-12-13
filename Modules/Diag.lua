@@ -177,6 +177,8 @@ function D:Snapshot(reason, spread)
         { "events", function() if ns.events then for _, l in ipairs(ns.events.Lines()) do print(l) end end end },   -- (0.35.793: Events.lua)
         { "new quests", function() if ns.newQuests then for _, l in ipairs(ns.newQuests.Lines()) do print(l) end end end },   -- (0.35.793: NewQuests.lua)
         { "auto accept", function() if ns.autoTurnIn and ns.autoTurnIn.Lines then for _, l in ipairs(ns.autoTurnIn.Lines()) do print(l) end end end },   -- (0.35.826: AutoTurnIn.lua)
+        { "shared quests", function() if ns.questShare and ns.questShare.Lines then for _, l in ipairs(ns.questShare.Lines()) do print(l) end end end },   -- (0.35.950: QuestShare.lua)
+        { "tidy", function() if ns.tidy and ns.tidy.Lines then for _, l in ipairs(ns.tidy.Lines()) do print(l) end end end },   -- (0.35.950: Tidy.lua)
         { "rival quests", function() if ns.rivals and ns.rivals.Lines then for _, l in ipairs(ns.rivals.Lines()) do print(l) end end end },   -- (0.35.844: Rivals.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.35.950
+
+- **Tidy up: one list for a full quest log and the quest things you hold** (not checked in game yet).
+  "I'm getting lots of quests and lots of zones, and it's just getting very messy." Flow Quest Log has
+  a **Tidy up** button, and `/flow tidy` prints the same list:
+  - **Ready to hand in**, with who takes each and where, and what to take out of your bank first.
+  - **Flow can't place**, with what your quest log says of each.
+  - **Could drop**, with the reason and what dropping frees: the quest log slot, and the bag and bank
+    slots its things hold. The Drop button still asks first. Flow never drops a quest by itself.
+  - **Every quest thing you hold**, in your bags and in your bank, with how many and the quest it
+    waits for. Point at a quest in Flow Quest Log and the panel says what you hold of it.
+  - Flow Improvements carries one line while a finished quest isn't on your route or there's
+    something to drop; clicking it opens the list.
+- **Quests your party shares are chosen, not all taken.** A whole quest log shared in a dungeon group
+  put 13 quests of five zones and levels 32 to 42 into one player's log in 21 minutes. Now a shared
+  quest is accepted when it's on your route, or it's about your level (up to 3 above, 5 below), your
+  log keeps more than 5 slots free, and it's a dungeon's quest or is done in a zone you've picked or
+  the one you're in. Any other stays on its window for you to accept or decline, and one chat line
+  says which were left and why. A quest that undoes one you're on is never taken. To take everything
+  as before: Flow Settings, In a group, **Accept everything my party shares** (or `/flow questshare all`).
+- **Flow Quest Log reads right in three more cases.**
+  - A finished dungeon quest said "Run"; it says "ready to hand in", with who takes it and where.
+  - With a custom route on (one dungeon run, say), every other quest said "not on your route now
+    (outside your zones?)". It says your custom route leaves it out, and that clearing it brings it back.
+  - A dungeon's quest more than 5 levels under you, a battleground's quest while battlegrounds are off
+    your route, and a quest on its own 10 or more levels under you now read "Could drop".
+- For developers: the diagnostics have "--- tidy" (the list) and "--- shared quests" (each quest
+  shared this session, taken or left, and why).
+
 ## 0.35.949
 
 - **Fewer hitches while you travel** (not checked in game yet). Three were still on the list of

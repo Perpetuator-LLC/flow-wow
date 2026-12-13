@@ -527,6 +527,17 @@ Flow for WoW is a separate project from Flow Engine.
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
+- **Tidy up** (0.35.950): Flow Quest Log's Tidy up button, or `/flow tidy`: the quests ready to hand in
+  (who takes each, where, and what to take out of your bank first), the ones Flow can't place (with what
+  your quest log says), the ones you could drop (why, and what dropping frees: the log slot, and the bag
+  and bank slots its things hold) and every quest thing you hold in your bags and bank with the quest it
+  waits for. Flow Improvements carries a line while a finished quest isn't on your route or there's
+  something to drop. Flow never drops a quest by itself.
+- **Shared quests are chosen** (0.35.950): a quest your party shares is accepted when it's on your route,
+  or it's about your level (3 above to 5 below), your log keeps more than 5 slots free, and it's a dungeon's
+  quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,
+  and a chat line says which were left and why. "Accept everything my party shares" (Flow Settings, In
+  a group; `/flow questshare all`) takes them all, as before.
 - **Flow Quest Log**: every quest in your log with one word for what to do with it: Do now (on your
   route), Later (held until a level, on the other continent, outside your zones; the reason says),
   Run (a dungeon's or a battleground's), or Could drop (it stands on its own and is held for your level
@@ -1060,7 +1071,7 @@ Flow for WoW is a separate project from Flow Engine.
 `/flow bind`, `/flow fights`, `/flow talents`, `/flow splash`, `/flow perf`, `/flow log auto`,
 `/flow test`, `/flow api`, `/flow copy` (what Flow said lately, ready to copy), `/flow nearfirst`,
 `/flow dungeons`, `/flow zones`, `/flow threat`, `/flow meters`, `/flow selfbutton`, `/flow selfkey`,
-`/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow keepsets`,
+`/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow tidy`, `/flow keepsets`,
 `/flow legs`, `/flow trader`, `/flow hop`, `/flow where`, `/flow price <item>`, `/flow combo`,
 `/flow goal`, `/flow cooldowns`, `/flow cleanmap`, `/flow height`, `/flow audioreset` (WoW silent after your
 speakers came back from a sleeping screen or Remote Desktop).

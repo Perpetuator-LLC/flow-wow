@@ -686,6 +686,22 @@ in your log from the route's own steps (`QR.Facts`: on the plan, `blockedGoals` 
 dungeon, battleground, chain from QuestLine.lua) and gives it a word (`QR.Verdict`: now, later, run, drop). Drop asks
 in Flow's own menu (`QR.DropItems`) and abandons through `QR.GameAbandon` (stood in by the tests). `QR.CheckCrossed`
 names the droppable quests left on a continent when yours changes (`/flow questlog left`).
+(0.35.950) `QR.Verdict` puts a finished quest before its dungeon or battleground (a hand-in, never "run"), says who
+takes it (`QR.ToWords`, from the `:done` step's `npcs` and map), drops a dungeon's quest more than `QR.OLD` levels
+under you, a battleground's while that route kind is off (`bgOff`) and a quest on its own `QR.GREY` under you, and
+names a custom route in force: `F.SetAside` (Focus.lua) hands `QR.Facts` every step as it was before the custom
+route's cut (`F.all`), so those quests keep their place and reason (`aside`); a quest with no step at all reads
+"Flow can't place it". `QR:Show(only, view, words)` takes the summary line for a subset.
+`Modules/Quests/Tidy.lua` (`ns.tidy`, `/flow tidy`, the Tidy up button `QR.TidyClick`, diagnostics "tidy") is the
+tidy list, built from those rows: `T.Kind` (handin, drop, stuck), `T.Held` (every quest item of a quest in your log
+that you own: bags by `ns.api.Count`, bank by `ns.db.bank.items`; the Banker's "parked" list names items flagged,
+owned or not), `T.Frees`, `T.Build` / `T.TextLines` (pure), `T.RowLine` (Flow Quest Log's details panel), `T.Open`,
+and the advisor "tidy" (`T.Advice`). Nothing in it abandons or destroys.
+`Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
+`QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
+`QS.ROOM` log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`
+(`ns.db.quests.shareAll`, the In a group tick) and `rival` (never taken). One left to you is logged, noted for the
+diagnostics (`QS.Lines`, "shared quests") and said once in one line (`QS.Left`, `QS.LeftText`).
 Since 0.35.806 the window has two views (`QR.view`: "log", "zones") and a header a column (`QR.HEADS`; `QR.HeaderItems`
 builds each filter menu, `QR.filters[view][column]`, `QR.Passes`). The log's rows carry their zone (`QR.ZoneOf`: the
 dungeon, the quest data's zone as the route's zone map, or the first step's). `Modules/Quests/ZoneQuests.lua`

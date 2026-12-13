@@ -1272,7 +1272,7 @@ local function build(parent, filing)
                 if ns.buttons then ns.buttons.Noted("groupBuffs", on) end   -- (0.35.551: the group job: Buttons.lua)
             end)
         _, y = check(f, y, "Share quests with your party", "(share yours, accept theirs; /flow questshare)",
-            "In a group: a quest you pick up is shared when a party member doesn't have it, and Flow players get your quests they're missing, one every few seconds. Quests your party shares with you are accepted (unless your log is full). Each quest is offered to each person once.",
+            "In a group: a quest you pick up is shared when a party member doesn't have it, and Flow players get your quests they're missing, one every few seconds. Quests your party shares with you are accepted when they fit you (your level, your zones or a dungeon, room in your log; the tick below takes them all). Each quest is offered to each person once.",
             function() return ns.db.quests.share ~= false end,
             function(on) ns.db.quests.share = on end)
         _, y = check(f, y, "Accept group invites from friends", "(/flow invites)",
