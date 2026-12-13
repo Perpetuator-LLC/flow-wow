@@ -1205,6 +1205,41 @@ function D:Catalog()
     return out
 end
 
+-- The minimap frame's dungeon marker (MinimapFrame.lua). A dungeon's entrance
+-- nearest `from` ({ cont, wx, wy }: Nav:PlayerPos), from Questie's own
+-- entrance data (the same entranceOf a run uses): { map, x, y, name }, or nil
+-- while Questie or the index isn't ready or the dungeon has no entrance.
+function D:EntranceFor(key, from)
+    if key == nil or not self:Available() then return nil end
+    if indexState == "none" then buildIndex() end
+    if indexState ~= "ready" then return nil end
+    local d = dungeons and dungeons[key]
+    if not d then return nil end
+    local p = entranceOf({ dungeon = key }, from)
+    if not p then return nil end
+    return { map = p.map, x = p.x, y = p.y, name = d.name }
+end
+
+-- Pure: which dungeon the marker points at. picked: the key you chose (the
+-- Dungeon Quests window, else a prepared run), kept when the catalog has it;
+-- else the nearest of those whose quests suit your level (D.Band "now").
+-- catalog: D:Catalog()'s list; yardsTo(key) -> yards to its entrance or nil.
+function D.MarkerPick(catalog, level, picked, yardsTo)
+    if type(catalog) ~= "table" then return nil end
+    if picked ~= nil then
+        for _, d in ipairs(catalog) do if d.key == picked then return picked end end
+    end
+    if type(level) ~= "number" or type(yardsTo) ~= "function" then return nil end
+    local best, bestYards
+    for _, d in ipairs(catalog) do
+        if D.Band(d.minQ, d.maxQ, level) == "now" then
+            local yd = yardsTo(d.key)
+            if type(yd) == "number" and (not bestYards or yd < bestYards) then best, bestYards = d.key, yd end
+        end
+    end
+    return best
+end
+
 -- One dungeon's quests, all of them, whatever their state: the entries
 -- compute() would make for that dungeon alone, its wings merged into one
 -- list. (D:Runs cuts this trip's runs; the Dungeon Quests window wants the

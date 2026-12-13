@@ -364,4 +364,5 @@ Modules\Tests\Hitches.lua
 Modules\Tests\FarmLog.lua
 Modules\Tests\ButtonsQuiet.lua
 Modules\Tests\DecideWarm.lua
+Modules\Tests\MinimapFrame.lua
 Modules\LoadEnd.lua

@@ -7733,6 +7733,14 @@ ns.commands.nav = function(arg)
     if arg == "on" or arg == "off" then
         cfg.enabled = (arg == "on")
         ns:Print("navigation arrow " .. arg)
+    elseif arg:find("^markers") then
+        -- /flow nav markers dots|arrows: the minimap frame's groove markers (MinimapFrame.lua).
+        local v = arg:match("^markers%s+(%a+)")
+        if v == "dots" or v == "arrows" then
+            cfg.minimapMarkers = v
+            if ns.minimapFrame and ns.minimapFrame.MarkersChanged then ns.minimapFrame:MarkersChanged() end
+        end
+        ns:Print("minimap frame markers: " .. (cfg.minimapMarkers == "arrows" and "small arrows" or "dots") .. " (/flow nav markers dots|arrows)")
     elseif arg:find("^profarrow") then
         local v = arg:match("^profarrow%s+(%a+)")
         if v == "on" or v == "off" then N:SetProfArrowShown(v == "on", N.ProfShow() == "beside") end
