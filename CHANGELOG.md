@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.951
+
+- **A search box on the macro icon window** (from Z-Flow). Type a spell or item name, or part of an icon's file name; All, Spells and Items filter. The matches show in the game's own grid, so a click picks the icon as usual. It never makes or edits a macro.
+  (Thanks, BIMpossible: pull request 69.)
+
 ## 0.35.950
 
 - **A Dungeons tab on the group finder.** A side tab under the game's own: click opens Flow Dungeon Map, right-click picks a dungeon. On by default; a tick in Flow Settings turns it off.
