@@ -816,6 +816,13 @@ Flow for WoW is a separate project from Flow Engine.
   - **Rows of meters**: 1 (side by side) up to one above the other; 4 meters in 2 rows are a square.
   - **People in each meter**: 2, 5 or 10 (the group's row on top).
   - When they show (in combat, in a group, always), and this fight or all fights since a reset.
+  - **A whole dungeon run** (not yet checked in a dungeon): inside a dungeon or raid a small
+    **Fight / All / Run** switch stands above the meters. **Run** shows each member's total damage,
+    healing and interrupts for your whole stay, and a **Taking part** list: "3/10  15%" is 3 of the
+    run's 10 fights and active for 15% of the time in combat, the fewest first, red under 60% of the
+    fights. So someone with high DPS who joins few fights stands out. Hover the meters for the full
+    lines. A run survives a death, a `/reload` and a step outside (the same dungeon within 30
+    minutes); the last 5 are kept, to pick from in the right-click menu. `/flow meters runs`.
 - **Your threat on enemy nameplates**: in a group, in a fight, a small number at the right of
   each enemy's nameplate: your threat as a share of whoever it's attacking, coloured by where
   you stand (tanking: green yours, orange losing it, red lost; otherwise green, yellow from

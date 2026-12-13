@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.35.937
+
+- **Flow Meters can show the whole dungeon run, and who took part in it.** "I just want to see if people are
+  participating throughout the whole dungeon ... maybe they have a high DPS, but they're not participating in
+  a lot of fights." **Not yet checked in a dungeon:** it was built without one to run, so look at it on your
+  next run and say what reads wrong.
+  - **A Fight / All / Run switch** stands above the meters while you're inside a dungeon or raid: one click.
+    Fight and All are what the meters showed before. Outside an instance nothing changes (the same choice is
+    in the right-click menu under Counting, where a finished run can be looked at again).
+  - **Run** makes every meter count your whole stay: total damage, total healing, interrupts, damage taken
+    and deaths per member. DPS and HPS become the total over the run's time in combat; per fight they are
+    under Fight as before.
+  - **Taking part**, a list the run view adds: "3/10  15%" means in 3 of the run's 10 fights, and doing
+    something for 15% of the time in combat. Whoever took part least is on top, in red when under 60% of the
+    fights. Hover the meters for each member in full: "3 of 10 fights, active 30s of 3m 20s; 12.0k damage,
+    0 healing, 0 interrupts". Someone who joins late is counted from the fights fought while they were in
+    the group.
+  - **What a run is:** one stay in a dungeon or raid. Dying and walking back in, a `/reload`, a logout or a
+    step outside keep the same run, as long as it's the same dungeon within 30 minutes. Another dungeon, a
+    longer break, resetting the instance or leaving the group starts a new one, and so does "Start a new run
+    now" in the menu. Your last 5 runs are kept, per character; the menu lists them.
+  - **Where the numbers come from:** the game's own count of each fight, the same one "This fight" shows,
+    added up fight by fight, so the two can't disagree. A fight is your own time in combat. If the game hides
+    a fight's numbers from add-ons, that fight is counted apart and nobody is judged by it.
+  - `/flow meters run` shows the run, `/flow meters runs` lists the kept ones; the diagnostics carry them.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't

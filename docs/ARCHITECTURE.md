@@ -433,6 +433,40 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
   for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`.
 
+### Flow Meters: a fight, all fights, a run
+
+`Modules/Meters.lua` (`ns.meters`) shows the game's own counts (`C_DamageMeter`, and
+`UnitDetailedThreatSituation` for threat): this client gives add-ons no combat log, so nothing is
+counted from events, and pets are whatever the game's count makes of them. `M.SPANS` are the three
+stretches a meter counts over: `fight` and `all` are the game's sessions (`M.ReadDamage`), `run` is
+Flow's own record (0.35.937, `Modules/MeterRuns.lua`, `ns.meterRuns`, saved per character in
+`ns.db.meterRuns.list`):
+
+- **A run** is one stay in a dungeon, raid or scenario. Walking in is the same run when it's the same
+  instance and difficulty and you were last inside less than `R.GAP` (30 minutes) ago (`R.Same`,
+  `R.Enter`): so a death and the walk back, a `/reload`, a logout or a step outside don't split it.
+  Another instance, a longer gap, the game's "has been reset" message, leaving the group while outside
+  (`R.Check`), or "Start a new run now" in the meters' menu end it (`R.End`). The last `R.KEPT` (5)
+  are kept; a run keeps its last `R.LOG_KEPT` (60) fights one by one (older ones folded into
+  `run.old`) and at most `R.MEMBERS_MAX` (60) members.
+- **A fight** is your own time in combat inside the instance, as the meters' "This fight" is. Flow
+  reads the game's current count once a second during it (`R.Read`, `R.Sample`, keeping the biggest
+  amount seen; a read that still shows the fight before is skipped, `R.Stale`) and once more 1.5 s
+  after it, then adds it to the run (`R.Close`). So a run's totals are the sum of its fights
+  (`R.Sums` = `R.LogSums`; the diagnostics say "they agree"). A fight nobody did anything in isn't
+  counted; one the game hid all through is counted apart (`run.hidden`).
+- **Taking part** (`R.PartRows`, `R.PartText`): per member, the fights the game counted damage,
+  healing or an interrupt for them in (`fights`), out of the fights fought while they were in the
+  group (`present`), and seconds active (their numbers grew; each gap credited up to `R.ACTIVE_GAP`,
+  5 s) against those fights' combat time. Under `R.LOW` (60%) of the fights a member is marked red.
+  Where the numbers were hidden during a fight and readable only after, the whole fight counts as
+  active (`run.coarse`).
+- **In the window**: inside an instance, or while a run is shown, a Fight / All / Run switch stands
+  above the meters (`M.StripShown`); Run fills every count's meter from the run (`R.Rows`,
+  `R.GroupValue`; DPS and HPS become the total over the run's combat time) and adds the "Taking part"
+  list, fewest fights first. `/flow meters run`, `/flow meters runs`; the diagnostics' "meters"
+  section ends with every kept run (`R.Lines`).
+
 ### Rotation adaptation (and its limits)
 
 - Rules marked `adaptive = true` that sit next to each other form a group of roughly equal

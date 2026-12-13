@@ -71,11 +71,21 @@ end
 -- What stretch the second list counts over (0.35.258): this fight (it
 -- starts again at every pull), or every fight since you last reset it (all
 -- the damage over all the time in combat). Both are the game's own counts.
-function M.SpanKey(saved) return saved == "all" and "all" or "fight" end
+-- (0.35.937) Or this run: your whole stay in a dungeon or raid, added up by Flow from the same count
+-- fight by fight (MeterRuns.lua), with who took part in how many of its fights.
+function M.SpanKey(saved) return (saved == "all" or saved == "run") and saved or "fight" end
 function M.SetSpan(key)
-    cfg().span = (key == "all") and "all" or nil
+    cfg().span = (key == "all" or key == "run") and key or nil
     pcall(M.Update)
 end
+M.SPANS = {
+    { key = "fight", short = "Fight", menu = "This fight (starts again at every pull)", tip = "This fight: it starts again at every pull." },
+    { key = "all",   short = "All",   menu = "All fights (everything since the last reset)", tip = "All fights since the counts were last reset (the game's own count)." },
+    { key = "run",   short = "Run",   menu = "This run (the whole dungeon or raid, and who took part)", tip = "This run: totals for your whole stay in this dungeon or raid, and how many of its fights each member took part in." },
+}
+M.STRIP_H = 12   -- the Fight / All / Run switch above the meters
+-- Pure: is the switch shown? Inside a dungeon or raid, or while the meters show a run.
+function M.StripShown(span, inRun) return (span == "run" or inRun) and true or false end
 -- The game's name for it, or nil when this client keeps no such count.
 function M.SessionType(span)
     local T = Enum and Enum.DamageMeterSessionType
@@ -433,6 +443,7 @@ end
 -- decimals; else it's handed over as it is.
 function M.Text(e, decimals)
     decimals = decimals or M.Decimals()
+    if e.text then return e.text end   -- (a row with words of its own: "14/17  66%")
     if e.value then return M.Short(e.value, decimals) .. (e.pct and "%" or "") end
     if e.raw == nil then return "" end
     local ok, text = pcall(string.format, "%." .. decimals .. "f" .. (e.pct and "%%" or ""), e.raw)
@@ -556,6 +567,8 @@ local function fill(l, entries, rows, empty)
             r.bar:Show()
             if not pcall(r.name.SetText, r.name, e.name) then r.name:SetText("?") end
             if not pcall(r.value.SetText, r.value, M.Text(e, decimals)) then r.value:SetText("") end
+            if e.low then r.value:SetTextColor(1, 0.35, 0.3) else r.value:SetTextColor(1, 1, 1) end   -- (in few of the run's fights)
+            r.low = e.low and true or false
             r:Show()
         elseif r then
             if i == 1 and empty then
@@ -587,9 +600,10 @@ local function build()
     f:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Flow Meters", 1, 0.82, 0)
-        GameTooltip:AddLine("Threat on your target (100% is where it turns on you) and damage or healing in this fight (per second or in all: right-click), from the game's own counts.", 1, 1, 1, true)
+        GameTooltip:AddLine("Threat on your target (100% is where it turns on you) and damage or healing in this fight (per second or in all: right-click), from the game's own counts. In a dungeon or raid, Run above them: the whole run and who took part.", 1, 1, 1, true)
         GameTooltip:AddLine(M.note or "DPS: the group, then the top player (a full bar) and the rest against them. Threat: who it's on first; 100% is where it turns on you.", 0.7, 0.7, 0.7, true)
         GameTooltip:AddLine("Ctrl + drag: move. Right-click: which meters (threat, damage, healing, damage taken, interrupts, deaths), rows of meters, people in each, decimals, when they show.", 0.6, 0.6, 0.6, true)
+        pcall(M.RunTip)
         if M.Has("deaths") then GameTooltip:AddLine("Click: Flow Deaths, the play-by-play of each death.", 1, 0.82, 0, true) end
         GameTooltip:Show()
     end)
@@ -600,6 +614,64 @@ local function build()
     return f
 end
 function M._Frame() return frame end
+
+-- (0.35.937) The run the meters show, in the tooltip: each member's fights, time active and totals.
+function M.RunTip()
+    local R = ns.meterRuns
+    if not (R and M.SpanKey(cfg().span) == "run") then return end
+    local run = R.Shown()
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(R.Title(run), 1, 0.82, 0, true)
+    if not run then return end
+    for _, e in ipairs(R.PartRows(run)) do
+        local m = run.members[e.name]
+        GameTooltip:AddLine(string.format("%s: %s; %s damage, %s healing, %d interrupt%s", e.name, R.PartText(m), M.Short(m.d), M.Short(m.h), m.i, m.i == 1 and "" or "s"),
+            e.low and 1 or 0.9, e.low and 0.35 or 0.9, e.low and 0.3 or 0.9, true)
+    end
+    GameTooltip:AddLine("A fight is your own time in combat in the instance. Active: the seconds their damage, healing or interrupts grew.", 0.6, 0.6, 0.6, true)
+end
+
+-- The Fight / All / Run switch: three small buttons above the meters, one click each.
+local function buildStrip(f)
+    local s = CreateFrame("Frame", nil, f)
+    s:SetPoint("TOPLEFT"); s:SetPoint("TOPRIGHT")
+    s:SetHeight(M.STRIP_H)
+    s.buttons = {}
+    local th = ns.theme
+    for i, sp in ipairs(M.SPANS) do
+        local b = CreateFrame("Button", nil, s)
+        b:SetSize(36, M.STRIP_H)
+        b:SetPoint("TOPLEFT", (i - 1) * 37, 0)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        b.label = b:CreateFontString(nil, "OVERLAY")
+        b.label:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+        b.label:SetPoint("CENTER")
+        b.label:SetText(sp.short)
+        b.span = sp.key
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then M.Click(button) else M.SetSpan(sp.key) end
+        end)
+        b:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Flow Meters", 1, 0.82, 0)
+            GameTooltip:AddLine(sp.tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        s.buttons[i] = b
+    end
+    function s:Paint(span)
+        for _, b in ipairs(self.buttons) do
+            local on = b.span == span
+            if on then b.bg:SetColorTexture(th.arrow[1], th.arrow[2], th.arrow[3], 0.55) else b.bg:SetColorTexture(th.BAR[1], th.BAR[2], th.BAR[3], th.BAR[4]) end
+            if on then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(0.7, 0.7, 0.7) end
+            b.on = on
+        end
+    end
+    return s
+end
 
 -- A click on the meters. Right: their menu. Left, while the second list
 -- counts Deaths: Flow Deaths, the play-by-play of each (Deaths.lua).
@@ -625,6 +697,24 @@ function M.Update()
     -- (0.35.605) Each meter you picked, a list of its own, laid out in your rows of meters.
     local keys = M.Meters()
     local rows = M.PlayerRows()   -- people in each meter; a count's list has the group's row on top of them
+    -- (0.35.937) This run: the counts come from Flow's record of the run, and "Taking part" is added.
+    local R = ns.meterRuns
+    local span = M.SpanKey(cfg().span)
+    local byRun = span == "run" and R ~= nil
+    local run = byRun and R.Shown() or nil
+    if byRun then
+        local with = {}
+        for i, k in ipairs(keys) do with[i] = k end
+        with[#with + 1] = "part"
+        keys = with
+    end
+    local stripOn = M.StripShown(span, R ~= nil and R.cur ~= nil)
+    if stripOn and not frame.strip then frame.strip = buildStrip(frame) end
+    if frame.strip then
+        frame.strip:SetShown(stripOn)
+        if stripOn then frame.strip:Paint(span) end
+    end
+    local top = stripOn and (M.STRIP_H + 1) or 0
     frame.lists = frame.lists or {}
     frame.threat, frame.damage = nil, nil
     local heights, notes = {}, {}
@@ -641,6 +731,29 @@ function M.Update()
             l.total:SetText("")
             if threat and not tReadable then notes.hidden = true end
             frame.threat = frame.threat or l
+        elseif key == "part" then
+            -- Who was in how many of the run's fights, the fewest first; everyone, up to 10.
+            local list = run and R.PartRows(run) or {}
+            local me
+            for n, e in ipairs(list) do if e.me then me = n break end end
+            local want = math.max(1, math.min(#list, math.max(rows, 5)))
+            local shown = {}
+            for _, n in ipairs(M.Pick(#list, want, me)) do shown[#shown + 1] = list[n] end
+            l.head:SetText("Taking part")
+            fill(l, shown, want, not run and "no run yet: enter a dungeon" or "no fights in this run yet")
+            l.total:SetText(run and (run.fights .. (run.fights == 1 and " fight" or " fights")) or "")
+            frame.part = l
+        elseif byRun then
+            local mode = M.MODES[key]
+            local damage = run and R.Rows(run, key) or {}
+            l.head:SetText(mode.title .. " (run)")
+            local sum = run and R.GroupValue(run, key) or nil
+            fill(l, M.DamageRows(damage, rows + 1, sum, nil), rows + 1, not run and "no run yet: enter a dungeon" or mode.empty)
+            l.total:SetText("")
+            if not firstDamage then
+                firstDamage = { list = damage, readable = true, sum = sum }
+                frame.damage = l
+            end
         else
             local mode = M.MODES[key]
             local damage, total, dReadable, dWhy = M.ReadDamage(mode)
@@ -671,14 +784,14 @@ function M.Update()
     for i = 1, #keys do
         local l = frame.lists[i]
         l:ClearAllPoints()
-        l:SetPoint("TOPLEFT", frame, "TOPLEFT", pos[i].x, pos[i].y)
+        l:SetPoint("TOPLEFT", frame, "TOPLEFT", pos[i].x, pos[i].y - top)
     end
-    frame:SetSize(math.max(w, 1), math.max(h, 1))
+    frame:SetSize(math.max(w, 1), math.max(h + top, 1))
     M.note = notes.hidden and "The game hides some of these numbers from add-ons in a fight: those rows aren't sorted by Flow." or nil
     local d = firstDamage or {}
     M.state = { threat = threat and #threat or 0, threatReadable = tReadable, threatWhy = tWhy,
                 damage = d.list and #d.list or 0, damageReadable = d.readable, damageWhy = d.why,
-                totalReadable = A.Safe(d.total) ~= nil, sum = d.sum, list = d.list, meters = keys }
+                totalReadable = A.Safe(d.total) ~= nil, sum = d.sum, list = d.list, meters = keys, span = span, strip = stripOn }
     if not frame:IsShown() then frame:Show() end
 end
 
@@ -745,14 +858,22 @@ function M.Lines()
         out[#out + 1] = "  threat: failed: " .. tostring(tl)
     end
     if M.lastError then out[#out + 1] = "  last error: " .. tostring(M.lastError) end
+    out[#out + 1] = "  counting: " .. M.SpanKey(cfg().span)
+    if ns.meterRuns then for _, l in ipairs(ns.meterRuns.Lines()) do out[#out + 1] = "  " .. l end end
     return out
 end
 ns.commands.meters = function(arg)
     arg = (arg or ""):lower()
+    if arg == "runs" or arg == "run" then
+        -- (0.35.937) /flow meters runs: the kept runs and what each member did; /flow meters run: show this run too.
+        if arg == "run" then M.SetSpan("run") end
+        for i, l in ipairs(ns.meterRuns and ns.meterRuns.Lines() or { "Flow Meters: no runs kept." }) do if i == 1 then ns:Print(l) else print(l) end end
+        return
+    end
     if arg == "on" or arg == "off" then cfg().off = (arg == "off") or nil
     elseif tonumber(arg) then cfg().rows = tonumber(arg) end
     for i, l in ipairs(M.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow meters on|off   /flow meters 3|5|10")
+    print("  /flow meters on|off   /flow meters 3|5|10   /flow meters run (show this run)   /flow meters runs (the kept runs)")
 end
 -- /flow meter: show them now and keep them shown (alone too); again: back
 -- to "in a group or at a dummy". ("How can I open the meter if I want to
@@ -771,6 +892,7 @@ ns.commands.meter = function(arg)
 end
 ns:Register("help", "meters", { order = 33, title = "Flow Meters", lines = {
     "In a group (and at a training dummy): threat on your target and damage per second, the top two and you.",
+    "In a dungeon or raid a Fight / All / Run switch stands above them. Run: your whole stay, with totals and how many of its fights each member took part in (also right-click, Counting). /flow meters run shows it, /flow meters runs lists the kept runs.",
     "/flow meter: show them all the time (again: back to groups and dummies). /flow meters on|off, /flow meters 3|5|10 (people in each meter). Right-click them: which meters, rows of meters. Ctrl + drag moves them.",
 } })
 
@@ -810,12 +932,17 @@ function M.ContextItems()
             func = function() cfg().rows = k; pcall(M.Update) end }
     end
     items[#items + 1] = { title = true, text = "Counting" }
-    for _, sp in ipairs({ { "fight", "This fight (starts again at every pull)" }, { "all", "All fights (everything since the last reset)" } }) do
-        items[#items + 1] = { text = sp[2], radio = true, stay = true,
-            checked = M.SpanKey(cfg().span) == sp[1], refresh = function(it) it.checked = M.SpanKey(cfg().span) == sp[1] end,
-            func = function() M.SetSpan(sp[1]) end }
+    for _, sp in ipairs(M.SPANS) do
+        items[#items + 1] = { text = sp.menu, radio = true, stay = true, span = sp.key,
+            checked = M.SpanKey(cfg().span) == sp.key, refresh = function(it) it.checked = M.SpanKey(cfg().span) == sp.key end,
+            func = function() M.SetSpan(sp.key) end }
     end
-    items[#items + 1] = { text = "Reset the counts", func = function() M.Reset() end }
+    items[#items + 1] = { text = "Reset the counts", tip = "The game's counts (This fight, All fights). A run is kept.", func = function() M.Reset() end }
+    -- (0.35.937) The kept runs: which one "This run" shows, and starting a new one.
+    if ns.meterRuns then
+        local okR, more = pcall(ns.meterRuns.MenuItems)
+        for _, it in ipairs(okR and type(more) == "table" and more or {}) do items[#items + 1] = it end
+    end
     items[#items + 1] = { text = "Deaths: the play-by-play (Flow Deaths)", func = function() if ns.deaths then ns.deaths:Show() end end }
     items[#items + 1] = { title = true, text = "Numbers" }
     for d = 0, 3 do
