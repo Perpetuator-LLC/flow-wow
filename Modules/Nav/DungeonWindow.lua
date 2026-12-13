@@ -311,6 +311,7 @@ DW.ON_ROUTE_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonWindow", UIParent)
     f:SetSize(DW.RIGHT_X + 466, 490)
+    f:SetFrameStrata("HIGH")   -- (it was hidden behind the Dungeon Map; clicking either raises it)
     f:SetPoint("CENTER", 0, 20)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()

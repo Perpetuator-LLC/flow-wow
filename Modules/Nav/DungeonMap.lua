@@ -309,7 +309,7 @@ local frame
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonMap", UIParent)
     f:SetSize(DM.MAX_W + 20 + DM.SIDE_W, DM.MAX_H + 118)
-    f:SetFrameStrata("DIALOG")
+    f:SetFrameStrata("HIGH")   -- (same layer as Dungeon Quests; whichever you click comes to the front)
     f:SetPoint("CENTER", 0, 20)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()

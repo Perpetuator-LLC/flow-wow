@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.948
+
+- **Dungeon Map and Dungeon Quests share one layer.** The map covered the quests window with no way to raise it; now clicking either brings it to the front.
+  (Thanks, BIMpossible: pull request 74.)
+
 ## 0.35.947
 
 - **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow plays you as this", with the fastest levelling spec as a note after it. The self-tests no longer lean on your live character (map pin look, druid forms, boss tables, map paths), so `/flow test` gives the same answer on any character.
