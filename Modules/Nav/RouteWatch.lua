@@ -391,6 +391,13 @@ function RW.WayTo(goals, newKey, oldKey)
     end
     return false
 end
+-- (0.35.931) Pure-ish: did you change what you chose for the route (your custom route, the order, a pick) since
+-- this trip started? start: RW.trip0 (its choice: LP.ChoiceKey then; none: not known, not changed).
+function RW.ChoiceChanged(start)
+    local LPm = ns.loginPromise
+    if not (type(start) == "table" and start.choice and LPm and LPm.ChoiceKey) then return false end
+    return start.choice ~= LPm.ChoiceKey(LPm.Choice())
+end
 -- Called from RW.Changed. old/new: N.NoteFirst's (old has onRoute, away, toNew/newToOld), e: the change.
 function RW.CheckPromise(old, new, e)
     local start = RW.trip0
@@ -401,7 +408,7 @@ function RW.CheckPromise(old, new, e)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
                 onTheWay = wayTo or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
-                picked = e.why == "you picked it" or e.forcedBy == "you picked it",
+                picked = e.why == "you picked it" or e.forcedBy == "you picked it" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
     if not RW.Broken(c) then return nil end
     local PL = ns.planner
@@ -535,7 +542,10 @@ function RW.Changed(old, new, steps, why, now)
     RW.sinceKey, RW.since = new.key, e.t   -- (RW.Settled keeps it first for a while)
     -- (0.35.775) A promise broken? Then where this new trip starts from.
     pcall(RW.CheckPromise, old, new, e)
-    RW.trip0 = { key = new.key, yards = new.yards, t = e.t }
+    -- (0.35.931) With what you chose for the route then: a change you make later (your custom route, the order,
+    -- a pick) is yours, not a broken promise (LoginPromise.lua LP.Choice).
+    local LPm = ns.loginPromise
+    RW.trip0 = { key = new.key, yards = new.yards, t = e.t, choice = LPm and LPm.ChoiceKey(LPm.Choice()) or nil }
     return e
 end
 

@@ -65,10 +65,58 @@ end
 
 -- Pure: the record saved at logout. first: { key, text, cont, wx, wy, leads }; why: why it was held
 -- (nil: it was simply first); costly: what made it costly to start (RS.CostlyNow), or nil.
-function LP.Record(first, why, costly, now)
+-- choice: LP.Choice() then (the order, your custom route, your pick).
+function LP.Record(first, why, costly, now, choice)
     if type(first) ~= "table" or not first.key then return nil end
     return { key = first.key, text = first.text, why = why, costly = costly, leads = first.leads,
-             cont = first.cont, wx = first.wx, wy = first.wy, t = now }
+             cont = first.cont, wx = first.wx, wy = first.wy, t = now, choice = choice }
+end
+
+-- (0.35.931) What changed the first step at a login, in four kinds (the diagnostics say which):
+--   yours  your own choice: a step you picked, your custom route or the order changed since logout, or
+--          the step isn't on your custom route. Not a broken promise.
+--   hold   the step was held (your hearthstone, a flight, a crossing) and the hold had run out.
+--   rule   a rule of the route: an urgent step, a clearly shorter order, the zone, a step it waits for.
+--   done   the step isn't on the route any more, and not because of you: done, or no longer a step.
+-- Only hold and rule are broken promises.
+LP.CAUSES = {
+    yours = "your own choice, not a broken promise",
+    hold = "its hold had run out",
+    rule = "a rule of the route",
+    done = "done, or no longer a step",
+}
+
+-- What you chose for the route now: { order, custom, pick } (custom: your custom route's lines, "" when off).
+function LP.Choice()
+    local X, F, N = ns.xpValue, ns.focus, ns.nav
+    local order = X and X.Mode and X:Mode() or "?"
+    local custom = ""
+    if F and F.Active and F.Active() and ns.db and ns.db.nav then
+        local ls = {}
+        for _, l in ipairs(ns.db.nav.focus or {}) do
+            ls[#ls + 1] = tostring(l.dungeon or l.quest or l.key) .. (l.stop and ("<" .. tostring(l.stop)) or "")
+        end
+        table.sort(ls)
+        custom = table.concat(ls, ",")
+    end
+    return { order = tostring(order), custom = custom, pick = N and N.selection and N.selection.first or nil }
+end
+-- Pure: the choice as one string (RouteWatch compares it over a trip).
+function LP.ChoiceKey(c)
+    if type(c) ~= "table" then return nil end
+    return string.format("%s|%s|%s", tostring(c.order), tostring(c.custom), tostring(c.pick))
+end
+-- Pure: what you changed between two choices, in words, or nil (nothing, or not known: a record from before 0.35.927).
+function LP.ChoiceWords(was, now)
+    if type(was) ~= "table" or type(now) ~= "table" then return nil end
+    if was.custom ~= now.custom then
+        if (now.custom or "") == "" then return "you cleared your custom route" end
+        if (was.custom or "") == "" then return "you made a custom route" end
+        return "you changed your custom route"
+    end
+    if was.order ~= now.order then return "you chose another order (" .. tostring(now.order) .. ")" end
+    if now.pick and was.pick ~= now.pick then return "you picked a step to go first" end
+    return nil
 end
 
 -- Pure: the step to keep first after a load, or nil and why not. rec: the logout's record; present: the
@@ -104,6 +152,12 @@ function LP.Because(key, firstKey, forced, kw, steady, words)
     return "the planner put it first (it wasn't weighed against the step at logout: cause not known)"
 end
 
+-- Pure: the kind of cause when another step leads the plan (LP.CAUSES). forced: what N:Options put first.
+function LP.Cause(forced, firstKey, holdLost)
+    if type(forced) == "table" and forced.key == firstKey and forced.by == "you picked it" then return "yours" end
+    if holdLost then return "hold" end
+    return "rule"
+end
 -- Pure: one login as a line. e: { t, from, why, to, state, because, away }
 function LP.Line(e, clock)
     clock = clock or function(t) return date and date("%m-%d %H:%M", t) or tostring(t) end
@@ -112,9 +166,11 @@ function LP.Line(e, clock)
     if e.state == "kept" then
         return string.format("%s  at logout %s%s: kept first%s", clock(e.t or 0), from, away, e.because and (" (" .. e.because .. ")") or "")
     elseif e.state == "changed" then
-        return string.format("%s  at logout %s%s: now %s, because %s", clock(e.t or 0), from, away, tostring(e.to), tostring(e.because))
+        return string.format("%s  at logout %s%s: now %s [%s], because %s", clock(e.t or 0), from, away, tostring(e.to or "?"),
+            tostring(LP.CAUSES[e.cause or ""] or e.cause or "cause not sorted"), tostring(e.because))
     elseif e.state == "gone" then
-        return string.format("%s  at logout %s%s: not on the route after the login (done, or no longer a step)", clock(e.t or 0), from, away)
+        return string.format("%s  at logout %s%s: not on the route after the login [%s]%s", clock(e.t or 0), from, away,
+            tostring(LP.CAUSES[e.cause or ""] or LP.CAUSES.done), e.because and (", because " .. e.because) or "")
     end
     return string.format("%s  at logout %s%s: %s", clock(e.t or 0), from, away, tostring(e.state))
 end
@@ -151,13 +207,20 @@ function LP.SaveLogout(nav, now)
     if type(nav) ~= "table" then return nil end
     nav.outAt = now
     local first, why, costly = LP.FirstNow()
-    if first then nav.atLogout = LP.Record(first, why, costly, now) end
+    if first then nav.atLogout = LP.Record(first, why, costly, now, LP.Choice()) end
     return nav.atLogout
 end
 ns:On("PLAYER_LOGOUT", function()
     if ns.db and ns.db.nav then LP.SaveLogout(ns.db.nav, time()) end
 end)
 
+-- Pure: was the step at logout held by a trip (hearthstone, flight, crossing) that no longer holds it
+-- (run out, or ended)? rec: the logout's record; trip: nav.trip after LP.Shift.
+function LP.HoldLost(rec, trip, now)
+    if type(rec) ~= "table" or not LP.COSTLY[rec.why or ""] or rec.why == "flight step" then return false end
+    if type(trip) == "table" and (trip.key == rec.key or trip.key == rec.leads) and (trip.till or 0) > (now or 0) then return false end
+    return true
+end
 -- At load: holds move on by the time away, and the logout's first step becomes this login's promise.
 function LP.Load(nav, now)
     if type(nav) ~= "table" then return nil end
@@ -167,7 +230,7 @@ function LP.Load(nav, now)
     if type(nav.atLogout) == "table" and nav.atLogout.key then
         local rec = {}
         for k, v in pairs(nav.atLogout) do rec[k] = v end
-        LP.login = { rec = rec, at = now, away = gap, state = "waiting" }
+        LP.login = { rec = rec, at = now, away = gap, state = "waiting", holdLost = LP.HoldLost(rec, nav.trip, now) }
     end
     if moved > 0 then
         ns:Log("nav", string.format("login: away %s; %d hold(s) moved on by that (holds count only time in game)", LP.Span(gap), moved))
@@ -193,17 +256,30 @@ function LP.KeepNow(goals, now)
     if not (L and (L.state == "waiting" or L.state == "settling")) or not mine() then return nil end
     local present = {}
     for _, g in ipairs(goals or {}) do if g.key then present[g.key] = true end end
+    -- You changed the route since logout (the order, your custom route, a pick): your choice rules, the promise is let go.
+    local yours = LP.ChoiceWords(L.rec.choice, LP.Choice())
+    if yours then
+        L.keepKey = nil
+        LP.Finish(L, "changed", nil, yours, now, "yours")
+        return nil
+    end
     local key, whyNot = LP.KeepKey(L.rec, present, (now or time()) - (L.at or 0))
     L.keepKey = key
-    if not key and whyNot == "gone" then LP.Finish(L, "gone", nil, nil, now) end
+    if not key and whyNot == "gone" then
+        local F = ns.focus
+        if F and F.Active and F.Active() then LP.Finish(L, "gone", nil, "it isn't on your custom route", now, "yours")
+        else LP.Finish(L, "gone", nil, nil, now, "done") end
+    end
     if not key then return nil end
     return key, LP.Costly(L.rec)
 end
 
 -- Keeps one login in the record (per character), newest last.
-function LP.Finish(L, state, to, because, now)
-    L.state, L.to, L.because = state, to, because
-    local e = { t = now or time(), from = L.rec.text or L.rec.key, why = L.rec.why, to = to, state = state, because = because, away = L.away }
+-- cause: LP.CAUSES' key (nil when kept).
+function LP.Finish(L, state, to, because, now, cause)
+    L.state, L.to, L.because, L.cause = state, to, because, cause
+    local e = { t = now or time(), from = L.rec.text or L.rec.key, why = L.rec.why, to = to, state = state, because = because,
+                cause = cause, away = L.away }
     L.entry = e
     if ns.db and ns.db.nav then
         ns.db.nav.logins = ns.db.nav.logins or {}
@@ -239,9 +315,12 @@ function LP.Weighed(result, p, now)
     end
     local RW = ns.routeWatch
     local because = LP.Because(key, s.goal.key, RW and RW.forced, kw, steady, PL and PL.SteadyWords)
-    LP.Finish(L, "changed", s.goal.text or s.goal.key, because, now)
-    -- The broken promise, as RouteWatch keeps them: where the old step is on the route now.
-    if RW and RW.CheckPromise and type(p) == "table" and p.wx then
+    local cause = LP.Cause(RW and RW.forced, s.goal.key, L.holdLost)
+    if cause == "yours" then because = "you picked " .. tostring(s.goal.text or s.goal.key)
+    elseif cause == "hold" then because = string.format("it was held for %s and that hold had run out; then %s", tostring(L.rec.why), because) end
+    LP.Finish(L, "changed", s.goal.text or s.goal.key, because, now, cause)
+    -- The broken promise, as RouteWatch keeps them: where the old step is on the route now. (Your own pick isn't one.)
+    if cause ~= "yours" and RW and RW.CheckPromise and type(p) == "table" and p.wx then
         local old = { key = key, text = L.rec.text, login = true, loginWhy = L.rec.why, away = nil, yards = -1 }
         for _, r in ipairs(result) do
             if r.goal and r.goal.key == key and r.point then
@@ -272,6 +351,13 @@ function LP.Lines()
             tostring(r.text or r.key), r.why and (" (held: " .. tostring(r.why) .. ")") or "", r.costly and (", " .. tostring(r.costly)) or "")
         out[#out + 1] = string.format("  away %s; at this load: %s", L.away and LP.Span(L.away) or "not known",
             L.entry and LP.Line(L.entry, function() return "" end):gsub("^%s+", "") or tostring(L.state))
+        -- (0.35.931) What you chose for the route then and now: a change here is yours, not a broken promise.
+        local function words(c)
+            if type(c) ~= "table" then return "not saved (before 0.35.931)" end
+            return string.format("order %s, custom route %s%s", tostring(c.order), (c.custom or "") == "" and "off" or c.custom,
+                c.pick and (", your pick " .. tostring(c.pick)) or "")
+        end
+        out[#out + 1] = string.format("  your route at logout: %s; now: %s", words(r.choice), words(LP.Choice()))
     else
         out[#out + 1] = "  at the last logout: nothing saved (no route then, or Flow before 0.35.927)"
     end

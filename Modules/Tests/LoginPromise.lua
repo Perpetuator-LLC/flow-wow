@@ -180,3 +180,67 @@ ns:Register("test", "login promise: at login the log says what was first at logo
     LP.login = login
     t:eq(k, nil, "during the self-tests: nothing kept")
 end)
+
+-- (0.35.931) "Today the player also added dungeons to the custom route": a first step that changed because of
+-- your own choice isn't a broken promise, and the login line says which of the four it was.
+ns:Register("test", "login promise: the login line tells your own choice, a hold that ran out and a rule apart", function(t)
+    local LP, RW, P = ns.loginPromise, ns.routeWatch, ns.planner
+    -- Pure parts.
+    local was = { order = "xp", custom = "", pick = nil }
+    t:eq(LP.ChoiceWords(was, { order = "xp", custom = "" }), nil, "nothing changed")
+    t:eq(LP.ChoiceWords(was, { order = "custom", custom = "dungeon:gnomeregan,dungeon:rfd" }), "you made a custom route", "dungeons added since logout")
+    t:eq(LP.ChoiceWords({ order = "custom", custom = "a" }, { order = "custom", custom = "a,b" }), "you changed your custom route", "a line added")
+    t:eq(LP.ChoiceWords({ order = "custom", custom = "a" }, { order = "xp", custom = "" }), "you cleared your custom route", "cleared")
+    t:eq(LP.ChoiceWords(was, { order = "shortest", custom = "" }), "you chose another order (shortest)", "another order")
+    t:eq(LP.ChoiceWords(was, { order = "xp", custom = "", pick = "k" }), "you picked a step to go first", "a pick")
+    t:eq(LP.ChoiceWords(nil, was), nil, "a record from before this version: not known")
+    local rec = { key = "pickup:5151", why = "hearthstone" }
+    t:eq(LP.HoldLost(rec, { key = "pickup:5151", till = 200 }, 100), false, "the trip still holds it")
+    t:eq(LP.HoldLost(rec, { key = "pickup:5151", till = 50 }, 100), true, "the trip ran out")
+    t:eq(LP.HoldLost(rec, nil, 100), true, "the trip ended")
+    t:eq(LP.HoldLost({ key = "x", why = "arrived" }, nil, 100), false, "not a trip: no hold to lose")
+    t:eq(LP.Cause({ key = "a", by = "you picked it" }, "a", true), "yours", "your pick")
+    t:eq(LP.Cause({ key = "a", by = "urgent" }, "a", true), "hold", "the hold ran out (then urgent)")
+    t:eq(LP.Cause(nil, "a", false), "rule", "a rule")
+    t:ok(not RW.ChoiceChanged({ key = "k" }) and not RW.ChoiceChanged(nil), "a trip with no choice saved: not changed")
+    t:ok(RW.ChoiceChanged({ key = "k", choice = "not|this|one" }), "a trip begun under another choice: changed (yours)")
+    quietly(function()
+        with(RW, "recordInTests", true, function()
+            local gizmo, ratchet = goal("pickup:5151", 400, "Gizmo"), goal("1221:done", -200, "Ratchet")
+            local p = { cont = 0, wx = 0, wy = 0 }
+            local function result(a, b) return { { goal = a, point = a.points[1] }, { goal = b, point = b.points[1] } } end
+            P.keepWhy, P.steady, RW.forced = nil, nil, nil
+            -- Your custom route changed since logout: let go at once, yours, no broken promise.
+            local now = LP.Choice()
+            LP.login = { rec = { key = "pickup:5151", text = "Gizmo", why = "hearthstone",
+                                 choice = { order = now.order, custom = now.custom .. ",dungeon:test", pick = now.pick } }, at = 1000, state = "waiting" }
+            t:eq(LP.KeepNow({ gizmo, ratchet }, 1005), nil, "your route changed: nothing kept for the logout")
+            t:ok(LP.login.state == "changed" and LP.login.cause == "yours", "said: your own choice (" .. tostring(LP.login.because) .. ")")
+            t:ok(LP.Line(LP.login.entry):find(LP.CAUSES.yours, 1, true) ~= nil, "the line says it: " .. LP.Line(LP.login.entry))
+            t:eq(#RW.promisesNow, 0, "not a broken promise")
+            -- You picked Ratchet: yours.
+            LP.login = { rec = { key = "pickup:5151", text = "Gizmo" }, at = 1000, state = "waiting" }
+            LP.KeepNow({ gizmo, ratchet }, 1005)
+            RW.forced = { key = "1221:done", by = "you picked it" }
+            LP.Weighed(result(ratchet, gizmo), p, 1006)
+            t:eq(LP.login.cause, "yours", "your pick: yours")
+            t:eq(#RW.promisesNow, 0, "your pick: not a broken promise")
+            -- The hold had run out, then a shorter order: hold, a broken promise.
+            LP.login = { rec = { key = "pickup:5151", text = "Gizmo", why = "hearthstone" }, at = 1000, state = "waiting", holdLost = true }
+            LP.KeepNow({ gizmo, ratchet }, 1005)
+            RW.forced = nil
+            LP.Weighed(result(ratchet, gizmo), p, 1006)
+            t:ok(LP.login.cause == "hold" and LP.login.because:find("hold had run out", 1, true) ~= nil, "the hold ran out: " .. tostring(LP.login.because))
+            t:eq(RW.promisesNow[#RW.promisesNow] and RW.promisesNow[#RW.promisesNow].theme, "login", "a broken promise, theme login")
+            -- Not on the route after the wait, with a custom route on: it isn't on yours.
+            with(ns.focus, "Active", function() return true end, function()
+                LP.login = { rec = { key = "gone:1", text = "Gone" }, at = 1000, state = "waiting" }
+                LP.KeepNow({ gizmo, ratchet }, 1000 + LP.WAIT + 1)
+            end)
+            t:ok(LP.login.state == "gone" and LP.login.cause == "yours", "not on your custom route: yours")
+            LP.login = { rec = { key = "gone:1", text = "Gone" }, at = 1000, state = "waiting" }
+            with(ns.focus, "Active", function() return false end, function() LP.KeepNow({ gizmo, ratchet }, 1000 + LP.WAIT + 1) end)
+            t:eq(LP.login.cause, "done", "no custom route: done")
+        end)
+    end)
+end)

@@ -361,7 +361,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `OPT.keep` in `choose()` (`LP.KeepNow`), with the costly margin when it was a trip you spent something on
   (`LP.COSTLY`); after each plan `LP.Weighed` says kept or changed and why (`LP.Because`) in the log and
   `nav.logins`, and a lost step goes to `RW.CheckPromise` with `old.login` (theme `login`). `/flow diag` has
-  "logout and login" (what was first at the last logout, this load's outcome, what's first now).
+  "logout and login" (what was first at the last logout, this load's outcome, what's first now). (0.35.931) Each outcome
+  has a cause (`LP.CAUSES`, `LP.Cause`): yours (a pick, or the order or custom route changed since logout,
+  `LP.Choice` saved with the record, `LP.ChoiceWords`; the promise is let go and isn't a broken one), hold (the
+  trip that held it had run out, `LP.HoldLost`), rule, or done. In a session `RW.trip0.choice` does the same:
+  a change after you changed the route yourself isn't a broken promise (`RW.ChoiceChanged`).
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

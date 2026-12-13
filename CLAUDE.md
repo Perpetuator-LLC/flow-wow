@@ -196,7 +196,8 @@ hold, zone, came, cost, travel, waits, cut, login, other). Themes are counted ac
    next, a costly first step needs 40% and 1000 yd, a new first step shows once it has settled, and the step
    is frozen at the flight master (`Modules/Nav/RouteSettle.lua`, 0.35.852); a hold counts only time in game
    (a logout doesn't use it up), and the step first at logout, with why it was held, is the one kept first at
-   login by the same rules, its loss a broken promise of theme `login` (`Modules/Nav/LoginPromise.lua`, 0.35.927).
+   login by the same rules, its loss a broken promise of theme `login` (`Modules/Nav/LoginPromise.lua`, 0.35.927),
+   unless you changed the route yourself since (a pick, the order, your custom route: 0.35.931).
 2. Theme `other` means the record can't tell the cause: add what would tell it (a field in
    `RW.CheckPromise`, a line in the log), the same change, so the next one is sorted.
 3. A theme that keeps growing after a fix means the fix was too narrow: look at all its records together.

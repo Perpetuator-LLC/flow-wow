@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.931
+
+- **Changing your route yourself is never counted against Flow.** When you pick a step, choose another
+  order, or add or remove lines of your custom route (a dungeon run, say) after logging out, or while
+  heading somewhere, the route follows your choice and Flow no longer records it as a promise it broke.
+- The diagnostics' "logout and login" section says why the first step changed at a login: your own
+  choice, a hold that had run out, a rule of the route (urgent, clearly quicker), or the step being done.
+  It also shows your route's order and custom route at logout and now.
+
 ## 0.35.930
 
 - **Fewer stutters.** Four things that froze the game for a moment now spread their work over several frames, or
