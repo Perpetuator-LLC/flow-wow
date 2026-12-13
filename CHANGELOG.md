@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The profession arrow is an echo of the main arrow.** The same arrow art, violet and see-through, behind the main arrow and pointing to your profession step. Close to the main arrow's heading it tucks under it; further off it slides out below with its own tooltip and click. It replaces both the needle under the main arrow and the small arrow beside it; a saved "beside" loads as the echo.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
