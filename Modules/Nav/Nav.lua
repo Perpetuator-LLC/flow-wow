@@ -4302,7 +4302,7 @@ end
 -- Holds `key` first: why = "hearthstone" | "flight".
 function N.Commit(key, why, now)
     if not key then return nil end
-    -- (0.35.934: held again for the same step, e.g. a second flight toward it: what it was offered as a
+    -- (0.35.939: held again for the same step, e.g. a second flight toward it: what it was offered as a
     -- quicker way, and your answer, stay with it. BetterRoute.lua BR.Rec.)
     local was = N.trip or ns.db.nav.trip
     N.trip = { key = key, why = why, at = now, till = now + N.TRIP_HOLD,

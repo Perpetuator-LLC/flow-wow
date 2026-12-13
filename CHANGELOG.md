@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.35.939
+
+- **A quest chain you're in the middle of stays on your route, even when its next part is low level for you.**
+  - The Cozy Sleeping Bag chain is the case: begun at level 34, its first hand-in was on the route, and the
+    two level 24 parts after it would never have been offered ("Low-level quests" is off as it comes), so the
+    chain would have stopped there without a word.
+  - Now a quest under the low-level limit is still offered when the part before it is in your log, or you
+    handed that part in within the last three days. Its step says why: "The next part of a chain you're doing".
+  - Grey follow-ups of chains you left long ago stay off, as before.
+- **`/flow boons`: what the game itself says about the bonuses worth a detour.** Guides say the sleeping bag
+  gives +3% XP and Well Fed +5% from kills, and they don't all agree; nothing had been read from the game. Flow
+  now gathers it, and changes nothing on your route yet:
+  - each buff on you whose own text speaks of experience (and the bag's and Well Fed, whatever they say): its
+    text, its time left, how long it lasts;
+  - food in your bags whose tooltip speaks of experience or Well Fed;
+  - the sleeping bag: in your bags or bank, its tooltip and cooldown, and its quest chain with each part done,
+    in your log or still to take (the chain is read from Questie when it's installed);
+  - what kills paid, by the creature's level and yours, with and without those buffs: the same kind of kill
+    both ways says what a buff is really worth, and whether two add up.
+  - The same is in the diagnostics ("xp bonuses"). To help: once you have the bag or eat a cooked dish, kill a
+    few of the same creatures with and without the buff, then type `/flow boons`.
+
 ## 0.35.938
 
 - **From the diagnostics of 12 December (on 0.35.935): the route keeps the step you reloaded on, and

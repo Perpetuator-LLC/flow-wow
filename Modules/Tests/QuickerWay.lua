@@ -1,4 +1,4 @@
--- Self-tests for how often "A quicker way" is offered (0.35.934, BetterRoute.lua).
+-- Self-tests for how often "A quicker way" is offered (0.35.939, BetterRoute.lua).
 -- "I keep getting this pop-up that a quicker way was found ... it keeps popping up." One held step
 -- gets one offer; "Keep mine" stays with the hold (over a reload and a logout: it's on nav.trip, which
 -- is saved); an offer left alone goes by itself as kept; a tick turns the offers off.

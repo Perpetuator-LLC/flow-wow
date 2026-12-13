@@ -1040,6 +1040,30 @@ function Q.WithoutBlocked(list, blocked)
     return out
 end
 
+-- (0.35.939) The next part of a chain you're in the middle of isn't a "low-level quest". The sleeping bag
+-- chain (level 22, 24, 24, 32, 32, 32) was begun at level 34: its first hand-in was on the route, and the
+-- level 24 parts after it would never have been offered ("Low-level quests" is off as it comes), so the
+-- chain stopped there without a word. A quest under the low-level limit is still offered when a part
+-- before it is in your log now, or you handed one in within Q.CHAIN_KEEP seconds: you chose this chain.
+-- Not "any part before is done": that would bring back every grey follow-up you ever walked past.
+--   raw: { preQuestSingle, preQuestGroup }; inLogNow: { [id] = true }; handedAt: { [id] = time() }
+-- Returns the part before that keeps it (a quest ID), or nil.
+Q.CHAIN_KEEP = 3 * 86400
+function Q.ContinuesChain(raw, inLogNow, handedAt, now, keep)
+    if type(raw) ~= "table" then return nil end
+    keep = keep or Q.CHAIN_KEEP
+    for _, field in ipairs({ "preQuestSingle", "preQuestGroup" }) do
+        local list = raw[field]
+        if type(list) == "number" then list = { list } end
+        for _, id in ipairs(type(list) == "table" and list or {}) do
+            if inLogNow and inLogNow[id] then return id end
+            local at = handedAt and handedAt[id]
+            if at and now and now - at >= 0 and now - at <= keep then return id end
+        end
+    end
+    return nil
+end
+
 -- Runs the scan in small batches across frames (pausing in combat).
 local function scan(src)
     running = true

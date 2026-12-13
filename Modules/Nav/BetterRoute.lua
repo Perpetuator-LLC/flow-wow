@@ -16,7 +16,7 @@
 --              steps are in the bar's tooltip, next to yours;
 --   Take it    the hold ends and the route is Flow's own again;
 --   Keep mine  this offer goes; the held step is asked again only for a clearly
---              better one (0.35.934: BR.Better; it was "the same two steps", kept
+--              better one (0.35.939: BR.Better; it was "the same two steps", kept
 --              in memory, so a reload or another candidate step asked again).
 -- Your route stays as it is until you choose. Left BR.IGNORE seconds, it goes
 -- as Keep mine. It's logged ("[nav] better route").
@@ -29,7 +29,7 @@ ns.betterRoute = BR
 BR.EVERY = 15     -- seconds between looks while a trip is held
 BR.SAVE = 300     -- yards shorter, at least, to be worth a word
 BR.STAY = 150     -- an offer that's up stays while it still saves this much (so it doesn't blink at 300)
--- (0.35.934) "I keep getting this pop-up that a quicker way was found ... it keeps popping up." One held
+-- (0.35.939) "I keep getting this pop-up that a quicker way was found ... it keeps popping up." One held
 -- step gets one offer. After you answered it (Keep mine, or left it BR.IGNORE seconds), another is made
 -- only when it saves at least BR.BETTER_X times what that one did and BR.BETTER_YD yards more.
 BR.BETTER_X, BR.BETTER_YD = 2, 1000
@@ -310,7 +310,7 @@ function BR.Lines()
         (not BR.On()) and "offers are off (Flow Settings)"
             or o and string.format("%s first, %d yd shorter (than %s first)", tostring(o.text), o.saves, tostring(o.heldText)) or "none offered",
         (N and N.trip) and string.format("%s (%s)", tostring(N.trip.key), tostring(N.trip.why)) or "nothing") }
-    -- (0.35.934: how often this hold asked, and why it isn't asking now.)
+    -- (0.35.939: how often this hold asked, and why it isn't asking now.)
     local rec = BR.Rec()
     if rec then
         out[#out + 1] = string.format("  this hold: %d offer(s), the best %d yd, %s%s", rec.n or 0, rec.best or 0,

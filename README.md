@@ -355,6 +355,10 @@ Flow for WoW is a separate project from Flow Engine.
   (not resting in a town, on a flight, dead or away from the keys), what you looted there at today's
   prices and per hour, split into kills, skinning, herbs, mining, fishing, chests and coin, with the
   things that brought most. `/flow farming 30` for 30 days.
+- **Lasting bonuses, as the game says them**: `/flow boons` gathers what the game itself says about the Cozy
+  Sleeping Bag and Well Fed (the buff's own text and time, food in your bags, the bag's quest chain and where
+  you are in it, what kills paid with and without each buff). It only gathers for now; nothing is added to your
+  route. A quest chain you're in the middle of stays on your route even when its next part is low level for you.
 - **Share what Flow learns (opt-in)**: Flow asks once whether to share. If you say yes, each
   session's records are left in Flow's saved data for Flow Hub's uploader (`flowup`, on your PC)
   to send: a WoW add-on can't send anything itself. They are your quests and where they're done,

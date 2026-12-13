@@ -1703,8 +1703,19 @@ ns:Register("navGoal", "pickups", {
             local okA, set = pcall(ns.projection.Ahead, ns.projection, ordinary, ceiling)
             if okA and type(set) == "table" then ahead = set end
         end
+        -- (0.35.939) The next part of a chain you're doing is offered though it's low level for you
+        -- (QuestData.lua Q.ContinuesChain: a part before it is in your log, or handed in these last days).
+        local inLogNow = ns.quests.LogIds and ns.quests:LogIds() or {}
+        local handedAt = ns.journal and ns.journal.HandedAt and ns.journal.HandedAt() or {}
+        local chainOf = {}
+        local function continues(q)
+            if chainOf[q.id] == nil then
+                chainOf[q.id] = ns.quests.ContinuesChain and ns.quests.ContinuesChain(q.raw, inLogNow, handedAt, time()) or false
+            end
+            return chainOf[q.id]
+        end
         local function wanted(q)
-            return (new or low) and (q.level or 0) >= floor and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
+            return (new or low) and ((q.level or 0) >= floor or continues(q)) and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
         end
@@ -1740,6 +1751,12 @@ ns:Register("navGoal", "pickups", {
             if ahead[q.id] then
                 g.ahead = true
                 g.details[2] = ns.projection.Line(q.id) or g.details[2]
+            end
+            if (q.level or 0) < floor and continues(q) then
+                g.chain = continues(q)   -- (not the "low-level" kind: low(), below)
+                local before = ns.quests:QuestieGet("GetQuest", g.chain)
+                g.details[2] = "The next part of a chain you're doing (after " .. tostring(before and before.name or "the part before")
+                    .. "): on your route though it's low level for you."
             end
             -- Where the giver is, whether it's an escort, and what they want
             -- you to have first
@@ -2029,7 +2046,8 @@ ns:Register("navGoal", "native", {
 -------------------------------------------------------------------------------
 
 local function pickup(g) return type(g.key) == "string" and g.key:find("^pickup:") ~= nil end
-local function low(g, level) return (g.level or 0) < (level or 0) - ns.nav.LOW_QUEST_BELOW end
+-- (0.35.939: not the next part of a chain you're doing, g.chain: that one stays with "New quests".)
+local function low(g, level) return not g.chain and (g.level or 0) < (level or 0) - ns.nav.LOW_QUEST_BELOW end
 
 -- Battleground quests (0.35.357). "In the Route includes dropdown we should
 -- add battlegrounds as one of the checkboxes. That should remove all the

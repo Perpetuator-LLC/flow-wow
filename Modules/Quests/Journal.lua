@@ -113,6 +113,16 @@ local function list()
 end
 local function questOf(key) return ns.focus and ns.focus.QuestOf and ns.focus.QuestOf(key) or nil end
 
+-- (0.35.939) Pure: when each quest was last handed in, from the journal's events: { [quest ID] = time() }.
+function J.HandedTimes(events)
+    local out = {}
+    for _, e in ipairs(events or {}) do
+        if e.e == "d" and e.q and e.t and (not out[e.q] or e.t > out[e.q]) then out[e.q] = e.t end
+    end
+    return out
+end
+function J.HandedAt() return J.HandedTimes(ns.db and ns.db.journal) end
+
 -- One event, with where you are and what the route says.
 function J.Note(kind, questID, xp)
     if not (ns.db and ns.nav) then return nil end
