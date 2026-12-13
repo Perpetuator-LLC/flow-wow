@@ -72,7 +72,7 @@ local function db()
     ns.db.screen = ns.db.screen or {}
     return ns.db.screen
 end
-function IB.Shown() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.infoBar == true end   -- (off until the player turns it on)
+function IB.Shown() return not (ns.db and ns.db.screen and ns.db.screen.infoBar == false) end
 local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
 
 -- Pure: one word -> an item id, or nil.

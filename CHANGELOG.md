@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **An info bar** (from Z-Flow, off until you turn it on: Flow Settings, or `/flow infobar on`). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. Docked at the top, the bar moves the minimap, buffs, player and target frames and quest trackers down by its height instead of covering them (frames another add-on moved are left alone; waits out of combat; `/flow infobar push off` turns it off).
+- **An info bar** (from Z-Flow). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. Docked at the top, the bar moves the minimap, buffs, player and target frames and quest trackers down by its height instead of covering them (frames another add-on moved are left alone; waits out of combat; `/flow infobar push off` turns it off).
 
 ## 0.35.936
 
