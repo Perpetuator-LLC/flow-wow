@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.953
+
+- **An NPC with one line is picked for you** (bank, trainer, flight master, auction house). Talk to a banker, a trainer, a flight master or an auctioneer whose window holds a single line and Flow picks it, so the bank, the trainer's list, the flight map or the auction house opens at once. It leaves the window alone when you hold Ctrl or Shift as you click the NPC, when the NPC has a quest for you or one to hand in, when there is more than one line, and when the one line is anything else (an inn that would make it your home, a battlemaster, a petition, unlearning, plain talk); a shop's single line stays with the vendor helper. A window that opens again within 2 seconds isn't picked twice. On by default: untick "Pick the only line when an NPC offers just one" in Flow Settings, Loot and selling, or /flow onechoice off; /flow onechoice says what it did at the last greeting. Not checked in game yet.
+  (Thanks, BIMpossible: pull request 75.)
+
 ## 0.35.952
 
 - **Settings export and import as a line of text** (from Z-Flow). `/flow export settings` shows Flow's ticks as one line in Flow Copy; `/flow import settings` opens a paste box with a preview (how many change, are skipped, stay the same) and Apply, refused in combat. The text is only read against a fixed format, never run.
