@@ -37,7 +37,9 @@ registry first, or add one.
 
 - Add a test for every behaviour you change: `ns:Register("test", "area: what it checks", function(t) ... end)`
   in `Modules/Tests.lua`, using `t:ok(cond, msg)`, `t:eq(a, b, msg)`, `t:near(a, b, tol, msg)`.
-  Restore any saved data you change inside a test.
+  Restore any saved data you change inside a test: the verdicts on your bags from before a test are put
+  back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
+  Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
 - Tests run at a `/reload` once a version (again after a failure, or after `/flow test reload`;
   0.35.770: they had grown to 7.8 s of every reload) and with `/flow test`. The results are saved with the
   diagnostics snapshot, which you can read without asking the player to copy anything:

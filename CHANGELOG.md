@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.947
+
+- **For developers: the self-tests at a reload should take less time, and say where it goes** (not
+  checked in game yet; players never run them). They took 8.5 s of a 9.4 s reload on 0.35.945.
+  - The slowest were the Flow Banker click tests, and what they share is this: a test that flips a
+    selling choice makes Flow forget what it decided for every item, and the next test that fills a
+    list decides your whole bags and bank again, about 1 ms an item. The answers from before a test
+    are now put back after it (the tests put back what they change, so those answers hold). Each test
+    still decides afresh whatever it changes itself, so nothing is checked less.
+  - Whether that was most of the 8.5 s isn't known yet: 12 tests were named, 3.5 s of it. The run now
+    names its 25 slowest tests, its time by area ("click 3100 ms (212)"), and how many tests forgot
+    the answers and what they took together, so the next cut is made from figures.
+  - Not changed: the tests still run once a version at a reload on a developer install.
+
 ## 0.35.946
 
 - **Flow Banker's lists no longer run before the bank's things are decided** (not checked in game

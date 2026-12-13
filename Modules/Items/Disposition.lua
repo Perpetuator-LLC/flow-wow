@@ -402,6 +402,32 @@ function D.WarmStep(budget, clock)
     end
     return true
 end
+-- (0.35.947) For the self-tests: the verdicts as they stand, and back. A test that forgets them (a setting
+-- flipped and put back, a click on a To sell line) left the next test that fills a list to decide every
+-- bag and bank item again, about 1 ms each: the Flow Banker click tests were the slowest of every run.
+-- The tests put back what they touch, so the verdicts from before one hold after it.
+--   D.TestKeep() before a test; D.TestBack() after -> true when the test had forgotten them
+local kept = { cache = {}, over = {} }
+function D.TestKeep()
+    wipe(kept.cache); wipe(kept.over)
+    for k, v in pairs(cache) do kept.cache[k] = v end
+    for k, v in pairs(overMemo) do kept.over[k] = v end
+    kept.gen, kept.done, kept.bank = D.gen, (not warm.pending) and warm.i > warm.n, warm.bank
+end
+function D.TestBack()
+    if kept.gen == nil or kept.gen == D.gen then kept.gen = nil return false end
+    wipe(cache); wipe(overMemo)
+    for k, v in pairs(kept.cache) do cache[k] = v end
+    for k, v in pairs(kept.over) do overMemo[k] = v end
+    -- (All decided before: all decided now. Still deciding before: from the start, as after any change.)
+    if kept.done then
+        warm.pending, warm.i, warm.bank = false, warm.n + 1, kept.bank
+    else
+        warm.pending = true
+    end
+    kept.gen = nil
+    return true
+end
 do
     local step = ns.perf.Wrap(D.WARM_PERF, function() D.WarmStep() end)
     local driver = CreateFrame("Frame")
