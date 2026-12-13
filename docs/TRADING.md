@@ -63,6 +63,13 @@ between sessions. (Started 2026-12-02.)
   the kill, its second (or one just after a gathering profession's cast) is skinning; an object is a chest;
   a box opened from the bags is left out. The log's "loot window on a ..." lines say what the game gave
   as the source, to check these rules against. Time is by zone, not by source.
+- **The Market view** (0.35.940, `Market.lua` `M.Gather` / `M.Row` / `M.Cells` / `M.Tip`, a page of Flow
+  Auctions): one row an item from all of the above (seen twice at this house, posted in 30 days, or farmed
+  in 7 with a price here). Price: the last book's 25% price, else the cheapest. Gone an hour: the rate
+  between looks at most 15 minutes apart when there is one, else over all looks. Gold an hour = that rate
+  times the price after the cut: the whole market's take, shared by every seller, so a ceiling, not what we
+  would earn; the list is sorted by it. Farming an hour: this item alone in its best zone (`F.BestOf`).
+  The diagnostics' "market" section ends with the view's first ten rows.
 
 ## What we've learned
 
@@ -231,8 +238,9 @@ What we keep doing because it pays, and how each next idea is tested:
   listing by listing (seller kept only for the session, never saved): a listing gone well before
   it could expire was most likely bought; the same seller back at a new price was a cancel and
   repost. From that, sales a day per item, checked against the public `soldPerDay`.
-- **Flow Market**: one window for the experiments (posts, sales, hours to sell, deposits, profit),
-  the sales picture above, and your cost basis per item. Everything it needs is recorded already.
+- **The Market view, next**: it lists (0.35.940). Still to add: the price to ask (once the pricing
+  experiment has a week of data), your cost basis per item, and our share of the gold an hour (ours sold
+  against all gone).
 - **More candidates**: other cities' vendors (Orgrimmar, Undercity) the same way; recipes and
   patterns with few listed are the best bets so far.
 - **Bags**: Trog Brew, Heavy Wool Bandages and Lesser Mana Potions in the bank may not be worth

@@ -359,6 +359,12 @@ Flow for WoW is a separate project from Flow Engine.
   Sleeping Bag and Well Fed (the buff's own text and time, food in your bags, the bag's quest chain and where
   you are in it, what kills paid with and without each buff). It only gathers for now; nothing is added to your
   route. A quest chain you're in the middle of stays on your route even when its next part is low level for you.
+- **The market in one table**: Flow Auctions has a fourth view, Market, after Summary, Sell and Buy: one
+  row an item you sell, post or farm, with how many you hold, its price, what that is over a vendor, how
+  many go an hour, the gold buyers pay an hour for it (the list is sorted by this), the sellers at the
+  cheapest and how soon your posts are undercut, and what an hour of farming it brought you. Point at a
+  row for where each number comes from; Shift-click puts the item in chat; the wheel scrolls. It only
+  lists: nothing is posted or bought from it.
 - **Share what Flow learns (opt-in)**: Flow asks once whether to share. If you say yes, each
   session's records are left in Flow's saved data for Flow Hub's uploader (`flowup`, on your PC)
   to send: a WoW add-on can't send anything itself. They are your quests and where they're done,

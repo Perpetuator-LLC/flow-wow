@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.35.940
+
+- **Flow Auctions has a Market view: the whole market in one table.** After Summary, Sell and Buy
+  there is now Market. It has one row for each item you sell, have posted in the last 30 days, or farmed
+  in the last week, and the columns are:
+  - **Have**: how many are in your bags and bank.
+  - **Price**: what a quarter of the units listed cost or less at Flow's last look (else the cheapest).
+  - **Over vendor**: that price after the house's cut, less what a vendor pays. Red when a vendor pays more.
+  - **Gone/h**: how many went an hour between two looks (bought or taken down). A "?" until Flow has
+    looked twice.
+  - **Gold/h**: what buyers pay an hour for it here. The list is sorted by this. It is the most the item
+    can earn, shared by everyone who sells it, not what you alone would make.
+  - **Sellers**: how many sit at the cheapest price, and after how many minutes your posts at the front
+    were undercut.
+  - **Farming/h**: what an hour in your best zone for it brought of this item, at today's price.
+
+  Point at a row and the tooltip says where each number comes from. Shift-click (or Ctrl-click) puts the
+  item's link in your chat line, and the mouse wheel scrolls. The view only lists: nothing is posted or
+  bought from it. It fills in as you visit the auction house, so it starts nearly empty.
+  On Sell, Buy and Market the Post next and Buy next buttons on the bar are a little narrower, to make
+  room for the fourth word.
+
 ## 0.35.939
 
 - **A quest chain you're in the middle of stays on your route, even when its next part is low level for you.**

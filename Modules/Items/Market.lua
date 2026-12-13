@@ -95,6 +95,7 @@ function M.Tick()
     if not AH then return end
     local now = time()
     if M.Due(now, M.last, B and B.playerAt, M.On(), AH.CanLook and AH.CanLook(), AH.Busy and AH.Busy()) then M.Round(now) end
+    if M.frame and M.frame:IsShown() then pcall(M.Fill) end   -- (0.35.940: the Market view follows the looks)
 end
 ns:On("AUCTION_HOUSE_SHOW", function()
     -- (Opening it looks everything up already: the first round is EVERY seconds later.)
@@ -111,8 +112,9 @@ end)
 -------------------------------------------------------------------------------
 local function median(list) return #list > 0 and list[math.floor((#list + 1) / 2)] or nil end
 
--- Pure: one item in a line. mk: B.Market's entry (nil: none); st: PL.ItemStats; d: B.Demand(mk.d).
-function M.Line(name, mk, d, st, now)
+-- Pure: what's known of one item, a clause each. mk: B.Market's entry (nil: none); st: PL.ItemStats;
+-- d: B.Demand(mk.d).
+function M.Parts(mk, d, st, now)
     local parts = {}
     if d then
         parts[#parts + 1] = string.format("%.1f gone an hour (over %.1f h of looks, %d)%s", d.perHour, d.hours, d.n,
@@ -132,7 +134,11 @@ function M.Line(name, mk, d, st, now)
             st.front > 0 and (c and string.format(", undercut median %d min (%d of %d at the front)", math.floor(c), #st.cut, st.front)
                 or string.format(", none of %d at the front undercut yet", st.front)) or "")
     end
-    return string.format("%s: %s", tostring(name), table.concat(parts, "; "))
+    return parts
+end
+-- Pure: one item in a line.
+function M.Line(name, mk, d, st, now)
+    return string.format("%s: %s", tostring(name), table.concat(M.Parts(mk, d, st, now), "; "))
 end
 
 function M.Lines(n, now)
@@ -157,8 +163,265 @@ function M.Lines(n, now)
     local out = { string.format("Flow: the market at %s, %d item(s) (most gone an hour first; gone = bought or taken down)", key, #rows) }
     for i = 1, math.min(#rows, n or M.SHOW) do out[#out + 1] = "  " .. rows[i].line end
     if #rows == 0 then out[#out + 1] = "  nothing yet: it's kept from your next visits to the auction house" end
+    -- (0.35.940) Flow Auctions' Market view, as it would list them.
+    if M.TableLines then
+        local okT, tl = pcall(M.TableLines, 10, now)
+        for _, l in ipairs(okT and tl or { "  the Market view's rows failed: " .. tostring(tl) }) do out[#out + 1] = l end
+    end
     return out
 end
 ns.commands.market = function(arg)
     for _, l in ipairs(M.Lines(tonumber(arg))) do print(l) end
 end
+
+-------------------------------------------------------------------------------
+-- Flow Auctions' Market view (0.35.940): one row an item, the whole picture.
+--
+-- "go ahead with the Market tab". What Flow has gathered since 0.35.921 (the book at each look, what
+-- went between two looks, the sellers at the cheapest, each post and what became of it, what an hour of
+-- farming brought) was in four chat lists. Here it's one table: what you hold, the price to count on,
+-- what that is over a vendor, how many go an hour, the gold buyers pay an hour for it, the sellers you
+-- share that with, and what an hour of farming it brought you. Sorted by the gold an hour: that is the
+-- most the item can earn here, whoever sells it. It lists and explains; it posts and buys nothing.
+-------------------------------------------------------------------------------
+M.ROWS = 12
+M.FARM_DAYS = 7
+M.COLS = {
+    { "item", "Item", 180 }, { "have", "Have", 40 }, { "price", "Price", 64 }, { "over", "Over vendor", 76 },
+    { "gone", "Gone/h", 56 }, { "gold", "Gold/h", 64 }, { "sellers", "Sellers", 96 }, { "farm", "Farming/h", 84 },
+}
+
+-- Pure: one row. i: { id, name, have, price (each, at the house), deep (the price is the book's, not the
+-- cheapest), vendor (each), cut (the house's share), mk, d, st, farm = { gold, zone, n, secs } }
+function M.Row(i)
+    local r = { id = i.id, name = i.name, have = i.have or 0, price = i.price, deep = i.deep, vendor = i.vendor, cut = i.cut or 0.05,
+        mk = i.mk, d = i.d, st = i.st, farm = i.farm }
+    if i.price then
+        r.net = i.price * (1 - r.cut)
+        r.over = r.net - (i.vendor or 0)
+    end
+    -- (Looks minutes apart are nearly all purchases; hours apart mix in what was taken down.)
+    r.rate = i.d and (i.d.short or i.d.perHour) or nil
+    r.gold = (r.rate and r.net) and r.rate * r.net or nil
+    r.cutMin = i.st and median(i.st.cut) or nil
+    return r
+end
+-- Pure: the most gold an hour first; then what you hold is worth; then by name.
+function M.Sort(rows)
+    table.sort(rows, function(a, b)
+        local ga, gb = a.gold or -1, b.gold or -1
+        if ga ~= gb then return ga > gb end
+        local ha, hb = (a.net or 0) * a.have, (b.net or 0) * b.have
+        if ha ~= hb then return ha > hb end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return rows
+end
+-- Pure: a row's words, a column each. label: the item's link or name; coin: copper -> words.
+function M.Cells(r, label, coin)
+    coin = coin or ns.Money
+    local c = { item = tostring(label or r.name), have = r.have > 0 and tostring(r.have) or "", price = r.price and coin(r.price) or "no price" }
+    if not r.over then c.over = ""
+    elseif r.over >= 0 then c.over = "|cff66ff66+" .. coin(r.over) .. "|r"
+    else c.over = "|cffff7070" .. coin(r.over) .. "|r" end
+    c.gone = r.rate and string.format(r.rate >= 10 and "%.0f" or "%.1f", r.rate) or "|cff808080?|r"
+    c.gold = r.gold and coin(r.gold) or ""
+    local sm = r.mk and r.mk.sm
+    c.sellers = (sm and tostring(sm) or "") .. (r.cutMin and string.format("%scut %d min", sm and ", " or "", math.floor(r.cutMin)) or "")
+    c.farm = r.farm and string.format("%s %s", coin(r.farm.gold), tostring(r.farm.zone)) or ""
+    return c
+end
+-- Pure: a row's tooltip, every number in a sentence.
+function M.Tip(r, now, coin)
+    coin = coin or ns.Money
+    local out = {}
+    if r.have > 0 then out[#out + 1] = string.format("You have %d (bags and bank).", r.have) end
+    if r.price then
+        out[#out + 1] = string.format("Price: %s each (%s), %s after the house's %d%% cut. %s",
+            coin(r.price), r.deep and "a quarter of the units listed cost this or less at Flow's last look" or "the cheapest at Flow's last look",
+            coin(r.net), math.floor(r.cut * 100 + 0.5),
+            (r.vendor and r.vendor > 0) and string.format("A vendor pays %s: %s%s each at the auction house.", coin(r.vendor), r.over >= 0 and "+" or "", coin(r.over))
+                or "A vendor doesn't buy it.")
+    else
+        out[#out + 1] = "Flow has seen no price for it at this auction house."
+    end
+    if r.rate then
+        out[#out + 1] = string.format("Gone: about %.1f an hour, %s. Gone means bought or taken down.", r.rate,
+            r.d.short and string.format("between looks minutes apart (%.1f h of them; %.1f an hour over all %.1f h)", r.d.shortHours, r.d.perHour, r.d.hours)
+                or string.format("over %.1f h of looks, none minutes apart yet, so some were taken down, not bought", r.d.hours))
+        if r.gold then
+            out[#out + 1] = string.format("Gold an hour: at that rate buyers pay about %s an hour for it here. That's the most it can earn, shared by everyone who sells it.", coin(r.gold))
+        end
+    else
+        out[#out + 1] = "Gone: not known yet. Flow needs two looks at it at this auction house; it looks again every 5 minutes at what you sell while you stand here."
+    end
+    local parts = M.Parts(r.mk, r.d, r.st, now)
+    for i = 2, #parts do out[#out + 1] = parts[i]:sub(1, 1):upper() .. parts[i]:sub(2) .. "." end
+    if r.farm then
+        out[#out + 1] = string.format("Farming: %d looted in %.1f h in %s over the last %d days, about %s an hour at today's price.",
+            r.farm.n, r.farm.secs / 3600, tostring(r.farm.zone), M.FARM_DAYS, coin(r.farm.gold))
+    end
+    return out
+end
+
+-- Every item there's something to say about: seen twice at this house, posted in the last 30 days, or
+-- farmed in the last week with a price here.
+function M.Gather(now)
+    now = now or time()
+    local B, PL, AH, F, P, HC, A = ns.auctionBook, ns.postLog, ns.auction, ns.farmLog, ns.posting, ns.haveCount, ns.api
+    local m = B and B.Market() or {}
+    local farm = (F and F.Best) and F.Best(M.FARM_DAYS, now) or {}
+    local ids = {}
+    for id in pairs(m) do ids[id] = true end
+    if PL and PL.RecentIds then for id in pairs(PL.RecentIds(now - 30 * 86400)) do ids[id] = true end end
+    for id in pairs(farm) do if AH and AH:Price(id) then ids[id] = true end end
+    local cut = P and P.Cut and P.Cut() or 0.05
+    local rows = {}
+    for id in pairs(ids) do
+        local mk = m[id]
+        local st = PL and PL.Stats and PL.Stats(id, now, now - 30 * 86400) or nil
+        local e = AH and AH.Entry and AH.Entry(id) or nil
+        local book = e and e.b and e.b[#e.b] or nil
+        local name, vendor
+        if A.ItemInfo then
+            local ok, n, _, _, _, _, _, _, _, _, _, sell = pcall(A.ItemInfo, id)
+            if ok then name, vendor = n, tonumber(sell) end
+        end
+        local have = 0
+        if HC and HC.Counts then
+            local ok, bags, bank = pcall(HC.Counts, id)
+            if ok then have = (bags or 0) + (bank or 0) end
+        end
+        rows[#rows + 1] = M.Row{ id = id, name = (mk and mk.nm) or (st and st.name) or name or ("item " .. id), have = have,
+            price = (book and book.p25) or (e and e.price) or nil, deep = (book and book.p25) and true or false,
+            vendor = vendor, cut = cut, mk = mk, d = mk and B.Demand(mk.d) or nil, st = st, farm = farm[id] }
+    end
+    return M.Sort(rows)
+end
+
+-- The diagnostics: the view's first rows, as it lists them.
+function M.TableLines(n, now)
+    local rows = M.Gather(now)
+    local out = { string.format("  Flow Auctions' Market view: %d row(s) (item | have | price | over vendor | gone/h | gold/h | sellers | farming/h)", #rows) }
+    for i = 1, math.min(#rows, n or 10) do
+        local c = M.Cells(rows[i], rows[i].name)
+        local cells = {}
+        for _, col in ipairs(M.COLS) do cells[#cells + 1] = (c[col[1]]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        out[#out + 1] = "    " .. table.concat(cells, " | ")
+    end
+    return out
+end
+
+local function link(id)
+    local T = ns.trader
+    return T and T.LinkOf and T.LinkOf(id) or nil
+end
+
+-- The page, made inside Flow Auctions' window (AuctionHub.lua): no title bar, strata or place of its own.
+local function build(parent)
+    local f = CreateFrame("Frame", "FlowMarket", parent)
+    f:SetSize(680, 62 + M.ROWS * 20 + 24)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetAllPoints()
+    ns.theme:PaintGround(f.bg, 0.94)
+    f:EnableMouse(true)
+    f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.note:SetPoint("TOPLEFT", 10, -6); f.note:SetPoint("TOPRIGHT", -10, -6)
+    f.note:SetJustifyH("LEFT")
+    f.note:SetHeight(26)
+    local function cells(owner, font)
+        local out, x = {}, 0
+        for _, c in ipairs(M.COLS) do
+            local fs = owner:CreateFontString(nil, "OVERLAY", font)
+            fs:SetPoint("LEFT", x, 0)
+            fs:SetWidth(c[3] - 4)
+            fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+            out[c[1]] = fs
+            x = x + c[3]
+        end
+        return out
+    end
+    f.header = CreateFrame("Frame", nil, f)
+    f.header:SetPoint("TOPLEFT", 10, -38); f.header:SetPoint("TOPRIGHT", -10, -38)
+    f.header:SetHeight(16)
+    f.header.cells = cells(f.header, "GameFontNormalSmall")
+    for _, c in ipairs(M.COLS) do f.header.cells[c[1]]:SetText(c[2]) end
+    f.rows = {}
+    for i = 1, M.ROWS do
+        local r = CreateFrame("Button", nil, f)
+        r:SetPoint("TOPLEFT", 10, -56 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -10, -56 - (i - 1) * 20)
+        r:SetHeight(20)
+        r.cells = cells(r, "GameFontHighlightSmall")
+        r:SetScript("OnEnter", function(self)
+            local row = self.row
+            if not row then return end
+            ns.Tip(self, "ANCHOR_RIGHT")
+            local l = link(row.id)
+            if not (l and pcall(GameTooltip.SetHyperlink, GameTooltip, l)) then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Flow Auctions: the market", 1, 0.82, 0)
+            for _, line in ipairs(M.Tip(row, time())) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- (Shift or Ctrl + click: the item's link into your chat line, as anywhere in the game.)
+        r:SetScript("OnClick", function(self) M.RowClick(self.row, IsShiftKeyDown and IsShiftKeyDown() or false, IsControlKeyDown and IsControlKeyDown() or false) end)
+        r:Hide()
+        f.rows[i] = r
+    end
+    f.foot = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.foot:SetPoint("BOTTOMLEFT", 10, 8); f.foot:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.foot:SetJustifyH("LEFT")
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta) M.Scroll(-delta * 3) end)
+    f:Hide()
+    return f
+end
+
+-- A click on a row. -> "link" when its link went into the chat line
+function M.RowClick(row, shift, ctrl)
+    local H = ns.auctionHub
+    if not (row and H and (shift or ctrl)) then return nil end
+    local l = link(row.id)
+    return (l and H.InsertLink(l)) and "link" or nil
+end
+-- Pure: the first row shown after moving by `by`. n: rows in all.
+function M.Offset(offset, by, n, shown)
+    return math.max(0, math.min((offset or 0) + by, math.max(0, n - shown)))
+end
+
+-- kept: draw the rows gathered last (a scroll), don't gather again.
+function M.Fill(kept)
+    local f = M.frame
+    if not f then return end
+    local now = time()
+    if not (kept == true and M.rows) then M.rows = M.Gather(now) end
+    local rows = M.rows
+    M.offset = M.Offset(M.offset, 0, #rows, M.ROWS)
+    local known = 0
+    for _, r in ipairs(rows) do if r.rate then known = known + 1 end end
+    f.note:SetText(#rows == 0 and "Nothing yet. Flow fills this in as you visit the auction house: what you sell, what goes between two looks, who else sells it."
+        or string.format("%d item(s) at this auction house, the most gold an hour first (what buyers pay an hour for it, after the cut); %d with a rate so far. Point at a row for where each number comes from.", #rows, known))
+    for i = 1, M.ROWS do
+        local r, row = f.rows[i], rows[M.offset + i]
+        r.row = row
+        if row then
+            local c = M.Cells(row, link(row.id) or row.name)
+            for _, col in ipairs(M.COLS) do r.cells[col[1]]:SetText(c[col[1]]) end
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    f.foot:SetText(#rows > M.ROWS and string.format("%d to %d of %d: scroll for the rest.", M.offset + 1, math.min(#rows, M.offset + M.ROWS), #rows) or "")
+end
+function M.Scroll(by)
+    M.offset = M.Offset(M.offset, by, #(M.rows or {}), M.ROWS)
+    M.Fill(true)
+end
+
+function M.Page(parent)
+    if not M.frame and parent then M.frame = build(parent) end
+    return M.frame
+end
+function M._Frame() return M.frame end

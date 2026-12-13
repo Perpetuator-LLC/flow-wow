@@ -314,6 +314,24 @@ function F.Value(id)
     return ah or vendor
 end
 
+-- Pure: each item's best zone. rows: F.Rows'. -> { [itemID] = { gold (an hour in that zone, from this
+-- item alone), zone, n, secs } }; only zones with enough time for a rate. (0.35.940, for Flow Auctions' Market view)
+function F.BestOf(rows)
+    local out = {}
+    for _, r in ipairs(rows or {}) do
+        if r.secs >= F.MIN_RATE then
+            for _, it in ipairs(r.items or {}) do
+                local gold = it.v / r.secs * 3600
+                if not out[it.id] or gold > out[it.id].gold then out[it.id] = { gold = gold, zone = r.zone, n = it.n, secs = r.secs } end
+            end
+        end
+    end
+    return out
+end
+function F.Best(nDays, now)
+    now = now or time()
+    return F.BestOf(F.Rows(days(), today(now - ((nDays or F.SHOW_DAYS) - 1) * 86400), F.Value))
+end
 function F.Lines(nDays, now)
     now = now or time()
     nDays = nDays or F.SHOW_DAYS

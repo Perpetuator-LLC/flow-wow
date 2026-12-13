@@ -8,7 +8,7 @@
 --
 -- The auction house had two Flow tabs side by side, each opening its own
 -- window. Now it has one, "Flow Auctions", with a coin on it. It opens a bar
--- with three views, as Flow Banker has:
+-- with its views, as Flow Banker has:
 --   Summary  what there is to sell and to buy, in a few lines, and "Post
 --            next": each click lists the next thing, the dearest first. (One
 --            click an auction: the game takes a posting only from a click of
@@ -16,6 +16,8 @@
 --   Sell     the list of what Flow would post, with a button for each (the
 --            window that was "Flow Auctions")
 --   Buy      listings worth buying, a button for each (it was "Flow Trader")
+--   Market   (0.35.940) what sells here, one row an item: price, what goes an hour, the gold in it,
+--            who else sells it, what farming it brought (Market.lua's page)
 -- The Sell and Buy lists are pages of this one window (0.35.920), shown one at
 -- a time under the bar. Buying stays a click per purchase on its own view:
 -- nothing on the Summary spends your gold.
@@ -38,11 +40,13 @@ H.VIEWS = {
     { key = "sum", label = "Summary" },
     { key = "sell", label = "Sell" },
     { key = "buy", label = "Buy" },
+    { key = "market", label = "Market" },   -- (0.35.940) what sells here, one row an item (Market.lua)
 }
 H.view = "sum"
 H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
 H.BAR_H = 48                -- (0.35.920) the bar's height on Sell and Buy: the page starts under it
+H.BAR_BUTTON_W = 225       -- (0.35.940) on the bar, beside four views' words
 H.BUTTON_W = 250           -- (0.35.730) the buttons on the Summary's rows and the bar (0.35.732: was 130,
                             -- "Buy for my route (none)" ran off it; now each also names its item and price)
 
@@ -201,6 +205,7 @@ local function build()
     f.tabs.sum:SetPoint("TOPLEFT", 8, -27)
     f.tabs.sell:SetPoint("LEFT", f.tabs.sum, "RIGHT", 14, 0)
     f.tabs.buy:SetPoint("LEFT", f.tabs.sell, "RIGHT", 14, 0)
+    f.tabs.market:SetPoint("LEFT", f.tabs.buy, "RIGHT", 14, 0)
     f.postBar = barButton("Post next", H.BUTTON_W, function() H:PostNext() end, "Post next",
         "Lists the next thing from your bags at the price Flow would ask, the dearest first. One click an auction: the game takes a posting only from a click of yours.", "post")
     f.buyBar = barButton("Buy next", H.BUTTON_W, function() H:BuyNext("deal") end, "Buy next",
@@ -293,8 +298,9 @@ end
 
 -- One of the two pages under the bar, the other put away. (0.35.920: a page is part of this frame and
 -- lies inside it, under the bar: nothing of it overlaps the tabs, and no level is set by hand.)
-local function dock(show, hide)
+local function dock(show, hide, hide2)
     if hide and hide:IsShown() then hide:Hide() end
+    if hide2 and hide2:IsShown() then hide2:Hide() end
     if show then
         H.PageDrag(show)
         show:ClearAllPoints()
@@ -304,12 +310,13 @@ local function dock(show, hide)
     end
 end
 -- The two pages (nil: not made yet). make: "sell" or "buy", that page is made inside this window
--- the first time. -> the Sell page, the Buy page
+-- the first time. -> the Sell page, the Buy page, the Market page
 function H.Pages(make)
-    local P, T = ns.posting, ns.trader
+    local P, T, M = ns.posting, ns.trader, ns.market
+    if make == "market" and frame and M and M.Page then pcall(M.Page, frame) end
     if make == "sell" and frame and P and P.Page then pcall(P.Page, frame) end
     if make == "buy" and frame and T and T.Page then pcall(T.Page, frame) end
-    return P and P._Frame and P._Frame() or nil, T and T._Frame and T._Frame() or nil
+    return P and P._Frame and P._Frame() or nil, T and T._Frame and T._Frame() or nil, M and M._Frame and M._Frame() or nil
 end
 
 -- (0.35.730) "There's 3 rows on the summary ... right across on the right side from 2 sell should be post
@@ -318,6 +325,8 @@ end
 -- and Buy next are at the bar's right end, so they're there whatever you're doing.
 function H.Place(f, summary)
     for _, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:ClearAllPoints() end
+    f.postBar:SetWidth(summary and H.BUTTON_W or H.BAR_BUTTON_W)
+    f.buyBar:SetWidth(summary and H.BUTTON_W or H.BAR_BUTTON_W)
     if summary then
         for i, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -50 - (i - 1) * 26 + 4) end
         f.next:Show()
@@ -353,7 +362,7 @@ function H:Fill()
     local f = frame
     if not f then return end
     local P, T = ns.posting, ns.trader
-    local pf, tf = H.Pages(H.view)
+    local pf, tf, mf = H.Pages(H.view)
     for key, tb in pairs(f.tabs) do
         if key == H.view then tb.text:SetTextColor(1, 0.82, 0) else tb.text:SetTextColor(0.6, 0.6, 0.6) end
     end
@@ -368,14 +377,18 @@ function H:Fill()
     end
     if H.view == "sell" then
         if pf then pcall(P.Fill, P) end
-        dock(pf, tf)
+        dock(pf, tf, mf)
         f:SetHeight(H.HeightWith(pf and pf:GetHeight() or 0, summaryH))
     elseif H.view == "buy" then
         if tf then pcall(T.Fill, T) end
-        dock(tf, pf)
+        dock(tf, pf, mf)
         f:SetHeight(H.HeightWith(tf and tf:GetHeight() or 0, summaryH))
+    elseif H.view == "market" then
+        if mf then pcall(ns.market.Fill) end
+        dock(mf, pf, tf)
+        f:SetHeight(H.HeightWith(mf and mf:GetHeight() or 0, summaryH))
     else
-        dock(nil, pf); dock(nil, tf)
+        dock(nil, pf, tf); dock(nil, mf)
         f:SetHeight(summaryH)
         local okS, sell = pcall(function() return P and P.List and P.List() or {} end)
         local okN, needs = pcall(function() return T and T.Needs and T.Needs() or {} end)
@@ -494,9 +507,10 @@ function H:Show(view)
 end
 function H:Hide()
     H.Light(nil)
-    local pf, tf = H.Pages()
+    local pf, tf, mf = H.Pages()
     if pf then pf:Hide() end
     if tf then tf:Hide() end
+    if mf then mf:Hide() end
     if frame then frame:Hide() end
 end
 function H.IsOpen() return frame ~= nil and frame:IsShown() end
