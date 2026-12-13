@@ -35,7 +35,7 @@ local function db()
     ns.db.screen = ns.db.screen or {}
     return ns.db.screen
 end
-function B.Shown() return not (ns.db and ns.db.screen and ns.db.screen.buffStrip == false) end
+function B.Shown() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.buffStrip == true end   -- (off until the player turns it on)
 function B.Direction()
     local v = ns.db and ns.db.screen and ns.db.screen.buffStripDirection
     for _, d in ipairs(B.DIRECTIONS) do if v == d then return v end end
