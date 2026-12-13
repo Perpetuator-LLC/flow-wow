@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Your Buffs** (from Z-Flow). A small strip under your player frame lists the buffs on you with the time left, soonest first, and names one of your own that ran out so you can cast it again. Drag it to move it (no snapping; it stays put by the corner it grows from); `/flow buffs down|up|right|left` picks which way the rows run. A tick in Flow Settings, and one in Flow Buttons beside how many buttons.
+- **Your Buffs** (from Z-Flow). A small strip under your player frame lists the buffs on you with the time left, soonest first, and names one of your own that ran out so you can cast it again. Drag it to move it (no snapping; it stays put by the corner it grows from); `/flow buffs down|up|right|left` picks which way the rows run. A tick in Flow Settings, and one in Flow Buttons beside how many buttons. In a fight, when the game hides what a buff is called, the rows stay and keep counting down from the last clean read instead of vanishing.
 
 ## 0.35.936
 

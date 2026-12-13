@@ -81,6 +81,20 @@ function B.Rows(buffs, gone, order, peaks)
     return out
 end
 
+-- Pure: what the game would not say. read = { at = { [name] = the time it runs out, or math.huge }, mine = { [name] = true } }
+-- from this pass; prev = the pass before; hidden = how many buffs the game gave no name for (in a fight it hides them).
+-- While some are hidden, a buff seen before and not yet run out stays, so the rows do not vanish mid-fight.
+-- A clean read (hidden = 0) is the truth and carries nothing.
+function B.Carry(prev, read, hidden, now)
+    if type(prev) ~= "table" or type(prev.at) ~= "table" or type(hidden) ~= "number" or hidden <= 0 then return read end
+    for name, at in pairs(prev.at) do
+        if read.at[name] == nil and (at == math.huge or (finite(now) and finite(at) and at > now)) then
+            read.at[name] = at
+            if type(prev.mine) == "table" and prev.mine[name] then read.mine[name] = true end
+        end
+    end
+    return read
+end
 -- Pure: a row's height (its bar counted when it has one).
 function B.RowHeight(r) return B.ROW + ((r.left ~= nil and not r.gone) and B.BAR or 0) end
 
@@ -134,9 +148,12 @@ end
 -------------------------------------------------------------------------------
 -- The game read: every helpful aura on you. nil when the game won't say.
 -------------------------------------------------------------------------------
+local lastRead = { at = {}, mine = {} }
+
 local function readBuffs()
-    local buffs, icons, mine = {}, {}, {}
-    local now = GetTime()
+    local icons, now = {}, GetTime()
+    local read = { at = {}, mine = {} }
+    local hidden = 0
     for i = 1, 40 do
         local name, icon, expires, caster
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
@@ -152,12 +169,26 @@ local function readBuffs()
             return nil
         end
         if type(name) == "string" then
-            if finite(expires) and expires > 0 then buffs[name] = math.max(0, expires - now) else buffs[name] = math.huge end
+            if finite(expires) and expires > 0 then
+                read.at[name] = expires
+            elseif expires == nil and lastRead.at[name] then
+                read.at[name] = lastRead.at[name]      -- the game hid the time: keep the one seen before
+            else
+                read.at[name] = math.huge
+            end
             icons[name] = icon
-            if caster == "player" then mine[name] = true end
+            if caster == "player" or (caster == nil and lastRead.mine[name]) then read.mine[name] = true end
+        else
+            hidden = hidden + 1      -- in a fight the game hides what a buff is called
         end
     end
-    return buffs, icons, mine
+    read = B.Carry(lastRead, read, hidden, now)
+    lastRead = read
+    local buffs = {}
+    for name, at in pairs(read.at) do
+        buffs[name] = at == math.huge and math.huge or math.max(0, at - now)
+    end
+    return buffs, icons, read.mine
 end
 
 -------------------------------------------------------------------------------

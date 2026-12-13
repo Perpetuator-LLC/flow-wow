@@ -28,3 +28,17 @@ ns:Register("test", "your buffs: rows, times and the ran-out note", function(t)
     t:eq(at and at[1], "BOTTOMLEFT", "growing up: above the frame")
     t:eq(B.Dock(nil, 1920, 1080, 50, "down"), nil, "no frame read: no dock")
 end)
+
+ns:Register("test", "your buffs: rows stay while the game hides buffs in a fight", function(t)
+    local B = ns.buffStrip
+    local prev = { at = { Fort = 1000, Seal = 150, Aura = math.huge, Old = 90 }, mine = { Seal = true } }
+    local clean = B.Carry(prev, { at = { Mark = 400 }, mine = {} }, 0, 100)
+    t:eq(clean.at.Fort, nil, "a clean read is the truth: nothing carried")
+    local fight = B.Carry(prev, { at = { Mark = 400 }, mine = {} }, 2, 100)
+    t:eq(fight.at.Fort, 1000, "hidden: a buff seen before stays")
+    t:eq(fight.at.Aura, math.huge, "hidden: one with no timer stays")
+    t:eq(fight.at.Old, nil, "hidden: one past its time is dropped")
+    t:eq(fight.mine.Seal, true, "hidden: your own stays yours")
+    t:eq(fight.at.Mark, 400, "what could be read is kept")
+    t:eq(B.Carry(nil, { at = {}, mine = {} }, 3, 100).at.Fort, nil, "nothing seen before: nothing carried")
+end)
