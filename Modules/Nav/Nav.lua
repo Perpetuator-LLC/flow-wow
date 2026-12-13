@@ -5702,10 +5702,40 @@ local function steerTimed(p, pt, direct, key, inside)
     wayMark("the way: a trail you've walked (or straight)")
     return wx, wy, how, len
 end
+-- (0.35.951) "Is the step indoors while you're outside?" decides between two rules: a trail in (never
+-- straight at a cave from on top of it), or straight at a step under N.NEAR_IN yards. The game's answer
+-- to "are you indoors" changes back and forth in a doorway and under a half roof, so right at the step
+-- the arrow went straight, along the trail, and straight again within seconds: every flip kept since
+-- 0.35.936 was "direct: close by" against "path: a trail you've walked" with the step under 50 yd away
+-- (Sovik in Orgrimmar, 13 Dec 09:23; Teleport: Moonglade, 12 Dec 22:29 and 22:42), and under 50 yd only
+-- an indoor step is given a trail (neither step has a walking giver, the other way to one). Now the
+-- answer for a step changes only once the new reading has
+-- stood N.INSIDE_SECS, longer than the RW.HOW_SECS within which a change back counts as a flip.
+-- Pure. h: { key, val, want, since } (kept between calls); reading: true / false now. -> the answer to go by
+N.INSIDE_SECS = 12
+function N.InsideHeld(h, key, now, reading, secs)
+    if h.key ~= key then
+        h.key, h.val, h.want, h.since = key, reading, nil, now
+        return reading
+    end
+    if reading == h.val then h.want = nil return h.val end
+    if h.want ~= reading then h.want, h.since = reading, now end
+    if now - h.since >= (secs or N.INSIDE_SECS) then h.val, h.want = reading, nil end
+    return h.val
+end
+local insideHeld = {}
+-- For the route record (RW.NoteHow): the why, with what the choice of rule went by.
+function N.HowWhyFull(why, inside, lead)
+    if not why then return nil end
+    local bits = {}
+    if inside then bits[#bits + 1] = inside end
+    if lead then bits[#bits + 1] = "along the giver's path" end
+    return #bits > 0 and (why .. " [" .. table.concat(bits, "; ") .. "]") or why
+end
 local function steer(p, choice)
     local pt = choice.point
     local direct = choice.d
-    N.leadHint = nil
+    N.leadHint, N.howInside = nil, nil
     wayMark()
     -- A step a cast away (Teleport: Moonglade): the panel and the arrow say so.
     local TS = ns.travelSpells
@@ -5800,7 +5830,11 @@ local function steer(p, choice)
     end
     -- A step inside a cave while you're outside: never straight at it (that
     -- leads on top of the cave). Follow a trail in, or head for the entrance.
-    local inside = not (IsIndoors and IsIndoors()) and N:Inside(p.cont, pt.wx, pt.wy)
+    -- (0.35.951) Held (N.InsideHeld): the reading changes as you stand in a doorway, and with it the rule.
+    local reading = (not (IsIndoors and IsIndoors()) and N:Inside(p.cont, pt.wx, pt.wy)) and true or false
+    local inside = N.InsideHeld(insideHeld, choice.goal.key, GetTime(), reading)
+    N.howInside = inside and (reading and "the step is indoors, you're outside" or "the step is indoors, you were outside a moment ago")
+        or (reading and "the step is indoors, you've only just stepped out") or nil
     wayMark("the way: the rest (a flight master's gate, a giver's path, inside or not)")
     return steerTimed(p, pt, direct, choice.goal.key, inside)
 end
@@ -7312,7 +7346,8 @@ local function update()
     -- (0.35.880) Not in the air: you aren't walking it (half the flips kept were on a flight, RW.HowCounts).
     -- (0.35.936) With what the arrow leads to (the step, a gate, a flight master): another target isn't a flip.
     if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then
-        pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy, N.ArrowTarget(N.ride, N.fly, N.via), choice.d)
+        -- (0.35.951) And with what chose the rule: indoors or not, a giver's path (N.HowWhyFull).
+        pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.HowWhyFull(N.howWhy, N.howInside, N.leadHint ~= nil), N.ArrowTarget(N.ride, N.fly, N.via), choice.d)
     end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.

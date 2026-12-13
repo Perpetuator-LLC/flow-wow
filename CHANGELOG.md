@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.951
+
+- **The arrow no longer goes back and forth between "straight" and "along your trail" in a doorway**
+  (not checked in game yet). Flow had noted "the arrow's way for one step flipped back and forth" 90
+  times. Every one kept since 0.35.936 was the same kind: the step under 50 yards away, the arrow
+  straight at it, then along a walked trail, then straight again within seconds (Sovik in Orgrimmar on
+  13 Dec; the Teleport: Moonglade step twice on 12 Dec).
+  - Why: a step indoors gets a trail in while you're outside (straight at a cave leads on top of it),
+    and a step that isn't gets the straight line once it's close. Which rule applies went by the
+    game's "are you indoors", and that answer changes back and forth in a doorway or under a half
+    roof.
+  - Now the answer for a step changes only once the new one has stood 12 seconds. Walking in, the
+    arrow follows the trail a few seconds longer before it points straight; it no longer swaps.
+  - For the diagnostics: a flip's record now says whether the step counted as indoors, and whether
+    the arrow was on a walking giver's path, so a flip of another kind can be told from this one.
+
 ## 0.35.950
 
 - **Tidy up: one list for a full quest log and the quest things you hold** (not checked in game yet).
