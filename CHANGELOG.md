@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **An info bar** (from Z-Flow). On by default, unless Titan Panel, ElvUI or a similar bar add-on is loaded (then it starts off; `/flow infobar on` turns it on). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. Docked at the top, the bar moves the minimap, buffs, player and target frames and quest trackers down by its height instead of covering them (frames another add-on moved are left alone; waits out of combat; `/flow infobar push off` turns it off).
+- **An info bar** (from Z-Flow). On by default, unless Titan Panel, ElvUI or a similar bar add-on is loaded (then it starts off; `/flow infobar on` turns it on). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. The bar sits on the lowest layer of the screen, behind the minimap and every other frame, so it never covers anything. `/flow infobar push on` makes a top bar move the minimap, buffs, player and target frames and quest trackers down by its height instead (frames another add-on moved are left alone; waits out of combat).
 
 ## 0.35.936
 

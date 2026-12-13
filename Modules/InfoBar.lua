@@ -681,14 +681,16 @@ end
 -- Docked at the top, the bar pushes the minimap and the buffs down by its height, the way Titan
 -- Panel does ("The info bar is blocking the minimap zone title"). Only frames still on their own
 -- place at the top of the screen are moved, never one another add-on has put somewhere else, and
--- never in a fight. /flow infobar push off turns it off.
+-- never in a fight. Off by default now (the bar is behind everything); /flow infobar push on turns it on.
 IB.PUSHED = { "MinimapCluster", "BuffFrame", "PlayerFrame", "TargetFrame", "QuestWatchFrame",
     "ObjectiveTrackerFrame", "Questie_BaseFrame", "DurabilityFrame" }
 local pushedFrom = {}   -- name -> { point, rel, relPoint, x, y } as the game had it
 local pushWaiting
 -- Pure: the y a pushed frame gets. -> number
 function IB.PushedY(y, barH, on) return on and (y - barH) or y end
-local function pushOn() return db().infoBarPush ~= false and IB.Shown() and dock() == "top" end
+-- Off unless asked for: the bar sits on the lowest layer (BACKGROUND), so the minimap and every other
+-- frame draw over it and nothing needs moving. (infoBarPushOn is a new key: an old saved push is dropped.)
+local function pushOn() return db().infoBarPushOn == true and IB.Shown() and dock() == "top" end
 local applyPush
 applyPush = function()
     if InCombatLockdown and InCombatLockdown() then
@@ -755,7 +757,8 @@ end
 local function build()
     if bar then return bar end
     bar = CreateFrame("Frame", "FlowInfoBar", UIParent)
-    bar:SetFrameStrata("MEDIUM")
+    bar:SetFrameStrata("BACKGROUND")   -- the lowest thing on screen: everything else draws over it
+    bar:SetFrameLevel(0)
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
     bar:EnableMouse(true)
@@ -978,7 +981,7 @@ ns.commands.infobar = function(arg)
         local id = IB.Id(rest)
         if id then d.infoBarMetrics = table.concat(IB.With(IB.Chosen(), id, word == "add"), " ") else bad = rest end
     elseif word == "reset" then d.infoBarPoint, d.infoBarDock = nil, "top"
-    elseif word == "push" then d.infoBarPush = (rest ~= "off")
+    elseif word == "push" then d.infoBarPushOn = (rest == "on")
     end
     IB.Refresh()
     local names = {}
