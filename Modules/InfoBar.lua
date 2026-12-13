@@ -72,7 +72,28 @@ local function db()
     ns.db.screen = ns.db.screen or {}
     return ns.db.screen
 end
-function IB.Shown() return not (ns.db and ns.db.screen and ns.db.screen.infoBar == false) end
+-- Other add-ons that already draw an info bar or panel: with one loaded, ours starts off
+-- (the player can still turn it on). A saved choice always wins.
+IB.OTHER_BARS = { "Titan", "TitanClassic", "ElvUI", "TukUI", "Bazooka", "ChocolateBar", "FuBar" }
+-- Pure: isLoaded(name) says whether an add-on is loaded -> true when none of the others is.
+function IB.DefaultOn(isLoaded)
+    if type(isLoaded) ~= "function" then return true end
+    for _, name in ipairs(IB.OTHER_BARS) do
+        local ok, loaded = pcall(isLoaded, name)
+        if ok and loaded then return false end
+    end
+    return true
+end
+local function addonLoaded(name)
+    local CA = _G.C_AddOns
+    local fn = (CA and CA.IsAddOnLoaded) or _G.IsAddOnLoaded
+    return fn ~= nil and fn(name) and true or false
+end
+function IB.Shown()
+    local saved = ns.db and ns.db.screen and ns.db.screen.infoBar
+    if saved ~= nil then return saved == true end
+    return IB.DefaultOn(addonLoaded)
+end
 local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
 
 -- Pure: one word -> an item id, or nil.
@@ -963,7 +984,7 @@ ns.commands.infobar = function(arg)
     local names = {}
     for _, m in ipairs(IB.METRICS) do names[#names + 1] = m.id end
     if bad then ns:Print("info bar: no item called \"" .. bad .. "\".") end
-    ns:Print(string.format("info bar: %s, %s%s, text %d, background %d%%, showing: %s. /flow infobar on|off|top|bottom|free|lock|unlock|reset|labels|nolabels|font <8-24>|opacity <0-100>|add <item>|remove <item>|show <items>. Items: %s",
+    ns:Print(string.format("info bar: %s, %s%s, text %d, background %d%%, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
         IB.Shown() and "on" or "off", dock(), d.infoBarLocked and ", locked" or "",
         IB.Clamp(d.infoBarFont, 8, 24, IB.FONT), IB.Clamp(d.infoBarOpacity, 0, 100, IB.OPACITY),
         table.concat(IB.Chosen(), " "), table.concat(names, " ")))

@@ -17,6 +17,15 @@ ns:Register("test", "info bar: chosen metrics read from a line of words", functi
     t:ok(not mage:find("ammo") and not mage:find("shards"), "a mage gets neither")
 end)
 
+ns:Register("test", "info bar: on by default, off when another bar add-on is loaded", function(t)
+    local IB = ns.infoBar
+    t:ok(IB.DefaultOn(function() return false end), "no other bar add-on: on")
+    t:ok(not IB.DefaultOn(function(name) return name == "Titan" end), "Titan Panel loaded: off")
+    t:ok(not IB.DefaultOn(function(name) return name == "ElvUI" end), "ElvUI loaded: off")
+    t:ok(IB.DefaultOn(function() error("x") end), "a check that errors: on, no error")
+    t:ok(IB.DefaultOn(nil), "no way to check: on")
+end)
+
 ns:Register("test", "info bar: old settings migrate once", function(t)
     local IB = ns.infoBar
     local d = IB.Migrate({ infoBarLayout = "strip", infoBarPoint = { "TOP", "TOP", 5, -20 }, infoBarSize = { 320, 20 },
