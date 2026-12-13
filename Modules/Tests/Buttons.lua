@@ -55,8 +55,15 @@ ns:Register("test", "buttons: a job on, off, on several buttons; Only these jobs
     local J = ns.buttons
     local four = { v = 2, count = 4, btn = J.Default(4, "dps"), layout = "row" }
     local on = J.WithJobOn(four, 3, "buffs", true)
-    t:ok(J.HasOf(on, 3, "buffs") and J.HasOf(on, 4, "buffs") and not J.HasOf(four, 3, "buffs"), "Buffs on button 3 too: on two buttons (the map it came from is left alone)")
-    t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3,4", "its buttons, in order")
+    t:ok(J.HasOf(on, 3, "buffs") and not J.HasOf(on, 4, "buffs") and J.HasOf(four, 4, "buffs"), "Buffs ticked on button 3 moves there: one button only (the map it came from is left alone)")
+    t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3", "its one button")
+    t:eq(table.concat(J.ButtonsOfMap(J.WithJobOn(four, 3, "fight", true), "fight"), ","), "1,2,3", "Fight can be on several buttons")
+    -- A set-up saved with Buffs and Out in the world on buttons 1 and 2: both go to button 2.
+    local dup = { v = 2, count = 2, btn = { { jobs = { fight = true, buffs = true, world = true } }, { jobs = { heal = true, buffs = true, world = true } } } }
+    local tidy, moved = J.Tidy(dup)
+    t:ok(not J.HasOf(tidy, 1, "buffs") and J.HasOf(tidy, 2, "buffs") and not J.HasOf(tidy, 1, "world") and J.HasOf(tidy, 2, "world"), "tidied: Buffs and Out in the world on button 2 only")
+    t:eq(moved and #moved or 0, 2, "two jobs moved, each said")
+    t:ok(select(2, J.Tidy(tidy)) == nil, "a tidy set-up is left alone")
     local off = J.WithJobOn(four, 4, "buffs", false)
     t:ok(not J.ButtonsOfMap(off, "buffs")[1], "off: nobody buffs")
     t:ok(J.HasOf(J.WithJobOn(four, 1, "fight", false), 1, "fight"), "button 1 keeps Fight: it's the Flow key")
@@ -2337,6 +2344,35 @@ ns:Register("test", "click: Button 1 rests you after a fight, in the buttons' me
     t:ok(type(BB.RestKey) == "function", "button 1 asks for it")
     local okK = pcall(BB.RestKey)
     t:ok(okK, "asking works")
+end)
+
+-- "Now my number two button is only showing Purify instead of all of my buffs that I need": a paladin's
+-- button 2 with Rest, Buffs, Cures and "Only these jobs". Blessings, seals, the aura and Righteous Fury
+-- came in as "other" fillers (the class's buff rules are only a candidate while one is missing), so
+-- "Only these jobs" kept them all off and Purify, a cure, was the only press left.
+ns:Register("test", "button plan: a class's own buffs are the Buffs job's, on a button with only its jobs", function(t)
+    local BP = ns.buttonPlan
+    local def = { priority = {
+        { spell = "Devotion Aura", kind = "buff" }, { spell = "Righteous Fury", kind = "buff" },
+        { spell = "Blessing of Might", kind = "buff" }, { spell = "Seal of Righteousness", kind = "buff" },
+        { spell = "Attack", target = true },
+    }, priorities = { aoe = { { spell = "Blessing of Kings", kind = "buff" } } } }
+    local set = BP.ClassBuffs(def)
+    t:ok(set["Blessing of Might"] and set["Seal of Righteousness"] and set["Devotion Aura"] and set["Righteous Fury"] and set["Blessing of Kings"], "the class's buff rules are its buffs")
+    t:ok(not set["Attack"], "an attack isn't")
+    t:eq(BP.OtherKind(nil, nil, true), "buff", "a class buff filler is a buff")
+    t:eq(BP.OtherKind("defensive", nil, true), "utility", "a defence stays the fight's (Blessing of Protection)")
+    local cands = { { step = { spell = "Purify" }, kind = "cure", score = 59 } }
+    for i, spell in ipairs({ "Blessing of Might", "Seal of Righteousness", "Devotion Aura", "Righteous Fury" }) do
+        cands[#cands + 1] = { step = { spell = spell, standby = true }, kind = BP.OtherKind(nil, nil, set[spell]), score = 20 - i * 0.01 }
+    end
+    local kinds = BP.KindsOf({ "rest", "buffs", "cures", "world" })
+    local plan = BP.Allocate(cands, { { b = 1, kinds = BP.KindsOf({ "fight" }), only = true, fights = true, keyHeld = true },
+        { b = 2, kinds = kinds, only = true } }, {})
+    local on2 = {}
+    for _, slot in ipairs(BP.SLOTS) do local s = plan[2][slot]; if s then on2[s.spell] = true end end
+    t:ok(on2["Purify"], "Purify is still on button 2 (Cures)")
+    t:ok(on2["Blessing of Might"] and on2["Seal of Righteousness"] and on2["Devotion Aura"] and on2["Righteous Fury"], "and the blessing, seal, aura and Righteous Fury are on it with it")
 end)
 
 -- 0.35.838: "R is set to Buff your group only, yet shows Nature's Grasp, Entangling Roots and War Stomp."

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.958
+
+- **A job other than Fight or Heal your group sits on one button only.** A set-up that had the same job on two buttons is moved to one and Flow says so. A class's own buffs (a paladin's blessings, seals, aura, Righteous Fury) now count as the Buffs job, so a button with Buffs and "Only these jobs" keeps them instead of showing only Purify.
+  (Thanks, BIMpossible: pull request 63.)
+
 ## 0.35.957
 
 - **Minimap frame markers.** With Flow's minimap frame on, the step, your profession step, a party member and a dungeon each get a marker in the frame's groove, toward where they are (red for your corpse while you run back). "Minimap markers: Dots / Small arrows" in Settings under Minimap frame, or `/flow nav markers dots|arrows`; each marker has its own tick. One marker per target: past the minimap's edge the groove marker replaces the rim arrow.

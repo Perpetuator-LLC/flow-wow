@@ -67,6 +67,12 @@ local JOBS = {
 }
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 
+-- The jobs that belong on one button only: on two, the first button takes
+-- every spell and the other shows none of them ("why would you want buffs on
+-- both?"). Fight and Heal your group can be on several: more attacks or more
+-- heals to press.
+J.ONE_BUTTON = { heal = true, cures = true, buffs = true, rest = true, world = true }
+
 -- The jobs, in order: { { key, def } }.
 function J.Jobs()
     local out = {}
@@ -209,7 +215,35 @@ function J.WithJobOn(map, b, job, on)
     if not (out.btn[b] and ns:Get("buttonJob", job)) then return out end
     if b == 1 and job == "fight" then on = true end
     out.btn[b].jobs[job] = on and true or nil
+    -- A one-button job ticked here moves here: off every other button.
+    if on and J.ONE_BUTTON[job] and (out.count or 1) >= 2 then
+        for o = 1, J.MAX do
+            if o ~= b and out.btn[o] then out.btn[o].jobs[job] = nil end
+        end
+    end
     return out
+end
+
+-- Pure: a map where each one-button job is on one button only: the last
+-- button that had it (button 1, the Flow key, is the catch-all, so a later
+-- button's tick is the one you meant). -> map, { { job, from = { b... }, to = b } } (nil when nothing moved)
+function J.Tidy(map)
+    if not (map and type(map.btn) == "table") or (map.count or 1) < 2 then return map, nil end
+    local out, moved = nil, nil
+    for job in pairs(J.ONE_BUTTON) do
+        local on = {}
+        for b = 1, map.count do
+            if J.HasOf(map, b, job) then on[#on + 1] = b end
+        end
+        if #on > 1 then
+            out = out or copyMap(map)
+            local keep = on[#on]
+            for i = 1, #on - 1 do out.btn[on[i]].jobs[job] = nil end
+            moved = moved or {}
+            moved[#moved + 1] = { job = job, from = { unpack(on, 1, #on - 1) }, to = keep }
+        end
+    end
+    return out or map, moved
 end
 function J.WithOnly(map, b, on)
     local out = copyMap(map)
@@ -293,6 +327,19 @@ function J.Map()
         m = J.FromFlags(ns.db.buffButton, ns.db.actions, ns.db.rotation, J.Role())
         ns.db[key] = m
     end
+    -- A set-up saved with a one-button job on two buttons: moved to the last one, once, and said.
+    local tidy, moved = J.Tidy(m)
+    if moved then
+        ns.db[key] = tidy
+        m = tidy
+        for _, mv in ipairs(moved) do
+            local def = ns:Get("buttonJob", mv.job)
+            local from = {}
+            for _, b in ipairs(mv.from) do from[#from + 1] = tostring(b) end
+            ns:Print(string.format("%s was ticked on more than one button, so button %s showed none of it: it's on button %d now (right-click a button to move it).",
+                def and def.name or mv.job, table.concat(from, ", "), mv.to))
+        end
+    end
     return m
 end
 function J.Count() return J.Map().count or 1 end
@@ -363,7 +410,13 @@ function J.Noted(what, on)
     elseif what == "fishOnSelf" then
         m = J.WithJobOn(m, 2, "world", on)
         if not on then m = J.WithJobOn(m, 1, "world", true) end
-    elseif what == "groupBuffs" then m = J.WithJobOn(m, 1, "buffs", on)
+    elseif what == "groupBuffs" then
+        -- (On: Buffs stays where it is, else button 1. Off: off every button.)
+        if on then
+            if not J.ButtonsOfMap(m, "buffs")[1] then m = J.WithJobOn(m, 1, "buffs", true) end
+        else
+            for b = 1, J.MAX do m = J.WithJobOn(m, b, "buffs", false) end
+        end
     else return end
     ns.db[J.Shared() and "buttonsAll" or "buttons"] = m
     J.Mirror()   -- (the other settings that follow from it)
@@ -613,6 +666,10 @@ function J.MenuItems(b)
         local locked = (b == 1 and j.key == "fight") or count == 1
         local why = (count == 1 and " (One button does every job: add a button to split them.)")
             or ((b == 1 and j.key == "fight") and " (Button 1 is the Flow key: it always fights.)") or ""
+        if why == "" and J.ONE_BUTTON[j.key] and not J.Has(b, j.key) then
+            local other = J.ButtonsOf(j.key)[1]
+            if other then why = string.format(" (One button only: ticking it here takes it off button %d.)", other) end
+        end
         items[#items + 1] = { text = j.def.name, tip = (j.def.tip or "") .. why, checked = J.Has(b, j.key), stay = true,
             disabled = fight or locked,
             refresh = function(it) it.checked = J.Has(b, j.key) end,
