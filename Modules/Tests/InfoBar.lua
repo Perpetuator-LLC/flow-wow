@@ -66,6 +66,8 @@ ns:Register("test", "info bar: tiles and tip lines", function(t)
     t:eq(tip[#tip], IB.CLICK, "the tip ends with the click line")
     t:eq(IB.Clamp("30", 8, 24, 12), 24, "font size clamped")
     t:eq(IB.Clamp("x", 8, 24, 12), 12, "not a number: the default")
+    t:eq(IB.PushedY(-13, 24, true), -37, "docked at the top: the buffs move down by the bar's height")
+    t:eq(IB.PushedY(-13, 24, false), -13, "not at the top: back where the game had them")
     t:eq(IB.Tiles({ "xp" }, { xp = { cur = 50, max = 200, rested = 100 } })[1].text, "25% |cff4fa0ff+50%|r", "rested shown after the share")
     t:eq(IB.Tiles({ "location" }, { location = { zone = "Elwynn Forest", x = 0.4123, y = 0.6 } })[1].text,
         "Elwynn Forest (41.2, 60.0)", "zone and coordinates")

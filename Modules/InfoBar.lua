@@ -657,6 +657,53 @@ local function render()
     for i = #seps + 1, #sepTex do sepTex[i]:Hide() end
 end
 
+-- Docked at the top, the bar pushes the minimap and the buffs down by its height, the way Titan
+-- Panel does ("The info bar is blocking the minimap zone title"). Only frames still on their own
+-- place at the top of the screen are moved, never one another add-on has put somewhere else, and
+-- never in a fight. /flow infobar push off turns it off.
+IB.PUSHED = { "MinimapCluster", "BuffFrame", "PlayerFrame", "TargetFrame", "QuestWatchFrame",
+    "ObjectiveTrackerFrame", "Questie_BaseFrame", "DurabilityFrame" }
+local pushedFrom = {}   -- name -> { point, rel, relPoint, x, y } as the game had it
+local pushWaiting
+-- Pure: the y a pushed frame gets. -> number
+function IB.PushedY(y, barH, on) return on and (y - barH) or y end
+local function pushOn() return db().infoBarPush ~= false and IB.Shown() and dock() == "top" end
+local applyPush
+applyPush = function()
+    if InCombatLockdown and InCombatLockdown() then
+        if not pushWaiting then
+            pushWaiting = CreateFrame("Frame")
+            pushWaiting:SetScript("OnEvent", function(self)
+                self:UnregisterAllEvents(); applyPush() end)
+        end
+        pushWaiting:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    local on, h = pushOn(), barHeight()
+    for _, name in ipairs(IB.PUSHED) do
+        local f = _G[name]
+        if f and f.GetPoint and f:GetNumPoints() == 1 then
+            local p, rel, rp, x, y = f:GetPoint(1)
+            local was = pushedFrom[name]
+            if not was then
+                if rel == UIParent and type(p) == "string" and p:find("^TOP") and finite(x) and finite(y) then
+                    was = { p, rp, x, y }; pushedFrom[name] = was
+                end
+            elseif not (rel == UIParent and p == was[1]) then
+                was = nil; pushedFrom[name] = nil   -- (someone else moved it: leave it be)
+            end
+            if was then
+                f:ClearAllPoints()
+                f:SetPoint(was[1], UIParent, was[2], was[3], IB.PushedY(was[4], h, on))
+            end
+        end
+    end
+end
+IB._applyPush = function() applyPush() end   -- (tests)
+if hooksecurefunc and type(UIParent_ManageFramePositions) == "function" then
+    hooksecurefunc("UIParent_ManageFramePositions", function() if bar then applyPush() end end)
+end
+
 local function place()
     local d = db()
     local where = dock()
@@ -681,6 +728,7 @@ local function place()
     -- The gold-ish edge sits on the side facing the screen.
     bar.edgeTop:SetShown(where ~= "top")
     bar.edgeBottom:SetShown(where ~= "bottom")
+    applyPush()
 end
 
 local function build()
@@ -758,6 +806,7 @@ function IB.Refresh()
         if bar then
             bar:UnregisterAllEvents()
             bar:Hide()
+            applyPush()   -- (puts the minimap and buffs back)
         end
         values = {}
         return
@@ -908,6 +957,7 @@ ns.commands.infobar = function(arg)
         local id = IB.Id(rest)
         if id then d.infoBarMetrics = table.concat(IB.With(IB.Chosen(), id, word == "add"), " ") else bad = rest end
     elseif word == "reset" then d.infoBarPoint, d.infoBarDock = nil, "top"
+    elseif word == "push" then d.infoBarPush = (rest ~= "off")
     end
     IB.Refresh()
     local names = {}
