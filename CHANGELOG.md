@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Unit frames of Flow's own** (off until you switch them on; not checked in game yet). Your player, target, target's target, pet and party (up to four) as plain frames: a health bar coloured by class (players) or by how the unit feels about you (everything else), with the name, level and health on it, a power bar under it, a cast bar for you and your target, the target's buffs above and debuffs below (yours first), and your party's debuffs at the right. Dead, ghost and offline say so; a party member out of range fades; a raid marker shows on top. Left-click targets, right-click opens the unit's menu. They only read: nothing here casts or changes the game, and they are made out of combat (switched on in a fight, they appear when it ends). While they are on, the game's own player, target and party frames are made invisible and unclickable (untick "Unit frames: hide the game's own" to keep both). To switch on: tick "Unit frames" in Flow Settings, On your screen, or /flow frames on. To move them: tick "Unit frames: move them" (every frame shows as a green square to drag), then lock again. /flow frames also takes reset, scale 0.5 to 2, text both|percent|current|none and stock on|off.
+
 ## 0.35.951
 
 - **The arrow no longer goes back and forth between "straight" and "along your trail" in a doorway**

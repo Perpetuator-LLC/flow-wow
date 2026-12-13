@@ -1000,7 +1000,10 @@ Flow for WoW is a separate project from Flow Engine.
   you click. `/flow buttons`; one registration each (`gameButton`).
 
 ### Quality of life
-- **Each character keeps its own**: fights, trainer, recipes, profession plan, role, hidden
+- **Unit frames** (off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
+  frames for you, your target, its target, your pet and your party: health and power bars, a cast bar, the
+  target's buffs and debuffs. Movable (`/flow frames unlock`); the game's own frames are made invisible while they
+  stand in for them.- **Each character keeps its own**: fights, trainer, recipes, profession plan, role, hidden
   steps and the like are saved per character, so "Ways to improve" and the route are about the
   character you're on. Settings, learned trails and NPC places are shared by all of them.
 - **Options > AddOns > Flow**: Flow's options, with a search box, grouped by when you use them

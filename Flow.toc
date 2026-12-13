@@ -148,6 +148,7 @@ Modules\MeterRuns.lua
 Modules\Deaths.lua
 Modules\PlateThreat.lua
 Modules\PlateCombo.lua
+Modules\UnitFrames.lua
 Modules\Fight\Profiler.lua
 Modules\Fight\Speed.lua
 Modules\Fight\Choices.lua
@@ -318,6 +319,7 @@ Modules\Tests.lua
 Modules\Tests\Class.lua
 Modules\Tests\ClassRotations.lua
 Modules\Tests\Buttons.lua
+Modules\Tests\UnitFrames.lua
 Modules\Tests\MapPaths.lua
 Modules\Tests\Flights.lua
 Modules\Tests\MapButton.lua
