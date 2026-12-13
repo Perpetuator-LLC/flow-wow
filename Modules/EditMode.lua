@@ -23,6 +23,8 @@
 --     Behaviour ticks never opt in, so edit mode can't flip how Flow acts. Listed under the tick's
 --     window (arrow, tracker or buttons), else "On your screen".
 --   * a few ticks drawn by Flow Settings itself (E.EXTRAS: the minimap's)
+--   * registry "editEntry" (0.35.941): what another file lists here that isn't a tick; with
+--     `sample = true` a stand-in that only shows while edit mode is open (the roll window's)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -116,7 +118,7 @@ function E.Entries(windows, defs, extras)
         end
     end
     for _, x in ipairs(extras or {}) do
-        add({ label = x.label, tip = x.tip, place = x.place, frame = x.frame, get = x.get, set = x.set })
+        add({ label = x.label, tip = x.tip, place = x.place, frame = x.frame, get = x.get, set = x.set, sample = x.sample })
     end
     local rank = {}
     for i, p in ipairs(E.PLACES) do rank[p] = i end
@@ -137,7 +139,25 @@ function E.Build()
         windows[#windows + 1] = { key = key, name = w.name, order = w.order, hidden = w.hidden, show = w.show, hide = w.hide }
     end
     local defs = ns.settings and ns.settings.extraChecks
-    return E.Entries(windows, defs, E.EXTRAS)
+    -- (0.35.941) Registry "editEntry": something another file lists here that isn't a tick of Flow
+    -- Settings (the roll window's sample, Gear/RollWindow.lua).
+    local extras = {}
+    for _, x in ipairs(E.EXTRAS) do extras[#extras + 1] = x end
+    for _, x in ns:Each("editEntry") do extras[#extras + 1] = x end
+    return E.Entries(windows, defs, extras)
+end
+
+-- (0.35.941) A sample (`sample = true`: a stand-in Flow shows only so you can see and move something
+-- of the game's) is never kept: it goes when edit mode ends, however it ends.
+function E.HideSamples(list)
+    local n = 0
+    for _, e in ipairs(list or {}) do
+        if e.sample then
+            pcall(e.set, false)
+            n = n + 1
+        end
+    end
+    return n
 end
 
 -- Is a feature on? (A get that errors counts as off.)
@@ -240,6 +260,7 @@ function E.Done()
     if not E.active then return end
     E.active = false
     saved().undo = nil
+    E.HideSamples(entries)
     undraw()
     ns:Print("edit mode: your choices are kept.")
 end
@@ -266,6 +287,7 @@ end
 function E.OnCombat()
     if not E.active then return end
     E.active = false
+    E.HideSamples(entries)   -- (Flow's own plain frames: they can go in a fight)
     undraw()
     waiting = true
     ns:Print("a fight started: edit mode closed. What it turned on goes back when the fight ends.")

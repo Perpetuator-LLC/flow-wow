@@ -10,9 +10,14 @@
 -- Greed", and for an upgrade one line in chat too, since the roll window can
 -- be gone in a moment. Flow never rolls for you.
 --
--- Flow only adds a line of text to the game's window: it doesn't move, show,
--- hide or click anything of it. "Roll hints" in Flow Settings (In a group)
--- turns it off. /flow roll <item link> says the verdict for any item.
+-- This file only adds a line of text and marks to the game's window: it
+-- doesn't move, show, hide or click anything of it. "Roll hints" in Flow
+-- Settings (In a group) turns it off. /flow roll <item link> says the verdict
+-- for any item.
+-- (0.35.941) Where the window comes up is Gear/RollWindow.lua's: only once you
+-- dragged its sample (Flow Edit Mode, /flow roll window) does Flow set the
+-- anchor of the frame the game stacks its rolls in. It still never shows,
+-- hides or clicks it.
 
 local _, ns = ...
 local R = {}
@@ -207,8 +212,11 @@ ns:On("START_LOOT_ROLL", function(rollID)
 end)
 
 ns.commands.roll = function(arg)
+    -- (0.35.941) /flow roll window: where the roll window comes up (Gear/RollWindow.lua).
+    local rest = (arg or ""):match("^%s*[Ww]indow%s*(.*)$")
+    if rest and ns.rollWindow then return ns.rollWindow.Command(rest) end
     local link = (arg or ""):match("(|c.-|h|r)") or (arg or ""):match("(|H.-|h.-|h)")
-    if not link then ns:Print("/flow roll <shift-click an item>: is it an upgrade for you (Need) or not (Greed)? Flow only says; it never rolls.") return end
+    if not link then ns:Print("/flow roll <shift-click an item>: is it an upgrade for you (Need) or not (Greed)? Flow only says; it never rolls. /flow roll window: see and move where the roll window comes up.") return end
     local v = R.For(link)
     ns:Print(link .. ": " .. (v and v.text or "not gear Flow can judge (or not loaded yet)"))
 end

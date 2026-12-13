@@ -141,7 +141,8 @@ Flow for WoW is a separate project from Flow Engine.
   them is edit mode's (above).
 - **Flow Edit Mode** (`/flow edit`, or the arrow's right-click menu, What Flow shows): everything Flow can
   show turns on at once with a box over each; click Hide on what you don't want. Done keeps it, Put back
-  returns everything to how it was. Its Edit buttons ends it and opens the buttons' own edit mode, where
+  returns everything to how it was. It also shows a sample where the game's roll window comes up, to
+  drag (below, "Move the roll window"). Its Edit buttons ends it and opens the buttons' own edit mode, where
   a right-drag pulls the self button out of the Flow button (and dropping it back in puts it away).
 - **Heals go where you'd expect**: every heal on every button (the self button's presses, the target
   button's Shift heal, button 3's heal) goes on a friendly player you have targeted, else on you. Tick
@@ -796,6 +797,11 @@ Flow for WoW is a separate project from Flow Engine.
   arrow and its figure for an upgrade, or what Flow would do with it (the gold coin to vendor,
   the auctioneer's mark, DE), and the spec marks along the bottom; with "Flow: upgrade +2.1:
   Need" or "Flow: not an upgrade: Greed, then vendor it" above it. Flow never rolls for you.
+- **Move the roll window** (0.35.941, not checked in game yet): Flow Edit Mode (`/flow edit`) and
+  `/flow roll window` show a sample of Flow's own where the game's Need / Greed window comes up. Drag
+  it and the game's roll windows come up there from then on, for every character (several rolls still
+  stack upward as the game stacks them). "Game's place" on the sample (or `/flow roll window back`)
+  forgets the spot. Until you drag the sample Flow touches nothing of the roll window.
 - **Weapon skills**: Flow knows which weapon skills you've trained; an upgrade that needs one
   puts a weapon master step on the route. Weapons your class can never use are marked to sell.
 - **Inventory** (`/flow inventory`): every item in your bags with what Flow would do (sell,

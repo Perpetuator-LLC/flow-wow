@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.941
+
+- **You can see where the Need / Greed roll window comes up, and move it** (not checked in game yet).
+  "I can't seem to move the roll window, where is it? how can I show it and move it?" The roll window is
+  the game's own and only shows during a roll, so Flow shows a sample of its own in its place.
+  - **Flow Edit Mode** (`/flow edit`) now lists "Roll window", and `/flow roll window` opens it by
+    itself: a small window titled "Roll window (a sample)" stands where the game's roll window comes up.
+  - **Drag the sample** where you want it. From then on the game's roll windows come up there, on every
+    character. Several rolls at once still stack upward, as the game stacks them.
+  - **"Game's place"** on the sample (or `/flow roll window back`) forgets your spot: the game places the
+    window itself again.
+  - Until you drag the sample, Flow touches nothing of the roll window. If the sample says "a guess",
+    no roll has come up yet, so Flow doesn't know the game's place; drag it anyway.
+  - Flow still never rolls, shows, hides or clicks the roll window. In a fight it only moves it if the
+    game allows; otherwise the move waits for the fight to end.
+  - If a roll comes up somewhere other than your spot, Flow notes it by itself (`/flow problems`), and
+    `/flow roll window why` says what it found.
+
 ## 0.35.940
 
 - **Flow Auctions has a Market view: the whole market in one table.** After Summary, Sell and Buy
