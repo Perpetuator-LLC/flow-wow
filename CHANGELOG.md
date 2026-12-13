@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.956
+
+- **Your Buffs** (from Z-Flow). A small strip under your player frame lists the buffs on you with the time left, soonest first, and names one of your own that ran out so you can cast it again. Drag it to move it (no snapping; it stays put by the corner it grows from); `/flow buffs down|up|right|left` picks which way the rows run. A tick in Flow Settings, and one in Flow Buttons beside how many buttons.
+  (Thanks, BIMpossible: pull request 68.)
+
 ## 0.35.955
 
 - **Crafting: what you're missing for recipes you know.** Flow Batch lists, under Make, the recipes you're close to: each missing material with how many, and who sells it when a vendor does. A material's tooltip says which of your recipes use it: how many more you need, or how many you can make.
