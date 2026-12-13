@@ -203,7 +203,10 @@ Flow for WoW is a separate project from Flow Engine.
   "Flow's menus open in a fight" (On your screen) lets the windows' menus open in one. The buttons' never do.
 - **Flow Dungeon Quests**: every dungeon on the left, and every quest Flow knows for the one you pick: in
   your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
-  leave without it), later, not for you. Show on map, Plan the run, and Flow Dungeon Map for its inside
+  leave without it), later, not for you. Each dungeon says how far you are with it ("2 of 4 done", how many
+  are in your log, how many you could get now) and has a map icon that opens Flow Dungeon Map on it; the one
+  you pick says this run's count on its own line and has the three route choices (Off my route, With my
+  questing, Clear custom route, add this dungeon). Show on map, and Flow Dungeon Map for its inside
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, the world map's Flow button menu, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when

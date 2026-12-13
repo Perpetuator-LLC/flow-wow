@@ -3,9 +3,8 @@
 -- Flow Dungeon Quests: every dungeon on the left, and on the right
 -- every quest Flow knows for the one you pick, grouped by what it is for
 -- you — in your log, to pick up before you go, starts inside, later, not
--- for you. Two buttons do the pathing: "Show on map" puts your waypoint
--- on the entrance, "Plan the run" prepares the run (the key badge's own
--- action), so its pickups and then the entrance go on your route.
+-- for you. "Show on map" puts your waypoint on the entrance; the three
+-- route choices (0.35.933, below) put the run on your route.
 --
 -- The shape is Z-Flow's Dungeon Quests window (the owner's other add-on),
 -- on Flow's own data: the states are Dungeons.lua's (D.State), the groups
@@ -13,9 +12,22 @@
 -- and the next step are Flow's own words (DungeonQuests.lua, D.QuestInfo).
 -- The key badge stays as it is; this is the standing place it never had.
 --
--- Reading only, and it opens only when asked: the Dungeons section of the
--- arrow's menu, its button on Flow Dungeon Map, or /flow dungeonwindow.
--- Nothing here is on the route, and nothing opens itself.
+-- It opens only when asked: the Dungeons section of the arrow's menu, its
+-- button on Flow Dungeon Map, or /flow dungeonwindow. Nothing opens itself,
+-- and only the route choices change your route.
+--
+-- (0.35.933) "Blackfathom Deeps: 7 of 8 done ... I'm looking at it: how do I
+-- view the dungeon? ... pick dungeons to fold into my journey" (the player,
+-- of Questie's My Journey; phase 1 of the Flow Journey proposal).
+-- Each dungeon on the left has its whole count ("2 of 4 done · 1 in log · 2
+-- to get": DW.WholeCounts, its quests for you), a tick when it's on your
+-- route, and a map icon that opens Flow Dungeon Map on it (DungeonFocus.lua's
+-- opener, 0.35.928). The picked one says its whole count on the top line and
+-- this trip's run on a line of its own (DW.RunText, D.Counts), and has the
+-- three choices of its menu (D.MODES through D:SetRunMode): Off my route,
+-- With my questing ("Plan the run" until 0.35.933), Clear custom route, add
+-- this dungeon. The counts are a few dungeons a pass (DW.COUNT_PASS), never
+-- in a fight, kept until the runs are worked out again (D.gen).
 --
 -- (0.35.851) Beside Flow Dungeon Map, not a tab of it: the map is the inside
 -- of one dungeon (its picture, bosses and loot); this is the list of every
@@ -140,15 +152,83 @@ function DW.FilterCatalog(catalog, text)
     return out
 end
 
--- The line over the quests: the dungeon, its quest levels, how many
--- quests, how many of them done.
-function DW.SummaryText(name, levels, total, done)
+-- (0.35.933) The whole dungeon at a glance: "Blackfathom Deeps: 7 of 8 done" (the player, of Questie's My Journey).
+-- Of its quests for you (not those for another class, race or faction, or that a quest you did ruled out): how
+-- many you've done, how many are in your log, how many you could get for a run at your level (to pick up, after
+-- a short lead-in, or inside). The whole dungeon, not this trip: this run's counts are DW.RunText's.
+-- Pure: list is D:QuestList's, fin { [id] = true } your log's finished quests.
+function DW.WholeCounts(list, fin, level)
+    local DQ, D = ns.dungeonQuests, ns.dungeons
+    local c = { done = 0, forYou = 0, log = 0, get = 0, cant = 0 }
+    for _, e in ipairs(list or {}) do
+        local kind = DQ.Kind(e, fin and fin[e.id], level, D and D.LEVEL_ABOVE)
+        if kind == "cant" then
+            c.cant = c.cant + 1
+        else
+            c.forYou = c.forYou + 1
+            if kind == "done" then c.done = c.done + 1
+            elseif kind == "on" or kind == "complete" then c.log = c.log + 1
+            elseif kind == "get" or kind == "chain" or kind == "inside" then c.get = c.get + 1 end
+        end
+    end
+    return c
+end
+
+-- Pure: "2 of 4 done", or that none is for you.
+function DW.WholeText(c)
+    if type(c) ~= "table" or (c.forYou or 0) == 0 then return "no quests for you" end
+    return string.format("%d of %d done", c.done or 0, c.forYou)
+end
+
+-- Pure: a dungeon's second line on the left: "2 of 4 done · 1 in log · 2 to get".
+function DW.LeftLine(c)
+    if type(c) ~= "table" then return "" end
+    local text = DW.WholeText(c)
+    if (c.log or 0) > 0 then text = text .. " \194\183 |cffffd200" .. c.log .. " in log|r" end
+    if (c.get or 0) > 0 then text = text .. " \194\183 |cff66dd66" .. c.get .. " to get|r" end
+    return text
+end
+
+-- The line over the quests: the dungeon, its quest levels, and the whole
+-- dungeon's count (c: DW.WholeCounts).
+function DW.SummaryText(name, levels, c)
     local head = tostring(name or "Dungeon")
     if levels then head = head .. " \226\128\148 quests level " .. levels end
-    local n = total or 0
-    local text = head .. ": " .. (n == 1 and "1 quest" or (n .. " quests"))
-    if done and done > 0 then text = text .. ", " .. done .. " done" end
+    return head .. ": " .. DW.WholeText(c)
+end
+
+-- (0.35.933) Pure: this trip's runs of the dungeon (D:Run tables, a wing each), on a line of their own so "2 of 4
+-- done" and "1 to pick up" never read as one count: "This run: 1 in your log, 1 to pick up · about 1.4x your
+-- questing XP an hour". The counts are D.Counts', the worth the best run's.
+function DW.RunText(runs)
+    local D = ns.dungeons
+    local on, missing, inside, n, best = 0, 0, 0, 0, nil
+    for _, r in ipairs(runs or {}) do
+        local c = D.Counts(r)
+        on, missing, inside, n = on + c.on, missing + c.missing, inside + c.inside, n + 1
+        local ratio = r.worth and r.worth.ratio
+        if ratio and (not best or ratio > best) then best = ratio end
+    end
+    if n == 0 then return "This run: none at your level now." end
+    local parts = {}
+    if on > 0 then parts[#parts + 1] = on .. " in your log" end
+    if missing > 0 then parts[#parts + 1] = missing .. " to pick up" end
+    if inside > 0 then parts[#parts + 1] = inside .. (inside == 1 and " starts" or " start") .. " inside" end
+    local text = (n > 1 and ("This run (" .. n .. " wings): ") or "This run: ")
+        .. (#parts > 0 and table.concat(parts, ", ") or "nothing left to do")
+    if best then text = text .. string.format(" \194\183 about %.1fx your questing XP an hour", best) end
     return text
+end
+
+-- (0.35.933) Pure: which of the three route choices a dungeon is on, from its runs' (D:RunMode): any run that's
+-- the whole custom route makes it "only", any run on your route "with", else "off".
+function DW.ModeOf(modes)
+    local mode = "off"
+    for _, m in ipairs(modes or {}) do
+        if m == "only" then return "only" end
+        if m == "with" then mode = "with" end
+    end
+    return mode
 end
 
 -------------------------------------------------------------------------------
@@ -218,10 +298,19 @@ DW.selected = nil      -- the dungeon key picked on the left
 DW.searchText = ""
 DW.openGroups = {}     -- folded groups the player has opened, by group id
 DW.shownGen = nil      -- what the window last drew, to redraw on a change
+-- (0.35.933) The left list is wider for each dungeon's counts, and the right side starts after it.
+DW.LEFT_W = 200        -- a dungeon's row on the left
+DW.RIGHT_X = 256       -- where the right side starts
+DW.LEFT_ROW_H = 32     -- name and levels, then the counts
+DW.COUNT_PASS = 6      -- dungeons counted a pass (D:QuestList each), so opening the window doesn't hitch
+DW.counts = {}         -- [dungeon key] = { gen, c }: the left list's counts, until the runs are worked out again
+-- The map icon on each dungeon: the game's own world-map picture.
+DW.MAP_ICON = "Interface\\WorldMap\\WorldMap-Icon"
+DW.ON_ROUTE_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonWindow", UIParent)
-    f:SetSize(680, 470)
+    f:SetSize(DW.RIGHT_X + 466, 490)
     f:SetPoint("CENTER", 0, 20)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
@@ -244,7 +333,7 @@ local function build()
     f.searchLabel:SetPoint("TOPLEFT", 10, -32)
     f.searchLabel:SetText("Dungeons")
     f.search = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    f.search:SetSize(172, 20)
+    f.search:SetSize(DW.LEFT_W + 4, 20)
     f.search:SetPoint("TOPLEFT", 14, -50)
     f.search:SetAutoFocus(false)
     f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -254,46 +343,77 @@ local function build()
     end)
     f.listScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     f.listScroll:SetPoint("TOPLEFT", 10, -78)
-    f.listScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", 198, 10)
+    f.listScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", DW.LEFT_W + 30, 10)
     f.listChild = CreateFrame("Frame", nil, f.listScroll)
-    f.listChild:SetSize(168, 100)
+    f.listChild:SetSize(DW.LEFT_W, 100)
     f.listScroll:SetScrollChild(f.listChild)
     f.listRows = {}
 
-    -- The right: the picked dungeon's name and tally, then its quests.
+    -- The right: the picked dungeon's name and whole count, its tally, this run, the route choices, its quests.
+    local x = DW.RIGHT_X
     f.summary = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.summary:SetPoint("TOPLEFT", 214, -32)
+    f.summary:SetPoint("TOPLEFT", x, -32)
     f.summary:SetPoint("TOPRIGHT", -12, -32)
     f.summary:SetJustifyH("LEFT")
     f.summary:SetWordWrap(false)
     f.tally = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.tally:SetPoint("TOPLEFT", 214, -50)
+    f.tally:SetPoint("TOPLEFT", x, -50)
     f.tally:SetPoint("TOPRIGHT", -12, -50)
     f.tally:SetJustifyH("LEFT")
     f.tally:SetWordWrap(false)
+    -- (0.35.933) This trip's run, on its own line under the whole dungeon's count.
+    f.runLine = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.runLine:SetPoint("TOPLEFT", x, -64)
+    f.runLine:SetPoint("TOPRIGHT", -12, -64)
+    f.runLine:SetJustifyH("LEFT")
+    f.runLine:SetWordWrap(false)
+    -- (0.35.933) The dungeon on your route: the three choices of its menu (D.MODES), one of them ticked.
+    f.modes = {}
+    for i, m in ipairs(ns.dungeons and ns.dungeons.MODES or {}) do
+        local b = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+        b:SetSize(20, 20)
+        if i == 1 then b:SetPoint("TOPLEFT", x - 3, -76) else b:SetPoint("LEFT", f.modes[i - 1].label, "RIGHT", 10, 0) end
+        b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.label:SetPoint("LEFT", b, "RIGHT", 1, 0)
+        b.label:SetText(m.text)
+        b.mode = m.key
+        b.tip = m.tip
+        b:SetScript("OnClick", function(self)
+            if not DW:SetMode(self.mode) then DW:Refresh() end   -- (nothing to plan: the tick goes back)
+        end)
+        b:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self.label:GetText(), 1, 0.82, 0)
+            GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+            if self.mode == "only" then
+                GameTooltip:AddLine("A dungeon in wings: the first wing at your level.", 0.7, 0.7, 0.7, true)
+            end
+            if not self:IsEnabled() then
+                GameTooltip:AddLine("Nothing to plan here at your level now.", 1, 0.5, 0.25, true)
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.modes[i] = b
+    end
     f.questScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.questScroll:SetPoint("TOPLEFT", 214, -70)
+    f.questScroll:SetPoint("TOPLEFT", x, -100)
     f.questScroll:SetPoint("BOTTOMRIGHT", -30, 46)
     f.questChild = CreateFrame("Frame", nil, f.questScroll)
     f.questChild:SetSize(424, 100)
     f.questScroll:SetScrollChild(f.questChild)
     f.headers, f.rows = {}, {}
 
-    -- The pathing: the entrance on your arrow, and the run on your route.
+    -- The pathing: the entrance on your arrow. (0.35.933: "Plan the run" is "With my questing" above now.)
     f.showMap = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.showMap:SetSize(140, 22)
-    f.showMap:SetPoint("BOTTOMLEFT", 214, 14)
+    f.showMap:SetPoint("BOTTOMLEFT", x, 14)
     f.showMap:SetText("Show on map")
     f.showMap:SetScript("OnClick", function() DW:ShowOnMap() end)
-    f.plan = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.plan:SetSize(140, 22)
-    f.plan:SetPoint("LEFT", f.showMap, "RIGHT", 8, 0)
-    f.plan:SetText("Plan the run")
-    f.plan:SetScript("OnClick", function() DW:PlanRun() end)
     -- The same dungeon's inside: Flow Dungeon Map.
     f.mapButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.mapButton:SetSize(140, 22)
-    f.mapButton:SetPoint("LEFT", f.plan, "RIGHT", 8, 0)
+    f.mapButton:SetPoint("LEFT", f.showMap, "RIGHT", 8, 0)
     f.mapButton:SetText("Flow Dungeon Map")
     f.mapButton:SetScript("OnClick", function() DW:OpenMap() end)
     f.mapButton:SetScript("OnEnter", function(self)
@@ -334,22 +454,63 @@ local function leftRow(f, i)
     local b = f.listRows[i]
     if b then return b end
     b = CreateFrame("Button", nil, f.listChild)
-    b:SetSize(168, 20)
+    b:SetSize(DW.LEFT_W, DW.LEFT_ROW_H)
     b.sel = b:CreateTexture(nil, "BACKGROUND")
     b.sel:SetAllPoints()
     b.sel:SetColorTexture(1, 0.82, 0.1, 0.22)
     b.sel:Hide()
+    -- (0.35.933) A tick when the dungeon is on your route (With my questing, or the custom route).
+    b.onRoute = b:CreateTexture(nil, "ARTWORK")
+    b.onRoute:SetSize(12, 12)
+    b.onRoute:SetPoint("TOPLEFT", 3, -3)
+    b.onRoute:SetTexture(DW.ON_ROUTE_ICON)
+    b.onRoute:Hide()
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.name:SetPoint("LEFT", 4, 0)
-    b.name:SetWidth(118)
+    b.name:SetPoint("TOPLEFT", 4, -3)
+    b.name:SetWidth(DW.LEFT_W - 72)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
     b.range = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.range:SetPoint("RIGHT", -4, 0)
+    b.range:SetPoint("TOPRIGHT", -24, -3)
+    -- (0.35.933) Its whole count: "2 of 4 done · 1 in log · 2 to get".
+    b.counts = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.counts:SetPoint("TOPLEFT", 4, -17)
+    b.counts:SetWidth(DW.LEFT_W - 8)
+    b.counts:SetJustifyH("LEFT")
+    b.counts:SetWordWrap(false)
+    b.counts:SetTextColor(0.65, 0.65, 0.65)
+    -- (0.35.933) The map icon: Flow Dungeon Map on this dungeon, without picking it first (0.35.928's opener).
+    b.mapIcon = CreateFrame("Button", nil, b)
+    b.mapIcon:SetSize(18, 18)
+    b.mapIcon:SetPoint("TOPRIGHT", -3, -1)
+    b.mapIcon:SetNormalTexture(DW.MAP_ICON)
+    b.mapIcon:SetHighlightTexture(DW.MAP_ICON, "ADD")
+    b.mapIcon:SetScript("OnClick", function(self) DW:DungeonOnMap(self:GetParent().dungeonName) end)
+    b.mapIcon:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Flow Dungeon Map", 1, 0.82, 0)
+        GameTooltip:AddLine("The inside of " .. tostring(self:GetParent().dungeonName or "this dungeon")
+            .. ": its map, its bosses and their loot, on the quest you need next there. Works in a fight.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b.mapIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self)
         DW.selected = self.key
         DW:Refresh()
     end)
+    b:SetScript("OnEnter", function(self)
+        if not self.c then return end
+        local c = self.c
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(tostring(self.dungeonName), 1, 0.82, 0)
+        GameTooltip:AddLine(DW.WholeText(c) .. " (its quests for you, the whole dungeon)", 1, 1, 1, true)
+        if c.log > 0 then GameTooltip:AddLine(c.log .. " in your log", 1, 1, 1) end
+        if c.get > 0 then GameTooltip:AddLine(c.get .. " you could get for a run at your level", 1, 1, 1) end
+        if c.cant > 0 then GameTooltip:AddLine(c.cant .. " not for you", 0.6, 0.6, 0.6) end
+        if self.onRoute:IsShown() then GameTooltip:AddLine("On your route.", 0.4, 0.87, 0.4) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.listRows[i] = b
     return b
 end
@@ -425,15 +586,106 @@ local function questRow(f, i)
     return b
 end
 
--- The picked dungeon's run, and whether "Plan the run" has work to do.
-local function planState(run)
+-- (0.35.933) The dungeon's runs Flow can plan: its runs on the usual lists (D:QuestList's runKeys), and a wing at
+-- your level with no quest for you (0.35.929: there for its entrance). D:Run tables, this trip's best first.
+function DW.RunsOf(run)
     local D = ns.dungeons
-    if not (run and D) then return false, false end
-    if #run.runKeys == 0 then return false, false end
-    for _, key in ipairs(run.runKeys) do
-        if not D:IsPrepared(key) then return true, false end
+    local out, seen = {}, {}
+    if not (D and type(run) == "table") then return out end
+    local function take(r)
+        if r and r.key and not seen[r.key] then seen[r.key] = true; out[#out + 1] = r end
     end
-    return false, true
+    for _, key in ipairs(run.runKeys or {}) do take(D:Run(key)) end
+    for _, list in ipairs({ D.empty or {}, D.lowEmpty or {} }) do
+        for _, r in ipairs(list) do if r.dungeon == run.dungeon then take(r) end end
+    end
+    return out
+end
+
+-- Which of the three the picked dungeon is on (DW.ModeOf over its runs).
+function DW:Mode(runs)
+    local D = ns.dungeons
+    local modes = {}
+    for _, r in ipairs(runs or DW.RunsOf(DW.run)) do modes[#modes + 1] = D:RunMode(r.key) end
+    return DW.ModeOf(modes)
+end
+
+-- (0.35.933) A route choice clicked: the menu's own switch (D:SetRunMode) for each of the dungeon's runs; "Clear
+-- custom route, add this dungeon" for its first (the best at your level), since the custom route is then that one
+-- run. -> false when there's nothing to plan.
+function DW:SetMode(mode)
+    local D = ns.dungeons
+    local runs = DW.RunsOf(DW.run)
+    if not (D and #runs > 0) then return false end
+    if mode == "only" then
+        D:SetRunMode(runs[1], "only")
+    else
+        for _, r in ipairs(runs) do D:SetRunMode(r, mode) end
+    end
+    DW:Refresh()
+    return true
+end
+
+-- (0.35.933) The map icon on a dungeon: Flow Dungeon Map on it, through 0.35.928's opener (on your next quest there).
+function DW:DungeonOnMap(name)
+    if not name then return false end
+    if ns.dungeonFocus and ns.dungeonFocus.Show then return ns.dungeonFocus.Show(name) end
+    if ns.dungeonMap and ns.dungeonMap.Show then ns.dungeonMap:Show(name) return true end
+    return false
+end
+
+-- Your log's finished quests: { [id] = true }.
+local function finishedInLog()
+    local fin = {}
+    for _, q in ipairs(ns.quests and ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
+        if q.complete then fin[q.id] = true end
+    end
+    return fin
+end
+
+-- (0.35.933) A dungeon's whole count for the left list, kept until the runs are worked out again (D.gen), or nil
+-- when it isn't counted yet. count: count it now (D:QuestList) if it isn't.
+local function countOf(key, fin, level, count)
+    local D = ns.dungeons
+    local gen = D.gen or 0
+    local k = DW.counts[key]
+    if k and k.gen == gen then return k.c end
+    if not count then return nil end
+    local list = D:QuestList(key)
+    if not list then return nil end
+    local c = DW.WholeCounts(list.list, fin, level)
+    DW.counts[key] = { gen = gen, c = c }
+    return c
+end
+
+-- The dungeons on your route now: { [dungeon key] = true }, from the runs prepared (the custom route's are too).
+local function onRouteSet()
+    local D = ns.dungeons
+    local out = {}
+    local ok, keys = pcall(D.PreparedKeys, D)
+    for _, key in ipairs(ok and keys or {}) do
+        local r = D:Run(key)
+        if r and r.dungeon then out[r.dungeon] = true end
+    end
+    return out
+end
+
+-- More dungeons to count: another pass shortly, while the window is open and you're not in a fight.
+local function countLater()
+    if DW.countPending or not (C_Timer and C_Timer.After) then return end
+    DW.countPending = true
+    C_Timer.After(0.1, function()
+        DW.countPending = nil
+        if frame and frame:IsShown() and not InCombatLockdown() then DW:Refresh() end
+    end)
+end
+
+-- The three route choices: the one the dungeon is on ticked, all of them off when there's nothing to plan.
+local function showModes(f, mode, enabled)
+    for _, b in ipairs(f.modes or {}) do
+        b:SetChecked(enabled and b.mode == mode)
+        if enabled then b:Enable(); b.label:SetTextColor(1, 1, 1) else b:Disable(); b.label:SetTextColor(0.5, 0.5, 0.5) end
+    end
 end
 
 function DW:Refresh()
@@ -441,6 +693,7 @@ function DW:Refresh()
     frame = f
     local D, DQ = ns.dungeons, ns.dungeonQuests
     DW.shownGen = DW:Signature()
+    f.runLine:SetText("")
     if not (D and D.Available and D:Available()) then
         f.summary:SetText("Dungeon quests need Questie.")
         f.tally:SetText("Install or enable the Questie add-on and the quests will appear here.")
@@ -448,7 +701,7 @@ function DW:Refresh()
         for _, b in ipairs(f.headers) do b:Hide() end
         for _, b in ipairs(f.rows) do b:Hide() end
         f.showMap:Disable()
-        f.plan:Disable()
+        showModes(f, nil, false)
         return
     end
     local catalog = D:Catalog()
@@ -456,7 +709,7 @@ function DW:Refresh()
         f.summary:SetText("Reading Questie's dungeons...")
         f.tally:SetText("")
         f.showMap:Disable()
-        f.plan:Disable()
+        showModes(f, nil, false)
         return
     end
     -- The pick: what's prepared first, else the first dungeon.
@@ -473,25 +726,40 @@ function DW:Refresh()
     if picked then DW.selected = picked.key end
 
     -- The left list, as filtered.
+    -- (0.35.933) Each with its whole count, a few dungeons counted a pass (the rest say "counting..." until then),
+    -- and a tick when it's on your route.
     local list = DW.FilterCatalog(catalog, DW.searchText)
+    local level, fin, routed = UnitLevel("player"), finishedInLog(), onRouteSet()
+    local budget = InCombatLockdown() and 0 or DW.COUNT_PASS
+    local uncounted = false
     local y = 0
     for i, d in ipairs(list) do
         local b = leftRow(f, i)
-        b.key = d.key
+        b.key, b.dungeonName = d.key, d.name
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", 0, -y)
+        local on = routed[d.key] == true
+        b.name:SetPoint("TOPLEFT", on and 17 or 4, -3)
+        if on then b.onRoute:Show() else b.onRoute:Hide() end
         b.name:SetText(d.name)
         local range = DW.RangeText(d)
         if range then b.range:SetText(range) else b.range:SetText("") end
+        local had = DW.counts[d.key] and DW.counts[d.key].gen == (D.gen or 0)
+        local c = countOf(d.key, fin, level, budget > 0 or (picked ~= nil and d.key == picked.key))
+        if c == nil then uncounted = true elseif not had then budget = budget - 1 end
+        b.c = c
+        b.counts:SetText(c and DW.LeftLine(c) or "counting...")
         if picked and d.key == picked.key then b.sel:Show() else b.sel:Hide() end
         b:Show()
-        y = y + 20
+        y = y + DW.LEFT_ROW_H
     end
     for i = #list + 1, #f.listRows do f.listRows[i]:Hide() end
-    f.listChild:SetSize(168, math.max(y, 100))
+    f.listChild:SetSize(DW.LEFT_W, math.max(y, 100))
+    if uncounted then countLater() end
     if not picked then
         f.summary:SetText("No dungeon picked.")
         f.tally:SetText("Pick a dungeon on the left.")
+        showModes(f, nil, false)
         return
     end
 
@@ -500,16 +768,20 @@ function DW:Refresh()
         f.summary:SetText("Reading " .. picked.name .. "...")
         f.tally:SetText("")
         f.showMap:Disable()
-        f.plan:Disable()
+        showModes(f, nil, false)
         return
     end
     DW.run = run
     local rows = DW.RowsFor(run)
-    f.summary:SetText(DW.SummaryText(run.name, DQ and DQ.Levels(run.list), #run.list, run.done))
+    -- (0.35.933) The whole dungeon's count on the top line, this trip's run on its own line under the tally.
+    f.summary:SetText(DW.SummaryText(run.name, DQ and DQ.Levels(run.list), DW.WholeCounts(run.list, fin, level)))
     local tally = ""
     local ok, dqRows = pcall(DQ.Rows, run)
     if ok then tally = DQ.Tally(dqRows) end
     f.tally:SetText(tally)
+    local runs = DW.RunsOf(run)
+    f.runLine:SetText(DW.RunText(runs))
+    showModes(f, DW:Mode(runs), #runs > 0)
 
     -- The quests, group by group.
     local groups = DW.GroupRows(rows)
@@ -568,17 +840,6 @@ function DW:Refresh()
 
     -- The pathing buttons.
     if run.entrance then f.showMap:Enable() else f.showMap:Disable() end
-    local canPlan, allPrepared = planState(run)
-    if canPlan then
-        f.plan:SetText("Plan the run")
-        f.plan:Enable()
-    elseif allPrepared then
-        f.plan:SetText("On your route")
-        f.plan:Disable()
-    else
-        f.plan:SetText("Plan the run")
-        f.plan:Disable()
-    end
 end
 
 -- "Show on map": your waypoint on the entrance — the call D:GoToEntrance
@@ -606,18 +867,6 @@ function DW:QuestOnMap(row)
     return true
 end
 
--- "Plan the run": prepare each of this dungeon's runs (a wing at a time,
--- the way the key badge prepares one) that isn't on your route already.
-function DW:PlanRun()
-    local D = ns.dungeons
-    local run = DW.run
-    if not (D and run) then return end
-    for _, key in ipairs(run.runKeys) do
-        if not D:IsPrepared(key) then D:Prepare(key) end
-    end
-    DW:Refresh()
-end
-
 function DW:Show(arg)
     local f = frame or build()
     frame = f
@@ -640,5 +889,7 @@ DW._Frame = function() return frame end
 ns.commands.dungeonwindow = function(arg) DW:Show(arg) end
 ns:Register("help", "dungeonwindow", { order = 40, title = "Flow Dungeon Quests", lines = {
     "/flow dungeonwindow [name] - every dungeon's quests: in your log, to pick up before you go, starting inside, later. "
-        .. "Show on map, Plan the run (its pickups and entrance on your route), and Flow Dungeon Map for its inside.",
+        .. "Each dungeon's whole count (2 of 4 done, in your log, to get) and a map icon for Flow Dungeon Map; for the one "
+        .. "picked, this run's count, Off my route / With my questing / Clear custom route, add this dungeon, "
+        .. "Show on map, and Flow Dungeon Map for its inside.",
 } })

@@ -21651,9 +21651,10 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
     t:eq(DW.RangeText({ minQ = 13, maxQ = 22 }), "13-22", "a range")
     t:eq(DW.RangeText({ minQ = 15, maxQ = 15 }), "15", "one level")
     t:eq(DW.RangeText({}), nil, "no levels read: nothing")
-    t:eq(DW.SummaryText("The Deadmines", "13-22", 9, 2),
-        "The Deadmines \226\128\148 quests level 13-22: 9 quests, 2 done", "the line over the quests")
-    t:eq(DW.SummaryText("Wailing Caverns", nil, 1, 0), "Wailing Caverns: 1 quest", "no levels, one quest, none done")
+    t:eq(DW.SummaryText("The Deadmines", "13-22", { done = 2, forYou = 9 }),
+        "The Deadmines \226\128\148 quests level 13-22: 2 of 9 done", "the line over the quests: the whole dungeon's count")
+    t:eq(DW.SummaryText("Wailing Caverns", nil, { done = 0, forYou = 0 }), "Wailing Caverns: no quests for you",
+        "no levels, none for you")
     t:ok(type(ns.commands.dungeonwindow) == "function", "/flow dungeonwindow is there")
     if D:Available() then
         local found = false

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.933
+
+- **Flow Dungeon Quests shows how far you are with every dungeon, and puts one on your route.** (The first
+  step of making Flow's quest views work like one journey.)
+  - **Each dungeon on the left has its count**: "2 of 4 done", then how many are in your log and how many you
+    could get for a run at your level. It counts the dungeon's quests for you (not the ones for another class,
+    race or faction). Point at a dungeon for the same in full. The counts fill in over a moment after the
+    window opens.
+  - **A map icon on each dungeon** opens Flow Dungeon Map on it in one click: its inside, its bosses and
+    their loot, without picking the dungeon first.
+  - **The dungeon you pick says two counts on two lines**: the whole dungeon ("2 of 4 done") on top, and under
+    it this run ("This run: 1 in your log, 1 to pick up, about 1.4x your questing XP an hour").
+  - **Three choices put it on your route**, the same three as a dungeon's menu: Off my route, With my
+    questing, and Clear custom route, add this dungeon. They take the place of the "Plan the run" button
+    ("With my questing" is what it did). A dungeon on your route has a tick in the list.
+  - The window is a little wider for the counts.
+
 ## 0.35.932
 
 - **What an hour of farming brings in: `/flow farming`.** Flow now counts what you loot and how long you're out,

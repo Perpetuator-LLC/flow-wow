@@ -627,8 +627,12 @@ from its bag slot (`C_TooltipInfo.GetBagItem`); what can't be read is printed wo
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them
 ("art:<floor>" for a floor) where the game's map list has none.
 `Modules/Nav/DungeonWindow.lua` (`ns.dungeonWindow`, Flow Dungeon Quests, pull request 48, 0.35.850) lists every dungeon
-(`D:Catalog`) and one dungeon's quests (`D:QuestList`) grouped by what each is for you (`DW.GroupRows`), with Show on map,
-Plan the run and a button to Flow Dungeon Map on the same dungeon (and Flow Dungeon Map has "Quests..." back: `DM:OpenQuests`).
+(`D:Catalog`) and one dungeon's quests (`D:QuestList`) grouped by what each is for you (`DW.GroupRows`), with Show on map
+and a button to Flow Dungeon Map on the same dungeon (and Flow Dungeon Map has "Quests..." back: `DM:OpenQuests`).
+(0.35.933, phase 1 of the Flow Journey proposal) Each dungeon on the left has its whole count (`DW.WholeCounts`, `DW.LeftLine`:
+"2 of 4 done" of its quests for you, in your log, to get; a few dungeons a pass, `DW.COUNT_PASS`, kept per `D.gen`), a tick when
+it's on your route and a map icon (`DW:DungeonOnMap`, DungeonFocus.lua's opener); the picked one says this trip's run on its own
+line (`DW.RunText` over `DW.RunsOf`) and has the menu's three route choices (`D.MODES` through `DW:SetMode` -> `D:SetRunMode`).
 `Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,
