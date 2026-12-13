@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Flow Dungeon Quests shows your runs** (from Z-Flow). Under the route choices: the bosses killed this visit (while you're inside), your last run's time there and your average.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
