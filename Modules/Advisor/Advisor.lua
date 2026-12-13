@@ -194,6 +194,8 @@ function Adv._ForgetSaid() wipe(saidAt) end   -- (tests)
 function Adv:Print(limit, auto)
     local shown, hidden = self:Shown()
     if auto then
+        -- advice off: nothing said by itself in chat either (only /flow advice asks for it)
+        if not (ns.db.advisor and ns.db.advisor.enabled) then return end
         shown = Adv.Unsaid(shown, saidAt, GetTime() - Adv.SAID_FOR)
         if #shown == 0 then return end
     end
@@ -368,7 +370,11 @@ end
 ns:OnLoad(function(saved)
     saved.advisor = saved.advisor or {}
     saved.advisor.hidden = saved.advisor.hidden or {}
-    if saved.advisor.enabled == nil then saved.advisor.enabled = true end
+    -- off unless you turn it on (/flow advice on); one-time switch-off for saves that took the old on default
+    if not saved.advisor.offByDefault then
+        saved.advisor.enabled = false
+        saved.advisor.offByDefault = true
+    end
     button = buildButton()
 end)
 ns:PerCharacter("advisor.hidden")   -- what you hid is about your character

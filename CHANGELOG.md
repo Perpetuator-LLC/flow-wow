@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.949
+
+- **Advice is off by default, and off means off.** With advice off nothing is printed in chat by itself either (`/flow advice` still asks for it). Saves that took the old "on" default are switched off once; `/flow advice on` turns it back on.
+  (Thanks, BIMpossible: pull request 72.)
+
 ## 0.35.948
 
 - **Dungeon Map and Dungeon Quests share one layer.** The map covered the quests window with no way to raise it; now clicking either brings it to the front.
