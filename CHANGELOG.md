@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Minimap frame markers.** With Flow's minimap frame on, the step, your profession step, a party member and a dungeon each get a marker in the frame's groove, toward where they are (red for your corpse while you run back). "Minimap markers: Dots / Small arrows" in Settings under Minimap frame, or `/flow nav markers dots|arrows`; each marker has its own tick. One marker per target: past the minimap's edge the groove marker replaces the rim arrow.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
