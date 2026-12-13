@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A Dungeons tab on the group finder.** A side tab under the game's own: click opens Flow Dungeon Map, right-click picks a dungeon. On by default; a tick in Flow Settings turns it off.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
