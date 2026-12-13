@@ -16,7 +16,7 @@ ns:Register("test", "buttons: the jobs, Flow's own set-up for every count and ro
     local J = ns.buttons
     local keys = {}
     for _, j in ipairs(J.Jobs()) do keys[#keys + 1] = j.key end
-    t:eq(table.concat(keys, ","), "fight,heal,healOthers,cures,buffs,rest,world", "the jobs, in Flow's order")
+    t:eq(table.concat(keys, ","), "fight,heal,healOthers,cures,buffs,rest,world,target", "the jobs, in Flow's order")
     for _, j in ipairs(J.Jobs()) do t:ok(next(j.def.kinds or {}) ~= nil and j.def.tip ~= nil, j.def.name .. ": takes some steps, and says what") end
     t:eq(J.Job("recover"), "rest", "an old job's name: its new one")
     -- Flow's own, for every count and role: button 1 always fights and does your route; every job somewhere.
@@ -26,7 +26,8 @@ ns:Register("test", "buttons: the jobs, Flow's own set-up for every count and ro
             t:ok(J.HasOf(map, 1, "fight") and J.HasOf(map, 1, "world"), role .. ", " .. n .. ": button 1 fights and does your route")
             local nobody = {}
             for _, j in ipairs(J.Jobs()) do
-                local optional = j.key == "healOthers" and role == "dps" and n == 2   -- (two buttons, not a healer: no group healing)
+                local optional = (j.key == "healOthers" and role == "dps" and n == 2)   -- (two buttons, not a healer: no group healing)
+                    or J.EXTRA_ONLY[j.key]   -- (the target job: the player's own tick, never Flow's)
                 if not optional and not J.ButtonsOfMap(map, j.key)[1] then nobody[#nobody + 1] = j.key end
             end
             t:eq(table.concat(nobody, ","), "", role .. ", " .. n .. ": every job on a button")

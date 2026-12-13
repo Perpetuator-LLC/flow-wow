@@ -64,6 +64,12 @@ local JOBS = {
     { "world",      { order = 70, name = "Out in the world",
         kinds = { world = true },
         tip = "Your route's steps: gathering, quest items, the things to use, fishing. (Talking to someone or picking something up stays on button 1: the game's interact key.)" } },
+    -- (Flow Look's target: not a spell, so it takes no plan step (kinds names nothing a candidate has). Ticked on
+    -- button 3 or 4 it makes that button the target button: its key runs Look's macro. Off unless ticked.)
+    { "target",     { order = 80, name = "Target the quest's named mob",
+        kinds = { target = true },
+        tip = "Button 3 or 4 becomes your target button: its key targets the mob your quest step names (or the names you gave Flow Look), as Flow Look's key does. "
+            .. "Its Shift, Ctrl and Alt presses keep the button's other jobs. Off unless you tick it. Needs Flow Look's \"The mob your step names\" or a name." } },
 }
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 
@@ -71,7 +77,14 @@ for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 -- every spell and the other shows none of them ("why would you want buffs on
 -- both?"). Fight and Heal your group can be on several: more attacks or more
 -- heals to press.
-J.ONE_BUTTON = { heal = true, cures = true, buffs = true, rest = true, world = true }
+J.ONE_BUTTON = { heal = true, cures = true, buffs = true, rest = true, world = true, target = true }
+-- The jobs only buttons 3 and 4 can do (the extra buttons: button 1 is Flow's cast button and button 2 the
+-- buff button, other frames). Off for them even with one button, where every job is "on".
+J.EXTRA_ONLY = { target = true }
+-- Pure: can button b take this job at all?
+function J.CanTake(b, job)
+    return not (J.EXTRA_ONLY[J.Job(job)] and (tonumber(b) or 0) < J.FIRST_EXTRA)
+end
 
 -- The jobs, in order: { { key, def } }.
 function J.Jobs()
@@ -186,6 +199,7 @@ function J.HasOf(map, b, job)
     if not (map and b) then return false end
     local n = map.count or 1
     if b < 1 or b > n then return false end
+    if not J.CanTake(b, job) then return false end
     if n == 1 then return true end
     local s = map.btn and map.btn[b]
     return (s and s.jobs and s.jobs[J.Job(job)]) and true or false
@@ -213,6 +227,7 @@ function J.WithJobOn(map, b, job, on)
     local out = copyMap(map)
     job = J.Job(job)
     if not (out.btn[b] and ns:Get("buttonJob", job)) then return out end
+    if on and not J.CanTake(b, job) then return out end
     if b == 1 and job == "fight" then on = true end
     out.btn[b].jobs[job] = on and true or nil
     -- A one-button job ticked here moves here: off every other button.
@@ -260,6 +275,12 @@ function J.WithSwap(map, a, b)
     out.hover = out.hover or {}
     out.hover[a], out.hover[b] = out.hover[b], out.hover[a]
     out.btn[1].jobs.fight = true
+    -- (A job only buttons 3 and 4 can take, swapped onto 1 or 2: it doesn't come along.)
+    for _, o in ipairs({ a, b }) do
+        if o < J.FIRST_EXTRA then
+            for job in pairs(J.EXTRA_ONLY) do out.btn[o].jobs[job] = nil end
+        end
+    end
     return out
 end
 -- Pure: Flow's own set-up for the buttons you have (keys, places, sizes and how many stay).
@@ -513,7 +534,9 @@ function J.Lines()
         out[#out + 1] = string.format("  %s: %s%s", J.Title(b):lower(), J.JobWordsOf(m, b), #extra > 0 and ("; " .. table.concat(extra, "; ")) or "")
     end
     local off = {}
-    for _, j in ipairs(J.Jobs()) do if not J.ButtonsOfMap(m, j.key)[1] then off[#off + 1] = j.def.name end end
+    for _, j in ipairs(J.Jobs()) do
+        if not J.EXTRA_ONLY[j.key] and not J.ButtonsOfMap(m, j.key)[1] then off[#off + 1] = j.def.name end   -- (an opt-in job off isn't "nobody")
+    end
     if #off > 0 then out[#out + 1] = "  nobody: " .. table.concat(off, ", ") end
     return out
 end
@@ -663,8 +686,10 @@ function J.MenuItems(b)
         end },
         { title = true, text = "Its jobs" } }
     for _, j in ipairs(J.Jobs()) do
-        local locked = (b == 1 and j.key == "fight") or count == 1
-        local why = (count == 1 and " (One button does every job: add a button to split them.)")
+        local noTake = not J.CanTake(b, j.key)
+        local locked = (b == 1 and j.key == "fight") or count == 1 or noTake
+        local why = (noTake and " (Buttons 3 and 4 only: add buttons to use it.)")
+            or (count == 1 and " (One button does every job: add a button to split them.)")
             or ((b == 1 and j.key == "fight") and " (Button 1 is the Flow key: it always fights.)") or ""
         if why == "" and J.ONE_BUTTON[j.key] and not J.Has(b, j.key) then
             local other = J.ButtonsOf(j.key)[1]

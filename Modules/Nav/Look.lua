@@ -182,6 +182,36 @@ function L.StepNow()
 end
 -- Is "Flow Look watches for the mob your step names" on (this character's)?
 function L.StepOn() local d = db(); return d ~= nil and d.step == true end
+-- (The target job) The extra button (3 or 4) with "Target the quest's named mob" ticked in its jobs, or nil.
+-- That button is the target button: its key runs this macro and it stands in for the small button.
+function L.Host()
+    local J = ns.buttons
+    if not (J and J.ButtonsOf) then return nil end
+    local ok, list = pcall(J.ButtonsOf, "target")
+    return ok and list and list[1] or nil
+end
+-- Does Flow Look watch for the step's mob? Its own switch, or the target button's job being ticked (you
+-- chose it there: it works without a second tick in Flow Look's menu).
+function L.StepWatched() return L.StepOn() or L.Host() ~= nil end
+-- The keys of the target button that run the macro (its two plain keys; its Shift/Ctrl/Alt presses stay
+-- the button's own). Pure when host and keyOf are given. -> { key }
+function L.HostKeys(host, keyOf)
+    local out = {}
+    if not host or not keyOf then return out end
+    for n = 1, 2 do
+        local k = keyOf(host, n)
+        if k and k ~= "" then out[#out + 1] = k end
+    end
+    return out
+end
+-- Pure: this key list with the others' added, each once, in order. -> { key }
+function L.KeysJoined(first, more)
+    local out, seen = {}, {}
+    local function add(k) if k and k ~= "" and not seen[k] then seen[k] = true; out[#out + 1] = k end end
+    add(first)
+    for _, k in ipairs(more or {}) do add(k) end
+    return out
+end
 -- Pure: what Flow Look watches. d: its saved data; stepName: the step's one mob (nil: none, or off).
 -- -> names, exact, fromStep. What you typed always comes first; the step's mob is matched whole.
 function L.Watching(d, stepName)
@@ -192,7 +222,7 @@ function L.Watching(d, stepName)
 end
 -- What it watches now.
 function L.Names()
-    local spec = L.StepOn() and L.StepNow() or nil
+    local spec = L.StepWatched() and L.StepNow() or nil
     return L.Watching(db(), spec and spec.name)
 end
 
@@ -521,10 +551,13 @@ function L.Apply()
     local d = db()
     local names, exact, fromStep = L.Names()
     L.watched = table.concat(names, ",") .. (fromStep and ":step" or "")
+    -- (The target job) With a button 3 or 4 that has it, that button stands in: this small one is put away
+    -- (its key and the macro stay), and the host's own keys run the macro too.
+    local host = L.Host()
     if #names == 0 then
         -- (0.35.746) "/flow look should open it": shown with nothing to look for yet, it does nothing
         -- when pressed and says to right-click it; "/flow look off" puts it away.
-        if not (d and d.shown) then
+        if not (d and d.shown) or host then
             if btn:IsShown() then btn:Hide() end
             ClearOverrideBindings(btn)
             btn.key = nil
@@ -582,18 +615,33 @@ function L.Apply()
     end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
     local key = d.key
-    local want = (key and key ~= "") and (key .. (macroOk and "|macro" or "|click")) or nil
+    local keys = L.KeysJoined(key, L.HostKeys(host, ns.buttons and ns.buttons.KeyOf))
+    local want = (#keys > 0) and (table.concat(keys, ",") .. (macroOk and "|macro" or "|click")) or nil
     if want ~= btn.key then
         btn.key = want
         ClearOverrideBindings(btn)
-        if key and key ~= "" then
-            if macroOk and SetOverrideBindingMacro then SetOverrideBindingMacro(btn, true, key, L.MACRO)
-            else SetOverrideBindingClick(btn, true, key, btn:GetName(), "LeftButton") end
+        for _, k in ipairs(keys) do
+            if macroOk and SetOverrideBindingMacro then SetOverrideBindingMacro(btn, true, k, L.MACRO)
+            else SetOverrideBindingClick(btn, true, k, btn:GetName(), "LeftButton") end
         end
         if btn.keyText then btn.keyText:SetText(L.KeyText(key)) end
     end
-    if not btn:IsShown() then btn:Show() end
+    if host then
+        if btn:IsShown() then btn:Hide() end
+    elseif not btn:IsShown() then btn:Show() end
 end
+-- (The target job) What the target button paints: this button's picture and, in words, what its key does.
+-- -> texture, line
+function L.HostView()
+    local names, _, fromStep = L.Names()
+    local pic = (btn and btn.icon and btn.icon.GetTexture and btn.icon:GetTexture()) or L.ICON
+    if #names == 0 then
+        return L.ICON, "Key: targets the mob your quest step names, or a name from /flow look. Nothing to look for now."
+    end
+    return pic, "Key: target " .. table.concat(names, ", ") .. (fromStep and " (the mob your step names)." or ".")
+end
+-- (The target job) Does it have something to look for now? (The target button shows only then, out of a fight.)
+function L.HasName() local names = L.Names(); return #names > 0 end
 
 build = function()
     if btn then return btn end
@@ -960,7 +1008,7 @@ function L.Lines()
     out[#out + 1] = string.format("  button presses %d, %d of them while it was in view (seen in the last %d s); targeted by name after a press %d; had a skull (yours: Flow can't set one) %d",
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
     local spec = L.StepNow()
-    out[#out + 1] = string.format("  the mob your step names: %s; this step names %s%s", L.StepOn() and "watched" or "not watched",
+    out[#out + 1] = string.format("  the mob your step names: %s; this step names %s%s", L.StepWatched() and "watched" or "not watched",
         spec and spec.name or "none", (spec and #(d.names or {}) > 0) and " (your own names come first)" or "")
     if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
     out[#out + 1] = string.format("  its macro (\"%s\", the key runs it): %s%s", L.MACRO, L.macroOk and "made" or "not made", L.macroError and (" (" .. L.macroError .. ")") or "")
@@ -988,7 +1036,7 @@ end
 -- (0.35.854) A new step, or its mob killed: Flow Look changes what it watches, out of a fight (a fight's
 -- end picks it up: PLAYER_REGEN_ENABLED). Looked at once a second, only while it's on.
 function L.StepTick()
-    if not L.StepOn() or InCombatLockdown() then return end
+    if not L.StepWatched() or InCombatLockdown() then return end
     local names, _, fromStep = L.Names()
     local now = table.concat(names, ",") .. (fromStep and ":step" or "")
     if now == L.watched then return end

@@ -312,6 +312,7 @@ Modules\Tests.lua
 Modules\Tests\Class.lua
 Modules\Tests\ClassRotations.lua
 Modules\Tests\Buttons.lua
+Modules\Tests\TargetJob.lua
 Modules\Tests\MapPaths.lua
 Modules\Tests\Flights.lua
 Modules\Tests\MapButton.lua

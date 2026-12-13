@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A target job for buttons 3 and 4: target the mob your quest names, from the button you pick.** Flow Look's "target the mob your quest step names" key was a button of its own; now it is a job in a button's right-click "Its jobs" menu ("Target the quest's named mob"), so you choose where it lives. Off unless you tick it, and only on buttons 3 and 4 (button 1 is Flow's cast key, button 2 the buff button); one button at a time, like the other one-button jobs. The button that has it runs Flow Look's macro on its own key and shows Flow Look's picture (dim with nothing to look for), and its Shift, Ctrl, Alt and Ctrl + Shift presses keep the button's other jobs. The button stays up while Flow Look has a name to look for. Flow's own set-ups never include it, and swapping it onto button 1 or 2 leaves it behind. Needs Flow Look's "The mob your step names" or a name you gave it. Not checked in game yet. Built on #63 (one-button jobs): until that merges, this PR's diff includes its commits.
+
 - **A job other than Fight or Heal your group sits on one button only.** A set-up that had the same job on two buttons is moved to one and Flow says so. A class's own buffs (a paladin's blessings, seals, aura, Righteous Fury) now count as the Buffs job, so a button with Buffs and "Only these jobs" keeps them instead of showing only Purify.
 
 ## 0.35.936
