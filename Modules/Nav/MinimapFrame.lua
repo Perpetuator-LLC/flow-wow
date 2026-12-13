@@ -242,8 +242,8 @@ M.ARROW_TEXTURE = "Interface\\Minimap\\MinimapArrow"
 --   dungeon  the entrance of the dungeon you picked, else the nearest for your level
 M.KINDS = { "step", "prof", "party", "dungeon" }
 M.TICK = { step = "markStep", prof = "markProf", party = "markParty", dungeon = "markDungeon" }
--- Off until ticked: party and dungeon (new pointers nobody asked for yet).
-M.DEFAULT_ON = { step = true, prof = true, party = false, dungeon = false }
+-- All four are on once the frame is on; each has its own tick to turn it off.
+M.DEFAULT_ON = { step = true, prof = true, party = true, dungeon = true }
 M.PARTY = { 1, 110 / 255, 199 / 255 }     -- pink
 M.DUNGEON = { 0.94, 0.94, 0.94 }          -- white
 
