@@ -798,6 +798,21 @@ function BP.RowDue(b, fight)
     end
     return row, false
 end
+-- (0.35.935) Pure: the presses of a row that are due, in words: "Mark of the Wild (Ctrl + Shift)".
+-- row: { [slot] = step }; due: { [id] = true }. "" when none.
+BP.SLOT_WORDS = { key = "its key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
+function BP.DueWords(row, due)
+    local out = {}
+    for _, slot in ipairs(BP.SLOTS) do
+        local s = row and row[slot]
+        if s and due and due[BP.Id(s)] then out[#out + 1] = string.format("%s (%s)", tostring(s.spell or s.item), BP.SLOT_WORDS[slot] or slot) end
+    end
+    return table.concat(out, ", ")
+end
+function BP.DueNames(b, fight)
+    local plan, due = BP.Plan(fight)
+    return BP.DueWords(plan and plan[b], due)
+end
 -- (0.35.603) Button 1's Shift, Ctrl, Alt and Ctrl + Shift as the target button sets them
 -- ({ shift, ctrl, alt, more }), around its key.
 function BP.TargetQueue(fight, keyStep)

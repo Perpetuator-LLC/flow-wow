@@ -1932,7 +1932,7 @@ end)
 -- what the key casts now, never the spell it last held (holding Ctrl showed an old Prowl).
 ns:Register("test", "button 2: its key filled before its presses, with your form's ready spell", function(t)
     local BB = ns.buffButton
-    t:ok(BB.FillKeyOf(nil) and BB.FillKeyOf(true) and not BB.FillKeyOf(false), "always shows its key: on unless you untick it")
+    t:ok(not BB.FillKeyOf(nil) and BB.FillKeyOf(true) and not BB.FillKeyOf(false), "always shows its key: when you tick it (0.35.935; it was on unless unticked)")
     local prowl = { spell = "Prowl", standby = true, dim = true }
     local heal = { spell = "Regrowth" }
     t:eq(BB.IdleWhat({ fill = true, standby = prowl, heal = heal }), "standby", "a cat, nothing targeted: Prowl on the key")

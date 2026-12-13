@@ -103,6 +103,10 @@ BuffButton.lua), and `ns.comingBack` (`Modules/Rotation/ComingBack.lua`, `/flow 
 with a role, plus a rotation's own spells (lists and `formKeys`), for which are on you now (`CB.ActiveNow`):
 Cooldowns in a row (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one cooldown display since
 0.35.847) shows those "on".
+(0.35.935) A cast's mark for a fight's gap never outlives the spell's cooldown (`CD.ProbeAlive`); a face has a
+tooltip (`CD.Tip`) and takes the mouse's hover only. Why each of buttons 2-4 is up is kept by
+`X.NoteUp` (ExtraButton.lua; `X.DueWhy` names the press) and printed in the diagnostics' "buttons up";
+the row's history in "cooldowns row". A press you filled in yourself (`s.pinned`) never keeps a button up.
 
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,

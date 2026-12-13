@@ -284,8 +284,12 @@ end
 -- (0.35.686). Now, with "Button 2 always shows its key" (on unless you untick it), nothing due shows
 -- what the key casts, dim: your form's ready spell first (a cat's Prowl, the next thing you'd do to
 -- approach, its cooldown counting down on it), else your heal. Untick it: it goes away, as before.
--- Pure: on? saved: your choice (nil: none yet, on).
-function BB.FillKeyOf(saved) return saved ~= false end
+-- Pure: on? saved: your choice (true: ticked).
+-- (0.35.935) Off unless you tick it: "Button 2 and button 4 seem to never disappear." It was on unless
+-- unticked, so button 2 stood, dim, for the whole session (the diagnostics: "its key: nothing due: heal;
+-- always shows its key: on; shows now: Wrath"). A button with nothing to offer goes away; its key still
+-- casts what it would have shown. Tick it to have it back.
+function BB.FillKeyOf(saved) return saved == true end
 function BB.FillKey() return BB.FillKeyOf(cfg().fillKey) end
 
 -- Pure: nothing is due; what the key shows. o = { fill, always, standby (a step or nil), heal (a step
@@ -759,9 +763,14 @@ local function paint(s, bright)
             if okR then reach = inRange ~= false end
         end
     end
-    if timer then timer:SetText(cd) end
-    if sweep and s and (s.spell or s.item) and ns.SetCooldownFrame then pcall(ns.SetCooldownFrame, sweep, s)
+    if sweep and s and (s.spell or s.item) and ns.SetCooldownFrame then
+        -- (0.35.935) An item's time left too (a potion, a bandage: only a spell's was written), and where
+        -- the game counts a hidden time itself (a fight), its number alone.
+        local okS, how, start, dur = pcall(ns.SetCooldownFrame, sweep, s)
+        if okS and ns.GameCounts(how) then cd = ""
+        elseif okS and s.item and ns.CooldownText then cd = ns.CooldownText(start, dur, GetTime()) or "" end
     elseif sweep then pcall(sweep.SetCooldown, sweep, 0, 0) end
+    if timer then timer:SetText(cd) end
     if reach then tex:SetVertexColor(1, 1, 1) else tex:SetVertexColor(1, 0.3, 0.3) end
 end
 
@@ -1255,6 +1264,11 @@ local function tick(_, dt)
     -- button goes away until something is due. "Always show my next buff"
     -- (Flow Settings) brings back the buff that runs out first.
     BB.keyWhy = s and ("due: " .. tostring(s.spell or s.item or s.type or s.label)) or nil
+    -- (0.35.935) Which press is due when it isn't the key's own (the button shows for any of them).
+    if s and ns.buttonPlan and ns.buttonPlan.DueNames and not fish then
+        local okN, names = pcall(ns.buttonPlan.DueNames, 2, false)
+        if okN and names and names ~= "" then BB.keyWhy = "due: " .. names end
+    end
     if not s then
         local K = ns.careKeys
         local ctxR = E.lastCtx
@@ -1306,7 +1320,9 @@ local function tick(_, dt)
                 BB.hiddenPaint = want
                 paint(keep or BB.Idle(), false)
             end
-            if btn:IsShown() and not (ns.buttonPreview and ns.buttonPreview.active) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
+            local keptUp = ns.buttonPreview and ns.buttonPreview.active
+            if btn:IsShown() and not keptUp then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
+            BB.NoteUp(keptUp and btn:IsShown() or false, keptUp and "edit mode shows every button" or "nothing due")
             return
         end
     end
@@ -1321,6 +1337,16 @@ local function tick(_, dt)
     BB.hiddenPaint = nil
     paint(current, BB.lastBright)
     if not btn:IsShown() then btn:Show() end
+    BB.NoteUp(true, BB.keyWhy)
+end
+-- (0.35.935) Why button 2 is up or not, kept with buttons 3 and 4's (ExtraButton.lua X.NoteUp: the
+-- diagnostics' "buttons up").
+function BB.NoteUp(shown, why)
+    local X = ns.extraButtons
+    if not (X and X.NoteUp) then return end
+    if X.NoteUp(2, shown, why, GetTime(), date("%H:%M:%S")) then
+        ns:Log("buttons", string.format("button 2 %s: %s", shown and "shown" or "hidden", tostring(why)))
+    end
 end
 -- Pure (0.35.736): how bright the button is while a modifier is held: as the key was. In a fight
 -- the key is drawn bright when Flow wants it, and a held press is shown full, as it always was.
@@ -1582,12 +1608,12 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "buffs",
         window = "buttons", label = "Button 2 always shows its key",
-        note = "(dim when nothing is due: your form's ready spell, else your heal)",
-        tip = "On: with nothing due, button 2 still shows what its key casts, dim, beside its Shift, Ctrl and Alt icons: "
-            .. "in Cat Form Prowl (its cooldown counting down on it), else your heal. Off: it goes away until something is due "
-            .. "(its key still casts your heal).",
+        note = "(off: it goes away when nothing is due)",
+        tip = "Off (as it comes): button 2 goes away until something of its jobs is due; its key still casts what it would show. "
+            .. "On: with nothing due it still shows what its key casts, dim, beside its Shift, Ctrl and Alt icons: "
+            .. "in Cat Form Prowl (its cooldown counting down on it), else its own spell.",
         get = function() return BB.FillKey() end,
-        set = function(on) if on then cfg().fillKey = nil else cfg().fillKey = false end end,
+        set = function(on) if on then cfg().fillKey = true else cfg().fillKey = nil end end,
     })
     -- (0.35.837) BB.RestKey: button 1's key after a kill.
     ns.settings:AddCheck({

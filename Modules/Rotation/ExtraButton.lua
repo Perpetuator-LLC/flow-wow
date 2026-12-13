@@ -433,6 +433,14 @@ local function build(b)
     btn.sweep = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
     btn.sweep:SetAllPoints()
     if btn.sweep.SetHideCountdownNumbers then btn.sweep:SetHideCountdownNumbers(true) end
+    -- (0.35.935) The time left, over the sweep (X.PaintHeld).
+    btn.timerHost = CreateFrame("Frame", nil, btn)
+    btn.timerHost:SetAllPoints()
+    btn.timerHost:SetFrameLevel(btn.sweep:GetFrameLevel() + 2)
+    btn.timer = btn.timerHost:CreateFontString(nil, "OVERLAY")
+    btn.timer:SetFont(STANDARD_TEXT_FONT, math.floor(X.SIZE * 0.36), "OUTLINE")
+    btn.timer:SetPoint("CENTER")
+    btn.timer:SetTextColor(1, 0.95, 0.7)
     btn.keyText = btn:CreateFontString(nil, "OVERLAY")
     btn.keyText:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
     btn.keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2)
@@ -465,6 +473,14 @@ local function build(b)
         p.tex = p:CreateTexture(nil, "ARTWORK")
         p.tex:SetAllPoints()
         p.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        -- (0.35.935) Its cooldown: the game's sweep and the time left (X.PaintPresses).
+        if ns.AddCooldown then
+            p.timer = p:CreateFontString(nil, "OVERLAY")
+            p.timer:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(sz * 0.42)), "OUTLINE")
+            p.timer:SetPoint("CENTER")
+            p.timer:SetTextColor(1, 0.95, 0.7)
+            ns.AddCooldown(p, p.timer)
+        end
         p.mod = p:CreateFontString(nil, "OVERLAY")
         p.mod:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(sz * 0.3)), "OUTLINE")
         p.mod:SetPoint("BOTTOM", p, "TOP", 0, 1)
@@ -599,24 +615,65 @@ end
 X.STANDBY = { damage = true, heal = true, utility = true, emergency = true, rez = true, dispel = true }
 -- Pure: is any press of list (1..5, may have gaps) something to do now? hostile: an enemy targeted;
 -- deadFriend: your target is a friend to bring back.
-function X.Due(list, hostile, deadFriend)
-    if not list then return false end
-    if hostile then return next(list) ~= nil end
+-- (0.35.935) "Button 4 is still showing even after there's nothing left." Two things: a spell or item
+-- you gave a press yourself (Flow Buttons: s.pinned) counted as something to do, so a button holding one
+-- never went away; it's a press to have, like the fillers. And nothing said which press kept a button
+-- up: X.DueWhy names it (the log and the diagnostics' "buttons up").
+X.PRESS_NAME = { "its key", "Shift", "Ctrl", "Alt", "Ctrl + Shift" }
+-- Pure: why the button shows out of a fight: words, or nil (nothing due).
+function X.DueWhy(list, hostile, deadFriend)
+    if not list then return nil end
+    if hostile then return next(list) ~= nil and "an enemy is targeted (a fight is near)" or nil end
     for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
         local s = list[i]
-        if s and (s.spell or s.item) and not (s.idle or s.standby or s.faded) then
+        if s and (s.spell or s.item) and not (s.idle or s.standby or s.faded or s.pinned) then
+            local what = string.format("%s on %s", tostring(s.spell or s.item), X.PRESS_NAME[i])
             if s.kind == "rez" then
-                if deadFriend then return true end
+                if deadFriend then return what .. ": a dead friend is targeted" end
             elseif s.kind == "dispel" then
                 -- (0.35.737) A poison or curse on you: the button with its cure shows, so you can press
                 -- it ("I had poison on me, and then I got out of combat and all of my buttons disappeared").
-                if s.onYou then return true end
+                if s.onYou then return what .. ": it cures what's on you" end
             elseif not X.STANDBY[s.kind or ""] then
-                return true
+                return what .. " is due (" .. tostring(s.kind or "no kind") .. ")"
             end
         end
     end
-    return false
+    return nil
+end
+function X.Due(list, hostile, deadFriend) return X.DueWhy(list, hostile, deadFriend) ~= nil end
+
+-- (0.35.935) Why each of buttons 2-4 is on screen or not, since when, and its last changes: read by the
+-- diagnostics ("buttons up"), so "it never disappears" has the game's own answer.
+X.UP_KEEP = 6
+X.up = {}   -- [b] = { shown, why, since (GetTime), log = { "17:02:11 up: ..." } }
+-- Pure but for the table it keeps: note button b's state; true when it changed.
+function X.NoteUp(b, shown, why, now, stamp)
+    shown = shown and true or false
+    why = tostring(why or (shown and "?" or "nothing due"))
+    local u = X.up[b]
+    if not u then u = { log = {} }; X.up[b] = u end
+    if u.shown == shown and u.why == why then return false end
+    u.shown, u.why, u.since = shown, why, now
+    u.log[#u.log + 1] = string.format("%s %s: %s", stamp or "", shown and "up" or "hidden", why)
+    while #u.log > X.UP_KEEP do table.remove(u.log, 1) end
+    return true
+end
+function X.UpLines(now)
+    now = now or GetTime()
+    local out = { "Flow buttons up (why each is on screen out of a fight; a spell you gave a press never keeps one up):" }
+    for b = 2, J() and J().Count() or 1 do
+        local u = X.up[b]
+        if not u then
+            out[#out + 1] = string.format("  button %d: not looked at yet this session", b)
+        else
+            out[#out + 1] = string.format("  button %d: %s for %s: %s", b, u.shown and "UP" or "hidden", ns.cooldowns and ns.cooldowns.Words(now - (u.since or now)) or "?", u.why)
+            for i = #u.log - 1, 1, -1 do out[#out + 1] = "    before: " .. u.log[i] end
+        end
+    end
+    out[#out + 1] = "  buttons unlocked to move: " .. tostring(not (ns.db and ns.db.rotation and ns.db.rotation.locked))
+        .. "; shown for edit mode now: " .. tostring(ns.buttonPreview and ns.buttonPreview.active or false)
+    return out
 end
 -- The button's show or hide out of a fight (pure: due, unlocked, previewing -> shown?).
 function X.Wanted(due, unlocked, previewing) return (due or unlocked or previewing) and true or false end
@@ -659,11 +716,14 @@ local function refresh()
             mark("presses")
             show(b, list)
             mark("pictures")
-            local want = X.Wanted(X.Due(list, hostile, deadFriend), unlocked, previewing)
-            if want ~= btn:IsShown() then
-                btn:SetShown(want)
-                ns:Log("buttons", string.format("button %d %s", b, want and "shown: something is due" or "hidden: nothing due out of a fight"))
+            local why = X.DueWhy(list, hostile, deadFriend)
+            local want = X.Wanted(why ~= nil, unlocked, previewing)
+            -- (0.35.935: which press, or what else, keeps it up.)
+            local words = why or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button") or "nothing due"
+            if X.NoteUp(b, want, words, GetTime(), date("%H:%M:%S")) or want ~= btn:IsShown() then
+                ns:Log("buttons", string.format("button %d %s: %s", b, want and "shown" or "hidden", words))
             end
+            if want ~= btn:IsShown() then btn:SetShown(want) end
         end
     end
 end
@@ -725,9 +785,32 @@ function X.PaintHeld(btn, mod, step)
         btn.modTag:SetShown(text ~= nil)
     end
     if btn.sweep then
-        if step and (step.spell or step.item) and ns.SetCooldownFrame then pcall(ns.SetCooldownFrame, btn.sweep, step)
-        else pcall(btn.sweep.SetCooldown, btn.sweep, 0, 0) end
+        -- (0.35.935) And the time left in the middle, as buttons 1 and 2 have it: "I cast Tranquility and it
+        -- doesn't show the cooldown timer". There was only the sweep. Flow's number where it can read the
+        -- time; in a fight the game's own (ns.SetCooldownFrame turns its numbers on).
+        local txt = ""
+        if step and (step.spell or step.item) and ns.SetCooldownFrame then
+            local ok, how, start, dur = pcall(ns.SetCooldownFrame, btn.sweep, step)
+            if ok and not ns.GameCounts(how) then txt = ns.CooldownText(start, dur, GetTime()) end
+        else
+            pcall(btn.sweep.SetCooldown, btn.sweep, 0, 0)
+        end
+        if btn.timer then btn.timer:SetText(txt) end
     end
+end
+-- (0.35.935) The small icons' cooldowns: the game's sweep and the time left on each, greyed while it
+-- can't be cast, as button 1's and button 2's small icons (ns.PaintStatus). They were bare pictures.
+-- Only pictures change (a texture, a font string, a cooldown frame of Flow's own): fine in a fight.
+function X.PaintPresses(btn, now)
+    if not (btn and ns.PaintStatus) then return 0 end
+    local n = 0
+    for i, p in ipairs(btn.presses or {}) do
+        local s = btn.flowSteps and btn.flowSteps[i + 1]
+        if s and p.cd and p:IsShown() then
+            if pcall(ns.PaintStatus, p.tex, p.timer, s, now or GetTime(), p.cd) then n = n + 1 end
+        end
+    end
+    return n
 end
 -- (0.35.864) Which press is held, on buttons 3 and 4: the big icon (only with "Show the modifier's spell
 -- on the big button" ticked: HeldRing.lua HR.BigMod) and "CTRL +" over the key. Painted when a modifier
@@ -784,8 +867,12 @@ ns.perf.SetOnUpdate(heldDriver, function(_, dt)
     sweepAcc = sweepAcc + dt
     if sweepAcc < 0.25 then return end
     sweepAcc = 0
+    local now = GetTime()
     for b, btn in pairs(btns) do
-        if shown[b] and btn:IsShown() then X.PaintHeld(btn, btn.heldTag, btn.heldStep or btn.flowStep) end
+        if shown[b] and btn:IsShown() then
+            X.PaintHeld(btn, btn.heldTag, btn.heldStep or btn.flowStep)
+            X.PaintPresses(btn, now)
+        end
     end
 end)
 

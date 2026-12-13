@@ -68,7 +68,7 @@ Flow for WoW is a separate project from Flow Engine.
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl
   while you're hidden, Evasion while its buff is up) shows "on" with a green edge instead, chosen for
   every class by what the spell is for (`/flow comingback` lists them). To move it when nothing is
-  cooling, right-click a Flow button and choose Edit buttons: it shows greyed, ready to drag. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
+  cooling, right-click a Flow button and choose Edit buttons: it shows greyed, ready to drag. Point at a face for the spell's tooltip and the time left; clicks go through it. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen
@@ -80,9 +80,11 @@ Flow for WoW is a separate project from Flow Engine.
   target button as one block, with Shift, Ctrl, Alt and C+S written once between the two rows;
   in edit mode the mouse wheel over it gives it a size of its own, and dragging either one moves the
   pair. Both have the same edge and size, and a cast bar along the bottom. With nothing due the
-  self button still shows what its key casts, dim: your stealth spell where your form allows it (a
+  self button goes away, like the others (its key still casts what it would show). Tick "Button 2
+  always shows its key" and it stays, dim: your stealth spell where your form allows it (a
   rogue's Stealth, a druid's Prowl in Cat Form; its cooldown counting down on
-  it), else your heal ("Button 2 always shows its key"; untick it and it goes away until needed).
+  it), else its own spell. Every Flow button and small icon shows the cooldown sweep and the time
+  left of what it casts.
   After a kill, with nothing to fight, button 1's key rests you: the first of what's due about you (the
   drink when your mana is low, food or a bandage when you're hurt, your heal, a buff that's off), and button
   2 the next, so the top buttons fill first ("Button 1 rests you after a fight"). Where the game hides your

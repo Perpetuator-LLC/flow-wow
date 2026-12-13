@@ -241,6 +241,9 @@ function D:Snapshot(reason, spread)
         { "area hop", function() if c.hop then c.hop("") end end },
         { "self button", function() if c.selfbutton then c.selfbutton("why quick") end end },
         { "coming back", function() if ns.comingBack then for _, l in ipairs(ns.comingBack.Lines()) do print(l) end end end },   -- (0.35.808: ComingBack.lua)
+        -- (0.35.935: what stood in the row and for how long; why each of buttons 2-4 is up.)
+        { "cooldowns row", function() if ns.cooldowns then for _, l in ipairs(ns.cooldowns.Lines()) do print(l) end end end },
+        { "buttons up", function() if ns.extraButtons and ns.extraButtons.UpLines then for _, l in ipairs(ns.extraButtons.UpLines()) do print(l) end end end },
         { "moving buttons", function() if ns.MoveLines then for _, l in ipairs(ns.MoveLines()) do print(l) end end end },
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
         { "quest marks", function() if c.quest then c.quest("") end end },

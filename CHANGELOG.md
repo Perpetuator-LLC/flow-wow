@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.35.935
+
+- **Flow's buttons and the cooldowns row go away when they have nothing to say, and say how long is left
+  when they do.** Four reports from one evening:
+  - **The cooldowns row empties when a spell is ready.** ("The cooldown thing never goes away. After the
+    thing's off cooldown, I don't want it to show anything anymore.") A spell cast out of a fight could leave
+    its picture standing, with no number, long after it was ready: until your next fight ended, or 15
+    minutes. Now a picture stands only while its spell is cooling. With nothing cooling, nothing is on
+    screen.
+  - **Point at a cooldown for its tooltip.** The spell's own tooltip, and "Ready in 4 min 20 s." under it,
+    kept up to date while you point. The pictures take your mouse's hover only: a click goes through them.
+  - **Button 2 goes away when nothing of its jobs is due.** It used to stay, dim, showing what its key
+    casts ("Button 2 always shows its key" was on unless you unticked it). That option is now off unless
+    you tick it: right-click a Flow button, More for the buttons. Its key still casts the same spell while
+    the button is away.
+  - **A spell or item you gave a press yourself no longer keeps buttons 3 and 4 up.** (Flow Buttons: a
+    press you fill in.) It counted as "something to do", so a button holding one never went away. A button
+    still shows for what is due: a buff that's off, food after a fight, a cure for what's on you, or an
+    enemy targeted.
+  - **Every button and small icon shows its cooldown.** ("I cast Tranquility and it doesn't show the
+    cooldown timer on the hot key or on the smaller buttons.") Buttons 3 and 4 had the dark sweep but no
+    number, and their small icons had nothing. Now each shows the sweep and the time left, and a small
+    icon greys while its spell can't be cast, as on buttons 1 and 2. Button 2 writes the time left for an
+    item (a potion, a bandage) too.
+  - If a button still stays up when you think nothing is left, `/reload` and tell Claude: the diagnostics
+    now say which press keeps each button up and since when ("buttons up"), and what stood in the
+    cooldowns row and for how long ("cooldowns row").
+
 ## 0.35.934
 
 - **"A quicker way" asks once, not over and over.** ("I keep getting this pop-up that a quicker way was

@@ -44,6 +44,20 @@
 -- "Cooldowns in a row" in Flow Settings (Easy keys) turns it off. On by
 -- default since 0.35.847 (Spells coming back was), unless you had turned
 -- either one off.
+--
+-- (0.35.935) "The cooldown thing never goes away. After the thing's off
+-- cooldown, I don't want it to show anything anymore." Every cast of a spell
+-- with a cooldown left a mark for the fight's gap above (a face tried from
+-- the game's own sweep), and the mark outlived the cooldown: once the spell
+-- was ready Flow's own read said "not cooling", the mark offered the face
+-- again, and the game's frame drew its (empty) sweep without complaint, so
+-- the face stood, with no number, until the next fight ended or 15 minutes
+-- passed. Now a mark is only used in a fight (out of one Flow reads the
+-- time, and a spell is cooling only if the read says so) and never longer
+-- than the spell's own cooldown (CD.ProbeAlive). What stood and for how long
+-- is kept for the diagnostics (CD.Lines), so one that overstays shows there.
+-- And each face has a tooltip: the spell's own, and the time left. A face
+-- takes the mouse's hover only, never its clicks.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -125,13 +139,46 @@ function CD.Order(rows)
     return out
 end
 
+-- Pure (0.35.935): is a cast's mark still worth trying a face for? c = { at, base (the spell's own
+-- cooldown in seconds, nil: unknown) }. Out of a fight: only for a moment (CD.PROBE_OUT: a fight may
+-- begin before the next look); the game lets Flow read the time there, so a spell that's cooling has a
+-- read face and one that isn't has none. In a fight: until its own cooldown would have run out.
+CD.PROBE_OUT = 0.5
+function CD.ProbeAlive(c, now, inFight)
+    if type(c) ~= "table" or type(c.at) ~= "number" or type(now) ~= "number" then return false end
+    local age = now - c.at
+    if not inFight then return age <= CD.PROBE_OUT end
+    if type(c.base) == "number" and c.base > 0 then return age < c.base end
+    return age <= CD.PROBE_KEEP
+end
+
+-- Pure (0.35.935): seconds as a tooltip says them: "4 min 20 s", "45 s", "3.2 s".
+function CD.Words(left)
+    if type(left) ~= "number" or left <= 0 then return "now" end
+    if left >= 60 then
+        local m, sec = math.floor(left / 60), math.floor(left % 60)
+        if sec == 0 then return string.format("%d min", m) end
+        return string.format("%d min %d s", m, sec)
+    end
+    if left >= 10 then return string.format("%d s", math.floor(left + 0.5)) end
+    return string.format("%.1f s", left)
+end
+-- Pure (0.35.935): what a face's tooltip says under the spell's own. kind: "timer", "on" or "preview";
+-- left: seconds Flow read (nil: the game hides the time, a fight). -> one line
+function CD.TipLine(kind, left)
+    if kind == "on" then return "On you now. Its cooldown shows here when it ends." end
+    if kind == "preview" then return "Cooldowns in a row: drag it where you want it. Nothing is cooling now." end
+    if type(left) == "number" and left > 0 then return "Ready in " .. CD.Words(left) .. "." end
+    return "Cooling down. In a fight the game hides the time from Flow: the number on the picture is the game's own."
+end
+
 -------------------------------------------------------------------------------
 -- What is cooling
 -------------------------------------------------------------------------------
 
 local known = {}       -- every spell name in your spellbook, sorted
 local seen = {}        -- [name] = { start, dur }: the last real read of its cooldown
-local casts = {}       -- [name] = when you cast it (for spells first seen cooling in a fight)
+local casts = {}       -- [name] = { at, base }: when you cast it, its own cooldown in seconds (for spells first seen cooling in a fight)
 local mem = { seen = seen, held = {} }   -- (0.35.855: CD.Step's memory; held: [name] = when its start last moved)
 
 local function rescanKnown()
@@ -213,11 +260,13 @@ local function scan(now)
         end
     end
     local probes = {}
-    for name, at in pairs(casts) do
-        if now - at > CD.PROBE_KEEP then
+    local inFight = names ~= known
+    for name, c in pairs(casts) do
+        -- (0.35.935: CD.ProbeAlive. Out of a fight the read above is the answer; in one, never past its own cooldown.)
+        if not CD.ProbeAlive(c, now, inFight) then
             casts[name] = nil
-        elseif not timedSet[name] and now - at > CD.PROBE_AFTER then
-            probes[#probes + 1] = { spell = name, at = at }
+        elseif inFight and not timedSet[name] and now - c.at > CD.PROBE_AFTER then
+            probes[#probes + 1] = { spell = name, at = c.at }
         end
     end
     table.sort(probes, function(a, b) return a.at < b.at end)
@@ -229,6 +278,41 @@ end
 -------------------------------------------------------------------------------
 
 local row, faces = nil, {}
+
+-- (0.35.935) A face hears the mouse over it and lets every click through. -> "hover" (clicks pass), or
+-- "all" on a client without the split (then a click on a face stops at it, as on any icon).
+function CD.FaceMouse(f)
+    f:EnableMouse(true)
+    if f.SetMouseClickEnabled and f.SetMouseMotionEnabled then
+        f:SetMouseClickEnabled(false)
+        f:SetMouseMotionEnabled(true)
+        CD.mouse = "hover"
+    else
+        CD.mouse = "all"
+    end
+    return CD.mouse
+end
+-- A face's tooltip: the spell's own, then the time left (CD.TipLine). CD.lastTip: what it said (tests).
+function CD.Tip(face)
+    if not (face and (face.spell or face.kind == "preview")) then return false end
+    if ns.Tip then ns.Tip(face, "ANCHOR_TOP") else GameTooltip:SetOwner(face, "ANCHOR_TOP") end
+    local id = face.spell and select(4, A.SpellInfo(face.spell))
+    id = id and A.Safe(id) or nil
+    local drew = false
+    if type(id) == "number" and GameTooltip.SetSpellByID then drew = pcall(GameTooltip.SetSpellByID, GameTooltip, id) end
+    if not drew then GameTooltip:SetText(face.spell or "Cooldowns in a row", 1, 0.82, 0) end
+    local left
+    if face.kind == "timer" and face.spell then
+        local ok, start, dur = pcall(A.CooldownRaw, face.spell)
+        if ok then left = CD.Left(start, dur, GetTime()) end
+    end
+    local line = CD.TipLine(face.kind, left)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(line, 1, 0.82, 0, true)
+    CD.lastTip = { spell = face.spell, line = line, left = left }
+    GameTooltip:Show()
+    return true
+end
 
 local function buildFace(parent)
     local f = CreateFrame("Frame", nil, parent)
@@ -249,7 +333,14 @@ local function buildFace(parent)
     f.timer:SetPoint("CENTER")
     f.timer:SetTextColor(1, 0.95, 0.7)
     ns.AddCooldown(f, f.timer)
-    f:EnableMouse(false)
+    -- (0.35.935) "If I hover over a cooldown there's no tooltip." The mouse's hover only: a click goes
+    -- through to the world, as it did when the faces took no mouse at all.
+    CD.FaceMouse(f)
+    f:SetScript("OnEnter", function(self) CD.hover = self; pcall(CD.Tip, self) end)
+    f:SetScript("OnLeave", function(self)
+        if CD.hover == self then CD.hover = nil end
+        GameTooltip:Hide()
+    end)
     f:Hide()
     return f
 end
@@ -292,7 +383,7 @@ end
 local function paintOn(face, spell)
     look(face, "on")
     face.tex:SetTexture(iconOf(spell))
-    face.spell, face.how = spell, "on"
+    face.spell, face.how, face.left = spell, "on", nil
     face.timer:SetText("on")
     if face.cd then pcall(face.cd.SetCooldown, face.cd, 0, 0) end
 end
@@ -300,14 +391,14 @@ end
 local function paintPreview(face, spell)
     look(face, "preview")
     face.tex:SetTexture(spell and iconOf(spell) or "Interface\\Icons\\INV_Misc_QuestionMark")
-    face.spell, face.how = spell, "preview"
+    face.spell, face.how, face.left = spell, "preview", nil
     face.timer:SetText("")
     if face.cd then pcall(face.cd.SetCooldown, face.cd, 0, 0) end
 end
 local function paintFace(face, spell, now)
     look(face, "timer")
     face.tex:SetTexture(iconOf(spell))
-    face.spell = spell
+    face.spell, face.left = spell, nil
     local ok, how, start, dur = pcall(ns.SetCooldownFrame, face.cd, { spell = spell })
     if not ok then return false end
     if ns.GameCounts(how) then
@@ -318,6 +409,7 @@ local function paintFace(face, spell, now)
     if how == "readable" then
         face.timer:SetText(ns.CooldownText(start, dur, now))
         face.how = how
+        face.left = CD.Left(start, dur, now)
         return true
     end
     face.how = how
@@ -344,6 +436,40 @@ local function hasCD(spell)
     return v
 end
 CD._HasCD = hasCD   -- (tests)
+
+-- A spell's own cooldown in seconds, as the game's data has it (nil: unknown).
+local function baseSecs(spell)
+    local id = select(4, A.SpellInfo(spell))
+    id = id and A.Safe(id) or nil
+    if type(id) ~= "number" or not GetSpellBaseCooldown then return nil end
+    local ok, ms = pcall(GetSpellBaseCooldown, id)
+    ms = ok and A.Safe(ms) or nil
+    return type(ms) == "number" and ms > 0 and ms / 1000 or nil
+end
+
+-- (0.35.935) What stood in the row and for how long, for the diagnostics: "it never goes away" can then be
+-- read off (a face up longer than its cooldown, and how it was drawn). Pure: hist and up are changed.
+--   up: { [spell] = { at, how, left } }; placedNow: { [spell] = { how, left } }; stamp: the clock's words.
+CD.HISTORY = 14
+CD.history = {}          -- newest last
+local upNow = {}
+function CD.Note(hist, up, placedNow, now, stamp)
+    for spell, info in pairs(placedNow) do
+        if not up[spell] then up[spell] = { at = now, how = info.how, left = info.left } end
+    end
+    for spell, u in pairs(up) do
+        if not placedNow[spell] then
+            local stood = now - u.at
+            local over = type(u.left) == "number" and stood > u.left + 2
+            hist[#hist + 1] = string.format("%s %s stood %.0f s (%s%s)%s", stamp or "", spell, stood, tostring(u.how),
+                type(u.left) == "number" and string.format(", %.0f s left when it came up", u.left) or ", time not read",
+                over and " LONGER THAN ITS COOLDOWN" or "")
+            while #hist > CD.HISTORY do table.remove(hist, 1) end
+            up[spell] = nil
+        end
+    end
+    return hist
+end
 
 local wasOn = {}       -- [spell] = true: shown "on" at the last look
 CD.previewing = false
@@ -389,7 +515,7 @@ local function tick()
         end
     end
     for spell in pairs(wasOn) do
-        if not onNow[spell] and not seen[spell] then casts[spell] = now - CD.PROBE_AFTER - 0.01 end
+        if not onNow[spell] and not seen[spell] then casts[spell] = { at = now - CD.PROBE_AFTER - 0.01, base = baseSecs(spell) } end
     end
     wasOn = onNow
     for _, r in ipairs(timed) do
@@ -432,6 +558,24 @@ local function tick()
         faces[i].spell = nil
     end
     shownCount = CD.previewing and 0 or n
+    -- (0.35.935) What stands now, for the history; and the tooltip of the face under the mouse keeps its time.
+    local standing = {}
+    if not CD.previewing then
+        for i = 1, n do
+            local f = faces[i]
+            if f.spell then standing[f.spell] = { how = f.how, left = f.left } end
+        end
+    end
+    CD.Note(CD.history, upNow, standing, now, date("%H:%M:%S"))
+    local hov = CD.hover
+    if hov then
+        if hov:IsShown() and (hov.spell or hov.kind == "preview") then
+            pcall(CD.Tip, hov)
+        else
+            CD.hover = nil
+            if GameTooltip:IsOwned(hov) then GameTooltip:Hide() end
+        end
+    end
     if n == 0 then
         if row:IsShown() then row:Hide() end
     else
@@ -445,6 +589,7 @@ local function tick()
 end
 CD.Refresh = tick
 CD._Row = function() return row end   -- (tests)
+CD._Faces = function() return faces end
 
 -------------------------------------------------------------------------------
 -- Wiring
@@ -497,7 +642,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     end
     if not CD.HasOwnCooldown(base) then return end
     local name = ns.api.Safe(A.SpellInfo(id))
-    if type(name) == "string" and not seen[name] then casts[name] = GetTime() end
+    if type(name) == "string" and not seen[name] then casts[name] = { at = GetTime(), base = base / 1000 } end
 end)
 
 if ns.settings and ns.settings.AddCheck then
@@ -511,6 +656,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "game hides cooldown times from add-ons, so the game's own frame draws those faces and counts them "
             .. "down, the way Flow's icon already does: the faces stay up. When nothing is cooling, nothing stands. "
             .. "A spell whose effect is on you (Prowl while you're hidden, Evasion while its buff is up) shows \"on\" with a green edge. "
+            .. "Point at a face for the spell's tooltip and the time left; clicks go through it. "
             .. "To move it: right-click a Flow button, Edit buttons: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
         get = function() return CD.On() end,
         set = function(on)
@@ -537,6 +683,19 @@ function CD.Lines()
             elseif ns.GameCounts(how) then words = "the game draws it (a fight)" end
             out[#out + 1] = "  " .. face.spell .. ": " .. words
         end
+    end
+    -- (0.35.935) Casts marked for a fight's gap, and what stood lately: a face that outstays its cooldown shows here.
+    local marks = {}
+    for name, c in pairs(casts) do marks[#marks + 1] = string.format("%s (%.0f s ago)", name, GetTime() - c.at) end
+    table.sort(marks)
+    out[#out + 1] = "  casts marked for a fight (a face tried from the game's sweep): " .. (#marks > 0 and table.concat(marks, ", ") or "none")
+    out[#out + 1] = "  a face takes: " .. (CD.mouse == "hover" and "the mouse's hover only (clicks pass through)" or "hover and clicks (this client can't split them)")
+    out[#out + 1] = "  the game's own cooldown object for a hidden time: " .. ((C_Spell and C_Spell.GetSpellCooldownDuration) and "yes" or "no")
+    if #CD.history > 0 then
+        out[#out + 1] = "  stood lately (newest last):"
+        for _, l in ipairs(CD.history) do out[#out + 1] = "    " .. l end
+    else
+        out[#out + 1] = "  stood lately: none this session"
     end
     if CD.lastError then out[#out + 1] = "  last error: " .. CD.lastError end
     return out

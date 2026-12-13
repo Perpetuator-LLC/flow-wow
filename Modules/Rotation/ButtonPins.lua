@@ -226,17 +226,18 @@ end
 -- def: your class's (heals); harmful: the game's word (nil: unknown). -> step
 function P.StepFor(pin, cand, def, harmful)
     if cand and cand.step then return cand.step end
-    if pin.item then return { item = pin.item, kind = "item", unit = "player", reason = "You gave this press it (Flow Buttons)" } end
+    -- (0.35.935: pinned: a press to have, never by itself a reason for its button to show: ExtraButton.lua X.DueWhy.)
+    if pin.item then return { item = pin.item, kind = "item", unit = "player", pinned = true, reason = "You gave this press it (Flow Buttons)" } end
     local spell = pin.spell
     for _, field in ipairs({ "heals", "hots" }) do
         for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do
             if (type(v) == "table" and (v.spell or v[1]) or v) == spell then
-                return { spell = spell, kind = "heal", unit = "auto", reason = "You gave this press it (Flow Buttons)" }
+                return { spell = spell, kind = "heal", unit = "auto", pinned = true, reason = "You gave this press it (Flow Buttons)" }
             end
         end
     end
-    if harmful == true then return { spell = spell, kind = "damage", unit = "target", reason = "You gave this press it (Flow Buttons)" } end
-    return { spell = spell, kind = "other", unit = BP.OtherUnit(spell, def), reason = "You gave this press it (Flow Buttons)" }
+    if harmful == true then return { spell = spell, kind = "damage", unit = "target", pinned = true, reason = "You gave this press it (Flow Buttons)" } end
+    return { spell = spell, kind = "other", unit = BP.OtherUnit(spell, def), pinned = true, reason = "You gave this press it (Flow Buttons)" }
 end
 
 -- For the plan (ButtonPlan.lua BP.Plan): every pin that holds now (your form, in a fight or not) and can
