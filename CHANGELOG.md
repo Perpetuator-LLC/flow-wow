@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Your Buffs** (from Z-Flow). A small strip under your player frame lists the buffs on you with the time left, soonest first, and names one of your own that ran out so you can cast it again. Drag it to move it (no snapping; it stays put by the corner it grows from); `/flow buffs down|up|right|left` picks which way the rows run. A tick in Flow Settings.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
