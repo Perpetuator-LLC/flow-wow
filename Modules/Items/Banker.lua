@@ -2136,24 +2136,43 @@ function B.BagLookDue(dirty, calm, since, max)
     if since >= (max or B.BAG_LOOK_MAX) then return true end
     return (dirty and calm) and true or false
 end
+local cache = { at = 0, goals = nil }
+-- (0.35.930) The look itself in two later frames, never in the route's gathering: what Flow Banker
+-- keeps (B.List) in one, what it takes out (B.TakeOut) in the next. Together they were up to 67 ms in
+-- one frame ("gather: banker", x21 on 0.35.910), and the every-few-minutes look ran in a fight too.
+-- Until it's done the bank step goes by the look before; then the route is gathered again.
+-- Steps: a function of the next step (the tests run them in turn). -> true when a look began
+B.LOOK_PERF = "Flow Banker: looking at your bags (a frame each part)"
+function B.BagLookStart(after)
+    if bagLook.busy then return false end
+    bagLook.busy, bagLook.dirty = true, false   -- (a change while it looks marks it again)
+    -- (Each part timed on the perf list's row of its own.)
+    after = after or function(fn) C_Timer.After(0, ns.perf and ns.perf.Wrap and ns.perf.Wrap(B.LOOK_PERF, fn) or fn) end
+    after(function()
+        local okS, stacks = pcall(function() return B.Stacks(B.List()) end)
+        local okF, free = pcall(function() return ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil end)
+        free = okF and free or nil
+        after(function()
+            -- What to take out and sell counts towards a stop being worth it, as
+            -- far as it fits (0.35.467) and, for the auction house, only at a
+            -- bank that has one near.
+            local okT, take = pcall(B.TakeOut)
+            bagLook.stacks, bagLook.free, bagLook.take = okS and stacks or bagLook.stacks or 0, free, okT and take or {}
+            bagLook.at, bagLook.busy = GetTime(), false
+            cache.at = -1000
+            if ns.nav and ns.nav.RequestCollect then pcall(ns.nav.RequestCollect, "Flow Banker looked at your bags") end
+        end)
+    end)
+    return true
+end
 function B.BagLook(now)
-    local calm = not (ns.InFight and ns.InFight()) and (ns.api.Safe(GetUnitSpeed("player")) or 0) == 0
-    if B.BagLookDue(bagLook.dirty, calm, now - bagLook.at) then
-        local stacks = B.Stacks(B.List())
-        local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
-        -- What to take out and sell counts towards a stop being worth it, as
-        -- far as it fits (0.35.467) and, for the auction house, only at a
-        -- bank that has one near.
-        local okT, take = pcall(B.TakeOut)
-        bagLook.stacks, bagLook.free, bagLook.take = stacks, free, okT and take or {}
-        bagLook.at, bagLook.dirty = now, false
-    end
+    local fight = ns.InFight and ns.InFight()
+    local calm = not fight and (ns.api.Safe(GetUnitSpeed("player")) or 0) == 0
+    if not fight and B.BagLookDue(bagLook.dirty, calm, now - bagLook.at) then B.BagLookStart() end
     return bagLook.stacks, bagLook.free, bagLook.take
 end
 for _, ev in ipairs(B.SYNC_EVENTS) do ns:On(ev, function() bagLook.dirty = true end) end
 B._bagLook = bagLook   -- (tests)
-
-local cache = { at = 0, goals = nil }
 ns:Register("navGoal", "banker", {
     collect = function()
         if ns.db.banker.off then return nil end
@@ -2163,6 +2182,7 @@ ns:Register("navGoal", "banker", {
         local S = ns.services
         if not (S and S.All) or bankOpen then return nil end
         local stacks, free, take = B.BagLook(now)
+        if stacks == nil then return nil end   -- (the first look is under way: the route asks again after it)
         local other = #B.NotForAuction(take)
         local forAuction = #take - other
         local room = B.Room(free)

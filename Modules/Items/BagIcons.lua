@@ -535,9 +535,50 @@ end
 
 B._bankOutSet = bankOutSet   -- (B.PaintId, above, for Flow Banker's grids)
 local dirty, acc, wasOpen = true, 0, false
+
+-------------------------------------------------------------------------------
+-- (0.35.930) Slots painted a few each frame. Opening the bank decided every
+-- item in it in one frame: "the bank's slots" took 53.7 ms (hitches x18 on
+-- 0.35.924), about 1.4 ms an item the first time it's decided. The slots to
+-- paint go in a queue, and each frame paints them until B.SLOT_MS have gone
+-- (always at least one), so a full bank fills in over a few frames and no
+-- frame waits on all of it.
+-------------------------------------------------------------------------------
+B.SLOT_MS = 6
+-- Flat, 4 to a slot: button, bag, slot, in the bank. qNext: the next to paint; qN: the last filled.
+local queue, qNext, qN = {}, 1, 0
+-- Pure: works through a flat list (4 to an entry) from i to n, calling fn(a, b, c, d), until budget
+-- ms have gone by clock(), and always at least one. -> the next i (past n: all done)
+function B.Drain(list, i, n, budget, clock, fn)
+    if i > n then return i end
+    local t0 = clock()
+    repeat
+        fn(list[i], list[i + 1], list[i + 2], list[i + 3])
+        i = i + 4
+    until i > n or clock() - t0 >= budget
+    return i
+end
+local function clearQueue() wipe(queue); qNext, qN = 1, 0 end
+local function queueSlot(b, bag, slot, inBank)
+    queue[qN + 1], queue[qN + 2], queue[qN + 3], queue[qN + 4] = b, bag, slot, inBank or false
+    qN = qN + 4
+end
+local function queueBankSlot(b, bag, slot) queueSlot(b, bag, slot, true) end
+local function paintQueued(b, bag, slot, inBank)
+    -- (A button gone since it was queued, a bag shut: nothing to paint.)
+    if b and b.IsShown and b:IsShown() then pcall(paint, b, bag, slot, inBank) end
+end
+local function drain()
+    qNext = B.Drain(queue, qNext, qN, B.SLOT_MS, debugprofilestop or function() return 0 end, paintQueued)
+    if qNext > qN then clearQueue() end
+end
+-- How many slots are still waiting to be painted. (tests, /flow bags)
+function B.Waiting() return math.max(0, (qN - qNext + 1) / 4) end
+
+-- The bank's slots go in the queue, with what Flow Banker takes out of it.
 local function refreshBank()
     B.bankOut, B.bankOutWhy = bankOutSet()
-    local ok, n, how = pcall(eachBankButton, function(b, bag, slot) pcall(paint, b, bag, slot, true) end)
+    local ok, n, how = pcall(eachBankButton, queueBankSlot)
     if ok and how ~= B.bankHow then
         B.bankHow, B.bankButtons = how, n
         if how ~= "closed" then ns:Log("bags", string.format("the bank's slots: %d found (%s)", n or 0, tostring(how))) end
@@ -554,10 +595,12 @@ local refresh = ns.perf.Wrap(B.PERF, function()
     mark()
     B.RefreshBankSet()
     mark("Flow Banker's list")
-    eachButton(function(b, bag, slot) pcall(paint, b, bag, slot) end)
-    mark("your bags' slots")
+    clearQueue()
+    eachButton(queueSlot)
     refreshBank()
-    mark("the bank's slots")
+    mark("the bank's take-out list")
+    drain()
+    mark("slots, a few each frame")
 end)
 -- (0.35.906) The now-and-then repaint while the backpack is open: your bags' slots only. It rebuilt
 -- Flow Banker's list too, about every 3 s, and that list is the slow part (up to 60 ms, x8 on 0.35.890);
@@ -566,8 +609,26 @@ end)
 local refreshSlots = ns.perf.Wrap(B.PERF, function()
     local mark = ns.perf.Marker(B.PERF)
     mark()
-    eachButton(function(b, bag, slot) pcall(paint, b, bag, slot) end)
-    mark("your bags' slots")
+    if B.Waiting() == 0 then eachButton(queueSlot) end
+    drain()
+    mark("slots, a few each frame")
+end)
+-- (0.35.930) While the bank is open its slots are gone over again (see the tick below): timed too,
+-- once the slots queued before are all painted.
+local refreshBankSlots = ns.perf.Wrap(B.PERF, function()
+    local mark = ns.perf.Marker(B.PERF)
+    mark()
+    if B.Waiting() > 0 then return end
+    refreshBank()
+    mark("the bank's take-out list")
+    drain()
+    mark("slots, a few each frame")
+end)
+local drainSlots = ns.perf.Wrap(B.PERF, function()
+    local mark = ns.perf.Marker(B.PERF)
+    mark()
+    drain()
+    mark("slots, a few each frame")
 end)
 
 -- Pure: what the bag marks' tick does. dirty: something changed; open: the backpack is showing;
@@ -599,6 +660,8 @@ ns:OnLoad(function(saved)
     if saved.bags.enabled == nil then saved.bags.enabled = true end
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function(_, dt)
+        -- (0.35.930) Slots still waiting: a few more each frame.
+        if qN >= qNext then drainSlots() end
         acc = acc + dt
         if acc < 0.3 then return end
         acc = 0
@@ -624,7 +687,7 @@ ns:OnLoad(function(saved)
             -- (The bank's tabs change what its slots hold with no event Flow
             -- hears: while it's open its slots are gone over every time.
             -- Decisions are remembered, so this is cheap.)
-            refreshBank()
+            refreshBankSlots()
         end
     end)
 end)

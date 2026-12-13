@@ -2472,6 +2472,14 @@ ns:Register("test", "perf: background jobs wait out fights, and a timed function
         return #junk
     end)
     t:eq(f(), 200, "the function still runs")
+    -- (0.35.930) What a part made is read off the heap's size, and the game's collector frees garbage
+    -- while code runs: a step of it inside the part reads as nothing made (on 924, at a reload with
+    -- 360 MB in use). Each run adds what it saw, so a few runs show what one can miss.
+    for _ = 1, 9 do
+        local pt = P.stats[name].parts and P.stats[name].parts["makes garbage"]
+        if pt and (pt.kb or 0) > 0 then break end
+        f()
+    end
     local parts = P.stats[name].parts
     t:ok(parts and parts["makes garbage"] and parts["does nothing"], "each part has its line")
     t:ok(parts and (parts["makes garbage"].kb or 0) > 0, "the part that made garbage says how much")

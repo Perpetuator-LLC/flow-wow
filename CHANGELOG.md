@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.930
+
+- **Fewer stutters.** Four things that froze the game for a moment now spread their work over several frames, or
+  do less of it:
+  - **Opening the bank**: Flow's marks on the bank's slots fill in over a few frames instead of all in one
+    (up to 54 ms).
+  - **Joining your walked trails** (after login, and every 300 new points) is done a few milliseconds a frame
+    (it took 100 ms and more). Walking isn't recorded on that continent for the moment it takes.
+  - **Opening the auction house**: the price history is saved packed (each item's prices as one line), so
+    the game reads it much faster the first time each session (190 ms). Your history is packed as it is the
+    next time you reload or log out; nothing is lost.
+  - **Flow Banker's look at your bags** for the bank step happens in two later frames, never while the route
+    is worked out, and waits until you're out of a fight (up to 67 ms).
+- **A leftover's line in Flow Improvements** opens the item's tooltip even when the game hadn't loaded that
+  item yet: Flow asks for it and shows it as it arrives.
+- Three self-tests that failed on 0.35.924 are fixed (the tests were wrong, not Flow): the one about how much
+  memory a timed part made, the leftover's tooltip, and the Flow Seller row's tooltip.
+
 ## 0.35.929
 
 - **Every dungeon at your level is in the Dungeons menu.** The list (right-click the Flow Tracker, or the

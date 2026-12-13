@@ -307,6 +307,23 @@ local function setEdgeTime(g, a, b, sec)
 end
 N._edgeTime, N._setEdgeTime = edgeTime, setEdgeTime   -- (tests)
 
+-- (0.35.930) Joining a continent's walked tracks (N.Converge, N.Thin, N.Forget) took 100 ms and more
+-- in one frame (x24 on 0.35.924, about 5700 points on Kalimdor). As the tidy after login or after 300
+-- new points it runs as a job of its own (N.ScheduleTidy), and these loops stop for the next frame
+-- once N.TIDY_MS have gone. Anywhere else (a test, /flow paths tidy) they never stop.
+N.TIDY_MS = 6
+local tidyCo                 -- the tidy's coroutine while one runs
+local tidyClock = debugprofilestop or function() return 0 end
+local tidyStart, tidyCount = 0, 0
+local function tidyPause()
+    tidyCount = tidyCount + 1
+    if tidyCount % 64 ~= 0 or not tidyCo or coroutine.running() ~= tidyCo then return end
+    if tidyClock() - tidyStart >= N.TIDY_MS then
+        coroutine.yield()
+        tidyStart = tidyClock()
+    end
+end
+
 -- Pure: a thinned copy of a network ({ x, y, adj, indoor, t }) and how many
 -- points went. A point goes when it has exactly two neighbours that aren't
 -- joined already, lies on the line between them (within `off` yards), isn't
@@ -316,15 +333,18 @@ function N.Thin(g, gap, off)
     local count = #g.x
     local adj, times = {}, {}
     for a = 1, count do
+        tidyPause()
         adj[a] = {}
         for _, b in ipairs(g.adj[a] or {}) do adj[a][b] = true end
     end
     for a, row in pairs(g.t or {}) do
+        tidyPause()
         for b, sec in pairs(row) do times[a .. ":" .. b] = sec end
     end
     local function key(a, b) if a > b then a, b = b, a end return a .. ":" .. b end
     local gone, removed = {}, 0
     for b = 1, count do
+        tidyPause()
         if not (g.indoor and g.indoor[b]) then
             local nb = {}
             for k in pairs(adj[b]) do nb[#nb + 1] = k end
@@ -351,6 +371,7 @@ function N.Thin(g, gap, off)
     local out = { x = {}, y = {}, adj = {} }
     local map = {}
     for i = 1, count do
+        tidyPause()
         if not gone[i] then
             local m = #out.x + 1
             out.x[m], out.y[m], map[i] = g.x[i], g.y[i], m
@@ -359,6 +380,7 @@ function N.Thin(g, gap, off)
         end
     end
     for a = 1, count do
+        tidyPause()
         if not gone[a] then
             local list = {}
             for b in pairs(adj[a]) do list[#list + 1] = map[b] end
@@ -367,6 +389,7 @@ function N.Thin(g, gap, off)
         end
     end
     for k, sec in pairs(times) do
+        tidyPause()
         local a, b = k:match("^(%d+):(%d+)$")
         a, b = map[tonumber(a)], map[tonumber(b)]
         if a and b then
@@ -421,15 +444,19 @@ function N.Converge(g, radius)
     end)
     local cell = math.max(radius, 1)
     local grid, of = {}, {}
+    -- (0.35.930) A cell's key is a number: "a:b" made nine strings a point, 50,000 on Kalimdor.
+    local function cellKey(a, b) return (a + 1048576) * 2097152 + (b + 1048576) end
+    local none = {}
     local cx, cy, cw, sx, sy, cin, members = {}, {}, {}, {}, {}, {}, {}
     for _, i in ipairs(order) do
+        tidyPause()
         local x, y, wi = g.x[i], g.y[i], wOf(i)
         local ind = (g.indoor and g.indoor[i]) and true or false
         local gx, gy = floor(x / cell), floor(y / cell)
         local best, bestD
         for a = gx - 1, gx + 1 do
             for b = gy - 1, gy + 1 do
-                for _, c in ipairs(grid[a .. ":" .. b] or {}) do
+                for _, c in ipairs(grid[cellKey(a, b)] or none) do
                     if cin[c] == ind then
                         local d = dist(x, y, cx[c], cy[c])
                         if d <= radius and (not bestD or d < bestD) then best, bestD = c, d end
@@ -445,7 +472,7 @@ function N.Converge(g, radius)
         else
             local c = #cx + 1
             cx[c], cy[c], cw[c], sx[c], sy[c], cin[c], members[c] = x, y, wi, x * wi, y * wi, ind, 1
-            local k = gx .. ":" .. gy
+            local k = cellKey(gx, gy)
             grid[k] = grid[k] or {}
             table.insert(grid[k], c)
             of[i] = c
@@ -455,6 +482,7 @@ function N.Converge(g, radius)
     local adj, times = {}, {}
     for c = 1, #cx do adj[c] = {} end
     for a = 1, count do
+        tidyPause()
         for _, b in ipairs(g.adj[a] or {}) do
             local ca, cb = of[a], of[b]
             if ca and cb and ca ~= cb then
@@ -470,6 +498,7 @@ function N.Converge(g, radius)
     -- Ease the points that just took others in onto the line between their two neighbours.
     local nx, ny = {}, {}
     for c = 1, #cx do
+        tidyPause()
         nx[c], ny[c] = cx[c], cy[c]
         if members[c] > 1 and not cin[c] then
             local nb = {}
@@ -482,6 +511,7 @@ function N.Converge(g, radius)
     end
     local out = { x = {}, y = {}, adj = {}, w = {} }
     for c = 1, #cx do
+        tidyPause()
         out.x[c], out.y[c], out.w[c] = floor(nx[c] * 10 + 0.5) / 10, floor(ny[c] * 10 + 0.5) / 10, cw[c]
         if cin[c] then out.indoor = out.indoor or {}; out.indoor[c] = true end
         local list = {}
@@ -490,6 +520,7 @@ function N.Converge(g, radius)
         if #list > 0 then out.adj[c] = list end
     end
     for k, sec in pairs(times) do
+        tidyPause()
         local a, b = k:match("^(%d+):(%d+)$")
         a, b = tonumber(a), tonumber(b)
         out.t = out.t or {}
@@ -504,6 +535,8 @@ local lastNode, lastCont, lastIndoor
 local lastNodeAt   -- when you were at lastNode (for the stretch's time)
 local function record(p)
     if (UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying()) then lastNode = nil return end
+    -- (0.35.930) Its tracks are being joined (N.TidyJob): new points would be numbered for the old network.
+    if N.tidying ~= nil and N.tidying == p.cont then lastNode, lastNodeAt = nil, nil return end
     local speed = A.Safe(GetUnitSpeed("player")) or 0
     if speed == 0 then return end
     if lastCont ~= p.cont then lastNode, lastCont = nil, p.cont end
@@ -565,6 +598,7 @@ function N.Forget(g, count)
     local queue, head, queued = {}, 1, {}
     for i = 1, n do if wOf(i) <= 1 and deg[i] <= 1 then queue[#queue + 1] = i; queued[i] = true end end
     while removed < count and head <= #queue do
+        tidyPause()
         local i = queue[head]
         head = head + 1
         if not gone[i] then
@@ -591,6 +625,7 @@ function N.Forget(g, count)
     end
     local map, out = {}, { x = {}, y = {}, adj = {}, w = {} }
     for i = 1, n do
+        tidyPause()
         if not gone[i] then
             local m = #out.x + 1
             map[i] = m
@@ -599,6 +634,7 @@ function N.Forget(g, count)
         end
     end
     for i = 1, n do
+        tidyPause()
         if map[i] then
             local list = {}
             for _, b in ipairs(g.adj[i] or {}) do if map[b] then list[#list + 1] = map[b] end end
@@ -639,7 +675,11 @@ function N.ConvergeInPlace(cont, radius)
         local base = outcome == "none" and g or out
         local need = #base.x - floor(MAX_NODES * (1 - N.FORGET))
         if need > 0 then
-            local okF, kept, forgot = pcall(N.Forget, base, need)
+            -- (As a job it may stop for the next frame, which it can't do inside a pcall: an error
+            -- there ends the job, N.TidyJob.)
+            local okF, kept, forgot
+            if tidyCo and coroutine.running() == tidyCo then okF, kept, forgot = true, N.Forget(base, need)
+            else okF, kept, forgot = pcall(N.Forget, base, need) end
             if okF and kept and forgot > 0 then
                 out, st.forgot, st.after = kept, forgot, #kept.x
                 outcome = N.TidyOutcome(st.before, st.after, MAX_NODES)
@@ -664,19 +704,52 @@ function N.ConvergeInPlace(cont, radius)
     N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
     return st
 end
--- Later, out of a fight (it can take a moment on a big network).
-local tidyWaiting = {}
-local tidyTimed
+-- (0.35.930) One tidy as a job: -> step(), which does the next slice of it (about N.TIDY_MS) and
+-- says done, ok, and what N.ConvergeInPlace said (or its error). The network is replaced in one
+-- step, at the end; until then routes and the map use the old one. While it runs, walking on that
+-- continent isn't recorded (N.tidying): new points would be numbered for the old network.
+function N.TidyJob(cont)
+    local co = coroutine.create(function() return N.ConvergeInPlace(cont) end)
+    return function()
+        tidyCo, N.tidying = co, cont
+        tidyStart = tidyClock()
+        local ok, res = coroutine.resume(co)
+        tidyCo = nil
+        local done = not ok or coroutine.status(co) == "dead"
+        if done then N.tidying = nil end
+        return done, ok, res
+    end
+end
+-- Later, out of a fight, a slice each frame.
+local tidyWaiting, tidyJobs, tidyNow = {}, {}, nil
+local tidyStep, tidyFrame
+local function runTidies(self)
+    if ns.InFight() then return end   -- (a fight first; the old network serves meanwhile)
+    if not tidyNow then
+        local cont = table.remove(tidyJobs, 1)
+        if not cont then self:Hide() return end
+        tidyNow = { cont = cont, step = N.TidyJob(cont), frames = 0 }
+    end
+    tidyNow.frames = tidyNow.frames + 1
+    local done, ok, res = tidyStep(tidyNow.step)
+    if done then
+        if not ok then ns:Log("nav", "trails: joining walked tracks on continent " .. tostring(tidyNow.cont) .. " failed: " .. tostring(res))
+        else ns:Log("nav", string.format("trails: continent %s joined over %d frame(s)", tostring(tidyNow.cont), tidyNow.frames)) end
+        tidyWaiting[tidyNow.cont] = nil
+        tidyNow = nil
+    end
+end
 function N.ScheduleTidy(cont)
     if tidyWaiting[cont] then return end
     tidyWaiting[cont] = true
-    tidyTimed = tidyTimed or ns.perf.Wrap("trails: joining walked tracks", function(c) return N.ConvergeInPlace(c) end)
-    local function go()
-        if ns.InFight() then C_Timer.After(5, go) return end
-        tidyWaiting[cont] = nil
-        pcall(tidyTimed, cont)
+    tidyStep = tidyStep or ns.perf.Wrap("trails: joining walked tracks", function(step) return step() end)
+    if not tidyFrame then
+        tidyFrame = CreateFrame("Frame")
+        tidyFrame:Hide()
+        ns.perf.SetOnUpdate(tidyFrame, runTidies)
     end
-    C_Timer.After(1, go)
+    tidyJobs[#tidyJobs + 1] = cont
+    C_Timer.After(1, function() tidyFrame:Show() end)
 end
 -- Pure: is a continent's network tidied after login? Walked since its last tidy, or (0.35.818)
 -- left stuck full by an older Flow: the tidy now forgets enough to learn again.

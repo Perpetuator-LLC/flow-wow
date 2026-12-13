@@ -100,7 +100,13 @@ ns:Register("test", "click: pointing at a Flow Seller row shows why it's sold, w
     local now = time()
     local v = D.AuctionOrVendor(2800, 2520, "tradeable gear that's no better than yours for any role", true, ns.Money, 0.05,
         { at = now - 25 * 3600, own = true })
-    r.link, r.reason, r.facts = "item:15522", v.reason, v.price
+    -- (0.35.930) A row is pointed at only while the Flow Seller is up. Away from a vendor it's hidden,
+    -- and a tooltip whose owner is hidden is put away with its lines as it shows: on 924 the test read
+    -- none. It stands the panel and row up for the moment. The item is the hearthstone in your bags,
+    -- which the game has loaded (an item it hasn't gives the tooltip nothing to show yet).
+    local fShown, rShown = f:IsShown(), r:IsShown()
+    f:Show(); r:Show()
+    r.link, r.reason, r.facts = "item:6948", v.reason, v.price
     local ok = pcall(r:GetScript("OnEnter"), r)
     local lines = {}
     for i = 1, GameTooltip:NumLines() do
@@ -109,6 +115,8 @@ ns:Register("test", "click: pointing at a Flow Seller row shows why it's sold, w
     end
     pcall(r:GetScript("OnLeave"), r)
     r.link, r.reason, r.facts = old[1], old[2], old[3]
+    if not rShown then r:Hide() end
+    if not fShown then f:Hide() end
     local all = table.concat(lines, "\n")
     t:ok(ok, "the row's tooltip opens")
     t:ok(all:find("Flow: tradeable gear that's no better than yours for any role; vendor 25.2s, cheapest listing 28s: Flow auctions it from about 61s", 1, true) ~= nil,

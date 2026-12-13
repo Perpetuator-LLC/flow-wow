@@ -177,6 +177,70 @@ function AH.Fold(dest, from, key, faction)
     return n
 end
 
+-------------------------------------------------------------------------------
+-- (0.35.930) The history saved packed. Opening the auction house took 190 ms in one frame (x8 on
+-- 0.35.924): the game reading FlowPrices' 9.4 MB, about a million numbers, two lists of up to 64 an
+-- item (`h`, `f`) for 7,700 items. Each list is now saved as one string ("at,price,at,price"), under
+-- `hs` and `fs`: about 15,000 strings for the game to read instead. A list is unpacked when an item's
+-- `h` or `f` is first asked for (a metatable on its entry, so every reader goes on reading e.h), and
+-- what was unpacked or added is packed again as you log out or reload (AH.PackAll).
+-------------------------------------------------------------------------------
+-- Pure: a list of numbers as one string, and back.
+function AH.Pack(h)
+    if type(h) ~= "table" then return nil end
+    return table.concat(h, ",")
+end
+function AH.Unpack(s)
+    local t = {}
+    if type(s) ~= "string" then return t end
+    for n in s:gmatch("[^,]+") do
+        local v = tonumber(n)
+        if v then t[#t + 1] = v end
+    end
+    return t
+end
+local PACKED = { h = "hs", f = "fs" }
+AH.SERIES = {
+    __index = function(e, k)
+        local key = PACKED[k]
+        local s = key and rawget(e, key)
+        if not s then return nil end
+        local t = AH.Unpack(s)
+        rawset(e, k, t)
+        rawset(e, key, nil)
+        return t
+    end,
+}
+-- One entry as it's saved: its lists packed. -> the same table
+function AH.PackEntry(e)
+    if type(e) ~= "table" then return e end
+    for k, key in pairs(PACKED) do
+        local t = rawget(e, k)
+        if type(t) == "table" then rawset(e, key, AH.Pack(t)); rawset(e, k, nil) end
+    end
+    if rawget(e, "hs") or rawget(e, "fs") then setmetatable(e, AH.SERIES) end
+    return e
+end
+-- An entry read from the saved file: its packed lists unpack when asked for. -> the same table
+function AH.Unpacked(e)
+    if type(e) == "table" and (rawget(e, "hs") or rawget(e, "fs")) and getmetatable(e) == nil then setmetatable(e, AH.SERIES) end
+    return e
+end
+-- Every entry of a store ({ [house] = { [id] = entry } }), one way or the other. -> how many entries
+local function eachEntry(root, fn)
+    local n = 0
+    for _, items in pairs(root or {}) do
+        if type(items) == "table" then
+            for _, e in pairs(items) do
+                if type(e) == "table" then fn(e); n = n + 1 end
+            end
+        end
+    end
+    return n
+end
+function AH.PackAll(root) return eachEntry(root, AH.PackEntry) end
+function AH.UnpackedAll(root) return eachEntry(root, AH.Unpacked) end
+
 -- The history, when it's loaded (nil: not this session).
 AH.hist, AH.where = nil, nil
 -- (0.35.919) The whole saved store ({ [house key] = items }), and which house's AH.hist is.
@@ -218,6 +282,9 @@ function AH.LoadHistory(why)
         root = ns.db.ah.prices
         AH.where = "Flow's own saved data (the FlowPrices add-on " .. tostring(okL and (reason or "didn't load") or "couldn't be asked") .. ")"
     end
+    -- (0.35.930) Packed lists unpack as they're asked for.
+    AH.UnpackedAll(root)
+    if root ~= ns.db.ah.prices then AH.UnpackedAll(ns.db.ah.prices) end
     -- What FlowDB still holds moves in (once), and older copies of your faction's join this realm's.
     -- (0.35.919: always into your faction's own, `home`, even when this load happens at a neutral house.)
     local moved = 0
@@ -802,6 +869,10 @@ ns:On("AUCTION_HOUSE_SHOW", function()
         ns.db.ah.lastScan = time()
         pcall(AH.Scan, AH)
     end)
+end)
+-- (0.35.930) As you log out or reload, the history loaded this session is packed again (AH.PackAll).
+ns:On("PLAYER_LOGOUT", function()
+    if AH.root then pcall(AH.PackAll, AH.root) end
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
     -- (0.35.653) Walked away in the middle of reading every listing: what was read is kept; the whole

@@ -505,12 +505,27 @@ function Adv.Open(item, anchor)
         if ns.newSpell and ns.newSpell.Offer then ns.newSpell:Offer(item.spell) end
     elseif kind == "item" then
         local link = tostring(item.text):match("(|c%x+|Hitem:.-|h.-|h|r)")
-        if ItemRefTooltip and link then
-            ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE")
-            ItemRefTooltip:SetHyperlink(link:match("|H(.-)|h"))
-            ItemRefTooltip:Show()
-        end
+        if link then Adv.ShowItemLink(link:match("|H(.-)|h")) end
     end
+end
+
+-- The item's tooltip, as a click on its link in chat opens it. (0.35.930) A tooltip with no lines
+-- doesn't show, and an item the game hasn't loaded this session has none yet: Flow asks the game for
+-- it and tries again as it comes (Adv.itemWait, at most 3 tries, half a second apart).
+function Adv.ShowItemLink(hyper, tries)
+    if not (ItemRefTooltip and hyper) then return end
+    ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE")
+    ItemRefTooltip:SetHyperlink(hyper)
+    ItemRefTooltip:Show()
+    if ItemRefTooltip:IsShown() then Adv.itemWait = nil return end
+    tries = (tries or 0) + 1
+    if tries > 3 or not (C_Timer and C_Timer.After) then Adv.itemWait = nil return end
+    local id = tonumber(tostring(hyper):match("^item:(%d+)"))
+    if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    Adv.itemWait = hyper
+    C_Timer.After(0.5, function()
+        if Adv.itemWait == hyper then Adv.ShowItemLink(hyper, tries) end
+    end)
 end
 
 -- The rows on screen: your advice, then "Hidden (N)" and (opened) the hidden ones.

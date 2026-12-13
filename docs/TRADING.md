@@ -10,6 +10,10 @@ between sessions. (Started 2026-12-02.)
   keeps the cheapest price per item (`ns.db.ah` prices: `h` every visit, `f` whole reads only)
   and, since 0.35.667, how many were listed and in how many auctions (`qty`, `auctions`, and the
   read before). In game: Flow Prices (Alt + click an item) and the Ctrl tooltip.
+  Since 0.35.930 the two lists are saved packed, one string each (`hs`, `fs`: "at,price,at,price"),
+  because reading a million separate numbers made opening the auction house freeze for 190 ms. In the
+  game nothing changes: `e.h` / `e.f` unpack on first use (`AH.SERIES`, a metatable set at load), and
+  `AH.PackAll` packs them again at logout. A script reading `FlowPrices.lua` must split `hs`/`fs`.
 - **Public prices** (TradeSkillMaster's free data, all US Forever realms): `tools\save-prices.ps1`
   saves a day's files to `..\flow-market-data\<date>\`. The region file has `avgSalePrice`,
   `saleRate` and `soldPerDay` (real sales), the per-ruleset files `minBuyout` and `marketValue`.

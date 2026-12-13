@@ -155,6 +155,13 @@ ns:Register("test", "click: a leftover's Flow Improvements line opens the item w
     local ok = pcall(Adv.Open, entry)
     t:ok(ok, "clicking it opens without an error")
     if ItemRefTooltip then
+        -- (0.35.930) A tooltip with no lines doesn't show: at a reload the game hadn't loaded the fin
+        -- (no one carries it), so its tooltip was empty. Flow asks for the item and shows it once it's
+        -- there (Adv.ShowItemLink); an item the game has (the hearthstone in your bags) is up at once.
+        t:ok(ItemRefTooltip:IsShown() or Adv.itemWait ~= nil, "the fin's tooltip is up, or waits for the game to load it")
+        Adv.itemWait = nil
+        local hearth = { text = "|cffffffff|Hitem:6948::::::::|h[Hearthstone]|h|r: which you dropped" }
+        t:ok(pcall(Adv.Open, hearth), "clicking one the game has loaded")
         t:ok(ItemRefTooltip:IsShown(), "the item's tooltip is up")
         if not shown then ItemRefTooltip:Hide() end
     end
