@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Dungeon Map and Dungeon Quests share one layer.** The map covered the quests window with no way to raise it; now clicking either brings it to the front.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
