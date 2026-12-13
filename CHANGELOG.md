@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A job other than Fight or Heal your group sits on one button only.** A set-up that had the same job on two buttons is moved to one and Flow says so. A class's own buffs (a paladin's blessings, seals, aura, Righteous Fury) now count as the Buffs job, so a button with Buffs and "Only these jobs" keeps them instead of showing only Purify.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
