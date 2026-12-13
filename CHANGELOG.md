@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.960
+
+- **An info bar** (from Z-Flow). On by default, unless Titan Panel, ElvUI or a similar bar add-on is loaded (then it starts off; `/flow infobar on` turns it on). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. The bar sits on the lowest layer of the screen, behind the minimap and every other frame, so it never covers anything. `/flow infobar push on` makes a top bar move the minimap, buffs, player and target frames and quest trackers down by its height instead (frames another add-on moved are left alone; waits out of combat).
+  (Thanks, BIMpossible: pull request 67.)
+
 ## 0.35.958
 
 - **A target job for buttons 3 and 4: target the mob your quest names, from the button you pick.** Flow Look's "target the mob your quest step names" key was a button of its own; now it is a job in a button's right-click "Its jobs" menu ("Target the quest's named mob"), so you choose where it lives. Off unless you tick it, and only on buttons 3 and 4 (button 1 is Flow's cast key, button 2 the buff button); one button at a time, like the other one-button jobs. The button that has it runs Flow Look's macro on its own key and shows Flow Look's picture (dim with nothing to look for), and its Shift, Ctrl, Alt and Ctrl + Shift presses keep the button's other jobs. The button stays up while Flow Look has a name to look for. Flow's own set-ups never include it, and swapping it onto button 1 or 2 leaves it behind. Needs Flow Look's "The mob your step names" or a name you gave it. Not checked in game yet. Built on #63 (one-button jobs): until that merges, this PR's diff includes its commits.
