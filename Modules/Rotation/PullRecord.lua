@@ -30,6 +30,8 @@
 -- comes first). Also your form, stealth, target and group, and (0.35.881) in a form your class has no
 -- spell list for, which spells were kept off its presses: "no list: Aquatic Form, kept off Wrath, ..."
 -- (FormsNoList.lua).
+-- (0.35.942) And whether each modifier of button 1's key is bound, "b1 keys: S bound, C bound, A bound, CS -"
+-- (Cast.lua C.KeyWords: a press a form can fill mid-fight must be bound at the pull).
 --
 -- One pass at the pull, nothing on a timer. It reads attributes only: it never sets one. Kept per
 -- character, the last PR.MAX pulls (ns.db.pulls). In the diagnostics: a "[pull]" line in the log at
@@ -225,6 +227,8 @@ function PR.Context(situation)
         local p = C.formPlan[index]
         if p then ctx.form = { key = p.key, ctrl = p.ctrl, shift = p.shift, alt = p.alt, more = p.more } end
     end
+    -- (0.35.942) Is each modifier of button 1's key bound? ("S bound, C bound, A bound, CS -": Cast.lua C.KeyWords.)
+    if C and C.KeyWords then local okK, kw = pcall(C.KeyWords); ctx.keys = okK and kw or nil end
     local BB = ns.buffButton
     local cur = BB and BB.Current and BB.Current()
     ctx.pole = type(cur) == "table" and cur.fish == true or nil
@@ -257,6 +261,7 @@ function PR.Take(frames, ctx, count)
     -- pull a test makes up isn't given the form you happened to reload in: a reload in Travel Form put a
     -- "no list" line under the test's own pull.
     rec.noList = ctx and ctx.noList or nil
+    rec.keys = ctx and ctx.keys or nil
     for b = 1, math.min(count, #PR.FRAMES) do
         local f = frames(b)
         local entry = { presses = {} }
@@ -327,6 +332,7 @@ function PR.Line(rec)
     local FN = ns.formsNoList
     local nl = FN and FN.Text and FN.Text(rec.noList)
     if nl then parts[#parts + 1] = nl end
+    if rec.keys then parts[#parts + 1] = "b1 keys: " .. tostring(rec.keys) end
     return table.concat(parts, " || ")
 end
 
@@ -370,6 +376,7 @@ function PR.PrintLines(rec)
     local FN = ns.formsNoList
     local nl = FN and FN.Text and FN.Text(rec.noList)
     if nl then out[#out + 1] = "  " .. nl .. " (they'd take you out of it)" end
+    if rec.keys then out[#out + 1] = "  button 1's modifier keys: " .. tostring(rec.keys) .. " (-: nothing can be on it in any form, left to your own binding)" end
     out[#out + 1] = "  (lock: the class's spell for the fight; deal / rare / fill / up: the plan; form: the form's; held: it would drop your form; ?: something else)"
     return out
 end

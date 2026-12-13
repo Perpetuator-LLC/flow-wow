@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.35.942
+
+- **Shift + your key (and Ctrl + Shift + your key) work after you change form in a fight** (not checked
+  in game yet). "I was just in combat casting and it would not cast my shift + bind on button 1." The
+  fights before it began in Travel Form, where button 1 has nothing on Shift or Ctrl + Shift, and Flow
+  only gave a modifier its key while something was on it at the pull. Going Cat Form mid-fight put
+  Ferocious Bite and Rip on the button, but the game won't let a key be bound in a fight, so pressing
+  them did nothing.
+  - **Now a modifier key is bound whenever any form you can change to has a spell for it**: your caster
+    spells, Bear Form's, Cat Form's, and Cat Form's while prowling, your own spells per form from Flow
+    Buttons included. It's decided before the fight, for every class with forms or stances, and set
+    again when it changes (a new spell, a spell you gave a press, the "key follows your form" setting).
+  - **A modifier that has nothing on it in any form stays unbound**, so a key binding of your own on,
+    say, Alt + Q keeps working. In a form where one press is empty but another form has a spell for it,
+    that press casts what your key casts.
+  - **After a fight you changed form in, an emptied press is really empty**: it no longer keeps the
+    spell and icon the last form left on it.
+  - Buttons 2 to 4 always bind all four presses, so they didn't have this.
+  - **Flow checks it by itself now**: at every pull it asks the game what each of those keys is bound
+    to, and a key that should press Flow's button and doesn't becomes a line in `/flow problems` naming
+    the key and the forms. `/flow key test` says for each modifier whether it should be bound and
+    whether it is, and each pull in the diagnostics ends with "b1 keys: S bound, C bound, A bound, CS
+    bound".
+
 ## 0.35.941
 
 - **You can see where the Need / Greed roll window comes up, and move it** (not checked in game yet).

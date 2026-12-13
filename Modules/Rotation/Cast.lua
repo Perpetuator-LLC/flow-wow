@@ -558,6 +558,46 @@ local SLOT_ATTRS = { "type", "spell", "item", "unit" }
 local slotText = {}   -- [slot] = what it's set to, as text (to skip repeats)
 local slotView = {}   -- [slot] = the step it casts (C:Slots, for the icons)
 
+-- (0.35.942) Which modifier presses get a binding. "I was just in combat casting and it would not cast
+-- my shift + bind on button 1": a press was bound only while it held something when the bindings were
+-- last set, and they can't be set in a fight. A pull in Travel Form (nothing on Shift or Ctrl + Shift)
+-- left those two keys unbound; the change to Cat Form mid-fight put Ferocious Bite and Rip on the
+-- button (the form handler, below), with no key to press them. So a press is bound when it holds
+-- something now or any state the handler can switch to in a fight has a spell for it (every form's
+-- table and the stealth state: C.formPlan, your own spells per form included). A press empty in all
+-- of them stays unbound: that key keeps whatever you bound it to yourself.
+-- Pure. set: { [slot] = what it holds now, or nil }; plan: C.formPlan or nil; last: the last state.
+-- -> { [slot] = true }, { [slot] = { the states (0 = no form) with a spell for it } }
+function C.BoundSlots(set, plan, last)
+    local out, states = {}, {}
+    for _, slot in ipairs(C.SLOTS) do
+        if set and set[slot] then out[slot] = true end
+        for i = 0, last or C.STEALTH_STATE or 0 do
+            local p = type(plan) == "table" and plan[i] or nil
+            if type(p) == "table" and p[slot] then
+                out[slot] = true
+                states[slot] = states[slot] or {}
+                states[slot][#states[slot] + 1] = i
+            end
+        end
+    end
+    return out, states
+end
+-- Pure: that set as one value ("ctrl,shift"), to tell when the bindings must be set again.
+function C.BoundSig(bound)
+    local t = {}
+    for _, slot in ipairs(C.SLOTS) do if bound and bound[slot] then t[#t + 1] = slot end end
+    return table.concat(t, ",")
+end
+-- Pure: were the bindings set for another set of presses than is wanted now? applied: the BoundSig
+-- they were last set with (nil: never).
+function C.KeysStale(applied, set, plan, last)
+    return applied ~= C.BoundSig((C.BoundSlots(set, plan, last)))
+end
+local appliedSig   -- the set of presses the bindings were last made for (C:ApplyKey)
+function C.KeysApplied() return appliedSig end
+function C.KeysStaleNow() return C.KeysStale(appliedSig, slotText, C.formPlan) end
+
 -- What a slot's step sets on the button: type ("spell" / "item"), the spell
 -- or item, and the unit (always one: without it the press would take the
 -- key's own unit, and a Moonfire would try to land on you). nil: nothing.
@@ -620,7 +660,9 @@ function C:SetQueue(q)
     for _, slot in ipairs(C.SLOTS) do
         if setSlot(slot, q and q[slot] or nil) then changed = true end
     end
-    if changed then self:ApplyKey() end
+    -- (0.35.942) Also when the set of presses to bind is another than the bindings were made for (a
+    -- form's table gained or lost a press): twice a second out of a fight, and at the pull.
+    if changed or C.KeysStale(appliedSig, slotText, C.formPlan) then self:ApplyKey() end
 end
 -- Out of a fight: for what the key shows now. (Timed for /flow perf; one
 -- failing read must not stop the key's own update.)
@@ -703,10 +745,13 @@ function C:ApplyKey()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
     ClearOverrideBindings(owner)
+    local bound = C.BoundSlots(slotText, C.formPlan)
+    appliedSig = C.BoundSig(bound)
     for _, key in ipairs(self:Keys()) do
         if keyCommand then SetOverrideBinding(owner, true, key, keyCommand)
         else SetOverrideBindingClick(owner, true, key, "FlowCastButton", "LeftButton") end
-        -- The queue: a modifier is bound while its slot has something on it.
+        -- The queue: a modifier is bound while its slot has something on it, or
+        -- a form you can change to in a fight has (C.BoundSlots, 0.35.942).
         -- While the key is the game's Start Attack (the first press at a new
         -- enemy: Engine EngageStep), every modifier press is Start Attack too:
         -- "when I engage with a spell I expect auto attack to go on right
@@ -716,7 +761,7 @@ function C:ApplyKey()
             local modKey = C.SlotKey(key, slot)
             if modKey and C.ModsStartAttack(keyCommand) then
                 SetOverrideBinding(owner, true, modKey, keyCommand)
-            elseif modKey and slotText[slot] then
+            elseif modKey and bound[slot] then
                 SetOverrideBindingClick(owner, true, modKey, "FlowCastButton", SLOT_BUTTON[slot])
             end
         end
@@ -1009,6 +1054,9 @@ function C.SetFormKeys()
         ns:Log("rotation", "form key: watching " .. cond)
     end
     C.formPlan = has and plan or nil
+    -- (0.35.942) A form's table has a press nothing had before (a new spell, your own spell for a form),
+    -- or lost its last one: the keys are bound for it now, while they still can be.
+    if C.KeysStale(appliedSig, slotText, C.formPlan) then C:ApplyKey() end
     return true
 end
 C._FormHeader = function() return formHeader end   -- (tests)
@@ -1056,7 +1104,9 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     if formSwitched then
         formSwitched = false
         macro = nil
-        for _, slot in ipairs(C.FORM_SLOTS) do slotText[slot] = nil end
+        -- (0.35.942: "?" and not nil. With nil, a press the next plan leaves empty kept the spell the
+        -- handler had put on it, and its icon: nothing was written since "empty" matched "empty".)
+        for _, slot in ipairs(C.FORM_SLOTS) do slotText[slot] = "?" end
     end
     if C_Timer then C_Timer.After(0.3, function() pcall(C.SetFormKeys) end) end
 end)
@@ -1133,6 +1183,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     C.SetFightQueue()
     -- And what each form casts, for a change of form mid-fight (above).
     pcall(C.SetFormKeys)
+    -- (0.35.942) The keys are final for this fight: is every press a form can fill bound?
+    pcall(C.CheckKeys, "the pull")
 end)
 
 ns:On("PLAYER_REGEN_ENABLED", function()
@@ -1148,6 +1200,83 @@ ns:On("UPDATE_BINDINGS", function()
     end
 end)
 
+-------------------------------------------------------------------------------
+-- Is every press that can cast something bound? (0.35.942)
+-------------------------------------------------------------------------------
+-- The names of the handler's states: "no form", each form, "Cat Form, stealthed".
+function C.StateNames()
+    local names = { [0] = "no form" }
+    local ok, list = pcall(A.StanceSpells)
+    for _, s in ipairs(ok and list or {}) do names[s.index] = s.name end
+    local p = C.formPlan
+    names[C.STEALTH_STATE] = (names[p and p.stealthForm or -1] or "a form") .. ", stealthed"
+    return names
+end
+-- Pure: the presses that should be bound and aren't. keys: your keys; bound: C.BoundSlots;
+-- actionOf(key) -> what the game has the key bound to; cmd: the key's own command (Start Attack takes
+-- the modifiers too). -> { { key, slot, want, got } }
+function C.KeyFaults(keys, bound, actionOf, cmd)
+    local out = {}
+    for _, key in ipairs(keys or {}) do
+        for _, slot in ipairs(C.SLOTS) do
+            local modKey = C.SlotKey(key, slot)
+            if modKey and bound and bound[slot] then
+                local want = C.ModsStartAttack(cmd) and cmd or ("CLICK FlowCastButton:" .. SLOT_BUTTON[slot])
+                local got = actionOf and actionOf(modKey) or ""
+                if got ~= want then out[#out + 1] = { key = modKey, slot = slot, want = want, got = got } end
+            end
+        end
+    end
+    return out
+end
+-- Pure: where a press gets its spell, in words: "Cat Form, Bear Form", or "the press now".
+function C.StatesText(list, names)
+    local t = {}
+    for _, i in ipairs(list or {}) do t[#t + 1] = tostring(names and names[i] or ("form " .. tostring(i))) end
+    return #t > 0 and table.concat(t, ", ") or "the press now"
+end
+-- Pure: a fault as a problem's words (no spell or player names: the key and the forms).
+function C.FaultText(f, states, names, when)
+    return string.format("%s isn't bound to Flow's button (the game has it as: %s); a spell is on it in: %s (seen at %s)",
+        tostring(f.key), f.got ~= "" and tostring(f.got) or "nothing", C.StatesText(states and states[f.slot], names), tostring(when or "?"))
+end
+-- Looks now and notes each fault as a problem (/flow problems). when: "the pull", "the key test".
+-- -> the faults, the presses wanted bound, the states behind each
+function C.CheckKeys(when)
+    local bound, states = C.BoundSlots(slotText, C.formPlan)
+    if not GetBindingAction then return {}, bound, states end
+    local faults = C.KeyFaults(C:Keys(), bound, function(k) return GetBindingAction(k, true) end, keyCommand)
+    local names = #faults > 0 and C.StateNames() or nil
+    for _, f in ipairs(faults) do
+        local text = C.FaultText(f, states, names, when)
+        if ns.problems and ns.problems.Note then ns.problems.Note("key", "button 1: " .. tostring(f.key), text) end
+        ns:Log("cast", "key check: " .. text)
+    end
+    C.lastKeyCheck = { at = date("%H:%M:%S"), when = when, faults = #faults }
+    return faults, bound, states
+end
+-- Each modifier of your first key, for the pull record: "S bound, C bound, A bound, CS -" ("-": nothing
+-- can be on it, left to your own binding; "NOT BOUND": something can and the key isn't Flow's).
+local SLOT_SHORT = { shift = "S", ctrl = "C", alt = "A", more = "CS" }
+function C.KeyWordsFor(key, bound, faults)
+    local bad, t = {}, {}
+    for _, f in ipairs(faults or {}) do bad[f.key] = true end
+    for _, slot in ipairs({ "shift", "ctrl", "alt", "more" }) do
+        local modKey = key and C.SlotKey(key, slot)
+        local word = "-"
+        if modKey and bound and bound[slot] then word = bad[modKey] and "NOT BOUND" or "bound" end
+        t[#t + 1] = SLOT_SHORT[slot] .. " " .. word
+    end
+    return table.concat(t, ", ")
+end
+function C.KeyWords()
+    local key = C:Keys()[1]
+    if not (key and GetBindingAction) then return nil end
+    local bound = C.BoundSlots(slotText, C.formPlan)
+    local faults = C.KeyFaults({ key }, bound, function(k) return GetBindingAction(k, true) end, keyCommand)
+    return C.KeyWordsFor(key, bound, faults)
+end
+
 -- /flow key test: what your keys do right now.
 function C:Test()
     local keys = self:Keys()
@@ -1159,14 +1288,26 @@ function C:Test()
     end
     local first = keys[1]
     -- The queue: what each modifier + key casts, and what the game has it bound to.
+    -- (0.35.942) And whether it should be bound: a press any form can put a spell on in a fight is.
+    local okC, faults, bound, states = pcall(C.CheckKeys, "the key test")
+    if not okC then print("  key check failed: " .. tostring(faults)); faults, bound, states = {}, {}, {} end
+    local bad, names = {}, C.StateNames()
+    for _, f in ipairs(faults) do bad[f.key] = true end
     for _, e in ipairs({ { "ctrl" }, { "shift" }, { "alt" }, { "more" } }) do
         local s = slotView[e[1]]
         local modKey = first and C.SlotKey(first, e[1])
-        print(string.format("  %s + key: %s", e[1], (s and modKey)
+        local verdict = ""
+        if modKey then
+            verdict = bound[e[1]] and string.format("; should be bound (a spell on it in: %s): %s", C.StatesText(states[e[1]], names),
+                bad[modKey] and "NO, a press of it does nothing" or "yes") or "; left unbound: nothing can be on it in any form"
+        end
+        print(string.format("  %s + key: %s%s", e[1], (s and modKey)
             and string.format("%s casts %s on %s (set as %s; bound to %s)", modKey, tostring(s.spell or s.item),
                 tostring(select(3, C.SlotAttributes(s)) or "its own target"), tostring(slotText[e[1]]), tostring(GetBindingAction(modKey, true)))
-            or "nothing on it"))
+            or "nothing on it", verdict))
     end
+    print(string.format("  key check: %d press(es) that should be bound and aren't; bindings waiting for the fight's end: %s",
+        #faults, tostring(pendingKey)))
     print("  button shown: " .. tostring(btn and btn:IsShown()) .. ", casts: "
         .. (macro and macro ~= "" and macro or "nothing right now (no suggestion)"))
     print("  key's own command: " .. tostring(keyCommand or "none (Flow's button)")
