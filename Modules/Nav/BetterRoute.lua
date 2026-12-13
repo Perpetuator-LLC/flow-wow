@@ -15,8 +15,11 @@
 --              preview as pointing at a step in the Flow Router); its first
 --              steps are in the bar's tooltip, next to yours;
 --   Take it    the hold ends and the route is Flow's own again;
---   Keep mine  this offer goes, and isn't made again for the same two steps.
--- Your route stays as it is until you choose. It's logged ("[nav] better route").
+--   Keep mine  this offer goes; the held step is asked again only for a clearly
+--              better one (0.35.934: BR.Better; it was "the same two steps", kept
+--              in memory, so a reload or another candidate step asked again).
+-- Your route stays as it is until you choose. Left BR.IGNORE seconds, it goes
+-- as Keep mine. It's logged ("[nav] better route").
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -25,9 +28,22 @@ ns.betterRoute = BR
 
 BR.EVERY = 15     -- seconds between looks while a trip is held
 BR.SAVE = 300     -- yards shorter, at least, to be worth a word
-BR.offer = nil    -- { key, text, held, heldText, saves, alt (the plan) }
-BR.declined = {}  -- ["alt>held"] = true
+BR.STAY = 150     -- an offer that's up stays while it still saves this much (so it doesn't blink at 300)
+-- (0.35.934) "I keep getting this pop-up that a quicker way was found ... it keeps popping up." One held
+-- step gets one offer. After you answered it (Keep mine, or left it BR.IGNORE seconds), another is made
+-- only when it saves at least BR.BETTER_X times what that one did and BR.BETTER_YD yards more.
+BR.BETTER_X, BR.BETTER_YD = 2, 1000
+BR.IGNORE = 120   -- seconds an offer waits for a click before it counts as "Keep mine"
+BR.offer = nil    -- { key, text, held, heldText, saves, alt (the plan), why }
 BR.LEFT, BR.PAD, BR.BUTTON_H = 8, 4, 18   -- the bar's words in from the left, the room around them, its buttons' height
+
+-- Offers on at all? (Flow Settings, Finding your way: "Offer a quicker way while your route is held".)
+function BR.On() return not (ns.db and ns.db.nav and ns.db.nav.quickerWay == false) end
+function BR.SetOn(on)
+    if on then ns.db.nav.quickerWay = nil return end
+    ns.db.nav.quickerWay = false
+    BR.Set(nil)
+end
 
 -- Pure: the yards a plan covers (its last step's running total).
 function BR.Length(plan)
@@ -35,18 +51,49 @@ function BR.Length(plan)
     return last and tonumber(last.cum) or nil
 end
 
--- Pure: is the order without the hold worth offering? -> the offer or nil
---   held: the plan Flow follows (the held step first); alt: the plan without the hold.
-function BR.Judge(held, alt, declined, save)
+-- Pure: the saving a new offer needs after one that saved `best` was answered.
+function BR.Better(best)
+    best = tonumber(best) or 0
+    return math.max(best * BR.BETTER_X, best + BR.BETTER_YD)
+end
+
+-- Pure: may this saving be offered, going by what this hold was offered before? -> why ("first",
+-- "open": the one not answered yet, "better") or nil, why not
+--   rec: the hold's own record (trip.offers): { n, best, answer = "kept"|"ignored"|nil, secs }
+function BR.May(rec, saves)
+    if type(rec) ~= "table" or not rec.n or rec.n < 1 then return "first" end
+    if not rec.answer then return "open" end
+    local need = BR.Better(rec.best)
+    if saves >= need then return "better" end
+    return nil, string.format("%d yd shorter, but you answered one of %d yd (%s): a new one needs %d yd", saves, rec.best or 0, tostring(rec.answer), need)
+end
+
+-- Pure: is the order without the hold worth offering? -> the offer or nil, why not
+--   held: the plan Flow follows (the held step first); alt: the plan without the hold;
+--   rec: what this hold was offered before (BR.May); up: an offer is on screen now (it stays down to BR.STAY).
+function BR.Judge(held, alt, rec, save, up)
     if not (held and alt and held[1] and alt[1]) then return nil end
     local hk, ak = held[1].goal and held[1].goal.key, alt[1].goal and alt[1].goal.key
     if not hk or not ak or hk == ak then return nil end
-    if declined and declined[ak .. ">" .. hk] then return nil end
     local hl, al = BR.Length(held), BR.Length(alt)
     if not (hl and al) then return nil end
-    local saves = hl - al
-    if saves < (save or BR.SAVE) then return nil end
-    return { key = ak, text = alt[1].goal.text or ak, held = hk, heldText = held[1].goal.text or hk, saves = math.floor(saves + 0.5), alt = alt }
+    local saves = math.floor(hl - al + 0.5)
+    if saves < (save or (up and BR.STAY) or BR.SAVE) then return nil end
+    local why, no = "open"
+    if not up then
+        why, no = BR.May(rec, saves)
+        if not why then return nil, no end
+    end
+    return { key = ak, text = alt[1].goal.text or ak, held = hk, heldText = held[1].goal.text or hk, saves = saves, alt = alt, why = why }
+end
+
+-- What this hold has been offered: kept on the hold itself (nav.trip is saved), so "Keep mine" lasts
+-- exactly as long as the hold does, over a reload and a logout, and goes with it.
+function BR.Rec(make)
+    local trip = ns.nav and ns.nav.trip
+    if type(trip) ~= "table" then return nil end
+    if make and type(trip.offers) ~= "table" then trip.offers = { n = 0 } end
+    return type(trip.offers) == "table" and trip.offers or nil
 end
 
 -- Pure: the bar's words.
@@ -59,25 +106,32 @@ local function held() return ns.nav and ns.nav.trip and ns.nav.trip.key and not 
 -- Works out the order without the hold, and offers it when it's worth it.
 function BR.Look()
     local N = ns.nav
-    if not (held() and N.plan and ns.planner) then BR.Set(nil) return nil end
+    if not (BR.On() and held() and N.plan and ns.planner) then BR.Set(nil) return nil end
     local p = N:PlayerPos()
     if not p then return nil end
     local ok, alt = pcall(ns.planner.Plan, ns.planner, p, N:Goals(), N:Options({ noHold = true }))
     if not ok then return nil end
-    local o = BR.Judge(N.plan, alt, BR.declined)
+    local o, no = BR.Judge(N.plan, alt, BR.Rec(), nil, BR.offer ~= nil)
+    BR.last = (not o) and no or nil   -- (why nothing is offered, for the diagnostics)
     BR.Set(o)
     return o
 end
 
--- Puts an offer up (or takes it down: nil).
+-- Puts an offer up (or takes it down: nil). A new one is counted on the hold and said once in chat;
+-- one already up, or back unanswered (after a reload, or a dip under BR.STAY), only repaints.
 function BR.Set(o)
     local was = BR.offer
     BR.offer = o
-    if o and not (was and was.key == o.key) then
-        ns:Log("nav", string.format("better route: %s first would be %d yd shorter than %s first (held: %s)",
-            tostring(o.text), o.saves, tostring(o.heldText), tostring(ns.nav.trip and ns.nav.trip.why)))
-        ns:Print(BR.Words(o) .. " Under the Flow Tracker: Show it, or Take it.")
+    local rec = o and BR.Rec(true)
+    if o and not was then
+        local fresh = not rec or o.why ~= "open" or (rec.n or 0) < 1
+        if rec and fresh then rec.n, rec.best, rec.answer, rec.secs = (rec.n or 0) + 1, o.saves, nil, 0 end
+        ns:Log("nav", string.format("better route: %s first would be %d yd shorter than %s first (held: %s; offer %d of this hold: %s)",
+            tostring(o.text), o.saves, tostring(o.heldText), tostring(ns.nav.trip and ns.nav.trip.why), rec and rec.n or 1,
+            (not fresh) and "the one not answered yet, back" or o.why == "better" and "clearly better than the one you answered" or "the first"))
+        if fresh then ns:Print(BR.Words(o) .. " Under the Flow Tracker: Show it, or Take it.") end
     end
+    if rec then rec.best = math.max(rec.best or 0, o.saves) end
     if not o and BR.showing and ns.mapOverlay then BR.showing = nil; pcall(ns.mapOverlay.Preview, ns.mapOverlay, nil) end
     pcall(BR.Paint)
 end
@@ -92,13 +146,31 @@ function BR.Take()
     return true
 end
 
-function BR.Keep()
+-- "Keep mine" (or how = "ignored": left BR.IGNORE seconds): the offer goes, and this hold is asked
+-- again only for a clearly better one (BR.Better).
+function BR.Keep(how)
     local o = BR.offer
     if not o then return false end
-    BR.declined[o.key .. ">" .. o.held] = true
-    ns:Log("nav", string.format("better route: kept yours (%s first) over %s first", tostring(o.heldText), tostring(o.text)))
+    local rec = BR.Rec(true)
+    if rec then
+        rec.n = math.max(rec.n or 0, 1)
+        rec.answer, rec.best = how or "kept", math.max(rec.best or 0, o.saves)
+    end
+    ns:Log("nav", string.format("better route: %s (%s first) over %s first, %d yd; asked again only for %d yd or more",
+        how == "ignored" and "left unanswered, yours kept" or "kept yours", tostring(o.heldText), tostring(o.text), o.saves,
+        BR.Better(rec and rec.best or o.saves)))
     BR.Set(nil)
     return true
+end
+
+-- An offer nobody answers goes by itself: `secs` more seconds it has been up. -> true when it went.
+function BR.Age(secs)
+    if not BR.offer then return false end
+    local rec = BR.Rec(true)
+    if not rec then return false end
+    rec.secs = (rec.secs or 0) + (tonumber(secs) or 0)
+    if rec.secs < BR.IGNORE then return false end
+    return BR.Keep("ignored")
 end
 
 -- The quicker order on the world map, beside yours (or put away).
@@ -106,6 +178,8 @@ function BR.Show(on)
     local o = BR.offer
     if on == nil then on = not BR.showing end
     BR.showing = (on and o) and true or nil
+    local rec = o and BR.Rec()
+    if rec then rec.secs = 0 end   -- (you're looking at it: the wait for an answer starts again)
     if ns.mapOverlay then pcall(ns.mapOverlay.Preview, ns.mapOverlay, BR.showing and o.key or nil) end
     if BR.showing and not (WorldMapFrame and WorldMapFrame:IsShown()) then
         ns:Print("open your map (M): the quicker way is drawn beside your route.")
@@ -214,14 +288,35 @@ ns:OnLoad(function()
         if acc < BR.EVERY then return end
         acc = 0
         if InCombatLockdown() then return end
-        if held() then pcall(BR.Look) elseif BR.offer then BR.Set(nil) end
+        if BR.offer and held() and BR.Age(BR.EVERY) then return end
+        if held() and BR.On() then pcall(BR.Look) elseif BR.offer then BR.Set(nil) end
     end)
 end)
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "route", topic = "travel.route", label = "Offer a quicker way while your route is held",
+        note = "(a bar under the Flow Tracker)",
+        tip = "After you use your hearthstone or a flight for a step, that step stays first. If another order would be clearly shorter, a bar under the Flow Tracker says so once: Show, Take it or Keep mine. "
+            .. "Left alone for two minutes it goes away and counts as Keep mine; you're asked again for the same step only when the saving is at least twice as large and 1000 yd more. Off: never offered.",
+        synonyms = { "quicker way", "better route", "pop-up", "popup", "Keep mine" },
+        get = function() return BR.On() end,
+        set = function(on) BR.SetOn(on) end }
+end
 
 function BR.Lines()
     local o = BR.offer
     local N = ns.nav
-    return { string.format("Flow: a quicker way: %s; held: %s",
-        o and string.format("%s first, %d yd shorter (than %s first)", tostring(o.text), o.saves, tostring(o.heldText)) or "none offered",
+    local out = { string.format("Flow: a quicker way: %s; held: %s",
+        (not BR.On()) and "offers are off (Flow Settings)"
+            or o and string.format("%s first, %d yd shorter (than %s first)", tostring(o.text), o.saves, tostring(o.heldText)) or "none offered",
         (N and N.trip) and string.format("%s (%s)", tostring(N.trip.key), tostring(N.trip.why)) or "nothing") }
+    -- (0.35.934: how often this hold asked, and why it isn't asking now.)
+    local rec = BR.Rec()
+    if rec then
+        out[#out + 1] = string.format("  this hold: %d offer(s), the best %d yd, %s%s", rec.n or 0, rec.best or 0,
+            rec.answer and string.format("answered: %s (a new one needs %d yd)", tostring(rec.answer), BR.Better(rec.best))
+                or string.format("not answered yet (up %d of %d s)", rec.secs or 0, BR.IGNORE),
+            BR.last and ("; last look: " .. tostring(BR.last)) or "")
+    end
+    return out
 end

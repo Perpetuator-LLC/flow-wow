@@ -321,6 +321,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   BetterRoute plans without the hold (`N:Options({ noHold = true })`) every `BR.EVERY` seconds;
   when that starts elsewhere and is `BR.SAVE` yards shorter, a bar under the Flow Tracker offers
   it: Show (the map's route preview, `ns.mapOverlay:Preview`), Take it (the hold ends), Keep mine.
+  One offer a hold (0.35.934): what a hold was offered and your answer are on the hold itself
+  (`N.trip.offers`, `BR.Rec`: saved, and carried by `N.Commit` when the same step is held again);
+  after Keep mine, or `BR.IGNORE` seconds unanswered (`BR.Age`), another needs `BR.Better` (twice
+  the saving and 1000 yd more); an offer on screen stays down to `BR.STAY`; `BR.On` / the
+  settings tick turns offers off (`ns.db.nav.quickerWay == false`).
 - Arrived, and every change kept (`Modules/Nav/RouteWatch.lua`, 0.35.704): within `RW.NEAR` yards of
   the step the route has you heading to, `N:Options` keeps it first until it's done or you're over
   `RW.FAR` away (after a step you picked, a held trip and an urgent step). Each change of first step

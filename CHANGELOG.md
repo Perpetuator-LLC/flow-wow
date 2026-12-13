@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.934
+
+- **"A quicker way" asks once, not over and over.** ("I keep getting this pop-up that a quicker way was
+  found ... it keeps popping up.") The bar under the Flow Tracker, shown while a step is kept first after
+  your hearthstone or a flight:
+  - **One offer for the step you're held to.** Before, each other step that could go first counted as a new
+    offer, an offer that dipped under 300 yd and came back was announced again, and "Keep mine" was forgotten
+    at every reload.
+  - **"Keep mine" lasts as long as the hold does**, over a `/reload` and a logout. You're asked again for
+    that step only when the new way is clearly better: it saves at least twice what the one you turned down
+    did, and at least 1000 yd more (you kept yours over 400 yd shorter: the next offer needs 1400 yd).
+  - **Leave it alone and it goes away** after two minutes on screen, and counts as "Keep mine". Clicking Show
+    starts the two minutes again.
+  - **A tick to turn it off**: Flow Settings, Finding your way, "Offer a quicker way while your route is
+    held". On unless you untick it.
+  - Which of these was behind your pop-ups isn't known yet (the last snapshot had no offer in its log); the
+    diagnostics now say how many offers each hold made, your answer, and why none is showing.
+
+
 ## 0.35.933
 
 - **Flow Dungeon Quests shows how far you are with every dungeon, and puts one on your route.** (The first

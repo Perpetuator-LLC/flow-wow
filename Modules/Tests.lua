@@ -28980,7 +28980,7 @@ ns:Register("test", "click: a quicker way while your route is held: offered, sho
     t:ok(o and o.key == "824:done" and o.saves == 1000, "1000 yd shorter with another step first: offered")
     t:eq(BR.Judge(held, plan("824:done", "1195:done", 8900), {}), nil, "only 100 yd: not worth a word")
     t:eq(BR.Judge(held, plan("1195:done", "824:done", 5000), {}), nil, "the same first step: nothing to offer")
-    t:eq(BR.Judge(held, alt, { ["824:done>1195:done"] = true }), nil, "kept yours once: not offered again")
+    t:eq((BR.Judge(held, alt, { n = 1, best = 1000, answer = "kept" })), nil, "kept yours once: not offered again")
     t:ok(BR.Words(o):find("Step 824:done first, about 1000 yd shorter", 1, true) ~= nil, BR.Words(o))
     -- The bar's buttons, clicked.
     local trip, saved, declined, offer = N.trip, ns.db.nav.trip, BR.declined, BR.offer
@@ -29000,7 +29000,7 @@ ns:Register("test", "click: a quicker way while your route is held: offered, sho
                 f.show:GetScript("OnClick")(f.show)
                 t:ok(not BR.showing, "Hide: put away")
                 f.keep:GetScript("OnClick")(f.keep)
-                t:ok(BR.offer == nil and BR.declined["824:done>1195:done"] and not f:IsShown(), "Keep mine: gone, and not offered again")
+                t:ok(BR.offer == nil and N.trip.offers and N.trip.offers.answer == "kept" and not f:IsShown(), "Keep mine: gone, and not offered again")
                 t:ok(N.trip ~= nil, "your route still held")
                 BR.Set(o)
                 f.take:GetScript("OnClick")(f.take)
