@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **An info bar** (from Z-Flow). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
