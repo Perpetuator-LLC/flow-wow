@@ -1692,14 +1692,14 @@ ns:Register("test", "recipes: a recipe saved with no materials is never made fro
         } },
         active = { Blacksmithing = true },
     }
-    t:eq(R.SettleAll(crafting), 2, "the two with no materials marked")
+    t:eq(R.SettleAll(crafting, nil, false), 2, "the two with no materials marked")
     t:eq(crafting.Blacksmithing.recipes["Copper Rod"].partial, true, "empty list: partial")
     t:eq(type(crafting.Blacksmithing.recipes["Rough Sharpening Stone"].reagents), "table", "no list at all: an empty one")
     t:eq(crafting.Blacksmithing.recipes["Rough Sharpening Stone"].partial, true, "and partial")
     t:eq(crafting.Cooking.recipes["Roasted Boar Meat"].partial, nil, "one read whole stays as it is")
     t:eq(crafting[""], nil, "a list filed under no name dropped")
     t:eq(crafting.active.Blacksmithing, true, "other crafting data untouched")
-    t:eq(R.SettleAll(crafting), 0, "twice: nothing more")
+    t:eq(R.SettleAll(crafting, nil, false), 0, "twice: nothing more")
     -- What reads recipes leaves them out of what can be made.
     if ns.craftBatch and ns.craftBatch.CanMake then
         t:eq(ns.craftBatch.CanMake(crafting.Blacksmithing.recipes["Copper Rod"], function() return 99 end), 0, "Flow Batch: can't make it")
@@ -1756,7 +1756,7 @@ ns:Register("test", "recipes: a profession linked in chat is someone else's, its
     t:eq(own["Roast Raptor"].partial, true, "not in the book: still partial")
     -- At load too.
     local crafting = { Cooking = { recipes = { ["Herb Baked Egg"] = { reagents = {} } } } }
-    R.SettleAll(crafting, book)
+    R.SettleAll(crafting, book, false)
     t:eq(crafting.Cooking.recipes["Herb Baked Egg"].reagents[2678], 1, "a saved recipe without materials takes the book's at load")
     -- Record: a linked window goes only to the book. Stand in for Flow's own calls, not the game's.
     local savedCooking, savedBook, savedLast = ns.db.crafting.Cooking, ns.db.recipeBook, R.lastWindow
@@ -1779,6 +1779,52 @@ ns:Register("test", "recipes: a profession linked in chat is someone else's, its
     t:ok(text:find("not yours: only the book (linked)", 1, true) and text:find("linked=true", 1, true), "last window line: " .. text)
     t:ok(text:find("recipe book", 1, true) and text:find("Cooking 1", 1, true), "book line: " .. text)
     ns.db.crafting.Cooking, ns.db.recipeBook, R.lastWindow = savedCooking, savedBook, savedLast
+end)
+
+ns:Register("test", "recipes: the recipe book that came with Flow fills what yours lacks (0.35.926)", function(t)
+    local R = ns.recipes
+    -- The lists other players shared, as one book: the first whole one wins, empty ones don't count.
+    local sb = R.SharedFrom({
+        { Cooking = { ["Herb Baked Egg"] = { item = 6888, r = { [6889] = 1 } }, ["Coyote Steak"] = { item = 2684, r = {} } } },
+        { Cooking = { ["Herb Baked Egg"] = { item = 6888, r = { [6889] = 9 } }, ["Coyote Steak"] = { item = 2684, r = { [2673] = 1 } } },
+          Skinning = { ["Camp Chair"] = { item = 279979, r = { [2318] = 3, [4470] = 2 } } } },
+        "not a list",
+    })
+    t:eq(sb.Cooking["Herb Baked Egg"].reagents[6889], 1, "the first list's recipe wins")
+    t:eq(sb.Cooking["Coyote Steak"].reagents[2673], 1, "one without materials doesn't count: the next list's")
+    t:eq(sb.Skinning["Camp Chair"].item, 279979, "what it makes")
+    -- Your account's book first, then the shared one.
+    local mineBook = { ["Herb Baked Egg"] = { item = 6888, reagents = { [6889] = 2 } } }
+    local own = { ["Herb Baked Egg"] = R.Settle({ reagents = {} }), ["Coyote Steak"] = R.Settle({ reagents = {} }),
+                  ["Roast Raptor"] = R.Settle({ reagents = {} }) }
+    t:eq(R.FillFromBook(own, mineBook, sb.Cooking), 2, "two filled")
+    t:eq(own["Herb Baked Egg"].reagents[6889], 2, "your book over the shared one")
+    t:eq(own["Herb Baked Egg"].fromShared, nil, "and not marked shared")
+    t:eq(own["Coyote Steak"].reagents[2673], 1, "not in yours: the shared one's")
+    t:eq(own["Coyote Steak"].fromShared, true, "marked shared")
+    t:eq(own["Coyote Steak"].item, 2684, "and what it makes")
+    t:eq(own["Roast Raptor"].partial, true, "in neither: still partial")
+    t:eq(R.FillFromBook({ X = R.Settle({ reagents = {} }) }, nil, { X = { reagents = { [1] = 1 } } }), 1, "no book of yours: the shared one alone")
+    -- At load: a saved recipe without materials takes the shared book's.
+    local crafting = { Skinning = { recipes = { ["Camp Chair"] = { reagents = {} } } } }
+    R.SettleAll(crafting, {}, sb)
+    t:eq(crafting.Skinning.recipes["Camp Chair"].reagents[4470], 2, "at load")
+    -- Materials: yours, your book, the shared one.
+    local craft = { Cooking = { recipes = { ["Herb Baked Egg"] = { item = 6888, reagents = { [6889] = 3 } } } } }
+    t:eq(R.Materials("Cooking", "Herb Baked Egg", craft, { Cooking = mineBook }, sb)[6889], 3, "your own recipe first")
+    t:eq(R.Materials("Cooking", "Herb Baked Egg", {}, { Cooking = mineBook }, sb)[6889], 2, "then your book")
+    t:eq(R.Materials("Skinning", "Camp Chair", {}, {}, sb)[2318], 3, "then the shared one")
+    t:eq(R.Materials("Skinning", "Fishing Hut", {}, {}, sb), nil, "nobody's seen it: nil")
+    -- The file that comes with Flow is loaded, and the diagnostics count it.
+    R.ResetShared()
+    local n = 0
+    for _, list in pairs(R.Shared()) do for _ in pairs(list) do n = n + 1 end end
+    t:ok(n > 0, "Learned\\Recipes.lua loaded: " .. n .. " recipes")
+    local text = table.concat(R.Lines({ Skinning = { rank = 1, recipes = crafting.Skinning.recipes } }, 0), "\n")
+    t:ok(text:find("recipe book that came with Flow", 1, true) and text:find(n .. " recipes", 1, true), "diagnostics: " .. text)
+    crafting.Skinning.recipes["Camp Chair"].fromShared = true
+    text = table.concat(R.Lines({ Skinning = { rank = 1, recipes = crafting.Skinning.recipes } }, 0), "\n")
+    t:ok(text:find("1 with materials from a recipe book (1 from the one that came with Flow)", 1, true), "per profession: " .. text)
 end)
 
 ns:Register("test", "recipes: Flow Batch lists nothing in another player's window (0.35.925)", function(t)

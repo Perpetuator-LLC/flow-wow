@@ -36,8 +36,9 @@ end
 -- Every saved recipe settled (what was saved before 0.35.922 too), and a list filed under
 -- no name dropped (the classic call once said "" for the window: 14 Nov, First Aid's
 -- recipes under ""). Returns how many recipes it marked. book: ns.db.recipeBook (0.35.924):
--- a recipe left without materials takes them from there, when the book has it whole.
-function R.SettleAll(crafting, book)
+-- a recipe left without materials takes them from there, when the book has it whole, and then
+-- from the book that came with Flow (sharedBook: R.Shared() unless given; false: none, tests).
+function R.SettleAll(crafting, book, sharedBook)
     local marked = 0
     if type(crafting) ~= "table" then return marked end
     local blank = crafting[""]
@@ -51,8 +52,11 @@ function R.SettleAll(crafting, book)
             end
         end
     end
+    if sharedBook == nil then sharedBook = R.Shared() end
     for prof, d in pairs(crafting) do
-        if type(d) == "table" and type(d.recipes) == "table" and type(book) == "table" then R.FillFromBook(d.recipes, book[prof]) end
+        if type(d) == "table" and type(d.recipes) == "table" then
+            R.FillFromBook(d.recipes, type(book) == "table" and book[prof] or nil, type(sharedBook) == "table" and sharedBook[prof] or nil)
+        end
     end
     return marked
 end
@@ -250,22 +254,84 @@ function R.Book(book, prof, all, now)
     return n
 end
 
--- Pure: recipes of yours without all their materials take them from book[prof]
--- (marked fromBook). Returns how many it filled.
-function R.FillFromBook(recipes, bookProf)
-    if type(recipes) ~= "table" or type(bookProf) ~= "table" then return 0 end
+-- A book's entry for a recipe, when it has the materials.
+local function whole(bookProf, name)
+    local b = type(bookProf) == "table" and bookProf[name]
+    if type(b) == "table" and type(b.reagents) == "table" and next(b.reagents) then return b end
+end
+
+-- Pure: recipes of yours without all their materials take them from book[prof] (your
+-- account's), else from sharedProf (the book that came with Flow, 0.35.926). Marked fromBook,
+-- and fromShared when it was the shared one. Returns how many it filled.
+function R.FillFromBook(recipes, bookProf, sharedProf)
+    if type(recipes) ~= "table" or (type(bookProf) ~= "table" and type(sharedProf) ~= "table") then return 0 end
     local n = 0
     for name, r in pairs(recipes) do
-        local b = bookProf[name]
-        if type(r) == "table" and r.partial and type(b) == "table" and type(b.reagents) == "table" and next(b.reagents) then
-            local copy = {}
-            for id, q in pairs(b.reagents) do copy[id] = q end
-            r.reagents, r.partial, r.fromBook = copy, nil, true
-            r.item = r.item or b.item
-            n = n + 1
+        if type(r) == "table" and r.partial then
+            local b, fromShared = whole(bookProf, name), nil
+            if not b then b = whole(sharedProf, name); fromShared = b and true or nil end
+            if b then
+                local copy = {}
+                for id, q in pairs(b.reagents) do copy[id] = q end
+                r.reagents, r.partial, r.fromBook, r.fromShared = copy, nil, true, fromShared
+                r.item = r.item or b.item
+                n = n + 1
+            end
         end
     end
     return n
+end
+
+-------------------------------------------------------------------------------
+-- (0.35.926) The book that comes with Flow: recipes other Flow players saw whole and shared
+-- (Learned\Recipes.lua, written by tools\share-recipes.ps1; docs/SHARE-PLACES.md). The
+-- game's materials, the same for everyone; your own book comes first.
+--   ns:Register("sharedRecipes", key, { [<profession>] = { [<recipe>] = { item, r = { [itemID] = n } } } })
+-------------------------------------------------------------------------------
+
+-- Pure: the registered lists as one book, { [prof] = { [recipe] = { item, reagents } } }.
+-- The first list that has a recipe whole wins.
+function R.SharedFrom(lists)
+    local out = {}
+    for _, data in ipairs(lists or {}) do
+        if type(data) == "table" then
+            for prof, list in pairs(data) do
+                if type(prof) == "string" and type(list) == "table" then
+                    out[prof] = out[prof] or {}
+                    for name, e in pairs(list) do
+                        if out[prof][name] == nil and type(e) == "table" and type(e.r) == "table" and next(e.r) then
+                            out[prof][name] = { item = e.item, reagents = e.r }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+local shared
+function R.Shared()
+    if not shared then
+        local lists = {}
+        for _, data in ns:Each("sharedRecipes") do lists[#lists + 1] = data end
+        shared = R.SharedFrom(lists)
+    end
+    return shared
+end
+function R.ResetShared() shared = nil end   -- (tests)
+
+-- What a recipe takes, from your recipes, your account's book, then the shared one (nil:
+-- no one has seen it whole). For anything that wants a recipe's materials without the window.
+function R.Materials(prof, name, crafting, book, sharedBook)
+    crafting = crafting or (ns.db and ns.db.crafting) or {}
+    book = book or (ns.db and ns.db.recipeBook) or {}
+    sharedBook = sharedBook or R.Shared()
+    local own = type(crafting[prof]) == "table" and type(crafting[prof].recipes) == "table" and crafting[prof].recipes[name]
+    if type(own) == "table" and not own.partial and type(own.reagents) == "table" and next(own.reagents) then return own.reagents, own.item end
+    local b = whole(book[prof], name) or whole(sharedBook[prof], name)
+    if b then return b.reagents, b.item end
+    return nil
 end
 
 -- The last window read this session, for the diagnostics.
@@ -307,7 +373,7 @@ function R:Record(read)
     if not mine or not next(recipes) then return end
     local old = ns.db.crafting[prof]
     R.Merge(type(old) == "table" and old.recipes, recipes)
-    R.FillFromBook(recipes, book and book[prof])
+    R.FillFromBook(recipes, book and book[prof], R.Shared()[prof])
     ns.db.crafting[prof] = { rank = rank, seenAt = now, reader = reader, recipes = recipes }
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("profession window read") end
 end
@@ -325,10 +391,12 @@ function R.Lines(crafting, now)
     local out = { string.format("Flow: recipes read from profession windows: %d profession%s", #profs, #profs == 1 and "" or "s") }
     for _, prof in ipairs(profs) do
         local d = crafting[prof]
-        local n, unread = 0, {}
+        local n, unread, filled, fromShared = 0, {}, 0, 0
         for name, r in pairs(d.recipes) do
             n = n + 1
             if type(r) ~= "table" or r.partial or type(r.reagents) ~= "table" or next(r.reagents) == nil then unread[#unread + 1] = name end
+            if type(r) == "table" and r.fromBook then filled = filled + 1 end
+            if type(r) == "table" and r.fromShared then fromShared = fromShared + 1 end
         end
         table.sort(unread)
         local when = type(d.seenAt) == "number" and date and date("%Y-%m-%d %H:%M", d.seenAt) or "?"
@@ -336,6 +404,9 @@ function R.Lines(crafting, now)
         local how = d.reader and (R.READERS[d.reader] or tostring(d.reader)) or "a Flow before 0.35.922"
         local line = string.format("  %s: skill %s, read %s%s by %s; %d recipe%s", tostring(prof), tostring(d.rank or "?"),
             when, days and string.format(" (%d d ago)", days) or "", how, n, n == 1 and "" or "s")
+        if filled > 0 then
+            line = line .. string.format(", %d with materials from a recipe book (%d from the one that came with Flow)", filled, fromShared)
+        end
         if #unread > 0 then
             line = line .. string.format(", %d without all materials (open the window to read them again): %s", #unread, table.concat(unread, ", "))
         end
@@ -357,6 +428,12 @@ function R.Lines(crafting, now)
         out[#out + 1] = string.format("  recipe book (all your characters, from every window, linked ones too): %d recipes%s", total,
             #bits > 0 and (": " .. table.concat(bits, ", ")) or "")
     end
+    local sb, sTotal, sProfs = R.Shared(), 0, 0
+    for _, list in pairs(sb) do
+        sProfs = sProfs + 1
+        for _ in pairs(list) do sTotal = sTotal + 1 end
+    end
+    out[#out + 1] = string.format("  recipe book that came with Flow (other Flow players shared): %d recipes in %d professions", sTotal, sProfs)
     local w = R.lastWindow
     if w then
         out[#out + 1] = string.format("  last window this session: %s, skill %s, %s (%s); the game's calls: %s; %d recipes, %d new in the book",

@@ -36,6 +36,12 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
 These are facts about the game, the same for every player. Again nothing about you. `/flow facts`
 shows what your Flow has learned.
 
+Since 0.35.926 your **recipe book** goes too, once you share: every recipe your Flow saw whole in a
+profession window (your own, or one another player linked in chat), with the item it makes and its
+materials (item numbers and how many). Not when you saw it or whose window it was. Flow comes with
+the book everyone shared (`Learned\Recipes.lua`), so a recipe whose materials your Flow couldn't
+read takes them from there.
+
 ## How
 
 1. In game: `/flow places share`, then `/reload`. The game saves the list when you reload.
@@ -45,11 +51,12 @@ shows what your Flow has learned.
      the script and opens a pull request for you; or
    - **by hand:** in your Flow folder run
      `powershell -ExecutionPolicy Bypass -File tools\share-places.ps1` and
-     `powershell -ExecutionPolicy Bypass -File tools\share-facts.ps1`, then commit
-     `Learned\Places.lua` and `Learned\Facts.lua` on a branch and open a pull request (see CONTRIBUTING.md). Data-only pull
+     `powershell -ExecutionPolicy Bypass -File tools\share-facts.ps1` and
+     `powershell -ExecutionPolicy Bypass -File tools\share-recipes.ps1`, then commit
+     `Learned\Places.lua`, `Learned\Facts.lua` and `Learned\Recipes.lua` on a branch and open a pull request (see CONTRIBUTING.md). Data-only pull
      requests need no version bump or CHANGELOG entry.
    - **no Git?** Send your `WTF\Account\<name>\SavedVariables\Flow.lua` to the maintainer, who runs
-     `tools\share-places.ps1 -From <that file>`. The script reads only the shared list from it.
+     `tools\share-places.ps1 -From <that file>` (and `share-facts.ps1`, `share-recipes.ps1`). The scripts read only the shared list and the recipe book from it.
 3. Once it's merged, every Flow player gets those spots with the next update.
 
 `/flow places share off` takes the list out of your saved data again (at your next reload).

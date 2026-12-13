@@ -60,6 +60,14 @@ ns:Register("learned", "combatlog", {
 # left it out until 0.35.321: players never got the shared facts.)
 Copy-Item (Join-Path $root 'Learned\Places.lua') (Join-Path $out 'Learned\Places.lua')
 Copy-Item (Join-Path $root 'Learned\Facts.lua') (Join-Path $out 'Learned\Facts.lua')
+Copy-Item (Join-Path $root 'Learned\Recipes.lua') (Join-Path $out 'Learned\Recipes.lua')
+# (0.35.926) Every Learned file Flow.toc lists must be in the zip: Facts.lua was missing for
+# a hundred versions, and Recipes.lua nearly was.
+foreach ($l in (Get-Content (Join-Path $root 'Flow.toc'))) {
+    if ($l -match '^Learned\\(.+\.lua)\s*$' -and -not (Test-Path (Join-Path $out ('Learned\' + $Matches[1])))) {
+        throw "Flow.toc lists Learned\$($Matches[1]) but the package doesn't have it: copy it above."
+    }
+}
 
 # (0.35.772) The price history's own add-on, beside Flow (loaded on demand: Modules\Items\Auction.lua).
 $prices = Join-Path $stage 'FlowPrices'

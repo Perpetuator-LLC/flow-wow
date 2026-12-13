@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.926
+
+- **Flow now comes with a recipe book of 1,688 recipes and their materials**, read from WoW: Forever's own
+  profession windows (Forever's new recipes too, such as the housing crafts). A recipe of yours whose
+  materials Flow couldn't read takes them from it, so it can be planned and made without opening that
+  window again. Your own windows still come first.
+- Share your recipe book with every Flow player the way you share places: `/flow places share`, then
+  ask your Claude "share my Flow places" (docs/SHARE-PLACES.md). Only recipes and their materials go
+  out, nothing about you.
+
 ## 0.35.925
 
 - **Flow Batch lists nothing to make in another player's profession window.** With a linked Cooking window

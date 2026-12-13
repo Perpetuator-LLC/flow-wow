@@ -51,6 +51,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `test` | "area: what it checks" | `fn(t)` with `t:ok`, `t:eq`, `t:near` | `/flow test`, diagnostics snapshot |
 | `charData` | a path in `ns.db`: `"trainer"` or `"quests.notOffered"` | `{ adopt = fn(old, ctx) -> value, later = bool }`; register with `ns:PerCharacter(path, def)` | Per-character saved data (`Core.lua`): kept in `FlowCharDB`, at its usual place in `ns.db` while you play. `adopt` sorts data saved before the split (shared by all characters); `later` runs it at login as `adopt(old, ctx, current)`, `false` = try next login |
 | `mount` | race token, e.g. `Human` | `{ trainer, vendor, what }` NPC names | Mount milestone (`Modules/Nav/Mounts.lua`) |
+| `sharedRecipes` | `community` | `{ [profession] = { [recipe] = { item, r = { [itemID] = n } } } }` | Recipes and their materials Flow players saw whole and shared (`Learned/Recipes.lua`, written by `tools/share-recipes.ps1`; docs/SHARE-PLACES.md): fills your recipes whose materials weren't read (`R.Shared`, `R.FillFromBook`) |
 | `sharedPlaces` | `community` | `{ npcs = { [name] = { id, map, x, y, roles = "vendor,repair", f = "H" | "A" | "AH" } }, mailboxes = { {map, x, y} } }` | NPC spots Flow players shared (`Learned/Places.lua`, written by `tools/share-places.ps1`; docs/SHARE-PLACES.md): route points and "Nearest ..." where you haven't been yourself |
 | `mountRule` | `default` | `{ level, ridingCost, mountCost, saveFrom, classMount = { CLASS = spell } }` | Mount milestone: when to save, learn and buy |
 | `action` | any | `{ order, get = fn(ctx) -> { type = "spell" or "item" or "interact" or "sit" or "wait", spell, item, targetSlot, icon, label, urgent, before } }` | Flow Actions: what the key does out of combat (`Modules/Rotation/Actions.lua`, `BuffItems.lua`). `urgent` shows ahead of the rotation's own suggestion. An item that starts a quest you have taken or done is never offered (`Modules/Quests/StarterItems.lua`, `SI.Offer`, 0.35.864); a step that uses its item for a quest of your log sets `questUse` |
@@ -646,6 +647,9 @@ professions too. `R.OpenIsMine` / `R.Judge` say whose the window is (the game's 
 them, a profession you don't have, or a skill not yours): only your own is saved as your recipes, and only it feeds the
 materials kept for you (`Modules/Items/Reagents.lua`). A recipe of yours without all its materials (`partial`, and an
 empty list always is: `R.Settle`) takes them from the book (`R.FillFromBook`, marked `fromBook`). Diagnostics: "recipes read".
+From 0.35.926 the book Flow comes with (`sharedRecipes`, `Learned/Recipes.lua`, written by `tools/share-recipes.ps1` from
+the books players shared) fills what yours lacks (`R.Shared`, marked `fromShared`); `R.Materials(prof, name)` gives a
+recipe's materials from your recipes, your book, then the shared one.
 
 `Modules/Crafting/CraftPlan.lua` (`ns.craftPlan`, Flow Crafting Plan) sets your stock against the skill
 plan's steps (`SP._simulate`) in order: `CP.Stages`, `CP.Status`, `CP.Order`, `CP.Lines` are pure.

@@ -259,6 +259,10 @@ function P:Share(on)
     local facts = ns.facts and ns.facts.ShareLines and ns.facts.ShareLines(ns.db.facts, ns.db.learnedSpots) or {}
     sh.places, sh.facts, sh.at, sh.version = lines, facts, date("%Y-%m-%d"), ns.Version and ns.Version() or "?"
     if #facts > 0 then ns:Print(string.format("and %d game fact(s): what class trainers teach, and where quests without a known place were done.", #facts)) end
+    -- (0.35.926) And the recipe book, read from the saved data by tools\share-recipes.ps1.
+    local nBook = 0
+    for _, list in pairs(ns.db.recipeBook or {}) do if type(list) == "table" then for _ in pairs(list) do nBook = nBook + 1 end end end
+    if nBook > 0 then ns:Print(string.format("and your recipe book: %d recipes with their materials.", nBook)) end
     ns:Print(string.format("sharing %d spots (NPCs only: names, where, what they do; nothing about you). "
         .. "/reload to save the list, then send it to Flow: docs/SHARE-PLACES.md (or ask your Claude: \"share my Flow places\").", #lines))
 end

@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 0.35.925
+## Version: 0.35.926
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -35,6 +35,8 @@ Learned\ClaudeInbox.lua
 Learned\Places.lua
 # Game facts Flow players shared (written by tools/share-facts.ps1)
 Learned\Facts.lua
+# Recipes Flow players saw whole and shared (written by tools/share-recipes.ps1)
+Learned\Recipes.lua
 Modules\Facts.lua
 
 # Shared helpers
