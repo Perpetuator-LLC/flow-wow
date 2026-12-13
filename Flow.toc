@@ -196,6 +196,7 @@ Modules\Crafting\GatherSpots.lua
 Modules\Crafting\Cultivation.lua
 Modules\Crafting\CraftBar.lua
 Modules\Crafting\Batch.lua
+Modules\Crafting\Shortfall.lua
 Modules\Nav\Waypoint.lua
 Modules\Nav\Look.lua
 Modules\Nav\Services.lua
@@ -364,4 +365,5 @@ Modules\Tests\Hitches.lua
 Modules\Tests\FarmLog.lua
 Modules\Tests\ButtonsQuiet.lua
 Modules\Tests\DecideWarm.lua
+Modules\Tests\Shortfall.lua
 Modules\LoadEnd.lua
