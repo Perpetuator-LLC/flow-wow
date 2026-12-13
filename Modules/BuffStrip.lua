@@ -365,6 +365,12 @@ if ns.settings and ns.settings.AddCheck then
     })
 end
 
+-- The tick in Flow Buttons (ButtonsView.lua) and the setting share this.
+function B.Set(on)
+    db().buffStrip = on and true or false
+    B.Refresh()
+end
+
 ns.commands.buffs = function(arg)
     arg = (arg or ""):lower():match("^%s*(%S*)") or ""
     local d = db()
@@ -376,6 +382,6 @@ ns.commands.buffs = function(arg)
         end
     end
     B.Refresh()
-    ns:Print(string.format("your buffs: %s, rows run %s. /flow buffs on|off|reset|down|up|right|left",
+    ns:Print(string.format("your buffs: %s, rows run %s. /flow buffs on, off, reset, down, up, right, left",
         B.Shown() and "on" or "off", B.Direction()))
 end
