@@ -666,6 +666,23 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
 
+`Modules/Crafting/HeldMats.lua` (`ns.heldMats`, 0.35.952): what your professions can do with the materials you
+hold. Pure: `H.Index` (every recipe by the material it takes: your recipes, the account's book, the shared one),
+`H.Can` (crafts the held materials allow; what a vendor sells never limits), `H.LearnState` (a recipe you don't
+know, by the trainer's list: guide / known / trainer / later / far / greyLikely / nowhere / unseen; `H.GreySpan`
+estimates grey from the guide's own steps), `H.Uses` and `H.Opinion` (what the keep rule is told: the recipe to
+name, `more` = how many are kept for unlearned recipes, or `drop` with the sale reason), `H.HeldFirst` (make what
+gives skill from held materials, surest colour first, capped by `H.CAP`), `H.ToLearn` (unlearned recipes whose
+materials you hold). From the game: `H.Ctx(prof)`, `H.Use(prof, id)` (asked by the `professionMaterial` rule,
+which passes `more` to `K.Need` and sets `i.notKept` for `unusedMaterial`'s reason, `D.NotKeptText`), `H.Lines`
+(`/flow held`, diagnostics "held materials"). `planProfession` (SkillPlan.lua) runs the held pass before
+`simulate`, which starts from the skill it leaves: steps `craft:<prof>:<recipe>` (`held = true`), `learnheld:<prof>`
+(one step at the trainer, `cost` = the lessons' prices), `trainerlist:<prof>` (no list read yet) and
+`readwindow:<prof>` (a recipe learned since the window was read has no colour). A profession you haven't learned
+(planned, or "keep for") keeps only what its guide takes. `Modules/Crafting/RecipeSources.lua` reads the
+trainer's list (`RS.Service`: the "skill asked" call answers name then rank; `RS.ListState` read / partial /
+failed; `RS.Row`; `RS.Lines`). `R:MarkKnown` files a trainer-taught recipe by the recipe book (`R.BookProfession`).
+
 **Verdicts are decided again a few each frame (0.35.936).** Any bag, gear or skill change forgets every
 verdict (`D:Invalidate`), and a verdict costs about 1 ms, so whatever next asked for all of them paid for
 the whole bag or bank in one frame. Disposition.lua now works through the bag slots itself, `D.WARM_MS` a

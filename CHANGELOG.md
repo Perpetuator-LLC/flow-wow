@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.952
+
+- **What you already hold comes first, and Flow stops hoarding for recipes you can't make** (not checked in game
+  yet). "I also have a lot of cooking stuff, and it's like, why have we not told me to go sit down and do cooking
+  stuff for a while?" Flow kept a material whenever some recipe in a profession's list took it, learned or not,
+  and the skill plan only made the levelling guide's recipes.
+  - The plan now makes what gives skill from your bags and bank first ("Cook 12 Soothing Turtle Bisque (Cooking
+    130 to 142)"), with the bank fetch before it and spices bought on the way, at a fire or trainer on your route.
+  - Recipes you hold the materials for and haven't learned: one step at the trainer, with the price. Flow reads a
+    profession trainer's list when you talk to one (it never kept one before); until then one step asks you to.
+  - A material for a recipe you haven't learned is kept for 20 crafts while a trainer can teach it, and not at all
+    when no trainer you've seen does or it would be grey: it's sold or posted, and the reason says why.
+  - A profession you haven't learned (ticked "keep for") keeps only what its guide's first 75 points take, the
+    reason names the tick, and Flow Improvements says what those materials would fetch.
+  - `/flow held` and the diagnostics list each material, its recipes, where to learn them and what was decided.
+
 ## 0.35.951
 
 - **The arrow no longer goes back and forth between "straight" and "along your trail" in a doorway**

@@ -364,6 +364,7 @@ function R:Record(read)
     local now = time()
     local book = ns.db.recipeBook
     local added = R.Book(book, prof, all, now)
+    if ns.heldMats and ns.heldMats.Forget then ns.heldMats.Forget() end   -- (0.35.952: its index of recipes by material)
     local okMine, mine, why = pcall(R.OpenIsMine, prof, rank)
     if not okMine then mine, why = false, "couldn't tell: " .. tostring(mine) end
     local nAll = 0
@@ -483,6 +484,20 @@ end
 -- record above wouldn't know until you next open it, and "Learn X" steps
 -- stayed on the route. The game's chat line ("You have learned how to create
 -- a new item: Heavy Linen Bandage.") and NEW_RECIPE_LEARNED tell us at once.
+-- Pure (0.35.952): the profession whose book has a recipe of that name, among the ones you have
+-- (mine: { [profession] = true }; nil: any). nil: none, or two of yours have one of that name.
+function R.BookProfession(name, book, sharedBook, mine)
+    local found
+    for _, b in ipairs({ book or {}, sharedBook or {} }) do
+        for prof, list in pairs(type(b) == "table" and b or {}) do
+            if type(list) == "table" and list[name] ~= nil and (not mine or mine[prof]) then
+                if found and found ~= prof then return nil end
+                found = prof
+            end
+        end
+    end
+    return found
+end
 function R:MarkKnown(name)
     if not name then return false end
     local prof
@@ -494,6 +509,9 @@ function R:MarkKnown(name)
             if type(d) == "table" and d.recipes and d.recipes[name] then prof = p end
         end
     end
+    -- (0.35.952) Nor on a guide nor yours yet: a recipe a trainer just taught (HeldMats.lua has you learn the
+    -- ones you hold materials for). The recipe book says whose it is, for a profession you have.
+    if not prof then prof = R.BookProfession(name, ns.db.recipeBook, R.Shared(), ns.api and ns.api.ProfessionSet and ns.api.ProfessionSet() or nil) end
     if not prof then return false end
     local d = ns.db.crafting[prof]
     if not d then
@@ -501,8 +519,11 @@ function R:MarkKnown(name)
         ns.db.crafting[prof] = d
     end
     d.recipes = d.recipes or {}
-    -- Known, materials not read yet (the window says them when it's opened).
+    -- Known, materials not read yet (the window says them when it's opened; the book may have them).
     d.recipes[name] = d.recipes[name] or { reagents = {}, partial = true }
+    R.FillFromBook(d.recipes, ns.db.recipeBook and ns.db.recipeBook[prof], R.Shared()[prof])
+    if ns.heldMats and ns.heldMats.Forget then ns.heldMats.Forget() end
+    if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a recipe noted") end
     return true
 end

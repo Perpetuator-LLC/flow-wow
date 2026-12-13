@@ -60,6 +60,7 @@ local function itemName(id)
     local s = src(id)
     return (s and s.name) or (A.ItemInfo and A.ItemInfo(id)) or ("item " .. id)
 end
+SP.ItemName = itemName   -- (HeldMats.lua)
 
 -- Do you carry the tool one step needs (an enchanter's rod, the Gyromatic
 -- Micro-Adjustor)? By its item ID, else by its name in your bags: Forever's
@@ -1661,7 +1662,8 @@ local function planProfession(prof, t, out)
 
     -- Mining also levels from the veins themselves.
     local steps = g.steps or {}
-    local crafts, order, reaches, spans = simulate(prof, steps, rank, t.target)
+    -- (0.35.952: worked out further down, once what you hold has been made: simulate starts from there.)
+    local crafts, order, reaches, spans
     -- Each step's share of the climb, and what the guide does after it.
     local function stepTo(s) return spans[s] and spans[s][2] or t.target end
     local function after(s)
@@ -1737,9 +1739,137 @@ local function planProfession(prof, t, out)
         return ids
     end
     local raw = {}
+    local known = ns.recipes:Known(prof)
+
+    -- (0.35.952, HeldMats.lua) What you hold comes first. "I also have a lot of cooking stuff, and
+    -- it's like, why have we not told me to go sit down and do cooking stuff for a while?" The plan
+    -- made only the levelling guide's recipes, whatever lay in the bank. Now, before the guide:
+    --   * every recipe you know that still gives skill and whose materials you hold (bags, bank) is
+    --     made, the surest colour first, with the bank fetch before it and what a vendor sells
+    --     (spices) bought on the way;
+    --   * the recipes you hold the materials for and haven't learned are learned at the trainer, at
+    --     its price, when its list says it teaches them now;
+    --   * with no trainer's list read yet, one step asks you to talk to a trainer, so the game says.
+    -- The guide's plan then starts from the skill that leaves you at.
+    local HM = ns.heldMats
+    local heldRank, heldKeys = rank, {}
+    local station
+    for _, s in ipairs(steps) do
+        if s.station then
+            if station == nil then station = s.station elseif station ~= s.station then station = false end
+        end
+    end
+    station = station or nil   -- (every step of the guide at one kind of place: so are the rest)
+    local ctx = HM and HM.Ctx and HM.Ctx(prof, function(id) return stock:Avail(id) end) or nil
+    if ctx and known then
+        local function sold(id)
+            local sr = src(id)
+            return (sr and sr.vendor) and true or false
+        end
+        local onNow = {}
+        for _, s in ipairs(onPath(steps, rank)) do onNow[s.recipe] = true end   -- (the guide's own for here: it plans them)
+        local names = {}
+        for name in pairs(known) do names[#names + 1] = name end
+        table.sort(names)
+        local cands = {}
+        for _, name in ipairs(names) do
+            local kr = known[name]
+            local c = type(kr) == "table" and HM.CHANCE[kr.diff] or 0
+            if c > 0 and not onNow[name] and not kr.partial and type(kr.reagents) == "table" and next(kr.reagents) then
+                cands[#cands + 1] = { recipe = name, reagents = kr.reagents, chance = c, diff = kr.diff, cap = HM.CAP[kr.diff] }
+            end
+        end
+        local held, endRank = HM.HeldFirst(rank, t.target, cands, function(id) return stock:Avail(id) end, sold)
+        for _, h in ipairs(held) do
+            local takes, buys = {}, {}
+            for _, id in ipairs(sortedIds(h.reagents)) do
+                watched[id] = true
+                local r = stock:Take(id, h.count * h.reagents[id])
+                pull(r, id)
+                takes[#takes + 1] = { id = id, r = r }
+                -- (Only what a vendor sells can be short here: it becomes a "Buy" step, with its price.)
+                if r.short > 0 then raw[id] = (raw[id] or 0) + r.short; buys[#buys + 1] = "buy:" .. id end
+            end
+            local deps, depBlocked = before(takes)
+            for _, k in ipairs(buys) do deps = deps or {}; deps[#deps + 1] = k end
+            local pts, anywhere = stationPoints(station), false
+            if not pts or #pts == 0 then pts, anywhere = { playerPoint() }, true end
+            local blocked = (toolMissing and ("needs a " .. toolMissing)) or depBlocked
+            local _, seenRank = ns.recipes:Known(prof)
+            local details = {
+                string.format("You hold the materials for %d: %s.", h.count,
+                    h.chance >= 1 and "it's orange, so each one gives a skill point"
+                    or string.format("it's %s, so only some give a point (about %d in all)", HM.COLOUR[h.diff] or "not orange", math.floor(h.points + 1e-9))),
+                seenRank and seenRank ~= math.floor(rank) and string.format("Its colour is the one your %s window showed at skill %d: open the window to read it again.", prof, seenRank)
+                    or "Made before anything is bought or farmed: these are already yours.",
+            }
+            for _, line in ipairs(sourceLines(takes)) do details[#details + 1] = line end
+            if station == "fire" then
+                watched[SIMPLE_WOOD] = true; watched[FLINT] = true
+                if anywhere and SP.CanCampfire() then
+                    details[#details + 1] = "No fire nearby: Flow's key makes a campfire (Basic Campfire, uses 1 Simple Wood), opens Cooking, then makes them."
+                elseif anywhere then
+                    blocked = blocked or "needs a cooking fire (none known nearby; a campfire needs Simple Wood and Flint and Tinder)"
+                else
+                    details[#details + 1] = "At the fire by the cooking trainer (a campfire needs Simple Wood and Flint and Tinder)."
+                end
+            end
+            heldKeys["craft:" .. prof .. ":" .. h.recipe] = true
+            add({ key = "craft:" .. prof .. ":" .. h.recipe, kind = "craft", points = pts, anywhere = anywhere,
+                  weight = 0.5, deps = deps, reagents = h.reagents, held = true,
+                  icon = profIcon(prof), station = station,
+                  prof = prof, recipe = h.recipe, makeCount = h.count, planned = h.count, rank = rank, target = t.target,
+                  stepTo = h.to,
+                  text = HM.MakeText(prof, h, "|cffffd100" .. h.count .. "|r"),
+                  details = details,
+                  blockedBy = blocked or nil })
+        end
+        heldRank = math.min(endRank, t.target)
+
+        -- A recipe learned since the window was read has no colour yet: the window says it.
+        local fresh = 0
+        for _, name in ipairs(names) do
+            local kr = known[name]
+            if type(kr) == "table" and kr.diff == nil and not kr.partial and HM.Can(kr, ctx.have, sold) > 0 then fresh = fresh + 1 end
+        end
+        if fresh > 0 then
+            add({ key = "readwindow:" .. prof, kind = "craft", points = { playerPoint() }, anywhere = true, held = true,
+                  icon = profIcon(prof), prof = prof,
+                  text = string.format("Open your %s window (%d new recipe%s you hold materials for)", prof, fresh, fresh == 1 and "" or "s"),
+                  details = { "Flow reads each recipe's colour from the window, then plans what to make from what you hold." } })
+        end
+
+        -- The recipes you hold the materials for and haven't learned.
+        local learn, ask = HM.ToLearn(HM.RecipesOf(prof), ctx)
+        local trainers = ns.places:TrainersFor(prof)
+        local tpts = npcPoints(trainers)
+        if #learn > 0 then
+            local cost, lines = 0, {}
+            local money = ns.Money
+            for _, e in ipairs(learn) do
+                cost = cost + (e.cost or 0)
+                lines[#lines + 1] = string.format("%s: you hold the materials for %d%s%s.", e.recipe, e.can,
+                    e.cost and e.cost > 0 and (", " .. tostring(money(e.cost))) or "",
+                    next(e.buy) and "; the rest a vendor sells" or "")
+                for id in pairs(e.reagents) do watched[id] = true end
+            end
+            table.insert(lines, 1, (ctx.npc or ("Your " .. prof .. " trainer")) .. " teaches them, as its list showed. Once learned, Flow plans the making.")
+            add({ key = "learnheld:" .. prof, kind = "proftrainer", points = tpts, npcs = trainers, held = true,
+                  cost = cost > 0 and cost or nil,
+                  text = string.format("%s trainer: learn %s (you hold the materials)", prof, HM.NameList(learn)),
+                  details = lines,
+                  blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
+        elseif ask > 0 and ctx.list == nil then
+            add({ key = "trainerlist:" .. prof, kind = "proftrainer", points = tpts, npcs = trainers, held = true,
+                  text = string.format("%s trainer: see what you can learn (you hold materials for %d recipe%s you don't know)", prof, ask, ask == 1 and "" or "s"),
+                  details = { "Flow hasn't read a " .. prof .. " trainer's list on this character, so it can't say which of them you can learn, or for how much.",
+                              "Talk to the trainer: Flow reads the list, then plans what to learn and make, and stops keeping materials for recipes nobody teaches." },
+                  blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
+        end
+    end
+    crafts, order, reaches, spans = simulate(prof, steps, heldRank, t.target)
 
     -- Learn recipes the plan uses that your profession window doesn't list.
-    local known = ns.recipes:Known(prof)
     for _, s in ipairs(order) do
         if s.recipeItem then
             -- Bought, not trained (Recipe: Brilliant Smallfish).
@@ -1758,6 +1888,7 @@ local function planProfession(prof, t, out)
     for _, s in ipairs(order) do
         local planned = math.ceil(crafts[s])
         local n = planned
+        if heldKeys["craft:" .. prof .. ":" .. s.recipe] then planned, n = 0, 0 end   -- (already a step, from what you hold)
         local ids = sortedIds(s.mats)
         for _, id in ipairs(ids) do
             watched[id] = true

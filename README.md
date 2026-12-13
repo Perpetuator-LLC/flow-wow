@@ -794,6 +794,14 @@ Flow for WoW is a separate project from Flow Engine.
   remove <item>`. Each character has its own list.
 - **Your materials in one plan**: `/flow materials` lists every material in your bags and bank, how many Flow keeps
   and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
+- **What you hold comes first** (0.35.952): the skill plan makes what gives skill from the materials already in
+  your bags and bank before it buys or farms anything ("Cook 12 Soothing Turtle Bisque (Cooking 130 to 142)", the
+  bank fetch before it, the spices bought on the way), and has you learn at the trainer, at its price, the recipes
+  you hold the materials for. Flow reads a profession trainer's list when you talk to one; until it has, one step
+  asks you to. A material is no longer kept just because some recipe takes it: one you haven't learned keeps 20
+  crafts' worth while a trainer can teach it, and nothing when no trainer you've seen does or it would be grey;
+  the rest is sold or posted and the reason says why. `/flow held` lists each material, its recipes, whether you
+  know them or where to learn them, and what was decided.
 - **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
   Shipping Label, for a hand-in that pays Merchant's Favor.
   A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
