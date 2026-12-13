@@ -139,6 +139,9 @@ ns:Register("test", "click: Flow Dungeon Map lists the bosses and their drops be
     local art = function(name, fl) return name == "Test Deeps" and DA.MapOf({ name = name, base = "TestDeeps", floors = { 1 } }, fl) or nil end
     local inst = data().instances[1]
     local read = function(id, boss, role) return DB.LootRow(id, { name = "Item " .. id, quality = 2 }, nil, nil, 0, role) end
+    -- (0.35.938) Your own "upgrades only" tick is put aside: with it on, the made-up drops (no upgrade for
+    -- anyone) were all left out, and the test read 0 drops for 3 (it failed on the player who had ticked it).
+    with(DB.View(), "upOnly", nil, function()
     with(DA, "ArtFor", art, function()
         with(DB, "InstanceOf", function(name) if name == "Test Deeps" then return inst, "met" end end, function()
             with(DB, "ReadItem", read, function()
@@ -165,6 +168,7 @@ ns:Register("test", "click: Flow Dungeon Map lists the bosses and their drops be
                 pcall(f.closeButton:GetScript("OnClick"), f.closeButton)
             end)
         end)
+    end)
     end)
     if wasShown then pcall(DM.Show, DM) end
 end)

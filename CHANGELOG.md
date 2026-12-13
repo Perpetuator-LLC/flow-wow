@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.35.938
+
+- **From the diagnostics of 12 December (on 0.35.935): the route keeps the step you reloaded on, and
+  several records now say what really happened.**
+  - **After a reload or login the route goes back to the step it was on.** At a reload in Undercity the
+    route was "Fly from Undercity to The Sepulcher"; a few seconds later it said "Zeppelin to Grom'gol".
+    The game hands Flow your quests a few at a time after a load, so the first plan had four steps and
+    put one of those first, and that step was then held for a minute as "only just became first". When
+    your real step came in a second later, it was never weighed. Now nothing is held first that way until
+    the step you logged out on has come in (up to 90 seconds), and then it, or the flight to it, leads
+    again unless another order saves clearly more. An urgent step and a step you picked still come first.
+    You may still see another step for a second or two right after the load.
+  - **A step that is done isn't "the route going back and forth".** Learning a flight path on the way and
+    then carrying on was counted as a flip of the first step. Only two steps that are both still on the
+    route and swap places count now.
+  - **Cooldowns in a row: a click on a face goes through to the world again**, as 0.35.935 meant it to
+    (the tooltip's hover had quietly made the faces take clicks too). A spell that is on you, such as
+    Prowl while you're hidden, still shows "on" for as long as it's on you, and then its cooldown; Flow's
+    own record now keeps the two apart, so being hidden no longer reads as a face that overstayed.
+  - **Opening the bank no longer stalls a frame**: Flow Banker's window comes up a few frames after the
+    bank's, once Flow has decided what's in it a few items at a time (it decided the whole bank at once,
+    51 ms).
+  - **A Lua error in Flow now says who called it.** One was recorded twice in the route's distance
+    helper, which fifty-eight places use, and nothing said which. The cause isn't known yet; the places
+    that could hand it a flight point, a dock or a step with no known spot now check first, and the next
+    error of any kind keeps the file and line of each caller (nothing else: no names, no values).
+  - Two self-tests that failed were looked at: the Flow Dungeon Map one was the test's own fault (it
+    didn't allow for your "upgrades only" tick); the cooldown one had found the click problem above.
+    Flow Banker's click tests, the slowest of all (5 s of a developer's reload), no longer redraw the whole
+    window after every click.
+
 ## 0.35.937
 
 - **Flow Meters can show the whole dungeon run, and who took part in it.** "I just want to see if people are

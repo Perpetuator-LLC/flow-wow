@@ -296,6 +296,11 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 - `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
   count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
   records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.
+  (0.35.938) A Lua error's record keeps the lines of Flow's files it was called through (`e.chain`, "called
+  through:" in the list; `P.Chain` over a debugstack, file names and line numbers only, so nothing to scrub):
+  the game's error handler asks `P.ChainNow` (Diag.lua), and code that catches its own errors runs through
+  `P.Call(fn)` (an xpcall with `P.Handler`) before `P.Caught(err)`, as the arrow's ticker does. Not in the
+  shared `E^problem` record.
 - Walked paths (`Modules/Nav/Nav.lua` `N.Converge`, `Modules/Nav/MapPaths.lua`): the learned trail network
   (`ns.db.nav.graphs[cont]`: x, y, adj, t, indoor, and w = how often each point was walked) is
   joined where tracks run closer than `N.JoinRadius()` (weighted middle, indoor apart) after login and
@@ -375,6 +380,10 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `LP.Choice` saved with the record, `LP.ChoiceWords`; the promise is let go and isn't a broken one), hold (the
   trip that held it had run out, `LP.HoldLost`), rule, or done. In a session `RW.trip0.choice` does the same:
   a change after you changed the route yourself isn't a broken promise (`RW.ChoiceChanged`).
+  (0.35.938) While the logout's step is owed its place (`LP.Pending(present, now)`: its key, or "not on the
+  route yet") `N:Options` holds no step first as "only just became first" (`RW.Settled`), and a flight step
+  leads for the logout's step, not for the plan before: the first plans after a load come with a few steps
+  only, and the one they put first was held for a minute, so the keep-first rule was never asked.
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

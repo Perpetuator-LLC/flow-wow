@@ -282,9 +282,12 @@ function RW.NoteHow(key, text, how, now, why, target, yards)
 end
 
 -- Pure: is this change a flip back? history: earlier changes, newest last; e: this one. -> true/false
+-- (0.35.938) Not when the step it came back from has left the route (e.fromGone: done, or no longer a
+-- step): "Learn the flight path: Urda" went first, was learned 49 s later and the step before came back.
+-- That is the route carrying on, not going back and forth.
 function RW.IsFlip(history, e, secs)
     local prev = history and history[#history]
-    if not (prev and e and prev.to and e.to) then return false end
+    if not (prev and e and prev.to and e.to) or e.fromGone then return false end
     return e.to == prev.from and e.from == prev.to and (e.t or 0) - (prev.t or 0) <= (secs or RW.FLAP_SECS)
 end
 
@@ -515,6 +518,8 @@ function RW.Changed(old, new, steps, why, now)
     local zone = GetZoneText and GetZoneText() or nil
     local e = { t = now or time(), from = old and old.key, fromText = old and old.text, to = new.key, toText = new.text,
                 level = level, steps = steps, why = why, zone = zone, yards = new.yards and math.floor(new.yards + 0.5) }
+    -- (0.35.938) The step before isn't on the route any more (Nav.lua N.NoteFirst looks for it): it was done.
+    if old and old.gone then e.fromGone = true end
     -- What came and went since the plan before, and what Flow asked to put first.
     if RW.lastDiff then e.added, e.removed, RW.lastDiff = RW.lastDiff.added, RW.lastDiff.removed, nil end
     if RW.forced then

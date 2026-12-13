@@ -2033,16 +2033,30 @@ ns:Register("gameButton", "bank", {
     click = function() B:Toggle() end,
 })
 
+-- (0.35.938) Once Flow has decided your bags and bank again, a few items each frame (D.WhenWarm,
+-- Disposition.lua): opening the bank asked for both lists there and then, and they decided everything
+-- in your bank in that one frame ("event BANKFRAME_OPENED: Banker.lua 50.6 ms" on 0.35.935). The window
+-- comes up a few frames after the bank does. -> true when it looked straight away
+function B.BankOpened()
+    if ns.db.banker.off then return false end
+    local function look()
+        if not bankOpen or ns.db.banker.off then return end
+        -- (Shown only when there's something to put away, or to take out and sell.)
+        takeMemo.at = -100
+        -- What your route's step or a quest needs out of the bank comes first:
+        -- the window opens on it, Take out one click away (0.35.353).
+        -- (0.35.456: on the Summary: both ways in one list, Do both one click away.)
+        local take = B.TakeOut()
+        if #take > 0 or #B.List() > 0 then B:Show("sum") end
+    end
+    local D = ns.disposition
+    if D and D.WhenWarm then return D.WhenWarm(look, true) end
+    look()
+    return true
+end
 ns:On("BANKFRAME_OPENED", function()
     bankOpen = true
-    if ns.db.banker.off then return end
-    -- (Shown only when there's something to put away, or to take out and sell.)
-    takeMemo.at = -100
-    -- What your route's step or a quest needs out of the bank comes first:
-    -- the window opens on it, Take out one click away (0.35.353).
-    -- (0.35.456: on the Summary: both ways in one list, Do both one click away.)
-    local take = B.TakeOut()
-    if #take > 0 or #B.List() > 0 then B:Show("sum") end
+    B.BankOpened()
 end)
 ns:On("BANKFRAME_CLOSED", function()
     bankOpen = false

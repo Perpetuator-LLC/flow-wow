@@ -251,6 +251,23 @@ ns:PerCharacter("nav.logins")     -- (0.35.927: what each login did with it)
 -- From Nav.lua choose(), before each plan: the step to keep first (OPT.keep) and its margin, or nil.
 -- (Not while the self-tests run: their stand-in steps and plans aren't yours, RW.Mine.)
 local function mine() return not (ns.routeWatch and ns.routeWatch.Mine) or ns.routeWatch.Mine() end
+-- (0.35.938) From N:Options, before it puts a step first by its own rules: is the step first at logout
+-- still owed its place? -> its key when it's on the route (present: the route's keys), or nil and true
+-- while it hasn't come onto the route yet (the game hands over its quests a few at a time after a load).
+-- "At the reload the step first was Fly from Undercity to The Sepulcher; after it, Zeppelin to Grom'gol":
+-- the first plan had 4 steps, its first was held as "only just became first" (settling), and when the
+-- logout's step came in a second later the keep-first rule was never asked. Whatever a rule of the route
+-- asks first in that time gives way; an urgent step, your pick, a trip you spent something on, the step
+-- you stand at (frozen, arrived) still come first, as N:Options orders them.
+function LP.Pending(present, now)
+    local L = LP.login
+    if not (L and (L.state == "waiting" or L.state == "settling")) or not mine() then return nil, false end
+    local since = (now or time()) - (L.at or 0)
+    local key, whyNot = LP.KeepKey(L.rec, present, since)
+    if key and not L.cameAfter then L.cameAfter = since end   -- (for the diagnostics: how late it came in)
+    return key, (not key and whyNot == "waiting") or false
+end
+
 function LP.KeepNow(goals, now)
     local L = LP.login
     if not (L and (L.state == "waiting" or L.state == "settling")) or not mine() then return nil end
@@ -351,6 +368,9 @@ function LP.Lines()
             tostring(r.text or r.key), r.why and (" (held: " .. tostring(r.why) .. ")") or "", r.costly and (", " .. tostring(r.costly)) or "")
         out[#out + 1] = string.format("  away %s; at this load: %s", L.away and LP.Span(L.away) or "not known",
             L.entry and LP.Line(L.entry, function() return "" end):gsub("^%s+", "") or tostring(L.state))
+        -- (0.35.938) How late the logout's step came onto the route (until then no rule's first step is held).
+        out[#out + 1] = string.format("  the logout's step came onto the route: %s", L.cameAfter and string.format("%d s after the load", L.cameAfter)
+            or "not yet (or never: then the first plans' first step stood)")
         -- (0.35.931) What you chose for the route then and now: a change here is yours, not a broken promise.
         local function words(c)
             if type(c) ~= "table" then return "not saved (before 0.35.931)" end

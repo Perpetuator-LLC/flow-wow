@@ -4105,7 +4105,7 @@ end
 local function nearestFlightMaster(cont, wx, wy)
     local best, bd
     for name, n in pairs(ns.db.flights or {}) do
-        if n.cont == cont then
+        if n.cont == cont and n.wx then   -- (0.35.938: a flight point known by name alone has no spot)
             local d = dist(wx, wy, n.wx, n.wy)
             if not bd or d < bd then best, bd = name, d end
         end
@@ -4375,7 +4375,7 @@ local lastFirst
 -- Logs the plan's first step when it changes, with how far each is from you (straight yards).
 function N.NoteFirst(result, p)
     local s = result[1]
-    if not (s and s.goal and s.point) then return end
+    if not (s and s.goal and s.point and s.point.wx and p and p.wx) then return end   -- (0.35.938: a step with no spot has no yards)
     if lastFirst and lastFirst.key == s.goal.key then return end
     local now = { key = s.goal.key, text = s.goal.text, yards = dist(p.wx, p.wy, s.point.wx, s.point.wy),
                   -- (0.35.852: where it is, and the step a travel step leads to, for a broken promise below)
@@ -4385,7 +4385,7 @@ function N.NoteFirst(result, p)
     if lastFirst then
         old = { key = lastFirst.key, text = lastFirst.text }
         for _, r in ipairs(result) do
-            if r.goal and r.goal.key == lastFirst.key and r.point then
+            if r.goal and r.goal.key == lastFirst.key and r.point and r.point.wx then
                 old.yards = dist(p.wx, p.wy, r.point.wx, r.point.wy)
                 -- (0.35.775) For RouteWatch's broken promises: still on the route, waiting behind your zones,
                 -- and how far the new first step is from it (is the new one on the way?).
@@ -4418,6 +4418,7 @@ function N.NoteFirst(result, p)
     if not held and N.selection and N.selection.first == s.goal.key then held = "you picked it" end
     ns:Log("nav", N.FirstWords(old, now, held))
     -- (0.35.704) Every change kept for the diagnostics, flips back and forth noted (RouteWatch.lua).
+    if old and not old.onRoute then old.gone = true end   -- (0.35.938: done, or no longer a step: coming back from it is no flip)
     if RW then pcall(RW.Changed, old, now, #result, held) end
     lastFirst = now
 end
@@ -5097,7 +5098,16 @@ function N:Options(sel)
     end
     -- (0.35.705) A step that only just became first stays first a minute: two steps that cost about the
     -- same no longer swap at each replan ("short to long, short to long").
-    if not first and not sel.noHold and ns.routeWatch and ns.routeWatch.Settled then
+    -- (0.35.938) Not in the first plans after a load while the step first at logout is owed its place
+    -- (LoginPromise.lua LP.Pending): the game hands over its quests a few at a time, so the first plan's
+    -- first step is whatever had come in by then. Held for this minute, it kept the logout's step from
+    -- being weighed at all ("the keep-first rule wasn't asked", a broken promise of theme login).
+    local loginKey, loginWaits
+    if main and not sel.noHold and ns.loginPromise and ns.loginPromise.Pending then
+        local okP, k, w = pcall(ns.loginPromise.Pending, present, time())
+        if okP then loginKey, loginWaits = k, w end
+    end
+    if not first and not sel.noHold and not (loginKey or loginWaits) and ns.routeWatch and ns.routeWatch.Settled then
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
         if okS and key and not (sel.tour and not sel.tour[key]) then first, by = key, "settling" end
     end
@@ -5105,6 +5115,8 @@ function N:Options(sel)
     -- goes first (FlightStep.lua). Also when nothing else is first but the flight's step was first before.
     if ns.flightStep and ns.flightStep.First then
         local prev = N.plan and N.plan[1] and N.plan[1].goal and N.plan[1].goal.key or nil
+        -- (0.35.938: after a load, the step first at logout is the one a flight step may lead to, LP.Pending.)
+        if loginKey then prev = loginKey elseif loginWaits then prev = nil end
         local okF, fk = pcall(ns.flightStep.First, goals, first, by, prev)
         if okF and fk then first, by = fk, "flight step" end
     end
@@ -5716,6 +5728,7 @@ local function steer(p, choice)
     local via = ns.gates and ns.gates.Via(p, pt) or nil
     local fly = TR and TR.Way(p, pt, N.GateWalk(direct, via)) or nil
     -- (0.35.765: or to a zeppelin tower on this continent, Grom'gol to Undercity: the same, with its own words.)
+    if fly and fly.point and not fly.point.wx then fly = nil end   -- (0.35.938: a flight master or dock Flow has no spot for: not a way)
     if fly and (fly.kind == "fly" or fly.kind == "ride") and fly.point then
         local target = fly.point
         local viaM = ns.gates and target.map and ns.gates.Via(p, target) or nil
@@ -5741,7 +5754,7 @@ local function steer(p, choice)
     if via and via.unknown then
         local air = N.AirRoute(p, pt, direct)
         local node = air and ns.db.flights and ns.db.flights[air.from]
-        if node and node.cont == p.cont then
+        if node and node.wx and node.cont == p.cont then
             via = ns.gates.WithAir(via, air, node, dist(p.wx, p.wy, node.wx, node.wy))
         end
     end
@@ -7682,7 +7695,9 @@ ns:OnLoad(function(saved)
             return
         end
         acc, aimAcc, N.poked = 0, 0, nil
-        local ok, err = pcall(timedUpdate)
+        -- (0.35.938: through Problems.lua's P.Call, which keeps who called what when it errors.)
+        local ok, err
+        if ns.problems and ns.problems.Call then ok, err = ns.problems.Call(timedUpdate) else ok, err = pcall(timedUpdate) end
         -- (Still dirty after a look: no steps here to plan. Don't look every frame for it.)
         dirtyLooked = N.planDirty and true or false
         if not ok then

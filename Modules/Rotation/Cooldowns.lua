@@ -335,12 +335,14 @@ local function buildFace(parent)
     ns.AddCooldown(f, f.timer)
     -- (0.35.935) "If I hover over a cooldown there's no tooltip." The mouse's hover only: a click goes
     -- through to the world, as it did when the faces took no mouse at all.
-    CD.FaceMouse(f)
     f:SetScript("OnEnter", function(self) CD.hover = self; pcall(CD.Tip, self) end)
     f:SetScript("OnLeave", function(self)
         if CD.hover == self then CD.hover = nil end
         GameTooltip:Hide()
     end)
+    -- (0.35.938) After the scripts: on this client giving a frame an OnEnter turns its whole mouse on, clicks
+    -- too (the self-test read a face as taking clicks; the world map's marks, which do this last, did not).
+    CD.FaceMouse(f)
     f:Hide()
     return f
 end
@@ -450,23 +452,45 @@ end
 -- (0.35.935) What stood in the row and for how long, for the diagnostics: "it never goes away" can then be
 -- read off (a face up longer than its cooldown, and how it was drawn). Pure: hist and up are changed.
 --   up: { [spell] = { at, how, left } }; placedNow: { [spell] = { how, left } }; stamp: the clock's words.
+-- (0.35.938) In two kinds, as the row has them: "on" (the spell's effect is on you: Prowl while you're
+-- hidden; the game starts no cooldown till it ends, and for as long as that is the face says "on") and
+-- timed (it counts down, and goes when the spell is ready). Each is a line of its own. The record was one
+-- line a spell, with the time it had when the face first came up: Prowl "stood 13 s, 10 s left when it
+-- came up, LONGER THAN ITS COOLDOWN" was 3 s hidden and then its 10 s, nothing overstayed. The mark is
+-- for a timed face alone, against the time it had (read, or the spell's own cooldown in a fight), and a
+-- cooldown that begins again (cast the moment it was ready) starts a new line.
+--   up: { [spell] = { at, how, left, base } }; placedNow: { [spell] = { how, left, base } }; stamp: the clock's words.
 CD.HISTORY = 14
+CD.AGAIN = 2             -- seconds more than was left: the cooldown began again
+CD.SHORT = 1             -- a timed face up less than this isn't worth a line (the first look at a spell held by its effect)
 CD.history = {}          -- newest last
 local upNow = {}
+function CD.Phase(how) return how == "on" and "on" or "timed" end
 function CD.Note(hist, up, placedNow, now, stamp)
-    for spell, info in pairs(placedNow) do
-        if not up[spell] then up[spell] = { at = now, how = info.how, left = info.left } end
-    end
     for spell, u in pairs(up) do
-        if not placedNow[spell] then
+        local info = placedNow[spell]
+        local ended = not info
+        if info and CD.Phase(info.how) ~= CD.Phase(u.how) then ended = true end
+        if info and not ended and type(info.left) == "number" and type(u.left) == "number"
+            and info.left > u.left - (now - u.at) + CD.AGAIN then ended = true end
+        if ended then
             local stood = now - u.at
-            local over = type(u.left) == "number" and stood > u.left + 2
-            hist[#hist + 1] = string.format("%s %s stood %.0f s (%s%s)%s", stamp or "", spell, stood, tostring(u.how),
-                type(u.left) == "number" and string.format(", %.0f s left when it came up", u.left) or ", time not read",
-                over and " LONGER THAN ITS COOLDOWN" or "")
+            if CD.Phase(u.how) == "on" then
+                hist[#hist + 1] = string.format("%s %s was on you %.0f s (its cooldown starts when it ends)", stamp or "", spell, stood)
+            elseif stood >= CD.SHORT or not info then
+                local due = type(u.left) == "number" and u.left or (type(u.base) == "number" and u.base) or nil
+                local over = due ~= nil and stood > due + 2
+                hist[#hist + 1] = string.format("%s %s stood %.0f s (%s%s)%s", stamp or "", spell, stood, tostring(u.how),
+                    type(u.left) == "number" and string.format(", %.0f s left when it came up", u.left)
+                        or (type(u.base) == "number" and string.format(", time not read, its cooldown is %.0f s", u.base)) or ", time not read",
+                    over and " LONGER THAN ITS COOLDOWN" or "")
+            end
             while #hist > CD.HISTORY do table.remove(hist, 1) end
             up[spell] = nil
         end
+    end
+    for spell, info in pairs(placedNow) do
+        if not up[spell] then up[spell] = { at = now, how = info.how, left = info.left, base = info.base } end
     end
     return hist
 end
@@ -563,7 +587,7 @@ local function tick()
     if not CD.previewing then
         for i = 1, n do
             local f = faces[i]
-            if f.spell then standing[f.spell] = { how = f.how, left = f.left } end
+            if f.spell then standing[f.spell] = { how = f.how, left = f.left, base = (upNow[f.spell] and upNow[f.spell].base) or baseSecs(f.spell) } end
         end
     end
     CD.Note(CD.history, upNow, standing, now, date("%H:%M:%S"))
@@ -689,7 +713,12 @@ function CD.Lines()
     for name, c in pairs(casts) do marks[#marks + 1] = string.format("%s (%.0f s ago)", name, GetTime() - c.at) end
     table.sort(marks)
     out[#out + 1] = "  casts marked for a fight (a face tried from the game's sweep): " .. (#marks > 0 and table.concat(marks, ", ") or "none")
-    out[#out + 1] = "  a face takes: " .. (CD.mouse == "hover" and "the mouse's hover only (clicks pass through)" or "hover and clicks (this client can't split them)")
+    -- (0.35.938: as the face itself says now, not as it was set: a script given later turned clicks back on.)
+    local f1 = faces[1]
+    local clicks = f1 and f1.IsMouseClickEnabled and f1:IsMouseClickEnabled()
+    out[#out + 1] = "  a face takes: " .. ((CD.mouse == "hover" and not clicks) and "the mouse's hover only (clicks pass through)"
+        or (CD.mouse == "hover" and "hover AND CLICKS, though set to hover only (the face says it takes clicks)")
+        or "hover and clicks (this client can't split them)")
     out[#out + 1] = "  the game's own cooldown object for a hidden time: " .. ((C_Spell and C_Spell.GetSpellCooldownDuration) and "yes" or "no")
     if #CD.history > 0 then
         out[#out + 1] = "  stood lately (newest last):"

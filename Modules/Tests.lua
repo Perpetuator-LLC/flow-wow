@@ -12528,7 +12528,7 @@ ns:Register("test", "click: Flow Banker's bank view shows the grid, the other vi
     end
     ns.db.bank = bank
     B.view, B.offset = view, offset
-    if f then B:Fill(); if not was then f:Hide() end end
+    if f then if was then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -12601,7 +12601,7 @@ ns:Register("test", "click: Flow Banker's 'to put away' grid changes a choice an
     end
     t:eq(f and f.rows[1]:GetText() or "", "", "no list lines under the grid")
     B.view, B.offset = view, offset
-    if f then B:Fill(); if not was then f:Hide() end end
+    if f then if was then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -12895,7 +12895,7 @@ ns:Register("test", "click: Flow Banker's search box and 'All my choices' button
     end
     ns.db.banker.rules = rules
     B.view, B.offset, B.filter, B.allRules = view, offset, filter, all
-    if f then B:Fill(); if not was then f:Hide() end end
+    if f then if was then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -17711,7 +17711,7 @@ ns:Register("test", "click: Flow Banker's To sell view opens, and Alt-click lets
     t:ok(not B:CellClick(other, "LeftButton", true), "Alt-click on anything else does nothing")
     t:eq(B.Rules()[id], nil, "nor sets a choice")
     B.view, B.offset = view, offset
-    if f then B:Fill(); if not was then f:Hide() end end
+    if f then if was then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -17870,6 +17870,10 @@ ns:Register("test", "click: Flow Banker's To sell lines and To bank cells set yo
     local frame = B._Frame()
     local shown = frame and frame:IsShown()
     local view, offset = B.view, B.offset
+    -- (0.35.938: the window isn't drawn whole after each click here: the choices are what's checked.)
+    local fills, realFill = 0, B.Fill
+    B.Fill = function() fills = fills + 1 end
+    local okAll, errAll = pcall(function()
     -- Shift-click a cell: sell it. Alt-click a kept one: Flow's choice.
     local cell = { quiet = true, cell = { id = id, name = "Test Cloth", rule = "professionMaterial", sell = 13, quality = 1 } }
     local ok, done = pcall(B.CellClick, B, cell, "LeftButton", false, true)
@@ -17887,6 +17891,10 @@ ns:Register("test", "click: Flow Banker's To sell lines and To bank cells set yo
     t:eq(D.Choice(id), "keep", "a click on a line Flow sells: kept")
     pcall(B.RowClick, B, { id = id, row = {} }, "RightButton")
     t:eq(D.Choice(id), nil, "a right-click: Flow's choice")
+    end)
+    B.Fill = realFill
+    t:ok(okAll, "the clicks run: " .. tostring(errAll))
+    t:ok(fills >= 4, "a click that changes a choice asks for the window to be drawn again (" .. fills .. ")")
     -- The real row buttons take both mouse buttons.
     frame = B._Frame()
     if frame and frame.rowButtons and frame.rowButtons[1] then
@@ -17895,7 +17903,7 @@ ns:Register("test", "click: Flow Banker's To sell lines and To bank cells set yo
     ns.db.sell.mine[id] = wasMine
     D:Invalidate()
     B.view, B.offset = view, offset
-    if frame then B:Fill(); if not shown then frame:Hide() end end
+    if frame then if shown then B:Fill() else frame:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -18113,6 +18121,11 @@ ns:Register("test", "click: a To sell line flips between sell and keep and back 
     local view, offset, allSell = B.view, B.offset, B.allSell
     t:ok(pcall(B.Show, B, "sell"), "To sell opens")
     frame = B._Frame()
+    -- (0.35.938) The clicks are checked by the choice each one sets; the window, drawn whole after every one
+    -- (8 times, 2.6 s of a reload), is drawn once more at the end. That each click asks for it is counted.
+    local fills, realFill = 0, B.Fill
+    B.Fill = function() fills = fills + 1 end
+    local okAll, errAll = pcall(function()
     -- Flow sells it -> click: kept -> click: sold by your choice -> right-click: Flow's.
     pcall(B.RowClick, B, { id = id, row = { sell = 10, quality = 1 } }, "LeftButton")
     t:eq(D.Choice(id), "keep", "a click on a line Flow sells keeps it")
@@ -18134,6 +18147,10 @@ ns:Register("test", "click: a To sell line flips between sell and keep and back 
     ns.db.sell.never[bought] = true
     pcall(B.RowClick, B, { id = bought, row = { kept = true, bought = true, sell = 7, quality = 1 } }, "RightButton")
     t:ok(ns.db.sell.never[bought] == nil and D.Choice(bought) == nil, "a right-click just forgets the buy-back")
+    end)
+    B.Fill = realFill
+    t:ok(okAll, "the clicks run: " .. tostring(errAll))
+    t:eq(fills, 7, "each click on a line asks for the window to be drawn again")
     -- All my choices.
     if frame then
         t:ok(frame.reset ~= nil and frame.reset:GetText() == "Reset all", "Withdraw's overrides have a button back to Flow's choices (0.35.348; Reset all since 0.35.456)")
@@ -18141,7 +18158,7 @@ ns:Register("test", "click: a To sell line flips between sell and keep and back 
     ns.db.sell.mine[id], ns.db.sell.mine[bought], ns.db.sell.never[bought] = wasMine, nil, wasNever
     D:Invalidate()
     B.view, B.offset, B.allSell = view, offset, allSell
-    if frame then B:Fill(); if not shown then frame:Hide() end end
+    if frame then if shown then B:Fill() else frame:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -18261,7 +18278,7 @@ ns:Register("test", "tooltip: a Flow Banker cell says it in three lines and quie
         t:ok(f ~= nil, "(nothing Flow keeps in your bags right now: no cell to hover)")
     end
     B.view, B.offset = view, offset
-    if f then B:Fill(); if not was then f:Hide() end end
+    if f then if was then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -18332,7 +18349,7 @@ ns:Register("test", "click: To sell's button drops your sell and keep choices, b
     ns.db.sell.mine, ns.db.sell.never = mine, never
     D:Invalidate()
     B.view, B.offset = view, offset
-    if frame then B:Fill(); if not shown then frame:Hide() end end
+    if frame then if shown then B:Fill() else frame:Hide() end end
     t:ok(ns.db.sell.mine == mine and ns.db.sell.never == never, "(your own choices are back)")
 end)
 
@@ -23145,7 +23162,7 @@ ns:Register("test", "click: Flow Banker's Summary lists what goes in and what co
     ns.db.sell.mine, ns.db.sell.never = mine, never
     if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
     B.view, B.offset, B.allRules, B.allSell = view, offset, allRules, allSell
-    if f then B:Fill(); if not shown then f:Hide() end end
+    if f then if shown then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
@@ -23609,7 +23626,7 @@ ns:Register("test", "banker: its window follows your bags, your bank and your sk
         t:eq(B.SyncSoon(), true, "a change with the window open asks for a refresh")
     end
     B.view, B.offset = view, offset
-    if f then B:Fill(); if not shown then f:Hide() end end
+    if f then if shown then B:Fill() else f:Hide() end end
     if not (f and shown) and not B.AtBank() then
         local CP = ns.craftPlan
         local planShown = CP and CP._Frame() and CP._Frame():IsShown()
@@ -24261,7 +24278,7 @@ ns:Register("test", "banker: its Bank and Deposit grids carry Flow's marks", fun
     t:ok(okS, "and the Deposit view" .. (okS and "" or (": " .. tostring(err))))
     B.view, B.offset = view, offset
     f = B._Frame()
-    if f then B:Fill(); if not shown then f:Hide() end end
+    if f then if shown then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------

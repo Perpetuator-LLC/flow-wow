@@ -85,7 +85,55 @@ end
 function P.Caught(err)
     local where, what = P.LuaParts(err)
     if not where then return nil end
-    return P.Note("lua error", where, what)
+    local e = P.Note("lua error", where, what)
+    -- (0.35.938: with who called it, when P.Handler saw the error as it happened.)
+    if e and P.lastChain and P.lastChainFor == tostring(err) then e.chain = P.lastChain end
+    return e
+end
+
+-- (0.35.938) Who called it. "Modules/Nav/Nav.lua:32: attempt to perform arithmetic on local 'bx'" named a
+-- small helper with 58 callers, and nothing said which one had passed it a place with no spot. A Lua
+-- error now keeps the lines of Flow's files it was called through, the nearest first.
+P.CHAIN = 6      -- callers kept
+-- Pure: a debugstack text -> "Nav.lua:5724 < Nav.lua:7012 < ..." (file names and line numbers of Flow's
+-- own files only: nothing of a value, a name or a folder), or nil. skip: a "File.lua:line" to leave out
+-- (the line of the error itself, which the problem already says).
+function P.Chain(stack, skip)
+    if type(stack) ~= "string" then return nil end
+    local all, from = {}, nil
+    for line in stack:gmatch("[^\n]+") do
+        local file, n
+        if line:find("Flow[/\\]") then file, n = line:match("([%w_]+)%.lua\"?%]?:(%d+)") end
+        if file and file ~= "Problems" then
+            local at = file .. ".lua:" .. n
+            if at == skip then from = from or (#all + 1) elseif at ~= all[#all] then all[#all + 1] = at end
+        end
+    end
+    -- (From the erroring line on: what stands above it in the text is the error handler itself.)
+    local out = {}
+    for i = from or 1, #all do
+        out[#out + 1] = all[i]
+        if #out >= P.CHAIN then break end
+    end
+    return #out > 0 and table.concat(out, " < ") or nil
+end
+-- The chain of the error being handled now (call it from an error handler, where the stack still stands).
+function P.ChainNow(err)
+    if not debugstack then return nil end
+    local ok, s = pcall(debugstack, 1, 30, 0)
+    if not ok then return nil end
+    local where = P.LuaParts(err)
+    local skip = where and where:match("([%w_]+%.lua:%d+)$") or nil
+    return P.Chain(s, skip)
+end
+-- An xpcall handler: keeps the chain for P.Caught, and hands the error on as it is.
+function P.Handler(err)
+    P.lastChain, P.lastChainFor = P.ChainNow(err), tostring(err)
+    return err
+end
+-- fn run as pcall would, with its callers kept when it errors. -> ok, err or fn's results
+function P.Call(fn)
+    return xpcall(fn, P.Handler)
 end
 
 -- Pure: words with nothing in them that could name a player or a PC. names:
@@ -135,6 +183,7 @@ function P.LinesOf(l)
     for _, e in ipairs(sorted) do
         out[#out + 1] = string.format("  %s x%d  %s: %s  (v%s, last %s)", e.kind, e.count or 1, e.where, e.text, tostring(e.version),
             date("%d %b %H:%M", e.last or 0))
+        if e.chain then out[#out + 1] = "      called through: " .. tostring(e.chain) end
     end
     return out
 end

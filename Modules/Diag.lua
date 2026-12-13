@@ -314,7 +314,14 @@ local function hookErrors()
             pcall(ns.Log, ns, "lua error", s)
             -- (0.35.549: and kept, counted, in the problems list: Problems.lua.)
             local PR = ns.problems
-            if PR then pcall(function() local where, what = PR.LuaParts(s); if where then PR.Note("lua error", where, what) end end) end
+            -- (0.35.938: with the lines of Flow's files it was called through, PR.ChainNow: the stack still stands here.)
+            if PR then pcall(function()
+                local where, what = PR.LuaParts(s)
+                if not where then return end
+                local e = PR.Note("lua error", where, what)
+                local chain = e and PR.ChainNow and PR.ChainNow(s)
+                if chain then e.chain = chain end
+            end) end
         end
         if previous then return previous(err, ...) end
     end)
