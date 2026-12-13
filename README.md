@@ -572,8 +572,10 @@ Flow for WoW is a separate project from Flow Engine.
   goes on and brings the step back in 10 minutes, or as soon as you see them. On the way there the arrow leads
   along their path when it's on your way, so you may meet them on it. The quest window says when the quest on
   offer isn't on the route, and names Flow's step.
-- **Every Accept step says who gives it, every hand-in who takes it** ("Accept: X from Cork
-  Gizelton", "Turn in: X to Azore Aldamort"). A giver who walks a path is a step along that path,
+- **Every Accept step starts with who gives it, every hand-in with who takes it**, and the quest's name is
+  in quotes (`Cork Gizelton: accept "Bodyguard for Hire"`, `Azore Aldamort: turn in "Sceptre of Light"`),
+  so a quest named after someone (`Sovik: accept "Chief Engineer Scooty"`) can't be read as the person to
+  find, and a row cut short still names them. A giver who walks a path is a step along that path,
   marked "walks a path" with where you last saw them; a giver who showed you no quests, or a list
   without yours, says so on the step instead of the route quietly moving on.
 - **How fast you kill** (`/flow speed`): your time per kill for each mob near your level, and by how many levels the

@@ -32,6 +32,20 @@ local function profIcon(prof)
     return D and D.ProfIcon and D.ProfIcon(prof, icon) or icon
 end
 SP.ProfIcon = profIcon
+-- (0.35.944) Pure: the words of a step that sends you to someone for a quest: the person first, the
+-- quest's name in quotes, what it's for after ('Nat Pagle: accept "Nat Pagle, Angler Extreme" (Artisan
+-- Fishing)'; nobody known: 'Accept: "X" (...)'). It was "Accept X (Nat Pagle): Artisan Fishing", where
+-- the quest's name read as the one to find. The same words as every Accept step (WhoGives.lua WG.Say).
+function SP.QuestWords(quest, giver, what)
+    local WG = ns.whoGives
+    local words
+    if type(quest) == "string" and quest ~= "" then
+        words = WG and WG.Say and WG.Say("from", quest, giver) or ((giver and (giver .. ": accept ") or "Accept: ") .. '"' .. quest .. '"')
+    else
+        words = giver and (giver .. ": accept their quest") or "Accept: the quest"   -- (its name isn't known: nothing to quote)
+    end
+    return words .. ((type(what) == "string" and what ~= "") and (" (" .. what .. ")") or "")
+end
 -- A tool for this profession in your bags or equipped (any version of it).
 -- The tool's own profession decides what counts: an engineer's Blacksmith
 -- Hammer is any Blacksmith Hammer, not an Arclight Spanner.
@@ -891,7 +905,7 @@ function SP.TierGoal(prof, level, optional)
             local fits = q and (not ns.dungeons or not ns.dungeons.Eligible or ns.dungeons.Eligible(q))
             if fits and giver then
                 return goal({ kind = "accept", points = pts, npcs = { giver },
-                              text = string.format("Accept %s (%s): %s", q.name or "the quest", giver, title),
+                              text = SP.QuestWords(q.name, giver, title),
                               details = { why, string.format("No trainer teaches it: %s's quest does.", giver) },
                               blockedBy = #pts == 0 and ("Flow doesn't know where " .. giver .. " stands") or nil }), tier
             end
@@ -1002,7 +1016,7 @@ local function questRecipeStop(s)
     local need = q and q.requiredLevel
     local low = need and UnitLevel and (UnitLevel("player") or 0) < need
     return { key = "recipequest:" .. id, kind = "accept", points = pts, npcs = giver and { giver } or nil,
-             text = string.format("Accept %s (%s): %s plans", (q and q.name) or "the quest", who, s.recipe),
+             text = SP.QuestWords(q and q.name, giver, s.recipe .. " plans"),
              details = { string.format("The levelling guides make %s here. No vendor or trainer has it: %s's quest gives it.", s.recipe, who) },
              blockedBy = (low and string.format("needs level %d", need))
                  or (#pts == 0 and ("Flow doesn't know where " .. who .. " stands")) or nil }

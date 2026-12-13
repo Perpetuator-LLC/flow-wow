@@ -34,30 +34,30 @@ ns:Register("test", "givers: an Accept step names its giver, a hand-in who takes
     local WG = ns.whoGives
     local g = WG.Name({ key = "pickup:5821", title = "Bodyguard for Hire", text = "Accept: Bodyguard for Hire (escort)",
         npcs = { "Cork Gizelton" } })
-    t:eq(g.text, "Accept: Bodyguard for Hire from Cork Gizelton (escort)", "the giver after the quest's name, before its tags")
+    t:eq(g.text, 'Cork Gizelton: accept "Bodyguard for Hire" (escort)', "the giver first, the quest's name in quotes, then its tags")
     WG.Name(g)
-    t:eq(g.text, "Accept: Bodyguard for Hire from Cork Gizelton (escort)", "named once, however often it's gathered")
+    t:eq(g.text, 'Cork Gizelton: accept "Bodyguard for Hire" (escort)', "named once, however often it's gathered")
     local done = WG.Name({ key = "5741:done", title = "Sceptre of Light", text = "Turn in: Sceptre of Light", npcs = { "Azore Aldamort" } })
-    t:eq(done.text, "Turn in: Sceptre of Light to Azore Aldamort", "a hand-in says who takes it")
+    t:eq(done.text, 'Azore Aldamort: turn in "Sceptre of Light"', "a hand-in says who takes it")
     local obj = WG.Name({ key = "77:done", title = "Wanted", text = "Turn in: Wanted", npcs = { "Wanted Poster" } })
-    t:eq(obj.text, "Turn in: Wanted to Wanted Poster", "an object by its name")
+    t:eq(obj.text, 'Wanted Poster: turn in "Wanted"', "an object by its name")
     local bob = WG.Name({ key = "help:9:done", title = "Wolves", text = "Bob: Turn in: Wolves", npcs = { "Grull" } })
-    t:eq(bob.text, "Bob: Turn in: Wolves to Grull", "a party member's hand-in too")
+    t:eq(bob.text, 'Bob: Grull: turn in "Wolves"', "a party member's hand-in too")
     local kill = WG.Name({ key = "9:1", title = "Wolves", text = "Wolves: 0 -> 5 Wolf slain", npcs = { "Wolf" } })
     t:eq(kill.text, "Wolves: 0 -> 5 Wolf slain", "an objective's step is left as it is")
     local two = WG.Name({ key = "pickup:8", title = "Pair", text = "Accept: Pair", npcs = { "A", "B" } })
-    t:eq(two.text, "Accept: Pair", "two possible givers and no giver of its own: nothing guessed")
+    t:eq(two.text, 'Accept: "Pair"', "two possible givers and no giver of its own: nobody guessed, the name in quotes")
     local own = WG.Name({ key = "pickup:8", title = "Pair", text = "Accept: Pair", npcs = { "A", "B" }, giver = "A" })
-    t:eq(own.text, "Accept: Pair from A", "the step's own giver wins")
+    t:eq(own.text, 'A: accept "Pair"', "the step's own giver wins")
     -- (0.35.863) A name found elsewhere in the text isn't "named already".
     local inTitle = WG.Name({ key = "pickup:9", title = "Rexxar's Errand", text = "Accept: Rexxar's Errand", npcs = { "Rexxar" } })
-    t:eq(inTitle.text, "Accept: Rexxar's Errand from Rexxar", "a giver whose name is in the quest's title is still named")
+    t:eq(inTitle.text, "Rexxar: accept \"Rexxar's Errand\"", "a giver whose name is in the quest's title is still named")
     -- As the route gathers its steps, whoever made them.
     local list = {}
     local okG = pcall(ns.nav._gatherFrom, "test:givers", { collect = function()
         return { { key = "pickup:987654801", title = "Field Test", text = "Accept: Field Test", npcs = { "Tester" }, points = { at(10, 10) } } }
     end }, list)
-    t:ok(okG and list[1] and list[1].text == "Accept: Field Test from Tester", "every source's Accept steps are named as they're gathered: "
+    t:ok(okG and list[1] and list[1].text == 'Tester: accept "Field Test"', "every source's Accept steps are named as they're gathered: "
         .. tostring(list[1] and list[1].text))
 end)
 
@@ -89,7 +89,7 @@ ns:Register("test", "givers: a giver who walks a path says it moves, and where y
         t:eq(g.giver, "Cork Tester", "and its giver for the step's words")
         t:ok(WG.watch[987654803] ~= nil, "sightings of them are kept from now on")
         WG.Name(g)
-        t:eq(g.text, "Accept: Test Bodyguard from Cork Tester (walks a path)", "named, then tagged")
+        t:eq(g.text, 'Cork Tester: accept "Test Bodyguard" (walks a path)', "named, then tagged")
         -- Seen: where and how long ago.
         WG.NoteSeen(987654803, { map = 1443, x = 0.61, y = 0.33 }, "Kolkar Village", 1000)
         local seen = WG.Seen(987654803)

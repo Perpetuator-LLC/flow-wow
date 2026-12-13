@@ -251,9 +251,9 @@ ns:Register("test", "givers: others who walk the same path are named on the step
     for _, d in ipairs(g.details) do if d:find("Rigger Tester gives Test Caravan", 1, true) then found = true end end
     t:ok(okD and found, "the step's card names them")
     -- The quest window.
-    local plan = { { goal = { key = "pickup:987654870", text = "Accept: Test Bodyguard from Cork Tester" } } }
+    local plan = { { goal = { key = "pickup:987654870", text = 'Cork Tester: accept "Test Bodyguard"' } } }
     local words = AT.WrongWords("Test Caravan", 987654871, "a level 38 quest, 5 above your level 33", plan)
-    t:eq(words, "Test Caravan isn't on Flow's route: a level 38 quest, 5 above your level 33. Flow's step is Accept: Test Bodyguard from Cork Tester.",
+    t:eq(words, "Test Caravan isn't on Flow's route: a level 38 quest, 5 above your level 33. Flow's step is Cork Tester: accept \"Test Bodyguard\".",
         "the quest window's warning names Flow's step")
     t:eq(AT.WrongWords("Test Caravan", 987654871, nil, plan), nil, "no reason known: nothing said")
     t:ok(not AT.WrongWords("Test Bodyguard", 987654870, "x", plan):find("Flow's step", 1, true), "the step's own quest isn't named against itself")

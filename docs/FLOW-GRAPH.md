@@ -78,11 +78,11 @@ One node for each thing a player does at a place:
 
 | Node | Example | Comes from |
 |---|---|---|
-| accept a quest | Accept: Echeyakee | Questie at run time |
+| accept a quest | Sergra Darkthorn: accept "Echeyakee" | Questie at run time |
 | get the thing that starts a quest | Loot the Workshop Key (drops, then starts a quest) | Questie's "starts from item" |
 | an objective | Kill 8 Sunscale Screechers; collect 5 Earthroot | Questie |
 | get what an objective needs first | Find a Shrine Bauble before the shrine | Questie's "source items" |
-| hand in | Turn in: Echeyakee | Questie |
+| hand in | Sergra Darkthorn: turn in "Echeyakee" | Questie |
 | train | Class trainer at level 22; Journeyman Herbalism | Flow's class and profession data |
 | a profession step | Smelt 20 copper; fish to 75 | Flow's guides |
 | travel points | Learn a flight path; set your hearthstone | Flow |

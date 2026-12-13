@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.944
+
+- **A step that sends you to someone now starts with their name** (not checked in game yet). "I'm over
+  here where it says to accept Chief Engineer Scooty's quest, and I don't see him. Is he a patrol or
+  something?" The step read "Accept: Chief Engineer Scooty from Sovik (for Gnomeregan) (D)": the quest
+  is *named* Chief Engineer Scooty, and the one standing there is Sovik, who came last. Under the ring on
+  the flight map, which shows 34 characters, he was cut off altogether ("Accept: Chief Engineer Scooty...").
+  Now, for every quest:
+  - a pickup is `Sovik: accept "Chief Engineer Scooty" (for Gnomeregan) (D)`;
+  - a hand-in is `Azore Aldamort: turn in "Sceptre of Light"` (it was "Turn in: Sceptre of Light to
+    Azore Aldamort");
+  - with nobody known the quest's name is still in quotes, so it reads as a name: `Accept: "Chief
+    Engineer Scooty"`;
+  - a profession's quest says it the same way: `Nat Pagle: accept "Nat Pagle, Angler Extreme" (Artisan
+    Fishing)`.
+  The person is the first word, so wherever a row is cut short (the Flow Tracker, the Flow Router, the
+  flight map) it still says who to walk to. The arrow shows the whole line, as before.
+
 ## 0.35.943
 
 - **Flow no longer sends you by a flight you can't take, or a teleport with no way on** (not checked in

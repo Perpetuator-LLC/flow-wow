@@ -95,7 +95,7 @@ ns:Register("test", "crates: the delivery and the turn-in leave the route until 
     local obj = objective()
     obj.left = 1
     obj.deps = plan.deps
-    local turnIn = { key = "100361:done", text = "Turn in: You're Hired! to Dokimi", deps = { "100361:1" } }
+    local turnIn = { key = "100361:done", text = "Dokimi: turn in \"You're Hired!\"", deps = { "100361:1" } }
     local known, shown = { [obj.key] = obj, [turnIn.key] = turnIn }, { obj, turnIn }
     for _, st in ipairs(plan.steps) do
         known[st.key] = st
@@ -160,7 +160,7 @@ ns:Register("test", "crates: the plan pass adds the steps and the objective wait
     local savedCrates = ns.db.crates
     local oldWanted, oldLast, oldWatch, oldConfirm = CR.wanted, CS.last, CS.watch, CS.toConfirm
     ns.db.crates = { handIn = {}, families = {} }
-    local list = { objective(), { key = "100361:done", text = "Turn in: You're Hired! to Dokimi", deps = { "100361:1" } } }
+    local list = { objective(), { key = "100361:done", text = "Dokimi: turn in \"You're Hired!\"", deps = { "100361:1" } } }
     local ok, err = pcall(function()
         with(CR, "Cached", function() return { herbs(), flower() } end, function()
             with(CS, "Stock", stockOf({}), function()

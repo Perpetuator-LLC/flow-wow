@@ -11,9 +11,11 @@
 -- sceptre was found: it's handed in to someone else, somewhere else.
 --
 -- So, for every step of every quest, whatever made it:
---   * an Accept step names who gives it ("Accept: X from Cork Gizelton"), and a
---     hand-in names who takes it ("Turn in: X to Azore Aldamort"): the NPC, or
---     the object's name for an object (WG.Name, on each step as it's gathered);
+--   * an Accept step names who gives it, first ('Cork Gizelton: accept "X"'), and a
+--     hand-in names who takes it ('Azore Aldamort: turn in "X"'): the NPC, or
+--     the object's name for an object (WG.Name, on each step as it's gathered;
+--     0.35.944: the person first and the quest's name in quotes, it was "Accept: X
+--     from Cork Gizelton");
 --   * a giver the quest data says walks a path (its waypoints) is a step along
 --     that path, drawn on the map as an area, and its step says so: "walks a
 --     path", with where you last saw them (pointed at or targeted) and when,
@@ -46,21 +48,55 @@ local function clock(t) return date and date("%H:%M", t) or tostring(t) end
 -- Names on the steps
 -------------------------------------------------------------------------------
 
--- Pure: the step's words with who gives or takes it, after the quest's name
--- and before its tags ("Accept: X from Y (escort)"). Unchanged when they're
--- named already or nobody is known.
+-- (0.35.944) The person first, the quest's name in quotes. A druid in Orgrimmar, at the step "Accept:
+-- Chief Engineer Scooty from Sovik (for Gnomeregan) (D)": "I'm over here where it says to accept Chief
+-- Engineer Scooty's quest, and I don't see him. Is he a patrol or something?" The quest is NAMED Chief
+-- Engineer Scooty; the one to find is Sovik, who came last, after a name that reads as a person (and the
+-- flight map's label, cut at 34 characters, dropped him: "Accept: Chief Engineer Scooty..."). So:
+--   Sovik: accept "Chief Engineer Scooty" (for Gnomeregan) (D)
+--   Azore Aldamort: turn in "Sceptre of Light"
+--   Accept: "Chief Engineer Scooty"            (nobody known: still plainly a quest's name)
+-- Whoever you walk to is the first word, so a row cut short anywhere still names them.
+WG.VERB = { from = { "Accept: ", "accept" }, to = { "Turn in: ", "turn in" } }
+local function quoted(name) return '"' .. name .. '"' end
+
+-- Pure: the words for taking ("from") or handing in ("to") the quest `title`, with `who` when known.
+function WG.Say(word, title, who)
+    local v = WG.VERB[word]
+    if not v or type(title) ~= "string" or title == "" then return nil end
+    if type(who) == "string" and who ~= "" then return who .. ": " .. v[2] .. " " .. quoted(title) end
+    return v[1] .. quoted(title)
+end
+
+-- Pure: a step's words ("Accept: X (escort)", "Bob: Turn in: X") with who gives or takes it first and
+-- the quest's name in quotes; whatever stands before the verb (whose step it is) and after the name
+-- (its tags) is kept. The same words back when they're said that way already.
+-- (0.35.863: named already only by the whole phrase, never by the name alone: "A" is in "Accept", and
+-- a giver may be named in the quest's title.)
 function WG.Named(text, title, word, who)
-    if type(text) ~= "string" or type(who) ~= "string" or who == "" then return text end
-    -- (0.35.863) Named already only when the words "from <who>" / "to <who>" are there: a giver whose
-    -- name is anywhere else in the text ("A" in "Accept", a giver named in the quest's title) was taken
-    -- for named, and the step said nobody.
-    local phrase = " " .. word .. " " .. who
-    if text:find(phrase, 1, true) then return text end
-    if type(title) == "string" and title ~= "" then
-        local _, e = text:find(title, 1, true)
-        if e then return text:sub(1, e) .. phrase .. text:sub(e + 1) end
+    local v = WG.VERB[word]
+    if type(text) ~= "string" or not v then return text end
+    local known = type(who) == "string" and who ~= ""
+    local lead = known and (who .. ": " .. v[2] .. " ") or nil
+    if lead and text:find(lead, 1, true) then return text end
+    local s, e = text:find(v[1], 1, true)
+    if not s then
+        -- No "Accept: " / "Turn in: " in it (a step worded its own way): the person first, the rest as it is.
+        if not known or text:sub(1, #who + 2) == who .. ": " then return text end
+        return who .. ": " .. text
     end
-    return text .. phrase
+    local pre, rest = text:sub(1, s - 1), text:sub(e + 1)
+    if rest == "" then return text end
+    local name, tail
+    if type(title) == "string" and title ~= "" then
+        if rest:sub(1, #title + 2) == quoted(title) then name, tail = title, rest:sub(#title + 3)
+        elseif rest:sub(1, #title) == title then name, tail = title, rest:sub(#title + 1) end
+    end
+    if not name and rest:sub(1, 1) == '"' then name, tail = rest:match('^"(.-)"(.*)$') end
+    -- (No title on the step: the name runs up to its first tag.)
+    if not name then name, tail = rest:match("^(.-)(%s%(.*)$") end
+    if not name or name == "" then name, tail = rest, "" end
+    return pre .. (lead or v[1]) .. quoted(name) .. tail
 end
 
 -- Pure: who a step's quest is taken from or handed to: the goal's own giver,

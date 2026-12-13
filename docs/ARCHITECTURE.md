@@ -10,7 +10,7 @@ Three words, each with one meaning, in the code's comments and in everything a p
 
 | Word | Means | Example |
 |---|---|---|
-| **step** | One thing your route has you do, usually at one place (it was "stop" until 0.35.251; code names such as `StopKind` still say so). Flow's own word, and the one to use for anything Flow plans, lists, counts or draws. | "Turn in: Plainstrider Menace", "Learn the flight path: Devrak", "Train 5 spells" |
+| **step** | One thing your route has you do, usually at one place (it was "stop" until 0.35.251; code names such as `StopKind` still say so). Flow's own word, and the one to use for anything Flow plans, lists, counts or draws. | `Sergra Darkthorn: turn in "Plainstrider Menace"`, "Learn the flight path: Devrak", "Train 5 spells" |
 | **objective** | The game's word: one line of a quest. Only ever said of a quest. An unfinished objective becomes a step; so do turn-ins, pickups, trainers and vendors, which are not objectives. | "0/7 Plainstrider Beak" |
 | **waypoint** | A spot you set yourself. The arrow goes there first, and it isn't part of the planned route. | Ctrl + click on the map, `/flow way 52 30` |
 
@@ -161,7 +161,9 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    within `ES.RADIUS` yards of its path (`ES.PathOf`: its NPC's waypoints, else a line from the giver
    to the event's spot), the same way (`softDeps`, `keep`), unless the game has said it's timed
    (`ns.db.quests.timed`, read at `QUEST_ACCEPTED`). Every Accept step names its giver and every
-   hand-in who takes it as it's gathered (`Modules/Quests/WhoGives.lua`, `WG.Name` in `gatherFrom`).
+   hand-in who takes it as it's gathered (`Modules/Quests/WhoGives.lua`, `WG.Name` in `gatherFrom`): the person
+   first and the quest's name in quotes (0.35.944, `WG.Named` / `WG.Say`: `Sovik: accept "Chief Engineer Scooty"`,
+   nobody known `Accept: "Chief Engineer Scooty"`; the step's key and kind say what it is, never its words).
    A giver who walks a path (0.35.867, `WG.OfferPlace`): the step goes where they were seen to offer it
    (`ns.db.facts.givers`, shared as `G` lines), else where their path starts: always for an escort's giver
    (0.35.868: the path is the escort; they offer it there once walked back and reset), for any other once a
