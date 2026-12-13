@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.947
+
+- **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow plays you as this", with the fastest levelling spec as a note after it. The self-tests no longer lean on your live character (map pin look, druid forms, boss tables, map paths), so `/flow test` gives the same answer on any character.
+  (Thanks, BIMpossible: pull request 62.)
+
 ## 0.35.946
 
 - **Flow Banker's lists no longer run before the bank's things are decided** (not checked in game

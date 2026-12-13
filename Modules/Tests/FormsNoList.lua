@@ -91,9 +91,14 @@ ns:Register("test", "forms: in Aquatic Form no press holds a spell that drops it
     local known = { Wrath = true, Moonfire = true, ["Entangling Roots"] = true, ["Nature's Grasp"] = true, Starfire = true,
         Hibernate = true, Regrowth = true, Claw = true, Rake = true }
     local oldKnows, oldDef, oldForm, oldStore, oldGone = E.Knows, E.Definition, A.Form, FS.Store, FN.lockGone
+    -- (Your heal button's quick heal is the player's own choice, Cast.lua C:HealSpell: the druid's here.)
+    local C = ns.cast
+    local oldHeal, oldEmerg = C.HealSpell, C.EmergencyItem
     local form = "Aquatic Form"
     local res = {}
     local ok, err = pcall(function()
+        C.HealSpell = function() return "Regrowth" end
+        C.EmergencyItem = function() return nil end
         E.Knows = function(_, spell) return known[spell] == true end
         E.Definition = function() return def end
         A.Form = function() return form end
@@ -120,6 +125,7 @@ ns:Register("test", "forms: in Aquatic Form no press holds a spell that drops it
         res.catCands = BP.Candidates(true)
     end)
     E.Knows, E.Definition, A.Form, FS.Store, FN.lockGone = oldKnows, oldDef, oldForm, oldStore, oldGone
+    C.HealSpell, C.EmergencyItem = oldHeal, oldEmerg
     BP.ForgetDrops()
     if BP.Invalidate then BP.Invalidate() end
     t:ok(ok, "ran: " .. tostring(err))

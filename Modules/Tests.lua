@@ -10237,16 +10237,16 @@ ns:Register("test", "target button: its key bind is written to the right of the 
     local key = C._KeyText()
     if not (key and E.icon) then t:ok(true, "(the Flow key isn't built yet)") return end
     local point, rel, relPoint, x, y = key:GetPoint(1)
-    -- (On its own: above the icon. With the self button docked under it: at
-    -- the middle of the icon's right side, 0.35.239.)
-    if C.labelsDocked then
-        t:eq(point, "LEFT", "docked: its left edge...")
+    -- (Docked or on its own, beside the icon's middle, 0.35.239 / 0.35.584: on its right for a button in
+    -- the left half of the screen, mirrored on its left in the right half, C.LayoutLabels.)
+    if C.labelsSide == "right" then
+        t:eq(point, "RIGHT", "right half of the screen: its right edge...")
+        t:ok(rel == E.icon and relPoint == "LEFT", "...on the middle of the icon's left side")
+        t:ok((x or 0) < 0 and (y or 0) == 0, "a little to the left, level with the middle")
+    else
+        t:eq(point, "LEFT", "its left edge...")
         t:ok(rel == E.icon and relPoint == "RIGHT", "...on the middle of the icon's right side")
         t:ok((x or 0) > 0 and (y or 0) == 0, "a little to the right, level with the middle")
-    else
-        t:eq(point, "BOTTOM", "its bottom edge...")
-        t:ok(rel == E.icon and relPoint == "TOP", "...on the icon's top edge, like CTRL / SHIFT / ALT above the queue")
-        t:ok((x or 0) == 0 and (y or 0) > 0, "centred, a little above")
     end
     t:eq(key:GetNumPoints(), 1, "and nowhere else (not in the icon's corner)")
     local _, size = key:GetFont()
@@ -10861,9 +10861,9 @@ ns:Register("test", "target button: modifier icons to its left, auto attack on i
     local _, wantP, wantRp = ns.SwingPlace(icon.joined, icon.side)
     t:ok(sp == wantP and srel == icon and srp == wantRp and (sx or 0) * sign < 0, "the crossed swords are on the other side")
     t:eq(icon.swing:GetNumPoints(), 1, "and only there")
-    -- (0.35.199: on the key bind's line, just left of it; its own test below.)
-    local tp, _, _, tx = icon.shiftTag:GetPoint(1)
-    t:ok(tp ~= nil and (ns.cast.labelsDocked or (tx or 0) ~= 0), "the SHIFT+ tag sits beside the key bind (left of it; above it when docked)")
+    -- (0.35.584: on its own line just above the key bind, docked or not; its own test below.)
+    local tp, trel = icon.shiftTag:GetPoint(1)
+    t:ok(tp ~= nil and trel == ns.cast._KeyText(), "the SHIFT+ tag sits by the key bind (on the line above it)")
 end)
 
 -------------------------------------------------------------------------------
@@ -11467,15 +11467,16 @@ ns:Register("test", "leaving a zone: what's still to train or level is said once
     end)
 end)
 
-ns:Register("test", "target button: the held-modifier tag is on the key bind's line", function(t)
+ns:Register("test", "target button: the held-modifier tag is on the line above the key bind", function(t)
     local C, E = ns.cast, ns.rotation
     local key, icon = C._KeyText(), E.icon
     if not (key and icon and icon.shiftTag) then t:ok(true, "(the Flow key isn't built yet)") return end
     local p, rel, rp, x = icon.shiftTag:GetPoint(1)
-    if C.labelsDocked then
-        t:ok(p == "BOTTOMLEFT" and rel == key and rp == "TOPLEFT", "docked: on its own line above the key's bind")
+    -- (0.35.584: docked or not, on its own line above the key's bind, lined up with its outer edge.)
+    if C.labelsSide == "right" then
+        t:ok(p == "BOTTOMRIGHT" and rel == key and rp == "TOPRIGHT" and (x or 0) == 0, "right half: on its own line above the key's bind, right edges lined up")
     else
-        t:ok(p == "RIGHT" and rel == key and rp == "LEFT" and (x or 0) < 0, "just left of the key's bind, on its line")
+        t:ok(p == "BOTTOMLEFT" and rel == key and rp == "TOPLEFT" and (x or 0) == 0, "on its own line above the key's bind, left edges lined up")
     end
     t:eq(icon.shiftTag:GetNumPoints(), 1, "and nowhere else")
     local _, size = icon.shiftTag:GetFont()
@@ -12992,15 +12993,19 @@ ns:Register("test", "click: 'Walk there instead' in the Flow menu drops the trav
     local frame = N.arrowFrame
     if frame and frame.arrow and not InCombatLockdown() then
         local port = N.port
-        N.port = "Teleport: Moonglade"
-        local okS, shown = pcall(N.ShowTravel, frame, "flowtest:2", nil, 100)
-        t:ok(okS and shown and frame.travel and frame.travel:IsShown(), "the icon stands where the arrow was" .. (okS and "" or (": " .. tostring(shown))))
-        t:near(frame.arrow:GetScale(), N.TRAVEL_ARROW_SCALE, 0.01, "the arrow is small beside it")
-        N.port = nil
-        N.travelSkip["flowtest:2"] = true
-        pcall(N.ShowTravel, frame, "flowtest:2", nil, 100)
-        t:ok(not frame.travel:IsShown(), "no cast needed any more: the icon goes")
-        t:near(frame.arrow:GetScale(), 1, 0.01, "and the arrow is its own size again")
+        -- (Not on a flight path: there the flight icon stands in the arrow's place whatever you chose, 0.35.726.)
+        with(N, "OnFlight", function() return false end, function()
+            N.port = "Teleport: Moonglade"
+            local okS, shown = pcall(N.ShowTravel, frame, "flowtest:2", nil, 100)
+            t:ok(okS and shown and frame.travel and frame.travel:IsShown(), "the icon stands where the arrow was" .. (okS and "" or (": " .. tostring(shown))))
+            t:near(frame.arrow:GetScale(), N.TRAVEL_ARROW_SCALE, 0.01, "the arrow is small beside it")
+            N.port = nil
+            N.travelSkip["flowtest:2"] = true
+            local okH, gone = pcall(N.ShowTravel, frame, "flowtest:2", nil, 100)
+            t:ok(okH and gone == nil, "walking: nothing to cast for the step" .. (okH and (gone and (": " .. tostring(gone.text)) or "") or (": " .. tostring(gone))))
+            t:ok(not (frame.travel and frame.travel:IsShown()), "no cast needed any more: the icon goes")
+            t:near(frame.arrow:GetScale(), 1, 0.01, "and the arrow is its own size again")
+        end)
         N.port = port
     end
     N.travelAct, N.travelKey, N.travelSkip = act, key, skip
