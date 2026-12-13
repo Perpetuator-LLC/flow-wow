@@ -232,6 +232,71 @@ function DW.ModeOf(modes)
 end
 
 -------------------------------------------------------------------------------
+-- Run tracker (Z-Flow port, ZFlow/UI/DungeonTracker.lua): the bosses killed
+-- this visit (ENCOUNTER_END, kept with the run in nav.dungeonIn) and your run
+-- times here (nav.dungeonTimes, learned by Dungeons.lua). The quests are the
+-- list below, as before.
+-------------------------------------------------------------------------------
+
+-- Pure: minutes as words ("1 hour 5 minutes", "40 minutes").
+function DW.TimeText(minutes)
+    if type(minutes) ~= "number" or minutes < 0 then return nil end
+    local m = math.floor(minutes + 0.5)
+    local h = math.floor(m / 60)
+    m = m % 60
+    local hours = h == 1 and "1 hour" or (h .. " hours")
+    local mins = m == 1 and "1 minute" or (m .. " minutes")
+    if h == 0 then return mins end
+    if m == 0 then return hours end
+    return hours .. " " .. mins
+end
+
+-- Pure: the bosses line. kills: names in kill order, or nil (not in this
+-- dungeon now: no line).
+function DW.KillsText(kills)
+    if type(kills) ~= "table" then return nil end
+    if #kills == 0 then return "No boss killed yet this visit." end
+    return string.format("Bosses killed (%d): %s", #kills, table.concat(kills, ", "))
+end
+
+-- Pure: the run-time line from a { avg, n, last } record.
+function DW.TimesText(rec)
+    if type(rec) ~= "table" or not rec.avg then return "Last run here: time not known yet." end
+    local parts = {}
+    if rec.last then parts[#parts + 1] = "Last run here: " .. DW.TimeText(rec.last) .. "." end
+    local n = rec.n or 1
+    parts[#parts + 1] = string.format("Your runs here: about %s (%s).", DW.TimeText(rec.avg),
+        n == 1 and "1 run" or (n .. " runs"))
+    return table.concat(parts, " ")
+end
+
+-- The lines for dungeon `key`: kills only while you're in it.
+function DW.RunsText(key)
+    local nav = ns.db and ns.db.nav or {}
+    local inn = nav.dungeonIn
+    local lines = {}
+    if inn and inn.key == key and not inn.left then
+        lines[#lines + 1] = DW.KillsText(inn.kills or {})
+    end
+    lines[#lines + 1] = DW.TimesText(nav.dungeonTimes and nav.dungeonTimes[key])
+    return table.concat(lines, "  ")
+end
+
+local killWatch = CreateFrame("Frame")
+pcall(killWatch.RegisterEvent, killWatch, "ENCOUNTER_END")
+killWatch:SetScript("OnEvent", function(_, _, _, name, _, _, success)
+    name = ns.api.Safe(name)
+    if success ~= 1 or type(name) ~= "string" then return end
+    local inn = ns.db and ns.db.nav and ns.db.nav.dungeonIn
+    if not (inn and inn.key and not inn.left) then return end
+    inn.kills = inn.kills or {}
+    for _, k in ipairs(inn.kills) do if k == name then return end end
+    inn.kills[#inn.kills + 1] = name
+    local shown = _G.FlowDungeonWindow
+    if shown and shown:IsShown() then pcall(DW.Refresh, DW) end
+end)
+
+-------------------------------------------------------------------------------
 -- The rows, from a dungeon's quest list (D:QuestList)
 -------------------------------------------------------------------------------
 
@@ -398,7 +463,13 @@ local function build()
         f.modes[i] = b
     end
     f.questScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.questScroll:SetPoint("TOPLEFT", x, -100)
+    -- (Z-Flow port) bosses killed this visit and your run times here, under the route choices.
+    f.runs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.runs:SetPoint("TOPLEFT", x, -100)
+    f.runs:SetPoint("TOPRIGHT", -12, -100)
+    f.runs:SetJustifyH("LEFT")
+    f.runs:SetWordWrap(false)
+    f.questScroll:SetPoint("TOPLEFT", x, -116)
     f.questScroll:SetPoint("BOTTOMRIGHT", -30, 46)
     f.questChild = CreateFrame("Frame", nil, f.questScroll)
     f.questChild:SetSize(424, 100)
@@ -709,6 +780,7 @@ function DW:Refresh()
     if not catalog then
         f.summary:SetText("Reading Questie's dungeons...")
         f.tally:SetText("")
+        f.runs:SetText("")
         f.showMap:Disable()
         showModes(f, nil, false)
         return
@@ -761,6 +833,7 @@ function DW:Refresh()
         f.summary:SetText("No dungeon picked.")
         f.tally:SetText("Pick a dungeon on the left.")
         showModes(f, nil, false)
+        f.runs:SetText("")
         return
     end
 
@@ -768,6 +841,7 @@ function DW:Refresh()
     if not run then
         f.summary:SetText("Reading " .. picked.name .. "...")
         f.tally:SetText("")
+        f.runs:SetText("")
         f.showMap:Disable()
         showModes(f, nil, false)
         return
@@ -783,6 +857,7 @@ function DW:Refresh()
     local runs = DW.RunsOf(run)
     f.runLine:SetText(DW.RunText(runs))
     showModes(f, DW:Mode(runs), #runs > 0)
+    f.runs:SetText(DW.RunsText(picked.key))
 
     -- The quests, group by group.
     local groups = DW.GroupRows(rows)

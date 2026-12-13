@@ -2895,7 +2895,11 @@ local function finishRun()
     local inn = ns.db.nav.dungeonIn
     if not (inn and inn.key and inn.left and time() - inn.left >= 600) then return end
     local times = charData("dungeonTimes")
-    times[inn.key] = D.LearnTime(times[inn.key], (inn.left - inn.t) / 60)
+    local minutes = (inn.left - inn.t) / 60
+    local before = times[inn.key]
+    times[inn.key] = D.LearnTime(before, minutes)
+    -- (Z-Flow port) the last counted run's minutes, for Flow Dungeon Quests' run line.
+    if times[inn.key] and times[inn.key] ~= before then times[inn.key].last = minutes end
     local run = ns.db.nav.dungeonRun
     if run and run.dungeon == inn.key then ns.db.nav.dungeonRun = {}; ns.db.nav.dungeonOnly = nil end
     ns.db.nav.dungeonIn = {}
