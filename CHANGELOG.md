@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.932
+
+- **What an hour of farming brings in: `/flow farming`.** Flow now counts what you loot and how long you're out,
+  zone by zone, for each character. `/flow farming` lists the last 7 days (`/flow farming 30` for 30):
+  - the hours you were out in each zone. Resting in a town or inn, a flight, being dead and more than 5
+    minutes without moving, fighting or looting don't count;
+  - what you looted there, at today's auction prices after the house's cut (a vendor's price when that's more,
+    and for grey and bind-on-pickup things), and what that makes an hour;
+  - where it came from: kills, skinning, herbs, mining, fishing, chests, and the coin you looted;
+  - the three things that brought most.
+  It counts from this version on. Time is kept by zone: Flow can't say which minutes were the skinning.
+- The diagnostics carry the same list.
+
 ## 0.35.931
 
 - **Changing your route yourself is never counted against Flow.** When you pick a step, choose another

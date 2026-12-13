@@ -51,6 +51,15 @@ between sessions. (Started 2026-12-02.)
 - **How soon we're undercut** (0.35.923): a post that went up with nothing under it gets `cut` (seconds
   until a look first showed someone else's units under its price) or `ok` (the last look that still had
   it in front).
+- **What farming brings in** (0.35.932, `Modules/Items/FarmLog.lua`, `/flow farming`, the diagnostics'
+  "farming"): per day and zone, per character, 30 days: item counts by source (kills, skinning, herbs,
+  mining, fishing, chests, other), looted coin, and seconds out (not resting, on a flight or dead, and
+  moved, fought or looted in the last 5 minutes; counted every 30 s). Priced when shown, not when kept: the
+  book's 25% price, else the cheapest, less the cut; a vendor's when more, and for grey and bind-on-pickup
+  things. Source rules: a herb or ore is its profession's (`itemSource`); a corpse's first loot window is
+  the kill, its second (or one just after a gathering profession's cast) is skinning; an object is a chest;
+  a box opened from the bags is left out. The log's "loot window on a ..." lines say what the game gave
+  as the source, to check these rules against. Time is by zone, not by source.
 
 ## What we've learned
 

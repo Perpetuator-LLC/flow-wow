@@ -346,6 +346,10 @@ Flow for WoW is a separate project from Flow Engine.
   purchases), how many sellers sit at the cheapest price, and for your own posts how many sold within a
   day, how soon the first one sold and how soon someone listed under you. While the auction house is
   open Flow looks up what you sell again every 5 minutes for this (a tick box under Loot and selling).
+- **What an hour of farming brings in**: `/flow farming` lists, zone by zone, the hours you were out
+  (not resting in a town, on a flight, dead or away from the keys), what you looted there at today's
+  prices and per hour, split into kills, skinning, herbs, mining, fishing, chests and coin, with the
+  things that brought most. `/flow farming 30` for 30 days.
 - **Share what Flow learns (opt-in)**: Flow asks once whether to share. If you say yes, each
   session's records are left in Flow's saved data for Flow Hub's uploader (`flowup`, on your PC)
   to send: a WoW add-on can't send anything itself. They are your quests and where they're done,
