@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.950
+
+- **A Dungeons tab on the group finder.** A side tab under the game's own: click opens Flow Dungeon Map, right-click picks a dungeon. On by default; a tick in Flow Settings turns it off.
+  (Thanks, BIMpossible: pull request 65.)
+
 ## 0.35.949
 
 - **Advice is off by default, and off means off.** With advice off nothing is printed in chat by itself either (`/flow advice` still asks for it). Saves that took the old "on" default are switched off once; `/flow advice on` turns it back on.
