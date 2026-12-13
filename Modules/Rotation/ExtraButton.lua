@@ -338,9 +338,16 @@ local function show(b, list)
     -- with "Show the modifier's spell on the big button" ticked; else the key's own, its press ringed.)
     local HR = ns.heldRing
     local mod = HR.Mod()
+    btn.isHost = (b == X.Host())   -- (The target job: set first, PaintButtonMod reads it)
     X.PaintButtonMod(btn, HR.BigMod(mod), true)
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
+    -- The target button wears Flow Look's picture (dim with nothing to look for), whatever its other jobs press on Shift and the rest.
+    if btn.isHost and not btn.heldStep and ns.look and ns.look.HasName then
+        local has = ns.look.HasName()
+        btn.icon:SetDesaturated(not has)
+        btn:SetAlpha(has and 1 or 0.55)
+    end
     local k = J().KeyOf(b, 1)
     btn.keyText:SetText(k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or (k or ""))
     -- (0.35.583) What Shift, Ctrl, Alt and Ctrl + Shift with its key cast: the small icons beside it,
@@ -362,6 +369,20 @@ local function show(b, list)
 end
 -- Pure: which edge "SHIFT +" keeps in line with the key: the one nearest the button.
 function X.ModTagPoint(side) return side == "right" and "RIGHT" or "LEFT" end
+-- (The target job) The button 3 or 4 that is the target button (its jobs have "Target the quest's named mob"), or nil.
+function X.Host()
+    local Jb = J()
+    local list = Jb and Jb.ButtonsOf and Jb.ButtonsOf("target")
+    local h = list and list[1]
+    return (h and shown[h]) and h or nil
+end
+-- Pure: the target button's steps, moved down a press: its key runs Flow Look's macro, so what its other
+-- jobs cast sits on Shift, Ctrl, Alt and Ctrl + Shift (the plan's fifth step has no press left).
+function X.HostList(list)
+    if not list then return nil end
+    local out = { nil, list[1], list[2], list[3], list[4] }
+    return next(out) ~= nil and out or nil
+end
 -- Lays out a button's small icons (side: "left" or "right", the way they run; mode: X.DeckMode).
 function X.PlaceDeck(btn, side, mode)
     -- (0.35.584) Its key beside it, toward the middle of the screen (the other side from its small
@@ -506,6 +527,11 @@ local function build(b)
             local steps = btn.flowSteps or {}
             local more = {}
             more[#more + 1] = "Its jobs: " .. J().JobWords(b) .. (J().Only(b) and " (only these)" or "")
+            if btn.isHost and ns.look and ns.look.HostView then
+                local _, line = ns.look.HostView()
+                more[#more + 1] = line
+                more[#more + 1] = "Shift, Ctrl, Alt and Ctrl + Shift keep its other jobs (the fifth step has no press left)."
+            end
             if J().Has(b, "healOthers") or J().Has(b, "heal") then
                 more[#more + 1] = J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you."
             end
@@ -574,14 +600,22 @@ function X.ApplyKeys()
     if InCombatLockdown() then pending = true return end
     pending = nil
     ClearOverrideBindings(owner)
+    local host = X.Host()
     for b, btn in pairs(btns) do
         if shown[b] then
             for n = 1, 2 do
                 -- (0.35.567: and its presses: Shift, Ctrl, Alt, Ctrl + Shift with the key.)
-                for _, k in ipairs(X.KeysFor(J().KeyOf(b, n))) do SetOverrideBindingClick(owner, true, k, btn:GetName(), "LeftButton") end
+                local key = J().KeyOf(b, n)
+                for _, k in ipairs(X.KeysFor(key)) do
+                    -- (The target job) The target button's own key runs Flow Look's macro (Look binds it);
+                    -- only its presses stay a click on this button.
+                    if not (b == host and k == key) then SetOverrideBindingClick(owner, true, k, btn:GetName(), "LeftButton") end
+                end
             end
         end
     end
+    -- Flow Look binds the target button's keys: after any change of them or of which button it is.
+    if ns.look and ns.look.SafeApply then ns.look.SafeApply() end
 end
 
 -- Builds, shows or hides each button for the count (out of a fight).
@@ -701,6 +735,7 @@ local function refresh()
     local deadFriend = deadFriendTarget()
     local unlocked = not (ns.db and ns.db.rotation and ns.db.rotation.locked)
     local previewing = ns.buttonPreview and ns.buttonPreview.active or false
+    local host = X.Host()
     for b, btn in pairs(btns) do
         if shown[b] then   -- (0.35.592: a hidden one too, so it comes back when something is due)
             local list
@@ -711,12 +746,16 @@ local function refresh()
                 local ok, l = pcall(X.Steps, b, ctx, def)
                 list = ok and l or nil
             end
+            local isHost = (b == host)
+            if isHost then list = X.HostList(list) end   -- (the key is Flow Look's: its other jobs start at Shift)
             btn.heldPic = nil   -- (a key held at the pull is the fight's alone)
             setAction(b, list)
             mark("presses")
             show(b, list)
             mark("pictures")
             local why = X.DueWhy(list, hostile, deadFriend)
+            -- (The target button is up while Flow Look has something to look for, as the small button was.)
+            if isHost and not why and ns.look and ns.look.HasName and ns.look.HasName() then why = "Flow Look has a name to look for" end
             local want = X.Wanted(why ~= nil, unlocked, previewing)
             -- (0.35.935: which press, or what else, keeps it up.)
             local words = why or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button") or "nothing due"
@@ -836,6 +875,12 @@ function X.PaintButtonMod(btn, big, force)
     if heldWas[btn] == key and not force then return end
     heldWas[btn] = key
     local pic = s or btn.flowStep or btn.heldPic   -- (0.35.876: a key held for the fight shows its spell, greyed)
+    -- (The target job) The target button's own key is Flow Look's: its picture when no press is held.
+    if btn.isHost and not s and ns.look and ns.look.HostView then
+        btn.icon:SetTexture((ns.look.HostView()))
+        X.PaintHeld(btn, btn.heldTag, nil)
+        return
+    end
     if force then
         btn.icon:SetTexture(stepIcon(pic) or "Interface\\Icons\\INV_Misc_QuestionMark")
     elseif pic then
