@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Settings export and import as a line of text** (from Z-Flow). `/flow export settings` shows Flow's ticks as one line in Flow Copy; `/flow import settings` opens a paste box with a preview (how many change, are skipped, stay the same) and Apply, refused in combat. The text is only read against a fixed format, never run.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
