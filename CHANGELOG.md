@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.949
+
+- **Fewer hitches while you travel** (not checked in game yet). Three were still on the list of
+  problems Flow notices by itself.
+  - **The arrow, about twice a minute.** To price a flight Flow asks "can you fly from this flight
+    path to that one?" for every pair of yours, about a thousand, and keeps the answers. Since
+    0.35.943 it threw them all away every 30 seconds, whatever had happened, and worked them all out
+    again in one frame. They're now kept until something is learned (a flight map read, a new flight
+    path, a flight flown). This is the likely cause of the 50 ms hitch, not a proven one: the arrow's
+    "way there" is now timed part by part, so the next diagnostics say if it was something else.
+  - **Opening the auction house, once a session.** That is the game reading the price history's file,
+    one call Flow can't spread over frames. It now has a line of its own in `/flow perf` that says
+    so, and isn't listed as a problem of Flow's each session. Only a smaller history would shorten it.
+  - **Planning the route** (50 ms and more, now and then): not fixed. Ordering the steps is one piece
+    of work in one frame. Flow now keeps the last slow plans with what they were (how many steps,
+    how many distances asked, what was asked first), in the diagnostics under "slow plans", so the
+    work to spread it starts from the plans that are slow.
+
 ## 0.35.948
 
 - **Food is back on a button after a fight, and buttons stay while you use them and go when you

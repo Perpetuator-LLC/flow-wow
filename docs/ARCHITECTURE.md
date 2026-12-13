@@ -44,6 +44,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | (perf) | `ns.perf.Every(secs, name, fn, { calm = true })` | a repeating background job, timed; `calm` waits out fights (`ns.InFight()`) | `/flow perf` |
 | (perf) | `ns.perf.Marker(name)` | `mark()` then `mark("part")`: a timed function's parts, time and memory | `/flow perf` "most in:" |
 | (perf) | `ns.perf.SetOnUpdate(frame, fn)`, `ns.perf.NewTicker(secs, fn)` | use these, not `frame:SetScript("OnUpdate", fn)` or `C_Timer.NewTicker`: timed by file and line while `/flow perf deep` is on (a developer install: always); game events (`ns:On`) are timed the same way | `/flow perf`, problems list (a run of 50 ms or more) |
+| (perf) | `ns.perf.Once(name, why)` | a row whose one long run is a single call into the game, once a session (the price history's file): said in `/flow perf` with the reason, not noted as a problem (0.35.949) | `/flow perf` "once took" |
 | (perf) | `ns.perf.Idle(name, changed)` | a job that ran three times in a row without changing anything goes on the problems list | `/flow problems` |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
 | `routeObjective` | e.g. `xp`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>` |

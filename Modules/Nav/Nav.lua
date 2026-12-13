@@ -5693,10 +5693,20 @@ end
 --   "entrance"  to the way into the cave or building the step is in
 --   "gate"      to the way into another region (Gates.lua: the lift up
 --               Thunder Bluff, the pass into the next zone), then on
+-- (0.35.949) The parts of "the way there" for /flow perf, on the arrow's own row: it was 50 ms at worst on
+-- 0.35.945 and nothing said whether that was the travel spells, a ride, the gates, the flights or a trail.
+local wayMark = ns.perf.Marker(N.ARROW_ROW)
+local function steerTimed(p, pt, direct, key, inside)
+    wayMark()
+    local wx, wy, how, len = steerTo(p, pt, direct, key, inside)
+    wayMark("the way: a trail you've walked (or straight)")
+    return wx, wy, how, len
+end
 local function steer(p, choice)
     local pt = choice.point
     local direct = choice.d
     N.leadHint = nil
+    wayMark()
     -- A step a cast away (Teleport: Moonglade): the panel and the arrow say so.
     local TS = ns.travelSpells
     if TS then
@@ -5707,11 +5717,13 @@ local function steer(p, choice)
     -- arrow leads to them, and says who to talk to (Rides.lua).
     local RD = ns.rides
     local way, named
+    wayMark("the way: a cast (your travel spells)")
     if RD then way, named = RD.Way(p, pt) end
+    wayMark("the way: someone who carries you")
     N.ride, N.rideHint = way, RD and RD.HintOf(way or named) or nil
     if way then
         N.via, N.fly, N.jump = nil, nil, nil
-        local wx, wy, how, len = steerTo(p, way.point, way.toNpc, choice.goal.key .. ":ride", false)
+        local wx, wy, how, len = steerTimed(p, way.point, way.toNpc, choice.goal.key .. ":ride", false)
         if how == "path" then return wx, wy, "path", len end
         return wx, wy, "ride", way.toNpc
     end
@@ -5732,7 +5744,9 @@ local function steer(p, choice)
     -- two minutes), while the arrow's own way on foot went by the Barrens (9,900 yd, 17 minutes): flying
     -- to Sun Rock Retreat never came close.
     local via = ns.gates and ns.gates.Via(p, pt) or nil
+    wayMark("the way: the gates between zones")
     local fly = TR and TR.Way(p, pt, N.GateWalk(direct, via)) or nil
+    wayMark("the way: walk or fly, weighed")
     -- (0.35.765: or to a zeppelin tower on this continent, Grom'gol to Undercity: the same, with its own words.)
     if fly and fly.point and not fly.point.wx then fly = nil end   -- (0.35.938: a flight master or dock Flow has no spot for: not a way)
     if fly and (fly.kind == "fly" or fly.kind == "ride") and fly.point then
@@ -5744,7 +5758,7 @@ local function steer(p, choice)
         fly.toMaster = toMaster
         N.fly, N.via = fly, nil
         N.flyFor = choice.goal.key   -- (0.35.631: a flight taken now holds this step first, N.Commit)
-        local wx, wy, how, len = steerTo(p, target, dist(p.wx, p.wy, target.wx, target.wy), choice.goal.key .. ":fly", false)
+        local wx, wy, how, len = steerTimed(p, target, dist(p.wx, p.wy, target.wx, target.wy), choice.goal.key .. ":fly", false)
         if how == "path" then return wx, wy, "path", len end
         return wx, wy, "fly", toMaster
     elseif fly then
@@ -5769,7 +5783,7 @@ local function steer(p, choice)
     if gate then
         local toGate = dist(p.wx, p.wy, gate.wx, gate.wy)
         if toGate > ARRIVED then
-            local wx, wy, how = steerTo(p, gate, toGate, choice.goal.key .. ":gate", false)
+            local wx, wy, how = steerTimed(p, gate, toGate, choice.goal.key .. ":gate", false)
             return wx, wy, how == "path" and "path" or "gate", via.yards
         end
     end
@@ -5780,14 +5794,15 @@ local function steer(p, choice)
         local okL, lead, words = pcall(WG.LeadFor, choice.goal, p, pt)
         if okL and lead then
             N.leadHint = words
-            local wx, wy, how = steerTo(p, lead, dist(p.wx, p.wy, lead.wx, lead.wy), choice.goal.key .. ":lead", false)
+            local wx, wy, how = steerTimed(p, lead, dist(p.wx, p.wy, lead.wx, lead.wy), choice.goal.key .. ":lead", false)
             return wx, wy, how, direct
         end
     end
     -- A step inside a cave while you're outside: never straight at it (that
     -- leads on top of the cave). Follow a trail in, or head for the entrance.
     local inside = not (IsIndoors and IsIndoors()) and N:Inside(p.cont, pt.wx, pt.wy)
-    return steerTo(p, pt, direct, choice.goal.key, inside)
+    wayMark("the way: the rest (a flight master's gate, a giver's path, inside or not)")
+    return steerTimed(p, pt, direct, choice.goal.key, inside)
 end
 
 -- The places a leg of the route passes between its two ends ({ cont, wx,
