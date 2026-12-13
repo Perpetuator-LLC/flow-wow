@@ -374,7 +374,10 @@ Flow for WoW is a separate project from Flow Engine.
   entrance, onto your route, its map).
 - **Dungeon runs** (with Questie): the arrow menu's Dungeons section lists the dungeon runs at
   your level (one wing, the quests you can do this trip; later parts wait for the next run) and
-  how each compares to your questing XP per hour. Prepare a run and the pickups and short
+  how each compares to your questing XP per hour: every one, each with its level range and
+  where its entrance is ("Tirisfal Glades, northeast of Brill"); a dungeon or wing at your level
+  with no quest for you is listed too, says so, and can still go on your route (its entrance is
+  the step). Prepare a run and the pickups and short
   lead-in quests go on the route (plus any breadcrumb whose giver is next to one of those
   steps), then the entrance; inside, the route shows only that dungeon's quests. Wings are
   told apart by their bosses. In a group, "Share quests" shares the run quests party members

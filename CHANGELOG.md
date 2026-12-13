@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.929
+
+- **Every dungeon at your level is in the Dungeons menu.** The list (right-click the Flow Tracker, or the
+  arrow's menu) stopped after 6, so with 10 at your level some never showed: Scarlet Monastery was one of
+  them. All of them are listed now, and so is `/flow dungeons`.
+- **A dungeon or wing with no quest for you is listed too**, instead of vanishing: "Scarlet Monastery
+  Library 34-38: no quests for you". Point at it for why (for later, another faction's, a long chain);
+  click it to send the arrow to its entrance or add it to your custom route: its entrance is the step.
+  Lower level ones (The Hall of Thanes for a Horde player in their 30s) are under "Lower level and
+  finished dungeons" the same way.
+- **Each dungeon says its level and where its door is**: "Scarlet Monastery Graveyard 32-34: ...
+  (Tirisfal Glades, northeast of Brill)". A wing's level counts its bosses as well as its quests.
+- The diagnostics now say, for every dungeon, whether it's listed and why not.
+
 ## 0.35.928
 
 - **Flow Dungeon Map in one press, on the quest you need next.** Inside a dungeon the Flow Tracker has a map

@@ -21786,9 +21786,9 @@ ns:Register("test", "click: a dungeon's three choices and its quest rows", funct
         ns.waypoint.Set = set
         t:ok(okRows, "the quest rows work" .. (okRows and "" or (": " .. tostring(errRows))))
         M:Close()
-        -- The Dungeons list says the level of each dungeon's quests.
+        -- The Dungeons list says the level of each dungeon (its quests, and since 0.35.929 its wing's bosses).
         local list = D:MenuItems()
-        local levels = DQ.Levels(run.list)
+        local levels = D.RangeText(run.lo, run.hi) or DQ.Levels(run.list)
         for _, it in ipairs(list) do
             if it.run == run.key and levels then t:ok(it.text:find(levels, 1, true) ~= nil, "its row in the Dungeons list has the levels: " .. it.text) end
         end
@@ -25331,7 +25331,7 @@ ns:Register("test", "click: the menu has Waypoint, Follow paths, and the dungeon
         t:ok(false, "Route includes has Follow paths I've walked")
     end
     local D = ns.dungeons
-    t:eq(D.RowText("Blackfathom Deeps", "Ashenvale", "22-30", "0 of 7"), "Blackfathom Deeps, Ashenvale 22-30: 0 of 7", "a dungeon's row says where it is")
+    t:eq(D.RowText("Blackfathom Deeps", "Ashenvale", "22-30", "0 of 7"), "Blackfathom Deeps 22-30: 0 of 7 (Ashenvale)", "a dungeon's row says where it is")
     t:eq(D.RowText("Ragefire Chasm", nil, nil, "6 of 6"), "Ragefire Chasm: 6 of 6", "or just its name")
     t:eq(D.ZoneOfRun({ name = "X" }), nil, "no entrance known: no zone")
     if D:Available() and D:Runs() then

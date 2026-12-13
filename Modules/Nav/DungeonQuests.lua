@@ -258,8 +258,7 @@ function DQ.Lines()
     local out = { "Flow: dungeon quests (every quest Flow knows for each dungeon at your level):" }
     local runs = D and D:Available() and D:Runs()
     if not runs then out[#out + 1] = "  not read yet (or no Questie)"; return out end
-    for i, run in ipairs(runs) do
-        if i > 6 then break end
+    for _, run in ipairs(runs) do   -- (0.35.929: every one; it stopped at 6)
         local ok, rows = pcall(DQ.Rows, run)
         out[#out + 1] = string.format("  %s (quests level %s): %s", tostring(run.name), DQ.Levels(run.list) or "?", ok and DQ.Tally(rows) or ("failed: " .. tostring(rows)))
         for _, r in ipairs(ok and rows or {}) do

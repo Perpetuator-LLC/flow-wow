@@ -193,17 +193,27 @@ end
 --     unlocks = { { id, steps } }, leadIns = { steps to pick up },
 --     quests = { ids counted }, levels = { [id] = level }, next = n,
 --     skipped = { [why] = n }, toolong = { { id, name, why } }, count = n }
+-- Pure: an empty run of one dungeon (or one wing of it), the shape D.CutRuns makes.
+function D.NewRun(dungeon, dungeonName, wing, wingTitle)
+    return { key = tostring(dungeon) .. ":" .. (wing or ""), dungeon = dungeon, wing = wing,
+             name = wingTitle or ((dungeonName or "?") .. (wing and (" " .. wing) or "")),
+             ready = {}, pickups = {}, inside = {}, followups = {}, unlocks = {}, leadIns = {}, breadcrumbs = {},
+             quests = {}, levels = {}, next = 0, skipped = {}, toolong = {}, count = 0, done = 0,
+             list = {} }   -- (0.35.426: every quest, whatever its state: DungeonQuests.lua)
+end
+
+-- Returns the runs with a quest for you (most quests first), the finished
+-- ones, and (0.35.929) the empty ones: a dungeon or wing none of whose quests
+-- you can do on this trip (another faction's, later in a chain, above you).
+-- Those were dropped, and the dungeon vanished from the list ("I just don't
+-- see Scarlet Monastery in my list at all"); they're listed now, saying so.
 function D.CutRuns(entries, level, floor)
     local runs, order = {}, {}
     for _, e in ipairs(entries) do
         local key = tostring(e.dungeon) .. ":" .. (e.wing or "")
         local run = runs[key]
         if not run then
-            run = { key = key, dungeon = e.dungeon, wing = e.wing,
-                    name = e.wingTitle or ((e.dungeonName or "?") .. (e.wing and (" " .. e.wing) or "")),
-                    ready = {}, pickups = {}, inside = {}, followups = {}, unlocks = {}, leadIns = {}, breadcrumbs = {},
-                    quests = {}, levels = {}, next = 0, skipped = {}, toolong = {}, count = 0, done = 0,
-                    list = {} }   -- (0.35.426: every quest, whatever its state: DungeonQuests.lua)
+            run = D.NewRun(e.dungeon, e.dungeonName, e.wing, e.wingTitle)
             runs[key] = run
             order[#order + 1] = run
         end
@@ -250,12 +260,59 @@ function D.CutRuns(entries, level, floor)
         return a.key < b.key
     end)
     -- (Second: dungeons at your level whose quests you've all done.)
-    local finished = {}
+    local finished, empty = {}, {}
     for _, run in ipairs(order) do
         -- (0.35.493: the run itself, so a finished dungeon still opens its menu.)
         if run.count == 0 and run.done > 0 then run.finished = true; finished[#finished + 1] = run end
+        if run.count == 0 and run.done == 0 then run.empty = true; empty[#empty + 1] = run end
     end
-    return out, finished
+    return out, finished, empty
+end
+
+-- Pure: two level ranges as one (either may be missing).
+function D.MergeRange(lo, hi, lo2, hi2)
+    if lo2 and (not lo or lo2 < lo) then lo = lo2 end
+    if hi2 and (not hi or hi2 > hi) then hi = hi2 end
+    return lo, hi
+end
+-- Pure: "32-34", "40", or nil.
+function D.RangeText(lo, hi)
+    if not lo then return nil end
+    hi = hi or lo
+    return lo == hi and tostring(lo) or (lo .. "-" .. hi)
+end
+-- Pure: a run's level range: its quests' levels, widened by its wing's
+-- bosses (wingLo, wingHi). -> lo, hi or nil.
+function D.RunRange(run, wingLo, wingHi)
+    local lo, hi
+    for _, e in ipairs(run.list or {}) do
+        local lv = tonumber(e.level)
+        if lv and lv > 0 then lo, hi = D.MergeRange(lo, hi, lv, lv) end
+    end
+    return D.MergeRange(lo, hi, wingLo, wingHi)
+end
+
+-- Pure: the word for a way on the map. east, south: yards (or any unit).
+local DIRS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
+function D.Compass(east, south)
+    if not (east and south) or (east == 0 and south == 0) then return nil end
+    local b = math.atan2(east, -south)   -- clockwise from north
+    local i = math.floor((b % (2 * math.pi)) / (2 * math.pi) * 8 + 0.5) % 8
+    return DIRS[i + 1]
+end
+D.TOWN_YARDS = 2500   -- a town this close names where an entrance is ("northeast of Brill")
+D.NEAR_YARDS = 200    -- ... this close: "by Brill"
+-- Pure: where an entrance is, in words. zone: the zone it's in; town: the
+-- nearest town (nil: none near); dir: from the town (or, in a city, from
+-- the city's middle); yards: from the town.
+--   "Tirisfal Glades, northeast of Brill", "Ironforge, west side", "Alterac Mountains"
+function D.WhereText(zone, town, dir, yards)
+    if not zone then return town end
+    if town and town == zone then return dir and (zone .. ", " .. dir .. " side") or zone end
+    if not town then return zone end
+    if yards and yards <= D.NEAR_YARDS then return zone .. ", by " .. town end
+    if dir then return zone .. ", " .. dir .. " of " .. town end
+    return zone .. ", near " .. town
 end
 
 -- The dungeon a quest's objectives are in. tops: one entry per objective,
@@ -889,6 +946,63 @@ function D.Band(minQ, maxQ, level)
     return "now"
 end
 
+-- A dungeon's level range: its quests' levels (any faction's), widened by
+-- its wings' bosses (D.WINGS). -> lo, hi or nil (Questie knows neither).
+-- (Forever's own dungeons have no creature levels in Questie: their quests
+-- are all there is.)
+local function dungeonRange(d)
+    local lo, hi = d.minQ, d.maxQ
+    for _, w in ipairs(wingsOf(d) or {}) do lo, hi = D.MergeRange(lo, hi, w.lo, w.hi) end
+    return lo, hi
+end
+D._dungeonRange = function(key)   -- (tests)
+    local d = dungeons and dungeons[key]
+    if not d then return nil end
+    return dungeonRange(d)
+end
+
+-- Where a run's entrance is, in words ("Tirisfal Glades, northeast of
+-- Brill"): its zone, and the nearest town with an inn Flow knows (the
+-- "innkeeper" registry, Hearth.lua; their places from Questie). Cached.
+local inns
+local function innPoints()
+    if inns then return inns end
+    inns = {}
+    for _, inn in ns:Each("innkeeper") do
+        local n = inn.id and npc(inn.id)
+        for zone, spots in pairs(n and n.spawns or {}) do
+            local s = type(spots) == "table" and spots[1]
+            local p = s and s[1] and s[1] > 0 and areaPoint(zone, s[1], s[2])
+            local w = p and world(p)
+            if w then inns[#inns + 1] = { town = inn.town or inn.zone, wx = w.wx, wy = w.wy, cont = w.cont } break end
+        end
+    end
+    return inns
+end
+function D.WhereOfRun(run)
+    local e = run and run.entrance
+    if not e then return nil end
+    local zone = D.ZoneOfRun(run)
+    local w = world(e)
+    local best, bd
+    for _, inn in ipairs(w and innPoints() or {}) do
+        if inn.cont == w.cont then
+            local dd = math.sqrt((inn.wx - w.wx) ^ 2 + (inn.wy - w.wy) ^ 2)
+            if dd <= D.TOWN_YARDS and (not bd or dd < bd) then best, bd = inn, dd end
+        end
+    end
+    if best and best.town == zone then
+        -- (A dungeon in a city: which side of it.)
+        return D.WhereText(zone, best.town, D.Compass(e.x - 0.5, e.y - 0.5))
+    end
+    local dir
+    if best and ns.nav and ns.nav.Offset then
+        local okO, east, south = pcall(ns.nav.Offset, ns.nav, { map = e.map, wx = best.wx, wy = best.wy }, w.wx, w.wy)
+        if okO then dir = D.Compass(east, south) end
+    end
+    return D.WhereText(zone, best and best.town, dir, bd)
+end
+
 -- low: the lower level dungeons instead (none of whose quests is in your log:
 -- those are in the usual list), with every quest counted whatever its level.
 local function compute(low)
@@ -899,14 +1013,19 @@ local function compute(low)
     local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible,
                   dungeonOf = function(id) return dungeonOfId[id] end }
     local entries = {}
+    local relevantTops = {}
     for top, d in pairs(dungeons) do
-        local band = D.Band(d.minQ, d.maxQ, level)
+        -- (0.35.929: the band of the dungeon's whole range, its wings' bosses too:
+        -- a wing at your level counts though the dungeon's quests are above you.)
+        local dlo, dhi = dungeonRange(d)
+        local band = D.Band(dlo, dhi, level)
         local relevant = #d.ids > 0 and band == "now"
         if not relevant then
             for _, id in ipairs(d.ids) do if ctx.log[id] then relevant = true break end end
         end
         if low then relevant = #d.ids > 0 and band == "low" and not relevant end
         if relevant then
+            relevantTops[top] = d
             ctx.maxSteps = D:LongLeadIns(top) and D.LONG_STEPS or D.MAX_STEPS
             ctx.inside = function(q) return startsInside(q, d) end
             ctx.atEntrance = function(q) return giverAtEntrance(q, d) end
@@ -924,14 +1043,46 @@ local function compute(low)
             end
         end
     end
-    local out, finished = D.CutRuns(entries, level, level - D.FLOOR)
-    if low then D.lowFinished = finished else D.finished = finished end
+    local out, finished, empty = D.CutRuns(entries, level, level - D.FLOOR)
+    -- (0.35.929) A wing none of your quests falls in is a run of its own too, empty:
+    -- every wing at your level is listed, whatever its quests.
+    local have = {}
+    for _, list in ipairs({ out, finished, empty }) do
+        for _, run in ipairs(list) do have[run.key] = run end
+    end
+    for top, d in pairs(relevantTops) do
+        for _, w in ipairs(wingsOf(d) or {}) do
+            local run = D.NewRun(top, d.name, w.name, w.title)
+            if not have[run.key] then run.empty = true; empty[#empty + 1] = run; have[run.key] = run end
+        end
+    end
+    -- Each run's level range (its quests, its wing's bosses); the empty ones
+    -- are kept when that range fits you (in the lower level list: below you).
+    local function setRange(run)
+        local d = dungeons[run.dungeon]
+        local wing
+        for _, w in ipairs(run.wing and d and wingsOf(d) or {}) do if w.name == run.wing then wing = w end end
+        run.lo, run.hi = D.RunRange(run, wing and wing.lo, wing and wing.hi)
+        if not run.lo and d and not run.wing then run.lo, run.hi = dungeonRange(d) end
+    end
+    local fits = {}
+    for _, list in ipairs({ out, finished, empty }) do for _, run in ipairs(list) do setRange(run) end end
+    for _, run in ipairs(empty) do
+        if run.lo and D.Band(run.lo, run.hi, level) == (low and "low" or "now") then fits[#fits + 1] = run end
+    end
+    table.sort(fits, function(a, b)
+        if a.lo ~= b.lo then return a.lo < b.lo end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    empty = fits
+    if low then D.lowFinished, D.lowEmpty = finished, empty else D.finished, D.empty = finished, empty end
     -- (0.35.493: "it says all done, 6 quests, and I can't select anything in
     -- it anymore ... let me go to the entrance in case I want to meet friends
     -- there." A finished dungeon gets its entrance and the rest too.)
     local all = {}
     for _, run in ipairs(out) do all[#all + 1] = run end
     for _, run in ipairs(finished) do all[#all + 1] = run end
+    for _, run in ipairs(empty) do all[#all + 1] = run end
     for _, run in ipairs(all) do run.low = low or nil end
     local rate, estimated = D.QuestingRate()
     local here = ns.nav and ns.nav:PlayerPos()
@@ -939,6 +1090,8 @@ local function compute(low)
     local times = charData("dungeonTimes")
     for _, run in ipairs(all) do
         run.entrance = entranceOf(run, from)
+        local okW, where = pcall(D.WhereOfRun, run)
+        run.where = okW and where or nil
         local stops = {}
         for _, id in ipairs(run.pickups) do
             local w = world(starterPoints(quest(id) or {})[1])
@@ -999,6 +1152,18 @@ function D:Run(key)
     for _, run in ipairs(self:LowRuns() or {}) do if run.key == key then return run end end
     for _, run in ipairs(D.finished or {}) do if run.key == key then return run end end
     for _, run in ipairs(D.lowFinished or {}) do if run.key == key then return run end end
+    -- (0.35.929: a dungeon or wing with no quest for you, at your level or below it.)
+    for _, run in ipairs(D.empty or {}) do if run.key == key then return run end end
+    for _, run in ipairs(D.lowEmpty or {}) do if run.key == key then return run end end
+end
+
+-- Every run at your level: those with quests (best first), then the ones
+-- without a quest for you (lowest first). (/flow dungeons <name>)
+function D:AtLevel()
+    local out = {}
+    for _, run in ipairs(self:Runs() or {}) do out[#out + 1] = run end
+    for _, run in ipairs(D.empty or {}) do out[#out + 1] = run end
+    return out
 end
 
 -- Every dungeon Questie names, A to Z (Flow Dungeon Map's list). {} without Questie.
@@ -1186,6 +1351,12 @@ function D:Prepare(key)
     local run = self:Run(key)
     if not run then return end
     ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
+    if run.empty then
+        ns:Print(string.format("%s: no quests for you there; the route takes you to its entrance%s.", run.name,
+            run.where and (" (" .. run.where .. ")") or ""))
+        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        return
+    end
     local extra = {}
     if #run.leadIns > 0 then extra[#extra + 1] = string.format("%d unlock quests", #run.leadIns) end
     if #run.breadcrumbs > 0 then extra[#extra + 1] = string.format("%d on the way", #run.breadcrumbs) end
@@ -1748,9 +1919,11 @@ ns:Register("navGoal", "dungeon", {
         -- Undercity), so the game called the quest unfinished again, and the
         -- run looked like it had work inside.
         for id in pairs(D.HeldQuests(ns.db.banker and ns.db.banker.parked)) do finished[id] = true end
-        local inside = D.WorkInside(run, function(id) return finished[id] == true end)
+        -- (0.35.929: a run with no quest for you, put on your route by hand, is the
+        -- entrance alone: you're going for the fights and the loot.)
+        local inside = run.empty or D.WorkInside(run, function(id) return finished[id] == true end)
         if run.entrance and inside and not currentDungeon() and not (been and been.key == run.dungeon) then
-            local details = { string.format("%d quests for this run.", run.count) }
+            local details = { run.empty and D.EMPTY_STEP or string.format("%d quests for this run.", run.count) }
             if #needed > 0 then details[#details + 1] = string.format("After the %d pickup%s.", #needed, #needed > 1 and "s" or "")
             else details[#details + 1] = D.READY_LINE end
             if #keys > 1 then details[#details + 1] = D.OthersLine(#keys - 1) end
@@ -1796,7 +1969,7 @@ end
 -------------------------------------------------------------------------------
 
 local function ratioText(run)
-    return run.worth.ratio and string.format("%.1fx", run.worth.ratio) or "?"
+    return run.worth and run.worth.ratio and string.format("%.1fx", run.worth.ratio) or "?"
 end
 
 -- Questie's flags for a quest (a number), or nil.
@@ -1932,8 +2105,8 @@ function D.Summary(run, solo, info)
     if run.next > 0 then lines[#lines + 1] = run.next .. " more next run." end
     for why, n in pairs(run.skipped) do lines[#lines + 1] = string.format("Not for you (%d): %s.", n, why) end
     for _, t in ipairs(run.toolong) do lines[#lines + 1] = "Skipped " .. (t.name or "?") .. ": " .. (t.why or "long lead-in") .. "." end
-    lines[#lines + 1] = string.format("About %d min (%d to gather).", math.floor(run.worth.minutes + 0.5),
-        math.floor(run.gatherMinutes + 0.5))
+    if run.worth and run.gatherMinutes then lines[#lines + 1] = string.format("About %d min (%d to gather).", math.floor(run.worth.minutes + 0.5),
+        math.floor(run.gatherMinutes + 0.5)) end
     if solo then lines[#lines + 1] = "Needs a group." end
     if info then
         for _, line in ipairs(D.QuestLines(run, info)) do lines[#lines + 1] = line end
@@ -2149,25 +2322,101 @@ function D.Find(list, text)
     end
     return nil
 end
+-- A dungeon or wing with no quest for you (0.35.929).
+D.EMPTY_TEXT = "no quests for you"
+D.EMPTY_STEP = "None of its quests is for you now: it's on your route for its fights and its loot."
+-- Pure: why a run has no quest for you, in short: "1 for later, 2 not for you (Alliance)".
+function D.EmptyWhy(run)
+    local parts, counted = {}, 0
+    if (run.next or 0) > 0 then
+        parts[#parts + 1] = run.next .. " for later (above you, or after another quest)"
+        counted = counted + run.next
+    end
+    local why = {}
+    for w, n in pairs(run.skipped or {}) do why[#why + 1] = n .. " not for you (" .. tostring(w) .. ")"; counted = counted + n end
+    table.sort(why)
+    for _, w in ipairs(why) do parts[#parts + 1] = w end
+    local long = #(run.toolong or {})
+    if long > 0 then parts[#parts + 1] = long .. " behind a long chain of quests"; counted = counted + long end
+    local grey = #(run.list or {}) - counted - (run.done or 0)
+    if grey > 0 then parts[#parts + 1] = grey .. " too far below you to be worth it" end
+    if #parts == 0 then return "Flow knows no quest in there" end
+    return table.concat(parts, ", ")
+end
+-- Pure: a run in one line of the diagnostics: "Scarlet Monastery Library 34-38 (Tirisfal Glades, northeast of Brill)".
+function D.RunLabel(run)
+    local lv = D.RangeText(run.lo, run.hi)
+    return tostring(run.name) .. (lv and (" " .. lv) or "") .. (run.where and (" (" .. run.where .. ")") or "")
+end
+
+-- Why each dungeon Questie names is in Flow's lists or not (0.35.929: "I just
+-- don't see Scarlet Monastery in my list at all"; the diagnostics said 10 runs
+-- and printed 6). One line each, A to Z.
+function D.WhyLines()
+    local out = {}
+    if not dungeons then return out end
+    local level = UnitLevel("player")
+    local where = {}
+    local function mark(list, what)
+        for _, run in ipairs(list or {}) do
+            local w = where[run.dungeon] or {}
+            w[#w + 1] = string.format("%s: %s", tostring(run.wing or "listed"), what)
+            where[run.dungeon] = w
+        end
+    end
+    mark(D:Runs(), "at your level")
+    mark(D.empty, "at your level, " .. D.EMPTY_TEXT)
+    mark(D.finished, "finished")
+    local okL, low = pcall(D.LowRuns, D)
+    mark(okL and low or nil, "lower level")
+    mark(D.lowEmpty, "lower level, " .. D.EMPTY_TEXT)
+    mark(D.lowFinished, "lower level, finished")
+    local keys = {}
+    for key in pairs(dungeons) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(dungeons[a].name) < tostring(dungeons[b].name) end)
+    for _, key in ipairs(keys) do
+        local d = dungeons[key]
+        local lo, hi = dungeonRange(d)
+        local text
+        if where[key] then text = table.concat(where[key], "; ")
+        elseif not lo then text = "left out: Questie has no quests or boss levels for it, so no level to go by"
+        else
+            local band = D.Band(lo, hi, level)
+            text = band == "high" and "left out: above you"
+                or band == "low" and "left out: below you, and no run came of its quests"
+                or "left out: at your level but no run came of it (" .. #d.ids .. " quests)"
+        end
+        out[#out + 1] = string.format("  %s [%s] %s, %d quests: %s", tostring(d.name), tostring(key),
+            D.RangeText(lo, hi) or "level ?", #d.ids, text)
+    end
+    return out
+end
+
 function D.Lines()
     if not D:Available() then return { "dungeon runs: Questie isn't loaded (Flow reads the dungeon quests from it)" } end
     local list = D:Runs()
     if not list then return { "dungeon runs: still reading Questie's dungeons; ask again in a moment" } end
-    if #list == 0 then return { "dungeon runs: no dungeon quests at your level" } end
-    local out = { string.format("dungeon runs at your level: %d (/flow dungeons <name> prepares one, /flow dungeons off cancels)", #list) }
+    local empty = D.empty or {}
+    local out = { string.format("dungeon runs at your level: %d with quests for you, %d without (/flow dungeons <name> prepares one, /flow dungeons off cancels)", #list, #empty) }
     local prepared = D:Prepared()
-    for i, run in ipairs(list) do
-        if i > 6 then break end
-        out[#out + 1] = string.format("%s%s: %s", prepared == run.key and "* " or "", run.name, D.CountText(run))
+    -- (0.35.929: all of them; it stopped at 6, and so did the menu.)
+    for _, run in ipairs(list) do
+        out[#out + 1] = string.format("%s%s: %s", prepared == run.key and "* " or "", D.RunLabel(run), D.CountText(run))
         out[#out + 1] = "  " .. D.HaveLine(run)
         local ok, lines = pcall(D.QuestLines, run, D.QuestInfo)
         for _, l in ipairs(ok and lines or {}) do out[#out + 1] = "    " .. l end
     end
+    for _, run in ipairs(empty) do
+        out[#out + 1] = string.format("%s%s: %s: %s", prepared == run.key and "* " or "", D.RunLabel(run), D.EMPTY_TEXT, D.EmptyWhy(run))
+    end
     for _, f in ipairs(D.finished or {}) do
-        out[#out + 1] = string.format("%s: all done (%d quest%s)", f.name, f.done, f.done == 1 and "" or "s")
+        out[#out + 1] = string.format("%s: all done (%d quest%s)", D.RunLabel(f), f.done, f.done == 1 and "" or "s")
     end
     local okQ, q = pcall(D.QueueLines)
     for _, l in ipairs(okQ and q or {}) do out[#out + 1] = l end
+    out[#out + 1] = string.format("why each dungeon is listed or not (you're level %d):", UnitLevel("player"))
+    local okW, why = pcall(D.WhyLines)
+    for _, l in ipairs(okW and why or { "  failed: " .. tostring(why) }) do out[#out + 1] = l end
     return out
 end
 ns.commands.dungeons = function(arg)
@@ -2186,7 +2435,7 @@ ns.commands.dungeons = function(arg)
         return
     end
     if arg ~= "" then
-        local run = D.Find(D:Runs(), arg)
+        local run = D.Find(D:AtLevel(), arg)
         if not run then ns:Print("no dungeon run at your level called \"" .. arg .. "\" (/flow dungeons lists them)") return end
         D:SetRunOnly(run.key)
         D:RefreshToggle()
@@ -2313,6 +2562,15 @@ function D.RunItems(run)
         { text = muted((levels and ("Quests level " .. levels .. "; ") or "") .. D.CountText(run) .. " done; about " .. ratioText(run) .. " your questing XP an hour"),
           disabled = true },
     }
+    -- (0.35.929) Its level, where its door is, and, with nothing for you, why.
+    local lv = D.RangeText(run.lo, run.hi)
+    if run.empty then
+        items[2] = { text = muted("Level " .. (lv or "?") .. "; " .. D.EMPTY_TEXT), disabled = true,
+            tipLines = { "No quests for you", D.EmptyWhy(run) .. ".", "You can still put it on your route: its entrance is the step." } }
+    elseif lv then
+        items[2].text = muted("Level " .. lv .. "; ") .. items[2].text
+    end
+    if run.where then table.insert(items, 3, { text = muted("Entrance: " .. run.where), disabled = true }) end
     for _, m in ipairs(D.MODES) do
         local it = { text = m.text, radio = true, stay = true, mode = m.key, tip = m.tip,
             checked = D:RunMode(run.key) == m.key,
@@ -2384,31 +2642,34 @@ function D.ZoneOfRun(run)
     if type(name) ~= "string" or name == "" or name == run.name then return nil end
     return name
 end
--- Pure: a dungeon's row: "Blackfathom Deeps, Ashenvale 22-30: 0 of 7".
-function D.RowText(name, zone, levels, count, dim)
+-- Pure: a dungeon's row: "Blackfathom Deeps 22-30: 0 of 7 (Ashenvale)".
+-- where: its entrance in words ("Tirisfal Glades, northeast of Brill", 0.35.929); levels: its range.
+function D.RowText(name, where, levels, count, dim)
     dim = dim or function(x) return x end
-    return string.format("%s%s%s: %s", tostring(name), zone and dim(", " .. zone) or "", levels and (" " .. dim(levels)) or "", tostring(count))
+    return string.format("%s%s: %s%s", tostring(name), levels and (" " .. dim(levels)) or "", tostring(count), where and dim(" (" .. where .. ")") or "")
 end
 
 -- One dungeon's row (the Dungeons list and Lower level dungeons).
 local function runRow(run)
     local DQ = ns.dungeonQuests
-    local levels = DQ and DQ.Levels(run.list)
+    local levels = D.RangeText(run.lo, run.hi) or (DQ and DQ.Levels(run.list))
     local zone = D.ZoneOfRun(run)
-    local lines = D.CountLines(run)
-    lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour"
-    if levels then table.insert(lines, 2, "- its quests are level " .. levels) end
-    if zone then table.insert(lines, 2, "- its entrance is in " .. zone) end
+    local where = run.where or zone
+    local lines = run.empty and { run.name, "- " .. D.EmptyWhy(run) } or D.CountLines(run)
+    if not run.empty then lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour" end
+    if levels then table.insert(lines, 2, "- level " .. levels) end
+    if where then table.insert(lines, 2, "- its entrance: " .. where) end
     lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
-        or "Click: its quests, one by one, and putting it on your route."
+        or (run.empty and "Click: its entrance, its map, and putting it on your route." or "Click: its quests, one by one, and putting it on your route.")
     return {
-        text = D.RowText(run.name, zone, levels, D.CountText(run), muted),
-        tipLines = lines, zone = zone,
+        text = D.RowText(run.name, where, levels, run.empty and D.EMPTY_TEXT or D.CountText(run), muted),
+        tipLines = lines, zone = zone, empty = run.empty or nil,
         checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
         refresh = function(it) it.checked = D:IsPrepared(run.key) end,   -- (back here from its menu: its tick as it is now)
         func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
     }
 end
+D._runRow = runRow   -- (tests)
 
 D.LOW_TITLE = "Lower level and finished dungeons"
 -- Pure: the menu's one line when it has no dungeon to open. runs nil: still
@@ -2436,6 +2697,8 @@ function D:LowItems()
     for _, run in ipairs(list or {}) do items[#items + 1] = runRow(run) end
     local note = D.LowNote(not list, #(list or {}), #done)
     if note then items[#items + 1] = { text = muted(note), disabled = true } end
+    -- (0.35.929) Below you with no quest for you (another faction's, say): still listed, and they open.
+    for _, run in ipairs(list and D.lowEmpty or {}) do items[#items + 1] = runRow(run) end
     if #done > 0 then
         items[#items + 1] = { title = true, text = "Finished", backText = "Finished dungeons", tipLines = { "Finished", "Every quest Flow knows for you there is handed in. Click one for its quests and its entrance." } }
         for _, run in ipairs(done) do items[#items + 1] = runRow(run) end
@@ -2449,18 +2712,22 @@ function D:MenuItems()
     if not self:Available() then return {} end
     local items = { { sep = true }, { title = true, text = "Dungeons", backText = "All dungeons" } }
     local list = self:Runs()
+    local empty = list and D.empty or {}
     if not list then
         items[#items + 1] = { text = muted("Reading Questie's dungeons..."), disabled = true }
-    elseif #list == 0 then
-        items[#items + 1] = { text = muted("No dungeon quests at your level"), disabled = true }
+    elseif #list == 0 and #empty == 0 then
+        items[#items + 1] = { text = muted("No dungeons at your level"), disabled = true }
     else
         local prepared = self:Prepared()
-        for i, run in ipairs(list) do
-            if i > 6 then break end
+        -- (0.35.929: every one. It stopped at 6: "I just don't see Scarlet Monastery in my
+        -- list at all", with 10 at their level. Then each dungeon and wing at your level
+        -- with no quest for you, which used to vanish: it says so, and still opens.)
+        for _, run in ipairs(list) do
             -- (a tick on every run that's on your route, several at once since 0.35.476; state: what the folded Dungeons
             -- row says; opens: an arrow, it opens the run's menu.)
             items[#items + 1] = runRow(run)
         end
+        for _, run in ipairs(empty) do items[#items + 1] = runRow(run) end
         if prepared then
             local n = #D:PreparedKeys()
             items[#items + 1] = { text = n > 1 and string.format("Clear all %d dungeon runs", n)

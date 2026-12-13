@@ -581,6 +581,13 @@ function F.OnlyDungeon(key)
     return key ~= nil and #mine == 1 and mine[1].dungeon == key
 end
 -- -> the run's name, or nil when it was there already
+-- Pure but for D: does a dungeon line with nQuests quests stay though none is left? Only an empty
+-- run's (no quest for you: it's there for its entrance), while that run is on your route.
+function F.EmptyRunStays(line, nQuests, D)
+    if not (type(line) == "table" and line.dungeon and nQuests == 0 and D) then return false end
+    local run = D.Run and D:Run(line.dungeon)
+    return run ~= nil and run.empty == true and D.IsPrepared ~= nil and D:IsPrepared(line.dungeon) == true
+end
 function F.AddDungeon(run)
     if not (type(run) == "table" and run.key) or F.HasDungeon(run.key) then return nil end
     table.insert(lines(), { dungeon = run.key, title = run.name or "a dungeon run" })
@@ -646,7 +653,9 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     local inLog = ns.quests and ns.quests.LogIds and ns.quests:LogIds() or {}
     for i = #mine, 1, -1 do
         local ids = F.IdsOf(mine[i])
-        if ids and get then
+        -- (0.35.929) A dungeon run with no quest for you is its entrance alone: it stays while the run is
+        -- on your route (until you've been in and out, Dungeons.lua finishRun), not "done" at once.
+        if ids and get and not F.EmptyRunStays(mine[i], #ids, ns.dungeons) then
             local left = false
             for _, id in ipairs(ids) do if inLog[id] or not isDone(id) then left = true end end
             if not left then
