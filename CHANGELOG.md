@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A search box on the macro icon window** (from Z-Flow). Type a spell or item name, or part of an icon's file name; All, Spells and Items filter. The matches show in the game's own grid, so a click picks the icon as usual. It never makes or edits a macro.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
