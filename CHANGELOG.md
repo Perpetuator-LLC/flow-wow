@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.927
+
+- **The route keeps its word over a logout.** Flow told you to hearth for a step, you hearthed and logged
+  out, and the next day it sent you somewhere else: the two hours a hearthstone trip is held for ran on the
+  clock while you were logged out. Now a hold counts only time in game, so the step you hearthed, flew or
+  sailed for is still first when you come back.
+- **The step first when you logged out stays first when you log in**, under the same rule as while you
+  play: another step goes first only when it's clearly quicker (and a trip you spent your hearthstone on
+  needs much more than that), or when something urgent comes up (full bags, broken gear). The step you'd
+  arrived at is held again after a long logout too, if you're still there.
+- The diagnostics have a "logout and login" section: what was first when you logged out and why it was
+  held, what the login did with it, and what's first now. A step that lost its place at a login is a
+  broken promise of its own kind ("login"), so it can't happen again unnoticed.
+
 ## 0.35.926
 
 - **Flow now comes with a recipe book of 1,688 recipes and their materials**, read from WoW: Forever's own

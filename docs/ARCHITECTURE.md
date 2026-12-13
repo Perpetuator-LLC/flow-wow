@@ -352,6 +352,15 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   (`N.TripBegins`, `trip.begun`), a flight map's trip included (the TakeTaxiNode hook made its trip on the
   ground, so before 0.35.880 no flight from a flight master held its step); and the arrow's way isn't
   counted as flipping on a flight (`RW.HowCounts`).
+- Over a logout (`Modules/Nav/LoginPromise.lua`, `ns.loginPromise`, 0.35.927): holds count only time in game. At
+  `PLAYER_LOGOUT` (and a /reload) `LP.SaveLogout` keeps the time (`nav.outAt`) and the plan's first step with why
+  it's held (`N.HeldWhy`: the trip, arrived, your pick, frozen, what `N:Options` forced) in `nav.atLogout`; at load
+  `LP.Load` moves every hold saved with the clock (`nav.trip`, `nav.arrivedHold`) on by the time away
+  (`LP.Shift`). For `LP.WAIT` seconds after the load the logout's step (or the step a travel step led to) is
+  `OPT.keep` in `choose()` (`LP.KeepNow`), with the costly margin when it was a trip you spent something on
+  (`LP.COSTLY`); after each plan `LP.Weighed` says kept or changed and why (`LP.Because`) in the log and
+  `nav.logins`, and a lost step goes to `RW.CheckPromise` with `old.login` (theme `login`). `/flow diag` has
+  "logout and login" (what was first at the last logout, this load's outcome, what's first now).
 - Clean paths (`Modules/Nav/PathClean.lua`, 0.35.634): the same recipe as path-lab, in game, as a
   background job a few milliseconds a frame (`PC.Start` / `PC.Step`, a coroutine; paused in a fight).
   Its input is the continent's trail network and walks, outdoors (`PC.Segments`), and the places

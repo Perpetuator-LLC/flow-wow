@@ -444,6 +444,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **A trip you spent your hearthstone on stays the trip**: the step a hearthstone or flight the arrow
   suggested was for stays first until it's done. If a quicker order turns up meanwhile, a bar under the
   Flow Tracker offers it: Show (on the world map, beside yours), Take it, Keep mine.
+- **The route keeps its word over a logout**: holds count only time in game, so a step you hearthed for
+  is still first when you log in the next day, and the step first when you logged out stays first at login
+  unless another is clearly quicker (the same rule as while you play) or something urgent comes up.
 - **The minimap shows what your next step needs**: while it's at a banker, auctioneer, trainer, flight
   master, repairer, innkeeper or mailbox, Flow ticks that kind in the game's minimap tracking and unticks it
   after. A kind you ticked yourself stays on. The tick to turn it off is at the bottom of the game's

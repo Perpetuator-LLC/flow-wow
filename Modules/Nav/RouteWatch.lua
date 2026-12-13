@@ -325,7 +325,8 @@ end
 RW.AT_TRAVEL = 150   -- yards from a travel step's spot
 function RW.Broken(c)
     if type(c) ~= "table" or not c.onRoute or c.picked or c.onTheWay then return false end
-    local went = (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50) or c.atTravel
+    -- (0.35.927: c.login: the step first when you logged out, a promise however far you'd gone: LoginPromise.lua.)
+    local went = (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50) or c.atTravel or c.login
     return went and true or false
 end
 -- Pure: the kind of rule that took over. c: { newKey, newText, added = { texts }, forcedBy, oldAway, steadyWon }
@@ -339,6 +340,7 @@ RW.THEMES = {
     travel = "a flight or zeppelin you went for lost the step it was for",
     waits = "the step was made to wait for another (an escort or a pickup put before it)",   -- (0.35.863)
     cut = "the step fell out of the steps planned (the cut to the nearest)",                -- (0.35.863)
+    login = "the step first when you logged out (or reloaded) wasn't first after it",       -- (0.35.927)
     other = "reordered, cause not known",
 }
 -- c.keep: the planner's P.KeepWhy for the step you were heading to (0.35.863): it couldn't stay first
@@ -347,6 +349,7 @@ function RW.Theme(c)
     if type(c) ~= "table" then return "other" end
     local key = tostring(c.newKey or "")
     if c.forcedBy == "urgent" then return "urgent" end
+    if c.login then return "login" end   -- (0.35.927: whatever took over, it did so across a logout)
     if c.keep == "waits" then return "waits" end
     if c.keep == "cut" then return "cut" end
     if c.travel and not c.steadyWon then return "travel" end   -- (0.35.852)
@@ -391,13 +394,15 @@ end
 -- Called from RW.Changed. old/new: N.NoteFirst's (old has onRoute, away, toNew/newToOld), e: the change.
 function RW.CheckPromise(old, new, e)
     local start = RW.trip0
+    -- (0.35.927) Across a logout the promise is the step first at logout (LoginPromise.lua), not a trip this session.
+    if old and old.login then start = { key = old.key, yards = old.yards, t = e.t } end
     if not (old and start and start.key == old.key and old.yards and old.yards >= 0 and start.yards) then return nil end
     local wayTo = ns.nav and ns.nav.Goals and RW.WayTo(ns.nav:Goals(), new.key, old.key)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
                 onTheWay = wayTo or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it",
-                atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil }
+                atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
     if not RW.Broken(c) then return nil end
     local PL = ns.planner
     local steady = PL and PL.steady
@@ -407,8 +412,9 @@ function RW.CheckPromise(old, new, e)
     if kw and kw.key ~= old.key then kw = nil end
     local steadyWon = steady and steady.newKey == new.key and not steady.kept and not (kw and kw.code ~= "weighed")
     local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
-                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code })
+                             oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code, login = old.login })
     local more = {}
+    if old.login then more[#more + 1] = "first at logout" .. (old.loginWhy and (" (held: " .. tostring(old.loginWhy) .. ")") or "") end
     if old.travel then more[#more + 1] = string.format("you were %d yd from it", math.floor(old.yards + 0.5)) end
     if kw and kw.text then more[#more + 1] = "kept first? no: " .. kw.text
     elseif not kw then more[#more + 1] = "the keep-first rule wasn't asked (no step to keep)" end

@@ -4280,6 +4280,20 @@ function N.FirstWords(old, new, held)
     local function one(s) return string.format("%s (%d yd)", tostring(s.text or s.key), math.floor((s.yards or 0) + 0.5)) end
     return string.format("first step now %s, was %s%s", one(new), old and one(old) or "nothing", held and (" (held: " .. held .. ")") or "")
 end
+-- (0.35.927) Why a step is held first now, or nil (it's first only because it's the shortest): the trip
+-- your hearthstone, a flight or a crossing was used for, arrived, your own pick, frozen at the flight
+-- master, or what N:Options last put first (a flight step, settling, urgent). Saved at logout with the
+-- step (LoginPromise.lua).
+function N.HeldWhy(key)
+    if not key then return nil end
+    if N.trip and N.trip.key == key then return N.trip.why or "trip" end
+    local RW, RS = ns.routeWatch, ns.routeSettle
+    if RW and RW.held == key then return "arrived" end
+    if N.selection and N.selection.first == key then return "you picked it" end
+    if RS and RS.frozen and RS.frozen.key == key then return "frozen" end
+    if RW and RW.forced and RW.forced.key == key then return RW.forced.by end
+    return nil
+end
 local lastFirst
 -- Logs the plan's first step when it changes, with how far each is from you (straight yards).
 function N.NoteFirst(result, p)
@@ -5204,14 +5218,23 @@ local function choose(p)
         else
             -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
             local opts = N:Options()
-            if opts and not opts.first and plan and plan[1] and plan[1].goal then
-                opts.keep = plan[1].goal.key
+            -- (0.35.927) Just logged in or reloaded: the step first at logout is the one kept, by the same rule
+            -- (LoginPromise.lua). A trip you spent your hearthstone on is kept by the costly margin.
+            local LPm, loginKey, loginCostly = ns.loginPromise, nil, nil
+            if opts and LPm and LPm.KeepNow then
+                local okL, k, c = pcall(LPm.KeepNow, goals, time())
+                if okL then loginKey, loginCostly = k, c end
+            end
+            local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
+            if opts and not opts.first and keepKey then
+                opts.keep = keepKey
                 -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
                 -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
-                if ns.routeSettle and ns.routeSettle.CostlyNow then
+                if ns.routeSettle and ns.routeSettle.CostlyNow and plan and plan[1] and plan[1].goal and plan[1].goal.key == keepKey then
                     local okC, why = pcall(ns.routeSettle.CostlyNow, plan[1], p)
                     opts.keepCostly = okC and why or nil
                 end
+                if keepKey == loginKey then opts.keepCostly = opts.keepCostly or loginCostly end
             end
             if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
             arrowMark("choosing: the plan's options (zones, flights priced)")
@@ -5231,6 +5254,8 @@ local function choose(p)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
         if ok and result and result[1] then pcall(N.NoteFirst, result, p) end
+        -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)
+        if ok and result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, p, time()) end
         arrowMark("choosing: noting the plan (route record, party)")
     end
     N.plan = plan

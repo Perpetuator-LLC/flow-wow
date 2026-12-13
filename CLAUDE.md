@@ -184,7 +184,7 @@ doesn't ("it told me to go to Undercity, I got here, and now it says take the ze
 (or spent `RW.PROMISE_SECS` heading there), it's still on the route, and another step went first that
 isn't on the way to it and isn't one you picked. Each record keeps the yards and seconds you put in, the
 yards left, what took over and a **theme**, the kind of rule that did it (`RW.Theme`: urgent, crossing,
-hold, zone, came, cost, other). Themes are counted across sessions (`ns.db.nav.promises`).
+hold, zone, came, cost, travel, waits, cut, login, other). Themes are counted across sessions (`ns.db.nav.promises`).
 
 **Every time you read the diagnostics, read "--- broken promises" and fix by theme, not by case:**
 1. Find the rule behind the theme (the theme says which kind) and change the rule so every case of that
@@ -194,7 +194,9 @@ hold, zone, came, cost, other). Themes are counted across sessions (`ns.db.nav.p
    (`N.Commit`, 0.35.775); the zone you stand in counts for your own quests (0.35.774); a new first step
    must save 15% and 200 yd (`P.KeepFirst`, 0.35.763); a flight or zeppelin step keeps the step it leads to
    next, a costly first step needs 40% and 1000 yd, a new first step shows once it has settled, and the step
-   is frozen at the flight master (`Modules/Nav/RouteSettle.lua`, 0.35.852).
+   is frozen at the flight master (`Modules/Nav/RouteSettle.lua`, 0.35.852); a hold counts only time in game
+   (a logout doesn't use it up), and the step first at logout, with why it was held, is the one kept first at
+   login by the same rules, its loss a broken promise of theme `login` (`Modules/Nav/LoginPromise.lua`, 0.35.927).
 2. Theme `other` means the record can't tell the cause: add what would tell it (a field in
    `RW.CheckPromise`, a line in the log), the same change, so the next one is sorted.
 3. A theme that keeps growing after a fix means the fix was too narrow: look at all its records together.
