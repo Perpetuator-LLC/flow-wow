@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Crafting: what you're missing for recipes you know.** Flow Batch lists, under Make, the recipes you're close to: each missing material with how many, and who sells it when a vendor does. A material's tooltip says which of your recipes use it: how many more you need, or how many you can make.
+
 ## 0.35.936
 
 - **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
