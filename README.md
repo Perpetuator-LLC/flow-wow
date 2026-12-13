@@ -107,6 +107,16 @@ Flow for WoW is a separate project from Flow Engine.
   set-up": Flow's own for your count and role (a healer's second button heals the group). Each number
   of buttons keeps its own set-up. Also `/flow jobs` (edit mode), `/flow jobs swap 2 3`,
   `/flow jobs buffs 3 on`, `/flow jobs default`, `/flow jobs print`.
+- **Buttons that stay while you use them, and go when you don't** (0.35.948, not checked in game yet):
+  food, a bandage or a drink after a fight is on the key of the button with the Rest job (it was a small
+  Alt icon on a button that didn't come up for it; the key's own spell waits on a free press meanwhile).
+  A button up for something that's due goes away when it has been shown 30 seconds and you haven't pressed
+  it, and comes back at a fight, when you leave a city or inn, when something else is due, or when you press
+  its key ("A button nobody presses goes away after half a minute", On your screen). Every press of buttons
+  2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has "Hide when there's nothing
+  to do" (as it comes) or "Always show" on its right-click menu and in Flow Settings, On your screen
+  (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
+  which press, or why not ("rest after a fight", `Modules/Rotation/RestWhy.lua`).
 - **Buttons you can count on after a fight** (0.35.875 to 0.35.879): a click on any small icon casts its
   press (a heal on a friendly target, else you). A button whose job is healing or curing keeps its key in a
   form ("In a form, a heal button's key waits until your health is critical" brings back the wait). When a

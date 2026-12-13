@@ -229,6 +229,7 @@ function D:Snapshot(reason, spread)
         { "no fight", function() if ns.noFight then for _, l in ipairs(ns.noFight.Lines()) do print(l) end end end },   -- (0.35.880: spells kept off a fight's presses, NoFight.lua)
         { "forms without a list", function() if ns.formsNoList then for _, l in ipairs(ns.formsNoList.Lines()) do print(l) end end end },   -- (0.35.881: FormsNoList.lua)
         { "after a fight", function() if ns.afterFight then print(ns.afterFight.Line()) end end },   -- (0.35.877: the buttons kept up after a fight, AfterFight.lua)
+        { "rest after a fight", function() if ns.restWhy then for _, l in ipairs(ns.restWhy.Lines()) do print(l) end end end },   -- (0.35.948: was food offered, where, or why not: RestWhy.lua)
         { "second key", function() if c.carekeys then c.carekeys("") end end },
         { "power bars", function() if c.powerbar then c.powerbar("") end end },
         { "stops", function() if c.stops then c.stops("") end end },

@@ -109,6 +109,21 @@ Cooldowns in a row (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one co
 tooltip (`CD.Tip`) and takes the mouse's hover only. Why each of buttons 2-4 is up is kept by
 `X.NoteUp` (ExtraButton.lua; `X.DueWhy` names the press) and printed in the diagnostics' "buttons up";
 the row's history in "cooldowns row". A press you filled in yourself (`s.pinned`) never keeps a button up.
+(0.35.948) How long buttons 2 to 4 stay up out of a fight is `ns.buttonsStay` (`Modules/Rotation/ButtonsStay.lua`),
+asked by their own show and hide (ExtraButton.lua's `refresh`, BuffButton.lua's `tick`; never in a fight):
+`BS.Quiet(b, ids, now, hostile)` over the pure `BS.QuietStep` lets a due thing go quiet after `BS.QUIET_AFTER`
+(30) seconds unpressed (`X.DueWhy`'s second result and `BP.DueIds` say what's due; `BS.Wake` at a fight's
+start and end and on leaving a rest area, `BS.LeftRest`; `ns.db.buttonsQuiet == false` turns it off);
+`BS.Pressed(b)` from a PostClick hook on each button and its small icons keeps that button `AF.SECS` (7)
+seconds (`BS.PressedUp`) and, after a fight, restarts every button's time (`AF.Pressed`); `BS.Always(b)` /
+`BS.SetAlways` are the per-button "Always show" (button 2: `ns.db.buffButton.fillKey`, where `BB.IdleWhat`
+now also shows the plan's key; buttons 3 and 4: `ns.db.extraButtons[b].always`), on the menu
+(`BS.CHOICES` in `J.MenuItems`) and in Flow Settings. In the plan, a candidate that's only there while it's
+wanted (`BP.PASSING`: rest, camp, buffitem, route; `c.now`) takes the key of the first button with its job
+before the homes are placed (`BP.Allocate`, why "now", never homed), and the plan marks food, a bandage and a
+drink `s.rest` so `X.DueWhy` counts them (they're items of kind "heal"). `ns.restWhy`
+(`Modules/Rotation/RestWhy.lua`) writes down after each fight whether food was offered and where
+(`R.FoodWhy`, `R.Where`, pure; `R.Fault` notes a problem of kind "rest"): the diagnostics' "rest after a fight".
 
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,

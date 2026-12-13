@@ -64,6 +64,16 @@ function AF.Landed(now)
     return up
 end
 
+-- (0.35.948) A press of buttons 2 to 4 while they're up after a fight (any heal, cure, buff, food or drink,
+-- whether or not it lands): AF.SECS again from now, so they stay while you keep using them. It was only a
+-- heal that landed. (A press at any other time keeps just that button: ButtonsStay.lua.)
+function AF.Pressed(now)
+    now = now or AF.Now()
+    if not AF.UpAt(AF.untilT, AF.castFrom, now) then return false end
+    AF.untilT = math.max(AF.untilT or 0, now + AF.SECS)
+    return true
+end
+
 -- Pure: is this spell a heal for the timer? spell: its name; def: your class's (heals, hots); role:
 -- ns.spellRoles' word for it. A bandage is First Aid's channel (or the bandage's own name); a potion's
 -- spell is "Healing Potion" and its like.
@@ -111,7 +121,7 @@ end
 -- /flow buttons and the diagnostics.
 function AF.Line()
     local now = AF.Now()
-    return string.format("buttons after a fight: %s, %d s after it and after each heal lands; up now: %s%s",
+    return string.format("buttons after a fight: %s, %d s after it, after each heal lands and after each press of buttons 2 to 4; up now: %s%s",
         AF.On() and "kept up" or "off", AF.SECS, tostring(AF.Up()),
         AF.untilT and string.format(" (till %.0f s from now%s)", AF.untilT - now, AF.castFrom and ", a heal being cast" or "") or "")
 end
@@ -120,7 +130,8 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
         label = "Keep the buttons up after a fight while you heal",
         tip = "When a fight ends, every Flow button stays up for a few seconds, with its small icons, even one with nothing to do. "
-            .. "Each heal or bandage you cast keeps them up, and they stay a few seconds more from when it lands, so you can heal several times in a row.",
+            .. "Each heal or bandage you cast keeps them up, and they stay a few seconds more from when it lands, so you can heal several times in a row. "
+            .. "So does each press of buttons 2 to 4 (a cure, a buff, food, a drink); and a button you press at any other time stays as long.",
         get = function() return AF.On() end,
         set = function(on)
             ns.db.buttonsAfterFight = on and true or false

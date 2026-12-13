@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.35.948
+
+- **Food is back on a button after a fight, and buttons stay while you use them and go when you
+  don't** (not checked in game yet). "I'm also not being told to do food anymore ... my fourth button
+  seems to always stay activated ... after a battle it would keep showing for a little while, and if I
+  start healing myself it keeps showing ... and some of the buttons we should be able to pick that
+  they're going to stay visible forever."
+  - **Food, a bandage or a drink is on the key of the button with the Rest job.** Two rules had hidden
+    it wherever Rest was on button 3 or 4. Those buttons took food for "a heal kept ready" and never came
+    up for it (since they learned to hide). And since each spell keeps its own press (0.35.878), food
+    arrived to find only the last press free: a small Alt icon, the big one still Remove Curse. Now what's
+    only there while it's wanted (food, a bandage, a drink, the campfire, a weapon stone, your route's
+    thing to use) takes the button's key for as long as it's wanted; the key's own spell waits on a free
+    press and is back the moment you've eaten. Button 1's key stays Flow's pick, and a key you gave a
+    spell stays yours.
+  - **A button nobody presses goes away after half a minute.** A button up for something that's due (Mark
+    of the Wild in Orgrimmar held button 4 up for the whole visit) goes away when it has been shown 30
+    seconds and you haven't pressed it. It comes back at a fight, when you leave a city or inn, when
+    something else is due, when the same thing is done and due again, or when you press its key. An enemy
+    targeted never counts as waiting. Flow Settings, On your screen: "A button nobody presses goes away
+    after half a minute" (on; untick it and a due thing holds its button as before).
+  - **Every press keeps the button.** After a fight the buttons stayed 7 seconds, and only a heal that
+    landed started that again. Now any press of buttons 2 to 4 does (a cure, a buff, food, a drink), and
+    a button you press at any other time stays 7 seconds from each press, so it's there while you keep
+    using it. The same tick as before turns both off ("Keep the buttons up after a fight while you heal").
+  - **Hide when there's nothing to do, or Always show**: on the right-click menu of buttons 2, 3 and 4,
+    and in Flow Settings, On your screen ("Button 2 always shows" and so on). An always-shown button with
+    nothing due shows what its key casts. Button 2's is the tick it had ("Button 2 always shows its
+    key"), which now also works when button 2 has no heal of its own. Buttons are only shown and hidden
+    out of a fight.
+  - **The diagnostics say why**: "rest after a fight" writes down after every fight whether food was
+    offered, on which button and press, or why not (not hurt by Flow's estimate, only a little hurt, a
+    bandage first in your order, an enemy targeted, no food, turned off), with the estimate; food offered
+    with no button on screen showing it goes on Flow's problems list. "buttons up" says when a button has
+    gone quiet, was kept by a press, or is set to always show.
+  - Not known from the saved data: whether, in your fights, Flow's estimate of how hurt you are reached
+    the mark for food at all (your health is hidden on this game, and the log lines that would say had
+    been pushed out). The new section will tell after the next few fights.
+
 ## 0.35.947
 
 - **For developers: the self-tests at a reload should take less time, and say where it goes** (not
