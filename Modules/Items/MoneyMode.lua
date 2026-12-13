@@ -90,13 +90,31 @@ end
 -- list of what to post took 12 ms a second at the auction house).
 MM.EVERY = 1
 local memo = { at = -10 }
+-- Pure: due: a count is due (a second gone, or you came to the bank or the auction house);
+-- warmed: every verdict is decided; arrived: you weren't at this place at the last count.
+-- -> "count", "keep" (the last count stands) or "nothing yet" (just arrived, still deciding).
+function MM.CountNow(due, warmed, arrived)
+    if not due then return "keep" end
+    if warmed then return "count" end
+    return arrived and "nothing yet" or "keep"
+end
 function MM.Now()
     local B, P = ns.banker, ns.posting
     local atBank = B and B.AtBank and B.AtBank() or false
     local atHouse = P and P.AtHouse and P.AtHouse() or false
-    if not (atBank or atHouse) then memo.at = -10 return nil end
+    if not (atBank or atHouse) then memo.at, memo.atBank, memo.atHouse = -10, nil, nil return nil end   -- (the next visit is an arrival)
     local t = GetTime()
-    if t - memo.at >= MM.EVERY or memo.atBank ~= atBank or memo.atHouse ~= atHouse then
+    local due = t - memo.at >= MM.EVERY or memo.atBank ~= atBank or memo.atHouse ~= atHouse
+    -- (0.35.936) Not while Flow decides your bags and bank again, a few items each frame (D.Warmed,
+    -- Disposition.lua): counting then decided all that was left in this one frame, 58 ms after a
+    -- bag change at the bank ("flow actions: money:sell", 0.35.933). What was counted before stands
+    -- (nothing, where you've only just arrived).
+    local D = ns.disposition
+    local how = MM.CountNow(due, not (D and D.Warmed) or D.Warmed(true), memo.atBank ~= atBank or memo.atHouse ~= atHouse)
+    if how == "nothing yet" then
+        memo.at, memo.atBank, memo.atHouse = -10, atBank, atHouse
+        memo.out, memo.take, memo.n, memo.first = 0, 0, 0, nil
+    elseif how == "count" then
         memo.at, memo.atBank, memo.atHouse = t, atBank, atHouse
         memo.out, memo.take, memo.n, memo.first = 0, 0, 0, nil
         if atBank then memo.out, memo.take = MM.BankOut() end

@@ -653,15 +653,28 @@ end
 function L.MailErrorCounts(open, shown, fighting)
     return open == true and shown ~= false and not fighting
 end
+-- (0.35.936) "Internal mail database error." x6 between 5 and 12 Dec. The one the log still held
+-- (12 Dec 17:59:14): Flow had last read the mailbox 4.2 s before, at its opening, and an inbox update
+-- came 0.1 s before the error: things were being taken out, and Flow takes nothing out of a letter
+-- (it calls GetInboxNumItems, GetInboxHeaderInfo, GetInboxInvoiceInfo and GetInboxItem, nothing
+-- else). So an error counts as a Flow problem only when Flow read the mailbox within L.MAIL_NEAR
+-- seconds before it; any other is written in the log as the game's own and left off the list.
+L.MAIL_NEAR = 1
+-- Pure: did Flow read the mailbox just before this error?
+function L.MailErrorNearRead(now, lastRead, near)
+    return (lastRead or 0) > 0 and (now or 0) - lastRead <= (near or L.MAIL_NEAR)
+end
 ns:On("UI_ERROR_MESSAGE", function(_, msg)
     local shown = MailFrame and MailFrame.IsShown and MailFrame:IsShown() or nil
     if MailFrame and not shown then mail.open = false end   -- (closed without the game saying)
     if not L.MailErrorCounts(mail.open, shown, InCombatLockdown()) then return end
     local text = A.Safe(msg)
     if type(text) ~= "string" then return end
-    local line = L.MailErrorLine(text, GetTime(), mail.lastRead, mail.lastUpdate)
-    ns:Log("mail", line)
-    if ns.problems and ns.problems.Note then ns.problems.Note("mail", "mailbox", "the game said \"" .. text .. "\" at the mailbox") end
+    local now = GetTime()
+    local line = L.MailErrorLine(text, now, mail.lastRead, mail.lastUpdate)
+    local flows = L.MailErrorNearRead(now, mail.lastRead)
+    ns:Log("mail", line .. (flows and "" or ": not near a read of Flow's, so the game's own (Flow only reads the mailbox, it takes nothing out)"))
+    if flows and ns.problems and ns.problems.Note then ns.problems.Note("mail", "mailbox", "the game said \"" .. text .. "\" at the mailbox") end
 end)
 
 function L.Lines()

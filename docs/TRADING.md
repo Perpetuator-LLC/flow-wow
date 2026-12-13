@@ -14,6 +14,9 @@ between sessions. (Started 2026-12-02.)
   because reading a million separate numbers made opening the auction house freeze for 190 ms. In the
   game nothing changes: `e.h` / `e.f` unpack on first use (`AH.SERIES`, a metatable set at load), and
   `AH.PackAll` packs them again at logout. A script reading `FlowPrices.lua` must split `hs`/`fs`.
+  Checked on disk, 12 Dec 2026: the file saved at 18:13 holds 7748 `hs` and 7706 `fs` strings and no `h`/`f`
+  table (7.96 MB; the file before it, 11 Dec, 9.37 MB, all tables). The 183 ms read that session was that
+  older file's last. The packed file's own read time isn't measured yet ("--- loading", "history loaded in").
 - **Public prices** (TradeSkillMaster's free data, all US Forever realms): `tools\save-prices.ps1`
   saves a day's files to `..\flow-market-data\<date>\`. The region file has `avgSalePrice`,
   `saleRate` and `soldPerDay` (real sales), the per-ruleset files `minBuyout` and `marketValue`.

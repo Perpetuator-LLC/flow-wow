@@ -568,6 +568,16 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 `D:Decide` turns the bag slots over it (`D.OverSlots`) into a `surplusMaterial` verdict (auction house),
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
+
+**Verdicts are decided again a few each frame (0.35.936).** Any bag, gear or skill change forgets every
+verdict (`D:Invalidate`), and a verdict costs about 1 ms, so whatever next asked for all of them paid for
+the whole bag or bank in one frame. Disposition.lua now works through the bag slots itself, `D.WARM_MS` a
+frame (`D.WarmStep`, the perf row "bags: deciding again, a few each frame"), and through the bank's things
+once somebody asks with `D.Warmed(true)`. **Anything that needs every verdict at once** (a list of the
+whole bag or bank, a count) asks `D.Warmed()` first and goes by its last answer until it says yes, or
+leaves its work with `D.WhenWarm(fn)`: the bag marks' tick (`B.TickWork` "wait"), Flow Banker's bag look,
+the Flow key's upgrade check (`X.WhileDeciding`) and its selling errand (`MM.CountNow`). One slot asked
+for by itself (a tooltip, a click) is still decided on the spot.
 `Modules/Nav/QuestLine.lua` (`ns.questLine`, Flow Quest Line, 0.35.786) reads a quest's whole chain from the quest
 source (`QL.Chain`: back by the quest that leads to it, forward by `nextQuestInChain`), gives the Flow Router's
 rows their badge (`QL.Badge`: D or 2/10; `QL.MakeBadge`/`QL.SetBadge`) and opens the dungeon's menu or the

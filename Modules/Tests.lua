@@ -2303,7 +2303,7 @@ ns:Register("test", "perf: a timed entry names its costliest parts", function(t)
     t:ok((P.PartsLine(P.stats["test: parts"], 10) or ""):find("^      refreshed after: ") ~= nil, "or in the row's own words")
     -- The route says what asks it to refresh (0.35.152).
     local st = P.stats["route: gather steps"]
-    t:eq(st and st.partsLabel, "refreshed after", "route refreshes listed by cause")
+    t:ok(st and tostring(st.partsLabel):find("whole refreshes", 1, true) ~= nil, "route refreshes listed by cause, said to be whole refreshes (0.35.936)")
     P.stats["test: parts"] = nil
 end)
 
@@ -29496,6 +29496,10 @@ ns:Register("test", "mail: read once the inbox updates settle; an error at the m
     t:ok(line:find("Internal mail database error", 1, true) ~= nil, "the game's words are kept")
     t:ok(line:find("0.5 s", 1, true) ~= nil and line:find("0.1 s", 1, true) ~= nil, "with how long after Flow's read and the last update")
     t:ok(L.MailErrorLine("x", 50, 0, 0):find("never", 1, true) ~= nil, "no read yet: says never")
+    -- (0.35.936) Only an error right after a read of Flow's is Flow's problem.
+    t:ok(L.MailErrorNearRead(50, 49.5), "Flow read half a second before: counted")
+    t:ok(not L.MailErrorNearRead(50, 45.8), "Flow read 4.2 s before (12 Dec 17:59): the game's own")
+    t:ok(not L.MailErrorNearRead(50, 0), "Flow never read: the game's own")
 end)
 
 ns:Register("test", "clean map: Questie's townsfolk icons off, and back exactly as they were", function(t)

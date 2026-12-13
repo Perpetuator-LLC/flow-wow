@@ -133,7 +133,10 @@ function D:AuctionPrice(link) return (self:AuctionQuote(link)) end
 
 local cache = {}
 local overMemo = {}   -- [itemID] = the bag slots over the amount kept (D.OverSlots)
-function D:Invalidate() wipe(cache); wipe(overMemo) end
+-- (0.35.936) What's decided again a few each frame after the verdicts are forgotten (D.Warmed, below).
+local warm = { list = {}, i = 1, n = 0, pending = true, bank = false, wantBank = false, waiting = {} }
+D.gen = 0   -- counts every time the verdicts are forgotten
+function D:Invalidate() wipe(cache); wipe(overMemo); warm.pending = true; D.gen = D.gen + 1 end
 
 function D:Describe(bag, slot, link)
     local quality, minLevel, sellPrice, classID, _, subclassID = itemInfo(link)
@@ -312,6 +315,92 @@ end
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
                       "EQUIPMENT_SETS_CHANGED", "SKILL_LINES_CHANGED" }) do
     ns:On(ev, function() D:Invalidate() end)
+end
+
+-------------------------------------------------------------------------------
+-- (0.35.936) Decided again a few each frame. Every bag change forgets every
+-- verdict (above), and whoever asked next decided the whole bag, or the whole
+-- bank, in one frame: Flow Banker's list 45 ms and the bank's take-out list
+-- 56 ms ("bags: marks on the slots", x20 over 50 ms on 0.35.933), the Flow
+-- key's upgrade check 63 ms and its selling errand 58 ms ("flow actions").
+-- 0.35.930 spread the painting of the slots; the lists still decided all of
+-- it first. Now Flow itself decides the bag slots again, D.WARM_MS a frame
+-- (always at least one), and the bank's things too once somebody asks for
+-- them (D.Warmed(true)). Whoever needs every verdict at once asks D.Warmed()
+-- and goes by its last answer until it says yes, or leaves a function with
+-- D.WhenWarm. One slot asked for by itself (a tooltip) is still decided there
+-- and then.
+-------------------------------------------------------------------------------
+D.WARM_MS = 4
+D.WARM_PERF = "bags: deciding again, a few each frame"
+-- Pure: works through a flat list (3 to an entry) from i to n, calling fn(a, b, c), until budget ms
+-- have gone by clock(), and always at least one. -> the next i (past n: all done)
+function D.Drain(list, i, n, budget, clock, fn)
+    if i > n then return i end
+    local t0 = clock()
+    repeat
+        fn(list[i], list[i + 1], list[i + 2])
+        i = i + 3
+    until i > n or clock() - t0 >= budget
+    return i
+end
+local function warmAdd(a, bag, slot)
+    local n = warm.n
+    warm.list[n + 1], warm.list[n + 2], warm.list[n + 3] = a, bag or false, slot or false
+    warm.n = n + 3
+end
+-- What's in your bank, as last read (Flow Banker's take-out list asks about each).
+local function warmBank()
+    warm.bank, warm.wantBank = true, false
+    local items = ns.db and ns.db.bank and ns.db.bank.items
+    for id, count in pairs(type(items) == "table" and items or {}) do
+        if type(id) == "number" and type(count) == "number" and count > 0 then warmAdd(id) end
+    end
+end
+local function warmStart()
+    wipe(warm.list)
+    warm.i, warm.n, warm.pending, warm.bank = 1, 0, false, false
+    pcall(D.EachBagItem, D, function(bag, slot, link) warmAdd(link, bag, slot) end)
+    if warm.wantBank then warmBank() end
+end
+local function warmOne(a, bag, slot)
+    if bag then pcall(D.Decide, D, bag, slot, a) else pcall(D.DecideId, D, a) end
+end
+-- Is every bag slot decided since the verdicts were last forgotten (withBank: and everything in
+-- your bank)? Asking with the bank puts its things in the queue.
+function D.Warmed(withBank)
+    if withBank and not warm.bank then
+        if warm.pending then warm.wantBank = true else warmBank() end
+    end
+    return (not warm.pending) and warm.i > warm.n
+end
+-- fn() once everything is decided (straight away when it already is).
+function D.WhenWarm(fn, withBank)
+    if D.Warmed(withBank) then fn() return true end
+    warm.waiting[#warm.waiting + 1] = fn
+    return false
+end
+-- How many are still to decide (-1: not begun). (tests, /flow bags)
+function D.WarmLeft() return warm.pending and -1 or math.max(0, (warm.n - warm.i + 1) / 3) end
+-- One frame's share. budget, clock: for the tests. -> true when all is decided
+function D.WarmStep(budget, clock)
+    if warm.pending then warmStart() end
+    warm.i = D.Drain(warm.list, warm.i, warm.n, budget or D.WARM_MS, clock or debugprofilestop or function() return 0 end, warmOne)
+    -- (Forgotten again by something on the way: from the start, next frame.)
+    if warm.pending or warm.i <= warm.n then return false end
+    if warm.waiting[1] then
+        local list = warm.waiting
+        warm.waiting = {}
+        for _, fn in ipairs(list) do pcall(fn) end
+    end
+    return true
+end
+do
+    local step = ns.perf.Wrap(D.WARM_PERF, function() D.WarmStep() end)
+    local driver = CreateFrame("Frame")
+    ns.perf.SetOnUpdate(driver, function()
+        if warm.pending or warm.i <= warm.n or warm.waiting[1] then step() end
+    end)
 end
 
 ns:OnLoad(function(saved)

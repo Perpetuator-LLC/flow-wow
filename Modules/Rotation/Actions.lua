@@ -850,6 +850,17 @@ local upgradeCache, upgradeAt = {}, {}
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP" }) do
     ns:On(ev, function() wipe(upgradeAt) end)
 end
+-- (0.35.936) While Flow decides your bags again, a few items each frame (D.Warmed, Disposition.lua),
+-- the answer before stands: asking then decided every slot left in this one frame, 63 ms after a
+-- bag change ("flow actions: gear:upgrade", 0.35.933). Unless what you wear changed since: then
+-- nothing, so the key never offers again what you just put on.
+-- Pure: last: the answer before (nil: none); gearChanged: what you wear changed since it.
+function X.WhileDeciding(last, gearChanged)
+    if gearChanged or not last then return {} end
+    return last
+end
+local gearChanged = false
+ns:On("PLAYER_EQUIPMENT_CHANGED", function() gearChanged = true end)
 -- (0.35.629) The next ask works it out again (Gear/UpgradeNotice.lua: talents read late, item data
 -- that came after the first look, the half-minute fresh look).
 function X.ForgetUpgrades() wipe(upgradeAt) end
@@ -857,6 +868,9 @@ function X.Upgrades(weaponsOnly)
     -- Asked ten times a second: reuse the answer until bags or gear change (or 2 s).
     local k = weaponsOnly and "w" or "all"
     if upgradeAt[k] and GetTime() - upgradeAt[k] < 2 then return upgradeCache[k] end
+    local D = ns.disposition
+    if D and D.Warmed and not D.Warmed() then return X.WhileDeciding(upgradeCache[k], gearChanged) end
+    gearChanged = false
     local list = X.FindUpgrades(weaponsOnly)
     upgradeCache[k], upgradeAt[k] = list, GetTime()
     return list

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.35.936
+
+- **Fewer hitches around your bags and the bank, and two things off Flow's problems list that weren't
+  Flow's.** From the diagnostics of 12 December:
+  - **Opening your bags or the bank, and looting, no longer stall a frame.** Every time your bags changed,
+    Flow forgot what it had decided about each item, and the next thing that asked (the marks on your bag
+    slots, Flow Banker's lists, the Flow key's "equip this upgrade", its selling errand at the bank) decided
+    your whole bag or your whole bank at once: 45 to 63 ms in one frame, twenty times in a session. Flow now
+    decides them again a few each frame, and those lists wait the fraction of a second it takes. The marks
+    on your slots can come a moment later than before after a change.
+  - **The route is gathered again less often.** The once-a-minute refresh is skipped when something else had
+    the route gathered in the last minute, and Flow Banker's look at your bags asks for a refresh only when
+    it found something new. (A refresh was never one long frame: /flow perf listed each refresh's whole
+    cost, spread over some 16 frames, in a way that read like one. It says so now.)
+  - **"Internal mail database error" is no longer counted against Flow** unless Flow read the mailbox in the
+    second before it. Flow only reads your letters, it takes nothing out of them; the one on record came
+    while things were being taken out, four seconds after Flow's last read. Each one is still written in
+    the log.
+  - **The arrow passing through a gate isn't a "flip".** Following a trail to a city's gate, then the gate,
+    then the trail on the other side was counted as the arrow changing its mind. And a trail you're
+    following is now kept until you're 80 yards from it (it was dropped at 60 and only picked up again
+    within 40, so it could come and go beside you). A real flip now records both ways, both reasons and how
+    far the step was.
+  - Checked, nothing to fix: the 183 ms on opening the auction house was the last read of the old price
+    history file. The file saved since is in the packed form (0.35.930), so the next visit should be quick.
+
 ## 0.35.935
 
 - **Flow's buttons and the cooldowns row go away when they have nothing to say, and say how long is left

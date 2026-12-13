@@ -5554,6 +5554,22 @@ N.howWhy = nil
 function N.CloseEnough(d, wasNear)
     return d < (wasNear and N.NEAR_OUT or N.NEAR_IN)
 end
+-- (0.35.936) Pure: what the arrow leads to for the step: someone who carries you ("ride"), a flight
+-- master ("fly"), the first gate on the way (by its place), or the step itself.
+function N.ArrowTarget(ride, fly, via)
+    if ride then return "ride" end
+    if fly then return "fly" end
+    local gate = type(via) == "table" and type(via.points) == "table" and via.points[1] or nil
+    if gate and gate.wx then return string.format("gate %d,%d", gate.wx, gate.wy) end
+    return "step"
+end
+-- (0.35.936) Pure: how near a walked trail must be to start along it: N.TRAIL_START yards, and
+-- N.TRAIL_START_KEEP for the step whose trail you were following when it was planned again. The
+-- trail is planned again once you're 60 yd off it, and one was only picked up within 40: between
+-- the two the arrow let go of a trail beside you and took it again a few steps on ("no trail near
+-- you", direct and path).
+N.TRAIL_START, N.TRAIL_START_KEEP = 40, 80
+function N.TrailStart(had) return had and N.TRAIL_START_KEEP or N.TRAIL_START end
 local nearKey
 local function steerTo(p, pt, direct, key, inside)
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
@@ -5575,7 +5591,7 @@ local function steerTo(p, pt, direct, key, inside)
         lastRouteAt = now
         local had = route ~= nil and route.goalKey == key   -- (following one for this step: it keeps a little give)
         route = nil
-        local s = not (trailOff.key == key and now < trailOff.till) and nearestNode(p.cont, p.wx, p.wy, 40) or nil
+        local s = not (trailOff.key == key and now < trailOff.till) and nearestNode(p.cont, p.wx, p.wy, N.TrailStart(had)) or nil
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
         N.howWhy = (trailOff.key == key and now < trailOff.till) and "the trail led off at a wide angle"
             or (not s and "no trail near you") or (not t and "no trail near the step") or "no trail to it"
@@ -7260,7 +7276,10 @@ local function update()
     mark("the way there")
     -- (0.35.708) The way the arrow takes changing back and forth for the same step: noted (RouteWatch.lua).
     -- (0.35.880) Not in the air: you aren't walking it (half the flips kept were on a flight, RW.HowCounts).
-    if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy) end
+    -- (0.35.936) With what the arrow leads to (the step, a gate, a flight master): another target isn't a flip.
+    if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then
+        pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.howWhy, N.ArrowTarget(N.ride, N.fly, N.via), choice.d)
+    end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.
     local hop
@@ -7450,6 +7469,13 @@ function N.LookNow(poked, dirty, dirtyLooked, acc, every)
 end
 -- The route gathered again with no event to ask for it (was every 30 s).
 N.QUIET_GATHER = 60
+-- (0.35.936) Pure: is the gathering with no event due? acc: seconds since the last one of its kind;
+-- sinceAny: seconds since any gathering finished. One that an event asked for a moment ago has read
+-- everything this one would: it waits its minute from that one too.
+function N.QuietDue(acc, sinceAny, every)
+    every = every or N.QUIET_GATHER
+    return acc > every and (sinceAny or math.huge) > every
+end
 function N.ArrowEvery(moving, fight, lite)
     local e = N.ARROW_EVERY
     if fight then return e.fight end
@@ -7479,6 +7505,7 @@ function N.MarkAgain() if gathering then again = true end end
 local collectSoon
 local function finishRefresh()
     pendingCollect, gathering, busy = false, false, false
+    N.gatheredAt = GetTime()   -- (N.QuietDue)
     if again then again = false; collectSoon(false, "a change while gathering") end
 end
 local function collectSpread()
@@ -7547,7 +7574,7 @@ collectSoon = function(quiet, why)
         return
     end
     pendingCollect = true
-    gatherWhy = why or (quiet and "every 30 s") or "?"
+    gatherWhy = why or (quiet and "a minute with no event") or "?"
     C_Timer.After(1, collectSpread)
 end
 local function scheduleCollect(why) collectSoon(false, why) end
@@ -7644,7 +7671,7 @@ ns:OnLoad(function(saved)
         -- N.QUIET_GATHER s, and never in a fight or lite mode (0.35.796).
         local lite = ns.Lite and ns.Lite()
         local fight = ns.InFight and ns.InFight() or false
-        if collectAcc > N.QUIET_GATHER and not lite and not fight then collectAcc = 0; collectSoon(true) end
+        if not lite and not fight and N.QuietDue(collectAcc, GetTime() - (N.gatheredAt or -1000)) then collectAcc = 0; collectSoon(true) end
         -- (What a fight or lite mode held back: once its gap has passed, or it has ended.)
         if N.litePending and N.GatherNow() == "now" then collectSoon(true, "held back in a fight or lite mode") end
         -- A full look every N.ArrowEvery seconds, or at once when the route
@@ -7885,7 +7912,10 @@ end
 
 -- Timed for /flow perf.
 N.Collect = ns.perf.Wrap("route: gather steps", N.Collect)
-ns.perf.PartsLabel("route: gather steps", "refreshed after", 8)   -- (each cause: collectSpread)
+-- (0.35.936) Each cause's "worst" is one whole refresh, all its frames together (a source a frame,
+-- then the plan: some 16 frames), never one frame's time, which is what the rows "gather: ..." and
+-- this row's own worst say. The label says so: 63 ms "every 30 s" read as a hitch, and wasn't one.
+ns.perf.PartsLabel("route: gather steps", "whole refreshes (each over some 16 frames, not one), after", 8)   -- (each cause: collectSpread)
 
 -- A Flow window you can switch off (/flow nav off): the menus offer it back (Menu.lua).
 -- The Flow menu's "Arrow" section: its style (one of three), its colour,

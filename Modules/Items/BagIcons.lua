@@ -638,10 +638,17 @@ end)
 -- shows) or nil.
 -- (0.35.848: every loot (BAG_UPDATE_DELAYED) rebuilt Flow Banker's two lists with every bag
 -- shut, painting nothing: the 60 ms hitch while you play.)
-function B.TickWork(dirty, open, anyShown, bankShown, roll)
-    if dirty then return anyShown and "all" or "later" end
+-- (0.35.936) warmed == false: Flow is still deciding your bags (and bank) again, a few items each
+-- frame (D.Warmed, Disposition.lua): "wait" (still dirty, asked again next frame), since the lists
+-- would decide everything left in this one frame: Flow Banker's list 45 ms, the take-out list 56 ms
+-- (x20 over 50 ms on 0.35.933). The bank's own pass waits the same way.
+function B.TickWork(dirty, open, anyShown, bankShown, roll, warmed)
+    if dirty then
+        if not anyShown then return "later" end
+        return warmed == false and "wait" or "all"
+    end
     if open and (roll or 1) < 0.1 then return "slots" end
-    if bankShown then return "bank" end
+    if bankShown and warmed ~= false then return "bank" end
     return nil
 end
 
@@ -674,8 +681,15 @@ ns:OnLoad(function(saved)
         if focus ~= B.lastFocus then B.lastFocus = focus; dirty = true end
         wasOpen = open
         local bankShown = B.BankShown()
-        local work = B.TickWork(dirty, open, open or bankShown or B.AnyBagShown(), bankShown, math.random())
-        if work == "all" then
+        local anyShown = open or bankShown or B.AnyBagShown()
+        -- (Only asked while something shows. With the bank's things, whether it's open or not: the
+        -- take-out list asks about each of them either way, for Flow Banker's grids.)
+        local warmed = true
+        if anyShown and D and D.Warmed then warmed = D.Warmed(true) end
+        local work = B.TickWork(dirty, open, anyShown, bankShown, math.random(), warmed)
+        if work == "wait" then
+            acc = 0.3   -- (looked at again next frame: the marks come as soon as all is decided)
+        elseif work == "all" then
             dirty = false
             refresh()
         elseif work == "slots" then
@@ -712,6 +726,9 @@ ns.commands.bags = function(arg)
             .. "Bottom: spec icons, green arrow up = better, red down = worse, grey dash = same.")
         print(string.format("  the same marks on the bank's slots: %s", B.bankHow and string.format("%d slot(s) found (%s)", B.bankButtons or 0, B.bankHow)
             or "the bank hasn't been open this session"))
+        local left = D and D.WarmLeft and D.WarmLeft() or 0
+        print(string.format("  verdicts forgotten %d time(s) this session (a bag, gear or skill change); %s", D and D.gen or 0,
+            left == 0 and "all decided again" or (left < 0 and "deciding again from the next frame" or (left .. " item(s) still to decide, a few each frame"))))
     end
 end
 

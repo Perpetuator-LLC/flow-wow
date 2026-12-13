@@ -2157,18 +2157,44 @@ function B.BagLookStart(after)
             -- far as it fits (0.35.467) and, for the auction house, only at a
             -- bank that has one near.
             local okT, take = pcall(B.TakeOut)
+            local was = B.LookSays(bagLook.stacks, bagLook.free, bagLook.take)
             bagLook.stacks, bagLook.free, bagLook.take = okS and stacks or bagLook.stacks or 0, free, okT and take or {}
             bagLook.at, bagLook.busy = GetTime(), false
             cache.at = -1000
-            if ns.nav and ns.nav.RequestCollect then pcall(ns.nav.RequestCollect, "Flow Banker looked at your bags") end
+            -- (0.35.936) Only when the look says something new: every look had the whole route gathered
+            -- again (some 60 ms over its frames), and most looks find what the one before did.
+            if B.LookSays(bagLook.stacks, bagLook.free, bagLook.take) ~= was and ns.nav and ns.nav.RequestCollect then
+                pcall(ns.nav.RequestCollect, "Flow Banker looked at your bags")
+            end
         end)
     end)
     return true
 end
+-- Pure: what a look found, in a word (the bank step is built from just these): "4 put away, 12 free,
+-- 3 out, 1 of them for the auction house". nil stacks: no look yet.
+function B.LookSays(stacks, free, take)
+    if stacks == nil then return "no look yet" end
+    local n = #(take or {})
+    return string.format("%d put away, %s free, %d out, %d of them for the auction house", stacks, tostring(free), n, n - #B.NotForAuction(take))
+end
 function B.BagLook(now)
     local fight = ns.InFight and ns.InFight()
     local calm = not fight and (ns.api.Safe(GetUnitSpeed("player")) or 0) == 0
-    if not fight and B.BagLookDue(bagLook.dirty, calm, now - bagLook.at) then B.BagLookStart() end
+    if not fight and not bagLook.waiting and B.BagLookDue(bagLook.dirty, calm, now - bagLook.at) then
+        -- (0.35.936) Once Flow has decided your bags and bank again, a few items each frame
+        -- (D.WhenWarm): the look's two parts decided all of them, up to 36 ms in a frame on 0.35.933.
+        local D = ns.disposition
+        if D and D.WhenWarm then
+            bagLook.waiting = true
+            D.WhenWarm(function()
+                bagLook.waiting = false
+                -- (A fight began meanwhile: still marked changed, the next gathering asks again.)
+                if not (ns.InFight and ns.InFight()) then B.BagLookStart() end
+            end, true)
+        else
+            B.BagLookStart()
+        end
+    end
     return bagLook.stacks, bagLook.free, bagLook.take
 end
 for _, ev in ipairs(B.SYNC_EVENTS) do ns:On(ev, function() bagLook.dirty = true end) end

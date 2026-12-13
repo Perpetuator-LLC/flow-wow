@@ -162,7 +162,7 @@ ns:Register("test", "hitches: Flow Banker looks at your bags in two later frames
         with(B, "Stacks", function() return 4 end, function()
         with(B, "TakeOut", function() return { { id = 1, action = "sell" } } end, function()
         with(ns.nav, "RequestCollect", function() asked = asked + 1 end, function()
-            L.busy = false
+            L.busy, L.stacks = false, nil   -- (no look yet: this one has news)
             local began = B.BagLookStart(function(fn) steps[#steps + 1] = fn end)
             t:ok(began, "a look begins")
             t:eq(lists, 0, "but nothing is read in this frame")
@@ -178,6 +178,11 @@ ns:Register("test", "hitches: Flow Banker looks at your bags in two later frames
             t:eq(L.stacks, 4, "stacks to put away")
             t:eq(L.take and #L.take, 1, "and what to take out")
             t:eq(asked, 1, "and the route is gathered again")
+            -- (0.35.936) A look that finds the same asks for nothing.
+            t:ok(B.BagLookStart(function(fn) steps[#steps + 1] = fn end), "another look begins")
+            steps[3](); steps[4]()
+            t:ok(not L.busy, "done")
+            t:eq(asked, 1, "the same found: the route isn't gathered again for it")
         end)
         end)
         end)
