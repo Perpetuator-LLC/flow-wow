@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.946
+
+- **Flow Banker's lists no longer run before the bank's things are decided** (not checked in game
+  yet). After a bag change Flow decides what to do with each item again, a few each frame, and the
+  lists that need every answer wait for it. When your bags changed again while that was going on, Flow
+  started over with your bags only and forgot it had been asked about the bank too: the lists waiting
+  ran anyway, and whatever asked next was told "not decided yet" (a self-test caught it on 0.35.945,
+  with 59 things in the bank left over). Starting over now keeps the bank's things in the queue.
+  - For the diagnostics: `/flow bags` says how often the verdicts were forgotten while Flow was still
+    deciding.
+
 ## 0.35.945
 
 - **A quicker way is taken by itself after 5 seconds** (not checked in game yet). "What if the auto

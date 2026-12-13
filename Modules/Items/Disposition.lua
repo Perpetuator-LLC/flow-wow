@@ -333,6 +333,7 @@ end
 -------------------------------------------------------------------------------
 D.WARM_MS = 4
 D.WARM_PERF = "bags: deciding again, a few each frame"
+D.warmAgain = 0   -- times the queue began again before it was through (/flow bags)
 -- Pure: works through a flat list (3 to an entry) from i to n, calling fn(a, b, c), until budget ms
 -- have gone by clock(), and always at least one. -> the next i (past n: all done)
 function D.Drain(list, i, n, budget, clock, fn)
@@ -358,10 +359,16 @@ local function warmBank()
     end
 end
 local function warmStart()
+    -- (0.35.946) The bank's things again when they were in the queue being dropped: the verdicts forgotten
+    -- midway (a bag change, a price read) began again with your bags only, the functions left with
+    -- D.WhenWarm(fn, true) ran with the bank undecided, and D.Warmed(true) then said no (the self-test
+    -- of 13 Dec: "all decided, the bank's things too: got false", 59 left).
+    local bank = warm.wantBank or warm.bank
+    if warm.i <= warm.n then D.warmAgain = D.warmAgain + 1 end
     wipe(warm.list)
     warm.i, warm.n, warm.pending, warm.bank = 1, 0, false, false
     pcall(D.EachBagItem, D, function(bag, slot, link) warmAdd(link, bag, slot) end)
-    if warm.wantBank then warmBank() end
+    if bank then warmBank() end
 end
 local function warmOne(a, bag, slot)
     if bag then pcall(D.Decide, D, bag, slot, a) else pcall(D.DecideId, D, a) end

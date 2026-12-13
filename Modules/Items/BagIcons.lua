@@ -727,7 +727,8 @@ ns.commands.bags = function(arg)
         print(string.format("  the same marks on the bank's slots: %s", B.bankHow and string.format("%d slot(s) found (%s)", B.bankButtons or 0, B.bankHow)
             or "the bank hasn't been open this session"))
         local left = D and D.WarmLeft and D.WarmLeft() or 0
-        print(string.format("  verdicts forgotten %d time(s) this session (a bag, gear or skill change); %s", D and D.gen or 0,
+        print(string.format("  verdicts forgotten %d time(s) this session (a bag, gear or skill change), %d of them while Flow was still deciding; %s",
+            D and D.gen or 0, D and D.warmAgain or 0,
             left == 0 and "all decided again" or (left < 0 and "deciding again from the next frame" or (left .. " item(s) still to decide, a few each frame"))))
     end
 end
