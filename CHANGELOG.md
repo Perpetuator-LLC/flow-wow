@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.999
+
+- **Flow Look's key picks a live mob nobody else has** (not checked in game yet). "Every time I hit the button, it
+  would take who I had targeted and detarget, then retarget them ... If one was killed, it would target it even
+  though it was dead." The key's macro cleared your target and put it back on every look, and the game's search by
+  name doesn't skip the dead or someone else's.
+  - Your target is a live one of them nobody else has: it's kept, never cleared, and the press casts your tag spell.
+  - Otherwise Flow picks the first live, free one in sight (in your tag spell's range when the game says) and the
+    press targets it by its nameplate and tags it, only if it was found.
+  - All in sight dead, someone else's or out of range: the press changes nothing and the button says "No live
+    Silithid Invader in range"; the arrow keeps to the step's spots.
+  - Each press in the diagnostics says what was picked and how many were skipped dead, someone else's or out of range.
+
 ## 0.35.998
 
 - **The Meters tick in the Flow menu means "always shown"** (not checked in game yet). Meters set to show only in

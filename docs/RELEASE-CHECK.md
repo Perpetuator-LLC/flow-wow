@@ -24,6 +24,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0l. Flow Look picks a live mob of yours (0.35.999; unchecked)
+
+- [ ] At a contested spawn (Silithid Invader), target one someone else tagged, press Flow Look's key. **See:** your target is not cleared and put back; a live free one in sight is targeted and tagged in the same press, else "No live Silithid Invader in range" and no cast.
+- [ ] A dead one targeted: the press never tags it. A live free one targeted: the press only casts the tag spell (no target flicker).
+- [ ] `/reload`, `tools\read-diag.ps1`: each "press" line under Flow Look ends "picked keep / plate nameplateN / none; skipped N dead, N someone else's, N out of range". If "plate" presses never change your target, `/target nameplateN` doesn't work in a macro on Forever: report it.
+
 ## 0k. Every dropper under Ctrl (0.35.997; unchecked)
 
 - [ ] Point at Silithid Talon (or any quest drop). **See:** "Drops from N creatures: <name> NN%, <name> NN% ..." and no stack count on that line.

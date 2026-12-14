@@ -515,7 +515,8 @@ function L.StartPress(b)
     local function attr(name) if get then return get(b, name, "LeftButton") end return b:GetAttribute(name) end
     local okT, tname = pcall(UnitName, "target")
     L.current = { at = date("%H:%M:%S"), t = GetTime(), combat = InCombatLockdown() and true or false,
-                  type = attr("type"), unit = attr("unit"), spell = attr("spell"), before = okT and A.Safe(tname) or nil }
+                  type = attr("type"), unit = attr("unit"), spell = attr("spell"), before = okT and A.Safe(tname) or nil,
+                  pick = L.lastPick and L.PickLine(L.lastPick) or nil }
 end
 function L.FinishPress()
     local c = L.current
@@ -531,7 +532,7 @@ function L.PressLine(c)
     return string.format("%s: set to %s %s%s (%s); target %s -> %s; cast %s; the game said %s", tostring(c.at),
         tostring(c.type or "nothing"), tostring(c.spell or c.unit or "-"), (c.spell and c.unit) and (" on " .. tostring(c.unit)) or "",
         c.combat and "in a fight" or "out of a fight", tostring(c.before or "none"), tostring(c.after or "none"),
-        tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing")
+        tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing") .. (c.pick and ("; picked " .. c.pick) or "")
 end
 ns:On("UI_ERROR_MESSAGE", function(_, message)
     local c = L.current
@@ -577,6 +578,100 @@ function L.MacroBody(mode, names, exact, tag)
         lines[#lines + 1] = "/targetlasttarget [noexists]"
     end
     return table.concat(lines, "\n")
+end
+-- (0.35.999) "Every time I hit the button, it would take who I had targeted and detarget, then retarget
+-- them, then detarget them ... If one was killed, it would target it even though it was dead ... other
+-- people got the tags." Silithid Invaders, 13 Dec. The macro's looking lines began with /cleartarget and
+-- ended with /targetlasttarget [noexists], so a press with a dead or someone else's Invader targeted
+-- cleared it and put it back, and the game's /target by name doesn't skip the dead or the tapped. Now
+-- Flow picks, out of a fight, among the matching mobs it can see (your target and their nameplates), and
+-- the macro does only what the pick says:
+--   keep:  your target is a live one nobody else has: never cleared or flipped, the tag spell on it;
+--   plate: the first live free one in sight (in your tag spell's range when the game says): targeted by
+--          its nameplate, tagged in the same press only if it was found, your old target back if not;
+--   none:  the ones in sight are all dead, someone else's or out of range: the press changes nothing;
+--   look:  none in sight: the game's own search by name (as before), tagged only if alive.
+-- A macro can ask "dead" ([nodead]) but not "someone else's": that's why Flow picks between presses.
+-- Pure. cands: { { unit, isTarget, dead, tapped, inRange (false: out of range, nil: unknown) } }
+-- -> { how = "keep"|"plate"|"none"|"look", unit = chosen, skipped = { dead, tapped, range } }
+function L.PickMob(cands)
+    local skipped = { dead = 0, tapped = 0, range = 0 }
+    local best, bestN
+    for _, c in ipairs(cands or {}) do
+        if c.dead then skipped.dead = skipped.dead + 1
+        elseif c.tapped then skipped.tapped = skipped.tapped + 1
+        elseif c.isTarget then return { how = "keep", unit = c.unit, skipped = skipped }
+        elseif c.inRange == false then skipped.range = skipped.range + 1
+        else
+            local n = tonumber(tostring(c.unit):match("(%d+)$")) or 0
+            if not best or n < bestN then best, bestN = c.unit, n end
+        end
+    end
+    -- (Your target, live and free, wins over any nameplate, wherever it stood in the list.)
+    for _, c in ipairs(cands or {}) do
+        if c.isTarget and not c.dead and not c.tapped then return { how = "keep", unit = c.unit, skipped = skipped } end
+    end
+    if best then return { how = "plate", unit = best, skipped = skipped } end
+    if #(cands or {}) > 0 then return { how = "none", skipped = skipped } end
+    return { how = "look", skipped = skipped }
+end
+-- Pure: the macro for a pick. tag: the spell to cast (nil: none you can cast now).
+function L.PickBody(pick, names, exact, tag)
+    local how = pick and pick.how or "look"
+    if how == "keep" then
+        return tag and L.MacroBody("tag", names, exact, tag) or "/click FlowLookButton"
+    elseif how == "none" then
+        return "/click FlowLookButton"
+    elseif how == "plate" then
+        local lines = { "/click FlowLookButton", "/cleartarget", "/target " .. tostring(pick.unit) }
+        if tag then lines[#lines + 1] = "/cast [@target,harm,nodead] " .. tag end
+        lines[#lines + 1] = "/targetlasttarget [noexists]"
+        return table.concat(lines, "\n")
+    end
+    return L.MacroBody(tag and "both" or "target", names, exact, tag)
+end
+-- Pure: the button's line for a pick. name: the first name looked for; plateName: the picked one's.
+function L.PickWords(pick, name, plateName, tag)
+    local how = pick and pick.how or "look"
+    if how == "keep" then return tag and ("Tag " .. tostring(plateName or name) .. ": " .. tag) or ("Got " .. tostring(plateName or name)) end
+    if how == "plate" then return (tag and "Target and tag " or "Target ") .. tostring(plateName or name) .. " (in sight)" end
+    if how == "none" then return "No live " .. tostring(name) .. " in range" end
+    return "Look for " .. tostring(name)
+end
+-- Pure: a pick in words, for the diagnostics.
+function L.PickLine(pick)
+    if not pick then return "no pick" end
+    local s = pick.skipped or {}
+    return string.format("%s%s; skipped %d dead, %d someone else's, %d out of range", tostring(pick.how),
+        pick.unit and (" " .. tostring(pick.unit)) or "", s.dead or 0, s.tapped or 0, s.range or 0)
+end
+-- The matching mobs Flow can see now: your target and the nameplates it has seen with one of the names.
+function L.Candidates(names, exact, tag)
+    local out = {}
+    local function one(unit, isTarget)
+        local okE, e = pcall(UnitExists, unit)
+        if not (okE and A.Safe(e)) then return end
+        local okD, dead = pcall(UnitIsDead, unit)
+        local okT, tapped = pcall(UnitIsTapDenied, unit)
+        local inRange
+        if tag then
+            local okR, r = pcall(function()
+                if C_Spell and C_Spell.IsSpellInRange then return C_Spell.IsSpellInRange(tag, unit) end
+                if IsSpellInRange then return IsSpellInRange(tag, unit) end
+            end)
+            r = okR and A.Safe(r) or nil
+            if r ~= nil then inRange = (r == true or r == 1) end
+        end
+        out[#out + 1] = { unit = unit, isTarget = isTarget, dead = okD and A.Safe(dead) == true, tapped = okT and A.Safe(tapped) == true, inRange = inRange }
+    end
+    local okN, tname = pcall(UnitName, "target")
+    local okC, canAttack = pcall(UnitCanAttack, "player", "target")
+    if okN and L.Match(A.Safe(tname), names, exact) and okC and A.Safe(canAttack) then one("target", true) end
+    for unit in pairs(L.plates) do
+        local okS, same = pcall(UnitIsUnit, unit, "target")
+        if not (okS and A.Safe(same)) then one(unit, false) end
+    end
+    return out
 end
 -- Makes the macro, or rewrites it when its lines change (out of a fight: the game allows it only then).
 -- -> true while there is one to run. Its last error is kept for the diagnostics.
@@ -670,34 +765,25 @@ function L.Apply()
     --   * your target is it, and nobody else's: the next press casts the tag spell on it.
     -- Its first line clicks this button (Flow counts the press and says how it went); the button itself
     -- does nothing else.
-    local found = L.Match(tname, names, exact)
-    local canAttack = ns.rotation and ns.rotation.Yes and ns.rotation.Yes(UnitCanAttack("player", "target"), false) or false
-    local free = found and canAttack and not L.Tapped("target")
-    local tag = free and (L.TagSpell() or pullSpell()) or nil
-    -- (0.35.761) "Have to hit it 2 times ... macro is still better, one click to do it all." One press
-    -- targets and tags, while no matching mob in sight is someone else's (a macro can't ask that: Flow does,
-    -- between presses). With one that is, it targets first and Flow checks before the tag on the next.
-    local mode, quick = L.ModeFor(tag ~= nil, L.TagSpell(), L.AnyTapped(L.plates, L.Tapped))
-    if mode == "both" then tag = quick end
-    local body = L.MacroBody(mode, names, exact, tag)
+    -- (0.35.999) Flow picks among the matching mobs it sees (L.PickMob): your live free target is kept,
+    -- else a live free one in sight by its nameplate, none when all in sight are dead, someone else's or
+    -- out of range, and the game's search by name only when none is in sight. The tag spell (your quick
+    -- tag, else the pull) goes with it in the same press.
+    local tag = L.TagSpell() or pullSpell()
+    local pick = L.PickMob(L.Candidates(names, exact, tag))
+    L.lastPick = pick
+    local body = L.PickBody(pick, names, exact, tag)
     local macroOk = L.EnsureMacro(body)
-    local sig = mode .. ":" .. (tag or names[1]) .. ":" .. (fromStep and "step:" or "") .. tostring(L.FreePlate(L.plates, L.Tapped)) .. ":" .. tostring(L.AnyTapped(L.plates, L.Tapped))
+    local mode = (pick.how == "keep" and tag) and "tag" or pick.how
+    local sig = mode .. ":" .. tostring(tag) .. ":" .. names[1] .. ":" .. (fromStep and "step:" or "") .. tostring(pick.unit)
     if sig ~= btn.sig then
         btn.sig = sig
         for _, a in ipairs({ "type", "spell", "unit" }) do btn:SetAttribute(a, nil) end
-        local plate = L.FreePlate(L.plates, L.Tapped)
-        if mode == "tag" then
-            btn.icon:SetTexture(select(2, A.SpellInfo(tag)) or L.ICON)
-            btn.text:SetText("Tag " .. tostring(tname) .. ": " .. tag)
-        elseif mode == "both" then
-            btn.icon:SetTexture(select(2, A.SpellInfo(tag)) or L.ICON)
-            btn.text:SetText((plate and ("Target and tag " .. tostring(L.plates[plate]) .. " (in sight)")) or ("Look for " .. names[1] .. ": one press targets and tags"))
-        else
-            btn.icon:SetTexture(L.ICON)
-            local tapped = L.AnyTapped(L.plates, L.Tapped)
-            btn.text:SetText(tapped and "Someone else's in sight: target first, then tag" or (plate and ("Target " .. tostring(L.plates[plate]) .. " (in sight)"))
-                or (fromStep and ("Your step: " .. names[1])) or ("Look for " .. names[1] .. (#names > 1 and string.format(" (+%d)", #names - 1) or "")))
-        end
+        btn.icon:SetTexture((tag and pick.how ~= "none" and select(2, A.SpellInfo(tag))) or L.ICON)
+        local who = (pick.how == "keep" and tname) or (pick.unit and L.plates[pick.unit]) or nil
+        local line = L.PickWords(pick, names[1], who, tag)
+        if pick.how == "look" and fromStep then line = "Your step: " .. names[1] end
+        btn.text:SetText(line)
     end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
     setKeys(host, true, macroOk)
@@ -1016,6 +1102,11 @@ function L.AfterPress()
     L.lastTryAt = GetTime()
     local mode = (btn.sig and btn.sig:find("^pull:")) and "pull" or "target"
     local line, say = L.PressWords(L.tries, found, names[1], mode)
+    -- (0.35.999) A dead one or someone else's targeted isn't "got it"; all in sight are: the button says so
+    -- instead of counting tries ("No live Silithid Invader in range"), and the arrow keeps to the step's spots.
+    local live = found and not L.Tapped("target")
+    if found and not live then line, say = L.PickWords({ how = "none" }, names[1]), nil
+    elseif not found and L.lastPick and L.lastPick.how == "none" then line = L.PickWords(L.lastPick, names[1]) end
     if found and L.lastFound == found then say = nil end   -- (said once, not at every press)
     L.lastFound = found
     -- (0.35.755) The tag cast on its nameplate: it isn't your target, but it's tagged.
