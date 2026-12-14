@@ -172,7 +172,8 @@ function PL.RecentIds(since) return PL.RecentOf(store().list, since) end
 
 -- Pure: a post in one line. coin(copper) -> text; date(t) -> text.
 function PL.Line(p, coin, date)
-    local parts = { string.format("#%d %s %s x%d @%s (%s, %s%s)", p.n or 0, date(p.t or 0), tostring(p.name), p.qty or 1, coin(p.each or 0),
+    local parts = { string.format("#%d %s %s x%d @%s%s (%s, %s%s)", p.n or 0, date(p.t or 0), tostring(p.name), p.qty or 1, coin(p.each or 0),
+        p.how and p.how ~= "flow" and (" " .. (p.how == "yours" and "your price" or "experiment's price")) or "",
         tostring(p.house or "?"), tostring(p.src or "?"), p.hrs and (", " .. p.hrs .. " h") or "") }
     if p.pAt then parts[#parts + 1] = string.format("price seen %.1f h before", ((p.t or 0) - p.pAt) / 3600) end
     local b = p.bk
@@ -233,6 +234,7 @@ function PL.Add(e, src)
     end
     local r = PL.Make(s.n, e, { house = AH and AH.House and AH.House() or nil, src = src, hours = d and ({ 12, 24, 48 })[d] or nil,
                                 priceAt = priceAt, book = book })
+    if src == "flow" and P and P.postHow then r.how = P.postHow end   -- (0.35.1011: the price's source)
     s.list[#s.list + 1] = r
     while #s.list > PL.MAX do table.remove(s.list, 1) end
     return r
@@ -311,4 +313,40 @@ function PL.Outcome(p)
     if p.heard then out[#out + 1] = string.format("first buyer %.1f h after posting", (p.heard - (p.t or 0)) / 3600) end
     if p.cut then out[#out + 1] = string.format("undercut after %d min", math.floor(p.cut / 60)) end
     return table.concat(out, ", ")
+end
+
+-- (0.35.1011) The auction house's own notices. No post has ever had "A buyer has been found" heard as a
+-- chat line on this client (0 of 78 kept on 13 Dec 2026), so the sale times and Posting.lua's raise for a
+-- quick sale never came. A newer auction house tells it with its own events; which ones come on Forever,
+-- and with what, isn't known yet: each is logged ("[ah] notice ...", in the diagnostics) and any text
+-- that reads as a sale line is taken as one.
+PL.NOTICE_EVENTS = { "AUCTION_HOUSE_SHOW_NOTIFICATION", "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", "AUCTION_HOUSE_SHOW_ERROR",
+                     "AUCTION_HOUSE_AUCTION_CREATED", "OWNED_AUCTIONS_UPDATED" }
+PL.noticed = {}
+-- Pure: the strings among an event's values, for reading as a sale line.
+function PL.Texts(...)
+    local out = {}
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if type(v) == "string" then out[#out + 1] = v end
+    end
+    return out
+end
+function PL.Notice(event, ...)
+    PL.noticed[event] = (PL.noticed[event] or 0) + 1
+    if PL.noticed[event] <= 20 then
+        local parts = {}
+        for i = 1, select("#", ...) do parts[#parts + 1] = tostring(A.Safe(select(i, ...))) end
+        ns:Log("ah", string.format("notice %s: %s", event, table.concat(parts, ", ")))
+    end
+    local P = ns.posting
+    for _, text in ipairs(PL.Texts(...)) do
+        if not (P and P.Parse) then return end
+        local what, name = P.Parse(A.Safe(text), _G.ERR_AUCTION_SOLD_S, _G.ERR_AUCTION_EXPIRED_S)
+        if what == "sold" then PL.Heard(store().list, name, time()) end
+        if what and P.OnSaleLine then pcall(P.OnSaleLine, text) end
+    end
+end
+for _, ev in ipairs(PL.NOTICE_EVENTS) do
+    ns:On(ev, function(...) PL.Notice(ev, ...) end)
 end

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.1011
+
+- **Flow Price Experiments, for developers** (not checked in game yet). "I'm not convinced you're really doing these
+  pricing experiments: can I have a window that shows the pricing experiments and the data we're collecting?"
+  - `/flow priceexp` (developer mode only: Flow Settings, More, or `/flow dev on`). It starts with the honest
+    answer: Flow runs no pricing experiment by itself. It asks 1% under the cheapest listing it saw, or your own
+    price, or the price of an experiment you started (`/flow exp`). Then the experiments, every item Flow would
+    post with where its price came from, the cheapest seen, the last read's prices and how your posts of it went,
+    and the latest posts.
+  - Found on the way: Flow has never once heard the game's "A buyer has been found" line on this client, so the
+    "ask more when it sold within minutes" rule never fired and sale times come from the mailbox. Flow now logs
+    the auction house's own notices to find where that line comes, and takes any that reads as a sale.
+  - Each post now keeps where its price came from: `/flow posts` says "your price" for one you typed. (Kingsblood
+    went up at 1.69s seven times over twelve days while it sold for 2 to 6.69s: a price kept in its row.)
+
 ## 0.35.1010
 
 - **Flow Top Bar goes all the way across again; the minimap moves for it** (not checked in game yet). "That's not

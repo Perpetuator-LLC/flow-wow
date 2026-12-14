@@ -128,7 +128,7 @@ From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the 
   sold, 2 expired: a bomb at 1.00x, Rusted Chain Boots at 1.32x).
 - **The leak is posting under the market.** 26 sold posts went under 0.95x the freshest cheapest Flow had
   seen: about 1.58g after the cut, at 1% under it instead. Deadly Throwing Axe 76s (48.75s against 1.30g),
-  Kingsblood ~35s (posted at 1.69s seven times while reads said 2.00-2.49s: cause not known yet), Wool Cloth
+  Kingsblood ~35s (posted at 1.69s seven times while reads said 2.00-2.49s: a kept "your price", see "Are pricing experiments really running?" below), Wool Cloth
   30s (the whole-silver rounding fixed in 0.35.653).
 - **Medium Hide**: the Horde cheapest went 3.00s (30 Nov), 3.69 and 3.97 (4 Dec), 4.88 (5 Dec, a search),
   5.00 (7 Dec), 4.25 (10 Dec; 1,441 listed in 316 auctions). We posted 1 at 3.65s (cheapest 3.69s, sold
@@ -157,6 +157,69 @@ reagents at their own prices):
   with no materials is marked `partial` (when read, at load, and when learned at a trainer), and the
   diagnostics' "recipes read" section lists them. Opening Blacksmithing and Mining once reads them again.
 
+## Are pricing experiments really running? (read from the code and saved data, 13 Dec 2026)
+
+**No, not by Flow itself.** Asked "I'm not convinced you're really doing these pricing experiments", the code says:
+- Flow Auctions asks 1% under the cheapest listing Flow last saw (`P.Price`; a silver under, in whole silver,
+  where copper prices aren't taken), or your own price (typed in the row, `ns.db.ah.yours`), or an experiment's
+  planned price (`X.Held`). Nothing ever tries a higher or lower price on purpose to learn from it.
+- The experiments (`Modules/Items/Experiments.lua`, `/flow exp`) are only the ones the player starts: four so far
+  (`vendorflip`, `wall`, `heavykit`, `leatherball`), the last posts on 4 Dec. Flow records every post of their
+  items and what came of it; it doesn't start or vary anything.
+- The one rule that moves a price by itself (`P.Raise`: ask more after a sale within minutes of posting) waits for
+  the game's "A buyer has been found" chat line. **It has never been heard**: 0 of 78 posts kept since 11 Dec have
+  `heard`, and no item in `ns.db.ah.posts` has `fast` or `lastSoldIn`. So that rule never fired, and every outcome
+  (Flow Prices' marks, the experiments' hours to sell, `/flow posts`) comes from mailbox letters, whose time is
+  when the mailbox was read. Why isn't known yet: from 0.35.1011 the auction house's own events
+  (`AUCTION_HOUSE_SHOW_NOTIFICATION`, `..._FORMATTED_NOTIFICATION`, `AUCTION_HOUSE_AUCTION_CREATED`,
+  `OWNED_AUCTIONS_UPDATED`) are logged as `[ah] notice ...` and any text in them that reads as a sale line is
+  taken as one (`PL.Notice`). Read the log after a session with a sale to see which one carries it.
+- Developer view: **Flow Price Experiments** (`/flow priceexp`, developer mode only, `Modules/Items/PriceExperiments.lua`)
+  shows this answer, the experiments, each item Flow would post with where its price came from and the data behind
+  it, and the latest posts.
+
+### Kingsblood: why 5 at 1.69s "never sold" when 2 at 1.69s had
+
+From the saved data (account `Flow.lua` and Sooth's own, saved 13 Dec 22:06; the post log, ledger and FlowPrices):
+- **Every Kingsblood post but the last was at exactly 1.69s**: 1 Dec (4), 2 Dec (20, 38), 4 Dec (10, 1), 5 Dec (8),
+  7 Dec (2), 13 Dec 09:14 (5), all by Flow Auctions (`src = "flow"`). Flow's own price follows the cheapest seen
+  and was never 1.69s after 1 Dec (reads 2.00s to 6.69s). With no experiment holding Kingsblood and no purchase of
+  it, the only way Flow Auctions posts one fixed price for twelve days is **a "your price" kept in the row**
+  (`ns.db.ah.yours[3356]`, "kept until you change it or empty the box"). It isn't there now: the boxes were emptied
+  before the 22:02 post, which went up at Flow's 2.62s. The table doesn't keep when it was set, so this is read
+  from the pattern, not seen; from 0.35.1011 each post keeps where its price came from (`how`: yours, exp, flow;
+  `/flow posts` says "your price"). The 0.35.917 note above ("cause not known yet") is this.
+- **The 2 that sold**: posted 7 Dec 12:27 at 1.69s (cheapest seen at 12:26: 2.45s); the sale letter was read
+  10 Dec 19:56 (when within those 3 days it sold isn't known: no sale notice is ever heard, above).
+- **The 5**: posted 13 Dec 09:14 at 1.69s. The search two minutes before showed 2,145 listed, the cheapest 3.48s
+  (25%: 3.65s): ours was 51% under every other unit. On a commodity house a buyer takes the cheapest units first,
+  so the first purchase of any Kingsblood takes ours. At 21:56 the cheapest was 2.65s (1,541 listed): the market
+  moved and units went. Flow's data can't say whether ours sold: no letter was read after 09:14 and no notice is
+  heard, so the post log says "open". Flow's book leaves your own listings out, so it can't see them either.
+  If the game's own Auctions tab still lists them, that is something Flow's data doesn't explain; check it there.
+- What doesn't explain it: being undercut (nobody was under 1.69s), a high price, or the auction's length (24 h;
+  not expired by 22:06).
+
+### Medium Leather at 1.47s
+
+Your price (`yours[2319] = 147`). Flow's book at the 21:57 post: cheapest 86c, 1,949 listed, **1,700 units under
+ours**. 1 at 1.00s and 4 at 1.47s sold between 10 and 13 Dec (letters read) while the cheapest was 0.79-1.02s: a
+buyer of many units sweeps every cheaper unit first, so a price above the cheapest sells only after those 1,700
+go (or a buyer takes that many at once). The 8 at 1.47s are a fair test of that; the post log will say.
+
+### What a real pricing experiment would need (proposed, not built)
+
+1. **Hear sales.** Find which event carries "A buyer has been found" on Forever (the `[ah] notice` lines); without
+   it there is no time-to-sell, only mailbox times.
+2. **See our own listings.** Read the game's owned auctions (`C_AuctionHouse.GetOwnedAuctions` or the owned-auction
+   events) at each visit: which of ours are still up, so "unsold" is known before the letter.
+3. **Arms, chosen by Flow.** For an item with steady sales (the market view's gone-an-hour), post alternate
+   batches at prices from a small set relative to the book (the cheapest -1%, the 10% price, the 25% price), one
+   arm per post, recorded with the post (`how = "exp:<arm>"`). Small batches, a cap on the gold at risk.
+4. **Score each arm** by gold an hour after cut and deposits (sold units x price x 0.95, less deposits lost,
+   over hours listed), with at least ~10 posts an arm before moving the default.
+5. **Show it** in Flow Price Experiments: arms, posts, sold within 24 h, hours to sell, gold an hour.
+Until 1 and 2 exist, step 3 would produce numbers that can't be trusted.
 ## The experiments (posted 2026-12-02, about 23:00, 48-hour auctions)
 
 `/flow exp` in game shows each one's posts, sales, hours to sell and deposits.

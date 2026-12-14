@@ -467,6 +467,8 @@ whole list, one line a feature with where to click and the version it came in, a
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
   one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Flow Price Experiments** (developer mode, `/flow priceexp`): whether Flow is running pricing experiments
+  (only the ones you start), each item's price and where it came from, the data behind it, the latest posts.
 - **Each post and what became of it**: `/flow posts` lists your posts, each with how the listings
   stood when you posted (the cheapest, the price at 10%, 25% and 50% of the units, how many were
   under yours), how old Flow's price was, which auction house, when the game said it sold, and

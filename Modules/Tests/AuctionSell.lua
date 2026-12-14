@@ -134,3 +134,45 @@ ns:Register("test", "click: pointing at a price chart dot fills the strip under 
     if wasItem then PC.item = wasItem; pcall(PC.Fill, PC) end
     if not was then f:Hide() end
 end)
+
+-- (0.35.1011) "I'm not convinced you're really doing these pricing experiments: can I have a window that shows
+-- the pricing experiments and the data we're collecting? ... behind a developer setting."
+ns:Register("test", "price experiments: the answer says Flow runs none by itself and when the sale notice was never heard", function(t)
+    local PX, P, PL = ns.priceExperiments, ns.posting, ns.postLog
+    local a = table.concat(PX.Answer({ exps = 0, posts = 78, heard = 0 }), " ")
+    t:ok(a:find("None has been started") ~= nil, "no experiment: says so")
+    t:ok(a:find("never changes a price to learn") ~= nil, "says Flow varies no price on purpose")
+    t:ok(a:find("Never heard") ~= nil and a:find("0 time%(s%) in 78") ~= nil, "a sale notice never heard is called out: " .. a)
+    local b = table.concat(PX.Answer({ exps = 4, active = 1, expPosts = 9, posts = 10, heard = 3 }), " ")
+    t:ok(b:find("4 experiment") ~= nil and b:find("Never heard") == nil, "with experiments and notices heard")
+    t:eq(PX.Source({ yours = true }):sub(1, 10), "your price", "your price is named")
+    t:eq(PX.Source({ held = true, yours = true }), "an experiment's planned price", "an experiment's price wins")
+    t:eq(P.HowOf({ yours = true }), "yours", "a post's price source: yours")
+    t:eq(P.HowOf({}), "flow", "a post's price source: Flow's")
+    local lines = table.concat(PX.ItemLines({ name = "Kingsblood", count = 5, each = 169, yours = true, flowEach = 343, seen = 347, seenAt = 0 },
+        { mn = 348, p10 = 350, p25 = 365, p50 = 380, u = 2145, t = 0 }, nil, 120, function(c) return c .. "c" end), " | ")
+    t:ok(lines:find("Flow's own price 343c") ~= nil and lines:find("51%% under the cheapest") ~= nil, "Kingsblood at 1.69s against 3.48s: " .. lines)
+    local texts = PL.Texts(1, "A buyer has been found for your auction of Kingsblood.", nil, true)
+    t:eq(#texts, 1, "only an event's strings are read as sale lines")
+end)
+
+ns:Register("test", "click: /flow priceexp opens Flow Price Experiments only in developer mode", function(t)
+    if InCombatLockdown() then return end
+    local PX = ns.priceExperiments
+    local f0 = PX._Frame()
+    local was = f0 and f0:IsShown()
+    swap(ns, "Dev", function() return false end, function()
+        if PX._Frame() then PX._Frame():Hide() end
+        local shown = PX:Open()
+        t:ok(not shown and not (PX._Frame() and PX._Frame():IsShown()), "not in developer mode: it stays shut")
+    end)
+    swap(ns, "Dev", function() return true end, function()
+        local ok, err = pcall(ns.commands.priceexp, "")
+        local f = PX._Frame()
+        t:ok(ok and f and f:IsShown(), "in developer mode /flow priceexp opens it" .. (ok and "" or (": " .. tostring(err))))
+        t:ok(f and (f.text:GetText() or ""):find("Are pricing experiments running") ~= nil, "it starts with the answer")
+        pcall(ns.commands.priceexp, "")
+        t:ok(not f:IsShown(), "again: it closes")
+    end)
+    if was then PX:Open() end
+end)

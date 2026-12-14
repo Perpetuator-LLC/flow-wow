@@ -279,6 +279,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **0.35.1011** Flow Price Experiments (developer mode): are experiments running, each item's price and where it came from, the data behind it. *`/flow priceexp`*
 - **0.35.1007** Flow Prices: point at a dot or one of your marks and what it was (price, when, how many, sold or not, who posted it) shows in a strip under the chart. *Alt + click an item*
 - **0.35.1006** A reset button beside your own price in Flow Auctions' Sell view, with what Flow's price is based on. *Flow Auctions, Sell, the round arrow*
 - **0.35.1005** Flow Auctions' Sell rows show the item (icon, colour, tooltip), light it in your bags, and the icon opens its price chart. *Flow Auctions, Sell*
@@ -399,6 +400,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Auctions (Summary, Sell, Buy, Market) | its tab on the auction house; `/flow auctions show` | 0.35.214 |
 | Flow Trader | the Buy view of Flow Auctions; `/flow trader` | 0.35.352 |
 | Flow Prices | `/flow price <item>`; Alt + click an item | 0.35.301 |
+| Flow Price Experiments (developer mode) | `/flow priceexp` | 0.35.1011 |
 | Flow Professions | its tab on the profession window; `/flow professions` | 0.22.0 |
 | Flow Batch | its tab on the profession window; `/flow batch` | 0.35.407 |
 | Flow Crafting Plan | `/flow craftplan` | 0.35.458 |

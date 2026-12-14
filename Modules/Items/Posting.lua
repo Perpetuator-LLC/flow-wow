@@ -521,14 +521,19 @@ function P:Post(row)
     posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain, time())
     posts()[row.id].name = row.name
     -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
+    -- (0.35.1011) Where the price came from, kept with the post (PostLog.lua): Kingsblood went up at 1.69s seven
+    -- times while the house said 2 to 3.5s, and nothing said it was a price kept in the row.
+    P.postHow = P.HowOf(row)
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, row.id, row.name, row.count, row.each, deposit, row.vendor) end
+    P.postHow = nil
     ns:Log("ah", string.format("posted %d x %s at %d each (%s, deposit %s, duration %d)", row.count, tostring(row.name), row.each,
         commodity and "commodity" or "item", tostring(deposit), P.Duration()))
     return true
 end
 
 -- "A buyer has been found for your auction of X" / "Your auction of X has expired".
-ns:On("CHAT_MSG_SYSTEM", function(msg)
+-- (0.35.1011: also fed by the auction house's own notices, PostLog.lua PL.Notice.)
+function P.OnSaleLine(msg)
     msg = A.Safe(msg)
     local what, name = P.Parse(msg, _G.ERR_AUCTION_SOLD_S, _G.ERR_AUCTION_EXPIRED_S)
     if not what then return end
@@ -549,7 +554,8 @@ ns:On("CHAT_MSG_SYSTEM", function(msg)
             end
         end
     end
-end)
+end
+ns:On("CHAT_MSG_SYSTEM", function(msg) P.OnSaleLine(msg) end)
 
 -------------------------------------------------------------------------------
 -- The window
@@ -798,6 +804,12 @@ function P:Fill()
     end
     f.next:SetEnabled(open and #list > 0)
     f.next:SetText(open and "Post next" or "At an auction house")
+end
+
+-- (0.35.1011) Pure: where a row's price came from: "exp" (an experiment's plan), "yours" (typed in the row), "flow".
+function P.HowOf(row)
+    if not row then return nil end
+    return row.held and "exp" or (row.yours and "yours" or "flow")
 end
 
 -- (0.35.1005) Pure: an item's name in its quality's colour (as the game writes it in bags and links).
