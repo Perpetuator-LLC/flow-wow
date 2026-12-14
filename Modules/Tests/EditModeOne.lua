@@ -87,3 +87,64 @@ ns:Register("test", "click: in Flow Edit Mode a click on an element shows its op
     h:Hide(); dummy:Hide()
     if not was then BE.Leave() end
 end)
+
+-- 0.35.1023: "I put Faerie Fire on Alt of button 1; it doesn't show that Ctrl got filled with Dash in exchange."
+ns:Register("test", "buttons: the swap's other half remembers why it moved, and says so", function(t)
+    local S, P = ns.situations, ns.buttonPins
+    local tab = { [1] = { ctrl = { step = { spell = "Faerie Fire" } }, alt = { step = { spell = "Dash" } } } }
+    local sets = S.Swap(tab, 1, "alt", { spell = "Faerie Fire" })
+    local m = sets[2] and sets[2].pin and sets[2].pin.moved
+    t:ok(m and m.spell == "Faerie Fire" and m.b == 1 and m.slot == "alt", "Dash on Ctrl: moved by Faerie Fire on Alt")
+    t:eq(sets[1].pin.moved, nil, "the one you chose isn't marked moved")
+    t:eq(P.MovedNote(m, 1, P.NAMES), "Moved here when you put Faerie Fire on " .. P.NAMES.alt, "the note")
+    t:eq(P.MovedNote({ spell = "Rip", b = 2, slot = "shift" }, 1, P.NAMES, function(b) return "button " .. b end),
+        "Moved here when you put Rip on button 2's " .. P.NAMES.shift, "from another button: which one")
+    t:eq(P.MovedNote(nil, 1, P.NAMES), nil, "nothing moved: no note")
+end)
+
+ns:Register("test", "click: Flow Buttons draws a press a swap filled apart (blue edge) with its note, and the grid fits the window", function(t)
+    if InCombatLockdown() then t:ok(true, "(in a fight)") return end
+    local BE, V, P, T = ns.buttonEdit, ns.buttonsView, ns.buttonPins, ns.theme
+    local was = BE.active
+    if not was then BE.Enter() end
+    local f = V._Frame()
+    -- The grid fits: every control's right edge inside the window's, measured.
+    t:eq(V.FitWidth({ 700 }, 50, 610, 10), 660, "a control 650 in: the window is 660 wide")
+    t:eq(V.FitWidth({ 400 }, 50, 610, 10), 610, "all inside: as it was")
+    V.Fit(f)
+    local over = 0
+    for _, r in ipairs(V.Rights(f)) do if r > f:GetRight() + 0.5 then over = over + 1 end end
+    t:eq(over, 0, "nothing past the window's right edge")
+    -- A press holding a spell, marked moved here by a swap, for the situation shown.
+    local saved = ns.db.buttonPins
+    ns.db.buttonPins = {}
+    local ok, err = pcall(function()
+        local key = V.SitKey and V.SitKey()
+        V.FillCells()
+        local cell
+        for b = 1, 4 do
+            for slot, c in pairs(f.rows[b].cells or {}) do
+                if not cell and c:IsShown() and c.step and c.step.spell and P.Pinnable(b, slot) then cell = c end
+            end
+        end
+        if not (cell and key) then t:ok(true, "(no press with a spell to try)") return end
+        P.Set(cell.b, cell.slot, { spell = cell.step.spell, moved = { spell = "Faerie Fire", b = 1, slot = "alt" } }, key)
+        t:ok(P.MovedOf(cell.b, cell.slot, key) ~= nil, "the moved mark is saved with the choice")
+        V.FillCells()
+        if cell.mine then
+            t:ok(cell.moved ~= nil, "the cell knows it was moved")
+            t:ok(cell.edgeCol == T.GLOW, "its own (blue) edge")
+            local lines = V.CellTip(cell.b, cell.slot)
+            t:ok(table.concat(lines, " "):find("Moved here when you put Faerie Fire", 1, true) ~= nil, "its tooltip has the note")
+        else
+            t:ok(true, "(the spell isn't usable here: not drawn as yours)")
+        end
+        P.Set(cell.b, cell.slot, { spell = cell.step.spell }, key)
+        t:eq(P.MovedOf(cell.b, cell.slot, key), nil, "chosen on the press itself: no longer marked moved")
+    end)
+    ns.db.buttonPins = saved
+    if ns.buttonPlan and ns.buttonPlan.Invalidate then ns.buttonPlan.Invalidate() end
+    pcall(V.FillCells)
+    if not ok then t:ok(false, tostring(err)) end
+    if not was then BE.Leave() end
+end)

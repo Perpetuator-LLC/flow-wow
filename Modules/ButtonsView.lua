@@ -35,7 +35,9 @@ V.WIDTH = 610      -- (0.35.879: 460, and a column for what each press casts)
 V.KEYS_TOP = -222   -- where the first key row starts, under how many, where they go, the two ticks and the presses' names (0.35.864: -184; 0.35.879: -208)
 -- (0.35.879) What each button's key and presses cast, a cell each: "add a column for what each button and press
 -- does, so I see the whole layout in one place and can change any slot's assignment" (ButtonPins.lua).
-V.CELL_X, V.CELL, V.CELL_GAP = 412, 22, 38
+V.CELL_X, V.CELL, V.CELL_GAP = 384, 22, 38   -- (0.35.1023: 412; the key boxes are narrower, so the View picker fits)
+V.KEY_W, V.KEY_GAP = 96, 104                -- (0.35.1023: 110 and 118)
+V.EDGE = 10                                 -- room kept inside the window's right edge
 V.CELL_SLOTS = { "key", "shift", "ctrl", "alt", "more" }
 V.CELL_LABELS = { key = "Key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "C+S" }
 local frame
@@ -62,6 +64,7 @@ function V.Title(b)
 end
 
 local function say(text) if frame then frame.status:SetText(text or "") end end
+V.Say = say   -- (0.35.1023: ButtonPins.lua says what a swap moved)
 local function busy()
     if InCombatLockdown() then say("|cffff7070Buttons can't change in a fight: after it.|r") return true end
     return false
@@ -230,8 +233,8 @@ local function build()
         row.title:SetJustifyH("LEFT")
         row.keys = {}
         for n = 1, 2 do
-            local k = small(f, "", 110)
-            k:SetPoint("TOPLEFT", 170 + (n - 1) * 118, top - (b - 1) * V.ROW)
+            local k = small(f, "", V.KEY_W)
+            k:SetPoint("TOPLEFT", 170 + (n - 1) * V.KEY_GAP, top - (b - 1) * V.ROW)
             k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             k:SetScript("OnClick", function(_, mb)
                 if mb == "RightButton" then
@@ -361,6 +364,39 @@ local function build()
     return f
 end
 
+-- Pure (0.35.1023): "the buttons in the Flow Buttons window run off its right edge: move them left / fit them."
+-- The width that holds every control: lefts and rights in the window's own units (so any UI scale), the window's
+-- left, the least width and the room kept inside the edge.
+function V.FitWidth(rights, left, minW, edge)
+    local w = minW or V.WIDTH
+    for _, r in ipairs(rights or {}) do
+        if r and left then w = math.max(w, math.ceil(r - left + (edge or V.EDGE))) end
+    end
+    return w
+end
+-- The right edges of the controls that sit at fixed places (not those hung from the window's own edges).
+function V.Rights(f)
+    local out = {}
+    local function add(r) if r and r.IsShown and r:IsShown() and r.GetRight then out[#out + 1] = r:GetRight() end end
+    for _, row in ipairs(f.rows or {}) do
+        for _, k in ipairs(row.keys or {}) do add(k) end
+        for _, c in pairs(row.cells or {}) do add(c) end
+    end
+    for _, c in ipairs(f.counts or {}) do add(c) end
+    for _, c in ipairs(f.layouts or {}) do add(c) end
+    add(f.deck and f.deck.label); add(f.bigMod and f.bigMod.label); add(f.swapGo)
+    local s = f.sitStrip
+    if s then add(s.pick); add(s.use); add(s.copy); add(s.reset); add(s.all) end
+    return out
+end
+-- Measure and widen: nothing past the right edge.
+function V.Fit(f)
+    f = f or frame
+    if not (f and f:GetLeft()) then return end
+    local w = V.FitWidth(V.Rights(f), f:GetLeft(), V.WIDTH, V.EDGE)
+    if math.abs((f:GetWidth() or 0) - w) > 0.5 then f:SetWidth(w) end
+    return w
+end
 -- Puts what's true now into the window.
 function V:Fill()
     local f = frame
@@ -459,11 +495,16 @@ function V.FillCells()
                 end
                 local others = P and P.Others and P.Others(b, slot, key) or 0
                 local col = mine and (T and T.arrow) or nil   -- (Flow's accent: one you chose)
+                -- (0.35.1023) Moved here by your change (the swap's other half): its own colour, and a note in its tooltip.
+                local moved = mine and P and P.MovedOf and P.MovedOf(b, slot, key) or nil
+                if moved then col = T and T.GLOW or col end
                 if col then c.edge:SetColorTexture(col[1], col[2], col[3], 1) else c.edge:SetColorTexture(0.25, 0.25, 0.3, 1) end
                 if c.more then
                     c.more:SetText(others > 0 and ("+" .. others) or "")
                     c.more:SetShown(others > 0)
                 end
+                c.moved = moved
+                c.edgeCol = col
                 c.step, c.mine, c.others = s, mine, others
             end
         end
@@ -486,6 +527,8 @@ function V.CellTip(b, slot)
     end
     if pin then
         lines[#lines + 1] = string.format("Yours (%s): %s.", P.CondName(nowKey), P.Name(pin))
+        local note = P.MovedNote and P.MovedNote(P.MovedOf(b, slot, nowKey), b, P.NAMES, function(n) return V.Title(n) end)
+        if note then lines[#lines + 1] = "|cff66ccff" .. note .. ".|r" end
     else
         lines[#lines + 1] = byDefault and "Follows Flow's pick (your rotation, your route, resting after a kill). Click to give it a spell of your own."
             or ("Flow's default for " .. P.CondName(nowKey) .. ".")

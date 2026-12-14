@@ -197,7 +197,7 @@ local function buildStrip(f)
     local s = {}
     s.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     s.label:SetText("View")
-    s.pick = small(f, "", 190)
+    s.pick = small(f, "", 170)   -- (0.35.1023: 190 ran past the window's edge)
     s.pick:SetPoint("LEFT", s.label, "RIGHT", 8, 0)
     s.pick:SetScript("OnClick", function() openMenu(V.SitItems) end)
     tip(s.pick, { "Which situation the Casts column shows", "A situation is your form (or hidden: Prowl, Stealth) and whether you're in a fight. "
@@ -354,6 +354,7 @@ function V.FillSit()
     s.copy:SetEnabled(not fight)
     s.reset:SetEnabled(not fight)
     V.FillAll()
+    if V.Fit then pcall(V.Fit, f) end   -- (0.35.1023: measured, nothing past the right edge)
 end
 
 -- ButtonsView's own fill, then the strip (kept first and called: the later file adds to it).

@@ -144,6 +144,20 @@ function P.Pinnable(b, slot) return b ~= nil and slot ~= nil end
 -- Pure: is this press's default "Flow's pick" (your rotation, your route, resting)? Button 1's key.
 function P.PickByDefault(b, slot) return b == 1 and slot == "key" end
 -- Every condition's pin on button b's press: { [cond] = pin }, or nil.
+-- Pure (0.35.1023): the note on a press a swap filled. moved: { spell, b, slot }, the choice that moved it;
+-- b: this press's button. "Moved here when you put Faerie Fire on Alt" (on another button: "on button 2's Alt").
+function P.MovedNote(moved, b, names, buttonName)
+    if type(moved) ~= "table" or not moved.spell then return nil end
+    local press = (names and names[moved.slot]) or tostring(moved.slot)
+    if moved.b ~= b then press = (buttonName and buttonName(moved.b) or ("button " .. tostring(moved.b))) .. "'s " .. press end
+    return string.format("Moved here when you put %s on %s", tostring(moved.spell), press)
+end
+-- The moved mark on a press for one situation, or nil.
+function P.MovedOf(b, slot, cond)
+    local c = P.Conds(b, slot)
+    local pin = c and cond and c[cond]
+    return type(pin) == "table" and pin.moved or nil
+end
 function P.Conds(b, slot)
     local row = store()[b]
     local c = type(row) == "table" and row[slot] or nil
@@ -178,6 +192,11 @@ function P.Set(b, slot, pin, cond)
             end
         end
         s[b][slot][cond] = (pin.pick and { pick = true }) or (pin.spell and { spell = pin.spell }) or { item = pin.item }
+        -- (0.35.1023) Moved here by a swap: why, kept with it (P.MovedNote). A choice made on this press itself has none.
+        local m = pin.moved
+        if type(m) == "table" and m.spell and m.b and m.slot then
+            s[b][slot][cond].moved = { spell = tostring(m.spell), b = tonumber(m.b), slot = tostring(m.slot) }
+        end
     else
         s[b][slot][cond] = nil
     end
@@ -207,6 +226,15 @@ function P.Choose(b, slot, pin, cond)
     local any = false
     for _, e in ipairs(sets) do
         if P.Set(e.b, e.slot, e.pin, cond) then any = true end
+    end
+    -- (0.35.1023) The swap's other half, said in Flow Buttons: "Dash moved to Ctrl when you put Faerie Fire on Alt".
+    local other = sets[2]
+    if any and other and other.pin and other.pin.moved then
+        local V = ns.buttonsView
+        local what = P.Name and P.Name(other.pin) or tostring(other.pin.spell or other.pin.item)
+        local note = P.MovedNote(other.pin.moved, other.b, P.NAMES, V and V.Title)
+        P.lastMoved = string.format("%s: %s (blue edge).", what, note and note:gsub("^M", "m") or "moved")
+        if V and V.Say then pcall(V.Say, P.lastMoved) end
     end
     return any, #sets
 end

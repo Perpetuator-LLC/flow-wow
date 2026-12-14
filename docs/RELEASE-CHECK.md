@@ -24,6 +24,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0s. What a swap moved; the grid fits (0.35.1023; unchecked)
+
+- [ ] Flow Edit Mode, View: Cat Form, in a fight. Put Faerie Fire on button 1's Alt. **See:** Alt orange-edged, Ctrl (Dash) blue-edged, the status line "Dash: moved here when you put Faerie Fire on Alt"; Ctrl's tooltip says the same.
+- [ ] **See:** the View picker, Copy to..., Reset, All and the C+S column all inside the window's right edge (try UI scale 0.64 and 1).
+
 ## 0r. One options window; Grow (0.35.1020; unchecked)
 
 - [ ] Flow Edit Mode. **See:** Buttons, Cooldowns, Buffs, Unit Frames on the window's title bar, gear still there; it says Flow Buttons.

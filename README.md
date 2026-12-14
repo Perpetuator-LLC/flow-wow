@@ -22,6 +22,8 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Flow Buttons shows what your change moved** (0.35.1023, not checked in game yet): put Faerie Fire on Alt and the
+  Dash it sent to Ctrl gets a blue edge and "Moved here when you put Faerie Fire on Alt". The grid fits the window.
 - **Click an element in Flow Edit Mode for its options** (0.35.1020, not checked in game yet): the window switches
   between Flow Buttons, Flow Cooldowns, Flow Buffs and Flow Unit Frames. The cooldowns and your buffs can grow up,
   down, left or right (by default up from the bottom half of the screen).

@@ -83,6 +83,12 @@ Right-click a Flow button, Flow Edit Mode. Above the grid of presses:
   - *A spell*: it's **swapped** in (`S.Swap`, `P.Choose`): what the press had goes to the press the chosen
     spell was on. A spell sits on one press only in a mode (`S.TableOf` takes a spell you placed off the
     press Flow's default had it on).
+  - *What a swap moved* (0.35.1023): the other half (Dash, sent to Ctrl when you put Faerie Fire on Alt) is
+    drawn with a **blue edge**, not your orange one, its tooltip says "Moved here when you put Faerie Fire on Alt",
+    and the window's status line says it at once. The mark is kept with the choice (`pin.moved`, `S.Swap`,
+    `P.MovedOf`, `P.MovedNote`); choosing a spell on that press yourself clears it.
+- The grid fits the window (0.35.1023): the key boxes are narrower, the presses start further left, and the
+  window measures its controls and widens if one would still pass its right edge (`V.Fit`, `V.FitWidth`).
 - **Using my changes / Using Flow's choices**: per mode (`S.MineOn`, `S.SetMine`, saved in
   `ns.db.buttonSit.off`). Flow's choices keeps yours and uses none.
 - **Copy to...**, **Reset to Flow's** (this mode or every one), **All** (every mode in a list under the window).

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.1023
+
+- **Flow Buttons shows what your change moved, and fits its window** (not checked in game yet). "I put Faerie Fire on
+  Alt of button 1; it doesn't show that Ctrl got filled with Dash in exchange: show that as an effect of my change."
+  - The press a swap filled (Dash on Ctrl) has a blue edge instead of your orange one; its tooltip says "Moved here
+    when you put Faerie Fire on Alt", and the window says it as you choose. Choosing that press yourself clears it.
+  - The presses and the View picker no longer run past the window's right edge: they sit further left, and the window
+    measures them and widens if one still would, at any UI scale.
+
 ## 0.35.1022
 
 - **Flow Top Bar no longer moves the minimap** (not checked in game yet). "In Edit Mode I can move the map myself, so

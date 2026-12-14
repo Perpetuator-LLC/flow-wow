@@ -502,6 +502,9 @@ function S.Swap(tab, b, slot, pin)
                 -- What this press had goes to where the chosen one was; with nothing here, that press is Flow's again.
                 local had = here and here.step or nil
                 local back = had and (had.pick and { pick = true } or had.spell and { spell = had.spell } or had.item and { item = had.item }) or nil
+                -- (0.35.1023) "It doesn't show that Ctrl got filled with Dash in exchange: show that as an effect of
+                -- my change": the moved one remembers why (Flow Buttons draws it apart, with a note).
+                if back then back.moved = { spell = pin.spell or pin.item or "Flow's pick", b = b, slot = slot } end
                 out[#out + 1] = { b = ob, slot = os, pin = back }
                 return out
             end
