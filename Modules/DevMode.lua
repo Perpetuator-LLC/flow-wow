@@ -38,15 +38,113 @@ function DM.Command(arg)
 end
 ns.commands.dev = DM.Command
 
-if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "more", topic = "advanced", label = DM.LABEL,
-        note = "(/flow dev on|off)",
-        tip = "Off for players: Flow's chat keeps to answers to what you typed and things you need to do. "
-            .. "On: Flow also says what it learned, what it read, errors it caught and each death's findings. "
-            .. "It's on by itself only on a developer install.",
-        get = function() return ns.Dev() end,
-        set = function(on) DM.Set(on) end }
+-------------------------------------------------------------------------------
+-- (0.35.1013) "At the very bottom of Flow Settings, a button you hit 5 times; it counts down, and at 5 it
+-- says developer mode's enabled." Not a tick among the players' settings: a button at the very bottom.
+-- Tapped while on, it asks once more ("Tap again to turn it off") and the next tap turns it off.
+-------------------------------------------------------------------------------
+DM.TAPS = 5
+DM.GAP = 3          -- seconds: a slower tap starts the count again
+DM.START = "Tap 5 times for developer mode"
+
+-- Pure: one tap. st: { n = taps so far, at = time of the last, asked = the turn-off was offered }; on: whether
+-- developer mode is on now. -> the new st, the button's words, and "on" / "off" when this tap changes it.
+function DM.Tap(st, on, now)
+    st = st or {}
+    local fresh = not st.at or (now - st.at) > DM.GAP
+    if on then
+        if st.asked and not fresh then return { at = now }, DM.START, "off" end
+        return { asked = true, at = now }, "Developer mode on. Tap again to turn it off", nil
+    end
+    local n = (fresh and 0 or (st.n or 0)) + 1
+    if n >= DM.TAPS then return { at = now }, "Developer mode on", "on" end
+    return { n = n, at = now }, string.format("%d more", DM.TAPS - n), nil
 end
+
+-- What the button says when the page shows (no tap yet).
+function DM.Resting(on) return on and "Developer mode on (tap to turn it off)" or DM.START end
+
+DM.tap = {}
+function DM.Click(b)
+    local st, words, change = DM.Tap(DM.tap, ns.Dev(), GetTime())
+    DM.tap = st
+    if change == "on" then DM.Set(true); ns:Print("developer mode is on: the Dev section is in the Flow menu.") end
+    if change == "off" then DM.Set(false); ns:Print("developer mode is off.") end
+    if b and b.SetText then b:SetText(change == "off" and DM.Resting(false) or words) end
+    return change
+end
+
+if ns.settings then
+    ns.settings.PageEnd = function(f, y)
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(300, 22)
+        b:SetPoint("TOPLEFT", 16, y - 10)
+        b:SetText(DM.Resting(ns.Dev()))
+        b:SetScript("OnClick", function(self) DM.Click(self) end)
+        b:SetScript("OnShow", function(self) DM.tap = {}; self:SetText(DM.Resting(ns.Dev())) end)
+        f.devButton = b
+        return y - 40
+    end
+end
+
+-------------------------------------------------------------------------------
+-- The Flow menu's Dev section, only in developer mode: every developer-only view and switch, one registration
+-- each ("devItem"): ns:Register("devItem", key, { label, tip, order, get/set (a tick) or open (an opener) }).
+-- "Turn the dev-only features on and see which you have."
+-------------------------------------------------------------------------------
+function DM.Items()
+    if not ns.Dev() then return {} end
+    local list = {}
+    for k, d in ns:Each("devItem") do if type(d) == "table" then list[#list + 1] = { key = k, def = d } end end
+    table.sort(list, function(a, b)
+        local oa, ob = a.def.order or 50, b.def.order or 50
+        if oa ~= ob then return oa < ob end
+        return tostring(a.def.label) < tostring(b.def.label)
+    end)
+    local out = {}
+    for _, e in ipairs(list) do
+        local d = e.def
+        if d.get and d.set then
+            local function on() local ok, v = pcall(d.get); return ok and v and true or false end
+            out[#out + 1] = { text = d.label, tip = d.tip, stay = true, checked = on(), devItem = e.key,
+                refresh = function(it) it.checked = on() end,
+                func = function() d.set(not on()) end }
+        elseif d.open then
+            out[#out + 1] = { text = d.label, tip = d.tip, func = d.open, devItem = e.key }
+        end
+    end
+    return out
+end
+if ns.menu then ns.menu.DevItems = DM.Items end
+
+local function run(cmd, arg) return function() local fn = ns.commands[cmd]; if fn then fn(arg) end end end
+ns:Register("devItem", "tests", { label = "Run the self-tests", order = 10, open = run("test", ""),
+    tip = "/flow test: every self-test now, the results in chat and in the diagnostics." })
+ns:Register("devItem", "testsReload", { label = "Self-tests at the next /reload", order = 11, open = run("test", "reload"),
+    tip = "/flow test reload: run them at the next reload even if this version passed." })
+ns:Register("devItem", "testsLogin", { label = "Self-tests after login", order = 12,
+    tip = "/flow test login on|off: also 8 s after login (they make the first seconds stutter).",
+    get = function() return ns.tests and ns.tests.AtLogin() end,
+    set = function(on) ns.db.tests = ns.db.tests or {}; ns.db.tests.atLogin = on and true or nil end })
+ns:Register("devItem", "priceexp", { label = "Flow Price Experiments", order = 5, open = run("priceexp", ""),
+    tip = "/flow priceexp: what Flow varies in its auction prices, each item's price with its source, the latest posts." })
+ns:Register("devItem", "problems", { label = "Problems Flow noticed", order = 20, open = run("problems", ""),
+    tip = "/flow problems: Lua errors, blocked actions, frames off the screen, each once with a count." })
+ns:Register("devItem", "diagnostics", { label = "Diagnostics in the copy box", order = 30, open = run("dump", ""),
+    tip = "/flow dump: the diagnostics snapshot (also saved at every /reload for tools\\read-diag.ps1)." })
+ns:Register("devItem", "perf", { label = "Performance", order = 40, open = run("perf", ""),
+    tip = "/flow perf: what took Flow's time." })
+ns:Register("devItem", "perfDeep", { label = "Time every OnUpdate, ticker and event", order = 41,
+    tip = "/flow perf deep on|off.",
+    get = function() return ns.perf and ns.perf.deep and true or false end,
+    set = function(on) ns.db.perf = ns.db.perf or {}; ns.db.perf.deep = on and true or false; if ns.perf then ns.perf.deep = ns.db.perf.deep end end })
+ns:Register("devItem", "rotDebug", { label = "Rotation debug lines", order = 50,
+    tip = "/flow rot debug: errors in the rotation and the fight records, in chat.",
+    get = function() return ns.db.rotation and ns.db.rotation.debug and true or false end,
+    set = function(on) ns.db.rotation.debug = on and true or false end })
+ns:Register("devItem", "off", { label = "Turn developer mode off", order = 99,
+    tip = "The Dev section goes; Flow's chat keeps to what players need. (The button at the bottom of Flow Settings turns it back on.)",
+    open = function() DM.Set(false); ns:Print("developer mode is off.") end })
 
 ns:Register("help", "dev", { order = 99, title = "Developer mode", lines = {
     "/flow dev on|off: Flow's chat lines and checks for people building Flow (off on a release). /flow dev auto: back to this install's own.",

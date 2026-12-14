@@ -32,6 +32,8 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
+- [ ] (0.35.1013) Flow Settings, scroll to the very bottom, tap "Tap 5 times for developer mode" five times. **See:** "4 more", "3 more", "2 more", "1 more", "Developer mode on"; the Flow menu has a Dev section (self-tests, problems, diagnostics...). Tap twice more: off, the Dev section gone.
+
 - [ ] `/flow dev`. **See:** "developer mode on (a developer install)". `/flow dev off`, `/reload`: no Flow line in chat at login but answers to what you type. `/flow dev auto` puts it back.
 - [ ] Open your bags with a gear set built (Build sets under your bags). **See:** each piece of the set Flow keeps has the set's picture top left; hover: "Gear set: <name>". An upgrade still has its arrow in the bottom row.
 

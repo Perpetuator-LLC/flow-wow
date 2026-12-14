@@ -98,6 +98,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `questNeed` | quest ID | `{ where = "deep in Palemane Rock", note, tool = "Fishing", item = id }` | What's worth knowing before walking to a quest's giver, which Questie doesn't say (`Modules/Quests/QuestNeeds.lua`): `where` and `note` go on its pickup step; `tool`/`item` (what the giver wants you to carry first) keep the pickup waiting, with that reason, until you have it. Escort quests get their own note from Questie's data, no entry needed |
 | `stepNote` | any | `{ order, lines = fn(goal, more) -> { lines } or nil, hidden }` | More lines for a step's card and hover tooltip (`N.StepNotes`, Nav.lua), after "Blocked" and "Inside". `more`: Ctrl is held; `hidden`: the note has more with Ctrl (the tooltip adds "Hold Ctrl for details"). `dungeon` (`Modules/Nav/Dungeons.lua`): the dungeon a (D) step is for, and which of its quests are in your log, not picked up yet, lead-ins, for later or done. `repKill` (`Modules/Quests/RepKill.lua`, 0.35.841): with Ctrl, what each of the step's creatures gives and costs in reputation a kill, whether they all give the same, and kills to your next standing |
 | `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
+| `devItem` | any (`tests`, `problems`, ...) | `{ label, tip, order, get = fn, set = fn }` (a tick) or `{ label, tip, order, open = fn }` (an opener) | (0.35.1013) One row of the Flow menu's Dev section, shown only in developer mode (`Modules/DevMode.lua`, `DM.Items()`), by `order`. Every developer-only view and switch registers one. |
 | `window` | `arrow`, `tracker`, `easybutton` | see `Modules/Nav/Nav.lua`, `RouteTracker.lua`, `Rotation/Engine.lua` | A piece of Flow that is always on screen: its "Show the Flow ..." tick in Flow Settings (On your screen), its line in Flow Edit Mode and "Show <window>" in Flow's menus |
 | `setupItem` | any (`autoLoot`, `zoom`, `stamps`, ...) | a row of Flow Setup: see `Modules/Setup.lua` | Flow Setup and "Suggested WoW settings" in Flow Settings: a game setting (or one of Flow's) with what Flow suggests and what it is now. Other files add their own (`Items/Vendor.lua`, `Items/Repair.lua`, `Nav/CleanMap.lua`, `Professions.lua`) |
 | `disposition` | a rule's name (`goalHeld`, `leftover`, `experiment`, `professionGear`, ...) | a rule: see `Modules/Items/Disposition.lua` | What Flow would do with a bag item and why (sell, keep, bank, auction): `/flow inventory`, the bag marks, Flow Seller, Flow Banker. New reasons to keep or sell an item are new rules (`Items/BagPurpose.lua`, `Items/Goals.lua`, `Items/Experiments.lua`, `Gear/SetCopies.lua`, `Quests/Leftovers.lua`) |
@@ -1012,14 +1013,17 @@ givers from `QUEST_ACCEPTED`, for Forever-only quests that no database covers ye
 
 ## Developer mode (0.35.1008)
 
-`ns.Dev()` (Core.lua) says whether developer mode is on: the player's choice (`ns.db.dev.on`, set by the last tick in
-Flow Settings, More, or `/flow dev on|off|auto`, Modules/DevMode.lua), else on only on a developer install
+`ns.Dev()` (Core.lua) says whether developer mode is on: the player's choice (`ns.db.dev.on`, set by five taps on the button at the bottom of
+Flow Settings (`S.PageEnd`), or `/flow dev on|off|auto`, Modules/DevMode.lua), else on only on a developer install
 (`## X-Flow-Dev: 1` in Flow.toc; `ns.DevInstall()`). A chat line only for people building Flow (progress, things
 learned, errors the problems list keeps anyway) goes through `ns:Debug(msg)`, which says nothing on a release; an
 event handler's error goes to `ns.HandlerError` (chat in developer mode only) and always to the problems list.
 Answers to a command the player typed, and things the player must act on, stay `ns:Print`. A view or check meant
 only for developers reads `ns.Dev()`. (Taint logging and the self-tests at a reload still go by the install,
 `D:IsDev()` in Diag.lua.)
+In developer mode the Flow menu has a Dev section (`ns.menu.DevItems`): each developer-only view or switch is one
+registration, `ns:Register("devItem", key, { label, tip, order, get/set or open })` (a tick or an opener). A new
+developer-only view (Flow Price Experiments has one) registers one there.
 
 ## Placeholders to grow into
 

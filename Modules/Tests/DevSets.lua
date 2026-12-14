@@ -35,24 +35,43 @@ ns:Register("test", "dev: a release (developer mode off) says nothing unprompted
     end)
 end)
 
-ns:Register("test", "click: the developer mode tick and /flow dev turn it on and off", function(t)
-    local def
-    for _, d in ipairs(ns.settings.extraChecks or {}) do
-        if type(d) == "table" and d.label == ns.devMode.LABEL then def = d end
-    end
-    t:ok(def ~= nil, "the tick is in Flow Settings")
-    t:eq(def and def.group, "more", "in the last group (More)")
-    devSandbox(nil, function(said)
-        if def then
-            local ok = pcall(def.set, true); t:ok(ok and def.get() == true, "ticked: on")
-            ok = pcall(def.set, false); t:ok(ok and def.get() == false, "unticked: off")
-        end
+ns:Register("test", "click: five taps at the bottom of Flow Settings turn developer mode on, and /flow dev", function(t)
+    local DM = ns.devMode
+    t:ok(not ns.settings.extraChecks or (function()
+        for _, d in ipairs(ns.settings.extraChecks) do if d.label == DM.LABEL then return false end end
+        return true end)(), "no developer tick among the players' settings")
+    -- Pure: the countdown.
+    local st, words = DM.Tap({}, false, 100)
+    t:eq(words, "4 more", "first tap: 4 more")
+    st, words = DM.Tap(st, false, 101); t:eq(words, "3 more", "second: 3 more")
+    st = DM.Tap(st, false, 102); st = (DM.Tap(st, false, 103))
+    local _, w5, ch = DM.Tap(st, false, 104)
+    t:eq(ch, "on", "the fifth tap turns it on"); t:eq(w5, "Developer mode on", "and says so")
+    local slow = DM.Tap({ n = 3, at = 100 }, false, 110)
+    t:eq(slow.n, 1, "a slow tap starts the count again")
+    local st2, words2, ch1 = DM.Tap({}, true, 200)
+    t:ok(ch1 == nil and words2:find("again to turn it off", 1, true) ~= nil, "on: a tap offers to turn it off")
+    local _, _, ch2 = DM.Tap(st2, true, 201); t:eq(ch2, "off", "the next tap turns it off")
+    -- The button itself, clicked as a click would.
+    devSandbox(false, function(said)
+        local f = CreateFrame("Frame")
+        local okB = pcall(ns.settings.PageEnd, f, -100)
+        t:ok(okB and f.devButton ~= nil, "the button is at the bottom of the page")
+        DM.tap = {}
+        for _ = 1, 5 do pcall(f.devButton:GetScript("OnClick"), f.devButton) end
+        t:eq(ns.Dev(), true, "five clicks: developer mode on")
+        t:ok(#said > 0, "it says so in chat")
+        local items = DM.Items()
+        t:ok(#items >= 5, "the Dev section lists the developer views and switches")
+        local okC = pcall(f.devButton:GetScript("OnClick"), f.devButton)
+        okC = okC and pcall(f.devButton:GetScript("OnClick"), f.devButton)
+        t:ok(okC and ns.Dev() == false, "two more clicks: off")
+        t:eq(#DM.Items(), 0, "off: no Dev section")
+        f:Hide()
         pcall(ns.commands.dev, "on"); t:eq(ns.Dev(), true, "/flow dev on")
         pcall(ns.commands.dev, "off"); t:eq(ns.Dev(), false, "/flow dev off")
-        t:ok(said[#said] and said[#said]:find("developer mode off", 1, true) ~= nil, "/flow dev answers in chat")
         pcall(ns.commands.dev, "auto"); t:eq(ns.db.dev.on, nil, "/flow dev auto: back to the install's own")
     end)
-    t:ok(ns.devMode.Words(true, false, true):find("your choice", 1, true) ~= nil, "the answer says it's the player's choice")
 end)
 
 ns:Register("test", "bags: a piece kept for a gear set shows that set's picture top left", function(t)

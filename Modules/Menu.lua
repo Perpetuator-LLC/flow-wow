@@ -1047,6 +1047,8 @@ function Menu:RouteItemsRaw()
     -- Modules/MenuWindows.lua): windows, a line, then the bars with a tick bound to their own setting.
     local windows = safe(Menu.WindowItems)
     section("Windows", windows)
+    -- (0.35.1013) Developer mode only: every developer-only view and switch (DevMode.lua, "devItem").
+    if Menu.DevItems and ns.Dev() then section("Dev", safe(Menu.DevItems)) end
     return items
 end
 

@@ -173,7 +173,7 @@ end
 -- Opens it (developer mode only). -> shown
 function PX:Open()
     if not ns.Dev() then
-        ns:Print("Flow Price Experiments is a developer's view: /flow dev on (Flow Settings, More) shows it.")
+        ns:Print("Flow Price Experiments is a developer's view: /flow dev on (or five taps on the button at the bottom of Flow Settings) shows it.")
         return false
     end
     frame = frame or build()

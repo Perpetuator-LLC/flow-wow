@@ -322,7 +322,8 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
-- **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release. *Flow Settings, More, the last tick; /flow dev on|off|auto*
+- **0.35.1013** Developer mode: five taps on the button at the very bottom of Flow Settings (or `/flow dev on|off|auto`); then a Dev section in the Flow menu with every developer-only view and switch. *Flow Settings, the bottom; the Flow menu, Dev*
+- **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release.
 - **0.35.1004** Flow Unit Frames: right-click a frame's handle in Flow Edit Mode for which frames show, numbers or percent, its size, lock and reset; "Lock Flow Unit Frames"; kept per character. *Flow Edit Mode, right-click a handle; `/flow frames menu`*
 - **0.35.1003** One bag button: click Flow Top Bar's free-slots item for every bag (Shift: the keyring); a tick folds the game's bag and keyring buttons into it. *Flow Settings, On your screen, "Fold the game's bag buttons into one"; right-click the bar*
 - **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; Flow Settings, On your screen, "Hide the game's XP and reputation bars"*

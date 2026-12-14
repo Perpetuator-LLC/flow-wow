@@ -1587,6 +1587,8 @@ local function build(parent, filing)
         all:SetEnabled(#list > 0)
     end
     y = y - 64
+    -- (0.35.1013) The very bottom: whatever another file puts there (the developer-mode button, DevMode.lua).
+    if S.PageEnd then local okE, yE = pcall(S.PageEnd, f, y); if okE and type(yE) == "number" then y = yE end end
     f:SetHeight(-y + 20)
 
     -- The search box, top right, over the title's line. Typing lights the

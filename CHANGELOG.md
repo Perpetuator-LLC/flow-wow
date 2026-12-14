@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1013
+
+- **Developer mode: five taps at the bottom of Flow Settings, and a Dev section in the Flow menu** (not checked in
+  game yet). "At the very bottom of Flow Settings, a button you hit 5 times; it counts down, and at 5 it says
+  developer mode's enabled."
+  - The developer tick is gone from the players' settings. At the very bottom of Flow Settings: "Tap 5 times for
+    developer mode", counting "4 more", "3 more"... then "Developer mode on". Tapped while on, it asks once more
+    and the next tap turns it off. `/flow dev on|off|auto` still works.
+  - In developer mode the Flow menu has a **Dev** section: run the self-tests, self-tests at the next /reload or
+    after login, problems Flow noticed, the diagnostics, performance and timing every handler, rotation debug
+    lines, Flow Price Experiments, and turning developer mode off. Each developer-only view or switch is one registration ("devItem").
+
 ## 0.35.1012
 
 - **A bank that's sometimes an auctioneer, and "Not here: use another"** (not checked in game yet). "It keeps
