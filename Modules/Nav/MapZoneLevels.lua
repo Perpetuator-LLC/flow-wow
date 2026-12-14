@@ -82,16 +82,69 @@ function ZL.Color(min, max, level)
     return 0.62, 0.62, 0.62, "grey"
 end
 
+-- (0.35.959) A zone's level range: the game's own when this client gives one (C_Map.GetMapLevels: there on
+-- newer clients, to be seen on Forever; only read, in a pcall), else the list above, typed in from Classic's
+-- table. ask: stands in for the game's function (tests). -> min, max, from ("game", "list"), or nil (a city).
+ZL.MAX_LEVEL = 90
+function ZL.Levels(zoneID, ask)
+    local z = ZL.ZONES[zoneID]
+    if z and not z[2] then return nil end   -- a city: no range, whatever the game says of its map
+    if ask == nil then ask = C_Map and C_Map.GetMapLevels end
+    if ask and zoneID then
+        local ok, lo, hi = pcall(ask, zoneID)
+        if ok then
+            lo, hi = tonumber(ns.api.Safe(lo)), tonumber(ns.api.Safe(hi))
+            if lo and hi and lo >= 1 and hi >= lo and hi <= ZL.MAX_LEVEL then return lo, hi, "game" end
+        end
+    end
+    if z and z[2] then return z[2], z[3], "list" end
+    return nil
+end
+-- Every zone of the list where the game says otherwise: { { id, name, lo, hi, listLo, listHi } }, and how
+-- many zones the game answered for.
+function ZL.LevelDiffs(ask)
+    local out, answered = {}, 0
+    for id, z in pairs(ZL.ZONES) do
+        local lo, hi, from = ZL.Levels(id, ask)
+        if from == "game" then
+            answered = answered + 1
+            if z[2] and (lo ~= z[2] or hi ~= z[3]) then out[#out + 1] = { id = id, name = z[1], lo = lo, hi = hi, listLo = z[2], listHi = z[3] } end
+        end
+    end
+    table.sort(out, function(a, b) return tostring(a.name) < tostring(b.name) end)
+    return out, answered
+end
+-- The diagnostics' "zone levels": does the game give them, and where its numbers differ from the list's
+-- (each difference a problem of kind "data": the game's are the ones shown).
+function ZL.LevelLines(ask)
+    local has = ask ~= nil or (C_Map and C_Map.GetMapLevels ~= nil) or false
+    local diffs, answered = ZL.LevelDiffs(ask)
+    local total = 0
+    for _ in pairs(ZL.ZONES) do total = total + 1 end
+    local out = { string.format("zone levels (MapZoneLevels.lua): C_Map.GetMapLevels %s; the game answered for %d of the list's %d zones, %d differ (the game's are shown; the rest are the list's, typed in from Classic)",
+        has and "is there" or "isn't on this client", answered, total, #diffs) }
+    for _, d in ipairs(diffs) do
+        out[#out + 1] = string.format("  DIFFERS %s [%d]: the game %d-%d, the list %d-%d", tostring(d.name), d.id, d.lo, d.hi, d.listLo, d.listHi)
+    end
+    if #diffs > 0 and ask == nil and ns.problems and ns.problems.Note then
+        local names = {}
+        for i = 1, math.min(#diffs, 6) do names[i] = string.format("%s %d-%d (list %d-%d)", tostring(diffs[i].name), diffs[i].lo, diffs[i].hi, diffs[i].listLo, diffs[i].listHi) end
+        ns.problems.Note("data", "zone levels", string.format("%d zone(s) whose levels in the game differ from Flow's list; the game's are shown: %s", #diffs, table.concat(names, ", ")))
+    end
+    return out
+end
+
 -- The card for the zone `zoneID` (named `name` by the map) for someone of
 -- `level`: { name, level = "Level 10-20" or nil, r, g, b, fish = "Fishing
 -- 130 (205)" or nil }, or nil when Flow knows nothing about it.
-function ZL.Card(zoneID, name, level)
+function ZL.Card(zoneID, name, level, ask)
     local z = ZL.ZONES[zoneID]
     if not z then return nil end
     local card = { name = name or z[1] }
-    if z[2] then
-        card.level = z[2] == z[3] and ("Level " .. z[2]) or string.format("Level %d-%d", z[2], z[3])
-        card.r, card.g, card.b = ZL.Color(z[2], z[3], level)
+    local lo, hi = ZL.Levels(zoneID, ask)
+    if lo then
+        card.level = lo == hi and ("Level " .. lo) or string.format("Level %d-%d", lo, hi)
+        card.r, card.g, card.b = ZL.Color(lo, hi, level)
     end
     if z[4] then
         card.fish = "Fishing " .. z[4] .. (z[5] and string.format(" (%d)", z[5]) or "")

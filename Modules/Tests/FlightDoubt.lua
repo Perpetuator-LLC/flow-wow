@@ -1,4 +1,4 @@
--- (0.35.958) Flight connections: how each was read and flown, and the ones not trusted for a chain
+-- (0.35.959) Flight connections: how each was read and flown, and the ones not trusted for a chain
 -- (Nav/FlightNet.lua FN.PathOf's third answer, FN.Learn's record, FN.Doubt, FN.FlownVerdict,
 -- FN.NoteFlown, FN.Path's skip, FN.SeenLines).
 local _, ns = ...

@@ -1706,8 +1706,10 @@ function N.ZoneChoicesNow()
     local ZL = ns.mapZoneLevels
     local mine = here and N.ContinentName(here)
     for _, c in ipairs(list) do
-        local z = ZL and ZL.ZONES and ZL.ZONES[c.zone]
-        if z and z[2] then c.range = { z[2], z[3] } end
+        -- (0.35.959: the game's own range when it gives one, ZL.Levels.)
+        local lo, hi = nil, nil
+        if ZL and ZL.Levels then lo, hi = ZL.Levels(c.zone) end
+        if lo then c.range = { lo, hi } end
         c.cont, c.myCont = N.ContinentName(c.zone), mine
     end
     return list, here
@@ -4450,7 +4452,7 @@ function N.Landed(trip, elapsed)
         return
     end
     ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
-    if ns.flightNet and ns.flightNet.Landed then ns.flightNet.Landed(trip.from, trip.to, elapsed) end   -- (0.35.958: one connection against a straight flight)
+    if ns.flightNet and ns.flightNet.Landed then ns.flightNet.Landed(trip.from, trip.to, elapsed) end   -- (0.35.959: one connection against a straight flight)
     N.flightGen = (N.flightGen or 0) + 1   -- (0.35.773: the groups of joined flight paths are worked out again, N.FlightJoined)
     if a and b and a.cont == b.cont and elapsed > N.FLIGHT_OVERHEAD then
         local rate = N.FlightYards(trip.from, trip.to) / (elapsed - N.FLIGHT_OVERHEAD)

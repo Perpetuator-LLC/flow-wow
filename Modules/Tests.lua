@@ -16347,15 +16347,15 @@ end)
 ns:Register("test", "map zone info: hovering a zone gives its name, level range and fishing skill", function(t)
     local ZL = ns.mapZoneLevels
     if not ZL then t:ok(false, "MapZoneLevels.lua not loaded") return end
-    local w = ZL.Card(1436, "Westfall", 15)
+    local w = ZL.Card(1436, "Westfall", 15, false)
     t:ok(w and w.name == "Westfall" and w.level == "Level 10-20" and w.fish == "Fishing 1", "Westfall's card")
     t:ok(w and w.r == 1 and w.g == 0.82, "its range coloured by your level (yellow: yours)")
-    t:eq(ZL.Card(1434, "Stranglethorn Vale", 30).fish, "Fishing 130 (205)", "some waters need more")
-    local city = ZL.Card(1453, "Stormwind City", 15)
+    t:eq(ZL.Card(1434, "Stranglethorn Vale", 30, false).fish, "Fishing 130 (205)", "some waters need more")
+    local city = ZL.Card(1453, "Stormwind City", 15, false)
     t:ok(city and city.level == nil and city.fish == "Fishing 1", "a city: fishing, no range")
-    t:ok(ZL.Card(1418, "Badlands", 40).fish == nil, "no water: no fishing line")
-    t:eq(ZL.Card(1, "Nowhere", 15), nil, "a zone Flow doesn't know: no card")
-    t:eq(ZL.Card(1436, "Marche de l'Ouest", 15).name, "Marche de l'Ouest", "the map's own (local) name")
+    t:ok(ZL.Card(1418, "Badlands", 40, false).fish == nil, "no water: no fishing line")
+    t:eq(ZL.Card(1, "Nowhere", 15, false), nil, "a zone Flow doesn't know: no card")
+    t:eq(ZL.Card(1436, "Marche de l'Ouest", 15, false).name, "Marche de l'Ouest", "the map's own (local) name")
     -- Not hovering: the zone you're in, from a cave or town map up to its zone.
     local parents = { [9001] = 9000, [9000] = 1436, [1436] = 1415, [1415] = 947 }
     local up = function(id) return parents[id] end

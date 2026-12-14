@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.35.958
+## 0.35.959
 
-## 0.35.958
+## 0.35.959
 
 - **Flight connections are checked, and the doubtful ones aren't flown over by guesswork.** A few
   saved flight routes looked wrong ("Kargath to Undercity" and "Crossroads to Camp Mojache" as one
