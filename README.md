@@ -73,6 +73,8 @@ whole list, one line a feature with where to click and the version it came in, a
 - **The route keeps its word over a logout** (0.35.927) and over a `/reload` (0.35.862).
 - **A recipe book of 1,688 recipes** comes with Flow, and Flow learns from every profession
   window you open (0.35.926).
+- **One mark that means "press this now"** (0.35.992): sparks run round the one fight spell to press next,
+  only when it will cast; every press shows its time left, what it's waiting for and your cast.
 - **Every button for any situation, in one place** (0.35.991): Flow Buttons has a Situation line: pick
   "Cat Form, in a fight", see and change every press, copy it to Bear Form, reset it.
 - **One rule for every press** (0.35.990): your choice for the situation you're in (your form, in a fight
@@ -550,7 +552,7 @@ whole list, one line a feature with where to click and the version it came in, a
   pulsing orange, says so and what the zone holds, with **Quest here** (it becomes one of your
   zones) and **No thanks** (Flow never asks about that zone again). It waits until you have been in the zone half a minute. Not on a flight, in a dungeon or in a
   fight; Ctrl-drag moves it. Off in Flow Settings (Finding your way).
-- **Ready and out of range on the target button**: sparks run round the button while its spell can be
+- **Ready and out of range on the target button** (since 0.35.992 the sparks are on the one fight spell to press next, on any button): sparks run round the button while its spell can be
   pressed now; a red wash and edge pulse over it, on top of any cooldown, while your target is out of
   range. Each has a tick in Flow Settings.
 - **Alignment lines**: drag a Flow button in edit mode and a line shows when it is level with the middle

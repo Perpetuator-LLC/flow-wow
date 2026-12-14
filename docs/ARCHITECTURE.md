@@ -162,6 +162,14 @@ situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `
 `S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
 that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
 
+(0.35.992) **One face for every press** is `Modules/Rotation/PressFace.lua` (`ns.pressFace`): `PF.PARTS` (picture, timer, sweep,
+power, cast, sparks), `PF.Faces()` (every button's own picture and small icon, from `FM.HOSTS` and the `pressDeck`
+registry), `PF.Ensure` / `PF.EnsureAll` (the parts a face lacks, made out of a fight; one still lacking is problem kind
+"press"). `frame.faceSpell` is what a face shows (noted in `ns.PaintPower`); `CE.FacesFor` puts the cast bar on the faces
+holding the spell being cast. The one mark is the sparks (`Fuse.lua`), placed by `FightMark.lua` (`FM.Now`, `FM.WillCast`,
+`FM.FaceFor`, `FM.Paint`) on the fight spell to press next when it will cast; the 0.35.983 ring is gone and `Sheen.lua`'s
+glint is off unless ticked. See docs/BUTTONS.md, "What a press looks like".
+
 (0.35.991) **The editor by situation** is `Modules/ButtonsSituations.lua`, an addition to `ns.buttonsView` (it keeps
 `V.Fill` and `P.Changed` first and calls them): `V.sit` (the picked key, nil: follow), `V.SitKey`, `V.SitCell(b, slot)`
 (read by `V.CellStep`, `V.FillCells`, `V.CellTip`, `V.CellClick`), `V.SitItems` / `V.CopyItems` / `V.ResetItems` (menus),

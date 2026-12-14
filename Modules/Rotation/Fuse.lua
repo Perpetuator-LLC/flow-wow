@@ -113,6 +113,14 @@ local function build(icon, loose)
     return f
 end
 
+-- (0.35.992) Pure: how big the sparks are on a picture w wide: full size on a button, smaller on a small icon.
+function F.Scale(w) return math.max(0.45, math.min(1, (w or 40) / 40)) end
+-- Makes an icon's sparks ahead of time (out of a fight: a secure button's can't be made in one). -> its frame or nil
+function F.Ensure(icon)
+    if not icon then return nil end
+    return icon.fuse or build(icon, true)
+end
+
 -- Puts the sparks where they are at `now`.
 function F.Place(f, now)
     -- (A loose one follows its button: gone when it's gone, as faint as it is, just above it.)
@@ -127,6 +135,11 @@ function F.Place(f, now)
     end
     local w, h = f:GetWidth(), f:GetHeight()
     if not (w and h) or w <= 0 or h <= 0 then return end
+    local scale = F.Scale(w)
+    if f.sparkScale ~= scale then
+        f.sparkScale = scale
+        for i, t in ipairs(f.sparks) do t:SetSize(F.SPARKS[i][2] * scale, F.SPARKS[i][2] * scale) end
+    end
     local BB = ns.buffButton
     local back, shift = F.Lane(f.host ~= nil, BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false)
     local phase = F.Phase(now, F.PeriodFor(f.host ~= nil)) + shift
@@ -155,16 +168,4 @@ function ns.PaintFuse(icon, show, loose)
     return true
 end
 
-if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck({
-        group = "key", topic = "combat.rotation",
-        window = "buttons", label = "Sparks round the target and self buttons when ready", editMode = true,
-        tip = "Three small sparks run round the edge of the target button while what it shows can be pressed now: not greyed out for mana, rage or energy, and your target in range. "
-            .. "Out of range, the red flash shows instead. The self button has them while what it shows is worth pressing now (not while it's faded).",
-        get = function() return F.On() end,
-        set = function(on)
-            ns.db.settings = ns.db.settings or {}
-            ns.db.settings.fuse = on and true or false
-        end,
-    })
-end
+-- (0.35.992) Its switch is FightMark.lua's "Sparks on the fight spell to press next": one mark, one tick.

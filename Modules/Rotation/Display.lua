@@ -956,10 +956,7 @@ local function render(s, cfg, glow)
         extras = HF.Extras(s, HF.Working())
     end
     icon.flowNoExtras = (not extras) or nil
-    -- Ready to press: sparks run round it (Fuse.lua).
-    if ns.PaintFuse and ns.fuse then
-        pcall(ns.PaintFuse, icon, extras and okT and ns.fuse.Shows(tint, E.buttonFar, s.kind, ns.fuse.On()))
-    end
+    -- (0.35.992) The sparks are on the one spell to press next, wherever it sits (FightMark.lua): not here for "ready".
     -- Waiting for mana (no cooldown to count down): about how long, in blue.
     if okT and oom and (icon.timer:GetText() or "") == "" then
         local okW, wait = pcall(ns.ManaWait, s.spell)

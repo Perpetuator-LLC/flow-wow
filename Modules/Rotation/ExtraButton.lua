@@ -201,11 +201,6 @@ function X.Steps(b, ctx, def)
     local list = X.Order(jobSteps(b, ctx, def), X.STEP_ORDER)
     return #list > 0 and list or nil
 end
--- (Kept for what asks for just the key's step.)
-function X.Pick(b, ctx, def)
-    local list = X.Steps(b, ctx, def)
-    return list and list[1] or nil
-end
 
 -- Buffing your group, when it's a third button's job: the target button no longer asks.
 do
@@ -923,6 +918,22 @@ function X.PaintHeld(btn, mod, step)
             pcall(btn.sweep.SetCooldown, btn.sweep, 0, 0)
         end
         if btn.timer then btn.timer:SetText(txt) end
+    end
+    -- (0.35.992) The key's own face as the small icons have it: the bar of what it's waiting for (mana, rage,
+    -- energy) and greyed while it can't be cast. "Button 2's key itself does not show it, and I don't think
+    -- button 3 or 4 show it, though their modifier buttons do." (Not the target button's key: Flow Look's picture.)
+    if step and (step.spell or step.item) and not (btn.isHost and not btn.heldStep) then
+        if ns.PaintPower then pcall(ns.PaintPower, btn, step) end
+        if ns.StepStatus and ns.StatusLook and btn.icon then
+            local okS, txt, tv = pcall(ns.StepStatus, step, GetTime())
+            if okS then
+                local grey, r, g, b = ns.StatusLook((btn.timer and btn.timer:GetText()) or txt or "", tv)
+                btn.icon:SetDesaturated(grey)
+                btn.icon:SetVertexColor(r, g, b)
+            end
+        end
+    elseif ns.PaintPower then
+        pcall(ns.PaintPower, btn, nil)
     end
 end
 -- (0.35.935) The small icons' cooldowns: the game's sweep and the time left on each, greyed while it

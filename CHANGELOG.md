@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.35.992
+
+- **Every press has the same face, and one mark means "press this now"** (not checked in game yet). "That
+  countdown works on all the sub-buttons and on button 1, but button 2's key itself does not show it, and I don't
+  think button 3 or 4 show it ... and the things going around the outside of the button: there are 2, the sparkly
+  one and the lighter overlay. Make it indicate something."
+  - **One face** (`Modules/Rotation/PressFace.lua`): each button's own picture and each small icon beside it now
+    has the same parts: the picture, the time left, the game's cooldown sweep, the thin bar of what it's waiting
+    for (mana, rage or energy against its cost, draining away until you can cast), your cast's progress along
+    its bottom edge, and the sparks. Buttons 2, 3 and 4's own pictures had no waiting bar, and 3 and 4's weren't
+    greyed while they couldn't be cast: they are now.
+  - **The cast bar is where the spell is.** While you cast or channel, the bar along the bottom edge is on every
+    press that holds that spell, as on the game's own action buttons, not always on buttons 1 and 2. A cast no
+    Flow press holds (from your own bars, the hearthstone) shows on button 1's picture as before.
+  - **One mark: the sparks.** They run round one picture at a time, the fight spell to press next, on whichever
+    button or small icon holds it, and only when pressing it will cast (off cooldown, paid for, its dot not still
+    on your target). Before, three things went round the buttons: the sparks (buttons 1 and 2, whenever what
+    they showed wasn't greyed out), a lighter glint (for looks only, it meant nothing), and since 0.35.983 an
+    orange ring or edge on the fight spell to press next. The orange ring is gone (the sparks took its job), the
+    glint is off unless you tick "A glint round the Flow buttons' edges" (Flow Settings, On your screen), and
+    the two ticks for sparks and ring are one: "Sparks on the fight spell to press next" (Flow Settings, Your
+    easy key; a button's right-click menu). The green ring on the press you're holding and the gold one on
+    Flow's advice stay as they were.
+  - **The swing timer stays one icon** beside button 1: a swing is your weapon's, the same for every spell, and
+    the game doesn't draw it on its action buttons either, so it isn't repeated on every press.
+  - A press whose face lacks a part is listed in Flow Problems (kind "press"). `/flow buttons situations` and the
+    diagnostics say how many faces there are. Two functions nothing called are gone (`BB.FillTooltip`, `X.Pick`).
+
 ## 0.35.991
 
 - **Flow Buttons shows and edits every button for any situation** (not checked in game yet). "See what's

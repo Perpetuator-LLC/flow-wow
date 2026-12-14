@@ -198,6 +198,7 @@ function D:Snapshot(reason, spread)
         { "fight order", function()
             if ns.fightOrder then for _, l in ipairs(ns.fightOrder.Lines()) do print(l) end end
             if ns.fightMark then for _, l in ipairs(ns.fightMark.Lines()) do print(l) end end
+            if ns.pressFace then for _, l in ipairs(ns.pressFace.Lines()) do print(l) end end
         end },
         { "pet", function() if ns.petSend then for _, l in ipairs(ns.petSend.Lines()) do print(l) end end end },
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)

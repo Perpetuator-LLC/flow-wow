@@ -121,6 +121,9 @@ local function build(host)
     return bar
 end
 
+-- (0.35.992) An icon's bar made ahead of time (PressFace.lua: every face has one before a fight).
+function ns.EnsurePower(host) return host and (host.flowPower or build(host)) or nil end
+
 -- Brings an icon's bar up to date for the step it shows. -> is the bar up?
 function ns.PaintPower(host, s)
     if not host then return false end

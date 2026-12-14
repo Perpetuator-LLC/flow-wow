@@ -197,9 +197,10 @@ ns:Register("test", "click: the fight order, the ring and the pet's tick in Flow
     for _, d in ipairs(ns.settings and ns.settings.extraChecks or {}) do
         if type(d) == "table" and type(d.label) == "string" then found[d.label] = d end
     end
-    local keep = { o = ns.db.buttonsFightOrder, m = ns.db.buttonsFightMark, p = ns.db.petSendOn }
+    ns.db.settings = ns.db.settings or {}
+    local keep = { o = ns.db.buttonsFightOrder, m = ns.db.buttonsFightMark, p = ns.db.petSendOn, f = ns.db.settings.fuse }
     local ok, err = pcall(function()
-        for _, label in ipairs({ "Fight spells in priority order across your Fight buttons", "Ring the fight spell to press next", ns.petSend.LABEL }) do
+        for _, label in ipairs({ "Fight spells in priority order across your Fight buttons", "Sparks on the fight spell to press next", ns.petSend.LABEL }) do
             local d = found[label]
             t:ok(d ~= nil and d.group == "key" and d.window == "buttons", label .. ": in Easy keys and on the buttons' menu")
             if d then
@@ -210,7 +211,7 @@ ns:Register("test", "click: the fight order, the ring and the pet's tick in Flow
                 t:eq(d.get(), was, label .. ": and back")
             end
         end
-        t:ok(ns.fightOrder.On() and ns.fightMark.On() and not ns.petSend.On() or keep.o ~= nil or keep.m ~= nil or keep.p ~= nil,
+        t:ok(ns.fightOrder.On() and ns.fightMark.On() and not ns.petSend.On() or keep.o ~= nil or keep.m ~= nil or keep.p ~= nil or keep.f ~= nil,
             "defaults: the order and the ring on, the pet off")
         local rows = ns.settings:WindowItems("buttons", "More for the buttons")
         local row
@@ -218,6 +219,7 @@ ns:Register("test", "click: the fight order, the ring and the pet's tick in Flow
         t:ok(row ~= nil, "the pet's tick is on the buttons' right-click menu")
     end)
     ns.db.buttonsFightOrder, ns.db.buttonsFightMark, ns.db.petSendOn = keep.o, keep.m, keep.p
+    ns.db.settings.fuse = keep.f
     if not ok then error(err, 0) end
 end)
 

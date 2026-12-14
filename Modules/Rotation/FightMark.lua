@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------
 -- Flow - Rotation/FightMark.lua
--- The ring on the fight spell to press next (0.35.983).
+-- The sparks on the fight spell to press next (0.35.983 a ring; 0.35.992 the sparks, the one mark that
+-- means "press this now, it will cast": see FM.Paint).
 --
 -- "It's not exactly clear to me what my highest priority is ... I have lots of
 -- dots."
@@ -32,11 +33,12 @@ ns.fightMark = FM
 
 FM.TICK = 0.2
 FM.HOSTS = { "FlowRotationIcon", "FlowBuffButton", "FlowButton3", "FlowButton4" }   -- (buttons 1 to 4's big icons)
-FM.OUT = 4       -- pixels the edge stands out round a big icon
-FM.THICK = 3
 FM.SLOTS = { "key", "shift", "ctrl", "alt", "more" }
 
-function FM.On() return not (ns.db and ns.db.buttonsFightMark == false) end
+function FM.On()
+    if ns.db and ns.db.buttonsFightMark == false then return false end
+    return not (ns.fuse and ns.fuse.On and not ns.fuse.On())   -- (0.35.992: the sparks' own switch is this one's too)
+end
 
 -- Pure: the press to ring. cells: { { b, slot, spell } }, the fight buttons' presses now;
 -- index: { [spell] = place in the order }; due(spell) -> could be pressed now;
@@ -101,71 +103,56 @@ function FM.Cells(inCombat)
     return out
 end
 
--- The edge round a big icon. Made once, out of a fight; Flow's own frame, pinned over the button.
-local big = {}
-function FM.Big(b)
-    if big[b] then return big[b] end
-    if InCombatLockdown() then return nil end
-    local host = _G[FM.HOSTS[b] or ""]
-    if not host then return nil end
-    local f = CreateFrame("Frame", nil, UIParent)
-    f:SetPoint("TOPLEFT", host, "TOPLEFT", -FM.OUT, FM.OUT)
-    f:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", FM.OUT, -FM.OUT)
-    f:SetFrameStrata("MEDIUM")
-    f:EnableMouse(false)
-    local c = ns.pulse and ns.pulse.COLOR or { 1, 0.5, 0 }
-    local function edge(p1, p2, w, h)
-        local t = f:CreateTexture(nil, "OVERLAY")
-        t:SetColorTexture(c[1], c[2], c[3], 1)
-        t:SetPoint(p1); t:SetPoint(p2)
-        if w then t:SetWidth(w) end
-        if h then t:SetHeight(h) end
+-- (0.35.992) One mark, the sparks (Fuse.lua), on the one press to use next: "the things going around the
+-- outside of the button: there are 2 ... keep the sparkly one, and only show it when it's castable ... make
+-- it indicate something." 0.35.983 drew an orange edge round a big icon and a gold ring round a small one;
+-- the sparks ran on buttons 1 and 2 for "ready", and a glint (Sheen.lua) ran for nothing. Now the sparks
+-- mean one thing, on whichever picture holds the spell: press this now, it will cast.
+-- Every face a spell can sit on: { ["2:key"] = frame, ["1:shift"] = frame, ... } (the big icons, then every
+-- button's small icons from the "pressDeck" registry). Kept a second: the decks build a list each time.
+local faces, facesAt = nil, -1
+function FM.Faces(now)
+    now = now or GetTime()
+    if faces and now - facesAt < 1 then return faces end
+    local out = {}
+    for b, name in ipairs(FM.HOSTS) do
+        local host = _G[name]
+        if host then out[b .. ":key"] = host end
     end
-    edge("TOPLEFT", "TOPRIGHT", nil, FM.THICK)
-    edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, FM.THICK)
-    edge("TOPLEFT", "BOTTOMLEFT", FM.THICK, nil)
-    edge("TOPRIGHT", "BOTTOMRIGHT", FM.THICK, nil)
-    f:Hide()
-    f.host = host
-    big[b] = f
-    return f
-end
-FM._Big = function() return big end   -- (tests)
-
--- Draws it: cell (nil: no ring). Only when it changes, but for a big icon that went away.
-local shownKey
-function FM.Paint(cell)
-    local key = cell and (cell.b .. ":" .. cell.slot) or false
-    local changed = key ~= shownKey
-    shownKey = key
-    FM.shown = cell
-    for b = 1, #FM.HOSTS do
-        local f = big[b] or (cell and cell.b == b and cell.slot == "key" and FM.Big(b)) or nil
-        if f then
-            local on = cell ~= nil and cell.b == b and cell.slot == "key" and f.host:IsVisible() and true or false
-            if on ~= f:IsShown() then
-                f:SetShown(on)
-                if ns.pulse then if on then ns.pulse.Add(f) else ns.pulse.Remove(f) end end
-            end
-        end
-    end
-    if not changed then return end
-    local HR = ns.heldRing
-    for name, fn in ns:Each("pressDeck") do
+    for _, fn in ns:Each("pressDeck") do
         local ok, entries = pcall(fn)
-        if ok and type(entries) == "table" then
-            for _, e in ipairs(entries) do
-                if e.frame then e.frame.fightNext = (cell ~= nil and e.b == cell.b and e.slot == cell.slot) or nil end
-            end
-            if HR and HR.PaintDeck then
-                local okP, err = pcall(HR.PaintDeck, entries, HR.Mod())
-                if not okP then ns:Log("buttons", "fight ring on " .. tostring(name) .. ": " .. tostring(err)) end
-            end
+        for _, e in ipairs(ok and type(entries) == "table" and entries or {}) do
+            if e.frame and e.b and e.slot then out[e.b .. ":" .. e.slot] = e.frame end
         end
     end
+    faces, facesAt = out, now
+    return out
+end
+-- Pure: the face the sparks run on. cell: the press to use next (nil: none); visible(frame). -> frame or nil
+function FM.FaceFor(cell, all, visible)
+    if not cell then return nil end
+    local f = all and all[tostring(cell.b) .. ":" .. tostring(cell.slot)] or nil
+    if f and (not visible or visible(f)) then return f end
+    return nil
+end
+local function isVisible(f) return f.IsVisible and f:IsVisible() and true or false end
+-- Draws it: cell (nil: no sparks anywhere).
+function FM.Paint(cell)
+    FM.shown = cell
+    local F = ns.fuse
+    if not (F and ns.PaintFuse) then return end
+    local all = FM.Faces()
+    local want = FM.FaceFor(cell, all, isVisible)
+    local calm = not InCombatLockdown()
+    for _, f in pairs(all) do
+        -- (Made ahead, out of a fight: a secure button's sparks can't be made in one.)
+        if calm and F.Ensure and not f.fuse then pcall(F.Ensure, f) end
+        pcall(ns.PaintFuse, f, f == want, true)
+    end
+    FM.face = want
 end
 
--- Is there anything to ring for? In a fight, or with an enemy you could attack targeted.
+-- Is there anything to mark? In a fight, or with an enemy you could attack targeted.
 function FM.Wanted(inCombat, enemy) return (inCombat or enemy) and true or false end
 
 function FM.Now()
@@ -179,7 +166,17 @@ function FM.Now()
         pick = type(s) == "table" and s.spell or nil
         if pick == nil and type(s) == "table" then return nil end   -- (it advises an item or an action)
     end
-    return FM.Pick(FM.Cells(inCombat), FO.Index(), FO.Due, pick)
+    local cell = FM.Pick(FM.Cells(inCombat), FO.Index(), FO.Due, pick)
+    -- (0.35.992) Only when pressing it will cast: your rotation's pick too waits for its cooldown and its cost.
+    if cell and not FM.WillCast(cell.spell, FO.Due) then return nil end
+    return cell
+end
+-- Pure: will a press of it cast now? due(spell): known, usable, off cooldown, its dot not still on (FO.Due).
+function FM.WillCast(spell, due)
+    if type(spell) ~= "string" then return false end
+    if not due then return true end
+    local ok, d = pcall(due, spell)
+    return ok and d and true or false
 end
 
 local driver = CreateFrame("Frame")
@@ -200,20 +197,22 @@ ns:On("PLAYER_REGEN_DISABLED", function() fightPlan = nil end)
 
 function FM.Lines()
     local c = FM.shown
-    return { string.format("the ring on the fight spell to press next: %s; now on: %s", FM.On() and "on" or "off",
+    return { string.format("the sparks on the fight spell to press next: %s; now on: %s", FM.On() and "on" or "off",
         c and string.format("button %d %s (%s)", c.b, c.slot, tostring(c.spell)) or "nothing")
         .. (FM.lastError and ("; last error: " .. tostring(FM.lastError)) or "") }
 end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
-        label = "Ring the fight spell to press next",
-        tip = "In a fight, or with an enemy targeted, the first of your fight spells that could be cast now is ringed in orange on its button: "
-            .. "a dot still on your target steps aside, a spell on cooldown waits. Needs \"Fight spells in priority order across your Fight buttons\".",
+        label = "Sparks on the fight spell to press next",
+        tip = "In a fight, or with an enemy targeted, sparks run round the one fight spell to press now, on its button or its small icon: "
+            .. "the first of your order that will cast (a dot still on your target steps aside, a spell on cooldown or not paid for waits). The only mark that means \"press this now\". Needs \"Fight spells in priority order across your Fight buttons\".",
         synonyms = { "ring", "next spell", "priority", "dots", "highlight" },
         get = function() return FM.On() end,
         set = function(on)
             ns.db.buttonsFightMark = on and true or false
+            ns.db.settings = ns.db.settings or {}
+            ns.db.settings.fuse = on and true or false
             if not on then pcall(FM.Paint, nil) end
         end }
 end

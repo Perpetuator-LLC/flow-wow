@@ -24,6 +24,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0h. One face, one mark (0.35.992; unchecked)
+
+- [ ] In a fight, short of energy or mana: buttons 2, 3 and 4's own pictures show the thin waiting bar, as the small icons do.
+- [ ] Cast a spell with a cast time from a Flow press. **See:** the bar along the bottom edge of that press's picture (and any other press holding the spell), not on the others.
+- [ ] Target an enemy. **See:** sparks round exactly one picture, the spell to press next; press it: it casts. On cooldown or unpaid: no sparks there.
+- [ ] No orange ring or edge round a fight spell any more; no glint round the edges unless ticked in Flow Settings, On your screen.
+- [ ] Sparks on a small icon are smaller and sit on the icon (not beside it, not under it).
+- [ ] Flow Problems lists no "press: face ... has no ..." line.
+
 ## 0g. The editor by situation (0.35.991; unchecked)
 
 - [ ] Right-click a Flow button, Edit buttons. **See:** a "Situation" line under the keys naming where you are, with "(now)".

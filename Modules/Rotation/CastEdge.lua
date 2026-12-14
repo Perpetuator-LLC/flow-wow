@@ -28,14 +28,14 @@ end
 -- when the game hides the times).
 function CE.Now()
     if UnitCastingInfo then
-        local _, _, _, s, e = UnitCastingInfo("player")
+        local name, _, _, s, e = UnitCastingInfo("player")
         s, e = A.Safe(s), A.Safe(e)
-        if type(s) == "number" and type(e) == "number" then return s, e, false end
+        if type(s) == "number" and type(e) == "number" then return s, e, false, A.Safe(name) end
     end
     if UnitChannelInfo then
-        local _, _, _, s, e = UnitChannelInfo("player")
+        local name, _, _, s, e = UnitChannelInfo("player")
         s, e = A.Safe(s), A.Safe(e)
-        if type(s) == "number" and type(e) == "number" then return s, e, true end
+        if type(s) == "number" and type(e) == "number" then return s, e, true, A.Safe(name) end
     end
     return nil
 end
@@ -60,21 +60,41 @@ local function barFor(parent)
     return b
 end
 CE._bars = bars   -- (tests)
+CE.BarFor = barFor   -- (PressFace.lua makes every face's ahead of a fight)
 
-local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function()
-    local s, e, channel = CE.Now()
-    local p = CE.Progress(s, e, GetTime() * 1000, channel)
-    for _, name in ipairs({ "FlowRotationIcon", "FlowBuffButton" }) do
-        local parent = _G[name]
-        if parent then
-            if p and parent:IsVisible() then
-                local b = barFor(parent)
-                b:SetValue(p)
-                if not b:IsShown() then b:Show() end
-            elseif bars[parent] and bars[parent]:IsShown() then
-                bars[parent]:Hide()
-            end
+-- (0.35.992) Pure: the faces the bar is drawn on, as the game does on its own action buttons: the ones that
+-- hold the spell being cast. all: { [id] = frame } (frame.faceSpell: what it shows, PressFace.lua);
+-- name: the spell being cast (nil: the game hid it); visible(frame); fallback: the frame that takes it when
+-- no face holds the spell (button 1's picture: a cast from your own bars still shows).
+function CE.FacesFor(all, name, visible, fallback)
+    local out = {}
+    if type(name) == "string" then
+        for _, f in pairs(all or {}) do
+            if f.faceSpell == name and (not visible or visible(f)) then out[#out + 1] = f end
         end
     end
+    if #out == 0 and fallback and (not visible or visible(fallback)) then out[1] = fallback end
+    return out
+end
+local function isVisible(f) return f.IsVisible and f:IsVisible() and true or false end
+
+local driver = CreateFrame("Frame")
+local up = {}   -- { [bar] = true } the bars showing
+ns.perf.SetOnUpdate(driver, function()
+    local s, e, channel, name = CE.Now()
+    local p = CE.Progress(s, e, GetTime() * 1000, channel)
+    if not p then
+        for b in pairs(up) do b:Hide(); up[b] = nil end
+        return
+    end
+    local PF = ns.pressFace
+    local want = {}
+    for _, parent in ipairs(CE.FacesFor(PF and PF.Faces and PF.Faces() or nil, name, isVisible, _G.FlowRotationIcon)) do
+        local b = barFor(parent)
+        b:SetValue(p)
+        if not b:IsShown() then b:Show() end
+        want[b] = true
+    end
+    for b in pairs(up) do if not want[b] then b:Hide() end end
+    up = want
 end)

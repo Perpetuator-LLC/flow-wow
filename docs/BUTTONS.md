@@ -82,6 +82,36 @@ Flow Buttons (right-click a Flow button, Edit buttons) has a **Situation** line 
 For a situation you're not in, Flow's default is exact on the Fight buttons (the layout the pull and the form
 handler write) and shown as it is now on the others (heals, cures, buffs don't go by form).
 
+## What a press looks like (0.35.992)
+
+Every press has one face, with the same parts, on each button's own picture (its key) and each small icon
+beside it (`Modules/Rotation/PressFace.lua`, `ns.pressFace`; `PF.PARTS`):
+
+| Part | What it says | Drawn by |
+|---|---|---|
+| picture | the spell or item the press casts (from the secure button, 0.35.989) | each button's own file |
+| timer, sweep | the time left on its cooldown (the game's own number in a fight) | `ns.PaintStatus`, `ns.SetCooldownFrame` (`Display.lua`) |
+| power | the bar of what it's waiting for: mana, rage, energy against its cost | `ns.PaintPower` (`PowerBar.lua`) |
+| cast | your cast's progress along the bottom edge, on the faces holding the spell being cast | `CastEdge.lua` (`CE.FacesFor`) |
+| sparks | **press this now, it will cast**: the fight spell to use next, when it's ready | `FightMark.lua` (`FM.Paint`), `Fuse.lua` |
+
+The faces are still built by four files (`Display.lua`, `BuffButton.lua`, `CareKeys.lua`, `ExtraButton.lua`);
+`PressFace.lua` names the parts, makes the ones a face lacks out of a fight, and a self-test fails on a face
+without one. Building them in one place is not done.
+
+What went round the buttons before, and what each meant:
+
+| Thing | File, since | What it meant | Now |
+|---|---|---|---|
+| Sparks | `Fuse.lua`, 0.35.488 | buttons 1 and 2 only: what the button shows isn't greyed out (button 2: it's not faded) | the one mark: the press to use next, when it will cast, on any face |
+| Glint | `Sheen.lua`, 0.35.429 | nothing, on purpose ("only for looks") | off unless ticked |
+| Orange ring / edge | `FightMark.lua`, 0.35.983 | the fight spell to press next (first of the order that's due, or your rotation's pick, even on cooldown) | gone: the sparks, and only when it will cast |
+| Green ring | `HeldRing.lua`, 0.35.864 | the press the held modifier would cast | kept |
+| Gold pulsing ring | `HeldRing.lua` / `Display.lua` | Flow's advice on button 1's small icons | kept |
+| Orange pulsing edge | `Pulse.lua` | button 2 wants a heal now | kept |
+
+The swing timer is not on a face: it's the weapon's, the same for every press, and stays one icon beside button 1.
+
 ## What went (0.35.989 and 0.35.990)
 
 | Before | After |
@@ -155,3 +185,9 @@ Travel Form come through the form; the game greys out what it refuses.
   for that: one secure header per button, driven by the situation.
 - **The settings above** still switch rules (`buttonsFightOrder` off brings back the class's own presses). Each is a
   second path through the same code; once the layout by kind has been played, they should go.
+- **Code that can't be reached, found by a sweep and left in** (each needs a look in game before it goes):
+  `CareKeys.lua:208-251` (the path for when the plan isn't in use: `J.Planned` is always true),
+  `BuffButton.lua` after the `return` near `:1612`, `Queue.lua`'s `Q.Now` chain (only an error's fallback), and
+  `ExtraButton.lua`'s `X.Steps` / `jobSteps` / `X.Order` / `X.FightSteps` fallback. Taken out in 0.35.992, with no
+  caller anywhere: `BB.FillTooltip`, `X.Pick`.
+- **The faces are named in one place, not built in one place** (0.35.992): four files still make their own frames.

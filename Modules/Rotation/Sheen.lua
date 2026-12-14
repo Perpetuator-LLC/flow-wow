@@ -47,7 +47,9 @@ function S.LaneFor(name, docked, lane)
     return back, shift, S.RunFor(isSelf)
 end
 
-function S.On() return not (ns.db and ns.db.rotation and ns.db.rotation.sheen == false) end
+-- (0.35.992) Off unless ticked: "there are 2, the sparkly one and the lighter overlay ... remove the overlay and keep
+-- the sparkly one ... make it indicate something." It was on by default and meant nothing, on purpose.
+function S.On() return (ns.db and ns.db.rotation and ns.db.rotation.sheen == true) or false end
 
 -- Pure: where the streak is at time t (seconds since the cycle began).
 --   w, h: the edge's rectangle; len: the streak's length
@@ -179,7 +181,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows",
         window = "buttons", label = "A glint round the Flow buttons' edges", editMode = true,
-        note = "(only for looks)",
+        note = "(only for looks; off unless you tick it)",
         tip = "A short lighter streak runs once round the coloured edge of each Flow button, then rests a few seconds. It's only for looks: it never means a spell is ready.",
         get = function() return S.On() end,
         set = function(on)

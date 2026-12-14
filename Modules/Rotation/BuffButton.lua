@@ -809,10 +809,7 @@ local function paint(s, bright)
         end
     end
     btn.flowNoExtras = (not extras) or nil   -- (Sheen.lua: no glint round a suggestion that may not be drawn)
-    -- (0.35.505) The same sparks as the target button, while this one is worth pressing now.
-    if ns.PaintFuse and ns.fuse then
-        pcall(ns.PaintFuse, btn, extras and BB.Sparks(s ~= nil, bright, ns.fuse.On()), true)
-    end
+    -- (0.35.992) The sparks are on the one spell to press next (FightMark.lua); 0.35.505 ran them here while "worth pressing".
     local name = s and ((s.type == "sit" and "Sit by the fire") or (s.type == "wait" and "Stay sitting")
         or s.spell or (id and A.ItemInfo and A.ItemInfo(id)) or s.label) or ""
     if s and s.target then name = name .. " on " .. s.target end
@@ -846,6 +843,9 @@ local function paint(s, bright)
         elseif okS and s.item and ns.CooldownText then cd = ns.CooldownText(start, dur, GetTime()) or "" end
     elseif sweep then pcall(sweep.SetCooldown, sweep, 0, 0) end
     if timer then timer:SetText(cd) end
+    -- (0.35.992) What it's waiting for (mana, rage, energy), as every other face shows it (PowerBar.lua, PressFace.lua).
+    btn.tex, btn.timer, btn.sweep = tex, timer, sweep
+    if ns.PaintPower then pcall(ns.PaintPower, btn, s) end
     if reach then tex:SetVertexColor(1, 1, 1) else tex:SetVertexColor(1, 0.3, 0.3) end
 end
 
@@ -867,9 +867,6 @@ function BB.TipInfo()
              menu = "Right-click: its options (what each button casts, how they sit)." }
 end
 if ns.buttonTip then ns.buttonTip.Register(2, BB.TipInfo) end
-function BB.FillTooltip(tt, full)
-    if ns.buttonTip then return ns.buttonTip.Fill(tt, 2, full) end
-end
 
 -- The same size as Flow's icon (was 40: "make the self button look much like
 -- the target button", 0.35.209); its blue edge tells the two apart.
