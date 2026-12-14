@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.998
+
+- **The Meters tick in the Flow menu means "always shown"** (not checked in game yet). Meters set to show only in
+  combat or only in a group now show unticked under Windows, so one tick brings them up, always shown, to set up;
+  unticking hides them everywhere. Right-click the meters themselves for in combat or in a group again.
+
 ## 0.35.997
 
 - **Every creature that drops an item, under Ctrl** (not checked in game yet). "If I hold Control I want the whole

@@ -15466,8 +15466,8 @@ end)
 ns:Register("test", "click: Flow windows, Flow Meters: unticked is hidden; a tick brings them back always shown", function(t)
     local M = ns.meters
     t:ok(M.MenuTicked(true, "always"), "on and always: ticked")
-    t:ok(M.MenuTicked(true, "combat"), "showing only in combat: ticked (0.35.963)")
-    t:ok(M.MenuTicked(true, "group"), "showing only in a group: ticked")
+    t:ok(not M.MenuTicked(true, "combat"), "showing only in combat: unticked (0.35.998)")
+    t:ok(not M.MenuTicked(true, "group"), "showing only in a group: unticked, a tick shows them always")
     t:ok(not M.MenuTicked(false, "hide"), "hidden: not ticked")
     t:eq(M.MenuClick(false), "always", "a click when unticked: always")
     t:eq(M.MenuClick(true), "hide", "a click when ticked: hidden")
@@ -15480,6 +15480,11 @@ ns:Register("test", "click: Flow windows, Flow Meters: unticked is hidden; a tic
     c.off, c.always, c.when = true, nil, nil
     t:ok(pcall(item.func), "a click runs")
     t:ok(M.On() and M.WhenKey(c) == "always", "off before: now on, always")
+    -- (0.35.998) Shown only in combat: unticked, and a click shows them always, to set them up.
+    c.off, c.always, c.when = nil, nil, "combat"
+    t:ok(not M.MenuTicked(M.On(), M.WhenKey(c)), "in combat only: unticked")
+    t:ok(pcall(item.func), "a click runs")
+    t:ok(M.On() and M.WhenKey(c) == "always", "in combat only before: now always")
     c.off, c.always, c.when, c.whenBefore = off, always, when, before
     pcall(M.Update)
 end)

@@ -1006,7 +1006,8 @@ end
 -- thing). Ticking brings them back as Always show; unticking hides them. In
 -- combat or in a group is chosen on the meters themselves, and the tick is on.
 -- Pure: is the tick on?
-function M.MenuTicked(on, when) return (on and when ~= "hide") and true or false end
+-- (0.35.998) Ticked only when always shown: in combat or in a group shows unticked, so one tick brings them up to set.
+function M.MenuTicked(on, when) return (on and when == "always") and true or false end
 -- Pure: what a click on it does: the "when" to set.
 function M.MenuClick(ticked)
     return ticked and "hide" or "always"
@@ -1014,7 +1015,7 @@ end
 -- Pure: the tick's tooltip, saying when they show now.
 M.WHEN_TEXT = { combat = "Shown in combat now.", group = "Shown in a group (and at a training dummy) now.", always = "Always shown now.", hide = "Hidden now." }
 function M.MenuTip(when)
-    return (M.WHEN_TEXT[when] or M.WHEN_TEXT.group) .. " Untick: hidden, everywhere. Tick: back, always shown. Right-click the meters themselves for in combat, in a group, the rows and what they count."
+    return (M.WHEN_TEXT[when] or M.WHEN_TEXT.group) .. " Ticked only when always shown. Untick: hidden, everywhere. Tick: always shown. Right-click the meters themselves for in combat, in a group, the rows and what they count."
 end
 function M.MenuItems()
     return { { text = "Meters", stay = true, checked = M.MenuTicked(M.On(), M.WhenKey(cfg())),
