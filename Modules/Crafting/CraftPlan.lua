@@ -320,7 +320,9 @@ ns:Register("navGoal", "craftbuy", {
         local okR, rows = pcall(CP.ShoppingNow)
         if not okR then return nil end
         local buy = {}
-        for _, r in ipairs(rows) do if r.buy then buy[#buy + 1] = r end end
+        -- (0.35.1025) Only for a profession you chose "Level it fast" for (ProfChoice.lua).
+        local PC = ns.profChoice
+        for _, r in ipairs(rows) do if r.buy and (not PC or PC.AnyFast(r.profs)) then buy[#buy + 1] = r end end
         if #buy == 0 then return nil end
         local okA, auctioneers = pcall(S.All, S, "auction", 20)
         local okB, bankers = pcall(S.All, S, "bank", 20)

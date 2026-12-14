@@ -1861,7 +1861,7 @@ ns:Register("navGoal", "errands", {
         -- professions planned here so there's one "train:" step each.
         local SP = ns.skillPlan
         local level = UnitLevel("player")
-        for _, p in ipairs(includeProfs and ns:ProfessionPlan() or {}) do
+        for _, p in ipairs(includeProfs and ns:ActiveProfessionPlan() or {}) do
             local rank = A.Skill(p.name)
             if not rank then
                 for _, npc in ipairs(ns.places:TrainersFor(p.name)) do wanted[#wanted + 1] = npc end
@@ -1900,7 +1900,7 @@ ns:Register("navGoal", "errands", {
         local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
         local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
         local toolAdded = {}
-        for _, p in ipairs(includeProfs and ns:ProfessionPlan() or {}) do
+        for _, p in ipairs(includeProfs and ns:ActiveProfessionPlan() or {}) do
             local rank, max = A.Skill(p.name)
             local target = ns.skillPlan and ns.skillPlan.Pace(p.name, level) or A.ProfessionTarget(level)
             if rank and rank + 10 < target and rank < max and not (ns.skillPlan and ns.skillPlan:Handles(p.name)) then

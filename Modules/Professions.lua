@@ -38,25 +38,17 @@ local frame
 -- "maybe we just separate the gathering from the other professions ... on the gathering ones, maybe we
 -- just have a table, and then there's a secondary option, which you already have sell, and the user can
 -- just check keep for alchemy next to herbalism." Three parts, laid out on a grid that fits their words:
---   Gathering: each gathering profession, "sell all", and "keep for" the crafts that use it (more than
+--   Gathering: each gathering profession and (0.35.1025) its one choice (ProfChoice.lua); before, "sell all"
+--     and "keep for" the crafts that use it (more than
 --     one if you like): Mining for Blacksmithing and Engineering, Herbalism for Alchemy, Skinning for
 --     Leatherworking. Sell all and keep for leave each other out.
 --   Crafting, and Secondary.
 -- The suggestion above wraps, and the window grows to hold it.
-P.W = 540
+P.W = 560   -- (0.35.1025: 540; room for a choice beside each profession)
+P.LABEL_W, P.CHOICE_W = 120, 110
 P.ROW = 22
 local GATHER_ORDER = { "Mining", "Herbalism", "Skinning" }
 local CRAFTS = { "Blacksmithing", "Engineering", "Alchemy", "Leatherworking", "Tailoring", "Enchanting" }
-
-local function tip(owner, title, text)
-    owner:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(title, 1, 0.82, 0)
-        GameTooltip:AddLine(text, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
 
 local function build()
     local f = CreateFrame("Frame", "FlowProfessions", UIParent)
@@ -105,7 +97,7 @@ local function build()
         c:SetPoint("TOPLEFT", x - 4, y)
         c.label = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
-        c.label:SetWidth(140)
+        c.label:SetWidth(P.LABEL_W)
         c.label:SetJustifyH("LEFT")
         c.label:SetWordWrap(false)
         c.name = name
@@ -121,71 +113,76 @@ local function build()
                 end
             end
             f.status:SetText("")
+            -- (0.35.1025) Ticked into your plan while its choice is Not now: you mean to level it now.
+            local PC = ns.profChoice
+            if self:GetChecked() and PC and PC.Of(name) == PC.NOTNOW then
+                PC.Set(name, PC.ASGO)
+                P:FillChoices()
+                f.status:SetText(PC.Effect(name))
+            end
         end)
         f.checks[#f.checks + 1] = c
         return c
     end
-    local function tick(x, y, text)
-        local s = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
-        s:SetSize(18, 18)
-        s:SetPoint("TOPLEFT", x, y - 2)
-        s.label = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        s.label:SetPoint("LEFT", s, "RIGHT", 0, 0)
-        s.label:SetText(text)
-        return s
-    end
 
-    -- Gathering: a table.
-    local X_SELL, X_KEEP = 190, 262
+    -- (0.35.1025) One choice per profession, on its row (ProfChoice.lua): Level it as I go, Level it
+    -- fast (buy at the auction house), Not now (sell its materials). It replaced "sell all" and "keep for"
+    -- beside the gathering professions, which could both be ticked, or neither.
+    -- Left: Gathering, then Secondary; right: Crafting. Each row: the tick (in your plan), then the choice.
+    local PC = ns.profChoice
+    f.choices = {}
+    local function choice(name, x, y)
+        local b = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
+        b:SetSize(P.CHOICE_W, 18)
+        b:SetPoint("TOPLEFT", x + P.LABEL_W + 22, y - 2)
+        b.prof = name
+        b:SetScript("OnClick", function(self)
+            if not PC then return end
+            ns.menu:Open(PC.MenuItems(self.prof, function(prof)
+                P:FillChoices()
+                f.status:SetText(PC.Effect(prof))
+                if ns.nav and ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+            end))
+        end)
+        b:SetScript("OnEnter", function(self)
+            if not PC then return end
+            ns.Tip(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("What to do with " .. self.prof, 1, 0.82, 0)
+            for _, m in ipairs(PC.Choices(self.prof)) do
+                local on = PC.Of(self.prof) == m
+                GameTooltip:AddLine((on and "> " or "   ") .. PC.LABEL[m], on and 0.2 or 0.8, on and 0.9 or 0.8, on and 0.3 or 0.8)
+                GameTooltip:AddLine("      " .. PC.TIP[m], 0.6, 0.6, 0.6, true)
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.choices[#f.choices + 1] = b
+        return b
+    end
+    local XR = P.W / 2 - 4
     heading("Gathering", 4, 0)
-    small("sell all", X_SELL, -2)
-    small("keep for (what you'll craft with it)", X_KEEP, -2)
-    f.sells, f.keeps = {}, {}
+    small("what to do with it", 4 + P.LABEL_W + 22, -2)
     for i, name in ipairs(GATHER_ORDER) do
         local y = -16 - (i - 1) * P.ROW
         profCheck(name, 4, y)
-        local s = tick(X_SELL, y, "")
-        s.name = name
-        s:SetScript("OnClick", function(self)
-            local on = self:GetChecked() and true or false
-            P.SetGold(self.name, on)
-            P:FillKeeps()
-            f.status:SetText(on and ("|cffffd200" .. self.name .. ": everything you gather with it is sold.|r")
-                or (self.name .. ": its materials are kept for your professions."))
-        end)
-        tip(s, "Sell all you gather with " .. name, "Ticked: none of it is kept, for this profession or for one you'll craft with later. "
-            .. "The Flow Seller takes it to the auction house or the vendor. (A crafting profession you have still keeps what it uses.)")
-        f.sells[#f.sells + 1] = s
-        local x = X_KEEP
-        for _, craft in ipairs(P.CRAFTS_FOR[name] or {}) do
-            local k = tick(x, y, craft)
-            k.craft, k.gather = craft, name
-            k:SetScript("OnClick", function(self)
-                local on = self:GetChecked() and true or false
-                P.SetKeepFor(self.craft, on)
-                if on and P.ForGold(self.gather) then P.SetGold(self.gather, false) end
-                P:FillKeeps()
-                f.status:SetText(on and ("|cffffd200" .. self.craft .. ": its materials are kept; no trainer on your route until you tick it under Crafting.|r")
-                    or (self.craft .. ": its materials aren't kept for it."))
-            end)
-            tip(k, "Keep for " .. craft, "Ticked: what " .. craft .. " uses is kept (and banked with your other materials), "
-                .. "though you haven't taken it up yet. Flow doesn't send you to its trainer until you tick it under Crafting.")
-            f.keeps[#f.keeps + 1] = k
-            x = x + 26 + math.max(70, (k.label:GetStringWidth() or 70) + 8)
-        end
+        choice(name, 4, y)
     end
-
-    -- Crafting (two columns) and Secondary.
-    local y0 = -16 - #GATHER_ORDER * P.ROW - 12
-    heading("Crafting", 4, y0)
-    heading("Secondary (any)", 370, y0)
+    local yS = -16 - #GATHER_ORDER * P.ROW - 12
+    heading("Secondary (any)", 4, yS)
+    for i, name in ipairs(SECONDARY) do
+        profCheck(name, 4, yS - 16 - (i - 1) * P.ROW)
+        choice(name, 4, yS - 16 - (i - 1) * P.ROW)
+    end
+    heading("Crafting", XR, 0)
     for i, name in ipairs(CRAFTS) do
-        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-        profCheck(name, 4 + col * 180, y0 - 16 - row * P.ROW)
+        profCheck(name, XR, -16 - (i - 1) * P.ROW)
+        choice(name, XR, -16 - (i - 1) * P.ROW)
     end
-    for i, name in ipairs(SECONDARY) do profCheck(name, 370, y0 - 16 - (i - 1) * P.ROW) end
-    local rows = math.max(math.ceil(#CRAFTS / 2), #SECONDARY)
-    body:SetHeight(-(y0 - 16 - rows * P.ROW) + 4)
+    local leftH = -(yS - 16 - #SECONDARY * P.ROW)
+    local rightH = 16 + #CRAFTS * P.ROW
+    body:SetHeight(math.max(leftH, rightH) + 4)
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -8)
@@ -228,18 +225,16 @@ function P.Height(noteH, bodyH)
     return math.ceil(ns.theme.TITLE_H + 8 + (noteH or 0) + 10 + (bodyH or 0) + 8 + 28 + 46)
 end
 
--- The sell and keep-for ticks as saved: sell all leaves its row's keeps unticked and greyed.
-function P:FillKeeps()
-    if not frame then return end
-    for _, s in ipairs(frame.sells or {}) do s:SetChecked(P.ForGold(s.name)) end
-    for _, k in ipairs(frame.keeps or {}) do
-        local have = ns.api.Skill(k.craft) ~= nil
-        local sold = P.ForGold(k.gather)
-        k:SetChecked(have or (not sold and P.KeptFor(k.craft)))
-        k:SetEnabled(not have and not sold)
-        k.label:SetTextColor(((have or sold) and 0.5 or 1), ((have or sold) and 0.5 or 1), ((have or sold) and 0.5 or 1))
+-- Each profession's choice as saved, on its button (green: fast, grey: not now).
+function P:FillChoices()
+    local PC = ns.profChoice
+    if not (frame and PC) then return end
+    for _, b in ipairs(frame.choices or {}) do
+        local m = PC.Of(b.prof)
+        b:SetText((m == PC.FAST and "|cff33e64d" or m == PC.NOTNOW and "|cff999999" or "") .. PC.SHORT[m] .. ((m ~= PC.ASGO) and "|r" or ""))
     end
 end
+P.FillKeeps = P.FillChoices   -- (its name before 0.35.1025)
 
 function P:Fill(plan)
     local on = {}
@@ -250,7 +245,7 @@ function P:Fill(plan)
         -- (A profession you have whose skill the game doesn't report here: "(yours)", not "(0)".)
         c.label:SetText(c.name .. (unsure and " |cff888888(yours)|r" or (have and string.format(" |cff888888(%d)|r", have) or "")))
     end
-    P:FillKeeps()
+    P:FillChoices()
 end
 
 P._Frame = function() return frame end   -- (the Flow button on the profession window; tests)
@@ -299,12 +294,18 @@ ns:PerCharacter("prof")   -- your profession plan
 P.GATHER = { Mining = true, Herbalism = true, Skinning = true }
 P.CRAFTS_FOR = { Mining = { "Blacksmithing", "Engineering" }, Herbalism = { "Alchemy" }, Skinning = { "Leatherworking" } }
 
+-- (0.35.1025) Sold, not kept: the profession's one choice is "Not now" (ProfChoice.lua), for a
+-- crafting profession too: "I toggled off alchemy and checked sell all ... it's one choice."
 function P.ForGold(name)
+    local PC = ns.profChoice
+    if PC and PC.Of and name then return PC.Of(name) == PC.NOTNOW end
     local g = ns.db and ns.db.prof and ns.db.prof.gold
     return g ~= nil and g[name] == true
 end
 function P.SetGold(name, on)
     if not (ns.db and ns.db.prof and P.GATHER[name]) then return false end
+    local PC = ns.profChoice
+    if PC and PC.Set then return PC.Set(name, on and PC.NOTNOW or PC.ASGO) end
     ns.db.prof.gold = ns.db.prof.gold or {}
     ns.db.prof.gold[name] = on and true or nil
     if on then
@@ -325,6 +326,8 @@ end
 function P.KeptFor(name) return name ~= nil and P.KeepForSet()[name] == true end
 function P.SetKeepFor(name, on)
     if not (ns.db and ns.db.prof and name) then return end
+    local PC = ns.profChoice
+    if PC and PC.Set then PC.Set(name, on and PC.ASGO or PC.NOTNOW) return end
     P.KeepForSet()[name] = on and true or nil
     P.Changed()
 end
@@ -736,3 +739,12 @@ ns.commands.prof = ns.commands.professions
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
 ns:Register("menuWindow", "professions", { label = "Professions", title = "Flow Professions", order = 30,
     tip = ns.menu.WINDOW_TIPS.Professions, open = function() ns.commands.professions("") end })
+
+-- (0.35.1025) The plan without the professions you chose "Not now" for (ProfChoice.lua): no
+-- trainer, skill-up or crafting steps for them until you choose again.
+function ns:ActiveProfessionPlan()
+    local PC = ns.profChoice
+    local plan = ns:ProfessionPlan() or {}
+    if not (PC and PC.Active) then return plan end
+    return PC.Active(plan)
+end

@@ -1,9 +1,26 @@
 # Changelog
 
+## 0.35.1025
+
+- **One choice per profession: level it as you go, level it fast, or not now** (not checked in game yet). "I toggled
+  off alchemy and checked sell all: those shouldn't be two check marks. You either sell everything or keep it for
+  alchemy: it's one choice."
+  - Flow Professions has a button on each profession's row, "What to do with Alchemy": **Level it as I go** (its
+    materials are kept, you gather them on your route, and Flow never sends you to the auction house for it),
+    **Level it fast** (what it needs is bought at the auction house, as steps on your route with their price, and
+    Flow Auctions' Buy view lists them; this also turns profession steps on) or **Not now** (its materials are sold or
+    listed, no steps for it, its skill plan waits). Gathering professions have As I go or Not now.
+  - The two can't disagree any more: Alchemy on Not now makes Herbalism sell what it gathers, Herbalism on Not now
+    makes Alchemy Not now, and levelling Alchemy again keeps the herbs.
+  - A line under says what the choice does: "Alchemy: not now: 38 materials will be sold, worth about 4g".
+  - The same choice is in the profession arrow's right-click menu, and `/flow profchoice alchemy fast`.
+  - Your old ticks carry over: Alchemy left out of your plan with Herbalism on "sell all" is Not now; "keep for" is
+    As I go; everything else As I go. Being sent to buy at the auction house is now only for "Level it fast".
+  - It replaces the "sell all" and "keep for" ticks.
+
 ## 0.35.1024
 
 - The arrow's right-click lists "The arrow's text always above it" once, not twice. Five self-tests brought up to date with settings moving onto their windows and Flow Edit Mode.
-
 
 ## 0.35.1023
 

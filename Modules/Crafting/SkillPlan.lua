@@ -679,7 +679,7 @@ function SP:Targets()
     end
     if ns.nav:Includes("professions") then
         local level = UnitLevel("player")
-        for _, p in ipairs(ns:ProfessionPlan() or {}) do
+        for _, p in ipairs(ns:ActiveProfessionPlan() or {}) do
             local g = ns:Get("profGuide", p.name)
             local rank = A.Skill(p.name)
             local want = SP.Pace(p.name, level)
@@ -1444,6 +1444,15 @@ function SP.AuctionCost(n, price)
     if type(price) ~= "number" or price <= 0 or type(n) ~= "number" or n <= 0 then return nil end
     return math.ceil(n * price)
 end
+-- Pure (0.35.1025): why a material with no known source isn't a step to buy it.
+--   cost: what it would cost there (nil: no price seen); auctioneer: one known; fast: the profession is on "Level it fast"
+function SP.NeedWhy(name, cost, auctioneer, fast)
+    if cost and auctioneer and not fast then
+        return "Flow doesn't know where " .. name .. " comes from. To buy it at the auction house, choose \"Level it fast\" for this profession in Flow Professions"
+    end
+    if cost then return "Flow doesn't know where " .. name .. " comes from, and knows no auctioneer yet: talk to one once" end
+    return "Flow doesn't know where " .. name .. " comes from, and has seen no price for it at an auction house"
+end
 -- Pure: the step's words.
 function SP.AuctionText(n, name, cost, money)
     return string.format("Buy %d %s at the auction house (about %s)", n, name, (money or ns.Money)(cost))
@@ -1577,7 +1586,7 @@ local function planProfession(prof, t, out)
     if max and max > 0 and t.target > max then
         local planned = false
         if ns.nav:Includes("professions") then   -- (the route menu's Professions tick)
-            for _, p in ipairs(ns:ProfessionPlan() or {}) do if p.name == prof then planned = true end end
+            for _, p in ipairs(ns:ActiveProfessionPlan() or {}) do if p.name == prof then planned = true end end
         end
         local tg, tier = SP.TierGoal(prof, UnitLevel("player"), t.optional)
         -- (Planned professions get theirs from the errands, which skip a step Flow
@@ -2200,7 +2209,10 @@ local function planProfession(prof, t, out)
             local price = ns.auction and ns.auction.Price and ns.auction:Price(id)
             local cost = SP.AuctionCost(n, price)
             local okA, ahPts = pcall(SP.AuctionPoints)
-            if cost and okA and #ahPts > 0 then
+            -- (0.35.1025) Only for a profession you chose "Level it fast" for (ProfChoice.lua): "As I go"
+            -- never sends you to buy (a contributor's wish), and says how to have it bought.
+            local fast = not ns.profChoice or ns.profChoice.IsFast(prof)
+            if cost and okA and #ahPts > 0 and fast then
                 local money = ns.auction.Money
                 add({ key = "need:" .. id, kind = "buy", points = ahPts, cost = cost,
                       text = SP.AuctionText(n, name, cost, money),
@@ -2210,8 +2222,7 @@ local function planProfession(prof, t, out)
             else
                 add({ key = "need:" .. id, kind = "collect", points = { playerPoint() },
                       text = string.format("Get %d %s", n, name),
-                      blockedBy = cost and ("Flow doesn't know where " .. name .. " comes from, and knows no auctioneer yet: talk to one once")
-                          or ("Flow doesn't know where " .. name .. " comes from, and has seen no price for it at an auction house") })
+                      blockedBy = SP.NeedWhy(name, cost, okA and #ahPts > 0, fast) })
             end
         end
     end

@@ -22900,7 +22900,10 @@ ns:Register("test", "professions: gather to sell, and keep materials for a profe
     t:eq(P.KeepForText({ Alchemy = true, Leatherworking = true }), "Alchemy and Leatherworking", "said in a line")
     t:eq(P.KeepForText({}), nil, "none")
     -- Your choices are saved for this character, and put back here.
-    local gold, later, keep = ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor
+    local gold, later, keep, choice = ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor, ns.db.prof.choice
+    local refresh = ns.profChoice.Refresh
+    ns.profChoice.Refresh = function() end
+    ns.db.prof.choice = nil
     local changed = P.Changed
     P.Changed = function() end   -- (Flow's own: nothing is worked out again for a test)
     ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor = nil, "Alchemy", nil
@@ -22914,59 +22917,16 @@ ns:Register("test", "professions: gather to sell, and keep materials for a profe
     t:ok(P.KeptFor("Blacksmithing") and P.KeptFor("Engineering") and P.KeptFor("Alchemy"), "two for Mining and one for Herbalism together")
     P.SetGold("Mining", true)
     t:ok(not P.KeptFor("Blacksmithing") and not P.KeptFor("Engineering") and P.KeptFor("Alchemy"), "sell all for Mining: its keeps go, Herbalism's stay")
-    ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor = gold, later, keep
+    ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor, ns.db.prof.choice = gold, later, keep, choice
+    ns.profChoice.Refresh = refresh
     P.Changed = changed
     t:ok(type(ns.commands.gather) == "function", "/flow gather")
     t:ok(P.Height(40, 160) > 40 + 160, "the window is as tall as its words and its parts")
 end)
 
-ns:Register("test", "click: Flow Professions' sell all and keep for ticks", function(t)
-    local P = ns.professions
-    if InCombatLockdown() then return end
-    local gold, keep = ns.db.prof.gold, ns.db.prof.keepFor
-    local copy = {}
-    for k, v in pairs(keep or {}) do copy[k] = v end
-    local changed = P.Changed
-    P.Changed = function() end
-    local ok, err = pcall(function()
-        P:Open()
-        local f = P._Frame()
-        t:ok(f and f.sells and #f.sells == 3, "a sell all tick beside Mining, Herbalism and Skinning")
-        t:ok(f.keeps and #f.keeps == 4, "keep for: Blacksmithing and Engineering, Alchemy, Leatherworking")
-        t:ok(f.later == nil, "no Later button going round a list")
-        local k
-        for _, x in ipairs(f.keeps) do if not ns.api.Skill(x.craft) and not P.ForGold(x.gather) then k = x end end
-        if k then
-            local was = k:GetChecked() and true or false
-            k:SetChecked(not was)
-            k:GetScript("OnClick")(k)
-            t:eq(P.KeptFor(k.craft), not was, "ticking keep for " .. k.craft .. " is saved at once")
-        end
-        local s = f.sells[1]
-        local was = s:GetChecked() and true or false
-        s:SetChecked(true)
-        s:GetScript("OnClick")(s)
-        t:ok(P.ForGold(s.name), "sell all is saved at once")
-        for _, x in ipairs(f.keeps) do
-            if x.gather == s.name then t:ok(not x:IsEnabled(), "its row's keep for " .. x.craft .. " is greyed") end
-        end
-        s:SetChecked(was)
-        s:GetScript("OnClick")(s)
-        local top = f.body:GetTop() or 0
-        local noteBottom = f.note:GetBottom() or 0
-        t:ok(top <= noteBottom + 0.5, "the parts start under the suggestion, not over it")
-        t:ok((f.status:GetBottom() or 0) >= (f:GetBottom() or 0) + 30, "the last line sits above the buttons")
-        f:Hide()
-    end)
-    ns.db.prof.gold, ns.db.prof.keepFor = gold, keep and copy or nil
-    P.Changed = changed
-    t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
-end)
-
 -------------------------------------------------------------------------------
 -- 0.35.448: Flow Banker: Deposit all, Take all, Do both.
 -------------------------------------------------------------------------------
-
 ns:Register("test", "click: Flow Banker's Do both starts on the side that has room", function(t)
     local B = ns.banker
     t:eq(B.FirstMove(0, 10, 5, 3), "put", "bags full, room in the bank: put away first")

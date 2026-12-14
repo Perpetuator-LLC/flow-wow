@@ -24,6 +24,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0t. One choice per profession (0.35.1025; unchecked)
+
+- [ ] `/flow professions`. **See:** a button beside every profession (As I go, Fast (buy), Not now); no "sell all" or "keep for" ticks. A character that had Alchemy unticked and Herbalism on sell all shows both as Not now.
+- [ ] Click Alchemy's button, choose Not now. **See:** the line under says "Alchemy: not now: N materials will be sold, worth about ...", Herbalism's button says Not now too; at a vendor the Flow Seller offers the herbs.
+- [ ] Choose Level it as I go. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
+- [ ] Right-click the arrow (profession steps on). **See:** "What to do with Alchemy" and its choices, ticked as in Flow Professions.
+
 ## 0s. What a swap moved; the grid fits (0.35.1023; unchecked)
 
 - [ ] Flow Edit Mode, View: Cat Form, in a fight. Put Faerie Fire on button 1's Alt. **See:** Alt orange-edged, Ctrl (Dash) blue-edged, the status line "Dash: moved here when you put Faerie Fire on Alt"; Ctrl's tooltip says the same.

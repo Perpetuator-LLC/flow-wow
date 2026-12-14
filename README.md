@@ -22,6 +22,9 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **One choice per profession** (0.35.1025, not checked in game yet): Level it as I go, Level it fast (buy at the
+  auction house) or Not now (sell its materials), on each row of Flow Professions. No more "sell all" and "keep for"
+  ticked against each other.
 - **Flow Buttons shows what your change moved** (0.35.1023, not checked in game yet): put Faerie Fire on Alt and the
   Dash it sent to Ctrl gets a blue edge and "Moved here when you put Faerie Fire on Alt". The grid fits the window.
 - **Click an element in Flow Edit Mode for its options** (0.35.1020, not checked in game yet): the window switches
@@ -764,10 +767,14 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Several enemies on you**: with three or more on you the target button's icon shows your class's
   way out before more heals (a druid: War Stomp, Rejuvenation, Bear Form, then Demoralizing Roar and
   Swipe). A class adds its own with `overwhelmed` in its rotation.
-- **What a profession is for**: in Flow Professions, beside each gathering profession, tick "sell
-  all" (what you gather is sold, not kept) or "keep for" the crafts you'll take up later: Mining for
-  Blacksmithing or Engineering, Herbalism for Alchemy, Skinning for Leatherworking (their materials
-  are kept, with no trainer on your route yet). `/flow gather`, `/flow gather for alchemy`.
+- **What to do with each profession** (0.35.1025): one choice on each profession's row in Flow
+  Professions (and in the profession arrow's right-click menu). **Level it as I go**: its materials
+  are kept and gathered on your route, and Flow never sends you to buy for it. **Level it fast**:
+  what it needs is bought at the auction house, as steps on your route with their price. **Not now**:
+  its materials are sold or listed, no steps for it; a gathering profession whose craft is Not now
+  sells what it gathers. A line says what your choice does ("Alchemy: not now: 38 materials will be
+  sold, worth about 4g"). It replaced "sell all" and "keep for", which could both be ticked.
+  `/flow profchoice alchemy notnow`.
 - **The game's own marker on your next step**: Flow hands the game your step as its map pin, so the
   game draws its marker for it, with its up and down arrows (Flow Settings, Finding your way;
   `/flow gamepin off`). A pin of your own is never replaced.

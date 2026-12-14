@@ -6970,6 +6970,13 @@ function N.ProfMenuItems(head)
         tip = "Profession steps aren't on the route, the minimap or the map. Choose one of the ways above to have them back.",
         refresh = function(it) it.checked = N.ProfShow() == "off" end,
         func = function() if N:Includes("professions") then N:SetKind("professions", false) end end }
+    -- (0.35.1025) What to do with each profession (ProfChoice.lua): the same choice as on its row in Flow Professions.
+    local PC = ns.profChoice
+    local okC, choices = pcall(function() return PC and PC.RouteMenuItems() or {} end)
+    if okC and #choices > 0 then
+        items[#items + 1] = { rule = true }
+        for _, it in ipairs(choices) do items[#items + 1] = it end
+    end
     -- (0.35.975: the echo has the small arrow's options: Docked or Free, its name.)
     local small = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "echo" end
     local noName = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "under" and s ~= "echo" end

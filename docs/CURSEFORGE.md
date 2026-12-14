@@ -26,6 +26,8 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **One choice per profession:** Level it as I go, Level it fast (buy what's needed at the auction house) or Not now
+  (sell its materials), on each profession's row in Flow Professions.
 - **Click it, get its options:** in Flow Edit Mode the options window follows what you click; the cooldowns and
   your buffs grow up, down, left or right.
 - **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,

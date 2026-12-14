@@ -528,8 +528,8 @@ function H.Lines()
     if PR and PR.KeepForSet then
         for prof, on in pairs(PR.KeepForSet()) do
             if on and not A.Skill(prof) then
-                out[#out + 1] = string.format("  %s: you don't have it; its materials are kept because \"keep for %s\" is ticked in Flow Professions (saved as prof.keepFor): what its levelling guide takes up to skill %d, nothing else",
-                    prof, prof, ns.keepAmount and ns.keepAmount.LATER_TO or 75)
+                out[#out + 1] = string.format("  %s: you don't have it; its materials are kept because its choice in Flow Professions is \"Level it as I go\" (saved as prof.choice, prof.keepFor): what its levelling guide takes up to skill %d, nothing else",
+                    prof, ns.keepAmount and ns.keepAmount.LATER_TO or 75)
             end
         end
     end
@@ -551,7 +551,7 @@ end
 -- Flow Improvements: materials kept for a profession you haven't learned, and what they'd fetch.
 -- Pure: the line. n: how many are kept for it alone; worth: copper at the auction house (0: no price seen).
 function H.KeptForText(prof, n, worth, money)
-    return string.format("You keep %d materials for %s, which you haven't learned%s. If you won't take it up, untick \"keep for %s\" in Flow Professions (/flow gather for %s) and Flow sells or posts them.",
+    return string.format("You keep %d materials for %s, which you haven't learned%s. If you won't take it up, choose \"Not now\" for %s on its row in Flow Professions (/flow profchoice %s notnow) and Flow sells or posts them.",
         n, prof, (worth or 0) > 0 and string.format(" (about %s at the auction house)", tostring((money or ns.Money)(worth))) or "", prof, prof:lower())
 end
 H.KEPT_MIN = 20

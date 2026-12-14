@@ -773,7 +773,7 @@ reg("professionMaterial", 25, function(i)
     local parts = {}
     for _, prof in ipairs(order) do
         local what = found[prof]
-        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you don't have %s: kept because \"keep for %s\" is ticked in Flow Professions, enough to skill %d)", prof, prof, KA and KA.LATER_TO or 75) or "")
+        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you don't have %s: kept because %s is on \"Level it as I go\" in Flow Professions, enough to skill %d)", prof, prof, KA and KA.LATER_TO or 75) or "")
             .. (notes[prof] and (" (" .. notes[prof] .. ")") or "")
     end
     -- How many those professions need, where Flow can tell (0.35.457,

@@ -1,0 +1,303 @@
+-- What to do with each profession: one choice, not ticks that can contradict (0.35.1025).
+--
+-- "I toggled off alchemy and checked 'sell all' in Flow Settings: those shouldn't be two check
+-- marks: a user could check both, or none. You either sell everything or keep it for alchemy: it's
+-- one choice." And: "a user who took a new profession at 60 with a ton of gold wants exactly that:
+-- always be told what to buy ... just get me levelled." A contributor had turned off being told to
+-- buy at the auction house; both ways are wanted, so each is a choice:
+--
+--   Level it as I go    its materials are kept, gathered on the route; nothing is bought at the
+--                       auction house for it (the contributor's way).
+--   Level it fast       buy what's needed at the auction house: route steps to buy the cheapest
+--                       path's materials (and recipes), each with its price so the route waits
+--                       until you can pay; Flow Auctions' Buy view lists them. Crafting only.
+--   Not now             sell its materials: nothing kept for it, no steps for it, its skill plan
+--                       paused. A gathering profession whose crafting partner is "Not now" sells
+--                       what it gathers.
+--
+-- Saved per character in ns.db.prof.choice[profession]. Until you choose, it's read from the old
+-- ticks (PC.Migrate): Flow Professions' "sell all" beside a gathering profession and "keep for"
+-- beside its crafts, and whether the profession is in your plan.
+-- Where you choose: Flow Professions, the button on each profession's row (where you decide which
+-- professions you take), and the route's profession menu (right-click the arrow), the same choice.
+
+local _, ns = ...
+local PC = {}
+ns.profChoice = PC
+
+PC.ASGO, PC.FAST, PC.NOTNOW = "asgo", "fast", "notnow"
+PC.LABEL = {
+    asgo = "Level it as I go",
+    fast = "Level it fast: buy what's needed at the auction house",
+    notnow = "Not now: sell its materials",
+}
+PC.SHORT = { asgo = "As I go", fast = "Fast (buy)", notnow = "Not now" }
+PC.TIP = {
+    asgo = "Its materials are kept, and you gather or loot them on your route. Flow never sends you to the auction house to buy for it.",
+    fast = "The cheapest way up from your skill: what to buy at the auction house and which recipes to get, as steps on your route, each with its price (the route waits until you can pay). Flow Auctions' Buy view lists what to buy.",
+    notnow = "Nothing is kept for it: the Flow Seller sells or lists its materials. No steps for it on the route, and its skill plan waits until you choose again.",
+}
+PC.GATHER = { Mining = true, Herbalism = true, Skinning = true, Fishing = true }
+-- Crafting partners of each gathering profession (Professions.lua's CRAFTS_FOR, and back).
+PC.CRAFTS_FOR = { Mining = { "Blacksmithing", "Engineering" }, Herbalism = { "Alchemy" }, Skinning = { "Leatherworking" } }
+PC.GATHER_FOR = {}
+for g, list in pairs(PC.CRAFTS_FOR) do
+    for _, c in ipairs(list) do
+        PC.GATHER_FOR[c] = PC.GATHER_FOR[c] or {}
+        table.insert(PC.GATHER_FOR[c], g)
+    end
+end
+
+-- Pure: the choices a profession has. Gathering can't be bought up: two.
+function PC.Choices(prof)
+    if PC.GATHER[prof] then return { PC.ASGO, PC.NOTNOW } end
+    return { PC.ASGO, PC.FAST, PC.NOTNOW }
+end
+
+-- Pure: the choice the old ticks meant.
+--   old = { has, planned, keepFor, gold = { [gatherer] = true } }
+-- Gathering: "sell all" ticked -> Not now. Crafting you don't have and haven't planned: kept for
+-- later ("keep for" ticked) -> As I go, else Not now (nothing was kept for it). Crafting you have
+-- but left out of your plan, with its gathering partner on "sell all" (the maintainer's Alchemy
+-- unticked and Herbalism sell all) -> Not now. Anything else -> As I go. Nothing old meant "Fast":
+-- buying for a profession was never a choice of its own (the Crafting Plan's buy steps followed
+-- "Profession steps" on the route), so Fast comes only from choosing it.
+function PC.Migrate(prof, old)
+    old = old or {}
+    local gold = old.gold or {}
+    if PC.GATHER[prof] then return gold[prof] and PC.NOTNOW or PC.ASGO end
+    if not old.has and not old.planned then return old.keepFor and PC.ASGO or PC.NOTNOW end
+    if not old.planned and not old.keepFor then
+        for _, g in ipairs(PC.GATHER_FOR[prof] or {}) do
+            if gold[g] then return PC.NOTNOW end
+        end
+    end
+    return PC.ASGO
+end
+
+local function db() return ns.db and ns.db.prof end
+local function planned(prof)
+    for _, p in ipairs(ns:ProfessionPlan() or {}) do if p.name == prof then return true end end
+    return false
+end
+local function has(prof) return ns.api and ns.api.Skill and ns.api.Skill(prof) ~= nil or false end
+
+-- What the old ticks say, read from the saved data.
+function PC.Old(prof)
+    local pr = db() or {}
+    local keep = pr.keepFor or {}
+    return { has = has(prof), planned = planned(prof), keepFor = keep[prof] == true or pr.later == prof, gold = pr.gold or {} }
+end
+
+-- The choice in use.
+function PC.Of(prof)
+    local pr = db()
+    local saved = pr and pr.choice and pr.choice[prof]
+    if saved == PC.ASGO or saved == PC.FAST or saved == PC.NOTNOW then return saved end
+    if saved ~= nil then return PC.ASGO end
+    local ok, m = pcall(PC.Migrate, prof, PC.Old(prof))
+    return ok and m or PC.ASGO
+end
+function PC.Saved(prof) local pr = db(); return pr and pr.choice and pr.choice[prof] or nil end
+function PC.IsFast(prof) return PC.Of(prof) == PC.FAST end
+function PC.IsNotNow(prof) return PC.Of(prof) == PC.NOTNOW end
+-- Any profession on Fast? (names: a list to look in; nil: every profession of yours)
+function PC.AnyFast(names)
+    if names then
+        for _, n in ipairs(names) do if PC.IsFast(n) then return true end end
+        return false
+    end
+    local pr = db()
+    for _, m in pairs(pr and pr.choice or {}) do if m == PC.FAST then return true end end
+    return false
+end
+
+-- Pure: who else a choice moves, so the two can't contradict.
+--   prof, mode; inPlay(name) -> do you have it, plan it or keep for it
+--   -> { [name] = mode } for the partners to change
+function PC.Partners(prof, mode, inPlay, current)
+    local out = {}
+    if PC.GATHER[prof] then
+        -- Selling all you gather leaves nothing for its crafts: they're Not now too.
+        if mode == PC.NOTNOW then
+            for _, c in ipairs(PC.CRAFTS_FOR[prof] or {}) do
+                if inPlay(c) and current(c) ~= PC.NOTNOW then out[c] = PC.NOTNOW end
+            end
+        end
+        return out
+    end
+    for _, g in ipairs(PC.GATHER_FOR[prof] or {}) do
+        if mode ~= PC.NOTNOW then
+            -- A craft you level keeps what its gathering partner brings in.
+            if current(g) == PC.NOTNOW then out[g] = PC.ASGO end
+        else
+            -- Not now: its partner sells what it gathers, unless another of its crafts still wants it.
+            local wanted = false
+            for _, c in ipairs(PC.CRAFTS_FOR[g] or {}) do
+                if c ~= prof and inPlay(c) and current(c) ~= PC.NOTNOW then wanted = true end
+            end
+            if not wanted and current(g) ~= PC.NOTNOW then out[g] = PC.NOTNOW end
+        end
+    end
+    return out
+end
+
+-- The last count of what a choice of Not now sold (for its line): { [prof] = { n, worth } }.
+PC.sold = {}
+
+-- Materials kept for one profession alone, and what they'd fetch (copper).
+function PC.KeptCount(prof)
+    local MT = ns.materials
+    if not (MT and MT.Holdings) then return 0, 0 end
+    local ok, holdings = pcall(MT.Holdings)
+    if not ok or type(holdings) ~= "table" then return 0, 0 end
+    local n, worth = 0, 0
+    for _, m in pairs(holdings) do
+        local why = m.why or ""
+        local _, uses = why:gsub("for [%a ]+:", "")
+        if uses == 1 and why:find("for " .. prof .. ":", 1, true) then
+            local hold = (m.bags or 0) + (m.bank or 0)
+            local kept = m.keep and math.min(hold, m.keep) or hold
+            n = n + kept
+            worth = worth + kept * (m.each or 0)
+        end
+    end
+    return n, worth
+end
+
+function PC.Set(prof, mode)
+    local pr = db()
+    if not (pr and prof) then return false end
+    local okMode = false
+    for _, m in ipairs(PC.Choices(prof)) do if m == mode then okMode = true end end
+    if not okMode then return false end
+    -- What it kept, counted before it stops keeping it.
+    if mode == PC.NOTNOW then
+        local okC, n, worth = pcall(PC.KeptCount, prof)
+        PC.sold[prof] = okC and { n = n or 0, worth = worth or 0 } or nil
+    end
+    local function apply(name, m)
+        pr.choice = pr.choice or {}
+        pr.choice[name] = m
+        -- The old fields follow, for what still reads them.
+        if PC.CRAFTS_FOR[name] then
+            pr.gold = pr.gold or {}
+            pr.gold[name] = (m == PC.NOTNOW) or nil
+        end
+        if not PC.GATHER[name] and not has(name) and not planned(name) then
+            pr.keepFor = pr.keepFor or {}
+            pr.keepFor[name] = (m ~= PC.NOTNOW) or nil
+        end
+    end
+    local moves = PC.Partners(prof, mode,
+        function(n) return has(n) or planned(n) or PC.Of(n) ~= PC.NOTNOW end, PC.Of)
+    apply(prof, mode)
+    for name, m in pairs(moves) do apply(name, m) end
+    -- Fast puts its steps on the route ("I want professions on my route").
+    if mode == PC.FAST and ns.nav and ns.nav.Includes and not ns.nav:Includes("professions") then
+        pcall(ns.nav.SetKind, ns.nav, "professions", true)
+    end
+    if ns.professions and ns.professions.Changed then ns.professions.Changed() end
+    PC.Refresh()
+    return true, moves
+end
+-- The route is worked out again (a test stands in for it).
+function PC.Refresh()
+    if ns.nav and ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+end
+
+-- Pure: the line that says what a choice does now.
+--   n, worth: materials kept for it alone (Not now: those sold); plan: Fast's { total, buys } (nil: none yet)
+function PC.EffectText(prof, mode, n, worth, money, plan)
+    money = money or ns.Money
+    if mode == PC.NOTNOW then
+        if PC.GATHER[prof] then return string.format("%s: not now: everything you gather with it is sold.", prof) end
+        if (n or 0) > 0 then
+            return string.format("%s: not now: %d material%s will be sold%s. No steps for it until you choose again.", prof, n, n == 1 and "" or "s",
+                (worth or 0) > 0 and (", worth about " .. tostring(money(worth))) or "")
+        end
+        return string.format("%s: not now: nothing is kept for it, and no steps for it until you choose again.", prof)
+    elseif mode == PC.FAST then
+        if plan and (plan.total or 0) > 0 then
+            return string.format("%s: fast: about %s at the auction house to reach %d (%d thing%s to buy), on your route.", prof,
+                tostring(money(plan.total)), plan.target or 0, plan.buys or 0, (plan.buys or 0) == 1 and "" or "s")
+        end
+        return string.format("%s: fast: what it needs is bought at the auction house, as steps on your route.", prof)
+    end
+    if PC.GATHER[prof] then return string.format("%s: as you go: what you gather is kept for your crafts.", prof) end
+    return string.format("%s: as you go: its materials are kept and gathered on your route; nothing is bought for it.", prof)
+end
+
+-- The line for a profession now.
+function PC.Effect(prof)
+    local mode = PC.Of(prof)
+    local n, worth = 0, 0
+    if mode == PC.NOTNOW then
+        local s = PC.sold[prof]
+        if s then n, worth = s.n, s.worth end
+    end
+    local plan = mode == PC.FAST and PC.FastPlan and select(2, pcall(PC.FastPlan, prof)) or nil
+    return PC.EffectText(prof, mode, n, worth, ns.auction and ns.auction.Money or nil, type(plan) == "table" and plan or nil)
+end
+
+-- Pure: the plan without professions you chose Not now for.
+function PC.Active(plan, of)
+    local out = {}
+    for _, p in ipairs(plan or {}) do
+        if (of or PC.Of)(p.name) ~= PC.NOTNOW then out[#out + 1] = p end
+    end
+    return out
+end
+
+-- Menu entries: the choice for one profession, as radio rows (the route's menu, Flow Professions' button).
+function PC.MenuItems(prof, after)
+    local items = {}
+    for _, m in ipairs(PC.Choices(prof)) do
+        items[#items + 1] = { text = PC.LABEL[m], tip = PC.TIP[m], radio = true, stay = true, indent = true,
+            checked = PC.Of(prof) == m,
+            refresh = function(it) it.checked = PC.Of(prof) == m end,
+            func = function()
+                PC.Set(prof, m)
+                if after then after(prof, m) end
+            end }
+    end
+    return items
+end
+
+-- The professions to offer a choice for: yours and your plan's, then the crafts your gathering feeds.
+function PC.Names()
+    local seen, out = {}, {}
+    local function add(n) if n and not seen[n] then seen[n] = true; out[#out + 1] = n end end
+    for _, p in ipairs((ns.api and ns.api.Professions and ns.api.Professions()) or {}) do add(p.name) end
+    for _, p in ipairs(ns:ProfessionPlan() or {}) do add(p.name) end
+    local n = #out
+    for i = 1, n do for _, c in ipairs(PC.CRAFTS_FOR[out[i]] or {}) do add(c) end end
+    return out
+end
+
+-- The route's profession menu: "What to do with ..." for each.
+function PC.RouteMenuItems()
+    local items = {}
+    for _, prof in ipairs(PC.Names()) do
+        items[#items + 1] = { text = "What to do with " .. prof, disabled = true, caption = true }
+        for _, it in ipairs(PC.MenuItems(prof)) do items[#items + 1] = it end
+    end
+    return items
+end
+
+-- /flow profession <name> asgo | fast | notnow
+ns.commands.profchoice = function(arg)
+    local a = (arg or ""):lower()
+    for _, name in ipairs({ "Mining", "Herbalism", "Skinning", "Fishing", "Blacksmithing", "Engineering", "Alchemy",
+                            "Leatherworking", "Tailoring", "Enchanting", "First Aid", "Cooking" }) do
+        if a:find(name:lower(), 1, true) then
+            local mode = a:find("fast", 1, true) and PC.FAST or a:find("not", 1, true) and PC.NOTNOW
+                or (a:find("go", 1, true) or a:find("asgo", 1, true)) and PC.ASGO or nil
+            if mode then PC.Set(name, mode) end
+            ns:Print(PC.Effect(name))
+            return
+        end
+    end
+    for _, n in ipairs(PC.Names()) do ns:Print(PC.Effect(n)) end
+    ns:Print("/flow profchoice <profession> asgo | fast | notnow")
+end

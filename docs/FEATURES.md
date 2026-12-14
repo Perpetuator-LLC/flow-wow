@@ -270,6 +270,7 @@ list to walk through.
 
 ## Professions
 
+- **0.35.1025** What to do with each profession, one choice: Level it as I go (keep its materials, nothing bought), Level it fast (buy what's needed at the auction house, as route steps) or Not now (sell its materials, no steps); it replaced "sell all" and "keep for", which could contradict (not checked in game). *Flow Professions, the button on each profession's row; the profession arrow's right-click menu; `/flow profchoice`*
 - **0.35.973** "Used in" lines on a material's tooltip: the recipes you know that use it (off until you tick it; not checked in game). *Flow Settings, Loot and selling: "Recipes that use it, on a material's tooltip"*
 - **0.35.973** Flow Batch, "Almost: what you're missing": recipes at most two kinds of material short, or short only of things a vendor sells, with how many and who sells it. *Flow Batch, under Make; `/flow batch`*
 - **0.35.952** What you already hold is made first ("Cook 12 Soothing Turtle Bisque"); recipes you hold the materials for get a trainer step; no hoarding for recipes you cannot make. *The route's profession steps; `/flow held`*

@@ -829,6 +829,13 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
 
+`Modules/Crafting/ProfChoice.lua` (`ns.profChoice`, 0.35.1025): one choice per profession, saved per character in
+`prof.choice`: `asgo` (keep, gather, never buy), `fast` (buy at the auction house: `craftbuy` steps and the skill
+plan's auction step only for these) or `notnow` (`P.ForGold` true, so nothing is kept; `ns:ActiveProfessionPlan()`
+leaves it out of the route's profession steps). `PC.Migrate` reads the old `prof.gold` / `prof.keepFor` ticks until a
+choice is saved; `PC.Partners` moves a gathering profession and its crafts together. Chosen on Flow Professions' rows,
+the profession arrow's menu (`PC.RouteMenuItems`) and `/flow profchoice`.
+
 `Modules/Crafting/HeldMats.lua` (`ns.heldMats`, 0.35.952): what your professions can do with the materials you
 hold. Pure: `H.Index` (every recipe by the material it takes: your recipes, the account's book, the shared one),
 `H.Can` (crafts the held materials allow; what a vendor sells never limits), `H.LearnState` (a recipe you don't

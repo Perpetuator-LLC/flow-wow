@@ -304,6 +304,16 @@ What we keep doing because it pays, and how each next idea is tested:
 4. **Read the results** after the next reload (`/flow exp`, `/flow trades`) and write them here: keep what
    paid, drop what didn't, try the next one a little better.
 
+## Buying to level a profession (0.35.1025)
+
+Each profession has one choice (`Modules/Crafting/ProfChoice.lua`, Flow Professions' rows): **Level it as
+I go**, **Level it fast** or **Not now**. Only "Level it fast" makes buying steps: the Crafting Plan's
+"Buy N X at the auction house" (`craftbuy`, read by Flow Auctions' Buy view) and the skill plan's
+auction step for a material with no other source (`SP.NeedWhy` says why otherwise). "As I go" is the
+contributor's "don't tell me to buy"; "Not now" sells the materials (`P.ForGold`, read by
+`Disposition.lua`'s `professionMaterial`). A saved choice beats the old ticks (`prof.gold`,
+`prof.keepFor`), which follow it for what still reads them.
+
 ## Next
 
 - **What actually sells.** Each whole read now keeps how many were listed. Next: compare reads
