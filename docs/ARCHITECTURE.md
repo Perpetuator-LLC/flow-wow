@@ -280,6 +280,14 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
 
 ### UI helpers
 
+- Unit frames (`Modules/UnitFrames.lua`, `ns.unitFrames`, off by default): `SecureUnitButtonTemplate` buttons
+  for player, target, targettarget, pet and party1-4, made out of combat only (`UF.pending` waits for
+  `PLAYER_REGEN_ENABLED`), shown and hidden by `RegisterUnitWatch` (so a fight can't block it). Events are
+  filtered by unit and redraw one frame; casts and range are read on a timed `ns.perf.SetOnUpdate` every 0.1 s.
+  Numbers the game hides are given to the bar as they are (`fillBar`) and never tested; no text then. The game's
+  own frames (`UF.STOCK`) are only set to alpha 0 and not clickable, never hidden or taken apart. Pure helpers
+  (`Short`, `Frac`, `HealthText`, `NameColor`, `PickAuras`, `Place`) are covered by
+  `Modules/Tests/UnitFrames.lua`; positions in `ns.db.screen.unitFramePlaces`.
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
 - Buttons edit mode (0.35.858, `Modules/ButtonsView.lua`, `ns.buttonEdit`): one switch, the Flow Buttons window open.
   `BE.Enter()` (refused in a fight, `BE.FIGHT_WORDS`), `BE.Leave()`; the window's OnHide calls `BE.Off`, and

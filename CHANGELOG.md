@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.961
+
+- **Unit frames of Flow's own** (off until you switch them on; not checked in game yet). Your player, target, target's target, pet and party (up to four) as plain frames: a health bar coloured by class (players) or by how the unit feels about you (everything else), with the name, level and health on it, a power bar under it, a cast bar for you and your target, the target's buffs above and debuffs below (yours first), and your party's debuffs at the right. Dead, ghost and offline say so; a party member out of range fades; a raid marker shows on top. Left-click targets, right-click opens the unit's menu. They only read: nothing here casts or changes the game, and they are made out of combat (switched on in a fight, they appear when it ends). While they are on, the game's own player, target and party frames are made invisible and unclickable (untick "Unit frames: hide the game's own" to keep both). To switch on: tick "Unit frames" in Flow Settings, On your screen, or /flow frames on. To move them: tick "Unit frames: move them" (every frame shows as a green square to drag), then lock again. /flow frames also takes reset, scale 0.5 to 2, text both|percent|current|none and stock on|off.
+  (Thanks, BIMpossible: pull request 77.)
+
 ## 0.35.960
 
 - **An info bar** (from Z-Flow). On by default, unless Titan Panel, ElvUI or a similar bar add-on is loaded (then it starts off; `/flow infobar on` turns it on). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. The bar sits on the lowest layer of the screen, behind the minimap and every other frame, so it never covers anything. `/flow infobar push on` makes a top bar move the minimap, buffs, player and target frames and quest trackers down by its height instead (frames another add-on moved are left alone; waits out of combat).
