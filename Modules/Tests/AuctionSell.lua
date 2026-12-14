@@ -210,7 +210,8 @@ ns:Register("test", "auction sell: bind-on-equip greens worth listing are kept f
     local mark = ns:Get("bagMark", "boe")
     t:ok(mark and mark.wants({ v = { action = "ah", boe = true } }) and not mark.wants({ v = { action = "ah" } }), "the BoE mark shows only on these")
     local picked = ns.bagIcons.PickMarks(ns.bagIcons.MarkList(), { v = { action = "ah", boe = true } })
-    t:eq(picked.action, "boe", "it's the mark the slot shows (before the auction house's)")
+    t:eq(picked.kind, "boe", "the BoE mark sits top right, as what it is (0.35.1028)")
+    t:ok(picked.action == "ah" or picked.action == "ahLetters", "top left: the auction house, what Flow does")
 end)
 
 -- (0.35.1027) "What if we did a stack of 20 at different price intervals so we could learn? I don't want to edit

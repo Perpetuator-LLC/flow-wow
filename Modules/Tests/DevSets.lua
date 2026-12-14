@@ -90,16 +90,8 @@ ns:Register("test", "bags: a piece kept for a gear set shows that set's picture 
     t:ok(SM.Wants({ v = { action = "keep" } }, idx[111]), "kept and in a set: the set's mark")
     t:ok(not SM.Wants({ v = { action = "sell" } }, idx[111]), "Flow sells it: the coin, not the set")
     t:ok(not SM.Wants({ v = { action = "keep" } }, {}), "kept for another reason: no set mark")
-    -- In the corner, the set's mark goes after your step's (o) and before the bank's.
-    local B = ns.bagIcons
-    local list = {
-        { key = "step", group = "action", order = 10, wants = function(c) return c.focus end },
-        { key = "set", group = "action", order = SM.ORDER, wants = function(c) return SM.Wants(c, idx[c.id]) end },
-        { key = "bank", group = "action", order = 20, wants = function(c) return c.bank end },
-    }
-    t:eq(B.PickMarks(list, { v = { action = "keep" }, id = 111, bank = true }).action, "set", "a set piece going to the bank: the set's picture")
-    t:eq(B.PickMarks(list, { v = { action = "keep" }, id = 111, focus = true }).action, "step", "your step uses it: the (o) first")
-    t:eq(B.PickMarks(list, { v = { action = "keep" }, id = 999, bank = true }).action, "bank", "not in a set: the bank as before")
+    -- (0.35.1028) The set's mark is top right, a reason it's kept (KeepCorner.lua), not top left.
+    t:eq(ns:Get("bagMark", "set").group, "kind", "the set's picture sits top right")
     t:ok(ns:Get("bagMark", "set") ~= nil, "the mark is registered")
     t:ok(type(SM.For(nil)) == "table" and pcall(SM.Refresh), "the game's sets read without an error")
 end)

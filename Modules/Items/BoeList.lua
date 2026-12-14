@@ -65,7 +65,8 @@ ns:Register("disposition", "boeList", { order = 49, check = function(i)
 end })
 
 -- Its mark: green "BoE" letters where the auction house's mark sits (before it: order 39).
-ns:Register("bagMark", "boe", { group = "action", order = 39, x = 2, y = -2,
+-- (0.35.1028) Top right, as what it is (KeepCorner.lua); the auctioneer's mark top left says what Flow does.
+ns:Register("bagMark", "boe", { group = "kind", order = 39, x = -1, y = -2,
     build = function(m)
         local s = m:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         s:SetText("BoE")

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1028
+
+- **One corner for why Flow keeps a thing; Flow Seller explains itself under Ctrl** (not checked in game yet). "Flow isn't selling my Apothecary Gloves. It has a resto icon in the top left and the herbalism icon top right, so it's conflicted."
+  - Bag slots: the top left only says what Flow will do (your step, the bank, the coin, the auction house, X, DE). The top right shows one reason it's kept, the strongest: a profession's tool or gear (Fishing Pole: Fishing; Skinning Knife: Skinning; +5 Herbalism gloves: Herbalism), then a profession's material, a quest item, a gear set's picture, a spec's icon (an upgrade for it), the green BoE. No icon twice.
+  - Hold Ctrl over an item: "Flow Seller: sell at a vendor" (or list at the auction house, keep, disenchant), the deciding reason first, then what else would have kept it ("Would keep, overruled: food ..."), and for a thing you cook or craft whether making more still gives skill.
+  - Food sold as "outgrown" now names the better food you carry ("outgrown: food for level 25; you carry 12 Roasted Quail (level 35, restores 874)"), and a food that heals more than that one is never sold as outgrown.
+
 ## 0.35.1027
 
 - **Flow Price Ladder: let Flow find the price** (not checked in game yet). "I have hundreds of Peacebloom and

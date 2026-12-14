@@ -24,6 +24,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0v. One corner for why it's kept; Flow Seller under Ctrl (0.35.1028; unchecked)
+
+- [ ] Bags open. **See:** Apothecary Gloves (or any +Herbalism gear) show only the Herbalism icon top right, nothing about a spec top left; a Fishing Pole shows Fishing once; a Skinning Knife shows Skinning.
+- [ ] A piece in a gear set and nothing else. **See:** the set's picture top right. An upgrade for another spec: that spec's icon top right.
+- [ ] A BoE green Flow lists. **See:** the auctioneer's mark top left, green BoE top right.
+- [ ] Point at a food Flow sells and hold Ctrl. **See:** "Flow Seller: sell at a vendor", "Sold: ..." naming why (outgrown names the better food), "Would keep, overruled: food ...", and for food you cooked "Made with your Cooking (...)" and whether it still gives skill.
+- [ ] Point at kept gear and hold Ctrl. **See:** "Flow Seller: keep", "Kept: ..." then "Also: ..." for each other reason.
+
 ## 0u. Level it fast: the plan (0.35.1026; unchecked)
 
 - [ ] Flow Professions, Alchemy (or any craft you have): Level it fast. **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button lists Learn / Buy / Make in order.

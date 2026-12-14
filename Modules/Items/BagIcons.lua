@@ -7,8 +7,8 @@
 --     (o) your current route step uses it, the bank (Flow Banker puts it away
 --     at your next visit), the gold coin (sell), the auctioneer's mark (the
 --     auction house), DE (disenchant)
---   top right, what it is (group "kind"):
---     a quest item "!", a profession's tool or material (its icon)
+--   top right, why it's kept (group "kind"), ONE reason, the strongest (KeepCorner.lua, 0.35.1028):
+--     a profession's tool or gear, its material, a quest item "!", a gear set, a spec, BoE
 --   bottom row (gear): one icon per spec, with a mark above: green arrow up =
 --     better than that spec's gear, red arrow down = worse, grey dash = same
 -- Every mark is a registration, ns:Register("bagMark", key, { group, order,
@@ -247,9 +247,12 @@ ns:Register("bagMark", "what", { group = "kind", order = 10,
         end
         return f
     end,
-    wants = function(ctx) return ctx.v.icon ~= nil end,
+    -- (0.35.1028) One reason only: the strongest by KeepCorner.lua's order (a set, a spec and BoE have
+    -- marks of their own in this corner; only one of them shows).
+    wants = function(ctx) return ns.keepCorner.Wants(ctx, "what") end,
     paint = function(f, ctx)
-        local list = (type(ctx.v.icons) == "table" and #ctx.v.icons > 0) and ctx.v.icons or { ctx.v.icon }
+        local p = ns.keepCorner.ForCtx(ctx)
+        local list = p and p.icons or {}
         local lay = B.KindLayout(#list)
         for i, t in ipairs(f.icons) do
             local l = lay[i]
@@ -742,6 +745,19 @@ function B.PriceTip(tooltip, v)
     return words
 end
 
+-- (0.35.1028) Under Ctrl: the Flow Seller block, what it will do and every reason, the deciding one first
+-- (KeepCorner.lua, from the rules' own words).
+function B.SellerTip(tooltip, v)
+    local KC = ns.keepCorner
+    if not (KC and type(v) == "table") then return nil end
+    local ok, lines = pcall(KC.Block, v)
+    if not ok then return nil end
+    for i, text in ipairs(lines) do
+        if i == 1 then tooltip:AddLine(text, 1, 0.82, 0) else tooltip:AddLine(text, 0.85, 0.85, 0.85, true) end
+    end
+    return lines
+end
+
 -- Tooltip line for items in your bags: what Flow would do, and why.
 local ACTION_COLOR = { equip = "66ff66", keep = "ffd200", sell = "ffbf33", ah = "66ccff", de = "bf80ff" }
 ns:Register("itemTip", "disposition", function(tooltip, link)
@@ -759,6 +775,7 @@ ns:Register("itemTip", "disposition", function(tooltip, link)
         bv = B.BankVerdict(bv, out[bid], why and why[bid] or nil)
         tooltip:AddLine(B.TipLine(D.LABEL[bv.action] or bv.action, ACTION_COLOR[bv.action], bv.reason, false), 0.9, 0.9, 0.9, true)
         B.PriceTip(tooltip, bv)
+        B.SellerTip(tooltip, bv)
         tooltip:Show()
         return
     end
@@ -768,6 +785,7 @@ ns:Register("itemTip", "disposition", function(tooltip, link)
     local toBank = v.action == "keep" and B.ToBank(id, B.bankSet, B.FocusItem())
     tooltip:AddLine(B.TipLine(D.LABEL[v.action] or v.action, ACTION_COLOR[v.action], v.reason, toBank), 0.9, 0.9, 0.9, true)
     B.PriceTip(tooltip, v)
+    B.SellerTip(tooltip, v)
     tooltip:Show()
 end)
 

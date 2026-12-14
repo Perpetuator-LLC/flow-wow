@@ -6,7 +6,8 @@
 -- equipment sets (Flow's keep sets are made as game sets, KeepSets.lua; their pictures come from
 -- SetRecipes.IconFor), else Flow's own saved sets (/flow gear save). In two sets: the first one's picture;
 -- the tooltip names them all. An upgrade's arrow is in the bottom row, so both show: nothing to choose.
--- Your current step's (o) still comes first in the corner (it's what to do now).
+-- (0.35.1028) Moved top right, with the other reasons it's kept, shown only when the set is the strongest
+-- of them (KeepCorner.lua): a profession's tool or gear says more.
 
 local _, ns = ...
 
@@ -106,14 +107,16 @@ function SM.TipText(sets)
     return (#names == 1 and "Gear set: " or "Gear sets: ") .. table.concat(names, ", ")
 end
 
-ns:Register("bagMark", "set", { group = "action", order = SM.ORDER, x = -2, y = 2,
+-- (0.35.1028) Top right now, with the other reasons it's kept, and only when the set is the strongest of
+-- them (KeepCorner.lua): "The gloves should just show herbalism top right: that's why it's keeping them".
+ns:Register("bagMark", "set", { group = "kind", order = SM.ORDER, x = 2, y = 2,
     build = function(m)
         local t = m:CreateTexture(nil, "OVERLAY")
         t:SetSize(15, 15)
         t:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- (the icon's own border trimmed: it's small)
         return t
     end,
-    wants = function(ctx) return SM.Wants(ctx, SM.For(ctx.id)) end,
+    wants = function(ctx) return SM.Wants(ctx, SM.For(ctx.id)) and ns.keepCorner.Wants(ctx, "set") end,
     paint = function(t, ctx) t:SetTexture(SM.Icon(SM.For(ctx.id))) end })
 
 -- The tooltip names the set(s), for anything in your bags or bank that is in one.

@@ -183,6 +183,24 @@ local function rules()
     return sorted
 end
 
+-- (0.35.1028) Every rule's answer for a described item, in the rules' order: { { rule, action, reason } }.
+-- The tooltip's Flow Seller block (KeepCorner.lua) lists the deciding one first and the rest after, so a
+-- food Flow sells still says it was food ("would keep: food: eat it ..."). The rules' own words: no second
+-- guess written for the tooltip. Not the generic fallbacks (notGear, unneededGear), unless one decided.
+function D.AllReasons(item)
+    local out = {}
+    if type(item) ~= "table" then return out end
+    for _, e in ipairs(rules()) do
+        if not GENERIC[e.key] then
+            local ok, w = pcall(e.r.check, item)
+            if ok and type(w) == "table" and w.reason then
+                out[#out + 1] = { rule = e.key, action = w.action, reason = w.reason }
+            end
+        end
+    end
+    return out
+end
+
 -- The rules' verdict for a described item (kept under `key`). mark: the timing marker of
 -- "bags: deciding an item" (D:Decide's own; nil from elsewhere): each rule's time is a part.
 local function verdictFor(item, key, mark)
@@ -195,6 +213,10 @@ local function verdictFor(item, key, mark)
             v.item = item
             -- Keeping it: list every reason, not just the first (Linen Cloth
             -- can be for a class quest AND First Aid bandages).
+            -- (0.35.1028) Every keep reason with the rule that gave it and its own icon (v.whys): the bag's
+            -- top-right corner picks one of them by KeepCorner.lua's order, and the tooltip's Flow Seller
+            -- block lists them all, in the rules' own words.
+            v.whys = { { rule = e.key, action = v.action, reason = v.reason, icon = v.icon, icons = v.icons, role = v.role } }
             if v.action == "keep" and v.reason and not GENERIC[e.key] then
                 local reasons, seen = { v.reason }, { [v.reason] = true }
                 for j = idx + 1, #list do
@@ -205,6 +227,7 @@ local function verdictFor(item, key, mark)
                         if ok2 and w and w.action == "keep" and w.reason and not seen[w.reason] then
                             reasons[#reasons + 1] = w.reason
                             seen[w.reason] = true
+                            v.whys[#v.whys + 1] = { rule = e2.key, action = "keep", reason = w.reason, icon = w.icon, icons = w.icons, role = w.role }
                             v.icon = v.icon or w.icon
                         end
                     end
@@ -1197,19 +1220,38 @@ local function carriedConsumables()
 end
 -- The best tier you carry enough of, for a kind: its level, or nil.
 function D:BestConsumableTier(kind)
+    local e = D.BestCarried(carriedConsumables()[kind], UnitLevel("player"))
+    return e and e.level, e
+end
+-- Pure: the best tier you carry KEEP_BETTER or more of, at your level: its entry ({ id, level, count, restore }).
+function D.BestCarried(list, level)
     local best
-    for _, e in ipairs(carriedConsumables()[kind] or {}) do
-        if e.level <= UnitLevel("player") and e.count >= KEEP_BETTER and (not best or e.level > best) then best = e.level end
+    for _, e in ipairs(list or {}) do
+        if e.level <= (level or 0) and (e.count or 0) >= KEEP_BETTER and (not best or e.level > best.level) then best = e end
     end
     return best
+end
+-- Pure (0.35.1028): is it outgrown? Its level is a tier (TIER_STEP) or more below the better one you carry
+-- enough of, and it doesn't restore more than that one: a food that heals more is still the best you have,
+-- whatever level it asks. (Goblin Deviled Clams were sold with nothing said but "outgrown".)
+function D.Outgrown(minLevel, restore, better)
+    if type(better) ~= "table" or (minLevel or 0) + TIER_STEP > (better.level or 0) then return false end
+    if restore and better.restore and restore > better.restore then return false end
+    return true
+end
+-- Pure: the reason's words, naming the better one. name: its name (nil: not known yet).
+function D.OutgrownFoodText(kind, minLevel, better, name)
+    return string.format("outgrown: %s for level %d; you carry %d %s (level %d%s)", kind, minLevel or 0, better.count or KEEP_BETTER,
+        name or ("better " .. kind), better.level or 0, better.restore and (", restores " .. better.restore) or "")
 end
 reg("outgrownConsumable", 22, function(i)
     if i.classID ~= 0 or not i.id then return nil end
     local kind = consumableKind(i.id)
     if not kind then return nil end
-    local best = D:BestConsumableTier(kind)
-    if best and (i.minLevel or 0) + TIER_STEP <= best then
-        return { action = "sell", reason = string.format("outgrown: you carry %d+ better %s", KEEP_BETTER, kind) }
+    local _, better = D:BestConsumableTier(kind)
+    if D.Outgrown(i.minLevel, D.RestoreOfLink(i.link, kind), better) then
+        local okN, name = pcall(function() return (ns.api.ItemInfo(better.id)) end)
+        return { action = "sell", reason = D.OutgrownFoodText(kind, i.minLevel, better, okN and name or nil) }
     end
 end)
 
@@ -1421,7 +1463,7 @@ reg("needsTraining", 35, function(i)
     if not (g and g.needsTraining) then return nil end
     local main = ns:LevelingRole()
     if (g.diffs and g.diffs[main] or 0) >= 0.5 then
-        return { action = "keep", reason = "upgrade once you train " .. (g.skill or "its weapon skill") .. " (weapon master)" }
+        return { action = "keep", role = main, reason = "upgrade once you train " .. (g.skill or "its weapon skill") .. " (weapon master)" }
     end
 end)
 
@@ -1430,13 +1472,13 @@ reg("laterOrOtherRole", 40, function(i)
     local g = i.gear
     if not g.canUse then return nil end
     local main = ns:LevelingRole()
-    if g.diffs[main] >= 0.5 then return { action = "keep", reason = "upgrade at level " .. i.minLevel } end
+    if g.diffs[main] >= 0.5 then return { action = "keep", role = main, reason = "upgrade at level " .. i.minLevel } end
     -- Another spec, when you keep its set ("Keep set for" on your bags).
     for _, role in ipairs(ns.gear.ROLES) do
         local kept = ns.keepSets and ns.keepSets.Keeps(role)
         if ns.keepSets == nil then kept = ns.db.gear.keepOffspec end
         if role ~= main and kept and g.diffs[role] >= 0.5 then
-            return { action = "keep", reason = "better for " .. ns:RoleName(role) }
+            return { action = "keep", role = role, reason = "better for " .. ns:RoleName(role) }
         end
     end
 end)
