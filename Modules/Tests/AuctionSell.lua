@@ -187,7 +187,7 @@ ns:Register("test", "auction sell: bind-on-equip greens worth listing are kept f
     t:ok(D.BoeWorth(7500, 2500, 0.05), "at 3x: listed")
     t:ok(not D.BoeWorth(3000, 2500, 0.05), "at 1.2x: a vendor (the cut and deposit eat it)")
     t:ok(not D.BoeWorth(nil, 2500, 0.05), "no price seen: not listed by this rule")
-    t:ok(not D.BoeWorth(300, 100, 0.05), "cheap things need a silver more than the vendor")
+    t:ok(not D.BoeWorth(200, 100, 0.05), "cheap things need a silver more than the vendor (2s against 1s: 70c more after the cut and deposit)")
     t:near(D.BoeNeed(2500, 0.05), (3750 + 500) / 0.95, 0.01, "the least listing worth it")
     local rule = ns:Get("disposition", "boeList")
     t:ok(rule and rule.check, "the rule is registered")

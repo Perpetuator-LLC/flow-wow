@@ -718,7 +718,7 @@ end
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
 Menu.SECTIONS = { "Custom route", "Order", "Route", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
-                  "Zones", "Steps", "Windows" }
+                  "Zones", "Steps", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
 -- how many, where they go and docking are on every button's right-click now; here, the window.

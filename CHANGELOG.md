@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.1021
+
+- Two self-tests fixed: the Dev section of the Flow menu is in the menu's list of sections, and the bind-on-equip test's "too cheap to list" example is one that really is.
+
+
 ## 0.35.1020
 
 - **Flow Edit Mode's one options window; Grow: up, down, left, right** (not checked in game yet). "In WoW's Edit Mode,
