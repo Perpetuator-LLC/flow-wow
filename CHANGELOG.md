@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.1003
+
+- **One bag button** (not checked in game yet). "It's really annoying having all these bag buttons: can we collapse
+  all the bags and the keyring into one button, and integrate that with the bar at the top?"
+  - Click the free-slots item on Flow Top Bar to open or close every bag at once; Shift-click for the keyring.
+    Right-click still gives its options.
+  - A new tick, "Fold the game's bag buttons into one" (off at first; Flow Settings, On your screen, or the bar's
+    right-click): the game's backpack, bag and keyring buttons go see-through and not clickable while the bag item
+    is on the bar (ticking it puts it there), and come back as they were when you untick it.
+
 ## 0.35.1002
 
 - **Experience and reputation on Flow Top Bar** (not checked in game yet). "We should consider integrating the XP bar

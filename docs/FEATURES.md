@@ -315,6 +315,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.1003** One bag button: click Flow Top Bar's free-slots item for every bag (Shift: the keyring); a tick folds the game's bag and keyring buttons into it. *Flow Settings, On your screen, "Fold the game's bag buttons into one"; right-click the bar*
 - **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; Flow Settings, On your screen, "Hide the game's XP and reputation bars"*
 - **0.35.1001** Flow Top Bar stops short of the minimap and your buffs at the top, or sits above the action bars at the bottom. *Flow Settings, On your screen, "Flow Top Bar at the bottom of the screen"; right-click the bar*
 - **0.35.994** The click-casting card (hold Shift, Ctrl or Alt over a unit frame) comes up over Flow Unit Frames too. *Hold a modifier over Flow's player, target or party frame*

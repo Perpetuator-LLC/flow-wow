@@ -179,6 +179,9 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
 
+- [ ] D5. **(0.35.1003)** Click Flow Top Bar's free-slots item. **See:** every bag opens; again: they close; Shift-click: the
+  keyring. Tick "Fold the game's bag buttons into one". **See:** the backpack, bag and keyring buttons go see-through
+  and can't be clicked; untick: back. No blocked action, in a fight too.
 - [ ] D4. **(0.35.1002)** With Flow Top Bar on, gain some XP. **See:** the purple strip under the bar grows, rested paler
   ahead of it; watch a faction: a green strip; hover: the numbers. Tick "Hide the game's XP and reputation bars", in a
   fight and out. **See:** the game's bars go see-through after the fight, come back on untick; no blocked action.

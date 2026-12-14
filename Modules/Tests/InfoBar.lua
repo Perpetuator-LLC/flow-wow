@@ -18,16 +18,16 @@ end
 local function sandbox(fn)
     local IB = ns.infoBar
     local had = ns.db.screen
-    local calls = { push = 0, said = {}, fade = {} }
+    local calls = { push = 0, said = {}, fade = {}, fold = {} }
     ns.db.screen = {}
-    local ok, err = pcall(with, IB, "ApplyPush", function() calls.push = calls.push + 1 end, function() with(IB, "FadeGame", function(on) calls.fade[#calls.fade + 1] = on end, function()
+    local ok, err = pcall(with, IB, "ApplyPush", function() calls.push = calls.push + 1 end, function() with(IB, "FadeGame", function(on) calls.fade[#calls.fade + 1] = on end, function() with(IB, "FoldGame", function(on) calls.fold[#calls.fold + 1] = on end, function()
         with(ns, "Print", function(_, msg) calls.said[#calls.said + 1] = tostring(msg) end, function()
             local okF, errF = pcall(fn, ns.db.screen, calls)
             ns.db.screen = had
             pcall(IB.Refresh)
             if not okF then error(errF, 0) end
         end)
-    end) end)
+    end) end) end)
     ns.db.screen = had
     if not ok then error(err, 0) end
 end
@@ -514,4 +514,42 @@ ns:Register("test", "fade: the game's frames are see-through and back exactly as
     for _, n in ipairs(F.Changed()) do if n == "FlowTestFadeFrame" then left = true end end
     t:ok(not left, "nothing of it remembered")
     fr:Hide()
+end)
+
+ns:Register("test", "click: Flow Top Bar's bag item opens every bag; Fold the game's bag buttons into one", function(t)
+    local IB = ns.infoBar
+    local def
+    for _, d in ipairs(ns.settings.extraChecks or {}) do if d.label == IB.FOLD_LABEL then def = d end end
+    t:ok(def ~= nil and def.group == "screen", "the tick is under On your screen")
+    if not def then return end
+    local tip = IB.ItemTip("bags", 12)
+    t:ok(tip[#tip]:find("open or close all your bags", 1, true), "the bag item's tip says what a click does")
+    local tipGold = IB.ItemTip("gold", 100, {})
+    t:eq(tipGold[#tipGold], IB.CLICK, "the others still say: options")
+    sandbox(function(d, calls)
+        d.infoBarMetrics = "gold clock"
+        t:ok(pcall(IB.SetShown, true), "the bar on, without the bag item")
+        t:ok(not def.get() and calls.fold[#calls.fold] == false, "off at first: the game's buttons left alone")
+        t:ok(pcall(def.set, true) and d.infoBarFoldBags == true, "ticked")
+        t:ok(IB.IsChosen("bags"), "the bag item is put on the bar to fold into")
+        t:ok(calls.fold[#calls.fold] == true, "and the game's bag buttons fold")
+        local opened = 0
+        with(IB, "OpenBags", function() opened = opened + 1 end, function()
+            local f
+            for _, b in ipairs(IB.Buttons()) do if b.id == "bags" and b:IsShown() then f = b end end
+            t:ok(f ~= nil, "the bag item has a button on the bar")
+            if f then
+                t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton"), "a click is no error")
+                t:eq(opened, 1, "a click opens the bags")
+                t:ok(pcall(f:GetScript("OnClick"), f, "RightButton"), "a right-click is no error")
+                t:eq(opened, 1, "a right-click gives its options, not the bags")
+                pcall(ns.menu.Close, ns.menu)
+            end
+            t:eq(IB.ClickItem("gold", "LeftButton"), "menu", "an item with no click of its own: its options")
+            pcall(ns.menu.Close, ns.menu)
+        end)
+        t:ok(pcall(IB.SetItem, "bags", false) and calls.fold[#calls.fold] == false, "the bag item off the bar: the game's buttons back")
+        t:ok(pcall(IB.SetItem, "bags", true) and calls.fold[#calls.fold] == true, "on again: folded again")
+        t:ok(pcall(def.set, false) and d.infoBarFoldBags == nil and calls.fold[#calls.fold] == false, "unticked: back")
+    end)
 end)

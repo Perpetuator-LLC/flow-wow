@@ -196,7 +196,7 @@ function IB.ItemTip(id, v, ctx)
             for _, s in ipairs(more) do if type(s) == "string" then lines[#lines + 1] = s end end
         end
     end
-    lines[#lines + 1] = IB.CLICK
+    lines[#lines + 1] = type(def.clickTip) == "string" and def.clickTip or IB.CLICK
     return lines
 end
 
@@ -321,7 +321,25 @@ reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\
     events = { "BAG_UPDATE_DELAYED" },
     read = function() return num(ns.lootRoom.Free(true)) end,   -- (true: ordinary bags only, not a quiver or a herb bag)
     value = function(v) v = num(v); if v and v >= 0 then return tostring(v) end end,
-    detail = function(v) v = num(v); if v and v >= 0 then return "Free bag slots: " .. v .. " (bags that take anything)" end end })
+    detail = function(v) v = num(v); if v and v >= 0 then return "Free bag slots: " .. v .. " (bags that take anything)" end end,
+    -- (0.35.1003: "collapse all the bags and the keyring into one button, and integrate that with the bar")
+    click = function() return IB.OpenBags(IsShiftKeyDown and IsShiftKeyDown()) end,
+    clickTip = "Click: open or close all your bags; Shift-click: the keyring. Right-click: this item's options" })
+
+-- Every bag at once (the backpack's own toggle when the game has no all-bags one); `keys`: the keyring.
+-- Bag windows aren't UI panels, so opening them from here taints nothing. -> what was called, or nil
+function IB.OpenBags(keys)
+    local order = keys and { "ToggleKeyRing" } or { "ToggleAllBags", "OpenAllBags", "ToggleBackpack" }
+    for _, name in ipairs(order) do
+        local fn = _G[name]
+        if type(fn) == "function" and pcall(fn) then return name end
+    end
+    return nil
+end
+-- The game's bag buttons and the keyring, folded into this one while asked (ns.fade, as the XP bars).
+IB.BAG_BUTTONS = { "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot",
+    "CharacterBag3Slot", "KeyRingButton", "BagBarExpandToggle" }
+IB.FOLD_LABEL = "Fold the game's bag buttons into one"
 
 IB.SLOT_NAMES = { [1] = "Head", [3] = "Shoulders", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
     [9] = "Wrist", [10] = "Hands", [16] = "Main hand", [17] = "Off hand", [18] = "Ranged" }
@@ -644,11 +662,12 @@ local function itemAt(i)
     it.text:SetJustifyH("LEFT")
     it:SetScript("OnEnter", function(self) pcall(showTip, self) end)
     it:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- Either button: this item's options. (No click opens one of the game's own windows:
-    -- an add-on that shows a game panel taints it.)
-    it:SetScript("OnClick", function(self)
+    -- Either button: this item's options. (No click opens one of the game's UI panels: an add-on
+    -- that shows one taints it.) An item with its own `click` (the bags: bag windows aren't UI
+    -- panels) takes the left button for that; the right one still gives its options.
+    it:SetScript("OnClick", function(self, button)
         GameTooltip:Hide()
-        IB.OpenItemMenu(self.id)
+        IB.ClickItem(self.id, button)
     end)
     -- Drag the free bar by its items too.
     it:RegisterForDrag("LeftButton")
@@ -1117,7 +1136,21 @@ function IB.HideBarsOn() return saved().infoBarHideBars == true end
 function IB.FadeWanted(tick, shown, progress) return tick == true and shown == true and progress == true end
 -- Everything that fades the game's bars goes through this one name (the tests stand in for it).
 function IB.FadeGame(on) if ns.fade then return ns.fade.Set("infoBarXP", IB.GAME_BARS, on) end end
-local function applyFade() IB.FadeGame(IB.FadeWanted(IB.HideBarsOn(), IB.Shown(), IB.ProgressOn())) end
+-- The bag buttons fold only while the bag item is on the bar to stand in for them.
+function IB.FoldOn() return saved().infoBarFoldBags == true end
+function IB.FoldGame(on) if ns.fade then return ns.fade.Set("infoBarBags", IB.BAG_BUTTONS, on) end end
+local function applyFade()
+    IB.FadeGame(IB.FadeWanted(IB.HideBarsOn(), IB.Shown(), IB.ProgressOn()))
+    IB.FoldGame(IB.FadeWanted(IB.FoldOn(), IB.Shown(), IB.IsChosen("bags")))
+end
+function IB.SetFold(on)
+    db().infoBarFoldBags = on and true or nil
+    if on and not IB.IsChosen("bags") then
+        IB.SetItem("bags", true)   -- (the one button the others fold into; Refresh fades them)
+        return
+    end
+    applyFade()
+end
 
 local progVals = {}
 local function progTip(self)
@@ -1354,6 +1387,10 @@ function IB.BarRows()
         return tick("hidebars", IB.HIDE_BARS_LABEL, IB.HideBarsOn, IB.SetHideBars,
             { minor = true, tip = "While the strips are on, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one); off: back as they were. " .. IB.NOT_CHECKED })
     end
+    parts[#parts + 1] = function()
+        return tick("fold", IB.FOLD_LABEL, IB.FoldOn, IB.SetFold,
+            { minor = true, tip = "The game's backpack, bag and keyring buttons go see-through and not clickable while the bag item is on this bar; click it to open every bag, Shift-click for the keyring. Off: back as they were. " .. IB.NOT_CHECKED })
+    end
     parts[#parts + 1] = function() return { title = true, text = "Position" } end
     for _, p in ipairs(IB.DOCK_NAMES) do
         parts[#parts + 1] = function()
@@ -1414,6 +1451,17 @@ function IB.ItemRows(id)
     elseif not ok then ns:Log("infobar", "the bar's rows failed: " .. tostring(more)) end
     return rows
 end
+-- A click on an item: its own action on the left button when it has one, else its options.
+function IB.ClickItem(id, button)
+    local def = item(id)
+    if button ~= "RightButton" and def and type(def.click) == "function" then
+        local ok, err = pcall(def.click)
+        if not ok then ns:Log("infobar", id .. " click: " .. tostring(err)) end
+        return "click"
+    end
+    IB.OpenItemMenu(id)
+    return "menu"
+end
 function IB.OpenBarMenu()
     return ns.menu:Open(IB.BarRows(), { again = IB.BarRows })
 end
@@ -1456,6 +1504,13 @@ if ns.settings and ns.settings.AddCheck then
         synonyms = { "xp", "experience", "reputation", "rep", "bar", "hide" },
         get = function() return IB.HideBarsOn() end,
         set = function(on) IB.SetHideBars(on) end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows", label = IB.FOLD_LABEL, note = IB.NOT_CHECKED,
+        tip = "The game's backpack, bag and keyring buttons go see-through and not clickable while " .. IB.NAME .. " shows its bag item (free slots): click it to open every bag, Shift-click for the keyring. Ticking it puts the bag item on the bar. Off: back as they were.",
+        synonyms = { "bags", "bag", "keyring", "backpack", "buttons", "fold", "collapse" },
+        get = function() return IB.FoldOn() end,
+        set = function(on) IB.SetFold(on) end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.PUSH_LABEL, note = IB.NOT_CHECKED,
