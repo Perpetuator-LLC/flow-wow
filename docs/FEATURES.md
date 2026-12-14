@@ -11,8 +11,8 @@ in game, `/flow feedback` makes the text to paste.
 
 How this file is kept: a new feature, command, setting or view gets its line here in the same
 change, at the top of its group. `README.md` tells the same things at length, and
-`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since for 0.35.946 to 0.35.981):
-255 lines here, 34 views, 167 `/flow` command words (160 commands and 7 other names for one),
+`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since, to 0.35.984):
+287 lines here (255 at the count), 36 views, 167 `/flow` command words (160 commands and 7 other names for one),
 149 settings in Flow Settings and 26 rows in Flow Setup, 67 registry kinds, 12 tabs on the
 game's windows, 347 files in `Flow.toc`.
 
@@ -22,6 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.956** Every buff of yours that is off, and one your group lacks, comes up on its button's key in turn. *Just happens*
 - **0.35.983** Fight spells in priority order across your Fight buttons: Q, E, Shift + Q, Shift + E ...; button 1's key holds the first for the fight, for every class (not checked in game). *Flow Settings, Easy keys: "Fight spells in priority order across your Fight buttons"*
 - **0.35.983** The fight spell to press next is ringed in orange; a dot still ticking steps aside (not checked in game). *Flow Settings, Easy keys: "Ring the fight spell to press next"*
 - **0.35.983** Send your pet as you press button 1's key (warlock, hunter; off; not checked in game). *Flow Settings, Easy keys: "Send my pet as I press button 1's key"*; diagnostics "pet"
@@ -82,6 +83,9 @@ list to walk through.
 
 ## The route and the arrow
 
+- **0.35.960** The arrow's "Quicker:" line can say "cast, ride, then fly". *The arrow*
+- **0.35.958** Flight connections are checked; doubtful ones aren't flown over by guesswork. *`/flow crossings`*
+- **0.35.954** The arrow has some give at a doorway and at the end of a trail. *Just happens*
 - **0.35.975** The profession arrow as an echo of the main arrow: a violet, see-through copy behind it that slides out below when the two point different ways (not checked in game). *Right-click the profession arrow, "Echo of the main arrow"; the Flow menu, Route, Profession steps; `/flow nav profarrow echo`*
 - **0.35.951** The arrow no longer goes back and forth between straight and along your trail in a doorway. *Just happens*
 - **0.35.945** A quicker way is taken by itself after 5 seconds (Keep mine cancels). *The bar under the Flow Tracker; Flow Settings, Finding your way*
@@ -136,6 +140,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **0.35.959** A zone's level range is the game's own when it gives one. *Hover a zone*
 - **0.35.976** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame marker: ..."; `/flow nav markers dots` or `arrows`*
 - **0.35.885** An optional Dungeons button on the world map and on the minimap. *Flow Settings, Finding your way*
 - **0.35.882** The clean trail: still dashes, small numbered discs, a gold ring on the step you're heading to. *Flow Settings, Finding your way: "Clean trail on the world map"*
@@ -188,6 +193,8 @@ list to walk through.
 
 ## Dungeons
 
+- **0.35.962** Drops judged for every spec you play. *Flow Dungeon Map, "For:"*
+- **0.35.957** A dungeon's levels are the game's own. *The Dungeons menu; Flow Dungeon Quests*
 - **0.35.972** Flow Dungeon Quests shows this visit and your runs: the bosses beaten this visit, your last run there, how long your runs take. *`/flow dungeonwindow`, pick a dungeon*
 - **0.35.968** A Flow Dungeon Map tab on the group finder. *Click the tab on the game's group finder; "Flow buttons on WoW's windows" in Flow Settings turns it off with the others*
 - **0.35.966** Flow Dungeon Map and Flow Dungeon Quests share one layer: a click on either brings it to the front. *Just happens*
@@ -208,6 +215,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **0.35.982** Every spec's upgrade mark on your bags has a picture, for every class. *Your bags*
 - **0.35.941** See where the Need / Greed roll window comes up, and move it. *`/flow roll window`, `/flow roll window back`; Flow Edit Mode, "Roll window"*
 - **0.35.891** A levelling spec, stat weights and trainer spell lists for every class. *`/flow spec`; Flow Improvements*
 - **0.35.889** A levelling talent build for every class, laid over the trees (new ones marked "not checked in game yet"). *`/flow talents`; the Flow Talents tab on the talent window*
@@ -387,7 +395,7 @@ Also on screen, without a title: the arrow, the Flow buttons and the cooldowns r
 window's sample (`/flow roll window`), the one Flow button on the world map and Flow's button
 on the minimap.
 
-## Things that look like two features doing one job
+## To decide: things that look like two features doing one job
 
 Found while indexing; nothing was changed. For the maintainer to decide.
 

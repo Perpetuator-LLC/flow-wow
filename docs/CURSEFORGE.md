@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 0.35.957.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 0.35.985.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,17 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A collect step names who drops it,** and the arrow, minimap dot and world map point at the
+  same spot.
+- **Your fight spells in order across your buttons,** easiest presses first, the next one ringed
+  in orange; button 1 always casts, for every class; a first-time set-up of 1 to 4 buttons.
+- **Every spec's upgrade mark** on your bags has a picture, for every class.
+- **New to switch on** (each off until you tick it): Flow Info Bar, Flow Unit Frames, Your Buffs,
+  markers round the minimap, an echo of the main arrow for professions, your settings as a line
+  of text to share.
+- **Dungeons:** levels as the game gives them, drops judged for every spec you play, the bosses
+  beaten this visit and your run times, a Flow Dungeon Map tab on the group finder.
+- **Flow Meters can be hidden,** and Flow Batch says what you're missing for recipes you know.
 - **What you already hold is made first:** the profession plan cooks and crafts from your bags
   and bank before it sends you for more.
 - **Tidy up:** one list in Flow Quest Log of what to hand in, what you could drop and every

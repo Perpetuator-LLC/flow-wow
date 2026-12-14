@@ -1,7 +1,7 @@
 # Release check: what to try in game before the next release
 
 The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
-changed after it, 0.35.746 to 0.35.983: about 200 versions, 300 changelog entries. It is cut down to
+changed after it, 0.35.746 to 0.35.984: about 240 versions, 340 changelog entries. It is cut down to
 what one person can do in an evening: the risky things first (the secure buttons, the route's
 rules, saved data), then each new view once, then small fixes in groups. Every entry the
 changelog marks "not checked in game yet" is here, marked **(unchecked)**.
@@ -24,7 +24,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 0c. Fight order, the ring, the pet, the first-time set-up (0.35.983; all unchecked)
+## 0a. Fight order, the ring, the pet, the first-time set-up (0.35.983; all unchecked)
 
 - [ ] F1. With two buttons both on Fight (Q and E), target an enemy. **See:** your first fight spell on
   Q, the second on E, the third on Shift + Q, the fourth on Shift + E. A warlock or other class with
@@ -107,6 +107,29 @@ master. Parts 1 to 4 are the ones that must pass.
   for you, your target, its target, your pet and party; bars fill though health is hidden; a member
   joining mid-fight gets a frame; right-click gives the unit's menu; no blocked action. `/flow frames
   game hide` then `game show`: the game's frames go and come back as they were.
+
+## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
+
+- [ ] D1. **(0.35.984)** Follow a step to collect an item that a mob drops. **See:** the step names the
+  mob that drops it; the arrow, the minimap dot and the world map all point at the same spot.
+- [ ] D2. **(0.35.956)** Out of a fight with two of your buffs off, and a group member missing one.
+  **See:** each buff comes up on its button's key, one after another, the group's too.
+- [ ] D3. **(0.35.954, 0.35.960)** Walk through a doorway and to the end of a walked trail; get a
+  quicker way that casts, rides and flies. **See:** the arrow doesn't jerk at the door or the
+  trail's end; the arrow's "Quicker:" line says "cast, ride, then fly".
+- [ ] D4. **(0.35.957, 0.35.959)** Open the Dungeons menu and hover zones on the world map.
+  **See:** dungeon and zone levels as the game gives them (compare two with the game's own group
+  finder); nothing reads "?-?".
+- [ ] D5. **(0.35.958)** At a flight master far from home. **See:** no route flight over a connection
+  Flow hasn't seen; `/flow crossings` lists the doubtful ones.
+- [ ] D6. **(0.35.962)** Flow Dungeon Map, "For:" set to "Every spec you play". **See:** each drop
+  judged for each of your specs, an upgrade for any marked.
+- [ ] D7. **(0.35.982)** On a warlock or priest (or any class), look at bag items. **See:** every
+  spec's upgrade mark has its own picture, none blank.
+- [ ] D8. **(0.35.963)** Right-click Flow Meters, Show, **Hide**. **See:** the meters go and stay gone
+  in a group until you choose Show again.
+- [ ] D9. **(0.35.965)** `/flow spec` on a character whose spec isn't Flow's levelling one. **See:**
+  "your spec: ..." first, then Flow's advice.
 
 ## 1. The buttons (secure: a mistake here blocks your key)
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.985
+
+- **The feature list, the CurseForge page and the release checklist cover everything to 0.35.984.**
+  For players reading about Flow; nothing changes in play. docs/FEATURES.md gains the features of
+  0.35.954 to 0.35.984 (287 lines, newest first in each group) and a "To decide" section of what
+  looks like two features doing one job; README and docs/CURSEFORGE.md say what is new lately;
+  docs/RELEASE-CHECK.md has a section 0d for what landed besides the pull requests (110 boxes in all).
+
 ## 0.35.984
 
 - **A collect step names who drops it, and the arrow, minimap dot and world map point at the same spot**
