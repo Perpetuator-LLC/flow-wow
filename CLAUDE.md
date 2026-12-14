@@ -312,7 +312,8 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   Router and Seller. Colours come from `ns.theme`, never hard-coded per panel.
 - **Every Flow window stacks whole** (`Modules/Windows.lua`, 0.35.817): the title bar makes its
   panel a Flow window (one strata, toplevel, raised when shown, clicked or dragged, above the
-  window it was opened from). A window without a title bar calls `ns.windows.Register(f)`. Don't
+  window it was opened from). A window without a title bar calls `ns.windows.Register(f)`. One meant to sit
+  under the game's windows is named in `W.UNDER` or registered with `{ strata = "MEDIUM" }` (0.35.960). Don't
   give a window its own `SetFrameStrata`/`SetFrameLevel`, and set a child's level only relative to
   its parent (`parent:GetFrameLevel() + n`), never to a number: that's what shuffled Flow Quest
   Line's rows between Flow Quest Log's. A window shown or refilled by a click in another comes
@@ -321,7 +322,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
-  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
+  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy, Flow Info Bar, Flow Unit Frames, Flow Settings Import. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
   Seller"), and give any new view one the same way.
 
 ## Every change

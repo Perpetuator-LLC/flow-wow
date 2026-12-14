@@ -149,17 +149,24 @@ function L.StepSpec(goal, quest, objectives, qdb)
 end
 -- (The quest you picked) The quest selected in the game or in Questie's tracker: the game's tracked quest
 -- (what a click on the map or the quest list sets), else Questie's focus. A number, or nil.
+-- Pure: which of the two is the picked quest (the game's first; 0 or anything not a number is none).
+function L.SelectedFrom(tracked, focus)
+    if type(tracked) == "number" and tracked > 0 then return tracked end
+    if type(focus) == "number" and focus > 0 then return focus end
+    return nil
+end
+-- (0.35.976, review of pull request 76: the reads apart from the choice, so a test passes the two numbers
+-- in and never stands in for the game's C_SuperTrack, which would taint it for the session.)
 function L.SelectedQuest()
+    local tracked
     local ST = C_SuperTrack
     if ST and ST.GetSuperTrackedQuestID then
         local ok, id = pcall(ST.GetSuperTrackedQuestID)
-        id = ok and A.Safe(id) or nil
-        if type(id) == "number" and id > 0 then return id end
+        tracked = ok and A.Safe(id) or nil
     end
     local Q = _G.Questie
     local focus = type(Q) == "table" and type(Q.db) == "table" and type(Q.db.char) == "table" and Q.db.char.TrackerFocus or nil
-    if type(focus) == "number" and focus > 0 then return focus end
-    return nil
+    return L.SelectedFrom(tracked, focus)
 end
 -- Pure: the mob a quest you picked asks for: its first objective still open that names exactly one npc.
 -- Any count: you chose the quest, so "kill 8 gnolls" targets a gnoll (a route step stays one-kill only).

@@ -2899,14 +2899,10 @@ ns:Register("test", "Flow Look: the quest you selected comes first, any count; n
     t:eq(L.SelectedSpec(424, quest, { open[1], { text = "Gnoll slain", finished = false }, { text = "x", finished = true } }, db), nil, "no count in the data: not guessed")
     t:eq(L.SelectedSpec(nil, quest, open, db), nil, "no quest picked: nothing")
     t:eq(L.SelectedSpec(424, quest, nil, db), nil, "the game's objectives unreadable: nothing")
-    -- Which quest is the picked one: the game's tracked quest, else Questie's focus.
-    local oldST, oldQ = _G.C_SuperTrack, _G.Questie
-    _G.C_SuperTrack = { GetSuperTrackedQuestID = function() return 424 end }
-    _G.Questie = { db = { char = { TrackerFocus = 9 } } }
-    t:eq(L.SelectedQuest(), 424, "the game's tracked quest first")
-    _G.C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end }
-    t:eq(L.SelectedQuest(), 9, "none tracked in the game: Questie's focus")
-    _G.Questie = { db = { char = {} } }
-    t:eq(L.SelectedQuest(), nil, "neither: the route's step decides")
-    _G.C_SuperTrack, _G.Questie = oldST, oldQ
+    -- Which quest is the picked one: the game's tracked quest, else Questie's focus. (The two numbers passed
+    -- in: standing in for the game's C_SuperTrack would taint it for the session.)
+    t:eq(L.SelectedFrom(424, 9), 424, "the game's tracked quest first")
+    t:eq(L.SelectedFrom(0, 9), 9, "none tracked in the game: Questie's focus")
+    t:eq(L.SelectedFrom(0, nil), nil, "neither: the route's step decides")
+    t:eq(L.SelectedFrom("x", {}), nil, "anything not a number: none")
 end)
