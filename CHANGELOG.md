@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.986
+
+- **Every place a quest's mob can be, at once, and the path it walks** (not checked in game yet). "I need to see
+  all the areas that this guy's in. It just keeps shifting": for the step you're on, and the one you point at
+  in the Flow Tracker or Flow Router, the world map and the minimap show every spot of it: the spot the arrow
+  goes to as before, the others as smaller pins, and the ones you've been to without finding it greyed. A mob
+  the quest data says walks a path gets its path drawn, with chevrons the way it walks; many spots get one
+  outline round them all. Near a patrol the arrow goes to the nearest point of its path ("On its path: 120 yd")
+  instead of hopping from end to end. The tooltip says "Rok'Alim the Pounder (elite): seen at 2 places ..."
+  and how many you've checked. `/flow mob <npc id>` says what the quest data has for a mob; diagnostics
+  "area spots" add its spawns, waypoints and the drawing used.
+
 ## 0.35.985
 
 - **The feature list, the CurseForge page and the release checklist cover everything to 0.35.984.**

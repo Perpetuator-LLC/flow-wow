@@ -106,7 +106,7 @@ ns:Register("help", "words", { order = 4, title = "Steps, objectives, waypoints"
 -- the like) stay out: they're in the README's Commands.
 ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Buttons: /flow jobs (edit them; swap 2 3, default), /flow action on|off, /flow buffkey2 <key>, /flow newspell on|off, /flow sheen on|off, /flow healthfade on|off",
-    "Route: /flow zones, /flow where, /flow hearth on|off, /flow nearfirst on|off, /flow hop on|off, /flow way repair|vendor|flight|inn|bank|auction|mail",
+    "Route: /flow zones, /flow where, /flow hearth on|off, /flow nearfirst on|off, /flow hop on|off, /flow mob <npc id>, /flow way repair|vendor|flight|inn|bank|auction|mail",
     "Map: /flow paths on|off|clean|tidy, /flow cleanmap on|off|defaults, /flow nodes seen <yards>",
     "Quests: /flow accept route|all|off, /flow turnin on|off, /flow leftovers, /flow questshare on|off",
     "Dungeons: /flow dungeons [name|leave|back|off], /flow dungeon",

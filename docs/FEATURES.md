@@ -140,6 +140,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **0.35.986** Every spot of the step you're on or point at, the checked ones greyed, a patrolling mob's path with the way it walks; near it the arrow says "On its path: 120 yd" (not checked in game). *Just happens; `/flow mob <npc id>`; diagnostics "area spots"*
 - **0.35.959** A zone's level range is the game's own when it gives one. *Hover a zone*
 - **0.35.976** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame marker: ..."; `/flow nav markers dots` or `arrows`*
 - **0.35.885** An optional Dungeons button on the world map and on the minimap. *Flow Settings, Finding your way*

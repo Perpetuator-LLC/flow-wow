@@ -234,6 +234,19 @@ function H.Tick()
     if not (p and p.wx) then return end
     local now = GetTime()
     local list = refreshGroups(p, now)
+    -- (0.35.986) A mob that walks a path: the arrow goes to the nearest point of its path, not from
+    -- one end to the other ("It just keeps shifting. When I get to one, it moves to the other").
+    -- MobSpots.lua; groups still count as worked as you go, for the map's dimmed spots.
+    local MS = ns.mobSpots
+    local patrol = MS and MS.Patrol and MS.Patrol(goal, p)
+    if patrol then
+        local here = H.Inside(H.Mine(list, goal.key), p.wx, p.wy)
+        if here and here.id ~= inId then inId, inSince = here.id, now
+        elseif here and not InCombatLockdown() and now - (inSince or now) >= H.STAY then H.worked[here.id] = now
+        elseif not here and inId then H.worked[inId] = H.worked[inId] or now; inId, inSince = nil, nil end
+        H.cur = patrol
+        return
+    end
     -- Only the groups of the step you're on, and of the steps in its area (H.Mine).
     do
         local areaOf = {}
@@ -322,6 +335,19 @@ function H.SpotRows(points, px, py, arrow, dot, map, been, max)
     return out
 end
 
+-- (0.35.986) You've been at a step's spot without finding it: its group was worked a moment ago
+-- (MobSpots.lua dims it on the map, and the tooltip counts it as checked).
+function H.Been(key, pt)
+    if not (key and pt) then return false end
+    local now = GetTime()
+    for _, gr in ipairs(groups) do
+        if gr.key == key and H.Resting(H.worked, gr.id, now) then
+            for _, sp in ipairs(gr.spots) do if sp.pt == pt or (sp.wx == pt.wx and sp.wy == pt.wy) then return true end end
+        end
+    end
+    return false
+end
+
 -- The current step's spots, when it's an area step (Diag.lua, "area spots").
 function H.SpotLines()
     local cur = N.current
@@ -330,18 +356,26 @@ function H.SpotLines()
     local p = N:PlayerPos()
     local lead = N.LeadSpot and N.LeadSpot(cur) or cur.point
     local mapPt = N.plan and N.plan[1] and N.LeadSpot and N.LeadSpot(N.plan[1]) or nil
-    local now = GetTime()
-    local function been(pt)
-        for _, gr in ipairs(groups) do
-            if gr.key == g.key and H.Resting(H.worked, gr.id, now) then
-                for _, sp in ipairs(gr.spots) do if sp.pt == pt or (sp.wx == pt.wx and sp.wy == pt.wy) then return true end end
-            end
-        end
-        return false
-    end
+    local function been(pt) return H.Been(g.key, pt) end
     local out = { string.format("area spots: %s: %d spot(s)%s; the arrow: %s", tostring(g.text or g.key), #g.points,
         g.roams and (", one mob at one of " .. g.roams .. " places") or "", tostring(H.cur and H.cur.text or "the route's spot")) }
     for _, l in ipairs(H.SpotRows(g.points, p and p.wx, p and p.wy, lead, N.aim and N.aim.pinPt, mapPt, been)) do out[#out + 1] = l end
+    -- (0.35.986) What the quest data says of the step's mob: spawns, waypoints, the drawing used
+    -- (MobSpots.lua), for this step and the route's other one-mob area steps.
+    local MS = ns.mobSpots
+    if MS and MS.DiagLines then
+        local okD, lines = pcall(MS.DiagLines, g)
+        if okD then for _, l in ipairs(lines) do out[#out + 1] = l end end
+        local more = 0
+        for _, e in ipairs(N.plan or {}) do
+            if more >= 5 then break end
+            if e.goal ~= g and MS.MobOf(e.goal) then
+                more = more + 1
+                local okE, el = pcall(MS.DiagLines, e.goal)
+                if okE then for _, l in ipairs(el) do out[#out + 1] = "  (" .. tostring(e.goal.key) .. ")" .. l end end
+            end
+        end
+    end
     return out
 end
 

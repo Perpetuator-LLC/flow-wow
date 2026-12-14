@@ -23,6 +23,10 @@ The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEA
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Every place a quest's mob can be, and the path it walks** (0.35.986, not checked in game yet): the
+  world map and minimap show every spot of the step you're on or point at (the ones you've checked greyed),
+  a patrolling mob's path with the way it walks, and the arrow goes to the nearest point of that path
+  ("On its path: 120 yd"). `/flow mob <npc id>` says what the quest data has.
 - **A collect step names who drops it** (0.35.984): `Kill Rok'Alim the Pounder (elite) for Fragments of
   Rok'Alim 0/1`, and the arrow, minimap dot and world map point at the same spot; a named mob that isn't
   where it's seen sends the arrow on ("Not here: the next place it's seen").

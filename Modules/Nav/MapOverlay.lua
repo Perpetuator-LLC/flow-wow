@@ -792,6 +792,9 @@ local function clusters(pts, gap)
     return out
 end
 M._hull, M._clusters = hull, clusters  -- (tests)
+-- (0.35.986) For MobSpots.lua: the frame its pins sit on, and the map's own lines and positions.
+M.Host = function() return host end
+M._line, M._toMapRaw = line, toMapRaw
 
 -- The patch the route actually goes to: the group holding the point nearest
 -- the route's spot for this step (all of them when there's no route spot).
@@ -3050,6 +3053,7 @@ local function fullDraw()
     nLines, nPins = 0, 0
     local oldBlobs = nBlobs
     nBlobs = 0
+    if ns.mobSpots then ns.mobSpots.MapBegin() end   -- (0.35.986: its own pin pool, MobSpots.lua)
     local oldGroups = nGroups
     nGroups = 0
     M.overview = nil
@@ -3088,11 +3092,14 @@ local function fullDraw()
             -- only the step you point at.
             if M.FollowsYou(plan[i]) or wayOnly then   -- (follows you: nowhere to draw; or only your waypoint shows)
             elseif soloAt and i ~= soloAt then   -- (one step alone: only its area)
-            elseif g.key == pointed then drawArea(c, mapID, g, T.hover, true, labels[i], ns.nav.LeadSpot(plan[i]), true)
+            elseif g.key == pointed then
+                drawArea(c, mapID, g, T.hover, true, labels[i], ns.nav.LeadSpot(plan[i]), true)
+                if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], T.hover, M) end   -- (0.35.986: every spot, a patrol's path)
             elseif ns.nav:StopVisible(i, false) then
                 -- Your next step (the arrow's): every place its mobs live, as on
                 -- the minimap; later steps: the patch the route goes to.
                 drawArea(c, mapID, g, T.route, i == 1, labels[i], ns.nav.LeadSpot(plan[i]), i == 1)
+                if i == 1 and ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], T.route, M) end
             end
         end
         if wayOnly then
@@ -3132,6 +3139,7 @@ local function fullDraw()
     for i = nPins + 1, oldPins do pins[i]:Hide() end
     if not trailOn() then pcall(declutter) end   -- labels push apart (a disc has no label to place)
     for i = nBlobs + 1, oldBlobs do blobs[i]:Hide() end
+    if ns.mobSpots then ns.mobSpots.MapEnd() end
     for i = nGroups + 1, math.max(oldGroups, #groupPins) do if groupPins[i] then groupPins[i]:Hide() end end
     shapes = shapesNext   -- area shapes not drawn this time are dropped
     drawTrail()

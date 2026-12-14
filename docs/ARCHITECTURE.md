@@ -262,6 +262,15 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    The arrow, the minimap dot (`N.DotPoint`) and the world map's pin and patch all take a step's spot from
    `N.LeadSpot(s)`: the route's spot, or the spot of the next group AreaHop.lua sends the arrow to
    (`H.cur.point`, `H.SpotOf`). Diagnostics "--- area spots" (`H.SpotLines`, `H.SpotRows`).
+   `Modules/Nav/MobSpots.lua` (0.35.986, `ns.mobSpots`) draws every spot of a one-mob area step
+   (`MS.MobOf`: `goal.mobIds` of one) for step 1 and the step you point at: `MS.Pins` (lead, spot, been:
+   `H.Been`, AreaHop's worked groups), the mob's Questie `waypoints` as paths in the data's order
+   (`MS.Paths`, `MS.Legs`, a loop when its ends are within `MS.LOOP_YARDS`, `MS.Chevron` for the way it
+   walks), one padded outline round many spots (`MS.Outline`). The world map calls `MS.MapBegin`,
+   `MS.Map`, `MS.MapEnd` (its own pin pool on the map's host frame, the map's own `line`); the minimap
+   `MS.MiniBegin`, `MS.Mini`, `MS.MiniEnd` (clipped by `MS.ClipCircle`). AreaHop's tick asks
+   `MS.Patrol` first: near a path the arrow goes to `MS.Nearest`'s point. Tooltip: registry
+   `stepNote` "mobSpots" (`MS.Line`); diagnostics lines `MS.DiagLines`; `/flow mob <npc id>`.
 2. **How to get to that step** (`Modules/Nav/Transit.lua`, 0.35.422 and 0.35.424). One leg is a
    small graph of its own. Places: you, the step, every flight master you know, the inn your
    hearthstone is set to, where each travel spell you know lands. Ways, each costing its seconds:

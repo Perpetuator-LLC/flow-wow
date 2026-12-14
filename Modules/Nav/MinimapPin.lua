@@ -635,6 +635,16 @@ function P:UpdateAreas(p, goal, force)
         -- In the area, the area takes the arrow's colour (it stands in for the dot).
         drawAreaMini(p, goal, P.hereColor or ns.theme.route, hoverGoal == nil or hoverGoal == goal)
     end
+    -- (0.35.986) Every spot of the step as a pin, and a patrolling mob's path (MobSpots.lua).
+    local MS = ns.mobSpots
+    if MS then
+        MS.MiniBegin()
+        if ns.db.nav.minimapPin ~= false and ns.db.nav.minimapAreas ~= false and p and not (ns.Lite and ns.Lite()) then
+            if hoverGoal and hoverGoal ~= goal then pcall(MS.Mini, p, hoverGoal, ns.theme.hover, areaHost, toMini) end
+            pcall(MS.Mini, p, goal, ns.theme.route, areaHost, toMini)
+        end
+        MS.MiniEnd()
+    end
     -- Ore and herbs you can gather near you (Crafting/Nearby.lua): a thin ring on each spot.
     -- (0.35.640: no clouds round them any more: "I don't think we need these areas around it. I think we
     -- just need ... a little dot on each of the places where we know that we can get a herb from".)

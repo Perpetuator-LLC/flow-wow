@@ -110,6 +110,11 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
 
+- [ ] D0. **(0.35.986)** On Test of Strength (Rok'Alim the Pounder, Thousand Needles), open the world map
+  and point at the step in the Flow Tracker. **See:** every place it's seen as a pin (the arrow's one as
+  before), a line with chevrons if the quest data gives it a path, the same on the minimap; its tooltip
+  says "seen at 2 places" and, once you've been to one, "Checked 1 of 2". With a path, the arrow says
+  "On its path: N yd". Diagnostics "area spots": a "mob spots: npc 4499" line with its waypoints.
 - [ ] D1. **(0.35.984)** Follow a step to collect an item that a mob drops. **See:** the step names the
   mob that drops it; the arrow, the minimap dot and the world map all point at the same spot.
 - [ ] D2. **(0.35.956)** Out of a fight with two of your buffs off, and a group member missing one.
