@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.1010
+
+- **Flow Top Bar goes all the way across again; the minimap moves for it** (not checked in game yet). "That's not
+  the right solution. I want that bar to go all the way across."
+  - At the top the bar spans the whole screen (0.35.1001's shorter bar is gone), and the minimap sits just under it:
+    moved down by the bar's height out of a fight, and back where the game had it when the bar is off or not at the top.
+  - Right-click the bar, **Minimap**: "Under the bar" (at first) or "Where the game puts it" (left alone).
+    `/flow infobar minimap under|game`.
+
 ## 0.35.1009
 
 - **Hiding the game's XP, reputation and bag buttons works** (not checked in game yet): the file that fades them

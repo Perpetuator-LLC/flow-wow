@@ -1147,7 +1147,7 @@ whole list, one line a feature with where to click and the version it came in, a
   checked in game yet): a bar at the top or bottom, or one you place yourself, with the items you pick: gold,
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
   choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
-  At the top it stops short of the minimap and buffs; "Flow Top Bar at the bottom of the screen" puts it above the
+  At the top it spans the screen with the minimap moved under it (right-click the bar, Minimap; 0.35.1010); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
   bars" fades the game's own while they do (0.35.1002).
   Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the

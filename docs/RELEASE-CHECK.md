@@ -199,9 +199,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] D4. **(0.35.1002)** With Flow Top Bar on, gain some XP. **See:** the purple strip under the bar grows, rested paler
   ahead of it; watch a faction: a green strip; hover: the numbers. Tick "Hide the game's XP and reputation bars", in a
   fight and out. **See:** the game's bars go see-through after the fight, come back on untick; no blocked action.
-- [ ] D3. **(0.35.1001)** `/flow infobar on`. **See:** the bar ends just left of the minimap and buffs; take or lose a
-  buff that widens the row: within a few seconds the bar follows. Change the UI scale: it fits again. Tick "Flow Top
-  Bar at the bottom of the screen": it sits on top of the action bars, not under them.
+- [ ] D3. **(0.35.1001, 0.35.1010)** `/flow infobar on`. **See:** the bar spans the screen; the minimap sits just under it,
+  in and after a fight; untick the bar: the minimap goes back. Right-click, Minimap, Where the game puts it: back too.
+  Tick "Flow Top Bar at the bottom of the screen": it sits on top of the action bars, the minimap where the game had it.
 - [ ] D2. **(0.35.993)** In a dungeon, Flow Meters on Run: no Taking part column. Right-click, tick Taking part
   (this run). **See:** "Name (4/6)" after each name, no wider window; hover a heading: what it means. Tick
   Flow Unit Frames (Flow menu, Windows, Unit Frames). **See:** the game's player and target frames gone;

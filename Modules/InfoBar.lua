@@ -836,7 +836,21 @@ function IB.PushStep(on, was, cur, barH)
     return "forget"
 end
 
+local miniUnder
 local function pushOn() return IB.PushWanted(saved().infoBarPushOn, IB.Shown(), dock()) end
+-- The minimap (0.35.1010: "I want that bar to go all the way across"): the bar always spans the
+-- screen, and the minimap goes by its own choice: under the bar (moved down by the bar's height,
+-- as the push above moves its frames: out of a fight, put back when the bar is off or not at the
+-- top), popped out from the location item (see below), or where the game puts it (left alone).
+IB.MINIMAP_MODES = { { "under", "Under the bar" }, { "game", "Where the game puts it" } }
+function IB.MinimapMode()
+    local m = saved().infoBarMinimap
+    for _, x in ipairs(IB.MINIMAP_MODES) do if x[1] == m then return m end end
+    return "under"
+end
+-- Pure: is the minimap moved under the bar?
+function IB.MinimapUnder(mode, shown, where) return mode == "under" and shown == true and where == "top" end
+miniUnder = function() return IB.MinimapUnder(IB.MinimapMode(), IB.Shown(), dock()) end
 local applyPush
 local function pushOne(name, on, h)
     local f = _G[name]
@@ -866,7 +880,8 @@ local function pushOne(name, on, h)
 end
 applyPush = function()
     local on = pushOn()
-    if not on and next(pushedFrom) == nil then return end   -- (off, and nothing of ours out there: nothing at all)
+    local mini = miniUnder()
+    if not on and not mini and next(pushedFrom) == nil then return end   -- (off, and nothing of ours out there: nothing at all)
     if pushing then return end
     if InCombatLockdown() then
         -- Never in a fight: after it.
@@ -881,14 +896,16 @@ applyPush = function()
         return
     end
     -- The game lays these frames out again now and then: follow it, from the first time the push is on.
-    if on and not pushHooked and hooksecurefunc and type(UIParent_ManageFramePositions) == "function" then
+    if (on or mini) and not pushHooked and hooksecurefunc and type(UIParent_ManageFramePositions) == "function" then
         pushHooked = true
         hooksecurefunc("UIParent_ManageFramePositions", function() IB.ApplyPush() end)
     end
     pushing = true
     local h = barHeight()
     for _, name in ipairs(IB.PUSHED) do
-        local ok, err = pcall(pushOne, name, on, h)
+        local want = on
+        if name == "MinimapCluster" then want = mini end   -- (the minimap goes by its own choice)
+        local ok, err = pcall(pushOne, name, want, h)
         if not ok then ns:Log("infobar", "push " .. name .. ": " .. tostring(err)) end
     end
     pushing = false
@@ -904,16 +921,12 @@ function IB.PushedCount()
 end
 
 -------------------------------------------------------------------------------
--- Making room (0.35.1001: "my minimap is overlapping the Flow Top Bar; they need to work
--- together"). Docked at the top, the bar stops short of the minimap and the game's buffs
--- (whatever of them reaches into the bar's strip), measured each time it's placed, when the
--- UI scale or the screen changes, and every few seconds while it ticks. Docked at the bottom
--- it sits above the game's action bars. A Flow frame still lying over the minimap after
--- that is a problem record (ns.problems.Note), so the diagnostics say so.
+-- Where the bar goes (0.35.1001, 0.35.1010). Docked at the top it spans the whole screen (the minimap
+-- moves for it: IB.MinimapMode); docked at the bottom it sits above the game's action bars, measured
+-- when placed, when the UI scale or the screen changes, after a fight and every few seconds. A Flow
+-- frame still lying over the minimap is a problem record (ns.problems.Note), so the diagnostics say so.
 -------------------------------------------------------------------------------
-IB.AVOID = { "MinimapCluster", "BuffFrame", "TemporaryEnchantFrame" }
 IB.BELOW = { "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
-IB.MIN_W = 200      -- narrower than this, the bar keeps the full width (and the problem is noted)
 IB.FIT_EVERY = 5    -- seconds between re-checks while the bar ticks
 -- Flow frames that must never lie over the minimap.
 IB.OWN = { "FlowInfoBar", "FlowUnitFrame_player", "FlowUnitFrame_target", "FlowUnitFrame_targettarget",
@@ -923,22 +936,6 @@ IB.OWN = { "FlowInfoBar", "FlowUnitFrame_player", "FlowUnitFrame_target", "FlowU
 function IB.Overlap(a, b)
     if type(a) ~= "table" or type(b) ~= "table" then return false end
     return a.left < b.right - 1 and b.left < a.right - 1 and a.bottom < b.top - 1 and b.bottom < a.top - 1
-end
-
--- Pure: the left and right ends of a bar of height barH docked at the top of a screen
--- w x h, clear of `rects`. A rect reaching into the strip on the right half cuts the
--- right end; on the left half, the left end. -> left, right, fits (false: no room, full width)
-function IB.Room(w, h, barH, rects)
-    local left, right = 0, w
-    local strip = { left = 0, right = w, bottom = h - barH, top = h }
-    for _, r in ipairs(rects or {}) do
-        if IB.Overlap(strip, r) then
-            if (r.left + r.right) / 2 > w / 2 then right = math.min(right, r.left - 2)
-            else left = math.max(left, r.right + 2) end
-        end
-    end
-    if right - left < IB.MIN_W then return 0, w, false end
-    return left, right, true
 end
 
 -- Pure: how high a bottom-docked bar sits: on top of the highest of `rects` standing at
@@ -993,10 +990,8 @@ local function place()
     bar:ClearAllPoints()
     barLeft, barW, barY = 0, nil, 0
     if where == "top" then
-        local l, r = IB.Room(UIParent:GetWidth(), UIParent:GetHeight(), barHeight(), rectsOf(IB.AVOID))
-        barLeft, barW = l, r - l
-        bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l, 0)
-        bar:SetWidth(barW)
+        bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        bar:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0)
     elseif where == "bottom" then
         barY = IB.BottomY(rectsOf(IB.BELOW))
         bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, barY)
@@ -1310,6 +1305,16 @@ function IB.SetShown(on)
     db().infoBar = on and true or false
     IB.Refresh()
 end
+function IB.SetMinimap(mode)
+    for _, x in ipairs(IB.MINIMAP_MODES) do
+        if x[1] == mode then
+            db().infoBarMinimap = mode
+            IB.Refresh()
+            return true
+        end
+    end
+    return false
+end
 function IB.SetPush(on)
     db().infoBarPushOn = on and true or nil
     IB.ApplyPush()
@@ -1397,6 +1402,14 @@ function IB.BarRows()
             return { kind = "dock", dock = p[1], text = p[2], radio = true, stay = true, checked = dock() == p[1],
                 refresh = function(it) it.checked = dock() == p[1] end,
                 func = function() IB.SetDock(p[1]) end }
+        end
+    end
+    parts[#parts + 1] = function() return { title = true, text = "Minimap" } end
+    for _, m in ipairs(IB.MINIMAP_MODES) do
+        parts[#parts + 1] = function()
+            return { kind = "minimap", mode = m[1], text = m[2], radio = true, stay = true, checked = IB.MinimapMode() == m[1],
+                refresh = function(it) it.checked = IB.MinimapMode() == m[1] end,
+                func = function() IB.SetMinimap(m[1]) end }
         end
     end
     parts[#parts + 1] = function()
@@ -1493,7 +1506,7 @@ if ns.settings and ns.settings.AddCheck then
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.BOTTOM_LABEL, note = IB.NOT_CHECKED,
-        tip = "Off: " .. IB.NAME .. " runs along the top, stopping short of the minimap and your buffs. On: along the bottom, just above the game's action bars. (Right-click the bar for Free, to drag it anywhere.)",
+        tip = "Off: " .. IB.NAME .. " runs along the top, all the way across, with the minimap moved under it (right-click the bar: Minimap). On: along the bottom, just above the game's action bars. (Right-click the bar for Free, to drag it anywhere.)",
         synonyms = { "info", "bar", "top", "bottom", "position", "minimap" },
         get = function() return dock() == "bottom" end,
         set = function(on) IB.SetDock(on and "bottom" or "top") end,
@@ -1541,13 +1554,15 @@ ns.commands.infobar = function(arg)
         local d = db()
         d.infoBarPoint, d.infoBarDock = nil, "top"
     elseif word == "push" and (rest == "on" or rest == "off") then db().infoBarPushOn = (rest == "on") or nil
+    elseif word == "minimap" then
+        if not IB.SetMinimap(rest) then ns:Print(IB.NAME .. ": /flow infobar minimap under or game.") end
     end
     if word ~= "" then IB.Refresh() end
     local _, class = UnitClass("player")
     local names = IB.Available(class)   -- (what this class can pick: no ammo for a mage)
     if bad then ns:Print(IB.NAME .. ": no item called \"" .. bad .. "\".") end
     local d = saved()
-    ns:Print(string.format("%s %s: %s, %s%s, text %d, background %d%%, moves the game's frames down: %s, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, push on, push off, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
+    ns:Print(string.format("%s %s: %s, %s%s, text %d, background %d%%, moves the game's frames down: %s, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, push on, push off, minimap under|game, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
         IB.NAME, IB.NOT_CHECKED, IB.Shown() and "on" or "off", dock(), d.infoBarLocked and ", locked" or "",
         IB.Clamp(d.infoBarFont, 8, 24, IB.FONT), IB.Clamp(d.infoBarOpacity, 0, 100, IB.OPACITY),
         d.infoBarPushOn == true and "on" or "off",
