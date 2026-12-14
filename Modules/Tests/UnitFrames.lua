@@ -297,3 +297,21 @@ ns:Register("test", "taint: hiding the game's player and target frames leaves th
     local src = UF.STOCK
     t:ok(#src >= 2 and src[1] == "PlayerFrame" and src[2] == "TargetFrame", "the player and target frames are the ones it hides")
 end)
+
+-- 0.35.994: "The click casting tooltips that show up are really nice, and I don't see them on the Flow unit frames."
+-- The same card (Modules/ClickHint.lua) comes up over Flow Unit Frames: the mouse over one reads as its unit.
+ns:Register("test", "click: the click-casting card comes up over Flow Unit Frames, as over the game's", function(t)
+    local CH = ns.clickHint
+    for _, unit in ipairs({ "player", "target", "party1" }) do
+        t:eq(CH.UnitOf("FlowUnitFrame_" .. unit, unit), unit, "Flow Unit Frames' " .. unit .. ": the card")
+        t:eq(CH.UnitOf(unit == "player" and "PlayerFrame" or "TargetFrame", unit), unit, "the game's: still the card")
+    end
+    t:eq(CH.UnitOf("FlowButton4", "player"), nil, "Flow's buttons: still no card")
+    -- What the card says over one: the same rows, from the same code (a binding stood in for, passed as values).
+    local okR, rows = pcall(CH.Rows, { { button = "BUTTON1", modifiers = 0, type = 1, actionID = 774 } }, { SHIFT = true },
+        function() return { SHIFT = true } end, function() return "Rejuvenation" end, function() return 136081 end, function() return nil end)
+    t:ok(okR and type(rows) == "table" and rows[1] ~= nil and rows[1].text == "Rejuvenation", "the card says what the click casts")
+    local okP = pcall(CH.Paint, okR and rows or nil)
+    pcall(CH.Paint, nil)
+    t:ok(okP, "and painted without an error")
+end)

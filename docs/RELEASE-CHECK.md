@@ -155,7 +155,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] D1. **(0.35.987)** Right-click the Flow Tracker, point at Windows. **See:** the windows first (Settings to
   Feedback), a line, then ticks for Tracker, Meters, Cooldowns, Buffs, Top Bar, Unit Frames. Tick
   Flow Buffs and Top Bar: each shows at once, and Flow Settings shows them ticked; untick: gone. In a fight,
-  Settings, Buttons and Unit Frames are greyed.
+  Settings, Buttons and Unit Frames are greyed. (0.35.994) Hold Shift over Flow's player frame with a Shift click binding: the click card shows.
 - [ ] D0. **(0.35.986)** On Test of Strength (Rok'Alim the Pounder, Thousand Needles), open the world map
   and point at the step in the Flow Tracker. **See:** every place it's seen as a pin (the arrow's one as
   before), a line with chevrons if the quest data gives it a path, the same on the minimap; its tooltip

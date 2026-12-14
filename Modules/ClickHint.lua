@@ -7,7 +7,7 @@
 -- and RMB and then the spell next to it. Like right next to the cursor."
 --
 -- The clicks are the game's own Click Bindings (the spellbook's Click Casting, read in ClickCheck.lua).
--- With Shift, Ctrl or Alt held and the mouse over a party, player or target frame, a small card by the
+-- With Shift, Ctrl or Alt held and the mouse over a party, player or target frame (the game's or Flow Unit Frames'), a small card by the
 -- cursor lists each mouse button that casts something with exactly those keys held:
 --     LMB  [icon] Regrowth
 --     RMB  [icon] Rejuvenation
@@ -114,7 +114,9 @@ end
 -- buttons 3 and 4 carry a unit for their heals, so holding Shift over them brought up the click card).
 function CH.UnitOf(name, unit)
     if type(unit) ~= "string" or unit == "" then return nil end
-    if type(name) == "string" and name:find("^Flow") then return nil end
+    -- (0.35.994) Flow Unit Frames are unit frames like the game's: "the click casting tooltips ... I don't see them
+    -- on the Flow unit frames". Every other Flow frame (the buttons, which carry a unit for their heals) still isn't.
+    if type(name) == "string" and name:find("^Flow") and not name:find("^FlowUnitFrame_") then return nil end
     return unit
 end
 

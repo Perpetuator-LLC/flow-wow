@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.994
+
+- **The click-casting card comes up over Flow Unit Frames too** (not checked in game yet). "The click casting
+  tooltips that show up are really nice, and I don't see them on the Flow unit frames." Hold Shift, Ctrl or Alt
+  over Flow's player, target or party frame and the same small card by the cursor says what each mouse button
+  casts (LMB Regrowth, RMB Rejuvenation), as over the game's own frames.
+
 ## 0.35.993
 
 - **Flow Meters: Taking part is a choice now, and takes no room** (not checked in game yet). "My DPS meter has
