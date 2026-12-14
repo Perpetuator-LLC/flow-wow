@@ -107,10 +107,10 @@ ns:Register("test", "buttons: in a form, a button's own heal or cure stays on it
     t:ok(not BP.IsOwn("attack", fighter) and not BP.IsOwn("utility", fighter), "a fight's own spells: never \"own\" here (they're the fight's)")
     t:ok(not BP.IsOwn(nil, healer), "a step the plan doesn't know: not its own")
     -- The pull, Flow's own functions stood in for: button 3's Rejuvenation in Cat Form.
-    local oldDrops, oldCrit, oldHeld, oldOwn = FS.Drops, ns.rotation.Critical, FS.heldBack, BP.OwnJob
+    local oldDrops, oldCrit, oldHeld, oldOwn, oldForm = FS.Drops, ns.rotation.Critical, FS.heldBack, BP.OwnJob, FS.FormOnlyDrops
     local oldHold = ns.db.buttonsFormHold
     local ok, err = pcall(function()
-        FS.Drops = function() return true end
+        FS.Drops = function() return true end; FS.FormOnlyDrops = FS.Drops
         ns.rotation.Critical = function() return false end
         BP.OwnJob = function(b) return b == 3 end
         ns.db.buttonsFormHold = nil
@@ -122,7 +122,7 @@ ns:Register("test", "buttons: in a form, a button's own heal or cure stays on it
         k, h = FS.FightKey(heal, 3)
         t:ok(k == nil and h, "with the setting ticked: held")
     end)
-    FS.Drops, ns.rotation.Critical, FS.heldBack, BP.OwnJob = oldDrops, oldCrit, oldHeld, oldOwn
+    FS.Drops, ns.rotation.Critical, FS.heldBack, BP.OwnJob, FS.FormOnlyDrops = oldDrops, oldCrit, oldHeld, oldOwn, oldForm
     ns.db.buttonsFormHold = oldHold
     t:ok(ok, "ran: " .. tostring(err))
 end)

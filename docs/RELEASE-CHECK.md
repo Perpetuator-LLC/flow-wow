@@ -24,6 +24,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0e. Buttons show what they cast (0.35.989; unchecked)
+
+- [ ] In Cat Form, Prowl, open on a mob with button 1, then press button 2's key (Ferocious Bite with combo points): it casts. Its icon never shows a spell the key does nothing for.
+- [ ] After that fight, Flow Problems has no "press" line; if it has one, send it.
+
 ## 0a. Fight order, the ring, the pet, the first-time set-up (0.35.983; all unchecked)
 
 - [ ] F0. (0.35.988) Cat druid, buttons 1 and 2 on Fight (Q and E), level 30+. **See:** Q Claw (Ravage

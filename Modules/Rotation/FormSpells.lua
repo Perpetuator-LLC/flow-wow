@@ -270,8 +270,26 @@ end
 function FS.HoldOwn() return ns.db and ns.db.buttonsFormHold == true end
 -- At the pull: what button b's plain key holds for the fight (nil: nothing, and why in the log).
 FS.heldBack = nil   -- { [b] = spell } this fight (diagnostics)
+-- (0.35.989) Stealth doesn't count here: a pull from Prowl or Stealth ends it with the first hit, so
+-- "would drop your stealth" emptied the key for the whole fight. "Ferocious Bite on E, I'm smashing it
+-- and nothing happens": pull #290 was from Prowl; E's key held nothing all fight while its icon still
+-- showed Ferocious Bite. Only a real form or stance is kept at the pull.
+function FS.FormOnlyDrops(step)
+    if type(step) ~= "table" or not step.spell then return false end
+    local form = A.Form and A.Form() or nil
+    if not form then return false end
+    local store = FS.Store() or {}
+    local role = ns.spellRoles and ns.spellRoles.Of(step.spell) or nil
+    local bare, casts = false, nil
+    local FN = ns.formsNoList
+    if FN and FN.For then
+        local okB, bb, c = pcall(FN.For, form)
+        if okB then bare, casts = bb, c end
+    end
+    return FS.DropsOf(step, form, false, store[step.spell], FS.FormAbilities()[step.spell], role, bare, casts)
+end
 function FS.FightKey(step, b)
-    local okD, drops = pcall(FS.Drops, step)
+    local okD, drops = pcall(FS.FormOnlyDrops, step)
     drops = okD and drops or false
     local E = ns.rotation
     local critical = false

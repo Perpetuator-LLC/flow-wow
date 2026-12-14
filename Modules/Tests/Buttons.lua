@@ -2430,10 +2430,10 @@ ns:Register("test", "forms: in a fight, an easy key doesn't hold a spell that dr
     t:ok(E.CriticalOf(25, false, 0.6), "sooner where your fights this size go badly")
     -- The pull and the suggestion, Flow's own functions stood in for (never the game's).
     local BP = ns.buttonPlan
-    local oldDrops, oldCrit, oldHeld, oldOwn = FS.Drops, E.Critical, FS.heldBack, BP.OwnJob
+    local oldDrops, oldCrit, oldHeld, oldOwn, oldForm = FS.Drops, E.Critical, FS.heldBack, BP.OwnJob, FS.FormOnlyDrops
     local ok, err = pcall(function()
         BP.OwnJob = function() return false end   -- (0.35.876: a heal that isn't the button's own job)
-        FS.Drops = function() return true end
+        FS.Drops = function() return true end; FS.FormOnlyDrops = FS.Drops
         E.Critical = function() return false end
         local k, h = FS.FightKey({ spell = "Regrowth", kind = "heal" }, 2)
         t:ok(k == nil and h and FS.heldBack and FS.heldBack[2] == "Regrowth", "at the pull in Cat Form: button 2's key holds nothing, and it's noted")
@@ -2442,11 +2442,11 @@ ns:Register("test", "forms: in a fight, an easy key doesn't hold a spell that dr
         k = FS.FightKey({ spell = "Regrowth", kind = "heal" }, 3)
         t:eq(k and k.spell, "Regrowth", "critical at the pull: the heal stays on the key")
         t:ok(E.FormHealOK("Regrowth", {}, 45), "and is suggested")
-        FS.Drops = function() return false end
+        FS.Drops = function() return false end; FS.FormOnlyDrops = FS.Drops
         E.Critical = function() return false end
         t:ok(E.FormHealOK("Regrowth", {}, 20), "out of a form: suggested as before")
     end)
-    FS.Drops, E.Critical, FS.heldBack, BP.OwnJob = oldDrops, oldCrit, oldHeld, oldOwn
+    FS.Drops, E.Critical, FS.heldBack, BP.OwnJob, FS.FormOnlyDrops = oldDrops, oldCrit, oldHeld, oldOwn, oldForm
     t:ok(ok, "ran: " .. tostring(err))
 end)
 

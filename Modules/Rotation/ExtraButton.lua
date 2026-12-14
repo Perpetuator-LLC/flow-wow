@@ -334,9 +334,46 @@ end
 function X.Movable(b, layout)
     return layout == "free" or (layout == "pairs" and b == 3)
 end
+-- Pure: the step a button's attributes cast (get(name) reads one, nil when unset) -> { spell } / { item } / nil.
+function X.AttrStepOf(get)
+    local ty = get("type")
+    if ty == "spell" and get("spell") then return { spell = get("spell") } end
+    if ty == "item" and get("item") then return { item = get("item") } end
+    return nil
+end
+function X.AttrStep(btn)
+    if not (btn and btn.GetAttribute) then return nil end
+    return X.AttrStepOf(function(n)
+        local v = btn:GetAttribute(n)
+        if v == "" or v == false then return nil end
+        return v
+    end)
+end
+-- Pure: do two steps name the same spell or item (nil and nil agree)?
+function X.SameStep(a, b)
+    if a == nil or b == nil then return a == nil and b == nil end
+    return tostring(a.spell or a.item) == tostring(b.spell or b.item)
+end
+-- Pure: list with its key replaced by cast (the presses kept, holes too).
+function X.WithKey(list, cast)
+    local out = { cast }
+    for i = 2, 1 + #X.PRESSES do out[i] = list and list[i] end
+    return out
+end
 local function show(b, list)
     local btn = btns[b]
     local s = list and list[1]
+    -- (0.35.989) The key shows what its attribute casts: when the plan and the attribute differ (a change
+    -- refused in a fight, a key held at the pull), the attribute wins and the problem "press" is noted.
+    local cast = X.AttrStep(btn)
+    if b ~= X.Host() and not X.SameStep(s, cast) then   -- (the target button's key is Flow Look's own)
+        if ns.problems and ns.problems.Note then
+            pcall(ns.problems.Note, "press", "button " .. tostring(b), string.format("its icon would have shown %s, its key casts %s: it shows what the key casts",
+                tostring(s and (s.spell or s.item)), tostring(cast and (cast.spell or cast.item))))
+        end
+        list = X.WithKey(list, cast)
+        s = cast
+    end
     btn.flowStep, btn.flowSteps = s, list
     -- (0.35.584: a modifier held: that press's picture, so the redraw doesn't undo it. 0.35.864: only
     -- with "Show the modifier's spell on the big button" ticked; else the key's own, its press ringed.)
@@ -786,7 +823,6 @@ local function refresh()
             end
             local isHost = (b == host)
             if isHost then list = X.HostSteps(list) end   -- (the key is Flow Look's: it casts nothing of the plan's)
-            btn.heldPic = nil   -- (a key held at the pull is the fight's alone)
             setAction(b, list)
             mark("presses")
             show(b, list)
@@ -926,7 +962,9 @@ function X.PaintButtonMod(btn, big, force)
     local key = s and tostring(s.spell or s.item) or false
     if heldWas[btn] == key and not force then return end
     heldWas[btn] = key
-    local pic = s or btn.flowStep or btn.heldPic   -- (0.35.876: a key held for the fight shows its spell, greyed)
+    -- (0.35.989) The key's own picture is what show() painted from the key's attribute: a held key showed its
+    -- spell greyed (0.35.876), in full colour once a modifier was let go, and pressing it cast nothing.
+    local pic = s or btn.flowStep
     -- (The target job) The target button's own key is Flow Look's: its picture when no press is held.
     if btn.isHost and not s and ns.look and ns.look.HostView then
         btn.icon:SetTexture((ns.look.HostView()))
@@ -996,11 +1034,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
                 -- critical (FormSpells.lua FS.FightKey); its presses stay as they are.
                 local FS = ns.formSpells
                 if list[1] and list[1].spell and FS and FS.FightKey then
-                    local was = list[1]
-                    local out, held = FS.FightKey(was, b)
-                    list[1] = out
-                    -- (0.35.876) Held: its spell, greyed, instead of a question mark ("R and F show a ?").
-                    if btns[b] then btns[b].heldPic = held and was or nil end
+                    -- (0.35.989) Held: no picture of a spell the key won't cast (0.35.876 showed it greyed).
+                    list[1] = (FS.FightKey(list[1], b))
                 end
                 if not next(list) then list = nil end
             else

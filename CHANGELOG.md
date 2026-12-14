@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.989
+
+- **A Flow button never shows a spell its key won't cast** (not checked in game yet). "It's showing me
+  Ferocious Bite on E ... I'm smashing it, and nothing happens. It will not cast." The fight was pulled from
+  Prowl. At the pull Flow keeps a key from holding a spell that would drop your form, and it counted stealth
+  as a form: every spell but Prowl "would drop your stealth", so E's key was left empty for the whole fight
+  (a key can't be changed once a fight starts), while the icon kept showing Ferocious Bite. Now stealth
+  doesn't empty a key (the first hit ends it anyway; only a real form or stance is kept), and a button's
+  picture is read from what its key is set to cast, never worked out apart. If the two ever differ, the
+  button shows what the key casts and Flow Problems gets a "press" line.
+
 ## 0.35.988
 
 - **Your fight presses stay where they are, and each kind of spell has its place** (not checked in game yet).
