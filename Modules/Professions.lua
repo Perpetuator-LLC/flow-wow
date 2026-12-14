@@ -732,3 +732,7 @@ ns.commands.professions = function(arg)
     P:Open()
 end
 ns.commands.prof = ns.commands.professions
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "professions", { label = "Professions", title = "Flow Professions", order = 30,
+    tip = ns.menu.WINDOW_TIPS.Professions, open = function() ns.commands.professions("") end })

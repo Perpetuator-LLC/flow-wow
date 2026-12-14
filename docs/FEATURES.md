@@ -304,6 +304,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.987** The Flow menu's Windows lists every Flow window you'd open by hand, then a tick for each bar (Tracker, Meters, Cooldowns in a row, Your Buffs, Info Bar, Unit Frames), the same switch as Flow Settings. *Right-click the Flow Tracker, Windows*
 - **0.35.980** Flow Unit Frames: Flow's own frames for you, your target, its target, your pet and your party; the game's own stay unless a second tick hides them (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Unit Frames", "Flow Unit Frames: hide the game's own"; `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`; move and size them in edit mode (right-click a Flow button, Edit buttons)*
 - **0.35.979** Flow Info Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Info Bar"; `/flow infobar on`; click an item, right-click the bar*
 - **0.35.970** Settings as a line of text: your on/off ticks as one line to copy, and Flow Settings Import lists every tick a pasted line would change before Apply. *`/flow export settings`, `/flow import settings`*

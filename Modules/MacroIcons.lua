@@ -148,7 +148,7 @@ end
 -- Pure: has the typing paused long enough for the search to start?
 function MI.Due(typedAt, now)
     if type(typedAt) ~= "number" or type(now) ~= "number" then return false end
-    return now - typedAt >= MI.WAIT
+    return now - typedAt >= MI.WAIT - 1e-6   -- (0.35.987: 10.2 - 10 is 0.1999..., so a hair of room)
 end
 
 -- Pure: how a list can be put in the grid on this client. sel: the window's icon grid; p: its icon list.

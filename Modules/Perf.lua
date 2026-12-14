@@ -85,11 +85,12 @@ end
 -- local mark = P.Marker("arrow + minimap (2/s)"); mark() at the start, then
 -- mark("steer") after each part. "makes 2414 KB/s" said the arrow made
 -- garbage but not where; the parts line now says which part makes it.
-function P.Marker(name)
+function P.Marker(name, readKB)   -- readKB: the heap reader (tests pass their own: 0.35.987)
+    readKB = readKB or function() return collectgarbage("count") end
     local t0, m0
     return function(part)
         if not clock then return end
-        local t1, m1 = clock(), collectgarbage("count")
+        local t1, m1 = clock(), readKB()
         if part and t0 then P.AddPart(name, part, t1 - t0, m1 - m0) end
         t0, m0 = t1, m1
     end

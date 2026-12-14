@@ -133,13 +133,13 @@ function UF.EventsFor(unit, auras)
     return out
 end
 
--- 1234 -> "1.2k", 25000 -> "25k", 1500000 -> "1.5m"; nil for a number the game hides.
+-- 1234 -> "1.2k", 2000 -> "2k" (0.35.987: no ".0"), 25000 -> "25k", 1500000 -> "1.5m"; nil for a number the game hides.
 function UF.Short(n)
     if not finite(n) then return nil end
     n = math.floor(n + 0.5)
-    if n >= 1000000 then return string.format("%.1fm", n / 1000000) end
+    if n >= 1000000 then return (string.format("%.1fm", n / 1000000):gsub("%.0m$", "m")) end
     if n >= 10000 then return string.format("%.0fk", n / 1000) end
-    if n >= 1000 then return string.format("%.1fk", n / 1000) end
+    if n >= 1000 then return (string.format("%.1fk", n / 1000):gsub("%.0k$", "k")) end
     return tostring(n)
 end
 
@@ -810,7 +810,7 @@ if ns.settings and ns.settings.AddCheck then
         note = "(not checked in game yet)",
         tip = "Flow's own frames for you, your target, its target, your pet and your party: a bar for health and one for power, a cast bar, the target's buffs and debuffs. Click one to target it. The game's own frames stay unless you hide them with the next tick. To move one: right-click a Flow button, Edit buttons, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet. /flow frames for more.",
         get = function() return UF.Enabled() end,
-        set = function(on) db().unitFrames = on and true or false; UF.Apply() end,
+        set = function(on) UF.SetEnabled(on) end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = "Flow Unit Frames: hide the game's own", synonyms = SYN,
@@ -820,3 +820,14 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) db().unitFrameHideGame = on and true or false; UF.Apply() end,
     })
 end
+
+-- The one switch (Flow Settings and the Flow menu's Windows tick, 0.35.987): saved, then shown or put away
+-- at once (after the fight, if you're in one: UF.Apply waits).
+function UF.SetEnabled(on)
+    db().unitFrames = on and true or false
+    UF.Apply()
+end
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). Greyed in a fight: the frames are secure.
+ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow Unit Frames", kind = "bar", order = 60,
+    noCombat = true, tip = "Flow Unit Frames: your own frames for you, your target, its target, your pet and your party. Not checked in game yet.",
+    get = function() return UF.Enabled() end, set = function(on) UF.SetEnabled(on) end })

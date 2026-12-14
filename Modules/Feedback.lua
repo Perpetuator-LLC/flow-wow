@@ -202,3 +202,7 @@ ns.commands.feedback = function() FB.Open() end
 ns:Register("help", "feedback", { order = 91, title = "Feedback", lines = {
     "/flow feedback: write a problem, a suggestion or an idea, and get one block of text to copy and send. Nothing is sent from the game; your character's name, emails and file paths are taken out.",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "feedback", { label = "Feedback", title = "Flow Feedback", order = 90,
+    tip = "Flow Feedback: write a problem or an idea and get one block of text to send.", open = function() FB.Open() end })

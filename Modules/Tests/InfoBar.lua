@@ -364,6 +364,9 @@ ns:Register("test", "click: every kind of row in Flow Info Bar's menus does what
         t:ok(okI and type(irows) == "table" and irows[1] and irows[1].title and irows[1].text == "Gold", "an item's menu builds, under its name")
         if not okI then return end
         t:ok(row(irows, "dock") ~= nil and row(irows, "item") ~= nil, "with the bar's own rows after it")
+        d.infoBarLabels = nil   -- (0.35.987: "Show labels" was ticked above, so this tick started on and the click turned it off)
+        irows = IB.ItemRows("gold")   -- (built again: its ticks read the state when built)
+        t:eq(row(irows, "label").checked, false, "this item's label starts off")
         click(row(irows, "label"), "Show label")
         t:eq(type(d.infoBarLabel) == "table" and d.infoBarLabel.gold, true, "this item's label on")
         click(row(irows, "side"), "On the right side")

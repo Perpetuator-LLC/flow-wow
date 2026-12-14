@@ -560,3 +560,7 @@ ns:Register("help", "talents", { order = 46, title = "Flow Talents", lines = {
     "/flow talents: your talent trees with Flow's levelling build over them: what to take now, what comes at each level, where it ends up.",
     "A reference only: spend your points in the game's talent window. Hover a talent for what it does.",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "talents", { label = "Talents", title = "Flow Talents", order = 40,
+    tip = "Flow Talents: your trees with the next points to spend, in order.", open = function() T:Show() end })

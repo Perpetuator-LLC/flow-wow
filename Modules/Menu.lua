@@ -1043,22 +1043,9 @@ function Menu:RouteItemsRaw()
     -- (0.35.580: "get rid of the buttons menu item, and then under Flow windows, add a Flow
     -- Buttons ... and honestly, get rid of Flow on all those ... it should say improvements,
     -- professions, setup, banker, meters, and buttons." The section is Windows; Buttons is one of them.)
-    local windows = {}
-    -- (0.35.755) Each says what it is when pointed at ("explain what is Buttons, what is Banker"), Profession
-    -- plans is Professions, and Flow Look is one of them.
-    local function window(label, open, noCombat, tip)
-        if open then windows[#windows + 1] = { text = label, disabled = noCombat and InCombatLockdown() or nil, func = open, tip = tip } end
-    end
-    window("Settings", ns.commands.settings, true, Menu.WINDOW_TIPS.Settings)
-    window("Improvements", ns.advisor and ns.advisor.TogglePanel and function() ns.advisor:TogglePanel() end, nil, Menu.WINDOW_TIPS.Improvements)
-    window("Professions", ns.commands.professions and function() ns.commands.professions("") end, nil, Menu.WINDOW_TIPS.Professions)
-    -- (0.35.600: no "Setup": it opens Flow Settings too, at Suggested WoW settings. "I think they go to the same thing.")
-    window("Banker", ns.banker and ns.banker.Toggle and function() ns.banker:Toggle() end, nil, Menu.WINDOW_TIPS.Banker)
-    -- (0.35.759) Your sell and keep choices, from anywhere (the Flow Seller's bag tab is gone).
-    window("Seller overrides", ns.banker and ns.banker.ShowOverrides and function() ns.banker:ShowOverrides() end, nil, Menu.WINDOW_TIPS.SellerOverrides)
-    for _, it in ipairs(safe(ns.meters and ns.meters.MenuItems)) do windows[#windows + 1] = it end
-    window("Buttons", ns.buttonsView and function() ns.buttonsView:Open() end, true, Menu.WINDOW_TIPS.Buttons)
-    window("Look", ns.commands.look and function() ns.commands.look("") end, nil, Menu.WINDOW_TIPS.Look)
+    -- (0.35.987) A registry now: each window or bar registers its row in its own file ("menuWindow",
+    -- Modules/MenuWindows.lua): windows, a line, then the bars with a tick bound to their own setting.
+    local windows = safe(Menu.WindowItems)
     section("Windows", windows)
     return items
 end

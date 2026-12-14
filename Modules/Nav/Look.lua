@@ -1181,3 +1181,7 @@ end
 ns:On("UNIT_FLAGS", function(unit)
     if unit and L.plates[unit] and not InCombatLockdown() then L.SafeApply() end
 end)
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "look", { label = "Look", title = "Flow Look", order = 70,
+    tip = ns.menu.WINDOW_TIPS.Look, open = function() ns.commands.look("") end })

@@ -821,3 +821,7 @@ function Adv.OpenMenu()
     if not (ns.menu and ns.menu.Open) then return false end
     return ns.menu:Open(Adv.MenuItems())
 end
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "improvements", { label = "Improvements", title = "Flow Improvements", order = 20,
+    tip = ns.menu.WINDOW_TIPS.Improvements, open = function() ns.advisor:TogglePanel() end })

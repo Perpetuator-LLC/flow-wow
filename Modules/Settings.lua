@@ -1898,3 +1898,7 @@ ns:Register("help", "settings", { order = 5, title = "Settings", lines = {
     "/flow key test - check the cast key",
     "/flow zoom on|off - max camera zoom",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "settings", { label = "Settings", title = "Flow Settings", order = 10, noCombat = true,
+    tip = ns.menu.WINDOW_TIPS.Settings, open = function() ns.commands.settings() end })

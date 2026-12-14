@@ -1207,3 +1207,8 @@ ns.commands.infobar = function(arg)
         d.infoBarPushOn == true and "on" or "off",
         table.concat(IB.Chosen(), " "), table.concat(names, " ")))
 end
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same saved switch as Flow Settings, its right-click and /flow infobar.
+ns:Register("menuWindow", "infobar", { label = "Info Bar", title = "Flow Info Bar", kind = "bar", order = 50,
+    tip = "Flow Info Bar: gold, bag room, durability, experience and the clock across the top. Off unless you tick it.",
+    get = function() return IB.Shown() end, set = function(on) IB.SetShown(on) end })

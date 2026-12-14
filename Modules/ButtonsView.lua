@@ -810,3 +810,7 @@ do
     end
 end
 ns:On("PLAYER_REGEN_ENABLED", function() if V.guideWaits then C_Timer.After(1, function() pcall(V.Guide, V) end) end end)
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "buttons", { label = "Buttons", title = "Flow Buttons", order = 60, noCombat = true,
+    tip = ns.menu.WINDOW_TIPS.Buttons, open = function() V:Open() end })

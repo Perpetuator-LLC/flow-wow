@@ -669,6 +669,17 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if type(name) == "string" and not seen[name] then casts[name] = { at = GetTime(), base = base / 1000 } end
 end)
 
+-- The one switch (Flow Settings and the Flow menu's Windows tick, 0.35.987): saved, then shown at once.
+function CD.SetOn(on)
+    if on then cfg().enabled = true else cfg().enabled = false end
+    rescanKnown()
+    tick()
+end
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "cooldowns", { label = "Cooldowns in a row", kind = "bar", order = 30,
+    tip = "A row of faces for your spells on their own cooldown, soonest ready first. Untick: no row.",
+    get = function() return CD.On() end, set = function(on) CD.SetOn(on) end })
+
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat",
@@ -683,11 +694,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "Point at a face for the spell's tooltip and the time left; clicks go through it. "
             .. "To move it: right-click a Flow button, Edit buttons: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
         get = function() return CD.On() end,
-        set = function(on)
-            if on then cfg().enabled = true else cfg().enabled = false end
-            rescanKnown()
-            tick()
-        end,
+        set = function(on) CD.SetOn(on) end,
     })
 end
 

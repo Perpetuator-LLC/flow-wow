@@ -2318,3 +2318,10 @@ ns:Register("help", "banker", { order = 58, title = "Flow Banker", lines = {
     "Your own choice: Shift-click a thing in \"To bank\" to sell it; click a line of \"To sell\" to keep it. Alt-click (To bank) or a click on your own line (To sell) goes back to Flow's choice.",
     "/flow banker: the list. /flow banker show | bank | sell | prices. /flow banker on|off.",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). (0.35.600: no Setup: it opens Flow Settings too.)
+ns:Register("menuWindow", "banker", { label = "Banker", title = "Flow Banker", order = 50,
+    tip = ns.menu.WINDOW_TIPS.Banker, open = function() B:Toggle() end })
+-- (0.35.759) Your sell and keep choices, from anywhere (the Flow Seller's bag tab is gone).
+ns:Register("menuWindow", "selleroverrides", { label = "Seller overrides", order = 55,
+    tip = ns.menu.WINDOW_TIPS.SellerOverrides, open = function() B:ShowOverrides() end })

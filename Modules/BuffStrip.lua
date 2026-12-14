@@ -337,3 +337,8 @@ ns.commands.buffs = function(arg)
     end
     ns:Print(string.format("your buffs list: %s. /flow buffs on, off, reset (move it in Flow Edit Mode)", B.Shown() and "on" or "off"))
 end
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same saved switch as Flow Settings and /flow buffs.
+ns:Register("menuWindow", "buffs", { label = "Your Buffs", kind = "bar", order = 40,
+    tip = "Your buffs in a row of Flow's own, with the time left. Off unless you tick it.",
+    get = function() return B.Shown() end, set = function(on) B.Set(on) end })

@@ -53,6 +53,7 @@ ns:Register("test", "macro icon search: the names are read a slice at a time, an
     t:eq(#b.index.rows, 2, "one with no name and one that failed are left out")
     t:ok(not MI.Due(10, 10.1), "a key just pressed: wait")
     t:ok(MI.Due(10, 10 + MI.WAIT), "a pause: search")
+    t:ok(MI.Due(1234.5, 1234.5 + MI.WAIT), "at any time of day (the sum rounds a hair short)")
     t:ok(not MI.Due(nil, 10), "nothing typed: nothing to do")
 end)
 

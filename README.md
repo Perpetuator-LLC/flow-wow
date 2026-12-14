@@ -22,6 +22,11 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Every Flow window and bar in the Flow menu's Windows** (0.35.987, not checked in game yet): right-click the
+  Flow Tracker (or any Flow menu), Windows: the windows (Settings, Improvements, Professions, Quest Log, Talents,
+  Banker, Seller overrides, Buttons, Look, Deaths, Whispers, Feedback), a line, then a tick for each bar (Tracker,
+  Meters, Cooldowns in a row, Your Buffs, Info Bar, Unit Frames). A tick is the same switch as Flow Settings and
+  the bar's own right-click, and the bar comes up at once.
 
 - **Every place a quest's mob can be, and the path it walks** (0.35.986, not checked in game yet): the
   world map and minimap show every spot of the step you're on or point at (the ones you've checked greyed),

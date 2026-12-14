@@ -999,3 +999,9 @@ function RT.Hang(bar, order, away)
     end
     RT.StackBars()
 end
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same switch as its own menu and /flow tracker.
+ns:Register("menuWindow", "tracker", { label = "Tracker", title = "Flow Tracker", kind = "bar", order = 10,
+    tip = "The Flow Tracker: your next steps and quests. Untick to hide it; its own menu brings it back too.",
+    get = function() return ns.db.tracker.enabled ~= false end,
+    set = function(on) ns.commands.tracker(on and "on" or "off") end })

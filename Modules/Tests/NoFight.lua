@@ -42,11 +42,15 @@ ns:Register("test", "buttons: Prowl is never on a press in a fight; out of one i
     }
     local known = { Claw = true, Rake = true, Rip = true, ["Ferocious Bite"] = true, ["Faerie Fire"] = true, Cower = true, Prowl = true }
     local oldKnows, oldDef, oldDrops = E.Knows, E.Definition, BP.DropsNow
+    -- (0.35.987) The fight order (0.35.983) reads the character playing: off here, so the druid above is the list.
+    local FO = ns.fightOrder
+    local oldOn = FO and FO.On
     local inFight, outFight, fightCands, calmCands
     local ok, err = pcall(function()
         E.Knows = function(_, spell) return known[spell] == true end
         E.Definition = function() return def end
         BP.DropsNow = function() return nil end
+        if FO then FO.On = function() return false end end
         local slots = { "ctrl", "shift", "alt", "more" }
         inFight = BP.ClassPresses(def, slots, true)
         outFight = BP.ClassPresses(def, slots, false)
@@ -54,6 +58,7 @@ ns:Register("test", "buttons: Prowl is never on a press in a fight; out of one i
         calmCands = BP.Candidates(false)
     end)
     E.Knows, E.Definition, BP.DropsNow = oldKnows, oldDef, oldDrops
+    if FO then FO.On = oldOn end
     if BP.Invalidate then BP.Invalidate() end
     t:ok(ok, "ran: " .. tostring(err))
     t:eq(inFight and inFight.more and inFight.more.spell, "Rip", "button 1's Ctrl + Shift in a fight: the next of its list, not Prowl")

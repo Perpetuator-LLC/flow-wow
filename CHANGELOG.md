@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.987
+
+- **Every Flow window and bar in the Flow menu's Windows** (not checked in game yet). "We now have a cooldown
+  bar and a buff bar, and those should be showing up under the windows on the Flow context menu": the list was
+  written by hand and every bar added since was missing. Now each window and bar puts itself there: the windows
+  you open by hand (Settings, Improvements, Professions, Quest Log, Talents, Banker, Seller overrides, Buttons,
+  Look, Deaths, Whispers, Feedback), a line, then a tick for each bar (Tracker, Meters, Cooldowns in a row, Your
+  Buffs, Info Bar, Unit Frames). A tick is the very switch Flow Settings and the bar's own right-click use, and
+  the bar shows at once. Views that open from somewhere else (Flow Auctions, Flow Seller, Flow Dungeon Map, ...)
+  stay out on purpose; a self-test now fails when a new view is in neither list.
+- **Six self-tests that failed on 0.35.986, fixed:** Flow Unit Frames wrote 2000 as "2.0k" (now "2k", and
+  "3m"); "the names are read ... a search waits for a pause" failed by a rounding hair (10.2 - 10 is just under
+  0.2: the wait now has a hair of room); the Prowl test read the character playing through the new fight order
+  (0.35.983) instead of its own stand-in druid; the perf test read the game's whole heap, which the collector
+  can empty mid-part (it now reads a heap of its own); the Flow Info Bar test turned labels on for the whole bar
+  before checking one item's label; and two help lines (`/flow paths`, `/flow reveal`) had a pipe the chat
+  window reads as a colour code.
+
 ## 0.35.986
 
 - **Every place a quest's mob can be, at once, and the path it walks** (not checked in game yet). "I need to see

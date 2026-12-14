@@ -1235,3 +1235,8 @@ ns:Register("help", "questlog", { order = 9, title = "Flow Quest Log", lines = {
     "/flow questlog left - the quests you left on the last continent that you could drop",
     "/flow questlog zones - every quest in the zone you're in (or the zones you pick): am I done here? Each with why it is or isn't on your route",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "questlog", { label = "Quest Log", title = "Flow Quest Log", order = 35,
+    tip = "Flow Quest Log: your quests by zone, what each still needs, and which to drop.",
+    open = function() QR:Toggle() end })

@@ -447,3 +447,7 @@ ns:Register("help", "deaths", { order = 64, title = "Flow Deaths", lines = {
     "A graph shows the health over those moments. Hover a point and its line lights up; hover a line and its point does.",
     "Open it with a left-click on Flow Meters while it counts Deaths, from its right-click menu, or /flow deaths.",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "deaths", { label = "Deaths", title = "Flow Deaths", order = 80,
+    tip = "Flow Deaths: each of your deaths, what hit you, and what Flow suggested.", open = function() D:Toggle() end })

@@ -293,3 +293,7 @@ ns:Register("help", "whispers", { order = 16, title = "Flow Whispers", lines = {
     "/flow whispers - every whisper you got or sent on this character (the newest " .. W.KEEP .. "), kept through reloads and logouts.",
     "After a reload the last few from the past day go back into your chat window. /flow whispers replay on|off.",
 } })
+
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
+ns:Register("menuWindow", "whispers", { label = "Whispers", title = "Flow Whispers", order = 85,
+    tip = "Flow Whispers: your whispers, one conversation a row.", open = function() W:Toggle() end })
