@@ -1169,7 +1169,10 @@ ns:Register("test", "button plan: empty presses never get a form or a second cur
     -- A cure for a poison on you makes its button show out of a fight; one held for later doesn't.
     t:ok(X.Due({ { spell = "Abolish Poison", kind = "dispel", onYou = true } }, false, false), "poisoned: the button with the cure shows")
     t:ok(not X.Due({ { spell = "Abolish Poison", kind = "dispel" } }, false, false), "nothing on you: it doesn't show for the cure")
-    t:ok(type(BP.Lines()[#BP.Lines()]) == "string" and BP.Lines()[#BP.Lines()]:find("poisons and curses", 1, true) ~= nil, "the diagnostics say whether Flow can see a poison on you")
+    -- (0.35.995 put the utility keys' line after it: look through every line, not only the last.)
+    local saysPoison = false
+    for _, l in ipairs(BP.Lines()) do if type(l) == "string" and l:find("poisons and curses", 1, true) then saysPoison = true end end
+    t:ok(saysPoison, "the diagnostics say whether Flow can see a poison on you")
 end)
 
 ns:Register("test", "buttons: no form abilities in filled presses; no click card over Flow's buttons; the hearthstone weighs the real walk", function(t)

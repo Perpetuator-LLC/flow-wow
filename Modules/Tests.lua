@@ -12338,15 +12338,17 @@ ns:Register("test", "click: Flow Meters in the Flow menu turns them on and off, 
     t:ok(#items == 1, "one tick: hidden or not (the rest is on the meters' own menu)")
     local c = ns.db.meters
     local was, rows, always, when, before = c.off, c.rows, c.always, c.when, c.whenBefore
+    -- 0.35.998: ticked only while they're always shown; shown in combat only, it's unticked.
     c.off, c.always, c.when = nil, nil, "combat"
-    t:ok(items[1].checked, "in combat: the tick is on (they aren't hidden)")
+    t:ok(not M.MenuItems()[1].checked, "in combat only: the tick is off (ticked means always shown)")
     M.quiet = true
     local ok, err = pcall(items[1].func)
     t:ok(ok, "the tick runs" .. (ok and "" or (": " .. tostring(err))))
+    t:ok(M.WhenKey(c) == "always" and M.On(), "ticked: always shown")
+    ok = pcall(items[1].func)
+    t:ok(ok, "the tick runs again")
     t:eq(M.WhenKey(c), "hide", "unticked: hidden")
     t:ok(not M.On(), "the same saved off as /flow meters off")
-    ok = pcall(items[1].func)
-    t:ok(ok and M.WhenKey(c) == "always" and M.On(), "ticked again: back, always shown")
     M.quiet = nil
     c.off, c.rows, c.always, c.when, c.whenBefore = was, rows, always, when, before
     pcall(M.Update)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1009
+
+- **Hiding the game's XP, reputation and bag buttons works** (not checked in game yet): the file that fades them
+  had been saved empty, so the ticks did nothing. Button 2's picture, timer and sweep are there before its first
+  paint. Five self-tests brought up to date with later changes (the Meters tick, `/flow frames lock`, button 1's
+  key, the poisons line, the click card).
+
+
 ## 0.35.1008
 
 - **Developer mode: a quieter chat for players** (not checked in game yet). "I see a lot of messages coming out in

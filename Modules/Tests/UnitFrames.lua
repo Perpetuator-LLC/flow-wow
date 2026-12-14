@@ -260,7 +260,8 @@ ns:Register("test", "click: /flow frames switches, sizes and resets Flow Unit Fr
         t:eq(screen.unitFramePlaces, nil, "reset: every place forgotten")
         local before = applied()
         t:ok(pcall(ns.commands.frames, ""), "no word: no error")
-        t:ok(pcall(ns.commands.frames, "unlock"), "a word it no longer has: no error")
+        -- (0.35.1004 gave it "lock" and "unlock" again: a word it never had stands in.)
+        t:ok(pcall(ns.commands.frames, "wobble"), "a word it doesn't have: no error")
         t:eq(applied(), before, "and nothing changes: only the help line")
         t:ok(UF.HELP:find("Edit buttons", 1, true) ~= nil, "the help says how to move them")
     end)
@@ -309,7 +310,7 @@ ns:Register("test", "click: the click-casting card comes up over Flow Unit Frame
     end
     t:eq(CH.UnitOf("FlowButton4", "player"), nil, "Flow's buttons: still no card")
     -- What the card says over one: the same rows, from the same code (a binding stood in for, passed as values).
-    local okR, rows = pcall(CH.Rows, { { button = "BUTTON1", modifiers = 0, type = 1, actionID = 774 } }, { SHIFT = true },
+    local okR, rows = pcall(CH.Rows, { { button = "BUTTON1", modifiers = 1, type = 1, actionID = 774 } }, { SHIFT = true },
         function() return { SHIFT = true } end, function() return "Rejuvenation" end, function() return 136081 end, function() return nil end)
     t:ok(okR and type(rows) == "table" and rows[1] ~= nil and rows[1].text == "Rejuvenation", "the card says what the click casts")
     local okP = pcall(CH.Paint, okR and rows or nil)

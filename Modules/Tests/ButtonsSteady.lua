@@ -413,7 +413,10 @@ ns:Register("test", "buttons: a press you give a spell casts it, in a fight and 
         t:ok(P.Set(3, "shift", { spell = "Rip" }) and P.Of(3, "shift").spell == "Rip", "a spell given to button 3's Shift")
         P.Set(1, "ctrl", { spell = "Rip" })
         t:ok(P.Of(3, "shift") == nil and P.Of(1, "ctrl").spell == "Rip", "the same spell given to another press leaves the first")
-        t:ok(not P.Set(1, "key", { spell = "Rip" }), "button 1's key can't be given one")
+        -- (0.35.996: button 1's key takes one like any press; a spell of its own, so Rip stays on Ctrl.)
+        t:ok(P.Set(1, "key", { spell = "Claw" }) and P.Of(1, "key").spell == "Claw" and P.Of(1, "ctrl").spell == "Rip", "button 1's key can be given one too")
+        P.Set(1, "key", nil)
+        t:ok(P.Of(1, "key") == nil, "and given back to Flow's pick")
         E.Knows = function(_, s) return s == "Rip" end
         local pins = BP.PinsNow({ { step = { spell = "Rip", kind = "damage", unit = "target" }, kind = "attack", score = 98 } })
         t:ok(pins and pins[1] and pins[1].ctrl and pins[1].ctrl.spell == "Rip", "the plan gets it as a step")

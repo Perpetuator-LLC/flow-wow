@@ -1058,6 +1058,9 @@ local function build()
     timer:SetFont(STANDARD_TEXT_FONT, 18, "THICKOUTLINE")
     timer:SetPoint("CENTER", 0, 0)
     timer:SetTextColor(1, 0.95, 0.7)
+    -- (0.35.1009) Named on the button as soon as they're made: they were named only at its first paint,
+    -- so a button 2 not painted yet read as a face with no picture, timer or sweep (PressFace.lua).
+    btn.tex, btn.timer, btn.sweep = tex, timer, sweep
     BB.Place()
     if ns.Placed then ns.Placed(btn, BB.Place) end   -- (0.35.547: put back after login and when the screen changes)
     btn:SetScript("OnEnter", function(self) ns.buttonTip.Show(self, 2, "ANCHOR_LEFT") end)   -- (0.35.617: as every Flow button)

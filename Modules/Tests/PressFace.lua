@@ -94,3 +94,13 @@ ns:Register("test", "buttons: one mark, the sparks, on the press to use now and 
     t:eq(n, 0, "no sparks left anywhere")
     pcall(FM.Paint, was)
 end)
+
+-- 0.35.1009: "face 2:key: this press's face has no picture, timer, sweep": button 2 named its parts only at its
+-- first paint. They're named where they're made now, so the face is whole before anything is painted on it.
+ns:Register("test", "press face: button 2's key has its picture, timer and sweep from the moment it's built", function(t)
+    local btn = _G.FlowBuffButton
+    if not btn then t:ok(true, "(button 2 not built: nothing to check)") return end
+    local PF = ns.pressFace
+    local parts = PF.PartsOf(btn, {})
+    t:ok(parts.picture ~= nil and parts.timer ~= nil and parts.sweep ~= nil, "picture, timer and sweep are there")
+end)
