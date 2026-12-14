@@ -176,3 +176,39 @@ ns:Register("test", "click: /flow priceexp opens Flow Price Experiments only in 
     end)
     if was then PX:Open() end
 end)
+
+-- (0.35.1015) "Almost all my green items that are BoE are just getting vendored, and sometimes they sell for 2 or
+-- 3 times the price on the auction house; why aren't we trying to sell those?"
+ns:Register("test", "auction sell: bind-on-equip greens worth listing are kept for the auction house with their own mark", function(t)
+    local D = ns.disposition
+    -- A green with a 25s vendor price: the old rule wanted about 2.4x (60.5s); listing now pays from about 1.8x.
+    t:ok(D.BoeWorth(5000, 2500, 0.05), "at 2x the vendor's price: listed")
+    t:ok(not D.WorthAuction(5000, 2500, 0.05), "(the old rule sent that one to a vendor)")
+    t:ok(D.BoeWorth(7500, 2500, 0.05), "at 3x: listed")
+    t:ok(not D.BoeWorth(3000, 2500, 0.05), "at 1.2x: a vendor (the cut and deposit eat it)")
+    t:ok(not D.BoeWorth(nil, 2500, 0.05), "no price seen: not listed by this rule")
+    t:ok(not D.BoeWorth(300, 100, 0.05), "cheap things need a silver more than the vendor")
+    t:near(D.BoeNeed(2500, 0.05), (3750 + 500) / 0.95, 0.01, "the least listing worth it")
+    local rule = ns:Get("disposition", "boeList")
+    t:ok(rule and rule.check, "the rule is registered")
+    if not (rule and rule.check) then return end
+    local item = { gear = {}, bound = false, quality = 2, sellPrice = 2500, link = "|cff1eff00|Hitem:999992::::::::|h[Test Mitts]|h|r" }
+    local v
+    local api = ns.api
+    local keepSkill, keepQuote = api.Skill, D.AuctionQuote
+    api.Skill = function() return nil end
+    D.AuctionQuote = function() return 5500, time() - 3600, true end
+    local ok, err = pcall(function() v = rule.check(item) end)
+    t:ok(ok, "the rule runs" .. (ok and "" or (": " .. tostring(err))))
+    t:ok(v and v.action == "ah" and v.boe == true, "a green BoE at 2.2x: for the auction house, marked BoE")
+    t:ok(v and v.reason:find("^list it") ~= nil and v.reason:find("bind on equip") ~= nil, "its reason says list it: " .. tostring(v and v.reason))
+    local bound = { gear = {}, bound = true, quality = 2, sellPrice = 2500, link = item.link }
+    t:eq(rule.check(bound), nil, "a soulbound one: not this rule")
+    api.Skill = function(name) return name == "Enchanting" and 50 or nil end
+    t:eq(rule.check(item), nil, "an enchanter: disenchanting comes first")
+    api.Skill, D.AuctionQuote = keepSkill, keepQuote
+    local mark = ns:Get("bagMark", "boe")
+    t:ok(mark and mark.wants({ v = { action = "ah", boe = true } }) and not mark.wants({ v = { action = "ah" } }), "the BoE mark shows only on these")
+    local picked = ns.bagIcons.PickMarks(ns.bagIcons.MarkList(), { v = { action = "ah", boe = true } })
+    t:eq(picked.action, "boe", "it's the mark the slot shows (before the auction house's)")
+end)

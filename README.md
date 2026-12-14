@@ -22,6 +22,9 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Bind-on-equip greens go to the auction house when it pays, and Flow Auctions shows items you can find** (0.35.1005 to
+  0.35.1015, not checked in game yet): a green "BoE" mark and "list it" from about 1.8x the vendor price; Sell rows
+  with icons that light the item in your bags; a reset back to Flow's price; Flow Prices says what a dot was under the chart.
 - **Flow Unit Frames hide the game's own player and target frames** (0.35.993, not checked in game yet) while
   they're on (untick "Hide the game's own player and target frames" to keep them), and Flow Meters' Taking part
   is a right-click choice, "(4/6)" after each name, instead of a wide column.

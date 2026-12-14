@@ -281,6 +281,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **0.35.1015** Bind-on-equip greens worth listing (about 1.8x the vendor price, after the cut and deposit) are kept for the auction house, with a green "BoE" mark and a "list it" reason. *Your bags; Flow Auctions, Sell*
 - **0.35.1011** Flow Price Experiments (developer mode): are experiments running, each item's price and where it came from, the data behind it. *`/flow priceexp`*
 - **0.35.1007** Flow Prices: point at a dot or one of your marks and what it was (price, when, how many, sold or not, who posted it) shows in a strip under the chart. *Alt + click an item*
 - **0.35.1006** A reset button beside your own price in Flow Auctions' Sell view, with what Flow's price is based on. *Flow Auctions, Sell, the round arrow*

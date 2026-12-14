@@ -99,6 +99,15 @@ between sessions. (Started 2026-12-02.)
   item ID, **any suffix**: "of Intellect" can't be priced on its own yet. Since 0.35.917 the reason
   says the numbers (`D.AuctionNeed` gives the rule and its words one threshold): "Vendor 25.2s. Cheapest
   listing 28s (any suffix, seen 1 day ago). Flow auctions it from about 61s."
+- **Bind-on-equip greens now go to the auction house when it pays** (0.35.1015, `Modules/Items/BoeList.lua`). "Almost
+  all my green items that are BoE are just getting vendored, and sometimes they sell for 2 or 3 times the price."
+  They went because `D.WorthAuction` (the unneededGear rule) wanted about 2.4x the vendor price. A tradeable green
+  or better that no role wants is now kept for the auction house when the cheapest listing, after the cut and the
+  deposit counted as lost (20% of the vendor price for 24 h: Bristlebark Boots 1.59s on 7.95s), leaves 1.5x the
+  vendor price and a silver more: about 1.8x at the cheapest. Its own mark (green "BoE") and a "list it" reason
+  with the numbers. Still the cheapest of any suffix; still disenchanted first by an enchanter; still vendored
+  once it came back unsold until the deposits ate the gain (`P.GaveUp`). Watch: the four greens of 11 Dec sat at
+  1.0-1.6x, so many will still be vendored, and the ones listed will show whether 1.8x sells.
 - **Crowded markets don't move.** Thousands of Hi-Explosive Bombs listed: no room to play.
 - **The house's cut is 5%** (from your sale letters); the deposit comes back when an item sells.
 - **Limited stock means limited stock.** Sewa Mistrunner had no Strong Fishing Pole on

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.1015
+
+- **Bind-on-equip greens go to the auction house when it pays** (not checked in game yet). "Almost all my green
+  items that are BoE are just getting vendored, and sometimes they sell for 2 or 3 times the price on the auction
+  house; why aren't we trying to sell those?"
+  - They went to a vendor because Flow wanted about 2.4 times the vendor's price before listing gear. Now a green
+    (or better) that isn't bound and that none of your roles wants is kept for the auction house when, after the
+    house's cut and the deposit (as if it came back unsold), it still brings 1.5 times the vendor's price and a
+    silver more: from about 1.8 times the vendor's price at the cheapest listing.
+  - It shows a green "BoE" mark in your bags, and its reason says "list it" with the numbers. Flow Auctions' Sell
+    view lists it; the Flow Seller leaves it.
+  - An enchanter still disenchants greens first, and one that kept coming back unsold goes to a vendor as before.
+
 ## 0.35.1014
 
 - **The minimap in Flow Top Bar; mail, the calendar and add-on buttons on it** (not checked in game yet).

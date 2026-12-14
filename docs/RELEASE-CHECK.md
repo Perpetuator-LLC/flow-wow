@@ -43,6 +43,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (0.35.1006) Type your own price on a Sell row, Tab away. **See:** a round-arrow button left of the gold box; hover it: Flow's price, the cheapest seen and how long ago; click it: the boxes show Flow's price again and "(your price)" is gone; the count you set stays.
 - [ ] (0.35.1007) Alt + click an item you've posted (Kingsblood). Point at a price dot, then at a grey "you posted" mark. **See:** no tooltip; the strip under the dates says the price and when ("not a sale" for a dot), and for your post how many, at what, by whom, for how long and what became of it (sold, back unsold, not sold yet); moving off puts the hint back.
 - [ ] (0.35.1011) `/flow dev on`, then `/flow priceexp`. **See:** Flow Price Experiments, starting "Are pricing experiments running?", then your experiments, each item Flow would post with its price's source and data, the latest posts. `/flow dev off`: `/flow priceexp` says it's for developers. After a sale while online, `/reload` and look for `[ah] notice` lines in the diagnostics log: which event says "A buyer has been found".
+- [ ] (0.35.1015) A green bind-on-equip piece you don't need, with a price seen (Alt + click: its chart). **See:** at about twice its vendor price or more: a green "BoE" mark on its slot, its tooltip reason starts "list it: bind on equip" with the numbers, Flow Auctions' Sell lists it, the Flow Seller doesn't sell it; at about its vendor price: sold to the vendor as before.
 
 ## 0l. Flow Look picks a live mob of yours (0.35.999; unchecked)
 
