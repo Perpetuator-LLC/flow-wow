@@ -257,6 +257,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **0.35.963** Flow Meters can be hidden: Hide under Show; the Meters tick is unticked exactly when they're hidden, and ticking brings them back. *Right-click Flow Meters; Flow menu, Flow windows, Meters; `/flow meters on|off`*
 - **0.35.797** Your threat on enemy nameplates, in colour, in a fight too; on your own if you like. *`/flow threat on|off`, `/flow threat solo on|off`*
 - **0.35.756** How fast you kill each mob, by its level. *`/flow speed`*
 - **0.35.356** Flow Deaths: who died, each death's hits, a health graph. *`/flow deaths`; click Flow Meters on Deaths*

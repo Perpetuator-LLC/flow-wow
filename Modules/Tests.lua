@@ -1723,7 +1723,7 @@ ns:Register("test", "recipes: learning one at a trainer clears its step", functi
     local known = R:Known("First Aid")
     t:ok(known["Heavy Linen Bandage"] ~= nil, "now known")
     t:ok(not R:MarkKnown("Not A Recipe"), "unknown names are ignored")
-    -- (0.35.961) Its materials: not read yet, or the recipe book's since 0.35.952. Which one depends on the
+    -- (0.35.963) Its materials: not read yet, or the recipe book's since 0.35.952. Which one depends on the
     -- books this account has, so here only that it is one of the two; the rule itself is tested on tables
     -- of its own below. (It asked for "partial" on every character, and failed wherever a book had the bandage.)
     local e = known["Heavy Linen Bandage"]
@@ -12325,15 +12325,19 @@ end)
 ns:Register("test", "click: Flow Meters in the Flow menu turns them on and off, and sets the rows", function(t)
     local M = ns.meters
     local items = M.MenuItems()
-    t:ok(#items == 1, "one tick: always shown or not (the rest is on the meters' own menu)")
+    t:ok(#items == 1, "one tick: hidden or not (the rest is on the meters' own menu)")
     local c = ns.db.meters
     local was, rows, always, when, before = c.off, c.rows, c.always, c.when, c.whenBefore
     c.off, c.always, c.when = nil, nil, "combat"
+    t:ok(items[1].checked, "in combat: the tick is on (they aren't hidden)")
+    M.quiet = true
     local ok, err = pcall(items[1].func)
     t:ok(ok, "the tick runs" .. (ok and "" or (": " .. tostring(err))))
-    t:eq(M.WhenKey(c), "always", "a tick: always shown")
+    t:eq(M.WhenKey(c), "hide", "unticked: hidden")
+    t:ok(not M.On(), "the same saved off as /flow meters off")
     ok = pcall(items[1].func)
-    t:ok(ok and M.WhenKey(c) == "combat", "unticked: back to in combat, as it was")
+    t:ok(ok and M.WhenKey(c) == "always" and M.On(), "ticked again: back, always shown")
+    M.quiet = nil
     c.off, c.rows, c.always, c.when, c.whenBefore = was, rows, always, when, before
     pcall(M.Update)
 end)
@@ -14605,21 +14609,29 @@ ns:Register("test", "click: the meters' menu: show in combat, in group or always
     t:ok(M.ShowNow("combat", false, true, false) and not M.ShowNow("combat", true, false, false), "combat: only in a fight, grouped or not")
     t:ok(M.ShowNow("group", true, false, false) and not M.ShowNow("group", false, true, false), "group: in a group, not alone in a fight")
     t:ok(M.ShowNow("group", false, false, true), "group: a training dummy counts too")
+    t:eq(M.WhenKey({ off = true, when = "combat" }), "hide", "off is Hide, whatever was chosen under it")
+    t:ok(not M.ShowNow("hide", true, true, true), "hide: not in a group, a fight or at a dummy")
     local c = ns.db.meters
     local always, when, off, rows = c.always, c.when, c.off, c.rows
     local items = M.ContextItems()
     local heads, seen = {}, 0
     for _, it in ipairs(items) do
         if it.title then heads[(it.text:match("^(%S+)"))] = true end   -- (0.35.581: "Rows (people in each meter)")
-        for _, want in ipairs({ { "Show in combat", "combat" }, { "Show in group", "group" }, { "Always show", "always" } }) do
+        for _, want in ipairs({ { "Show in combat", "combat" }, { "Show in group", "group" }, { "Always show", "always" }, { "Hide", "hide" } }) do
             if it.text == want[1] then
                 seen = seen + 1
+                M.quiet = true
                 t:ok(pcall(it.func), "a click on " .. want[1] .. " runs")
+                M.quiet = nil
                 t:eq(M.WhenKey(c), want[2], "and picks it")
+                if want[2] == "hide" then
+                    t:ok(not M.On() and not M.Wanted(), "Hide: off, not wanted now")
+                    t:ok(it.tip and it.tip:find("/flow meters on", 1, true), "Hide's tip says how to get them back")
+                end
             end
         end
     end
-    t:eq(seen, 3, "all three are there")
+    t:eq(seen, 4, "all four are there (0.35.963: Hide)")
     t:ok(heads.Show and heads.Meters and heads.Rows and heads.People, "under Show, Meters, Rows of meters and People in each meter (0.35.605)")
     local labels = {}
     for _, it in ipairs(items) do
@@ -15437,15 +15449,15 @@ end)
 -- 0.35.284: the Flow menu's Flow Meters tick means "always shown".
 -------------------------------------------------------------------------------
 
-ns:Register("test", "click: Flow windows, Flow Meters: ticked is always shown; a click turns always on or back", function(t)
+ns:Register("test", "click: Flow windows, Flow Meters: unticked is hidden; a tick brings them back always shown", function(t)
     local M = ns.meters
     t:ok(M.MenuTicked(true, "always"), "on and always: ticked")
-    t:ok(not M.MenuTicked(true, "combat"), "showing only in combat: not ticked")
-    t:ok(not M.MenuTicked(true, "group"), "showing only in a group: not ticked")
-    t:ok(not M.MenuTicked(false, "always"), "turned off: not ticked")
-    t:eq(M.MenuClick(false, "combat"), "always", "a click when unticked: always")
-    t:eq(M.MenuClick(true, "combat"), "combat", "a click when ticked: back to in combat, if that's what it was")
-    t:eq(M.MenuClick(true, nil), "group", "nothing remembered: back to in a group")
+    t:ok(M.MenuTicked(true, "combat"), "showing only in combat: ticked (0.35.963)")
+    t:ok(M.MenuTicked(true, "group"), "showing only in a group: ticked")
+    t:ok(not M.MenuTicked(false, "hide"), "hidden: not ticked")
+    t:eq(M.MenuClick(false), "always", "a click when unticked: always")
+    t:eq(M.MenuClick(true), "hide", "a click when ticked: hidden")
+    t:ok(M.MenuTip("combat"):find("in combat", 1, true), "the tip says when they show")
     local item = M.MenuItems()[1]
     t:eq(item.text, "Meters", "just its name (in Windows: no \"Flow\", 0.35.580)")
     -- Turned off on the meters' own menu, then ticked here: on, and always.

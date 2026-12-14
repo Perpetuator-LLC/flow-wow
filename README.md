@@ -919,6 +919,9 @@ whole list, one line a feature with where to click and the version it came in, a
   target. The last 20 fights are kept with the diagnostics, and a death report says what was on
   your keys.
 - **Flow Meters**: small lists from the game's own counts. Right-click them to choose:
+  - **Show**: in combat, in group (the usual; a training dummy counts), always, or **Hide**. Hidden,
+    they come back with the Meters tick (Flow menu, Flow windows: unticked exactly when hidden) or
+    `/flow meters on`.
   - **Meters**: any of threat on your target (pets too), damage per second, total damage, healing per
     second, total healing, damage taken, interrupts and deaths; one or several.
   - **Rows of meters**: 1 (side by side) up to one above the other; 4 meters in 2 rows are a square.

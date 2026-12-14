@@ -521,6 +521,12 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
 
 ### Flow Meters: a fight, all fights, a run
 
+When they show (`M.WhenKey`): `combat`, `group`, `always` or `hide`. Hide is the one saved
+`ns.db.meters.off` (0.35.963): the right-click menu's Hide, `/flow meters off` and the Flow menu's
+Meters tick (`M.MenuTicked`: unticked exactly when hidden; `M.MenuClick`: tick → always, untick →
+hide) all read and write it, and the choice under it is kept for `/flow meters on`. The run record
+(`ns.meterRuns`) reads the game's counts by itself and keeps counting while they're hidden.
+
 `Modules/Meters.lua` (`ns.meters`) shows the game's own counts (`C_DamageMeter`, and
 `UnitDetailedThreatSituation` for threat): this client gives add-ons no combat log, so nothing is
 counted from events, and pets are whatever the game's count makes of them. `M.SPANS` are the three

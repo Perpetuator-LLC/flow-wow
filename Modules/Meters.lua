@@ -24,7 +24,9 @@
 --
 -- Shown in a group, and solo while your target is a training dummy. After a
 -- fight the last numbers stay until the next one. Ctrl + drag moves them.
--- Flow menu, Flow windows: on or off. Right-click them: which meters, rows of meters, people in each.
+-- Right-click them: Show in combat, in group, always, or Hide; which meters, rows of meters, people in each.
+-- Flow menu, Flow windows, Meters: unticked exactly when hidden; ticking brings them back always shown
+-- (0.35.963). Hide, /flow meters off and that tick are one saved thing: ns.db.meters.off.
 
 local _, ns = ...
 local A = ns.api
@@ -372,18 +374,31 @@ end
 -- When the meters show: in a group, or with a training dummy targeted.
 -- When they show (0.35.261: "show in combat, show in group, always show").
 -- Pure: the saved choice ("combat", "group" or "always"; group is the usual).
+-- "hide" (0.35.963) is the one saved "off" (c.off, what /flow meters off writes), under the name the menu gives it.
+M.HIDE_HINT = "To get them back: the Flow menu, Flow windows, tick Meters, or /flow meters on."
 function M.WhenKey(c)
+    if c and c.off == true then return "hide" end
     if c and c.always then return "always" end
     if c and c.when == "combat" then return "combat" end
     return "group"
 end
 -- Pure: shown now? In a group also counts a training dummy as your target.
 function M.ShowNow(when, inGroup, inCombat, dummy)
+    if when == "hide" then return false end
     if when == "always" then return true end
     if when == "combat" then return inCombat and true or false end
     return (inGroup or dummy) and true or false
 end
+-- Hide keeps the choice under it (always / in combat), so /flow meters on brings back what was chosen.
 function M.SetWhen(key)
+    if key == "hide" then
+        local was = cfg().off == true
+        cfg().off = true
+        pcall(M.Update)
+        -- (A hidden meter can't be right-clicked: say once how to get it back.)
+        if not was and not M.quiet then ns:Print("Flow Meters: hidden. " .. M.HIDE_HINT) end
+        return
+    end
     cfg().always = (key == "always") and true or nil
     cfg().when = (key == "combat") and "combat" or nil
     cfg().off = nil
@@ -870,7 +885,8 @@ ns.commands.meters = function(arg)
         for i, l in ipairs(ns.meterRuns and ns.meterRuns.Lines() or { "Flow Meters: no runs kept." }) do if i == 1 then ns:Print(l) else print(l) end end
         return
     end
-    if arg == "on" or arg == "off" then cfg().off = (arg == "off") or nil
+    if arg == "off" then M.quiet = true; M.SetWhen("hide"); M.quiet = nil; ns:Print("Flow Meters: hidden. " .. M.HIDE_HINT)
+    elseif arg == "on" then cfg().off = nil; pcall(M.Update)
     elseif tonumber(arg) then cfg().rows = tonumber(arg) end
     for i, l in ipairs(M.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
     print("  /flow meters on|off   /flow meters 3|5|10   /flow meters run (show this run)   /flow meters runs (the kept runs)")
@@ -893,7 +909,8 @@ end
 ns:Register("help", "meters", { order = 33, title = "Flow Meters", lines = {
     "In a group (and at a training dummy): threat on your target and damage per second, the top two and you.",
     "In a dungeon or raid a Fight / All / Run switch stands above them. Run: your whole stay, with totals and how many of its fights each member took part in (also right-click, Counting). /flow meters run shows it, /flow meters runs lists the kept runs.",
-    "/flow meter: show them all the time (again: back to groups and dummies). /flow meters on|off, /flow meters 3|5|10 (people in each meter). Right-click them: which meters, rows of meters. Ctrl + drag moves them.",
+    "Right-click them, Show: in combat, in group, always, or Hide. Hidden, they come back with the Meters tick (Flow menu, Flow windows) or /flow meters on.",
+    "/flow meter: show them all the time (again: back to groups and dummies). /flow meters on|off (off is Hide), /flow meters 3|5|10 (people in each meter). Right-click them: which meters, rows of meters. Ctrl + drag moves them.",
 } })
 
 -- The meters' own menu (right-click them): rows, decimals, when they show.
@@ -901,8 +918,9 @@ function M.ContextItems()
     local items = { { title = true, text = "Flow Meters" } }
     -- Show: when.
     items[#items + 1] = { title = true, text = "Show" }
-    for _, w in ipairs({ { "combat", "Show in combat" }, { "group", "Show in group" }, { "always", "Always show" } }) do
-        items[#items + 1] = { text = w[2], radio = true, stay = true,
+    for _, w in ipairs({ { "combat", "Show in combat" }, { "group", "Show in group" }, { "always", "Always show" }, { "hide", "Hide" } }) do
+        items[#items + 1] = { text = w[2], radio = true, stay = true, when = w[1],
+            tip = w[1] == "hide" and ("Never shown: not in a group, a fight or at a training dummy. " .. M.HIDE_HINT) or nil,
             checked = M.WhenKey(cfg()) == w[1], refresh = function(it) it.checked = M.WhenKey(cfg()) == w[1] end,
             func = function() M.SetWhen(w[1]) end }
     end
@@ -950,32 +968,33 @@ function M.ContextItems()
             checked = M.Decimals() == d, refresh = function(it) it.checked = M.Decimals() == d end,
             func = function() cfg().decimals = d; pcall(M.Update) end }
     end
-    items[#items + 1] = { rule = true }
-    items[#items + 1] = { text = "Turn Flow Meters off", func = function() cfg().off = true; pcall(M.Update) end }
+    -- ("Turn Flow Meters off" stood here until 0.35.963: it is Hide, under Show, now.)
     return items
 end
 
 -- The Flow menu's entries (Menu.lua puts them under Flow windows).
--- The Flow menu's tick (0.35.284): ticked means "always shown". A tick turns
--- the meters on, always; unticking goes back to when they showed before (in a
--- group, unless you'd picked in combat). In combat or in a group only is
--- chosen on the meters' own right-click menu, so with those the tick is off.
+-- The Flow menu's tick (0.35.963; until then ticked meant "always shown" and
+-- nothing in a menu hid them): unticked exactly when the meters are hidden
+-- (Hide on their own right-click menu, /flow meters off: the same saved
+-- thing). Ticking brings them back as Always show; unticking hides them. In
+-- combat or in a group is chosen on the meters themselves, and the tick is on.
 -- Pure: is the tick on?
-function M.MenuTicked(on, when) return (on and when == "always") and true or false end
+function M.MenuTicked(on, when) return (on and when ~= "hide") and true or false end
 -- Pure: what a click on it does: the "when" to set.
-function M.MenuClick(ticked, before)
-    if not ticked then return "always" end
-    return (before == "combat") and "combat" or "group"
+function M.MenuClick(ticked)
+    return ticked and "hide" or "always"
+end
+-- Pure: the tick's tooltip, saying when they show now.
+M.WHEN_TEXT = { combat = "Shown in combat now.", group = "Shown in a group (and at a training dummy) now.", always = "Always shown now.", hide = "Hidden now." }
+function M.MenuTip(when)
+    return (M.WHEN_TEXT[when] or M.WHEN_TEXT.group) .. " Untick: hidden, everywhere. Tick: back, always shown. Right-click the meters themselves for in combat, in a group, the rows and what they count."
 end
 function M.MenuItems()
     return { { text = "Meters", stay = true, checked = M.MenuTicked(M.On(), M.WhenKey(cfg())),
-        tip = "Ticked: the meters are always shown. Untick and they show as before (in a group, or in combat). Right-click the meters themselves for in combat, in a group, the rows and what they count.",
-        refresh = function(it) it.checked = M.MenuTicked(M.On(), M.WhenKey(cfg())) end,
+        tip = M.MenuTip(M.WhenKey(cfg())),
+        refresh = function(it) it.checked = M.MenuTicked(M.On(), M.WhenKey(cfg())); it.tip = M.MenuTip(M.WhenKey(cfg())) end,
         func = function()
-            local when = M.WhenKey(cfg())
-            local ticked = M.MenuTicked(M.On(), when)
-            if not ticked and when ~= "always" then cfg().whenBefore = when end
-            M.SetWhen(M.MenuClick(ticked, cfg().whenBefore))
+            M.SetWhen(M.MenuClick(M.MenuTicked(M.On(), M.WhenKey(cfg()))))
         end } }
 end
 

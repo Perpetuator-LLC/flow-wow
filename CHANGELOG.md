@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.963
+
+- **Flow Meters can be hidden.** Right-click them: under Show there's now **Hide**, beside Show in
+  combat, Show in group and Always show. Hidden, they stay hidden in a group, in a fight and at a
+  training dummy, through reloads. The Flow menu's Meters tick (Flow windows) goes with it: unticked
+  exactly when they're hidden; tick it and they're back, always shown; untick it to hide them. With
+  "in combat" or "in group" chosen the tick is on, and its tooltip says when they show. To get hidden
+  meters back: that tick, or `/flow meters on`. A dungeon run is still recorded while they're hidden.
+  Not checked in game yet.
+
 ## 0.35.962
 
 - **Judge the drops for every spec you play** (not checked in game yet). "Judge the drops for should allow the
