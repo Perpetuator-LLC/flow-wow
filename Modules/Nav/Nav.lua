@@ -5323,10 +5323,18 @@ local function choose(p)
     local now = GetTime()
     local moved = not N.planPos or N.planPos.cont ~= p.cont
         or dist(p.wx, p.wy, N.planPos.wx, N.planPos.wy) > 30
-    if ns.planner and (N.planDirty or not plan or (now - planAt > 8 and moved) or now - planAt > 60) then
+    -- (0.35.1016) On a flight: planned once from where it lands, then held until you're down (AloftPlan.lua).
+    -- pp: the spot planned from (the landing's on a flight, where you stand otherwise).
+    local pp, aloft = p, false
+    if ns.aloftPlan then
+        local okA, sp, al = pcall(ns.aloftPlan.Before, p, plan ~= nil)
+        if okA then pp, aloft = sp, al end
+    end
+    local due = N.planDirty or not plan or (now - planAt > 8 and moved) or now - planAt > 60
+    if ns.planner and ((aloft and pp ~= nil) or (not aloft and due)) then
         -- On the party route, everyone follows the same route: one member
         -- plans it and the rest take that order and those spots (PartyHelp.lua).
-        local shared = ns.partyHelp and ns.partyHelp.SharedPlan and ns.partyHelp:SharedPlan(p, goals)
+        local shared = ns.partyHelp and ns.partyHelp.SharedPlan and ns.partyHelp:SharedPlan(pp, goals)
         local ok, result
         N.planShared = shared and true or false
         if shared then
@@ -5350,14 +5358,14 @@ local function choose(p)
                 -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
                 -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
                 if ns.routeSettle and ns.routeSettle.CostlyNow and plan and plan[1] and plan[1].goal and plan[1].goal.key == keepKey then
-                    local okC, why = pcall(ns.routeSettle.CostlyNow, plan[1], p)
+                    local okC, why = pcall(ns.routeSettle.CostlyNow, plan[1], pp)
                     opts.keepCostly = okC and why or nil
                 end
                 if keepKey == loginKey then opts.keepCostly = opts.keepCostly or loginCostly end
             end
             if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
             arrowMark("choosing: the plan's options (zones, flights priced)")
-            ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, opts)
+            ok, result = pcall(ns.planner.Plan, ns.planner, pp, goals, opts)
             arrowMark("choosing: the plan (route: order steps)")
         end
         plan = ok and result or nil
@@ -5365,16 +5373,16 @@ local function choose(p)
         if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
         planAt, N.planDirty = now, false
         N.planReadAt = N.gatheredFrom   -- (0.35.826: the plan knows the game as it was then)
-        N.planPos = { cont = p.cont, wx = p.wx, wy = p.wy }
+        N.planPos = { cont = pp.cont, wx = pp.wx, wy = pp.wy }
         N.planVersion = N.planVersion + 1
         -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
         -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
         -- (0.35.706: which steps came and went since the plan before, for the change's record.)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
-        if ok and result and result[1] then pcall(N.NoteFirst, result, p) end
+        if ok and result and result[1] then pcall(N.NoteFirst, result, pp) end
         -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)
-        if ok and result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, p, time()) end
+        if ok and result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, pp, time()) end
         arrowMark("choosing: noting the plan (route record, party)")
     end
     N.plan = plan

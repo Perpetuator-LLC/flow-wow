@@ -92,6 +92,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **0.35.1016** On a flight the route is planned once from where you land and held until you're down; the Flow Tracker says "After you land at ...". *Just happens*
 - **0.35.1012** A bank where an auctioneer sometimes stands isn't planned unless it was a bank lately; the step moves on when you see the auctioneer. *Just happens*
 - **0.35.1012** "Not here: use another" on a bank, trainer or repair step: the next one is planned for this session. *Right-click a step*
 - **0.35.960** The arrow's "Quicker:" line can say "cast, ride, then fly". *The arrow*

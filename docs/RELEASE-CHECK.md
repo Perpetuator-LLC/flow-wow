@@ -24,6 +24,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0p. On a flight: the route planned from where you land (0.35.1016; unchecked)
+
+- [ ] Take a flight from a flight map with steps on the route. **See:** Flow Tracker title "After you land at <place>: N steps"; its order does not change for the whole flight; on landing it may change once (the step the flight was for still first). `/reload` after: the log has "on a flight to ...: the route is planned once from there" and no "first step now" lines in the air.
+
 ## 0o. A bank that's sometimes an auctioneer; "Not here: use another" (0.35.1012; unchecked)
 
 - [ ] At the Crossroads with a "take ... out of your bank" step, the auctioneer standing there. **See:** the step goes to Thunder Bluff or Orgrimmar, not the Crossroads; target the auctioneer there: "The Crossroads' banker is an auctioneer now: next bank ..., N yd".

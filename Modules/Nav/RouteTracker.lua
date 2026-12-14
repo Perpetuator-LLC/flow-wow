@@ -684,6 +684,9 @@ function RT:Refresh()
         or (RT.Here() and #plan > 0)
         and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold), nSteps)
         or (nSteps .. " steps")
+    -- (0.35.1016) On a flight the route is planned from where you land (AloftPlan.lua): said so.
+    local aloftWords = not group and ns.aloftPlan and ns.aloftPlan.Heading() or nil
+    if aloftWords then count = aloftWords .. ": " .. count end
     local title, lockedText = RT.Title(count, busy, nBlocked)
     h.text:SetText(title)
     h.locked:SetText(lockedText)

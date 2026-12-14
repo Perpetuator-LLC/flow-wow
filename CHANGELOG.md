@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1016
+
+- **On a flight, the route is planned from where you land, and held** (not checked in game yet). "My Flow route
+  seems to update while I'm flying ... it should jump to where I will be, do the routing from there, and hold
+  until I get there." It didn't: on a flight the route was planned again every 8 seconds from the spot in the air
+  you were over, so the steps after the first changed as you flew (the first step itself was held). Now, when a
+  flight begins and Flow knows where it lands, the route is planned once from that flight master and not again
+  until you land; nothing about the route is recorded from the air. The Flow Tracker's title says "After you land
+  at Thunder Bluff". On landing it's planned once more from where you stand, the step the flight was for kept
+  first as before. A flight Flow can't tell the landing of keeps the route from before you took off ("On a flight:
+  route held until you land"). Zeppelins and boats aren't covered: the game doesn't say you're aboard one.
+
 ## 0.35.1015
 
 - **Bind-on-equip greens go to the auction house when it pays** (not checked in game yet). "Almost all my green

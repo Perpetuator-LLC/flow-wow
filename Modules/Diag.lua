@@ -168,6 +168,7 @@ function D:Snapshot(reason, spread)
         { "flight paths to learn", function() if ns.flightPaths and ns.flightPaths.Lines then for _, l in ipairs(ns.flightPaths.Lines()) do print(l) end end end },   -- (0.35.764)
         { "flight step", function() if ns.flightStep and ns.flightStep.Lines then for _, l in ipairs(ns.flightStep.Lines()) do print(l) end end end },   -- (0.35.807: FlightStep.lua)
         { "route settling", function() if ns.routeSettle and ns.routeSettle.Lines then for _, l in ipairs(ns.routeSettle.Lines()) do print(l) end end end },   -- (0.35.852: RouteSettle.lua)
+        { "on a flight", function() if ns.aloftPlan and ns.aloftPlan.Lines then for _, l in ipairs(ns.aloftPlan.Lines()) do print(l) end end end },   -- (0.35.1016: AloftPlan.lua)
         { "slow plans", function() if ns.planner and ns.planner.SlowLines then for _, l in ipairs(ns.planner.SlowLines()) do print(l) end end end },   -- (0.35.949: Planner.lua P.NoteSlow)
         { "custom route", function() if c.focus then c.focus("") end end },
         { "game pin", function() if c.gamepin then c.gamepin("") end end },
