@@ -11,6 +11,25 @@
 
 local _, ns = ...
 
+-- A built-in icon per class and role (0.35.982), each that spec's signature spell, for when neither the game
+-- nor the class data names one (Modules/SpecIcons.lua). Druid and Paladin give theirs in their own class data.
+ns.SPEC_ICON_BUILTIN = {
+    HUNTER  = { dps = "Interface\\Icons\\Ability_Marksmanship" },
+    MAGE    = { dps = "Interface\\Icons\\Spell_Frost_FrostBolt02" },
+    PRIEST  = { dps = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", heal = "Interface\\Icons\\Spell_Holy_GreaterHeal" },
+    ROGUE   = { dps = "Interface\\Icons\\Ability_Rogue_Eviscerate" },
+    SHAMAN  = { dps = "Interface\\Icons\\Spell_Nature_LightningShield", heal = "Interface\\Icons\\Spell_Nature_MagicImmunity" },
+    WARLOCK = { dps = "Interface\\Icons\\Spell_Shadow_DeathCoil" },
+    WARRIOR = { dps = "Interface\\Icons\\Ability_Warrior_SavageBlow", tank = "Interface\\Icons\\Ability_Warrior_DefensiveStance" },
+}
+-- Last of all, an icon for the role itself, so a role a class doesn't have (a warlock's heal) is never a
+-- bare coloured square either.
+ns.ROLE_ICON_FALLBACK = {
+    dps  = "Interface\\Icons\\INV_Sword_04",
+    heal = "Interface\\Icons\\Spell_Holy_Heal",
+    tank = "Interface\\Icons\\Ability_Defend",
+}
+
 ns:Register("class", "HUNTER", {
     untested = true,   -- (written from general knowledge: /flow spec says so)
     specs = {

@@ -22,6 +22,7 @@ diagnostics line come first, and nothing is to be explained from memory of how t
 |---|---|---|
 | Dungeon level ranges (0.35.957) | Not typed in, but guessed: the levels of each dungeon's quests in Questie, widened by its wings' bosses. "Blackrock Depths 1-60". | `Modules/Nav/DungeonLevels.lua`: the game's group finder (`C_LFGList.GetActivityInfoTable`, then `GetLFGDungeonInfo`), else what it listed before (`ns.db.facts.dungeonLevels`), else another player's ("D" lines in `Learned\Facts.lua`), else the guess, said to be one. Diagnostics "dungeon levels"; a difference is a problem. Unconfirmed until a reload: the name match, and which of the game's two pairs its list shows (`DL.PREFER`). |
 | Zone level ranges (0.35.959) | `ZL.ZONES` in `Modules/Nav/MapZoneLevels.lua`: 41 zones typed in from Classic's table. | `ZL.Levels`: `C_Map.GetMapLevels` when this client has it and answers (to probe: the diagnostics' "zone levels" says, and lists each difference as a problem), else the list. |
+| Spec icons (0.35.982) | Only Paladin and Druid named one in their class data: the other seven classes' upgrade marks were bare coloured squares. | `Modules/SpecIcons.lua`: the game's spec or talent tree icon (`GetSpecializationInfoForClassID`, else `GetTalentTabInfo`; to probe: the diagnostics' "spec icons" says which answered), else the class data's, else a built-in signature-spell icon per class and role (`ns.SPEC_ICON_BUILTIN`), else the role's. |
 
 ## The list, most player-visible wrong data first
 

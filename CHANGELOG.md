@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.982
+
+- **Every spec's upgrade mark has a picture** (not checked in game yet). A warlock's or priest's marks on
+  items were plain green, red and blue squares: only paladins and druids had spec icons. Now each spec shows
+  the game's own icon for its talent tree where the game gives one, else an icon of the spec's signature
+  spell (Shadow Word: Pain for Shadow, Greater Heal for Holy, Death Coil for Affliction and so on), and a
+  role your class hasn't got shows a sword, a heal or a shield. The same pictures are in tooltips, Flow Boss
+  Drops and gear sets. The diagnostics' "spec icons" says where each one came from.
+
 ## 0.35.981
 
 Fixes from the review of pull requests 62 to 77 (none of it checked in game yet). The entries

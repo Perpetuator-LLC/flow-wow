@@ -164,6 +164,14 @@ when the player turns on "A first rotation for your class" (Easy keys; `ns.rotat
 `E:Definition`), and each of its suggestions says it isn't checked in game. When a class gets a folder of
 its own, read from the game, drop its entries there.
 
+**Spec icons** (`Modules/SpecIcons.lua`, 0.35.982): `ns:RoleIconPath(role)` (and so `ns:RoleIcon`, the
+upgrade marks of `Gear/SpecBadge.lua`, tooltips, Flow Boss Drops' Upgrade column and spec ticks, gear set
+icons) asks `ns.specIcons.Path`: the game's spec or talent tree icon whose name is in the spec's name
+(`GetSpecializationInfoForClassID`, else `GetTalentTabInfo`; skipped when two roles share one tree), then the
+spec's `icon` in the class data, then `ns.SPEC_ICON_BUILTIN[class][role]` (`Classes/ClassData.lua`), then
+`ns.ROLE_ICON_FALLBACK[role]`. Kept per class after `PLAYER_ENTERING_WORLD`; the diagnostics' "spec icons"
+says which source each role's came from.
+
 The TOC listing is the only shared file a new class touches. WoW loads only the files the
 TOC lists, so that one line is unavoidable.
 

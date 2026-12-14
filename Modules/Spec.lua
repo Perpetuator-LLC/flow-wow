@@ -6,8 +6,10 @@ local _, ns = ...
 ns.ROLE_COLOR = { dps = "ff4040", heal = "40ff40", tank = "4090ff" }
 ns.ROLE_LABEL = { dps = "DPS", heal = "Heal", tank = "Tank" }
 
--- Spec icon for a role (from class data), e.g. Retribution for dps.
+-- Spec icon for a role, e.g. Retribution for dps: the game's own, else the class data's, else a built-in
+-- one, else the role's (Modules/SpecIcons.lua, 0.35.982: never nil once that file has loaded).
 function ns:RoleIconPath(role)
+    if ns.specIcons then return (ns.specIcons.Path(role)) end
     local d = self:ClassData()
     local s = d and d.specs and d.specs[role]
     return s and s.icon
