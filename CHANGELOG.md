@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.954
+
+- **In a party, Flow no longer blames its route planner for your party's shared route** (not checked
+  in game yet). On a new character in a party Flow noted "the route was asked to start with one step
+  (arrived) and started with another" 125 times in an hour. The check was wrong, not the route: with
+  a party the route shown is the shared one, which asks the planner nothing, and the check compared
+  it with the last thing asked of a plan of your own. All eight cases kept said the planner had put
+  the asked step first. It's now noted only when the planner itself didn't.
+- **The arrow has some give at a doorway and at the end of a trail** (not checked in game yet).
+  0.35.951 held "indoors or not", but the arrow still swapped back and forth in two places, both
+  decided at 12 yards exactly: at the end of a walked trail ("the trail ends here", then the trail
+  again, three times in two seconds) and at the way into a building. Once at a trail's end it now
+  points straight at the step for as long as that trail is kept; once through a way in, it stays
+  straight on until you're 60 yards away from it again.
+  - Two flips of 13 Dec aren't covered and are left as they are: a trail dropped for leading off at a
+    wide angle a moment after it was picked up, and a gate passed close by. One case each.
+- For developers: two self-tests added in 0.35.947 and 0.35.951 failed through their own fault (a
+  list of four asked for its fifth; made-up readings that never stood still). Fixed.
+
 ## 0.35.953
 
 - **Every feature in one list, and where to report a problem.** For players reading about Flow, not
