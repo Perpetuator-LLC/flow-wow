@@ -29003,7 +29003,7 @@ ns:Register("test", "professions: on the minimap only keeps them Flow's steps, n
     local N, M, RT = ns.nav, ns.menu, ns.routeTracker
     local cfg = ns.db.nav
     local keep = { cfg.profArrow, cfg.profArrowSide, cfg.profMinimap }
-    local echo = cfg.profArrowEcho   -- (0.35.974: the echo, when it's your way: put back below)
+    local echo = cfg.profArrowEcho   -- (0.35.975: the echo, when it's your way: put back below)
     with(N, "Collect", function() end, function()
         N:SetProfMode("minimap")
         t:ok(cfg.profArrow == true and cfg.profMinimap == true and N.ProfMode() == "minimap", "minimap: off the route, no arrow")
@@ -29014,7 +29014,7 @@ ns:Register("test", "professions: on the minimap only keeps them Flow's steps, n
     end)
     cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = keep[1], keep[2], keep[3]
     cfg.profArrowEcho = echo
-    t:eq(#N.PROF_WAYS, 5, "four ways, and the echo last (0.35.974: one more, not checked in game yet)")
+    t:eq(#N.PROF_WAYS, 5, "four ways, and the echo last (0.35.975: one more, not checked in game yet)")
     t:eq(N.PROF_WAYS[5].mode, "echo", "the echo is the last way")
     t:eq(N.PROF_WAYS[1].mode, "minimap", "the minimap only first")
     t:eq(M.Indent({ indent = true }), M.INDENT, "indent: one step")

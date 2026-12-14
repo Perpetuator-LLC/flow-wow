@@ -2060,7 +2060,7 @@ end
 -- Turn the faint profession arrow on or off, and redo the route.
 function N:SetProfArrow(on)
     ns.db.nav.profArrow = on and true or false
-    if not on then ns.db.nav.profArrowSide = false; ns.db.nav.profArrowEcho = nil end   -- (0.35.597: "beside" is a way to show the faint arrow; 0.35.974: the echo too)
+    if not on then ns.db.nav.profArrowSide = false; ns.db.nav.profArrowEcho = nil end   -- (0.35.597: "beside" is a way to show the faint arrow; 0.35.975: the echo too)
     self:Collect()
 end
 -- (0.35.586) The faint profession arrow beside the main one instead of under it. (0.35.597: turning it
@@ -2077,7 +2077,7 @@ function N.ProfMode()
     local cfg = ns.db and ns.db.nav or {}
     if cfg.profArrow ~= true then return "route" end
     if cfg.profMinimap == true then return "minimap" end   -- (0.35.632: off the route, no arrow of their own)
-    -- (0.35.974: "echo", one more way, only when you chose it; a saved "beside" stays "beside".)
+    -- (0.35.975: "echo", one more way, only when you chose it; a saved "beside" stays "beside".)
     if cfg.profArrowEcho == true then return "echo" end
     return cfg.profArrowSide == true and "beside" or "under"
 end
@@ -2096,7 +2096,7 @@ N.PROF_WAYS = {
       tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
     { mode = "beside", text = "A small arrow of their own",
       tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag moves both arrows; Ctrl + right-drag pulls it away on its own; right-click it for its words above or under it. The main arrow keeps its size." },
-    -- (0.35.974, a contributor's, pull request 64) One more way, off unless you choose it.
+    -- (0.35.975, a contributor's, pull request 64) One more way, off unless you choose it.
     { mode = "echo", text = "Echo of the main arrow (not checked in game yet)",
       tip = "Not checked in game yet. Profession steps get a route of their own and a violet see-through copy of the main arrow behind it, pointing to the profession step. "
           .. "While the two point within about 30 degrees of each other it sits tucked under the main arrow; past that it slides out below it, "
@@ -2135,7 +2135,7 @@ function N.ProfArrowLines()
 end
 function N:SetProfMode(mode)
     ns.db.nav.profArrowSide = (mode == "beside")
-    ns.db.nav.profArrowEcho = (mode == "echo") or nil   -- (0.35.974: saved only when chosen)
+    ns.db.nav.profArrowEcho = (mode == "echo") or nil   -- (0.35.975: saved only when chosen)
     local wasMini = ns.db.nav.profMinimap == true
     ns.db.nav.profMinimap = (mode == "minimap") or nil
     if N.arrowFrame then N.arrowFrame.stackSig = nil end
@@ -2153,7 +2153,7 @@ function N.ProfArrowShown()
 end
 -- On: the needle under the main arrow, or the small arrow beside it. Off: back to the minimap only
 -- (the default); off with no arrow showing leaves the choice as it is.
--- (0.35.974: beside == "echo": the echo of the main arrow, as /flow nav profarrow echo asks.)
+-- (0.35.975: beside == "echo": the echo of the main arrow, as /flow nav profarrow echo asks.)
 function N:SetProfArrowShown(on, beside)
     if not on then
         if N.ProfArrowShown() then self:SetProfShow("minimap") end
@@ -3446,7 +3446,7 @@ function N.LayoutLines(f)
     local h = f:GetHeight() or 56
     local clear = ((f.arrow and f.arrow.overNeedle) or (f.prof and f.prof:IsShown() and not f.prof.side)) and N.NeedleClearance(f) or nil   -- (0.35.586: not for the side arrow)
     local travel = (f.travel and f.travel:IsShown()) and (((N.TRAVEL_ICON or 0) - h) / 2 + 4) or 0
-    -- (0.35.974) The docked echo and its name sit under the arrow: the lines below start past them.
+    -- (0.35.975) The docked echo and its name sit under the arrow: the lines below start past them.
     -- 0 without the echo, and nothing here changes.
     local echo = N.EchoRoomOf and N.EchoRoomOf(f) or 0
     -- (Room is asked for the lines that would go above: the name and the distance.)
@@ -6949,7 +6949,7 @@ function N.ProfMenuItems(head)
         tip = "Profession steps aren't on the route, the minimap or the map. Choose one of the ways above to have them back.",
         refresh = function(it) it.checked = N.ProfShow() == "off" end,
         func = function() if N:Includes("professions") then N:SetKind("professions", false) end end }
-    -- (0.35.974: the echo has the small arrow's options: Docked or Free, its name.)
+    -- (0.35.975: the echo has the small arrow's options: Docked or Free, its name.)
     local small = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "echo" end
     local noName = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "under" and s ~= "echo" end
     items[#items + 1] = { rule = true }   -- (0.35.612: a line above and below Docked and Free)
@@ -6975,7 +6975,7 @@ function N.ProfMenuItems(head)
     end
     return items
 end
--- (0.35.974) The echo's own options (Docked or Free, its step's name) for the main arrow's menu: tucked
+-- (0.35.975) The echo's own options (Docked or Free, its step's name) for the main arrow's menu: tucked
 -- under the main arrow the echo takes no mouse, so its own right-click can't be reached there. Nothing
 -- unless the echo is the way chosen.
 function N.EchoMenuItems()
@@ -7185,7 +7185,7 @@ end
 -- smoked-glass needle. Only the arrow is scaled: its words stay the size they are.
 N.PROF_SIDE = { x = 0.8, y = -0.6, scale = 0.6 }   -- offset in the main arrow's widths/heights; its size
 function N.ProfSide() return ns.db and ns.db.nav and ns.db.nav.profArrowSide == true end
--- (0.35.974, a contributor's, pull request 64; not checked in game yet) The echo, one more way to show
+-- (0.35.975, a contributor's, pull request 64; not checked in game yet) The echo, one more way to show
 -- the profession arrow, only when you choose it (N.PROF_WAYS; ns.db.nav.profArrowEcho): "the same arrow
 -- underneath that would point in different directions, but when it got close to pointing the same way, it
 -- offset." The main arrow's own art at full size, violet and see-through, behind the main
@@ -7381,7 +7381,7 @@ local function updateProf(p)
     holder.mode = mode
     -- The echo: tucked under the main arrow or slid out below, from how far apart the two point (with
     -- the last answer kept for the band; forgotten when either bearing is unknown).
-    -- (0.35.974: only with the echo chosen, and never re-placed under a drag: N.EchoStep.)
+    -- (0.35.975: only with the echo chosen, and never re-placed under a drag: N.EchoStep.)
     if holder.side == "echo" then
         local slid, was, place = N.EchoStep(N.EchoSpread(N.aim.mainB, b), holder.was, holder.slid, N.ProfDragging(holder.drag))
         holder.was = was
@@ -7979,7 +7979,7 @@ ns.commands.nav = function(arg)
         ns:Print("minimap frame markers: " .. (cfg.minimapMarkers == "arrows" and "small arrows" or "dots") .. " (/flow nav markers dots|arrows)")
     elseif arg:find("^profarrow") then
         local v = arg:match("^profarrow%s+(%a+)")
-        -- (0.35.974: "echo": the echo of the main arrow, not checked in game yet. "on" keeps the way you had.)
+        -- (0.35.975: "echo": the echo of the main arrow, not checked in game yet. "on" keeps the way you had.)
         if v == "echo" then N:SetProfArrowShown(true, "echo")
         elseif v == "on" and N.ProfShow() == "echo" then N:SetProfArrowShown(true, "echo")
         elseif v == "on" or v == "off" then N:SetProfArrowShown(v == "on", N.ProfShow() == "beside") end
@@ -8186,7 +8186,7 @@ function N:ArrowMenuItems(inMenu)
                 refresh = function(it) it.checked = N.TextSide() == s[1] end,
                 func = function() N.SetTextSide(N.TextSide() ~= s[1] and s[1] or nil) end }
         end
-        -- (0.35.974) Tucked under the main arrow the echo takes no mouse: its own options here too.
+        -- (0.35.975) Tucked under the main arrow the echo takes no mouse: its own options here too.
         for _, it in ipairs(N.EchoMenuItems()) do items[#items + 1] = it end
     elseif cfg.profArrow == true then
         -- (The faint arrow itself is a tick under "Route includes".)
@@ -8220,7 +8220,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "Off (default): profession steps are shown on the minimap only, and the Flow Tracker names the next one. "
             .. "The same choice as the Flow menu, Route includes, Professions.",
         get = function() return N.ProfArrowShown() end,
-        -- (0.35.974: ticked with the echo chosen, it stays the echo.)
+        -- (0.35.975: ticked with the echo chosen, it stays the echo.)
         set = function(on) N:SetProfArrowShown(on, N.ProfShow() == "echo" and "echo" or N.ProfShow() == "beside") end,
     })
     ns.settings:AddCheck({

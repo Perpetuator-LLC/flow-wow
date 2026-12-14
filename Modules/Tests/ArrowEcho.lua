@@ -1,4 +1,4 @@
--- Self-tests: the profession echo's place under the main arrow (0.35.974; a contributor's, pull request
+-- Self-tests: the profession echo's place under the main arrow (0.35.975; a contributor's, pull request
 -- 64; not checked in game yet). Same harness as Modules/Tests.lua (ns:Register("test", ...)); anything
 -- they touch is put back. The echo is one more way to show the profession arrow, only when chosen:
 -- without it the needle under the main arrow and the small arrow beside it are as they were.

@@ -3,6 +3,12 @@
 Thanks for helping! Flow is built to be extended without touching its core, so most
 contributions are a new file or a new registration.
 
+**One pull request for all your work.** Don't split it by feature: the maintainer prefers one
+large pull request to several small ones. Whatever you change in a session (a person's evening
+or an AI agent's run) goes on one branch, as many commits as you like, into one pull request.
+While it is open, push more commits to it instead of opening another; open a new one only after
+the last was merged or closed. Never stack one pull request on another.
+
 ## Quick start (about 5 minutes)
 
 1. Install World of Warcraft: Forever, and ideally **Questie** + **QuestieDB** (Flow reads their
@@ -44,26 +50,27 @@ The repo is public: https://github.com/Perpetuator-LLC/flow-wow. With the
 
 ```
 gh repo fork Perpetuator-LLC/flow-wow --clone      # your copy, with "upstream" set
-git checkout -b my-change                          # one branch per change
-# ...edit, test, lint...
-git push -u origin my-change
+git checkout -b my-work                            # one branch for all your work
+# ...edit, test, lint, commit, as many times as you like...
+git push -u origin my-work
 gh pr create --repo Perpetuator-LLC/flow-wow --base main
+# more work while it's open: commit on the same branch and git push; no new PR
 ```
 
-Before starting a new change, bring your copy up to date: `git checkout main`,
+Once your pull request is merged or closed, before starting new work, bring your copy up to date: `git checkout main`,
 `git pull upstream main`, then branch from there. If `main` moved while your PR was open,
 `git fetch upstream` and `git rebase upstream/main` (fix any conflicts, lint again, then
 `git push --force-with-lease`).
 
-- One feature or fix per PR, with a test in `Modules/Tests.lua`.
+- One PR for everything, however big; every change in it has a test in `Modules/Tests.lua`.
 - `powershell -ExecutionPolicy Bypass -File tools\lint.ps1` must say "lint OK" (needs
   [luacheck.exe](https://github.com/lunarmodules/luacheck/releases); the script says where to
   put it).
 - **Don't bump the version** in `Flow.toc`. Add a player-facing line under `## Unreleased` at
-  the top of `CHANGELOG.md` (add that heading if it isn't there). The maintainer gives it a
-  version number when merging, so PRs don't collide over the version line.
-- **If it builds on another open PR of yours**, say so in the description ("builds on #18").
-  The maintainer merges them bottom up; knowing the order saves working it out.
+  the top of `CHANGELOG.md` (add that heading if it isn't there), one line for each change in
+  the pull request. The maintainer gives it a version number when merging, so PRs don't collide
+  over the version line.
+- **Don't stack pull requests.** If you have one open, add new work to it as more commits.
 - Say how you tested it in game (class, level, zone) and paste the `/flow test` result.
 - Don't commit `Learned/CombatLog.lua` changes (it's generated from your own combat logs),
   anything from your `WTF` folder, or data copied from other addons or sites.

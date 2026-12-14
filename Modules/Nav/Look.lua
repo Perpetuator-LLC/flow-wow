@@ -155,7 +155,7 @@ function L.SelectedFrom(tracked, focus)
     if type(focus) == "number" and focus > 0 then return focus end
     return nil
 end
--- (0.35.980, review of pull request 76: the reads apart from the choice, so a test passes the two numbers
+-- (0.35.981, review of pull request 76: the reads apart from the choice, so a test passes the two numbers
 -- in and never stands in for the game's C_SuperTrack, which would taint it for the session.)
 function L.SelectedQuest()
     local tracked

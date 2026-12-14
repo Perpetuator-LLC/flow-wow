@@ -12,6 +12,19 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
   itself when its head commit arrives on `main`; nobody clicks Merge on the website.
 - Every merge gets its own version number and a thanks line in the changelog. Fixes found in
   review go in **one more commit and version on top**, not into the contributor's commits.
+- **Contributors send one pull request for all their work** (the maintainer's call, 13 Dec 2026:
+  one large pull request beats several small ones; CONTRIBUTING.md says so). Steps 3 and 5's
+  stacked-merge notes are for pull requests already open from before; new ones come as one.
+
+## One large pull request
+
+Steps 1, 2 and 4 as usual, then **one merge** (`Merge PR #N (Name) as x.y.z: what it adds`): its
+`## Unreleased` block, a line per change, numbered as that one version with **one thanks line
+naming the changes** ("Thanks, Name: pull request N: the X, the Y and the Z."). Review (step 6)
+may be split across sub-agents by area of the diff rather than by pull request. Fixes from the
+review go on top as **one version per batch of fixes** (step 7), not one per feature. Commits the
+contributor pushes while you work (step 8) are merged in as the same pull request. A comment
+asking them to split it is never the answer.
 
 ## Steps
 
@@ -25,7 +38,8 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
    ```
    git fetch github pull/18/head:refs/pr/18
    ```
-3. **Stacked pull requests.** A contributor often builds one on another. Find out which
+3. **Stacked pull requests** (only ones opened before 13 Dec 2026; new ones come as one). A
+   contributor sometimes built one on another. Find out which
    contains which, and merge from the bottom up, so each merge brings only its own commits:
    ```
    git merge-base --is-ancestor refs/pr/18 refs/pr/19 && echo "19 builds on 18"
@@ -137,10 +151,10 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | Skill numbers and item facts taken from memory | Check them (0.35.169: Thorium at 245, not 230). Wrong data sends the route to the wrong place. |
 | A view not named "Flow <Name>", or text that says "restart the game" | CLAUDE.md, "Style"; a `/reload` is always enough. |
 | Something new that is on by itself, or does work while off (a hook installed at load, events registered for everyone, the game's frames touched "to put them back") | Nobody has run it in the game. Off until ticked, "(not checked in game yet)" on the tick, and with it off nothing is made, hooked or timed (62 to 77: eight features arrived on by default). |
-| A default or a look the maintainer chose, changed or removed (advice off with a one-time switch of everyone's save; the needle and the small profession arrow replaced; a job no longer allowed on two buttons) | Both ways stay: theirs becomes a tick or one more choice, off, and nobody's saved choice is rewritten (0.35.980). |
+| A default or a look the maintainer chose, changed or removed (advice off with a one-time switch of everyone's save; the needle and the small profession arrow replaced; a job no longer allowed on two buttons) | Both ways stay: theirs becomes a tick or one more choice, off, and nobody's saved choice is rewritten (0.35.981). |
 | A second copy of something Flow already works out (boss kills, what a recipe is short of, which gossip line is which, durability, a tab on a game window built by hand) | One of each: feed theirs from the existing one (`DungeonVisit`, `SP.Stock`, `VT.IsOther`, `R.Worst`, the `gameButton` registry) and delete the copy. Grep the feature's words before reading their code. |
 | The game's own windows opened from a click (`ToggleAllBags`, `ToggleCalendar`), or the game's frames moved, hidden or given new methods (`rawset` on a game table) | The usual taint. A Flow menu instead of the game's window; moving or hiding the game's frames is its own tick, out of a fight, and put back exactly; hand a game widget a list through its own call, never by replacing its methods. |
-| A bare `|` before c, r, h, t or n in printed text (`on|off|reset`, `dps|heal|tank`) | Chat reads it as a colour or link code and eats letters. Commas and "or" (`ns.HelpGarbled`, 0.35.980). |
+| A bare `|` before c, r, h, t or n in printed text (`on|off|reset`, `dps|heal|tank`) | Chat reads it as a colour or link code and eats letters. Commas and "or" (`ns.HelpGarbled`, 0.35.981). |
 | Parallel tables keyed by the same ids (`METRICS`, `EVENTS`, `VALUE`, `DETAIL`...) | That is a registry: `ns:Register(kind, id, {...})`, so another file can add one (the info bar's `infoBarItem`). |
 
 None of this is special to contributors: the maintainer's own changes get the same pass.
