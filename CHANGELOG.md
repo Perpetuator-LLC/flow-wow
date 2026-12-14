@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1022
+
+- **Flow Top Bar no longer moves the minimap** (not checked in game yet). "In Edit Mode I can move the map myself, so
+  if extra special code was added to move it, remove that code." Minimap's "Under the bar" (0.35.1010) is gone: the
+  minimap stays where the game, or you in its Edit Mode, put it. "In the bar" stays: the minimap out of sight,
+  popping out from the location item, with Mail, Calendar, Add-on buttons and Coordinates on the bar.
+  `/flow infobar minimap game|popup`. If you had "Under the bar", the minimap is left where the game puts it.
+
 ## 0.35.1021
 
 - Two self-tests fixed: the Dev section of the Flow menu is in the menu's list of sections, and the bind-on-equip test's "too cheap to list" example is one that really is.

@@ -233,9 +233,9 @@ master. Parts 1 to 4 are the ones that must pass.
   Add-on buttons on the bar; the location item has a magnifier. Click it: the minimap opens under it; click the map:
   stays; click elsewhere: closes. Pin it (right-click the location): stays. Click Add-on buttons: one menu, each row
   works. Get mail: "New". No blocked action, and nothing moves in a fight.
-- [ ] D3. **(0.35.1001, 0.35.1010)** `/flow infobar on`. **See:** the bar spans the screen; the minimap sits just under it,
-  in and after a fight; untick the bar: the minimap goes back. Right-click, Minimap, Where the game puts it: back too.
-  Tick "Flow Top Bar at the bottom of the screen": it sits on top of the action bars, the minimap where the game had it.
+- [ ] D3. **(0.35.1001, 0.35.1022)** `/flow infobar on`. **See:** the bar spans the screen; the minimap stays where the game
+  (or its Edit Mode) put it; move it there yourself. Tick "Flow Top Bar at the bottom of the screen": it sits on top of
+  the action bars.
 - [ ] D2. **(0.35.993)** In a dungeon, Flow Meters on Run: no Taking part column. Right-click, tick Taking part
   (this run). **See:** "Name (4/6)" after each name, no wider window; hover a heading: what it means. Tick
   Flow Unit Frames (Flow menu, Windows, Unit Frames). **See:** the game's player and target frames gone;

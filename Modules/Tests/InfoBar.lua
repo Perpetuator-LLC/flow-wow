@@ -411,12 +411,9 @@ ns:Register("test", "click: /flow infobar on, off and its other words", function
     end)
 end)
 
-ns:Register("test", "info bar: the minimap moves under a bar at the top; at the bottom it sits above the action bars", function(t)
+ns:Register("test", "info bar: at the bottom it sits above the action bars", function(t)
     local IB = ns.infoBar
     local mini = { left = 1740, right = 1920, bottom = 880, top = 1080 }
-    t:ok(IB.MinimapUnder("under", true, "top"), "under the bar: moved while the bar is shown at the top")
-    t:ok(not IB.MinimapUnder("under", true, "bottom") and not IB.MinimapUnder("under", false, "top"), "at the bottom or hidden: left alone")
-    t:ok(not IB.MinimapUnder("game", true, "top"), "where the game puts it: left alone")
     t:eq(IB.BottomY({ { left = 0, right = 1024, bottom = 0, top = 53 }, { left = 0, right = 500, bottom = 53, top = 95 } }), 53,
         "above the main bar (a bar standing on it isn't at the bottom of the screen)")
     t:eq(IB.BottomY({ { left = 0, right = 1024, bottom = 0, top = 53 }, { left = 0, right = 500, bottom = 4, top = 90 } }), 90,
@@ -445,15 +442,13 @@ ns:Register("test", "click: Flow Top Bar at the bottom of the screen (Flow Setti
         t:ok(l == 0 and w2 == nil, "at the top: all the way across")
         local f = IB.Frame()
         t:ok(f and math.abs(f:GetWidth() - UIParent:GetWidth()) < 1, "as wide as the screen")
-        t:eq(IB.MinimapMode(), "under", "the minimap goes under the bar at first")
+        t:eq(IB.MinimapMode(), "game", "the minimap where the game puts it at first")
         local rows, mm = IB.BarRows(), {}
         for _, r in ipairs(rows) do if r.kind == "minimap" then mm[r.mode] = r end end
-        t:ok(mm.under and mm.under.checked and mm.game and not mm.game.checked, "the bar menu has the choice, under ticked")
-        local before = calls.push
+        t:ok(mm.game and mm.game.checked and mm.popup and not mm.popup.checked and mm.under == nil, "the bar menu: where the game puts it (ticked) or in the bar; no under")
+        t:ok(pcall(ns.commands.infobar, "minimap popup") and IB.MinimapMode() == "popup", "/flow infobar minimap popup")
         t:ok(mm.game and pcall(mm.game.func) and IB.MinimapMode() == "game" and d.infoBarMinimap == "game", "where the game puts it")
-        t:ok(calls.push > before, "and the minimap is looked at again (put back)")
-        t:ok(pcall(ns.commands.infobar, "minimap under") and IB.MinimapMode() == "under", "/flow infobar minimap under")
-        t:ok(not IB.SetMinimap("nonsense") and IB.MinimapMode() == "under", "an unknown choice changes nothing")
+        t:ok(not IB.SetMinimap("under") and IB.MinimapMode() == "game", "under the bar is no longer a choice")
         t:ok(pcall(IB.Fit), "fitting again is no error")
     end)
 end)
@@ -571,7 +566,7 @@ ns:Register("test", "info bar: mail, calendar and add-on buttons read and say wh
         { "LibDBIcon10_Questie", "LibDBIcon10_Questie" })
     t:eq(table.concat(names, " "), "AtlasButton LibDBIcon10_Questie", "add-ons' buttons only, once each: not the game's, not Flow's")
     t:eq(IB.ButtonLabel("LibDBIcon10_Questie"), "Questie", "a LibDBIcon button by its add-on's name")
-    t:ok(IB.PopFade("popup", true, false) and not IB.PopFade("popup", true, true) and not IB.PopFade("under", true, false),
+    t:ok(IB.PopFade("popup", true, false) and not IB.PopFade("popup", true, true) and not IB.PopFade("game", true, false),
         "the minimap is faded only in the bar, and not while popped out")
 end)
 
@@ -608,7 +603,7 @@ ns:Register("test", "click: Minimap in the bar: the location item pops it out an
         t:ok(hide and pcall(hide.func) and not IB.HideAddonButtonsOn() and calls.addonFade[#calls.addonFade] == false, "unticked: back")
         t:ok(pcall(IB.OpenAddonMenu), "the menu opens")
         pcall(ns.menu.Close, ns.menu)
-        t:ok(IB.SetMinimap("under") and calls.pop[#calls.pop] == false, "another choice: the minimap is whole again")
+        t:ok(IB.SetMinimap("game") and calls.pop[#calls.pop] == false, "another choice: the minimap is whole again")
     end)
 end)
 

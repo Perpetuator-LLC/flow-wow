@@ -1158,7 +1158,7 @@ whole list, one line a feature with where to click and the version it came in, a
   checked in game yet): a bar at the top or bottom, or one you place yourself, with the items you pick: gold,
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
   choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
-  At the top it spans the screen with the minimap moved under it (right-click the bar, Minimap; 0.35.1010), or pops out from the location item with Minimap: In the bar;
+  At the top it spans the screen with the minimap where the game (or its Edit Mode) puts it (0.35.1022), or out of sight and popping out from the location item with Minimap: In the bar;
   Mail, Calendar and Add-on buttons items gather what the minimap showed, the add-on buttons in one menu (0.35.1014);
   a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
