@@ -1153,7 +1153,8 @@ whole list, one line a feature with where to click and the version it came in, a
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
   choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
   At the top it spans the screen with the minimap moved under it (right-click the bar, Minimap; 0.35.1010), or pops out from the location item with Minimap: In the bar;
-  Mail, Calendar and Add-on buttons items gather what the minimap showed, the add-on buttons in one menu (0.35.1014); "Flow Top Bar at the bottom of the screen" puts it above the
+  Mail, Calendar and Add-on buttons items gather what the minimap showed, the add-on buttons in one menu (0.35.1014);
+  a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
   bars" fades the game's own while they do (0.35.1002).
   Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the

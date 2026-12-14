@@ -611,3 +611,33 @@ ns:Register("test", "click: Minimap in the bar: the location item pops it out an
         t:ok(IB.SetMinimap("under") and calls.pop[#calls.pop] == false, "another choice: the minimap is whole again")
     end)
 end)
+
+ns:Register("test", "click: the coordinates item puts them in the chat box, Shift-click in Flow Copy; once, which map add-ons show them too", function(t)
+    local IB = ns.infoBar
+    local v = { zone = "Elwynn Forest", x = 0.452, y = 0.631 }
+    t:eq(IB.CoordsLine(v), "Elwynn Forest (" .. IB.Coords(0.452, 0.631) .. ")", "zone and coordinates")
+    t:eq(IB.CoordsLine({ zone = "Somewhere" }), nil, "no position: nothing to share")
+    t:eq(table.concat(IB.MapCoordAddons({ "Mapster", "Leatrix_Maps", "TomTom" }, function(n) return n ~= "Mapster" end), " "),
+        "Leatrix_Maps TomTom", "only the loaded ones")
+    sandbox(function(d, calls)
+        local chat, copy = {}, {}
+        with(IB, "ToChat", function(s) chat[#chat + 1] = s; return true end, function()
+            with(IB, "ToCopy", function(s) copy[#copy + 1] = s; return true end, function()
+                with(IB, "CoordsHint", function() calls.hint = (calls.hint or 0) + 1 end, function()
+                    t:ok(pcall(IB.SetShown, true) and pcall(IB.SetItem, "coords", true), "the coordinates item on the bar")
+                    t:eq(calls.hint, 1, "and the hint about the map is given")
+                end)
+                local defs = ns:Get("infoBarItem", "coords")
+                with(defs, "read", function() return v end, function()
+                    t:ok(pcall(IB.ShareCoords, false) and chat[1] == IB.CoordsLine(v), "a click: in the chat box")
+                    t:ok(pcall(IB.ShareCoords, true) and copy[1] == IB.CoordsLine(v), "Shift-click: in Flow Copy")
+                    t:eq(IB.ClickItem("coords", "LeftButton"), "click", "the item's click is its own")
+                end)
+                t:eq(IB.Text("location", v), "Elwynn Forest", "with the coordinates item on, the location shows just the zone")
+            end)
+        end)
+        d.infoBarCoordsHinted = true
+        calls.said = {}
+        t:eq(IB.CoordsHint(), nil, "the hint is given once")
+    end)
+end)

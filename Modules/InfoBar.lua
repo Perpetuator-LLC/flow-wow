@@ -436,7 +436,7 @@ reg("rep", { name = "Reputation", icon = "Interface\\Icons\\INV_Banner_01", orde
         return "Reputation: " .. table.concat(parts, ", ")
     end })
 
-reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01", order = 60, alias = { "zone", "coords" },
+reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01", order = 60, alias = { "zone" },
     events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }, timed = true,
     read = function()
         if not GetZoneText then return nil end
@@ -478,6 +478,68 @@ reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01",
     end,
     clickTip = "Click: the minimap (with Minimap: in the bar); right-click: this item's options" })
 IB.GLASS = "|TInterface\\Common\\UI-Searchbox-Icon:0|t "
+
+-- Coordinates (0.35.1017), an item of their own (the location item then shows just the zone). A click puts
+-- "Zone (45.2, 63.1)" in the chat box to send; Shift-click shows it in Flow Copy to copy (Titan Panel's and
+-- ElvUI's coordinates do the same). The first time it goes on the bar, Flow says which of your add-ons also
+-- shows coordinates on the map, so you can turn those off there.
+reg("coords", { name = "Coordinates", short = "Coords", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", order = 61,
+    alias = { "coordinates", "xy" }, timed = true,
+    read = function()
+        local def = item("location")
+        if not def then return nil end
+        return def.read()
+    end,
+    value = function(v) return IB.Coords(tbl(v).x, tbl(v).y) end,
+    detail = function(v)
+        local c = IB.Coords(tbl(v).x, tbl(v).y)
+        if c then return "Coordinates: " .. c end
+    end,
+    click = function() return IB.ShareCoords(IsShiftKeyDown and IsShiftKeyDown()) end,
+    clickTip = "Click: put them in the chat box; Shift-click: in Flow Copy, to copy. Right-click: this item's options" })
+-- Pure: the line a click shares. -> "Elwynn Forest (45.2, 63.1)" or nil
+function IB.CoordsLine(v)
+    local c = IB.Coords(tbl(v).x, tbl(v).y)
+    if not c then return nil end
+    local zone = str(tbl(v).zone)
+    return zone and (zone .. " (" .. c .. ")") or c
+end
+-- Through ns so the tests stand in for the chat box and Flow Copy (never the game's own functions).
+function IB.ToChat(text)
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(text) return true end
+    return false
+end
+function IB.ToCopy(text) if ns.copyBox then ns.copyBox:Show("Coordinates", { text }) return true end end
+function IB.ShareCoords(copy)
+    local def = item("coords")
+    local ok, v = pcall(def.read)
+    local line = ok and IB.CoordsLine(v) or nil
+    if not line then ns:Print(IB.NAME .. ": no coordinates here.") return false end
+    if copy then return IB.ToCopy(line) end
+    return IB.ToChat(line)
+end
+-- Add-ons that put coordinates on the world map (by their folder names).
+IB.MAP_COORD_ADDONS = { "Mapster", "Leatrix_Maps", "MapCoords", "Coordinates", "WorldMapCoords", "ElvUI" }
+-- Pure: which of `list` are loaded, by `loaded(name)`. -> { names }
+function IB.MapCoordAddons(list, loaded)
+    local out = {}
+    for _, n in ipairs(list or {}) do if loaded(n) then out[#out + 1] = n end end
+    return out
+end
+function IB.CoordsHint()
+    local d = db()
+    if d.infoBarCoordsHinted then return nil end
+    d.infoBarCoordsHinted = true
+    local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    local on = IB.MapCoordAddons(IB.MAP_COORD_ADDONS, function(n)
+        local ok, r = pcall(isLoaded, n)
+        return ok and r and true or false
+    end)
+    local msg = "Your coordinates are on " .. IB.NAME .. " now (click them for the chat box)."
+    if #on > 0 then msg = msg .. " " .. table.concat(on, ", ") .. " also shows them on the map: you can turn that off in its own options." end
+    ns:Print(msg)
+    return msg
+end
 
 -- Mail (0.35.1014): the minimap's "you have mail" mark, on the bar. true / false; nil: the game won't say.
 reg("mail", { name = "Mail", icon = "Interface\\Icons\\INV_Letter_15", order = 65, alias = { "letters" },
@@ -1568,7 +1630,10 @@ local function setChosen(list)
     db().infoBarMetrics = table.concat(list, " ")
     IB.Refresh()
 end
-function IB.SetItem(id, on) setChosen(IB.With(IB.Chosen(), id, on)) end
+function IB.SetItem(id, on)
+    setChosen(IB.With(IB.Chosen(), id, on))
+    if id == "coords" and on then pcall(IB.CoordsHint) end
+end
 function IB.IsChosen(id)
     for _, x in ipairs(IB.Chosen()) do if x == id then return true end end
     return false

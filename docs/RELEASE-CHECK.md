@@ -213,6 +213,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] D4. **(0.35.1002)** With Flow Top Bar on, gain some XP. **See:** the purple strip under the bar grows, rested paler
   ahead of it; watch a faction: a green strip; hover: the numbers. Tick "Hide the game's XP and reputation bars", in a
   fight and out. **See:** the game's bars go see-through after the fight, come back on untick; no blocked action.
+- [ ] D8. **(0.35.1017)** Right-click Flow Top Bar, tick Coordinates. **See:** a line in chat naming any map add-on that
+  also shows them; the location item shows just the zone. Click the coordinates: they are in the chat box; Shift-click:
+  Flow Copy with them.
 - [ ] D7. **(0.35.1014)** Right-click Flow Top Bar, Minimap, In the bar. **See:** the minimap gone; Mail, Calendar and
   Add-on buttons on the bar; the location item has a magnifier. Click it: the minimap opens under it; click the map:
   stays; click elsewhere: closes. Pin it (right-click the location): stays. Click Add-on buttons: one menu, each row

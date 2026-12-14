@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1017
+
+- **Coordinates on Flow Top Bar you can share** (not checked in game yet).
+  - A Coordinates item of its own (the location item then shows just the zone): click it to put "Elwynn Forest
+    (45.2, 63.1)" in the chat box, Shift-click to get it in Flow Copy.
+  - The first time you put it on the bar, Flow says which of your add-ons (Mapster, Leatrix Maps and the like) also
+    shows coordinates on the map, so you can turn those off there.
+
 ## 0.35.1016
 
 - **On a flight, the route is planned from where you land, and held** (not checked in game yet). "My Flow route
