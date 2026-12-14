@@ -605,6 +605,11 @@ ns.commands.buttons = function(arg)
         if ns.afterFight then print("  " .. ns.afterFight.Line()) end
         return
     end
+    -- (0.35.990) /flow buttons situations: the situation you're in and where you chose a press yourself (Situations.lua).
+    if arg == "situations" and ns.situations then
+        for i, l in ipairs(ns.situations.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
+        return
+    end
     if arg == "on" or arg == "off" then GB:Set(arg == "on") end
     GB:Attach()
     ns:Print("Flow buttons on WoW's windows: " .. (GB.On() and "on" or "off") .. "  (/flow buttons on|off)")

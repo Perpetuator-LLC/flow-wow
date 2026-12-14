@@ -73,6 +73,8 @@ whole list, one line a feature with where to click and the version it came in, a
 - **The route keeps its word over a logout** (0.35.927) and over a `/reload` (0.35.862).
 - **A recipe book of 1,688 recipes** comes with Flow, and Flow learns from every profession
   window you open (0.35.926).
+- **One rule for every press** (0.35.990): your choice for the situation you're in (your form, in a fight
+  or out), else Flow's default; [docs/BUTTONS.md](docs/BUTTONS.md) lists them all.
 - **A spell for each form and situation on any press** (0.35.910), after **Choose what any press
   casts** (0.35.879) and **Edit buttons** the way the game's Edit Mode works (0.35.858).
 - **`/flow feedback`** (0.35.896): a few lines from you become a text to paste into a GitHub issue.
@@ -204,9 +206,10 @@ whole list, one line a feature with where to click and the version it came in, a
   keeps them up and starts the time again from when it lands ("Keep the buttons up after a fight while you
   heal"; AfterFight.lua). Each spell keeps its press (button 1's presses are your class's own for your form;
   the others go back where they first were). Flow Buttons has a Casts column: click a press to give it the spell
-  you want for each form (the game's own: Cat Form, Bear Form, a stance, Stealth, No form) and each situation
-  (in a fight, out of one), the more specific one winning; right-click for Flow's choice again (per character;
-  /flow buttons pins). A change of form in a fight swaps button 1's presses to yours; buttons 2 to 4 keep what they
+  you want for the situation you're in: your form (the game's own: Cat Form, Bear Form, a stance, No form; hidden by
+  Prowl or Stealth is its own) and in a fight or out of one. A press casts your choice for that situation, else
+  Flow's default, nothing else (0.35.990; docs/BUTTONS.md); right-click for Flow's default again (per character;
+  /flow buttons pins, /flow buttons situations). A change of form in a fight swaps button 1's presses to yours; buttons 2 to 4 keep what they
   had at the pull (0.35.910). In a fight no press holds
   a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua). In a form
   Flow has no spell list for (Aquatic Form, Travel Form, Ghost Wolf) no press holds a spell that would take you

@@ -151,6 +151,17 @@ rotation in use (`E:Definition()` nil: a class's first guess left off) `E:Choose
 `BB.BuffRows`, `BB.BuffRowText` pure) list each buff rule, on or off, due or why not, and how often others'
 buffs were read or hidden (`E.groupRead`, `E.GroupReadText`).
 
+(0.35.990) **Situations** are `ns.situations` (`Modules/Rotation/Situations.lua`; the whole list of conditions is in
+[BUTTONS.md](BUTTONS.md)). A situation is a form (`none`, a name from the game's bar, `stealth`) and a mode (`fight`,
+`calm`): `S.Key`, `S.Split`, `S.Name`, `S.FormsOf` / `S.KeysOf` (pure), `S.Now(fight)`. The rule is `S.Resolve(conds,
+key, default, usable)`: your choice for that key, else Flow's default. Choices live in ButtonPins.lua's store
+(`ns.db.buttonPins[b][slot][key]`, per character); `P.Order` is now that one key. The wider pins of 0.35.910 (`*|*`,
+`Form|*`, `*|mode`) are taken out by `S.Strip`, kept in `ns.db.buttonSit.old`, and written into each form's two
+situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `S.Upgrade` from the store, at
+`PLAYER_ENTERING_WORLD` and `SPELLS_CHANGED`). `S.Copy(store, from, to, pinnable)` and `S.Reset(store, key)` are pure;
+`S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
+that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
+
 (0.35.988) **What each fight spell is for, and its press** are `ns.fightKinds` (`Modules/Rotation/FightKinds.lua`).
 `FK.Of(spell)` gives its kind (registry `fightKind`, else its `spellRole`, else the game's text through
 `FK.FromText`, else filler). `FK.Layout(order, buttons, kindOf, reserved)` places them: button 1's key is the

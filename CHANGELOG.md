@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.990
+
+- **One rule for what a press casts: your choice for the situation you're in, else Flow's default**
+  (not checked in game yet). "Understand those cases, document them and make them clean ... reduce the
+  conditions so it's very predictable what happens." A situation is two things you can name: your form (No
+  form, each form or stance on your bar, and hidden by Prowl or Stealth as its own) and whether you're in a
+  fight. A druid has twelve, a warrior eight, a class with no forms two. A spell you give a press is for one
+  situation. Before, a press could have a spell for "Always", for a form in any situation, for a situation in
+  any form, and for both, and the most specific one that could be cast won, falling through the others: four
+  places to look, and no telling which was in effect. Those wider choices are written out once into every
+  situation they covered (a form you learn later gets them when it first shows), so nothing you set is lost.
+  Hidden is new as its own: what you give a press while prowling no longer has to be the same as Cat Form's.
+  A click on a press in Flow Buttons now opens its spells for the situation you're in, straight away.
+  `/flow buttons situations` says which one that is and where you chose something. Every condition Flow reads
+  to fill a button, before and after, is listed in docs/BUTTONS.md.
+
 ## 0.35.989
 
 - **A Flow button never shows a spell its key won't cast** (not checked in game yet). "It's showing me

@@ -1,0 +1,375 @@
+-------------------------------------------------------------------------------
+-- Flow - Rotation/Situations.lua
+-- (0.35.990) The situations a Flow button can be in, and the one rule for what a press casts.
+--
+-- "It's great when it switches based on my stance (bear, aquatic, cat, travel form), and based on
+-- what's happening at the time. So understand those cases, document them and make them clean ...
+-- That makes it all deterministic based on the conditions; reduce the conditions so it's very
+-- predictable what happens and the casts actually work."
+--
+-- A situation is two things a player can name, and nothing else:
+--   the form    No form, each form or stance on the game's own bar (Cat Form, Bear Form, Travel
+--               Form, Battle Stance ...), and "Hidden" (Prowl, Stealth) as its own
+--   the mode    in a fight, or out of one
+-- Its key is "<form>|<mode>": "Cat Form|fight", "none|calm", "stealth|fight".
+--
+-- Every press is: your own choice for this situation (S.Choice), else Flow's default for it
+-- (S.Default: the fight layout by kind, the button's jobs). Nothing else: no "any form", no "any
+-- situation", no falling through to a wider condition (0.35.910's Always / form / situation pins
+-- are written out once into each situation they covered: S.Adopt). docs/BUTTONS.md has the whole list.
+--
+-- Kept per character in ns.db.buttonPins[b][slot][key] = { spell } | { item } (ButtonPins.lua's store),
+-- with ns.db.buttonSit = { old = the pins from before, seen = { [form] = true } } beside it.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local S = {}
+ns.situations = S
+
+ns:PerCharacter("buttonSit")
+S.MODES = { "fight", "calm" }
+S.MODE_WORDS = { fight = "in a fight", calm = "out of a fight" }
+S.NONE, S.STEALTH = "none", "stealth"
+S.FORM_WORDS = { none = "No form", stealth = "Hidden (Prowl, Stealth)" }
+
+-------------------------------------------------------------------------------
+-- Pure: keys and names
+-------------------------------------------------------------------------------
+-- form: a form's name, "none" or "stealth" (nil: none); mode: "fight" or "calm".
+function S.Key(form, mode) return tostring(form or S.NONE) .. "|" .. tostring(mode or "calm") end
+-- -> form, mode; nil for a key that isn't one situation (0.35.910's "*|*", "Cat Form|*", "*|fight").
+function S.Split(key)
+    local f, m = tostring(key or ""):match("^(.*)|([^|]*)$")
+    if not f or f == "*" or f == "" or not S.MODE_WORDS[m] then return nil, nil end
+    return f, m
+end
+function S.IsKey(key) return (S.Split(key)) ~= nil end
+-- "Cat Form, in a fight"; "No form, out of a fight".
+function S.Name(key)
+    local f, m = S.Split(key)
+    if not f then return tostring(key) end
+    return (S.FORM_WORDS[f] or f) .. ", " .. S.MODE_WORDS[m]
+end
+function S.FormName(form) return S.FORM_WORDS[form or S.NONE] or form end
+-- The form part of the situation you're in. form: the game's (nil: none); stealthed: hidden now.
+-- Hidden wins: prowling in Cat Form is "stealth", a rogue's Stealth too.
+function S.FormKey(form, stealthed)
+    if stealthed then return S.STEALTH end
+    return type(form) == "string" and form or S.NONE
+end
+-- The forms a class has situations for, in order: none, the bar's (a bar form that is itself stealth
+-- left out: it's "stealth"), then stealth when the class can hide.
+--   bar: { name, ... }; isStealth(name) -> bool; canHide: knows Prowl / Stealth
+function S.FormsOf(bar, isStealth, canHide)
+    local out, seen = { S.NONE }, { [S.NONE] = true, [S.STEALTH] = true }
+    for _, name in ipairs(bar or {}) do
+        if type(name) == "string" and not seen[name] then
+            seen[name] = true
+            if isStealth and isStealth(name) then canHide = true else out[#out + 1] = name end
+        end
+    end
+    if canHide then out[#out + 1] = S.STEALTH end
+    return out
+end
+-- Every situation's key for those forms: each form in a fight, then out of one.
+function S.KeysOf(forms)
+    local out = {}
+    for _, f in ipairs(forms or { S.NONE }) do
+        for _, m in ipairs(S.MODES) do out[#out + 1] = S.Key(f, m) end
+    end
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- Pure: the rule
+-------------------------------------------------------------------------------
+local function isPin(p) return type(p) == "table" and (p.spell ~= nil or p.item ~= nil) end
+S.IsPin = isPin
+-- Your choice for a press in a situation. conds: the press's { [key] = pin }. -> pin or nil
+function S.Choice(conds, key)
+    local p = type(conds) == "table" and conds[key] or nil
+    return isPin(p) and p or nil
+end
+-- What a press casts: your choice when it can be cast (usable(pin), nil: always), else Flow's default.
+-- -> step-or-pin, "yours" | "flow" | nil (nothing)
+function S.Resolve(conds, key, default, usable)
+    local pin = S.Choice(conds, key)
+    if pin and (not usable or usable(pin)) then return pin, "yours" end
+    if default ~= nil then return default, "flow" end
+    return nil, nil
+end
+
+-------------------------------------------------------------------------------
+-- Pure: the old pins, written out (0.35.910: "*|*" Always, "Cat Form|*", "*|fight")
+-------------------------------------------------------------------------------
+-- The old pin that held for a form and mode: form and mode, the form, the mode, always. base: the form
+-- a hidden character is in (Cat Form for Prowl; nil: none), whose old pins covered being hidden.
+function S.OldFor(conds, form, mode, base)
+    if type(conds) ~= "table" then return nil end
+    local f = form
+    if form == S.STEALTH then f = base or S.NONE end
+    for _, key in ipairs({ f .. "|" .. mode, f .. "|*", "*|" .. mode, "*|*" }) do
+        if isPin(conds[key]) then return conds[key] end
+    end
+    return nil
+end
+local function copyPin(p) return p.spell and { spell = p.spell } or { item = p.item } end
+-- Takes every key that isn't one situation out of the store, in place. -> a copy of the store as it
+-- was when it had any (nil: it had none)
+function S.Strip(store)
+    local had, old = false, {}
+    for b, row in pairs(type(store) == "table" and store or {}) do
+        if type(row) == "table" then
+            for slot, conds in pairs(row) do
+                if type(conds) == "table" then
+                    for key, pin in pairs(conds) do
+                        if isPin(pin) then
+                            old[b] = old[b] or {}
+                            old[b][slot] = old[b][slot] or {}
+                            old[b][slot][key] = copyPin(pin)
+                        end
+                        if not S.IsKey(key) then had = true; conds[key] = nil end
+                    end
+                    if not next(conds) then row[slot] = nil end
+                end
+            end
+            if not next(row) then store[b] = nil end
+        end
+    end
+    return had and old or nil
+end
+-- Writes the old pins into each situation of forms not seen yet, where you chose nothing since.
+-- seen: { [form] = true }, marked. -> how many presses were written
+function S.Adopt(store, old, seen, forms, base)
+    local n = 0
+    for _, form in ipairs(forms or {}) do
+        if not seen[form] then
+            seen[form] = true
+            for b, row in pairs(type(old) == "table" and old or {}) do
+                for slot, conds in pairs(type(row) == "table" and row or {}) do
+                    for _, mode in ipairs(S.MODES) do
+                        local pin = S.OldFor(conds, form, mode, base)
+                        local key = S.Key(form, mode)
+                        if pin and not (store[b] and store[b][slot] and store[b][slot][key]) then
+                            store[b] = type(store[b]) == "table" and store[b] or {}
+                            store[b][slot] = type(store[b][slot]) == "table" and store[b][slot] or {}
+                            store[b][slot][key] = copyPin(pin)
+                            n = n + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return n
+end
+
+-------------------------------------------------------------------------------
+-- Pure: copy and reset
+-------------------------------------------------------------------------------
+-- Every press's choice in `from` becomes `to`'s (and a press with none in `from` has none in `to`).
+-- pinnable(b, slot): may this press be chosen. -> how many presses `to` now has of yours
+function S.Copy(store, from, to, pinnable)
+    if type(store) ~= "table" or from == to or not (S.IsKey(from) and S.IsKey(to)) then return 0 end
+    local n = 0
+    for b, row in pairs(store) do
+        if type(row) == "table" then
+            for slot, conds in pairs(row) do
+                if type(conds) == "table" and (not pinnable or pinnable(b, slot)) then
+                    conds[to] = isPin(conds[from]) and copyPin(conds[from]) or nil
+                    if conds[to] then n = n + 1 end
+                    if not next(conds) then row[slot] = nil end
+                end
+            end
+            if not next(row) then store[b] = nil end
+        end
+    end
+    return n
+end
+-- Back to Flow's default: one situation (key), or every one (nil). -> how many choices went
+function S.Reset(store, key)
+    local n = 0
+    for b, row in pairs(type(store) == "table" and store or {}) do
+        if type(row) == "table" then
+            for slot, conds in pairs(row) do
+                if type(conds) == "table" then
+                    for k in pairs(conds) do
+                        if key == nil or k == key then conds[k] = nil; n = n + 1 end
+                    end
+                    if not next(conds) then row[slot] = nil end
+                end
+            end
+            if not next(row) then store[b] = nil end
+        end
+    end
+    return n
+end
+-- How many presses are yours in a situation.
+function S.Count(store, key)
+    local n = 0
+    for _, row in pairs(type(store) == "table" and store or {}) do
+        for _, conds in pairs(type(row) == "table" and row or {}) do
+            if S.Choice(conds, key) then n = n + 1 end
+        end
+    end
+    return n
+end
+
+-------------------------------------------------------------------------------
+-- Reading the game
+-------------------------------------------------------------------------------
+local function roleOf(spell)
+    local SR = ns.spellRoles
+    return SR and SR.Of and (SR.Of(spell)) or nil
+end
+-- The game's bar of forms: names, in its order.
+function S.Bar()
+    local A, out = ns.api, {}
+    local ok, list = pcall(function() return A and A.StanceSpells and A.StanceSpells() end)
+    for _, s in ipairs(ok and type(list) == "table" and list or {}) do
+        if s.name then out[#out + 1] = s.name end
+    end
+    return out
+end
+-- Can this character hide (knows a spell whose role is stealth)?
+function S.CanHide()
+    local SR, E = ns.spellRoles, ns.rotation
+    if not (SR and SR.All and E and E.Knows) then return false end
+    for _, r in ipairs(SR.All()) do
+        if r.role == "stealth" then
+            local ok, k = pcall(E.Knows, E, r.spell)
+            if ok and k then return true end
+        end
+    end
+    return false
+end
+-- The form a hidden character is in (the class's formKeys().stealth.form: Cat Form), or nil.
+function S.StealthBase()
+    local FO, E = ns.fightOrder, ns.rotation
+    local ok, base = pcall(function()
+        local def = FO and FO.Def and FO.Def() or nil
+        local all = def and type(def.formKeys) == "function" and def.formKeys(E) or nil
+        return type(all) == "table" and type(all.stealth) == "table" and all.stealth.form or nil
+    end)
+    return ok and type(base) == "string" and base or nil
+end
+function S.Forms() return S.FormsOf(S.Bar(), function(n) return roleOf(n) == "stealth" end, S.CanHide()) end
+function S.Keys() return S.KeysOf(S.Forms()) end
+-- -> the game's form (nil: none), hidden now
+function S.Read()
+    local A = ns.api
+    local okF, form = pcall(function() return A and A.Form and A.Form() end)
+    form = okF and type(form) == "string" and form or nil
+    local okS, st = pcall(function() return IsStealthed and IsStealthed() end)
+    return form, (okS and A and A.Safe and A.Safe(st) == true) or false
+end
+-- The situation now. fight: in one (nil: the game's word).
+function S.Now(fight)
+    if fight == nil then fight = InCombatLockdown() and true or false end
+    local form, hidden = S.Read()
+    return S.Key(S.FormKey(form, hidden), fight and "fight" or "calm")
+end
+
+-- The pins from before, written out for every form the bar has now (a form learned later is done when
+-- it first shows). store: ButtonPins.lua's. -> how many presses were written
+function S.Upgrade(store)
+    if not ns.db then return 0 end
+    local d = type(ns.db.buttonSit) == "table" and ns.db.buttonSit or {}
+    ns.db.buttonSit = d
+    d.seen = type(d.seen) == "table" and d.seen or {}
+    local old = S.Strip(store)
+    if old then d.old = old end   -- (kept: what a form you learn later takes, and what was there before)
+    if type(d.old) ~= "table" then return 0 end
+    local n = S.Adopt(store, d.old, d.seen, S.Forms(), S.StealthBase())
+    if n > 0 then
+        ns:Log("buttons", string.format("situations: %d press(es) of yours from before 0.35.990 written into the situations they covered", n))
+    end
+    return n
+end
+
+-------------------------------------------------------------------------------
+-- Flow's default for a situation
+-------------------------------------------------------------------------------
+-- Pure: a fight layout's rows ({ [b] = { [slot] = spell } }) with the lock on the first button's key.
+function S.FightRows(rows, first, lock)
+    local out = {}
+    for b, row in pairs(rows or {}) do
+        out[b] = {}
+        for slot, spell in pairs(row) do out[b][slot] = { spell = spell, kind = "damage", unit = "target" } end
+    end
+    if lock then
+        out[first or 1] = out[first or 1] or {}
+        out[first or 1].key = { spell = lock, kind = "damage", unit = "target" }
+    end
+    return out
+end
+-- Flow's default for the Fight buttons in a form (its name, "none" or "stealth"): FightOrder.lua's
+-- layout by kind, the very tables the pull writes. -> { [b] = { [slot] = step } }
+function S.FightDefault(form)
+    local FO, FK, E = ns.fightOrder, ns.fightKinds, ns.rotation
+    if not (FO and FK and FO.Def) then return {} end
+    local def = FO.Def()
+    if not def then return {} end
+    local hidden = form == S.STEALTH
+    local real = hidden and S.StealthBase() or (form ~= S.NONE and form or nil)
+    local function knows(spell) return E.Knows and E:Knows(spell) or false end
+    local rare = ns.buttonPlan and ns.buttonPlan.UTILITY or nil
+    local buttons = FO.FightButtons()
+    local lock = FO.LockOf(def, nil, FO.Order(def, { form = real, stealthed = hidden, knows = knows, engine = E, rare = rare }), E)
+    if lock and not knows(lock) then lock = nil end
+    local order = FO.Order(def, { form = real, stealthed = false, knows = knows, engine = E, rare = rare, lock = lock })
+    local layout = FO.LayoutFor(order, buttons, lock, FO.MateOf(def, real, knows, E), real)
+    return S.FightRows(FK.Rows(layout), buttons[1] and buttons[1].b or 1, lock)
+end
+-- Flow's default for every button in a situation. The one you're in: the plan itself (what the buttons
+-- hold). Another: its fight layout on the Fight buttons; the other buttons (heals, cures, buffs, rest)
+-- as they are now, since their jobs don't go by form. -> { [b] = { [slot] = step } }, exact (true: the
+-- plan itself)
+function S.Default(key)
+    local BP = ns.buttonPlan
+    local form, mode = S.Split(key)
+    local out = {}
+    local now = S.Now()
+    local okP, plan = pcall(function() return BP and BP.Plan and BP.Plan(mode == "fight") end)
+    for b, row in pairs(okP and type(plan) == "table" and plan or {}) do
+        if type(row) == "table" then
+            out[b] = {}
+            for slot, step in pairs(row) do
+                if type(step) == "table" and (step.spell or step.item) then out[b][slot] = step end
+            end
+        end
+    end
+    if key == now or not form then return out, true end
+    local okF, fight = pcall(S.FightDefault, form)
+    local FO = ns.fightOrder
+    for _, fb in ipairs(FO and FO.FightButtons and FO.FightButtons() or {}) do
+        local keep = out[fb.b] or {}
+        out[fb.b] = {}
+        -- (A healing Fight button keeps its heals on Shift and Alt: FO.Takes.)
+        for slot, step in pairs(keep) do
+            if fb.heals and FO.Takes and not FO.Takes(slot, true) then out[fb.b][slot] = step end
+        end
+        for slot, step in pairs(okF and fight[fb.b] or {}) do out[fb.b][slot] = step end
+    end
+    return out, false
+end
+
+-- /flow buttons situations and the diagnostics.
+function S.Lines()
+    local P = ns.buttonPins
+    local store = P and P.Store and P.Store() or {}
+    local out = { "situation now: " .. S.Name(S.Now()) .. "  (a press casts your choice for it, else Flow's default)" }
+    for _, key in ipairs(S.Keys()) do
+        local n = S.Count(store, key)
+        if n > 0 then out[#out + 1] = string.format("  %s: %d press(es) of yours", S.Name(key), n) end
+    end
+    if #out == 1 then out[#out + 1] = "  every press in every situation is Flow's default" end
+    local d = ns.db and ns.db.buttonSit
+    if type(d) == "table" and type(d.old) == "table" then
+        local seen = {}
+        for f in pairs(type(d.seen) == "table" and d.seen or {}) do seen[#seen + 1] = S.FormName(f) end
+        table.sort(seen)
+        out[#out + 1] = "  pins from before 0.35.990 written out for: " .. (#seen > 0 and table.concat(seen, ", ") or "nothing yet")
+    end
+    return out
+end

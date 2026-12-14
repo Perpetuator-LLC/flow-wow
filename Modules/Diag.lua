@@ -201,6 +201,7 @@ function D:Snapshot(reason, spread)
         end },
         { "pet", function() if ns.petSend then for _, l in ipairs(ns.petSend.Lines()) do print(l) end end end },
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)
+        { "situations", function() if ns.situations then for _, l in ipairs(ns.situations.Lines()) do print(l) end end end },   -- (0.35.990: Situations.lua)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
         { "gather spots", function() if ns.gatherSpots then for _, l in ipairs(ns.gatherSpots.Lines()) do print(l) end end end },   -- (0.35.616)

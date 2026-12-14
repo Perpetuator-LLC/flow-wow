@@ -15,8 +15,9 @@
 -- then I can pick the spell for that condition." A press keeps a pin per condition: a form (the game's
 -- own name, from the shapeshift bar: druid forms, warrior stances, rogue Stealth, Ghost Wolf,
 -- Shadowform; or "No form"), a situation (in a fight, out of one: what the plan tells apart), or both.
--- The most specific one that can be cast wins: form and situation, then the form, then the situation,
--- then "Always" (every pin made before 0.35.910 is kept there).
+-- (0.35.990) One rule now: a press casts your choice for the situation you're in (the form, and in a
+-- fight or out: Situations.lua), else Flow's default. The wider pins (Always, a form in any situation,
+-- a situation in any form) were written out into each situation they covered, once.
 --
 -- A spell you can't cast in the form you're in (Claw as yourself) gives way to the next condition's,
 -- then Flow's choice, and comes back with the form; one you've forgotten or an item you've run out of,
@@ -57,8 +58,11 @@ function P.Split(key)
     if f == nil then return nil, nil end
     return (f ~= "*" and f or nil), (s ~= "*" and s or nil)
 end
--- Pure: what a condition is called: "Always", "In a fight", "Cat Form", "No form, out of a fight".
+-- Pure: what a condition is called: "Cat Form, in a fight" (a situation: Situations.lua); for the wider
+-- ones from before 0.35.990: "Always", "In a fight", "Cat Form".
 function P.CondName(key)
+    local S = ns.situations
+    if S and S.IsKey(key) then return S.Name(key) end
     local f, s = P.Split(key)
     local fw = f == "none" and "No form" or f
     local sw = s and P.SIT_WORDS[s] or s
@@ -67,10 +71,11 @@ function P.CondName(key)
     if sw then return (sw:gsub("^%l", string.upper)) end
     return "Always"
 end
--- Pure: the conditions that hold in a form (its name; nil: none) and situation, most specific first.
+-- Pure: the one condition that holds in a form (its name, "stealth"; nil: none) and situation. (0.35.990:
+-- it was four, most specific first: form and situation, the form, the situation, always. Now a press is
+-- your choice for the situation you're in, else Flow's default: Situations.lua.)
 function P.Order(form, sit)
-    form = form or "none"
-    return { P.Key(form, sit), P.Key(form, nil), P.Key(nil, sit), P.ALWAYS }
+    return { P.Key(form or "none", sit or "calm") }
 end
 function P.IsPin(p) return type(p) == "table" and (p.spell ~= nil or p.item ~= nil) end
 -- Pure: the pin that wins. conds: { [key] = pin }; usable(pin) -> bool (nil: any pin will do).
@@ -111,10 +116,25 @@ local function store()
         local n = P.Migrate(s)
         if n > 0 then ns:Log("buttons", string.format("pins: %d from before 0.35.910 kept as 'Always'", n)) end
         migrated = s
+        -- (0.35.990) Then every wider pin is written into the situations it covered, once (Situations.lua).
+        if ns.situations then pcall(ns.situations.Upgrade, s) end
     end
     return s
 end
 P.Store = store
+-- The situation now, as a condition's key (nil cond everywhere below means this one).
+local function nowKey(fight)
+    local S = ns.situations
+    return S and S.Now(fight) or P.Key("none", fight and "fight" or "calm")
+end
+-- A form the bar shows for the first time (learned, or the bar loaded late): its old pins are written out.
+local function adoptForms()
+    if not (ns.db and ns.situations and type(ns.db.buttonPins) == "table") then return end
+    local ok, n = pcall(ns.situations.Upgrade, store())
+    if ok and (n or 0) > 0 then BP.Invalidate() end
+end
+ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(1, adoptForms) end)
+ns:On("SPELLS_CHANGED", adoptForms)
 -- Pure: can this press be given a spell? (Button 1's key is Flow's own pick.)
 function P.Pinnable(b, slot) return not (b == 1 and slot == "key") end
 -- Every condition's pin on button b's press: { [cond] = pin }, or nil.
@@ -123,17 +143,18 @@ function P.Conds(b, slot)
     local c = type(row) == "table" and row[slot] or nil
     return type(c) == "table" and next(c) and c or nil
 end
--- The pin on button b's press for one condition (nil: Always), or nil: { spell = name } or { item = "item:123" }.
+-- The pin on button b's press for one situation (nil: the one you're in), or nil: { spell = name } or { item = "item:123" }.
 function P.Of(b, slot, cond)
     local c = P.Conds(b, slot)
-    local p = c and c[cond or P.ALWAYS]
+    local p = c and c[cond or nowKey()]
     return P.IsPin(p) and p or nil
 end
--- Gives the press a spell or item for a condition (nil: Always; pin nil: Flow's choice again). Out of a
--- fight only: what the buttons cast can't change in one. -> true when it changed
+-- Gives the press a spell or item for a situation (nil: the one you're in; pin nil: Flow's default again).
+-- Out of a fight only: what the buttons cast can't change in one. -> true when it changed
 function P.Set(b, slot, pin, cond)
     if InCombatLockdown() or not P.Pinnable(b, slot) then return false end
-    cond = cond or P.ALWAYS
+    cond = cond or nowKey()
+    if ns.situations and not ns.situations.IsKey(cond) then return false end   -- (one situation, never a wider condition)
     local s = store()
     s[b] = type(s[b]) == "table" and s[b] or {}
     s[b][slot] = type(s[b][slot]) == "table" and s[b][slot] or {}
@@ -188,7 +209,8 @@ function P.HasFormPins(b)
     local row = store()[b]
     for _, conds in pairs(type(row) == "table" and row or {}) do
         for key in pairs(type(conds) == "table" and conds or {}) do
-            if P.Split(key) then return true end
+            local f = P.Split(key)
+            if f and f ~= "none" then return true end
         end
     end
     return false
@@ -258,11 +280,18 @@ function BP.PinsNow(cands, fight)
     local sit = fight and "fight" or "calm"
     local can = P.UsableNow()
     local function usable(pin) return can(pin, form) end
+    -- (0.35.990) The situation's form: hidden (Prowl, Stealth) is its own.
+    local S = ns.situations
+    local sitForm = form
+    if S then
+        local f, hidden = S.Read()
+        sitForm = S.FormKey(f, hidden)
+    end
     local out = {}
     for b, row in pairs(s) do
         if type(b) == "number" and b <= count and type(row) == "table" then
             for slot, conds in pairs(row) do
-                local pin = P.Pinnable(b, slot) and P.Resolve(conds, form, sit, usable) or nil
+                local pin = P.Pinnable(b, slot) and P.Resolve(conds, sitForm, sit, usable) or nil
                 if pin then
                     local harmful = pin.spell and A.Harmful and A.Harmful(pin.spell) or nil
                     out[b] = out[b] or {}
@@ -286,14 +315,15 @@ function P.Overlay(plan, forms, row, slots, usable, maxState, stealthState)
     for _, f in ipairs(forms or {}) do
         if f.index and f.index <= (maxState or 8) then
             states[#states + 1] = { i = f.index, form = f.name }
-            if stealthState and plan.stealthForm == f.index then states[#states + 1] = { i = stealthState, form = f.name } end
+            -- (0.35.990: hidden in that form is its own situation, "stealth")
+            if stealthState and plan.stealthForm == f.index then states[#states + 1] = { i = stealthState, form = f.name, key = "stealth" } end
         end
     end
     local n = 0
     for _, st in ipairs(states) do
         local mine = {}
         for _, slot in ipairs(slots or {}) do
-            local pin = P.Resolve(row[slot], st.form, "fight", function(p) return usable == nil or usable(p, st.form) end)
+            local pin = P.Resolve(row[slot], st.key or st.form, "fight", function(p) return usable == nil or usable(p, st.form) end)
             if pin and pin.spell then
                 local e = plan[st.i] or {}
                 plan[st.i] = e
@@ -380,12 +410,13 @@ local function pressTitle(b, slot)
     local J = ns.buttons
     return string.format("%s, %s", J and J.Title and J.Title(b) or ("Button " .. b), P.NAMES[slot] or slot)
 end
--- The spells for button b's press in one condition (nil: Always): Flow's choice, yours, then every spell
--- by section (each its own pop-out). now: what it casts now (the plan's step), or nil.
+-- The spells for button b's press in one situation (nil: the one you're in): Flow's default, yours, then
+-- every spell by section (each its own pop-out). now: what it casts now (the plan's step), or nil.
 function P.MenuItems(b, slot, now, cond)
-    cond = cond or P.ALWAYS
+    local here = nowKey()
+    cond = cond or here
     local title = pressTitle(b, slot)
-    local items = { { title = true, text = cond == P.ALWAYS and title or (title .. ": " .. P.CondName(cond)) } }
+    local items = { { title = true, text = title .. ": " .. P.CondName(cond) } }
     if not P.Pinnable(b, slot) then
         items[#items + 1] = { text = "Flow's own pick: " .. P.Name(now), disabled = true,
             tip = "Button 1's key is the Flow key: your rotation, your route, resting after a kill. Its presses can be yours." }
@@ -393,13 +424,12 @@ function P.MenuItems(b, slot, now, cond)
     end
     local pin = P.Of(b, slot, cond)
     local fight = InCombatLockdown()
-    items[#items + 1] = { text = "Flow's choice" .. ((not pin and now and cond == P.ALWAYS) and (": " .. P.Name(now)) or ""), radio = true, checked = pin == nil, disabled = fight,
-        tip = cond == P.ALWAYS and "What the button's jobs give it: your class's press for your form on button 1, else the next of its jobs, each spell keeping its press."
-            or ("Nothing of yours for " .. P.CondName(cond) .. ": a spell you gave a wider condition (Always, the form, or the situation), else Flow's choice."),
+    items[#items + 1] = { text = "Flow's default" .. ((not pin and now and cond == here) and (": " .. P.Name(now)) or ""), radio = true, checked = pin == nil, disabled = fight,
+        tip = "What Flow gives this press in this situation: your fight spells by what they're for, else the next of the button's jobs, each spell keeping its press.",
         func = function() P.Set(b, slot, nil, cond); P.Changed() end }
     if pin then
         items[#items + 1] = { text = "Yours: " .. P.Name(pin), radio = true, checked = true, disabled = fight,
-            tip = "You gave this press it for " .. P.CondName(cond) .. ". Where it can't be cast (another form's ability), the next condition's spell or Flow's choice stands in." }
+            tip = "You gave this press it for " .. P.CondName(cond) .. ". If it can't be cast there (a spell you forgot, an item you ran out of), Flow's default stands in." }
     end
     local okC, cands = pcall(BP.Candidates, false)
     local choices = P.Choices(okC and cands or nil)
@@ -433,29 +463,16 @@ function P.Forms(b, slot)
     end
     return out
 end
--- Pure: the conditions a press's menu lists, as { key, group }: Always and each situation; then, with
--- forms, No form and each form (any situation); then each form's own fight and out-of-a-fight.
--- group: nil for the first section, else the form's name (its own folded section).
-function P.CondList(forms)
-    local out = { { key = P.ALWAYS } }
-    for _, s in ipairs(P.SITUATIONS) do out[#out + 1] = { key = P.Key(nil, s) } end
-    if type(forms) ~= "table" or #forms == 0 then return out end
-    local all = { "none" }
-    for _, f in ipairs(forms) do all[#all + 1] = f end
-    for _, f in ipairs(all) do out[#out + 1] = { key = P.Key(f, nil) } end
-    for _, f in ipairs(all) do
-        for _, s in ipairs(P.SITUATIONS) do out[#out + 1] = { key = P.Key(f, s), group = f } end
-    end
-    return out
-end
--- The condition that holds now for button b's press, and its pin (out of a fight in Flow Buttons).
+-- The situation that holds now for button b's press, and its pin (out of a fight in Flow Buttons).
 function P.Now(b, slot, fight)
+    local key = nowKey(fight and true or false)
     local conds = P.Conds(b, slot)
-    if not conds then return nil end
+    if not conds then return nil, key end
     local form = P.FormNow()
     local can = P.UsableNow()
-    local pin, key = P.Resolve(conds, form, fight and "fight" or "calm", function(p) return can(p, form) end)
-    return pin, key
+    local pin = conds[key]
+    if P.IsPin(pin) and can(pin, form) then return pin, key end
+    return nil, key
 end
 -- Pure-ish: the other conditions with a pin of their own (not the one in effect, nowKey). -> n
 function P.Others(b, slot, nowKey)
@@ -464,49 +481,6 @@ function P.Others(b, slot, nowKey)
         if key ~= nowKey and P.IsPin(pin) then n = n + 1 end
     end
     return n
-end
--- What a press casts now, for a menu built again (going back to it): Flow Buttons' own reading.
-local function nowOf(b, slot, fallback)
-    local V = ns.buttonsView
-    local ok, s = pcall(function() return V and V.CellStep and V.CellStep(b, slot) end)
-    return ok and s or fallback
-end
--- (0.35.910) The menu for button b's press: every condition with what it casts there (yours, or Flow's
--- choice); a click opens the spells for it, a right-click gives it back to Flow. now: what it casts now.
-function P.CondMenu(b, slot, now)
-    if not P.Pinnable(b, slot) then return P.MenuItems(b, slot, now) end
-    local fight = InCombatLockdown()
-    local _, nowKey = P.Now(b, slot, fight)
-    local items = { { title = true, text = pressTitle(b, slot) } }
-    local function row(key)
-        local pin = P.Of(b, slot, key)
-        local text = P.CondName(key) .. ": " .. (pin and P.Name(pin) or "Flow's choice")
-        if key == nowKey then text = text .. "  |cff999999(now)|r" end
-        return { text = text, opens = true, disabled = fight, checked = pin ~= nil,
-            tip = (pin and ("Yours for " .. P.CondName(key) .. ". Click: choose another spell. Right-click: Flow's choice again.")
-                or ("Click: choose the spell this press casts " .. (key == P.ALWAYS and "whatever your form, in a fight or out" or ("for " .. P.CondName(key))) .. "."))
-                .. (b > 1 and P.Split(key) and "\nIn a fight a change of form doesn't change buttons 2 to 4: they keep what they had at the pull." or ""),
-            func = function()
-                if ns.menu then ns.menu:Open(P.MenuItems(b, slot, now, key), { again = function() return P.MenuItems(b, slot, nowOf(b, slot, now), key) end }) end
-            end,
-            right = function()
-                if P.Of(b, slot, key) and P.Set(b, slot, nil, key) then P.Changed() end
-            end }
-    end
-    local lastGroup
-    for _, c in ipairs(P.CondList(P.Forms(b, slot))) do
-        if c.group and c.group ~= lastGroup then
-            items[#items + 1] = { title = true, text = (c.group == "none" and "No form" or c.group) .. ", in a fight or out" }
-            lastGroup = c.group
-        end
-        items[#items + 1] = row(c.key)
-    end
-    items[#items + 1] = { title = true, text = "Every press" }
-    items[#items + 1] = { text = "This press back to Flow's choice", disabled = fight or P.Conds(b, slot) == nil,
-        tip = "Forget every spell you gave this press, in every condition.", func = function() P.ClearPress(b, slot); P.Changed() end }
-    items[#items + 1] = { text = "Every press back to Flow's choice", disabled = fight,
-        tip = "Forget every spell you gave a press (every button, every condition).", func = function() P.Clear(); P.Changed() end }
-    return items
 end
 -- After a change: Flow Buttons, the buttons themselves and the form handler show it.
 function P.Changed()
@@ -526,12 +500,9 @@ function P.Lines()
             if type(conds) == "table" then
                 local keys = {}
                 for key, p in pairs(conds) do if P.IsPin(p) then keys[#keys + 1] = key end end
-                table.sort(keys, function(x, y)
-                    if x == P.ALWAYS or y == P.ALWAYS then return x == P.ALWAYS and y ~= P.ALWAYS end
-                    return x < y
-                end)
+                table.sort(keys)
                 for _, key in ipairs(keys) do
-                    local where = key == P.ALWAYS and "" or (" (" .. P.CondName(key) .. ")")
+                    local where = " (" .. P.CondName(key) .. ")"
                     parts[#parts + 1] = string.format("button %d %s%s: %s", b, P.NAMES[slot], where, P.Name(conds[key]))
                 end
             end

@@ -418,7 +418,7 @@ ns:Register("test", "buttons: a press you give a spell casts it, in a fight and 
         t:ok(pins and pins[1] and pins[1].ctrl and pins[1].ctrl.spell == "Rip", "the plan gets it as a step")
         E.Knows = function() return false end
         t:ok(BP.PinsNow({}) == nil, "a spell you don't know: nothing (Flow's choice)")
-        t:ok(P.Lines()[1]:find("button 1 Ctrl: Rip", 1, true) ~= nil, "the diagnostics line names it")
+        t:ok(P.Lines()[1]:find("button 1 Ctrl (", 1, true) ~= nil and P.Lines()[1]:find("): Rip", 1, true) ~= nil, "the diagnostics line names it, with its situation")
         P.Set(1, "ctrl", nil)
         t:ok(P.Of(1, "ctrl") == nil and P.Lines()[1]:find("none", 1, true) ~= nil, "Flow's choice again")
         P.Set(4, "alt", { item = "item:929" })
@@ -460,28 +460,16 @@ ns:Register("test", "click: Flow Buttons has a column of what each press casts; 
             if not okS then error(e, 0) end
         end)
         t:ok(okC and got and got[1] and got[1].title and got[1].text:find("Shift", 1, true) ~= nil, "a click opens that press's menu")
-        -- (0.35.910) It lists the conditions; "Always" opens the spells, as the cell itself did before.
-        local always
-        for _, it in ipairs(got or {}) do
-            if it.opens and it.text and it.text:find("^Always") then always = it end
-        end
-        t:ok(always ~= nil, "the menu has 'Always' (any form, in a fight or out)")
-        got = nil
-        if always then
-            local old = ns.menu.Open
-            ns.menu.Open = function(_, items) got = items; return true end
-            pcall(always.func)
-            ns.menu.Open = old
-        end
+        -- (0.35.990) The click opens the spells for the situation you're in (no list of conditions first).
         local flows, pick
         local can, form = P.UsableNow(), P.FormNow()
         for _, it in ipairs(got or {}) do
-            if it.text and it.text:find("^Flow's choice") then flows = it end
+            if it.text and it.text:find("^Flow's default") then flows = it end
             -- (One you can cast in the form you're in: the cell shows what holds now.)
-            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's choice") and not it.text:find("^Yours")
+            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours")
                 and can({ spell = it.text }, form) then pick = it end
         end
-        t:ok(flows and flows.checked, "Flow's choice is ticked while nothing is yours")
+        t:ok(flows and flows.checked, "Flow's default is ticked while nothing is yours")
         if pick then
             pcall(pick.func, pick)
             t:ok(P.Of(b, "shift") ~= nil, "choosing " .. tostring(pick.text) .. ": it's that press's now")

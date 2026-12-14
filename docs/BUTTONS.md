@@ -1,0 +1,143 @@
+# Flow buttons: what a press casts, and when it changes
+
+Written for 0.35.990 (13 Dec 2026). Nothing here is checked in game yet. The code is in
+`Modules/Rotation/`; [ARCHITECTURE.md](ARCHITECTURE.md) has the modules, this file has the rules.
+
+## The rule
+
+A Flow button has a key and four presses (Shift, Ctrl, Alt, Ctrl + Shift with that key). What one
+of them casts is decided by exactly two things:
+
+1. **The situation you're in.** A situation is your *form* and your *mode*, both things you can name:
+   - form: **No form**, each form or stance on the game's own bar (Cat Form, Bear Form, Aquatic Form,
+     Travel Form, Battle Stance, Shadowform, Ghost Wolf ...), and **Hidden** (Prowl, Stealth) as its own;
+   - mode: **in a fight** or **out of a fight**.
+2. **Your choice for that situation, else Flow's default for it.** Nothing else: no "any form", no
+   "any situation", no falling through to a wider choice.
+
+`ns.situations` (`Situations.lua`): `S.Now(fight)` is the situation's key (`"Cat Form|fight"`),
+`S.Resolve(conds, key, default, usable)` is the rule. Your choices are kept per character in
+`ns.db.buttonPins[button][press][key]`.
+
+| Class | Situations |
+|---|---|
+| Druid | No form, Bear, Aquatic, Cat, Travel (Moonkin, Dire Bear when learned), Hidden; each in a fight and out: 12 or more |
+| Rogue | No form, Hidden: 4 |
+| Warrior | No form, Battle, Defensive, Berserker: 8 |
+| Priest | No form, Shadowform: 4 |
+| Shaman | No form, Ghost Wolf: 4 |
+| Hunter, Mage, Paladin, Warlock | No form (a paladin's auras are on the bar and count as forms): 2 or more |
+
+The list is read from the game's bar (`S.Forms`), so a class Flow has no list for still gets its own.
+
+### Flow's default for a situation
+
+- **In a fight** (`S.FightDefault(form)`, which is `FightOrder.lua` and `FightKinds.lua`): the form's
+  fight spells laid out by what they're for. Button 1's key is the opener, then the builder; its Shift
+  and Ctrl are the debuffs you keep up; button 2 has the finishers; getting away and staying alive are
+  on Alt and Ctrl + Shift. Each spell keeps the press it was given. Buttons whose job isn't Fight keep
+  their job's spells (heals, cures).
+- **Hidden, in a fight**: the form's own layout, with the opener (Ravage, Ambush) on button 1's key.
+- **Out of a fight**: the same fight presses (what you see before the pull is what the pull locks),
+  and on the buttons with those jobs, the *due things* below.
+
+### The due things out of a fight (kept, on purpose)
+
+These are the only things that change a key out of a fight without a change of situation. Each
+takes the *key* of the button that has its job, never a press you chose, and gives it back when it's
+done:
+
+| Due thing | Job | When |
+|---|---|---|
+| Rest: food, drink, a bandage | Rest | hurt or low on mana after a fight (Flow's estimate: health is hidden on Forever) |
+| A buff of yours that's off, a group buff someone lacks | Buffs | the buff is missing and you can cast it |
+| A cure | Cures | a debuff on you (or a friend you target) that you can remove |
+| The route's thing | Out in the world | at a step that needs an item used or a spell cast (button 1's key) |
+
+They aren't situations because you can't pick a spell "for when I'm hungry": Flow picks the food.
+What you *can* choose is whether a button has the job (right-click, Its jobs).
+
+### In a fight nothing is decided
+
+A secure button can't change what it casts in combat. So:
+
+- At the pull, every button is written from the table for the situation you pull in.
+- A change of form in a fight swaps **button 1** (its key and presses) to that form's table, through the
+  game's own form handler (`Cast.lua` `C.SetFormKeys`): each form's table is written before the fight.
+  **Buttons 2 to 4 keep what they had at the pull** until the fight ends: there's no handler on them yet.
+- A button's picture is read from what its key is set to cast (0.35.989), so it can't show a spell the
+  key won't cast. A mismatch is the problem kind "press".
+
+## What went (0.35.989 and 0.35.990)
+
+| Before | After |
+|---|---|
+| A choice could be for "Always", a form in any situation, a situation in any form, or both; the most specific castable one won (`P.Order`: four keys) | One key: the situation. The wide ones are written out once (`S.Strip`, `S.Adopt`) |
+| A choice that couldn't be cast fell through to the next wider one, then to Flow | It's Flow's default, at once |
+| Hidden wasn't a condition: Prowl shared Cat Form's choices | Hidden is its own situation |
+| A click on a press opened a menu of every condition, each opening the spells (`P.CondMenu`, `P.CondList`) | It opens the spells for the situation you're in |
+| At the pull, stealth counted as a form to keep: a key whose spell "would drop your stealth" was emptied for the fight, and still showed the spell | Stealth doesn't empty a key; the picture is the key's attribute |
+
+## Every condition the code reads today
+
+Collected by grep on 13 Dec 2026 (0.35.990); line numbers drift, the function names don't. "Kept" means it
+still decides something after 0.35.990; the last column says what it is in the rule above.
+
+| Condition | What it changes | Where | In the rule |
+|---|---|---|---|
+| Form or stance (`A.Form()`) | which fight order and layout; which of your choices | `FightOrder.lua:336` (`formNow`), `ButtonPlan.lua:893` (`BP.FormKey`), `ButtonPins.lua:231` (`P.FormNow`), `Situations.lua` (`S.Read`) | the situation's form |
+| Form, in a fight (`[form:n]`) | button 1's key and presses, by the game's handler | `Cast.lua:1001` (`C.SetFormKeys`) | the situation's form (button 1 only) |
+| Hidden (`IsStealthed`, `[form:n,stealth]`) | button 1's key (the opener); your choices for Hidden | `FightOrder.lua:338`, `Cast.lua:996` and `:1103`, `Situations.lua` (`S.Read`) | the situation's form "stealth" |
+| Hidden, at the pull | emptied a key whose spell would end stealth | `FormSpells.lua` (`FS.FightKey`; gone in 0.35.989: `FS.FormOnlyDrops`) | removed |
+| A spell that drops your form | not put on a Fight button's press; a job's own key keeps it unless "In a form, a heal button's key waits" | `ButtonPlan.lua:439` (`BP.DropsNow`), `FormSpells.lua` (`FS.DropsOf`, `FS.KeyStep`), setting `ns.db.buttonsFormHold` | part of Flow's default |
+| A form Flow has no list for (Aquatic, Travel, Ghost Wolf) | no press holds a spell that would leave it | `FormsNoList.lua:68` (`FN.For`) | part of Flow's default |
+| In a fight (`PLAYER_REGEN_DISABLED`, `InCombatLockdown`) | every button written once, then locked | `Cast.lua:1180` and `:1369`, `ExtraButton.lua` (the pull handler), `ButtonsStay.lua:94` | the situation's mode |
+| A spell the game refuses in a fight (Prowl, "You are in combat") | no fight press holds it | `NoFight.lua:32` (`NF.No`) | part of Flow's default |
+| Enemy targeted, out of a fight | the fight presses show before the pull; buttons 3 and 4 come up | `ButtonPlan.lua:500-505` (`BP.Candidates`), `FightOrder.lua:422` (`FO.Enemy`), `ExtraButton.lua:713` (`X.DueWhy`) | not a situation: the fight presses are there out of a fight anyway; it only shows a hidden button |
+| Dead friend targeted | a rez is due (score 99, else 40) | `ButtonPlan.lua:508`, `:568`, `:584` | a due thing (the heal-your-group job) |
+| Friend targeted, or the mouse over one | who a heal or cure lands on, at the press | `Buttons.lua` (`J.HealUnit`), `Cast.lua:1410` | not a condition on the spell |
+| Role (tank, healer, damage) | which jobs each button starts with | `Buttons.lua:167` (`J.Role`), `J.DEFAULTS` | Flow's default set-up, once |
+| Jobs of a button, "Only these jobs" | which kinds of spell its presses take | `Buttons.lua:45-68`, `ButtonPlan.lua:53` (`BP.KindsOf`), `:152` (`BP.Allocate`) | Flow's default |
+| Hurt or low mana out of a fight (Flow's estimate) | food, drink or a bandage takes the Rest button's key | `BuffButton.lua:202` (`BB.RestKeyOf`), `:1018`, `Display.lua:1099` (button 1's rest key) | a due thing: Rest |
+| A buff of yours off, a group buff missing | it takes the Buffs button's key in turn | `BuffButton.lua:150` (`BB.Due`), `:387` (`BB.DueBuffs`) | a due thing: Buffs |
+| A debuff you can remove | the cure is due (score 86, else 60) | `ButtonPlan.lua:384` (`BP.Cures`) | a due thing: Cures |
+| The route's step needs a press | it goes first on button 1's key (score 200) | `ButtonPlan.lua:769` (`BP.WorldStep`), `Display.lua:1081` (a Flow Action) | a due thing: the route's |
+| Nothing due on button 2 | Prowl as standby, the next buff, the plan's key, or hidden | `BuffButton.lua:298` (`BB.IdleWhat`), `:313` (`BB.Standby`), `:1355-1372` | still there: see "Not done yet" |
+| Fishing pole in your hands (`[equipped:Fishing Poles]`) | the first press puts your weapon back in a fight | `BuffButton.lua:1487` | kept as it is (one override) |
+| Dead or a ghost | button 2 holds nothing | `BuffButton.lua:632` | kept |
+| Critical health at the pull | a held key keeps its heal after all | `FormSpells.lua:296` (`FS.FightKey`, `E.Critical`) | part of Flow's default (only with the "waits" setting) |
+| Target casting (an interrupt usable) | the interrupt is a fight candidate (92) | `ButtonPlan.lua:534`, `:544` | not a condition any more for a press's place: `FightKinds.lua` gives interrupts their press (0.35.988) |
+| Cooldown, usable, range, energy, combo points | the ring and the countdown on a press; never which spell it holds | `FightOrder.lua:450` (`FO.DueOf`), `FightMark.lua` | not a condition on the spell |
+| A modifier held | which press the big icon shows (a setting) | `HeldRing.lua`, `ExtraButton.lua` (`X.PaintButtonMod`) | a picture only |
+| Nobody pressed a due thing for half a minute | the button goes quiet | `ButtonsStay.lua:46` (`BS.QuietStep`), setting `ns.db.buttonsQuiet` | shown or hidden only |
+| "Always show" on a button | it stays up with its key's spell | `ButtonsStay.lua:170` (`BS.AlwaysOf`) | shown or hidden only |
+| Edit mode, the first-time set-up | every button shows | `ButtonsView.lua` (`BE.Enter`), `ButtonPreview.lua` | shown or hidden only |
+| Your own choice for a press | that press casts it | `ButtonPins.lua` (`BP.PinsNow`, `P.Overlay`), `Situations.lua` | the rule's first half |
+| Settings that switch a rule | `buttonsFightOrder` (the order across buttons), `buttonsFightKeep` (presses kept), `buttonsClassPresses` (the class's own presses when the order is off), `buttonsFormHold`, `buttonsOneJob`, `buttonsShare`, `buttonsDeck`, `buttonsQuiet` | `FightOrder.lua:46-49`, `ButtonPlan.lua:817`, `FormSpells.lua:270`, `Buttons.lua:91`, `:373`, `:669`, `ButtonsStay.lua:40` | Flow's default; see "Not done yet" |
+| Caches and timers | the plan is kept 0.2 s (`ButtonPlan.lua` `cache`), the fight order 0.2 s (`FightOrder.lua` `memo`), the form filter 5 s (`BP.DropsNow` `dropMemo`); button 2's key is re-picked every 0.25 s and its presses every 0.5 s | as named | delays only |
+
+Not found in the code that fills a button: mounted, swimming, on a flight, resting in an inn, indoors. Aquatic and
+Travel Form come through the form; the game greys out what it refuses.
+
+### Before and after, counted
+
+- **Before:** a press's spell could turn on about 20 things: form, hidden, in a fight, enemy targeted, dead
+  friend, role, jobs, hurt, a buff off, a cure due, the route's step, nothing due on button 2 (four fallbacks),
+  the pole, critical health, an interrupt usable, and for your own choices four levels of condition with a
+  castable test at each.
+- **After:** the situation (form or hidden, in a fight or out), your choice for it, and Flow's default. Out of a
+  fight four due things can take the key of the button with their job: rest, buffs, cures, the route's step.
+
+## Not done yet (said plainly)
+
+- **Buttons 2 to 4 don't follow a change of form in a fight.** Only button 1 has the game's form handler. Until
+  they have one, what they hold in a fight is the table of the situation you pulled in.
+- **Flow's default out of a fight is still dealt by score** (`BP.Candidates`, `BP.Allocate`), not read from a
+  table written ahead. It gives the same answer for the same situation and the same due things, but the code that
+  works it out was not reduced in 0.35.990: `ButtonPlan.lua`, `CareKeys.lua`, `Queue.lua` and button 2's idle
+  fallbacks in `BuffButton.lua` are all still called (checked by grep: `K.Plan`, `K.Shift`, `K.NoTwice`, `Q.Now`,
+  `Q.MoreList` and `X.Steps` each have a caller outside the tests), so none could be taken out blind, with no way
+  to run the game. The proposal in the notes folder (`buttons-situations-proposal.md`, phases 2 to 5) is the plan
+  for that: one secure header per button, driven by the situation.
+- **The settings above** still switch rules (`buttonsFightOrder` off brings back the class's own presses). Each is a
+  second path through the same code; once the layout by kind has been played, they should go.

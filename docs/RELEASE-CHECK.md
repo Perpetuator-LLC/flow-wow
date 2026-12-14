@@ -24,6 +24,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0f. Situations (0.35.990; unchecked)
+
+- [ ] `/flow buttons situations` names the situation you're in (your form, in a fight or out). Change form: it changes.
+- [ ] A press you gave a spell before this version (Flow Buttons, orange edge) still casts it in every form it did.
+- [ ] In Cat Form give a press a spell; change to Bear Form: that press is Flow's default again; back in Cat Form it's yours.
+- [ ] Prowl: a press you chose for Cat Form in a fight is still there (it was written for hidden too). Change it while prowling: Cat Form's stays as it was.
+
 ## 0e. Buttons show what they cast (0.35.989; unchecked)
 
 - [ ] In Cat Form, Prowl, open on a mob with button 1, then press button 2's key (Ferocious Bite with combo points): it casts. Its icon never shows a spell the key does nothing for.

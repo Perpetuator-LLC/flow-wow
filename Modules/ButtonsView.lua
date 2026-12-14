@@ -487,19 +487,19 @@ function V.CellTip(b, slot)
         local formPin = false
         for _, key in ipairs(keys) do
             lines[#lines + 1] = string.format("  %s: %s%s", P.CondName(key), P.Name(conds[key]), key == nowKey and " (now)" or "")
-            if P.Split(key) then formPin = true end
+            local kf = P.Split(key)
+            if kf and kf ~= "none" then formPin = true end
         end
         if formPin then
             lines[#lines + 1] = b == 1 and "A change of form in a fight swaps it (a spell; an item stays as it was at the pull)."
                 or "In a fight a change of form doesn't change buttons 2 to 4: the game lets them keep only what they had at the pull."
         end
     end
-    lines[#lines + 1] = "Click: a spell for each form and situation. Right-click: the one in use now back to Flow's choice."
+    lines[#lines + 1] = "Click: choose its spell for the situation you're in (" .. (P and P.CondName(nowKey) or "now") .. "). Right-click: Flow's default again."
     return lines
 end
--- A click on a cell: every condition (each form, in a fight, out of one) and what it casts there; each
--- opens the spells (ButtonPins.lua P.CondMenu, P.MenuItems). A right-click: the condition in use now back
--- to Flow's choice.
+-- A click on a cell: the spells for that press in the situation you're in (ButtonPins.lua P.MenuItems;
+-- 0.35.990: it was a menu of every condition first). A right-click: that situation's back to Flow's default.
 function V.CellClick(b, slot, mb)
     local P = ns.buttonPins
     if not P or busy() then return false end
@@ -513,7 +513,7 @@ function V.CellClick(b, slot, mb)
         return true
     end
     if not ns.menu then return false end
-    local function build() return P.CondMenu(b, slot, V.CellStep(b, slot)) end
+    local function build() return P.MenuItems(b, slot, V.CellStep(b, slot)) end
     local ok, items = pcall(build)
     if not ok then ns:Log("buttons", "press menu: " .. tostring(items)) return false end
     ns.menu:Open(items, { again = build })
