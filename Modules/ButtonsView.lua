@@ -411,6 +411,11 @@ end
 -------------------------------------------------------------------------------
 -- What button b's press casts now (the plan, out of a fight), and whether it's one you chose.
 function V.CellStep(b, slot)
+    -- (0.35.991) Another situation picked in the editor: its table (ButtonsSituations.lua).
+    if V.SitCell then
+        local picked, c = V.SitCell(b, slot)
+        if picked then return c and c.step or nil end
+    end
     local BP = ns.buttonPlan
     if not BP then return nil end
     local okP, plan = pcall(BP.Plan, InCombatLockdown(), nil)
@@ -448,6 +453,10 @@ function V.FillCells()
                 local pin, key
                 if P and P.Now then pin, key = P.Now(b, slot, fight) end
                 local mine = pin ~= nil
+                if V.SitCell then
+                    local picked, sc, pk = V.SitCell(b, slot)
+                    if picked then mine, key = (sc and sc.mine) or false, pk end
+                end
                 local others = P and P.Others and P.Others(b, slot, key) or 0
                 local col = mine and (T and T.arrow) or nil   -- (Flow's accent: one you chose)
                 if col then c.edge:SetColorTexture(col[1], col[2], col[3], 1) else c.edge:SetColorTexture(0.25, 0.25, 0.3, 1) end
@@ -473,10 +482,14 @@ function V.CellTip(b, slot)
     end
     local pin, nowKey
     if P and P.Now then pin, nowKey = P.Now(b, slot, InCombatLockdown()) end
+    if V.SitCell then
+        local picked, sc, pk = V.SitCell(b, slot)
+        if picked then pin, nowKey = (sc and sc.mine and sc.step) or nil, pk end
+    end
     if pin then
-        lines[#lines + 1] = string.format("Yours now (%s): %s.", P.CondName(nowKey), P.Name(pin))
+        lines[#lines + 1] = string.format("Yours (%s): %s.", P.CondName(nowKey), P.Name(pin))
     else
-        lines[#lines + 1] = "Flow's choice now, from the button's jobs."
+        lines[#lines + 1] = "Flow's default for " .. P.CondName(nowKey) .. "."
     end
     local conds = P and P.Conds and P.Conds(b, slot)
     if conds then
@@ -495,7 +508,7 @@ function V.CellTip(b, slot)
                 or "In a fight a change of form doesn't change buttons 2 to 4: the game lets them keep only what they had at the pull."
         end
     end
-    lines[#lines + 1] = "Click: choose its spell for the situation you're in (" .. (P and P.CondName(nowKey) or "now") .. "). Right-click: Flow's default again."
+    lines[#lines + 1] = "Click: choose its spell for " .. (P and P.CondName(nowKey) or "now") .. ". Right-click: Flow's default again."
     return lines
 end
 -- A click on a cell: the spells for that press in the situation you're in (ButtonPins.lua P.MenuItems;
@@ -506,6 +519,10 @@ function V.CellClick(b, slot, mb)
     if mb == "RightButton" then
         local pin, key
         if P.Now then pin, key = P.Now(b, slot, InCombatLockdown()) end
+        if V.SitCell then
+            local picked, _, pk = V.SitCell(b, slot)
+            if picked then pin, key = P.Of(b, slot, pk), pk end
+        end
         if pin and P.Set(b, slot, nil, key) then
             say(string.format("%s's %s (%s): Flow's choice again.", V.Title(b), P.NAMES[slot], P.CondName(key)))
             P.Changed()
@@ -513,7 +530,7 @@ function V.CellClick(b, slot, mb)
         return true
     end
     if not ns.menu then return false end
-    local function build() return P.MenuItems(b, slot, V.CellStep(b, slot)) end
+    local function build() return P.MenuItems(b, slot, V.CellStep(b, slot), V.SitKey and V.SitKey() or nil) end
     local ok, items = pcall(build)
     if not ok then ns:Log("buttons", "press menu: " .. tostring(items)) return false end
     ns.menu:Open(items, { again = build })

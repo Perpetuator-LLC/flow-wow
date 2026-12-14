@@ -73,6 +73,8 @@ whole list, one line a feature with where to click and the version it came in, a
 - **The route keeps its word over a logout** (0.35.927) and over a `/reload` (0.35.862).
 - **A recipe book of 1,688 recipes** comes with Flow, and Flow learns from every profession
   window you open (0.35.926).
+- **Every button for any situation, in one place** (0.35.991): Flow Buttons has a Situation line: pick
+  "Cat Form, in a fight", see and change every press, copy it to Bear Form, reset it.
 - **One rule for every press** (0.35.990): your choice for the situation you're in (your form, in a fight
   or out), else Flow's default; [docs/BUTTONS.md](docs/BUTTONS.md) lists them all.
 - **A spell for each form and situation on any press** (0.35.910), after **Choose what any press

@@ -68,6 +68,20 @@ A secure button can't change what it casts in combat. So:
 - A button's picture is read from what its key is set to cast (0.35.989), so it can't show a spell the
   key won't cast. A mismatch is the problem kind "press".
 
+## Seeing and changing it (0.35.991)
+
+Flow Buttons (right-click a Flow button, Edit buttons) has a **Situation** line under the keys
+(`Modules/ButtonsSituations.lua`):
+
+- the picker names the situation the Casts column shows, "(now)" when it's the one you're in; pick another and
+  the column is that situation's table (`S.Table(key)`: your choice where it can be cast, else `S.Default(key)`);
+- a click on a press chooses its spell for the situation shown, castable ones first (`S.Castable`);
+- **Copy to...** (`S.Copy`) and **Reset...** (`S.Reset`, one situation or all);
+- **All situations**: every situation on a line with all its presses.
+
+For a situation you're not in, Flow's default is exact on the Fight buttons (the layout the pull and the form
+handler write) and shown as it is now on the others (heals, cures, buffs don't go by form).
+
 ## What went (0.35.989 and 0.35.990)
 
 | Before | After |

@@ -1,0 +1,340 @@
+-------------------------------------------------------------------------------
+-- Flow - ButtonsSituations.lua
+-- (0.35.991) Flow Buttons' editor by situation.
+--
+-- "The user should be able to right-click, go to edit buttons, click button 1's key, and see what's
+-- assigned for each mode, and maybe a toggle to see all of them: 'I'm in cat form and in combat: what
+-- all the buttons look like'. Then change any or all of them, copy that to another mode ('I'm in bear
+-- form, copy cat form') ... A reset to default."
+--
+-- A strip in Flow Buttons (ButtonsView.lua), under the keys:
+--   Situation [ Cat Form, in a fight (now) ]   the Casts column shows every button's presses for it;
+--                                              a click on a press chooses its spell for that situation
+--   [ Copy to... ]                             its choices become another situation's
+--   [ Reset... ]                               this situation, or every one, back to Flow's default
+--   [ All situations ]                         a list under the window: every situation, every press
+-- The situation you're in is followed until you pick one; "(now)" marks it. The rule and the tables are
+-- Situations.lua's (S.Table, S.Copy, S.Reset); this file only shows them.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local V = ns.buttonsView
+if not V then return end
+
+V.SIT_H = 30          -- the strip's height, added to the window
+V.ALL_ROW = 20        -- a row of the list of all situations
+V.ALL_ICON = 15
+V.sit = nil           -- the situation picked (nil: the one you're in, followed)
+V.allOn = false       -- the list of all situations shown
+
+local function S() return ns.situations end
+local function fighting() return InCombatLockdown() and true or false end
+local function frameOf() return V._Frame and V._Frame() or nil end
+local function say(text)
+    local f = frameOf()
+    if f and f.status then f.status:SetText(text or "") end
+end
+
+-- The situation the Casts column shows.
+function V.SitKey()
+    local Sm = S()
+    if not Sm then return nil end
+    return V.sit or Sm.Now()
+end
+-- Is a situation other than the one you're in picked?
+function V.SitPicked()
+    local Sm = S()
+    return Sm ~= nil and V.sit ~= nil and V.sit ~= Sm.Now()
+end
+local tableMemo = { key = nil, at = -1, t = nil }
+local function tableFor(key)
+    local now = GetTime()
+    if tableMemo.key == key and tableMemo.t and now - tableMemo.at < 0.5 then return tableMemo.t end
+    local ok, t = pcall(S().Table, key)
+    tableMemo.key, tableMemo.at, tableMemo.t = key, now, ok and t or {}
+    return tableMemo.t
+end
+function V.SitForget() tableMemo.t = nil end
+-- For ButtonsView's cells: -> picked (false: the cell shows what the buttons hold now), the cell
+-- { step, mine } or nil, the situation's key.
+function V.SitCell(b, slot)
+    if not V.SitPicked() then return false, nil, V.SitKey() end
+    local t = tableFor(V.sit)
+    return true, t[b] and t[b][slot] or nil, V.sit
+end
+-- Picks a situation (nil: follow the one you're in).
+function V.SetSit(key)
+    local Sm = S()
+    if key ~= nil and not (Sm and Sm.IsKey(key)) then return false end
+    V.sit = key
+    V.SitForget()
+    V.FillSit()
+    if V.FillCells then pcall(V.FillCells) end
+    return true
+end
+
+-------------------------------------------------------------------------------
+-- The menus
+-------------------------------------------------------------------------------
+local function countWords(n) return n > 0 and string.format("  |cffffa040%d yours|r", n) or "" end
+-- The situations to pick from: "the one I'm in" first, then each.
+function V.SitItems()
+    local Sm, P = S(), ns.buttonPins
+    local now, store = Sm.Now(), P.Store()
+    local items = { { title = true, text = "Show every button's presses for" } }
+    items[#items + 1] = { text = "The situation I'm in (" .. Sm.Name(now) .. ")", radio = true, checked = V.sit == nil,
+        tip = "The Casts column follows you: change form and it shows that form's presses.",
+        func = function() V.SetSit(nil) end }
+    for _, key in ipairs(Sm.Keys()) do
+        items[#items + 1] = { text = Sm.Name(key) .. (key == now and "  |cff999999(now)|r" or "") .. countWords(Sm.Count(store, key)),
+            radio = true, checked = V.sit == key,
+            tip = "What every button's key and presses cast in this situation. Click a press there to choose its spell for it.",
+            func = function() V.SetSit(key) end }
+    end
+    return items
+end
+-- Copies the shown situation's choices to another. -> true when done
+function V.SitCopy(to)
+    local Sm, P = S(), ns.buttonPins
+    local from = V.SitKey()
+    if fighting() or not (Sm and P and from and Sm.IsKey(to)) or from == to then return false end
+    local n = Sm.Copy(P.Store(), from, to, P.Pinnable)
+    ns.buttonPlan.Invalidate()
+    ns:Log("buttons", string.format("situations: %s copied to %s (%d press(es) of yours)", Sm.Name(from), Sm.Name(to), n))
+    say(string.format("%s now has the same choices as %s (%d of yours; the rest is Flow's default there).", Sm.Name(to), Sm.Name(from), n))
+    V.SitForget()
+    P.Changed()
+    return true
+end
+function V.CopyItems()
+    local Sm = S()
+    local from = V.SitKey()
+    local items = { { title = true, text = "Copy " .. Sm.Name(from) .. " to" } }
+    for _, key in ipairs(Sm.Keys()) do
+        if key ~= from then
+            items[#items + 1] = { text = Sm.Name(key), disabled = fighting(),
+                tip = "Every press you chose for " .. Sm.Name(from) .. " becomes " .. Sm.Name(key) .. "'s too, and a press you left to Flow there is Flow's here. "
+                    .. "A spell that can't be cast in " .. Sm.Name(key) .. " gives way to Flow's default.",
+                func = function() V.SitCopy(key) end }
+        end
+    end
+    return items
+end
+-- Back to Flow's default: all = every situation, else the one shown. -> true when done
+function V.SitReset(all)
+    local Sm, P = S(), ns.buttonPins
+    if fighting() or not (Sm and P) then return false end
+    local key = (not all) and V.SitKey() or nil
+    local n = Sm.Reset(P.Store(), key)
+    ns.buttonPlan.Invalidate()
+    ns:Log("buttons", string.format("situations: %s back to Flow's default (%d choice(s) went)", key and Sm.Name(key) or "every situation", n))
+    say(string.format("%s: Flow's default again (%d of yours went).", key and Sm.Name(key) or "Every situation", n))
+    V.SitForget()
+    P.Changed()
+    return true
+end
+function V.ResetItems()
+    local Sm, P = S(), ns.buttonPins
+    local key = V.SitKey()
+    local store = P.Store()
+    local total = 0
+    for _, k in ipairs(Sm.Keys()) do total = total + Sm.Count(store, k) end
+    return {
+        { title = true, text = "Reset to Flow's default" },
+        { text = Sm.Name(key) .. countWords(Sm.Count(store, key)), disabled = fighting() or Sm.Count(store, key) == 0,
+          tip = "Every press in this situation back to Flow's default. The other situations keep your choices.",
+          func = function() V.SitReset(false) end },
+        { text = "Every situation" .. countWords(total), disabled = fighting() or next(store) == nil,
+          tip = "Every press in every situation back to Flow's default. Keys, places and jobs stay.",
+          func = function() V.SitReset(true) end },
+    }
+end
+local function openMenu(build)
+    if not ns.menu then return false end
+    local ok, items = pcall(build)
+    if not ok then ns:Log("buttons", "situations menu: " .. tostring(items)) return false end
+    ns.menu:Open(items, { again = build })
+    return true
+end
+
+-------------------------------------------------------------------------------
+-- The strip and the list
+-------------------------------------------------------------------------------
+local function small(parent, text, w)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w, 20)
+    b:SetText(text)
+    return b
+end
+local function tip(region, lines)
+    region:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        for i, l in ipairs(type(lines) == "function" and lines() or lines) do GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
+        GameTooltip:Show()
+    end)
+    region:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+local function iconOf(step) return V.IconOf and V.IconOf(step) or nil end
+
+local function buildStrip(f)
+    local s = {}
+    s.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    s.label:SetText("Situation")
+    s.pick = small(f, "", 236)
+    s.pick:SetPoint("LEFT", s.label, "RIGHT", 8, 0)
+    s.pick:SetScript("OnClick", function() openMenu(V.SitItems) end)
+    tip(s.pick, { "Which situation the Casts column shows", "A situation is your form (or hidden: Prowl, Stealth) and whether you're in a fight. "
+        .. "Each press casts your choice for the situation you're in, else Flow's default. Pick one to see and change every button's presses for it." })
+    s.copy = small(f, "Copy to...", 84)
+    s.copy:SetPoint("LEFT", s.pick, "RIGHT", 6, 0)
+    s.copy:SetScript("OnClick", function() openMenu(V.CopyItems) end)
+    tip(s.copy, { "Copy to another situation", "This situation's choices become another's: \"I'm in Bear Form, copy Cat Form\"." })
+    s.reset = small(f, "Reset...", 70)
+    s.reset:SetPoint("LEFT", s.copy, "RIGHT", 6, 0)
+    s.reset:SetScript("OnClick", function() openMenu(V.ResetItems) end)
+    tip(s.reset, { "Reset to Flow's default", "This situation, or every one." })
+    s.all = small(f, "All situations", 110)
+    s.all:SetPoint("LEFT", s.reset, "RIGHT", 6, 0)
+    s.all:SetScript("OnClick", function() V.SetAll(not V.allOn) end)
+    tip(s.all, { "All situations", "A list under this window: every situation with what every button's key and presses cast in it. Click a line to show it above." })
+    return s
+end
+-- The list of every situation, under the window (a part of it: it moves and closes with it).
+local function buildAll(f)
+    local a = CreateFrame("Frame", nil, f)
+    a:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
+    a:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -2)
+    a.bg = a:CreateTexture(nil, "BACKGROUND")
+    a.bg:SetAllPoints()
+    a.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    a.rows = {}
+    a:Hide()
+    return a
+end
+local function allRow(a, i)
+    local r = a.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, a)
+    r:SetHeight(V.ALL_ROW)
+    r:SetPoint("TOPLEFT", 8, -6 - (i - 1) * V.ALL_ROW)
+    r:SetPoint("TOPRIGHT", -8, -6 - (i - 1) * V.ALL_ROW)
+    r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+    r.hl:SetAllPoints()
+    r.hl:SetColorTexture(1, 1, 1, 0.12)
+    r.sel = r:CreateTexture(nil, "BACKGROUND")
+    r.sel:SetAllPoints()
+    r.sel:SetColorTexture(1, 0.55, 0.1, 0.18)
+    r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.name:SetPoint("LEFT", 4, 0)
+    r.name:SetWidth(200)
+    r.name:SetJustifyH("LEFT")
+    r.icons = {}
+    for b = 1, 4 do
+        r.icons[b] = {}
+        for n = 1, 5 do
+            local tex = r:CreateTexture(nil, "ARTWORK")
+            tex:SetSize(V.ALL_ICON, V.ALL_ICON)
+            tex:SetPoint("LEFT", 210 + (b - 1) * (5 * (V.ALL_ICON + 2) + 10) + (n - 1) * (V.ALL_ICON + 2), 0)
+            tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            r.icons[b][n] = tex
+        end
+    end
+    r:SetScript("OnClick", function(self) if self.key then V.SetSit(self.key) end end)
+    tip(r, function()
+        local Sm, P = S(), ns.buttonPins
+        local lines = { Sm.Name(r.key) }
+        local t = r.tab or {}
+        for b = 1, ns.buttons.Count() do
+            local parts = {}
+            for _, slot in ipairs(P.SLOTS) do
+                local c = t[b] and t[b][slot]
+                if c then parts[#parts + 1] = P.NAMES[slot] .. " " .. P.Name(c.step) .. (c.mine and " (yours)" or "") end
+            end
+            lines[#lines + 1] = V.Title(b) .. ": " .. (#parts > 0 and table.concat(parts, ", ") or "nothing")
+        end
+        lines[#lines + 1] = "Click: show it above, to change it."
+        return lines
+    end)
+    a.rows[i] = r
+    return r
+end
+function V.FillAll()
+    local f = frameOf()
+    local a = f and f.sitAll
+    if not a then return end
+    a:SetShown(V.allOn)
+    if not V.allOn then return end
+    local Sm, P = S(), ns.buttonPins
+    local keys = Sm.Keys()
+    local now, shown, count = Sm.Now(), V.SitKey(), ns.buttons.Count()
+    for i, key in ipairs(keys) do
+        local r = allRow(a, i)
+        local ok, t = pcall(Sm.Table, key)
+        t = ok and t or {}
+        r.key, r.tab = key, t
+        r.name:SetText(Sm.Name(key) .. (key == now and "  |cff999999(now)|r" or ""))
+        r.sel:SetShown(key == shown)
+        for b = 1, 4 do
+            for n, slot in ipairs(P.SLOTS) do
+                local tex = r.icons[b][n]
+                local c = b <= count and t[b] and t[b][slot] or nil
+                tex:SetShown(b <= count)
+                tex:SetTexture(c and iconOf(c.step) or "Interface\\Icons\\INV_Misc_QuestionMark")
+                tex:SetDesaturated(c == nil)
+                tex:SetAlpha(c and 1 or 0.2)
+                -- (Yours: Flow's accent, as the cells above mark them.)
+                if c and c.mine then tex:SetVertexColor(1, 0.75, 0.45) else tex:SetVertexColor(1, 1, 1) end
+            end
+        end
+        r:Show()
+    end
+    for i = #keys + 1, #a.rows do a.rows[i]:Hide() end
+    a:SetHeight(#keys * V.ALL_ROW + 12)
+end
+function V.SetAll(on)
+    V.allOn = on and true or false
+    V.FillAll()
+    local f = frameOf()
+    if f and f.sitStrip then
+        if V.allOn then f.sitStrip.all:LockHighlight() else f.sitStrip.all:UnlockHighlight() end
+    end
+    return V.allOn
+end
+-- The strip's words and place; the window made taller for it.
+function V.FillSit()
+    local f = frameOf()
+    local Sm = S()
+    if not (f and Sm and f.rows) then return end
+    f.sitStrip = f.sitStrip or buildStrip(f)
+    f.sitAll = f.sitAll or buildAll(f)
+    local s = f.sitStrip
+    local count = ns.buttons.Count()
+    f:SetHeight(V.Height(count) + V.SIT_H)
+    s.label:ClearAllPoints()
+    s.label:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 10 - (count >= 2 and 30 or 0))
+    local key, now = V.SitKey(), Sm.Now()
+    s.pick:SetText(Sm.Name(key) .. (key == now and " (now)" or ""))
+    local fight = fighting()
+    s.copy:SetEnabled(not fight)
+    s.reset:SetEnabled(not fight)
+    if f.castsLabel then
+        f.castsLabel:SetText(V.SitPicked() and "Casts there (click to choose)" or "Casts (click to choose)")
+    end
+    V.FillAll()
+end
+
+-- ButtonsView's own fill, then the strip (kept first and called: the later file adds to it).
+local fill = V.Fill
+function V:Fill()
+    fill(self)
+    pcall(V.FillSit)
+end
+-- A press's menu chose something: the tables are read again.
+local P0 = ns.buttonPins
+if P0 and P0.Changed then
+    local changed = P0.Changed
+    function P0.Changed()
+        V.SitForget()
+        changed()
+    end
+end

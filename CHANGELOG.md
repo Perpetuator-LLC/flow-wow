@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.991
+
+- **Flow Buttons shows and edits every button for any situation** (not checked in game yet). "See what's
+  assigned for each mode, and maybe a toggle to see all of them: 'I'm in cat form and in combat: what all the
+  buttons look like'. Then change any or all of them, copy that to another mode ... a reset to default."
+  Right-click a Flow button, Edit buttons: under the keys there's now a line, **Situation**. Its button names
+  the one the Casts column shows ("Cat Form, in a fight (now)"); click it to pick another, and the column
+  shows every button's key and presses for that one, with yours edged in orange. Click a press to choose its
+  spell for that situation: the spells you can cast there come first, the others after in grey. **Copy to...**
+  gives another situation the same choices ("I'm in Bear Form, copy Cat Form"). **Reset...** puts this
+  situation, or every one, back to Flow's default. **All situations** opens a list under the window: every
+  situation on a line with all its presses; click a line to show it above. Button 1's key stays Flow's own
+  pick. In a fight a change of form still changes only button 1; buttons 2 to 4 keep the table of the
+  situation you pulled in (docs/BUTTONS.md says why).
+
 ## 0.35.990
 
 - **One rule for what a press casts: your choice for the situation you're in, else Flow's default**

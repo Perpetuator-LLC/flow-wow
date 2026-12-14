@@ -373,3 +373,74 @@ function S.Lines()
     end
     return out
 end
+
+-------------------------------------------------------------------------------
+-- (0.35.991) A whole situation at once, for Flow Buttons' editor
+-------------------------------------------------------------------------------
+-- The form the game is in for a situation's form: nil for none, the hidden one's base (Cat Form) for stealth.
+function S.RealForm(form)
+    if form == S.NONE or form == nil then return nil end
+    if form == S.STEALTH then return S.StealthBase() end
+    return form
+end
+-- Pure: can a spell be cast in a situation? known; needs: the forms it asks for (nil: any); abilityForm: the
+-- form whose own ability it is; real: the game's form there; hidden; fight; noFight: the game refuses it in one.
+function S.CastableOf(known, needs, abilityForm, real, hidden, fight, noFight, isStealth)
+    if not known then return false end
+    if fight and noFight then return false end
+    if fight and isStealth and not hidden then return false end   -- (Prowl, Stealth: not once the fight is on)
+    if abilityForm and abilityForm ~= real then return false end
+    if type(needs) == "table" and #needs > 0 then
+        local ok = false
+        for _, f in ipairs(needs) do if f == real then ok = true end end
+        if not ok then return false end
+    end
+    return true
+end
+function S.Castable(spell, key)
+    local form, mode = S.Split(key)
+    if not form or type(spell) ~= "string" then return true end   -- (an item, or no situation: no saying)
+    local E, FS, SR, NF = ns.rotation, ns.formSpells, ns.spellRoles, ns.noFight
+    local ok, res = pcall(function()
+        local role, needs
+        if SR and SR.Of then role, needs = SR.Of(spell) end
+        local abil = FS and FS.FormAbilities and FS.FormAbilities() or {}
+        return S.CastableOf(E.Knows and E:Knows(spell) or false, needs, abil[spell], S.RealForm(form), form == S.STEALTH,
+            mode == "fight", NF and NF.No and NF.No(spell) or false, role == "stealth")
+    end)
+    return not ok or res
+end
+-- Pure: a list with the entries castable(entry) says yes to first, each group in its own order.
+function S.CastableFirst(list, castable)
+    local yes, no = {}, {}
+    for _, e in ipairs(list or {}) do
+        if castable(e) then yes[#yes + 1] = e else no[#no + 1] = e end
+    end
+    for _, e in ipairs(no) do yes[#yes + 1] = e end
+    return yes, #yes - #no
+end
+-- Pure: a situation's table. def: Flow's default { [b] = { [slot] = step } }; store: your choices; slots;
+-- count: how many buttons; pinnable(b, slot); usable(pin). -> { [b] = { [slot] = { step, mine } } }
+function S.TableOf(key, def, store, slots, count, pinnable, usable)
+    local out = {}
+    for b = 1, count or 1 do
+        out[b] = {}
+        for _, slot in ipairs(slots or {}) do
+            local conds = type(store) == "table" and type(store[b]) == "table" and store[b][slot] or nil
+            local flow = def and def[b] and def[b][slot] or nil
+            if pinnable and not pinnable(b, slot) then conds = nil end
+            local got, whose = S.Resolve(conds, key, flow, usable)
+            if got then out[b][slot] = { step = got, mine = whose == "yours" } end
+        end
+    end
+    return out
+end
+function S.Table(key)
+    local P, J = ns.buttonPins, ns.buttons
+    if not (P and J) then return {} end
+    local form = S.Split(key)
+    local real = S.RealForm(form)
+    local can = P.UsableNow()
+    local def = S.Default(key)
+    return S.TableOf(key, def, P.Store(), P.SLOTS, J.Count(), P.Pinnable, function(pin) return can(pin, real) end)
+end

@@ -22,6 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.991** Every button's presses for any situation, at once: pick it, change a press (castable spells first), Copy to another, Reset one or all, and a list of all situations. *Right-click a Flow button, Edit buttons: the Situation line under the keys*
 - **0.35.990** One rule for a press: your choice for the situation you're in (your form or hidden, in a fight or out), else Flow's default; the old "Always" and per-form choices are written into each situation. *Flow Buttons: click a press; `/flow buttons situations`; docs/BUTTONS.md*
 - **0.35.989** A button never shows a spell its key won't cast (a pull from Prowl emptied a key while its icon stayed). *Just happens*
 - **0.35.988** Fight presses by kind and kept where they are: opener then builder on Q, debuffs on Shift + Q and Ctrl + Q, finishers on E, Shift + E, Ctrl + E, rare ones on Alt and Ctrl + Shift; prowling changes only Q; the tooltip says each press's kind (not checked in game). *Flow Settings, Easy keys: "Keep my fight presses where they are"*; diagnostics "fight order", "by kind"

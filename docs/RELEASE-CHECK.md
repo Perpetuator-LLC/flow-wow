@@ -24,6 +24,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0g. The editor by situation (0.35.991; unchecked)
+
+- [ ] Right-click a Flow button, Edit buttons. **See:** a "Situation" line under the keys naming where you are, with "(now)".
+- [ ] Click it and pick another (Bear Form, in a fight). **See:** the Casts column changes to that form's presses.
+- [ ] Click a press there, choose a spell: castable ones first, others grey. Go into that form: the press casts it.
+- [ ] Copy to... another situation, then look at it: the same orange-edged presses.
+- [ ] Reset... this situation: its orange edges go; the other keeps them. Reset every situation: none left.
+- [ ] All situations: a list under the window, a line each; click a line: shown above. Nothing overlaps the Swap row or the status line.
+
 ## 0f. Situations (0.35.990; unchecked)
 
 - [ ] `/flow buttons situations` names the situation you're in (your form, in a fight or out). Change form: it changes.

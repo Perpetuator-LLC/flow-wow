@@ -162,6 +162,12 @@ situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `
 `S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
 that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
 
+(0.35.991) **The editor by situation** is `Modules/ButtonsSituations.lua`, an addition to `ns.buttonsView` (it keeps
+`V.Fill` and `P.Changed` first and calls them): `V.sit` (the picked key, nil: follow), `V.SitKey`, `V.SitCell(b, slot)`
+(read by `V.CellStep`, `V.FillCells`, `V.CellTip`, `V.CellClick`), `V.SitItems` / `V.CopyItems` / `V.ResetItems` (menus),
+`V.SitCopy`, `V.SitReset`, `V.SetAll` / `V.FillAll` (the list under the window, a child of it). The tables are
+`S.Table(key)` / `S.TableOf` (pure), castable-first is `S.Castable` / `S.CastableOf` / `S.CastableFirst`.
+
 (0.35.988) **What each fight spell is for, and its press** are `ns.fightKinds` (`Modules/Rotation/FightKinds.lua`).
 `FK.Of(spell)` gives its kind (registry `fightKind`, else its `spellRole`, else the game's text through
 `FK.FromText`, else filler). `FK.Layout(order, buttons, kindOf, reserved)` places them: button 1's key is the

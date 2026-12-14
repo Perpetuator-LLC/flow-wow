@@ -433,13 +433,19 @@ function P.MenuItems(b, slot, now, cond)
     end
     local okC, cands = pcall(BP.Candidates, false)
     local choices = P.Choices(okC and cands or nil)
+    -- (0.35.991) The spells that can be cast in that situation first; the others after, greyed (yours to choose all the same).
+    local S = ns.situations
+    local function castable(c) return not (S and c.spell) or S.Castable(c.spell, cond) end
     for _, section in ipairs(P.SECTIONS) do
-        local list = choices[section]
+        local list, nYes = choices[section], nil
+        if S then list, nYes = S.CastableFirst(list, castable) end
         if #list > 0 then
             items[#items + 1] = { title = true, text = section }
-            for _, c in ipairs(list) do
+            for i, c in ipairs(list) do
                 local id = BP.Id(c)
-                items[#items + 1] = { text = c.spell or c.name, radio = true, checked = pin ~= nil and BP.Id(pin) == id, disabled = fight,
+                local grey = nYes ~= nil and i > nYes
+                items[#items + 1] = { text = grey and ("|cff808080" .. tostring(c.spell or c.name) .. "|r") or (c.spell or c.name), radio = true,
+                    tip = grey and ("Not castable in " .. P.CondName(cond) .. " (another form's, or not in a fight). You can still choose it; Flow's default stands in while it can't be cast.") or nil, checked = pin ~= nil and BP.Id(pin) == id, disabled = fight,
                     func = function() P.Set(b, slot, c, cond); P.Changed() end }
             end
         end
