@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.1026
+
+- **Level it fast: the plan, in order, with its cost** (not checked in game yet). "Always be told what to buy, the
+  optimal path, which recipes to get, and Flow guiding them through getting the recipes and the levelling."
+  - A profession on "Level it fast" aims as high as its trainer lets you now, not at your level's pace.
+  - Point at its button in Flow Professions (or type `/flow profchoice alchemy plan`): from your skill, in order,
+    which recipe to learn and where (trainer, vendor or auction house, with its price), what to buy and where it's
+    cheaper (a vendor or the auction house), and what to make, from which skill to which. The line under says the
+    total: "Alchemy: fast: about 4g 20s at the auction house to reach 150 (6 things to buy)".
+  - What you hold is used first; only what you're short of is bought. A thing with no price seen yet is counted, not
+    guessed.
+  - The route's buy steps (and Flow Auctions' Buy view) cover the whole path, and a recipe sold as an item, not only
+    the next step; up to nine tenths of your gold instead of a fifth. Each step still has its price, so the route
+    waits until you can pay.
+
 ## 0.35.1025
 
 - **One choice per profession: level it as you go, level it fast, or not now** (not checked in game yet). "I toggled

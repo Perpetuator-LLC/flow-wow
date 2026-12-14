@@ -22,6 +22,8 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Level it fast shows the plan** (0.35.1026, not checked in game yet): point at a profession's Fast button in Flow
+  Professions: which recipes to learn, what to buy and where it's cheaper, what to make, and the total.
 - **One choice per profession** (0.35.1025, not checked in game yet): Level it as I go, Level it fast (buy at the
   auction house) or Not now (sell its materials), on each row of Flow Professions. No more "sell all" and "keep for"
   ticked against each other.
@@ -774,7 +776,9 @@ whole list, one line a feature with where to click and the version it came in, a
   its materials are sold or listed, no steps for it; a gathering profession whose craft is Not now
   sells what it gathers. A line says what your choice does ("Alchemy: not now: 38 materials will be
   sold, worth about 4g"). It replaced "sell all" and "keep for", which could both be ticked.
-  `/flow profchoice alchemy notnow`.
+  `/flow profchoice alchemy notnow`. On Level it fast, pointing at its button (or `/flow profchoice alchemy plan`)
+  shows the plan from your skill, in order: the recipes to learn and where, what to buy and where it's cheaper, what to
+  make, and the total (0.35.1026).
 - **The game's own marker on your next step**: Flow hands the game your step as its map pin, so the
   game draws its marker for it, with its up and down arrows (Flow Settings, Finding your way;
   `/flow gamepin off`). A pin of your own is never replaced.

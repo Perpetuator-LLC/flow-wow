@@ -198,6 +198,7 @@ function PC.Set(prof, mode)
         pcall(ns.nav.SetKind, ns.nav, "professions", true)
     end
     if ns.professions and ns.professions.Changed then ns.professions.Changed() end
+    if PC.ForgetPlans then PC.ForgetPlans() end
     PC.Refresh()
     return true, moves
 end
@@ -285,7 +286,7 @@ function PC.RouteMenuItems()
     return items
 end
 
--- /flow profession <name> asgo | fast | notnow
+-- /flow profchoice <name> asgo | fast | notnow | plan
 ns.commands.profchoice = function(arg)
     local a = (arg or ""):lower()
     for _, name in ipairs({ "Mining", "Herbalism", "Skinning", "Fishing", "Blacksmithing", "Engineering", "Alchemy",
@@ -294,10 +295,135 @@ ns.commands.profchoice = function(arg)
             local mode = a:find("fast", 1, true) and PC.FAST or a:find("not", 1, true) and PC.NOTNOW
                 or (a:find("go", 1, true) or a:find("asgo", 1, true)) and PC.ASGO or nil
             if mode then PC.Set(name, mode) end
+            if a:find("plan", 1, true) then
+                local okP, plan = pcall(PC.FastPlan, name)
+                local lines = okP and PC.FastLines(plan) or {}
+                if #lines == 0 then ns:Print(name .. ": no plan (no levelling guide, or the game isn't reporting your skill)") end
+                for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else print("  " .. l) end end
+                return
+            end
             ns:Print(PC.Effect(name))
             return
         end
     end
     for _, n in ipairs(PC.Names()) do ns:Print(PC.Effect(n)) end
-    ns:Print("/flow profchoice <profession> asgo | fast | notnow")
+    ns:Print("/flow profchoice <profession> asgo | fast | notnow | plan")
 end
+
+-------------------------------------------------------------------------------
+-- Level it fast: the plan (0.35.1026)
+-------------------------------------------------------------------------------
+-- "Always be told what to buy, the optimal path, which recipes to get, and Flow guiding them through
+-- getting the recipes and the levelling." No second planner: the path is the skill plan's own
+-- (SP._simulate, through the Crafting Plan's CP.Plans, which on Fast aims at the cap instead of your
+-- level's pace), the shopping is the Crafting Plan's (CP.Shopping, every stage for a Fast profession).
+-- This adds it up: each stage in order (learn the recipe, buy what you're short of, make it), what
+-- each thing costs at the cheaper of a vendor and the auction house, and the total.
+
+-- Pure: the plan from one profession's stages.
+--   p: { prof, rank, target, stages } (CP.Plans's); price(id) -> auction copper each or nil;
+--   vendor(id) -> vendor copper each or nil; recipeCost(prof, stage) -> copper, where ("trainer"|"vendor"|"auction") or nil
+-- -> { prof, rank, target, total, buys, unpriced, lines = { text }, rows = { { id, n, each, cost, where } } }
+function PC.FastPlanOf(p, price, vendor, recipeCost, name, money)
+    money = money or ns.Money
+    name = name or function(id) return "item " .. id end
+    local out = { prof = p.prof, rank = p.rank, target = p.target, total = 0, buys = 0, unpriced = 0, lines = {}, rows = {} }
+    local by = {}
+    local function cheapest(id)
+        local a, v = price and price(id), vendor and vendor(id)
+        a = (type(a) == "number" and a > 0) and a or nil
+        v = (type(v) == "number" and v > 0) and v or nil
+        if v and (not a or v <= a) then return v, "vendor" end
+        if a then return a, "auction" end
+        return nil
+    end
+    local WHERE = { vendor = "from a vendor", auction = "at the auction house", trainer = "from the trainer" }
+    for _, st in ipairs(p.stages or {}) do
+        if not st.known then
+            local c, where = nil, nil
+            if recipeCost then c, where = recipeCost(p.prof, st) end
+            if not c and st.recipeItem then c, where = cheapest(st.recipeItem) end
+            if c then out.total = out.total + c end
+            out.lines[#out.lines + 1] = string.format("Learn %s%s%s", tostring(st.recipe),
+                where and (" " .. WHERE[where]) or "", c and (" (" .. tostring(money(c)) .. ")") or "")
+        end
+        local parts = {}
+        for _, m in ipairs(st.mats or {}) do
+            if (m.short or 0) > 0 then
+                local each, where = cheapest(m.id)
+                local row = by[m.id]
+                if not row then
+                    row = { id = m.id, n = 0, each = each, where = where, cost = 0 }
+                    by[m.id] = row
+                    out.rows[#out.rows + 1] = row
+                end
+                row.n = row.n + m.short
+                if each then
+                    local c = math.ceil(each * m.short)
+                    row.cost = row.cost + c
+                    out.total = out.total + c
+                    parts[#parts + 1] = string.format("%d %s %s (%s)", m.short, tostring(name(m.id)), WHERE[where], tostring(money(c)))
+                else
+                    out.unpriced = out.unpriced + 1
+                    parts[#parts + 1] = string.format("%d %s (no price seen yet)", m.short, tostring(name(m.id)))
+                end
+            end
+        end
+        if #parts > 0 then out.lines[#out.lines + 1] = "Buy " .. table.concat(parts, ", ") end
+        local span = (st.from and st.to) and string.format(" (%d to %d)", st.from, st.to) or ""
+        out.lines[#out.lines + 1] = string.format("Make %d %s%s", st.crafts or 0, tostring(st.recipe), span)
+    end
+    out.buys = #out.rows
+    return out
+end
+
+-- Pure: its words, a head line and the steps.
+function PC.FastLines(plan, money)
+    money = money or ns.Money
+    if not plan then return {} end
+    local out = { string.format("%s %d to %d: about %s%s", tostring(plan.prof), plan.rank or 0, plan.target or 0,
+        tostring(money(plan.total or 0)), (plan.unpriced or 0) > 0 and string.format(" and %d thing%s with no price seen yet",
+            plan.unpriced, plan.unpriced == 1 and "" or "s") or "") }
+    for i, l in ipairs(plan.lines or {}) do out[#out + 1] = string.format("%d. %s", i, l) end
+    return out
+end
+
+local fastCache = {}
+-- The plan now, for a profession of yours (nil: no guide, or Flow can't tell your skill). Kept for 10 s.
+function PC.FastPlan(prof)
+    local now = GetTime and GetTime() or 0
+    local c = fastCache[prof]
+    if c and now - c.at < 10 then return c.plan end
+    local CP = ns.craftPlan
+    if not (CP and CP.Plans) then return nil end
+    local plan
+    for _, p in ipairs(CP.Plans() or {}) do
+        if p.prof == prof and p.stages then
+            local AH = ns.auction
+            local RS = ns.recipeSources
+            plan = PC.FastPlanOf(p,
+                function(id)
+                    if not (AH and AH.Price) then return nil end
+                    local ok, v = pcall(AH.Price, AH, id)
+                    return ok and v or nil
+                end,
+                function(id)
+                    local src = ns:Get("itemSource", id)
+                    return type(src) == "table" and src.vendor and src.price or nil
+                end,
+                function(pr, st)
+                    local row = RS and RS.Row and RS.Row(pr, st.recipe, ns.db and ns.db.recipeSources)
+                    if row and row.cost and not st.recipeItem then return row.cost, "trainer" end
+                    return nil
+                end,
+                function(id)
+                    local ok, n = pcall(function() return ns.api.ItemInfo and ns.api.ItemInfo(id) end)
+                    return ok and type(n) == "string" and n or ("item " .. id)
+                end,
+                AH and AH.Money or ns.Money)
+        end
+    end
+    fastCache[prof] = { at = now, plan = plan }
+    return plan
+end
+function PC.ForgetPlans() fastCache = {} end

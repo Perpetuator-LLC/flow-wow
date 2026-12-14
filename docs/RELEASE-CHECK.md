@@ -24,6 +24,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0u. Level it fast: the plan (0.35.1026; unchecked)
+
+- [ ] Flow Professions, Alchemy (or any craft you have): Level it fast. **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button lists Learn / Buy / Make in order.
+- [ ] `/flow profchoice alchemy plan`. **See:** the same steps in chat, numbered.
+- [ ] **See:** the route has "Buy N X at the auction house (about ...)" steps for the whole path, and Flow Auctions' Buy view lists them. Back to As I go: they're gone.
+
 ## 0t. One choice per profession (0.35.1025; unchecked)
 
 - [ ] `/flow professions`. **See:** a button beside every profession (As I go, Fast (buy), Not now); no "sell all" or "keep for" ticks. A character that had Alchemy unticked and Herbalism on sell all shows both as Not now.

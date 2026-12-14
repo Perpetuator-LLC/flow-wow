@@ -31,7 +31,7 @@ function CP.Stages(order, crafts, spans, stock, known)
         local n = math.ceil((crafts and crafts[s]) or 0)
         local span = spans and spans[s] or {}
         local st = { recipe = s.recipe, from = span[1], to = span[2], crafts = n, can = n, mats = {},
-                     known = (not known) or known(s.recipe) or false, learn = s.learn }
+                     known = (not known) or known(s.recipe) or false, learn = s.learn, recipeItem = s.recipeItem }
         local ids = {}
         for id in pairs(s.mats or {}) do ids[#ids + 1] = id end
         table.sort(ids)
@@ -197,27 +197,41 @@ end
 -- The skill plan's own steps (kill for it, buy from a vendor) stay as they
 -- are: buying is offered beside them, and what you buy they no longer ask for.
 CP.BUY_SHARE = 0.2
+CP.FAST_SHARE = 0.9   -- (0.35.1026: a profession on "Level it fast")
 
 -- Pure: what the next step of each profession is short of, per material.
 --   plans: CP.Plans's; price(itemID) -> copper each or nil
 --   -> { { id, need, price, cost, profs = { name } } }, cheapest first (no price last)
-function CP.Shopping(plans, price)
+--   whole(prof) (0.35.1026, optional): true for a profession on "Level it fast" (ProfChoice.lua): every
+--   stage of its path is bought for, not only the next, and a recipe sold as an item is bought too.
+function CP.Shopping(plans, price, whole)
     local by, out = {}, {}
-    for _, p in ipairs(plans or {}) do
-        local st
-        for _, s in ipairs(p.stages or {}) do
-            if s.known then st = s break end   -- (a recipe you don't know yet can't be made: its materials can wait)
+    local function want(id, n, prof, recipe)
+        local row = by[id]
+        if not row then
+            row = { id = id, need = 0, profs = {} }
+            by[id] = row
+            out[#out + 1] = row
         end
-        for _, m in ipairs(st and st.mats or {}) do
-            if (m.short or 0) > 0 then
-                local row = by[m.id]
-                if not row then
-                    row = { id = m.id, need = 0, profs = {} }
-                    by[m.id] = row
-                    out[#out + 1] = row
-                end
-                row.need = row.need + m.short
-                row.profs[#row.profs + 1] = p.prof
+        row.need = row.need + n
+        row.recipe = row.recipe or recipe
+        local seen = false
+        for _, x in ipairs(row.profs) do if x == prof then seen = true end end
+        if not seen then row.profs[#row.profs + 1] = prof end
+    end
+    for _, p in ipairs(plans or {}) do
+        local stages = {}
+        if whole and whole(p.prof) then
+            stages = p.stages or {}
+        else
+            for _, s in ipairs(p.stages or {}) do
+                if s.known then stages[1] = s break end   -- (a recipe you don't know yet can't be made: its materials can wait)
+            end
+        end
+        for _, st in ipairs(stages) do
+            if not st.known and st.recipeItem then want(st.recipeItem, 1, p.prof, st.recipe) end
+            for _, m in ipairs(st.mats or {}) do
+                if (m.short or 0) > 0 then want(m.id, m.short, p.prof) end
             end
         end
     end
@@ -266,7 +280,8 @@ function CP.Budget(rows, money, share)
             left = left - row.cost
             total = total + row.cost
         else
-            row.why = string.format("more than a fifth of your gold together with the rest")
+            row.why = (share or CP.BUY_SHARE) >= 0.5 and "more than you have together with the rest"
+                or "more than a fifth of your gold together with the rest"
         end
     end
     return rows, total
@@ -294,18 +309,21 @@ end
 
 -- Your shopping list now.
 function CP.ShoppingNow(plans)
+    local PC = ns.profChoice
     local AH = ns.auction
     local rows = CP.Shopping(plans or CP.Plans(), function(id)
         if not (AH and AH.Price) then return nil end
         local ok, p = pcall(AH.Price, AH, id)
         return ok and p or nil
-    end)
+    end, PC and PC.IsFast)
     -- What a vendor sells it for (Guides.lua's item sources).
     for _, row in ipairs(rows) do
         local src = ns:Get("itemSource", row.id)
         if type(src) == "table" and src.vendor and type(src.price) == "number" then row.vendor = src.price end
     end
-    return CP.Budget(rows, GetMoney and GetMoney() or 0, CP.BUY_SHARE)
+    -- (0.35.1026) A profession on "Level it fast": you mean to spend, so most of your gold, not a fifth.
+    -- Each buy is still a step with its price: the route waits until you can pay it.
+    return CP.Budget(rows, GetMoney and GetMoney() or 0, (PC and PC.AnyFast()) and CP.FAST_SHARE or CP.BUY_SHARE)
 end
 
 -- On the route: a step at an auction house for each thing to buy.

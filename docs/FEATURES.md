@@ -270,6 +270,7 @@ list to walk through.
 
 ## Professions
 
+- **0.35.1026** Level it fast: the cheapest way up from your skill, in order (learn, buy, make), with each thing's price at the cheaper of a vendor and the auction house and the total; the route buys for the whole path (not checked in game). *Flow Professions, point at a profession's Fast button; `/flow profchoice alchemy plan`*
 - **0.35.1025** What to do with each profession, one choice: Level it as I go (keep its materials, nothing bought), Level it fast (buy what's needed at the auction house, as route steps) or Not now (sell its materials, no steps); it replaced "sell all" and "keep for", which could contradict (not checked in game). *Flow Professions, the button on each profession's row; the profession arrow's right-click menu; `/flow profchoice`*
 - **0.35.973** "Used in" lines on a material's tooltip: the recipes you know that use it (off until you tick it; not checked in game). *Flow Settings, Loot and selling: "Recipes that use it, on a material's tooltip"*
 - **0.35.973** Flow Batch, "Almost: what you're missing": recipes at most two kinds of material short, or short only of things a vendor sells, with how many and who sells it. *Flow Batch, under Make; `/flow batch`*

@@ -110,3 +110,49 @@ ns:Register("test", "click: Flow Professions' choice on a profession's row, and 
     end)
     t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+ns:Register("test", "profchoice: Level it fast: the cheapest path, what to buy, the recipes, the total", function(t)
+    local PC, CP = ns.profChoice, ns.craftPlan
+    local coin = function(c) return c .. "c" end
+    local p = { prof = "Alchemy", rank = 60, target = 110, stages = {
+        { recipe = "Minor Healing Potion", from = 60, to = 80, crafts = 20, known = true,
+          mats = { { id = 2447, need = 20, have = 5, short = 15 }, { id = 3371, need = 20, have = 20, short = 0 } } },
+        { recipe = "Elixir of Wisdom", from = 80, to = 110, crafts = 30, known = false, recipeItem = 9000,
+          mats = { { id = 785, need = 60, have = 0, short = 60 }, { id = 3371, need = 30, have = 0, short = 30 } } },
+    } }
+    local auction = { [2447] = 10, [785] = 20, [9000] = 500 }
+    local vendor = { [3371] = 4, [9000] = 900 }
+    local plan = PC.FastPlanOf(p, function(id) return auction[id] end, function(id) return vendor[id] end, nil,
+        function(id) return "#" .. id end, coin)
+    -- 15 x 10 + 500 (the recipe: the auction house beats the vendor) + 60 x 20 + 30 x 4 (vial: the vendor)
+    t:eq(plan.total, 150 + 500 + 1200 + 120, "the total: materials at the cheaper place, and the recipe")
+    t:eq(plan.buys, 3, "three things to buy (what you hold isn't bought)")
+    t:eq(plan.lines[1], "Buy 15 #2447 at the auction house (150c)", "in order: buy for the first stage")
+    t:eq(plan.lines[2], "Make 20 Minor Healing Potion (60 to 80)", "then make it")
+    t:eq(plan.lines[3], "Learn Elixir of Wisdom at the auction house (500c)", "then learn the next recipe")
+    t:ok(plan.lines[4]:find("30 #3371 from a vendor (120c)", 1, true) ~= nil, "a vendor's thing is bought from the vendor")
+    local trained = PC.FastPlanOf(p, function(id) return auction[id] end, nil, function() return 300, "trainer" end, nil, coin)
+    t:eq(trained.lines[3], "Learn Elixir of Wisdom from the trainer (300c)", "a trainer's recipe, at the trainer's price")
+    local none = PC.FastPlanOf(p, function() return nil end, nil, nil, nil, coin)
+    t:ok(none.unpriced == 3 and none.total == 0, "no price seen: counted, not guessed")
+    t:ok(PC.FastLines(plan, coin)[1] == "Alchemy 60 to 110: about 1970c", "the head line")
+    t:ok(PC.EffectText("Alchemy", "fast", 0, 0, coin, plan):find("about 1970c at the auction house to reach 110", 1, true) ~= nil,
+        "the choice's line says the cost")
+    -- The Crafting Plan's shopping: on Fast every stage is bought for, and the recipe item too.
+    local rows = CP.Shopping({ p }, function(id) return auction[id] end, function() return true end)
+    local ids = {}
+    for _, r in ipairs(rows) do ids[r.id] = r.need end
+    t:ok(ids[2447] == 15 and ids[785] == 60 and ids[9000] == 1, "fast: the whole path, and the recipe")
+    rows = CP.Shopping({ p }, function(id) return auction[id] end)
+    ids = {}
+    for _, r in ipairs(rows) do ids[r.id] = r.need end
+    t:ok(ids[2447] == 15 and ids[785] == nil, "as I go: only the next step you know")
+    local _, total = CP.Budget(CP.Shopping({ p }, function(id) return auction[id] end, function() return true end), 2000, CP.FAST_SHARE)
+    t:ok(total > 400, "fast: most of your gold may go on it (" .. tostring(total) .. ")")
+    local ok, err = keep(function()
+        ns.db.prof.choice = { Alchemy = "fast" }
+        t:eq(ns.skillPlan.Pace("Alchemy", 20), ns.skillPlan.FAST_TARGET, "fast aims past your level's pace")
+        t:ok(type(ns.commands.profchoice) == "function", "/flow profchoice alchemy plan")
+    end)
+    t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
+end)

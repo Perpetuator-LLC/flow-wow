@@ -651,7 +651,11 @@ end) end)
 -- with the general curve (75 by level 10, 300 by 60). A profession can give
 -- its own `pace` (level -> skill) when the general curve asks too much:
 -- Fishing only needs to keep up with the water you'll be fishing in.
+-- (0.35.1026) A profession on "Level it fast" (ProfChoice.lua): as high as its trainer lets you now (300
+-- at most; the cap below is applied by the callers), not your level's pace: "just get me levelled".
+SP.FAST_TARGET = 300
 function SP.Pace(prof, level)
+    if ns.profChoice and prof and ns.profChoice.IsFast(prof) then return SP.FAST_TARGET end
     local g = prof and ns:Get("profGuide", prof)
     local marks = g and g.pace
     if not marks then return A.ProfessionTarget(level) end

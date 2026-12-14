@@ -314,6 +314,11 @@ contributor's "don't tell me to buy"; "Not now" sells the materials (`P.ForGold`
 `Disposition.lua`'s `professionMaterial`). A saved choice beats the old ticks (`prof.gold`,
 `prof.keepFor`), which follow it for what still reads them.
 
+On Fast (0.35.1026) the path aims at the cap (`SP.Pace` returns `SP.FAST_TARGET`, callers cap it), every stage
+is shopped for and a recipe sold as an item too (`CP.Shopping`'s `whole`), up to `CP.FAST_SHARE` of your gold.
+`PC.FastPlanOf` adds it up: each material at the cheaper of a vendor and the auction house, recipes at the
+trainer's price read from its list (`RS.Row`) or the recipe item's price; no price seen is counted, never guessed.
+
 ## Next
 
 - **What actually sells.** Each whole read now keeps how many were listed. Next: compare reads
