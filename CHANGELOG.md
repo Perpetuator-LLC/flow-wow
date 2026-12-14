@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1004
+
+- **Flow Unit Frames: yours to control** (not checked in game yet). "I need to be able to control and edit these unit
+  frames as well."
+  - In Flow Edit Mode each frame has a handle: drag it, mouse wheel for its size, and now **right-click** for its
+    options: which frames show (you, your target, its target, your pet, your party), health as numbers and
+    percent, percent, numbers or none, this frame bigger or smaller or the size of the others, lock them where they
+    are, and back to their first places. `/flow frames menu` opens the same.
+  - A new tick, "Lock Flow Unit Frames" (Flow Settings, On your screen): no handles until you untick it.
+    `/flow frames lock`, `unlock`, `show party`, `hide pet` and so on.
+  - Places, sizes, which frames and the numbers are now kept per character (each takes what you had the first time).
+
 ## 0.35.1003
 
 - **One bag button** (not checked in game yet). "It's really annoying having all these bag buttons: can we collapse

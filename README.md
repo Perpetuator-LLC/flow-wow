@@ -1142,7 +1142,7 @@ whole list, one line a feature with where to click and the version it came in, a
   frames for you, your target, its target, your pet and your party: health and power bars, a cast bar, the
   target's buffs and debuffs. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
   mouse wheel). The game's own player and target frames go while they're on (0.35.993); untick "Hide the game's own player and target frames" (or `/flow frames game show`) to keep them, or
-  switch Flow Unit Frames off: they come back exactly as they were. Flow Edit Mode stands them up to drag too. The click-casting card (hold Shift, Ctrl or Alt) comes up over them as over the game's (0.35.994). Not checked in game yet.
+  switch Flow Unit Frames off: they come back exactly as they were. Flow Edit Mode stands them up to drag too. The click-casting card (hold Shift, Ctrl or Alt) comes up over them as over the game's (0.35.994). Right-click a frame's handle in Flow Edit Mode for which frames show, numbers or percent, its size, lock and reset (`/flow frames menu`; "Lock Flow Unit Frames"); kept per character (0.35.1004). Not checked in game yet.
 - **Flow Top Bar** (0.35.979; off until you tick it: Flow Settings, On your screen, or `/flow infobar on`; not
   checked in game yet): a bar at the top or bottom, or one you place yourself, with the items you pick: gold,
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to

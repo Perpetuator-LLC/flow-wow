@@ -423,7 +423,9 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   alpha 0 and no mouse, out of a fight, never Hide() or a new parent (taint), each put back to what it was (`UF.StockStep`, `stockWas`). Moved
   and sized in either edit mode (`ns:MoveHandle` with `editAlso`, `UF.EditingNow`: Edit buttons or Flow Edit Mode; the wheel: `UF.ScaleFor`); places in
   `ns.db.screen.unitFramePlaces[unit] = { point, scale }`. Pure helpers are covered by
-  `Modules/Tests/UnitFrames.lua`.
+  `Modules/Tests/UnitFrames.lua`. (0.35.1004) A right-click on a frame's handle opens `UF.MenuRows(unit)` (which kinds stand:
+  `unitFrameShow[kind] = false`, `UF.Shows`; text mode; `UF.Resize`; lock: `unitFrameLocked`, the handle's `off`); every
+  `unitFrame*` choice but the on switch is per character (`UF.PER_CHAR`, adopting the account's the first time).
 - `ns.fade.Set(key, names, on)` (`Modules/Fade.lua`, 0.35.1002): the one way Flow puts a game frame out of the way it
   stands in for (Flow Top Bar's strips for the XP and reputation bars): alpha 0 and no mouse, out of a fight only
   (waits for `PLAYER_REGEN_ENABLED`), never Hide(), moved or reparented; each put back as it was once no key asks

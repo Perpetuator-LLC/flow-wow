@@ -695,6 +695,8 @@ function UF.Apply(noEdit)
             if ns.MoveHandle then
                 movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true,
                     editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
+                    off = function() return UF.Locked() end,
+                    menu = function() return UF.OpenMenu(unit) end,
                     save = function() return savedFor(unit, true) end })
             end
         end
@@ -705,8 +707,9 @@ function UF.Apply(noEdit)
         UF.editing = editing
         for _, unit in ipairs(UF.UNITS) do
             local f = frames[unit]
-            listen(f, on)
-            if on then
+            local show = on and UF.Shows(unit)   -- (a kind you switched off stands nowhere, edit mode too)
+            listen(f, show)
+            if show then
                 place(unit, f)
                 if editing then
                     -- Edit mode: every frame stands, its unit there or not, so each can be put where it goes.
@@ -733,6 +736,103 @@ function UF.Apply(noEdit)
     end
     stock(on and UF.StockHidden())
 end
+
+-------------------------------------------------------------------------------
+-- What a player controls (0.35.1004: "I need to be able to control and edit these unit frames as
+-- well"). In Flow Edit Mode (or Edit buttons) each frame's handle drags it and its wheel sizes it;
+-- a right-click on the handle opens this menu: which frames stand (you, your target, its target,
+-- your pet, the party), the health as numbers or percent, this frame bigger or smaller, lock them
+-- all where they are, and back to the first places. The frame itself keeps the game's right-click
+-- (the unit's own menu). All of it is kept per character (UF.PER_CHAR): each has its own screen.
+-------------------------------------------------------------------------------
+UF.KINDS = { { "player", "You" }, { "target", "Your target" }, { "targettarget", "Target's target" },
+    { "pet", "Your pet" }, { "party", "Your party" } }
+UF.TEXT_NAMES = { both = "Numbers and percent", percent = "Percent", current = "Numbers", none = "No numbers" }
+UF.LOCK_LABEL = "Lock Flow Unit Frames"
+-- Pure: a frame's kind: "party3" -> "party", the rest their own.
+function UF.KindOf(unit) return UF.SizeKey(tostring(unit)) end
+-- Pure: does a unit's frame stand, by the saved choices (kind -> false: off; anything else: on)?
+function UF.ShowsIn(show, unit)
+    return not (type(show) == "table" and show[UF.KindOf(unit)] == false)
+end
+function UF.Shows(unit) return UF.ShowsIn(ns.db and ns.db.screen and ns.db.screen.unitFrameShow, unit) end
+function UF.Locked() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.unitFrameLocked == true end
+function UF.SetShows(kind, on)
+    local d = db()
+    d.unitFrameShow = type(d.unitFrameShow) == "table" and d.unitFrameShow or {}
+    if on then d.unitFrameShow[kind] = nil else d.unitFrameShow[kind] = false end
+    if next(d.unitFrameShow) == nil then d.unitFrameShow = nil end
+    UF.Apply()
+end
+function UF.SetText(mode)
+    if not UF.TEXT_NAMES[mode] then return false end
+    db().unitFrameText = mode
+    UF.Apply()
+    return true
+end
+function UF.SetLocked(on)
+    db().unitFrameLocked = on and true or nil
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+end
+-- Pure: one frame's size after a step of `by` (its own, else the one for all), clamped. -> scale
+function UF.Stepped(saved, all, by) return ns.ClampScale(UF.ScaleFor(saved, all) + by) end
+function UF.Resize(unit, by)
+    local t = savedFor(unit, true)
+    if by == nil then t.scale = nil else t.scale = UF.Stepped(t, UF.Scale(), by) end
+    UF.Apply()
+end
+
+-- The menu's rows (each built in a pcall: one that fails is left out and the menu still opens).
+function UF.MenuRows(unit)
+    local parts = {}
+    local function add(fn) parts[#parts + 1] = fn end
+    add(function() return { title = true, text = "Flow Unit Frames" .. (unit and (": " .. UF.Label(unit)) or "") } end)
+    for _, k in ipairs(UF.KINDS) do
+        add(function()
+            return { kind = "show", unitKind = k[1], text = k[2], stay = true, checked = UF.Shows(k[1]),
+                refresh = function(it) it.checked = UF.Shows(k[1]) end,
+                func = function() UF.SetShows(k[1], not UF.Shows(k[1])) end }
+        end)
+    end
+    add(function() return { title = true, text = "Health shows" } end)
+    for _, m in ipairs(UF.TEXT_MODES) do
+        add(function()
+            return { kind = "text", mode = m, text = UF.TEXT_NAMES[m], radio = true, stay = true, checked = UF.TextMode() == m,
+                refresh = function(it) it.checked = UF.TextMode() == m end,
+                func = function() UF.SetText(m) end }
+        end)
+    end
+    if unit then
+        add(function() return { title = true, text = "Size of " .. UF.Label(unit) } end)
+        add(function() return { kind = "bigger", text = "Bigger", stay = true, func = function() UF.Resize(unit, 0.1) end } end)
+        add(function() return { kind = "smaller", text = "Smaller", stay = true, func = function() UF.Resize(unit, -0.1) end } end)
+        add(function() return { kind = "samesize", text = "The size of the others", func = function() UF.Resize(unit, nil) end } end)
+    end
+    add(function() return { sep = true } end)
+    add(function()
+        return { kind = "lock", text = "Lock them where they are", stay = true, checked = UF.Locked(),
+            refresh = function(it) it.checked = UF.Locked() end,
+            tip = "No handles in edit mode; untick here, in Flow Settings (" .. UF.LOCK_LABEL .. ") or /flow frames unlock.",
+            func = function() UF.SetLocked(not UF.Locked()) end }
+    end)
+    add(function() return { kind = "reset", text = "Back to their first places and size", func = function() UF.Reset() end } end)
+    local rows = {}
+    for _, fn in ipairs(parts) do
+        local ok, row = pcall(fn)
+        if ok and type(row) == "table" then rows[#rows + 1] = row
+        elseif not ok then ns:Log("unitframes", "a menu row failed: " .. tostring(row)) end
+    end
+    return rows
+end
+function UF.OpenMenu(unit)
+    if InCombatLockdown() then return false end
+    return ns.menu:Open(UF.MenuRows(unit), { again = function() return UF.MenuRows(unit) end })
+end
+
+-- Each character keeps its own (adopting what the account had before, the first time).
+UF.PER_CHAR = { "screen.unitFramePlaces", "screen.unitFrameScale", "screen.unitFrameText", "screen.unitFrameShow",
+    "screen.unitFrameLocked" }
+for _, path in ipairs(UF.PER_CHAR) do ns:PerCharacter(path, { adopt = function(old) return old end }) end
 
 -- The place back to where it began (out of combat).
 function UF.Reset()
@@ -769,8 +869,8 @@ ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(
 -------------------------------------------------------------------------------
 -- /flow frames and Flow Settings
 -------------------------------------------------------------------------------
-UF.HELP = "/flow frames on | off | reset | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
-    .. "To move one: right-click a Flow button, Edit buttons, then drag it (mouse wheel: its size)."
+UF.HELP = "/flow frames on | off | reset | menu | lock | unlock | show|hide <player|target|targettarget|pet|party> | scale <0.5-2> | text <both|percent|current|none> | game hide|show. "
+    .. "To move one: Flow Edit Mode, then drag its handle (mouse wheel: its size; right-click: its options)."
 ns.commands.frames = function(arg)
     arg = (arg or ""):lower()
     local word, rest = arg:match("^(%S*)%s*(.-)%s*$")
@@ -799,6 +899,20 @@ ns.commands.frames = function(arg)
     elseif word == "game" and (rest == "hide" or rest == "show") then
         d.unitFrameHideGame = (rest == "hide")
         say = rest == "hide" and "the game's own frames are hidden while Flow Unit Frames are on" or "the game's own frames stay showing"
+    elseif word == "lock" or word == "unlock" then
+        UF.SetLocked(word == "lock")
+        say = "Flow Unit Frames " .. (word == "lock" and "locked where they are" or "unlocked: Flow Edit Mode moves them")
+    elseif (word == "show" or word == "hide") and rest ~= "" then
+        for _, k in ipairs(UF.KINDS) do
+            if rest == k[1] then
+                d.unitFrameShow = type(d.unitFrameShow) == "table" and d.unitFrameShow or {}
+                if word == "show" then d.unitFrameShow[k[1]] = nil else d.unitFrameShow[k[1]] = false end
+                say = "Flow Unit Frames: " .. k[2] .. " " .. (word == "show" and "shown" or "hidden")
+            end
+        end
+    elseif word == "menu" then
+        UF.OpenMenu()
+        return
     end
     if not say then
         ns:Print("Flow Unit Frames are " .. (UF.Enabled() and "on" or "off") .. ". " .. UF.HELP)
@@ -826,6 +940,13 @@ if ns.settings and ns.settings.AddCheck then
         tip = "While Flow Unit Frames are on, the game's own player, target, pet and party frames are made see-through and not clickable (never hidden: they are secure frames). Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
         get = function() return UF.StockHidden() end,
         set = function(on) UF.SetStockHidden(on) end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows", label = UF.LOCK_LABEL, synonyms = SYN,
+        note = "(not checked in game yet)",
+        tip = "Flow Unit Frames stay where they are: no handles in Flow Edit Mode. Unlocked, each has a handle there: drag it, mouse wheel for its size, right-click for which frames show, numbers or percent, and lock. Kept for this character. /flow frames menu",
+        get = function() return UF.Locked() end,
+        set = function(on) UF.SetLocked(on) end,
     })
 end
 

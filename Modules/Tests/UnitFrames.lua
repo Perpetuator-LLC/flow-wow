@@ -14,7 +14,8 @@ local function with(tbl, key, value, fn)
     if not ok then error(err, 0) end
 end
 
-local KEYS = { "unitFrames", "unitFrameHideGame", "unitFrameText", "unitFrameScale", "unitFramePlaces" }
+local KEYS = { "unitFrames", "unitFrameHideGame", "unitFrameText", "unitFrameScale", "unitFramePlaces", "unitFrameShow",
+    "unitFrameLocked" }
 local function withScreen(fn)
     local had = ns.db.screen
     ns.db.screen = had or {}
@@ -314,4 +315,78 @@ ns:Register("test", "click: the click-casting card comes up over Flow Unit Frame
     local okP = pcall(CH.Paint, okR and rows or nil)
     pcall(CH.Paint, nil)
     t:ok(okP, "and painted without an error")
+end)
+
+ns:Register("test", "unitframes: which frames stand, numbers or percent, size, lock", function(t)
+    local UF = ns.unitFrames
+    t:ok(UF.ShowsIn(nil, "party2") and UF.ShowsIn({}, "target"), "nothing saved: every frame stands")
+    t:ok(not UF.ShowsIn({ party = false }, "party3") and UF.ShowsIn({ party = false }, "player"), "the party off: every party frame, no other")
+    t:eq(UF.KindOf("party4"), "party", "party4 is the party")
+    t:eq(UF.KindOf("targettarget"), "targettarget", "the others are their own kind")
+    t:near(UF.Stepped({ scale = 1 }, 1, 0.1), 1.1, 0.01, "bigger by a tenth")
+    t:near(UF.Stepped(nil, 1.2, -0.1), 1.1, 0.01, "from the size for all when it has none of its own")
+    t:ok(UF.Stepped({ scale = 0.5 }, 1, -0.5) >= 0.5, "never below the smallest")
+    for _, p in ipairs(UF.PER_CHAR) do
+        local found = false
+        for path in ns:Each("charData") do if path == p then found = true end end
+        t:ok(found, p .. " is kept per character")
+    end
+end)
+
+ns:Register("test", "click: Flow Unit Frames' menu: which frames, numbers or percent, size, lock, reset", function(t)
+    local UF = ns.unitFrames
+    quietly(function(screen, applied)
+        local ok, rows = pcall(UF.MenuRows, "party2")
+        t:ok(ok and type(rows) == "table" and #rows > 10, "the menu builds")
+        rows = ok and rows or {}
+        local function row(kind, key, val)
+            for _, r in ipairs(rows) do if r.kind == kind and (not key or r[key] == val) then return r end end
+        end
+        local party = row("show", "unitKind", "party")
+        t:ok(party and party.checked, "Your party: ticked at first")
+        local before = applied()
+        t:ok(party and pcall(party.func), "clicking it is no error")
+        t:ok(screen.unitFrameShow and screen.unitFrameShow.party == false and not UF.Shows("party1"), "the party frames are off")
+        t:ok(applied() > before, "and the frames follow")
+        t:ok(party and pcall(party.func) and UF.Shows("party1") and screen.unitFrameShow == nil, "on again, nothing left saved")
+        local pct = row("text", "mode", "percent")
+        t:ok(pct and pcall(pct.func) and UF.TextMode() == "percent", "Percent")
+        local num = row("text", "mode", "current")
+        t:ok(num and pcall(num.func) and UF.TextMode() == "current", "Numbers")
+        local big = row("bigger")
+        t:ok(big and pcall(big.func), "Bigger is no error")
+        local own = screen.unitFramePlaces and screen.unitFramePlaces.party2
+        t:ok(own and own.scale and own.scale > UF.Scale(), "this frame alone is bigger")
+        local same = row("samesize")
+        t:ok(same and pcall(same.func) and own.scale == nil, "the size of the others again")
+        local lock = row("lock")
+        t:ok(lock and not lock.checked and pcall(lock.func) and UF.Locked(), "locked")
+        t:ok(pcall(lock.func) and not UF.Locked(), "unlocked")
+        local reset = row("reset")
+        screen.unitFramePlaces = { player = { point = { "CENTER", "CENTER", 1, 2 } } }
+        with(UF, "Reset", function() screen.unitFramePlaces = nil end, function()
+            t:ok(reset and pcall(reset.func) and screen.unitFramePlaces == nil, "back to the first places")
+        end)
+        local okNo, rowsNo = pcall(UF.MenuRows, nil)
+        t:ok(okNo and not (function() for _, r in ipairs(rowsNo) do if r.kind == "bigger" then return true end end end)(),
+            "from /flow frames menu (no frame): no size rows")
+    end)
+end)
+
+ns:Register("test", "click: /flow frames lock, unlock, show and hide a kind; the lock tick", function(t)
+    local UF = ns.unitFrames
+    quietly(function(screen)
+        t:ok(pcall(ns.commands.frames, "lock") and UF.Locked(), "/flow frames lock")
+        t:ok(pcall(ns.commands.frames, "unlock") and not UF.Locked(), "/flow frames unlock")
+        t:ok(pcall(ns.commands.frames, "hide pet") and not UF.Shows("pet"), "/flow frames hide pet")
+        t:ok(pcall(ns.commands.frames, "show pet") and UF.Shows("pet"), "/flow frames show pet")
+        t:ok(screen.unitFrameShow == nil or next(screen.unitFrameShow) == nil, "nothing left off")
+        local def
+        for _, d in ipairs(ns.settings.extraChecks or {}) do if d.label == UF.LOCK_LABEL then def = d end end
+        t:ok(def ~= nil and def.group == "screen", "Lock Flow Unit Frames is under On your screen")
+        if def then
+            t:ok(pcall(def.set, true) and def.get() and screen.unitFrameLocked == true, "ticked: locked")
+            t:ok(pcall(def.set, false) and not def.get(), "unticked")
+        end
+    end)
 end)

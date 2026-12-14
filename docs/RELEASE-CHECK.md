@@ -179,6 +179,9 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
 
+- [ ] D6. **(0.35.1004)** Flow Unit Frames on, open Flow Edit Mode, right-click a frame's handle. **See:** a menu: untick Your
+  party: the party frames go; Percent: the health in percent; Bigger: that frame grows; Lock them: the handles go (untick
+  in Flow Settings, "Lock Flow Unit Frames"). Log another character: its own places. No blocked action.
 - [ ] D5. **(0.35.1003)** Click Flow Top Bar's free-slots item. **See:** every bag opens; again: they close; Shift-click: the
   keyring. Tick "Fold the game's bag buttons into one". **See:** the backpack, bag and keyring buttons go see-through
   and can't be clicked; untick: back. No blocked action, in a fight too.
