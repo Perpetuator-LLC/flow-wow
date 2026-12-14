@@ -2,7 +2,15 @@
 
 ## 0.35.959
 
-## 0.35.959
+- **A zone's level range is the game's own when the game gives one** (not checked in game yet). The level range
+  on the world map's zone card and on the Flow Router's zone rows was a list typed in from Classic. Flow now asks
+  the game first and uses the list only where it has no answer; whether this client answers at all is in the
+  diagnostics ("zone levels"), with every zone where the two differ.
+- **A list of what else in Flow is typed in and could come from the game** (`docs/DATA-SOURCES.md`): riding and
+  mount prices, trainer spells, profession tiers, vendor prices, fishing, inns and more, each with what could
+  replace it and a recommended order. A report: nothing else changes yet.
+
+## 0.35.958
 
 - **Flight connections are checked, and the doubtful ones aren't flown over by guesswork.** A few
   saved flight routes looked wrong ("Kargath to Undercity" and "Crossroads to Camp Mojache" as one

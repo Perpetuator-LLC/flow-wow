@@ -23,7 +23,7 @@ ns.flightNet = FN
 ns:OnLoad(function(saved)
     saved.flightHops = saved.flightHops or {}
     saved.flightRoutes = saved.flightRoutes or {}
-    saved.flightHopSeen = saved.flightHopSeen or {}   -- (0.35.959) [FN.HopKey(a, b)] = { at, by, check, secs, guess, long }: FN.Learn, FN.NoteFlown
+    saved.flightHopSeen = saved.flightHopSeen or {}   -- (0.35.958) [FN.HopKey(a, b)] = { at, by, check, secs, guess, long }: FN.Learn, FN.NoteFlown
 end)
 ns:PerCharacter("flightRoutes")
 
@@ -35,7 +35,7 @@ local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^
 -- from: the flight master whose map it is; list: { [to] = { from, ..., to } }.
 -- The row of `from` is replaced (the game's answer now), connections only
 -- added. -> how many connections were new
--- (0.35.959) seen, meta: how each connection was read (saved.flightHopSeen, FN.HopKey): when, at which flight
+-- (0.35.958) seen, meta: how each connection was read (saved.flightHopSeen, FN.HopKey): when, at which flight
 -- map, and whether the game's two answers for that route agreed (meta.check[to], FN.PathOf). What a
 -- flight of it took (rec.secs, rec.guess, rec.long: FN.NoteFlown) is kept across readings.
 function FN.Learn(hops, routes, from, list, seen, meta)
@@ -74,7 +74,7 @@ function FN.HopKey(a, b)
     return tostring(a) .. ">" .. tostring(b)
 end
 
--- Pure: is a connection unconfirmed, and why? (0.35.959) "Kargath > Undercity direct", "Crossroads > Camp
+-- Pure: is a connection unconfirmed, and why? (0.35.958) "Kargath > Undercity direct", "Crossroads > Camp
 -- Mojache direct": saved as one hop, doubted by the player. The reader saves what the game answers
 -- (under the numbering the log names, a one-hop answer ending at the place asked for), so whether
 -- such a hop is the game's real flight isn't known yet; two things can tell, and a connection that
@@ -145,7 +145,7 @@ function FN.Path(from, to, routes, hops, pos, skip)
         done[u] = true
         local pu = pos(u)
         for v in pairs(hops[u] or {}) do
-          if not (skip and skip(u, v)) then   -- (0.35.959: an unconfirmed connection, FN.Doubt)
+          if not (skip and skip(u, v)) then   -- (0.35.958: an unconfirmed connection, FN.Doubt)
             local pv = not done[v] and pos(v)
             if pu and pv and pv.cont == pu.cont then
                 local d = ud + dist(pu.wx, pu.wy, pv.wx, pv.wy)
@@ -443,7 +443,7 @@ end
 -- 1 hop(s), the game named slots 1") and no route ever added up: Flow had learned no flight route on
 -- Forever. The ends are read first; the starts only if the ends don't add up (a client that answers
 -- the other way round). -> path or nil, and the slots the game named, for the diagnostics
--- (0.35.959) Both answers are read every time and a third value says whether they join up: "same" (each
+-- (0.35.958) Both answers are read every time and a third value says whether they join up: "same" (each
 -- hop starts where the one before ended, the first at `here`), "differs", or "one" (the other answer
 -- wasn't given). A route is kept either way, as before; "differs" marks its connections unconfirmed
 -- (FN.Doubt), and the numbering under which more routes join up is the one kept (FN.ReadRoutes: by
@@ -566,13 +566,13 @@ ns:On("TAXIMAP_OPENED", function()
 end)
 
 
--- (0.35.959) For you now: is this connection unconfirmed (FN.Doubt)? A chain doesn't go over one.
+-- (0.35.958) For you now: is this connection unconfirmed (FN.Doubt)? A chain doesn't go over one.
 function FN.SkipNow(a, b)
     local seen = ns.db and ns.db.flightHopSeen
     return (seen and FN.Doubt(seen[FN.HopKey(a, b)]) ~= nil) or false
 end
 
--- (0.35.959) Landed (Nav.lua N.Landed): a flight over one connection is weighed against a straight flight.
+-- (0.35.958) Landed (Nav.lua N.Landed): a flight over one connection is weighed against a straight flight.
 function FN.Landed(from, to, secs)
     local N, db = ns.nav, ns.db
     local a, b = posNow(from), posNow(to)
@@ -620,7 +620,7 @@ function FN.SeenLines(names, read, hops, seen, knownN, fmt)
         end
     end
     table.sort(doubt)
-    out[#out + 1] = string.format("  connections: %d; the game's starts and ends joined up for %d, only one answer for %d, no record of the reading for %d (saved before 0.35.959: opened again, a flight map records them); unconfirmed, not used for a chain: %s",
+    out[#out + 1] = string.format("  connections: %d; the game's starts and ends joined up for %d, only one answer for %d, no record of the reading for %d (saved before 0.35.958: opened again, a flight map records them); unconfirmed, not used for a chain: %s",
         n, same, one, none, #doubt > 0 and table.concat(doubt, "; ") or "none")
     table.sort(flown, function(x, y) if x.r ~= y.r then return x.r > y.r end return x.text < y.text end)
     local top = {}
@@ -674,7 +674,7 @@ function FN.Lines()
     local alone = FN.Alone(names, function(a, b) return (FN.CanFly(a, b)) end, ns.db.flightRoutes, function(name) return posNow(name) ~= nil end)
     out[#out + 1] = "  flight paths of yours that nothing joins to the rest: " .. (#alone > 0 and table.concat(alone, "; ") or "none")
     if #no > 0 then out[#out + 1] = "  not flown, e.g.: " .. table.concat(no, "; ") end
-    -- (0.35.959) How fresh each reading is, and how each connection was read and flown (FN.Doubt).
+    -- (0.35.958) How fresh each reading is, and how each connection was read and flown (FN.Doubt).
     for _, l in ipairs(FN.SeenLines(names, o.read, ns.db.flightHops, ns.db.flightHopSeen, o.knownN, function(at) return date("%d %b %H:%M", at) end)) do out[#out + 1] = l end
     -- (0.35.949) How the kept answers did this session: worked out afresh only when something was learned.
     local st = FN.canStats
