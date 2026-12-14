@@ -9087,6 +9087,31 @@ ns:Register("test", "click: Settings filed, by use or by subject", function(t)
     pcall(S._Build)
 end)
 
+ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per topic and the suggested settings", function(t)
+    local S = ns.settings
+    t:eq(#S.SUBPAGES, #S.TOPICS + 1, "one sub-page for each topic of the by-subject list, and the suggested settings")
+    local seen = {}
+    for _, def in ipairs(S.SUBPAGES) do
+        t:ok(not seen[def.id], "sub-page " .. tostring(def.id) .. " listed once")
+        seen[def.id] = true
+        t:ok(type(def.title) == "string" and def.title ~= "", "sub-page " .. tostring(def.id) .. " has a title")
+    end
+    t:eq(S.SUBPAGES[#S.SUBPAGES].id, "suggest", "the suggested WoW settings come last")
+    for _, def in ipairs(S.SUBPAGES) do
+        local ok, f = pcall(S._BuildSub, def.id)
+        t:ok(ok and f ~= nil, "sub-page " .. def.id .. " builds" .. (ok and "" or (": " .. tostring(f))))
+        if ok and f then
+            t:ok(f.status ~= nil, def.id .. ": a line for what can't change in a fight (every tick uses it)")
+            t:ok(f.search == nil, def.id .. ": no search box of its own (the main page searches them all)")
+            t:eq(f.keyValue ~= nil, def.id == "general", def.id .. ": the keys stand on General and Appearance only")
+            t:eq(f.suggestTop ~= nil, def.id == "suggest", def.id .. ": the suggested WoW settings stand on their own page only")
+        end
+    end
+    local main = S._Build()
+    t:ok(main and main.keyValue ~= nil and main.search ~= nil, "the main page keeps the keys and the search")
+    t:eq(_G.FlowSettings, main, "and the global name stays the main page's")
+end)
+
 ns:Register("test", "tracker: WoW's own quest tracker, shown or hidden as you set it", function(t)
     -- "on reload the default wow tracker comes up": with Questie's tracker
     -- off, nothing hid the game's own. Now there's a tick for it.

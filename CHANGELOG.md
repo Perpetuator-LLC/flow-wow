@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Flow Settings: sub-menus under Flow in Options > AddOns** (not checked in game yet). "I do not see any
+  sub-menus, it should follow the same format as the other mods here." The game's left tree now lists Flow with
+  its own sub-entries, the way Auctionator and Prat do: General and Appearance, Travel and Questing, Combat and
+  Class, Buffs and Recovery, Gear and Loot, Bags Vendors and Bank, Professions and Crafting, Auctions and Prices,
+  Party and Dungeons, Advanced and Diagnostics, and Suggested WoW settings. Each is the same rows as the main page,
+  filed by subject, built the first time it's opened. The key buttons stand on General and Appearance. The main
+  Flow page is unchanged (search, "Settings filed"). `/flow settings suggest` (or a topics key, e.g. `travel`) opens that sub-page.
+
 ## 0.35.1008
 
 - **Developer mode: a quieter chat for players** (not checked in game yet). "I see a lot of messages coming out in
