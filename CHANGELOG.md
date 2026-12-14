@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1029
+
+- **"Open your Cooking window": button 1 does it** (not checked in game yet). "It says open your cooking window:
+  shouldn't one of the Flow buttons show 'press here to open cooking'?" When that step is first, button 1's key (out
+  of a fight) is set to Cooking and says "Press to open Cooking"; once the window is open it goes back to what it
+  was. The same for "Cooking past 130: open the Cooking window so Flow learns your recipes"; Mining opens Smelting.
+
 ## 0.35.1028
 
 - **One corner for why Flow keeps a thing; Flow Seller explains itself under Ctrl** (not checked in game yet). "Flow isn't selling my Apothecary Gloves. It has a resto icon in the top left and the herbalism icon top right, so it's conflicted."

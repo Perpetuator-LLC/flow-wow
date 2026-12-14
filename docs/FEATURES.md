@@ -22,6 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
 - **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
 - **0.35.1020** Flow Edit Mode's options window follows what you click: Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames (a switcher on its title bar); Cooldowns and Buffs: Grow up, down, left or right. *Flow Edit Mode, click an element.*
 - **0.35.1018** One Flow Edit Mode: buttons, cooldowns, buffs, unit frames, Flow Tracker, arrow and Flow Meters all stand with a quiet outline; drag to move, Ctrl + wheel to size; the note shows only on hover. *Right-click a Flow button, Flow Edit Mode.*

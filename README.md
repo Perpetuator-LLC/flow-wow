@@ -22,6 +22,8 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Button 1 opens your Cooking window** (0.35.1029, not checked in game yet): when the route asks you to open a
+  profession's window, button 1 says "Press to open Cooking" and does it.
 - **Level it fast shows the plan** (0.35.1026, not checked in game yet): point at a profession's Fast button in Flow
   Professions: which recipes to learn, what to buy and where it's cheaper, what to make, and the total.
 - **One choice per profession** (0.35.1025, not checked in game yet): Level it as I go, Level it fast (buy at the

@@ -437,6 +437,27 @@ ns:Register("action", "craft:fire", { order = 44, get = function(ctx)
              label = "Make a campfire" }
 end })
 
+-- (0.35.1029) "It says 'open your cooking window': shouldn't one of the Flow buttons show 'press here to
+-- open cooking'?" A step that asks you to open a profession's window (the skill plan's readwindow: and
+-- skillplan:more: steps carry opens = the profession) puts the profession's spell on button 1's key out of
+-- a fight, like the route's other things; once the window is open the key goes back.
+-- Gathering professions have no window to open; Mining's is Smelting.
+X.WINDOW_SPELL = { Mining = "Smelting", Herbalism = false, Skinning = false }
+-- Pure: the key's step, or nil. g: the route's step; at: you're at it; open: a profession window is open;
+-- knows(spell); icon(prof)
+function X.OpenWindowStep(g, at, open, knowsFn, icon)
+    local prof = g and g.opens
+    if not prof or open or not (g.anywhere or at) then return nil end
+    local spell = X.WINDOW_SPELL[prof]
+    if spell == false then return nil end
+    spell = spell or prof
+    if not knowsFn(spell) then return nil end
+    return { type = "spell", spell = spell, unit = "player", icon = icon and icon(prof) or nil, label = "Press to open " .. prof }
+end
+ns:Register("action", "craft:window", { order = 45, get = function(ctx)
+    return X.OpenWindowStep(ctx.goal, ctx.at, professionOpen(), knows, profIcon)
+end })
+
 ns:Register("action", "craft:open", { order = 46, get = function(ctx)
     local g = craftHere(ctx)
     if not g or professionOpen() or not knows(g.prof) then return nil end

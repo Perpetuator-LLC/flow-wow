@@ -24,6 +24,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0w. Button 1 opens a profession window (0.35.1029; unchecked)
+
+- [ ] Learn a Cooking recipe, close the window, `/reload`. **See:** the step "Open your Cooking window" first; button 1 shows the Cooking icon, its tooltip "Press to open Cooking". Press it: the window opens and button 1 goes back.
+
 ## 0v. One corner for why it's kept; Flow Seller under Ctrl (0.35.1028; unchecked)
 
 - [ ] Bags open. **See:** Apothecary Gloves (or any +Herbalism gear) show only the Herbalism icon top right, nothing about a spec top left; a Fishing Pole shows Fishing once; a Skinning Knife shows Skinning.

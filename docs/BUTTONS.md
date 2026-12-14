@@ -53,6 +53,7 @@ done:
 | A buff of yours that's off, a group buff someone lacks | Buffs | the buff is missing and you can cast it |
 | A cure | Cures | a debuff on you (or a friend you target) that you can remove |
 | The route's thing | Out in the world | at a step that needs an item used or a spell cast (button 1's key) |
+| A profession window to open ("Open your Cooking window") | Out in the world | the step is first: "Press to open Cooking" (0.35.1029, `craft:window`); the key goes back once the window is open |
 
 They aren't situations because you can't pick a spell "for when I'm hungry": Flow picks the food.
 What you *can* choose is whether a button has the job (right-click, Its jobs).

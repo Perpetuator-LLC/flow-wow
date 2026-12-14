@@ -1847,7 +1847,7 @@ local function planProfession(prof, t, out)
             if type(kr) == "table" and kr.diff == nil and not kr.partial and HM.Can(kr, ctx.have, sold) > 0 then fresh = fresh + 1 end
         end
         if fresh > 0 then
-            add({ key = "readwindow:" .. prof, kind = "craft", points = { playerPoint() }, anywhere = true, held = true,
+            add({ key = "readwindow:" .. prof, kind = "craft", points = { playerPoint() }, anywhere = true, held = true, opens = prof,   -- (0.35.1029: button 1 opens it, Actions.lua craft:window)
                   icon = profIcon(prof), prof = prof,
                   text = string.format("Open your %s window (%d new recipe%s you hold materials for)", prof, fresh, fresh == 1 and "" or "s"),
                   details = { "Flow reads each recipe's colour from the window, then plans what to make from what you hold." } })
@@ -2268,7 +2268,7 @@ local function planProfession(prof, t, out)
     end
 
     if not reaches then
-        add({ key = "skillplan:more:" .. prof, kind = "skill", points = { playerPoint() },
+        add({ key = "skillplan:more:" .. prof, kind = "skill", points = { playerPoint() }, anywhere = true, opens = prof,   -- (0.35.1029: button 1 opens it)
               text = string.format("%s past %d: open the %s window so Flow learns your recipes", prof, rank, prof),
               blockedBy = "Flow's guide data runs out here" })
     end

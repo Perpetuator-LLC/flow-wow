@@ -156,3 +156,28 @@ ns:Register("test", "profchoice: Level it fast: the cheapest path, what to buy, 
     end)
     t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+-- 0.35.1029: "It says 'open your cooking window': shouldn't one of the Flow buttons show 'press here to open cooking'?"
+ns:Register("test", "craft window: button 1's key opens the profession a step asks for, and lets go once it's open", function(t)
+    local X = ns.actions
+    local yes = function() return true end
+    local step = { key = "readwindow:Cooking", opens = "Cooking", anywhere = true }
+    local s = X.OpenWindowStep(step, false, false, yes)
+    t:ok(s and s.type == "spell" and s.spell == "Cooking" and s.unit == "player", "the key is set to Cooking")
+    t:eq(s and s.label, "Press to open Cooking", "and says so")
+    t:eq(X.OpenWindowStep(step, false, true, yes), nil, "the window is open: the key goes back")
+    t:eq(X.OpenWindowStep(step, false, false, function() return false end), nil, "a profession you don't have: nothing")
+    t:eq(X.OpenWindowStep({ key = "88:1" }, true, false, yes), nil, "not a step that opens a window: nothing")
+    t:eq(X.OpenWindowStep({ opens = "Mining", anywhere = true }, false, false, yes).spell, "Smelting", "Mining's window is Smelting")
+    t:eq(X.OpenWindowStep({ opens = "Herbalism", anywhere = true }, false, false, yes), nil, "gathering: no window")
+    -- The registered action reads the route's step.
+    local def = ns:Get("action", "craft:window")
+    t:ok(def and def.order < ns:Get("action", "craft:open").order, "before Open (the crafting step's own)")
+    local winOpen = (TradeSkillFrame and TradeSkillFrame:IsShown()) or (ProfessionsFrame and ProfessionsFrame:IsShown())
+    local got = def.get({ goal = step })
+    if ns.api.SpellInfo("Cooking") and not winOpen then
+        t:eq(got and got.spell, "Cooking", "out in the world: the key's step")
+    else
+        t:eq(got, nil, "(no Cooking, or a window open: none)")
+    end
+end)
