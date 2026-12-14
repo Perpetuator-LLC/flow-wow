@@ -8,7 +8,7 @@
 -- form, copy cat form') ... A reset to default."
 --
 -- A strip in Flow Buttons (ButtonsView.lua), under the keys:
---   Situation [ Cat Form, in a fight (now) ]   the Casts column shows every button's presses for it;
+--   View [ Cat Form, in a fight (now) ]        (0.35.996: where "Casts (click to choose)" was) every button's presses for it;
 --                                              a click on a press chooses its spell for that situation
 --   [ Copy to... ]                             its choices become another situation's
 --   [ Reset... ]                               this situation, or every one, back to Flow's default
@@ -92,6 +92,23 @@ function V.SitItems()
             func = function() V.SetSit(key) end }
     end
     return items
+end
+-- (0.35.996) Are your changes in use in the shown mode? And the switch (out of a fight). -> true when it changed
+function V.SitUsing()
+    local Sm = S()
+    return Sm ~= nil and Sm.MineOn(V.SitKey())
+end
+function V.SitUse(on)
+    local Sm, P = S(), ns.buttonPins
+    local key = V.SitKey()
+    if fighting() or not (Sm and P and key) then return false end
+    if not Sm.SetMine(key, on) then return false end
+    ns.buttonPlan.Invalidate()
+    ns:Log("buttons", string.format("situations: %s uses %s", Sm.Name(key), on and "your changes" or "Flow's choices"))
+    say(string.format("%s: %s.", Sm.Name(key), on and "your changes are in use" or "Flow's choices are in use (yours are kept)"))
+    V.SitForget()
+    P.Changed()
+    return true
 end
 -- Copies the shown situation's choices to another. -> true when done
 function V.SitCopy(to)
@@ -179,21 +196,30 @@ local function iconOf(step) return V.IconOf and V.IconOf(step) or nil end
 local function buildStrip(f)
     local s = {}
     s.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    s.label:SetText("Situation")
-    s.pick = small(f, "", 236)
+    s.label:SetText("View")
+    s.pick = small(f, "", 190)
     s.pick:SetPoint("LEFT", s.label, "RIGHT", 8, 0)
     s.pick:SetScript("OnClick", function() openMenu(V.SitItems) end)
     tip(s.pick, { "Which situation the Casts column shows", "A situation is your form (or hidden: Prowl, Stealth) and whether you're in a fight. "
         .. "Each press casts your choice for the situation you're in, else Flow's default. Pick one to see and change every button's presses for it." })
+    -- (0.35.996) Per mode: "Use Flow's choices" / "Use my changes". Off keeps your choices and uses none.
+    s.use = small(f, "", 150)
+    s.use:SetScript("OnClick", function() V.SitUse(not V.SitUsing()) end)
+    tip(s.use, function()
+        local Sm = S()
+        return { "Flow's choices or your changes, for " .. Sm.Name(V.SitKey()),
+            V.SitUsing() and "Your changes are in use here: a press you chose casts your spell, the rest are Flow's. Click: use Flow's choices (yours are kept)."
+                or "Flow's choices are in use here; your changes are kept but not used. Click: use them again." }
+    end)
     s.copy = small(f, "Copy to...", 84)
-    s.copy:SetPoint("LEFT", s.pick, "RIGHT", 6, 0)
+    s.copy:SetPoint("LEFT", s.use, "RIGHT", 6, 0)
     s.copy:SetScript("OnClick", function() openMenu(V.CopyItems) end)
     tip(s.copy, { "Copy to another situation", "This situation's choices become another's: \"I'm in Bear Form, copy Cat Form\"." })
-    s.reset = small(f, "Reset...", 70)
+    s.reset = small(f, "Reset to Flow's", 116)
     s.reset:SetPoint("LEFT", s.copy, "RIGHT", 6, 0)
     s.reset:SetScript("OnClick", function() openMenu(V.ResetItems) end)
     tip(s.reset, { "Reset to Flow's default", "This situation, or every one." })
-    s.all = small(f, "All situations", 110)
+    s.all = small(f, "All", 44)
     s.all:SetPoint("LEFT", s.reset, "RIGHT", 6, 0)
     s.all:SetScript("OnClick", function() V.SetAll(not V.allOn) end)
     tip(s.all, { "All situations", "A list under this window: every situation with what every button's key and presses cast in it. Click a line to show it above." })
@@ -310,16 +336,23 @@ function V.FillSit()
     local s = f.sitStrip
     local count = ns.buttons.Count()
     f:SetHeight(V.Height(count) + V.SIT_H)
+    -- (0.35.996) The mode picker stands where "Casts (click to choose)" was: "View: Cat Form, in a fight".
     s.label:ClearAllPoints()
-    s.label:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 10 - (count >= 2 and 30 or 0))
+    if f.castsLabel then
+        f.castsLabel:SetText("")
+        s.label:SetPoint("LEFT", f.castsLabel, "LEFT", 0, 0)
+    else
+        s.label:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 10 - (count >= 2 and 30 or 0))
+    end
+    s.use:ClearAllPoints()
+    s.use:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 6 - (count >= 2 and 30 or 0))
     local key, now = V.SitKey(), Sm.Now()
     s.pick:SetText(Sm.Name(key) .. (key == now and " (now)" or ""))
     local fight = fighting()
+    s.use:SetText(V.SitUsing() and "Using my changes" or "Using Flow's choices")
+    s.use:SetEnabled(not fight)
     s.copy:SetEnabled(not fight)
     s.reset:SetEnabled(not fight)
-    if f.castsLabel then
-        f.castsLabel:SetText(V.SitPicked() and "Casts there (click to choose)" or "Casts (click to choose)")
-    end
     V.FillAll()
 end
 

@@ -159,7 +159,7 @@ ns:Register("test", "route changes: the step before coming back after one was do
     t:ok(ok, "the record runs: " .. tostring(err))
 end)
 
-ns:Register("test", "cooldowns in a row: the record tells a spell that is on you from its countdown, and marks only a countdown that overstays", function(t)
+ns:Register("test", "cooldowns: the record tells a spell that is on you from its countdown, and marks only a countdown that overstays", function(t)
     local CD = ns.cooldowns
     t:eq(CD.Phase("on"), "on", "on you")
     t:eq(CD.Phase("readable"), "timed", "a countdown Flow reads")

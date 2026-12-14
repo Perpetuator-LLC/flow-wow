@@ -310,7 +310,7 @@ S.SYNONYMS = {
     ["Alt + easy key: healthstone or potion"] = { "emergency", "panic" },
     ["Flow key does fishing and gathering steps"] = { "lure", "pole", "herbalism", "mining" },
     ["Your role"] = { "tank", "healer", "dps", "spec" },
-    ["Cooldowns in a row"] = { "timers", "waits", "faces" },
+    ["Cooldowns"] = { "timers", "waits", "faces" },
     -- Party and Dungeons
     ["Ctrl + easy key: on a friend you target"] = { "ally" },
     ["Target button buffs your group"] = { "raid" },

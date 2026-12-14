@@ -1093,7 +1093,14 @@ local function tick()
         local okO, first = pcall(ns.fightOrder.KeyStep)
         if okO and first then s = first end
     end
-    E.keyFrom = s and (s.restKey and "rest (nothing to fight)" or s.fightOrder and "your fight order (FightOrder.lua)" or "your rotation or Flow Actions") or "nothing"
+    -- (0.35.996) Button 1's key given a spell of yours for this situation (Flow Buttons): it casts that, not
+    -- Flow's pick. "I don't like button 1 being special and unmodifiable." Never over something urgent (reel in).
+    E.flowPick = s
+    if not InCombatLockdown() and not (s and s.urgent) and ns.buttonPins and ns.buttonPins.KeyStep then
+        local okP, mine = pcall(ns.buttonPins.KeyStep, false)
+        if okP and mine then mine.yourKey = true; s = mine end
+    end
+    E.keyFrom = s and (s.yourKey and "the spell you gave button 1's key for this situation (Flow Buttons)" or s.restKey and "rest (nothing to fight)" or s.fightOrder and "your fight order (FightOrder.lua)" or "your rotation or Flow Actions") or "nothing"
     E.shown = s   -- what the key does out of a fight (Cast.lua sets it)
     -- The icon shows what a press of your key casts now (ns.KeyView): in a
     -- fight, what it was set to at the pull, with the advice it can't do in

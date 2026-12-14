@@ -207,7 +207,8 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         for _, slot in ipairs(BP.SLOTS) do
             local s = btn.pinned and btn.pinned[slot]
             local id = BP.Id(s)
-            if id and (not seen[id] or (slot ~= "key" and id == keyId and btn.keyRepeat)) then
+            -- (0.35.996: s.followsPick: a press told to follow Flow's pick shows what button 1's key does.)
+            if id and (not seen[id] or s.followsPick or (slot ~= "key" and id == keyId and btn.keyRepeat)) then
                 out[btn.b][slot] = s; seen[id] = true
                 why[btn.b][slot] = btn.pinWhy and btn.pinWhy[slot] or "pin"
             end
@@ -1086,7 +1087,7 @@ function BP.Plan(fight, keyStep)
         if isOne then for _, c in ipairs(cands) do if c.order then c.lock = (BP.Id(c.step) == keyId) or nil end end end
     end
     if BP.ClassOn() and not orderOn then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
-    local pins = BP.PinsNow and BP.PinsNow(cands, fight) or nil   -- (0.35.910: for your form and in a fight or not)
+    local pins = BP.PinsNow and BP.PinsNow(cands, fight, keyStep) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
     local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
     local dealt, why = BP.Allocate(cands, buttons, {}, homes, fight)

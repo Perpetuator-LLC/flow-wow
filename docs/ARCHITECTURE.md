@@ -122,7 +122,7 @@ What a spell is for, every class's, is the `spellRole` registry (below), not a c
 key shows your `stealth` spell, dim, when nothing is due and your form allows it (`BB.Standby`,
 BuffButton.lua), and `ns.comingBack` (`Modules/Rotation/ComingBack.lua`, `/flow comingback`) watches every known spell
 with a role, plus a rotation's own spells (lists and `formKeys`), for which are on you now (`CB.ActiveNow`):
-Cooldowns in a row (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one cooldown display since
+Flow Cooldowns (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one cooldown display since
 0.35.847) shows those "on".
 (0.35.935) A cast's mark for a fight's gap never outlives the spell's cooldown (`CD.ProbeAlive`); a face has a
 tooltip (`CD.Tip`) and takes the mouse's hover only. Why each of buttons 2-4 is up is kept by
@@ -161,6 +161,11 @@ situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `
 `PLAYER_ENTERING_WORLD` and `SPELLS_CHANGED`). `S.Copy(store, from, to, pinnable)` and `S.Reset(store, key)` are pure;
 `S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
 that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
+
+(0.35.996) **The editor's rules** (`Situations.lua`, `ButtonPins.lua`): a choice is a spell, an item or `{ pick = true }` (follow Flow's pick);
+`S.IdOf`, `S.Swap(tab, b, slot, pin)` and `P.Choose` (a swap), `S.MineOn` / `S.SetMine` (Flow's choices or yours, per mode), `P.Pinnable` is true
+for every press, `P.PickByDefault` (button 1's key), `P.KeyStep(fight)` (the key's spell of yours: `Display.lua`, `Cast.lua`), `BP.PinsNow(cands, fight, keyStep)`.
+`ButtonsSituations.lua`: `V.SitUsing`, `V.SitUse`, the strip's `use` button. See docs/BUTTONS.md, "Seeing and changing it".
 
 (0.35.995) **A key by condition** (`ButtonPlan.lua`): `BP.KEY_ORDER`, `BP.KEY_WHEN_DUE`, `BP.ONLY_WHEN_DUE`, `BP.KeyOK(c, fight)`,
 `BP.Afflicted`, `BP.DeadOf` / `BP.DeadNow`, `BP.NextOff`, `BP.KeyDefault`; `BP.Allocate` takes `fight` as its fifth argument and

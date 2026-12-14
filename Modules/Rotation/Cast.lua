@@ -1211,6 +1211,12 @@ ns:On("PLAYER_REGEN_DISABLED", function()
             local okN, kept = pcall(FN.PullLock, spell)
             if okN then spell = kept end
         end
+        -- (0.35.996) The key given a spell of yours for this form in a fight (Flow Buttons): that one.
+        local PN = ns.buttonPins
+        if PN and PN.KeyStep then
+            local okP, mine = pcall(PN.KeyStep, true)
+            if okP and mine and mine.spell then spell = mine.spell end
+        end
         spell = C.FightLock(spell, C.HasStartAttack())
         if spell and s and spell == s.spell then setAction(s)
         elseif spell then setAction({ spell = spell })

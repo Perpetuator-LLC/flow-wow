@@ -17,7 +17,7 @@ local function with(tbl, key, value, fn)
     if not ok then error(err, 0) end
 end
 
-ns:Register("test", "cooldowns in a row: a face goes when its spell is ready (a cast's mark never outlives the cooldown)", function(t)
+ns:Register("test", "cooldowns: a face goes when its spell is ready (a cast's mark never outlives the cooldown)", function(t)
     local CD = ns.cooldowns
     -- Out of a fight Flow reads the time: the mark is only kept for the moment a fight might begin in.
     t:ok(CD.ProbeAlive({ at = 100, base = 300 }, 100.2, false), "just cast, out of a fight: kept a moment (a fight may begin)")
@@ -45,7 +45,7 @@ ns:Register("test", "cooldowns in a row: a face goes when its spell is ready (a 
     t:ok(lines:find("casts marked for a fight", 1, true) ~= nil and lines:find("stood lately", 1, true) ~= nil, "the diagnostics say what's marked and what stood")
 end)
 
-ns:Register("test", "hover: a face of Cooldowns in a row shows the spell's tooltip and the time left, and lets clicks through", function(t)
+ns:Register("test", "hover: a face of Flow Cooldowns shows the spell's tooltip and the time left, and lets clicks through", function(t)
     local CD = ns.cooldowns
     t:eq(CD.Words(260), "4 min 20 s", "minutes and seconds")
     t:eq(CD.Words(120), "2 min", "whole minutes")

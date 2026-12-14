@@ -2076,19 +2076,19 @@ ns:Register("test", "spells coming back: which spells, which faces, in what orde
     t:ok(m ~= nil and m.dur == 10, "a global cooldown read in between doesn't end it")
 end)
 
--- (0.35.847: one cooldown display. Spells coming back has no tick or column of its own; Cooldowns in a row
+-- (0.35.847: one cooldown display. Spells coming back has no tick or column of its own; Flow Cooldowns
 -- has the tick, and its "on" faces come from here.)
-ns:Register("test", "click: one cooldown display in the buttons' menu: Cooldowns in a row; the diagnostics say what's on", function(t)
+ns:Register("test", "click: one cooldown display in the buttons' menu: Flow Cooldowns; the diagnostics say what's on", function(t)
     local CB, CD = ns.comingBack, ns.cooldowns
     if not (CB and CD) then t:ok(false, "both are there") return end
     local item, old
     for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
-        if it.text == "Cooldowns in a row" then item = it end
+        if it.text == "Cooldowns" then item = it end
         if it.text == "Spells coming back beside the buttons" then old = it end
     end
     t:ok(old == nil, "no second display's tick")
     t:ok(_G.FlowComingBack == nil, "and no second display")
-    t:ok(item ~= nil and type(item.func) == "function", "Cooldowns in a row's tick is in the buttons' right-click menu")
+    t:ok(item ~= nil and type(item.func) == "function", "Flow Cooldowns' tick is in the buttons' right-click menu")
     if item then
         ns.db.cooldowns = ns.db.cooldowns or {}
         local saved = ns.db.cooldowns.enabled
@@ -2101,7 +2101,7 @@ ns:Register("test", "click: one cooldown display in the buttons' menu: Cooldowns
         ns.db.cooldowns.enabled = saved
     end
     local lines = CB.Lines()
-    t:ok(lines[1]:find("Cooldowns in a row", 1, true) ~= nil, "its diagnostics line says where they show: " .. tostring(lines[1]))
+    t:ok(lines[1]:find("Flow Cooldowns", 1, true) ~= nil, "its diagnostics line says where they show: " .. tostring(lines[1]))
     t:ok(type(ns.commands.comingback) == "function", "/flow comingback")
 end)
 
@@ -2136,10 +2136,10 @@ ns:Register("test", "spells coming back: on while its effect is on you, its cool
     t:eq(CB.Ended(still, 115), still, "Evasion's 5 minutes still running when its 15 s end: it goes on from the cast")
 end)
 
--- 0.35.847: "two cooldown displays ... keep only the standalone one" (Cooldowns in a row), with the other's
+-- 0.35.847: "two cooldown displays ... keep only the standalone one" (Flow Cooldowns), with the other's
 -- "on" while an effect is up; and "let me move it even when nothing is on cooldown: while I hold Ctrl and
 -- hover over it or any other Flow button, show it greyed".
-ns:Register("test", "cooldowns in a row: the one display, on by default, 'on' while an effect is on you", function(t)
+ns:Register("test", "cooldowns: the one display, on by default, 'on' while an effect is on you", function(t)
     local CD = ns.cooldowns
     t:ok(CD.OnOf(nil, nil), "never set: on (Spells coming back was)")
     t:ok(not CD.OnOf(nil, false), "Spells coming back turned off before: off")
@@ -2163,7 +2163,7 @@ ns:Register("test", "cooldowns in a row: the one display, on by default, 'on' wh
 end)
 
 -- (0.35.858: in edit mode, as the buttons; it was Ctrl over a Flow button.)
-ns:Register("test", "click: Cooldowns in a row shows greyed in edit mode, and a drag there moves it", function(t)
+ns:Register("test", "click: Flow Cooldowns shows greyed in edit mode, and a drag there moves it", function(t)
     local CD = ns.cooldowns
     local row = CD._Row and CD._Row()
     t:ok(row ~= nil and CD.handle ~= nil, "the row and its drag handle are there")
@@ -2204,7 +2204,7 @@ ns:Register("test", "click: Cooldowns in a row shows greyed in edit mode, and a 
         end)
         pcall(CD.handle.Refresh, CD.handle)
         local said = false
-        for _, l in ipairs(CD.Lines()) do if l:find("cooldowns in a row", 1, true) then said = true end end
+        for _, l in ipairs(CD.Lines()) do if l:find("Flow Cooldowns", 1, true) then said = true end end
         t:ok(said, "/flow cooldowns says what it shows")
     end)
     t:ok(ok, "no error: " .. tostring(err))
@@ -2619,7 +2619,7 @@ end)
 -- 0.35.855: "The Prowl cooldown icon still shows after I enter Prowl; while I'm stealthed it keeps resetting to
 -- 10 seconds." A cooldown the game starts again at every look while the effect lasts is held: "on", then the
 -- real countdown once it stops moving. Told from the reads alone, for any spell.
-ns:Register("test", "cooldowns in a row: a cooldown held by its effect shows 'on', then the real countdown; others as before", function(t)
+ns:Register("test", "cooldowns: a cooldown held by its effect shows 'on', then the real countdown; others as before", function(t)
     local CD = ns.cooldowns
     t:ok(CD.Restarted({ start = 100, dur = 10 }, 100.2, 10), "started again before the last ran out: held")
     t:ok(not CD.Restarted({ start = 100, dur = 10 }, 100, 10), "the same start read twice: not held")

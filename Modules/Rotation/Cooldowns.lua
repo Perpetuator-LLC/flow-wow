@@ -41,7 +41,7 @@
 -- is looked for at once. And it can be moved when nothing is cooling: in
 -- edit mode (0.35.858; it was Ctrl over a Flow button) it shows greyed, as
 -- the buttons do, to drag.
--- "Cooldowns in a row" in Flow Settings (Easy keys) turns it off. On by
+-- "Cooldowns" in Flow Settings (Easy keys) turns it off. On by
 -- default since 0.35.847 (Spells coming back was), unless you had turned
 -- either one off.
 --
@@ -167,7 +167,7 @@ end
 -- left: seconds Flow read (nil: the game hides the time, a fight). -> one line
 function CD.TipLine(kind, left)
     if kind == "on" then return "On you now. Its cooldown shows here when it ends." end
-    if kind == "preview" then return "Cooldowns in a row: drag it where you want it. Nothing is cooling now." end
+    if kind == "preview" then return "Flow Cooldowns: drag it where you want it. Nothing is cooling now." end
     if type(left) == "number" and left > 0 then return "Ready in " .. CD.Words(left) .. "." end
     return "Cooling down. In a fight the game hides the time from Flow: the number on the picture is the game's own."
 end
@@ -300,7 +300,7 @@ function CD.Tip(face)
     id = id and A.Safe(id) or nil
     local drew = false
     if type(id) == "number" and GameTooltip.SetSpellByID then drew = pcall(GameTooltip.SetSpellByID, GameTooltip, id) end
-    if not drew then GameTooltip:SetText(face.spell or "Cooldowns in a row", 1, 0.82, 0) end
+    if not drew then GameTooltip:SetText(face.spell or "Flow Cooldowns", 1, 0.82, 0) end
     local left
     if face.kind == "timer" and face.spell then
         local ok, start, dur = pcall(A.CooldownRaw, face.spell)
@@ -676,14 +676,14 @@ function CD.SetOn(on)
     tick()
 end
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
-ns:Register("menuWindow", "cooldowns", { label = "Cooldowns in a row", kind = "bar", order = 30,
+ns:Register("menuWindow", "cooldowns", { label = "Cooldowns", kind = "bar", order = 30,
     tip = "A row of faces for your spells on their own cooldown, soonest ready first. Untick: no row.",
     get = function() return CD.On() end, set = function(on) CD.SetOn(on) end })
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat",
-        window = "buttons", label = "Cooldowns in a row", frame = "FlowCooldowns",
+        window = "buttons", label = "Cooldowns", frame = "FlowCooldowns",
         note = "(your long waits, counted down where you can see them)",
         tip = "A row of faces, one for each of your spells on its own cooldown -- Lay on Hands, your bubble, your "
             .. "interrupt -- soonest ready first, with the seconds left in the middle and the game's sweep over the "
@@ -701,7 +701,7 @@ end
 function CD.Lines()
     local state = "off (Flow Settings, Easy keys)"
     if CD.On() then state = "on" end
-    local out = { "cooldowns in a row: " .. state }
+    local out = { "Flow Cooldowns: " .. state }
     out[#out + 1] = "  spells you know: " .. tostring(#known)
     out[#out + 1] = "  faces up now: " .. tostring(shownCount)
     if CD.previewing then out[#out + 1] = "  greyed now, to be moved (edit mode)" end
@@ -739,7 +739,7 @@ end
 ns.commands.cooldowns = function()
     for i, l in ipairs(CD.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
-ns:Register("help", "cooldowns", { order = 47.5, title = "Cooldowns in a row", lines = {
+ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
     "On unless you turn it off in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons. To move it: right-click a Flow button, Edit buttons.",
 } })

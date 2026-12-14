@@ -42,8 +42,8 @@ function MW.Sorted(defs)
     return wins, bars
 end
 
--- (0.35.993) The menu's short names, where the registering file still says it longer ("Cooldowns in a row"
--- is registered in Modules/Rotation/Cooldowns.lua, another lane's file: it reads Cooldowns here, Flow Cooldowns).
+-- (0.35.993) The menu's short names, where a registering file says it longer. (0.35.996: Cooldowns.lua itself says
+-- "Cooldowns" now, the view is Flow Cooldowns; the entry here is kept in case.)
 MW.LABEL = { cooldowns = "Cooldowns" }
 function MW.Label(key, d) return MW.LABEL[key] or d.label or key end
 

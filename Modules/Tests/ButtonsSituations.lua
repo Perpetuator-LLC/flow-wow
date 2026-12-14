@@ -112,7 +112,7 @@ ns:Register("test", "click: a press's spell is chosen for the situation shown, n
         t:ok(okC and got.items and got.items[1].title and got.items[1].text:find(S.Name(other), 1, true) ~= nil, "the press's menu is for " .. S.Name(other) .. ": " .. tostring(e))
         local pick
         for _, it in ipairs(got.items or {}) do
-            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours") then pick = it end
+            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours") and not it.text:find("^Follow") then pick = it end
         end
         if not pick then t:ok(true, "(no spell to choose on this character)") return end
         pcall(pick.func)

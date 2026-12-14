@@ -22,6 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.996** Flow Buttons: every press can be changed (button 1's key too; "Follow Flow's pick" is a choice for any press), a View picker for the mode, a chosen spell swaps with what the press had, and "Using my changes / Flow's choices" per mode. "Cooldowns in a row" is Flow Cooldowns. *Right-click a Flow button, Edit buttons* (not checked in game).
 - **0.35.995** A utility key holds a spell only while its reason is true (someone dead, a curse or poison on you or your group, a buff missing), else the buff that comes off next; after Ravage, Q is Claw (not checked in game).
 - **0.35.992** Every press shows the same things (time left, the bar of what it waits for, your cast), and sparks run round the one spell to press now: Flow Settings, Your easy key, "Sparks on the fight spell to press next".
 - **0.35.991** Every button's presses for any situation, at once: pick it, change a press (castable spells first), Copy to another, Reset one or all, and a list of all situations. *Right-click a Flow button, Edit buttons: the Situation line under the keys*

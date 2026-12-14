@@ -68,7 +68,30 @@ A secure button can't change what it casts in combat. So:
 - A button's picture is read from what its key is set to cast (0.35.989), so it can't show a spell the
   key won't cast. A mismatch is the problem kind "press".
 
-## Seeing and changing it (0.35.991)
+## Seeing and changing it (0.35.996)
+
+Right-click a Flow button, Edit buttons. Above the grid of presses:
+
+- **View [ Cat Form, in a fight ]**: the mode the grid shows (a mode is a situation: your form or hidden, in a
+  fight or out). It follows the one you're in until you pick another. The grid is that mode's table
+  (`S.Table`): Flow's choices, with yours over them.
+- **Click a press** to choose its spell for that mode. Every press can be chosen, button 1's key too.
+  - *Follow Flow's pick*: the press casts what Flow would have you press next (your rotation, your route,
+    resting; in a fight the spell the fight began with). Button 1's key does this unless you choose
+    (`P.PickByDefault`); any other press can be told to (`{ pick = true }`, `BP.PinsNow`).
+  - *Flow's default*: the press is Flow's again.
+  - *A spell*: it's **swapped** in (`S.Swap`, `P.Choose`): what the press had goes to the press the chosen
+    spell was on. A spell sits on one press only in a mode (`S.TableOf` takes a spell you placed off the
+    press Flow's default had it on).
+- **Using my changes / Using Flow's choices**: per mode (`S.MineOn`, `S.SetMine`, saved in
+  `ns.db.buttonSit.off`). Flow's choices keeps yours and uses none.
+- **Copy to...**, **Reset to Flow's** (this mode or every one), **All** (every mode in a list under the window).
+
+Where button 1's key of yours is applied: out of a fight where Flow's pick is shown (`Display.lua`, `P.KeyStep`;
+never over something urgent, a fish on the line), at the pull where the key is locked (`Cast.lua`), and in the
+form handler's table for a change of form in a fight (`P.Overlay`).
+
+## As it was first built (0.35.991)
 
 Flow Buttons (right-click a Flow button, Edit buttons) has a **Situation** line under the keys
 (`Modules/ButtonsSituations.lua`):

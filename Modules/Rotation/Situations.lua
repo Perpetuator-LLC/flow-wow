@@ -83,18 +83,54 @@ end
 -------------------------------------------------------------------------------
 -- Pure: the rule
 -------------------------------------------------------------------------------
-local function isPin(p) return type(p) == "table" and (p.spell ~= nil or p.item ~= nil) end
+-- (0.35.996) A choice is a spell, an item, or "follow Flow's pick" (pick = true): what button 1's key does unless
+-- you say otherwise, and what any other press can be told to do. "I don't like button 1 being special and
+-- unmodifiable. It should be a setting ... that can be put on any button, toggled and changed."
+local function isPin(p) return type(p) == "table" and (p.spell ~= nil or p.item ~= nil or p.pick == true) end
 S.IsPin = isPin
+-- Pure: one name for what a choice or a step casts ("pick" for Flow's pick), to tell two apart.
+function S.IdOf(p)
+    if type(p) ~= "table" then return nil end
+    if p.spell then return "spell:" .. tostring(p.spell) end
+    if p.item then return "item:" .. tostring(p.item):match("(%d+)") end
+    if p.pick then return "pick" end
+    return nil
+end
+-- (0.35.996) "Use Flow's choices" / "Use my changes", per situation: off keeps your choices and uses none.
+-- off: { [key] = true } (ns.db.buttonSit.off).
+S.off = nil
+function S.OffTable()
+    if S.off then return S.off end
+    local d = ns.db and ns.db.buttonSit
+    return type(d) == "table" and type(d.off) == "table" and d.off or nil
+end
+function S.MineOn(key)
+    local off = S.OffTable()
+    return not (off and off[key])
+end
+function S.SetMine(key, on)
+    if not (ns.db and S.IsKey(key)) then return false end
+    ns.db.buttonSit = type(ns.db.buttonSit) == "table" and ns.db.buttonSit or {}
+    local d = ns.db.buttonSit
+    d.off = type(d.off) == "table" and d.off or {}
+    d.off[key] = (not on) and true or nil
+    return true
+end
 -- Your choice for a press in a situation. conds: the press's { [key] = pin }. -> pin or nil
 function S.Choice(conds, key)
     local p = type(conds) == "table" and conds[key] or nil
     return isPin(p) and p or nil
 end
+-- The same, but none while the situation is set to "Use Flow's choices".
+function S.ChoiceInUse(conds, key)
+    if not S.MineOn(key) then return nil end
+    return S.Choice(conds, key)
+end
 -- What a press casts: your choice when it can be cast (usable(pin), nil: always), else Flow's default.
 -- -> step-or-pin, "yours" | "flow" | nil (nothing)
 function S.Resolve(conds, key, default, usable)
-    local pin = S.Choice(conds, key)
-    if pin and (not usable or usable(pin)) then return pin, "yours" end
+    local pin = S.ChoiceInUse(conds, key)
+    if pin and (pin.pick or not usable or usable(pin)) then return pin, "yours" end
     if default ~= nil then return default, "flow" end
     return nil, nil
 end
@@ -113,7 +149,11 @@ function S.OldFor(conds, form, mode, base)
     end
     return nil
 end
-local function copyPin(p) return p.spell and { spell = p.spell } or { item = p.item } end
+local function copyPin(p)
+    if p.pick then return { pick = true } end
+    return p.spell and { spell = p.spell } or { item = p.item }
+end
+S.CopyPin = copyPin
 -- Takes every key that isn't one situation out of the store, in place. -> a copy of the store as it
 -- was when it had any (nil: it had none)
 function S.Strip(store)
@@ -430,7 +470,41 @@ function S.TableOf(key, def, store, slots, count, pinnable, usable)
             local flow = def and def[b] and def[b][slot] or nil
             if pinnable and not pinnable(b, slot) then conds = nil end
             local got, whose = S.Resolve(conds, key, flow, usable)
-            if got then out[b][slot] = { step = got, mine = whose == "yours" } end
+            if got then out[b][slot] = { step = got, mine = whose == "yours", pick = got.pick or nil } end
+        end
+    end
+    -- (0.35.996) In one situation a spell sits on one press only: one you put somewhere leaves the press
+    -- Flow's default had it on ("Faerie Fire on Alt ... showed Faerie Fire still on Ctrl too").
+    local mine = {}
+    for _, row in pairs(out) do
+        for _, c in pairs(row) do if c.mine then mine[S.IdOf(c.step) or ""] = true end end
+    end
+    for _, row in pairs(out) do
+        for slot, c in pairs(row) do
+            if not c.mine and mine[S.IdOf(c.step) or "?"] then row[slot] = nil end
+        end
+    end
+    return out
+end
+
+-- (0.35.996) Pure: a swap, not a copy. "Putting Faerie Fire on Alt moves what was on Alt (Dash) to where Faerie
+-- Fire was": no whack-a-mole. tab: the situation's table (S.TableOf); pin: the choice for press b, slot.
+--   -> the choices to save, in order: { { b, slot, pin }, ... } (pin nil: Flow's default again)
+function S.Swap(tab, b, slot, pin)
+    local out = { { b = b, slot = slot, pin = pin } }
+    local id = S.IdOf(pin)
+    if not id or id == "pick" then return out end
+    local here = tab and tab[b] and tab[b][slot] or nil
+    if here and S.IdOf(here.step) == id then return out end   -- (it's already there)
+    for ob, row in pairs(tab or {}) do
+        for os, c in pairs(row) do
+            if not (ob == b and os == slot) and S.IdOf(c.step) == id then
+                -- What this press had goes to where the chosen one was; with nothing here, that press is Flow's again.
+                local had = here and here.step or nil
+                local back = had and (had.pick and { pick = true } or had.spell and { spell = had.spell } or had.item and { item = had.item }) or nil
+                out[#out + 1] = { b = ob, slot = os, pin = back }
+                return out
+            end
         end
     end
     return out

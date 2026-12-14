@@ -77,7 +77,7 @@ each marked "not checked in game yet": reports are very welcome.
   your heal, your second attack and your potion.
 - A second button for buffs, food, drink and bandages between fights; up to four in all.
 - Out of a fight the key does your step's action: loot, skin, gather, fish, use a quest's item.
-- Cooldowns in a row, a threat badge and combo points on nameplates.
+- Flow Cooldowns, a threat badge and combo points on nameplates.
 
 **The route and the arrow**
 - Your whole trip in one order: objectives, hand-ins, pick-ups, trainers, vendors, flights,

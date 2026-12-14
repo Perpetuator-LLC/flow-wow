@@ -32,7 +32,7 @@
 -- cooldown; the game's own frame draws the sweep where it can.
 --
 -- (0.35.847) Its own column is gone: "two cooldown displays ... keep only the
--- standalone one". Cooldowns in a row (Cooldowns.lua) is the one display; this
+-- standalone one". Flow Cooldowns (Cooldowns.lua) is the one display; this
 -- file is what it asks: the spells to watch (CB.Watched) and which are on you
 -- now (CB.ActiveNow), shown there as "on". The pure parts below (CB.Rows,
 -- CB.State, CB.Merge) are kept for their tests and the rules they hold.
@@ -231,7 +231,7 @@ end
 CB.Watched = function() return watchList() end
 
 -- (0.35.847) Which watched spells are on you now: their form or stance, their buff, or (a stealth spell)
--- you're hidden (CB.Active). -> { [spell] = true }. Cooldowns in a row (Cooldowns.lua) shows them "on".
+-- you're hidden (CB.Active). -> { [spell] = true }. Flow Cooldowns (Cooldowns.lua) shows them "on".
 -- Read at most every CB.ACTIVE_EVERY seconds: a buff read per spell isn't free.
 CB.ACTIVE_EVERY = 0.4
 local activeCache, activeAt = {}, -math.huge
@@ -264,7 +264,7 @@ ns:On("PLAYER_ENTERING_WORLD", relist)
 
 -- What the diagnostics say.
 function CB.Lines()
-    local out = { "spells coming back: shown in Cooldowns in a row since 0.35.847 (/flow cooldowns)" }
+    local out = { "spells coming back: shown in Flow Cooldowns since 0.35.847 (/flow cooldowns)" }
     local okW, list = pcall(watchList)
     local named = {}
     for i, w in ipairs(okW and list or {}) do if i <= 12 then named[#named + 1] = w.spell .. (w.role and ("=" .. w.role) or "") end end

@@ -78,6 +78,8 @@ whole list, one line a feature with where to click and the version it came in, a
   window you open (0.35.926).
 - **One mark that means "press this now"** (0.35.992): sparks run round the one fight spell to press next,
   only when it will cast; every press shows its time left, what it's waiting for and your cast.
+- **Change any press, button 1's key too** (0.35.996): Flow Buttons has a View picker for the mode, a chosen
+  spell swaps with what the press had, and each mode can use Flow's choices or your changes.
 - **Every button for any situation, in one place** (0.35.991): Flow Buttons has a Situation line: pick
   "Cat Form, in a fight", see and change every press, copy it to Bear Form, reset it.
 - **One rule for every press** (0.35.990): your choice for the situation you're in (your form, in a fight
@@ -144,7 +146,7 @@ whole list, one line a feature with where to click and the version it came in, a
   Rake), then goes on to your usual attacks.
 - **Combo points on the nameplate**: a five-part bar under your target's health bar, in the
   game's own combo colour (`/flow combo`).
-- **Cooldowns in a row** (on unless you untick it, under Your easy key): your one cooldown display. It
+- **Flow Cooldowns** (on unless you untick it, under Your easy key): your one cooldown display. It
   stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl
   while you're hidden, Evasion while its buff is up) shows "on" with a green edge instead, chosen for

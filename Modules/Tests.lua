@@ -3393,7 +3393,7 @@ ns:Register("test", "Flow button: cooldown timer text", function(t)
     t:eq(B(4.25), "4.2", "buff under 10 s: tenths")
 end)
 
-ns:Register("test", "cooldowns in a row: /flow help names its command, and the buttons' menu has its tick", function(t)
+ns:Register("test", "cooldowns: /flow help names its command, and the buttons' menu has its tick", function(t)
     local h = ns:Get("help", "cooldowns")
     t:ok(type(h) == "table" and type(h.lines) == "table", "a help entry")
     local named = false
@@ -3404,12 +3404,12 @@ ns:Register("test", "cooldowns in a row: /flow help names its command, and the b
     t:ok(type(ns.commands.cooldowns) == "function", "and the command is there")
     local inMenu = false
     for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
-        if it.text == "Cooldowns in a row" then inMenu = true end
+        if it.text == "Cooldowns" then inMenu = true end
     end
     t:ok(inMenu, "the tick is in the buttons' right-click menu")
 end)
 
-ns:Register("test", "cooldowns in a row: what gets a face, and in what order", function(t)
+ns:Register("test", "cooldowns: what gets a face, and in what order", function(t)
     local CD = ns.cooldowns
     t:ok(type(CD) == "table", "the cooldown row is there")
     t:eq(CD.Left(0, 0, 100), nil, "ready: no face")
@@ -8905,7 +8905,7 @@ ns:Register("test", "settings: ticks that save 'off' as false turn off and back 
     ns.db.cooldowns = ns.db.cooldowns or {}
     local saved = { ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey }
     local labels = { "The Flow key opens clams, crates and boxes in your bags", "Ease off in raids, dungeons and battlegrounds",
-        "Hold hard and elite quests while solo", "Cooldowns in a row", "Button 2 always shows its key" }
+        "Hold hard and elite quests while solo", "Cooldowns", "Button 2 always shows its key" }
     for _, label in ipairs(labels) do
         local def
         for _, d in ipairs(ns.settings.extraChecks) do if d.label == label then def = d end end
@@ -9009,7 +9009,7 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
         return false
     end
     t:ok(inPlace("Self button beside Flow's icon", "buffs"), "the self button: Buffs and Recovery, by subject not by its key")
-    t:ok(inPlace("Cooldowns in a row", "combat"), "the cooldown row: Combat and Class")
+    t:ok(inPlace("Cooldowns", "combat"), "the cooldown row: Combat and Class")
     local trailAdded = false
     for _, x in ipairs(S.extraChecks) do
         if x.label:find("Clean trail on the world map", 1, true) then trailAdded = true end

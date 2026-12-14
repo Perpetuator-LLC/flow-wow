@@ -362,7 +362,8 @@ end)
 -------------------------------------------------------------------------------
 ns:Register("test", "buttons: a press you give a spell casts it, in a fight and out, and nowhere else", function(t)
     local P, BP, E = ns.buttonPins, ns.buttonPlan, ns.rotation
-    t:ok(not P.Pinnable(1, "key") and P.Pinnable(1, "shift") and P.Pinnable(3, "key"), "every press but button 1's key (the Flow key)")
+    t:ok(P.Pinnable(1, "key") and P.Pinnable(1, "shift") and P.Pinnable(3, "key"), "every press, button 1's key too (0.35.996: no special button)")
+    t:ok(P.PickByDefault(1, "key") and not P.PickByDefault(1, "shift") and not P.PickByDefault(2, "key"), "button 1's key follows Flow's pick unless you choose")
     local known = function(s) return s == "Rip" or s == "Claw" or s == "Regrowth" end
     t:ok(P.Usable({ spell = "Rip" }, known, "Cat Form", "Cat Form"), "Rip in Cat Form: cast it")
     t:ok(not P.Usable({ spell = "Claw" }, known, "Cat Form", nil), "Claw as yourself: Flow's choice stands in")
@@ -449,7 +450,7 @@ ns:Register("test", "click: Flow Buttons has a column of what each press casts; 
         t:ok(row.cells.shift:IsShown(), "shown for a button you have")
         t:ok(f:GetWidth() >= V.CELL_X + 4 * V.CELL_GAP + V.CELL, "the window is wide enough for the column")
         local tipLines = V.CellTip(1, "key")
-        t:ok(tipLines[2]:find("Flow key", 1, true) ~= nil, "button 1's key: says it's the Flow key's own pick")
+        t:ok(table.concat(tipLines, "\n"):find("Flow's pick", 1, true) ~= nil, "button 1's key: says it follows Flow's pick (and can be given a spell)")
         -- A click: the menu, as the player would get it.
         local got
         local okC = pcall(function()
@@ -466,7 +467,7 @@ ns:Register("test", "click: Flow Buttons has a column of what each press casts; 
         for _, it in ipairs(got or {}) do
             if it.text and it.text:find("^Flow's default") then flows = it end
             -- (One you can cast in the form you're in: the cell shows what holds now.)
-            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours")
+            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours") and not it.text:find("^Follow")
                 and can({ spell = it.text }, form) then pick = it end
         end
         t:ok(flows and flows.checked, "Flow's default is ticked while nothing is yours")
@@ -482,7 +483,7 @@ ns:Register("test", "click: Flow Buttons has a column of what each press casts; 
         end
         -- Button 1's key: a menu that only says whose it is.
         local items = P.MenuItems(1, "key", { spell = "Claw" })
-        t:ok(#items == 2 and items[2].disabled and items[2].text:find("Claw", 1, true) ~= nil, "button 1's key: Flow's own pick, nothing to choose")
+        t:ok(#items >= 2 and items[2].checked and not items[2].disabled and items[2].text:find("Claw", 1, true) ~= nil, "button 1's key: Flow's pick is ticked, and it can be changed (0.35.996)")
     end)
     ns.db.buttonPins = saved
     ns.buttonPlan.Invalidate()

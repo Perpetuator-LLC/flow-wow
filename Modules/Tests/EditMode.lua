@@ -61,13 +61,13 @@ ns:Register("test", "edit mode: what counts as something you see, and where it's
     local defs = {
         { group = "route", label = "Skip dungeons", get = get, set = set },
         { group = "screen", label = "Zone notice", get = get, set = set, editMode = true },
-        { group = "key", window = "buttons", label = "Cooldowns in a row", frame = "FlowCooldowns", get = get, set = set },
+        { group = "key", window = "buttons", label = "Cooldowns", frame = "FlowCooldowns", get = get, set = set },
         { group = "screen", label = "Zone notice", get = get, set = set, editMode = true },
     }
     local list = E.Entries(windows, defs, { { label = "Minimap frame", place = "Minimap", get = get, set = set } })
     local labels = {}
     for _, e in ipairs(list) do labels[#labels + 1] = e.place .. "/" .. e.label end
-    t:eq(table.concat(labels, ", "), "Windows/Show the Flow Tracker, Flow buttons/Cooldowns in a row, On your screen/Zone notice, Minimap/Minimap frame",
+    t:eq(table.concat(labels, ", "), "Windows/Show the Flow Tracker, Flow buttons/Cooldowns, On your screen/Zone notice, Minimap/Minimap frame",
         "windows first, then by place; route choices left out; a label met twice listed once")
     t:eq(list[1].frame, "FlowTracker", "a window's box goes over its frame")
     t:eq(list[2].frame, "FlowCooldowns", "a tick's box over the frame it names")
@@ -81,7 +81,7 @@ ns:Register("test", "edit mode: what counts as something you see, and where it's
     local real, places = E.Build(), {}
     for _, e in ipairs(real) do places[e.label] = e.place end
     t:eq(places["Show the Flow Arrow"], "Windows", "the arrow is listed")
-    t:eq(places["Cooldowns in a row"], "Flow buttons", "the cooldowns row is listed")
+    t:eq(places["Cooldowns"], "Flow buttons", "the cooldowns row is listed")
     t:eq(places["Minimap frame"], "Minimap", "the minimap ring is listed")
     t:eq(places["Best first"], nil, "a behaviour tick on the buttons is not listed")
     -- "Did you just remove the option to show the profession arrow or the secondary arrow from the edit mode?

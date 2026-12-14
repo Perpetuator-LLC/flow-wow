@@ -164,7 +164,7 @@ ns:Register("test", "click: a press's cell opens the spells for the situation yo
         local pick
         local can, form = P.UsableNow(), P.FormNow()
         for _, it in ipairs(got or {}) do
-            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours")
+            if not pick and it.radio and it.func and it.text and not it.text:find("^Flow's default") and not it.text:find("^Yours") and not it.text:find("^Follow")
                 and can({ spell = it.text }, form) then pick = it end
         end
         if pick then
@@ -182,7 +182,7 @@ ns:Register("test", "click: a press's cell opens the spells for the situation yo
         end
         t:ok(not M.RightClick({ text = "x" }), "a row without a right-click does nothing")
         local items = P.MenuItems(1, "key", { spell = "Claw" })
-        t:ok(#items == 2 and items[2].disabled, "button 1's key: Flow's own pick")
+        t:ok(#items >= 2 and items[2].text:find("^Follow Flow's pick") ~= nil and items[2].checked and not items[2].disabled, "button 1's key follows Flow's pick until you choose (0.35.996: it can be changed)")
     end)
     M.Open = oldOpen
     ns.db.buttonPins, ns.db.buttonSit = saved, savedSit

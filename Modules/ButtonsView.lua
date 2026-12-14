@@ -476,10 +476,8 @@ function V.CellTip(b, slot)
     local s = V.CellStep(b, slot)
     local name = P and P.Name(s) or tostring(s and (s.spell or s.item))
     local lines = { string.format("%s, %s: %s", V.Title(b), P and P.NAMES[slot] or slot, s and name or "nothing now") }
-    if b == 1 and slot == "key" then
-        lines[#lines + 1] = "Button 1's key is the Flow key: Flow's own pick (your rotation, your route, resting after a kill)."
-        return lines
-    end
+    -- (0.35.996) No special button: button 1's key follows Flow's pick unless you give it a spell, as any press can.
+    local byDefault = P and P.PickByDefault and P.PickByDefault(b, slot)
     local pin, nowKey
     if P and P.Now then pin, nowKey = P.Now(b, slot, InCombatLockdown()) end
     if V.SitCell then
@@ -489,7 +487,8 @@ function V.CellTip(b, slot)
     if pin then
         lines[#lines + 1] = string.format("Yours (%s): %s.", P.CondName(nowKey), P.Name(pin))
     else
-        lines[#lines + 1] = "Flow's default for " .. P.CondName(nowKey) .. "."
+        lines[#lines + 1] = byDefault and "Follows Flow's pick (your rotation, your route, resting after a kill). Click to give it a spell of your own."
+            or ("Flow's default for " .. P.CondName(nowKey) .. ".")
     end
     local conds = P and P.Conds and P.Conds(b, slot)
     if conds then

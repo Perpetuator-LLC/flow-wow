@@ -77,14 +77,17 @@ end
 function P.Order(form, sit)
     return { P.Key(form or "none", sit or "calm") }
 end
-function P.IsPin(p) return type(p) == "table" and (p.spell ~= nil or p.item ~= nil) end
+function P.IsPin(p) return type(p) == "table" and (p.spell ~= nil or p.item ~= nil or p.pick == true) end
 -- Pure: the pin that wins. conds: { [key] = pin }; usable(pin) -> bool (nil: any pin will do).
 -- -> pin, its key (nil: Flow's choice)
 function P.Resolve(conds, form, sit, usable)
     if type(conds) ~= "table" then return nil end
     for _, key in ipairs(P.Order(form, sit)) do
         local pin = conds[key]
-        if P.IsPin(pin) and (not usable or usable(pin)) then return pin, key end
+        -- (0.35.996: none while the situation is set to "Use Flow's choices"; "follow Flow's pick" is always usable)
+        local S = ns.situations
+        if S and S.MineOn and not S.MineOn(key) then pin = nil end
+        if P.IsPin(pin) and (pin.pick or not usable or usable(pin)) then return pin, key end
     end
     return nil
 end
@@ -135,8 +138,11 @@ local function adoptForms()
 end
 ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(1, adoptForms) end)
 ns:On("SPELLS_CHANGED", adoptForms)
--- Pure: can this press be given a spell? (Button 1's key is Flow's own pick.)
-function P.Pinnable(b, slot) return not (b == 1 and slot == "key") end
+-- Pure: can this press be given a spell? Every one (0.35.996: button 1's key too. It follows Flow's pick
+-- unless you give it a spell, and any other press can be told to follow it: P.FollowsPick).
+function P.Pinnable(b, slot) return b ~= nil and slot ~= nil end
+-- Pure: is this press's default "Flow's pick" (your rotation, your route, resting)? Button 1's key.
+function P.PickByDefault(b, slot) return b == 1 and slot == "key" end
 -- Every condition's pin on button b's press: { [cond] = pin }, or nil.
 function P.Conds(b, slot)
     local row = store()[b]
@@ -158,17 +164,20 @@ function P.Set(b, slot, pin, cond)
     local s = store()
     s[b] = type(s[b]) == "table" and s[b] or {}
     s[b][slot] = type(s[b][slot]) == "table" and s[b][slot] or {}
+    -- (Flow's pick on the press that follows it anyway is no choice at all.)
+    if pin and pin.pick and P.PickByDefault(b, slot) then pin = nil end
     if pin then
         -- (Never on two presses for one condition: the same spell given to another press for it leaves
         -- that one. Another condition may have it on another press: that's another layout.)
-        local id = BP.Id(pin)
+        local idOf = ns.situations and ns.situations.IdOf or BP.Id
+        local id = idOf(pin)
         for ob, row in pairs(s) do
             for os, conds in pairs(type(row) == "table" and row or {}) do
                 local p = type(conds) == "table" and conds[cond]
-                if p and BP.Id(p) == id and not (ob == b and os == slot) then conds[cond] = nil end
+                if p and id ~= nil and idOf(p) == id and not (ob == b and os == slot) then conds[cond] = nil end
             end
         end
-        s[b][slot][cond] = pin.spell and { spell = pin.spell } or { item = pin.item }
+        s[b][slot][cond] = (pin.pick and { pick = true }) or (pin.spell and { spell = pin.spell }) or { item = pin.item }
     else
         s[b][slot][cond] = nil
     end
@@ -183,8 +192,38 @@ function P.Set(b, slot, pin, cond)
     end
     BP.Invalidate()
     ns:Log("buttons", string.format("button %d's %s (%s): %s", b, P.NAMES[slot] or slot, P.CondName(cond),
-        pin and tostring(pin.spell or pin.item) or "Flow's choice"))
+        pin and tostring(pin.spell or pin.item or "Flow's pick") or "Flow's choice"))
     return true
+end
+-- (0.35.996) Chooses a press's spell the way the editor does: a swap. What the press had goes to the press
+-- the chosen spell was on, in that situation (Situations.lua S.Swap). -> true when it changed, how many presses
+function P.Choose(b, slot, pin, cond)
+    local S = ns.situations
+    cond = cond or nowKey()
+    if not (S and pin) then return P.Set(b, slot, pin, cond), 1 end
+    if InCombatLockdown() then return false, 0 end
+    local okT, tab = pcall(S.Table, cond)
+    local sets = S.Swap(okT and tab or nil, b, slot, pin)
+    local any = false
+    for _, e in ipairs(sets) do
+        if P.Set(e.b, e.slot, e.pin, cond) then any = true end
+    end
+    return any, #sets
+end
+-- (0.35.996) Button 1's key, given a spell of yours for the situation you're in: the step it casts (nil: it
+-- follows Flow's pick). fight: at the pull.
+function P.KeyStep(fight)
+    if not (ns.db and type(ns.db.buttonPins) == "table" and type(ns.db.buttonPins[1]) == "table") then return nil end
+    local conds = store()[1] and store()[1].key
+    if type(conds) ~= "table" then return nil end
+    local key = nowKey(fight and true or false)
+    local S = ns.situations
+    local pin = conds[key]
+    if S and S.MineOn and not S.MineOn(key) then pin = nil end
+    if not P.IsPin(pin) or pin.pick then return nil end
+    if not P.UsableNow()(pin, P.FormNow()) then return nil end
+    local A = ns.api
+    return P.StepFor(pin, nil, E.Definition and E:Definition(), pin.spell and A.Harmful and A.Harmful(pin.spell) or nil)
 end
 -- This press back to Flow's choice in every condition.
 function P.ClearPress(b, slot)
@@ -220,6 +259,7 @@ end
 -- anyone's); form: the one you're in (nil: none). An item: count(item) > 0.
 function P.Usable(pin, known, abilityForm, form, count)
     if type(pin) ~= "table" then return false end
+    if pin.pick then return true end   -- (0.35.996: "follow Flow's pick" needs nothing known)
     if pin.item then return count ~= nil and (count(pin.item) or 0) > 0 end
     if not (pin.spell and known(pin.spell)) then return false end
     if abilityForm and abilityForm ~= form then return false end
@@ -264,7 +304,7 @@ end
 
 -- For the plan (ButtonPlan.lua BP.Plan): every pin that holds now (your form, in a fight or not) and can
 -- be cast, as the step it casts. cands: the plan's candidates. -> { [b] = { [slot] = step } } or nil
-function BP.PinsNow(cands, fight)
+function BP.PinsNow(cands, fight, keyStep)
     if not (ns.db and type(ns.db.buttonPins) == "table" and next(ns.db.buttonPins)) then return nil end
     local s = store()
     local J = ns.buttons
@@ -291,8 +331,18 @@ function BP.PinsNow(cands, fight)
     for b, row in pairs(s) do
         if type(b) == "number" and b <= count and type(row) == "table" then
             for slot, conds in pairs(row) do
-                local pin = P.Pinnable(b, slot) and P.Resolve(conds, sitForm, sit, usable) or nil
-                if pin then
+                -- (0.35.996: button 1's key is set where the key is: P.KeyStep, Display.lua and the pull.)
+                local pin = not P.PickByDefault(b, slot) and P.Resolve(conds, sitForm, sit, usable) or nil
+                if pin and pin.pick then
+                    -- This press follows Flow's pick: what button 1's key would cast now.
+                    if type(keyStep) == "table" and (keyStep.spell or keyStep.item) then
+                        local copy = {}
+                        for k, v in pairs(keyStep) do copy[k] = v end
+                        copy.pinned, copy.followsPick = true, true
+                        out[b] = out[b] or {}
+                        out[b][slot] = copy
+                    end
+                elseif pin then
                     local harmful = pin.spell and A.Harmful and A.Harmful(pin.spell) or nil
                     out[b] = out[b] or {}
                     out[b][slot] = P.StepFor(pin, byId[BP.Id(pin)], def, harmful)
@@ -322,6 +372,15 @@ function P.Overlay(plan, forms, row, slots, usable, maxState, stealthState)
     local n = 0
     for _, st in ipairs(states) do
         local mine = {}
+        -- (0.35.996) The key itself, when you gave it a spell for that form in a fight.
+        local kp = P.Resolve(row.key, st.key or st.form, "fight", function(p) return usable == nil or usable(p, st.form) end)
+        if kp and kp.spell then
+            local e = plan[st.i] or {}
+            plan[st.i] = e
+            for _, o in ipairs(slots or {}) do if e[o] == kp.spell then e[o] = nil end end
+            e.key = kp.spell
+            n = n + 1
+        end
         for _, slot in ipairs(slots or {}) do
             local pin = P.Resolve(row[slot], st.key or st.form, "fight", function(p) return usable == nil or usable(p, st.form) end)
             if pin and pin.spell then
@@ -401,6 +460,7 @@ end
 -- What a step is called.
 function P.Name(s)
     if type(s) ~= "table" then return "nothing" end
+    if s.pick then return "Flow's pick" end
     if s.spell then return s.spell end
     local id = s.item and tonumber(tostring(s.item):match("(%d+)"))
     local name = id and ns.api.ItemInfo and select(1, ns.api.ItemInfo(id)) or nil
@@ -417,17 +477,22 @@ function P.MenuItems(b, slot, now, cond)
     cond = cond or here
     local title = pressTitle(b, slot)
     local items = { { title = true, text = title .. ": " .. P.CondName(cond) } }
-    if not P.Pinnable(b, slot) then
-        items[#items + 1] = { text = "Flow's own pick: " .. P.Name(now), disabled = true,
-            tip = "Button 1's key is the Flow key: your rotation, your route, resting after a kill. Its presses can be yours." }
-        return items
-    end
     local pin = P.Of(b, slot, cond)
     local fight = InCombatLockdown()
+    local byDefault = P.PickByDefault(b, slot)
+    local PICK_TIP = "This press casts whatever Flow would have you press next: your rotation's spell, your route's thing to use, resting after a kill. "
+        .. "Button 1's key does unless you give it a spell; any other press can too. In a fight it's the spell the fight was started with."
+    if byDefault then
+        items[#items + 1] = { text = "Follow Flow's pick" .. ((not pin and now and cond == here) and (" (now " .. P.Name(now) .. ")") or ""), radio = true, checked = pin == nil, disabled = fight,
+            tip = PICK_TIP, func = function() P.Set(b, slot, nil, cond); P.Changed() end }
+    else
     items[#items + 1] = { text = "Flow's default" .. ((not pin and now and cond == here) and (": " .. P.Name(now)) or ""), radio = true, checked = pin == nil, disabled = fight,
         tip = "What Flow gives this press in this situation: your fight spells by what they're for, else the next of the button's jobs, each spell keeping its press.",
         func = function() P.Set(b, slot, nil, cond); P.Changed() end }
-    if pin then
+    items[#items + 1] = { text = "Follow Flow's pick", radio = true, checked = pin ~= nil and pin.pick == true, disabled = fight,
+        tip = PICK_TIP, func = function() P.Set(b, slot, { pick = true }, cond); P.Changed() end }
+    end
+    if pin and not pin.pick then
         items[#items + 1] = { text = "Yours: " .. P.Name(pin), radio = true, checked = true, disabled = fight,
             tip = "You gave this press it for " .. P.CondName(cond) .. ". If it can't be cast there (a spell you forgot, an item you ran out of), Flow's default stands in." }
     end
@@ -446,7 +511,8 @@ function P.MenuItems(b, slot, now, cond)
                 local grey = nYes ~= nil and i > nYes
                 items[#items + 1] = { text = grey and ("|cff808080" .. tostring(c.spell or c.name) .. "|r") or (c.spell or c.name), radio = true,
                     tip = grey and ("Not castable in " .. P.CondName(cond) .. " (another form's, or not in a fight). You can still choose it; Flow's default stands in while it can't be cast.") or nil, checked = pin ~= nil and BP.Id(pin) == id, disabled = fight,
-                    func = function() P.Set(b, slot, c, cond); P.Changed() end }
+                    -- (0.35.996: a swap. What this press had goes to where the chosen spell was.)
+                    func = function() P.Choose(b, slot, c, cond); P.Changed() end }
             end
         end
     end
@@ -477,6 +543,8 @@ function P.Now(b, slot, fight)
     local form = P.FormNow()
     local can = P.UsableNow()
     local pin = conds[key]
+    local S = ns.situations
+    if S and S.MineOn and not S.MineOn(key) then pin = nil end   -- (0.35.996: "Use Flow's choices" there)
     if P.IsPin(pin) and can(pin, form) then return pin, key end
     return nil, key
 end

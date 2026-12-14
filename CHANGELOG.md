@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.35.996
+
+- **Flow Buttons: no special button, a View picker, and a swap instead of a copy** (not checked in game yet).
+  "I don't like button 1 being special and unmodifiable. It should be a setting that makes it special, that can be
+  put on any button, toggled and changed."
+  - **Every press can be changed, button 1's key too.** It follows Flow's pick (your rotation, your route,
+    resting) unless you give it a spell; then it casts yours in that mode, out of a fight and in one (and after
+    a change of form in a fight). **"Follow Flow's pick"** is a choice in every press's menu: any press of any
+    button can be told to cast what Flow would have you press next.
+  - **View: Cat Form, in a fight.** The mode picker stands where "Casts (click to choose)" was. The grid shows
+    every button's presses for that mode; click one to change it for that mode.
+  - **A spell sits on one press only.** Choosing Faerie Fire for Alt no longer leaves it on Ctrl as well.
+  - **A swap, not whack-a-mole.** Put Faerie Fire on Alt and what Alt had (Dash) goes to where Faerie Fire was.
+    Flow's own layout stays as it is for everyone; this is your change for that mode.
+  - **Using my changes / Using Flow's choices**, a button for each mode: switch to Flow's choices and back
+    without losing yours. **Reset to Flow's** clears them, for this mode or every one. Changes apply at once
+    (out of a fight; in one the buttons can't change).
+- **"Cooldowns in a row" is Flow Cooldowns**: "Cooldowns" in Flow Settings, the buttons' menu and Edit Mode,
+  Flow Cooldowns in help and tooltips. Nothing else about it changed.
+
 ## 0.35.995
 
 - **After Ravage, Q is Claw** (not checked in game yet). "As soon as I open with Ravage and go into combat, I'd

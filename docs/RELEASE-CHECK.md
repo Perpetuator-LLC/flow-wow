@@ -24,6 +24,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0j. The editor: swap, View, no special button (0.35.996; unchecked)
+
+- [ ] Edit buttons. **See:** "View" and a dropdown naming your mode where "Casts (click to choose)" was; it fits inside the window.
+- [ ] View: Cat Form, in a fight. Click button 1's Alt, choose Faerie Fire. **See:** Faerie Fire on Alt, Dash on Ctrl, neither anywhere else. Pull as a cat: Alt casts Faerie Fire, Ctrl casts Dash.
+- [ ] Click button 1's key, choose a spell. Out of a fight in that mode the key shows and casts it; "Follow Flow's pick" gives it back.
+- [ ] Click another button's key, "Follow Flow's pick": it shows what button 1's key shows, and follows it.
+- [ ] "Using my changes" clicked: it reads "Using Flow's choices", the grid is Flow's layout; clicked again: yours are back.
+- [ ] Reset to Flow's, this mode: the orange edges go.
+- [ ] Flow Settings and the buttons' right-click menu say "Cooldowns"; `/flow help` says Flow Cooldowns.
+
 ## 0i. Opener, and keys by condition (0.35.995; unchecked)
 
 - [ ] Cat Form, Prowl, Ravage a mob. **See:** Q shows and casts Ravage while hidden; from the first press in the fight Q casts Claw. Claw is on no other press.
