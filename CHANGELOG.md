@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.35.953
+
+- **Every feature in one list, and where to report a problem.** For players reading about Flow, not
+  a change to how it plays.
+  - [docs/FEATURES.md](docs/FEATURES.md) is new: every feature in one line, with where to click or
+    what to type and the version it came in, newest first in each group. It was read from the code:
+    255 features, 34 views, 167 commands, 149 settings.
+  - The README starts with the link to file a problem or an idea, then "New lately", newest first.
+    Its Commands section lists every command; it named `/flow nav northup`, which never existed.
+  - `/flow help` has a "More commands" topic for 46 commands it never named (`/flow zones`,
+    `/flow find`, `/flow accept`, `/flow market` and the rest), and two lines that had gone stale are
+    right again (holding a modifier rings its small icon; when the self-tests run).
+  - On CurseForge, each version's changelog now starts with the link to file an issue, and the page's
+    description is kept in the repository (docs/CURSEFORGE.md), with the link first and the newest
+    features on top.
+  - For developers: docs/RELEASE-CHECK.md is the list to walk through in game before a release (81
+    boxes, the risky ones first); docs/ARCHITECTURE.md's registry table gained the 13 kinds it lacked
+    and no longer names `/flow diag` (it is `/flow dump`); CLAUDE.md's list of views has Flow Buttons
+    and Flow Copy.
+
 ## 0.35.952
 
 - **What you already hold comes first, and Flow stops hoarding for recipes you can't make** (not checked in game

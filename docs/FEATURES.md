@@ -1,0 +1,392 @@
+# Flow: every feature
+
+The index of what Flow does, read from the code (the views' title bars, the `/flow` commands,
+the settings, the registries, the tabs on the game's windows, `Flow.toc`), not from the other
+documents. One line a feature, grouped the way a player meets them, **newest first in each
+group**. After each: where to click or what to type. The version is the one a feature arrived
+in, or the first one whose changelog entry names it (`CHANGELOG.md` has the story of each).
+
+Found a problem, or have an idea? [Open a GitHub issue](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose);
+in game, `/flow feedback` makes the text to paste.
+
+How this file is kept: a new feature, command, setting or view gets its line here in the same
+change, at the top of its group. `README.md` tells the same things at length, and
+`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since for 0.35.946 to 0.35.953):
+255 lines here, 34 views, 167 `/flow` command words (160 commands and 7 other names for one),
+149 settings in Flow Settings and 26 rows in Flow Setup, 67 registry kinds, 12 tabs on the
+game's windows, 347 files in `Flow.toc`.
+
+"Just happens" means there is nothing to switch on. "Not checked in game" is the changelog's
+own word for something written but not yet tried in the game: `docs/RELEASE-CHECK.md` is the
+list to walk through.
+
+## The easy buttons (what to press)
+
+- **0.35.948** Food, a bandage or a drink takes the key of the button with the Rest job; a button nobody presses goes away after half a minute; any press keeps a button up; "Always show" for one button. *Right-click button 2, 3 or 4; Flow Settings, On your screen*
+- **0.35.942** Shift + key and Ctrl + Shift + key stay bound when you change form in a fight; the keys are checked at every pull. *Just happens; `/flow key test`*
+- **0.35.935** The buttons and the cooldowns row go away when they have nothing to say, and say how long is left when they do. *Just happens*
+- **0.35.910** A spell for each form and situation on any press: Always, In a fight, Out of a fight, No form, each form you have. *Right-click a Flow button, Edit buttons, click a press in the Casts column; `/flow buttons pins` lists them*
+- **0.35.893** A first rotation for Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior (off until you tick it; not checked in game). *Flow Settings, Easy keys: "A first rotation for your class (untested)"*
+- **0.35.886** Paladin: the blessing already on you is the one Flow keeps up; another paladin's doesn't count as yours. *`/flow blessing <name>|auto`*
+- **0.35.881** Nothing on your buttons throws you out of Aquatic Form; Flow learns what the game won't cast in a form. *Just happens; `/flow forms`*
+- **0.35.879** Choose what any press casts: pin a spell or an item to a key or to its Shift, Ctrl, Alt or Ctrl + Shift. *Flow Buttons, Casts column*
+- **0.35.878** Button 1's Shift, Ctrl, Alt and Ctrl + Shift are your class's own for the form you're in, the same in every fight. *Flow Settings, Easy keys*
+- **0.35.877** The buttons stay up after a fight while you heal. *Flow Settings, Easy keys*
+- **0.35.875** The small icons beside a button cast on a click. *Click one*
+- **0.35.866** The pull record: what every press held at each pull, and why. *`/flow buttons pull`*
+- **0.35.864** Every button rings the press you'd cast with the modifiers you hold; the big icon stays on its key's spell. *Hold Shift, Ctrl or Alt*
+- **0.35.858** Edit your buttons the way the game's Edit Mode works: move, size, count, keys. *Right-click a Flow button, Edit buttons; `/flow jobs`*
+- **0.35.847** Cooldowns in a row: your long cooldowns counting down, "on" while an effect is up. *Flow Settings, Easy keys; hold Ctrl to drag; `/flow cooldowns`*
+- **0.35.843** Jobs on the buttons: Fight, Heal yourself, Heal others, Cures, Buffs, Rest, World; "Only these jobs"; swap two buttons; back to the default. *Right-click a Flow button; `/flow jobs <job> <button> on|off`, `/flow jobs swap 2 3`, `/flow jobs default`*
+- **0.35.837** After a kill, button 1 rests you: drink, food or a bandage, a heal, a dropped buff. *Flow Settings, Easy keys: "Button 1 rests you after a fight"*
+- **0.35.832** The Flow key uses a quest's item on the creature you target, even a neutral one. *Just happens*
+- **0.35.808** Button 2 always shows its key (dimmed when nothing is due). *Flow Settings, Easy keys*
+- **0.35.750** Holding Ctrl, Shift or Alt shows every Flow button and what that press casts. *Flow Settings, Easy keys*
+- **0.35.748** Click healing: what your clicks on unit frames cast, shown by the cursor; macros that cast your best rank. *`/flow clicks`, `/flow clicks macros`*
+- **0.35.747** The Flow key offers Cultivation at a herb. *Just happens (herbalists)*
+- **0.35.727** The rank each button casts. *`/flow ranks`*
+- **0.35.590** Heals tuned from your own fights. *Flow Settings, Easy keys; `/flow adapt`, `/flow adapt reset`*
+- **0.35.554** Up to four Flow buttons, each with a key and a second key. *Flow Settings (top): Add one, Remove; Flow Buttons*
+- **0.35.554** Flow Buttons: the view where the buttons are set up. *Right-click a Flow button; Flow Settings, "Flow Buttons..."; `/flow jobs keys`*
+- **0.35.487** A red flash on the target button when your target is out of range. *Flow Settings, Easy keys*
+- **0.35.429** Sparks and a glint round the buttons; no heal suggested above 90% health. *`/flow sheen on|off`, `/flow healthfade on|off`*
+- **0.35.405** Your role (Auto, DPS, Heal, Tank) and levelling spec advice, for every class. *Flow Settings, Easy keys; `/flow spec [dps|heal|tank|auto]`*
+- **0.35.396** With several enemies on you, advice to get out of trouble first. *Flow Settings, Easy keys*
+- **0.35.393** A draining bar on an icon for what its spell is waiting for (mana, rage, energy). *Flow Settings, Easy keys*
+- **0.35.363** Paladin seal and blessing of your choice. *`/flow seal <name>|auto`, `/flow blessing <name>|auto`*
+- **0.35.206** What each press of the second key is set to. *`/flow carekeys`*
+- **0.35.197** After a fight: eat and drink in one sit, or a bandage when that covers it; hide first when an enemy is near. *Flow Settings, Easy keys*
+- **0.35.171** Auto attack starts at the pull. *Flow Settings, Easy keys: "Start auto attack at the pull"*
+- **0.35.163** The press audit: did the key cast what the icon showed. *`/flow audit`, `/flow mark [note]`*
+- **0.35.159** Your casts set beside Flow's advice. *`/flow choices`*
+- **0.35.141** The keys that cast a spell directly, not from a bar. *`/flow keys`; Flow Settings, "Show keys bound to spells"*
+- **0.35.133** Button 2 (the self button): buffs, food, drink, bandages, heals between fights. *`/flow buffbutton on|off|why`, `/flow buffkey <key>`, `/flow buffkey2 <key>`*
+- **0.35.125** Status icons above the Flow key between fights (things to sort out). *The key's right-click menu*
+- **0.35.94** New spell ranks replace the old ones on your bars; a form's new spells go on that form's bar. *Flow Settings, New spells and professions; `/flow autoplace`*
+- **0.35.85** Four things on one key: Ctrl your second attack, Shift your heal, Alt your healthstone or potion, Ctrl + Shift one more. *Flow Settings, Easy keys*
+- **0.35.22** Out of a fight the key does your step's action: fish, gather, loot, skin, use a quest's item, open clams and crates. *`/flow action on|off`, `/flow action loot on|off`*
+- **0.18.0** Flow Key Bindings: point at any action button and press a key. *`/flow bind`; the Flow Key Bindings tab on the spellbook*
+- **0.17.4** The rotation helper: an icon shows the spell to press next, the bar button glows, the border colour says why. *`/flow rot on|off|why|guide|lock|unlock`*
+- **0.15.0** The Flow key: one key casts what the icon shows; in a fight it stays on one spell. *Flow Settings (top), Button 1 key; the game's Key Bindings, Flow*
+- **0.15.0** Flow Spells: a new spell is offered a bar slot or a key. *Pops when you learn one; `/flow newspell on|off|reset`*
+
+## The route and the arrow
+
+- **0.35.951** The arrow no longer goes back and forth between straight and along your trail in a doorway. *Just happens*
+- **0.35.945** A quicker way is taken by itself after 5 seconds (Keep mine cancels). *The bar under the Flow Tracker; Flow Settings, Finding your way*
+- **0.35.944** A step that sends you to a person starts with that person: 'Sovik: accept "Chief Engineer Scooty"'. *Just happens*
+- **0.35.943** A flight is planned only where the game has shown it; a teleport or crossing is weighed by the way on from where it lands. *Just happens; `/flow crossings`*
+- **0.35.939** A quest chain you're in the middle of stays on the route, even when its next part is low level for you. *Just happens*
+- **0.35.931** Changing your route yourself is never counted against Flow. *Just happens*
+- **0.35.927** The route keeps its word over a logout: the step first when you logged out is first when you log in. *Just happens*
+- **0.35.880** A flight you take, or stand at, keeps the step it was for. *Just happens*
+- **0.35.871** Later: hide a step for 30 minutes. *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
+- **0.35.862** A /reload no longer changes where the route sends you. *Just happens*
+- **0.35.852** The route settles before it shows a new first step; it doesn't change its mind at the flight master. *Just happens*
+- **0.35.824** Flow learns the game's flight routes from each flight map you open ("Ratchet via Crossroads"). *Open a flight map*
+- **0.35.807** A flight the route takes you on is a step; "Flight paths" is one tick with two under it. *The route menu; Flow Settings, Finding your way*
+- **0.35.793** Holiday quests leave the route when the event ends. *Just happens*
+- **0.35.789** Cities aren't picked: Flow brings in what you need from them, and accepts only your route's quests there. *Flow Router, Route, Zones*
+- **0.35.785** Flow offers the flight when the walk goes the long way round. *Just happens*
+- **0.35.779** Quests are accepted only in your zones; your own quests still get done in a zone you didn't tick. *Flow Router, Route, Zones; `/flow zones`*
+- **0.35.777** A city's inn is suggested for your hearthstone only when your route ahead is round it. *Just happens*
+- **0.35.768** Zeppelins and boats are steps and ways to travel; the step you rode one for stays first when you land. *The route menu: "Crossing to another continent"*
+- **0.35.763** The arrow no longer swaps your next step for a far one that saves a few yards. *Just happens*
+- **0.35.741** Flow Look: a button and key that target and tag a named mob; it can watch for the mob your step names. *`/flow look [name]`, `/flow look key <key>`, `/flow look off`*
+- **0.35.710** A faint arrow of its own for profession steps. *`/flow nav profarrow on|off`*
+- **0.35.636** "A quicker way": an offer under the Flow Tracker while a step is held first (Show, Take it, Keep mine), asked once. *Flow Settings, Finding your way*
+- **0.35.446** The game's own map pin on your next step. *`/flow gamepin on|off`*
+- **0.35.380** The minimap's tracking follows what your next step needs. *`/flow tracking on|off`*
+- **0.35.350** Trip times: Flow times your trips and plans by them. *`/flow legs [on|off|forget]`*
+- **0.35.325** From group to group in a quest's area; everything in one area together; quests done in the same place picked up first. *`/flow hop on|off`, `/flow areas`, `/flow overlap`*
+- **0.35.316** A note when you stand in a zone you haven't picked. *Flow Settings, Finding your way*
+- **0.35.298** Where to go next: the zones for your level. *`/flow where`*
+- **0.35.251** How many of your next steps show. *`/flow nav steps 1|3|5|10|all`*
+- **0.35.175** Teleports and rides are ways to travel (Teleport: Moonglade, the druids' flight); the Flow key casts your teleport or hearthstone. *Flow Settings, Finding your way; `/flow rides`*
+- **0.35.172** Gates: lifts, city gates and passes Flow learns as you walk through them. *`/flow gates`, `/flow gates forget`*
+- **0.35.157** What the route includes: current, new and low-level quests, trainers, profession steps, repair and selling, repeatables, the bank, flight paths, crossings, battlegrounds. *The route menu; `/flow nav include all|none|<kind> on|off`*
+- **0.35.133** A repair step, and a warning before your gear wears out. *Flow Setup: "Warn early when gear wears out"*
+- **0.35.126** Steps near you first. *`/flow nearfirst on|off`*
+- **0.35.75** Finish a zone before leaving it; the selected zones first; the area you're in first. *Flow Settings, Finding your way*
+- **0.35.60** A custom route: pick the steps yourself, add a quest line or a dungeon run. *Right-click a step; `/flow focus`, `/flow focus clear`*
+- **0.35.50** The nearest repair, vendor, flight master, inn, bank, auction house or mailbox. *`/flow way repair|vendor|flight|inn|bank|auction|mail`*
+- **0.35.45** Mount, riding, weapon skill and class trainer steps, each with its price. *The route menu: "Trainers"*
+- **0.35.32** The login intro on the arrow. *`/flow splash [on|off]`*
+- **0.35.19** The arrow: points to the next step, with its name, distance and time; Modern, 3D or Flat. *`/flow nav arrow modern|3d|flat`, `/flow nav arrowcolor`; Flow Settings, Finding your way*
+- **0.33.1** Flow Router: the route as a list beside the world map, with the route menu. *The square button by the map's quest log button*
+- **0.26.0** Most XP first, or the shortest path. *`/flow nav xp on|off`, `/flow nav sort <key>`*
+- **0.24.0** Hide a step, and bring hidden ones back. *Right-click a step; `/flow nav hidden`, `/flow nav unhide`*
+- **0.22.0** Flow Tracker: your next steps on screen; click a step for its card. *`/flow tracker on|off|dock|undock|flow|fold|here|next`*
+- **0.19.0** Hearthstone steps, and "set your hearthstone here" where your route is. *`/flow hearth on|off`*
+- **0.17.3** The route: your whole trip planned, objectives, hand-ins, pick-ups, trainers, vendors, in one order. *`/flow nav`, `/flow nav why`, `/flow nav on|off`*
+- **0.14.0** Waypoints of your own. *Ctrl- or Alt-click the world map; `/flow way <x> <y> [note]`, `/flow way clear`, `/way`*
+- **0.9.0** Trails: Flow learns the paths you walk and the arrow follows them. *`/flow nav learn|forget`; Flow Settings, Finding your way*
+
+## The world map and the minimap
+
+- **0.35.885** An optional Dungeons button on the world map and on the minimap. *Flow Settings, Finding your way*
+- **0.35.882** The clean trail: still dashes, small numbered discs, a gold ring on the step you're heading to. *Flow Settings, Finding your way: "Clean trail on the world map"*
+- **0.35.856** Every mark Flow draws says what to do there (the minimap pin too). *Point at one*
+- **0.35.810** One round Flow button on the world map: click to hide or show all Flow draws, right-click for each layer and Flow's map views. *The map's top left corner*
+- **0.35.782** Clicking a zone's numbered mark on a continent's map opens that zone. *Click it*
+- **0.35.682** Clean map: Questie's townsfolk icons off, Flow shows what your step needs. *`/flow cleanmap on|off|defaults`*
+- **0.35.550** The paths you've walked, on the world map (as cleaned roads if you like). *`/flow paths on|off|clean|tidy`*
+- **0.35.501** One mark a zone when zoomed out; zone info when you hover a zone, and your own zone's without hovering. *Flow Settings, Finding your way*
+- **0.35.314** Flight masters on the world map; a ring round your step's flight master on the flight map. *Flow Settings, Finding your way*
+- **0.35.170** The route on the world map: numbered steps, a dotted path, its strength and movement. *`/flow map on|off`, `/flow map opacity <10-100>`, `/flow map move on|off`*
+- **0.17.2** Step areas, a ring and profession nodes on the minimap. *Flow Settings, Finding your way; `/flow nodes seen <yards>`*
+
+## Quests
+
+- **0.35.950** Tidy up: one list of what is ready to hand in, what Flow cannot place, what you could drop and every quest thing you hold. *The Tidy up button in Flow Quest Log; `/flow tidy`*
+- **0.35.950** Quests your party shares are chosen, not all taken. *Flow Settings, In a group: "Accept everything my party shares"; `/flow questshare all`*
+- **0.35.939** The bonuses worth a detour, as the game itself states them. *`/flow boons`*
+- **0.35.908** "You're Hired!" and other crate quests: a step for each crate, with where its missing materials come from. *Just happens*
+- **0.35.870** The quest window warns about a quest Flow isn't planning. *Just happens*
+- **0.35.867** Walking quest givers: the step goes where they give the quest, waits where their path starts, and the arrow walks you along it. *Just happens*
+- **0.35.861** A camp's kills are one row ("Kill Hatefury: 6 kinds (2 quests)"). *Flow Tracker*
+- **0.35.860** Escorts first, the kills along their path on the way; an escort waits until you're strong enough. *Flow Settings, Quests; `/flow escorts`*
+- **0.35.844** Rival quests: Flow knows when two quests can't both be finished. *Just happens*
+- **0.35.841** How much reputation a kill gives, and costs, on the creature's tooltip. *Point at it; `/flow rep`*
+- **0.35.835** One objective is one step, however many kinds of creature count; each wears Flow's skull. *Just happens*
+- **0.35.828** A quest Flow leaves to you says why. *Chat and the diagnostics*
+- **0.35.826** The quest offered straight after a turn-in is accepted for you. *Just happens*
+- **0.35.821** Pick up quests I'll grow into (off as it comes). *The Flow menu, Quests*
+- **0.35.820** A quest you haven't picked up shows what it really pays. *Point at its step*
+- **0.35.802** A quest mob Flow holds off your route says so in its tooltip. *Point at it*
+- **0.35.791** Two ticks on the quest giver's window: Accept Flow's route, Accept everything. *The Flow bar on the quest window; `/flow accept route|all|off`*
+- **0.35.790** Flow Quest Log: every quest in your log and what to do with it (Do now, Later, Run, Could drop); a Zones tab ("am I done here?"); header filters; Show on map. *The Flow Quest Log tab on the world map; `/flow questlog [left|zones]`*
+- **0.35.790** Which quests you could drop when you change continent. *Flow Settings, Quests*
+- **0.35.786** Flow Quest Line: a quest's whole chain in order; add the line to your custom route. *The 2/10 badge on a step in Flow Router; `/flow questline <quest number>`*
+- **0.35.780** A quest's objectives, and what it needs first, are held together. *Just happens*
+- **0.35.754** A mob's tooltip says what it drops for your quests and how often; hold Ctrl for every mob that drops it. *Point at a mob*
+- **0.35.542** Quests shared with your party. *`/flow questshare on|off`*
+- **0.35.413** The quest journal, learned quest spots and what Flow knows of a quest. *`/flow journal [n]`, `/flow spots`, `/flow questdata [number]`, `/flow questlevels`*
+- **0.35.344** Quest items in your bags, and what clears each. *`/flow questbags`*
+- **0.35.340** The auction house offered for a quest's materials. *Flow Settings, Finding your way*
+- **0.35.316** Hard and elite quests held while you're solo. *Flow Settings, Finding your way*
+- **0.35.217** Leftovers: quest items and quests with nothing left to do. *`/flow leftovers`; Flow Improvements*
+- **0.35.185** A quest's usable item as a button on the Flow Tracker; the Flow key uses it at its step. *Flow Tracker; `/flow questitems`*
+- **0.35.106** Repeatable hand-ins as one optional step, naming the one for your role. *The route menu; `/flow repeatables`*
+- **0.35.77** Marks on nameplates: a skull to kill, a diamond for a drop, a star to talk. *`/flow quest on|off`, `/flow quest plates`*
+- **0.35.66** Finished quests are turned in for you (Ctrl skips). *Flow Settings, Quests; `/flow turnin on|off`*
+- **0.33.1** Class quests on the route, marked "(class quest)". *`/flow classquests`*
+- **0.9.0** Quests you skipped here. *`/flow missed`*
+
+## Dungeons
+
+- **0.35.937** Flow Meters can show the whole dungeon run and who took part. *`/flow meters run`, `/flow meters runs`*
+- **0.35.933** Flow Dungeon Quests shows how far you are with every dungeon, and puts one on your route. *`/flow dungeonwindow [name]`; the arrow menu's Dungeons; "Quests..." on Flow Dungeon Map*
+- **0.35.929** Every dungeon at your level is in the Dungeons menu, with its level and where its door is. *Right-click the Flow Tracker, Dungeons*
+- **0.35.928** Flow Dungeon Map in one press, on the quest you need next; a key for it. *The map button on the Flow Tracker inside a dungeon; `/flow bind`*
+- **0.35.916** Inside a dungeon the Flow Tracker shows that dungeon; leaving with a quest not done says so. *Flow Settings, In a group*
+- **0.35.900** "Clear custom route, add this dungeon" leaves just that dungeon. *Right-click a dungeon's step*
+- **0.35.895** Dungeon entry says how your last run went. *Walk in*
+- **0.35.895** Flow Boss Drops: a boss's drops during its fight (off by default, not tested). *Flow Settings, Loot and selling*
+- **0.35.874** Flow Dungeon Map's loot as tables, a note for each boss, drops judged for any of your specs, "Upgrades only"; learned drop chances (off, not tested). *Flow Dungeon Map*
+- **0.35.850** Flow Dungeon Quests: every dungeon, every quest for it, and the way through. *`/flow dungeonwindow`*
+- **0.35.819** Flow Dungeon Map lists a dungeon's bosses in order and what each drops. *Flow Dungeon Map*
+- **0.35.481** Flow Dungeon Map: a dungeon's map by floor, from the game's own pictures, with where you walked. *`/flow dungeonmap [name]`, `/flow dungeonmap forget <name>`; the world map's Flow button*
+- **0.35.373** Flow eases off in raids, dungeons and battlegrounds. *Flow Settings, In a group*
+- **0.35.255** A dungeon run on your route: get its quests first, leave, come back. *`/flow dungeons [name|leave|back|off]`, `/flow dungeon`*
+
+## Gear and loot
+
+- **0.35.941** See where the Need / Greed roll window comes up, and move it. *`/flow roll window`, `/flow roll window back`; Flow Edit Mode, "Roll window"*
+- **0.35.891** A levelling spec, stat weights and trainer spell lists for every class. *`/flow spec`; Flow Improvements*
+- **0.35.889** A levelling talent build for every class, laid over the trees (new ones marked "not checked in game yet"). *`/flow talents`; the Flow Talents tab on the talent window*
+- **0.35.629** Upgrades noticed in your bags. *`/flow upgrades`*
+- **0.35.594** Flow Improvements: what would make your character stronger now (train, equip, set up). *Flow's button on the minimap; the Flow Improvements tab on the character window; `/flow advice`*
+- **0.35.321** Junk left behind when looting; a grey destroyed for room at a corpse (off). *`/flow loot nojunk|junk`, `/flow lootroom on|off`*
+- **0.35.267** On item tooltips: how many you have, where it comes from; short, or everything with Ctrl. *Flow Settings, Loot and selling*
+- **0.35.212** Roll hints: Need or Greed on a loot roll. *Flow Settings, In a group; `/flow roll <item link>`*
+- **0.35.158** Flow Talents. *`/flow talents`*
+- **0.35.4** The Flow key skins a looted corpse. *Flow Settings, Loot and selling*
+- **0.23.0** Gear scores per role on item tooltips, with the difference to what you wear. *`/flow gear on|off|why`*
+- **0.9.0** Gear sets per role, kept for your other specs, with ticks and icons on your bags. *`/flow gear sets|set|save|forget|offspec`, `/flow keepsets [build]`, `/flow sets [restore|letgo <name>]`*
+
+## Bags, vendors and the bank
+
+- **0.35.917** Vendor or auction house: Flow shows its numbers. *Point at the item*
+- **0.35.863** Flow Seller stands on top of the vendor window (or under it, your choice). *Flow Settings, Loot and selling*
+- **0.35.829** Items from a quest you dropped aren't kept forever; "Sell a quest item you chose to sell". *Flow Settings, Loot and selling*
+- **0.35.813** Flow Banker says why a quest item goes in the bank, and takes it out before the hand-in. *Flow Banker*
+- **0.35.783** What a quest gave you, left in your bank, comes out before the quest sends you anywhere. *Just happens*
+- **0.35.759** Your sell and keep choices from anywhere. *The Flow menu: Windows, Seller*
+- **0.35.752** Crafting materials never go to the vendor by themselves; "Also sell N crafting items to make room". *Flow Seller*
+- **0.35.675** Item goals: keep N of an item. *`/flow goal add <item> <count>`, `/flow goal remove <item>`, `/flow goal list`*
+- **0.35.639** The Flow key opens clams, crates and boxes. *Flow Settings, Loot and selling*
+- **0.35.468** A vendor's shop opens as soon as you talk to them. *`/flow vendortalk on|off`*
+- **0.35.464** Marks on bag slots: equip now, better for another role, sell, auction, disenchant, quest, crafting material. *`/flow bags [on|off]`*
+- **0.35.449** Find an item in your bags and bank. *`/flow find <part of a name>`*
+- **0.35.429** A quality border on every bag item. *`/flow bagborders on|off`*
+- **0.35.341** A bank step when you pass one with things to put away. *The route menu: "The bank"*
+- **0.35.200** Flow Banker: what to put in the bank, what's in it, the last auction prices. *The Flow Banker tab on your bags and the bank; `/flow banker [show|bank|sell|prices|on|off]`*
+- **0.35.171** Every bag item with what Flow would do with it and why. *`/flow inventory` (`/flow inv`)*
+- **0.12.0** Flow Seller: what to sell at a vendor and why, auto-sell, auto-repair, buy back. *Opens at a vendor; `/flow sell [on|off|forget]`*
+
+## Professions
+
+- **0.35.952** What you already hold is made first ("Cook 12 Soothing Turtle Bisque"); recipes you hold the materials for get a trainer step; no hoarding for recipes you cannot make. *The route's profession steps; `/flow held`*
+- **0.35.926** A recipe book of 1,688 recipes and their materials comes with Flow. *Just happens*
+- **0.35.924** Flow learns recipes from every profession window you open (yours, unlearned ones, a linked one), for all your characters. *Open a profession window*
+- **0.35.894** The crafting plan says where to learn a recipe you don't know. *Flow Crafting Plan*
+- **0.35.458** Flow Crafting Plan: your crafting professions in order, the skill steps and what to buy. *`/flow craftplan [print]`; "Crafting plan" in Flow Professions*
+- **0.35.447** Sell or keep what you gather, or keep it for a craft. *`/flow gather <profession> sell|keep`, `/flow gather for <craft>`*
+- **0.35.407** Flow Batch: tick what your bags can make, set counts, press Make. *The Flow Batch tab on the profession window; `/flow batch`*
+- **0.35.22** Fishing and gathering on the Flow key; Find Herbs / Find Minerals offered. *Flow Settings, Easy keys*
+- **0.22.0** Flow Professions: which professions Flow plans for you, and a reminder of what to train next. *The Flow Professions tab on the profession window; `/flow professions [plan|remind]` (`/flow prof`)*
+- **0.17.5** Skill plans that become route steps: trainers, what to make, nodes to gather. *The route menu: "Profession steps"; `/flow nav professions on|off`*
+
+## Auctions and gold
+
+- **0.35.940** Flow Auctions has a Market view: the whole market in one table. *Flow Auctions, Market*
+- **0.35.932** What an hour of farming brings in, zone by zone. *`/flow farming [days]`*
+- **0.35.923** What sells, and how fast. *`/flow market [n]`*
+- **0.35.923** What you sell is looked up again every 5 minutes at the auction house. *Flow Settings, Loot and selling*
+- **0.35.921** Each post and what became of it; posts only from a price read at this visit; a neutral town's auction house keeps its own prices; how an item's listings stand. *`/flow posts [n]`, `/flow book <item>`*
+- **0.35.920** Flow Auctions is one window: Summary, Sell, Buy, Market. *The Flow Auctions tab on the auction house*
+- **0.35.772** The price history lives in a second add-on (FlowPrices), read only when needed. *Just happens*
+- **0.35.657** Money mode: the Flow key works the bank and the auction house (experimental, off). *`/flow money on|off`*
+- **0.35.506** The trade ledger: is the auction house paying; what waits in your mailbox. *`/flow trades [forget]`, `/flow mail`*
+- **0.35.352** Flow Trader: listings under vendor price or far under the usual price (the Buy view of Flow Auctions). *`/flow trader [show|on|off|share <1-100>|min vendor|resale <silver>]`*
+- **0.35.301** Flow Prices: an item's cheapest buyout over time, as a chart. *`/flow price <item>`; Alt + click an item*
+- **0.35.214** Flow Auctions: what to post from your bags and at what price. *The Flow Auctions tab on the auction house; `/flow auctions [show|on|off|forget]`*
+- **0.35.196** Auction experiments: test a price against a control. *`/flow exp start|add|price|watch|vendor|end|forget`*
+- **0.35.74** A watch list, and a read of the whole auction house. *`/flow ah`, `/flow ah watch <item> [price]`, `/flow ah scan`*
+
+## Fights, meters and nameplates
+
+- **0.35.797** Your threat on enemy nameplates, in colour, in a fight too; on your own if you like. *`/flow threat on|off`, `/flow threat solo on|off`*
+- **0.35.756** How fast you kill each mob, by its level. *`/flow speed`*
+- **0.35.356** Flow Deaths: who died, each death's hits, a health graph. *`/flow deaths`; click Flow Meters on Deaths*
+- **0.35.333** Combo points on your target's nameplate. *`/flow combo on|off`*
+- **0.35.211** Flow Meters: threat, damage, healing, damage taken, interrupts, deaths; in a group or at a training dummy. *`/flow meter`, `/flow meters on|off|3|5|10`*
+- **0.35.159** Best against worst fights, by kind of fight. *`/flow fights [report|reset]`*
+- **0.9.0** The combat log file, written every session if you like. *`/flow log on|off|auto`*
+
+## In a group
+
+- **0.35.272** Your buffs on a player's tooltip. *Flow Settings, In a group*
+- **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow Settings, In a group*
+- **0.35.73** The arrow follows a party member. *`/flow follow <name>`, `/flow follow off`*
+- **0.35.65** Group invites from friends accepted. *`/flow invites on|off`*
+- **0.16.0** A party route: join the party's, do one member's quests, or your own. *`/flow party join|leave|share`, `/flow party quests mine|party|<name>`*
+
+## Settings, set-up and your screen
+
+- **0.35.850** Search in Flow Settings; file the page by when you use a setting or by subject. *`/flow settings`*
+- **0.35.834** Flow's tabs stand on top of the game's windows like folder tabs (talents, spellbook, professions, character, bags, bank, auction house, world map). *`/flow buttons [on|off]`*
+- **0.35.827** Flow has a logo, on its map and minimap buttons and title bars. *Just there*
+- **0.35.817** Flow windows stack whole, come forward when clicked or refilled, and work in a fight. *Just happens*
+- **0.35.714** Flow Edit Mode: everything Flow can show, with Show and Hide over each. *`/flow edit`, `/flow edit done`, `/flow edit back`*
+- **0.35.547** Flow's frames put back on screen after the screen changes size. *`/flow screen fix`*
+- **0.35.494** Tab completes `/flow` commands. *Type `/flow dun` and press Tab*
+- **0.35.433** A dark band behind the arrow's step name and the game's red messages. *`/flow errorband on|off`*
+- **0.35.327** Move anything of Flow's with Ctrl + drag, with alignment lines. *Hold Ctrl and drag*
+- **0.35.308** The sound restarted when your speakers change. *`/flow audioreset`; Flow Settings, More*
+- **0.35.170** Questie's tracker and the game's quest tracker, shown or hidden. *Flow Settings, On your screen*
+- **0.35.84** Bonus mode: NPCs read their words aloud (off). *`/flow bonus on|off`, `/flow bonus say`*
+- **0.35.80** Flow shows itself a piece at a time to a new player. *`/flow reveal [all|reset]`*
+- **0.35.62:** Help, by topic. *`/flow help` (or `/flow`)*
+- **0.18.0** Flow Setup: the game settings Flow suggests, each with a tick, and "Use Flow's suggestions". *`/flow setup`*
+- **0.15.1** Max camera zoom; the camera stays where you put it. *`/flow zoom on|off`; Flow Setup*
+- **0.14.0** Colour-blind route colours; a modern two-grey panel skin. *Flow Setup*
+- **0.11.0** Flow Settings: every option, in the game's own options. *`/flow settings`*
+
+## Chat, sharing and feedback
+
+- **0.35.896** Flow Feedback: pick problem, suggestion or idea, type a few lines, get a text to copy into a GitHub issue (your name, emails and file paths taken out). *`/flow feedback`*
+- **0.35.896** A Copy button on the chat window and clickable web addresses (both off until ticked; not checked in game). *Flow Settings, On your screen; `/flow chat copy [n]`*
+- **0.35.542** What you typed in chat is kept over a reload; chat timestamps. *Flow Settings, On your screen; `/flow chat stamps [short|off]`*
+- **0.35.533** Opt-in sharing with Flow Hub (asked once; off unless you say yes). *`/flow share on|off`, `/flow share logs on|off`, `/flow share ask`*
+- **0.35.521** Flow Whispers: your whispers kept over a reload. *`/flow whispers [replay on|off]`*
+- **0.35.461** A report of Flow's version, your class and level and its own checks, to copy into an issue. *`/flow report`*
+- **0.35.127** Flow Copy: what Flow said lately, in a box you can copy from. *`/flow copy`*
+- **0.35.96** Flow Chat: talk to Claude Code from the game (your own computer; optional). *`/si`, `/ai`, `/claude`, `/flow ask`; `/si setup`*
+- **0.35.90** Share what your Flow learned with every player: NPC places, game facts, recipes. *`/flow places share`, then tools\share-places.ps1; `/flow facts`*
+
+## Diagnostics (for a report, and for developers)
+
+- **0.35.775** Broken promises: each time the route turned away from a step you were heading to, sorted by cause. *The diagnostics*
+- **0.35.549** Problems Flow noticed by itself: its own errors, blocked actions, frames off the screen. *`/flow problems [clear]`*
+- **0.35.422** Printouts of one part each. *`/flow bagroom`, `/flow comingback`, `/flow cultivation`, `/flow drops`, `/flow dungeonquests`, `/flow dungeontracker`, `/flow height`, `/flow hideeat`, `/flow materials`, `/flow menusections`, `/flow powerbar`, `/flow questicons`, `/flow setsicons`, `/flow stops`, `/flow transit`*
+- **0.35.196** The route and your quests as lines a script checks. *`/flow export`; tools\route-check.ps1*
+- **0.35.36** What this game client lets add-ons see. *`/flow api`, `/flow skills`, `/flow under`*
+- **0.35.25** How long Flow's work takes, part by part. *`/flow perf [reset|deep|quick]`*
+- **0.29.0** Self-tests that run in the game. *`/flow test [name|reload|login on|off]`*
+- **0.17.6** A diagnostics snapshot, read from outside the game. *`/flow dump`, then `/reload`; tools\read-diag.ps1*
+
+## The views
+
+Every Flow window, with the quickest way to open it.
+
+| View | Open it | Since |
+|---|---|---|
+| Flow Tracker | on screen; `/flow tracker on` | 0.22.0 |
+| Flow Router | the square button by the world map's quest log button | 0.33.1 |
+| Flow Quest Log | its tab on the world map; `/flow questlog` | 0.35.790 |
+| Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
+| Flow Dungeon Quests | `/flow dungeonwindow` | 0.35.850 |
+| Flow Dungeon Map | `/flow dungeonmap`; its key | 0.35.481 |
+| Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
+| Flow Look | `/flow look` | 0.35.741 |
+| Flow Buttons | right-click a Flow button, Edit buttons | 0.35.554 |
+| Flow Key Bindings | `/flow bind`; its tab on the spellbook | 0.18.0 |
+| Flow Spells | by itself when you learn a spell | 0.15.0 |
+| Flow Talents | `/flow talents`; its tab on the talent window | 0.35.158 |
+| Flow Improvements | Flow's minimap button; its tab on the character window | 0.14.0 |
+| Flow Seller | by itself at a vendor | 0.12.0 |
+| Flow Banker | its tab on your bags and the bank; `/flow banker show` | 0.35.200 |
+| Flow Auctions (Summary, Sell, Buy, Market) | its tab on the auction house; `/flow auctions show` | 0.35.214 |
+| Flow Trader | the Buy view of Flow Auctions; `/flow trader` | 0.35.352 |
+| Flow Prices | `/flow price <item>`; Alt + click an item | 0.35.301 |
+| Flow Professions | its tab on the profession window; `/flow professions` | 0.22.0 |
+| Flow Batch | its tab on the profession window; `/flow batch` | 0.35.407 |
+| Flow Crafting Plan | `/flow craftplan` | 0.35.458 |
+| Flow Meters | by itself in a group; `/flow meter` | 0.35.211 |
+| Flow Deaths | `/flow deaths` | 0.35.356 |
+| Flow Settings | `/flow settings` | 0.11.0 |
+| Flow Setup | `/flow setup` | 0.18.0 |
+| Flow Edit Mode | `/flow edit` | 0.35.714 |
+| Flow Chat | `/si` | 0.35.82 |
+| Flow Whispers | `/flow whispers` | 0.35.521 |
+| Flow Copy | `/flow copy` | 0.35.127 |
+| Flow Feedback | `/flow feedback` | 0.35.896 |
+
+Also on screen, without a title: the arrow, the Flow buttons and the cooldowns row, the
+"quicker way" bar, the Flow bar on the quest giver's window (titled just "Flow"), the roll
+window's sample (`/flow roll window`), the one Flow button on the world map and Flow's button
+on the minimap.
+
+## Things that look like two features doing one job
+
+Found while indexing; nothing was changed. For the maintainer to decide.
+
+- **Two "Flow Professions"**: the picker (`/flow professions`) and the reminder card that pops
+  up by itself carry the same title.
+- **Two "Flow Setup"**: the table of suggested settings (`/flow setup`) and the question asked
+  once about sharing (`/flow share ask`).
+- **Flow Trader and Flow Auctions' Buy view** are one thing since 0.35.470, but "Flow Trader"
+  still has its own command, its own setting ("Flow Trader: open with the deals it finds") and
+  a tab registration that is never shown (`auctiontrader`).
+- **`/flow report` and `/flow feedback`** both make a text to paste into an issue: the first
+  from Flow's own checks, the second from what you type.
+- **`/flow meter` and `/flow meters`**: one keeps Flow Meters shown, the other switches and
+  sizes it.
+- **`/flow buffbutton`, `/flow buffkey`, `/flow buffkey2` and `/flow selfbutton`, `/flow selfkey`,
+  `/flow selfkey2`**: two names for each; the button itself is "button 2" in Flow Settings and
+  "the self button" in several ticks.
+- **Three settings for one arrow**: the arrow's style and "colour by distance" are rows of
+  Flow Settings and are also mirrored there from the arrow's menu.
+- **Two switches for the Flow Seller's auto-sell**: in Flow Settings (Loot and selling) and in
+  Flow Setup ("Auto-sell junk at vendors", "Auto-sell everything Flow marks to sell"), the same
+  saved values, with different suggested states (Settings: off as it comes; Setup suggests on).
+- **Steps near you first**: `/flow nearfirst`, "Finish the area you're in first", "Do everything
+  in an area together" and "Lead me from group to group in a quest's area" each order nearby
+  steps by a rule of their own.
+- **Accepting quests**: `/flow accept`, the two ticks on the quest giver's window and two rows
+  in Flow Settings set the same two values (one job, three places: probably wanted).
+- **`/flow splash`, `/flow hello`, `/flow intro`**: three names for the login intro.
+- **Flow Look and the "target button for a named kill"** were two (pull request 48) and are one
+  since 0.35.854; listed here because the setting's name still reads like a second feature.

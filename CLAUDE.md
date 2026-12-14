@@ -29,7 +29,11 @@ registry first, or add one.
 | `Modules/Crafting/` | Profession guides, recorded recipes, skill plans that become route steps. |
 | `Modules/Gear/`, `Modules/Items/` | Gear scores per role, bag icons, selling, keep reasons. |
 | `Modules/Advisor/` | The advice list. |
-| `Modules/Tests.lua` | Self-tests. |
+| `Modules/Quests/` | Quest data read from Questie at runtime, auto accept and turn-in, Flow Quest Log, escorts, repeatables, quest items. |
+| `Modules/Fight/` | What each fight records: the profiler, your casts beside the advice, kill speed. |
+| `Modules/*.lua` | The rest, one view or feature a file: Settings, Setup, Edit Mode, Windows, Theme, Meters, Deaths, Talents, Professions, Feedback, Share, Problems, Diag. |
+| `Learned/` | Data shared by players or generated, never hand-edited: `Places.lua`, `Facts.lua`, `Recipes.lua`, `CombatLog.lua`. |
+| `Modules/Tests.lua`, `Modules/Tests/` | Self-tests: the first file and one file an area beside it. |
 | `FlowPrices/` | A second add-on, loaded on demand: only its saved data, the auction price history (`FlowPricesDB`, 0.35.772). `Modules/Items/Auction.lua` loads it at the auction house and Flow's price views, never at a reload; Flow's own data keeps the latest price per item. Linked into the game by `tools\link-dev.ps1`, zipped beside `Flow/` by `package.ps1`. |
 | `tools/` | PowerShell: read the in-game diagnostics, look at the game's window, analyse combat logs, package a release, link a developer install (`link-dev.ps1`), render the CurseForge graphics, save the day's public auction prices (`save-prices.ps1`), try ways of turning walked trails into paths offline (`path-lab.ps1`). |
 
@@ -317,7 +321,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
-  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions, Flow Prices, Flow Trader, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
+  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
   Seller"), and give any new view one the same way.
 
 ## Every change
@@ -340,8 +344,10 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    written for players. **Contributors sending a pull request** (anyone but the maintainer):
    don't bump the version; put the entry under `## Unreleased` at the top of `CHANGELOG.md`.
    The maintainer numbers it when merging. See CONTRIBUTING.md for the fork / branch / PR steps.
-4. If you add a registry kind, a command or a feature, update `docs/ARCHITECTURE.md` and the
-   README feature list.
+4. If you add a registry kind, a command, a setting, a view or a feature, update `docs/ARCHITECTURE.md`,
+   the README feature list, and `docs/FEATURES.md` (one line at the top of its group, with where to
+   click and the version). A feature a player would want to hear of also goes at the top of the
+   README's "New lately" and of `docs/CURSEFORGE.md` (the CurseForge page, pasted by the maintainer).
 5. One commit per change, message `Flow x.y.z: what changed`.
 6. **A new option** goes in the settings group where a player would look for it while doing
    that thing (`S.GROUPS` in `Modules/Settings.lua`: Your easy key, In a group, Finding your

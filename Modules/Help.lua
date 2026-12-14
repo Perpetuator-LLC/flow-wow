@@ -14,7 +14,7 @@ local topics = {
     { "rotation", 20, "Rotation (icon + glowing action button)", {
         "Green = attack, light blue = buff, gold = heal, fast gold pulse = heal now.",
         "Click the icon or press your Flow key to cast it (set the key in /flow settings).",
-        "Beside the icon: what Ctrl, Shift and Alt + your key cast (your second attack, your heal, your healthstone or the spell that holds your target). Hold one: the icon becomes it.",
+        "Beside the icon: what Ctrl, Shift and Alt + your key cast (your second attack, your heal, your healthstone or the spell that holds your target). Hold one: its small icon is ringed green.",
         "In combat all four keep what they had at the pull; the one Flow advises pulses gold. Advice on none of them shows in the icon's corner (bar:).",
         "/flow rot guide - your rotation in plain words; /flow rot why - why each spell is or isn't suggested",
         "/flow rot on|off|unlock|lock|stats|known|reset",
@@ -33,7 +33,7 @@ local topics = {
         "/flow nav include all|none|<kind> on|off - what the route includes (the route menu's ticks); /flow nav quests|optimal|complete still work",
         "/flow nav professions on|off - trainer and skill-up steps; /flow nav why - what the route is made of",
         "/flow prof plan - how Flow plans to raise your professions (what to make, materials, where from)",
-        "/flow test [name] - run Flow's self-tests (also run on every /reload into the diagnostics)",
+        "/flow test [name] - run Flow's self-tests (a developer install also runs them at a /reload, once a version)",
         "/flow copy - what Flow said in chat lately, in a box you can copy from (web addresses too)",
         "/flow nav xp on|off - most XP first, or the shortest path (default); hover a quest step for its XP",
         "/flow nav steps 1|3|5|10|all - how many of your next steps the map and Flow Tracker show (also in the arrow menu)",
@@ -83,4 +83,22 @@ ns:Register("help", "words", { order = 4, title = "Steps, objectives, waypoints"
     "A step: one place on your route where you do one thing (an objective, a turn-in, a quest to pick up, a trainer, a vendor).",
     "An objective: one line of a quest, as the game writes it (\"0/7 Plainstrider Beak\"). Each unfinished one is a step.",
     "A waypoint: a spot you set yourself (Ctrl + click the map, /flow way). The arrow goes there first; it's not part of the route.",
+} })
+
+-- Commands a player may want that no other topic names (0.35.953: an index of every
+-- command against this text found 46 of them unlisted). One line a subject; what each
+-- does is in docs/FEATURES.md. Printouts for a report (/flow problems, /flow perf and
+-- the like) stay out: they're in the README's Commands.
+ns:Register("help", "more", { order = 95, title = "More commands", lines = {
+    "Buttons: /flow jobs (edit them; swap 2 3, default), /flow action on|off, /flow buffkey2 <key>, /flow newspell on|off, /flow sheen on|off, /flow healthfade on|off",
+    "Route: /flow zones, /flow where, /flow hearth on|off, /flow nearfirst on|off, /flow hop on|off, /flow way repair|vendor|flight|inn|bank|auction|mail",
+    "Map: /flow paths on|off|clean|tidy, /flow cleanmap on|off|defaults, /flow nodes seen <yards>",
+    "Quests: /flow accept route|all|off, /flow turnin on|off, /flow leftovers, /flow questshare on|off",
+    "Dungeons: /flow dungeons [name|leave|back|off], /flow dungeon",
+    "Bags: /flow find <part of a name>, /flow loot nojunk|junk, /flow lootroom on|off, /flow vendortalk on|off, /flow bagborders on|off, /flow keepsets, /flow gather <profession> sell|keep",
+    "Gold: /flow ah (watch <item>, scan), /flow market, /flow posts, /flow book <item>, /flow farming, /flow money on|off",
+    "Fights: /flow threat on|off (solo on|off), /flow combo on|off, /flow invites on|off",
+    "Screen: /flow screen fix, /flow reveal all|reset, /flow errorband on|off, /flow bonus on|off",
+    "Professions: /flow professions (the same as /flow prof), /flow professions remind",
+    "Found a problem, or have an idea? /flow feedback makes a text to paste into a GitHub issue.",
 } })

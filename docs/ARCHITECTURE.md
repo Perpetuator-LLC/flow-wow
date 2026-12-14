@@ -4,6 +4,10 @@ Flow for WoW, not Flow Engine. The design rule is **open for extension, closed f
 new classes, specs, fight types, metrics, advisors and gear considerations are added by
 *registering* them from new files. The core and feature modules don't change.
 
+What Flow does, feature by feature (every view, command and setting, with where to click and the
+version it came in), is [FEATURES.md](FEATURES.md): a new feature gets its line there in the same
+change. This file is how it is built.
+
 ## Words
 
 Three words, each with one meaning, in the code's comments and in everything a player reads:
@@ -72,10 +76,10 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `trackerGroup` | any | `{ order, rows = fn(max) -> rows, title, button }` | (0.35.916) A group that takes the Flow Tracker's place while `rows` returns any (nil gives it back to the route): `RT.Group` asks each in order (`Modules/Nav/RouteTracker.lua`). A row: `{ text, tip = { lines }, key = "<quest>:1" (its quest item sits on it), click = fn(row, button) }`; clicks are plain, so they work in a fight. `dungeon` (`Modules/Nav/DungeonTracker.lua`, `ns.dungeonTracker`): inside a dungeon, your quests done there (`ns.quests.Log`, `ns.dungeons.Of` or the log's heading), the next boss and drops for you (`DB.Build`), and a word when you leave with one not done. (0.35.928) `button = { icon, words, tip = lines or fn, click = fn(button, mouseButton) }` on the group puts a button on the tracker's title bar while it shows; on a row, beside its text (`RT.MakeButton` / `RT.SetButton`). The dungeon's: Flow Dungeon Map (`Modules/Nav/DungeonFocus.lua`) |
 | `bindKey` | any | `{ order, cmd, label, tip }` (cmd: a binding's name, such as CLICK FlowDungeonMapKey:LeftButton) | (0.35.928) A key of Flow's with no button on your bars: a button on the Flow Key Bindings panel (`/flow bind`, `Modules/BindMode.lua` `B.Keys`) to hover and press a key for, like a bar's. Add its `<Binding>` to `Bindings.xml` and its `BINDING_NAME_` too (the game's Key Bindings, under Flow). `dungeonMap` (`Modules/Nav/DungeonFocus.lua`) |
 | `mapView` | any | `{ order, label = "Flow <Name>", tip, open = fn() }` | A Flow view that goes with the world map: "Open <label>" in the same menu (`dungeonMap`, `dungeonList`, `questLog`, `router`). No tab or button of its own on the map: the one Flow button keeps it uncluttered |
-| `noAutoAttack` | an enemy's name | `{ why }` | An enemy the pull's "Start attacking" press is left out for (`E:EngageStep`, `Modules/Rotation/Engine.lua`): a boss whose shield hurts whoever hits it, one you mustn't wake. Everyone else: the first press at a new enemy, before the fight, turns auto attack on (the game's Start Attack), unless "Start auto attack at the pull" is off |
+| `noAutoAttack` | an enemy's name | `{ why }` | (None is registered yet.) An enemy the pull's "Start attacking" press is left out for (`E:EngageStep`, `Modules/Rotation/Engine.lua`): a boss whose shield hurts whoever hits it, one you mustn't wake. Everyone else: the first press at a new enemy, before the fight, turns auto attack on (the game's Start Attack), unless "Start auto attack at the pull" is off |
 | `bossNote` | a boss's creature number | `{ name = "Ghamoo-ra", text = "at most three sentences" }` | (0.35.874) Flow's own note under a boss on Flow Dungeon Map (`Modules/Nav/BossNotes.lua`, data in `BossNotesData.lua`): in Flow's words, never copied; shown only when `name` matches what the game calls that boss. A player's edit (right-click > Edit) is kept for the account and shown instead |
 | `walledMap` | uiMapID | `{ why, lift = true }` | A map you can't walk into in a straight line: a city on a mesa or behind walls (`Modules/Nav/Gates.lua` registers the six capitals). A spot on it is its own region; into or out of it the arrow, the planner and the map's path go by a gate. A gate into one is learned only on the way in; with `lift = true` (Thunder Bluff) only when a lift carried you (you stood still as the map changed), not when the map flipped as you walked its rim |
-| `navGate` | any | `{ cont, wx, wy, a = uiMapID, b = uiMapID }` | A way between two regions (a lift, a city gate, a pass between zones) shipped with Flow. The ones you walk through yourself are learned and saved (`ns.db.nav.gates`); `G.Via(a, b)` answers with the gates between two spots, the planner's `walk` option and `N.LegVia` use it. `/flow gates` |
+| `navGate` | any | `{ cont, wx, wy, a = uiMapID, b = uiMapID }` | (None is shipped yet: every gate so far was learned.) A way between two regions (a lift, a city gate, a pass between zones) shipped with Flow. The ones you walk through yourself are learned and saved (`ns.db.nav.gates`); `G.Via(a, b)` answers with the gates between two spots, the planner's `walk` option and `N.LegVia` use it. `/flow gates` |
 | `travelSpell` | spell name | `{ map = uiMapID, class = "DRUID", from = "where you learn it" }` | A spell that takes you to a far zone (`Modules/Nav/TravelSpells.lua`: a druid's Teleport: Moonglade). A step on that map, while you're elsewhere and know the spell, is one cast away: the planner's `port` option counts it so, the arrow says "cast ...". One way only |
 | `ride` | NPC name | `{ from = uiMapID, to = uiMapID, land = { x, y }, toName, class, faction, how = "he flies druids to Thunder Bluff, free", say = "the druids' flight to Thunder Bluff" }` | Someone who carries you out of a far zone (`Modules/Nav/Rides.lua`: the druids' flight masters in Moonglade). While you're in `from` and the step is outside it, the leg costs: to the NPC, the flight, on from `land` (the planner's `ride` option; on from `land` by the flights you can take from there when that beats the run, 0.35.943: `R.Way`'s `onward`, `T.Cost`), and the arrow leads to the NPC and names them. `say` is its words in a step's text. Where the NPC stands is looked up like any NPC's (`ns.places:Points`). `/flow rides`. |
 | `innkeeper` | any | `{ name, id, town, inn, zone = GetZoneText(), city = true, also = { "a city's district" } }` | An inn for the route's "Set hearthstone" step (`Modules/Hearth.lua`). `H.Offer(here, home, yards)` decides: a city beats a village, a village near your city home isn't offered back. `H.BeforeTrips` makes a step that's a travel spell away wait for it. The game's own name for a home is learned when you set it at a listed innkeeper. |
@@ -91,6 +95,17 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `needProvider` | any | `{ provides = fn(goal) -> { tokens } }` | What a step provides without saying so itself: `classQuest` says a class quest's turn-in teaches its spell (classSpells `quest = { ids }`, `questName`: Bear Form from "Body and Heart") |
 | `questNeed` | quest ID | `{ where = "deep in Palemane Rock", note, tool = "Fishing", item = id }` | What's worth knowing before walking to a quest's giver, which Questie doesn't say (`Modules/Quests/QuestNeeds.lua`): `where` and `note` go on its pickup step; `tool`/`item` (what the giver wants you to carry first) keep the pickup waiting, with that reason, until you have it. Escort quests get their own note from Questie's data, no entry needed |
 | `stepNote` | any | `{ order, lines = fn(goal, more) -> { lines } or nil, hidden }` | More lines for a step's card and hover tooltip (`N.StepNotes`, Nav.lua), after "Blocked" and "Inside". `more`: Ctrl is held; `hidden`: the note has more with Ctrl (the tooltip adds "Hold Ctrl for details"). `dungeon` (`Modules/Nav/Dungeons.lua`): the dungeon a (D) step is for, and which of its quests are in your log, not picked up yet, lead-ins, for later or done. `repKill` (`Modules/Quests/RepKill.lua`, 0.35.841): with Ctrl, what each of the step's creatures gives and costs in reputation a kill, whether they all give the same, and kills to your next standing |
+| `window` | `arrow`, `tracker`, `easybutton` | see `Modules/Nav/Nav.lua`, `RouteTracker.lua`, `Rotation/Engine.lua` | A piece of Flow that is always on screen: its "Show the Flow ..." tick in Flow Settings (On your screen), its line in Flow Edit Mode and "Show <window>" in Flow's menus |
+| `setupItem` | any (`autoLoot`, `zoom`, `stamps`, ...) | a row of Flow Setup: see `Modules/Setup.lua` | Flow Setup and "Suggested WoW settings" in Flow Settings: a game setting (or one of Flow's) with what Flow suggests and what it is now. Other files add their own (`Items/Vendor.lua`, `Items/Repair.lua`, `Nav/CleanMap.lua`, `Professions.lua`) |
+| `disposition` | a rule's name (`goalHeld`, `leftover`, `experiment`, `professionGear`, ...) | a rule: see `Modules/Items/Disposition.lua` | What Flow would do with a bag item and why (sell, keep, bank, auction): `/flow inventory`, the bag marks, Flow Seller, Flow Banker. New reasons to keep or sell an item are new rules (`Items/BagPurpose.lua`, `Items/Goals.lua`, `Items/Experiments.lua`, `Gear/SetCopies.lua`, `Quests/Leftovers.lua`) |
+| `itemTip` | any (`disposition`, `skillBoosters`, `hearthPin`, `questFor`) | see `Modules/Items/ItemTip.lua` | A writer of Flow's lines on an item tooltip, asked by the one tooltip hook (`itemTipPart` is the newer form) |
+| `crossing` | `org-uc`, `org-gromgol`, `ratchet-bootybay`, `theramore-menethil`, `auberdine-menethil`, `gromgol-uc` | see `Modules/Nav/Crossings.lua` | A zeppelin or boat between two places: weighed as a way to travel and put on the route as a step |
+| `gearSet` | `fishing` | see `Modules/Gear/SetRecipes.lua` | A gear set Flow can build for a job that isn't a role (the fishing set) |
+| `gatherNode` | a node's name | see `Modules/Crafting/Nearby.lua` | A herb or ore node: the minimap's "nodes near you" and the skill plan's gathering steps |
+| `questSource` | `questie` | see `Modules/Quests/QuestData.lua` | Where quest data comes from, read at runtime (Questie / QuestieDB when installed) |
+| `npcIds`, `trainerNames`, `skillSpots` | a region (`horde-cities`, `druid`, `alliance-elwynn`, `innkeepers`, `artisan-trainers`) | see `Modules/Nav/Places.lua` | NPCs Flow ships with before any are learned or shared: their numbers, trainers by name, and where a skill is taught |
+| `sharedFacts` | `community` | written by `tools/share-facts.ps1` | Game facts Flow players shared (`Learned/Facts.lua`, read by `Modules/Facts.lua`): what class trainers teach, where unplaced quests were done |
+| `learned` | `combatlog` | generated by Flow Hub | What was learned from shared combat logs (`Learned/CombatLog.lua`): read by the profiler, the fight tuning and the rotation's tracker |
 
 Events: `ns:On(event, fn)`. Saved data ready: `ns:OnLoad(fn(db))`. Slash subcommands:
 `ns.commands.name = fn(args)` gives `/flow name`.
@@ -403,7 +418,7 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   `RS.Challenger`, `RS.Confirm`). Frozen (`RS.FrozenKey`, first in `N:Options` after your pick): the flight
   map open, talking to the step's NPC (`goal.npcs`), or within `RS.FREEZE_YARDS` of a travel step. The keep
   and its step always make the cut (`inCut`). A travel step that leaves while the step it led to is still on
-  the route is a broken promise (`old.travel`, theme `travel`). `/flow diag` has "route settling".
+  the route is a broken promise (`old.travel`, theme `travel`). The diagnostics (`/flow dump`) have "route settling".
   A flight step goes up only once its step has led the route `RS.TRAVEL_SETTLE` seconds and a later plan, with
   nothing waiting to settle in its place (`RS.TravelReady`, `FS.cand`, 0.35.853); the arrow's own way still
   leads to the flight master meanwhile. (0.35.880) Within `FS.AT` yards of the flight shown for a step, that
@@ -418,7 +433,7 @@ party route. A gold key badge atop your quest list (Questie's tracker, else the 
   (`LP.Shift`). For `LP.WAIT` seconds after the load the logout's step (or the step a travel step led to) is
   `OPT.keep` in `choose()` (`LP.KeepNow`), with the costly margin when it was a trip you spent something on
   (`LP.COSTLY`); after each plan `LP.Weighed` says kept or changed and why (`LP.Because`) in the log and
-  `nav.logins`, and a lost step goes to `RW.CheckPromise` with `old.login` (theme `login`). `/flow diag` has
+  `nav.logins`, and a lost step goes to `RW.CheckPromise` with `old.login` (theme `login`). The diagnostics (`/flow dump`) have
   "logout and login" (what was first at the last logout, this load's outcome, what's first now). (0.35.931) Each outcome
   has a cause (`LP.CAUSES`, `LP.Cause`): yours (a pick, or the order or custom route changed since logout,
   `LP.Choice` saved with the record, `LP.ChoiceWords`; the promise is let go and isn't a broken one), hold (the
@@ -636,7 +651,7 @@ so the arrow, the map's dot and the Flow Router all go to the flight master; the
 doesn't come and go as you walk. `N.FlightBegun` calls `FS.Begun` when you take off: the step it was for is held
 first (`N.Commit`, why `"flight"`, after which `FS.First` steps aside) and the goals are gathered again, so the flight
 step leaves the route. Its kind is `flights`, under the group `flights` with `flightpaths`. `RW.WayTo`
-(RouteWatch.lua): turning to a step whose `before` is the step you were heading for keeps the promise. `/flow diag`
+(RouteWatch.lua): turning to a step whose `before` is the step you were heading for keeps the promise. The diagnostics (`/flow dump`)
 has its line ("flight step").
 
 A `routeKind` may say what it does on a custom route (`custom`): `"lines"` for the quest kinds (the picked lines stand in

@@ -1,0 +1,278 @@
+# Release check: what to try in game before the next release
+
+The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
+changed after it, 0.35.746 to 0.35.953: about 200 versions, 300 changelog entries. It is cut down to
+what one person can do in an evening: the risky things first (the secure buttons, the route's
+rules, saved data), then each new view once, then small fixes in groups. Every entry the
+changelog marks "not checked in game yet" is here, marked **(unchecked)**.
+
+Each box says what to do, then what you should see. Tick it, or write what you saw instead.
+A thing that fails: `/flow feedback` (or note the box number), then `/reload` so the diagnostics
+hold it. The full index of features, with versions, is [FEATURES.md](FEATURES.md).
+
+**It needs:** a druid (forms) at a level with quests in the log, a second class if you have one
+for part 9, a dungeon at your level for part 5, a vendor, a bank, an auction house and a flight
+master. Parts 1 to 4 are the ones that must pass.
+
+## 0. Before you start (5 minutes)
+
+- [ ] 1. `/reload`, then `/reload` again, then outside the game:
+  `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`. **See:** the self-tests ran on
+  this version with 0 failed; "Blocked actions" is empty; "--- problems" has nothing new;
+  "--- broken promises" has no theme that grew.
+- [ ] 2. `/console scriptErrors 1` and leave it on for the evening. **See:** no error window
+  naming a Flow file, all evening.
+- [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
+
+## 0b. Landed while this list was written (0.35.946 to 0.35.952; all unchecked)
+
+- [ ] N1. **(0.35.948)** With Rest on button 3 or 4, win a fight hurt. **See:** food or a bandage on
+  that button's key (the big icon), its own spell back once you've eaten. Stand in a city with a buff
+  due and don't press: the button goes away after 30 seconds and comes back at a fight. Right-click
+  button 3, "Always show": it stays.
+- [ ] N2. **(0.35.950)** Flow Quest Log, **Tidy up** (or `/flow tidy`). **See:** Ready to hand in, Flow
+  can't place, Could drop (Drop still asks first) and every quest thing you hold, bags and bank.
+- [ ] N3. **(0.35.950)** In a group, have someone share several quests. **See:** only the ones on your
+  route or about your level in your zones are taken; one chat line says which were left and why.
+- [ ] N4. **(0.35.952)** With cooking or crafting materials in your bags and bank: look at the route's
+  profession steps and `/flow held`. **See:** "Cook 12 ... (Cooking 130 to 142)" from what you hold,
+  the bank fetch before it; a trainer step for a recipe you hold materials for; a material for a
+  recipe nobody you've seen teaches is sold, with the reason.
+- [ ] N5. **(0.35.951, 0.35.949, 0.35.946, 0.35.947)** Walk in and out of a doorway toward a step inside;
+  travel ten minutes; open the bank; `/reload`. **See:** the arrow doesn't swap between straight and
+  the trail; no hitch twice a minute; Flow Banker's list is whole at once; the self-tests' time by
+  area in the diagnostics.
+
+## 1. The buttons (secure: a mistake here blocks your key)
+
+- [ ] 4. **(unchecked, 0.35.942)** In Travel Form, target an enemy and press your key to pull, so
+  you change to Cat Form in the fight; then press **Shift + key** and **Ctrl + Shift + key**.
+  **See:** each casts what its small icon shows. `/flow key test` after the fight says the keys
+  are bound and names no fault.
+- [ ] 5. **(0.35.910, 0.35.879)** Right-click a Flow button, **Edit buttons**; in Flow Buttons'
+  Casts column click button 1's Shift press and give it a spell "In Cat Form" and another "Out of
+  a fight". **See:** an orange edge on the press; in Cat Form in a fight Shift + key casts the
+  first, out of a fight the second; `/flow buttons pins` lists both. Right-click the press to
+  give it back to Flow.
+- [ ] 6. **(0.35.858)** Still in Edit buttons: drag a button, wheel over it to size it, add a
+  fourth button and remove it. Then get attacked while it's open. **See:** every button shows
+  with its number, key and jobs; the fight ends edit mode with the button where you let go, and
+  no "blocked action" message.
+- [ ] 7. **(0.35.843)** Right-click button 2: untick and tick a job, tick "Only these jobs",
+  "Swap with button 3", then "Back to the default set-up". **See:** the button's spells change
+  with each, keys and places stay, and the default comes back whole.
+- [ ] 8. **(0.35.878, 0.35.864)** In Cat Form, hold Shift, then Ctrl, then Alt, then Ctrl + Shift.
+  **See:** the same four spells at every pull (your class's own for the form); the small icon for
+  what you hold is ringed green on every button; the big icon doesn't swap.
+- [ ] 9. **(0.35.845, 0.35.881, 0.35.838)** Fight in Cat Form, then swim in Aquatic Form, pressing
+  every button. **See:** nothing takes you out of your form by itself; no heal on a fight press in
+  Cat Form; in Aquatic Form no Wrath or Shred on a key.
+- [ ] 10. **(0.35.837, 0.35.877, 0.35.935)** Win a fight hurt and low on mana. **See:** the
+  buttons stay up while you heal; button 1 offers drink, food or a bandage, then your heal; once
+  you're full and nothing is due the buttons and the cooldowns row go away, and a button that
+  waits says how long is left.
+- [ ] 11. **(0.35.875)** Click the small icon beside button 3 (its Shift spell). **See:** it casts.
+- [ ] 12. **(0.35.847, 0.35.855, 0.35.884)** Use Prowl and a long cooldown. **See:** one row of
+  cooldowns (no second column beside button 1); Prowl says "on" while you prowl, then counts
+  down; hold Ctrl and drag the row, and it stays there after `/reload`.
+- [ ] 13. **(0.35.866, 0.35.903)** After three fights: `/flow buttons pull`. **See:** each pull
+  with its day, Flow's version, and what every press held and why.
+- [ ] 14. **(0.35.832, 0.35.865)** With a quest that uses an item on a creature (Kodo Roundup's
+  kind), target one and press your key; and loot an item that starts a quest, accept it. **See:**
+  the key uses the item on the neutral creature; the quest-starting item stops being offered once
+  you have the quest.
+- [ ] 15. **(0.35.886, 0.35.888; paladin only)** Put Kings on yourself from button 2. **See:** Flow
+  keeps Kings up, and another paladin's blessing on you doesn't stop it asking for yours.
+
+## 2. The route's rules (it must stick with you)
+
+- [ ] 16. **(unchecked, 0.35.945)** Get a step held first (take a flight for a step, then stand
+  where another step is nearer) until "A quicker way" shows under the Flow Tracker. **See:**
+  "Taking the quicker way in 5..." with a shrinking line; it waits while your mouse is on it and
+  in a fight; at 0 the route changes and chat says so. Next time press **Keep mine**: the route
+  stays. Untick "Take a quicker way by itself after 5 seconds" (Flow Settings, Finding your way):
+  it only offers.
+- [ ] 17. **(unchecked, 0.35.944)** Look at a pick-up and a hand-in step in the Flow Tracker and
+  under a ring on the flight map. **See:** the person first, the quest in quotes
+  (`Sovik: accept "Chief Engineer Scooty"`), not cut off on the flight map.
+- [ ] 18. **(unchecked, 0.35.943)** At a flight master, compare the route's flight step with the
+  flight map; `/flow crossings`. **See:** no step asks for a flight the map doesn't offer; a
+  teleport step says the way on ("Cast Teleport: Moonglade, then ..."); the diagnostics' "flight
+  routes" names no refused flight.
+- [ ] 19. **(0.35.927, 0.35.862, 0.35.938)** Note your first step, `/reload`: same step. Hearth
+  or fly for a step, log out, log in. **See:** the step you travelled for is still first.
+- [ ] 20. **(0.35.807, 0.35.852, 0.35.880, 0.35.909)** Follow a "Fly from A to B" step: walk to
+  the flight master, open the map, fly. **See:** the step doesn't change as you arrive at the
+  flight master; after landing the step you flew for is first and stays first.
+- [ ] 21. **(0.35.871)** Right-click a step, "Later: hide for 30 minutes". **See:** the route moves
+  on; `/flow nav hidden` lists it; it's back half an hour later (or `/flow nav unhide`).
+- [ ] 22. **(0.35.768, 0.35.773, 0.35.775)** When the route next sends you by zeppelin or boat.
+  **See:** a "Zeppelin to ..." step at the tower before the step it's for; after landing that
+  step stays first; the way back waits while there's more to do on this side.
+- [ ] 23. **(0.35.763, 0.35.931)** Walk toward a step past other steps; then pick a step yourself.
+  **See:** the arrow doesn't swap to a far step for a few yards; your own pick isn't in "broken
+  promises" after a `/reload`.
+- [ ] 24. **(0.35.779, 0.35.789)** In a zone you haven't ticked (Flow Router, Route, Zones), talk
+  to a quest giver; then in a city. **See:** Flow leaves the new quest to you and says so once;
+  your own quests there still get steps; in a city only your route's quests are accepted.
+- [ ] 25. **(0.35.939)** With a chain begun at a lower level in your log. **See:** its next part is
+  on the route though it's low level for you.
+
+## 3. Saved data (a mistake here loses something)
+
+- [ ] 26. **(0.35.924, 0.35.926, 0.35.922)** Open your own profession window, then click a
+  profession someone linked in chat, then `/reload`. **See:** your recipes are still yours (Flow
+  Batch lists nothing to make in the linked window); Flow Crafting Plan still shows materials for
+  recipes you don't know.
+- [ ] 27. **(0.35.772)** After `/reload` away from the auction house, `/flow price <item>`.
+  **See:** the chart opens with its history (the FlowPrices add-on loaded on demand); reloads
+  aren't slower than before.
+- [ ] 28. **(0.35.845, 0.35.843)** Go from four buttons to two and back. **See:** each number of
+  buttons keeps its own set-up.
+- [ ] 29. **(0.35.911)** Add a line to your custom route, `/reload` twice. **See:** `/flow focus`
+  shows your own history, with no "a line removed: Cure Poison" from a self-test.
+- [ ] 30. **(0.35.812)** After `/reload`, open the route menu. **See:** "Flight paths" is still
+  ticked (a self-test used to untick it).
+
+## 4. Quests
+
+- [ ] 31. **(0.35.791, 0.35.826, 0.35.870)** At a quest giver. **See:** a Flow bar with "Accept
+  Flow's route" and "Accept everything"; a route quest is taken for you, the one offered right
+  after a hand-in too; a quest not on the route gets a line in chat before you accept.
+- [ ] 32. **(0.35.790, 0.35.806, 0.35.811)** Click the Flow Quest Log tab on the world map. **See:**
+  each quest as Do now, Later, Run or Could drop, with a reason; the Zones tab says how many are
+  left for you here; a column header's menu stays open while you tick; "Show on map" opens the
+  zone.
+- [ ] 33. **(0.35.786, 0.35.792)** In Flow Router click a "2/10" badge; click a step's card link.
+  **See:** Flow Quest Line with the chain in order, in front; "Open in Flow Quest Log" scrolls to
+  the quest.
+- [ ] 34. **(0.35.861, 0.35.835)** With a quest that counts several kinds of creature at one camp.
+  **See:** one row ("Kill Hatefury: 6 kinds (2 quests)"), its tooltip listing each objective, and
+  Flow's skull over every kind.
+- [ ] 35. **(0.35.754, 0.35.758, 0.35.841, 0.35.802)** Point at a quest mob; hold Ctrl; point at
+  a faction's creature. **See:** what it drops for your quest and how often; with Ctrl every mob
+  that drops it; "a kill gives +5 ..., -25 ..." for reputation; a held elite says why it's held.
+- [ ] 36. **(0.35.860 to 0.35.873)** An escort, or a giver who walks a road (the Desolace
+  caravan). **See:** the step names the giver, goes where they give the quest or waits where
+  their path starts, and an escort above your level waits.
+- [ ] 37. **(unchecked, 0.35.908; 0.35.915)** With "You're Hired!" or a Waylaid Crate in your
+  bags. **See:** a step for each crate, saying "you have 1 of 10 ...: gather them, or buy them at
+  the auction house".
+- [ ] 38. **(0.35.844)** In Desolace with Gelkis or Magram Alliance. **See:** Flow tells the rival
+  quests apart and doesn't route you to undo your own standing.
+
+## 5. Dungeons (one run)
+
+- [ ] 39. **(0.35.850, 0.35.933, 0.35.929)** `/flow dungeonwindow`; right-click the Flow Tracker,
+  Dungeons. **See:** every dungeon at your level (more than 6), each with its level and where its
+  door is, how far you are with each, and a button that puts one on your route.
+- [ ] 40. **(0.35.900, 0.35.907)** "Clear custom route, add this dungeon". **See:** the route is
+  that dungeon and the way to it, nothing else.
+- [ ] 41. **(0.35.895, 0.35.916)** Walk in. **See:** its quest lines and "Last run here: ..." (the
+  second time); the Flow Tracker shows the dungeon's quests and bosses; its rows click in a fight.
+- [ ] 42. **(0.35.928)** Inside, click the map button on the Flow Tracker's title bar; bind "Flow
+  Dungeon Map" in `/flow bind` and press the key in a fight. **See:** Flow Dungeon Map opens on
+  your next quest there, with a "Next: ..." bar; the key opens and closes it.
+- [ ] 43. **(0.35.819, 0.35.874)** On Flow Dungeon Map. **See:** each boss as a small table, a note
+  of at most three sentences, drops with "For:" your spec and "Upgrades only"; click a note to
+  copy it.
+- [ ] 44. **(0.35.937)** In a group: `/flow meters run`, and `/flow meters runs` afterwards. **See:**
+  the whole run's numbers and who took part.
+- [ ] 45. **(0.35.916)** Leave with a quest unfinished. **See:** "... isn't done: 3/6 ..." once.
+- [ ] 46. **(unchecked, off by default: 0.35.895, 0.35.874)** Tick "Show a boss's drops during its
+  fight" and "Drop chances on Flow Dungeon Map" (Flow Settings, Loot and selling). **See:** Flow
+  Boss Drops during a boss fight, taking no clicks; a Drop column after some loot. If either
+  misbehaves, untick it and say so: both stay off for players.
+
+## 6. Bags, the vendor, the bank, loot
+
+- [ ] 47. **(unchecked, 0.35.941)** `/flow roll window`, drag the sample, `/flow roll window done`;
+  then win a roll in a group. **See:** the roll window comes up where you dropped the sample.
+  `/flow roll window back` returns it to the game's place.
+- [ ] 48. **(0.35.752, 0.35.863, 0.35.917)** At a vendor with nearly full bags. **See:** Flow Seller
+  on top of the vendor window with the Merchant and Buyback tabs clickable; crafting materials
+  only under "Also sell N crafting items to make room"; an item sent to the vendor shows its
+  vendor and auction numbers.
+- [ ] 49. **(0.35.829)** Abandon a quest whose item is in your bags. **See:** it's no longer "keep:
+  a quest you haven't done uses it".
+- [ ] 50. **(0.35.783, 0.35.813)** At the bank with an item for a quest handed in across the sea.
+  **See:** Flow Banker says which quest and where; a step takes it out before the hand-in.
+- [ ] 51. **(0.35.936, 0.35.906, 0.35.848)** Open and close bags, loot with bags shut, visit the
+  bank. **See:** no visible hitch.
+
+## 7. Auctions and gold
+
+- [ ] 52. **(0.35.920, 0.35.940)** At the auction house, the Flow Auctions tab. **See:** one
+  window; Summary, Sell, Buy and Market stay clickable over the lists; Market has a row an item.
+- [ ] 53. **(0.35.921)** Post an item from Sell, then `/flow posts`. **See:** it posts only after
+  reading the price at this visit; the post is listed with its price; in Booty Bay, Gadgetzan or
+  Everlook the prices are that house's own.
+- [ ] 54. **(0.35.923, 0.35.932)** `/flow market`, and `/flow farming` after an hour out. **See:**
+  what sold and how fast; what you looted and its worth, zone by zone.
+
+## 8. The map, windows and settings
+
+- [ ] 55. **(0.35.810, 0.35.816, 0.35.882, 0.35.883)** Open the world map. **See:** one round Flow
+  button top left (click: all of Flow's drawing off and on; right-click: the layers and "Open Flow
+  ..."); the route as still dashes with small numbered discs and a gold ring on your next step.
+- [ ] 56. **(0.35.856)** Point at the minimap's pin, Flow's ring and a step on the world map.
+  **See:** each says what to do there, as the Flow Tracker's tooltip does.
+- [ ] 57. **(0.35.817, 0.35.823)** Open Flow Dungeon Map, Flow Quest Log and Flow Quest Line
+  together; click between them. **See:** each window whole, the clicked one in front, every
+  close X clickable.
+- [ ] 58. **(0.35.834, 0.35.849, 0.35.899, 0.35.913)** Open bags, talents, spellbook, character,
+  a profession, the bank and the map. **See:** Flow's tabs right on each window's top border;
+  nothing in the taint log about them.
+- [ ] 59. **(0.35.850, 0.35.854)** `/flow settings`: type "combat" in Search; change "Settings
+  filed" to by subject and back. **See:** the page jumps to matches; both filings list every
+  setting.
+- [ ] 60. **(0.35.896, 0.35.898)** `/flow feedback`: pick "a problem", type two lines with your
+  character's name in them, Make the text. **See:** Flow Copy with one block, your name taken out.
+- [ ] 61. **(unchecked, off by default: 0.35.896)** Tick "A Copy button on the chat window" and
+  "Clickable web addresses in chat" (Flow Settings, On your screen). **See:** a Copy button that
+  opens the chat's last lines as text; an address typed in chat is a link that opens a copy box;
+  no taint or error on chat lines. If not, untick: both stay off for players.
+- [ ] 62. **(0.35.797 to 0.35.800)** In a group fight. **See:** the threat badge on nameplates as a
+  framed box that fits "100%", turning yellow then red; `/flow threat solo on` shows it alone.
+- [ ] 63. **(0.35.746 to 0.35.761)** `/flow look`, give it a mob's name and a key, press the key
+  near one. **See:** one press targets and tags it.
+
+## 9. The other seven classes (needs an alt; all first guesses)
+
+- [ ] 64. **(unchecked, 0.35.889 to 0.35.897)** On a Hunter, Mage, Priest, Rogue, Shaman, Warlock
+  or Warrior: `/flow spec`, `/flow talents`, Flow Improvements, then tick "A first rotation for
+  your class" (Flow Settings, Easy keys) and fight. **See:** spec advice that says it isn't
+  checked in game; a build marked "not checked in game yet"; "go train X" lines; with the tick
+  off the key suggests nothing, with it on a sensible spell and no error.
+
+## 10. Small fixes, in groups
+
+- [ ] 65. **Stutter (0.35.796, 0.35.801, 0.35.805, 0.35.831, 0.35.836, 0.35.930).** Play ten
+  minutes, open the world map with walked paths on, then `/flow perf`. **See:** no hitch every
+  few seconds or half minute; the map opens without a freeze; no row far above the rest.
+- [ ] 66. **Pick up quests I'll grow into (0.35.821; off as it comes).** Tick it in the Flow menu,
+  Quests. **See:** at most 5 quests a level past your limit offered, never elites or dungeons.
+- [ ] 67. **Quest XP (0.35.820).** Point at a pick-up step. **See:** the XP the quest really pays.
+- [ ] 68. **Holidays (0.35.793).** Only if an event ends while you play: its quests leave the route.
+- [ ] 69. **Later steps fold (0.35.814), no flicker (0.35.857), bars don't overlap (0.35.901).** Run
+  the mouse down Flow Router; have a custom route and a quicker way at once. **See:** steady
+  rows; the two bars under the Flow Tracker one above the other.
+- [ ] 70. **Recipes (0.35.894).** Flow Crafting Plan with a recipe you don't know. **See:** "Learn
+  first: ..." ends with who teaches it, the price and the skill.
+- [ ] 71. **Weightstone (0.35.887), Cultivation (0.35.747), click healing (0.35.748).** As they
+  come up: the stone is suggested before a fight; the key offers Cultivation at a herb;
+  `/flow clicks macros` makes best-rank macros.
+
+## 11. The release itself
+
+- [ ] 72. `powershell -ExecutionPolicy Bypass -File tools\lint.ps1`. **See:** 0 warnings.
+- [ ] 73. `powershell -ExecutionPolicy Bypass -File tools\package.ps1`. **See:**
+  `dist\Flow-<version>.zip` holding `Flow\` and `FlowPrices\`.
+- [ ] 74. `powershell -ExecutionPolicy Bypass -File tools\curseforge-upload.ps1 -Since 0.35.745 -DryRun`.
+  **See:** the changelog starts with the line linking to the GitHub issues page, then the
+  versions newest first (the oldest are cut past 30,000 characters, with a link to the rest).
+- [ ] 75. On CurseForge: paste [CURSEFORGE.md](CURSEFORGE.md) as the description and set the
+  project's Issues link ([PUBLISHING.md](PUBLISHING.md), "The project page"). **See:** the page
+  and the CurseForge app show an Issues button and the ticket link first.
+- [ ] 76. Publish the release on GitHub (tag `v<version>`, the zip attached). **See:** the
+  CurseForge Action goes green and the file appears on CurseForge.
