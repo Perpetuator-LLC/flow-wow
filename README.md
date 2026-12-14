@@ -245,8 +245,9 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Boss tables, notes and drop chances** (0.35.874): each boss on Flow Dungeon Map is a small table: its name,
   Flow's own short note on how to beat it (click to copy it with Ctrl+C, Party / Raid to say it in your group's
   chat, right-click to edit it: your words are kept for the account), then its drops indented under it in
-  columns: item, slot, drop chance and how much better it is than what you wear. "For:" picks the spec it's
-  judged for (your class's, or any of them; it starts at your role), "Upgrades only" hides the rest. Drop
+  columns: item, slot, drop chance and how much better it is than what you wear. "For:" ticks the specs
+  it's judged for (a tick box for each of your class's, any number, at least one; it starts at your role; the
+  Upgrade column says for which spec, 0.35.962), "Upgrades only" hides what's better for none of them. Drop
   chances are learned from the corpses you loot (a count until there's enough, never a made-up number; off by
   default, not tested yet: Flow Settings, Loot and selling). Notes so far for the dungeons up to Maraudon.
 - **A dungeon drawn as you walk it**: where the game has no picture of a dungeon, Flow Dungeon Map

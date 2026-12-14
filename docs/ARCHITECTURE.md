@@ -830,8 +830,11 @@ read from the game as it runs (`DB.LootRow`, `DB.SortLoot`: `ns.gear:Compare` fo
 drops (indented by `DB.INDENT`), with columns for the slot (`DB.SlotText`), the drop chance (`DB.DropText`: "-", "2 of 5"
 until `DB.DROP_MIN` corpses looted, then a share; only with "Drop chances" on, off by default and not tested) and the
 upgrade for the spec picked at the top (`DB.Specs`, `DB.SpecItems`, `DB.GainFor`, `DB.UpText`; "any" = the best of the
-class's specs). The spec and "Upgrades only" are the character's (`ns.db.bossView`: `role`, `upOnly`; `DB.ViewRole`
-starts at `ns:LevelingRole()`).
+class's specs). (0.35.962) The specs are tick boxes: `ns.db.bossView.roles` a set, never empty (`DB.RolesFrom` reads an old
+`role`, `DB.Ticked` keeps the last tick, `DB.Toggle`); `DB.ViewRole` gives one role, or the set when several are ticked, and
+`DB.GainFor`, `DB.Gains`, `DB.UpText`, `DB.TipLines` and `DB.Build` take either: a drop is an upgrade for any spec ticked, the
+column and tooltip name each (`DB.GainWords`, `DB.ShortName`; Flow Boss Drops and the Flow Tracker follow). "Upgrades only" is
+the character's too (`upOnly`); both start at `ns:LevelingRole()`. Roll hints and keep reasons still go by `ns:LevelingRole()`.
 `Modules/Nav/BossNotes.lua` (`ns.bossNotes`) is the note under each boss: Flow's own words (`bossNote` registrations in
 `Modules/Nav/BossNotesData.lua`, by creature number with the name they were written for; `BN.NoteOf` hides one whose name
 doesn't match the boss's, and the diagnostics list it as TO FIX), or the player's edit (`ns.db.bossNotes.edits`, shared by

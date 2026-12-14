@@ -4452,7 +4452,7 @@ function N.Landed(trip, elapsed)
         return
     end
     ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
-    if ns.flightNet and ns.flightNet.Landed then ns.flightNet.Landed(trip.from, trip.to, elapsed) end   -- (0.35.959: one connection against a straight flight)
+    if ns.flightNet and ns.flightNet.Landed then ns.flightNet.Landed(trip.from, trip.to, elapsed) end   -- (0.35.958: one connection against a straight flight)
     N.flightGen = (N.flightGen or 0) + 1   -- (0.35.773: the groups of joined flight paths are worked out again, N.FlightJoined)
     if a and b and a.cont == b.cont and elapsed > N.FLIGHT_OVERHEAD then
         local rate = N.FlightYards(trip.from, trip.to) / (elapsed - N.FLIGHT_OVERHEAD)

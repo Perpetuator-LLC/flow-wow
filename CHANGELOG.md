@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.962
+
+- **Judge the drops for every spec you play** (not checked in game yet). "Judge the drops for should allow the
+  user to check boxes for each spec in case they play more than 1." "For:" on Flow Dungeon Map's boss list now has
+  a tick box for each of your class's specs: tick any number (one always stays ticked). A drop counts as an
+  upgrade when it's better than what you wear for any ticked spec, and the Upgrade column, the tooltip, Flow Boss
+  Drops and the Flow Tracker in a dungeon say for which ("+12.0 Cat, +4.0 Restoration"). "Upgrades only" follows
+  the same rule. Your ticks are kept per character; they start at the spec you picked before, or the role Flow
+  plays you as.
+
 ## 0.35.961
 
 - **A self-test no longer fails on a new character** (nothing changes in play). Since 0.35.952 a recipe you
