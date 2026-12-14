@@ -212,3 +212,65 @@ ns:Register("test", "auction sell: bind-on-equip greens worth listing are kept f
     local picked = ns.bagIcons.PickMarks(ns.bagIcons.MarkList(), { v = { action = "ah", boe = true } })
     t:eq(picked.action, "boe", "it's the mark the slot shows (before the auction house's)")
 end)
+
+-- (0.35.1027) "What if we did a stack of 20 at different price intervals so we could learn? I don't want to edit
+-- the price 8 times ... Can the experiments have some kind of stepping concept built in?"
+ns:Register("test", "price ladder: rungs step from under the cheapest to well above, and what sold becomes the price", function(t)
+    local LD = ns.priceLadder
+    local r = LD.Rungs(100, 8, 0.9, 1.6)
+    t:eq(#r, 8, "8 rungs")
+    t:eq(r[1], 90, "the first under the cheapest")
+    t:eq(r[8], 160, "the last at 160%")
+    for i = 2, #r do t:ok(r[i] > r[i - 1], "rising, none the same: " .. r[i]) end
+    t:eq(#LD.Rungs(3, 5, 0.9, 1.0), 5, "cheap things still get distinct prices")
+    local d = LD.Defaults(300, 20)
+    t:ok(d.size == 20 and d.n == 8, "300 held, stacks of 20: 8 rungs of 20")
+    t:ok(LD.Defaults(50, 20).n == 2, "50 held: 2 rungs")
+    t:eq(LD.Defaults(5, 20).size, 5, "fewer than a stack: one rung of what you hold")
+    local o = LD.FromBoxes({ n = "6", size = "", lo = "80", hi = "200" }, d)
+    t:ok(o.n == 6 and o.size == 20 and o.lo == 0.8 and o.hi == 2, "the window's boxes; empty keeps Flow's")
+    -- A ladder through the ledger: posts, two sales, the rest back unsold.
+    local l = LD.Make("Peacebloom", 100, { n = 4, size = 20, lo = 0.9, hi = 1.5 }, 1000, 12)
+    local ps = {}
+    for i, rg in ipairs(l.rungs) do ps[i] = rg.p end
+    for i = 1, 4 do t:ok(LD.Apply(l, { kind = "post", id = 2447, each = ps[i], qty = 20, t = 1000 + i }) ~= nil, "rung " .. i .. " posted") end
+    t:eq(LD.Apply(l, { kind = "post", id = 2447, each = 5, qty = 20, t = 1100 }), nil, "a post at another price isn't a rung")
+    t:ok(LD.Apply(l, { kind = "sale", name = "Peacebloom", qty = 20, bid = ps[1] * 20, t = 5000 }) ~= nil, "the cheapest sold")
+    t:ok(LD.Apply(l, { kind = "sale", name = "Peacebloom", qty = 20, bid = ps[3] * 20, t = 6000 }) ~= nil, "the third sold")
+    t:eq(LD.Learned(l), nil, "nothing learned while rungs are out")
+    LD.Apply(l, { kind = "expired", name = "Peacebloom", qty = 20, t = 50000 })
+    LD.Apply(l, { kind = "expired", name = "Peacebloom", qty = 20, t = 50001 })
+    t:ok(LD.Settled(l), "all back: settled")
+    t:eq(LD.Learned(l), ps[3], "the highest that sold is the learned price")
+    local text = LD.LearnedText(l, function(c) return c .. "c" end)
+    t:ok(text:find("^Learned: sells at up to " .. ps[3] .. "c within 12 h %(4 rungs") ~= nil, "worded: " .. text)
+    t:ok(LD.RungLine(1, l.rungs[1], 20, function(c) return c .. "c" end):find("letter read") ~= nil, "a rung's time says it's the letter's")
+end)
+
+ns:Register("test", "click: a Sell row's Ladder button opens Flow Price Ladder and Start makes the row post rung 1", function(t)
+    if InCombatLockdown() then return end
+    local H, P, LD = ns.auctionHub, ns.posting, ns.priceLadder
+    local putBack = H.Keep and H.Keep() or function() end
+    pcall(H.Show, H, "sell")
+    local pf = P._Frame()
+    if not (pf and pf.rows[1].ladder) then t:ok(false, "the Sell row has a Ladder button") putBack() return end
+    local r, id = pf.rows[1], 999993
+    local keep = r.row
+    local was = LD._store()[id]
+    r.row = { id = id, name = "Test Bloom", count = 200, have = 200, each = 99, seen = 100 }
+    local ok, err = pcall(r.ladder:GetScript("OnClick"), r.ladder, "LeftButton")
+    local f = LD._Frame()
+    t:ok(ok and f and f:IsShown(), "Flow Price Ladder opens" .. (ok and "" or (": " .. tostring(err))))
+    if f then
+        t:eq(f.boxes.n:GetText(), "8", "8 stacks offered for 200")
+        t:ok((f.text:GetText() or ""):find("20 at") ~= nil, "it lays out the rungs")
+        local okS = pcall(f.start:GetScript("OnClick"), f.start, "LeftButton")
+        local rung, i = LD.NextRung(id)
+        t:ok(okS and rung and i == 1 and rung.p == 90, "Start: the row posts rung 1 at 90% of the cheapest next")
+        t:ok(not f:IsShown(), "the window closes")
+    end
+    LD._store()[id] = was
+    r.row = keep
+    pcall(P.Fill, P)
+    putBack()
+end)

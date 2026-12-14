@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1027
+
+- **Flow Price Ladder: let Flow find the price** (not checked in game yet). "I have hundreds of Peacebloom and
+  hundreds of Mageroyal. What if we did a stack of 20 at different price intervals so we could learn? I don't want to
+  edit the price 8 times."
+  - Flow Auctions, Sell: each row has a **Ladder** button. It offers stacks of 20 (or the item's stack) at 8 prices
+    from just under the cheapest listing to 60% above it, fewer if you hold less; change any of it before Start.
+  - Then each press of the row's Post button posts the next rung at its price ("Rung 3/8"). The game takes one post
+    a click, so it's one press a rung.
+  - When every rung has sold or come back (read your mail), the highest that sold becomes Flow's price for it, shown
+    on the row: "Learned: sells at up to 1.6s within 12 h (8 rungs, 13 Dec)". `/flow ladder` lists each rung.
+
 ## 0.35.1026
 
 - **Level it fast: the plan, in order, with its cost** (not checked in game yet). "Always be told what to buy, the

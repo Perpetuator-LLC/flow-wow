@@ -377,6 +377,17 @@ function P.List(skipped)
             each = held.price
             mine = held.price and { each = held.price } or nil
         end
+        -- (0.35.1027) Flow Price Ladder (PriceLadder.lua): a running ladder posts its next rung; a settled one
+        -- gives the item its learned price (the highest rung that sold), unless yours or an experiment's stands.
+        local LDm = ns.priceLadder
+        local rung, rungI, ladder, learnedText
+        if LDm and r.id and not held then
+            rung, rungI, ladder = LDm.NextRung(r.id)
+            local lp = LDm.LearnedPrice(r.id)
+            if lp and not rung and not (mine and mine.each) then each = lp end
+            if ladder and not rung then learnedText = LDm.LearnedText(ladder) end
+            if rung then each, mine = rung.p, nil end
+        end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil, quality = r.quality, link = r.link,
@@ -386,7 +397,13 @@ function P.List(skipped)
             -- so changing your count or price never moves it to another line.
             row.flowValue = row.each * row.have
             P.WithYours(row, mine, cut)
-            if row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
+            if rung then   -- (0.35.1027) a ladder's next rung: its price, its stack
+                row.rung, row.rungI, row.rungN = rung, rungI, #ladder.rungs
+                row.count = math.min(ladder.size or row.count, row.have or row.count)
+                row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+            end
+            row.learned = learnedText
+            if row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
             elseif skipped then skipped[#skipped + 1] = row end
         end
     end
@@ -728,7 +745,19 @@ local function build(parent)
         end)
         r.reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
         r.reset:Hide()
-        r.text:SetPoint("RIGHT", r.reset, "LEFT", -4, 0)
+        -- (0.35.1027) Flow Price Ladder: N stacks at stepped prices, to learn what it sells at (PriceLadder.lua).
+        r.ladder = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+        r.ladder:SetSize(46, 18)
+        r.ladder:SetText("Ladder")
+        r.ladder:SetPoint("RIGHT", r.reset, "LEFT", -4, 0)
+        r.ladder:SetScript("OnClick", function() P.LadderClick(r) end)
+        r.ladder:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Flow Price Ladder: post it in stacks at stepped prices, low to high, to learn what it sells at. Each press of Post posts the next rung; once all are back, the highest that sold becomes Flow's price for it.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        r.ladder:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r.text:SetPoint("RIGHT", r.ladder, "LEFT", -4, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         f.rows[i] = r
@@ -782,7 +811,8 @@ function P:Fill()
             r.text:SetText(string.format("%s%s  %s%s", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
                 P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
-                    .. (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or ""))))
+                    .. (row.rung and "  |cff66ff99(ladder)|r" or (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or "")))
+                    .. (row.learned and ("  |cff66ff99" .. row.learned .. "|r") or "")))
             if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
             -- (0.35.541) The price in its three boxes; a box you're typing in is left alone.
             local pg, ps, pc = P.PriceParts(row.each)
@@ -794,6 +824,8 @@ function P:Fill()
             r.post:SetShown(P.ShowPostN(row))
             r.post:SetEnabled(open)
             r.one:SetEnabled(open)
+            r.one:SetShown(not row.rung)   -- (0.35.1027: a ladder posts whole rungs)
+            if row.rung then r.post:SetText(string.format("Rung %d/%d", row.rungI, row.rungN)); r.post:Show() end
             r:Show()
         else
             r:Hide()
@@ -896,6 +928,12 @@ function P.ResetLines(row, now, money)
     return out
 end
 -- The reset button's click: your price goes, Flow's comes back (the count you set stays).
+-- (0.35.1027) The row's Ladder button: Flow Price Ladder for it.
+function P.LadderClick(r)
+    local LD = ns.priceLadder
+    if not (r and r.row and LD and LD.Open) then return false end
+    return LD.Open(r.row)
+end
 function P.ResetRow(r)
     local row = r and r.row
     if not (row and row.id) then return false end

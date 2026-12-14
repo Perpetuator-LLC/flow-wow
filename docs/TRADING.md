@@ -229,6 +229,27 @@ go (or a buyer takes that many at once). The 8 at 1.47s are a fair test of that;
    over hours listed), with at least ~10 posts an arm before moving the default.
 5. **Show it** in Flow Price Experiments: arms, posts, sold within 24 h, hours to sell, gold an hour.
 Until 1 and 2 exist, step 3 would produce numbers that can't be trusted.
+
+### The first experiment Flow runs: Flow Price Ladder (0.35.1027)
+
+"I have hundreds of Peacebloom and hundreds of Mageroyal. What if we did a stack of 20 at different price intervals
+so we could learn?" Built from the proposal above (`Modules/Items/PriceLadder.lua`):
+- Flow Auctions, Sell, a row's **Ladder** button: N stacks of S from low to high. Flow offers S = the item's stack
+  (20 at most), N = how many stacks you hold (8 at most), prices from 90% to 160% of the cheapest Flow saw, evenly
+  spread (`LD.Rungs`, `LD.Defaults`); all four are editable in Flow Price Ladder.
+- Each press of the row's Post button posts the next rung ("Rung 3/8"): one post a click, because the game takes a
+  post only from a click (a hardware event). Whether Forever would take more than one a click isn't tested.
+- Rungs are matched to the ledger (`ledgerEntry`): a post at the rung's price posts it (the game's window counts
+  too), a sale letter at its price (within 1c) sells it, an expired or cancelled letter brings back the oldest rung
+  still out. `/flow ladder` and Flow Price Experiments list each rung.
+- Once all are back, the highest rung that sold is the item's price in Flow Auctions ("Learned: sells at up to 1.6s
+  within 12 h (8 rungs, 13 Dec)"), unless your own price or an experiment's stands. "Within 12 h" is the auction's
+  length: an auction only sells before it expires.
+- **What it can't know yet**: sale times. The "A buyer has been found" line has never been heard, so a rung's time is
+  the letter's (when the mailbox was read). It learns the highest price that sold, not how fast. Also, a commodity
+  buyer takes the cheapest units first: the low rungs sell first by construction, so the top rung that sold shows
+  what buyers would pay when the cheaper ones (ours and others') were gone, within one auction's hours. Read it as
+  "sells at up to", not "sells fast at". The ladder learns only when every rung is back, so read the mail.
 ## The experiments (posted 2026-12-02, about 23:00, 48-hour auctions)
 
 `/flow exp` in game shows each one's posts, sales, hours to sell and deposits.
@@ -304,7 +325,7 @@ What we keep doing because it pays, and how each next idea is tested:
 4. **Read the results** after the next reload (`/flow exp`, `/flow trades`) and write them here: keep what
    paid, drop what didn't, try the next one a little better.
 
-## Buying to level a profession (0.35.1025)
+## Buying to level a profession (0.35.1027)
 
 Each profession has one choice (`Modules/Crafting/ProfChoice.lua`, Flow Professions' rows): **Level it as
 I go**, **Level it fast** or **Not now**. Only "Level it fast" makes buying steps: the Crafting Plan's
@@ -314,7 +335,7 @@ contributor's "don't tell me to buy"; "Not now" sells the materials (`P.ForGold`
 `Disposition.lua`'s `professionMaterial`). A saved choice beats the old ticks (`prof.gold`,
 `prof.keepFor`), which follow it for what still reads them.
 
-On Fast (0.35.1026) the path aims at the cap (`SP.Pace` returns `SP.FAST_TARGET`, callers cap it), every stage
+On Fast (0.35.1027) the path aims at the cap (`SP.Pace` returns `SP.FAST_TARGET`, callers cap it), every stage
 is shopped for and a recipe sold as an item too (`CP.Shopping`'s `whole`), up to `CP.FAST_SHARE` of your gold.
 `PC.FastPlanOf` adds it up: each material at the cheaper of a vendor and the auction house, recipes at the
 trainer's price read from its list (`RS.Row`) or the recipe item's price; no price seen is counted, never guessed.

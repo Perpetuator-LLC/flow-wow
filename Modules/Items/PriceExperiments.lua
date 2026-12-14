@@ -39,7 +39,7 @@ function PX.Answer(s)
     end
     out[#out + 1] = "Flow itself never changes a price to learn from it. Each row asks 1% under the cheapest listing Flow last saw"
         .. " (a silver under, in whole silver, where copper prices aren't taken), or your own price (typed in the row), or an"
-        .. " experiment's planned price. Nothing tries a higher or lower price on purpose."
+        .. " experiment's planned price. Only a Flow Price Ladder you start (a row's Ladder button, 0.35.1027) tries prices on purpose: stepped rungs, the highest sold becomes the price."
     out[#out + 1] = string.format("The one rule that moves a price by itself, asking more after a sale within minutes of posting, waits for"
         .. " the game's \"A buyer has been found\" line: heard %d time(s) in %d post(s) kept; %d item(s) raised.",
         s.heard or 0, s.posts or 0, s.raised or 0)
@@ -55,6 +55,7 @@ end
 function PX.Source(row)
     if not row then return "?" end
     if row.held then return "an experiment's planned price" end
+    if row.rung then return string.format("a ladder's rung %d of %d", row.rungI or 0, row.rungN or 0) end
     if row.yours then return "your price (typed in the row; kept until you reset it)" end
     if row.resale then return "not under what you paid (bought to resell)" end
     return "Flow's"
@@ -124,6 +125,10 @@ function PX.Lines()
         local okS, st = pcall(function() return PL and PL.Stats and PL.Stats(row.id, now, now - 30 * 86400) end)
         for _, l in ipairs(PX.ItemLines(row, book, okS and st or nil, now, money)) do out[#out + 1] = "  " .. l end
     end
+    out[#out + 1] = " "
+    out[#out + 1] = "|cffffd100Flow Price Ladders|r (/flow ladder): each rung and what came of it"
+    local okD, dl = pcall(function() return ns.priceLadder and ns.priceLadder.Lines() end)
+    for _, l in ipairs(okD and dl or {}) do out[#out + 1] = l end
     out[#out + 1] = " "
     out[#out + 1] = "|cffffd100The latest posts|r (/flow posts)"
     local okL, pl = pcall(function() return PL and PL.Lines and PL.Lines(PX.POSTS) end)
