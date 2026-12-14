@@ -82,6 +82,41 @@ Flow Buttons (right-click a Flow button, Edit buttons) has a **Situation** line 
 For a situation you're not in, Flow's default is exact on the Fight buttons (the layout the pull and the form
 handler write) and shown as it is now on the others (heals, cures, buffs don't go by form).
 
+## A key: the first condition that's true, else its default (0.35.995)
+
+**Each key holds the first of its button's spells whose condition is true now, in a fixed order; else its
+default.** Deterministic (the same state gives the same key) and dynamic (it follows the state). Out of a fight
+it's worked out a few times a second; in a fight it's what was true at the pull, since no press can change.
+
+| Order | Condition, true now | The key holds | On whom | In the code (`ButtonPlan.lua`) |
+|---|---|---|---|---|
+| 1 | someone is dead: a dead friend you target, or anyone of your group dead, online and in reach | your res (Revive, Rebirth...) | them | `BP.DeadNow`, `BP.DeadOf`; from `rez` |
+| 2 | food, a bandage or a drink is wanted after a fight | that item | you | from `rest` |
+| 3 | a curse, poison, disease or magic you can lift is on you or on someone of your group in reach | its cure (one for each kind) | you first, else them | `BP.Afflicted`, `BP.Cures`; from `cure` |
+| 4 | a friend you target lacks a buff of yours | that buff | them | `E:FriendTarget`; from `friend` |
+| 5 | someone of your group in reach lacks a buff of yours, and has no stronger one | that buff | them | `E:GroupBuff`; from `groupbuff` |
+| 6 | a buff of yours is off | that buff, in your rotation's order (Mark of the Wild, then Thorns) | you | `BB.DueBuffs`; from `buff` |
+| 7 | a buff item is wanted; the campfire | it | you | from `buffitem`, `camp` |
+| else | none of them | the default | | `BP.KeyDefault` |
+
+- **The default** of a button with Buffs: of your buffs the one that comes off next (`BP.NextOff`; with none on
+  you, the first you know). It's marked standby, so it doesn't bring a quiet button up. A button with no Buffs
+  job and nothing true: its first press that isn't a cure or a res moves up, else the key is empty.
+- **Never by default:** a cure or a res (`BP.ONLY_WHEN_DUE`, `BP.KeyOK`). A cure whose own press was the key
+  before 0.35.995 is given another.
+- **The other presses don't follow conditions:** a cure, a res or a buff keeps its own press (its "home") so
+  it's found in the same place; only the key walks the order. The tooltip of a press names who it's for
+  (`ButtonTip.lua` `BT.On`: the step's `target`).
+- **In a fight:** a condition true at the pull still takes its key (a curse on you: its cure). Buffs that are
+  on stay off the keys (`BP.KeyOK(c, true)`), so a Cures and Buffs button's key is empty at the pull unless
+  something is due. Fight buttons are laid out by kind (below).
+- **Button 1's key** is Flow's pick out of a fight and the fight's key in one: while you're hidden the opener
+  (Ravage), from the moment stealth breaks the builder (Claw). The swap is the game's own (the form handler,
+  `Cast.lua` `C.FormPlan`: `[form:3,stealth]` then `[form:3]`), so it happens in the fight. The lock is taken at
+  `PLAYER_REGEN_DISABLED`, the last moment a press can be set; if stealth has already gone by then, the key is
+  the builder from the start. An opener and the builder take no other press (`FO.PressKind`, `FO.LayoutFor`).
+- `/flow buttons` diagnostics ("button plan") print which conditions are true now and the default.
+
 ## What a press looks like (0.35.992)
 
 Every press has one face, with the same parts, on each button's own picture (its key) and each small icon
@@ -109,6 +144,7 @@ What went round the buttons before, and what each meant:
 | Green ring | `HeldRing.lua`, 0.35.864 | the press the held modifier would cast | kept |
 | Gold pulsing ring | `HeldRing.lua` / `Display.lua` | Flow's advice on button 1's small icons | kept |
 | Orange pulsing edge | `Pulse.lua` | button 2 wants a heal now | kept |
+| Faded, greyed picture with the blue edge through it | `BuffButton.lua` (button 2, in a fight) | the buff rotation doesn't want the spell the key holds: wrong for a fight spell | 0.35.995: a fight spell is bright; grey only means "can't be cast yet" |
 
 The swing timer is not on a face: it's the weapon's, the same for every press, and stays one icon beside button 1.
 

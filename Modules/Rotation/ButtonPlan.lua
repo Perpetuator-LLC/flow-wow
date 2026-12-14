@@ -149,7 +149,25 @@ BP.JOB_ONLY = { world = true }
 -- fight suggests very different spells"): it goes back there whenever that press is free and it fits,
 -- before anything is dealt, so a spell that comes and goes (an interrupt on cooldown, a buff that's on)
 -- doesn't shift the others along. A press belongs to the first spell homed there.
-function BP.Allocate(cands, buttons, seen, homes)
+-- (0.35.995) The one rule for a utility key: "Remove Curse and Abolish Poison showing up as my main spell for
+-- button 4's F doesn't make sense unless I or someone in my party has a curse or a poison ... deterministic
+-- behaviour with dynamic conditions." A key holds the first of its button's spells whose condition is true
+-- now, in a fixed order (BP.KEY_ORDER); else its default (BP.KeyDefault), never one of these:
+--   a cure (from "cure") only while you or someone in your group in reach has that kind of thing on them;
+--   bringing back the dead (from "rez") only while someone is dead.
+BP.ONLY_WHEN_DUE = { cure = true, rez = true }
+-- The fixed order of the conditions, for the docs, the diagnostics and the tests: each is a candidate's
+-- "from", and the scores in BP.Candidates are in this order (a higher score first).
+BP.KEY_ORDER = { "rez", "rest", "cure", "friend", "groupbuff", "buff", "buffitem", "camp" }
+-- Pure: may this candidate sit on a button's key now? fight: at the pull (your buffs stay off the keys in
+-- a fight: the buttons go back to the fight's job).
+function BP.KeyOK(c, fight)
+    if not c then return false end
+    if BP.ONLY_WHEN_DUE[c.from or ""] and not c.due then return false end
+    if fight and (c.kind == "buff" or c.kind == "group") and not c.due then return false end
+    return true
+end
+function BP.Allocate(cands, buttons, seen, homes, fight)
     seen = seen or {}
     buttons = buttons or {}
     local list = {}
@@ -169,10 +187,10 @@ function BP.Allocate(cands, buttons, seen, homes)
     -- (0.35.845) Never one that drops the form you're in (c.drops, BP.DropsNow), unless it's a job of the
     -- button's own that isn't fighting: Hibernate and Soothe Animal on Alt and Ctrl + Shift of a cat's
     -- Flow key, or a heal filling its Shift, took you out of Cat Form. Your heal button still heals.
-    local function best(btn, mine, rare)
+    local function best(btn, mine, rare, slot)
         for _, e in ipairs(list) do
             local c = e.c
-            if free(BP.Id(c.step)) and (c.rare and true or false) == rare
+            if free(BP.Id(c.step)) and (c.rare and true or false) == rare and (slot ~= "key" or BP.KeyOK(c, fight))
                 and not (c.drops and (not mine or BP.Fights(c.kind))) then
                 if mine then
                     if btn.kinds and btn.kinds[c.kind] then return c end
@@ -255,7 +273,10 @@ function BP.Allocate(cands, buttons, seen, homes)
                     and not (FO and FO.Takes and not FO.Takes(cell.slot, btn.kinds and btn.kinds.heal and true or false)) then
                     take(btn, cell.slot, c, "order"); placed[id] = true
                 elseif cell == false then
+                    -- (0.35.995) And no later pass deals it one either: Claw, the builder on button 1's key after
+                    -- the opener, was "dealt" to button 2's Ctrl + Shift (pull #294). Button 1's key may still show it.
                     placed[id] = true
+                    if id ~= keyId then seen[id] = true end
                 end
             end
             local at = 1
@@ -283,6 +304,7 @@ function BP.Allocate(cands, buttons, seen, homes)
     for _, btn in ipairs(buttons) do byB[btn.b] = btn end
     local function fits(btn, c, slot)
         if slot == "key" and btn.keyHeld then return false end
+        if slot == "key" and not BP.KeyOK(c, fight) then return false end   -- (0.35.995: never a cure by default)
         if c.rare and not BP.RARE_SLOTS[slot] then return false end   -- (a rare one stays on Alt or Ctrl + Shift)
         local mine = btn.kinds and btn.kinds[c.kind] and true or false
         if c.drops and (not mine or BP.Fights(c.kind)) then return false end
@@ -295,7 +317,23 @@ function BP.Allocate(cands, buttons, seen, homes)
             local id = BP.Id(c.step)
             local h = id and homes[id]
             local btn = h and byB[h.b]
+            -- (0.35.995) A cure or a res whose home was a key (before this version) finds a new press of its own.
+            if h and h.slot == "key" and BP.ONLY_WHEN_DUE[c.from or ""] then homes[id] = nil; btn = nil end
             if btn and free(id) and open(btn, h.slot) and fits(btn, c, h.slot) then take(btn, h.slot, c, "home") end
+        end
+    end
+    -- (0.35.995) The default of a button with Buffs, its key free (nothing of its own is due): of your buffs the
+    -- one that comes off next. It stays on its own press too: the presses don't move.
+    for _, e in ipairs(list) do
+        local c = e.c
+        if c.keyDefault and not c.drops and BP.KeyOK(c, fight) then
+            for _, btn in ipairs(buttons) do
+                if btn.kinds and btn.kinds.buff and open(btn, "key") then
+                    out[btn.b].key = c.step; why[btn.b].key = "default"; seen[BP.Id(c.step)] = true
+                    break
+                end
+            end
+            break
         end
     end
     -- Rare ones of each button's jobs: Alt, then Ctrl + Shift ("Rebirth ... a very rare one, so it
@@ -313,7 +351,7 @@ function BP.Allocate(cands, buttons, seen, homes)
     for _, slot in ipairs(BP.SPLIT) do
         for _, btn in ipairs(buttons) do
             if open(btn, slot) then
-                local c = best(btn, true, false)
+                local c = best(btn, true, false, slot)
                 if c then take(btn, slot, c, "deal") end
             end
         end
@@ -324,7 +362,7 @@ function BP.Allocate(cands, buttons, seen, homes)
     for _, slot in ipairs(BP.SPLIT) do
         for _, btn in ipairs(buttons) do
             if not btn.only and open(btn, slot) then
-                local c = best(btn, false, false) or (BP.RARE_SLOTS[slot] and best(btn, false, true)) or nil
+                local c = best(btn, false, false, slot) or (BP.RARE_SLOTS[slot] and best(btn, false, true)) or nil
                 if c then take(btn, slot, c, "fill") end
             end
         end
@@ -339,7 +377,7 @@ function BP.Allocate(cands, buttons, seen, homes)
             for _, slot in ipairs(BP.SLOTS) do
                 local s, w = out[btn.b][slot], why[btn.b][slot]
                 local id = BP.Id(s)
-                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and w ~= "now" and w ~= "order" and not claimed[btn.b .. ":" .. slot] then
+                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and w ~= "now" and w ~= "order" and w ~= "default" and not claimed[btn.b .. ":" .. slot] then
                     local kind
                     for _, e in ipairs(list) do if e.c.step == s then kind = e.c.kind break end end
                     if kind ~= "world" then
@@ -354,27 +392,96 @@ function BP.Allocate(cands, buttons, seen, homes)
     -- key never sits empty while its presses cast.
     -- (0.35.902) Never one that's pinned there (yours, the class's, Flow's): a spell you gave button 2's
     -- Alt went up onto its key whenever the button had nothing else, so it wasn't where you put it.
-    local rareStep = {}
-    for _, e in ipairs(list) do if e.c.rare then rareStep[e.c.step] = true end end
+    local rareStep, barred, default = {}, {}, {}
+    for _, e in ipairs(list) do
+        if e.c.rare then rareStep[e.c.step] = true end
+        if not BP.KeyOK(e.c, fight) then barred[e.c.step] = true end       -- (0.35.995: never a cure up onto the key)
+        if e.c.keyDefault then default[e.c.step] = true end              -- (the buff that comes off next)
+    end
     local function pinnedHere(btn, slot) return btn.pinned and btn.pinned[slot] ~= nil and out[btn.b][slot] == btn.pinned[slot] end
     for _, btn in ipairs(buttons) do
         local mine = out[btn.b]
         if not mine.key and not btn.keyHeld then
-            local from
+            local from, isDefault
+            -- (0.35.995) The button's default first: of your buffs, the one that comes off next.
             for _, slot in ipairs(BP.SPLIT) do
                 local s = mine[slot]
-                if slot ~= "key" and s and not rareStep[s] and not pinnedHere(btn, slot) then from = slot break end
+                if slot ~= "key" and s and default[s] and not barred[s] and not pinnedHere(btn, slot) then from, isDefault = slot, true break end
+            end
+            for _, slot in ipairs(from and {} or BP.SPLIT) do
+                local s = mine[slot]
+                if slot ~= "key" and s and not rareStep[s] and not barred[s] and not pinnedHere(btn, slot) then from = slot break end
             end
             if not from then
-                for _, slot in ipairs(BP.SPLIT) do if slot ~= "key" and mine[slot] and not pinnedHere(btn, slot) then from = slot break end end
+                for _, slot in ipairs(BP.SPLIT) do
+                    if slot ~= "key" and mine[slot] and not barred[mine[slot]] and not pinnedHere(btn, slot) then from = slot break end
+                end
             end
             if from then
                 mine.key, mine[from] = mine[from], nil
-                why[btn.b].key, why[btn.b][from] = "up", nil
+                why[btn.b].key, why[btn.b][from] = isDefault and "default" or "up", nil
             end
         end
     end
     return out, why
+end
+
+-- (0.35.995) Pure: every kind of thing a cure could lift, on you or on someone of your group in reach, and who
+-- has it: you first, then the group in its order. people: { { unit, name } }; read(unit) -> { [kind] = what }.
+--   -> { [kind] = { unit, name (nil: you), what } }
+function BP.Afflicted(people, read)
+    local out = {}
+    for _, p in ipairs(people or {}) do
+        local ok, types = pcall(read, p.unit)
+        for kind, what in pairs(ok and type(types) == "table" and types or {}) do
+            if not out[kind] then out[kind] = { unit = p.unit, name = p.unit ~= "player" and p.name or nil, what = what } end
+        end
+    end
+    return out
+end
+-- Pure: the first of your group to bring back. people: { { unit, name, dead, online, far } }. -> { unit, name } or nil
+function BP.DeadOf(people)
+    for _, p in ipairs(people or {}) do
+        if p.dead and p.online ~= false and not p.far then return { unit = p.unit, name = p.name } end
+    end
+    return nil
+end
+-- Pure: of your buffs, the one that comes off next: on you now, with an end, the least time left.
+-- rows: BuffButton.lua BB.BuffRows ({ spell, known, on, left }). -> spell or nil
+function BP.NextOff(rows)
+    local best, least
+    for _, r in ipairs(rows or {}) do
+        local left = tonumber(r.left)
+        if r.known and r.on and left and left > 0 and left < 1e6 and (not least or left < least) then best, least = r.spell, left end
+    end
+    return best, least
+end
+-- Pure: a button's key when none of its conditions is true: of your buffs the one that comes off next;
+-- with none on you (or none that ends), the first of your buffs you know. -> spell or nil
+function BP.KeyDefault(rows)
+    local nextOff = BP.NextOff(rows)
+    if nextOff then return nextOff end
+    for _, r in ipairs(rows or {}) do if r.known then return r.spell end end
+    return nil
+end
+-- Your group's dead, read from the game (hidden values count as "no").
+function BP.DeadNow()
+    local people = {}
+    local function yes(v) if E.Yes then return E.Yes(v, false) end return false end
+    if UnitExists("target") and yes(UnitIsDead("target")) and yes(UnitIsFriend("player", "target")) then
+        people[1] = { unit = "target", name = ns.api.Safe(UnitName("target")), dead = true }
+    end
+    local raid = IsInRaid and IsInRaid()
+    local n = raid and GetNumGroupMembers() or (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0)
+    for i = 1, n do
+        local unit = (raid and "raid" or "party") .. i
+        if yes(UnitExists(unit)) and not yes(UnitIsUnit(unit, "player")) then
+            local online = E.Yes and E.Yes(UnitIsConnected(unit), true)
+            people[#people + 1] = { unit = unit, name = ns.api.Safe(UnitName(unit)) or unit, dead = yes(UnitIsDeadOrGhost(unit)),
+                online = online ~= false, far = E.TooFar and E.TooFar(UnitInRange(unit)) or false }
+        end
+    end
+    return BP.DeadOf(people)
 end
 
 -- (0.35.603) Pure: one cure for each kind of thing on you: "I did notice that I got poison on 2 of them"
@@ -385,14 +492,25 @@ function BP.Cures(dispels, knows, onYou)
     local out, covered = {}, {}
     for _, d in ipairs(dispels or {}) do
         if d.spell and knows(d.spell) then
-            local new, isDue = false, false
-            for kind in pairs(d.types or {}) do
+            local new, isDue, who = false, false, nil
+            local kinds = {}
+            for kind in pairs(d.types or {}) do kinds[#kinds + 1] = kind end
+            table.sort(kinds)   -- (the same answer every time: pairs has no order)
+            for _, kind in ipairs(kinds) do
                 if not covered[kind] then new = true end
-                if onYou and onYou[kind] then isDue = true end
+                local on = onYou and onYou[kind]
+                if on then
+                    isDue = true
+                    -- (0.35.995) on: the thing's name (it's on you), or { unit, name, what } (BP.Afflicted).
+                    if not who or (type(on) == "table" and on.unit == "player") or type(on) ~= "table" then
+                        who = type(on) == "table" and { unit = on.unit, name = on.name, what = on.what, kind = kind }
+                            or { unit = "player", what = on, kind = kind }
+                    end
+                end
             end
             if new then
                 for kind in pairs(d.types or {}) do covered[kind] = true end
-                out[#out + 1] = { spell = d.spell, due = isDue }
+                out[#out + 1] = { spell = d.spell, due = isDue, who = who }
             end
         end
     end
@@ -426,7 +544,8 @@ BP.UTILITY = {
 BP.PASSING = { rest = true, camp = true, buffitem = true, route = true }
 -- (0.35.956) Due for a while and then gone again, but a spell with a press of its own: a buff of yours
 -- that's off, one a friend you target lacks, one someone in your group lacks. While due, the key.
-BP.KEY_WHEN_DUE = { buff = true, friend = true, groupbuff = true }
+-- (0.35.995) And a cure while someone has that kind of thing on them, bringing back the dead while someone is.
+BP.KEY_WHEN_DUE = { buff = true, friend = true, groupbuff = true, cure = true, rez = true }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
 -- (0.35.845) Would a step drop the shapeshift you're in now? -> fn(spell, kind) -> true / false; nil when
@@ -570,10 +689,19 @@ function BP.Candidates(fight)
     -- (0.35.753) In a fight too: "I have poison, and I have no recommendation for Cure Poison or Abolish
     -- Poison" (buttons 3 and 4 at the pull held Teleport: Moonglade and Cultivation instead).
     do
-        local okT, onYou = pcall(function() return E._debuffTypes and E._debuffTypes("player") end)
-        for i, d in ipairs(BP.Cures(def and def.dispels, knows, okT and onYou or nil)) do
+        -- (0.35.995) On you or on someone of your group in reach: the cure is due, on them, and says who.
+        local okT, on = pcall(function()
+            if not E._debuffTypes then return nil end
+            local people = { { unit = "player" } }
+            for _, u in ipairs(E.GroupUnits and E.GroupUnits() or {}) do people[#people + 1] = u end
+            return BP.Afflicted(people, E._debuffTypes)
+        end)
+        for i, d in ipairs(BP.Cures(def and def.dispels, knows, okT and on or nil)) do
             -- (0.35.737: onYou: a button holding it shows for it out of a fight, X.Due.)
-            add({ spell = d.spell, kind = "dispel", unit = "player", onYou = d.due or nil }, "cure", (d.due and 86 or 60) - i, nil, d.due, "cure")
+            local who = d.who
+            add({ spell = d.spell, kind = "dispel", unit = who and who.unit or "player", target = who and who.name or nil, onYou = d.due or nil,
+                  reason = who and string.format("%s on %s: %s", d.spell, who.name or "you", tostring(who.what or who.kind)) or nil },
+                "cure", (d.due and 86 or 60) - i, nil, d.due, "cure")
         end
     end
     mark("utility and cures")
@@ -581,7 +709,14 @@ function BP.Candidates(fight)
         local X = ns.actions
         local _, class = UnitClass("player")
         local res = X and X.ResSpell and X.ResSpell(class, knows)
-        if res then add({ spell = res, kind = "rez", unit = "target" }, "rez", deadFriend and 99 or 40, not deadFriend, deadFriend, "rez") end
+        -- (0.35.995) A dead friend you target, or anyone of your group who's dead and in reach: on the key, on them.
+        local okDd, dead = pcall(BP.DeadNow)
+        dead = okDd and dead or (deadFriend and { unit = "target" }) or nil
+        if res then
+            add({ spell = res, kind = "rez", unit = dead and dead.unit or "target", target = dead and dead.name or nil,
+                  reason = dead and (res .. ": " .. (dead.name or "your target") .. " is dead") or nil },
+                "rez", dead and 99 or 40, not dead, dead ~= nil, "rez")
+        end
         -- You: food, drink and bandages, your buffs and buff items (the self button's reading).
         local BB = ns.buffButton
         local okJ, js = pcall(function() return BB and BB.JobSteps and BB.JobSteps() end)
@@ -634,6 +769,19 @@ function BP.Candidates(fight)
         end
     end
     mark("every other spell")
+    -- (0.35.995) The Buffs button's key with nothing due: of your buffs, the one that comes off next.
+    if not fight then
+        local BB = ns.buffButton
+        local okR, rows = pcall(function() return BB and BB.BuffRows and BB.BuffRows(def, ctx) end)
+        local spell = okR and BP.KeyDefault(rows) or nil
+        BP.keyDefault = spell
+        if spell then
+            local found
+            for _, c in ipairs(out) do if c.step.spell == spell and (c.step.unit == nil or c.step.unit == "player") then found = c break end end
+            found = found or add({ spell = spell, kind = "buff", unit = "player", standby = true }, "buff", 19, nil, false, "nextoff")
+            if found then found.keyDefault = true end
+        end
+    end
     return out
 end
 BP.Candidates = ns.perf.Wrap(BP.PERF, BP.Candidates)
@@ -941,7 +1089,7 @@ function BP.Plan(fight, keyStep)
     local pins = BP.PinsNow and BP.PinsNow(cands, fight) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
     local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
-    local dealt, why = BP.Allocate(cands, buttons, {}, homes)
+    local dealt, why = BP.Allocate(cands, buttons, {}, homes, fight)
     local plan = BP.WithUnits(dealt, J.HealUnit)
     cache.at, cache.fight, cache.keyId, cache.plan, cache.due = GetTime(), fight, keyId, plan, due
     cache.why, cache.cands = why, cands
@@ -1055,6 +1203,15 @@ function BP.Lines()
         out[#out + 1] = string.format("  poisons and curses on you: read %d time(s), the game refused %d, its kind hidden %d; last seen: %s",
             r.ok or 0, r.failed or 0, r.hidden or 0, r.lastSeen and (r.lastSeen .. " at " .. tostring(r.lastAt)) or "none this session")
     end
+    -- (0.35.995) The utility keys' rule: each condition as it reads now.
+    local conds = {}
+    for _, c in ipairs(cache.cands or {}) do
+        if c.due and BP.KEY_WHEN_DUE[c.from or ""] then
+            conds[#conds + 1] = string.format("%s: %s%s", tostring(c.from), tostring(c.step.spell), c.step.target and (" on " .. tostring(c.step.target)) or "")
+        end
+    end
+    out[#out + 1] = "  a utility key holds the first of (" .. table.concat(BP.KEY_ORDER, ", ") .. ") that's true now, else its default; true now: "
+        .. (#conds > 0 and table.concat(conds, "; ") or "none") .. "; the Buffs key's default (comes off next): " .. tostring(BP.keyDefault or "none")
     return out
 end
 

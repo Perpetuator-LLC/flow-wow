@@ -1283,7 +1283,20 @@ local function tick(_, dt)
         current = held and { spell = held, reason = live and live.reason } or nil
         -- (Bright too while Flow wants a heal and this key heals: CareKeys.lua.)
         local wanted = ns.careKeys and ns.careKeys.HealWanted and ns.careKeys.HealWanted() or false
-        if current then paint(current, (live and live.spell == held) or wanted) end
+        -- (0.35.995) A fight spell on this key (Ferocious Bite, by the fight's order) is bright all fight. It was
+        -- faded to 0.55 and greyed, its blue edge showing through, unless the buff rotation wanted that very spell:
+        -- "a faded blue overlay, almost like I can't cast it", with 3 combo points and the energy to cast. Grey now
+        -- means only what it means on every other face: it can't be cast yet (the countdown and the bar say why).
+        local FO = ns.fightOrder
+        local okI, index = pcall(function() return FO and FO.On and FO.On() and FO.Index() or nil end)
+        local fightSpell = okI and index and held and index[held] ~= nil or false
+        if current then
+            paint(current, BB.FightBright(live and live.spell == held or false, wanted, fightSpell))
+            if fightSpell and ns.StepStatus and ns.StatusLook then
+                local okS, txt, tv = pcall(ns.StepStatus, current, GetTime())
+                if okS then tex:SetDesaturated((ns.StatusLook(txt, tv))) end
+            end
+        end
         -- Flow wants a heal and this key casts it: its edge takes the
         -- suggestion's orange, on the beat (Pulse.lua); else its own blue.
         if wanted ~= BB.wanted then
@@ -1445,6 +1458,11 @@ function BB.NoteUp(shown, why)
 end
 -- Pure (0.35.736): how bright the button is while a modifier is held: as the key was. In a fight
 -- the key is drawn bright when Flow wants it, and a held press is shown full, as it always was.
+-- Pure: is the key's picture bright in a fight? sameAsLive: the buff rotation wants the spell it holds;
+-- healWanted: Flow wants a heal and this key heals; fightSpell: it holds one of the fight's spells.
+function BB.FightBright(sameAsLive, healWanted, fightSpell)
+    return (sameAsLive or healWanted or fightSpell) and true or false
+end
 function BB.HeldBright(lastBright, inCombat)
     if inCombat then return true end
     return lastBright == true

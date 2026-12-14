@@ -24,6 +24,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0i. Opener, and keys by condition (0.35.995; unchecked)
+
+- [ ] Cat Form, Prowl, Ravage a mob. **See:** Q shows and casts Ravage while hidden; from the first press in the fight Q casts Claw. Claw is on no other press.
+- [ ] Out of a fight, all buffs on, nothing on you: the Cures and Buffs button's key is the buff that comes off next, never Remove Curse.
+- [ ] Cancel Mark of the Wild: the key is Mark of the Wild; cast it, cancel Thorns: Thorns.
+- [ ] Get poisoned (or a party member does): the key is Abolish Poison, its tooltip says "on <name>"; cured: back to the default.
+- [ ] A party member dies out of a fight: the key is Revive or Rebirth, "on <name>".
+- [ ] In a fight, button 2's key with Ferocious Bite is in full colour while it can be cast.
+
 ## 0h. One face, one mark (0.35.992; unchecked)
 
 - [ ] In a fight, short of energy or mana: buttons 2, 3 and 4's own pictures show the thin waiting bar, as the small icons do.

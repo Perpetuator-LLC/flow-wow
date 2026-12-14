@@ -56,6 +56,9 @@ ns:Register("test", "menu windows: every view with a title bar is in Windows or 
     local missing = MW.Unlisted(titles, defs)
     t:eq(#missing, 0, "not in Windows and not on MW.SKIP: " .. table.concat(missing, ", "))
     for k, why in pairs(MW.SKIP) do t:ok(type(why) == "string" and why ~= "", tostring(k) .. " is skipped with a reason") end
+    -- (0.35.995) Title bars other tests made for themselves aren't views; a real unlisted one is still caught.
+    t:eq(#MW.Unlisted({ "Flow Test 1", "Flow Test Look" }, defs), 0, "a test's own title bar is no view")
+    t:eq(MW.Unlisted({ "Flow Nowhere" }, defs, {})[1], "Flow Nowhere", "a view nobody listed is named")
 end)
 
 -- Each bar's tick, clicked on and off: it flips the bar's own saved switch (the one Flow Settings reads).

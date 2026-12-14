@@ -162,6 +162,11 @@ situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `
 `S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
 that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
 
+(0.35.995) **A key by condition** (`ButtonPlan.lua`): `BP.KEY_ORDER`, `BP.KEY_WHEN_DUE`, `BP.ONLY_WHEN_DUE`, `BP.KeyOK(c, fight)`,
+`BP.Afflicted`, `BP.DeadOf` / `BP.DeadNow`, `BP.NextOff`, `BP.KeyDefault`; `BP.Allocate` takes `fight` as its fifth argument and
+says "default" for a key. `FO.PressKind` gives an opener no press; `FO.FormKeys` always hands the form handler a key. See
+docs/BUTTONS.md, "A key: the first condition that's true, else its default".
+
 (0.35.992) **One face for every press** is `Modules/Rotation/PressFace.lua` (`ns.pressFace`): `PF.PARTS` (picture, timer, sweep,
 power, cast, sparks), `PF.Faces()` (every button's own picture and small icon, from `FM.HOSTS` and the `pressDeck`
 registry), `PF.Ensure` / `PF.EnsureAll` (the parts a face lacks, made out of a fight; one still lacking is problem kind

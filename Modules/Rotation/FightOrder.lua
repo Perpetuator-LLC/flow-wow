@@ -243,6 +243,9 @@ function FO.Saved(formKey)
     return type(ns.db.fightKeep) == "table" and ns.db.fightKeep[formKey] or nil
 end
 
+-- Pure: the kind a spell is laid out by: an opener has no press of its own ("none").
+function FO.PressKind(kind) if kind == "opener" then return "none" end return kind end
+
 -- The layout for an order: lock and mate on button 1's key, the rest by kind, kept where they were (the
 -- setting on). save: remember it (out of a fight only: in one nothing may move). -> { [spell] = "b:slot" | false }
 function FO.LayoutFor(order, buttons, lock, mate, form, save, drops)
@@ -253,8 +256,12 @@ function FO.LayoutFor(order, buttons, lock, mate, form, save, drops)
     local formKey = tostring(form or "none")
     local prev = FO.Saved(formKey)
     -- (drops(spell): it would take you out of your form, Moonfire as a cat: no press of its own here.)
-    local kindOf = FK.Of
-    if drops then kindOf = function(spell) if drops(spell, "attack") then return "none" end return FK.Of(spell) end end
+    -- (0.35.995) An opener (Ravage, Cheap Shot: only from stealth) never takes a press of its own in a fight's
+    -- layout: it's button 1's key while you're hidden, and the builder owns that key from the first press after.
+    local kindOf = function(spell)
+        if drops and drops(spell, "attack") then return "none" end
+        return FO.PressKind(FK.Of(spell))
+    end
     local layout = FK.Keep(order, buttons, kindOf, reserved, prev)
     if save and FO.KeepOn() and ns.db then
         local keep = {}
@@ -294,7 +301,10 @@ function FO.FormKeys(keys, def, buttons, knows, engine, slots, rare)
             if not key then table.insert(order, 1, false) end   -- (no key spell known: the key's place stays empty)
             row = FO.Deal(order, buttons)[1] or {}
         end
-        local e = { key = row.key or nil, ctrl = row.ctrl, shift = row.shift, alt = row.alt, more = row.more, form = base.form }
+        -- (0.35.995) The key is the form's own: the opener while you prowl, else the builder (Claw). The layout
+        -- gives neither a press (they're button 1's key's), so the row had no key and the handler was told "",
+        -- which it reads as "leave the key alone": Ravage stayed on the key all fight (pulls #294, #295).
+        local e = { key = row.key or key or nil, ctrl = row.ctrl, shift = row.shift, alt = row.alt, more = row.more, form = base.form }
         if fillsShift then e.ctrl, e.shift = e.shift, e.ctrl end
         return e
     end

@@ -110,7 +110,10 @@ MW.SKIP = {
     ["Flow Settings Import"] = "opens from Flow Settings",
     ["Flow Setup"] = "opens from Flow Settings",
     ["Flow Chat"] = "/si, for the Claude bridge",
+    ["Flow Edit Mode"] = "a mode, not a window: entered from any Flow bar's right-click menu",
 }
+-- (0.35.995) Pure: a title bar a self-test made for itself ("Flow Test 1", "Flow Test Look"): not a view.
+function MW.TestTitle(t) return type(t) == "string" and t:find("^Flow Test") ~= nil end
 -- Every title a Flow title bar was given (Theme.lua records them) and the known view names, each
 -- either registered (title or "Flow " .. label) or skipped. -> list of the ones that are neither.
 MW.KNOWN = { "Flow Settings", "Flow Improvements", "Flow Professions", "Flow Banker", "Flow Buttons", "Flow Look",
@@ -124,7 +127,7 @@ function MW.Unlisted(titles, defs, skip)
     end
     local out, seen = {}, {}
     for _, t in ipairs(titles) do
-        if type(t) == "string" and t ~= "" and not seen[t] and not have[t] and not (skip or MW.SKIP)[t] then
+        if type(t) == "string" and t ~= "" and not seen[t] and not have[t] and not (skip or MW.SKIP)[t] and not MW.TestTitle(t) then
             seen[t] = true; out[#out + 1] = t
         end
     end

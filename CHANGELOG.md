@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.35.995
+
+- **After Ravage, Q is Claw** (not checked in game yet). "As soon as I open with Ravage and go into combat, I'd
+  expect Q to switch from Ravage to Claw, and it doesn't ... the one I should be casting all the time moves all
+  the way down." Since 0.35.988 the table Flow hands button 1 for "Cat Form, no longer hidden" had no spell for
+  the key, and the key keeps what it has when it's told nothing: Ravage stayed all fight (pulls #294, #295), and
+  Claw was dealt to button 2's Ctrl + Shift. Now the key is the opener only while you're hidden; the moment
+  stealth breaks, the game itself puts the builder (Claw) on it, in the fight. An opener never takes a press of
+  its own in the fight's layout, and neither does the builder: both are button 1's key. For every class with a
+  stealth opener.
+- **A utility key holds a spell only while its reason is true** (not checked in game yet). "Remove Curse and
+  Abolish Poison showing up as my main spell for button 4's F doesn't make sense unless I or someone in my party
+  has a curse or a poison." One rule now: **each key holds the first of its button's spells whose condition is
+  true now, in a fixed order; else its default.**
+  - Someone dead (your target, or anyone in your group in reach): Revive or Rebirth, on them.
+  - Food, a bandage or a drink wanted after a fight.
+  - A curse, poison, disease or magic on you **or on someone in your group in reach**: its cure, on them. Before,
+    only what was on you counted, and the cure sat on the key all the time.
+  - A friend you target, then someone in your group, missing one of your buffs (and no stronger one): that buff,
+    on them.
+  - A buff of yours that's off: Mark of the Wild, then Thorns once it's up.
+  - None of those: the button's default, **of your buffs the one that comes off next** (it stays on its own
+    press too). Never a cure, never a res.
+  The tooltip names who the press will be cast on. A cure or res keeps a press of its own beside the key, so
+  it's always in the same place to find. In a fight a cure that's due still takes its key at the pull; buffs
+  that are on stay off the keys.
+- **Button 2's key isn't faded blue over a fight spell.** In a fight its picture was dimmed and greyed (the blue
+  edge showing through) unless the buff rotation wanted that very spell, so Ferocious Bite looked uncastable
+  with 3 combo points. A fight spell there is bright; grey means only "can't be cast yet", as on every press.
+- Three self-tests that failed are fixed: two were this bug (the key for a form was empty); the third counted
+  title bars other tests had made ("Flow Test 1") as views missing from the Flow menu's Windows.
+
 ## 0.35.994
 
 - **The click-casting card comes up over Flow Unit Frames too** (not checked in game yet). "The click casting
