@@ -368,6 +368,7 @@ function P.List(skipped)
         end
         -- (0.35.537) Your price for it: listed even with no price Flow saw.
         local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
+        local flowEach = each   -- (0.35.1006: Flow's own price, for the reset button)
         if not each and mine and mine.each then each = mine.each end
         -- (0.35.725) An experiment's item: at the plan's price, or not at all (posting it is yours).
         local X = ns.experiments
@@ -378,7 +379,8 @@ function P.List(skipped)
         end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
-                          resale = raised and true or nil, quality = r.quality, link = r.link }
+                          resale = raised and true or nil, quality = r.quality, link = r.link,
+                          flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
             -- so changing your count or price never moves it to another line.
@@ -703,7 +705,24 @@ local function build(parent)
         r:SetScript("OnLeave", function() P.LeaveRow(r) end)
         r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.text:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
-        r.text:SetPoint("RIGHT", r.gold, "LEFT", -10, 0)
+        -- (0.35.1006) Back to Flow's price: "there's no way back to Flow's suggestion (I delete the numbers
+        -- and tab over, but most users won't know): a little reset button." Shown only on your own price.
+        r.reset = CreateFrame("Button", nil, r)
+        r.reset:SetSize(16, 16)
+        r.reset:SetPoint("RIGHT", r.gold, "LEFT", -6, 0)
+        r.reset:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
+        r.reset:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        r.reset:SetScript("OnClick", function() P.ResetRow(r) end)
+        r.reset:SetScript("OnEnter", function(self)
+            ns.Tip(self, "ANCHOR_TOP")
+            for k, l in ipairs(P.ResetLines(r.row, time(), money)) do
+                if k == 1 then GameTooltip:AddLine(l, 1, 0.82, 0, true) else GameTooltip:AddLine(l, 1, 1, 1, true) end
+            end
+            GameTooltip:Show()
+        end)
+        r.reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r.reset:Hide()
+        r.text:SetPoint("RIGHT", r.reset, "LEFT", -4, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         f.rows[i] = r
@@ -753,6 +772,7 @@ function P:Fill()
             -- (0.35.537) The count and price are in the boxes; the line says the rest,
             -- and what it gains or loses against a vendor (your price may be under one).
             r.icon.tex:SetTexture(P.IconOf(row))
+            r.reset:SetShown(P.CanReset(row))
             r.text:SetText(string.format("%s%s  %s%s", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
                 P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
@@ -834,6 +854,44 @@ function P.IconClick(r)
     local PC = ns.priceChart
     if not (id and PC and PC.Show) then return false end
     return (pcall(PC.Show, PC, id))
+end
+
+-- (0.35.1006) Pure: does a row get the reset button? Only when your own price is on it (not an
+-- experiment's planned price: that one is the experiment's, `/flow exp price`).
+function P.CanReset(row)
+    return row ~= nil and row.yours == true and not row.held
+end
+-- Pure: the reset button's tooltip: Flow's price and what it's based on. now: time(); money: copper -> text.
+function P.ResetLines(row, now, money)
+    money = money or ns.Money
+    local out = { "Back to Flow's price" }
+    if not row then return out end
+    if not row.flowEach then
+        out[#out + 1] = "Flow has no price of its own for this yet (it hasn't seen one listed): the boxes empty, and the row goes until it has."
+        return out
+    end
+    out[#out + 1] = string.format("Flow's price: %s each (yours: %s).", money(row.flowEach), money(row.each))
+    if row.seen then
+        local age = row.seenAt and now and (now - row.seenAt) or nil
+        out[#out + 1] = string.format("Based on the cheapest listing Flow last saw: %s%s, asked %s.", money(row.seen),
+            age and (", " .. ((ns.auction and ns.auction.Ago) and ns.auction.Ago(age) or (math.floor(age / 60) .. " min")) .. " ago") or "",
+            P.AllowCopper() and "1% under it" or "a silver under it, in whole silver")
+    end
+    if (row.raise or 0) > 0 then
+        out[#out + 1] = string.format("Raised %d%%: this item sold within minutes of posting before.", math.floor(row.raise * 100 + 0.5))
+    end
+    if row.resale then out[#out + 1] = "Not under what you paid for it (bought to resell)." end
+    return out
+end
+-- The reset button's click: your price goes, Flow's comes back (the count you set stays).
+function P.ResetRow(r)
+    local row = r and r.row
+    if not (row and row.id) then return false end
+    P.SetYours(row.id, nil, false)
+    for _, b in ipairs({ r.gold, r.silver, r.copper }) do if b and b:HasFocus() then b.flowRevert = true; b:ClearFocus() end end
+    P:Fill()
+    if frame then frame.status:SetText(string.format("%s: back to Flow's price%s.", tostring(row.name), row.flowEach and (" (" .. money(row.flowEach) .. ")") or "")) end
+    return true
 end
 
 -- A click on "Post" (or "Post next").

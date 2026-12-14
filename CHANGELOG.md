@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.1006
+
+- **A reset beside each price in Flow Auctions' Sell view** (not checked in game yet). "I adjusted the price and
+  there's no way back to Flow's suggestion: a little reset button."
+  - Once you've typed your own price, a small round-arrow button sits left of the gold box. Click it for Flow's
+    price again (the count you set stays).
+  - Point at it to see Flow's price and what it's based on: the cheapest listing Flow last saw and how long ago,
+    how far under it Flow asks, and whether it's raised because this item sold within minutes before.
+
 ## 0.35.1005
 
 - **Flow Auctions' Sell rows are items you can find** (not checked in game yet). "When I hover over Kingsblood (I wish

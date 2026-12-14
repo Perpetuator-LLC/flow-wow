@@ -56,3 +56,42 @@ ns:Register("test", "click: Flow Auctions' Sell row lights the item in your bags
     GameTooltip:Hide()
     putBack()
 end)
+
+-- (0.35.1006) "There should be a reset on the price: I adjusted the price and there's no way back to Flow's
+-- suggestion ... a little reset button."
+ns:Register("test", "auction sell: the reset button shows on your price only and says what Flow's price is based on", function(t)
+    local P = ns.posting
+    t:ok(not P.CanReset({ each = 100 }), "Flow's own price: no reset")
+    t:ok(P.CanReset({ each = 100, yours = true }), "your price: the reset shows")
+    t:ok(not P.CanReset({ each = 100, yours = true, held = true }), "an experiment's planned price: no reset")
+    local money = function(c) return c .. "c" end
+    local lines = P.ResetLines({ each = 147, flowEach = 86, seen = 100, seenAt = 1000, raise = 0.1 }, 1000 + 3600, money)
+    local all = table.concat(lines, " | ")
+    t:ok(all:find("86c each") ~= nil and all:find("yours: 147c") ~= nil, "names Flow's price and yours: " .. all)
+    t:ok(all:find("cheapest listing Flow last saw: 100c") ~= nil, "says it's from the cheapest listing seen")
+    t:ok(all:find("Raised 10%%") ~= nil, "says when it's raised for selling fast")
+    t:ok(table.concat(P.ResetLines({ each = 147 }, 0, money), " "):find("no price of its own") ~= nil, "no price of Flow's: says so")
+end)
+
+ns:Register("test", "click: the reset button beside a Sell row's price puts back Flow's price", function(t)
+    if InCombatLockdown() then return end
+    local H, P = ns.auctionHub, ns.posting
+    local putBack = H.Keep and H.Keep() or function() end
+    pcall(H.Show, H, "sell")
+    local pf = P._Frame()
+    if not (pf and pf.rows[1].reset) then t:ok(false, "the Sell row has a reset button") putBack() return end
+    local r, id = pf.rows[1], 999991
+    local keep, keepYours = r.row, P.Yours(id)
+    P.SetYours(id, 3, 147)
+    r.row = { id = id, name = "Test Leather", count = 3, have = 8, each = 147, flowEach = 86, yours = true }
+    local ok, err = pcall(r.reset:GetScript("OnClick"), r.reset, "LeftButton")
+    t:ok(ok, "clicking reset works" .. (ok and "" or (": " .. tostring(err))))
+    local y = P.Yours(id)
+    t:ok(not (y and y.each), "your price is gone: Flow's price is back")
+    t:eq(y and y.count, 3, "the count you set stays")
+    P.SetYours(id, false, false)
+    if keepYours then P.SetYours(id, keepYours.count or false, keepYours.each or false) end
+    r.row = keep
+    pcall(P.Fill, P)
+    putBack()
+end)
