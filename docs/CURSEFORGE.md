@@ -26,6 +26,8 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, cooking Well Fed food
+  and a quiet bag reminder on your route (not checked in game yet).
 - **One choice per profession:** Level it as I go, Level it fast (buy what's needed at the auction house) or Not now
   (sell its materials), on each profession's row in Flow Professions.
 - **Click it, get its options:** in Flow Edit Mode the options window follows what you click; the cooldowns and

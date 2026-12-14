@@ -96,6 +96,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **0.35.1030** Get my XP bonuses: the Cozy Sleeping Bag's chain on the route though low level, cooking Well Fed food when you run low, a quiet bag reminder; "about" until the buffs are read (not checked in game). *Route menu: Get my XP bonuses*
 - **0.35.1016** On a flight the route is planned once from where you land and held until you're down; the Flow Tracker says "After you land at ...". *Just happens*
 - **0.35.1012** A bank where an auctioneer sometimes stands isn't planned unless it was a bank lately; the step moves on when you see the auctioneer. *Just happens*
 - **0.35.1012** "Not here: use another" on a bank, trainer or repair step: the next one is planned for this session. *Right-click a step*

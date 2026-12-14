@@ -22,6 +22,9 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping
+  Bag's quest chain on your route (though it's low level for you), a step to cook Well Fed food when you run low, and a
+  quiet reminder to lie in the bag when it costs nothing.
 - **Button 1 opens your Cooking window** (0.35.1029, not checked in game yet): when the route asks you to open a
   profession's window, button 1 says "Press to open Cooking" and does it.
 - **Level it fast shows the plan** (0.35.1026, not checked in game yet): point at a profession's Fast button in Flow
@@ -822,6 +825,12 @@ whole list, one line a feature with where to click and the version it came in, a
   steps. "Select all" and "Clear all" set them in one click; the ticks stay open while you
   choose. Right under them: send the arrow to the nearest repairer, vendor, flight master,
   innkeeper, mailbox or banker.
+- **Get my XP bonuses** (route menu, off as it comes; not checked in game yet): the Cozy Sleeping Bag's quest chain
+  is let onto the route though its quests are low level for you (that chain only; its object pickups placed from the
+  quest data, and a leg in the other faction's land says so), a "Cook 7 Big Bear Steak" step when you have fewer
+  than 5 Well Fed dishes and hold the materials for a recipe whose dish makes you Well Fed (the Flow key still offers
+  one before a pull), and a status icon above the key to lie in your bag a minute when it's ready and you're in a
+  city or on a flight. Every line says "about" until Flow has read the buff's own text on you (`/flow boons`).
 - **Along the way**: optional farming (meat for Cooking) is never a detour; loot it as you go.
 - **Blocked steps**: steps you can't do yet stay listed, greyed, with the reason ("needs
   1g 20s", "needs a Mining Pick"), and come back by themselves when you can.

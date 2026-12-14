@@ -371,7 +371,19 @@ ns:Register("questSource", "questie", {
                 starter = { id = npcs[1], name = npc.name, zoneId = zoneIdOf(npc.spawns), spawns = npc.spawns, waypoints = npc.waypoints }
             end
         end
+        -- (0.35.1030) Started by an object (the Cozy Sleeping Bag's chain): where it stands, for the steps
+        -- that ask for it (Nav/XpBonuses.lua). Kept apart from `starter`: other quests aren't changed.
+        local objectStarter
+        local objs = (not starter) and q.Starts and q.Starts.GameObject
+        if objs and objs[1] and db.GetObject then
+            local okO, obj = pcall(db.GetObject, objs[1])
+            if not (okO and type(obj) == "table") then okO, obj = pcall(db.GetObject, db, objs[1]) end
+            if okO and type(obj) == "table" and obj.spawns then
+                objectStarter = { id = objs[1], name = obj.name, zoneId = zoneIdOf(obj.spawns), spawns = obj.spawns, object = true }
+            end
+        end
         return {
+            objectStarter = objectStarter,
             id = id, name = q.name, level = q.level, minLevel = q.requiredLevel or 0,
             zoneId = (q.zoneOrSort and q.zoneOrSort > 0) and q.zoneOrSort or (starter and starter.zoneId),
             starter = starter, raw = q,
@@ -1091,7 +1103,9 @@ local function scan(src)
                 local q = src.get(id)
                 link(q and q.raw and q.raw.nextQuestInChain, id)
                 stats.scanned = stats.scanned + 1
-                if q and Q.InPickupZone(q, zones) then
+                -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan):
+                -- with "Get my XP bonuses" ticked its quests count wherever they are (Nav/XpBonuses.lua).
+                if q and (Q.InPickupZone(q, zones) or (ns.xpBonus and ns.xpBonus.Allows(id))) then
                     stats.here = stats.here + 1
                     if (q.minLevel or 0) > level then stats.level = stats.level + 1
                     else

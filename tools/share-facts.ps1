@@ -86,7 +86,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'S' -and $f.Count -eq 6) {
@@ -152,6 +152,13 @@ foreach ($l in $lines) {
             -or -not [int]::TryParse($f[3], [ref]$lo) -or $lo -lt 1 -or $lo -gt 90 `
             -or -not [int]::TryParse($f[4], [ref]$hi) -or $hi -lt 0 -or $hi -gt 90 -or ($hi -ne 0 -and $hi -lt $lo)) { $bad++; continue }
         $inLevels["$area|$($f[2])"] = @{ area = $area; wing = $f[2]; lo = $lo; hi = $hi }
+    } elseif ($f[0] -eq 'X' -and $f.Count -eq 5) {
+        # What an XP buff's own text said (Flow 0.35.1030, Boons.lua): boon, percent, on what, seconds.
+        $pct = 0.0; $secs = 0
+        if ($f[1] -notmatch '^[A-Za-z]{1,24}$' -or -not [double]::TryParse($f[2], [System.Globalization.NumberStyles]::Float, $inv, [ref]$pct) `
+            -or $pct -le 0 -or $pct -gt 100 -or $f[3] -notmatch '^(all|kills|quests)$' `
+            -or -not [int]::TryParse($f[4], [ref]$secs) -or $secs -lt 0 -or $secs -gt 86400) { $bad++; continue }
+        $inXp[$f[1]] = @{ key = $f[1]; pct = $pct; on = $f[3]; secs = $secs }
     } elseif ($f[0] -eq 'G' -and $f.Count -eq 7) {
         # Where a giver who walks a path offered a quest (said 1) or had none on offer (said 0) (Flow 0.35.867, WhoGives.lua).
         $quest = 0; $npc = 0; $map = 0
@@ -166,7 +173,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- R\|(\d+)\|([^|]+)\|(-?\d+)\|(-?\d+)\|([01])\|(.*?)\s*$')
@@ -179,6 +186,11 @@ if (Test-Path $Out) {
         if ($m.Success) {
             $levels[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ area = [int]$m.Groups[1].Value; wing = $m.Groups[2].Value
                 lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- X\|([A-Za-z]+)\|([\d.]+)\|(all|kills|quests)\|(\d+)\s*$')
+        if ($m.Success) {
+            $xp[$m.Groups[1].Value] = @{ key = $m.Groups[1].Value; pct = [double]::Parse($m.Groups[2].Value, $inv); on = $m.Groups[3].Value; secs = [int]$m.Groups[4].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- A\|(\d+)\|(\d+)\|(.*?)\s*$')
@@ -298,6 +310,12 @@ foreach ($key in $inFoes.Keys) {
     if (-not $foes.ContainsKey($key)) { $foes[$key] = $n; $added++ }
     elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
 }
+# An XP buff's text: the game's latest word wins.
+foreach ($key in $inXp.Keys) {
+    $x = $inXp[$key]
+    if (-not $xp.ContainsKey($key)) { $xp[$key] = $x; $added++ }
+    elseif ($x.pct -ne $xp[$key].pct -or $x.on -ne $xp[$key].on -or $x.secs -ne $xp[$key].secs) { $xp[$key] = $x; $updated++ }
+}
 # A dungeon's levels: the game's latest word wins.
 foreach ($key in $inLevels.Keys) {
     $n = $inLevels[$key]
@@ -342,6 +360,7 @@ foreach ($key in (Sorted $spots.Keys)) {
 }
 $levelKeys = @($levels.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|')[1] })
 foreach ($key in $levelKeys) { $e = $levels[$key]; [void]$sb.AppendLine(('-- D|{0}|{1}|{2}|{3}' -f $e.area, $e.wing, $e.lo, $e.hi)) }
+foreach ($key in (Sorted $xp.Keys)) { $x = $xp[$key]; [void]$sb.AppendLine(('-- X|{0}|{1}|{2}|{3}' -f $x.key, $x.pct.ToString($inv), $x.on, $x.secs)) }
 $offerKeys = @($offers.Keys | Sort-Object { [int]$_ })
 $repKeys = @($rep.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|', 2)[1] })
 foreach ($key in $repKeys) { $r = $rep[$key]; [void]$sb.AppendLine(('-- R|{0}|{1}|{2}|{3}|{4}|{5}' -f $r.npc, $r.faction, $r.lo, $r.hi, $r.b, $r.name)) }
@@ -450,6 +469,9 @@ foreach ($key in $levelKeys) {
     $hiPart = $(if ($e.hi -gt 0) { ", hi = $($e.hi)" } else { '' })
     [void]$sb.AppendLine(('        ["{0}"] = {{ lo = {1}{2} }},' -f $luaKey, $e.lo, $hiPart))
 }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    xpBuffs = {')
+foreach ($key in (Sorted $xp.Keys)) { $x = $xp[$key]; [void]$sb.AppendLine(('        {0} = {{ pct = {1}, on = "{2}", secs = {3} }},' -f $x.key, $x.pct.ToString($inv), $x.on, $x.secs)) }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('})')
 [IO.File]::WriteAllText($Out, $sb.ToString().Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))

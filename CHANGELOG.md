@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.1030
+
+- **Get my XP bonuses** (not checked in game yet): a new tick in the route menu, off as it comes.
+  - The Cozy Sleeping Bag's quest chain goes on your route though its quests are low level for you (only that
+    chain, never every low quest). Its pickups are objects, placed from Questie's data; a leg in the other
+    faction's land says "Alliance land: its guards attack you".
+  - Fewer than 5 Well Fed dishes in your bags and the materials for a Cooking recipe you know whose dish makes you
+    Well Fed: a step "Cook 7 Big Bear Steak". The Flow key still offers a dish before you pull.
+  - Own the bag, its buff gone or nearly, the bag ready, and you're in a city or on a flight: a small bag icon above
+    the key reminds you to lie in it a minute. Never while you're out questing.
+  - How much each gives is read from the buff's own text once you have it, and shared with game facts
+    (`/flow places share`). Until then the steps say "about" and the diagnostics say "from guides".
+
 ## 0.35.1029
 
 - **"Open your Cooking window": button 1 does it** (not checked in game yet). "It says open your cooking window:

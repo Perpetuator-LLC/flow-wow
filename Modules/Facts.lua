@@ -263,6 +263,7 @@ function F.Shared()
         F.SharedGivers(shared, data)
         -- (0.35.957) A dungeon's levels as the game listed them (Nav/DungeonLevels.lua).
         if ns.dungeonLevels then ns.dungeonLevels.SharedInto(shared, data) end
+        if ns.boons and ns.boons.SharedInto then ns.boons.SharedInto(shared, data) end   -- (0.35.1030)
         -- (0.35.869) The strongest enemy that attacked an escort (EscortFoes.lua): the highest level wins.
         for quest, e in pairs(data.escortFoes or {}) do
             if type(quest) == "number" and type(e) == "table" and tonumber(e.hi) then
@@ -417,6 +418,10 @@ function F.ShareLines(facts, spots)
     -- (0.35.957) A dungeon's levels as the game listed them: "D|area|wing|lo|hi" (Nav/DungeonLevels.lua).
     if ns.dungeonLevels then
         for _, l in ipairs(ns.dungeonLevels.ShareLines(facts and facts.dungeonLevels)) do lines[#lines + 1] = l end
+    end
+    -- (0.35.1030) What an XP buff's own text said: "X|boon|pct|on|secs" (Boons.lua BN.ShareLines).
+    if ns.boons and ns.boons.ShareLines and ns.db and ns.db.boons then
+        for _, l in ipairs(ns.boons.ShareLines(ns.db.boons.seen)) do lines[#lines + 1] = l end
     end
     table.sort(lines)
     return lines

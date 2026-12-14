@@ -1691,7 +1691,10 @@ ns:Register("navGoal", "pickups", {
         -- (0.35.419: an NPC's repeatable hand-ins have a tick of their own, so
         -- they can be on your route with both of those off, or off with them on.)
         local reps = ns.nav:Includes("repeatables")
-        if not (new or low or reps) then return nil end
+        -- (0.35.1030) "Get my XP bonuses": a boon's chain (the sleeping bag's) though it's low level (Nav/XpBonuses.lua).
+        local XB = ns.xpBonus
+        local boons = XB and XB.On() and XB.ChainSet() or nil
+        if not (new or low or reps or boons) then return nil end
         local floor = low and -math.huge or level - ns.nav.LOW_QUEST_BELOW
         -- And not ones above you that are hard (orange or red, 3+ levels up):
         -- they come back as you level. (A level-5 tauren was offered level-8
@@ -1724,7 +1727,9 @@ ns:Register("navGoal", "pickups", {
             end
             return chainOf[q.id]
         end
+        local function boonOf(q) return XB and XB.AllowsIn(boons ~= nil, boons, q.id) or nil end
         local function wanted(q)
+            if boonOf(q) and q.starter and q.starter.spawns and (q.level or 0) <= ceiling then return true end
             return (new or low) and ((q.level or 0) >= floor or continues(q)) and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
@@ -1762,6 +1767,7 @@ ns:Register("navGoal", "pickups", {
                 g.ahead = true
                 g.details[2] = ns.projection.Line(q.id) or g.details[2]
             end
+            if boonOf(q) then XB.Decorate(g, boonOf(q), q.zoneId) end
             if (q.level or 0) < floor and continues(q) then
                 g.chain = continues(q)   -- (not the "low-level" kind: low(), below)
                 local before = ns.quests:QuestieGet("GetQuest", g.chain)
@@ -1789,6 +1795,13 @@ ns:Register("navGoal", "pickups", {
             return g
         end
         for _, q in ipairs(ordinary) do
+            -- (0.35.1030) A boon chain's quest started by an object (the bag's all are): placed at the object.
+            if not q.starter and q.objectStarter and boonOf(q) then
+                local c = {}
+                for k, v in pairs(q) do c[k] = v end
+                c.starter = q.objectStarter
+                q = c
+            end
             if wanted(q) then goals[#goals + 1] = pickupGoal(q) end
         end
         -- (0.35.860) A quest its giver didn't offer when you talked is held, with
@@ -2057,7 +2070,7 @@ ns:Register("navGoal", "native", {
 
 local function pickup(g) return type(g.key) == "string" and g.key:find("^pickup:") ~= nil end
 -- (0.35.939: not the next part of a chain you're doing, g.chain: that one stays with "New quests".)
-local function low(g, level) return not g.chain and (g.level or 0) < (level or 0) - ns.nav.LOW_QUEST_BELOW end
+local function low(g, level) return not g.chain and not g.boon and (g.level or 0) < (level or 0) - ns.nav.LOW_QUEST_BELOW end
 
 -- Battleground quests (0.35.357). "In the Route includes dropdown we should
 -- add battlegrounds as one of the checkboxes. That should remove all the

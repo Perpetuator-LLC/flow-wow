@@ -38,6 +38,7 @@ ns:OnLoad(function(saved)
     saved.boons = saved.boons or {}
     saved.boons.seen = saved.boons.seen or {}     -- what a buff's text said: game facts, for every character
     saved.boons.kills = saved.boons.kills or {}   -- what kills paid: this character's
+    saved.boons.cd = saved.boons.cd or {}         -- (0.35.1030) a boon item's wait as the game said it: game facts
 end)
 ns:PerCharacter("boons.kills")
 
@@ -307,7 +308,11 @@ ns:On("CHAT_MSG_COMBAT_XP_GAIN", function(msg) pcall(BN.OnXP, msg) end)
 -------------------------------------------------------------------------------
 
 function BN.Lines()
-    local out = { "lasting bonuses: what the game says (guides' claims are marked; nothing here changes your route yet)" }
+    local out = { "lasting bonuses: what the game says (guides' claims are marked)" }
+    if ns.xpBonus and ns.xpBonus.Lines then
+        local okX, more = pcall(ns.xpBonus.Lines)
+        for _, l in ipairs(okX and more or { "  Get my XP bonuses: its lines failed: " .. tostring(more) }) do out[#out + 1] = l end
+    end
     local Q = ns.quests
     local function get(id) return Q and Q.QuestieGet and Q:QuestieGet("GetQuest", id) or nil end
     local auras, readable = BN.Auras()
@@ -391,5 +396,167 @@ ns.commands.boons = function()
 end
 ns:Register("help", "boons", { order = 63, title = "Lasting bonuses", lines = {
     "/flow boons: what the game says about the bonuses worth a detour (the Cozy Sleeping Bag, Well Fed): the buff's own text and time, the food in your bags, the bag's quest chain, and what kills paid with and without each buff.",
-    "It only gathers for now: nothing is added to your route.",
+    "The route choice Get my XP bonuses (route menu, off as it comes) puts the bag's quest chain and Well Fed cooking on your route.",
 } })
+
+-------------------------------------------------------------------------------
+-- What a boon gives (0.35.1030): the game's word when Flow has read it, else the guides'
+-- "Get my XP bonuses" (Nav/XpBonuses.lua) says "about" until the buff's own text has been read on you,
+-- by you or by a player who shared it (Facts.lua: "X" lines, Learned/Facts.lua xpBuffs).
+-------------------------------------------------------------------------------
+
+-- The guides' numbers (method.gg, warcraft.wiki.gg, Warcraft Tavern, RankedBoost, Nov-Dec 2026):
+-- pct of XP, on what ("all", "kills", "quests"), for how long, and the bag's wait before it's ready again.
+BN.GUIDE = {
+    sleepingBag = { pct = 3, on = "all", secs = 7200, cd = 3600 },
+    wellFed = { pct = 5, on = "kills", secs = 900 },
+}
+
+-- Pure: a buff's text -> { pct, on, secs } (nil: its text doesn't speak of experience).
+-- lines: the tooltip's lines, or one string with them joined by " | " (as BN.Remember keeps them).
+-- dur: the buff's whole time in seconds, when the game said.
+function BN.ReadEffect(lines, dur)
+    if type(lines) == "string" then
+        local list = {}
+        for part in lines:gmatch("[^|]+") do list[#list + 1] = part end
+        lines = list
+    end
+    local line = BN.SaysXP(lines)
+    if not line then return nil end
+    local low = line:lower()
+    local pct = tonumber(low:match("(%d+%.?%d*)%s*%%"))
+    local on = "all"
+    if low:find("kill", 1, true) or low:find("monster", 1, true) or low:find("creature", 1, true) then on = "kills"
+    elseif low:find("quest", 1, true) then on = "quests" end
+    local secs = type(dur) == "number" and dur > 0 and math.floor(dur + 0.5) or nil
+    return { pct = pct, on = on, secs = secs }
+end
+
+-- Pure: what a boon gives, and whether the game said so.
+--   seen: ns.db.boons.seen (what buffs' texts said here); shared: Facts' shared list ({ xpBuffs = { [key] = { pct, on, secs } } }).
+-- -> { pct, on, secs, cd, read = true (the game's word) / false (the guides'), from = "game" / "shared" / "guides" }
+--   cds: ns.db.boons.cd, the item's wait as the game said it.
+function BN.Effect(key, seen, shared, cds)
+    local guide = BN.GUIDE[key] or {}
+    local def = ns:Get("boon", key)
+    local out = { pct = guide.pct, on = guide.on, secs = guide.secs, cd = guide.cd, read = false, from = "guides" }
+    local own = type(cds) == "table" and cds[key]
+    if type(own) == "number" and own > 0 then out.cd = own end
+    for _, s in pairs(type(seen) == "table" and seen or {}) do
+        if type(s) == "table" and def and s.name == def.aura and s.text then
+            local e = BN.ReadEffect(s.text, s.dur)
+            if e and e.pct then
+                out.pct, out.on, out.secs, out.read, out.from = e.pct, e.on, e.secs or out.secs, true, "game"
+                return out
+            end
+        end
+    end
+    local sh = type(shared) == "table" and type(shared.xpBuffs) == "table" and shared.xpBuffs[key]
+    if type(sh) == "table" and tonumber(sh.pct) then
+        out.pct, out.on, out.secs, out.read, out.from = tonumber(sh.pct), sh.on or out.on, tonumber(sh.secs) or out.secs, true, "shared"
+    end
+    return out
+end
+function BN.EffectNow(key)
+    local sh = ns.facts and ns.facts.Shared and ns.facts.Shared() or nil
+    return BN.Effect(key, ns.db.boons and ns.db.boons.seen, sh, ns.db.boons and ns.db.boons.cd)
+end
+
+local ON_WORDS = { all = "XP", kills = "XP from kills", quests = "XP from quests" }
+-- Pure: "about +3% XP for 2 hours" (guides) / "+3% XP from kills for 15 min" (the game's word).
+function BN.EffectText(e)
+    if type(e) ~= "table" or not e.pct then return "an XP bonus (how much isn't known)" end
+    local pct = (e.pct == math.floor(e.pct)) and string.format("%d", e.pct) or string.format("%.1f", e.pct)
+    local s = string.format("%s+%s%% %s", e.read and "" or "about ", pct, ON_WORDS[e.on] or "XP")
+    if e.secs then s = s .. " for " .. (e.secs >= 3600 and string.format("%g hours", e.secs / 3600) or string.format("%d min", math.floor(e.secs / 60 + 0.5))) end
+    return s
+end
+
+-- Pure: what the game's text says, as a share line ("X|key|pct|on|secs"), for each boon read here.
+function BN.ShareLines(seen)
+    local out = {}
+    for key in pairs(BN.GUIDE) do
+        local e = BN.Effect(key, seen, nil)
+        if e.read and e.from == "game" and e.pct then
+            out[#out + 1] = string.format("X|%s|%s|%s|%d", key, tostring(e.pct), e.on or "all", e.secs or 0)
+        end
+    end
+    table.sort(out)
+    return out
+end
+-- Pure: one shared list's xpBuffs into `into.xpBuffs` (Facts.lua F.Shared).
+function BN.SharedInto(into, data)
+    into.xpBuffs = into.xpBuffs or {}
+    for key, e in pairs(type(data) == "table" and type(data.xpBuffs) == "table" and data.xpBuffs or {}) do
+        if BN.GUIDE[key] and type(e) == "table" and tonumber(e.pct) then
+            into.xpBuffs[key] = { pct = tonumber(e.pct), on = e.on, secs = tonumber(e.secs) }
+        end
+    end
+end
+
+-- The bag's wait before it's ready again, as the game said it (kept when the bag is cooling down).
+function BN.NoteCooldown(key, item)
+    if not (item and C_Container and C_Container.GetItemCooldown) then return nil end
+    local ok, start, dur = pcall(C_Container.GetItemCooldown, item)
+    start, dur = ok and A.Safe(start) or nil, ok and A.Safe(dur) or nil
+    if type(start) ~= "number" or type(dur) ~= "number" then return nil end
+    if dur > 2 then   -- (more than the global cooldown: the item's own wait)
+        ns.db.boons.cd[key] = math.floor(dur + 0.5)
+        return start + dur - GetTime()
+    end
+    return 0
+end
+
+-- Pure: the quests of every boon's chain still to do -> { [questID] = boonKey }.
+-- chains: { [boonKey] = BN.Chain(...) }.
+function BN.ChainSet(chains)
+    local set = {}
+    for key, chain in pairs(chains or {}) do
+        for _, part in ipairs(chain) do
+            if part.state ~= "done" then
+                for _, id in ipairs(part.ids) do set[id] = key end
+            end
+        end
+    end
+    return set
+end
+
+-- Pure: which Well Fed food to have, and how to get it.
+--   ctx = { level, max, foods = { { id, name, n } } Well Fed food in your bags,
+--           recipes = { { name, item, can, fed } } Cooking recipes you know (can: how many the materials you hold make;
+--                     fed: its dish makes you Well Fed, true / false / nil not known yet), want = how many to have }
+-- -> { kind = "max" (no XP to gain) / "have" / "cook" / "none", food, recipe, count, short }
+BN.FOOD_WANT = 5   -- fewer than this many: make more (about 75 minutes of killing, at 15 a dish)
+BN.COOK_MAX = 20
+function BN.FoodChoice(ctx)
+    ctx = ctx or {}
+    if ctx.max and ctx.level and ctx.level >= ctx.max then return { kind = "max" } end
+    local want = ctx.want or BN.FOOD_WANT
+    local have, best = 0, nil
+    for _, f in ipairs(ctx.foods or {}) do
+        have = have + (f.n or 0)
+        if not best or (f.n or 0) > (best.n or 0) then best = f end
+    end
+    if have >= want then return { kind = "have", food = best, count = have } end
+    local pick
+    for _, r in ipairs(ctx.recipes or {}) do
+        if r.fed == true and (r.can or 0) > 0 and (not pick or r.can > pick.can or (r.can == pick.can and tostring(r.name) < tostring(pick.name))) then pick = r end
+    end
+    if pick then
+        return { kind = "cook", recipe = pick, count = math.min(pick.can, BN.COOK_MAX), short = want - have, food = best, have = have }
+    end
+    return { kind = "none", food = best, have = have, short = want - have }
+end
+
+-- Pure: is it a good moment to lie in the sleeping bag? Light: only when it would cost nothing.
+--   s = { own (the bag in your bags), left (seconds of Well-Rested left; 0 none), ready (seconds until the bag
+--         is ready; 0 ready), fighting, resting (an inn or city), still (on a boat, zeppelin or flight, or
+--         waiting), dead }
+BN.BAG_REFRESH = 600   -- under 10 minutes left: worth a minute
+function BN.BagMoment(s)
+    s = s or {}
+    if not s.own or s.fighting or s.dead then return false end
+    if (s.ready or 0) > 0 then return false end
+    if (s.left or 0) >= BN.BAG_REFRESH then return false end
+    return (s.resting or s.still) and true or false
+end

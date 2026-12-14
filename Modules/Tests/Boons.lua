@@ -112,3 +112,115 @@ ns:Register("test", "boons: /flow boons runs and the registered boons are whole"
     t:ok(ok and type(lines) == "table" and #lines >= 3, "and say something for each boon")
     t:ok(type(ns.commands.boons) == "function", "/flow boons exists")
 end)
+
+-------------------------------------------------------------------------------
+-- "Get my XP bonuses" (0.35.1030, Nav/XpBonuses.lua)
+-------------------------------------------------------------------------------
+
+ns:Register("test", "xp bonuses: the chain is let past the low-level filter only with the choice on", function(t)
+    local XB, B = ns.xpBonus, ns.boons
+    local set = B.ChainSet({ sleepingBag = { { ids = { 79007 }, state = "done" }, { ids = { 79192 }, state = "todo" }, { ids = { 79980 }, state = "log" } } })
+    t:eq(set[79192], "sleepingBag", "a part still to do is in the set")
+    t:eq(set[79980], "sleepingBag", "one in your log too")
+    t:eq(set[79007], nil, "a part done isn't")
+    t:eq(XB.AllowsIn(true, set, 79192), "sleepingBag", "choice on: let past the filter")
+    t:eq(XB.AllowsIn(false, set, 79192), nil, "choice off: not")
+    t:eq(XB.AllowsIn(true, set, 12345), nil, "never another low quest")
+    -- The route's kinds: a step of the chain belongs to Get my XP bonuses, not to Low-level quests.
+    local kind, lowKind = ns:Get("routeKind", XB.KIND), ns:Get("routeKind", "lowQuests")
+    local g = { key = "pickup:79192", level = 24, text = "Accept: Stepping Stones" }
+    XB.Decorate(g, "sleepingBag", 40)
+    t:eq(g.boon, "sleepingBag", "decorated as the bag's")
+    t:ok(g.milestone, "a milestone: never dropped as too far")
+    t:eq(kind.match(g, 34), true, "the XP bonuses kind claims it")
+    t:eq(lowKind.match(g, 34), false, "not the low-level kind")
+    t:eq(ns.nav.KindOf(g, 34), XB.KIND, "and it's the kind the route files it under")
+    t:ok(table.concat(g.details, " "):find("Cozy Sleeping Bag", 1, true), "its line says what it's for")
+    t:ok(not kind.default, "off as it comes")
+    t:eq(XB.LandLine(40, "Horde"), "Alliance land: its guards attack you (guides advise level 30 or more for the bag's legs there).", "Westfall for a Horde player")
+    t:eq(XB.LandLine(40, "Alliance"), nil, "your own land: nothing")
+    t:eq(XB.LandLine(406, "Horde"), nil, "shared land: nothing")
+end)
+
+ns:Register("test", "xp bonuses: what a buff gives, read from its text or from guides", function(t)
+    local B = ns.boons
+    local e = B.ReadEffect({ "Well Fed", "Experience gained from killing monsters increased by 5%." }, 900)
+    t:eq(e and e.pct, 5, "the percent")
+    t:eq(e and e.on, "kills", "from kills")
+    t:eq(e and e.secs, 900, "its time")
+    t:eq(B.ReadEffect("Well-Rested | Experience gained increased by 3%.", nil).on, "all", "a joined text, on everything")
+    t:eq(B.ReadEffect({ "Well Fed", "Stamina increased by 6." }), nil, "no word of experience: nothing")
+    local guide = B.Effect("wellFed", {}, nil, nil)
+    t:eq(guide.read, false, "nothing read: the guides'")
+    t:eq(guide.pct, 5, "guides: 5%")
+    t:ok(B.EffectText(guide):find("^about %+5%% XP from kills"), "and the text says about: " .. B.EffectText(guide))
+    local seen = { [123] = { name = "Well Fed", text = "Well Fed | Experience from kills increased by 4%.", dur = 1800 } }
+    local read = B.Effect("wellFed", seen, nil, nil)
+    t:eq(read.read and read.pct, 4, "read here: the game's 4%")
+    t:eq(read.secs, 1800, "and its time")
+    t:ok(not B.EffectText(read):find("about", 1, true), "no about once read")
+    t:eq(B.Effect("wellFed", {}, { xpBuffs = { wellFed = { pct = 6, on = "kills", secs = 900 } } }).from, "shared", "shared by a player")
+    t:eq(B.Effect("sleepingBag", {}, nil, { sleepingBag = 1800 }).cd, 1800, "the bag's wait as the game said it")
+    t:eq(B.ShareLines(seen)[1], "X|wellFed|4|kills|1800", "a share line for what was read")
+    t:eq(#B.ShareLines({}), 0, "nothing read: nothing shared")
+    local into = {}
+    B.SharedInto(into, { xpBuffs = { wellFed = { pct = 4, on = "kills", secs = 900 }, bogus = { pct = 1 } } })
+    t:eq(into.xpBuffs.wellFed.pct, 4, "shared data read in")
+    t:eq(into.xpBuffs.bogus, nil, "a boon Flow doesn't know is left out")
+end)
+
+ns:Register("test", "xp bonuses: which Well Fed food, and the cooking step", function(t)
+    local B, XB = ns.boons, ns.xpBonus
+    t:eq(B.FoodChoice({ level = 60, max = 60 }).kind, "max", "at the top level: no XP to gain")
+    t:eq(B.FoodChoice({ level = 30, max = 60, foods = { { id = 1, name = "Dish", n = 8 } } }).kind, "have", "enough in your bags")
+    local recipes = { { name = "Plain Bread", can = 9, fed = false }, { name = "Smoked Sagefish", can = 4, fed = true },
+                      { name = "Big Bear Steak", can = 7, fed = true }, { name = "Unknown Stew", can = 30, fed = nil } }
+    local c = B.FoodChoice({ level = 30, max = 60, foods = { { id = 1, n = 2 } }, recipes = recipes })
+    t:eq(c.kind, "cook", "low on food, materials held: cook")
+    t:eq(c.recipe.name, "Big Bear Steak", "the Well Fed recipe you can make most of (not plain food, not one whose tooltip isn't read)")
+    t:eq(c.count, 7, "as many as the materials make")
+    t:eq(B.FoodChoice({ level = 30, max = 60, recipes = { { name = "X", can = 50, fed = true } } }).count, B.COOK_MAX, "at most COOK_MAX")
+    t:eq(B.FoodChoice({ level = 30, max = 60, recipes = { { name = "X", can = 0, fed = true } } }).kind, "none", "no materials: none")
+    local g = XB.CookGoal(c, B.Effect("wellFed", {}, nil, nil), { { map = 1, x = 0.5, y = 0.5 } }, false)
+    t:ok(g and g.text:find("Cook 7 Big Bear Steak", 1, true), "the step: " .. tostring(g and g.text))
+    t:ok(g and g.text:find("about", 1, true), "says about until read")
+    t:eq(g and g.provider, nil, "the route sets its source")
+    g.provider = "xpbonus"
+    t:eq(ns.nav.KindOf(g, 30), XB.KIND, "filed under Get my XP bonuses")
+    t:ok(XB.CookGoal(c, nil, {}, false).blockedBy ~= nil, "no fire known: it waits, and says why")
+    t:eq(XB.CookGoal({ kind = "have" }), nil, "enough food: no step")
+end)
+
+ns:Register("test", "xp bonuses: the sleeping bag only when lying down costs nothing", function(t)
+    local B = ns.boons
+    t:eq(B.BagMoment({ own = true, left = 0, ready = 0, resting = true }), true, "in a city, no buff, bag ready: yes")
+    t:eq(B.BagMoment({ own = true, left = 0, ready = 0, still = true }), true, "on a flight: yes")
+    t:eq(B.BagMoment({ own = true, left = 0, ready = 0 }), false, "out questing: never nags")
+    t:eq(B.BagMoment({ own = true, left = 3000, ready = 0, resting = true }), false, "plenty left: no")
+    t:eq(B.BagMoment({ own = true, left = 0, ready = 120, resting = true }), false, "bag not ready: no")
+    t:eq(B.BagMoment({ own = true, left = 0, ready = 0, resting = true, fighting = true }), false, "in a fight: no")
+    t:eq(B.BagMoment({ own = false, resting = true }), false, "no bag: no")
+end)
+
+ns:Register("test", "click: Get my XP bonuses in the route menu turns the choice on and off", function(t)
+    local XB, nav = ns.xpBonus, ns.nav
+    local was = ns.db.nav.kinds and ns.db.nav.kinds[XB.KIND]
+    local okI, items = pcall(ns.menu.KindItems)
+    t:ok(okI, "the route menu builds: " .. tostring(items))
+    local item
+    for _, it in ipairs(okI and items or {}) do if it.kind == XB.KIND then item = it end end
+    t:ok(item ~= nil, "it has the Get my XP bonuses tick")
+    if item then
+        t:ok(item.text:find("not checked in game yet", 1, true), "marked not checked in game yet")
+        local before = nav:Includes(XB.KIND)
+        local ok, err = pcall(item.func)
+        t:ok(ok, "the click runs: " .. tostring(err))
+        t:eq(nav:Includes(XB.KIND), not before, "and flips the choice")
+        pcall(item.func)
+        t:eq(nav:Includes(XB.KIND), before, "a second click puts it back")
+    end
+    ns.db.nav.kinds = ns.db.nav.kinds or {}
+    ns.db.nav.kinds[XB.KIND] = was
+    local okL, lines = pcall(XB.Lines)
+    t:ok(okL and #lines >= 3, "its diagnostics lines are made: " .. tostring(okL and #lines or lines))
+end)
