@@ -278,6 +278,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **0.35.1005** Flow Auctions' Sell rows show the item (icon, colour, tooltip), light it in your bags, and the icon opens its price chart. *Flow Auctions, Sell*
 - **0.35.940** Flow Auctions has a Market view: the whole market in one table. *Flow Auctions, Market*
 - **0.35.932** What an hour of farming brings in, zone by zone. *`/flow farming [days]`*
 - **0.35.923** What sells, and how fast. *`/flow market [n]`*

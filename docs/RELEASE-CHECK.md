@@ -24,6 +24,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0m. Flow Auctions: items you can find, a price reset, the chart's dots, experiments, BoE greens (0.35.1005 on; unchecked)
+
+- [ ] (0.35.1005) Flow Auctions, Sell, with your bags open. **See:** each row shows the item's icon and its name in its quality's colour; pointing at a row shows the game's item tooltip and a yellow frame round each bag slot holding it (bags shut: the tooltip says to open them); leaving the row clears the frames; clicking the icon opens Flow Prices' chart for it.
+
 ## 0l. Flow Look picks a live mob of yours (0.35.999; unchecked)
 
 - [ ] At a contested spawn (Silithid Invader), target one someone else tagged, press Flow Look's key. **See:** your target is not cleared and put back; a live free one in sight is targeted and tagged in the same press, else "No live Silithid Invader in range" and no cast.

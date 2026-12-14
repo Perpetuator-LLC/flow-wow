@@ -378,7 +378,7 @@ function P.List(skipped)
         end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
-                          resale = raised and true or nil }
+                          resale = raised and true or nil, quality = r.quality, link = r.link }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
             -- so changing your count or price never moves it to another line.
@@ -687,8 +687,22 @@ local function build(parent)
             end)
         end
         r.price = r.gold   -- (the first price box: older callers and tests name it so)
+        -- (0.35.1005) The item as the game shows it: its icon (click: its price chart and history, as Alt +
+        -- click in the bags), its name in its quality's colour, the game's tooltip on hover, and while you
+        -- point at the row its slots light up in your bags ("I don't know where it is in my bags").
+        r.icon = CreateFrame("Button", nil, r)
+        r.icon:SetSize(18, 18)
+        r.icon:SetPoint("LEFT")
+        r.icon.tex = r.icon:CreateTexture(nil, "ARTWORK")
+        r.icon.tex:SetAllPoints()
+        r.icon:SetScript("OnClick", function() P.IconClick(r) end)
+        r.icon:SetScript("OnEnter", function() P.HoverRow(r) end)
+        r.icon:SetScript("OnLeave", function() P.LeaveRow(r) end)
+        r:EnableMouse(true)
+        r:SetScript("OnEnter", function() P.HoverRow(r) end)
+        r:SetScript("OnLeave", function() P.LeaveRow(r) end)
         r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        r.text:SetPoint("LEFT")
+        r.text:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
         r.text:SetPoint("RIGHT", r.gold, "LEFT", -10, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
@@ -738,7 +752,8 @@ function P:Fill()
             local rec = posts()[row.id]
             -- (0.35.537) The count and price are in the boxes; the line says the rest,
             -- and what it gains or loses against a vendor (your price may be under one).
-            r.text:SetText(string.format("%s%s  %s%s", tostring(row.name), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
+            r.icon.tex:SetTexture(P.IconOf(row))
+            r.text:SetText(string.format("%s%s  %s%s", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
                 P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
                     .. (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or ""))))
@@ -763,6 +778,62 @@ function P:Fill()
     end
     f.next:SetEnabled(open and #list > 0)
     f.next:SetText(open and "Post next" or "At an auction house")
+end
+
+-- (0.35.1005) Pure: an item's name in its quality's colour (as the game writes it in bags and links).
+-- colors: ITEM_QUALITY_COLORS (passed in by tests).
+function P.NameText(row, colors)
+    if not row then return "" end
+    colors = colors or _G.ITEM_QUALITY_COLORS
+    local c = row.quality and colors and colors[row.quality]
+    local hex = c and (c.hex or (c.r and string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255)))
+    return hex and (hex .. tostring(row.name) .. "|r") or tostring(row.name)
+end
+function P.IconOf(row)
+    local get = ns.api and ns.api.ItemIcon
+    local ok, tex = pcall(function() return get and row and row.id and get(row.id) end)
+    return ok and tex or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+-- Lights the row's item in your bags (Flow's yellow frame round each slot: BagIcons.lua B.Highlight).
+-- -> how many slots were lit (0: the bags are shut, or it's in none of them)
+function P.LightRow(row)
+    local B = ns.bagIcons
+    if not (B and B.Highlight) then return 0 end
+    local ok, n = pcall(B.Highlight, row and row.id or nil)
+    return ok and n or 0
+end
+-- Pure: the lines under the game's tooltip. lit: slots lit in the bags.
+function P.HoverLines(lit)
+    return {
+        (lit or 0) > 0 and string.format("Lit up in your bags (%d slot%s).", lit, lit == 1 and "" or "s")
+            or "Open your bags: Flow lights up each slot that holds it while you point here.",
+        "Click the icon: its price chart and history (Alt + click in your bags does the same).",
+    }
+end
+function P.HoverRow(r)
+    local row = r and r.row
+    if not row then return end
+    local lit = P.LightRow(row)
+    ns.Tip(r.icon or r, "ANCHOR_LEFT")
+    local ok = pcall(function()
+        if row.link then GameTooltip:SetHyperlink(row.link) else GameTooltip:SetItemByID(row.id) end
+    end)
+    if not ok then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
+    for _, l in ipairs(P.HoverLines(lit)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
+    GameTooltip:Show()
+    r.flowLit = lit
+end
+function P.LeaveRow(r)
+    GameTooltip:Hide()
+    P.LightRow(nil)
+    if r then r.flowLit = nil end
+end
+-- The icon's click: the price chart and history (PriceChart.lua), as Alt + click.
+function P.IconClick(r)
+    local id = r and r.row and r.row.id
+    local PC = ns.priceChart
+    if not (id and PC and PC.Show) then return false end
+    return (pcall(PC.Show, PC, id))
 end
 
 -- A click on "Post" (or "Post next").

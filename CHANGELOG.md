@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1005
+
+- **Flow Auctions' Sell rows are items you can find** (not checked in game yet). "When I hover over Kingsblood (I wish
+  it showed as an item, with its icon), it should highlight the item in my bag so I can find it."
+  - Each row shows the item's icon and its name in its quality's colour; pointing at it shows the game's own tooltip.
+  - While you point at a row, every bag slot holding that item gets Flow's yellow frame (open your bags to see it).
+  - Click the icon for its price chart and history, the same as Alt + click in your bags.
+
 ## 0.35.1004
 
 - **Flow Unit Frames: yours to control** (not checked in game yet). "I need to be able to control and edit these unit
