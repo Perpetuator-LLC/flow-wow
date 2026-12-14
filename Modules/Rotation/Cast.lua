@@ -482,7 +482,7 @@ local function build(cfg)
     end
     -- Ctrl: drag to move, mouse wheel to resize (the icon too).
     -- (0.35.858: in edit mode, right-click a button: Flow Buttons open. A right-click there is its menu.)
-    C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
+    C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, pane = "buttons", tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
         edit = true, menu = function() if ns.buttons and ns.buttons.OpenFor then ns.buttons.OpenFor(1) end end,
         also = function() return { E.icon } end,
         -- Docked: the one note goes under the self button too (0.35.247).

@@ -347,6 +347,30 @@ local function buildFace(parent)
     return f
 end
 
+-- (0.35.1020) Which way the row grows: Flow Edit Mode's Flow Cooldowns, "Grow". nil: by the half of the
+-- screen it's in (ns.GrowDefault "row").
+function CD.Grow() return ns.GrowOf(cfg().grow, CD.frame, "row") end
+function CD.SetGrow(dir)
+    if dir ~= nil and not ns.IsGrow(dir) then return false end
+    cfg().grow = dir
+    CD.Layout()
+    return true
+end
+-- Each face hangs from the one before, the chosen way; the first sits on the row's own spot.
+function CD.Layout()
+    if not CD.frame then return end
+    local dir = CD.Grow()
+    local p, rp, x, y = ns.GrowChain(dir, CD.GAP)
+    for i = 1, CD.MAX_FACES do
+        local face = faces[i]
+        if face then
+            face:ClearAllPoints()
+            if i == 1 then face:SetPoint("CENTER", CD.frame, "CENTER", 0, 0)
+            else face:SetPoint(p, faces[i - 1], rp, x, y) end
+        end
+    end
+end
+
 local function build()
     local f = CreateFrame("Frame", "FlowCooldowns", UIParent)
     f:SetSize(CD.SIZE, CD.SIZE)
@@ -354,13 +378,12 @@ local function build()
     ns.RestorePlace(f, cfg(), 66, -160)   -- right of Flow's icon's home spot
     -- Put back with Flow's other buttons after login and when the screen or UI scale changes.
     if ns.Placed then ns.Placed(f, function() ns.RestorePlace(f, cfg(), 66, -160) end) end
-    for i = 1, CD.MAX_FACES do
-        faces[i] = buildFace(f)
-        if i == 1 then faces[i]:SetPoint("LEFT", f, "LEFT", 0, 0)
-        else faces[i]:SetPoint("LEFT", faces[i - 1], "RIGHT", CD.GAP, 0) end
-    end
+    for i = 1, CD.MAX_FACES do faces[i] = buildFace(f) end
+    CD.frame = f
+    CD.Layout()
     if ns.MoveHandle then
-        CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end, edit = true })   -- (0.35.858: moved in edit mode)
+        CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end, edit = true, pane = "cooldowns",   -- (0.35.858: moved in edit mode)
+            onDone = function() CD.Layout() end })   -- (0.35.1020: moved to the other half, the way it grows by default follows)
     end
     f:Hide()
     return f

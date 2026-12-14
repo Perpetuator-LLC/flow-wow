@@ -219,6 +219,25 @@ local function show(on)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
 end
 
+-- (0.35.1020) Which way the list grows: Flow Edit Mode's Flow Buffs, "Grow". nil: by the half of the screen
+-- it's in (ns.GrowDefault "list": up from the bottom half, down from the top). Left or right: side by side.
+B.SIDE_GAP = 6
+function B.Grow() return ns.GrowOf(place().grow, strip, "list") end
+function B.SetGrow(dir)
+    if dir ~= nil and not ns.IsGrow(dir) then return false end
+    place().grow = dir
+    B.Refresh()
+    return true
+end
+-- Pure: where row i hangs (its point on the strip, the strip's point, x, y), at `at` along the way it grows
+-- (the height of the rows before it for up and down; for left and right, i - 1 rows of `width`).
+function B.RowAt(dir, i, at, width)
+    if dir == "up" then return "BOTTOMLEFT", "BOTTOMLEFT", 0, at end
+    if dir == "right" then return "TOPLEFT", "TOPLEFT", (i - 1) * (width + B.SIDE_GAP), 0 end
+    if dir == "left" then return "TOPRIGHT", "TOPRIGHT", -(i - 1) * (width + B.SIDE_GAP), 0 end
+    return "TOPLEFT", "TOPLEFT", 0, -at
+end
+
 -- One read, one paint. Hidden when off or with nothing to list.
 function B.Refresh()
     if not strip then return end
@@ -237,12 +256,14 @@ function B.Refresh()
     if n == 0 and not editing then show(false) return end
     if not docked then B.Place() end
     local shown, more = B.Cap(n)
+    local dir = B.Grow()
     local y = 0
     for i = 1, shown do
         local r, f = rows[i], rowFrame(i)
         local h = paintRow(f, r.name, r.icon, B.Left(r, now), peaks[r.name], B.ON)
         f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, -y)
+        local p, rp, x, yy = B.RowAt(dir, i, y, B.WIDTH)
+        f:SetPoint(p, strip, rp, x, yy)
         f:Show()
         y = y + h
     end
@@ -257,7 +278,9 @@ function B.Refresh()
     for i = shown + 1, #faces do faces[i]:Hide() end
     if more > 0 then
         strip.more:ClearAllPoints()
-        strip.more:SetPoint("TOPLEFT", strip, "TOPLEFT", B.ROW + 2, -y - 1)
+        if dir == "up" then strip.more:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", B.ROW + 2, y + 1)
+        elseif dir == "down" then strip.more:SetPoint("TOPLEFT", strip, "TOPLEFT", B.ROW + 2, -y - 1)
+        else strip.more:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", B.ROW + 2, -1) end
         strip.more:SetText(B.MoreText(more))
         strip.more:Show()
     else
@@ -285,7 +308,8 @@ function B.Start()
         B.Place()
         if ns.Placed then ns.Placed(strip, B.Place) end
         if ns.MoveHandle then
-            B.handle = ns:MoveHandle(strip, { name = "your buffs", save = place, edit = true })
+            B.handle = ns:MoveHandle(strip, { name = "your buffs", save = place, edit = true, pane = "buffs",
+                onDone = function() B.Refresh() end })   -- (0.35.1020: the default way it grows follows its half)
         end
         driver = CreateFrame("Frame")
     end

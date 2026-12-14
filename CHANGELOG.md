@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1020
+
+- **Flow Edit Mode's one options window; Grow: up, down, left, right** (not checked in game yet). "In WoW's Edit Mode,
+  clicking a pane switches the options to it: click the buff bar, get the buff options."
+  - The Flow Buttons window (gear and all) has a switcher on its title bar in Flow Edit Mode: Buttons, Cooldowns,
+    Buffs, Unit Frames. Click an element on the screen and the window shows its options under its name (Flow
+    Cooldowns, Flow Buffs, Flow Unit Frames); the Flow Tracker, the arrow and Flow Meters show their size and Reset size.
+  - Flow Cooldowns and Flow Buffs: **Grow: Up, Down, Left, Right**, or **By its place** (the default): your buffs grow
+    up when they're in the bottom half of the screen and down in the top half; the cooldown row grows away from the
+    nearer side.
+
 ## 0.35.1019
 
 - **Each window's settings on that window** (not checked in game yet). "Ideally each window has its own settings,

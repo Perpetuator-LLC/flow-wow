@@ -24,6 +24,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0r. One options window; Grow (0.35.1020; unchecked)
+
+- [ ] Flow Edit Mode. **See:** Buttons, Cooldowns, Buffs, Unit Frames on the window's title bar, gear still there; it says Flow Buttons.
+- [ ] Click the cooldown row on the screen. **See:** the window is Flow Cooldowns with Grow. Click Up: the faces stack upward. By its place: back to a row.
+- [ ] Move your buffs to the bottom of the screen with Grow on By its place. **See:** they grow up. Click the Flow Tracker: its size and Reset size.
+
 ## 0q. One Flow Edit Mode (0.35.1018; unchecked)
 
 - [ ] Right-click a Flow button. **See:** "Flow Edit Mode" where "Edit buttons" was; click it.

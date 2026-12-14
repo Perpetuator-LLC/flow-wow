@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 0.35.1019
+## Version: 0.35.1020
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -321,6 +321,7 @@ Modules\ClickCheck.lua
 Modules\ClickHint.lua
 Modules\EditMode.lua
 Modules\EditFrames.lua
+Modules\EditPanes.lua
 
 # Classes: each folder registers its own data, spells and rotation.
 # Adding a class = adding a folder and listing its files here.

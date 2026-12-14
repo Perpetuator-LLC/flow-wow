@@ -162,7 +162,7 @@ local function build()
     f.help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.help:SetPoint("TOPLEFT", 12, -34); f.help:SetPoint("TOPRIGHT", -12, -34)
     f.help:SetJustifyH("LEFT")
-    f.help:SetText("Edit mode: every button shows. Drag one to move it (the cooldown row too); the mouse wheel over one sizes it. "
+    f.help:SetText("Flow Edit Mode: every button shows. Drag one to move it (the cooldowns, buffs and frames too); Ctrl + wheel sizes it. Click one for its options. "
         .. "Right-click a button to set its jobs and Only these jobs. Done (or Escape) when you're finished.")
 
     -- (0.35.858) How many, where they go, the small icons: as on every button's right-click.
@@ -554,6 +554,7 @@ function BE.Enter()
     if ns.editFrames then pcall(ns.editFrames.Ensure) end   -- (0.35.1018: the tracker, arrow and meters stand up too)
     BE.active = true
     frame:Show()
+    if ns.editPanes then pcall(ns.editPanes.OnEnter) end   -- (0.35.1020: the switcher; Buttons first)
     say("")
     V:Fill()
     local PV = ns.buttonPreview

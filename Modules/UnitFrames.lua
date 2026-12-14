@@ -693,7 +693,7 @@ function UF.Apply(noEdit)
             local f = build(unit)
             frames[unit] = f
             if ns.MoveHandle then
-                movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true,
+                movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true, pane = "unitframes",
                     editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
                     off = function() return UF.Locked() end,
                     menu = function() return UF.OpenMenu(unit) end,

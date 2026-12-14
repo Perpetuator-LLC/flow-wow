@@ -95,6 +95,39 @@ ns.FlowEditing = ns.ButtonsEditing
 function ns.NoteWanted(hovered, moving) return (hovered or moving) and true or false end
 -- Pure (0.35.1018): does a wheel notch size it? Only with Ctrl held (Ctrl mode holds it anyway).
 function ns.WheelSizes(ctrl) return ctrl and true or false end
+
+-- (0.35.1020) "For the cooldowns or the buff bar, let me choose whether they grow up or down: at the bottom
+-- of the screen I want them growing up." Which way a row of things (the cooldowns, your buffs) adds the next.
+ns.GROWS = { "up", "down", "left", "right" }
+function ns.IsGrow(dir) return dir == "up" or dir == "down" or dir == "left" or dir == "right" end
+-- Pure: the way it grows when you haven't chosen, by which half of the screen it's in. shape "row" (side
+-- by side: the cooldowns) grows away from the nearer side edge; "list" (one under another: your buffs)
+-- away from the nearer top or bottom. xShare, yShare: its centre, 0..1 from the left and from the bottom.
+function ns.GrowDefault(shape, xShare, yShare)
+    if shape == "list" then return (yShare or 1) < 0.5 and "up" or "down" end
+    return (xShare or 0) > 0.5 and "left" or "right"
+end
+-- Pure: how the next one hangs from the one before: point, the one before's point, x, y.
+function ns.GrowChain(dir, gap)
+    gap = gap or 0
+    if dir == "left" then return "RIGHT", "LEFT", -gap, 0 end
+    if dir == "up" then return "BOTTOM", "TOP", 0, gap end
+    if dir == "down" then return "TOP", "BOTTOM", 0, -gap end
+    return "LEFT", "RIGHT", gap, 0
+end
+-- The way something grows: chosen, else by where its frame is now.
+function ns.GrowOf(chosen, frame, shape)
+    if ns.IsGrow(chosen) then return chosen end
+    local x, y, w, h
+    pcall(function()
+        x, y = frame:GetCenter()
+        local s = (frame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        x, y = x and x * s, y and y * s
+        w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    end)
+    if not (x and w and w > 0 and h and h > 0) then return ns.GrowDefault(shape, 0, 1) end
+    return ns.GrowDefault(shape, x / w, y / h)
+end
 -- Is this handle's move "key" down? (Ctrl, or edit mode for the buttons.)
 function ns.MoveKeyFor(opts)
     -- (0.35.993) editAlso: a function, true while the handle stands anyway (Flow Unit Frames in Flow Edit Mode).
@@ -386,6 +419,8 @@ function ns:MoveHandle(target, opts)
         if other and other:BeginDrag() then self.via = other end
     end
     h:SetScript("OnMouseDown", function(self, button)
+        -- (0.35.1020) In Flow Edit Mode a click on an element selects it: the options window shows its options.
+        if button == "LeftButton" and opts.pane and ns.FlowEditing() and ns.editPanes then pcall(ns.editPanes.Select, opts.pane) end
         if button == "RightButton" and opts.pair then self:Pull() return end
         if button == "RightButton" and opts.spawn and opts.spawn.ready() then
             if InCombatLockdown() or not ns.MoveKeyFor(opts) then return end

@@ -22,6 +22,9 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Click an element in Flow Edit Mode for its options** (0.35.1020, not checked in game yet): the window switches
+  between Flow Buttons, Flow Cooldowns, Flow Buffs and Flow Unit Frames. The cooldowns and your buffs can grow up,
+  down, left or right (by default up from the bottom half of the screen).
 - **One Flow Edit Mode** (0.35.1018, not checked in game yet): right-click a Flow button, Flow Edit Mode. The buttons,
   cooldowns, buffs, unit frames, Flow Tracker, arrow and Flow Meters all stand with a quiet outline: drag to move,
   Ctrl + mouse wheel to size. The "drag to move" note shows only on the one under the mouse.

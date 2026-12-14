@@ -46,7 +46,7 @@ function EF.Ensure()
     for key, def in ns:Each("editFrame") do
         local f = EF.FrameOf(def)
         if f and not EF.handles[key] then
-            EF.handles[key] = ns:MoveHandle(f, { name = def.name, edit = true,
+            EF.handles[key] = ns:MoveHandle(f, { name = def.name, edit = true, pane = key,
                 save = function() return EF.Saved(key) end,
                 -- (Its own save: the frame's own drag-stop keeps the place where it always did.)
                 onDone = function()

@@ -26,6 +26,8 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Click it, get its options:** in Flow Edit Mode the options window follows what you click; the cooldowns and
+  your buffs grow up, down, left or right.
 - **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,
   cooldowns, buffs, unit frames, tracker, arrow, meters); Ctrl + wheel sizes it.
 - **Bind-on-equip greens go to the auction house when it pays,** marked "BoE" in your bags; Flow Auctions'
