@@ -26,6 +26,8 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,
+  cooldowns, buffs, unit frames, tracker, arrow, meters); Ctrl + wheel sizes it.
 - **Bind-on-equip greens go to the auction house when it pays,** marked "BoE" in your bags; Flow Auctions'
   rows show the item and light it up in your bags, with a reset back to Flow's price.
 - **Your fight presses stay put,** each kind of spell in its place: opener and builder on button 1,

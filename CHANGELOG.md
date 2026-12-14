@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1018
+
+- **One Flow Edit Mode** (not checked in game yet). "Change the Edit buttons context and naming to Flow Edit Mode ...
+  everything movable and Ctrl+scroll sizable."
+  - "Edit buttons" on a button's right-click, the Flow menu's Buttons entry and the show/hide panel's button are
+    all **Flow Edit Mode** now. In it the buttons, the cooldown row, your buffs, Flow Unit Frames and now also the
+    Flow Tracker, the arrow and Flow Meters stand with a quiet outline: drag to move, **Ctrl + mouse wheel** to size.
+    Each is saved where it always was. Out of a fight only, as before.
+  - The "drag to move · Ctrl + wheel to resize" note and the size only show on the one under the mouse (or being
+    dragged), not under every element at once.
+  - The show/hide panel is titled "Flow Edit Mode: what shows"; its "Move and size" button enters Flow Edit Mode.
+
 ## 0.35.1017
 
 - **Coordinates on Flow Top Bar you can share** (not checked in game yet).

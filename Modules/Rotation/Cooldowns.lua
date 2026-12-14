@@ -692,7 +692,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "down, the way Flow's icon already does: the faces stay up. When nothing is cooling, nothing stands. "
             .. "A spell whose effect is on you (Prowl while you're hidden, Evasion while its buff is up) shows \"on\" with a green edge. "
             .. "Point at a face for the spell's tooltip and the time left; clicks go through it. "
-            .. "To move it: right-click a Flow button, Edit buttons: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
+            .. "To move it: right-click a Flow button, Flow Edit Mode: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
         get = function() return CD.On() end,
         set = function(on) CD.SetOn(on) end,
     })
@@ -741,5 +741,5 @@ ns.commands.cooldowns = function()
 end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
-    "On unless you turn it off in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons. To move it: right-click a Flow button, Edit buttons.",
+    "On unless you turn it off in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons. To move it: right-click a Flow button, Flow Edit Mode.",
 } })

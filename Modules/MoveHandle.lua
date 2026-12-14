@@ -88,7 +88,13 @@ function ns.DroppedOn(frame, onto)
 end
 -- (0.35.858) "Let's just do it like WoW does": Flow's buttons and the cooldown row (opts.edit) move only in
 -- edit mode (Flow Buttons open: ButtonsView.lua, ns.buttonEdit), with no key held; other frames still on Ctrl.
+-- (0.35.1018) Its name now: Flow Edit Mode (every Flow element that can be placed, not the buttons only).
 function ns.ButtonsEditing() return ns.buttonEdit ~= nil and ns.buttonEdit.active == true end
+ns.FlowEditing = ns.ButtonsEditing
+-- Pure (0.35.1018): does a handle's note show? Only on the one under the mouse, or the one being dragged.
+function ns.NoteWanted(hovered, moving) return (hovered or moving) and true or false end
+-- Pure (0.35.1018): does a wheel notch size it? Only with Ctrl held (Ctrl mode holds it anyway).
+function ns.WheelSizes(ctrl) return ctrl and true or false end
 -- Is this handle's move "key" down? (Ctrl, or edit mode for the buttons.)
 function ns.MoveKeyFor(opts)
     -- (0.35.993) editAlso: a function, true while the handle stands anyway (Flow Unit Frames in Flow Edit Mode).
@@ -155,9 +161,22 @@ function ns:MoveHandle(target, opts)
     h.sizeTab:SetColorTexture(0, 0, 0, 0.6)
 
     -- Hover: it lights up, so it's clear you can grab it.
+    -- (0.35.1018) "Every element has this 'drag to move, wheel to resize' text: show it only when hovering,
+    -- because they overlap a lot of things." The note and the size show on the handle under the mouse (or
+    -- being dragged) only.
+    function h:Notes()
+        local hot = ns.NoteWanted(hovering == self, self.moving)
+        local quiet = (opts.quiet and opts.quiet()) and true or false
+        self.text:SetShown(hot and not quiet)
+        self.tab:SetShown(hot and not quiet)
+        self.size:SetShown(hot)
+        self.sizeTab:SetShown(hot)
+    end
     function h:Paint(hot)
-        self.bg:SetColorTexture(o[1], o[2], o[3], hot and 0.35 or 0.12)
-        for _, t in ipairs(self.edge) do t:SetColorTexture(o[1], o[2], o[3], hot and 1 or 0.7) end
+        -- (0.35.1018) A quiet outline until the mouse is on it: in Flow Edit Mode every element stands at once.
+        self.bg:SetColorTexture(o[1], o[2], o[3], hot and 0.35 or 0.08)
+        for _, t in ipairs(self.edge) do t:SetColorTexture(o[1], o[2], o[3], hot and 1 or 0.45) end
+        self:Notes()
         -- (Faint until the mouse is over the handle: then it's what you're doing.)
         self.text:SetTextColor(hot and 1 or 0.7, hot and 1 or 0.7, hot and 1 or 0.7)
         self.text:SetAlpha(hot and 1 or ns.MOVE_NOTE_ALPHA)
@@ -165,7 +184,7 @@ function ns:MoveHandle(target, opts)
     function h:Label()
         local pct = math.floor(target:GetScale() * 100 + 0.5)
         -- (0.35.602: the size is on each button now; the note says how.)
-        self.text:SetText("drag to move · wheel over a button to resize it")
+        self.text:SetText("drag to move · Ctrl + wheel to resize")
         self.size:SetText(pct .. "%")
     end
     -- Show while Ctrl is held (out of combat, button on screen).
@@ -178,9 +197,7 @@ function ns:MoveHandle(target, opts)
             self.noteUnder = under
             self.text:ClearAllPoints()
             self.text:SetPoint("TOP", under, "BOTTOM", 0, -(ns.MOVE_NOTE_DROP))
-            local quiet = (opts.quiet and opts.quiet()) and true or false
-            self.text:SetShown(not quiet)
-            self.tab:SetShown(not quiet)
+            self:Notes()
             self:Label()
             if not self:IsShown() then stats.shown = stats.shown + 1; stats.lastShown = (opts.name or "?") .. " at " .. date("%H:%M:%S") end
             self:Show()
@@ -211,7 +228,7 @@ function ns:MoveHandle(target, opts)
     -- (0.35.716) atFight: finished because a fight began: no drop-to-turn-off then (the player didn't let go).
     function h:Finish(atFight)
         if not self.moving or InCombatLockdown() then return end
-        self.moving = false
+        self.moving = false; self:Notes()
         stats.dragging = nil; paintLit()
         target:StopMovingOrSizing()
         -- (Unreleased) "Dragging it back on top of the flow button turns it off."
@@ -234,7 +251,7 @@ function ns:MoveHandle(target, opts)
     function h:BeginDrag()
         if InCombatLockdown() or not ns.MoveKeyFor(opts) then return false end
         target:StartMoving()
-        self.moving = true
+        self.moving = true; self:Notes()
         stats.dragging = true; paintLit()
         if ns.guides then pcall(ns.guides.Start, target) end
         stats.drags = stats.drags + 1
@@ -242,8 +259,9 @@ function ns:MoveHandle(target, opts)
         return true
     end
     -- One wheel notch with Ctrl held: a tenth bigger or smaller.
+    -- (0.35.1018) Ctrl + wheel, as the note says (in Flow Edit Mode a plain wheel did it before).
     function h:Resize(delta)
-        if ns.MoveKeyFor(opts) then self:ScaleBy(delta) end
+        if ns.MoveKeyFor(opts) and ns.WheelSizes(ns.MoveKeyDown()) then self:ScaleBy(delta) end
     end
     -- Resize keeping the centre still on the screen.
     function h:ScaleBy(delta)

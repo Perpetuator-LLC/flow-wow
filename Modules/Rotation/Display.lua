@@ -921,7 +921,7 @@ local function render(s, cfg, glow)
         clearGlows()
         if cfg.locked then icon:Hide() else
             icon.tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-            icon.text:SetText("Edit buttons: drag me")
+            icon.text:SetText("Flow Edit Mode: drag me")
             icon:Show()
         end
         return

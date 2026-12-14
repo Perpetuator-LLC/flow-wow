@@ -1,0 +1,71 @@
+-------------------------------------------------------------------------------
+-- Flow - EditFrames.lua
+-- (0.35.1018) Flow Edit Mode stands up every Flow element that can be placed, not the buttons only.
+--
+-- "Like WoW's Edit Mode, in Flow Edit Mode we need to edit the cooldown timers, the unit frames, the
+-- buttons; everything movable and Ctrl+scroll sizable."
+--
+-- The buttons, the cooldown row, your buffs and Flow Unit Frames have their own handles (ns:MoveHandle with
+-- `edit = true`). The rest move with Ctrl + drag on themselves (ns:MakeMovable and the like), and each keeps
+-- its place its own way. Registry "editFrame" gives one of those a handle in Flow Edit Mode too:
+--   ns:Register("editFrame", key, { name = "Flow Tracker", frame = "FlowTracker" })
+-- A drag on the handle moves the frame and then calls the frame's own OnDragStop, so the place is saved
+-- where it always was. Ctrl + wheel sizes it; that size is kept here (ns.db.editScale[key]).
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local EF = { handles = {} }
+ns.editFrames = EF
+
+ns:OnLoad(function(db) db.editScale = db.editScale or {} end)
+
+ns:Register("editFrame", "tracker", { name = "Flow Tracker", frame = "FlowTracker" })
+ns:Register("editFrame", "arrow", { name = "the arrow", frame = "FlowNavArrow" })
+ns:Register("editFrame", "meters", { name = "Flow Meters", frame = "FlowMeters" })
+
+function EF.Saved(key)
+    ns.db.editScale = ns.db.editScale or {}
+    ns.db.editScale[key] = ns.db.editScale[key] or {}
+    return ns.db.editScale[key]
+end
+
+-- The frame an entry is for, or nil while it isn't built.
+function EF.FrameOf(def)
+    if type(def) ~= "table" then return nil end
+    if type(def.frame) == "function" then
+        local ok, f = pcall(def.frame)
+        return ok and type(f) == "table" and f or nil
+    end
+    return type(def.frame) == "string" and _G[def.frame] or nil
+end
+
+-- A handle for each built frame that hasn't one yet. -> how many handles there are.
+function EF.Ensure()
+    if InCombatLockdown() or not ns.MoveHandle then return 0 end
+    local n = 0
+    for key, def in ns:Each("editFrame") do
+        local f = EF.FrameOf(def)
+        if f and not EF.handles[key] then
+            EF.handles[key] = ns:MoveHandle(f, { name = def.name, edit = true,
+                save = function() return EF.Saved(key) end,
+                -- (Its own save: the frame's own drag-stop keeps the place where it always did.)
+                onDone = function()
+                    local stop = f:GetScript("OnDragStop")
+                    if stop then pcall(stop, f) end
+                end })
+        end
+        if EF.handles[key] then n = n + 1 end
+    end
+    return n
+end
+
+-- The size you gave a frame here, put back after login.
+function EF.ApplySizes()
+    if InCombatLockdown() then return end
+    for key, def in ns:Each("editFrame") do
+        local s = ns.db.editScale and ns.db.editScale[key]
+        local f = EF.FrameOf(def)
+        if f and s and s.scale and f.SetScale then pcall(f.SetScale, f, ns.ClampScale(s.scale)) end
+    end
+end
+ns:On("PLAYER_LOGIN", function() C_Timer.After(3, function() EF.ApplySizes() end) end)

@@ -189,7 +189,7 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     if was then BE.Leave() end
     local items = J.MenuItems(1)
     local edit = items[2]
-    t:ok(edit and edit.text == "Edit buttons" and not edit.disabled, "the right-click menu: Edit buttons, near the top")
+    t:ok(edit and edit.text == "Flow Edit Mode" and not edit.disabled, "the right-click menu: Flow Edit Mode, near the top")
     local okE, errE = pcall(edit.func)
     t:ok(okE, "it runs: " .. tostring(errE))
     local f = V._Frame()
@@ -206,7 +206,7 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     if f then
         t:ok(f.counts and f.counts[1] and f.layouts and f.deck and f.swapGo and f.default and f.done, "the window: how many, where they go, the icons' tick, Swap, Back to the default, Done")
         t:eq(f.head and f.head.text and f.head.text:GetText(), "Flow Buttons", "its title bar says Flow Buttons")
-        t:eq(J.MenuItems(1)[2].text, "Done editing the buttons", "in edit mode the menu entry ends it")
+        t:eq(J.MenuItems(1)[2].text, "Leave Flow Edit Mode", "in edit mode the menu entry ends it")
         -- Done.
         pcall(f.done:GetScript("OnClick"), f.done)
         t:ok(not BE.active and not f:IsShown(), "Done: edit mode ends and the window closes")
@@ -470,7 +470,7 @@ ns:Register("test", "click: right-click any button: edit buttons, its jobs, Only
         with(J, "SetLayout", function(l) got.layout = l end, function() pcall(find(items, "^" .. J.LAYOUTS[2].name .. "$").func) end)
         t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
         local BE = ns.buttonEdit
-        t:ok(items[2] and items[2].text == (BE.active and "Done editing the buttons" or "Edit buttons"), "Edit buttons, first under the button's name (0.35.858)")
+        t:ok(items[2] and items[2].text == (BE.active and "Leave Flow Edit Mode" or "Flow Edit Mode"), "Edit buttons, first under the button's name (0.35.858)")
         with(BE, "Enter", function() got.edit = true return true end, function()
             with(BE, "Leave", function() got.edit = false end, function() pcall(items[2].func) end)
         end)

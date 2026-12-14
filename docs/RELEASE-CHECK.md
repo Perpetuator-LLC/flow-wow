@@ -24,6 +24,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0q. One Flow Edit Mode (0.35.1018; unchecked)
+
+- [ ] Right-click a Flow button. **See:** "Flow Edit Mode" where "Edit buttons" was; click it.
+- [ ] **See:** a faint outline on the buttons, cooldowns, buffs, Flow Tracker, the arrow and Flow Meters (and unit frames when on), and no "drag to move" text anywhere until you point at one.
+- [ ] Drag the Flow Tracker and the arrow; Ctrl + wheel over Flow Meters. A plain wheel does nothing. /reload: each stays where and how big you left it.
 ## 0p. On a flight: the route planned from where you land (0.35.1016; unchecked)
 
 - [ ] Take a flight from a flight map with steps on the route. **See:** Flow Tracker title "After you land at <place>: N steps"; its order does not change for the whole flight; on landing it may change once (the step the flight was for still first). `/reload` after: the log has "on a flight to ...: the route is planned once from there" and no "first step now" lines in the air.

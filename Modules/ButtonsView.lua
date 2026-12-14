@@ -551,6 +551,7 @@ function BE.Enter()
         return false
     end
     frame = frame or build()
+    if ns.editFrames then pcall(ns.editFrames.Ensure) end   -- (0.35.1018: the tracker, arrow and meters stand up too)
     BE.active = true
     frame:Show()
     say("")

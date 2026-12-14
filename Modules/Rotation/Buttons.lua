@@ -662,7 +662,7 @@ J.LAYOUTS = {
     { key = "column", short = "Column", name = "Column",                      tip = "Each under the one before, as the self button sits under the target button." },
     { key = "beside", short = "Beside", name = "Beside the target button",    tip = "Buttons 3 and 4 beside the target button, on the side away from its small icons." },
     { key = "pairs",  short = "Pairs",  name = "Two pairs",                   tip = "Buttons 1 and 2 one over the other, and 3 and 4 the same: in edit mode drag button 3 to put its pair anywhere, the other side of the screen, say." },
-    { key = "free",   short = "Free",   name = "Free",                        tip = "Each where you put it: in edit mode (right-click a button, Edit buttons), drag it." },
+    { key = "free",   short = "Free",   name = "Free",                        tip = "Each where you put it: in edit mode (right-click a button, Flow Edit Mode), drag it." },
 }
 -- (0.35.583) The small icons beside every button (Shift, Ctrl, Alt, Ctrl + Shift): shown unless you
 -- turn them off ("let's make it a toggle inside of the menu"); the button's tooltip still says each.
@@ -745,7 +745,7 @@ function J.MenuItems(b)
     -- (0.35.858) "Let's just do it like WoW does": Edit buttons, first under the button's name. Every button
     -- shows, can be dragged, and Flow Buttons opens with how many, where they go and the rest; closing it ends edit mode.
     local BE = ns.buttonEdit
-    local items = { { title = true, text = J.Title(b) }, { text = (BE and BE.active) and "Done editing the buttons" or "Edit buttons", disabled = fight,
+    local items = { { title = true, text = J.Title(b) }, { text = (BE and BE.active) and "Leave Flow Edit Mode" or "Flow Edit Mode", disabled = fight,
         tip = "Edit mode: every button shows, even an empty one, with its key and jobs; drag any of them, or the cooldown row, "
             .. "and the mouse wheel over one sizes it. Flow Buttons opens with how many, where they go, their keys and the rest. Close it (Done, its X or Escape) to finish. Not in a fight.",
         func = function()

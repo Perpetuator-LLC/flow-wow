@@ -930,7 +930,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = "Flow Unit Frames", synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "Flow's own frames for you, your target, its target, your pet and your party: a bar for health and one for power, a cast bar, the target's buffs and debuffs. Click one to target it. The game's own player and target frames go while these are on (the next tick). To move one: right-click a Flow button, Edit buttons, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet. /flow frames for more.",
+        tip = "Flow's own frames for you, your target, its target, your pet and your party: a bar for health and one for power, a cast bar, the target's buffs and debuffs. Click one to target it. The game's own player and target frames go while these are on (the next tick). To move one: right-click a Flow button, Flow Edit Mode, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet. /flow frames for more.",
         get = function() return UF.Enabled() end,
         set = function(on) UF.SetEnabled(on) end,
     })

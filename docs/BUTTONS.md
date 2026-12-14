@@ -70,7 +70,7 @@ A secure button can't change what it casts in combat. So:
 
 ## Seeing and changing it (0.35.996)
 
-Right-click a Flow button, Edit buttons. Above the grid of presses:
+Right-click a Flow button, Flow Edit Mode. Above the grid of presses:
 
 - **View [ Cat Form, in a fight ]**: the mode the grid shows (a mode is a situation: your form or hidden, in a
   fight or out). It follows the one you're in until you pick another. The grid is that mode's table
@@ -93,7 +93,7 @@ form handler's table for a change of form in a fight (`P.Overlay`).
 
 ## As it was first built (0.35.991)
 
-Flow Buttons (right-click a Flow button, Edit buttons) has a **Situation** line under the keys
+Flow Buttons (right-click a Flow button, Flow Edit Mode) has a **Situation** line under the keys
 (`Modules/ButtonsSituations.lua`):
 
 - the picker names the situation the Casts column shows, "(now)" when it's the one you're in; pick another and
