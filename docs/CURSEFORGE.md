@@ -26,6 +26,8 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your fight presses stay put,** each kind of spell in its place: opener and builder on button 1,
+  debuffs on its Shift and Ctrl, finishers on button 2, escapes on Alt.
 - **A collect step names who drops it,** and the arrow, minimap dot and world map point at the
   same spot.
 - **Your fight spells in order across your buttons,** easiest presses first, the next one ringed

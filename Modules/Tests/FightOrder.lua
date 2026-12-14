@@ -125,14 +125,21 @@ ns:Register("test", "fight order: FO.FormKeys hands the form handler the presses
     local def = ns:Get("rotation", "DRUID")
     local keys = def.formKeys()
     local slots = { "ctrl", "shift", "alt", "more" }
-    local dealt = FO.FormKeys(keys, def, { { b = 1, heals = false } }, nil, nil, slots, ns.buttonPlan.UTILITY)
-    local _, plan = C.FormPlan({ { name = "Cat Form", index = 3 } }, dealt, nil, slots)
-    local cat = plan[3]
-    t:ok(cat and cat.key == "Claw" and cat.shift == "Ferocious Bite" and cat.ctrl == "Rake",
-        "one Fight button, Cat Form in a fight: Claw, Shift Ferocious Bite, Ctrl Rake (" .. tostring(cat and cat.shift) .. ", " .. tostring(cat and cat.ctrl) .. ")")
-    local two = FO.FormKeys(keys, def, TWO, nil, nil, slots, ns.buttonPlan.UTILITY)
-    local _, plan2 = C.FormPlan({ { name = "Cat Form", index = 3 } }, two, nil, slots)
-    t:ok(plan2[3] and plan2[3].shift == "Rake", "two Fight buttons: button 1's Shift is the third of the order (Rake)")
+    -- (0.35.988: by kind, and not from the presses this character has kept: the setting off for the test.)
+    local keepWas = ns.db.buttonsFightKeep
+    ns.db.buttonsFightKeep = false
+    local ok, err = pcall(function()
+        local dealt = FO.FormKeys(keys, def, { { b = 1, heals = false } }, nil, nil, slots, ns.buttonPlan.UTILITY)
+        local _, plan = C.FormPlan({ { name = "Cat Form", index = 3 } }, dealt, nil, slots)
+        local cat = plan[3]
+        t:ok(cat and cat.key == "Claw" and cat.shift == "Rake" and cat.ctrl == "Ferocious Bite",
+            "one Fight button, Cat Form in a fight: Claw, Shift Rake (a debuff), Ctrl Ferocious Bite (a finisher) (" .. tostring(cat and cat.shift) .. ", " .. tostring(cat and cat.ctrl) .. ")")
+        local two = FO.FormKeys(keys, def, TWO, nil, nil, slots, ns.buttonPlan.UTILITY)
+        local _, plan2 = C.FormPlan({ { name = "Cat Form", index = 3 } }, two, nil, slots)
+        t:ok(plan2[3] and plan2[3].shift == "Rake", "two Fight buttons: button 1's Shift is the debuff (Rake)")
+    end)
+    ns.db.buttonsFightKeep = keepWas
+    if not ok then error(err, 0) end
 end)
 
 ns:Register("test", "fight ring: the first that could be pressed now, a ticking dot steps aside, a rotation's pick wins", function(t)

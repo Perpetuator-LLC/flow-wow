@@ -26,6 +26,13 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0a. Fight order, the ring, the pet, the first-time set-up (0.35.983; all unchecked)
 
+- [ ] F0. (0.35.988) Cat druid, buttons 1 and 2 on Fight (Q and E), level 30+. **See:** Q Claw (Ravage
+  while you prowl), Shift + Q Rake, Ctrl + Q Faerie Fire, E Ferocious Bite, Shift + E Rip, Dash and Cower on
+  Alt or Ctrl + Shift (not Ctrl). Prowl, then pull: only Q changes; over a whole fight and the next pull no
+  other press moves. Hover a press: its tooltip starts with its kind ("Finisher: ..."). Bear Form: Feral
+  Charge on a press; in Cat Form the diagnostics' "fight order" says "known, placed only in their form".
+  Untick and tick "Keep my fight presses where they are": the presses are laid out afresh.
+
 - [ ] F1. With two buttons both on Fight (Q and E), target an enemy. **See:** your first fight spell on
   Q, the second on E, the third on Shift + Q, the fourth on Shift + E. A warlock or other class with
   its first rotation off: Q isn't empty, and pressing it casts. Druid: the same order in caster, cat

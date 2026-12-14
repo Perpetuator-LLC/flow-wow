@@ -367,8 +367,10 @@ local function druidForms()
     local out = { "Nature's Grasp", "Entangling Roots", "Hibernate", "Moonfire", "Faerie Fire" }
     local fill = {
         caster = { "Hibernate", "Faerie Fire", "Starfire", "Insect Swarm", "Soothe Animal", "Thorns" },
-        bear = { "Faerie Fire (Feral)", "Challenging Roar", "Frenzied Regeneration" },
-        cat = { "Faerie Fire (Feral)", "Dash", "Cower", "Prowl" },
+        -- (0.35.988) Feral Charge, each form's own (the talent's text: "Requires Bear Form, Dire Bear Form";
+        -- the game also casts "Feral Charge (Cat)" in Cat Form), and Shred, which only the prowl list had.
+        bear = { "Faerie Fire (Feral)", "Challenging Roar", "Frenzied Regeneration", "Feral Charge (Bear)", "Feral Charge" },
+        cat = { "Faerie Fire (Feral)", "Dash", "Cower", "Shred", "Feral Charge (Cat)", "Prowl" },
     }
     local function filled(form, also)
         for _, slot in ipairs({ "ctrl", "shift", "alt", "more" }) do

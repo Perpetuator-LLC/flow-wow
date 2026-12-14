@@ -22,6 +22,10 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Your fight presses stay put, each kind in its place** (0.35.988, not checked in game yet): opener then
+  builder on button 1's key, the debuffs you keep up on its Shift and Ctrl, finishers on button 2, getting
+  away and staying alive on Alt and Ctrl + Shift. A spell you learn takes a free press; prowling changes only
+  button 1's key. Flow Settings, Easy keys: "Keep my fight presses where they are".
 - **Every Flow window and bar in the Flow menu's Windows** (0.35.987, not checked in game yet): right-click the
   Flow Tracker (or any Flow menu), Windows: the windows (Settings, Improvements, Professions, Quest Log, Talents,
   Banker, Seller overrides, Buttons, Look, Deaths, Whispers, Feedback), a line, then a tick for each bar (Tracker,
@@ -217,6 +221,13 @@ whole list, one line a feature with where to click and the version it came in, a
   (Done, its X or Escape) ends edit mode and the empty buttons go: no separate switch. Not in a fight (the
   game won't let the buttons move then); a fight starting ends it, any drag finished where it is. Flow
   Settings' Easy keys has the same two keys for buttons 1 to 4, with "Add a button".
+- **Fight presses by kind, kept where they are** (0.35.988, not checked in game yet): every fight spell has a
+  kind (opener, builder, finisher, debuff, filler, cooldown, hold, interrupt, gap closer, escape, defensive),
+  the same for every class. Button 1's key: the opener, then the builder; its Shift and Ctrl: the debuffs to
+  keep up; button 2's key, Shift and Ctrl: the finishers; the rare kinds on Alt and Ctrl + Shift, never Ctrl.
+  Each keeps its press (saved per character and form) until you untick "Keep my fight presses where they
+  are"; each press's tooltip names its kind. A spell your form can't cast (Feral Charge needs Bear Form) is
+  on that form's presses only.
 - **Fight spells best first on the easiest presses** (0.35.983, not checked in game yet): with Fight on
   several buttons your fight spells go Q, E, Shift + Q, Shift + E, then Ctrl, Ctrl + Shift and Alt, the
   highest priority on the easiest press; button 1's key holds the first for the fight, for every class

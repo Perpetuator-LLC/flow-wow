@@ -243,6 +243,21 @@ function BP.Allocate(cands, buttons, seen, homes)
                 end
             end
             for _, c in ipairs(ordered) do if c.lock then placed[BP.Id(c.step)] = true end end
+            -- (0.35.988) Each on its press by kind (c.cell, FightKinds.lua), where it stays: one joining or
+            -- leaving moves no other. c.cell false: none (the builder after the opener, Prowl, no room).
+            local byNum = {}
+            for _, btn in ipairs(buttons) do byNum[btn.b] = btn end
+            for _, c in ipairs(ordered) do
+                local id = BP.Id(c.step)
+                local cell = c.cell
+                local btn = type(cell) == "table" and byNum[cell.b]
+                if btn and btn.fights and not c.drops and not placed[id] and (not seen[id] or id == keyId) and open(btn, cell.slot)
+                    and not (FO and FO.Takes and not FO.Takes(cell.slot, btn.kinds and btn.kinds.heal and true or false)) then
+                    take(btn, cell.slot, c, "order"); placed[id] = true
+                elseif cell == false then
+                    placed[id] = true
+                end
+            end
             local at = 1
             local function nextOne()
                 while ordered[at] do
@@ -500,8 +515,14 @@ function BP.Candidates(fight)
     local ordered = okO and type(order) == "table" and #order > 0
     if ordered then
         for i, spell in ipairs(order) do
-            local c = add({ spell = spell, kind = "damage", unit = "target", reason = FO.Reason(i, untested) }, "attack", 100 - i * 0.05, nil, hostile, "order")
-            if c then c.order, c.lock = i, (spell == lockSpell) or nil end
+            -- (0.35.988) Each with its kind ("why this press") and its press by kind (FightKinds.lua).
+            local okK, fk = pcall(FO.KindOf, spell)
+            local c = add({ spell = spell, kind = "damage", unit = "target", reason = FO.Reason(i, untested, okK and fk or nil) }, "attack", 100 - i * 0.05, nil, hostile, "order")
+            if c then
+                c.order, c.lock = i, (spell == lockSpell) or nil
+                local okP, cell = pcall(FO.CellOf, spell)
+                if okP then c.cell = cell end
+            end
         end
     end
     -- Attacks: what the key would hold at the pull, then the rest of your fight's spells in order.

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.988
+
+- **Your fight presses stay where they are, and each kind of spell has its place** (not checked in game yet).
+  "In the middle of the fight E becomes Rake, and that's really bad": prowling, Flow took the cat's order from
+  the prowl list (Ravage and Shred at the front), and since 0.35.983 the presses were dealt by place in that
+  order, so one spell more moved every press along. Now every fight spell has a kind, the same for every class:
+  button 1's key holds your opener, then your builder (Ravage, then Claw); its Shift and Ctrl the debuffs you
+  keep up (Rake, Faerie Fire, Sunder, curses, dots); button 2's key, Shift and Ctrl your finishers (Ferocious
+  Bite, Rip, Eviscerate); then fillers, interrupts and holds on the easy presses left; and the rare ones
+  (getting away, staying alive, closing in: Dash, Cower, Feral Charge) on Alt and Ctrl + Shift, never Ctrl.
+  Each spell keeps its press from then on: one you learn takes a free press, prowling changes only button 1's
+  key, and nothing moves in a fight. Each press's tooltip says what kind of spell it is.
+- New in Flow Settings, Easy keys: **"Keep my fight presses where they are"** (on). Untick and tick it to lay
+  them out afresh.
+- A spell your form can't cast (Feral Charge: "Requires Bear Form") is on that form's presses only; the
+  diagnostics' "fight order" names it. Cat Form gets Feral Charge (Cat) and Shred on its presses.
+
 ## 0.35.987
 
 - **Every Flow window and bar in the Flow menu's Windows** (not checked in game yet). "We now have a cooldown

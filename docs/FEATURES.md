@@ -22,6 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.988** Fight presses by kind and kept where they are: opener then builder on Q, debuffs on Shift + Q and Ctrl + Q, finishers on E, Shift + E, Ctrl + E, rare ones on Alt and Ctrl + Shift; prowling changes only Q; the tooltip says each press's kind (not checked in game). *Flow Settings, Easy keys: "Keep my fight presses where they are"*; diagnostics "fight order", "by kind"
 - **0.35.956** Every buff of yours that is off, and one your group lacks, comes up on its button's key in turn. *Just happens*
 - **0.35.983** Fight spells in priority order across your Fight buttons: Q, E, Shift + Q, Shift + E ...; button 1's key holds the first for the fight, for every class (not checked in game). *Flow Settings, Easy keys: "Fight spells in priority order across your Fight buttons"*
 - **0.35.983** The fight spell to press next is ringed in orange; a dot still ticking steps aside (not checked in game). *Flow Settings, Easy keys: "Ring the fight spell to press next"*

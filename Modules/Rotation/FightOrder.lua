@@ -44,6 +44,10 @@ ns.fightOrder = FO
 -- The setting (on): off, button 1's presses are the class's own for your form and the other
 -- buttons take what's left, as 0.35.878 to 0.35.952 had it.
 function FO.On() return not (ns.db and ns.db.buttonsFightOrder == false) end
+-- (0.35.988) "Keep my fight presses where they are" (on): each fight spell keeps the press it was given
+-- (FightKinds.lua FK.Keep), saved per character and form. Off: laid out by kind afresh each time.
+function FO.KeepOn() return not (ns.db and ns.db.buttonsFightKeep == false) end
+ns:PerCharacter("fightKeep")   -- (your presses are your character's)
 
 -- The presses in the order they're easiest to reach (ButtonPlan.lua BP.SPLIT).
 FO.SPLIT = { "key", "shift", "ctrl", "more", "alt" }
@@ -179,6 +183,16 @@ function FO.Order(def, o)
         end
     end
     if type(def) ~= "table" then return out end
+    -- (0.35.988) Not a spell your form can't cast ("Feral Charge: Requires Bear Form" as a cat): it's on
+    -- that form's presses. Only when the form is known (a warrior's stance unread drops nothing).
+    if type(o.form) == "string" and ns.fightKinds and ns.spellRoles then
+        local inner = add
+        add = function(spell)
+            local needs = ns.fightKinds.Needs(spell)
+            if needs and not ns.spellRoles.FormOK(needs, o.form) then return end
+            inner(spell)
+        end
+    end
     if o.lock and not skip[o.lock] then add(o.lock) end
     local fo = def.fightOrder
     if type(fo) == "function" then
@@ -213,6 +227,46 @@ function FO.LockOf(def, s, order, engine)
     return order and order[1] or nil
 end
 
+-- Pure: the builder after the opener on button 1's key: the first spell you know of the form's own key list
+-- (as a cat, Claw: Ravage while you prowl, then Claw). It takes no other press.
+function FO.MateOf(def, form, knows, engine)
+    local e = FO.EntryFor(def, form, false, engine)
+    for _, spell in ipairs(listOf(e and e.key)) do
+        if type(spell) == "string" and (not knows or knows(spell)) then return spell end
+    end
+    return nil
+end
+
+-- The saved presses for a form (FK.Keep's prev): { [spell] = "b:slot" }, per character.
+function FO.Saved(formKey)
+    if not (ns.db and FO.KeepOn()) then return nil end
+    return type(ns.db.fightKeep) == "table" and ns.db.fightKeep[formKey] or nil
+end
+
+-- The layout for an order: lock and mate on button 1's key, the rest by kind, kept where they were (the
+-- setting on). save: remember it (out of a fight only: in one nothing may move). -> { [spell] = "b:slot" | false }
+function FO.LayoutFor(order, buttons, lock, mate, form, save, drops)
+    local FK = ns.fightKinds
+    local reserved = {}
+    if lock then reserved[lock] = true end
+    if mate then reserved[mate] = true end
+    local formKey = tostring(form or "none")
+    local prev = FO.Saved(formKey)
+    -- (drops(spell): it would take you out of your form, Moonfire as a cat: no press of its own here.)
+    local kindOf = FK.Of
+    if drops then kindOf = function(spell) if drops(spell, "attack") then return "none" end return FK.Of(spell) end end
+    local layout = FK.Keep(order, buttons, kindOf, reserved, prev)
+    if save and FO.KeepOn() and ns.db then
+        local keep = {}
+        for spell, id in pairs(prev or {}) do keep[spell] = id end   -- (a spell that's away keeps its claim)
+        for spell, id in pairs(layout) do if type(id) == "string" then keep[spell] = id end end
+        for spell in pairs(reserved) do keep[spell] = nil end
+        ns.db.fightKeep = type(ns.db.fightKeep) == "table" and ns.db.fightKeep or {}
+        ns.db.fightKeep[formKey] = keep
+    end
+    return layout
+end
+
 -- Pure: the mid-fight tables for button 1 (Cast.lua C.FormPlan's input), each form's order dealt
 -- across the buttons that fight, so a change of form in a fight gives button 1 the presses the plan
 -- would. keys: the class's formKeys; buttons: FO.Cells' input; slots: the presses the handler fills.
@@ -229,8 +283,17 @@ function FO.FormKeys(keys, def, buttons, knows, engine, slots, rare)
             if not knows or knows(spell) then key = spell break end
         end
         local order = FO.Order(def, { form = form, stealthed = stealthed, knows = knows, engine = engine, lock = key, rare = rare })
-        if not key then table.insert(order, 1, false) end   -- (no key spell known: the key's place stays empty)
-        local row = FO.Deal(order, buttons)[1] or {}
+        local row
+        if ns.fightKinds then
+            -- (0.35.988) The presses by kind, kept where they were (FightKinds.lua), as the plan has them.
+            -- (Prowling too the form's own order: stealth changes only the key, FO.Now.)
+            local first = buttons and buttons[1] and buttons[1].b or 1
+            local own = FO.Order(def, { form = form, stealthed = false, knows = knows, engine = engine, lock = key, rare = rare })
+            row = ns.fightKinds.Rows(FO.LayoutFor(own, buttons, key, FO.MateOf(def, form, knows, engine), form))[first] or {}
+        else
+            if not key then table.insert(order, 1, false) end   -- (no key spell known: the key's place stays empty)
+            row = FO.Deal(order, buttons)[1] or {}
+        end
         local e = { key = row.key or nil, ctrl = row.ctrl, shift = row.shift, alt = row.alt, more = row.more, form = base.form }
         if fillsShift then e.ctrl, e.shift = e.shift, e.ctrl end
         return e
@@ -283,20 +346,44 @@ function FO.Now()
     local now = GetTime()
     if memo.order and now - memo.at < 0.2 then return memo.order, memo.lock, memo.untested end
     local def, untested = FO.Def()
-    local order, lock = {}, nil
+    local order, lock, layout, mate = {}, nil, nil, nil
     if def then
         local form, stealthed = formNow()
         local rare = ns.buttonPlan and ns.buttonPlan.UTILITY or nil
-        local o = { form = form, stealthed = stealthed, knows = knows, engine = E, rare = rare }
-        lock = FO.LockOf(def, E.current, FO.Order(def, o), E)
+        -- (0.35.988) The form's own order, prowling or not: stealth changes only what button 1's key opens
+        -- with (the lock: Ravage), never the other presses. The prowl list put Ravage and Shred at the front
+        -- and every press moved along ("in the middle of the fight E becomes Rake").
+        local o = { form = form, stealthed = false, knows = knows, engine = E, rare = rare }
+        local o2 = { form = form, stealthed = stealthed, knows = knows, engine = E, rare = rare }
+        lock = FO.LockOf(def, E.current, FO.Order(def, o2), E)
         if lock and not knows(lock) then lock = nil end
         o.lock = lock
         order = FO.Order(def, o)
+        if ns.fightKinds then
+            mate = FO.MateOf(def, form, knows, E)
+            local okC, inFight = pcall(InCombatLockdown)
+            local okD, drops = pcall(function() return ns.buttonPlan and ns.buttonPlan.DropsNow and ns.buttonPlan.DropsNow() end)
+            local okL, l = pcall(FO.LayoutFor, order, FO.FightButtons(), lock, mate, form, not (okC and inFight), okD and drops or nil)
+            layout = okL and l or nil
+        end
     end
-    memo.at, memo.order, memo.lock, memo.untested = now, order, lock, untested
+    memo.at, memo.order, memo.lock, memo.untested, memo.layout, memo.mate = now, order, lock, untested, layout, mate
     return order, lock, untested
 end
 function FO.Forget() memo.at, memo.order = -1, nil end
+
+-- (0.35.988) A spell's press by kind: { b, slot }; false: none (no room, Prowl, or the builder after the
+-- opener on button 1's key); nil: no layout (the plan deals it as before).
+function FO.CellOf(spell)
+    FO.Now()
+    if spell == memo.mate and spell ~= memo.lock then return false end
+    local id = memo.layout and memo.layout[spell]
+    if id == nil then return nil end
+    if id == false then return false end
+    local b, slot = id:match("^(%d+):(%a+)$")
+    return { b = tonumber(b), slot = slot }
+end
+function FO.KindOf(spell) return ns.fightKinds and ns.fightKinds.Of(spell) or nil end
 
 -- { [spell] = its place in the order }
 function FO.Index()
@@ -310,9 +397,11 @@ end
 
 FO.UNTESTED_WORDS = "from a first list for your class, not checked in game yet"
 -- Pure: a press's reason, for its tooltip. i: its place in the order.
-function FO.Reason(i, untested)
+-- kind: FightKinds.lua's, the "why this press" line (0.35.988).
+function FO.Reason(i, untested, kind)
     local words = i == 1 and "Your first fight spell: on button 1's key for the fight"
         or string.format("Number %d of your fight spells, best first", i)
+    if kind and ns.fightKinds then words = ns.fightKinds.Why(kind) .. ". " .. words end
     if untested then words = words .. " (" .. FO.UNTESTED_WORDS .. ")" end
     return words
 end
@@ -400,10 +489,53 @@ function FO.Lines()
     local cells, names = {}, { key = "key", shift = "Shift", ctrl = "Ctrl", more = "Ctrl+Shift", alt = "Alt" }
     for _, c in ipairs(FO.Cells(FO.FightButtons())) do cells[#cells + 1] = string.format("b%d %s", c.b, names[c.slot]) end
     out[#out + 1] = "  presses in order: " .. table.concat(cells, ", ")
+    local FK = ns.fightKinds
+    if FK then
+        local kinds = {}
+        for _, spell in ipairs(order) do
+            local c = FO.CellOf(spell)
+            kinds[#kinds + 1] = string.format("%s=%s%s", spell, FK.Of(spell),
+                type(c) == "table" and (" b" .. c.b .. " " .. (names[c.slot] or c.slot)) or ((spell == lock or spell == memo.mate) and " b1 key" or ""))
+        end
+        out[#out + 1] = string.format("  by kind (%s): %s", FO.KeepOn() and "kept where they are" or "laid out afresh",
+            #kinds > 0 and table.concat(kinds, ", ") or "none")
+        local bound = FO.FormBound(form, knows)
+        if #bound > 0 then out[#out + 1] = "  known, placed only in their form: " .. table.concat(bound, ", ") end
+    end
+    return out
+end
+
+-- (0.35.988) Spells you know that your form can't cast (Feral Charge: "Requires Bear Form"): placed only
+-- there. A press casts one spell, and Flow can't change your form and cast in one press in a fight (macros
+-- are ignored on Forever, a secure button can't change in combat), so it isn't offered in Cat Form.
+-- -> { "Feral Charge (Bear Form, Dire Bear Form)" }
+function FO.FormBound(form, knowsFn)
+    local SR, out = ns.spellRoles, {}
+    if not (SR and SR.All) then return out end
+    for _, r in ipairs(SR.All()) do
+        if r.needs and r.role ~= "form" and r.role ~= "stealth" and not SR.FormOK(r.needs, form) and (not knowsFn or knowsFn(r.spell)) then
+            out[#out + 1] = string.format("%s (%s)", r.spell, table.concat(r.needs, ", "))
+        end
+    end
     return out
 end
 
 if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+        label = "Keep my fight presses where they are",
+        tip = "Ticked: each fight spell keeps the press it was given, by what it's for: your opener then builder on button 1's key, "
+            .. "the debuffs you keep up on its Shift and Ctrl, your finishers on button 2, the rare ones (getting away, staying alive) on Alt "
+            .. "and Ctrl + Shift. A spell you learn takes a free press; prowling changes only button 1's key. Untick and tick again to lay them out afresh.",
+        synonyms = { "stable", "keep presses", "don't move", "fight layout" },
+        get = function() return FO.KeepOn() end,
+        set = function(on)
+            ns.db.buttonsFightKeep = on and true or false
+            ns.db.fightKeep = {}
+            FO.Forget()
+            local BP, C = ns.buttonPlan, ns.cast
+            if BP and BP.Invalidate then BP.Invalidate() end
+            if C and C.SetFormKeys and not InCombatLockdown() then pcall(C.SetFormKeys) end
+        end }
     ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
         label = "Fight spells in priority order across your Fight buttons",
         tip = "Ticked: your fight spells go best first onto the easiest presses of every button with Fight: each button's key, then each one's Shift, then Ctrl, "
