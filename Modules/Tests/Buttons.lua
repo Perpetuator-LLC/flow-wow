@@ -2491,12 +2491,24 @@ ns:Register("test", "button plan: no press takes you out of the form you're in, 
     local caster = on(BP.Allocate(cands(false), buttons(), {})[1])
     t:ok(caster["Entangling Roots"] ~= nil and (caster.Hibernate ~= nil or caster["Soothe Animal"] ~= nil), "out of a form: Roots, Hibernate and Soothe Animal are Fight's again")
     -- What drops a form, as the plan asks (Flow's own api.Form stood in for: not the game's).
+    -- (0.35.956) Whatever class is playing: a class with no list for Cat Form (a warlock) counts every spell as
+    -- dropping it, and a druid's own record of what each spell did would answer first. A form with a list and
+    -- nothing learned stood in for (Flow's own functions).
+    local FN, FS = ns.formsNoList, ns.formSpells
     with(ns.api, "Form", function() return "Cat Form" end, function()
-        local drops = BP.DropsNow()
-        t:ok(drops ~= nil, "in Cat Form: the plan asks")
-        t:ok(drops and drops("Claw", "attack") == false, "an attack keeps Cat Form")
-        t:ok(drops and drops("Hibernate", "utility") == true and drops("Healing Touch", "heal") == true, "Hibernate and a heal drop it")
+        with(FN, "For", function() return false, nil end, function()
+            with(FS, "Store", function() return {} end, function()
+                with(FS, "FormAbilities", function() return {} end, function()
+                    BP.ForgetDrops()
+                    local drops = BP.DropsNow()
+                    t:ok(drops ~= nil, "in Cat Form: the plan asks")
+                    t:ok(drops and drops("Claw", "attack") == false, "an attack keeps Cat Form")
+                    t:ok(drops and drops("Hibernate", "utility") == true and drops("Healing Touch", "heal") == true, "Hibernate and a heal drop it")
+                end)
+            end)
+        end)
     end)
+    BP.ForgetDrops()
     with(ns.api, "Form", function() return nil end, function() t:ok(BP.DropsNow() == nil, "in no form: nothing to ask") end)
     with(ns.api, "Form", function() return "Defensive Stance" end, function() t:ok(BP.DropsNow() == nil, "a stance isn't left by casting") end)
 end)

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.35.956
+
+- **Every buff of yours that's off is on its button's key, one after another, and so is one your group
+  lacks** (not checked in game yet). "Button 4 (buffs) seems to switch to pow buff when it is down, but it
+  doesn't switch to thorns ... it should show thorns when it is off. It should also show me to buff my
+  party members when any one of them within casting range are missing my buff."
+  - Why Thorns didn't show: only the first buff that was off was handed to the buttons, so with Mark of
+    the Wild and Thorns both off they knew of one. And a buff that was due went back to its own press
+    (Ctrl, a small icon) while the key stayed Remove Curse. Now each buff that's off is due, the first
+    takes the key of the button with the Buffs job, and the next takes it once that one is cast. When
+    they're all on, the key's own spell is back. For every class.
+  - A cure for a poison or curse on you keeps the key; the buff shows on another press until it's gone.
+  - Out of a fight, a buff someone in your group near you lacks takes the key the same way, cast on
+    them (Flow already worked this out; it sat on a small icon). Someone with the group version (Gift of
+    the Wild) or a stronger one the game refused yours for is left alone. Where the game hides their
+    buffs, Flow goes by what you cast on them. Not in a city or inn, as before ("Target button buffs
+    your group" in Flow Settings, In a group, still turns it off).
+  - A buff nobody presses for half a minute still goes quiet, as any button does.
+- **Food and drink on a class whose rotation isn't in use.** Flow's own check ("food was offered but no
+  button on screen showed it") fired 56 times on a level 1 warlock. With a class's first rotation left
+  off nothing worked out healing up for the buttons at all, while the check worked it out on its own.
+  Now it's worked out with or without a rotation.
+- For the diagnostics: "your buffs" lists each buff, on or off, due or why not, and how often the game
+  showed or hid other people's buffs; "rest after a fight" says whether a rotation was in use and whether
+  the buttons were ever given the food.
+- Two self-tests that failed on a character who isn't a druid no longer depend on who is playing.
+
 ## 0.35.955
 
 - **For the diagnostics: a Lua error in Flow really is kept with who called it now** (not checked in

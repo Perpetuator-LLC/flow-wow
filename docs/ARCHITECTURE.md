@@ -140,6 +140,13 @@ before the homes are placed (`BP.Allocate`, why "now", never homed), and the pla
 drink `s.rest` so `X.DueWhy` counts them (they're items of kind "heal"). `ns.restWhy`
 (`Modules/Rotation/RestWhy.lua`) writes down after each fight whether food was offered and where
 (`R.FoodWhy`, `R.Where`, pure; `R.Fault` notes a problem of kind "rest"): the diagnostics' "rest after a fight".
+(0.35.956) A buff that's off takes the key the same way, but softly (`BP.KEY_WHEN_DUE`: buff, friend, groupbuff;
+`c.now == "soft"`): not while the key's own spell is due itself (a cure for what's on you). The self button hands
+the plan every buff that's off, not the first (`BB.DueBuffs`, `BB.MoreBuffs`, `BB.JobSteps().buffsMore`). With no
+rotation in use (`E:Definition()` nil: a class's first guess left off) `E:Choose` still works out healing up
+(`E:ChooseBare` with `E.NO_ROTATION`), so the plan is given food. The diagnostics' "your buffs" (`BB.BuffLines`,
+`BB.BuffRows`, `BB.BuffRowText` pure) list each buff rule, on or off, due or why not, and how often others'
+buffs were read or hidden (`E.groupRead`, `E.GroupReadText`).
 
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,

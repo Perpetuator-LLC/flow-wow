@@ -162,6 +162,10 @@ whole list, one line a feature with where to click and the version it came in, a
   to do" (as it comes) or "Always show" on its right-click menu and in Flow Settings, On your screen
   (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
   which press, or why not ("rest after a fight", `Modules/Rotation/RestWhy.lua`).
+  A buff of yours that's off is on its button's key while it's off, each one in turn (Mark of the Wild, then
+  Thorns), and so is one that someone in your group near you lacks, cast on them; a cure for what's on you
+  keeps the key first (0.35.956; the diagnostics' "your buffs" say what was read). Food and drink are
+  offered on a class whose rotation isn't in use too.
 - **Buttons you can count on after a fight** (0.35.875 to 0.35.879): a click on any small icon casts its
   press (a heal on a friendly target, else you). A button whose job is healing or curing keeps its key in a
   form ("In a form, a heal button's key waits until your health is critical" brings back the wait). When a

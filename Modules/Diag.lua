@@ -234,6 +234,7 @@ function D:Snapshot(reason, spread)
         { "forms without a list", function() if ns.formsNoList then for _, l in ipairs(ns.formsNoList.Lines()) do print(l) end end end },   -- (0.35.881: FormsNoList.lua)
         { "after a fight", function() if ns.afterFight then print(ns.afterFight.Line()) end end },   -- (0.35.877: the buttons kept up after a fight, AfterFight.lua)
         { "rest after a fight", function() if ns.restWhy then for _, l in ipairs(ns.restWhy.Lines()) do print(l) end end end },   -- (0.35.948: was food offered, where, or why not: RestWhy.lua)
+        { "your buffs", function() if ns.buffButton and ns.buffButton.BuffLines then for _, l in ipairs(ns.buffButton.BuffLines()) do print(l) end end end },   -- (0.35.956: each buff of yours, on or off, due or why not; what was read of your group's)
         { "second key", function() if c.carekeys then c.carekeys("") end end },
         { "power bars", function() if c.powerbar then c.powerbar("") end end },
         { "stops", function() if c.stops then c.stops("") end end },

@@ -153,11 +153,24 @@ function BP.Allocate(cands, buttons, seen, homes)
     -- press and is back the moment it's done. "It's not suggesting food": since 0.35.878 every spell went
     -- back to its own press first, so food arrived to find only Alt free (a small icon, the big one still
     -- Remove Curse). Never button 1's key (Flow's pick), nor a key you gave a spell. The best first.
+    -- (0.35.956) A buff that's off (yours, or one a party member lacks: c.now == "soft") takes the key the
+    -- same way, one after another ("it should show thorns when it is off"): with Mark of the Wild on Ctrl
+    -- and the key still Remove Curse, the big icon never said a buff was missing. Not while the key's own
+    -- spell is due itself (a curse on you: its cure keeps the key).
+    local keyDue = {}
+    for _, e in ipairs(list) do
+        local c = e.c
+        local h = homes and c.due and not c.now and homes[BP.Id(c.step)]
+        if h and h.slot == "key" then keyDue[h.b] = true end
+    end
     for _, e in ipairs(list) do
         local c = e.c
         if c.now and not c.rare and not c.drops and free(BP.Id(c.step)) then
             for _, btn in ipairs(buttons) do
-                if btn.kinds and btn.kinds[c.kind] and open(btn, "key") then take(btn, "key", c, "now") break end
+                if btn.kinds and btn.kinds[c.kind] and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b]) then
+                    take(btn, "key", c, "now")
+                    break
+                end
             end
         end
     end
@@ -307,6 +320,9 @@ BP.UTILITY = {
 -- (0.35.948) Where a candidate comes from that is only there while it's wanted, with no press of its own:
 -- healing up after a fight, the campfire, a buff item, your route's thing to use.
 BP.PASSING = { rest = true, camp = true, buffitem = true, route = true }
+-- (0.35.956) Due for a while and then gone again, but a spell with a press of its own: a buff of yours
+-- that's off, one a friend you target lacks, one someone in your group lacks. While due, the key.
+BP.KEY_WHEN_DUE = { buff = true, friend = true, groupbuff = true }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
 -- (0.35.845) Would a step drop the shapeshift you're in now? -> fn(spell, kind) -> true / false; nil when
@@ -370,7 +386,8 @@ function BP.Candidates(fight)
         if step and (step.spell or step.item) then
             out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil,
                 drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from,
-                now = (due and BP.PASSING[from or ""]) and true or nil }   -- (0.35.948: it takes its button's key, BP.Allocate)
+                -- (0.35.948: it takes its button's key, BP.Allocate; 0.35.956: a buff that's off too, "soft")
+                now = (due and ((BP.PASSING[from or ""] and true) or (BP.KEY_WHEN_DUE[from or ""] and "soft"))) or nil }
         end
     end
     local ctx = E.lastCtx
@@ -440,6 +457,11 @@ function BP.Candidates(fight)
             add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88, nil, true, "rest")
             add(js.camp, "food", 50, nil, true, "camp")
             add(js.buffs, "buff", 75, nil, js.buffs and not js.buffs.faded, "buff")
+            -- (0.35.956) Every other buff of yours that's off, in your rotation's order: each is due, and
+            -- takes the key once the one before it is cast (BuffButton.lua BB.DueBuffs).
+            for i, s in ipairs(type(js.buffsMore) == "table" and js.buffsMore or {}) do
+                add(s, "buff", 75 - i * 0.1, nil, not (js.buffs and js.buffs.faded), "buff")
+            end
             add(js.items, "buff", 65, nil, js.items and not js.items.faded, "buffitem")
         end
         mark("you: food and buffs")

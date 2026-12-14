@@ -71,7 +71,10 @@ function R.Where(o)
     local rest = o.rest or {}
     if #rest == 0 then return "on no button: none has the Rest job (right-click a button)" end
     if #rest == 1 and rest[1] == 1 then return "on no button yet: Rest is button 1's, whose key takes it when there's nothing to fight" end
+    -- (0.35.956) told: did the self button's reading (BB.JobSteps) hold a rest step for the plan? No: the engine
+    -- didn't work one out (no rotation ran, or its reading is over a second old); yes: the plan dropped it.
     return "ON NO BUTTON though button " .. table.concat(rest, ", ") .. " has the Rest job"
+        .. (o.told == nil and "" or (o.told and " (the plan was given it and placed it nowhere)" or " (the plan was never given it: the engine's reading had none)"))
 end
 -- Pure: is that a fault worth a line in Flow's problems? Offered, a button other than 1 has Rest, and
 -- it's on none, or on one that isn't on screen.
@@ -128,6 +131,9 @@ function R.Read()
         local f = _G[PV and PV.FRAMES and PV.FRAMES[w.b] or ""]
         w.shown = f ~= nil and f.IsShown ~= nil and f:IsShown() and true or false
     end
+    local BBr = ns.buffButton
+    local okJ, js = pcall(function() return BBr and BBr.JobSteps and BBr.JobSteps() end)
+    if okJ and type(js) == "table" then w.told = js.recover ~= nil end
     local shown1 = E.shown
     w.key1 = type(shown1) == "table" and shown1.food and true or false
     return o, w
@@ -179,5 +185,6 @@ function R.Lines()
     for code, n in pairs(R.counts) do parts[#parts + 1] = code .. " " .. n end
     table.sort(parts)
     if #parts > 0 then out[#out + 1] = "  this session: " .. table.concat(parts, ", ") end
+    out[#out + 1] = string.format("  a rotation in use: %s; rest worked out without one %d time(s) this session", tostring(E.Definition and E:Definition() ~= nil), E.bareRuns or 0)
     return out
 end
