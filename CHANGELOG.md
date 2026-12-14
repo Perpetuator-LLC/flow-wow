@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.958
+
+## 0.35.958
+
+- **Flight connections are checked, and the doubtful ones aren't flown over by guesswork.** A few
+  saved flight routes looked wrong ("Kargath to Undercity" and "Crossroads to Camp Mojache" as one
+  hop). Whether they are isn't known yet: Flow saved exactly what the game answered at the flight
+  map. So Flow now checks each answer two ways. The game says where every hop of a route starts
+  and where it ends: they have to join up. And when you fly one connection, it should take about
+  as long as a straight flight. A connection that fails either is unconfirmed: Flow still flies a
+  route its own flight map showed, but no longer chains other flights through that hop. Nothing
+  changes for connections that pass, or for ones saved earlier until their flight map is opened
+  again.
+- The diagnostics' "flight routes" now say when each of your flight maps was read and whether it's
+  fresh enough to say "no flight", how each connection was read, which are unconfirmed and why,
+  and each connection you've flown with its time against a straight flight. Not checked in game yet.
+
 ## 0.35.957
 
 - **A dungeon's levels are the game's own now** (not checked in game yet). "Our dungeon levels don't align with

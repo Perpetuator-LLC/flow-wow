@@ -245,7 +245,7 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    a route a flight map gave between them (at either end): yes; a flight map read whole at one end
    since you last learned a flight path (`ns.db.flightRead[from] = { at, known, routes, bad }`,
    `FN.Fresh`) with no route to the other: no; a chain of connections the game drew
-   (`flightHops`) through flight paths you have: yes; a flight you've flown (`flightTimes`): yes;
+   (`flightHops`) through flight paths you have, none of them unconfirmed (`FN.Doubt`, 0.35.958: its route's starts and ends didn't join up, or flown it took far longer than a straight flight; `ns.db.flightHopSeen`): yes; a flight you've flown (`flightTimes`): yes;
    the game has shown anything at either end and none of those: no (it costs the walk); nothing
    read at either end (data from before 0.35.824): the old guess, flight paths of yours each
    within `N.HOP` yards (`N.FlightJoined`). The flight map's own mark for a place
