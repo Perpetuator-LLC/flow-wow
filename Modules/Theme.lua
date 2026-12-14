@@ -199,6 +199,25 @@ function ns.theme:TitleBar(parent, title, icon, frameType)
     -- (0.35.987) Every title given, so a self-test can check each view is in the Flow menu's Windows.
     self.titles = self.titles or {}
     if type(title) == "string" and title ~= "" then self.titles[title] = true end
+    -- (0.35.1019) A view whose settings live on it gets a cog beside its title: Flow Settings at its part.
+    local S = ns.settings
+    local home = S and S.HomeOfTitle and type(title) == "string" and S.HomeOfTitle(title)
+    if home then
+        local cog = CreateFrame("Button", nil, h)
+        cog:SetSize(14, 14)
+        cog:SetPoint("LEFT", h.text, "RIGHT", 6, 0)
+        cog:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+        cog:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
+        cog:SetScript("OnClick", function() S:OpenFor(home) end)
+        cog:SetScript("OnEnter", function(b)
+            ns.Tip(b, "ANCHOR_RIGHT", GameTooltip)
+            GameTooltip:SetText(title .. ": its settings")
+            GameTooltip:AddLine("Opens Flow Settings at this window's settings.", 0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end)
+        cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        h.settingsCog, h.settingsHome = cog, home
+    end
     -- (0.35.817) A panel with a title bar is a Flow window: it stacks whole above or
     -- under the others (Modules/Windows.lua).
     if ns.windows then ns.windows.FromTitleBar(parent) end

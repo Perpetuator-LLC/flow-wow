@@ -212,13 +212,71 @@ end
 -- (0.35.609) "A lot of the windows should have their own kind of menu ... the flow arrow should have a
 -- section of just the options that correlate to the arrow ... the flow tracker, pretty much any window."
 -- A tick added with `window = "arrow"` (or "tracker", "buttons", "improvements"; a list for several)
--- is also in that window's right-click menu, in a section of its own: S:WindowItems. Flow Settings keeps
--- it in its group as before.
+-- is also in that window's right-click menu, in a section of its own: S:WindowItems.
+-- (0.35.1019) "Ideally each window has its own settings, reachable from that window ... Flow Settings should
+-- keep only far-reaching things that don't belong on any one window." A tick's home is its window
+-- (`window`, else S.HOME_OF by its words, Modules/SettingsHomes.lua); a tick with a home leaves its group in
+-- Flow Settings and stands at the end under "On their windows", by window, still found by the search. A tick
+-- that stays in its group says why (`general = "why"`, else S.GENERAL_OF). The settings self-test fails on a
+-- tick with neither.
+S.HOMES = {}         -- [key] = { title, order }: the windows (SettingsHomes.lua)
+S.HOME_OF = {}       -- { { prefix, home } }: a tick's home by the start of its words
+S.GENERAL_OF = {}    -- { { prefix, why } }: why a tick stays in Flow Settings
+local function byPrefix(list, label)
+    if type(label) ~= "string" then return nil end
+    for _, e in ipairs(list) do
+        if label:sub(1, #e[1]) == e[1] then return e[2] end
+    end
+    return nil
+end
+-- A tick's window, or nil (it stays general).
+function S.Home(def)
+    if type(def) ~= "table" then return nil end
+    if def.general then return nil end
+    local w = def.window
+    if type(w) == "table" then w = w[1] end
+    if type(w) == "string" then return w end
+    return byPrefix(S.HOME_OF, def.label)
+end
+-- Why a tick stays in Flow Settings, or nil.
+function S.General(def)
+    if type(def) ~= "table" then return nil end
+    if def.general then return def.general end
+    if S.Home(def) then return nil end
+    return byPrefix(S.GENERAL_OF, def.label)
+end
 function S.InWindow(def, window)
     local w = type(def) == "table" and def.window
     if w == window then return true end
     if type(w) == "table" then for _, x in ipairs(w) do if x == window then return true end end end
-    return false
+    return window ~= nil and S.Home(def) == window
+end
+-- The ticks that live on a window, in the order they were added.
+function S.HomeChecks(window)
+    local out = {}
+    for _, def in ipairs(S.extraChecks) do if S.Home(def) == window then out[#out + 1] = def end end
+    return out
+end
+-- The windows that have ticks, by their order.
+function S.HomesInUse()
+    local out = {}
+    for key, h in pairs(S.HOMES) do if #S.HomeChecks(key) > 0 then out[#out + 1] = { key = key, title = h.title, order = h.order or 50 } end end
+    table.sort(out, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.title < b.title end)
+    return out
+end
+-- A view's title ("Flow Banker") -> its home's key, when it has ticks.
+function S.HomeOfTitle(title)
+    for key, h in pairs(S.HOMES) do
+        if h.title == title and #S.HomeChecks(key) > 0 then return key end
+    end
+    return nil
+end
+-- The row at the end of a window's menu: Flow Settings at that window's part.
+function S.OpenRow(window)
+    local h = S.HOMES[window]
+    return { text = "All " .. (h and h.title or "its") .. " settings in Flow Settings", openFor = window,
+        tip = "Flow Settings, scrolled to this window's settings (they're also in this menu).",
+        func = function() S:OpenFor(window) end }
 end
 -- Pure (but for the ticks' own get and set): a window's settings as menu rows, under `title`.
 --   defs: the ticks (S.extraChecks); extra: rows to put first (the window's own, like the arrow's look).
@@ -233,18 +291,19 @@ function S.WindowRows(defs, window, title, extra)
                 func = function() def.set(not def.get()) end }
         end
     end
+    if S.HOMES[window] then items[#items + 1] = S.OpenRow(window) end
     return items
 end
 function S:WindowItems(window, title, extra) return S.WindowRows(self.extraChecks, window, title, extra) end
 
 -- The added ticks filed at one place, in the order they were added. key: a
 -- group's (filed by use) or a place's (by subject); filing: S.Filing()'s
--- when not given.
+-- when not given. (A tick with a home is drawn under its window instead, 0.35.1019.)
 function S.ExtrasFor(key, filing)
     filing = filing or S.Filing()
     local out = {}
     for _, x in ipairs(S.extraChecks) do
-        if S.PlaceOf(x, filing) == key then out[#out + 1] = x end
+        if S.PlaceOf(x, filing) == key and not S.Home(x) then out[#out + 1] = x end
     end
     return out
 end
@@ -451,7 +510,7 @@ end
 function S.ExtrasUnfiled()
     local out = {}
     for _, x in ipairs(S.extraChecks) do
-        if not S.PlaceOf(x, "subject") then out[#out + 1] = x end
+        if not S.PlaceOf(x, "subject") and not S.Home(x) then out[#out + 1] = x end
     end
     return out
 end
@@ -1495,6 +1554,23 @@ local function build(parent, filing)
             end
         end
     end
+    -- (0.35.1019) The ticks that live on one window: last, by window, each also in that window's own menu.
+    -- Still on the page, so the search finds them; S:OpenFor(window) scrolls here.
+    f.homeTop = {}
+    local homes = S.HomesInUse()
+    if #homes > 0 then
+        y = y - 10
+        buildingPlace = nil
+        f.groupTop.onwindow = y
+        y = heading(f, y, "On their windows", "each also in its window's right-click menu, or its title bar's cog")
+        for _, h in ipairs(homes) do
+            f.homeTop[h.key] = y
+            y = subheading(f, y, h.title)
+            for _, x in ipairs(S.HomeChecks(h.key)) do
+                _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
+            end
+        end
+    end
     y = y - 10
 
     -- Suggested WoW settings (Setup.lua rows)
@@ -1861,6 +1937,16 @@ function S:Open(section)
         C_Timer.After(0, function() frame.scroll:SetVerticalScroll(math.max(0, -frame.suggestTop - 10)) end)
     end
     return true
+end
+
+-- (0.35.1019) Flow Settings at one window's settings (from that window's menu or its title bar's cog).
+function S:OpenFor(window)
+    if not self:Open() then ns:Print("this client has no add-on options page") return false end
+    local top = frame and frame.homeTop and frame.homeTop[window]
+    if top and frame.scroll then
+        C_Timer.After(0, function() frame.scroll:SetVerticalScroll(math.max(0, -top - 10)) end)
+    end
+    return top ~= nil
 end
 
 -- (Tests) the page's rows: Flow options and suggested WoW settings.

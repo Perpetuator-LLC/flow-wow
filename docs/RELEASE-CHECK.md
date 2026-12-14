@@ -41,6 +41,8 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
+- [ ] (0.35.1019) Right-click the arrow, Flow Tracker and a Flow button. **See:** each menu has its settings and ends with "All <window> settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part. Open Flow Banker: a cog beside its title does the same. The cog doesn't cover anything on the title bar.
+
 - [ ] (0.35.1013) Flow Settings, scroll to the very bottom, tap "Tap 5 times for developer mode" five times. **See:** "4 more", "3 more", "2 more", "1 more", "Developer mode on"; the Flow menu has a Dev section (self-tests, problems, diagnostics...). Tap twice more: off, the Dev section gone.
 
 - [ ] `/flow dev`. **See:** "developer mode on (a developer install)". `/flow dev off`, `/reload`: no Flow line in chat at login but answers to what you type. `/flow dev auto` puts it back.

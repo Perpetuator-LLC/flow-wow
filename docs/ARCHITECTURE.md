@@ -1029,6 +1029,18 @@ In developer mode the Flow menu has a Dev section (`ns.menu.DevItems`): each dev
 registration, `ns:Register("devItem", key, { label, tip, order, get/set or open })` (a tick or an opener). A new
 developer-only view (Flow Price Experiments has one) registers one there.
 
+## Where a setting lives (0.35.1019)
+
+A tick added with `ns.settings:AddCheck{...}` has a **home**, the window it belongs to (`S.Home(def)`: `window = "..."` on the
+tick, else `S.HOME_OF` by the start of its words, Modules/SettingsHomes.lua), or a reason to stay general
+(`general = "why"`, else `S.GENERAL_OF`). The windows are `S.HOMES[key] = { title, order }`. A tick with a home is in
+that window's menu (`S:WindowItems(window, title)`, which ends with `S.OpenRow(window)`, "All <window> settings in Flow
+Settings"), is left out of its group (`S.ExtrasFor`) and is drawn at the end of Flow Settings under "On their windows";
+`S:OpenFor(window)` opens the page there. A view whose title is a home's gets a cog beside its title (`ns.theme:TitleBar`,
+`S.HomeOfTitle`). Self-test "settings: every setting has a window or a reason to be general" fails on a tick with neither:
+add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). Flow Settings' built-in rows (in
+`build()`: the keys, the route, the suggestions) are not sorted this way yet.
+
 ## Placeholders to grow into
 
 - `gearAnalyzer`s: sockets, set bonuses, equip effects, enchants, armor type, resistances,

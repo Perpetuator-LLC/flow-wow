@@ -8939,18 +8939,20 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     for i, g in ipairs(S.GROUPS) do keys[i] = g.key end
     t:eq(table.concat(keys, " "), "key group route quests loot learn screen fun more", "the groups, in the order they're shown")
     local n = 0
-    for _, g in ipairs(S.GROUPS) do n = n + #S.ExtrasFor(g.key, "use") end
+    local homed = 0
+    for _, x in ipairs(S.extraChecks) do if S.Home(x) then homed = homed + 1 end end
+    t:eq(n + homed, #S.extraChecks, "every tick another file added is in exactly one group, or on its window (0.35.1019)")
     t:eq(n, #S.extraChecks, "every tick another file added is in exactly one group")
     local function inGroup(label, key)
         for _, x in ipairs(S.ExtrasFor(key, "use")) do if x.label == label then return true end end
         return false
     end
-    t:ok(inGroup("Show Questie's tracker", "screen"), "Questie's tracker: On your screen")
-    t:ok(inGroup("Show WoW's quest tracker", "screen"), "WoW's quest tracker: On your screen")
+    t:eq(S.Home({ label = "Show Questie's tracker" }), "tracker", "Questie's tracker: on Flow Tracker (0.35.1019)")
+    t:eq(S.Home({ label = "Show WoW's quest tracker" }), "tracker", "WoW's quest tracker: on Flow Tracker")
     t:ok(inGroup("Flow buttons on WoW's windows", "screen"), "Flow's buttons on WoW's windows: On your screen")
     t:ok(inGroup("Finish the area you're in first", "route"), "the area-first tick: Finding your way")
-    t:ok(inGroup("Self button beside Flow's icon", "key"), "the self button: Easy keys")
-    t:ok(inGroup("Flow Look watches for the mob your step names", "route"), "Flow Look's step tick: Finding your way")
+    t:eq(S.Home({ label = "Self button beside Flow's icon" }), "buttons", "the self button: on Flow Buttons")
+    t:eq(S.Home({ label = "Flow Look watches for the mob your step names" }), "look", "Flow Look's step tick: on Flow Look")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
         t:eq(#S.ExtrasFor("more", "use"), 2, "a tick with no group, or one Flow doesn't know: under More")
         t:eq(#S.ExtrasFor("route", "use"), 0, "and nowhere else")
@@ -9001,24 +9003,26 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
     t:eq(table.concat(keys, " "), "general travel combat buffs gear bags professions auctions party advanced", "the topics, in the order they're shown")
     local n = 0
     for _, p in ipairs(S.PLACES) do n = n + #S.ExtrasFor(p.key, "subject") end
-    t:eq(n, #S.extraChecks, "every tick another file added is filed in exactly one place")
+    local homed = 0
+    for _, x in ipairs(S.extraChecks) do if S.Home(x) then homed = homed + 1 end end
+    t:eq(n + homed, #S.extraChecks, "every tick another file added is filed in exactly one place, or on its window")
     t:eq(#S.ExtrasUnfiled(), 0, "and every one names a subject, or a group that has one (an unfiled tick fails here)")
     t:ok(S.PlaceKnown("travel.map") and not S.PlaceKnown("more"), "the places are the topics and their sections; no catch-all")
     local function inPlace(label, key)
         for _, x in ipairs(S.ExtrasFor(key, "subject")) do if x.label == label then return true end end
         return false
     end
-    t:ok(inPlace("Self button beside Flow's icon", "buffs"), "the self button: Buffs and Recovery, by subject not by its key")
-    t:ok(inPlace("Cooldowns", "combat"), "the cooldown row: Combat and Class")
+    t:ok(not inPlace("Self button beside Flow's icon", "buffs"), "the self button: on its window, not in a subject (0.35.1019)")
+    t:eq(S.Home({ label = "Cooldowns", window = "buttons" }), "buttons", "the cooldown row: on Flow Buttons")
     local trailAdded = false
     for _, x in ipairs(S.extraChecks) do
         if x.label:find("Clean trail on the world map", 1, true) then trailAdded = true end
     end
     t:ok(not trailAdded, "the clean trail: a built-in row of The map and minimap, not added a second time")
-    t:ok(inPlace("Show Questie's tracker", "general.windows"), "Questie's tracker: Windows and buttons")
+    t:ok(not inPlace("Show Questie's tracker", "general.windows"), "Questie's tracker: on its window")
     t:ok(inPlace("Finish the area you're in first", "travel.route"), "the area-first tick: The way there")
     t:ok(inPlace("Restart WoW's sound when your speakers change", "advanced"), "the sound restart: Advanced and Diagnostics")
-    t:ok(inPlace("Make money at the auction house (experimental)", "auctions"), "the auction helper: Auctions and Prices")
+    t:eq(S.Home({ label = "Make money at the auction house (experimental)" }), "auctions", "the auction helper: on Flow Auctions")
     with(S, "extraChecks", { { label = "x", group = "nowhere" }, { label = "y" } }, function()
         t:eq(#S.ExtrasUnfiled(), 2, "a tick with no topic, or one Flow doesn't know: unfiled, drawn last under Not filed yet")
         t:eq(#S.ExtrasFor("travel", "subject"), 0, "and filed nowhere else")

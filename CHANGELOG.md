@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.1019
+
+- **Each window's settings on that window** (not checked in game yet). "Ideally each window has its own settings,
+  reachable from that window (Flow Tracker's on the Tracker, the arrow's on the arrow). Flow Settings should keep
+  only far-reaching things that don't belong on any one window."
+  - A setting that belongs to one window has left its group in Flow Settings: it's in that window's own menu
+    (the arrow's, Flow Tracker's and Flow Buttons' right-click, Flow Top Bar's, Flow Unit Frames' and Flow
+    Look's menus), and at the end of Flow Settings under "On their windows", by window, where the search still
+    finds it.
+  - Each such menu ends with "All <window> settings in Flow Settings", which opens Flow Settings at that window's
+    part. Windows with no menu of their own (Flow Banker, Flow Seller, Flow Auctions, Flow Router, Flow Dungeon
+    Map, Flow Quest Log, Flow Buffs) have a small cog beside their title that does the same.
+  - What stays in the groups: what your keys cast, how the route is planned, item tooltips and bags as a whole,
+    things on the game's own windows, chat and nameplates, and whole-game settings (sound, menus in a fight, raids).
+
 ## 0.35.1018
 
 - **One Flow Edit Mode** (not checked in game yet). "Change the Edit buttons context and naming to Flow Edit Mode ...

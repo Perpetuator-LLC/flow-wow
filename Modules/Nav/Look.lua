@@ -919,6 +919,7 @@ function L.MenuItems(d)
     items[#items + 1] = { text = "Key: " .. ((d.key and d.key ~= "") and L.KeyText(d.key) or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
+    if ns.settings and ns.settings.OpenRow then items[#items + 1] = ns.settings.OpenRow("look") end
     return items
 end
 function L.Menu()

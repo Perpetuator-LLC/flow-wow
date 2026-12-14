@@ -816,6 +816,7 @@ function UF.MenuRows(unit)
             func = function() UF.SetLocked(not UF.Locked()) end }
     end)
     add(function() return { kind = "reset", text = "Back to their first places and size", func = function() UF.Reset() end } end)
+    add(function() return { kind = "settings", text = "Settings (Flow Settings, at Flow Unit Frames')", func = function() ns.settings:OpenFor("unitframes") end } end)
     local rows = {}
     for _, fn in ipairs(parts) do
         local ok, row = pcall(fn)

@@ -1726,13 +1726,13 @@ function IB.BarRows()
     end
     parts[#parts + 1] = function() return { title = true, text = "More" } end
     parts[#parts + 1] = function()
-        return { kind = "settings", text = "Flow Settings", disabled = InCombatLockdown() or nil,
-            func = function() ns.commands.settings() end }
+        return { kind = "settings", text = "Settings (Flow Settings, at this bar's)", disabled = InCombatLockdown() or nil,
+            func = function() ns.settings:OpenFor("infobar") end }
     end
     parts[#parts + 1] = function()
         return { kind = "hide", text = "Hide " .. IB.NAME, func = function()
             IB.SetShown(false)
-            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, On your screen; or /flow infobar on.")
+            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, On their windows; or /flow infobar on.")
         end }
     end
     return rowsFrom(parts)

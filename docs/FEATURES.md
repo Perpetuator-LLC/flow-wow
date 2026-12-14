@@ -325,6 +325,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.1019** Each window's settings on that window: its right-click menu (or the cog beside its title) has its ticks and "All <window> settings in Flow Settings"; Flow Settings keeps the far-reaching ones in its groups and the rest under "On their windows". *Right-click a Flow window, or its title's cog*
 - **0.35.1013** Developer mode: five taps on the button at the very bottom of Flow Settings (or `/flow dev on|off|auto`); then a Dev section in the Flow menu with every developer-only view and switch. *Flow Settings, the bottom; the Flow menu, Dev*
 - **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release.
 - **0.35.1004** Flow Unit Frames: right-click a frame's handle in Flow Edit Mode for which frames show, numbers or percent, its size, lock and reset; "Lock Flow Unit Frames"; kept per character. *Flow Edit Mode, right-click a handle; `/flow frames menu`*
