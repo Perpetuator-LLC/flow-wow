@@ -152,6 +152,7 @@ function D:Snapshot(reason, spread)
         { "quest levels", function() if c.questlevels then c.questlevels("") end end },
         { "legs", function() if c.legs then c.legs("") end end },
         { "areas", function() if c.areas then c.areas("") end end },
+        { "area spots", function() if ns.areaHop and ns.areaHop.SpotLines then for _, l in ipairs(ns.areaHop.SpotLines()) do print(l) end end end },   -- (0.35.984: AreaHop.lua)
         { "overlap", function() if c.overlap then c.overlap("") end end },
         { "escorts and givers", function() if c.escorts then c.escorts("") end end },   -- (0.35.860: Escorts.lua, WhoGives.lua)
         { "transit", function() if c.transit then c.transit("") end end },

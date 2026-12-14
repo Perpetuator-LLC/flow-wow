@@ -23,6 +23,9 @@ The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEA
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A collect step names who drops it** (0.35.984): `Kill Rok'Alim the Pounder (elite) for Fragments of
+  Rok'Alim 0/1`, and the arrow, minimap dot and world map point at the same spot; a named mob that isn't
+  where it's seen sends the arrow on ("Not here: the next place it's seen").
 - **Sixteen pull requests from BIMpossible** (0.35.965 to 0.35.981), each off until you tick it and
   not checked in game yet unless it says so: Flow Info Bar (`/flow infobar on`), Flow Unit Frames
   (`/flow frames on`), Your Buffs (`/flow buffs on`), a search box on the macro icon window, markers
@@ -534,6 +537,9 @@ whole list, one line a feature with where to click and the version it came in, a
 - **From group to group**: in a kill or collect step's area the arrow doesn't stop at the ring.
   When you leave a group of spots, or stand in one with nothing to do, it points to the nearest
   group you haven't just worked, of any such step near the front of your route (`/flow hop`).
+  The minimap dot and the world map go there with it, and for one named mob seen at a few places it
+  says "Not here: the next place it's seen" (0.35.984). A collect step names the mobs that drop its item
+  ("Kill Rok'Alim the Pounder (elite) for Fragments of Rok'Alim 0/1"; the quest log's words in its tooltip).
 - **A quest's materials from the auction house**: when a quest asks you to collect something Flow
   has seen for sale there (5 Earthroot), buying it is an optional step at an auctioneer, with
   what it should cost, while one is close to your way and you can pay.

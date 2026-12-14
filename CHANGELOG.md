@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.35.984
+
+- **A collect step names who drops it, and the arrow, minimap dot and world map point at the same spot**
+  (not checked in game yet). "It says elite Test of Strength 0/1 Fragments of Rok'Alim ... I went to where
+  I dropped the dot. I don't see anybody here. The arrow is telling me to go another 480 yards versus the
+  map. The mini map has the dot right here." For every quest:
+  - a collect objective whose item drops from mobs starts with them: `Kill Rok'Alim the Pounder (elite) for
+    Fragments of Rok'Alim 0/1` (it was `[Elite] Test of Strength: 0/1 Fragments of Rok'Alim`). Several mobs:
+    the one or two that drop it most, then "or others"; elite, rare elite, rare and boss are said. The quest
+    log's own words are in the step's tooltip ("Quest log: ...");
+  - one named mob seen at a few places says so in the tooltip ("is at one of 2 places it's seen"), and when
+    you've stood at one a while with nothing there the arrow says `Not here: the next place it's seen, 480 yd`;
+  - why they differed: in a quest's area, once a group of spots was worked (20 seconds there with no fight
+    and nothing looted), the arrow went on to the next group, but the minimap dot and the world map's pin
+    stayed on the route's spot, the one you stood at. Now all three use one choice (`N.LeadSpot`), the spot
+    of the next group the arrow goes to;
+  - the diagnostics' new "--- area spots": each spot of the step you're on, which of the arrow, minimap and
+    map use it, and whether you've been there.
+
 ## 0.35.983
 
 Your fight spells in priority order across your easy buttons, the press to use next ringed, your pet

@@ -379,7 +379,9 @@ local function questGoals(db, q, goals, opts)
                     if dropper then targets[#targets + 1] = dropper end
                     if dropper then
                         mobs[#mobs + 1] = { id = npcId, name = dropper, min = npcRaw and npcRaw.minLevel, max = npcRaw and npcRaw.maxLevel,
-                                            rate = ns.quests.DropRate(db, od.Id, npcId) }
+                                            rate = ns.quests.DropRate(db, od.Id, npcId),
+                                            -- (0.35.984: its rank and how many places it's seen, for the step's words: DropperText.lua)
+                                            rank = npcRaw and npcRaw.rank, spots = ns.quests.SpawnCount(npcRaw and npcRaw.spawns) }
                         mobIds[#mobIds + 1] = npcId
                     end
                     if npcRaw and (npcRaw.rank or 0) >= 1 then anyElite = true else anyNormal = true end
@@ -487,6 +489,10 @@ local function questGoals(db, q, goals, opts)
                 -- A party member's objective has no text of its own: "Kill X 3/10".
                 local objText = obj.text or string.format("%s %s%s", verb, what or "",
                     obj.need and string.format(" %d/%d", obj.have or 0, obj.need) or "")
+                -- (0.35.984) A collect step whose item drops from mobs names them first: "Kill Rok'Alim the
+                -- Pounder (elite) for Fragments of Rok'Alim 0/1" (DropperText.lua); the log's words go to the tooltip.
+                local dropText = verb == "Collect" and ns.quests.DropperText(what, obj.have, obj.need, mobs) or nil
+                local roam = verb == "Collect" and ns.quests.Roams(mobs) or nil
                 if not skip(key) then
                     goals[#goals + 1] = {
                         key = key, points = points, known = known, title = title, level = quest.level,
@@ -502,9 +508,13 @@ local function questGoals(db, q, goals, opts)
                         droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
                         mobIds = #mobIds > 0 and mobIds or nil,   -- (0.35.802: HeldTip.lua)
                         kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or "use",
-                        text = whose .. (elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText),
+                        text = whose .. (dropText or ((elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText))),
+                        -- (A single named mob seen at a few places: the arrow says "not here" as it moves on, AreaHop.lua.)
+                        roams = roam,
                         details = (function()
-                            local d = { "Quest: " .. (title or "?"), "Objective: " .. (ns.ProgressText(objText) or "?") }
+                            -- (Named in the step: the quest log's own words shown in the tooltip, not hidden as a repeat.)
+                            local d = { "Quest: " .. (title or "?"), (dropText and "Quest log: " or "Objective: ") .. (ns.ProgressText(objText) or "?") }
+                            if roam then d[#d + 1] = ns.quests.RoamLine(mobs[1].name, roam) end
                             if opts.who then d[#d + 1] = opts.who .. "'s quest: you're helping them (kill credit is shared in a party)." end
                             if #givers > 0 then d[#d + 1] = "You get it from " .. ns.quests.AndList(givers) .. ": talk to them." end
                             if od.Type == "killcredit" then d[#d + 1] = ns.quests.WorkLine(toolName, what) end

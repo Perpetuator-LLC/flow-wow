@@ -5447,13 +5447,25 @@ end
 --  * once you're at a step the dot stays on the spot you reached, even if a
 --    nearer spot of the same step turns up as you walk around.
 -- choice: from choose(); here: arrived. Returns the point, or nil (no dot).
+-- (0.35.984) The spot a step's arrow goes to, one choice for the arrow, the minimap dot and the world
+-- map: its route spot, unless the arrow has gone on to the next group of its area (AreaHop.lua: a
+-- group stood in a while with nothing there). "The arrow is telling me to go another 480 yards versus
+-- the map. The mini map has the dot right here": the dot and the map stayed on the route's spot.
+--   s: a plan entry or choice ({ goal, point })
+function N.LeadSpot(s)
+    if not s then return nil end
+    local cur = ns.areaHop and ns.areaHop.cur
+    if cur and cur.state == "go" and cur.point and s.goal and cur.key == s.goal.key then return cur.point end
+    return s.point
+end
+
 N.dotHeld = {}
 function N.DotPoint(choice, here)
     local held = N.dotHeld   -- key, point: the spot you arrived at
     if not choice then held.key, held.point = nil, nil return nil end
     local g = choice.goal
     if g.anywhere or (here and g.area) then return nil end
-    if not here then held.key, held.point = nil, nil return choice.point end
+    if not here then held.key, held.point = nil, nil return N.LeadSpot(choice) end
     if held.key ~= g.key or not held.point then held.key, held.point = g.key, choice.point end
     return held.point
 end

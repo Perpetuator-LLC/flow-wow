@@ -256,6 +256,12 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one
    row of the Flow Tracker, the Flow Router and the map's labels (`AR.FoldOf(plan)`: rows, `leadOf`,
    `rowOf`, `members`); the plan itself keeps a step per objective.
+   A collect objective whose item drops from mobs is worded by `Q.DropperText` (`Modules/Quests/DropperText.lua`,
+   0.35.984): `Kill <mob> (<rank>) for <item> n/m`, the one or two best droppers (`mobs[i].rate`), rank from
+   Questie's `npc.rank` (`Q.RankWord`); `goal.roams` (`Q.Roams`) marks one named mob at 2 to `Q.ROAM_MAX` places.
+   The arrow, the minimap dot (`N.DotPoint`) and the world map's pin and patch all take a step's spot from
+   `N.LeadSpot(s)`: the route's spot, or the spot of the next group AreaHop.lua sends the arrow to
+   (`H.cur.point`, `H.SpotOf`). Diagnostics "--- area spots" (`H.SpotLines`, `H.SpotRows`).
 2. **How to get to that step** (`Modules/Nav/Transit.lua`, 0.35.422 and 0.35.424). One leg is a
    small graph of its own. Places: you, the step, every flight master you know, the inn your
    hearthstone is set to, where each travel spell you know lands. Ways, each costing its seconds:

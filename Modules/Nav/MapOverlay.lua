@@ -1051,7 +1051,7 @@ local function drawSolo(c, mapID, plan, at, T)
     for _, j in ipairs(M.SoloStops(#plan, at)) do
         local s = plan[j]
         if not M.FollowsYou(s) then
-            local x, y = toMap(s.point, mapID)
+            local x, y = toMap(ns.nav.LeadSpot(s), mapID)   -- (0.35.984: where the arrow goes, Nav.lua)
             if x then pts[#pts + 1] = { j = j, x = x, y = y, s = s } end
         end
     end
@@ -1154,7 +1154,7 @@ local function drawRoute(c, mapID, plan, color, withPins, alpha, pinsOnly)
         -- stood when the route was planned, so it gets no pin (it sat on your
         -- character, or where you used to be). It's listed, not placed.
         local x, y
-        if not M.FollowsYou(s) then x, y = toMap(s.point, mapID) end
+        if not M.FollowsYou(s) then x, y = toMap(i == 1 and ns.nav.LeadSpot(s) or s.point, mapID) end   -- (0.35.984: the next step where the arrow goes)
         -- Your next step, on another map than you: the part of the way that's on this one.
         if i == 1 and alpha == nil and not pinsOnly and you and not M.FollowsYou(s)
             and s.point and s.point.cont == you.cont and M.CrossesEdge(px, x) and ns.nav:StopVisible(i, false) then
@@ -3088,11 +3088,11 @@ local function fullDraw()
             -- only the step you point at.
             if M.FollowsYou(plan[i]) or wayOnly then   -- (follows you: nowhere to draw; or only your waypoint shows)
             elseif soloAt and i ~= soloAt then   -- (one step alone: only its area)
-            elseif g.key == pointed then drawArea(c, mapID, g, T.hover, true, labels[i], plan[i].point, true)
+            elseif g.key == pointed then drawArea(c, mapID, g, T.hover, true, labels[i], ns.nav.LeadSpot(plan[i]), true)
             elseif ns.nav:StopVisible(i, false) then
                 -- Your next step (the arrow's): every place its mobs live, as on
                 -- the minimap; later steps: the patch the route goes to.
-                drawArea(c, mapID, g, T.route, i == 1, labels[i], plan[i].point, i == 1)
+                drawArea(c, mapID, g, T.route, i == 1, labels[i], ns.nav.LeadSpot(plan[i]), i == 1)
             end
         end
         if wayOnly then

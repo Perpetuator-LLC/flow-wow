@@ -66,7 +66,7 @@ function H.Groups(steps, cont, maxSpots, groupYards)
                 end
                 local n = #home.spots
                 home.x, home.y = (home.x * n + pt.wx) / (n + 1), (home.y * n + pt.wy) / (n + 1)
-                home.spots[n + 1] = { wx = pt.wx, wy = pt.wy }
+                home.spots[n + 1] = { wx = pt.wx, wy = pt.wy, pt = pt }   -- (pt: the step's own point, 0.35.984: the minimap and map use it)
             end
         end
         for _, g in ipairs(mine) do
@@ -156,13 +156,32 @@ end
 -- Pure: the arrow's second line.
 --   state "in": inTitle (nil: the step you're on), nextYards (nil: none near)
 --   state "go": yards, title (nil: the step you're on)
-function H.Text(state, title, yards, nextYards)
+--   roams (0.35.984): the step is one named mob seen at a few places (Goals.lua, goal.roams): going on
+--   from a place means it wasn't there.
+function H.Text(state, title, yards, nextYards, roams)
+    if state == "go" and roams and not title then
+        return string.format("Not here: the next place it's seen, %d yd", math.floor((yards or 0) + 0.5))
+    end
     if state == "go" then
         return string.format("Next group: %d yd%s", math.floor((yards or 0) + 0.5), title and (" (" .. title .. ")") or "")
     end
     local head = title and ("In the area: " .. title) or "You're in the area"
     if nextYards then return string.format("%s. Next group: %d yd", head, math.floor(nextYards + 0.5)) end
     return head
+end
+
+-- Pure (0.35.984): the spot of a group the arrow, the minimap dot and the world map all go to: its spot
+-- nearest you. "The arrow is telling me to go another 480 yards versus the map. The mini map has the
+-- dot right here": the arrow had gone on to the next group while the dot stayed on the route's spot.
+--   -> the step's own point (map, x, y, wx, wy, cont), or { wx, wy } when the group kept none
+function H.SpotOf(group, x, y)
+    local best, bestD
+    for _, sp in ipairs(group and group.spots or {}) do
+        local d = dist(x, y, sp.wx, sp.wy)
+        if not bestD or d < bestD then best, bestD = sp, d end
+    end
+    if not best then return nil end
+    return best.pt or { wx = best.wx, wy = best.wy, cont = group.cont }
 end
 
 -------------------------------------------------------------------------------
@@ -247,8 +266,12 @@ function H.Tick()
         H.cur = { state = "in", key = goal.key, group = here,
                   text = H.Text("in", titleFor(here, goal.key), nil, nextD) }
     elseif nextG then
-        H.cur = { state = "go", key = goal.key, group = nextG, wx = nextG.x, wy = nextG.y, d = math.floor(nextD + 0.5),
-                  text = H.Text("go", titleFor(nextG, goal.key), nextD) }
+        -- (0.35.984: to one spot of the group, the one the minimap dot and the map show too: N.LeadSpot.)
+        local spot = H.SpotOf(nextG, p.wx, p.wy)
+        local sx, sy = spot and spot.wx or nextG.x, spot and spot.wy or nextG.y
+        local sd = dist(p.wx, p.wy, sx, sy)
+        H.cur = { state = "go", key = goal.key, group = nextG, wx = sx, wy = sy, d = math.floor(sd + 0.5), point = spot,
+                  text = H.Text("go", titleFor(nextG, goal.key), sd, nil, goal.roams) }
     elseif not here then
         started = false   -- nothing near to hop to: the arrow leads the usual way again
     end
@@ -277,6 +300,51 @@ function H.Lines()
     if H.cur then out[#out + 1] = "  the arrow: " .. tostring(H.cur.text) end
     return out
 end
+-- Pure (0.35.984): the diagnostics' lines for an area step's spots: each spot, how far, which of the
+-- arrow, the minimap dot and the world map use it, and whether you've been there (its group worked).
+-- So "I'm at the dot and nobody's here" tells whether all three agreed, and whether Flow moved on.
+--   points: the step's; px, py: you; arrow, dot, map: the points each uses (nil: none);
+--   been(pt) -> true when you've been at it
+function H.SpotRows(points, px, py, arrow, dot, map, been, max)
+    local out = {}
+    local function same(a, b) return a ~= nil and b ~= nil and (a == b or (a.wx == b.wx and a.wy == b.wy)) end
+    for i, pt in ipairs(points or {}) do
+        if i > (max or 8) then out[#out + 1] = string.format("  ... and %d more", #points - (max or 8)) break end
+        local who = {}
+        if same(pt, arrow) then who[#who + 1] = "arrow" end
+        if same(pt, dot) then who[#who + 1] = "minimap" end
+        if same(pt, map) then who[#who + 1] = "map" end
+        out[#out + 1] = string.format("  spot %d: %s %.1f, %.1f, %s yd%s%s", i, tostring(pt.map or "?"), (pt.x or 0) * 100, (pt.y or 0) * 100,
+            (px and pt.wx) and tostring(math.floor(dist(px, py, pt.wx, pt.wy) + 0.5)) or "?",
+            #who > 0 and (": " .. table.concat(who, ", ")) or "", (been and been(pt)) and ", been there" or "")
+    end
+    if arrow and not same(arrow, dot) and dot then out[#out + 1] = "  arrow and minimap differ" end
+    return out
+end
+
+-- The current step's spots, when it's an area step (Diag.lua, "area spots").
+function H.SpotLines()
+    local cur = N.current
+    local g = cur and cur.goal
+    if not (g and g.area and g.points) then return { "area spots: the step isn't an area step" } end
+    local p = N:PlayerPos()
+    local lead = N.LeadSpot and N.LeadSpot(cur) or cur.point
+    local mapPt = N.plan and N.plan[1] and N.LeadSpot and N.LeadSpot(N.plan[1]) or nil
+    local now = GetTime()
+    local function been(pt)
+        for _, gr in ipairs(groups) do
+            if gr.key == g.key and H.Resting(H.worked, gr.id, now) then
+                for _, sp in ipairs(gr.spots) do if sp.pt == pt or (sp.wx == pt.wx and sp.wy == pt.wy) then return true end end
+            end
+        end
+        return false
+    end
+    local out = { string.format("area spots: %s: %d spot(s)%s; the arrow: %s", tostring(g.text or g.key), #g.points,
+        g.roams and (", one mob at one of " .. g.roams .. " places") or "", tostring(H.cur and H.cur.text or "the route's spot")) }
+    for _, l in ipairs(H.SpotRows(g.points, p and p.wx, p and p.wy, lead, N.aim and N.aim.pinPt, mapPt, been)) do out[#out + 1] = l end
+    return out
+end
+
 ns.commands.hop = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then

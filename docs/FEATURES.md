@@ -102,6 +102,7 @@ list to walk through.
 - **0.35.779** Quests are accepted only in your zones; your own quests still get done in a zone you didn't tick. *Flow Router, Route, Zones; `/flow zones`*
 - **0.35.777** A city's inn is suggested for your hearthstone only when your route ahead is round it. *Just happens*
 - **0.35.768** Zeppelins and boats are steps and ways to travel; the step you rode one for stays first when you land. *The route menu: "Crossing to another continent"*
+- **0.35.984** A collect step names who drops it; the arrow, minimap dot and world map point at one spot; "Not here: the next place it's seen" for a named mob. *Just happens; diagnostics "--- area spots"*
 - **0.35.763** The arrow no longer swaps your next step for a far one that saves a few yards. *Just happens*
 - **0.35.741** Flow Look: a button and key that target and tag a named mob; it can watch for the mob your step names. *`/flow look [name]`, `/flow look key <key>`, `/flow look off`*
 - **0.35.710** A faint arrow of its own for profession steps. *`/flow nav profarrow on|off`*
