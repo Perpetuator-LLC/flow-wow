@@ -953,7 +953,7 @@ end
 ns:Register("pressDeck", "buttons 3 and 4", function()
     local out = {}
     for b, btn in pairs(btns) do
-        if shown[b] then for _, e in ipairs(X.DeckEntries(btn)) do out[#out + 1] = e end end
+        if shown[b] then for _, e in ipairs(X.DeckEntries(btn)) do e.b = b; out[#out + 1] = e end end
     end
     return out
 end)

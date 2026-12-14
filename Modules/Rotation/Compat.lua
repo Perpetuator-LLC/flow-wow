@@ -606,7 +606,12 @@ end
 -- When the game hides the target's auras, falls back to what you cast on
 -- it (A.RememberDebuff): the same target, within the debuff's duration.
 local DEBUFF_DURATION = { ["Moonfire"] = 9, ["Rake"] = 9, ["Rip"] = 12,
-                          ["Demoralizing Roar"] = 30, ["Faerie Fire"] = 40, ["Insect Swarm"] = 12 }
+                          ["Demoralizing Roar"] = 30, ["Faerie Fire"] = 40, ["Insect Swarm"] = 12,
+                          -- (0.35.983) The other classes' (first guesses, the shortest rank's: only used when the game hides
+                          -- the target's effects; too short only means the ring comes back a little early.)
+                          ["Corruption"] = 12, ["Curse of Agony"] = 24, ["Immolate"] = 15, ["Siphon Life"] = 30,
+                          ["Curse of Weakness"] = 120, ["Shadow Word: Pain"] = 18, ["Devouring Plague"] = 24,
+                          ["Serpent Sting"] = 15, ["Hunter's Mark"] = 120, ["Flame Shock"] = 12, ["Rend"] = 9 }
 local debuffs = {}   -- [spell] = { guid, ends }
 function A.RememberDebuff(name, guid, now)
     local d = DEBUFF_DURATION[name]

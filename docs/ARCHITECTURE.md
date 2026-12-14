@@ -149,6 +149,30 @@ rotation in use (`E:Definition()` nil: a class's first guess left off) `E:Choose
 `BB.BuffRows`, `BB.BuffRowText` pure) list each buff rule, on or off, due or why not, and how often others'
 buffs were read or hidden (`E.groupRead`, `E.GroupReadText`).
 
+(0.35.983) **The fight's spells in priority order** are `ns.fightOrder` (`Modules/Rotation/FightOrder.lua`). One
+order per form, best first: a class's `def.fightOrder` (a list or `function(engine, form, stealthed)`), else its
+own presses for the form (`formKeys` / `fightKeys`: the key's, Ctrl's and Shift's lists in turn, then Alt's and
+Ctrl + Shift's; `FO.FromEntry`) and its priority list's attacks; never its heals, buffs, cures or the rare
+utilities (`FO.Skips`). `FO.Cells` lists the presses of the buttons with Fight in dealing order (every key, then
+every Shift, Ctrl, Ctrl + Shift, Alt; a button that also heals keeps Shift and Alt) and `FO.Deal` fills them.
+`FO.LockOf` is the key's spell for the fight (the class's `pullLock`, else Flow's pick when it's a fight spell,
+else the first). In the plan the order is candidates of `from = "order"` (`c.order`, `c.lock`) placed by an
+"order" pass of `BP.Allocate` before the homes (pins first, the lock on no other press); the class's own presses
+for button 1 (`BP.ClassPresses`) step aside while it is on. `FO.FormKeys` hands `C.FormPlan` each form's dealt
+row so a change of form mid-fight agrees. A class whose first rotation is off (`E.InUse`) still gets its order
+(`FO.Def`), and `FO.KeyStep` / `FO.PullLock` fill button 1's key from it. `ns.db.buttonsFightOrder == false`
+turns it off. **The ring** on the press to use next is `ns.fightMark` (`FightMark.lua`): `FM.Pick` over the
+fight buttons' presses (button 1's read from its secure attributes) by `FO.Due` (known, usable, off its own
+cooldown, your effect not on the target for more than `FO.DOT_LEFT`), or the rotation's pick when one is in use;
+painted through `HeldRing.lua` (`frame.fightNext`, deck entries carry their button `b`) and an edge of Flow's own
+round a big icon. **The pet** is `ns.petSend` (`PetSend.lua`, opt-in `ns.db.petSendOn`): Flow never sends a pet
+itself (a protected action); with the tick and a pet out, button 1's plain key is bound (`Cast.lua C.PetCommand`,
+a key command `MACRO Flow Pet` through `SetOverrideBindingMacro`) to a character macro written out of a fight
+(`PS.Ensure`) for the key's spell. `PS.Judge` / `PS.Verdict` measure each pull's pet start (per character,
+`ns.db.petSend.log`); the advisor `petSend` says it once when late. **First-time set-up** (`ButtonsView.lua`
+`V.CHOICES`, one per count up to `J.MAX`; `V.GuideDone`): once done every picked button shows until the first
+fight ends (`ButtonPreview.lua PV.SetFresh` / `PV.Fresh`) and `V.FirstKeyWords` says what button 1's key casts.
+
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,
      stat weights per role, weapon speed preference, armor/weapon proficiency.

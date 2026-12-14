@@ -168,7 +168,25 @@ local function setAction(s)
         btn:SetAttribute("type", nil)
     end
     macro, lockedSpell = text, s and s.spell
-    C:SetKeyCommand(C.KeyCommandFor(s, C.HasStartAttack()))
+    C.lastStep = s
+    C:SetKeyCommand(C.KeyCommandFor(s, C.HasStartAttack()) or C.PetCommand(s))
+end
+-- (0.35.983) "Send my pet as I press button 1's key" (PetSend.lua, off unless you tick it): the key runs
+-- a macro of the game's own that sends the pet and casts the key's spell, instead of clicking Flow's
+-- button. nil: the key clicks the button, as always.
+function C.PetCommand(s)
+    local PS = ns.petSend
+    if not (PS and PS.Command) then return nil end
+    local ok, cmd = pcall(PS.Command, s)
+    return ok and cmd or nil
+end
+-- The key's command worked out again for the step it holds (the pet's macro became ready, or the
+-- setting changed). Out of a fight only.
+function C.RefreshKeyCommand()
+    if InCombatLockdown() or not btn then return false end
+    local s = C.lastStep
+    C:SetKeyCommand(C.KeyCommandFor(s, C.HasStartAttack()) or C.PetCommand(s))
+    return true
 end
 
 -- Where the key's bind and the held-modifier tag sit. On its own: above
@@ -748,7 +766,11 @@ function C:ApplyKey()
     local bound = C.BoundSlots(slotText, C.formPlan)
     appliedSig = C.BoundSig(bound)
     for _, key in ipairs(self:Keys()) do
-        if keyCommand then SetOverrideBinding(owner, true, key, keyCommand)
+        -- (0.35.983) A macro of the game's own (the pet's, PetSend.lua): by its name where the game has
+        -- that call (as Flow Look's key), else as the binding command "MACRO name".
+        local macroName = keyCommand and keyCommand:match("^MACRO (.+)$")
+        if macroName and SetOverrideBindingMacro then SetOverrideBindingMacro(owner, true, key, macroName)
+        elseif keyCommand then SetOverrideBinding(owner, true, key, keyCommand)
         else SetOverrideBindingClick(owner, true, key, "FlowCastButton", "LeftButton") end
         -- The queue: a modifier is bound while its slot has something on it, or
         -- a form you can change to in a fight has (C.BoundSlots, 0.35.942).
@@ -1027,6 +1049,15 @@ function C.SetFormKeys()
     end
     local slots = C.FormSlots()
     local stances = A.StanceSpells()
+    -- (0.35.983) Each form's spells in their priority order, dealt across the buttons that fight, so a
+    -- change of form in a fight gives button 1 the presses the plan would (FightOrder.lua FO.FormKeys).
+    local FO = ns.fightOrder
+    if keys and FO and FO.On and FO.On() and FO.FormKeys then
+        local okF, dealt = pcall(FO.FormKeys, keys, def, FO.FightButtons(), function(spell) return E:Knows(spell) end, E, slots,
+            ns.buttonPlan and ns.buttonPlan.UTILITY or nil)
+        if okF and type(dealt) == "table" then keys = dealt
+        elseif not okF then ns:Log("rotation", "form key: the fight order: " .. tostring(dealt)) end
+    end
     local cond, plan = C.FormPlan(stances, keys, function(spell) return E:Knows(spell) end, slots)
     -- (0.35.910) Your own spells for button 1's presses, per form, in a fight: over the class's.
     local okO, mine = pcall(function()
@@ -1165,6 +1196,14 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         local s = E.current
         local def = E:Definition()
         local spell = def and def.pullLock and def.pullLock(s, E) or (s and s.spell)
+        -- (0.35.983) A class without a pullLock (and one whose first rotation is off: no pick at all, the
+        -- key was empty all fight): the first of its fight order (FightOrder.lua), never a buff Flow was
+        -- about to suggest.
+        local FO = ns.fightOrder
+        if FO and FO.PullLock then
+            local okO, first = pcall(FO.PullLock, def, s, spell)
+            if okO then spell = first end
+        end
         -- (0.35.881) In a form your class has no list for (Aquatic Form), nothing that would take you out
         -- of it: the key stays empty (FormsNoList.lua; the pull record had Wrath there).
         local FN = ns.formsNoList

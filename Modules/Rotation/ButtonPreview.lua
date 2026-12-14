@@ -53,6 +53,12 @@ function PV.TargetStep()
     local E = ns.rotation
     local def = E and E.Definition and E:Definition()
     local ok, spell = pcall(function() return def and def.pullLock and def.pullLock(nil, E) end)
+    -- (0.35.983) A class without a pullLock, or whose rotation is off: the first of its fight order
+    -- (FightOrder.lua), the spell the pull locks the key to. It showed nothing for the seven classes.
+    if not (ok and spell) and ns.fightOrder and ns.fightOrder.Now then
+        local okO, _, lock = pcall(ns.fightOrder.Now)
+        ok, spell = okO, okO and lock or nil
+    end
     if not (ok and spell) then return nil end
     -- (0.35.881) Not one that would take you out of a form your class has no list for (FormsNoList.lua).
     local FN = ns.formsNoList
@@ -101,6 +107,15 @@ function PV.AfterFight()
     local AF = ns.afterFight
     return AF ~= nil and AF.Up() or false
 end
+-- (0.35.983) Just set up (Flow Buttons' first-time guide): every button you picked shows, out of a fight,
+-- until your first fight is over or PV.FRESH_SECS pass, whether or not anything is due on it.
+PV.FRESH_SECS = 600
+PV.freshUntil = nil
+-- Pure: still fresh at now? until: PV.freshUntil.
+function PV.FreshAt(untilAt, now) return untilAt ~= nil and now < untilAt end
+function PV.Fresh() return PV.FreshAt(PV.freshUntil, GetTime()) end
+function PV.SetFresh(on) PV.freshUntil = on and (GetTime() + PV.FRESH_SECS) or nil end
+ns:On("PLAYER_REGEN_ENABLED", function() PV.freshUntil = nil end)
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function(_, dt)
     if InCombatLockdown() then
@@ -111,7 +126,7 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     -- the right one because it doesn't show." (0.35.858: moving is edit mode's, ns.buttonEdit.)
     -- (0.35.877) And for a while after a fight, while you heal (AfterFight.lua: "keep them up for 5 to 10
     -- seconds after combat; each heal restarts that timer").
-    PV.Step(PV.setup or PV.AfterFight() or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())), dt)
+    PV.Step(PV.setup or PV.Fresh() or PV.AfterFight() or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())), dt)
 end)
 PV._Begin, PV._Finish = begin, finish   -- (tests)
 

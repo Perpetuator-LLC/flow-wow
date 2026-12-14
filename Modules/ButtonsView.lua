@@ -674,9 +674,18 @@ V._Frame = function() return frame end   -- (tests)
 -------------------------------------------------------------------------------
 V.CHOICES = {
     { n = 1, text = "One button", note = "It does everything: your fight, heals, buffs, food. The simplest start." },
-    { n = 2, text = "Two buttons", note = "Button 1 for your fight, button 2 for you: heals, potions, food, buffs." },
-    { n = 3, text = "Three buttons", note = "Those two, and button 3 that buffs and heals your group (heals on whoever your mouse is over)." },
+    { n = 2, text = "Two buttons", note = "Button 1 for your fight, button 2 for you: heals, cures, food, buffs." },
+    { n = 3, text = "Three buttons", note = "Button 1 fights, button 2 heals you, cures and rests, button 3 buffs and heals your group." },
+    -- (0.35.983) The buttons go to four (J.MAX): the guide offered only three ("no 4").
+    { n = 4, text = "Four buttons", note = "Buttons 1 and 2 share your fight spells, best first; button 3 heals you, cures and rests; button 4 buffs and heals your group." },
 }
+-- (0.35.983) Pure: the guide offers every count the buttons can have, each with its note.
+function V.ChoicesFit(max, choices)
+    choices = choices or V.CHOICES
+    if #choices ~= max then return false end
+    for i, c in ipairs(choices) do if c.n ~= i or type(c.note) ~= "string" or c.note == "" then return false end end
+    return true
+end
 local function buildGuide(f)
     local g = CreateFrame("Frame", nil, f)
     g:SetPoint("TOPLEFT", 0, -26); g:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -719,7 +728,7 @@ function V:Guide()
     if InCombatLockdown() then V.guideWaits = true return false end
     V.guideWaits = nil
     V:Open()
-    frame:SetSize(math.max(frame:GetWidth(), 420), math.max(frame:GetHeight(), 260))
+    frame:SetSize(math.max(frame:GetWidth(), 420), math.max(frame:GetHeight(), 310))
     local g = frame.guide or buildGuide(frame)
     g:Show()
     V.guiding = nil
@@ -745,12 +754,45 @@ function V.GuideNext()
     startCapture(b, 1)
     frame.cap.text:SetText(string.format("Press the key for the %s\n|cffaaaaaa(Escape: skip it)|r", J().ButtonName(b)))
 end
+-- (0.35.983) Pure: what to say about button 1 once the buttons are set up. first: the spell its key
+-- casts at your first enemy (FightOrder.lua's first; nil: none known); key: its key (nil: none).
+function V.FirstKeyWords(first, key)
+    if not key or key == "" then
+        return "|cffffd200Button 1 has no key yet.|r Flow Buttons (/flow jobs): click its key and press one."
+    end
+    if not first then
+        return "|cffffd200Button 1 has nothing to cast for your class yet.|r Give its key a spell: right-click button 1, Flow Buttons, click a press and pick one."
+    end
+    return string.format("Target an enemy and press %s: button 1 casts %s.", key, first)
+end
+function V.FirstKeyNow()
+    local FO = ns.fightOrder
+    local first
+    if FO and FO.Now then
+        local ok, _, lock = pcall(FO.Now)
+        first = ok and lock or nil
+    end
+    return V.FirstKeyWords(first, J().KeyOf(1, 1))
+end
 function V.GuideDone(text)
+    local finished = V.guiding ~= nil
     V.guiding = nil
     if frame and frame.guide then frame.guide:Hide() end
     if frame and frame.cap then frame.cap:Hide() end
     if ns.db then ns.db.buttonsAsked = true end
-    say(text)
+    -- (0.35.983) "I picked one, bound Q, pressing Q cast nothing and the button never appeared." Every
+    -- button you picked shows now, out of a fight, until your first fight is over (ButtonPreview.lua
+    -- PV.Fresh), whether or not anything is due; and button 1's key is said in one line: what it casts,
+    -- or what to do when it has nothing (never a silent key).
+    local okW, words = false, nil
+    if finished then
+        local PV = ns.buttonPreview
+        if PV and PV.SetFresh then pcall(PV.SetFresh, true) end
+        if ns.reveal and ns.reveal.Show then pcall(ns.reveal.Show, ns.reveal, "icon", true) end
+        okW, words = pcall(V.FirstKeyNow)
+        if okW and words then ns:Print(words) end
+    end
+    say(text .. ((okW and words) and ("  " .. words) or ""))
     V:Fill()
 end
 -- When the target button first appears on a new install.

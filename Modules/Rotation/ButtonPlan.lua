@@ -20,6 +20,9 @@
 -- these jobs" fills its empty presses with the best left of the other jobs (never
 -- a fight spell on a button that doesn't fight). Button 1's key is always Flow's
 -- own pick (the fight's, your rotation's, your route's): the plan keeps off it.
+-- (0.35.983) The fight's own spells go first, in their priority order, onto the
+-- easiest presses of every button with Fight (FightOrder.lua): each key, then
+-- each Shift, Ctrl, Ctrl + Shift, Alt. Button 1's key holds the first of them.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -136,7 +139,7 @@ BP.JOB_ONLY = { world = true }
 -- seen: { [id] = true } already on a key somewhere (added to).
 --   -> { [b] = { key = step, shift = step, ctrl = step, alt = step, more = step } },
 --      and why each press got its step (0.35.866, for the pull record, PullRecord.lua):
---      { [b] = { [slot] = "pin" | "class" | "yours" | "now" | "home" | "rare" | "deal" | "fill" | "up" } }
+--      { [b] = { [slot] = "pin" | "class" | "yours" | "now" | "order" | "home" | "rare" | "deal" | "fill" | "up" } }
 -- The best first, by score; a spell keeps its press from one moment to the next while the scores
 -- do (what's due now isn't moved ahead: "a press keeps its spell" beats a press that jumps).
 -- (0.35.878) A button's pinned presses may say why (btn.pinWhy[slot]: "class", your class's own press for
@@ -219,6 +222,47 @@ function BP.Allocate(cands, buttons, seen, homes)
             end
         end
     end
+    -- (0.35.983) The fight's spells in their order (c.order: FightOrder.lua), best first onto the easiest
+    -- presses of every button with Fight: each key, then each Shift, Ctrl, Ctrl + Shift, Alt. "Button 1 Q is
+    -- the highest priority ... button 2 the second, E, then shift Q the third, and shift E the fourth." The
+    -- one the key holds for the fight (c.lock) is button 1's key's: it takes no other press. A press you gave
+    -- a spell is passed over, and a spell you put somewhere stays only there. Button 1's key out of a fight
+    -- is Flow's pick of the moment, so its spell may also be on its own press (the presses stay put).
+    do
+        local ordered = {}
+        for _, e in ipairs(list) do if e.c.order then ordered[#ordered + 1] = e.c end end
+        if #ordered > 0 then
+            table.sort(ordered, function(x, y) return x.order < y.order end)
+            local FO = ns.fightOrder
+            local placed, keyId = {}, nil
+            for _, btn in ipairs(buttons) do
+                if btn.keyHeld and btn.pinned then keyId = keyId or BP.Id(btn.pinned.key) end
+                for _, slot in ipairs(BP.SLOTS) do
+                    local id = BP.Id(out[btn.b][slot])
+                    if id and not (slot == "key" and btn.keyHeld) then placed[id] = true end
+                end
+            end
+            for _, c in ipairs(ordered) do if c.lock then placed[BP.Id(c.step)] = true end end
+            local at = 1
+            local function nextOne()
+                while ordered[at] do
+                    local c = ordered[at]
+                    at = at + 1
+                    local id = BP.Id(c.step)
+                    if not c.drops and not placed[id] and (not seen[id] or id == keyId) then return c end
+                end
+            end
+            for _, slot in ipairs(BP.SPLIT) do
+                for _, btn in ipairs(buttons) do
+                    local heals = btn.kinds and btn.kinds.heal and true or false
+                    if btn.fights and open(btn, slot) and not (FO and FO.Takes and not FO.Takes(slot, heals)) then
+                        local c = nextOne()
+                        if c then take(btn, slot, c, "order"); placed[BP.Id(c.step)] = true end
+                    end
+                end
+            end
+        end
+    end
     -- (0.35.878) Each spell back on its own press, if it's free and the spell still fits the button.
     local byB = {}
     for _, btn in ipairs(buttons) do byB[btn.b] = btn end
@@ -280,7 +324,7 @@ function BP.Allocate(cands, buttons, seen, homes)
             for _, slot in ipairs(BP.SLOTS) do
                 local s, w = out[btn.b][slot], why[btn.b][slot]
                 local id = BP.Id(s)
-                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and w ~= "now" and not claimed[btn.b .. ":" .. slot] then
+                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and w ~= "now" and w ~= "order" and not claimed[btn.b .. ":" .. slot] then
                     local kind
                     for _, e in ipairs(list) do if e.c.step == s then kind = e.c.kind break end end
                     if kind ~= "world" then
@@ -433,15 +477,41 @@ function BP.Candidates(fight)
                 drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from,
                 -- (0.35.948: it takes its button's key, BP.Allocate; 0.35.956: a buff that's off too, "soft")
                 now = (due and ((BP.PASSING[from or ""] and true) or (BP.KEY_WHEN_DUE[from or ""] and "soft"))) or nil }
+            return out[#out]
         end
+        return nil
     end
     local ctx = E.lastCtx
     local hostile = fight or (ctx and ctx.hostile == true) or false
+    -- (0.35.983) A class whose rotation is off has no reading of the moment: an enemy targeted still makes
+    -- its fight spells due (the button they're on shows for them).
+    if not hostile and not ctx and ns.fightOrder and ns.fightOrder.Enemy then
+        local okE, enemy = pcall(ns.fightOrder.Enemy)
+        hostile = okE and enemy or false
+    end
     local hurt = fight or (tonumber(E.hurt) or 0) > 0 or (ctx and ctx.lowHealth == true) or false
     local deadFriend = UnitExists("target") and yes(UnitIsDead("target")) and yes(UnitIsFriend("player", "target")) or false
     local healUnit = "auto"   -- (each button's own: BP.WithUnits)
+    -- (0.35.983) The fight's spells in their one order (FightOrder.lua): placed best first across the
+    -- buttons with Fight. Also for a class whose first rotation is off: its list still orders the presses.
+    local FO = ns.fightOrder
+    local okO, order, lockSpell, untested = false, nil, nil, nil
+    if FO and FO.On and FO.On() then okO, order, lockSpell, untested = pcall(FO.Now) end
+    local ordered = okO and type(order) == "table" and #order > 0
+    if ordered then
+        for i, spell in ipairs(order) do
+            local c = add({ spell = spell, kind = "damage", unit = "target", reason = FO.Reason(i, untested) }, "attack", 100 - i * 0.05, nil, hostile, "order")
+            if c then c.order, c.lock = i, (spell == lockSpell) or nil end
+        end
+    end
     -- Attacks: what the key would hold at the pull, then the rest of your fight's spells in order.
-    if def then
+    if def and ordered then
+        local okS, stop = pcall(ns.queue.StopFor, E.INTERRUPTS, knows, function(spell)
+            local ok, can, noPower = pcall(ns.api.Usable, spell)
+            return ok and (yes(can) or noPower == true)
+        end)
+        if okS and stop then add({ spell = stop, kind = "damage", unit = "target" }, "attack", 92, nil, hostile, "interrupt") end
+    elseif def then
         local okL, lock = pcall(function() return def.pullLock and def.pullLock(nil, E) end)
         if okL and lock then add({ spell = lock, kind = "damage", unit = "target" }, "attack", 100, nil, hostile, "lock") end
         local okM, more = pcall(ns.queue.MoreList, def, knows, E)
@@ -837,7 +907,16 @@ function BP.Plan(fight, keyStep)
     -- (0.35.878) Button 1's presses from your class, your own pins (0.35.879), and each spell's press.
     local def = E.Definition and E:Definition()
     local okC, class = false, nil
-    if BP.ClassOn() then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
+    -- (0.35.983) With the fight's spells in priority order across the buttons (FightOrder.lua) the class's
+    -- presses are that order's; in a fight the spell the key was locked to is the one that takes no press.
+    local orderOn = false
+    for _, c in ipairs(cands) do if c.order then orderOn = true break end end
+    if orderOn and fight and keyId then
+        local isOne = false
+        for _, c in ipairs(cands) do if c.order and BP.Id(c.step) == keyId then isOne = true break end end
+        if isOne then for _, c in ipairs(cands) do if c.order then c.lock = (BP.Id(c.step) == keyId) or nil end end end
+    end
+    if BP.ClassOn() and not orderOn then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
     local pins = BP.PinsNow and BP.PinsNow(cands, fight) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
     local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
@@ -942,7 +1021,7 @@ function BP.Lines()
             local s = row[slot]
             local star = (s and due and due[BP.Id(s)]) and "*" or ""
             local w = okP and cache.plan == plan and cache.why and cache.why[b] and cache.why[b][slot]   -- (0.35.879: yours, class, home)
-            if s and (w == "yours" or w == "class" or w == "home" or w == "now") then star = star .. " (" .. w .. ")" end
+            if s and (w == "yours" or w == "class" or w == "home" or w == "now" or w == "order") then star = star .. " (" .. w .. ")" end
             parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", star)
         end
         out[#out + 1] = string.format("  button %d (%s%s): %s", b, J.JobWords and J.JobWords(b) or "?", J.Only(b) and ", only these" or "", table.concat(parts, ", "))

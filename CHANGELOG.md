@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.35.983
+
+Your fight spells in priority order across your easy buttons, the press to use next ringed, your pet
+sent as you cast (if you want it), and the first-time set-up fixed. None of it checked in game yet.
+
+- **Fight spells best first, easiest presses first.** With Fight on two buttons (Q and E), your fight
+  spells now go Q, E, Shift + Q, Shift + E, Ctrl + Q, Ctrl + E, then Ctrl + Shift and Alt: the
+  highest priority on the easiest press. Before, a new warlock had nothing on Q and its spells dealt
+  by name onto button 2. Button 1's key holds your first fight spell for the whole fight. A spell you
+  gave a press stays there. The druid's forms and the paladin follow the same rule. *Flow Settings,
+  Easy keys: "Fight spells in priority order across your Fight buttons" (on).*
+- **Button 1's key always casts, for every class.** Hunters, mages, priests, rogues, shamans,
+  warlocks and warriors (whose first rotation is still off by default) now get their buttons and
+  button 1's key from their class's list, instead of an empty key. Those lists are first guesses: the
+  tooltips say "not checked in game yet".
+- **The press to use next is ringed in orange.** In a fight, or with an enemy targeted, the first of
+  your fight spells you can cast now is ringed on its button: a damage over time still on the target
+  steps aside, a spell on cooldown waits. *Flow Settings, Easy keys: "Ring the fight spell to press
+  next" (on).*
+- **Warlocks, priests and hunters: their damage over time spells** (Corruption, Curse of Agony,
+  Immolate, Shadow Word: Pain, Serpent Sting) are in their first rotations now, each only while it
+  isn't on the target.
+- **Your pet goes as you start to cast** (warlock, hunter; off until you tick it). Button 1's own key
+  runs a macro of the game's ("Flow Pet": `/petattack`, then the key's spell), so the pet starts with
+  your cast instead of after it lands. Flow also measures how late your pet starts and, if it keeps
+  starting after your first spell lands, says so once in Flow Improvements. *Flow Settings, Easy keys:
+  "Send my pet as I press button 1's key (not checked in game yet)".*
+- **First-time set-up:** the guide offers 1, 2, 3 **and 4** buttons, each saying what it does. Once
+  you've picked and bound your keys, every button you picked shows straight away (until your first
+  fight is over), and one line says what button 1's key casts, or what to do if it has nothing.
+- Diagnostics: "fight order" (the order, where each press goes, what's ringed) and "pet" (the macro,
+  the pet bar, how late the pet was in each pull).
+
 ## 0.35.982
 
 - **Every spec's upgrade mark has a picture** (not checked in game yet). A warlock's or priest's marks on

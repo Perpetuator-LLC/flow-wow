@@ -1090,7 +1090,13 @@ local function tick()
         local okK, k = pcall(ns.buffButton.RestKey)
         if okK and k then s = k end
     end
-    E.keyFrom = s and (s.restKey and "rest (nothing to fight)" or "your rotation or Flow Actions") or "nothing"
+    -- (0.35.983) An enemy targeted and nothing picked (a class without a rotation in use): the first of
+    -- your fight spells, the one the pull locks the key to, so the press that starts the fight casts.
+    if not s and not InCombatLockdown() and ns.fightOrder and ns.fightOrder.KeyStep then
+        local okO, first = pcall(ns.fightOrder.KeyStep)
+        if okO and first then s = first end
+    end
+    E.keyFrom = s and (s.restKey and "rest (nothing to fight)" or s.fightOrder and "your fight order (FightOrder.lua)" or "your rotation or Flow Actions") or "nothing"
     E.shown = s   -- what the key does out of a fight (Cast.lua sets it)
     -- The icon shows what a press of your key casts now (ns.KeyView): in a
     -- fight, what it was set to at the pull, with the advice it can't do in
@@ -1244,7 +1250,7 @@ local function tick()
         slot.entry = e
         if e then
             slot.advised = E.adviceSlot == name
-            local okS, errS = pcall(drawSlot, slot, e, now, ns.heldRing.State(name, mod, slot.advised))
+            local okS, errS = pcall(drawSlot, slot, e, now, ns.heldRing.State(name, mod, slot.advised or slot.fightNext))
             if not okS then E.lastError, E.lastErrorAt = "queue icon: " .. tostring(errS), GetTime() end
             slot:Show()
         else
@@ -1343,7 +1349,7 @@ local timedStatus = ns.perf.Wrap("status icons (1/s)", renderStatus)   -- (/flow
 ns:Register("pressDeck", "target button", function()
     local out = {}
     local Q = ns.queue
-    for i, slot in ipairs(icon and icon.deck or {}) do out[#out + 1] = { slot = Q and Q.ORDER[i], frame = slot, label = slot.mod } end
+    for i, slot in ipairs(icon and icon.deck or {}) do out[#out + 1] = { slot = Q and Q.ORDER[i], frame = slot, label = slot.mod, b = 1 } end
     return out
 end)
 ns:OnLoad(function(saved)

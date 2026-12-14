@@ -453,7 +453,7 @@ function K.DeckEntries()
     local out = {}
     for _, slot in ipairs(K.SLOTS) do
         local ic = icons[slot]
-        if ic then out[#out + 1] = { slot = slot, frame = ic, label = ic.label } end
+        if ic then out[#out + 1] = { slot = slot, frame = ic, label = ic.label, b = 2 } end
     end
     return out
 end

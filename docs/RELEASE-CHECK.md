@@ -1,7 +1,7 @@
 # Release check: what to try in game before the next release
 
 The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
-changed after it, 0.35.746 to 0.35.981: about 200 versions, 300 changelog entries. It is cut down to
+changed after it, 0.35.746 to 0.35.983: about 200 versions, 300 changelog entries. It is cut down to
 what one person can do in an evening: the risky things first (the secure buttons, the route's
 rules, saved data), then each new view once, then small fixes in groups. Every entry the
 changelog marks "not checked in game yet" is here, marked **(unchecked)**.
@@ -23,6 +23,23 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 2. `/console scriptErrors 1` and leave it on for the evening. **See:** no error window
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
+
+## 0c. Fight order, the ring, the pet, the first-time set-up (0.35.983; all unchecked)
+
+- [ ] F1. With two buttons both on Fight (Q and E), target an enemy. **See:** your first fight spell on
+  Q, the second on E, the third on Shift + Q, the fourth on Shift + E. A warlock or other class with
+  its first rotation off: Q isn't empty, and pressing it casts. Druid: the same order in caster, cat
+  and bear (change form in a fight: Q and its presses follow).
+- [ ] F2. Fight with a damage over time spell. **See:** an orange ring on the press to use next; once
+  the dot is on the target the ring moves to the next one, and comes back as it runs out.
+- [ ] F3. Warlock or hunter with a pet: tick "Send my pet as I press button 1's key", target, press Q.
+  **See:** the pet goes at the start of your cast and the spell casts. Then `/reload` and the
+  diagnostics' "pet": the pulls marked "[key sent the pet]" with the pet starting early. If Q casts
+  nothing with it on, untick it and say so.
+- [ ] F4. On a fresh character with `/flow reveal reset` and Flow's saved data cleared: target an
+  enemy. **See:** the guide with four choices; pick each in turn (`/flow jobs` to go again), bind keys
+  (Escape skips one). **See:** every button you picked on screen at once, and a chat line saying what Q
+  casts; Q casts it at the enemy.
 
 ## 0b. Landed while this list was written (0.35.946 to 0.35.952; all unchecked)
 

@@ -11,7 +11,9 @@
 --   * kept: self buffs (armor, shouts, shields) out of a fight, auto attack,
 --     the single-target attack list, a group attack, self-heals, and the
 --     Alt key's interrupt or stun;
---   * left out on purpose: damage-over-time spells (no debuff read here, so
+--   * (0.35.983) damage-over-time spells are in now, for the warlock, priest and hunter: each only
+--     while A.Debuff says yours is not on the target (see dot() below);
+--   * left out on purpose: (until 0.35.983 damage-over-time spells: no debuff read here, so
 --     they would be suggested again and again), pets, stealth and stances,
 --     channelled spells, wands, and anything cast on another player.
 --
@@ -61,6 +63,17 @@ end
 local function hit(spell, reason, when)
     return { spell = spell, target = true, reason = reason, adaptive = false,
         when = when or function(c) return c.hostile end }
+end
+
+-- (0.35.983) An effect of yours that stays on the target (Corruption, Immolate, a sting): only while
+-- it isn't there, or is about to end. A.Debuff reads your own effects on the target, and where the
+-- game hides them goes by what you cast (Compat.lua). Until this there were none here at all.
+local function dot(spell, reason)
+    return hit(spell, reason or (spell .. " isn't on the target"), function(c)
+        if not c.hostile then return false end
+        local ok, found, left = pcall(A.Debuff, "target", spell)
+        return not (ok and found and (left or 0) > 1.5)
+    end)
 end
 
 local function melee()
@@ -128,9 +141,15 @@ local function fightKeys(ctrl, alt)
     return function() return { ctrl = ctrl, alt = alt } end
 end
 
+-- (0.35.983) fightOrder: the fight's spells, best first: the order they take the easy buttons' presses
+-- in (Modules/Rotation/FightOrder.lua: button 1's key, button 2's key, then each one's Shift, Ctrl ...).
+-- Used for where the spells sit even while the rotation itself is off (a key that casts your first
+-- fight spell beats an empty one); like everything here, a first guess, not checked in game.
+
 register("MAGE", {
     heals = {},
     fightKeys = fightKeys({ "Fire Blast", "Frost Nova" }, { "Counterspell" }),
+    fightOrder = { "Fire Blast", "Frostbolt", "Fireball", "Arcane Missiles", "Frost Nova", "Cone of Cold", "Arcane Explosion", "Counterspell", "Scorch" },
     priority = join(
         oneOf({ "Mage Armor", "Ice Armor", "Frost Armor" }, 30, "No armor on"),
         { upkeep("Arcane Intellect", { "Arcane Intellect", "Arcane Brilliance" }, 60, "Arcane Intellect missing or running out") },
@@ -151,10 +170,12 @@ register("MAGE", {
 register("PRIEST", {
     heals = { "Flash Heal", "Heal", "Greater Heal", "Lesser Heal" },
     fightKeys = fightKeys({ "Mind Blast", "Smite" }, { "Psychic Scream" }),
+    fightOrder = { "Shadow Word: Pain", "Mind Blast", "Smite", "Holy Fire", "Mind Flay", "Devouring Plague", "Psychic Scream" },
     priority = join(
         { upkeep("Power Word: Fortitude", { "Power Word: Fortitude", "Prayer of Fortitude" }, 60, "Fortitude missing or running out"),
           upkeep("Inner Fire", { "Inner Fire" }, 0, "Inner Fire is off") },
         {
+            dot("Shadow Word: Pain"),
             hit("Mind Blast", "Mind Blast"),
             hit("Smite", "Smite"),
         }),
@@ -163,6 +184,7 @@ register("PRIEST", {
 register("SHAMAN", {
     heals = { "Lesser Healing Wave", "Healing Wave" },
     fightKeys = fightKeys({ "Stormstrike", "Earth Shock" }, { "Earth Shock" }),
+    fightOrder = { "Stormstrike", "Flame Shock", "Earth Shock", "Lightning Bolt", "Frost Shock", "Chain Lightning" },
     priority = join(
         melee(),
         { upkeep("Lightning Shield", { "Lightning Shield", "Water Shield" }, 0, "No shield on") },
@@ -176,14 +198,16 @@ register("SHAMAN", {
 register("WARLOCK", {
     heals = {},
     fightKeys = fightKeys({ "Shadow Bolt" }, {}),
+    fightOrder = { "Corruption", "Curse of Agony", "Immolate", "Shadow Bolt", "Siphon Life", "Drain Life", "Searing Pain", "Curse of Weakness" },
     priority = join(
         oneOf({ "Fel Armor", "Demon Armor", "Demon Skin" }, 30, "No armor on"),
-        { hit("Shadow Bolt", "Shadow Bolt") }),
+        { dot("Corruption"), dot("Curse of Agony"), dot("Immolate"), hit("Shadow Bolt", "Shadow Bolt") }),
 })
 
 register("WARRIOR", {
     heals = {},
     fightKeys = fightKeys({ "Mortal Strike", "Bloodthirst", "Heroic Strike" }, { "Pummel", "Shield Bash" }),
+    fightOrder = { "Mortal Strike", "Bloodthirst", "Rend", "Heroic Strike", "Overpower", "Execute", "Thunder Clap", "Hamstring", "Pummel", "Shield Bash" },
     priority = join(
         { upkeep("Battle Shout", { "Battle Shout" }, 30, "Battle Shout missing or running out") },
         melee(),
@@ -206,6 +230,7 @@ register("WARRIOR", {
 register("ROGUE", {
     heals = {},
     fightKeys = fightKeys({ "Sinister Strike", "Eviscerate" }, { "Kick" }),
+    fightOrder = { "Sinister Strike", "Eviscerate", "Slice and Dice", "Backstab", "Gouge", "Kick", "Kidney Shot" },
     priority = join(
         melee(),
         {
@@ -220,12 +245,14 @@ register("ROGUE", {
 register("HUNTER", {
     heals = {},
     fightKeys = fightKeys({ "Arcane Shot", "Raptor Strike" }, { "Concussive Shot" }),
+    fightOrder = { "Serpent Sting", "Arcane Shot", "Hunter's Mark", "Concussive Shot", "Multi-Shot", "Raptor Strike", "Wing Clip", "Mongoose Bite" },
     priority = join(
         { upkeep("Aspect of the Hawk", { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Cheetah",
             "Aspect of the Viper", "Aspect of the Wolf", "Aspect of the Beast", "Aspect of the Pack",
             "Aspect of the Wild", "Aspect of the Fox", "Aspect of the Eagle" }, 0, "No aspect on") },
         {
             hit("Raptor Strike", "Raptor Strike: they're in melee range"),
+            dot("Serpent Sting"),
             hit("Arcane Shot", "Arcane Shot"),
             { spell = "Auto Shot", target = true, reason = "Start shooting",
               when = function(c) return c.hostile and not A.IsCurrent("Auto Shot") end },

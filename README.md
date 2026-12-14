@@ -205,6 +205,12 @@ whole list, one line a feature with where to click and the version it came in, a
   (Done, its X or Escape) ends edit mode and the empty buttons go: no separate switch. Not in a fight (the
   game won't let the buttons move then); a fight starting ends it, any drag finished where it is. Flow
   Settings' Easy keys has the same two keys for buttons 1 to 4, with "Add a button".
+- **Fight spells best first on the easiest presses** (0.35.983, not checked in game yet): with Fight on
+  several buttons your fight spells go Q, E, Shift + Q, Shift + E, then Ctrl, Ctrl + Shift and Alt, the
+  highest priority on the easiest press; button 1's key holds the first for the fight, for every class
+  (from the class's own list where its first rotation is off). The one to press next is ringed in orange:
+  a damage over time still on the target steps aside. Warlocks and hunters can have button 1's key send
+  the pet as the cast starts (a macro of the game's, off until ticked). All three in Flow Settings, Easy keys.
 - **A third and fourth button**: where they sit: a row under the target button (the self button beside
   them), a column, beside the target button, two pairs, or free (dragged in edit mode). Like the first two, the key
   casts the first of its jobs' steps and Shift, Ctrl, Alt and Ctrl + Shift with it the next ones, shown

@@ -100,7 +100,8 @@ function HR.PaintDeck(entries, mod)
         local f = e.frame
         if f then
             local up = f.IsShown and f:IsShown() or false
-            HR.Paint(f, up and HR.State(e.slot, mod, f.advised) or nil, e.label)
+            -- (0.35.983: f.fightNext: the fight spell to press next, FightMark.lua: the same gold ring.)
+            HR.Paint(f, up and HR.State(e.slot, mod, f.advised or f.fightNext) or nil, e.label)
         end
     end
 end

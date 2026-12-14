@@ -193,6 +193,12 @@ function D:Snapshot(reason, spread)
         { "drops", function() if ns.drops then for _, l in ipairs(ns.drops.Lines()) do print(l) end end end },   -- (0.35.728: Drops.lua)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
+        -- (0.35.983: the fight's spells in priority order, the ring, the pet: FightOrder.lua, FightMark.lua, PetSend.lua)
+        { "fight order", function()
+            if ns.fightOrder then for _, l in ipairs(ns.fightOrder.Lines()) do print(l) end end
+            if ns.fightMark then for _, l in ipairs(ns.fightMark.Lines()) do print(l) end end
+        end },
+        { "pet", function() if ns.petSend then for _, l in ipairs(ns.petSend.Lines()) do print(l) end end end },
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
@@ -258,7 +264,7 @@ function D:Snapshot(reason, spread)
         { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },
         -- (0.35.959: does the game give a zone's levels, and where they differ from the list. Nav/MapZoneLevels.lua)
         { "zone levels", function() if ns.mapZoneLevels and ns.mapZoneLevels.LevelLines then for _, l in ipairs(ns.mapZoneLevels.LevelLines()) do print(l) end end end },
-        -- (0.35.982: each role's icon and whether the game, the class data, a built-in or the role gave it. SpecIcons.lua)
+        -- (0.35.983: each role's icon and whether the game, the class data, a built-in or the role gave it. SpecIcons.lua)
         { "spec icons", function() if ns.specIcons then for _, l in ipairs(ns.specIcons.Lines()) do print(l) end end end },
         { "quest marks", function() if c.quest then c.quest("") end end },
         -- (Your quests, skills and the route, for tools\route-check.ps1.)

@@ -22,6 +22,11 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.983** Fight spells in priority order across your Fight buttons: Q, E, Shift + Q, Shift + E ...; button 1's key holds the first for the fight, for every class (not checked in game). *Flow Settings, Easy keys: "Fight spells in priority order across your Fight buttons"*
+- **0.35.983** The fight spell to press next is ringed in orange; a dot still ticking steps aside (not checked in game). *Flow Settings, Easy keys: "Ring the fight spell to press next"*
+- **0.35.983** Send your pet as you press button 1's key (warlock, hunter; off; not checked in game). *Flow Settings, Easy keys: "Send my pet as I press button 1's key"*; diagnostics "pet"
+- **0.35.983** First-time set-up offers 1 to 4 buttons, shows them all once set, and says what button 1's key casts. *Opens with your first enemy on a new install; `/flow jobs`*
+
 - **0.35.978** Flow Look's key as a job of button 3 or 4: that button's key targets the mob your step names; its other spells stay on Shift, Ctrl and Alt (not checked in game). *Right-click button 3 or 4, Its jobs: "Flow Look's key"*
 - **0.35.977** A job on one button only, if you want it: ticking it on a second button moves it there (off until you tick it). *Flow Settings, Easy keys: "A job is on one button only"*
 - **0.35.977** A class's own buffs belong to the Buffs job: a button with Buffs and "Only these jobs" keeps a paladin's blessings, seals, aura and Righteous Fury. *Right-click a Flow button, Its jobs*
