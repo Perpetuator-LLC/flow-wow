@@ -12,6 +12,19 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
   itself when its head commit arrives on `main`; nobody clicks Merge on the website.
 - Every merge gets its own version number and a thanks line in the changelog. Fixes found in
   review go in **one more commit and version on top**, not into the contributor's commits.
+- **Contributors send one pull request for all their work** (the maintainer's call, 13 Dec 2026:
+  one large pull request beats several small ones; CONTRIBUTING.md says so). Steps 3 and 5's
+  stacked-merge notes are for pull requests already open from before; new ones come as one.
+
+## One large pull request
+
+Steps 1, 2 and 4 as usual, then **one merge** (`Merge PR #N (Name) as x.y.z: what it adds`): its
+`## Unreleased` block, a line per change, numbered as that one version with **one thanks line
+naming the changes** ("Thanks, Name: pull request N: the X, the Y and the Z."). Review (step 6)
+may be split across sub-agents by area of the diff rather than by pull request. Fixes from the
+review go on top as **one version per batch of fixes** (step 7), not one per feature. Commits the
+contributor pushes while you work (step 8) are merged in as the same pull request. A comment
+asking them to split it is never the answer.
 
 ## Steps
 
@@ -25,7 +38,8 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
    ```
    git fetch github pull/18/head:refs/pr/18
    ```
-3. **Stacked pull requests.** A contributor often builds one on another. Find out which
+3. **Stacked pull requests** (only ones opened before 13 Dec 2026; new ones come as one). A
+   contributor sometimes built one on another. Find out which
    contains which, and merge from the bottom up, so each merge brings only its own commits:
    ```
    git merge-base --is-ancestor refs/pr/18 refs/pr/19 && echo "19 builds on 18"

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.964
+
+- **For contributors: one pull request for all your work.** Don't split it by feature: the maintainer prefers
+  one large pull request to several small ones. One branch, as many commits as you like, a line under
+  `## Unreleased` for each change; while it's open, push more commits to it rather than opening or stacking
+  another (CONTRIBUTING.md, docs/ASK-CLAUDE.md; docs/MERGING.md says how one large pull request is merged).
+  Nothing changes in game.
+
 ## 0.35.963
 
 - **Flow Meters can be hidden.** Right-click them: under Show there's now **Hide**, beside Show in

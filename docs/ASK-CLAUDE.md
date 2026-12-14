@@ -103,5 +103,7 @@ Remove it with `schtasks /Delete /TN "Flow updates"`.
 
 On a clone that follows `main`, Claude changes the files but doesn't commit or bump the version:
 you see the change after `/reload`, and you can send it to the project as a pull request (see
-[CONTRIBUTING.md](../CONTRIBUTING.md)). The maintainer's own clone (not on `main`) commits as
+[CONTRIBUTING.md](../CONTRIBUTING.md)). **One pull request for all your work.** Don't split it by
+feature: the maintainer prefers one large pull request to several small ones. While it's open,
+more changes are pushed to it. The maintainer's own clone (not on `main`) commits as
 [CLAUDE.md](../CLAUDE.md) describes, and never pushes.
