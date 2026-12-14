@@ -65,6 +65,13 @@ ns:Register("test", "buttons: the job Flow Look's key is buttons 3 and 4 only, o
     t:eq(J.LookHostOf(on4, keys("F5", nil)), 4, "with a key: that button's key is Flow Look's")
     t:eq(J.LookHostOf(on4, keys(nil, "F6")), 4, "its second key counts")
     t:eq(J.LookHostOf(map, keys("F5", nil)), nil, "not ticked: no button")
+    -- Its small Shift, Ctrl, Alt icons: gone when Flow Look's key is the button's only job, kept with any other.
+    local alone = J._copyMap(on4)
+    alone.btn[4].jobs = { target = true }
+    t:eq(J.DeckWantedOf(alone, 4), false, "only Flow Look's key on button 4: no small icons")
+    t:eq(J.DeckWantedOf(on4, 4), true, "with its other jobs besides: the small icons stay")
+    t:eq(J.DeckWantedOf(map, 4), true, "a button without the job: the small icons stay")
+    t:eq(J.DeckWantedOf(alone, 3), true, "another button of the same map: the small icons stay")
 end)
 
 -- The pull bug: out of a fight the button's steps were moved down a press by hand, and at the pull they

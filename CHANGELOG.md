@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **No small icons on a button whose only job is Flow Look's key** (not checked in game yet). "My 4th button
+  that only has target as a job shows extra options though and they are in the way." The small Shift, Ctrl,
+  Alt and Ctrl + Shift icons (with their names) beside a button are left off when Flow Look's key is its only
+  job; with any other job ticked beside it they show as before. `Rotation/Buttons.lua` `J.DeckWantedOf`,
+  `Rotation/ExtraButton.lua`; test in `Tests/TargetJob.lua`.
+
 ## 0.35.1022
 
 - **Flow Top Bar no longer moves the minimap** (not checked in game yet). "In Edit Mode I can move the map myself, so
