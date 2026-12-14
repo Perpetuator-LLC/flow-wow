@@ -208,6 +208,10 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] D4. **(0.35.1002)** With Flow Top Bar on, gain some XP. **See:** the purple strip under the bar grows, rested paler
   ahead of it; watch a faction: a green strip; hover: the numbers. Tick "Hide the game's XP and reputation bars", in a
   fight and out. **See:** the game's bars go see-through after the fight, come back on untick; no blocked action.
+- [ ] D7. **(0.35.1014)** Right-click Flow Top Bar, Minimap, In the bar. **See:** the minimap gone; Mail, Calendar and
+  Add-on buttons on the bar; the location item has a magnifier. Click it: the minimap opens under it; click the map:
+  stays; click elsewhere: closes. Pin it (right-click the location): stays. Click Add-on buttons: one menu, each row
+  works. Get mail: "New". No blocked action, and nothing moves in a fight.
 - [ ] D3. **(0.35.1001, 0.35.1010)** `/flow infobar on`. **See:** the bar spans the screen; the minimap sits just under it,
   in and after a fight; untick the bar: the minimap goes back. Right-click, Minimap, Where the game puts it: back too.
   Tick "Flow Top Bar at the bottom of the screen": it sits on top of the action bars, the minimap where the game had it.

@@ -456,8 +456,9 @@ reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01",
         local zone = str(tbl(v).zone)
         if not zone then return nil end
         local c = IB.Coords(v.x, v.y)
-        if c then return zone .. " (" .. c .. ")" end
-        return zone
+        local glass = (IB.MinimapMode() == "popup") and IB.GLASS or ""
+        if c and not IB.IsChosen("coords") then return glass .. zone .. " (" .. c .. ")" end
+        return glass .. zone
     end,
     detail = function(v)
         local zone, sub = str(tbl(v).zone), str(tbl(v).sub)
@@ -468,7 +469,121 @@ reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01",
         if type(v) ~= "table" then return {} end
         local c = IB.Coords(v.x, v.y)
         return { c and ("Coordinates: " .. c) or "Coordinates: not available here" }
+    end,
+    -- (0.35.1014) With the minimap in the bar: a magnifier before the zone, and a click pops the minimap out
+    -- under it (IB.ToggleMinimap). Otherwise a click is the item's options, as before.
+    click = function()
+        if IB.MinimapMode() == "popup" then IB.ToggleMinimap() return end
+        return "menu"
+    end,
+    clickTip = "Click: the minimap (with Minimap: in the bar); right-click: this item's options" })
+IB.GLASS = "|TInterface\\Common\\UI-Searchbox-Icon:0|t "
+
+-- Mail (0.35.1014): the minimap's "you have mail" mark, on the bar. true / false; nil: the game won't say.
+reg("mail", { name = "Mail", icon = "Interface\\Icons\\INV_Letter_15", order = 65, alias = { "letters" },
+    events = { "UPDATE_PENDING_MAIL", "MAIL_CLOSED" },
+    read = function()
+        if not HasNewMail then return nil end
+        local m = known(HasNewMail())
+        if m == nil then return nil end
+        return m and true or false
+    end,
+    value = function(v)
+        if v == true then return hex(ns.theme.good) .. "New|r" end
+        if v == false then return "None" end
+    end,
+    detail = function(v)
+        if v == true then return "Mail: you have new mail" end
+        if v == false then return "Mail: nothing new" end
+    end,
+    extra = function(v)
+        if v ~= true or not GetLatestThreeSenders then return {} end
+        local out = {}
+        local ok, a, b, c = pcall(GetLatestThreeSenders)
+        if ok then for _, s in ipairs({ a, b, c }) do s = str(s); if s then out[#out + 1] = "From " .. s end end end
+        return out
     end })
+
+-- The calendar (0.35.1014): today's date and invitations waiting. (Opening the game's calendar would show
+-- one of its UI panels from Flow, which taints it: the item only tells.)
+reg("calendar", { name = "Calendar", icon = "Interface\\Icons\\INV_Misc_Note_05", order = 66, alias = { "date", "invites" },
+    events = { "CALENDAR_UPDATE_PENDING_INVITES" }, timed = true,
+    read = function()
+        local d = date("*t")
+        local inv
+        if C_Calendar and C_Calendar.GetNumPendingInvites then
+            local ok, n = pcall(C_Calendar.GetNumPendingInvites)
+            inv = ok and num(n) or nil
+        end
+        return { day = d.day, month = d.month, invites = inv }
+    end,
+    value = function(v)
+        local day, month = num(tbl(v).day), num(tbl(v).month)
+        if not (day and month) then return nil end
+        local s = (IB.MONTHS[month] or month) .. " " .. day
+        local inv = num(tbl(v).invites)
+        if inv and inv > 0 then s = s .. " " .. hex(ns.theme.good) .. "(" .. inv .. ")|r" end
+        return s
+    end,
+    detail = function(v)
+        local inv = num(tbl(v).invites)
+        if inv == nil then return "Calendar: " .. date("%A %d %B") end
+        return "Calendar: " .. date("%A %d %B") .. ", " .. (inv == 0 and "no invitations" or (inv .. " invitation" .. (inv == 1 and "" or "s") .. " waiting"))
+    end })
+IB.MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+
+-- Add-on minimap buttons (0.35.1014), collected into one menu as MinimapButtonButton and Titan Panel do:
+-- every LibDBIcon button, then any other named button on the minimap that isn't the game's own. A row
+-- clicks that button for you. A tick in the menu fades them off the minimap (ns.fade), off at first.
+IB.GAME_MINIMAP = { "^MiniMap", "^Minimap", "^GameTime", "^TimeManager", "^Queue", "^GarrisonLandingPage",
+    "^ExpansionLandingPage", "^MinimapZoom", "^LFG", "^Flow" }
+-- Pure: of the minimap's children (names), the add-ons' buttons: named, not the game's, not Flow's. -> { names }
+function IB.AddonButtonNames(names, lib)
+    local out, seen = {}, {}
+    for _, n in ipairs(lib or {}) do if not seen[n] then seen[n] = true; out[#out + 1] = n end end
+    for _, n in ipairs(names or {}) do
+        local game = false
+        for _, p in ipairs(IB.GAME_MINIMAP) do if tostring(n):find(p) then game = true end end
+        if type(n) == "string" and not game and not seen[n] then seen[n] = true; out[#out + 1] = n end
+    end
+    table.sort(out)
+    return out
+end
+-- The buttons as frames: { { name, frame } }.
+function IB.AddonButtons()
+    local libNames = {}
+    local lib = LibStub and LibStub("LibDBIcon-1.0", true)
+    if lib and lib.objects then
+        for _, b in pairs(lib.objects) do
+            local n = b.GetName and b:GetName()
+            if n then libNames[#libNames + 1] = n end
+        end
+    end
+    local kids = {}
+    if Minimap and Minimap.GetChildren then
+        for _, c in ipairs({ Minimap:GetChildren() }) do
+            local n = c.GetName and c:GetName()
+            if n and c.GetObjectType and c:GetObjectType() == "Button" and c:GetScript("OnClick") then kids[#kids + 1] = n end
+        end
+    end
+    local out = {}
+    for _, n in ipairs(IB.AddonButtonNames(kids, libNames)) do
+        if _G[n] then out[#out + 1] = { name = n, frame = _G[n] } end
+    end
+    return out
+end
+-- Pure: a button's name as a player reads it: "LibDBIcon10_Questie" -> "Questie".
+function IB.ButtonLabel(name)
+    local s = tostring(name):gsub("^LibDBIcon10_", ""):gsub("MinimapButton$", ""):gsub("_?[Mm]inimap[Bb]utton", "")
+    return s ~= "" and s or tostring(name)
+end
+reg("addons", { name = "Add-on buttons", short = "Add-ons", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 67,
+    alias = { "buttons", "minimapbuttons" }, events = { "PLAYER_ENTERING_WORLD" },
+    read = function() return #IB.AddonButtons() end,
+    value = function(v) v = num(v); if v then return tostring(v) end end,
+    detail = function(v) v = num(v); if v then return "Add-on minimap buttons: " .. v end end,
+    click = function() IB.OpenAddonMenu() end,
+    clickTip = "Click: every add-on's minimap button in one menu; right-click: this item's options" })
 
 -- The hearthstone: { left = seconds, where = "Goldshire" }; a bare number is the time left.
 local function hearth(v)
@@ -842,7 +957,7 @@ local function pushOn() return IB.PushWanted(saved().infoBarPushOn, IB.Shown(), 
 -- screen, and the minimap goes by its own choice: under the bar (moved down by the bar's height,
 -- as the push above moves its frames: out of a fight, put back when the bar is off or not at the
 -- top), popped out from the location item (see below), or where the game puts it (left alone).
-IB.MINIMAP_MODES = { { "under", "Under the bar" }, { "game", "Where the game puts it" } }
+IB.MINIMAP_MODES = { { "under", "Under the bar" }, { "popup", "In the bar: click the location" }, { "game", "Where the game puts it" } }
 function IB.MinimapMode()
     local m = saved().infoBarMinimap
     for _, x in ipairs(IB.MINIMAP_MODES) do if x[1] == m then return m end end
@@ -1137,6 +1252,11 @@ function IB.FoldGame(on) if ns.fade then return ns.fade.Set("infoBarBags", IB.BA
 local function applyFade()
     IB.FadeGame(IB.FadeWanted(IB.HideBarsOn(), IB.Shown(), IB.ProgressOn()))
     IB.FoldGame(IB.FadeWanted(IB.FoldOn(), IB.Shown(), IB.IsChosen("bags")))
+    if IB.HideAddonButtonsOn() then IB.FadeAddonButtons(IB.Shown()) end
+    IB.ApplyPop()
+    if IB.PinnedOn() and IB.Shown() and IB.MinimapMode() == "popup" and not IB.Popped() and not InCombatLockdown() then
+        IB.ToggleMinimap(true)
+    end
 end
 function IB.SetFold(on)
     db().infoBarFoldBags = on and true or nil
@@ -1309,12 +1429,131 @@ function IB.SetMinimap(mode)
     for _, x in ipairs(IB.MINIMAP_MODES) do
         if x[1] == mode then
             db().infoBarMinimap = mode
+            -- In the bar: the items that stand in for what the minimap showed come with it.
+            if mode == "popup" then
+                local list = IB.Chosen()
+                for _, id in ipairs({ "location", "mail", "addons" }) do list = IB.With(list, id, true) end
+                db().infoBarMetrics = table.concat(list, " ")
+            end
             IB.Refresh()
             return true
         end
     end
     return false
 end
+
+-------------------------------------------------------------------------------
+-- The minimap in the bar (0.35.1014: "left-click pops the minimap out under it; click again or click
+-- away to close, or pin it to stay"; SexyMap and ElvUI hide the minimap's clutter the same way).
+-- With Minimap: In the bar, the game's minimap is see-through and not clickable (ns.fade) until the
+-- location item is clicked; then it stands just under that item, whole, until clicked again, a click
+-- lands anywhere else (unless pinned), the choice changes or the bar goes. Moving it and putting it back
+-- is done out of a fight only; a click in one says so.
+-------------------------------------------------------------------------------
+local popped, popFrom, popWatch
+IB.POP_NAMES = { "MinimapCluster", "Minimap" }
+function IB.Popped() return popped == true end
+function IB.PinnedOn() return saved().infoBarMiniPinned == true end
+-- Pure: should the minimap be faded? In the bar, shown, and not popped out.
+function IB.PopFade(mode, shown, isPopped) return mode == "popup" and shown == true and not isPopped end
+-- Everything that moves or fades the minimap for the pop-out goes through these two names (the tests stand in).
+function IB.PopFadeGame(on) if ns.fade then return ns.fade.Set("infoBarMiniPop", IB.POP_NAMES, on) end end
+function IB.PopMove(open, anchor)
+    local m = _G.MinimapCluster
+    if not (m and m.GetPoint and m.SetPoint) then return false end
+    if open then
+        if not popFrom and m:GetNumPoints() == 1 then
+            local p, rel, rp, x, y = m:GetPoint(1)
+            popFrom = { p, rel, rp, x, y }
+        end
+        if not anchor then return false end
+        m:ClearAllPoints()
+        m:SetPoint("TOP", anchor, "BOTTOM", 0, -4)
+        return true
+    end
+    if popFrom then
+        m:ClearAllPoints()
+        m:SetPoint(popFrom[1], popFrom[2] or UIParent, popFrom[3] or popFrom[1], popFrom[4] or 0, popFrom[5] or 0)
+        popFrom = nil
+    end
+    return true
+end
+local function locationButton()
+    for _, b in ipairs(items) do if b.id == "location" and b:IsShown() then return b end end
+end
+local function applyPop()
+    if popped and not (IB.MinimapMode() == "popup" and IB.Shown()) then popped = false end
+    if not InCombatLockdown() and not popped then pcall(IB.PopMove, false) end
+    IB.PopFadeGame(IB.PopFade(IB.MinimapMode(), IB.Shown(), popped))
+end
+IB.ApplyPop = applyPop
+function IB.ToggleMinimap(open)
+    if open == nil then open = not popped end
+    if InCombatLockdown() then
+        ns:Print(IB.NAME .. ": the minimap can't be moved in a fight; click again after it.")
+        return false
+    end
+    if open then
+        local b = locationButton()
+        if not (b and IB.MinimapMode() == "popup") then return false end
+        popped = true
+        pcall(IB.PopMove, true, b)
+        if not popWatch then
+            popWatch = CreateFrame("Frame")
+            popWatch:SetScript("OnEvent", function()
+                if not popped or IB.PinnedOn() then return end
+                local m = _G.MinimapCluster
+                local lb = locationButton()
+                if (m and m:IsMouseOver()) or (lb and lb:IsMouseOver()) then return end
+                IB.ToggleMinimap(false)
+            end)
+        end
+        pcall(popWatch.RegisterEvent, popWatch, "GLOBAL_MOUSE_DOWN")
+    else
+        popped = false
+        if popWatch then popWatch:UnregisterAllEvents() end
+    end
+    applyPop()
+    return true
+end
+function IB.SetPinned(on)
+    if not on and popped then db().infoBarMiniPinned = nil; IB.ToggleMinimap(false) return end
+    db().infoBarMiniPinned = on and true or nil
+    if on and not popped then IB.ToggleMinimap(true) end
+end
+
+-- The add-on buttons' menu: a row per button (clicks it for you), then the tick that fades them off the minimap.
+function IB.HideAddonButtonsOn() return saved().infoBarHideAddonButtons == true end
+function IB.FadeAddonButtons(on)
+    if not ns.fade then return end
+    local names = {}
+    for _, b in ipairs(IB.AddonButtons()) do names[#names + 1] = b.name end
+    return ns.fade.Set("infoBarAddonButtons", names, on)
+end
+function IB.AddonRows()
+    local rows = { { title = true, text = "Add-on buttons" } }
+    local list = IB.AddonButtons()
+    for _, b in ipairs(list) do
+        rows[#rows + 1] = { kind = "addonButton", name = b.name, text = IB.ButtonLabel(b.name), func = function()
+            local fn = b.frame.GetScript and b.frame:GetScript("OnClick")
+            if fn then
+                local ok, err = pcall(fn, b.frame, "LeftButton")
+                if not ok then ns:Log("infobar", b.name .. ": " .. tostring(err)) end
+            end
+        end }
+    end
+    if #list == 0 then rows[#rows + 1] = { text = "No add-on has a minimap button", disabled = true } end
+    rows[#rows + 1] = { sep = true }
+    rows[#rows + 1] = { kind = "hideAddonButtons", text = "Hide them on the minimap", stay = true,
+        checked = IB.HideAddonButtonsOn(), tip = "See-through and not clickable there; here they still work. " .. IB.NOT_CHECKED,
+        refresh = function(it) it.checked = IB.HideAddonButtonsOn() end,
+        func = function()
+            db().infoBarHideAddonButtons = (not IB.HideAddonButtonsOn()) or nil
+            IB.FadeAddonButtons(IB.HideAddonButtonsOn() and IB.Shown())
+        end }
+    return rows
+end
+function IB.OpenAddonMenu() return ns.menu:Open(IB.AddonRows(), { again = IB.AddonRows }) end
 function IB.SetPush(on)
     db().infoBarPushOn = on and true or nil
     IB.ApplyPush()
@@ -1454,6 +1693,10 @@ function IB.ItemRows(id)
                 IB.Refresh()
             end, { id = id })
         end,
+        function()
+            if id ~= "location" or IB.MinimapMode() ~= "popup" then return nil end
+            return tick("pin", "Keep the minimap open (pin)", IB.PinnedOn, IB.SetPinned, { id = id })
+        end,
         function() return { kind = "remove", id = id, text = "Remove from the bar", func = function() IB.SetItem(id, false) end } end,
         function() return { sep = true } end,
     }
@@ -1468,9 +1711,9 @@ end
 function IB.ClickItem(id, button)
     local def = item(id)
     if button ~= "RightButton" and def and type(def.click) == "function" then
-        local ok, err = pcall(def.click)
-        if not ok then ns:Log("infobar", id .. " click: " .. tostring(err)) end
-        return "click"
+        local ok, res = pcall(def.click, button)
+        if not ok then ns:Log("infobar", id .. " click: " .. tostring(res)) end
+        if res ~= "menu" then return "click" end
     end
     IB.OpenItemMenu(id)
     return "menu"
@@ -1555,14 +1798,14 @@ ns.commands.infobar = function(arg)
         d.infoBarPoint, d.infoBarDock = nil, "top"
     elseif word == "push" and (rest == "on" or rest == "off") then db().infoBarPushOn = (rest == "on") or nil
     elseif word == "minimap" then
-        if not IB.SetMinimap(rest) then ns:Print(IB.NAME .. ": /flow infobar minimap under or game.") end
+        if not IB.SetMinimap(rest) then ns:Print(IB.NAME .. ": /flow infobar minimap under, popup or game.") end
     end
     if word ~= "" then IB.Refresh() end
     local _, class = UnitClass("player")
     local names = IB.Available(class)   -- (what this class can pick: no ammo for a mage)
     if bad then ns:Print(IB.NAME .. ": no item called \"" .. bad .. "\".") end
     local d = saved()
-    ns:Print(string.format("%s %s: %s, %s%s, text %d, background %d%%, moves the game's frames down: %s, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, push on, push off, minimap under|game, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
+    ns:Print(string.format("%s %s: %s, %s%s, text %d, background %d%%, moves the game's frames down: %s, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, push on, push off, minimap under|popup|game, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
         IB.NAME, IB.NOT_CHECKED, IB.Shown() and "on" or "off", dock(), d.infoBarLocked and ", locked" or "",
         IB.Clamp(d.infoBarFont, 8, 24, IB.FONT), IB.Clamp(d.infoBarOpacity, 0, 100, IB.OPACITY),
         d.infoBarPushOn == true and "on" or "off",

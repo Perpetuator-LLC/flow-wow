@@ -22,7 +22,14 @@ local function sandbox(fn)
     ns.db.screen = {}
     local ok, err = pcall(with, IB, "ApplyPush", function() calls.push = calls.push + 1 end, function() with(IB, "FadeGame", function(on) calls.fade[#calls.fade + 1] = on end, function() with(IB, "FoldGame", function(on) calls.fold[#calls.fold + 1] = on end, function()
         with(ns, "Print", function(_, msg) calls.said[#calls.said + 1] = tostring(msg) end, function()
+            calls.pop, calls.moved, calls.addonFade = {}, {}, {}
+            local keep = { IB.PopFadeGame, IB.PopMove, IB.FadeAddonButtons }
+            IB.PopFadeGame = function(on) calls.pop[#calls.pop + 1] = on end
+            IB.PopMove = function(open) calls.moved[#calls.moved + 1] = open; return true end
+            IB.FadeAddonButtons = function(on) calls.addonFade[#calls.addonFade + 1] = on end
             local okF, errF = pcall(fn, ns.db.screen, calls)
+            pcall(IB.ToggleMinimap, false)
+            IB.PopFadeGame, IB.PopMove, IB.FadeAddonButtons = keep[1], keep[2], keep[3]
             ns.db.screen = had
             pcall(IB.Refresh)
             if not okF then error(errF, 0) end
@@ -551,5 +558,56 @@ ns:Register("test", "click: Flow Top Bar's bag item opens every bag; Fold the ga
         t:ok(pcall(IB.SetItem, "bags", false) and calls.fold[#calls.fold] == false, "the bag item off the bar: the game's buttons back")
         t:ok(pcall(IB.SetItem, "bags", true) and calls.fold[#calls.fold] == true, "on again: folded again")
         t:ok(pcall(def.set, false) and d.infoBarFoldBags == nil and calls.fold[#calls.fold] == false, "unticked: back")
+    end)
+end)
+
+ns:Register("test", "info bar: mail, calendar and add-on buttons read and say what they are", function(t)
+    local IB = ns.infoBar
+    t:ok(IB.Text("mail", true):find("New", 1, true), "new mail says New")
+    t:eq(IB.Text("mail", false), "None", "none says None")
+    t:eq(IB.Text("calendar", { day = 13, month = 12, invites = 0 }), "Dec 13", "the date")
+    t:ok(IB.Text("calendar", { day = 13, month = 12, invites = 2 }):find("(2)", 1, true), "invitations waiting")
+    local names = IB.AddonButtonNames({ "MiniMapTracking", "GameTimeFrame", "MinimapZoomIn", "FlowMinimapButton", "AtlasButton" },
+        { "LibDBIcon10_Questie", "LibDBIcon10_Questie" })
+    t:eq(table.concat(names, " "), "AtlasButton LibDBIcon10_Questie", "add-ons' buttons only, once each: not the game's, not Flow's")
+    t:eq(IB.ButtonLabel("LibDBIcon10_Questie"), "Questie", "a LibDBIcon button by its add-on's name")
+    t:ok(IB.PopFade("popup", true, false) and not IB.PopFade("popup", true, true) and not IB.PopFade("under", true, false),
+        "the minimap is faded only in the bar, and not while popped out")
+end)
+
+ns:Register("test", "click: Minimap in the bar: the location item pops it out and back; pin; the add-on buttons' menu", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    sandbox(function(d, calls)
+        t:ok(pcall(IB.SetShown, true), "the bar on")
+        t:ok(IB.SetMinimap("popup") and IB.MinimapMode() == "popup", "Minimap: in the bar")
+        t:ok(IB.IsChosen("location") and IB.IsChosen("mail") and IB.IsChosen("addons"), "location, mail and add-on buttons come with it")
+        t:ok(calls.pop[#calls.pop] == true, "the minimap is faded")
+        local loc
+        for _, b in ipairs(IB.Buttons()) do if b.id == "location" and b:IsShown() then loc = b end end
+        t:ok(loc ~= nil, "the location item is on the bar")
+        if not loc then return end
+        t:ok(loc.text:GetText():find("UI-Searchbox-Icon", 1, true), "with a magnifier")
+        t:ok(pcall(loc:GetScript("OnClick"), loc, "LeftButton") and IB.Popped(), "a click pops the minimap out")
+        t:ok(calls.moved[#calls.moved] == true and calls.pop[#calls.pop] == false, "moved under it, not faded")
+        t:ok(pcall(loc:GetScript("OnClick"), loc, "LeftButton") and not IB.Popped(), "again: closed")
+        t:ok(calls.pop[#calls.pop] == true, "faded again")
+        local rows, pin = IB.ItemRows("location"), nil
+        for _, r in ipairs(rows) do if r.kind == "pin" then pin = r end end
+        t:ok(pin ~= nil, "the location item's menu can pin it")
+        t:ok(pin and pcall(pin.func) and IB.PinnedOn() and IB.Popped(), "pinned: open")
+        t:ok(pin and pcall(pin.func) and not IB.PinnedOn() and not IB.Popped(), "unpinned: closed")
+        t:ok(pcall(loc:GetScript("OnClick"), loc, "RightButton") and not IB.Popped(), "a right-click is its options, not the minimap")
+        pcall(ns.menu.Close, ns.menu)
+        local okA, arows = pcall(IB.AddonRows)
+        t:ok(okA and type(arows) == "table" and #arows >= 3, "the add-on buttons' menu builds")
+        local hide
+        for _, r in ipairs(okA and arows or {}) do if r.kind == "hideAddonButtons" then hide = r end end
+        t:ok(hide and not hide.checked and pcall(hide.func) and IB.HideAddonButtonsOn() and calls.addonFade[#calls.addonFade] == true,
+            "Hide them on the minimap: faded")
+        t:ok(hide and pcall(hide.func) and not IB.HideAddonButtonsOn() and calls.addonFade[#calls.addonFade] == false, "unticked: back")
+        t:ok(pcall(IB.OpenAddonMenu), "the menu opens")
+        pcall(ns.menu.Close, ns.menu)
+        t:ok(IB.SetMinimap("under") and calls.pop[#calls.pop] == false, "another choice: the minimap is whole again")
     end)
 end)

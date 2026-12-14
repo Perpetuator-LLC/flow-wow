@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1014
+
+- **The minimap in Flow Top Bar; mail, the calendar and add-on buttons on it** (not checked in game yet).
+  - Right-click the bar, Minimap, **In the bar: click the location**: the minimap is out of sight until you click
+    the location item (it shows a magnifier); it then opens just under it. Click again or anywhere else to close it,
+    or right-click the location item, "Keep the minimap open (pin)". In a fight it waits; Flow says so.
+  - Three new items (picking "In the bar" puts them on): **Mail** ("New" when the minimap would show its letter, with
+    the last senders on hover), **Calendar** (today's date, invitations waiting) and **Add-on buttons**: click it for
+    every add-on's minimap button in one menu, as MinimapButtonButton and Titan Panel do; its "Hide them on the
+    minimap" (off at first) fades them off the minimap.
+  - The calendar item only tells: opening the game's calendar from an add-on would taint it.
+
 ## 0.35.1013
 
 - **Developer mode: five taps at the bottom of Flow Settings, and a Dev section in the Flow menu** (not checked in

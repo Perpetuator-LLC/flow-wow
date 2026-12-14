@@ -431,6 +431,9 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   stands in for (Flow Top Bar's strips for the XP and reputation bars): alpha 0 and no mouse, out of a fight only
   (waits for `PLAYER_REGEN_ENABLED`), never Hide(), moved or reparented; each put back as it was once no key asks
   (`F.Step`, `F.Wanted`). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
+  (0.35.1014) The minimap with Flow Top Bar: `IB.MinimapMode` (under: moved down through the push; popup: faded by
+  `IB.PopFadeGame` and moved under the location item by `IB.PopMove`, out of a fight, closed on `GLOBAL_MOUSE_DOWN`
+  elsewhere unless pinned; game: untouched). Items may carry `click` (return "menu" for the options) and `clickTip`.
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
 - Buttons edit mode (0.35.858, `Modules/ButtonsView.lua`, `ns.buttonEdit`): one switch, the Flow Buttons window open.
   `BE.Enter()` (refused in a fight, `BE.FIGHT_WORDS`), `BE.Leave()`; the window's OnHide calls `BE.Off`, and

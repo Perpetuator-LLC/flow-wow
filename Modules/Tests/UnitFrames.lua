@@ -263,7 +263,7 @@ ns:Register("test", "click: /flow frames switches, sizes and resets Flow Unit Fr
         -- (0.35.1004 gave it "lock" and "unlock" again: a word it never had stands in.)
         t:ok(pcall(ns.commands.frames, "wobble"), "a word it doesn't have: no error")
         t:eq(applied(), before, "and nothing changes: only the help line")
-        t:ok(UF.HELP:find("Edit buttons", 1, true) ~= nil, "the help says how to move them")
+        t:ok(UF.HELP:find("Edit Mode", 1, true) ~= nil, "the help says how to move them")
     end)
 end)
 
