@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.1001
+
+- **Flow Top Bar makes room for the minimap** (not checked in game yet). "My map is overlapping the Flow Top Bar;
+  they need to work together."
+  - At the top, the bar now stops just short of the minimap and your buffs, measured from where they really are,
+    and again when the UI scale or the window size changes, after a fight and every few seconds.
+  - A new tick, "Flow Top Bar at the bottom of the screen" (Flow Settings, On your screen; also in the bar's
+    right-click): at the bottom it sits just above the game's action bars instead of under them.
+  - A Flow frame still lying over the minimap is noted in Flow's problems list, so the diagnostics show it.
+
 ## 0.35.1000
 
 - **Flow Look by nameplate is a setting, off at first** (not tested in game). Off, a live free one in sight is

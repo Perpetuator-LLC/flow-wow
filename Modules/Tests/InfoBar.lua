@@ -221,14 +221,14 @@ local function check(label)
     end
 end
 
-ns:Register("test", "click: Flow Top Bar's two ticks in Flow Settings", function(t)
+ns:Register("test", "click: Flow Top Bar's ticks in Flow Settings", function(t)
     local IB = ns.infoBar
     local S = ns.settings
     local n = 0
     for _, def in ipairs(S.extraChecks or {}) do
-        if type(def.label) == "string" and def.label:lower():find("info bar", 1, true) then n = n + 1 end
+        if type(def.label) == "string" and def.label:find(IB.NAME, 1, true) == 1 then n = n + 1 end
     end
-    t:eq(n, 2, "two ticks, no more: the rest is in the bar's own menu")
+    t:eq(n, 3, "three ticks named for it (on, at the bottom, the push): the rest is in the bar's own menu")
     local bar, push = check(IB.LABEL), check(IB.PUSH_LABEL)
     t:ok(bar ~= nil and push ~= nil, "the bar, and moving the game's frames")
     if not (bar and push) then return end
@@ -401,5 +401,52 @@ ns:Register("test", "click: /flow infobar on, off and its other words", function
         t:ok(pcall(ns.commands.infobar, "push off") and d.infoBarPushOn == nil, "push off")
         t:ok(pcall(ns.commands.infobar, "off"), "/flow infobar off is no error")
         t:ok(not IB.Shown() and f ~= nil and not f:IsShown() and not IB.Ticking(), "off: gone, and its timer with it")
+    end)
+end)
+
+ns:Register("test", "info bar: at the top it stops short of the minimap and the buffs; at the bottom it sits above the action bars", function(t)
+    local IB = ns.infoBar
+    local W, H, BH = 1920, 1080, 24
+    local mini = { left = 1740, right = 1920, bottom = 880, top = 1080 }
+    local l, r, fits = IB.Room(W, H, BH, { mini })
+    t:ok(fits and l == 0 and r == 1738, "the minimap at the right: the bar ends 2 short of it")
+    local buffs = { left = 1400, right = 1730, bottom = 1000, top = 1070 }
+    _, r = IB.Room(W, H, BH, { mini, buffs })
+    t:eq(r, 1398, "the buffs reaching into the strip cut it shorter")
+    local low = { left = 1400, right = 1730, bottom = 700, top = 900 }
+    _, r = IB.Room(W, H, BH, { mini, low })
+    t:eq(r, 1738, "a frame below the strip changes nothing")
+    local leftThing = { left = 0, right = 300, bottom = 1000, top = 1080 }
+    l, r = IB.Room(W, H, BH, { leftThing, mini })
+    t:ok(l == 302 and r == 1738, "one at the left moves the start")
+    l, r, fits = IB.Room(W, H, BH, { { left = 100, right = 1900, bottom = 1000, top = 1080 } })
+    t:ok(not fits and l == 0 and r == W, "no room left: the full width, and it says it doesn't fit")
+    t:eq(IB.BottomY({ { left = 0, right = 1024, bottom = 0, top = 53 }, { left = 0, right = 500, bottom = 53, top = 95 } }), 53,
+        "above the main bar (a bar standing on it isn't at the bottom of the screen)")
+    t:eq(IB.BottomY({ { left = 0, right = 1024, bottom = 0, top = 53 }, { left = 0, right = 500, bottom = 4, top = 90 } }), 90,
+        "above the highest bar at the bottom")
+    t:eq(IB.BottomY({}), 0, "none: on the screen's edge")
+    local covering = IB.Covering({ { name = "FlowInfoBar", left = 0, right = 1920, bottom = 1056, top = 1080 },
+        { name = "FlowUnitFrame_player", left = 100, right = 300, bottom = 400, top = 444 } }, mini)
+    t:ok(#covering == 1 and covering[1] == "FlowInfoBar", "the Flow frame lying over the minimap is named, the other isn't")
+    t:eq(#IB.Covering({}, nil), 0, "no minimap: nothing")
+end)
+
+ns:Register("test", "click: Flow Top Bar at the bottom of the screen (Flow Settings)", function(t)
+    local IB = ns.infoBar
+    local def
+    for _, d in ipairs(ns.settings.extraChecks or {}) do if d.label == IB.BOTTOM_LABEL then def = d end end
+    t:ok(def ~= nil and def.group == "screen", "the tick is under On your screen")
+    if not def then return end
+    sandbox(function(d)
+        t:ok(not def.get(), "off at first: at the top")
+        t:ok(pcall(IB.SetShown, true), "the bar on")
+        t:ok(pcall(def.set, true) and IB.Dock() == "bottom" and d.infoBarDock == "bottom", "ticked: at the bottom")
+        local _, w, y = IB.Placed()
+        t:ok(w == nil and type(y) == "number" and y >= 0, "full width, above the action bars")
+        t:ok(pcall(def.set, false) and IB.Dock() == "top", "unticked: at the top")
+        local l, w2 = IB.Placed()
+        t:ok(type(l) == "number" and type(w2) == "number" and w2 >= IB.MIN_W, "at the top it has a measured width")
+        t:ok(pcall(IB.Fit), "fitting again is no error")
     end)
 end)

@@ -179,6 +179,9 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
 
+- [ ] D3. **(0.35.1001)** `/flow infobar on`. **See:** the bar ends just left of the minimap and buffs; take or lose a
+  buff that widens the row: within a few seconds the bar follows. Change the UI scale: it fits again. Tick "Flow Top
+  Bar at the bottom of the screen": it sits on top of the action bars, not under them.
 - [ ] D2. **(0.35.993)** In a dungeon, Flow Meters on Run: no Taking part column. Right-click, tick Taking part
   (this run). **See:** "Name (4/6)" after each name, no wider window; hover a heading: what it means. Tick
   Flow Unit Frames (Flow menu, Windows, Unit Frames). **See:** the game's player and target frames gone;

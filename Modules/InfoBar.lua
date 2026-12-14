@@ -596,6 +596,8 @@ local shownText = {}               -- id -> the text on the bar now (a tick lays
 local asked = {}                   -- id -> when its `ask` last ran
 local ticker
 local render                       -- set below
+local barLeft, barW, barY = 0, nil, 0   -- where place() put the bar: x, width (nil: the screen's), the bottom's y
+local fitAt                        -- when the room was last measured (IB.Fit)
 
 local function read(id)
     local def = item(id)
@@ -690,7 +692,7 @@ render = function()
     local _, _, used = IB.Layout(specs, nil)
     -- A docked bar is as wide as the screen (asked of UIParent: a frame held by two anchors
     -- may not know its own width yet); a free one as wide as its items.
-    local width = UIParent:GetWidth()
+    local width = barW or UIParent:GetWidth()
     if dock() == "free" then
         width = math.max(60, used)
         bar:SetWidth(width)
@@ -732,6 +734,10 @@ end
 -- are read again (no others), and an item's request (the guild list) goes out when due.
 function IB.Tick(now)
     if not (bar and bar:IsShown()) then return false end
+    if IB.AskDue(fitAt, now, IB.FIT_EVERY) then
+        fitAt = now
+        pcall(IB.Fit)
+    end
     local timed = {}
     for _, id in ipairs(ids) do
         local def = item(id)
@@ -878,16 +884,104 @@ function IB.PushedCount()
     return n
 end
 
+-------------------------------------------------------------------------------
+-- Making room (0.35.1001: "my minimap is overlapping the Flow Top Bar; they need to work
+-- together"). Docked at the top, the bar stops short of the minimap and the game's buffs
+-- (whatever of them reaches into the bar's strip), measured each time it's placed, when the
+-- UI scale or the screen changes, and every few seconds while it ticks. Docked at the bottom
+-- it sits above the game's action bars. A Flow frame still lying over the minimap after
+-- that is a problem record (ns.problems.Note), so the diagnostics say so.
+-------------------------------------------------------------------------------
+IB.AVOID = { "MinimapCluster", "BuffFrame", "TemporaryEnchantFrame" }
+IB.BELOW = { "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight" }
+IB.MIN_W = 200      -- narrower than this, the bar keeps the full width (and the problem is noted)
+IB.FIT_EVERY = 5    -- seconds between re-checks while the bar ticks
+-- Flow frames that must never lie over the minimap.
+IB.OWN = { "FlowInfoBar", "FlowUnitFrame_player", "FlowUnitFrame_target", "FlowUnitFrame_targettarget",
+    "FlowUnitFrame_pet" }
+
+-- Pure: do two rects { left, right, bottom, top } overlap (by more than a pixel)?
+function IB.Overlap(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    return a.left < b.right - 1 and b.left < a.right - 1 and a.bottom < b.top - 1 and b.bottom < a.top - 1
+end
+
+-- Pure: the left and right ends of a bar of height barH docked at the top of a screen
+-- w x h, clear of `rects`. A rect reaching into the strip on the right half cuts the
+-- right end; on the left half, the left end. -> left, right, fits (false: no room, full width)
+function IB.Room(w, h, barH, rects)
+    local left, right = 0, w
+    local strip = { left = 0, right = w, bottom = h - barH, top = h }
+    for _, r in ipairs(rects or {}) do
+        if IB.Overlap(strip, r) then
+            if (r.left + r.right) / 2 > w / 2 then right = math.min(right, r.left - 2)
+            else left = math.max(left, r.right + 2) end
+        end
+    end
+    if right - left < IB.MIN_W then return 0, w, false end
+    return left, right, true
+end
+
+-- Pure: how high a bottom-docked bar sits: on top of the highest of `rects` standing at
+-- the bottom of the screen (their bottom within 8 of it). -> y
+function IB.BottomY(rects)
+    local y = 0
+    for _, r in ipairs(rects or {}) do
+        if r.bottom <= 8 and r.top > y then y = r.top end
+    end
+    return math.floor(y + 0.5)
+end
+
+-- A shown frame's rect in UIParent's units, nil when it has none. (Reading is all: nothing is moved.)
+local function rectOf(name)
+    local f = _G[name]
+    if not (f and f.IsShown and f.GetLeft) then return nil end
+    local ok, shown = pcall(f.IsShown, f)
+    if not ok or not shown then return nil end
+    local l, r, b, t = num(f:GetLeft()), num(f:GetRight()), num(f:GetBottom()), num(f:GetTop())
+    if not (l and r and b and t) or r - l < 1 or t - b < 1 then return nil end
+    local k = (num(f:GetEffectiveScale()) or 1) / (num(UIParent:GetEffectiveScale()) or 1)
+    return { left = l * k, right = r * k, bottom = b * k, top = t * k, name = name }
+end
+local function rectsOf(names)
+    local out = {}
+    for _, n in ipairs(names) do
+        local ok, r = pcall(rectOf, n)
+        if ok and r then out[#out + 1] = r end
+    end
+    return out
+end
+
+-- Pure: the names of the Flow frames among `own` (rects) that lie over `mini`. -> { names }
+function IB.Covering(own, mini)
+    local out = {}
+    if not mini then return out end
+    for _, r in ipairs(own or {}) do
+        if IB.Overlap(r, mini) then out[#out + 1] = r.name end
+    end
+    return out
+end
+local function noteCovering()
+    if not (ns.problems and ns.problems.Note) then return end
+    for _, name in ipairs(IB.Covering(rectsOf(IB.OWN), rectOf("Minimap"))) do
+        ns.problems.Note("overlap", name, name .. " lies over the minimap")
+    end
+end
+
 local function place()
     local d = saved()
     local where = dock()
     bar:ClearAllPoints()
+    barLeft, barW, barY = 0, nil, 0
     if where == "top" then
-        bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-        bar:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0)
+        local l, r = IB.Room(UIParent:GetWidth(), UIParent:GetHeight(), barHeight(), rectsOf(IB.AVOID))
+        barLeft, barW = l, r - l
+        bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l, 0)
+        bar:SetWidth(barW)
     elseif where == "bottom" then
-        bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
-        bar:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
+        barY = IB.BottomY(rectsOf(IB.BELOW))
+        bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, barY)
+        bar:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, barY)
     else
         local p = d.infoBarPoint
         if type(p) == "table" and type(p[1]) == "string" and finite(p[3]) and finite(p[4]) then
@@ -966,6 +1060,27 @@ local function build()
     end)
     return bar
 end
+-- Placed again, and laid out again only when the room changed (the buffs grew, the minimap moved, the scale).
+function IB.Fit()
+    if not (bar and bar:IsShown()) then return false end
+    local l, w, y = barLeft, barW, barY
+    place()
+    pcall(noteCovering)
+    if l == barLeft and w == barW and y == barY then return false end
+    render()
+    return true
+end
+-- (Tests) where the bar was put: x, width (nil: the screen's), the bottom's y.
+function IB.Placed() return barLeft, barW, barY end
+-- The screen changing size or scale, the world loading, a fight ending: fit again.
+local screenWatch = CreateFrame("Frame")
+for _, ev in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+    pcall(screenWatch.RegisterEvent, screenWatch, ev)
+end
+screenWatch:SetScript("OnEvent", function()
+    if bar and bar:IsShown() then pcall(IB.Fit) end
+end)
+
 -- (Tests) the bar's frame and its item buttons, once it has been shown.
 function IB.Frame() return bar end
 function IB.Buttons() return items end
@@ -1001,6 +1116,7 @@ function IB.Refresh()
     place()
     render()
     bar:Show()
+    pcall(noteCovering)
     startTicker()
     IB.ApplyPush()
 end
@@ -1153,6 +1269,7 @@ ns:On("PLAYER_LOGIN", function() pcall(IB.Refresh) end)
 -- items, where it sits, labels) is in the bar's own menu and /flow infobar.
 -------------------------------------------------------------------------------
 IB.LABEL = IB.NAME
+IB.BOTTOM_LABEL = IB.NAME .. " at the bottom of the screen"
 IB.PUSH_LABEL = IB.NAME .. " at the top moves the game's frames down"
 IB.PUSH_TIP = "Only while " .. IB.NAME .. " is docked at the top: the minimap, your buffs, your own and your target's frame and the quest list move down by the bar's height, so the bar covers none of them (after a fight, if you're in one). Off: each goes back where the game had it; one you've moved since stays where you put it. " .. IB.NOT_CHECKED
 if ns.settings and ns.settings.AddCheck then
@@ -1165,6 +1282,13 @@ if ns.settings and ns.settings.AddCheck then
         synonyms = SYN,
         get = function() return IB.Shown() end,
         set = function(on) IB.SetShown(on) end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows", label = IB.BOTTOM_LABEL, note = IB.NOT_CHECKED,
+        tip = "Off: " .. IB.NAME .. " runs along the top, stopping short of the minimap and your buffs. On: along the bottom, just above the game's action bars. (Right-click the bar for Free, to drag it anywhere.)",
+        synonyms = { "info", "bar", "top", "bottom", "position", "minimap" },
+        get = function() return dock() == "bottom" end,
+        set = function(on) IB.SetDock(on and "bottom" or "top") end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.PUSH_LABEL, note = IB.NOT_CHECKED,
