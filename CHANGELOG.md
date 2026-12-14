@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.997
+
+- **Every creature that drops an item, under Ctrl** (not checked in game yet). "If I hold Control I want the whole
+  thing blown out. Stacks in their own line, every single mob that drops it shown, with a percentage drop rate next
+  to each one."
+  - Short, the tooltip names the two likeliest droppers with their chance: "Drops from 4 creatures: Silithid
+    Searcher 34%, Silithid Hive Drone 21% ...".
+  - Holding Ctrl: "Stacks of 20" on a line of its own, then every mob that drops it, one a line, best chance first,
+    with elite or rare and its level; a long list ends "and N more". Vendors and the things it's found in are
+    listed the same way when there are several.
+
 ## 0.35.996
 
 - **Flow Buttons: no special button, a View picker, and a swap instead of a copy** (not checked in game yet).

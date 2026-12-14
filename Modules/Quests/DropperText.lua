@@ -42,19 +42,45 @@ function Q.Roams(mobs)
     return nil
 end
 
+-- Pure: the mobs with a name, the likeliest to drop it first (an unknown chance last, then the
+-- data's own order). Shared by the step's words and the item tooltip's list (ItemSource.lua, 0.35.997).
+function Q.ByRate(mobs)
+    local list = {}
+    for i, m in ipairs(type(mobs) == "table" and mobs or {}) do if m.name then list[#list + 1] = { m = m, i = i } end end
+    table.sort(list, function(a, b)
+        local ra, rb = tonumber(a.m.rate) or -1, tonumber(b.m.rate) or -1
+        if ra ~= rb then return ra > rb end
+        return a.i < b.i
+    end)
+    local out = {}
+    for _, e in ipairs(list) do out[#out + 1] = e.m end
+    return out
+end
+
+-- The mobs that drop an item, read from QuestieDB: { { id, name, rank, rate, min, max, spots } }, in the
+-- data's order (Q.ByRate sorts them). npcIds: the item's npcDrops. The tooltip's reader (0.35.997), with the
+-- same rate (Q.DropRate), rank and spots a collect step reads.
+function Q.DroppersOf(itemId, npcIds)
+    local db = Q.QuestieDB and Q.QuestieDB()
+    local out = {}
+    for _, npcId in ipairs(type(npcIds) == "table" and npcIds or {}) do
+        local okN, npc = pcall(Q.QuestieGet, Q, "GetNPC", npcId)
+        if okN and type(npc) == "table" and npc.name then
+            out[#out + 1] = { id = npcId, name = npc.name, rank = npc.rank, min = npc.minLevel, max = npc.maxLevel,
+                rate = Q.DropRate and Q.DropRate(db, itemId, npcId) or nil, spots = Q.SpawnCount(npc.spawns) }
+        end
+    end
+    return out
+end
+
 -- Pure: the step's words for a collect objective whose item drops from mobs, or nil (no mob
 -- to name: the quest's own words stay).
 --   what: the item; have, need: its count (nil: not known); mobs: { { name, rank, spots, rate } }
 function Q.DropperText(what, have, need, mobs)
     if not what or type(mobs) ~= "table" or #mobs == 0 then return nil end
     local list = {}
-    for i, m in ipairs(mobs) do if m.name then list[#list + 1] = { m = m, i = i } end end
+    for _, m in ipairs(Q.ByRate(mobs)) do list[#list + 1] = { m = m } end
     if #list == 0 then return nil end
-    table.sort(list, function(a, b)
-        local ra, rb = tonumber(a.m.rate) or 0, tonumber(b.m.rate) or 0
-        if ra ~= rb then return ra > rb end
-        return a.i < b.i
-    end)
     local function named(m)
         local w = Q.RankWord(m.rank)
         return w and string.format("%s (%s)", m.name, w) or m.name

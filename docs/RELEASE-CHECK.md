@@ -24,6 +24,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0k. Every dropper under Ctrl (0.35.997; unchecked)
+
+- [ ] Point at Silithid Talon (or any quest drop). **See:** "Drops from N creatures: <name> NN%, <name> NN% ..." and no stack count on that line.
+- [ ] Hold Ctrl over it. **See:** at once, "Stacks of 20" on its own line, then "Dropped by:" and every mob a line, best chance first, with elite or rare and level; a long list ends "and N more". Let go: short again.
+- [ ] An item several vendors sell, held with Ctrl: "Sold by:" and each vendor.
+
 ## 0j. The editor: swap, View, no special button (0.35.996; unchecked)
 
 - [ ] Edit buttons. **See:** "View" and a dropdown naming your mode where "Casts (click to choose)" was; it fits inside the window.

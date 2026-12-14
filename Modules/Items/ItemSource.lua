@@ -9,14 +9,19 @@
 -- vendor sells for copper: this says which they are, at a glance, wherever
 -- the item shows (your bags, the auction house, a link in chat).
 --
--- One line:
---   Sold by Kaga Mistrunner (Thunder Bluff) for 10c, and 3 more vendors; stacks of 20
---   Drops from 12 creatures (Bristleback Hunter ...); stacks of 10
---   Found in 3 kinds of object (Copper Vein ...); doesn't stack
--- From Questie's data (its vendors, the creatures that drop it, the objects
--- it's found in, what it comes out of) and the vendor prices Flow notes at
--- every vendor you open (ns.db.prices); only vendors who sell to your faction
--- are named. How many stack is the game's own number.
+-- Short (0.35.997): one line, the likeliest droppers first with their chance:
+--   Drops from 4 creatures: Silithid Searcher 34%, Silithid Hive Drone 21% ...
+--   Sold by Kaga Mistrunner (Thunder Bluff) for 10c, and 3 more vendors
+-- Holding Ctrl: that line, how many stack on a line of its own ("Stacks of 20"),
+-- and every dropper, vendor and object one a line, with each mob's chance,
+-- rank and level ("I want the whole thing blown out ... every single mob that
+-- drops it shown, with a percentage drop rate next to each one"); a long list
+-- ends "and N more" (IS.LIST_MAX).
+-- From Questie's data (its vendors, the creatures that drop it and how often:
+-- Q.DroppersOf, the reader a collect step uses, the objects it's found in,
+-- what it comes out of) and the vendor prices Flow notes at every vendor you
+-- open (ns.db.prices); only vendors who sell to your faction are named. How
+-- many stack is the game's own number.
 -- Setting: "Where an item comes from, on item tooltips" (Loot and selling).
 -------------------------------------------------------------------------------
 
@@ -24,11 +29,29 @@ local _, ns = ...
 local IS = {}
 ns.itemSource = IS
 
+IS.LIST_MAX = 15    -- lines of one list under Ctrl before "and N more"
+IS.SHORT_NAMES = 2  -- droppers named on the short line
+
 function IS.On() return not (ns.db and ns.db.settings and ns.db.settings.itemSource == false) end
 
--- Pure: the line. info: { vendors = { { name, zone } }, price (copper each at a
--- vendor), drops = n, dropName, objects = n, objectName, from = name of what it
--- comes out of, stack = n }; coin(copper) -> text. nil: nothing to say.
+-- Pure: a chance in percent as the tooltip says it ("34%", "0.5%", "100%"); nil: not known.
+function IS.Pct(rate)
+    rate = tonumber(rate)
+    if not rate then return nil end
+    if rate >= 10 or rate == math.floor(rate) then return string.format("%d%%", math.floor(rate + 0.5)) end
+    local s = string.format("%.1f", rate):gsub("%.0$", "")
+    return s .. "%"
+end
+
+-- Pure: a dropper as the short line names it: "Silithid Searcher 34%".
+local function short(m)
+    local p = IS.Pct(m.rate)
+    return p and (tostring(m.name) .. " " .. p) or tostring(m.name)
+end
+
+-- Pure: the short line. info: { vendors = { { name, zone } }, price (copper each at a vendor),
+-- droppers = { { name, rate, rank, min, max } } (any order), drops = n, dropName, objects = n,
+-- objectName, from = name of what it comes out of }; coin(copper) -> text. nil: nothing to say.
 function IS.Text(info, coin)
     coin = coin or tostring
     local parts = {}
@@ -40,9 +63,18 @@ function IS.Text(info, coin)
     elseif info.price then
         parts[#parts + 1] = "Sold by vendors for " .. coin(info.price)
     end
-    if (info.drops or 0) > 0 then
-        parts[#parts + 1] = string.format("%s from %d creature%s%s", #parts > 0 and "drops" or "Drops", info.drops, info.drops == 1 and "" or "s",
-            info.dropName and (" (" .. info.dropName .. (info.drops > 1 and " ..." or "") .. ")") or "")
+    local mobs = ns.quests and ns.quests.ByRate and ns.quests.ByRate(info.droppers) or {}
+    local drops = math.max(tonumber(info.drops) or 0, #mobs)
+    if drops > 0 then
+        local names
+        if #mobs > 0 then
+            local shown = {}
+            for i = 1, math.min(IS.SHORT_NAMES, #mobs) do shown[#shown + 1] = short(mobs[i]) end
+            names = ": " .. table.concat(shown, ", ") .. (drops > #shown and " ..." or "")
+        elseif info.dropName then
+            names = " (" .. info.dropName .. (drops > 1 and " ..." or "") .. ")"
+        end
+        parts[#parts + 1] = string.format("%s from %d creature%s%s", #parts > 0 and "drops" or "Drops", drops, drops == 1 and "" or "s", names or "")
     end
     if (info.objects or 0) > 0 then
         parts[#parts + 1] = string.format("%s in %d kind%s of object%s", #parts > 0 and "found" or "Found", info.objects, info.objects == 1 and "" or "s",
@@ -51,12 +83,50 @@ function IS.Text(info, coin)
     if info.from then
         parts[#parts + 1] = string.format("%s out of %s", #parts > 0 and "comes" or "Comes", info.from)
     end
-    local stack = tonumber(info.stack)
-    local stackText = stack and (stack > 1 and string.format("stacks of %d", stack) or "doesn't stack") or nil
-    if #parts == 0 then
-        return stackText and (stackText:sub(1, 1):upper() .. stackText:sub(2)) or nil
-    end
-    return table.concat(parts, ", ") .. (stackText and ("; " .. stackText) or "")
+    if #parts == 0 then return nil end
+    return table.concat(parts, ", ")
+end
+
+-- Pure: how many stack, a line of its own ("Stacks of 20", "Doesn't stack"); nil: not known.
+function IS.StackText(stack)
+    stack = tonumber(stack)
+    if not stack then return nil end
+    return stack > 1 and string.format("Stacks of %d", stack) or "Doesn't stack"
+end
+
+-- Pure: one dropper under Ctrl: "    Silithid Searcher 34% (elite, level 55-57)".
+function IS.DropperLine(m)
+    local bits = {}
+    local w = ns.quests and ns.quests.RankWord and ns.quests.RankWord(m.rank)
+    if w then bits[#bits + 1] = w end
+    local lo, hi = tonumber(m.min), tonumber(m.max)
+    if lo and hi and hi > lo then bits[#bits + 1] = string.format("level %d-%d", lo, hi)
+    elseif lo or hi then bits[#bits + 1] = "level " .. (lo or hi) end
+    local p = IS.Pct(m.rate)
+    return "    " .. tostring(m.name) .. (p and (" " .. p) or "") .. (#bits > 0 and (" (" .. table.concat(bits, ", ") .. ")") or "")
+end
+
+-- Pure: a list under Ctrl, capped: heading, then each, then "and N more". Only when the short
+-- line names fewer than the list holds (nothing new to show: nil).
+local function list(out, heading, items, shownShort, fmt)
+    if #items <= shownShort then return end
+    out[#out + 1] = heading
+    for i = 1, math.min(IS.LIST_MAX, #items) do out[#out + 1] = fmt(items[i]) end
+    if #items > IS.LIST_MAX then out[#out + 1] = string.format("    and %d more", #items - IS.LIST_MAX) end
+end
+
+-- Pure: the lines under Ctrl that list every source: droppers (best chance first), vendors, objects.
+-- A dropper's line always shows (its rank and level aren't on the short line), a vendor or object list
+-- only when there's more than one.
+function IS.ListLines(info)
+    local out = {}
+    local mobs = ns.quests and ns.quests.ByRate and ns.quests.ByRate(info.droppers) or {}
+    list(out, "  Dropped by:", mobs, 0, IS.DropperLine)
+    list(out, "  Sold by:", info.vendors or {}, 1, function(v)
+        return "    " .. tostring(v.name) .. (v.zone and (" (" .. v.zone .. ")") or "")
+    end)
+    list(out, "  Found in:", info.objectNames or {}, 1, function(n) return "    " .. tostring(n) end)
+    return out
 end
 
 -------------------------------------------------------------------------------
@@ -93,12 +163,18 @@ function IS.Info(id)
             end
             local drops = type(item.npcDrops) == "table" and item.npcDrops or {}
             c.drops = #drops
-            local d1 = drops[1] and get("GetNPC", drops[1])
-            c.dropName = d1 and d1.name or nil
+            local Q = ns.quests
+            local okD, droppers = pcall(Q and Q.DroppersOf or function() return {} end, id, drops)
+            c.droppers = okD and type(droppers) == "table" and droppers or {}
+            c.dropName = c.droppers[1] and c.droppers[1].name or nil
             local objs = type(item.objectDrops) == "table" and item.objectDrops or {}
             c.objects = #objs
-            local o1 = objs[1] and get("GetObject", objs[1])
-            c.objectName = o1 and o1.name or nil
+            c.objectNames = {}
+            for _, objId in ipairs(objs) do
+                local o = get("GetObject", objId)
+                if o and o.name then c.objectNames[#c.objectNames + 1] = o.name end
+            end
+            c.objectName = c.objectNames[1]
             local inside = type(item.itemDrops) == "table" and item.itemDrops[1] or nil
             c.from = inside and ns.api.ItemInfo and ns.api.ItemInfo(inside) or nil
         end
@@ -138,9 +214,12 @@ local function addLine(tt, id)
     local info = IS.Info(id)
     local text = IS.Text(info, ns.Money)
     if text then tt:AddLine(text, 0.7, 0.85, 0.7, true) end
-    -- (Line 2: only under Ctrl, IS.BriefOf keeps line 1.)
+    -- (The rest only under Ctrl: IS.BriefOf keeps line 1. How many stack is a line of its own, 0.35.997.)
+    local stack = IS.StackText(info.stack)
+    if stack then tt:AddLine(stack, 0.7, 0.85, 0.7) end
     local buy = text and IS.BuyLine(info, ns.Money)
     if buy then tt:AddLine(buy, 0.7, 0.85, 0.7, true) end
+    for _, l in ipairs(text and IS.ListLines(info) or {}) do tt:AddLine(l, 0.7, 0.85, 0.7) end
 end
 IS._addLine = addLine   -- (tests)
 

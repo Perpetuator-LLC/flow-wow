@@ -223,6 +223,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **0.35.997** An item's tooltip says the creatures that drop it most, with their chance; hold Ctrl for every one, a line each with chance, rank and level, and how many stack on its own line (not checked in game). *Point at an item, hold Ctrl*
 - **0.35.982** Every spec's upgrade mark on your bags has a picture, for every class. *Your bags*
 - **0.35.941** See where the Need / Greed roll window comes up, and move it. *`/flow roll window`, `/flow roll window back`; Flow Edit Mode, "Roll window"*
 - **0.35.891** A levelling spec, stat weights and trainer spell lists for every class. *`/flow spec`; Flow Improvements*
