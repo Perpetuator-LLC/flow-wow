@@ -71,7 +71,7 @@ ns:Register("test", "professions: on the minimap only (or an arrow of their own)
     local cfg = ns.db.nav
     local arrow, side, mini, echo = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.profArrowEcho
     with(N, "Includes", function(_, kind) return kind == "professions" end, function()
-        -- (0.35.961: the echo, a way of its own; a saved "beside" without it stays "beside".)
+        -- (0.35.974: the echo, a way of its own; a saved "beside" without it stays "beside".)
         for _, way in ipairs({ { "minimap", true, nil, true }, { "under", true, false, nil }, { "beside", true, true, nil }, { "route", false, false, nil },
             { "echo", true, false, nil, true }, { "minimap", true, nil, true, true }, { "route", false, false, nil, true } }) do
             cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.profArrowEcho = way[2], way[3], way[4], way[5]

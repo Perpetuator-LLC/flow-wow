@@ -54,7 +54,7 @@ function F.RowText(r, role)
     local name = r.loaded and r.name or "Loading..."
     local col = QUALITY[tonumber(r.quality) or 1] or "ffffff"
     local bits = { string.format("|cff%s%s|r", col, name) }
-    local up = DB.UpText(r, role)
+    local up = DB.UpText(r, role, nil, DB.ShortName)   -- (0.35.962: several specs ticked: "+12.0 Cat, +4.0 Restoration")
     if up ~= "" then bits[#bits + 1] = up end
     local note = DB.RowNote(r)
     if note ~= "" then bits[#bits + 1] = note end

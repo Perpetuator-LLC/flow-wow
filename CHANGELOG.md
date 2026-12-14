@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.35.975
+## 0.35.980
 
 Fixes from the review of pull requests 62 to 77 (none of it checked in game yet). The entries
 below say how each one ships; this is what the review changed.
@@ -23,7 +23,8 @@ below say how each one ships; this is what the review changed.
 - **Safer.** Flow Info Bar no longer opens the game's windows from a click, and moves the game's
   frames only under its own tick. The macro icon search never redraws the whole macro window, and
   puts the game's list back when turned off. Flow Unit Frames leave the game's frames alone unless
-  you tick "hide the game's own". The only-line pick never picks a line saying unlearn, reset,
+  you tick "hide the game's own". A self-test no longer stands in for the game's quest tracking (it
+  would taint it for the session). The only-line pick never picks a line saying unlearn, reset,
   forget, bind or home. Settings import shows every change before Apply.
 - **Flow Look's key on button 3 or 4** keeps that button's other spells on the same presses in a
   fight as out of one, and the key does nothing (not the game's own binding) when there is no name.
@@ -32,7 +33,7 @@ below say how each one ships; this is what the review changed.
 - **Self-tests** that failed on a new level 1 character (a route test that went by your level, the
   Lower level dungeons menu, two that needed the hearthstone's item loaded) no longer depend on it.
 
-## 0.35.974
+## 0.35.979
 
 - **Flow Unit Frames** (off until you tick it in Flow Settings, On your screen; not checked in game
   yet). Flow's own frames for you, your target, its target, your pet and your party: health and
@@ -41,7 +42,7 @@ below say how each one ships; this is what the review changed.
   (drag, mouse wheel). `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`.
   (Thanks, BIMpossible: pull request 77.)
 
-## 0.35.973
+## 0.35.978
 
 - **Flow Info Bar** (from Z-Flow; off until you tick it in Flow Settings, On your screen, or type
   `/flow infobar on`; not checked in game yet). A full-width bar at the top or bottom, or one you
@@ -50,15 +51,16 @@ below say how each one ships; this is what the review changed.
   second tick, also off, moves the minimap and buffs down under a bar at the top.
   (Thanks, BIMpossible: pull request 67.)
 
-## 0.35.972
+## 0.35.977
 
 - **Flow Look's key can be a job of button 3 or 4** (not checked in game yet). Tick "Flow Look's
   key" in the button's "Its jobs" menu and that button's key targets the mob your step names, as
   Flow Look's own small button did; the button wears Flow Look's picture and its other spells are
-  on Shift, Ctrl and Alt. The key only: a mouse click on the button can't target.
+  on Shift, Ctrl and Alt. The key only: a mouse click on the button can't target. The quest you selected in the
+  game or in Questie's tracker comes first (any count of mobs left), then your step.
   (Thanks, BIMpossible: pull request 76.)
 
-## 0.35.971
+## 0.35.976
 
 - **A class's own buffs belong to the Buffs job.** A button with Buffs and "Only these jobs" keeps a
   paladin's blessings, seals, aura and Righteous Fury (forms and stealth are not buffs for this).
@@ -67,7 +69,7 @@ below say how each one ships; this is what the review changed.
   across them, as before.
   (Thanks, BIMpossible: pull request 63.)
 
-## 0.35.970
+## 0.35.975
 
 - **Markers in the minimap frame's groove** (each off until ticked in Flow Settings, Finding your
   way; not checked in game yet). With Flow's minimap frame on, a small marker toward your step,
@@ -76,7 +78,7 @@ below say how each one ships; this is what the review changed.
   With a tick off, the ring and the rim arrow are exactly as before.
   (Thanks, BIMpossible: pull request 66.)
 
-## 0.35.969
+## 0.35.974
 
 - **The profession arrow can be an echo of the main arrow** (not checked in game yet). One more way
   to show it: a violet, see-through copy behind the main arrow that tucks under it when the two
@@ -86,7 +88,7 @@ below say how each one ships; this is what the review changed.
   were.
   (Thanks, BIMpossible: pull request 64.)
 
-## 0.35.968
+## 0.35.973
 
 - **Your Buffs** (from Z-Flow; off until you tick "List my buffs and their time left" in Flow
   Settings or type `/flow buffs on`; not checked in game yet). A plain list under your player frame:
@@ -95,7 +97,7 @@ below say how each one ships; this is what the review changed.
   mode. What is due to be cast again is still the self button's job.
   (Thanks, BIMpossible: pull request 68.)
 
-## 0.35.967
+## 0.35.972
 
 - **What you're missing for recipes you know.** Flow Batch has a section under Make, "Almost: what
   you're missing": recipes at most two kinds of material short, or short only of things a vendor
@@ -103,14 +105,14 @@ below say how each one ships; this is what the review changed.
   to a material's tooltip.
   (Thanks, BIMpossible: pull request 73.)
 
-## 0.35.966
+## 0.35.971
 
 - **Flow Dungeon Quests shows this visit and your runs** (from Z-Flow): the bosses you've beaten
   this visit, your last run there and how long your runs take, each on its own line. A dungeon
   you've never run shows nothing.
   (Thanks, BIMpossible: pull request 70.)
 
-## 0.35.965
+## 0.35.970
 
 - **An NPC with one line can have it picked** (off until ticked in Flow Settings, Loot and selling,
   or `/flow onechoice on`; not checked in game yet). A banker, trainer, flight master or auctioneer
@@ -118,7 +120,7 @@ below say how each one ships; this is what the review changed.
   Shift held, not with a quest there.
   (Thanks, BIMpossible: pull request 75.)
 
-## 0.35.964
+## 0.35.969
 
 - **Settings as a line of text** (from Z-Flow). `/flow export settings` shows your on/off ticks as
   one line to copy; `/flow import settings` opens Flow Settings Import, where a pasted line lists
@@ -126,33 +128,33 @@ below say how each one ships; this is what the review changed.
   or where windows are.
   (Thanks, BIMpossible: pull request 71.)
 
-## 0.35.963
+## 0.35.968
 
 - **A search box on the macro icon window** (from Z-Flow; off until ticked in Flow Settings, On your
   screen; not checked in game yet). Type part of the name of a spell you know or an item in your
   bags; All, Spells and Items filter.
   (Thanks, BIMpossible: pull request 69.)
 
-## 0.35.962
+## 0.35.967
 
 - **A Flow Dungeon Map tab on the group finder.** Click it for Flow Dungeon Map. "Flow buttons on
   WoW's windows" turns it off with the others.
   (Thanks, BIMpossible: pull request 65.)
 
-## 0.35.961
+## 0.35.966
 
 - **Flow Improvements off means off.** With it off nothing is said in chat by itself either
   (`/flow advice` still lists it). It stays on unless you turn it off: a new tick in Flow Settings
   (On your screen) and in the ! button's menu, or `/flow advice off`.
   (Thanks, BIMpossible: pull request 72.)
 
-## 0.35.960
+## 0.35.965
 
 - **Flow Dungeon Map and Flow Dungeon Quests share one layer.** The map covered the quests window
   with no way to raise it; now clicking either brings it to the front.
   (Thanks, BIMpossible: pull request 74.)
 
-## 0.35.959
+## 0.35.964
 
 - **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow
   plays you as this", with the fastest levelling spec as a note, and where to see your talents
@@ -160,6 +162,54 @@ below say how each one ships; this is what the review changed.
 - **Self-tests no longer depend on your character** (your form, your heal spell, a flight you are
   on, a saved "Upgrades only").
   (Thanks, BIMpossible: pull request 62.)
+
+## 0.35.963
+
+- **Flow Meters can be hidden.** Right-click them: under Show there's now **Hide**, beside Show in
+  combat, Show in group and Always show. Hidden, they stay hidden in a group, in a fight and at a
+  training dummy, through reloads. The Flow menu's Meters tick (Flow windows) goes with it: unticked
+  exactly when they're hidden; tick it and they're back, always shown; untick it to hide them. With
+  "in combat" or "in group" chosen the tick is on, and its tooltip says when they show. To get hidden
+  meters back: that tick, or `/flow meters on`. A dungeon run is still recorded while they're hidden.
+  Not checked in game yet.
+
+## 0.35.962
+
+- **Judge the drops for every spec you play** (not checked in game yet). "Judge the drops for should allow the
+  user to check boxes for each spec in case they play more than 1." "For:" on Flow Dungeon Map's boss list now has
+  a tick box for each of your class's specs: tick any number (one always stays ticked). A drop counts as an
+  upgrade when it's better than what you wear for any ticked spec, and the Upgrade column, the tooltip, Flow Boss
+  Drops and the Flow Tracker in a dungeon say for which ("+12.0 Cat, +4.0 Restoration"). "Upgrades only" follows
+  the same rule. Your ticks are kept per character; they start at the spec you picked before, or the role Flow
+  plays you as.
+
+## 0.35.961
+
+- **A self-test no longer fails on a new character** (nothing changes in play). Since 0.35.952 a recipe you
+  learn at a trainer takes its materials from the recipe book when the book has them; the test "recipes:
+  learning one at a trainer clears its step" still asked for "materials not read yet", so it failed wherever
+  a book had the recipe. The test now checks the rule on tables of its own, and learning one recipe fills
+  only that recipe.
+
+## 0.35.960
+
+- **The arrow's "Quicker:" line can say "cast, ride, then fly".** The route already knew that a
+  druid can cast Teleport: Moonglade, take the druids' flight to Thunder Bluff (or Rut'theran
+  Village) and fly on from there, but the line beside the arrow couldn't offer it: someone who
+  carries you wasn't one of the ways it weighed. Now it is, priced the same way the route prices
+  it: "Quicker: cast Teleport: Moonglade, then talk to Bunthen Plainswind (the druids' flight to
+  Thunder Bluff), then fly from Thunder Bluff to Orgrimmar". `/flow transit` lists who carries
+  you. Not checked in game yet.
+
+## 0.35.959
+
+- **A zone's level range is the game's own when the game gives one** (not checked in game yet). The level range
+  on the world map's zone card and on the Flow Router's zone rows was a list typed in from Classic. Flow now asks
+  the game first and uses the list only where it has no answer; whether this client answers at all is in the
+  diagnostics ("zone levels"), with every zone where the two differ.
+- **A list of what else in Flow is typed in and could come from the game** (`docs/DATA-SOURCES.md`): riding and
+  mount prices, trainer spells, profession tiers, vendor prices, fishing, inns and more, each with what could
+  replace it and a recommended order. A report: nothing else changes yet.
 
 ## 0.35.958
 

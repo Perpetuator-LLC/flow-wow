@@ -51,9 +51,9 @@ ns:Register("test", "boss tables: the upgrade column follows the spec, drop chan
     t:ok(#plain == 4 and plain[1].name == "DPS", "a class Flow has no data for: the plain roles")
     local picked
     local items = DB.SpecItems(specs, "tank", function(r) picked = r end)
-    t:ok(items[3].checked and items[3].radio and items[3].text == "Feral (Bear)", "the spec picked is ticked")
-    t:ok(pcall(items[4].func), "picking another runs")
-    t:eq(picked, "heal", "and picks it")
+    t:ok(#items == 4 and items[3].checked and not items[3].radio and items[3].stay and items[3].text == "Feral (Bear)", "a tick box a spec, the one judged for ticked (0.35.962)")
+    t:ok(pcall(items[4].func), "ticking another runs")
+    t:eq(picked, "heal", "and it's that spec")
 end)
 
 ns:Register("test", "boss tables: drops sit indented under their boss, and Upgrades only hides the rest", function(t)

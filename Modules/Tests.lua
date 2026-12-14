@@ -1723,8 +1723,24 @@ ns:Register("test", "recipes: learning one at a trainer clears its step", functi
     local known = R:Known("First Aid")
     t:ok(known["Heavy Linen Bandage"] ~= nil, "now known")
     t:ok(not R:MarkKnown("Not A Recipe"), "unknown names are ignored")
-    t:eq(known["Heavy Linen Bandage"].partial, true, "noted at the trainer: materials not read yet (0.35.922)")
+    -- (0.35.963) Its materials: not read yet, or the recipe book's since 0.35.952. Which one depends on the
+    -- books this account has, so here only that it is one of the two; the rule itself is tested on tables
+    -- of its own below. (It asked for "partial" on every character, and failed wherever a book had the bandage.)
+    local e = known["Heavy Linen Bandage"]
+    t:ok(e.partial == true or (e.fromBook == true and next(e.reagents) ~= nil), "noted at the trainer: materials not read yet, or the book's")
     ns.db.crafting["First Aid"] = saved
+    local mine = { Old = { reagents = {}, partial = true }, Kept = { reagents = { [1] = 1 } } }
+    local book = { ["Heavy Linen Bandage"] = { item = 2581, reagents = { [2589] = 2 } }, Old = { reagents = { [5] = 1 } }, Kept = { reagents = { [9] = 9 } } }
+    t:eq(R.Note(mine, "Heavy Linen Bandage", nil, nil).partial, true, "no book: materials not read yet (0.35.922)")
+    mine["Heavy Linen Bandage"] = nil
+    local n = R.Note(mine, "Heavy Linen Bandage", book, nil)
+    t:ok(n.partial == nil and n.fromBook == true and n.reagents[2589] == 2 and n.item == 2581, "the book has it whole: its materials are the book's")
+    mine["Heavy Linen Bandage"] = nil
+    n = R.Note(mine, "Heavy Linen Bandage", nil, book)
+    t:ok(n.fromShared == true and n.reagents[2589] == 2, "the book that came with Flow counts")
+    t:ok(mine.Old.partial == true, "another recipe of yours is left alone")
+    t:ok(R.Note(mine, "Kept", book, nil).reagents[1] == 1, "one already yours keeps what it has")
+    t:eq(R.Note(nil, "X"), nil, "no list: nothing")
 end)
 
 ns:Register("test", "recipes: a recipe saved with no materials is never made from nothing (0.35.922)", function(t)
@@ -12319,15 +12335,19 @@ end)
 ns:Register("test", "click: Flow Meters in the Flow menu turns them on and off, and sets the rows", function(t)
     local M = ns.meters
     local items = M.MenuItems()
-    t:ok(#items == 1, "one tick: always shown or not (the rest is on the meters' own menu)")
+    t:ok(#items == 1, "one tick: hidden or not (the rest is on the meters' own menu)")
     local c = ns.db.meters
     local was, rows, always, when, before = c.off, c.rows, c.always, c.when, c.whenBefore
     c.off, c.always, c.when = nil, nil, "combat"
+    t:ok(items[1].checked, "in combat: the tick is on (they aren't hidden)")
+    M.quiet = true
     local ok, err = pcall(items[1].func)
     t:ok(ok, "the tick runs" .. (ok and "" or (": " .. tostring(err))))
-    t:eq(M.WhenKey(c), "always", "a tick: always shown")
+    t:eq(M.WhenKey(c), "hide", "unticked: hidden")
+    t:ok(not M.On(), "the same saved off as /flow meters off")
     ok = pcall(items[1].func)
-    t:ok(ok and M.WhenKey(c) == "combat", "unticked: back to in combat, as it was")
+    t:ok(ok and M.WhenKey(c) == "always" and M.On(), "ticked again: back, always shown")
+    M.quiet = nil
     c.off, c.rows, c.always, c.when, c.whenBefore = was, rows, always, when, before
     pcall(M.Update)
 end)
@@ -14603,21 +14623,29 @@ ns:Register("test", "click: the meters' menu: show in combat, in group or always
     t:ok(M.ShowNow("combat", false, true, false) and not M.ShowNow("combat", true, false, false), "combat: only in a fight, grouped or not")
     t:ok(M.ShowNow("group", true, false, false) and not M.ShowNow("group", false, true, false), "group: in a group, not alone in a fight")
     t:ok(M.ShowNow("group", false, false, true), "group: a training dummy counts too")
+    t:eq(M.WhenKey({ off = true, when = "combat" }), "hide", "off is Hide, whatever was chosen under it")
+    t:ok(not M.ShowNow("hide", true, true, true), "hide: not in a group, a fight or at a dummy")
     local c = ns.db.meters
     local always, when, off, rows = c.always, c.when, c.off, c.rows
     local items = M.ContextItems()
     local heads, seen = {}, 0
     for _, it in ipairs(items) do
         if it.title then heads[(it.text:match("^(%S+)"))] = true end   -- (0.35.581: "Rows (people in each meter)")
-        for _, want in ipairs({ { "Show in combat", "combat" }, { "Show in group", "group" }, { "Always show", "always" } }) do
+        for _, want in ipairs({ { "Show in combat", "combat" }, { "Show in group", "group" }, { "Always show", "always" }, { "Hide", "hide" } }) do
             if it.text == want[1] then
                 seen = seen + 1
+                M.quiet = true
                 t:ok(pcall(it.func), "a click on " .. want[1] .. " runs")
+                M.quiet = nil
                 t:eq(M.WhenKey(c), want[2], "and picks it")
+                if want[2] == "hide" then
+                    t:ok(not M.On() and not M.Wanted(), "Hide: off, not wanted now")
+                    t:ok(it.tip and it.tip:find("/flow meters on", 1, true), "Hide's tip says how to get them back")
+                end
             end
         end
     end
-    t:eq(seen, 3, "all three are there")
+    t:eq(seen, 4, "all four are there (0.35.963: Hide)")
     t:ok(heads.Show and heads.Meters and heads.Rows and heads.People, "under Show, Meters, Rows of meters and People in each meter (0.35.605)")
     local labels = {}
     for _, it in ipairs(items) do
@@ -15435,15 +15463,15 @@ end)
 -- 0.35.284: the Flow menu's Flow Meters tick means "always shown".
 -------------------------------------------------------------------------------
 
-ns:Register("test", "click: Flow windows, Flow Meters: ticked is always shown; a click turns always on or back", function(t)
+ns:Register("test", "click: Flow windows, Flow Meters: unticked is hidden; a tick brings them back always shown", function(t)
     local M = ns.meters
     t:ok(M.MenuTicked(true, "always"), "on and always: ticked")
-    t:ok(not M.MenuTicked(true, "combat"), "showing only in combat: not ticked")
-    t:ok(not M.MenuTicked(true, "group"), "showing only in a group: not ticked")
-    t:ok(not M.MenuTicked(false, "always"), "turned off: not ticked")
-    t:eq(M.MenuClick(false, "combat"), "always", "a click when unticked: always")
-    t:eq(M.MenuClick(true, "combat"), "combat", "a click when ticked: back to in combat, if that's what it was")
-    t:eq(M.MenuClick(true, nil), "group", "nothing remembered: back to in a group")
+    t:ok(M.MenuTicked(true, "combat"), "showing only in combat: ticked (0.35.963)")
+    t:ok(M.MenuTicked(true, "group"), "showing only in a group: ticked")
+    t:ok(not M.MenuTicked(false, "hide"), "hidden: not ticked")
+    t:eq(M.MenuClick(false), "always", "a click when unticked: always")
+    t:eq(M.MenuClick(true), "hide", "a click when ticked: hidden")
+    t:ok(M.MenuTip("combat"):find("in combat", 1, true), "the tip says when they show")
     local item = M.MenuItems()[1]
     t:eq(item.text, "Meters", "just its name (in Windows: no \"Flow\", 0.35.580)")
     -- Turned off on the meters' own menu, then ticked here: on, and always.
@@ -16361,15 +16389,15 @@ end)
 ns:Register("test", "map zone info: hovering a zone gives its name, level range and fishing skill", function(t)
     local ZL = ns.mapZoneLevels
     if not ZL then t:ok(false, "MapZoneLevels.lua not loaded") return end
-    local w = ZL.Card(1436, "Westfall", 15)
+    local w = ZL.Card(1436, "Westfall", 15, false)
     t:ok(w and w.name == "Westfall" and w.level == "Level 10-20" and w.fish == "Fishing 1", "Westfall's card")
     t:ok(w and w.r == 1 and w.g == 0.82, "its range coloured by your level (yellow: yours)")
-    t:eq(ZL.Card(1434, "Stranglethorn Vale", 30).fish, "Fishing 130 (205)", "some waters need more")
-    local city = ZL.Card(1453, "Stormwind City", 15)
+    t:eq(ZL.Card(1434, "Stranglethorn Vale", 30, false).fish, "Fishing 130 (205)", "some waters need more")
+    local city = ZL.Card(1453, "Stormwind City", 15, false)
     t:ok(city and city.level == nil and city.fish == "Fishing 1", "a city: fishing, no range")
-    t:ok(ZL.Card(1418, "Badlands", 40).fish == nil, "no water: no fishing line")
-    t:eq(ZL.Card(1, "Nowhere", 15), nil, "a zone Flow doesn't know: no card")
-    t:eq(ZL.Card(1436, "Marche de l'Ouest", 15).name, "Marche de l'Ouest", "the map's own (local) name")
+    t:ok(ZL.Card(1418, "Badlands", 40, false).fish == nil, "no water: no fishing line")
+    t:eq(ZL.Card(1, "Nowhere", 15, false), nil, "a zone Flow doesn't know: no card")
+    t:eq(ZL.Card(1436, "Marche de l'Ouest", 15, false).name, "Marche de l'Ouest", "the map's own (local) name")
     -- Not hovering: the zone you're in, from a cave or town map up to its zone.
     local parents = { [9001] = 9000, [9000] = 1436, [1436] = 1415, [1415] = 947 }
     local up = function(id) return parents[id] end
@@ -28975,7 +29003,7 @@ ns:Register("test", "professions: on the minimap only keeps them Flow's steps, n
     local N, M, RT = ns.nav, ns.menu, ns.routeTracker
     local cfg = ns.db.nav
     local keep = { cfg.profArrow, cfg.profArrowSide, cfg.profMinimap }
-    local echo = cfg.profArrowEcho   -- (0.35.961: the echo, when it's your way: put back below)
+    local echo = cfg.profArrowEcho   -- (0.35.974: the echo, when it's your way: put back below)
     with(N, "Collect", function() end, function()
         N:SetProfMode("minimap")
         t:ok(cfg.profArrow == true and cfg.profMinimap == true and N.ProfMode() == "minimap", "minimap: off the route, no arrow")
@@ -28986,7 +29014,7 @@ ns:Register("test", "professions: on the minimap only keeps them Flow's steps, n
     end)
     cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = keep[1], keep[2], keep[3]
     cfg.profArrowEcho = echo
-    t:eq(#N.PROF_WAYS, 5, "four ways, and the echo last (0.35.961: one more, not checked in game yet)")
+    t:eq(#N.PROF_WAYS, 5, "four ways, and the echo last (0.35.974: one more, not checked in game yet)")
     t:eq(N.PROF_WAYS[5].mode, "echo", "the echo is the last way")
     t:eq(N.PROF_WAYS[1].mode, "minimap", "the minimap only first")
     t:eq(M.Indent({ indent = true }), M.INDENT, "indent: one step")

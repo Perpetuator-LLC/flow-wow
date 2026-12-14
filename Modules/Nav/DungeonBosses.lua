@@ -26,8 +26,9 @@
 -- drop chances ... boss notes." Each boss is a small table now: its name, Flow's note under it
 -- (BossNotes.lua: copy it, say it in party or raid chat, right-click to edit), then its drops indented
 -- under a header, in columns: the item, its slot or type, how often it dropped (opt-in, below) and how
--- much better it is for the spec picked at the top ("For: ..."; your class's specs, or any of them,
--- starting at the role Flow plays you as; kept per character in ns.db.bossView). "Upgrades only" hides
+-- much better it is for the specs ticked at the top ("For: ..."; a tick box for each of your class's specs since
+-- 0.35.962, any number ticked and one at least, a drop counting when it's better for any of them, the column
+-- saying for which; starting at the role Flow plays you as; kept per character in ns.db.bossView.roles). "Upgrades only" hides
 -- the rest. Drop chances: the game doesn't give them and Flow ships none, so they're learned from the
 -- corpses you loot (ns.db.dungeonBosses.loots, per boss): "-" with none, "2 of 5" until DB.DROP_MIN
 -- looted, then a share. Off by default and marked not tested (Flow Settings, Loot and selling).
@@ -48,6 +49,7 @@ DB.MAX_DROPS = 30        -- drops seen kept per boss
 DB.DROP_MIN = 10         -- corpses looted before a drop shows as a share ("40%") and not a count ("2 of 5")
 DB.INDENT = 16           -- the drops' indent under their boss
 DB.COL_SLOT, DB.COL_DROP, DB.COL_UP = 96, 44, 60   -- the columns' widths at the right of a drop
+DB.COL_UP_SEVERAL = 124   -- ... with more than one spec ticked: a number each
 
 ns:OnLoad(function(saved)
     saved.dungeonBosses = saved.dungeonBosses or {}
@@ -215,6 +217,7 @@ function DB.LootRow(id, info, cmp, quest, have, role, seen)
     if cmp and cmp.canUse and cmp.diffs then
         row.diffs = cmp.diffs
         row.gain, row.gainRole = DB.GainFor(cmp.diffs, role or "dps")
+        row.gains = DB.Gains(cmp.diffs, role or "dps")   -- (0.35.962) every spec judged for that it's better for
     end
     if quest and quest.quest then row.quest, row.inLog = quest.quest, quest.inLog end
     if (tonumber(have) or 0) > 0 then row.have = tonumber(have) end
@@ -245,9 +248,18 @@ function DB.RowNote(r)
 end
 
 -- Pure: what Flow adds to an item's tooltip. roleLabel: your levelling spec's name.
-function DB.TipLines(r, roleLabel)
+function DB.TipLines(r, roleLabel, nameOf)
     local out = {}
-    if r.gain then out[#out + 1] = string.format("Flow: better than what you wear, +%.1f for %s", r.gain, roleLabel or "your spec") end
+    if r.gains and #r.gains > 1 then
+        -- (0.35.962) Better for more than one of the specs ticked: each with its own number.
+        out[#out + 1] = "Flow: better than what you wear, " .. DB.GainWords(r.gains, nameOf or function(role) return ns.RoleName and ns:RoleName(role) or role end, true)
+    elseif r.gain then
+        local who = roleLabel
+        if r.gainRole and (nameOf or ns.RoleName) and type(roleLabel) ~= "string" then
+            who = nameOf and nameOf(r.gainRole) or ns:RoleName(r.gainRole)
+        end
+        out[#out + 1] = string.format("Flow: better than what you wear, +%.1f for %s", r.gain, who or "your spec")
+    end
     if r.quest then out[#out + 1] = r.inLog and ("Flow: for your quest " .. r.quest) or ("Flow: for " .. r.quest .. ", a quest you can take soon") end
     if r.have then out[#out + 1] = string.format("Flow: you carry %d", r.have) end
     if r.seen then out[#out + 1] = string.format("Flow: this boss has dropped it for you %d time%s", r.seen, r.seen == 1 and "" or "s") end
@@ -258,8 +270,47 @@ end
 
 -- Pure: how much better an item is for a role (a score difference that counts as better, else nil), and
 -- for which role. role "any": the best of the three.
+-- (0.35.962) role may be a set of the specs ticked ({ dps = true, heal = true }): the best of those, so a
+-- drop is an upgrade when it's one for any ticked spec.
+DB.ROLES = { "dps", "tank", "heal" }
+function DB.RoleList(role)
+    if type(role) == "table" then
+        local out = {}
+        for _, r in ipairs(DB.ROLES) do if role[r] then out[#out + 1] = r end end
+        return out
+    end
+    if role == "any" then return { "dps", "tank", "heal" } end
+    return { role }
+end
+-- Pure: every spec judged for that an item is better for, the biggest gain first: { { role, gain } }.
+function DB.Gains(diffs, role)
+    local out = {}
+    if type(diffs) ~= "table" then return out end
+    for i, r in ipairs(DB.RoleList(role)) do
+        local d = diffs[r]
+        if d and ns.SpecTrend(d) == "up" then out[#out + 1] = { role = r, gain = d, n = i } end
+    end
+    table.sort(out, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.n < b.n end)
+    return out
+end
+-- Pure: "+12.0 Feral (Cat), +4.0 Restoration" (long: "+12.0 for Feral (Cat), ..."). nameOf(role) -> its name.
+function DB.GainWords(gains, nameOf, long)
+    local bits = {}
+    for _, g in ipairs(gains or {}) do
+        bits[#bits + 1] = string.format(long and "+%.1f for %s" or "+%.1f %s", g.gain, tostring(nameOf and nameOf(g.role) or g.role))
+    end
+    return table.concat(bits, ", ")
+end
 function DB.GainFor(diffs, role)
     if type(diffs) ~= "table" then return nil end
+    if type(role) == "table" then
+        local list = DB.RoleList(role)
+        if #list == 1 then role = list[1] else
+            local g = DB.Gains(diffs, role)[1]
+            if g then return g.gain, g.role end
+            return nil
+        end
+    end
     if role == "any" then
         local best, at
         for _, r in ipairs({ "dps", "tank", "heal" }) do
@@ -275,11 +326,32 @@ end
 
 -- Pure: the upgrade column's words: "+4.2" (green) better, "-1.3" (red) worse, "=" (grey) about the same,
 -- "" for what isn't gear for you. role "any": the best spec's, with its icon (icon(role) -> text).
-function DB.UpText(row, role, icon)
+function DB.UpText(row, role, icon, nameOf)
     local d = row and row.diffs
     if not d then return "" end
     local val, at
-    if role == "any" then
+    -- (0.35.962) More than one spec ticked: every one it's better for, each with its icon (or its name:
+    -- "+12.0 Cat, +4.0 Restoration"); better for none of them, the nearest, as for "any".
+    local several = false
+    if type(role) == "table" then
+        local list = DB.RoleList(role)
+        if #list == 1 then role = list[1] else several = true end
+    end
+    if several then
+        local gains = row.gains or DB.Gains(d, role)
+        if #gains > 0 then
+            local bits = {}
+            for _, g in ipairs(gains) do
+                bits[#bits + 1] = (icon and ((icon(g.role) or "") .. " ") or "") .. string.format("|cff66ff66+%.1f|r", g.gain)
+                    .. ((nameOf and not icon) and (" " .. tostring(nameOf(g.role))) or "")
+            end
+            return table.concat(bits, (nameOf and not icon) and ", " or " ")
+        end
+        for _, r in ipairs(DB.RoleList(role)) do
+            if d[r] and (not val or d[r] > val) then val, at = d[r], r end
+        end
+        role = "any"
+    elseif role == "any" then
         val, at = row.gain, row.gainRole
         if not val then
             for _, r in ipairs({ "dps", "tank", "heal" }) do
@@ -339,15 +411,78 @@ function DB.Specs(specs, label)
 end
 
 -- The spec picked at the top (else the role Flow plays you as).
+-- (0.35.962) "Should allow the user to check boxes for each spec in case they play more than 1": the specs
+-- ticked are a set ({ dps = true, heal = true }, ns.db.bossView.roles, this character's), never empty.
+-- Pure: the set from what's saved. v: { roles = set, role = the one picked before 0.35.962 ("any": all) };
+-- have: the roles this class has a spec for ({ dps = true, ... }; nil: all three); leveling: the role Flow
+-- plays you as, ticked when nothing is.
+function DB.RolesFrom(v, have, leveling)
+    v = v or {}
+    local set, n = {}, 0
+    local function tick(r) if (not have or have[r]) and not set[r] then set[r] = true; n = n + 1 end end
+    if type(v.roles) == "table" then for _, r in ipairs(DB.ROLES) do if v.roles[r] then set[r] = true; n = n + 1 end end end
+    if n == 0 then
+        if v.role == "any" then for _, r in ipairs(DB.ROLES) do tick(r) end
+        elseif v.role == "dps" or v.role == "tank" or v.role == "heal" then tick(v.role) end
+    end
+    if n == 0 then set[leveling or "dps"] = true end
+    return set
+end
+-- Pure: a tick flipped. The last one stays: at least one spec is judged for. -> the new set, changed?
+function DB.Ticked(set, role)
+    local out, n = {}, 0
+    for _, r in ipairs(DB.ROLES) do if set and set[r] then out[r] = true; n = n + 1 end end
+    if out[role] then
+        if n <= 1 then return out, false end
+        out[role] = nil
+    else
+        out[role] = true
+    end
+    return out, true
+end
+local function classRoles()
+    local d = ns.ClassData and ns:ClassData()
+    if not (d and d.specs) then return nil end
+    local have = {}
+    for _, r in ipairs(DB.ROLES) do if d.specs[r] then have[r] = true end end
+    return next(have) and have or nil
+end
+function DB.ViewRoles()
+    return DB.RolesFrom(view(), classRoles(), ns.LevelingRole and ns:LevelingRole() or "dps")
+end
+-- The spec picked at the top: its role when one is ticked, the set when several are (DB.GainFor, DB.UpText
+-- and DB.Build take either).
 function DB.ViewRole()
-    local r = view().role
-    if r == "any" or r == "dps" or r == "tank" or r == "heal" then return r end
-    return ns.LevelingRole and ns:LevelingRole() or "dps"
+    local set = DB.ViewRoles()
+    local list = DB.RoleList(set)
+    if #list == 1 then return list[1] end
+    return set
 end
 function DB.ViewName(role)
     role = role or DB.ViewRole()
     if role == "any" then return "any of your specs" end
+    if type(role) == "table" then
+        local list, names = DB.RoleList(role), {}
+        local have = classRoles()
+        local all = 0
+        for _, r in ipairs(DB.ROLES) do if not have or have[r] then all = all + 1 end end
+        if #list > 1 and #list >= all then return "all your specs" end
+        for _, r in ipairs(list) do names[#names + 1] = ns.RoleName and ns:RoleName(r) or r end
+        return table.concat(names, ", ")
+    end
     return ns.RoleName and ns:RoleName(role) or role
+end
+-- Pure: a spec's name in short, for a line with several: "Feral (Cat)" -> "Cat". nameOf: stands in (tests).
+function DB.ShortName(role, nameOf)
+    local name = nameOf and nameOf(role) or (ns.RoleName and ns:RoleName(role)) or role
+    name = tostring(name)
+    return name:match("%(([^)]+)%)") or name
+end
+-- The one spec's name for a tooltip's "for ...", or nil when several are ticked (the line names each).
+function DB.TipName()
+    local role = DB.ViewRole()
+    if type(role) == "table" then return nil end
+    return DB.ViewName(role)
 end
 function DB.DropsOn()
     return ns.db and ns.db.settings and ns.db.settings.bossDropChance == true or false
@@ -590,6 +725,7 @@ end
 DB.LINE_H = { boss = 22, cols = 14, item = 18, none = 16, head = 18, note = 16 }
 
 local function roleLabel() return DB.ViewName() end
+local function tipName() return DB.TipName() end
 
 local function roleIcon(role) return ns.RoleIcon and ns:RoleIcon(role, 12) or role end
 
@@ -685,7 +821,7 @@ function DB.Tip(row)
     if row.item then
         local ok = pcall(tip.SetHyperlink, tip, row.item.link or ("item:" .. row.item.id))
         if not ok then tip:AddLine("item " .. tostring(row.item.id)) end
-        for _, l in ipairs(DB.TipLines(row.item, roleLabel())) do tip:AddLine(l, 0.4, 0.8, 1, true) end
+        for _, l in ipairs(DB.TipLines(row.item, tipName())) do tip:AddLine(l, 0.4, 0.8, 1, true) end
     elseif row.isNote and row.boss then
         tip:AddLine(row.boss.name or "Boss")
         ns.TipLine(tip, row.boss.noteSource == "yours" and "Your own note (kept for every character on this account)."
@@ -702,7 +838,7 @@ function DB.Tip(row)
     elseif row.isCols then
         local words = { "The drops", "Slot: where it's worn, or what it is." }
         if DB.DropsOn() then words[#words + 1] = "Drop: how often it dropped off the corpses of this boss you looted (\"2 of 5\" until Flow has seen enough)." end
-        words[#words + 1] = "Upgrade: how much better than what you wear, for " .. roleLabel() .. " (pick another spec at the top)."
+        words[#words + 1] = "Upgrade: how much better than what you wear, for " .. roleLabel() .. " (tick the specs you play at the top)."
         ns.TipLines(tip, words)
     else
         tip:AddLine(row.text:GetText() or "")
@@ -729,6 +865,7 @@ function DB.Draw(f, name)
     pcall(DB.Controls, f)
     local role = DB.ViewRole()
     local okB, built = pcall(DB.Build, name, role)
+    local several = type(role) == "table"   -- (0.35.962: a wider Upgrade column, a number a spec)
     if not okB then
         ns:Log("dungeon", "bosses: couldn't list " .. tostring(name) .. ": " .. tostring(built))
         built = nil
@@ -764,6 +901,7 @@ function DB.Draw(f, name)
             r.text:SetText((it.loaded and ("|cff" .. hex .. it.name .. "|r") or "|cff888888Loading...|r") .. (note ~= "" and ("  " .. note) or ""))
             r.slot:SetText(it.slot and ("|cffbbbbbb" .. it.slot .. "|r") or "")
             if drops then r.drop:SetText("|cffcccccc" .. tostring(it.drop or "-") .. "|r") end
+            r.up:SetWidth(several and DB.COL_UP_SEVERAL or DB.COL_UP)
             r.up:SetText(DB.UpText(it, role, roleIcon))
             -- (An upgrade for the spec picked: the line lit faintly green.)
             if it.gain then r.bg:SetColorTexture(good[1], good[2], good[3], 0.10); r.bg:Show() end
@@ -791,6 +929,7 @@ function DB.Draw(f, name)
             h = math.max(h, math.ceil((r.text:GetStringHeight() or 12) + 6))
         elseif l.kind == "cols" then
             r.isCols = true
+            r.up:SetWidth(several and DB.COL_UP_SEVERAL or DB.COL_UP)
             anchorText(r, DB.INDENT + DB.ICON + 4, false)
             r.slot:ClearAllPoints()
             r.slot:SetPoint("RIGHT", drops and r.drop or r.up, "LEFT", -6, 0)
@@ -828,19 +967,39 @@ end
 -------------------------------------------------------------------------------
 -- The bar over the list: which spec the drops are judged for, and "Upgrades only"
 -------------------------------------------------------------------------------
--- Pure: the "For:" menu. specs: DB.Specs; current: the role picked; pick(role) is called by a click.
-function DB.SpecItems(specs, current, pick)
-    local items = { { title = true, text = "Judge the drops for", tipLines = { "Judge the drops for",
-        "The Upgrade column and the green lines say how much better each drop is for this spec than what you wear (Flow's gear scores)." } } }
+-- Pure: the "For:" menu (0.35.962: a tick box a spec, any number ticked, one at least). specs: DB.Specs;
+-- current: the set ticked (or one role); toggle(role) is called by a click and the menu stays open;
+-- ticked(role) -> is it ticked now (a row asked again after a click).
+DB.SPEC_TIP = "Tick every spec you play. A drop counts as an upgrade when it's better than what you wear for any ticked spec, and the Upgrade column says for which. One always stays ticked."
+function DB.SpecItems(specs, current, toggle, ticked)
+    local items = { { title = true, text = "Judge the drops for", tipLines = { "Judge the drops for", DB.SPEC_TIP } } }
+    local set = type(current) == "table" and current or { [tostring(current)] = true }
+    if current == "any" then set = { dps = true, tank = true, heal = true } end
     for _, s in ipairs(specs or {}) do
-        items[#items + 1] = { text = s.name, radio = true, checked = s.role == current, func = function() pick(s.role) end }
+        if s.role ~= "any" then
+            local it = { text = s.name, checked = set[s.role] == true, stay = true, role = s.role,
+                tipLines = { s.name, DB.SPEC_TIP }, func = function() toggle(s.role) end }
+            if ticked then it.refresh = function(row) row.checked = ticked(s.role) == true end end
+            items[#items + 1] = it
+        end
     end
     return items
 end
 
+-- Judge for this one spec only.
 function DB.Pick(role)
-    view().role = role
+    local v = view()
+    if role == "any" then v.roles = { dps = true, tank = true, heal = true } else v.roles = { [role] = true } end
+    v.role = nil
     DB.Redraw()
+end
+-- A spec's tick flipped (the last one stays). -> did it change
+function DB.Toggle(role)
+    local v = view()
+    local set, changed = DB.Ticked(DB.ViewRoles(), role)
+    v.roles, v.role = set, nil
+    if changed then DB.Redraw() end
+    return changed
 end
 function DB.SetUpOnly(on)
     view().upOnly = on and true or nil
@@ -859,11 +1018,12 @@ function DB.Controls(f)
     spec:SetScript("OnClick", function()
         if not (ns.menu and ns.menu.Open) then return end
         local d = ns.ClassData and ns:ClassData()
-        ns.menu:Open(DB.SpecItems(DB.Specs(d and d.specs, function(r) return ns.ROLE_LABEL[r] end), DB.ViewRole(), DB.Pick), { fightOK = true })
+        ns.menu:Open(DB.SpecItems(DB.Specs(d and d.specs, function(r) return ns.ROLE_LABEL[r] end), DB.ViewRoles(), DB.Toggle,
+            function(r) return DB.ViewRoles()[r] end), { fightOK = true })
     end)
     spec:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        ns.TipLines(GameTooltip, { "Which spec the drops are judged for", "Starts as the role Flow plays you as. The Upgrade column, the green lines and \"Upgrades only\" follow it." })
+        ns.TipLines(GameTooltip, { "Which specs the drops are judged for", "Starts as the role Flow plays you as. Tick every spec you play: the Upgrade column, the green lines and \"Upgrades only\" count a drop that's better for any of them." })
         GameTooltip:Show()
     end)
     spec:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -877,7 +1037,7 @@ function DB.Controls(f)
     up:SetScript("OnClick", function(self) DB.SetUpOnly(self:GetChecked() and true or false) end)
     up:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        ns.TipLines(GameTooltip, { "Upgrades only", "Only the drops better than what you wear for the spec picked. Bosses and their notes stay." })
+        ns.TipLines(GameTooltip, { "Upgrades only", "Only the drops better than what you wear for a spec ticked. Bosses and their notes stay." })
         GameTooltip:Show()
     end)
     up:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -972,7 +1132,7 @@ function DM.BossLines()
                 if x.noteWhy == "mismatch" then wrong[#wrong + 1] = tostring(x.name) .. " (" .. tostring(x.boss and x.boss.npcs and x.boss.npcs[1]) .. ")" end
             end
             out[#out + 1] = string.format("  notes: %d of %d bosses (%d your own); judged for %s; upgrades only %s; drop chances %s",
-                notes, #b.bosses, yours, tostring(b.role), view().upOnly and "on" or "off", DB.DropsOn() and "on" or "off")
+                notes, #b.bosses, yours, DB.ViewName(b.role), view().upOnly and "on" or "off", DB.DropsOn() and "on" or "off")
             if #wrong > 0 then out[#out + 1] = "  TO FIX: Flow's note filed under another boss's name, not shown: " .. table.concat(wrong, ", ") end
         end
     end
@@ -986,7 +1146,7 @@ end
 
 ns:Register("help", "dungeonbosses", { order = 53, title = "Flow Dungeon Map's bosses and loot", lines = {
     "Right of the map: the dungeon's bosses, each with Flow's short note on how to beat it and a table of what it drops: the item, its slot, and how much better it is than what you wear.",
-    "\"For:\" at the top picks the spec the drops are judged for (your class's, or any of them); \"Upgrades only\" hides the rest.",
+    "\"For:\" at the top ticks the specs the drops are judged for (any number of your class's); \"Upgrades only\" hides what's better for none of them.",
     "Click a note to copy it (Ctrl+C), or press Party / Raid beside the boss to say it in your group's chat. Right-click a boss or its note to edit the note: your words are kept for the account.",
     "Drop chances (Flow Settings, Loot and selling; not tested yet) are learned from the corpses you loot: a count until Flow has seen enough, then a share.",
     "The game doesn't say where bosses stand, so they're listed, not on the picture. The order is the one you beat them in, learned each run; until then, the loot list's.",

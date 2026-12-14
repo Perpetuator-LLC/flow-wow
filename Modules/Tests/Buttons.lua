@@ -973,7 +973,7 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
     local N, M = ns.nav, ns.menu
     local cfg = ns.db.nav
     local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap   -- (0.35.640: and the minimap only, or every reload took it away)
-    local echo = cfg.profArrowEcho   -- (0.35.961: the echo, when it's your way: put back below)
+    local echo = cfg.profArrowEcho   -- (0.35.974: the echo, when it's your way: put back below)
     with(N, "Collect", function() end, function()
         N:SetProfMode("beside")
         t:ok(cfg.profArrow == true and cfg.profArrowSide == true and N.ProfMode() == "beside", "beside: the faint arrow, beside")
@@ -988,7 +988,7 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
         local ok, items = pcall(M.KindItems)
         local modes = 0
         for _, it in ipairs(ok and items or {}) do if it.profMode then modes = modes + 1; t:ok(it.radio and it.minor, it.text .. ": one of a choice") end end
-        t:eq(modes, 5, "five choices under Professions (0.35.632: on the minimap only too; 0.35.961: the echo)")
+        t:eq(modes, 5, "five choices under Professions (0.35.632: on the minimap only too; 0.35.974: the echo)")
     end)
     cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = arrow, side, mini
     cfg.profArrowEcho = echo
@@ -1004,7 +1004,7 @@ ns:Register("test", "professions' arrow: Flow Settings' ticks turn it on from th
     local N = ns.nav
     local cfg = ns.db.nav
     local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap
-    local echo = cfg.profArrowEcho   -- (0.35.961: not the echo here, whatever your way: put back below)
+    local echo = cfg.profArrowEcho   -- (0.35.974: not the echo here, whatever your way: put back below)
     cfg.profArrowEcho = nil
     local rows = {}
     for _, def in ipairs(ns.settings.extraChecks or {}) do
@@ -1649,7 +1649,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
         -- (0.35.632: "arrow probably doesn't need those profession steps. Those can just go into the route options.")
         t:eq(at.prof, nil, "no Profession steps heading in the arrow's menu")
         t:eq(at.small, nil, "nor the small arrow's own (its own menu has them)")
-        t:ok(at.label and at.ways == 5 and at.firstWay == at.label + 1, "under Route, the Profession steps tick: its ways right under it (0.35.961: the echo the fifth)")
+        t:ok(at.label and at.ways == 5 and at.firstWay == at.label + 1, "under Route, the Profession steps tick: its ways right under it (0.35.974: the echo the fifth)")
         t:ok(at.firstWay and got[at.firstWay].indent and got[at.firstWay].radio, "indented radio buttons")
         t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
     end

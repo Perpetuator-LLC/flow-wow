@@ -275,7 +275,7 @@ function DT.Collect(max)
         dungeonOf = ns.dungeons and ns.dungeons.Of,
         built = DT.Built(name, n), killed = killed, killedNames = names, role = role, max = max,
         rowText = F and F.RowText,
-        tipLines = DB and DB.TipLines and function(r) return DB.TipLines(r, DB.ViewName and DB.ViewName() or nil) end,
+        tipLines = DB and DB.TipLines and function(r) return DB.TipLines(r, DB.TipName and DB.TipName() or nil) end,   -- (0.35.962: several specs ticked: each named)
     })
     for _, r in ipairs(rows) do
         r.dungeon = name; r.click = DT.Click

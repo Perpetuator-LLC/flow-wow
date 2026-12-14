@@ -41,7 +41,8 @@
 -- an hour, and the planner prices each trip on its own.
 --
 -- Not here: boats and zeppelins to another continent (they're steps of their
--- own, Crossings.lua), and the rides out of Moonglade (Rides.lua). A crossing
+-- own, Crossings.lua). The rides out of Moonglade (Rides.lua) are ways of the
+-- arrow's leg since 0.35.960 (T.Carries), not of the planner's hubs. A crossing
 -- that stays on one continent (Grom'gol to Undercity, 0.35.765) is a way here:
 -- its two towers are places (dock = true) you walk to and from, and the ride
 -- between them is a way of its own (T.Shuttles).
@@ -296,6 +297,7 @@ function T.Say(way)
             flush()
             if w.kind == "hearth" then parts[#parts + 1] = "hearthstone to " .. tostring(w.name or "your inn")
             elseif w.kind == "ride" then parts[#parts + 1] = string.format("%s from %s to %s", tostring(w.name or "zeppelin"), tostring(w.from), tostring(w.to))
+            elseif w.kind == "carry" then parts[#parts + 1] = "talk to " .. tostring(w.name) .. (w.say and (" (" .. tostring(w.say) .. ")") or (w.to and (" (a ride to " .. tostring(w.to) .. ")") or ""))   -- (0.35.960)
             elseif w.kind == "cast" then parts[#parts + 1] = "cast " .. tostring(w.name or "your travel spell") end
         end
     end
@@ -329,6 +331,7 @@ function T.Hint(way, fmtSeconds)
         return string.format("Quicker by %s (%s%s): the arrow takes you to its tower at %s. Ride to %s, then: %s.",
             tostring(way.name or "zeppelin"), fmtSeconds(way.sec), walk, tostring(way.from), tostring(way.to), T.Say(way))
     end
+    if way.kind == "carry" then return string.format("Quicker (%s%s): %s.", fmtSeconds(way.sec), walk, T.Say(way)) end   -- (0.35.960)
     return string.format("Quicker (%s%s): %s. Your call: Flow never casts it for you.", fmtSeconds(way.sec), walk, T.Say(way))
 end
 
@@ -403,6 +406,43 @@ function T.Shuttles()
     return T.ShuttleWays(list)
 end
 
+-- (0.35.960) Pure: someone who carries you (Rides.lua: the druids' flight out of Moonglade) as places and a
+-- way of this graph. "Cast, ride, then fly" was priced for the route (0.35.943: Crossings.lua
+-- C.Onward, Rides.lua R.Way's way on) but the arrow's "Quicker: ..." line couldn't offer it: a ride
+-- wasn't a way here, so a cast to Moonglade ended in a walk across Kalimdor and lost. Priced as the
+-- route prices it (R.Cost): the talk and take-off, and the flight at R.SPEEDUP times a run.
+--   list: { { name, say, toName, npc = { cont, wx, wy, walled }, land = { cont, wx, wy, walled } } }
+--   speed: yards a second on the ground; talk: yards the talk is worth; speedup: how much faster it flies
+--   -> places ({ name = "@carry:Name:a" where they stand, ":b" where you land; dock = true }), ways (one way only)
+function T.CarryWays(list, speed, talk, speedup)
+    local places, ways = {}, {}
+    speed = (type(speed) == "number" and speed > 0) and speed or 7
+    for _, r in ipairs(list or {}) do
+        local a, b = r.npc, r.land
+        if a and b and a.wx and b.wx and a.cont == b.cont then
+            local na, nb = "@carry:" .. tostring(r.name) .. ":a", "@carry:" .. tostring(r.name) .. ":b"
+            places[#places + 1] = { name = na, cont = a.cont, wx = a.wx, wy = a.wy, walled = a.walled, dock = true, title = r.name }
+            places[#places + 1] = { name = nb, cont = b.cont, wx = b.wx, wy = b.wy, walled = b.walled, dock = true, title = r.toName }
+            ways[#ways + 1] = { a = na, b = nb, kind = "carry", sec = ((talk or 40) + dist(a.wx, a.wy, b.wx, b.wy) / (speedup or 4.5)) / speed,
+                                name = r.name, say = r.say, to = r.toName }
+        end
+    end
+    return places, ways
+end
+
+-- The ones that carry you (your class and faction, Rides.lua R.Mine), where Flow knows where they stand. -> places, ways
+function T.Carries(speed)
+    local R = ns.rides
+    if not (R and R.Mine) then return {}, {} end
+    local ok, mine = pcall(R.Mine)
+    local list = {}
+    for _, r in ipairs(ok and mine or {}) do
+        local function spot(s) return { cont = s.cont, wx = s.wx, wy = s.wy, walled = regionOf(s.map) } end
+        list[#list + 1] = { name = r.name, say = r.say, toName = r.toName, npc = spot(r.npc), land = spot(r.land) }
+    end
+    return T.CarryWays(list, speed, R.TALK, R.SPEEDUP)
+end
+
 -- Your hearthstone: the inn it's set to and the cast, when Flow knows the inn
 -- and the game says how long is left on it. -> place, jump; or nil and why.
 function T.Hearth()
@@ -469,6 +509,10 @@ function T.Now(p, pt, walkYd, speed)
     if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
     local docks, rides = T.Shuttles()   -- (0.35.765: the zeppelin from Grom'gol to Undercity)
     for _, d in ipairs(docks) do places[#places + 1] = d end
+    -- (0.35.960) And someone who carries you: "cast Teleport: Moonglade, then the druids' flight, then fly".
+    local speedNow = speed or N.TravelSpeed()
+    local stands, carries = T.Carries(speedNow)
+    for _, d in ipairs(stands) do places[#places + 1] = d end
     if #places < 2 and #jumps == 0 then return nil end
     p.region, pt.region = regionOf(p.map), regionOf(pt.map)
     -- A flight master inside a walled place you're outside of: by its gate, when Flow knows one.
@@ -481,7 +525,8 @@ function T.Now(p, pt, walkYd, speed)
     end
     local extra = T.JumpWays(places, jumps)
     for _, r in ipairs(rides) do extra[#extra + 1] = r end
-    local way = T.Plan(p, pt, places, speed or N.TravelSpeed(), N.FlightSeconds, walkYd, nil, extra, T.OnFoot)
+    for _, r in ipairs(carries) do extra[#extra + 1] = r end
+    local way = T.Plan(p, pt, places, speedNow, N.FlightSeconds, walkYd, nil, extra, T.OnFoot)
     T.NoteChoice(pt, way, T.lastBest)
     if way and (way.kind == "fly" or way.kind == "ride") then
         local at = way.kind == "ride" and way.dock or way.from
@@ -706,6 +751,12 @@ function T.Lines()
     p.region, cur.point.region = regionOf(p.map), regionOf(cur.point.map)
     local extra = T.JumpWays(places, jumps)
     for _, r in ipairs(rides) do extra[#extra + 1] = r end
+    local stands, carries = T.Carries(speed)   -- (0.35.960: someone who carries you is a way too)
+    for _, d in ipairs(stands) do places[#places + 1] = d end
+    for _, r in ipairs(carries) do
+        extra[#extra + 1] = r
+        out[#out + 1] = string.format("  someone who carries you: %s (%s), %s", tostring(r.name), tostring(r.say or r.to), N.FormatSeconds(r.sec))
+    end
     -- (0.35.788) The walk as the arrow weighs it: by the gates (N.GateWalk), then your paths; and the
     -- quickest way that isn't all walking, beside it. This section said "1315 yd in a straight line" and
     -- "walk: you -> the step" while the arrow's walk went 9,935 yd round by the Barrens.

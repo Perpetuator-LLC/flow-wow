@@ -313,7 +313,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 - **Every Flow window stacks whole** (`Modules/Windows.lua`, 0.35.817): the title bar makes its
   panel a Flow window (one strata, toplevel, raised when shown, clicked or dragged, above the
   window it was opened from). A window without a title bar calls `ns.windows.Register(f)`. One meant to sit
-  under the game's windows is named in `W.UNDER` or registered with `{ strata = "MEDIUM" }` (0.35.960). Don't
+  under the game's windows is named in `W.UNDER` or registered with `{ strata = "MEDIUM" }` (0.35.965). Don't
   give a window its own `SetFrameStrata`/`SetFrameLevel`, and set a child's level only relative to
   its parent (`parent:GetFrameLevel() + n`), never to a number: that's what shuffled Flow Quest
   Line's rows between Flow Quest Log's. A window shown or refilled by a click in another comes

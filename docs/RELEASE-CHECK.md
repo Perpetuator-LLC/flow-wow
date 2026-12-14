@@ -1,7 +1,7 @@
 # Release check: what to try in game before the next release
 
 The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
-changed after it, 0.35.746 to 0.35.975: about 200 versions, 300 changelog entries. It is cut down to
+changed after it, 0.35.746 to 0.35.980: about 200 versions, 300 changelog entries. It is cut down to
 what one person can do in an evening: the risky things first (the secure buttons, the route's
 rules, saved data), then each new view once, then small fixes in groups. Every entry the
 changelog marks "not checked in game yet" is here, marked **(unchecked)**.
@@ -43,50 +43,50 @@ master. Parts 1 to 4 are the ones that must pass.
   the trail; no hitch twice a minute; Flow Banker's list is whole at once; the self-tests' time by
   area in the diagnostics.
 
-## 0c. From pull requests 62 to 77 (0.35.959 to 0.35.975; all unchecked, each off until ticked unless it says otherwise)
+## 0c. From pull requests 62 to 77 (0.35.964 to 0.35.980; all unchecked, each off until ticked unless it says otherwise)
 
-- [ ] P1. **(0.35.975, on by itself)** `/reload` twice and read the diagnostics. **See:** 0 self-tests failed,
+- [ ] P1. **(0.35.980, on by itself)** `/reload` twice and read the diagnostics. **See:** 0 self-tests failed,
   among them the new ones (HelpAdvice, OneButtonJobs, ArrowEcho, MinimapFrame, InfoBar, UnitFrames,
   YourBuffs, MacroIconSearch, SettingsShare, Shortfall, OneChoice, DungeonRuns, Windows); on a new
   level 1 character too. `/flow help`, `/flow rot`, `/flow tracker`: no line with letters missing.
-- [ ] P2. **(0.35.960, on by itself)** Open Flow Dungeon Map and Flow Dungeon Quests; click each. **See:** the
+- [ ] P2. **(0.35.965, on by itself)** Open Flow Dungeon Map and Flow Dungeon Quests; click each. **See:** the
   one clicked comes in front. Flow Buttons and Flow Feedback open above the game's windows.
-- [ ] P3. **(0.35.961)** Untick "Flow Improvements: the ! button and its list in chat", `/reload`. **See:** no
+- [ ] P3. **(0.35.966)** Untick "Flow Improvements: the ! button and its list in chat", `/reload`. **See:** no
   ! button, nothing listed in chat at login; `/flow advice` still lists. Tick it again.
-- [ ] P4. **(0.35.962, on by itself)** Open the game's group finder. **See:** a Flow Dungeon Map tab on its
+- [ ] P4. **(0.35.967, on by itself)** Open the game's group finder. **See:** a Flow Dungeon Map tab on its
   top edge that opens Flow Dungeon Map; `/flow buttons` lists it and says which frame it found.
-- [ ] P5. **(0.35.963)** Tick "Search box on the macro icon window", `/macro`, New. **See:** a search bar by
+- [ ] P5. **(0.35.968)** Tick "Search box on the macro icon window", `/macro`, New. **See:** a search bar by
   the icon window; typing a spell's name filters the icons; the macro's name and chosen icon are not
   reset; clearing the box brings every icon back; Okay makes the macro. Then "--- problems" has no
   `macroicons` line and `taint.log` names no Flow line. Untick: the bar is gone.
-- [ ] P6. **(0.35.964)** `/flow export settings`, copy the line, change two ticks, `/flow import settings`,
+- [ ] P6. **(0.35.969)** `/flow export settings`, copy the line, change two ticks, `/flow import settings`,
   paste. **See:** Flow Settings Import lists those two changes by name; Apply puts them back.
-- [ ] P7. **(0.35.965)** Tick "Pick the only line when an NPC offers just one"; talk to a banker, a flight
+- [ ] P7. **(0.35.970)** Tick "Pick the only line when an NPC offers just one"; talk to a banker, a flight
   master, a profession trainer. **See:** the service opens at once; with Shift held it doesn't; a
   vendor's shop still opens as before with the tick off. `/flow onechoice` says what it picked.
-- [ ] P8. **(0.35.966, on by itself)** In a dungeon, kill a boss with Flow Dungeon Quests open. **See:** a
+- [ ] P8. **(0.35.971, on by itself)** In a dungeon, kill a boss with Flow Dungeon Quests open. **See:** a
   line with the bosses beaten this visit, your last run and your average, none cut off; the same
   count the chat line gave on entering.
-- [ ] P9. **(0.35.967, on by itself)** Open Flow Batch with a recipe one material short and that material in
+- [ ] P9. **(0.35.972, on by itself)** Open Flow Batch with a recipe one material short and that material in
   the bank. **See:** "Almost: what you're missing" says it is in your bank, as Flow Crafting Plan does.
-- [ ] P10. **(0.35.968)** `/flow buffs on`. **See:** a list of your buffs with time left under the player
+- [ ] P10. **(0.35.973)** `/flow buffs on`. **See:** a list of your buffs with time left under the player
   frame; clicks pass through it; it moves in edit mode; in a fight the rows stay and count down.
-- [ ] P11. **(0.35.969)** `/flow nav profarrow echo` with a profession step. **See:** a violet see-through
+- [ ] P11. **(0.35.974)** `/flow nav profarrow echo` with a profession step. **See:** a violet see-through
   copy behind the main arrow, tucked under it when both point the same way, out below when not, never
   on the main arrow's text. Say whether tucked-when-close is the right way round. Then choose "under"
   and "beside" again: both as they were.
-- [ ] P12. **(0.35.970)** Turn on Flow's minimap frame, then each "Minimap frame marker" tick in turn.
+- [ ] P12. **(0.35.975)** Turn on Flow's minimap frame, then each "Minimap frame marker" tick in turn.
   **See:** a marker in the groove toward that thing; with the tick off the rim arrow is back.
-- [ ] P13. **(0.35.971)** Tick "A job is on one button only", then tick Buffs on a second button. **See:**
+- [ ] P13. **(0.35.976)** Tick "A job is on one button only", then tick Buffs on a second button. **See:**
   it moves there and Flow says so. Untick: a job can be on two buttons again.
-- [ ] P14. **(0.35.972)** Give button 3 a key and tick "Flow Look's key" in its jobs, with a step that
+- [ ] P14. **(0.35.977)** Give button 3 a key and tick "Flow Look's key" in its jobs, with a step that
   names a mob. **See:** the key targets it, in a fight too; with no name the key does nothing; the
   button's other spells are on Shift, Ctrl and Alt in and out of a fight. No blocked action.
-- [ ] P15. **(0.35.973)** `/flow infobar on`. **See:** a bar at the top with gold, bag room, durability,
+- [ ] P15. **(0.35.978)** `/flow infobar on`. **See:** a bar at the top with gold, bag room, durability,
   experience and the clock; a click on an item opens its menu. Tick "Flow Info Bar at the top moves
   the game's frames down", fight something, untick it. **See:** the minimap and buffs move down and
   come back exactly; no blocked action; `taint.log` names no Flow line.
-- [ ] P16. **(0.35.974)** `/flow frames on`, target something, join a party, fight. **See:** Flow's frames
+- [ ] P16. **(0.35.979)** `/flow frames on`, target something, join a party, fight. **See:** Flow's frames
   for you, your target, its target, your pet and party; bars fill though health is hidden; a member
   joining mid-fight gets a frame; right-click gives the unit's menu; no blocked action. `/flow frames
   game hide` then `game show`: the game's frames go and come back as they were.

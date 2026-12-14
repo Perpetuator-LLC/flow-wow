@@ -256,6 +256,8 @@ function D:Snapshot(reason, spread)
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
         -- (0.35.957: each dungeon's levels as the game has them beside Flow's guess. Nav/DungeonLevels.lua)
         { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },
+        -- (0.35.959: does the game give a zone's levels, and where they differ from the list. Nav/MapZoneLevels.lua)
+        { "zone levels", function() if ns.mapZoneLevels and ns.mapZoneLevels.LevelLines then for _, l in ipairs(ns.mapZoneLevels.LevelLines()) do print(l) end end end },
         { "quest marks", function() if c.quest then c.quest("") end end },
         -- (Your quests, skills and the route, for tools\route-check.ps1.)
         { "export", function() if c.export then c.export("dump") end end },

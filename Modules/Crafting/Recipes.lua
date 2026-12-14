@@ -498,6 +498,18 @@ function R.BookProfession(name, book, sharedBook, mine)
     end
     return found
 end
+-- Pure (0.35.961): a recipe just learned, into your list. Its materials aren't read yet (partial) unless a
+-- recipe book has it whole: then they are the book's (fromBook), since 0.35.952. Only that recipe is
+-- filled; an entry already there is left as it is.
+function R.Note(recipes, name, bookProf, sharedProf)
+    if type(recipes) ~= "table" or type(name) ~= "string" then return nil end
+    if recipes[name] == nil then
+        local one = { [name] = { reagents = {}, partial = true } }
+        R.FillFromBook(one, bookProf, sharedProf)
+        recipes[name] = one[name]
+    end
+    return recipes[name]
+end
 function R:MarkKnown(name)
     if not name then return false end
     local prof
@@ -520,8 +532,7 @@ function R:MarkKnown(name)
     end
     d.recipes = d.recipes or {}
     -- Known, materials not read yet (the window says them when it's opened; the book may have them).
-    d.recipes[name] = d.recipes[name] or { reagents = {}, partial = true }
-    R.FillFromBook(d.recipes, ns.db.recipeBook and ns.db.recipeBook[prof], R.Shared()[prof])
+    R.Note(d.recipes, name, ns.db.recipeBook and ns.db.recipeBook[prof], R.Shared()[prof])
     if ns.heldMats and ns.heldMats.Forget then ns.heldMats.Forget() end
     if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a recipe noted") end

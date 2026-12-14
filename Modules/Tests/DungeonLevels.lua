@@ -145,3 +145,27 @@ ns:Register("test", "dungeon levels: the game's tables are read without calling 
         end
     end
 end)
+
+-- (0.35.959) A zone's level range is the game's own when this client gives one (MapZoneLevels.lua ZL.Levels).
+ns:Register("test", "zone levels: the game's range when it gives one, else the list's", function(t)
+    local ZL = ns.mapZoneLevels
+    local lo, hi, from = ZL.Levels(1436, false)
+    t:ok(lo == 10 and hi == 20 and from == "list", "no answer from the game: the list's (Westfall 10-20)")
+    lo, hi, from = ZL.Levels(1436, function() return 12, 22 end)
+    t:ok(lo == 12 and hi == 22 and from == "game", "the game's own comes first")
+    lo, _, from = ZL.Levels(1436, function() return 0, 0 end)
+    t:ok(lo == 10 and from == "list", "an empty answer: the list's")
+    lo, _, from = ZL.Levels(1436, function() error("no") end)
+    t:ok(lo == 10 and from == "list", "the game refusing: the list's, no error")
+    t:eq(ZL.Levels(1453, function() return 1, 60 end), nil, "a city has no range")
+    lo, _, from = ZL.Levels(987654958, function() return 30, 40 end)
+    t:ok(lo == 30 and from == "game", "a zone the list doesn't have: the game's")
+    t:eq(ZL.Levels(987654958, false), nil, "and nothing without it")
+    t:eq(ZL.Card(1436, "Westfall", 15, function() return 12, 22 end).level, "Level 12-22", "the card shows it")
+    local diffs, answered = ZL.LevelDiffs(function(id) if id == 1436 then return 12, 22 end return nil end)
+    t:ok(answered == 1 and #diffs == 1 and diffs[1].name == "Westfall" and diffs[1].listLo == 10, "a difference is found")
+    local lines = ZL.LevelLines(function(id) if id == 1436 then return 12, 22 end return nil end)
+    t:ok(lines[2] and lines[2]:find("DIFFERS Westfall", 1, true) and lines[2]:find("the game 12-22, the list 10-20", 1, true), "and said in the diagnostics: " .. tostring(lines[2]))
+    local okL, now = pcall(ZL.LevelLines)
+    t:ok(okL and type(now) == "table" and #now >= 1, "the section as the game is now")
+end)
