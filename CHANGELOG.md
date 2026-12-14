@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1007
+
+- **Flow Prices: what a dot was, right under the chart** (not checked in game yet). "The tooltip is in the top left
+  corner and the chart is in the centre, hard to correlate: when I hover a dot, show its details in a strip under
+  the chart."
+  - Point at a price dot: the strip under the times says the price, when, and that it's the cheapest anyone listed it
+    at when Flow looked (a dot is never a sale).
+  - Point at one of your marks: "You posted 5 at 1.69s each, 11 Dec (by Flow Auctions, 48 h): 2 sold, 3 back
+    unsold, first buyer 3.0 h after posting, undercut after 40 min", from Flow's record of each post; sales and buys
+    the same way. No tooltip pops up far away.
+
 ## 0.35.1006
 
 - **A reset beside each price in Flow Auctions' Sell view** (not checked in game yet). "I adjusted the price and

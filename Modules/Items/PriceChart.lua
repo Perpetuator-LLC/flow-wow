@@ -10,7 +10,7 @@
 --   * across: time, to scale. Two scans an hour apart sit close together, a
 --     week without a scan is a long flat stretch, so the slope is honest.
 --   * up: the price each, with a little room above and below.
---   * a dot per scan: hover it for the price and when.
+--   * a dot per scan: point at it for the price and when (0.35.1007: in the strip under the chart).
 --   * above: the price now, the lowest, highest and average Flow has seen,
 --     and how it moved from the first look to the last.
 -- Open it with Alt + click on an item (bags, a chat link, the auction house),
@@ -22,9 +22,9 @@ local _, ns = ...
 local PC = {}
 ns.priceChart = PC
 
-PC.W, PC.H = 460, 372            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it;
+PC.W, PC.H = 460, 392            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it;
                                  -- 0.35.667: a line for how many were listed; 0.35.669: wider and taller, for the fees)
-PC.PLOT = { left = 62, right = 14, top = 118, bottom = 104 }
+PC.PLOT = { left = 62, right = 14, top = 118, bottom = 124 }   -- (0.35.1007: 20 more for the strip under the times)
 PC.MINE_H = 72                   -- (0.35.666) the "your trades" lines under the times (0.35.669: four of them)
 PC.PAD = 0.12                    -- room above the highest and under the lowest, as a share of the spread
 PC.TICKS = 4                     -- time labels under the chart
@@ -189,6 +189,48 @@ local function nameOf(id)
     return name or ("item " .. tostring(id))
 end
 
+
+-- (0.35.1007) Pure: the strip under the chart for what you point at, one line. "The dots with prices are
+-- very valuable, but the tooltip is in the top left corner and the chart is in the centre, hard to
+-- correlate: when I hover a dot, show its details in a strip under the chart."
+-- what: { at, price } (a look: the cheapest listed then) or { mark = { kind, at, price, qty } };
+-- post: the post's record (PostLog.lua) for a "you posted" mark; now: time(); coin: copper -> text.
+PC.HINT = "|cff888888Point at a dot or a mark: what it was shows here.|r"
+function PC.DotText(what, post, now, coin)
+    coin = coin or tostring
+    if not what then return PC.HINT end
+    local m = what.mark
+    local at = m and m.at or what.at
+    local when = string.format("%s (%s ago)", date("%d %b %Y, %H:%M", at or 0), PC.Span((now or 0) - (at or 0)))
+    if not m then
+        return string.format("|cffffd100%s each|r  %s: the cheapest anyone listed it at, in Flow's look at the auction house (not a sale).",
+            coin(math.floor((what.price or 0) + 0.5)), when)
+    end
+    local price = coin(math.floor((m.price or 0) + 0.5))
+    if m.kind == "post" then
+        local by = post and post.src and (post.src == "flow" and "by Flow Auctions" or "in the game's window") or nil
+        local hrs = post and post.hrs and (post.hrs .. " h") or nil
+        local head = string.format("|cffb3b3b3You posted %d at %s each|r  %s%s", m.qty or 1, price, when,
+            (by or hrs) and (" (" .. table.concat({ by, hrs }, ", ") .. ")") or "")
+        local PLg = ns.postLog
+        local fate = PLg and PLg.Outcome and PLg.Outcome(post) or nil
+        return head .. ": " .. ((fate and fate ~= "") and fate or "what became of it isn't known (no post record)")
+    elseif m.kind == "sale" then
+        return string.format("|cff66ccffSold %d at %s each|r  %s (when the letter was read, after the house's cut)", m.qty or 1, price, when)
+    end
+    return string.format("|cff40ff40%s %d at %s each|r  %s", PC.MARK_WORD[m.kind] or tostring(m.kind), m.qty or 1, price, when)
+end
+-- Puts what you point at in the strip (nil: the hint again).
+function PC.Point(f, what)
+    if not (f and f.strip) then return end
+    local post
+    if what and what.mark and what.mark.kind == "post" then
+        local PLg = ns.postLog
+        local ok, p = pcall(function() return PLg and PLg.Near and PLg.Near(PC.item, what.mark.at) end)
+        post = ok and p or nil
+    end
+    f.strip:SetText(PC.DotText(what, post, time(), money))
+end
 -- The words above the chart. -> title line, stats line (or a line saying why there's no chart).
 function PC.Words(id, points, now)
     local s = PC.Stats(points)
@@ -255,6 +297,13 @@ local function build()
     f.mine:SetHeight(PC.MINE_H - 8)
     f.mine:SetJustifyH("LEFT"); f.mine:SetJustifyV("BOTTOM")
     f.mine:SetTextColor(0.6, 0.85, 1)
+    -- (0.35.1007) The strip: what the dot or mark you point at was, right under the chart's times.
+    f.strip = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.strip:SetPoint("TOPLEFT", f.plot, "BOTTOMLEFT", -PC.PLOT.left + 10, -22)
+    f.strip:SetPoint("TOPRIGHT", f.plot, "BOTTOMRIGHT", PC.PLOT.right - 10, -22)
+    f.strip:SetHeight(28)
+    f.strip:SetJustifyH("LEFT"); f.strip:SetJustifyV("TOP")
+    f.strip:SetText(PC.HINT)
     return f
 end
 
@@ -276,20 +325,18 @@ local function dot(f, i)
         d.tex = d:CreateTexture(nil, "OVERLAY")
         d.tex:SetPoint("CENTER"); d.tex:SetSize(5, 5)
         d:EnableMouse(true)
+        -- (0.35.1007) What it was goes in the strip right under the chart, not a tooltip far away.
         d:SetScript("OnEnter", function(self)
             if not self.at then return end
             self.tex:SetSize(8, 8)
-            ns.Tip(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(money(self.price) .. " each", 1, 0.82, 0)
-            GameTooltip:AddLine(date("%d %b %Y, %H:%M", self.at), 1, 1, 1)
-            GameTooltip:AddLine(PC.Span(time() - self.at) .. " ago", 0.7, 0.7, 0.7)
-            GameTooltip:Show()
+            PC.Point(f, { at = self.at, price = self.price })
         end)
-        d:SetScript("OnLeave", function(self) self.tex:SetSize(5, 5); GameTooltip:Hide() end)
+        d:SetScript("OnLeave", function(self) self.tex:SetSize(5, 5); PC.Point(f, nil) end)
         f.dots[i] = d
     end
     return d
 end
+PC._Dot = dot   -- (tests)
 local function label(list, f, i)
     local t = list[i]
     if not t then
@@ -324,6 +371,7 @@ function PC:Fill()
         stats = stats .. "\n|cff40ff40o|r you bought   |cffb3b3b3o|r you posted   |cff66ccffo|r sold   (point at a mark)"
     end
     f.title:SetText(title)
+    if f.strip then f.strip:SetText(PC.HINT) end
     f.stats:SetText(stats)
     local L = ns.ledger
     local okS, st = pcall(function() return L and L.ItemStats and L.ItemStats(ledger and ledger.entries, nameOf(id)) end)
@@ -357,14 +405,9 @@ function PC:Fill()
                 d.tex:SetTexture(PC.ROUND)
                 d:EnableMouse(true)
                 d:SetScript("OnEnter", function(self)
-                    if not self.mark then return end
-                    ns.Tip(self, "ANCHOR_RIGHT")
-                    local mk = self.mark
-                    GameTooltip:AddLine(string.format("%s %d at %s each", PC.MARK_WORD[mk.kind] or mk.kind, mk.qty or 1, money(math.floor(mk.price + 0.5))), 1, 0.82, 0)
-                    GameTooltip:AddLine(date("%d %b %Y, %H:%M", mk.at), 1, 1, 1)
-                    GameTooltip:Show()
+                    if self.mark then PC.Point(f, { mark = self.mark }) end
                 end)
-                d:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                d:SetScript("OnLeave", function() PC.Point(f, nil) end)
                 f.marks[i] = d
             end
             local col = PC.MARK_COLOR[m.kind] or { 1, 1, 1 }
@@ -549,6 +592,6 @@ end
 ns:Register("help", "prices", { order = 57.5, title = "Flow Prices", lines = {
     "An item's auction price over time, as a chart: the cheapest buyout (each) Flow saw at each visit to the auction house.",
     "Open it: Alt + click an item (bags, chat, auction house), click a line in Flow Banker's Auction prices, or /flow price <item>.",
-    "Time runs to scale: scans close together sit close together. Hover a dot for its price and when.",
+    "Time runs to scale: scans close together sit close together. Point at a dot or a mark: what it was shows in the strip under the chart.",
     "It only knows what Flow saw on this realm and faction while you had the auction house open.",
 } })

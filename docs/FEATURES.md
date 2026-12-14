@@ -278,6 +278,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **0.35.1007** Flow Prices: point at a dot or one of your marks and what it was (price, when, how many, sold or not, who posted it) shows in a strip under the chart. *Alt + click an item*
 - **0.35.1006** A reset button beside your own price in Flow Auctions' Sell view, with what Flow's price is based on. *Flow Auctions, Sell, the round arrow*
 - **0.35.1005** Flow Auctions' Sell rows show the item (icon, colour, tooltip), light it in your bags, and the icon opens its price chart. *Flow Auctions, Sell*
 - **0.35.940** Flow Auctions has a Market view: the whole market in one table. *Flow Auctions, Market*

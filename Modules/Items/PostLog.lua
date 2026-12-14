@@ -287,3 +287,28 @@ ns.commands.posts = function(arg)
     local n = tonumber(arg)
     for _, l in ipairs(PL.Lines(n)) do print(l) end
 end
+
+-- (0.35.1007) The post record for a ledger post of item `id` made at time `t` (within `slack` seconds):
+-- the price chart's strip tells what became of a "you posted" mark from it. -> the record or nil
+function PL.NearIn(list, id, t, slack)
+    slack = slack or 10
+    local best, bestD
+    for _, p in ipairs(list or {}) do
+        local d = p.id == id and p.t and t and math.abs(p.t - t) or nil
+        if d and d <= slack and (not bestD or d < bestD) then best, bestD = p, d end
+    end
+    return best
+end
+function PL.Near(id, t) return PL.NearIn(store().list, id, t) end
+-- Pure: what became of a post, in words: "3 sold, 2 back unsold", "still up", "first sale 3.2 h after".
+function PL.Outcome(p)
+    if not p then return nil end
+    local out = {}
+    if (p.sold or 0) > 0 then out[#out + 1] = string.format("%d sold", p.sold) end
+    if (p.back or 0) > 0 then out[#out + 1] = string.format("%d %s", p.back, p.backKind == "cancelled" and "cancelled" or "back unsold") end
+    local up = (p.qty or 1) - (p.sold or 0) - (p.back or 0)
+    if up > 0 then out[#out + 1] = string.format("%d not sold yet", up) end
+    if p.heard then out[#out + 1] = string.format("first buyer %.1f h after posting", (p.heard - (p.t or 0)) / 3600) end
+    if p.cut then out[#out + 1] = string.format("undercut after %d min", math.floor(p.cut / 60)) end
+    return table.concat(out, ", ")
+end

@@ -28,6 +28,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 - [ ] (0.35.1005) Flow Auctions, Sell, with your bags open. **See:** each row shows the item's icon and its name in its quality's colour; pointing at a row shows the game's item tooltip and a yellow frame round each bag slot holding it (bags shut: the tooltip says to open them); leaving the row clears the frames; clicking the icon opens Flow Prices' chart for it.
 - [ ] (0.35.1006) Type your own price on a Sell row, Tab away. **See:** a round-arrow button left of the gold box; hover it: Flow's price, the cheapest seen and how long ago; click it: the boxes show Flow's price again and "(your price)" is gone; the count you set stays.
+- [ ] (0.35.1007) Alt + click an item you've posted (Kingsblood). Point at a price dot, then at a grey "you posted" mark. **See:** no tooltip; the strip under the dates says the price and when ("not a sale" for a dot), and for your post how many, at what, by whom, for how long and what became of it (sold, back unsold, not sold yet); moving off puts the hint back.
 
 ## 0l. Flow Look picks a live mob of yours (0.35.999; unchecked)
 

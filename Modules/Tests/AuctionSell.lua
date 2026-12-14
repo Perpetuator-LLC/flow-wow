@@ -95,3 +95,42 @@ ns:Register("test", "click: the reset button beside a Sell row's price puts back
     pcall(P.Fill, P)
     putBack()
 end)
+
+-- (0.35.1007) "When I hover a dot, show its details in a strip under the chart."
+ns:Register("test", "price chart: the strip words a look, your post with what became of it, and a sale", function(t)
+    local PC, PL = ns.priceChart, ns.postLog
+    local coin = function(c) return c .. "c" end
+    local look = PC.DotText({ at = 1000, price = 147 }, nil, 1000 + 7200, coin)
+    t:ok(look:find("147c each") ~= nil and look:find("not a sale") ~= nil, "a look: its price, and that it's the cheapest listed, not a sale: " .. look)
+    local post = { id = 1, t = 2000, qty = 5, sold = 2, back = 3, backKind = "expired", src = "flow", hrs = 48, heard = 2000 + 3600 * 3 }
+    local s = PC.DotText({ mark = { kind = "post", at = 2000, price = 169, qty = 5 } }, post, 2000 + 86400 * 3, coin)
+    t:ok(s:find("You posted 5 at 169c") ~= nil and s:find("by Flow Auctions") ~= nil and s:find("48 h") ~= nil, "a post: how many, the price, who, how long: " .. s)
+    t:ok(s:find("2 sold") ~= nil and s:find("3 back unsold") ~= nil and s:find("first buyer 3.0 h") ~= nil, "a post: what became of it")
+    t:ok(PC.DotText({ mark = { kind = "post", at = 1, price = 1, qty = 1 } }, nil, 2, coin):find("isn't known") ~= nil, "a post with no record says so")
+    t:ok(PC.DotText({ mark = { kind = "sale", at = 1, price = 160, qty = 2 } }, nil, 2, coin):find("Sold 2 at 160c") ~= nil, "a sale")
+    t:eq(PL.NearIn({ { id = 5, t = 100 }, { id = 5, t = 300 } }, 5, 304).t, 300, "the post record nearest the mark's time")
+    t:eq(PL.NearIn({ { id = 5, t = 100 } }, 5, 500), nil, "none within 10 s: none")
+end)
+
+ns:Register("test", "click: pointing at a price chart dot fills the strip under the chart and leaving puts the hint back", function(t)
+    if InCombatLockdown() then return end
+    local PC = ns.priceChart
+    local was = PC.frame and PC.frame:IsShown()
+    local wasItem = PC.item
+    local ok = pcall(PC.Show, PC, 2318)
+    local f = PC._Frame()
+    t:ok(ok and f and f.strip ~= nil, "Flow Prices has a strip")
+    if not (f and f.strip) then return end
+    t:eq(f.strip:GetText(), PC.HINT, "the strip starts with its hint")
+    local d = PC._Dot(f, #f.dots + 1)
+    d.at, d.price = time() - 3600, 147
+    local okE = pcall(d:GetScript("OnEnter"), d)
+    local text = f.strip:GetText() or ""
+    t:ok(okE and text:find("not a sale") ~= nil, "pointing at a dot puts what it was in the strip: " .. text)
+    t:ok(not GameTooltip:IsOwned(d), "no tooltip far away")
+    pcall(d:GetScript("OnLeave"), d)
+    t:eq(f.strip:GetText(), PC.HINT, "leaving it puts the hint back")
+    d:Hide()
+    if wasItem then PC.item = wasItem; pcall(PC.Fill, PC) end
+    if not was then f:Hide() end
+end)
