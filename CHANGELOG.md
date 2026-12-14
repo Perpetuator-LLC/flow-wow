@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.961
+
+- **A self-test no longer fails on a new character** (nothing changes in play). Since 0.35.952 a recipe you
+  learn at a trainer takes its materials from the recipe book when the book has them; the test "recipes:
+  learning one at a trainer clears its step" still asked for "materials not read yet", so it failed wherever
+  a book had the recipe. The test now checks the rule on tables of its own, and learning one recipe fills
+  only that recipe.
+
 ## 0.35.960
 
 - **The arrow's "Quicker:" line can say "cast, ride, then fly".** The route already knew that a

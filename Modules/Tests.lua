@@ -1723,8 +1723,24 @@ ns:Register("test", "recipes: learning one at a trainer clears its step", functi
     local known = R:Known("First Aid")
     t:ok(known["Heavy Linen Bandage"] ~= nil, "now known")
     t:ok(not R:MarkKnown("Not A Recipe"), "unknown names are ignored")
-    t:eq(known["Heavy Linen Bandage"].partial, true, "noted at the trainer: materials not read yet (0.35.922)")
+    -- (0.35.961) Its materials: not read yet, or the recipe book's since 0.35.952. Which one depends on the
+    -- books this account has, so here only that it is one of the two; the rule itself is tested on tables
+    -- of its own below. (It asked for "partial" on every character, and failed wherever a book had the bandage.)
+    local e = known["Heavy Linen Bandage"]
+    t:ok(e.partial == true or (e.fromBook == true and next(e.reagents) ~= nil), "noted at the trainer: materials not read yet, or the book's")
     ns.db.crafting["First Aid"] = saved
+    local mine = { Old = { reagents = {}, partial = true }, Kept = { reagents = { [1] = 1 } } }
+    local book = { ["Heavy Linen Bandage"] = { item = 2581, reagents = { [2589] = 2 } }, Old = { reagents = { [5] = 1 } }, Kept = { reagents = { [9] = 9 } } }
+    t:eq(R.Note(mine, "Heavy Linen Bandage", nil, nil).partial, true, "no book: materials not read yet (0.35.922)")
+    mine["Heavy Linen Bandage"] = nil
+    local n = R.Note(mine, "Heavy Linen Bandage", book, nil)
+    t:ok(n.partial == nil and n.fromBook == true and n.reagents[2589] == 2 and n.item == 2581, "the book has it whole: its materials are the book's")
+    mine["Heavy Linen Bandage"] = nil
+    n = R.Note(mine, "Heavy Linen Bandage", nil, book)
+    t:ok(n.fromShared == true and n.reagents[2589] == 2, "the book that came with Flow counts")
+    t:ok(mine.Old.partial == true, "another recipe of yours is left alone")
+    t:ok(R.Note(mine, "Kept", book, nil).reagents[1] == 1, "one already yours keeps what it has")
+    t:eq(R.Note(nil, "X"), nil, "no list: nothing")
 end)
 
 ns:Register("test", "recipes: a recipe saved with no materials is never made from nothing (0.35.922)", function(t)
