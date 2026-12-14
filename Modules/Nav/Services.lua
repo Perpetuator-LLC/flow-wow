@@ -94,6 +94,12 @@ function S:Scan()
     return scan
 end
 
+-- (0.35.1012) Not one that's away now: a bank where an auctioneer sometimes stands, or one you said
+-- isn't there (Nav/ServiceSwap.lua).
+local function usable(name, kind)
+    return not (ns.places.CanUse and not ns.places.CanUse(name, kind))
+end
+
 -- Nearest one of `kind` (S.KINDS) on your continent:
 -- { name, map, x, y, yards, learned = "you" (you've used it) | "shared" (another
 -- Flow player found it) | nil (Questie) } or nil.
@@ -111,7 +117,7 @@ function S:Nearest(kind)
     end
     -- What you've learned yourself.
     for name, spot in pairs(ns.db.places or {}) do
-        if spot.map and ns.places.HasRole(spot, kind) then pcall(consider, name, spot.map, spot.x, spot.y, "you") end
+        if spot.map and ns.places.HasRole(spot, kind) and usable(name, kind) then pcall(consider, name, spot.map, spot.x, spot.y, "you") end
     end
     if kind == "mail" then
         for _, m in ipairs(ns.db.mailboxes or {}) do pcall(consider, "Mailbox", m.map, m.x, m.y, "you") end
@@ -120,7 +126,7 @@ function S:Nearest(kind)
     local faction = UnitFactionGroup and UnitFactionGroup("player")
     local sh = ns.places.Shared()
     for name, s in pairs(sh.npcs) do
-        if s.roles[kind] and not (ns.db.places or {})[name] and ns.places.FriendlyTo(s.f, faction) then
+        if s.roles[kind] and not (ns.db.places or {})[name] and ns.places.FriendlyTo(s.f, faction) and usable(name, kind) then
             pcall(consider, name, s.map, s.x, s.y, "shared")
         end
     end
@@ -129,7 +135,7 @@ function S:Nearest(kind)
     end
     -- Questie's data: only your own faction's NPCs.
     for _, npc in ipairs(found[kind] or {}) do
-        if ns.places.FriendlyTo(npc.faction, faction) and not (ns.places.NotRole and ns.places.NotRole(npc.name, kind)) then
+        if ns.places.FriendlyTo(npc.faction, faction) and not (ns.places.NotRole and ns.places.NotRole(npc.name, kind)) and usable(npc.name, kind) then
             for areaId, list in pairs(npc.spawns) do
                 local map = ns.quests:UiMapForArea(areaId)
                 if map then
@@ -170,17 +176,17 @@ function S:All(kind, max)
                           yards = math.sqrt((wx - p.wx) ^ 2 + (wy - p.wy) ^ 2) }
     end
     for name, spot in pairs(ns.db.places or {}) do
-        if spot.map and ns.places.HasRole(spot, kind) then pcall(consider, name, spot.map, spot.x, spot.y, "you") end
+        if spot.map and ns.places.HasRole(spot, kind) and usable(name, kind) then pcall(consider, name, spot.map, spot.x, spot.y, "you") end
     end
     local faction = UnitFactionGroup and UnitFactionGroup("player")
     local sh = ns.places.Shared()
     for name, s in pairs(sh.npcs) do
-        if s.roles[kind] and not (ns.db.places or {})[name] and ns.places.FriendlyTo(s.f, faction) then
+        if s.roles[kind] and not (ns.db.places or {})[name] and ns.places.FriendlyTo(s.f, faction) and usable(name, kind) then
             pcall(consider, name, s.map, s.x, s.y, "shared")
         end
     end
     for _, npc in ipairs(found[kind] or {}) do
-        if ns.places.FriendlyTo(npc.faction, faction) and not (ns.places.NotRole and ns.places.NotRole(npc.name, kind)) then
+        if ns.places.FriendlyTo(npc.faction, faction) and not (ns.places.NotRole and ns.places.NotRole(npc.name, kind)) and usable(npc.name, kind) then
             for areaId, list in pairs(npc.spawns) do
                 local map = ns.quests:UiMapForArea(areaId)
                 if map then

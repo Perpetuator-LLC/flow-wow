@@ -6676,6 +6676,7 @@ local function buildArrow()
                 items[#items + 1] = { text = "Open it", func = function() N:OpenStop(g) end }
                 items[#items + 1] = N.LaterItem(g)
                 items[#items + 1] = { text = "Hide this step", func = function() N:Hide(g.key) end }
+                if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 items[#items + 1] = { sep = true }
             end
             -- (0.35.609) The arrow's own settings, a section of their own here: its look and what it

@@ -105,7 +105,9 @@ end
 -- Silentstride in Bloodhoof Village), and the ones you've trained with.
 function P:TrainersFor(profession)
     local out, seen = {}, {}
-    local function add(name) if name and not seen[name] then seen[name] = true; out[#out + 1] = name end end
+    local function add(name)   -- (0.35.1012: not one marked Not here this session, Nav/ServiceSwap.lua)
+        if name and not seen[name] and not (P.CanUse and not P.CanUse(name, "trainer")) then seen[name] = true; out[#out + 1] = name end
+    end
     for _, t in ns:Each("trainerNames") do
         for _, name in ipairs(t[profession] or {}) do add(name) end
     end

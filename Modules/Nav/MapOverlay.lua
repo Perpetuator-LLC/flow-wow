@@ -327,6 +327,7 @@ local function pin(c, x, y, label, color, stop, top, target)
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                     { sep = true },
                 }
+                if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
                 ns.menu:Open(items)
                 return
@@ -746,6 +747,7 @@ local function blobClick(self, button)
             ns.nav.LaterItem(g),
             { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
         }
+        if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
         ns.menu:Open(items)
         return
     end
@@ -2380,6 +2382,7 @@ local function buildList()
                     ns.nav.LaterItem(g),
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
+                if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
                 if lineItem then table.insert(items, 4, lineItem) end
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end

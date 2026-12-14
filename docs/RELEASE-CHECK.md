@@ -24,6 +24,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0o. A bank that's sometimes an auctioneer; "Not here: use another" (0.35.1012; unchecked)
+
+- [ ] At the Crossroads with a "take ... out of your bank" step, the auctioneer standing there. **See:** the step goes to Thunder Bluff or Orgrimmar, not the Crossroads; target the auctioneer there: "The Crossroads' banker is an auctioneer now: next bank ..., N yd".
+- [ ] Right-click a bank step on the arrow (and in Flow Tracker). **See:** "Not here: use another" under "Hide this step"; click: "... isn't here: ... Next bank: ..." and the step points at the next bank. `/reload` puts that NPC back.
+- [ ] `/reload`, `tools\read-diag.ps1`. **See:** "places with two services" names Uninspected Shipment / Auctioneer Quickcoin, the times seen, "schedule: none..." (or the hours), and where the bank step goes.
+
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
 - [ ] `/flow dev`. **See:** "developer mode on (a developer install)". `/flow dev off`, `/reload`: no Flow line in chat at login but answers to what you type. `/flow dev auto` puts it back.

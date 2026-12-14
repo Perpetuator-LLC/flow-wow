@@ -1407,7 +1407,8 @@ end
 function SP.BankerPoints()
     local names = {}
     for name, spot in pairs(ns.db.places or {}) do
-        if ns.places.HasRole(spot, "bank") then names[#names + 1] = name end
+        -- (0.35.1012) Not a bank that's away now: a "sometimes bank" spot or one marked Not here (Nav/ServiceSwap.lua).
+        if ns.places.HasRole(spot, "bank") and not (ns.places.CanUse and not ns.places.CanUse(name, "bank")) then names[#names + 1] = name end
     end
     table.sort(names)
     if #names > 0 then

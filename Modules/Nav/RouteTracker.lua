@@ -429,6 +429,7 @@ local function build()
                     ns.nav.LaterItem(g),
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
+                if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.
                 local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
                 if lineItem then table.insert(items, 5, lineItem) end

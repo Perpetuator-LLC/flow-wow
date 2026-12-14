@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.1012
+
+- **A bank that's sometimes an auctioneer, and "Not here: use another"** (not checked in game yet). "It keeps
+  telling me to go to Crossroads for the bank. Sometimes the NPC there is the auctioneer, sometimes the bank ...
+  it's one or the other." At the Crossroads two NPCs share one spot (Uninspected Shipment, a bank, and Auctioneer
+  Quickcoin), and only one stands there at a time.
+  - A spot where Flow has seen both a bank and an auction house (yours or shared by other players) only counts as
+    a bank when a bank opened there in the last 30 minutes. Otherwise "take ... out of your bank" goes to the next
+    real bank (Thunder Bluff, Orgrimmar). If the bank is there when you pass, it just works.
+  - At the spot: if the auction house opens, or you target or talk to the auctioneer, the bank step moves on at once:
+    "The Crossroads' banker is an auctioneer now: next bank Thunder Bluff, N yd".
+  - Right-click a bank, trainer or repair step (arrow, Flow Tracker, Flow Router, the map): **Not here: use
+    another** skips that NPC for the service until your next reload and plans the step to the next one. Hiding a
+    step works as before.
+  - Which service opened at such a spot, and when, is kept; the diagnostics' "places with two services" list them,
+    say a schedule only when the hours show one, and say which bank each bank step goes to.
+
 ## 0.35.1011
 
 - **Flow Price Experiments, for developers** (not checked in game yet). "I'm not convinced you're really doing these
