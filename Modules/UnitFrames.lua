@@ -92,8 +92,15 @@ end
 -- Pure helpers (tested)
 -------------------------------------------------------------------------------
 function UF.Enabled() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.unitFrames == true end
--- The game's own frames are left as they are unless asked (its own tick, off at first).
-function UF.StockHidden() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.unitFrameHideGame == true end
+-- The game's own player and target frames (and pet, party) go while Flow's are on, unless you untick it
+-- (0.35.993: "if I turn on the unit frames, how do I hide the regular unit frames?"; on at first now).
+function UF.StockHidden() return ns.db ~= nil and ns.db.screen ~= nil and ns.db.screen.unitFrameHideGame ~= false end
+-- Every frame stands to be moved: the buttons' edit mode (Edit buttons) or Flow Edit Mode (0.35.993: the
+-- frames whose unit isn't there, your target and party, weren't up to move in Flow Edit Mode).
+function UF.Standing(buttons, flowEdit) return (buttons or flowEdit) and true or false end
+function UF.EditingNow()
+    return UF.Standing(ns.ButtonsEditing and ns.ButtonsEditing(), ns.editMode ~= nil and ns.editMode.active == true)
+end
 -- Pure: what to do with one of the game's frames: "hide" (and remember how it was), "restore" or nil (leave it).
 -- hide: they should be out of the way now; changed: Flow changed this one earlier.
 function UF.StockStep(hide, changed)
@@ -501,7 +508,7 @@ local function tick(_, dt)
             end
         end
     end
-    local editing = (ns.ButtonsEditing and ns.ButtonsEditing()) and true or false
+    local editing = UF.EditingNow()
     if editing ~= UF.editing and not UF.pending then UF.Apply() end
 end
 
@@ -687,13 +694,14 @@ function UF.Apply(noEdit)
             frames[unit] = f
             if ns.MoveHandle then
                 movers[unit] = ns:MoveHandle(f, { name = "Flow Unit Frames: " .. UF.Label(unit), edit = true,
+                    editAlso = function() return ns.editMode ~= nil and ns.editMode.active == true end,
                     save = function() return savedFor(unit, true) end })
             end
         end
         built = true
     end
     if built then
-        local editing = (on and not noEdit and ns.ButtonsEditing and ns.ButtonsEditing()) and true or false
+        local editing = (on and not noEdit and UF.EditingNow()) and true or false
         UF.editing = editing
         for _, unit in ipairs(UF.UNITS) do
             local f = frames[unit]
@@ -808,16 +816,16 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = "Flow Unit Frames", synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "Flow's own frames for you, your target, its target, your pet and your party: a bar for health and one for power, a cast bar, the target's buffs and debuffs. Click one to target it. The game's own frames stay unless you hide them with the next tick. To move one: right-click a Flow button, Edit buttons, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet. /flow frames for more.",
+        tip = "Flow's own frames for you, your target, its target, your pet and your party: a bar for health and one for power, a cast bar, the target's buffs and debuffs. Click one to target it. The game's own player and target frames go while these are on (the next tick). To move one: right-click a Flow button, Edit buttons, then drag it (mouse wheel: its size). Off until you switch it on; not checked in game yet. /flow frames for more.",
         get = function() return UF.Enabled() end,
         set = function(on) UF.SetEnabled(on) end,
     })
     ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = "Flow Unit Frames: hide the game's own", synonyms = SYN,
+        group = "screen", topic = "general.windows", label = "Hide the game's own player and target frames", synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "While Flow Unit Frames are on, the game's player, target, pet and party frames are made see-through and not clickable; untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. Off at first; not checked in game yet.",
+        tip = "While Flow Unit Frames are on, the game's own player, target, pet and party frames are made see-through and not clickable (never hidden: they are secure frames). Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
         get = function() return UF.StockHidden() end,
-        set = function(on) db().unitFrameHideGame = on and true or false; UF.Apply() end,
+        set = function(on) UF.SetStockHidden(on) end,
     })
 end
 
@@ -831,3 +839,10 @@ end
 ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow Unit Frames", kind = "bar", order = 60,
     noCombat = true, tip = "Flow Unit Frames: your own frames for you, your target, its target, your pet and your party. Not checked in game yet.",
     get = function() return UF.Enabled() end, set = function(on) UF.SetEnabled(on) end })
+-- The second tick: saved (false only when unticked: on at first), then the game's frames follow (after a fight).
+function UF.SetStockHidden(on)
+    db().unitFrameHideGame = on and true or false
+    UF.Apply()
+end
+-- For the taint test: the game's frames Flow made see-through, by name.
+function UF.StockChanged() local out = {} for k in pairs(stockWas) do out[#out + 1] = k end table.sort(out) return out end

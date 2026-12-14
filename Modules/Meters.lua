@@ -442,7 +442,40 @@ local function makeList(parent, title)
     l.total:SetPoint("TOPRIGHT", -2, -1)
     l.total:SetTextColor(0.8, 0.8, 0.8)
     l.rows = {}
+    -- (0.35.993) Its heading's tooltip, where it has one (the run's "(4/6)"): mouse only then, so the meters still drag.
+    l.headHit = CreateFrame("Frame", nil, l)
+    l.headHit:SetPoint("TOPLEFT"); l.headHit:SetPoint("TOPRIGHT"); l.headHit:SetHeight(M.HEAD_H)
+    l.headHit:EnableMouse(false)
+    l.headHit:SetScript("OnEnter", function(self)
+        if not l.headTip then return end
+        ns.Tip(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("Taking part", 1, 0.82, 0)
+        GameTooltip:AddLine(l.headTip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    l.headHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return l
+end
+
+-- (0.35.993) Taking part: how many of this run's fights each person was in, after their name.
+M.PART_TIP = "(4/6) after a name: how many of this run's fights each person was in (4 of the 6 fights since they joined). Red rows in the run's tooltip: in few of them. Right-click, Taking part, to turn it off."
+function M.PartOn() return cfg().takingPart == true end
+function M.SetPartOn(on) cfg().takingPart = on and true or nil; pcall(M.Update) end
+-- Pure: the rows with "(fights/present)" after each member's name; the group's row as it is.
+function M.WithPart(rows, run)
+    local out = {}
+    for i, e in ipairs(rows or {}) do
+        local m = not e.group and run and run.members and run.members[e.name]
+        if m and (m.present or 0) > 0 then
+            local c = {}
+            for k, v in pairs(e) do c[k] = v end
+            c.name = string.format("%s (%d/%d)", tostring(e.name), m.fights or 0, m.present)
+            out[i] = c
+        else
+            out[i] = e
+        end
+    end
+    return out
 end
 
 -- Decimals shown after a number under a thousand (0 to 3; the meter's
@@ -717,12 +750,9 @@ function M.Update()
     local span = M.SpanKey(cfg().span)
     local byRun = span == "run" and R ~= nil
     local run = byRun and R.Shown() or nil
-    if byRun then
-        local with = {}
-        for i, k in ipairs(keys) do with[i] = k end
-        with[#with + 1] = "part"
-        keys = with
-    end
+    -- (0.35.993) "Taking part" was a list of its own beside them, always on, and widened the meters:
+    -- now a choice (right-click, off at first), shown as "(4/6)" after each name in the run's lists.
+    local partOn = byRun and M.PartOn()
     local stripOn = M.StripShown(span, R ~= nil and R.cur ~= nil)
     if stripOn and not frame.strip then frame.strip = buildStrip(frame) end
     if frame.strip then
@@ -731,7 +761,7 @@ function M.Update()
     end
     local top = stripOn and (M.STRIP_H + 1) or 0
     frame.lists = frame.lists or {}
-    frame.threat, frame.damage = nil, nil
+    frame.threat, frame.damage, frame.part = nil, nil, nil
     local heights, notes = {}, {}
     local threat, tReadable, tWhy
     local firstDamage
@@ -746,25 +776,17 @@ function M.Update()
             l.total:SetText("")
             if threat and not tReadable then notes.hidden = true end
             frame.threat = frame.threat or l
-        elseif key == "part" then
-            -- Who was in how many of the run's fights, the fewest first; everyone, up to 10.
-            local list = run and R.PartRows(run) or {}
-            local me
-            for n, e in ipairs(list) do if e.me then me = n break end end
-            local want = math.max(1, math.min(#list, math.max(rows, 5)))
-            local shown = {}
-            for _, n in ipairs(M.Pick(#list, want, me)) do shown[#shown + 1] = list[n] end
-            l.head:SetText("Taking part")
-            fill(l, shown, want, not run and "no run yet: enter a dungeon" or "no fights in this run yet")
-            l.total:SetText(run and (run.fights .. (run.fights == 1 and " fight" or " fights")) or "")
-            frame.part = l
         elseif byRun then
             local mode = M.MODES[key]
             local damage = run and R.Rows(run, key) or {}
             l.head:SetText(mode.title .. " (run)")
             local sum = run and R.GroupValue(run, key) or nil
-            fill(l, M.DamageRows(damage, rows + 1, sum, nil), rows + 1, not run and "no run yet: enter a dungeon" or mode.empty)
+            local shown = M.DamageRows(damage, rows + 1, sum, nil)
+            if partOn then shown = M.WithPart(shown, run) end
+            fill(l, shown, rows + 1, not run and "no run yet: enter a dungeon" or mode.empty)
             l.total:SetText("")
+            l.headTip = partOn and M.PART_TIP or nil
+            if partOn and not frame.part then frame.part = l end
             if not firstDamage then
                 firstDamage = { list = damage, readable = true, sum = sum }
                 frame.damage = l
@@ -791,6 +813,8 @@ function M.Update()
             end
         end
         l.key = key
+        if not (byRun and partOn) or key == "threat" then l.headTip = nil end
+        if l.headHit then l.headHit:EnableMouse(l.headTip ~= nil) end
         l:Show()
         heights[i] = l:GetHeight()
     end
@@ -955,6 +979,9 @@ function M.ContextItems()
             checked = M.SpanKey(cfg().span) == sp.key, refresh = function(it) it.checked = M.SpanKey(cfg().span) == sp.key end,
             func = function() M.SetSpan(sp.key) end }
     end
+    items[#items + 1] = { text = "Taking part (this run)", stay = true, part = true, tip = M.PART_TIP,
+        checked = M.PartOn(), refresh = function(it) it.checked = M.PartOn() end,
+        func = function() M.SetPartOn(not M.PartOn()) end }
     items[#items + 1] = { text = "Reset the counts", tip = "The game's counts (This fight, All fights). A run is kept.", func = function() M.Reset() end }
     -- (0.35.937) The kept runs: which one "This run" shows, and starting a new one.
     if ns.meterRuns then

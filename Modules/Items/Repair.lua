@@ -50,7 +50,7 @@ local function readSlot(slot)
     if not ok then return nil end
     return A.Safe(cur), A.Safe(max)
 end
-R.ReadSlot = readSlot   -- (Flow Info Bar reads the most worn item now, not R:State's two-second copy)
+R.ReadSlot = readSlot   -- (Flow Top Bar reads the most worn item now, not R:State's two-second copy)
 
 local cache, cacheAt = nil, -999
 function R:State()

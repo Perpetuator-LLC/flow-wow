@@ -61,7 +61,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `mountRule` | `default` | `{ level, ridingCost, mountCost, saveFrom, classMount = { CLASS = spell } }` | Mount milestone: when to save, learn and buy |
 | `action` | any | `{ order, get = fn(ctx) -> { type = "spell" or "item" or "interact" or "sit" or "wait", spell, item, targetSlot, icon, label, urgent, before } }` | Flow Actions: what the key does out of combat (`Modules/Rotation/Actions.lua`, `BuffItems.lua`). `urgent` shows ahead of the rotation's own suggestion. An item that starts a quest you have taken or done is never offered (`Modules/Quests/StarterItems.lua`, `SI.Offer`, 0.35.864); a step that uses its item for a quest of your log sets `questUse` |
 | `buttonJob` | `fight`, `heal`, `healOthers`, `cures`, `buffs`, `rest`, `world` | `{ order, name, tip, kinds = { [plan kind] = true } }` | (0.35.977: `single = true`, a job that can only be on one button; `note(b)`, more for its tip. One job may be on several buttons, its spells dealt across them, unless the tick "A job is on one button only" is on: `J.OneButton()`, `J.Tidy` at a save.) A job Flow's buttons do (`Modules/Rotation/Buttons.lua`, `ns.buttons`, 0.35.843): `kinds` are the `ButtonPlan.lua` candidates it takes. The map `{ v = 2, count, btn = { [b] = { jobs = { [job] = true }, only = true } }, hover, layout, byCount }` is per character (`ns.db.buttons`) or shared (`ns.db.buttonsAll` while `ns.db.buttonsShare`); a map saved before 0.35.843 is brought over by `J.Upgrade` (old names: `J.ALIAS`, `J.Job`). Any job on any button, one job on several; `J.Has(b, job)`, `J.ButtonsOf(job)`, `J.Where(job)` (first), `J.Only(b)`. Fight stays on button 1 (the Flow key). Pure editors `J.WithJobOn`, `J.WithOnly`, `J.WithSwap`, `J.WithCountKept` (each count keeps its set-up), `J.WithDefault` (Flow's own: `J.DEFAULTS[role][count]`); the buttons read the settings `J.Mirror` writes from it (`buffButton.enabled`, `.care`, `actions.fishOnSelf`, `rotation.groupBuffs`). Everything is set on a button's right-click (`J.MenuItems(b)`, `J.OpenMenu(own, b)`); set-up mode (`ns.buttonPreview.SetSetup`) shows every button with its jobs. `/flow jobs`. Buttons 3 and 4 (`FlowButton3/4`, `Modules/Rotation/ExtraButton.lua`): their keys and free places in `ns.db.extraButtons[b]`; the target button's `E:GroupBuff` / `E:FriendTarget` answer nothing while button 1 hasn't Buffs. |
-| `infoBarItem` | `gold`, `bags`, `durability`, `xp`, `clock`, ... | `{ name, short, icon, side, class, order, alias, events, timed, ask, askEvery, read, value, detail, extra }` | (pull request 67, 0.35.979) One item of Flow Info Bar (`Modules/InfoBar.lua`, `IB.Items()` sorts by `order`; each function runs in a `pcall`, so one failing item is skipped). Reads what Flow already knows (`R.Worst`, `R.Free(true)`, `PJ.XP()`, `ns.api.Latency`). |
+| `infoBarItem` | `gold`, `bags`, `durability`, `xp`, `clock`, ... | `{ name, short, icon, side, class, order, alias, events, timed, ask, askEvery, read, value, detail, extra }` | (pull request 67, 0.35.979) One item of Flow Top Bar (`Modules/InfoBar.lua`, `IB.Items()` sorts by `order`; each function runs in a `pcall`, so one failing item is skipped). Reads what Flow already knows (`R.Worst`, `R.Free(true)`, `PJ.XP()`, `ns.api.Latency`). |
 | `pressDeck` | a button's name (`target button`, `self button`, `buttons 3 and 4`) | `fn() -> { { slot = "shift" / "ctrl" / "alt" / "more", frame, label }, ... }` | (0.35.864) A Flow button's small icons, for the ring round the press you'd cast now (`Modules/Rotation/HeldRing.lua`, `ns.heldRing`): one path for every button. `HR.Mod()` reads what's held, `HR.State(slot, mod, advised)` decides ("held" green, "advised" gold), `HR.Paint` draws it (textures only, so it works in a fight), `HR.Refresh` repaints every deck at `MODIFIER_STATE_CHANGED`; each button also paints its own when its spells change. `HR.BigMod(mod)`: the modifier the big icons follow, nil unless "Show the modifier's spell on the big button" (`ns.db.buttonsModSwap`, off by default) is ticked |
 | `fightKind` | a spell's name | `"opener"` / `"builder"` / `"finisher"` / `"debuff"` / `"filler"` / `"cooldown"` / `"control"` / `"interrupt"` / `"gapcloser"` / `"escape"` / `"defensive"` / `"stealth"` | What a fight spell is for, which decides its press (`Modules/Rotation/FightKinds.lua`, `ns.fightKinds`: `FK.Of`, `FK.Layout`, `FK.Keep`). Add a spell with one line (0.35.988) |
 | `spellRole` | a spell's name | `{ role = "stealth" / "hide" / "opener" / "interrupt" / "defensive" / "cooldown" / "form", needs = { forms or stances } (nil: any) }` | What a spell is for, every class (`Modules/Rotation/SpellRoles.lua`, `ns.spellRoles`: `SR.Of`, `SR.FormOK`, `SR.All`). Button 2's standby (`stealth`) and the spells-coming-back faces (`SR.FACES`) read it. Add a spell with one line |
@@ -409,9 +409,9 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   own listener, `RegisterUnitEvent` for its one unit (`UF.EventsFor`), registered only while on; the
   target's target (no unit events) and range are read every 0.5 s, casts every 0.1 s on a timed
   `ns.perf.SetOnUpdate`. Numbers the game hides are given to the bar as they are (`fillBar`) and never
-  tested. The game's own frames (`UF.STOCK`) are touched only under a second tick (`unitFrameHideGame`):
-  alpha 0 and no mouse, out of a fight, each put back to what it was (`UF.StockStep`, `stockWas`). Moved
-  and sized in edit mode (`ns:MoveHandle`, the wheel: `UF.ScaleFor`); places in
+  tested. The game's own frames (`UF.STOCK`) are touched only while the frames are on and the second tick, "Hide the game's own player and target frames" (`unitFrameHideGame ~= false`, on at first since 0.35.993), is:
+  alpha 0 and no mouse, out of a fight, never Hide() or a new parent (taint), each put back to what it was (`UF.StockStep`, `stockWas`). Moved
+  and sized in either edit mode (`ns:MoveHandle` with `editAlso`, `UF.EditingNow`: Edit buttons or Flow Edit Mode; the wheel: `UF.ScaleFor`); places in
   `ns.db.screen.unitFramePlaces[unit] = { point, scale }`. Pure helpers are covered by
   `Modules/Tests/UnitFrames.lua`.
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
@@ -657,8 +657,8 @@ Flow's own record (0.35.937, `Modules/MeterRuns.lua`, `ns.meterRuns`, saved per 
   active (`run.coarse`).
 - **In the window**: inside an instance, or while a run is shown, a Fight / All / Run switch stands
   above the meters (`M.StripShown`); Run fills every count's meter from the run (`R.Rows`,
-  `R.GroupValue`; DPS and HPS become the total over the run's combat time) and adds the "Taking part"
-  list, fewest fights first. `/flow meters run`, `/flow meters runs`; the diagnostics' "meters"
+  `R.GroupValue`; DPS and HPS become the total over the run's combat time) and, with `cfg().takingPart` (right-click, Taking part, off at first: 0.35.993), puts "(fights/present)" after each name (`M.WithPart`; the heading's tooltip, `l.headHit`, says what it is)
+  instead of the list of its own it had until 0.35.991. `/flow meters run`, `/flow meters runs`; the diagnostics' "meters"
   section ends with every kept run (`R.Lines`).
 
 ### Rotation adaptation (and its limits)
@@ -1013,7 +1013,7 @@ givers from `QUEST_ACCEPTED`, for Forever-only quests that no database covers ye
 - **What a recipe is short of** is `SP.Stock` (bags, bank, bars from ore), also for Flow Batch's "Almost"
   (`Modules/Crafting/Shortfall.lua`, `S.Short`) and the "Used in" tooltip lines (`S.TipLines`, off).
 - **Aura lists**: `A.Buffs(unit, into)` in `Modules/Rotation/Compat.lua`, beside `A.Buff`: nil when any
-  name or time is hidden, so a list keeps what it had (Your Buffs, `B.Latest`).
+  name or time is hidden, so a list keeps what it had (Flow Buffs, `B.Latest`).
 - **Settings as text** (`Modules/SettingsShare.lua`): an `AddCheck` row may carry a stable `id`; without
   one its label, trailing notes stripped (`SS.Bare`), is the key.
 - **The group finder's tab** is a `gameButton` (`Modules/Nav/GroupFinderTab.lua`).

@@ -179,8 +179,10 @@ ns:Register("test", "unitframes: off until switched on; the settings read back",
         t:ok(not UF.Enabled(), "off until switched on")
         screen.unitFrames = true
         t:ok(UF.Enabled(), "on when switched on")
-        screen.unitFrameHideGame = nil
-        t:ok(not UF.StockHidden(), "the game's own frames are left alone unless asked")
+        screen.unitFrameHideGame = nil   -- (0.35.993: on at first)
+        t:ok(UF.StockHidden(), "the game's own frames go at first, while Flow's are on")
+        screen.unitFrameHideGame = false
+        t:ok(not UF.StockHidden(), "unticked: left alone")
         screen.unitFrameHideGame = true
         t:ok(UF.StockHidden(), "hidden when asked")
         screen.unitFrameText = nil
@@ -201,7 +203,7 @@ ns:Register("test", "click: the Flow Unit Frames ticks switch them, and say they
     local main, game
     for _, d in ipairs(ns.settings.extraChecks or {}) do
         if d.label == "Flow Unit Frames" then main = d end
-        if d.label == "Flow Unit Frames: hide the game's own" then game = d end
+        if d.label == "Hide the game's own player and target frames" then game = d end
     end
     t:ok(main ~= nil, "the tick is in Flow Settings")
     t:ok(game ~= nil, "and the one for the game's own frames")
@@ -215,7 +217,7 @@ ns:Register("test", "click: the Flow Unit Frames ticks switch them, and say they
     quietly(function(screen, applied)
         screen.unitFrames, screen.unitFrameHideGame = nil, nil
         t:ok(main.get() == false, "off at first")
-        t:ok(game.get() == false, "the game's frames left alone at first")
+        t:ok(game.get() == true, "the game's frames hidden at first (0.35.993)")
         local ok = pcall(main.set, true)
         t:ok(ok, "ticking it raises no error")
         t:ok(main.get() == true and screen.unitFrames == true, "ticked: on")
@@ -261,4 +263,37 @@ ns:Register("test", "click: /flow frames switches, sizes and resets Flow Unit Fr
         t:eq(applied(), before, "and nothing changes: only the help line")
         t:ok(UF.HELP:find("Edit buttons", 1, true) ~= nil, "the help says how to move them")
     end)
+end)
+
+-- 0.35.993: "I turned them on and hit Edit Mode and couldn't edit them (then I think I could)": every frame
+-- stands (its unit there or not) in the buttons' edit mode and in Flow Edit Mode, and its handle is up in both.
+ns:Register("test", "unitframes: every frame stands to be moved in either edit mode, from the first moment", function(t)
+    local UF = ns.unitFrames
+    t:ok(UF.Standing(true, false), "Edit buttons: they stand")
+    t:ok(UF.Standing(false, true), "Flow Edit Mode: they stand too")
+    t:ok(not UF.Standing(false, false), "neither: the game shows each with its unit")
+    local E = ns.editMode
+    if not E then return end
+    local was = E.active
+    E.active = true
+    local ok, standing = pcall(UF.EditingNow)
+    local okK, key = pcall(ns.MoveKeyFor, { edit = true, editAlso = function() return E.active == true end })
+    E.active = was
+    t:ok(ok and standing == true, "Flow Edit Mode open: the unit frames read it at once")
+    t:ok(okK and key == true, "and a unit frame's handle is wanted in it (editAlso)")
+    t:ok(ns.MoveKeyFor({ edit = true, editAlso = function() return false end }) == ns.ButtonsEditing(), "otherwise a handle follows Edit buttons as before")
+end)
+
+-- 0.35.993 taint: hiding the game's own frames never assigns the game's globals and never hides them (alpha and
+-- mouse only, out of a fight, through UF.Apply). Only Flow's own function is stood in for.
+ns:Register("test", "taint: hiding the game's player and target frames leaves the game's globals secure", function(t)
+    local UF = ns.unitFrames
+    for _, name in ipairs({ "PlayerFrame", "TargetFrame" }) do
+        local secure = issecurevariable(name)
+        t:ok(secure ~= false, name .. " is still the game's own (issecurevariable)")
+    end
+    t:ok(issecurevariable("RegisterUnitWatch") ~= false, "the game's unit watch function untouched")
+    t:ok(type(UF.StockChanged()) == "table", "Flow keeps its own list of what it changed")
+    local src = UF.STOCK
+    t:ok(#src >= 2 and src[1] == "PlayerFrame" and src[2] == "TargetFrame", "the player and target frames are the ones it hides")
 end)

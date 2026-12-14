@@ -137,7 +137,7 @@ master. Parts 1 to 4 are the ones that must pass.
   names a mob. **See:** the key targets it, in a fight too; with no name the key does nothing; the
   button's other spells are on Shift, Ctrl and Alt in and out of a fight. No blocked action.
 - [ ] P15. **(0.35.979)** `/flow infobar on`. **See:** a bar at the top with gold, bag room, durability,
-  experience and the clock; a click on an item opens its menu. Tick "Flow Info Bar at the top moves
+  experience and the clock; a click on an item opens its menu. Tick "Flow Top Bar at the top moves
   the game's frames down", fight something, untick it. **See:** the minimap and buffs move down and
   come back exactly; no blocked action; `taint.log` names no Flow line.
 - [ ] P16. **(0.35.980)** `/flow frames on`, target something, join a party, fight. **See:** Flow's frames
@@ -147,9 +147,14 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
 
+- [ ] D2. **(0.35.993)** In a dungeon, Flow Meters on Run: no Taking part column. Right-click, tick Taking part
+  (this run). **See:** "Name (4/6)" after each name, no wider window; hover a heading: what it means. Tick
+  Flow Unit Frames (Flow menu, Windows, Unit Frames). **See:** the game's player and target frames gone;
+  untick "Hide the game's own player and target frames" in Flow Settings: back. Open Flow Edit Mode with no
+  target. **See:** every unit frame up with its handle, draggable on the first try. Flow menu, Windows: Cooldowns, Buffs, Top Bar.
 - [ ] D1. **(0.35.987)** Right-click the Flow Tracker, point at Windows. **See:** the windows first (Settings to
-  Feedback), a line, then ticks for Tracker, Meters, Cooldowns in a row, Your Buffs, Info Bar, Unit Frames. Tick
-  Your Buffs and Info Bar: each shows at once, and Flow Settings shows them ticked; untick: gone. In a fight,
+  Feedback), a line, then ticks for Tracker, Meters, Cooldowns, Buffs, Top Bar, Unit Frames. Tick
+  Flow Buffs and Top Bar: each shows at once, and Flow Settings shows them ticked; untick: gone. In a fight,
   Settings, Buttons and Unit Frames are greyed.
 - [ ] D0. **(0.35.986)** On Test of Strength (Rok'Alim the Pounder, Thousand Needles), open the world map
   and point at the step in the Flow Tracker. **See:** every place it's seen as a pin (the arrow's one as

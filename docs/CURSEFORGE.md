@@ -33,7 +33,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Your fight spells in order across your buttons,** easiest presses first, the next one ringed
   in orange; button 1 always casts, for every class; a first-time set-up of 1 to 4 buttons.
 - **Every spec's upgrade mark** on your bags has a picture, for every class.
-- **New to switch on** (each off until you tick it): Flow Info Bar, Flow Unit Frames, Your Buffs,
+- **New to switch on** (each off until you tick it): Flow Top Bar, Flow Unit Frames, Flow Buffs,
   markers round the minimap, an echo of the main arrow for professions, your settings as a line
   of text to share.
 - **Dungeons:** levels as the game gives them, drops judged for every spec you play, the bosses

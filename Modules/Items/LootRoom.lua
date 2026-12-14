@@ -98,7 +98,7 @@ function R.Text(it, worth)
     return string.format("Make room: destroy %d x %s (worth %s)", it.count or 1, tostring(it.name or "junk"), R.Money(worth))
 end
 
--- Free slots in your bags. ordinary = true (Flow Info Bar): only bags that take anything
+-- Free slots in your bags. ordinary = true (Flow Top Bar): only bags that take anything
 -- (a quiver, a soul bag or a herb bag has a family and is left out; one the game won't
 -- say the family of is counted, as before).
 function R.Free(ordinary)

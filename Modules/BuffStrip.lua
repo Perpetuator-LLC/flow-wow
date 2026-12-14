@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - BuffStrip.lua
--- "Your Buffs" (ported from Z-Flow's UI/BuffStrip.lua): the buffs on you with
+-- "Flow Buffs" (ported from Z-Flow's UI/BuffStrip.lua): the buffs on you with
 -- the time left, in rows under your player frame. No frame, no header: each
 -- row is the buff's icon, its name, the time at its right, and a thin bar
 -- under it that drains as the time runs down. A buff with no end stands faded
@@ -339,6 +339,6 @@ ns.commands.buffs = function(arg)
 end
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same saved switch as Flow Settings and /flow buffs.
-ns:Register("menuWindow", "buffs", { label = "Your Buffs", kind = "bar", order = 40,
+ns:Register("menuWindow", "buffs", { label = "Buffs", title = "Flow Buffs", kind = "bar", order = 40,
     tip = "Your buffs in a row of Flow's own, with the time left. Off unless you tick it.",
     get = function() return B.Shown() end, set = function(on) B.Set(on) end })

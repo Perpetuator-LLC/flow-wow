@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - InfoBar.lua
--- Flow Info Bar: a full-width dark bar docked at the top of the screen (or the
+-- Flow Top Bar: a full-width dark bar docked at the top of the screen (or the
 -- bottom, or a free-floating bar you drag), in the spirit of Titan Panel. Each
 -- item is a small icon and a short value ("21.8g"), laid out left to right,
 -- measured so nothing overlaps, with a thin line between items. Some items
@@ -35,7 +35,7 @@ local _, ns = ...
 local IB = {}
 ns.infoBar = IB
 
-IB.NAME = "Flow Info Bar"
+IB.NAME = "Flow Top Bar"
 IB.TICK = 1                       -- seconds between the timed reads (clock, coords, fps, ...)
 IB.SLOW = 15                      -- the least seconds between two requests of one item (the guild list)
 IB.DEFAULT = "gold bags durability xp clock"
@@ -764,7 +764,7 @@ end
 function IB.Ticking() return ticker ~= nil end
 
 -------------------------------------------------------------------------------
--- "Flow Info Bar at the top moves the game's frames down": its own tick, off unless
+-- "Flow Top Bar at the top moves the game's frames down": its own tick, off unless
 -- you turn it on (the bar sits on the lowest layer, so the minimap and every other frame
 -- draw over it and nothing needs moving). With the tick off and nothing moved, none of
 -- this does anything: no frame is read, recorded or touched, and the hook on the game's
@@ -1209,6 +1209,6 @@ ns.commands.infobar = function(arg)
 end
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same saved switch as Flow Settings, its right-click and /flow infobar.
-ns:Register("menuWindow", "infobar", { label = "Info Bar", title = "Flow Info Bar", kind = "bar", order = 50,
-    tip = "Flow Info Bar: gold, bag room, durability, experience and the clock across the top. Off unless you tick it.",
+ns:Register("menuWindow", "infobar", { label = "Top Bar", title = "Flow Top Bar", kind = "bar", order = 50,
+    tip = "Flow Top Bar: gold, bag room, durability, experience and the clock across the top. Off unless you tick it.",
     get = function() return IB.Shown() end, set = function(on) IB.SetShown(on) end })

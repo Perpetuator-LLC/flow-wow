@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.35.993
+
+- **Flow Meters: Taking part is a choice now, and takes no room** (not checked in game yet). "My DPS meter has
+  this column called Taking part. I don't understand what it is, I can't turn it on or off, and it is taking
+  up way too much room." It was a list of its own beside the meters whenever they counted This run. Now it's
+  off until you tick **Taking part (this run)** in the meters' right-click; then each name in the run's lists
+  reads "Ana (4/6)": in 4 of the 6 fights of the run she was in the group for. Hover the heading for what it
+  means.
+- **Shorter names in the Flow menu's Windows**: Cooldowns (Flow Cooldowns), Buffs (Flow Buffs) and Top Bar
+  (Flow Top Bar, until now Flow Info Bar).
+- **Flow Unit Frames hide the game's own player and target frames** (not checked in game yet). "If I turn on
+  the unit frames, how do I hide the regular unit frames?" While Flow Unit Frames are on, the game's player,
+  target, pet and party frames are now out of the way at first: see-through and not clickable (never hidden,
+  so nothing of the game's is tainted), and back as they were when you untick **Hide the game's own player
+  and target frames** in Flow Settings, On your screen, or switch Flow Unit Frames off.
+- **Flow Unit Frames stand up to be moved in Flow Edit Mode too**, your target's and party's included, with
+  their handles: until now only Edit buttons (right-click a Flow button) did.
+
 ## 0.35.992
 
 - **Every press has the same face, and one mark means "press this now"** (not checked in game yet). "That

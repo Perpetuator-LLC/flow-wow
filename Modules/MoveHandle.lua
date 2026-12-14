@@ -91,6 +91,8 @@ end
 function ns.ButtonsEditing() return ns.buttonEdit ~= nil and ns.buttonEdit.active == true end
 -- Is this handle's move "key" down? (Ctrl, or edit mode for the buttons.)
 function ns.MoveKeyFor(opts)
+    -- (0.35.993) editAlso: a function, true while the handle stands anyway (Flow Unit Frames in Flow Edit Mode).
+    if opts and opts.editAlso and opts.editAlso() then return true end
     if opts and opts.edit then return ns.ButtonsEditing() end
     return ns.MoveKeyDown()
 end
@@ -182,7 +184,7 @@ function ns:MoveHandle(target, opts)
             self:Label()
             if not self:IsShown() then stats.shown = stats.shown + 1; stats.lastShown = (opts.name or "?") .. " at " .. date("%H:%M:%S") end
             self:Show()
-            self:SetAlpha((ns.MoveLit() or (opts.edit and ns.ButtonsEditing())) and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button; 0.35.858: all through edit mode)
+            self:SetAlpha((ns.MoveLit() or (opts.edit and ns.ButtonsEditing()) or (opts.editAlso and opts.editAlso())) and 1 or 0)   -- (0.35.608: drawn only with the mouse over a Flow button; 0.35.858: all through edit mode)
         elseif not (self.moving or self.via) then   -- (mid-drag it stays, so the release lands on it)
             self.spawnPress = nil; ns.perf.SetOnUpdate(self, nil)   -- (0.35.716: a press left waiting could pull later)
             self:Hide()

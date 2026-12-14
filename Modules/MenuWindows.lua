@@ -10,7 +10,7 @@
 --       noCombat = true,                -- greyed in a fight (the game locks what it opens)
 --   })
 --   ns:Register("menuWindow", "buffs", {
---       label = "Your Buffs", kind = "bar", order = 30,
+--       label = "Buffs", kind = "bar", order = 30,
 --       get = function() return B.Shown() end, set = function(on) B.Set(on) end,   -- a bar: a tick
 --   })
 --
@@ -42,6 +42,11 @@ function MW.Sorted(defs)
     return wins, bars
 end
 
+-- (0.35.993) The menu's short names, where the registering file still says it longer ("Cooldowns in a row"
+-- is registered in Modules/Rotation/Cooldowns.lua, another lane's file: it reads Cooldowns here, Flow Cooldowns).
+MW.LABEL = { cooldowns = "Cooldowns" }
+function MW.Label(key, d) return MW.LABEL[key] or d.label or key end
+
 local function fightNow() return InCombatLockdown and InCombatLockdown() or false end
 
 -- One menu row for a registered entry (nil: the feature isn't there on this client).
@@ -54,12 +59,12 @@ function MW.Row(key, d, inFight)
     if d.kind == "bar" then
         if not (d.get and d.set) then return nil end
         local function on() local ok, v = pcall(d.get); return ok and v and true or false end
-        return { { text = d.label or key, stay = true, checked = on(), tip = d.tip, disabled = off, menuWindow = key,
+        return { { text = MW.Label(key, d), stay = true, checked = on(), tip = d.tip, disabled = off, menuWindow = key,
             refresh = function(it) it.checked = on() end,
             func = function() d.set(not on()) end } }
     end
     if not d.open then return nil end
-    return { { text = d.label or key, tip = d.tip, disabled = off, func = d.open, menuWindow = key } }
+    return { { text = MW.Label(key, d), tip = d.tip, disabled = off, func = d.open, menuWindow = key } }
 end
 
 -- The Windows section's entries: windows, a line, bars. One failing row is logged and left out.

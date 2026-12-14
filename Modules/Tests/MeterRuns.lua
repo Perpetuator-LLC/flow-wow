@@ -184,10 +184,29 @@ ns:Register("test", "click: Flow Meters' Fight / All / Run switch, and the run's
         local f = M._Frame()
         t:ok(f ~= nil and f:IsShown() and f.strip ~= nil and f.strip:IsShown(), "the switch is above the meters")
         t:eq(#f.strip.buttons, 3, "Fight, All and Run")
-        t:ok(f.part ~= nil and f.part:IsShown() and f.part.head:GetText() == "Taking part", "the run view has a Taking part list")
-        t:eq(f.part.rows[1].name:GetText(), "Burst", "who took part least is on top")
-        t:eq(f.part.rows[1].value:GetText(), "1/4  1%", "with their fights and share of the time")
-        t:ok(f.part.rows[1].low, "and marked")
+        -- (0.35.993) Taking part: off at first, no list of its own; on, "(1/4)" after the names.
+        local partWas = c.takingPart
+        c.takingPart = nil
+        pcall(M.Update)
+        t:ok(f.part == nil, "Taking part is off at first: no column, nothing after the names")
+        local partItem
+        for _, it in ipairs(M.ContextItems()) do if it.part then partItem = it end end
+        t:ok(partItem ~= nil and not partItem.checked, "the right-click has Taking part, unticked")
+        t:ok(partItem ~= nil and pcall(partItem.func) and M.PartOn(), "a click on it turns it on")
+        t:ok(f.part ~= nil and f.part:IsShown(), "the run's lists show it")
+        local burst
+        for _, r in ipairs(f.part.rows) do
+            local okT, txt = pcall(r.name.GetText, r.name)
+            if okT and type(txt) == "string" and txt:find("^Burst") then burst = txt end
+        end
+        t:eq(burst, "Burst (1/4)", "in the name: in 1 of the 4 fights")
+        for n = #M.Meters() + 1, #f.lists do t:ok(not f.lists[n]:IsShown(), "no extra list shown") end
+        t:ok(f.part.headHit:IsMouseEnabled(), "its heading has a tooltip")
+        local okTip = pcall(f.part.headHit:GetScript("OnEnter"), f.part.headHit)
+        t:ok(okTip and GameTooltip:IsShown(), "which opens")
+        pcall(f.part.headHit:GetScript("OnLeave"), f.part.headHit)
+        t:ok(pcall(partItem.func) and not M.PartOn() and f.part == nil, "a second click turns it off")
+        c.takingPart = partWas
         t:eq(M.state.span, "run", "the lists count the run")
         -- A click on each, the way a click would.
         for _, b in ipairs(f.strip.buttons) do
@@ -196,7 +215,7 @@ ns:Register("test", "click: Flow Meters' Fight / All / Run switch, and the run's
             t:ok(b.on, "and it's the one lit")
             t:ok(pcall(b:GetScript("OnEnter"), b) and pcall(b:GetScript("OnLeave"), b), "its tooltip opens")
         end
-        t:ok(M.SpanKey(c.span) == "run" and f.part:IsShown(), "Run was the last: its list is back")
+        t:ok(M.SpanKey(c.span) == "run", "Run was the last")
         local okF = pcall(f.strip.buttons[1]:GetScript("OnClick"), f.strip.buttons[1], "LeftButton")
         local partGone = true
         for _, l in ipairs(f.lists) do if l.key == "part" and l:IsShown() then partGone = false end end

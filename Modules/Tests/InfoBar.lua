@@ -1,4 +1,4 @@
--- Self-tests for Flow Info Bar (Modules/InfoBar.lua). Same harness as Modules/Tests.lua
+-- Self-tests for Flow Top Bar (Modules/InfoBar.lua). Same harness as Modules/Tests.lua
 -- (ns:Register("test", ...)). The saved choices are swapped for an empty set while a test runs and
 -- put back after, and nothing here ever calls the function that moves the game's frames: it is
 -- stood in for (IB.ApplyPush), and the decision it makes is tested as a pure function.
@@ -93,7 +93,7 @@ ns:Register("test", "info bar: off unless you turn it on, and off means nothing 
         t:ok(f == nil or not f:IsShown(), "off: no bar on screen")
         t:ok(pcall(ns.commands.infobar, ""), "/flow infobar says how it stands")
         t:eq(next(d), nil, "and none of it saved anything")
-        t:ok(#calls.said == 1 and calls.said[1]:find(IB.NAME, 1, true), "named Flow Info Bar")
+        t:ok(#calls.said == 1 and calls.said[1]:find(IB.NAME, 1, true), "named Flow Top Bar")
         d.infoBar = false
         t:ok(not IB.Shown(), "turned off: off")
         d.infoBar = true
@@ -221,7 +221,7 @@ local function check(label)
     end
 end
 
-ns:Register("test", "click: Flow Info Bar's two ticks in Flow Settings", function(t)
+ns:Register("test", "click: Flow Top Bar's two ticks in Flow Settings", function(t)
     local IB = ns.infoBar
     local S = ns.settings
     local n = 0
@@ -236,7 +236,7 @@ ns:Register("test", "click: Flow Info Bar's two ticks in Flow Settings", functio
         t:eq(def.group, "screen", def.label .. ": under On your screen")
         t:ok(S.PlaceKnown(def.topic), def.label .. ": filed under a subject")
         t:ok(tostring(def.note):find("not checked in game yet", 1, true), def.label .. ": says nobody has checked it in game")
-        t:ok(def.label:find("Flow Info Bar", 1, true), def.label .. ": named Flow Info Bar")
+        t:ok(def.label:find("Flow Top Bar", 1, true), def.label .. ": named Flow Top Bar")
     end
     sandbox(function(d, calls)
         t:ok(not bar.get() and not push.get(), "both off at first")
@@ -256,7 +256,7 @@ ns:Register("test", "click: Flow Info Bar's two ticks in Flow Settings", functio
     end)
 end)
 
-ns:Register("test", "click: an item of Flow Info Bar opens its options; a right-click on the bar opens the bar's", function(t)
+ns:Register("test", "click: an item of Flow Top Bar opens its options; a right-click on the bar opens the bar's", function(t)
     local IB = ns.infoBar
     sandbox(function(d)
         d.infoBar, d.infoBarMetrics = true, "gold clock"
@@ -291,7 +291,7 @@ ns:Register("test", "click: an item of Flow Info Bar opens its options; a right-
     end)
 end)
 
-ns:Register("test", "click: every kind of row in Flow Info Bar's menus does what it says", function(t)
+ns:Register("test", "click: every kind of row in Flow Top Bar's menus does what it says", function(t)
     local IB = ns.infoBar
     local function row(rows, kind, key, value)
         for _, r in ipairs(rows) do
@@ -312,7 +312,7 @@ ns:Register("test", "click: every kind of row in Flow Info Bar's menus does what
         local ok, rows = pcall(IB.BarRows)
         t:ok(ok and type(rows) == "table" and #rows > 0, "the bar's menu builds")
         if not ok then return end
-        t:ok(rows[1].title and tostring(rows[1].text):find("Flow Info Bar", 1, true), "its title names Flow Info Bar")
+        t:ok(rows[1].title and tostring(rows[1].text):find("Flow Top Bar", 1, true), "its title names Flow Top Bar")
 
         local fps = row(rows, "item", "id", "fps")
         t:ok(fps ~= nil and fps.checked == false, "Frame rate isn't chosen at first")
@@ -353,7 +353,7 @@ ns:Register("test", "click: every kind of row in Flow Info Bar's menus does what
         end)
         t:ok(opened, "Flow Settings opens")
 
-        click(row(rows, "hide"), "Hide Flow Info Bar")
+        click(row(rows, "hide"), "Hide Flow Top Bar")
         local f = IB.Frame()
         t:ok(not IB.Shown() and f ~= nil and not f:IsShown(), "hidden")
         t:ok(#calls.said > 0 and calls.said[#calls.said]:find("/flow infobar on", 1, true), "and it says how to bring it back")

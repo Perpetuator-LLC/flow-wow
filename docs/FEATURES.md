@@ -36,7 +36,7 @@ list to walk through.
 - **0.35.978** Flow Look's key as a job of button 3 or 4: that button's key targets the mob your step names; its other spells stay on Shift, Ctrl and Alt (not checked in game). *Right-click button 3 or 4, Its jobs: "Flow Look's key"*
 - **0.35.977** A job on one button only, if you want it: ticking it on a second button moves it there (off until you tick it). *Flow Settings, Easy keys: "A job is on one button only"*
 - **0.35.977** A class's own buffs belong to the Buffs job: a button with Buffs and "Only these jobs" keeps a paladin's blessings, seals, aura and Righteous Fury. *Right-click a Flow button, Its jobs*
-- **0.35.974** Your Buffs: a plain list under your player frame of the buffs on you and their time left, soonest first (off until you tick it; not checked in game). *Flow Settings, Easy keys: "List my buffs and their time left"; `/flow buffs on`, `off`, `reset`; move it in Flow Edit Mode*
+- **0.35.974** Flow Buffs: a plain list under your player frame of the buffs on you and their time left, soonest first (off until you tick it; not checked in game). *Flow Settings, Easy keys: "List my buffs and their time left"; `/flow buffs on`, `off`, `reset`; move it in Flow Edit Mode*
 - **0.35.965** `/flow spec` leads with your own spec ("your spec: Protection; Flow plays you as this"), the fastest levelling spec as a note. *`/flow spec`*
 - **0.35.948** Food, a bandage or a drink takes the key of the button with the Rest job; a button nobody presses goes away after half a minute; any press keeps a button up; "Always show" for one button. *Right-click button 2, 3 or 4; Flow Settings, On your screen*
 - **0.35.942** Shift + key and Ctrl + Shift + key stay bound when you change form in a fight; the keys are checked at every pull. *Just happens; `/flow key test`*
@@ -290,6 +290,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **0.35.993** Flow Meters' Taking part is a choice (off at first): "(4/6)" after each name in a run's lists, how many of its fights each person was in; no column of its own. *Right-click Flow Meters, Taking part (this run)*
 - **0.35.963** Flow Meters can be hidden: Hide under Show; the Meters tick is unticked exactly when they're hidden, and ticking brings them back. *Right-click Flow Meters; Flow menu, Flow windows, Meters; `/flow meters on|off`*
 - **0.35.797** Your threat on enemy nameplates, in colour, in a fight too; on your own if you like. *`/flow threat on|off`, `/flow threat solo on|off`*
 - **0.35.756** How fast you kill each mob, by its level. *`/flow speed`*
@@ -309,9 +310,10 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
-- **0.35.987** The Flow menu's Windows lists every Flow window you'd open by hand, then a tick for each bar (Tracker, Meters, Cooldowns in a row, Your Buffs, Info Bar, Unit Frames), the same switch as Flow Settings. *Right-click the Flow Tracker, Windows*
+- **0.35.993** Flow Unit Frames hide the game's own player and target frames while they're on (untick "Hide the game's own player and target frames" to keep them), and stand up to be dragged in Flow Edit Mode too; the Flow menu's Windows says Cooldowns, Buffs and Top Bar (Flow Cooldowns, Flow Buffs, Flow Top Bar). *Flow Settings, On your screen; Flow menu, Windows*
+- **0.35.987** The Flow menu's Windows lists every Flow window you'd open by hand, then a tick for each bar (Tracker, Meters, Cooldowns, Buffs, Top Bar, Unit Frames), the same switch as Flow Settings. *Right-click the Flow Tracker, Windows*
 - **0.35.980** Flow Unit Frames: Flow's own frames for you, your target, its target, your pet and your party; the game's own stay unless a second tick hides them (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Unit Frames", "Flow Unit Frames: hide the game's own"; `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`; move and size them in edit mode (right-click a Flow button, Edit buttons)*
-- **0.35.979** Flow Info Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Info Bar"; `/flow infobar on`; click an item, right-click the bar*
+- **0.35.979** Flow Top Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Top Bar"; `/flow infobar on`; click an item, right-click the bar*
 - **0.35.970** Settings as a line of text: your on/off ticks as one line to copy, and Flow Settings Import lists every tick a pasted line would change before Apply. *`/flow export settings`, `/flow import settings`*
 - **0.35.969** A search box on the macro icon window: type part of the name of a spell you know or an item in your bags (off until you tick it; not checked in game). *Flow Settings, On your screen: "Search box on the macro icon window"*
 - **0.35.967** Flow Improvements off means off: nothing in chat by itself either; it stays on unless you turn it off. *Flow Settings, On your screen: "Flow Improvements: the ! button and its list in chat"; the ! button's menu; `/flow advice off`*
@@ -390,7 +392,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Settings Import | `/flow import settings` | 0.35.970 |
 | Flow Setup | `/flow setup` | 0.18.0 |
 | Flow Edit Mode | `/flow edit` | 0.35.714 |
-| Flow Info Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
+| Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
 | Flow Unit Frames | on screen, once ticked in Flow Settings; `/flow frames on` | 0.35.980 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |

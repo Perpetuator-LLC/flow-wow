@@ -22,6 +22,9 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **Flow Unit Frames hide the game's own player and target frames** (0.35.993, not checked in game yet) while
+  they're on (untick "Hide the game's own player and target frames" to keep them), and Flow Meters' Taking part
+  is a right-click choice, "(4/6)" after each name, instead of a wide column.
 - **Your fight presses stay put, each kind in its place** (0.35.988, not checked in game yet): opener then
   builder on button 1's key, the debuffs you keep up on its Shift and Ctrl, finishers on button 2, getting
   away and staying alive on Alt and Ctrl + Shift. A spell you learn takes a free press; prowling changes only
@@ -29,7 +32,7 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Every Flow window and bar in the Flow menu's Windows** (0.35.987, not checked in game yet): right-click the
   Flow Tracker (or any Flow menu), Windows: the windows (Settings, Improvements, Professions, Quest Log, Talents,
   Banker, Seller overrides, Buttons, Look, Deaths, Whispers, Feedback), a line, then a tick for each bar (Tracker,
-  Meters, Cooldowns in a row, Your Buffs, Info Bar, Unit Frames). A tick is the same switch as Flow Settings and
+  Meters, Cooldowns, Buffs, Top Bar, Unit Frames). A tick is the same switch as Flow Settings and
   the bar's own right-click, and the bar comes up at once.
 
 - **Every place a quest's mob can be, and the path it walks** (0.35.986, not checked in game yet): the
@@ -40,8 +43,8 @@ whole list, one line a feature with where to click and the version it came in, a
   Rok'Alim 0/1`, and the arrow, minimap dot and world map point at the same spot; a named mob that isn't
   where it's seen sends the arrow on ("Not here: the next place it's seen").
 - **Sixteen pull requests from BIMpossible** (0.35.965 to 0.35.981), each off until you tick it and
-  not checked in game yet unless it says so: Flow Info Bar (`/flow infobar on`), Flow Unit Frames
-  (`/flow frames on`), Your Buffs (`/flow buffs on`), a search box on the macro icon window, markers
+  not checked in game yet unless it says so: Flow Top Bar (`/flow infobar on`), Flow Unit Frames
+  (`/flow frames on`), Flow Buffs (`/flow buffs on`), a search box on the macro icon window, markers
   in the minimap frame's groove, the profession arrow as an echo of the main arrow
   (`/flow nav profarrow echo`), Flow Look's key on button 3 or 4, "a job on one button only",
   the only line at a banker or flight master picked (`/flow onechoice on`), and your settings as a
@@ -995,8 +998,8 @@ whole list, one line a feature with where to click and the version it came in, a
   - When they show (in combat, in a group, always), and this fight or all fights since a reset.
   - **A whole dungeon run** (not yet checked in a dungeon): inside a dungeon or raid a small
     **Fight / All / Run** switch stands above the meters. **Run** shows each member's total damage,
-    healing and interrupts for your whole stay, and a **Taking part** list: "3/10  15%" is 3 of the
-    run's 10 fights and active for 15% of the time in combat, the fewest first, red under 60% of the
+    healing and interrupts for your whole stay. Tick **Taking part** in its right-click (off at first, 0.35.993) and each name reads "Ana (3/10)": in 3 of the
+    run's 10 fights (its heading's tooltip says so); the meters' tooltip has each one's share of the time in combat, red under 60% of the
     fights. So someone with high DPS who joins few fights stands out. Hover the meters for the full
     lines. A run survives a death, a `/reload` and a step outside (the same dungeon within 30
     minutes); the last 5 are kept, to pick from in the right-click menu. `/flow meters runs`.
@@ -1136,13 +1139,13 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Flow Unit Frames** (0.35.980; off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
   frames for you, your target, its target, your pet and your party: health and power bars, a cast bar, the
   target's buffs and debuffs. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
-  mouse wheel). The game's own frames stay unless you tick "Flow Unit Frames: hide the game's own" (or
-  `/flow frames game hide`), and come back exactly as they were. Not checked in game yet.
-- **Flow Info Bar** (0.35.979; off until you tick it: Flow Settings, On your screen, or `/flow infobar on`; not
+  mouse wheel). The game's own player and target frames go while they're on (0.35.993); untick "Hide the game's own player and target frames" (or `/flow frames game show`) to keep them, or
+  switch Flow Unit Frames off: they come back exactly as they were. Flow Edit Mode stands them up to drag too. Not checked in game yet.
+- **Flow Top Bar** (0.35.979; off until you tick it: Flow Settings, On your screen, or `/flow infobar on`; not
   checked in game yet): a bar at the top or bottom, or one you place yourself, with the items you pick: gold,
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
   choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
-- **Your Buffs** (0.35.974; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not
+- **Flow Buffs** (0.35.974; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not
   checked in game yet): a plain list under your player frame of the buffs on you with the time left, soonest
   first, at most 7 rows and then "+N more". Move it in Flow Edit Mode.
 - **A search box on the macro icon window** (0.35.969; off until you tick it: Flow Settings, On your screen; not

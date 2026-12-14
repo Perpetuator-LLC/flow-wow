@@ -33,8 +33,8 @@ ns:Register("test", "menu windows: windows first, a line, then the bars, each in
         end
     end
     for _, label in ipairs({ "Settings", "Improvements", "Professions", "Banker", "Seller overrides", "Buttons", "Look",
-        "Quest Log", "Talents", "Deaths", "Whispers", "Feedback", "Tracker", "Meters", "Cooldowns in a row", "Your Buffs",
-        "Info Bar", "Unit Frames" }) do
+        "Quest Log", "Talents", "Deaths", "Whispers", "Feedback", "Tracker", "Meters", "Cooldowns", "Buffs",
+        "Top Bar", "Unit Frames" }) do
         t:ok(seen[label] ~= nil, "Windows lists " .. label)
         t:ok(seen[label] and type(seen[label].tip) == "string" and seen[label].tip ~= "", label .. " says what it is")
     end
@@ -42,8 +42,8 @@ ns:Register("test", "menu windows: windows first, a line, then the bars, each in
     -- In the Flow menu itself.
     local okM, menu = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local inMenu = false
-    for _, it in ipairs(okM and menu or {}) do if it.text == "Your Buffs" then inMenu = true end end
-    t:ok(inMenu, "Your Buffs is in the Flow menu (\"I don't see that as an option under the windows\")")
+    for _, it in ipairs(okM and menu or {}) do if it.text == "Buffs" then inMenu = true end end
+    t:ok(inMenu, "Buffs is in the Flow menu (\"I don't see that as an option under the windows\")")
 end)
 
 ns:Register("test", "menu windows: every view with a title bar is in Windows or skipped on purpose", function(t)
@@ -88,7 +88,7 @@ ns:Register("test", "click: each bar's tick in the Flow menu's Windows turns it 
         local was = IB.Shown()
         local okI = pcall(ib.set, true)
         local f = IB.Frame and IB.Frame()
-        t:ok(okI and ns.db.screen.infoBar == true and f ~= nil and f:IsShown(), "Info Bar ticked: saved and on screen at once")
+        t:ok(okI and ns.db.screen.infoBar == true and f ~= nil and f:IsShown(), "Top Bar ticked: saved and on screen at once")
         pcall(ib.set, false)
         t:eq(ns.db.screen.infoBar, false, "unticked: saved off")
         pcall(ib.set, was)
@@ -97,7 +97,7 @@ ns:Register("test", "click: each bar's tick in the Flow menu's Windows turns it 
     if B and bs then
         local was = B.Shown()
         pcall(bs.set, true)
-        t:ok(ns.db.screen.buffStrip == true and B.Built(), "Your Buffs ticked: saved and made at once")
+        t:ok(ns.db.screen.buffStrip == true and B.Built(), "Flow Buffs ticked: saved and made at once")
         pcall(bs.set, was)
     end
     ns.db.screen, ns.db.cooldowns, ns.db.tracker = saved.screen, saved.cooldowns, saved.tracker

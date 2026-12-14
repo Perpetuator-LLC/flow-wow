@@ -1,4 +1,4 @@
--- Self-tests for the Your Buffs list (ported from Z-Flow). Same harness as Modules/Tests.lua (ns:Register("test", ...));
+-- Self-tests for the Flow Buffs list (ported from Z-Flow). Same harness as Modules/Tests.lua (ns:Register("test", ...));
 -- anything touched is put back.
 
 local _, ns = ...
@@ -63,7 +63,7 @@ ns:Register("test", "your buffs: rows stay while the game hides buffs in a fight
     end
 end)
 
-ns:Register("test", "click: the Your Buffs tick and /flow buffs on, off", function(t)
+ns:Register("test", "click: the Flow Buffs tick and /flow buffs on, off", function(t)
     local B = ns.buffStrip
     ns.db.screen = ns.db.screen or {}
     local was, wasPlace = ns.db.screen.buffStrip, ns.db.screen.buffStripPlace
