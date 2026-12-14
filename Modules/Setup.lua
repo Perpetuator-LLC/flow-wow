@@ -450,7 +450,7 @@ ns:On("PLAYER_ENTERING_WORLD", function()
         if new and #new == 0 then return end
         ns.db.setup.done = true
         S:MarkSeen()
-        if new then ns:Print("new in the setup table: " .. table.concat(new, ", ")) end
+        if new then ns:Debug("new in the setup table: " .. table.concat(new, ", ")) end
         S:Open()
     end)
 end)

@@ -2221,7 +2221,8 @@ ns:On("PLAYER_DEAD", function()
     ns:Log("death", "  you cast: " .. (#t.casts > 0 and table.concat(t.casts, ", ") or "nothing"))
     -- (0.35.866) What each button held at the pull, and why (PullRecord.lua): for the post-mortem.
     if ns.pullRecord then ns:Log("death", ns.pullRecord.DeathLine()) end
-    -- In chat: what went wrong.
+    -- In chat: what went wrong (developer mode only, 0.35.1008: Flow Deaths keeps every death for everyone).
+    if not ns.Dev() then return end
     ns:Print("|cffff6060You died.|r " .. summary)
     for _, f in ipairs(findings) do print("  - " .. f) end
     if ns.claudeInbox and #ns.claudeInbox > 0 then

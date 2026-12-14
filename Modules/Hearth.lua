@@ -630,7 +630,7 @@ ns:PerCharacter("hearth.passed")   -- (0.35.777: inns you passed up, H.PassedUp)
 -- what the game calls this home.)
 ns:On("HEARTHSTONE_BOUND", function()
     local bind = GetBindLocation and GetBindLocation()
-    ns:Print("hearthstone set to " .. tostring(bind))
+    ns:Debug("hearthstone set to " .. tostring(bind))
     -- (0.35.425: "accepted a quest by this inn" counts from when you last set
     -- your home. It never ran out: quests taken at the Crossroads days ago
     -- still made its inn one you were "questing from".)

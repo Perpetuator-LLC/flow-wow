@@ -24,7 +24,7 @@ function Adv:Collect()
                 out[#out + 1] = item
             end
         elseif ns.db.rotation.debug then
-            ns:Print("advisor " .. key .. ": " .. tostring(list))
+            ns:Debug("advisor " .. key .. ": " .. tostring(list))
         end
     end
     table.sort(out, function(a, b) return (a.importance or 0) > (b.importance or 0) end)

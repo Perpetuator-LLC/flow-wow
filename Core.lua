@@ -79,7 +79,7 @@ local function runOne(fn, ...)
     local ok, err
     if guard then ok, err = guard(fn, ...) else ok, err = pcall(fn, ...) end
     if not ok then
-        print("|cffff5555Flow error|r (" .. tostring(current) .. "): " .. tostring(err))
+        ns.HandlerError(current, err)
         if ns.problems and ns.problems.Caught and not (ns.tests and ns.tests.running) then pcall(ns.problems.Caught, err) end
     end
 end
@@ -94,7 +94,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         local ok, err = pcall(perf.Event, event, list, runOne, onWhere, ...)
         if not ok then
             perf.deep = false
-            print("|cffff5555Flow error|r (timing " .. event .. ", now off): " .. tostring(err))
+            ns.HandlerError("timing " .. event .. ", now off", err)
         end
     else
         for _, fn in ipairs(list) do runOne(fn, ...) end
@@ -111,6 +111,37 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 
 function ns:Print(msg)
     print("|cff66ccffFlow|r: " .. tostring(msg))
+end
+
+-- (0.35.1008) Developer mode: "a lot of messages coming out in chat ... useful for me and Z while we're
+-- building the mod, but not for other people. Have that off by default." One switch (Flow Settings, More;
+-- /flow dev on|off, Modules/DevMode.lua): on by itself only on a developer install ("## X-Flow-Dev: 1" in
+-- Flow.toc, which tools\package.ps1 takes out of releases), off on a release. The player's choice wins.
+function ns.DevInstall()
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    if not meta then return false end
+    local ok, v = pcall(meta, "Flow", "X-Flow-Dev")
+    return ok and v == "1"
+end
+-- Pure: developer mode from the saved choice (nil = not chosen yet) and whether this is a developer install.
+function ns.DevFrom(choice, install)
+    if choice ~= nil then return choice and true or false end
+    return install and true or false
+end
+function ns.Dev()
+    local d = ns.db and ns.db.dev
+    return ns.DevFrom(d and d.on, ns.DevInstall())
+end
+-- A chat line only for people building Flow (progress, things learned, errors the problems list keeps anyway).
+function ns:Debug(msg)
+    if ns.Dev() then return ns:Print(msg) end
+    return false
+end
+-- An error in an event handler: always on Flow's problems list (runOne); in chat only in developer mode.
+function ns.HandlerError(where, err)
+    if not ns.Dev() then return false end
+    print("|cffff5555Flow error|r (" .. tostring(where) .. "): " .. tostring(err))
+    return true
 end
 
 -------------------------------------------------------------------------------

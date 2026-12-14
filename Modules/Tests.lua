@@ -268,7 +268,7 @@ ns:On("PLAYER_LOGIN", function()
                                out = acc.out, ms = acc.ms, frames = acc.frames }
             if acc.failed > 0 then
                 local first = (acc.out[1] or ""):gsub("^FAIL ", "")
-                ns:Print(string.format("|cffff6060%d self-test%s failed|r (%s%s). Details: /flow test",
+                ns:Debug(string.format("|cffff6060%d self-test%s failed|r (%s%s). Details: /flow test",
                     acc.failed, acc.failed == 1 and "" or "s", first, acc.failed > 1 and ", ..." or ""))
                 for _, l in ipairs(acc.out) do ns:Log("tests", l) end
             end

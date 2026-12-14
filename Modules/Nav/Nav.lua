@@ -918,7 +918,7 @@ local function gatherFrom(key, provider, list)
             list[#list + 1] = goal
         end
     elseif ns.db.rotation.debug then
-        ns:Print("nav goal " .. key .. ": " .. tostring(found))
+        ns:Debug("nav goal " .. key .. ": " .. tostring(found))
     end
 end
 N._gatherFrom = gatherFrom  -- (tests)

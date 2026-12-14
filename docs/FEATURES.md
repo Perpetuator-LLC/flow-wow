@@ -242,6 +242,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **0.35.1008** A piece kept for a gear set shows that set's picture in the top-left corner of its bag slot; the tooltip names the set(s). *Just happens*
 - **0.35.971** An NPC with one line has it picked: a banker, trainer, flight master or auctioneer opens at once; not with Ctrl or Shift held, not with a quest there (off until you tick it; not checked in game). *Flow Settings, Loot and selling: "Pick the only line when an NPC offers just one"; `/flow onechoice on`, `off`*
 - **0.35.917** Vendor or auction house: Flow shows its numbers. *Point at the item*
 - **0.35.863** Flow Seller stands on top of the vendor window (or under it, your choice). *Flow Settings, Loot and selling*
@@ -318,6 +319,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release. *Flow Settings, More, the last tick; /flow dev on|off|auto*
 - **0.35.1004** Flow Unit Frames: right-click a frame's handle in Flow Edit Mode for which frames show, numbers or percent, its size, lock and reset; "Lock Flow Unit Frames"; kept per character. *Flow Edit Mode, right-click a handle; `/flow frames menu`*
 - **0.35.1003** One bag button: click Flow Top Bar's free-slots item for every bag (Shift: the keyring); a tick folds the game's bag and keyring buttons into it. *Flow Settings, On your screen, "Fold the game's bag buttons into one"; right-click the bar*
 - **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; Flow Settings, On your screen, "Hide the game's XP and reputation bars"*

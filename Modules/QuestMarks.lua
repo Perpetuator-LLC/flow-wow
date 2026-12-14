@@ -494,7 +494,7 @@ local function onLoot()
             db().drops[key] = db().drops[key] or {}
             if not db().drops[key][itemName:lower()] then
                 db().drops[key][itemName:lower()] = true
-                ns:Print(string.format("learned: %s drops %s", mob, itemName))
+                ns:Debug(string.format("learned: %s drops %s", mob, itemName))
             end
         end
     end

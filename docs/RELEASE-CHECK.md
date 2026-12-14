@@ -24,6 +24,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
+
+- [ ] `/flow dev`. **See:** "developer mode on (a developer install)". `/flow dev off`, `/reload`: no Flow line in chat at login but answers to what you type. `/flow dev auto` puts it back.
+- [ ] Open your bags with a gear set built (Build sets under your bags). **See:** each piece of the set Flow keeps has the set's picture top left; hover: "Gear set: <name>". An upgrade still has its arrow in the bottom row.
+
 ## 0m. Flow Auctions: items you can find, a price reset, the chart's dots, experiments, BoE greens (0.35.1005 on; unchecked)
 
 - [ ] (0.35.1005) Flow Auctions, Sell, with your bags open. **See:** each row shows the item's icon and its name in its quality's colour; pointing at a row shows the game's item tooltip and a yellow frame round each bag slot holding it (bags shut: the tooltip says to open them); leaving the row clears the frames; clicking the icon opens Flow Prices' chart for it.

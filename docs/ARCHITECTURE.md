@@ -1010,6 +1010,17 @@ haven't done and aren't on. **Next step:** route steps (quest ID, NPC, coordinat
 say "you passed this step without picking up X". Also a "learn" mode that records quest
 givers from `QUEST_ACCEPTED`, for Forever-only quests that no database covers yet.
 
+## Developer mode (0.35.1008)
+
+`ns.Dev()` (Core.lua) says whether developer mode is on: the player's choice (`ns.db.dev.on`, set by the last tick in
+Flow Settings, More, or `/flow dev on|off|auto`, Modules/DevMode.lua), else on only on a developer install
+(`## X-Flow-Dev: 1` in Flow.toc; `ns.DevInstall()`). A chat line only for people building Flow (progress, things
+learned, errors the problems list keeps anyway) goes through `ns:Debug(msg)`, which says nothing on a release; an
+event handler's error goes to `ns.HandlerError` (chat in developer mode only) and always to the problems list.
+Answers to a command the player typed, and things the player must act on, stay `ns:Print`. A view or check meant
+only for developers reads `ns.Dev()`. (Taint logging and the self-tests at a reload still go by the install,
+`D:IsDev()` in Diag.lua.)
+
 ## Placeholders to grow into
 
 - `gearAnalyzer`s: sockets, set bonuses, equip effects, enchants, armor type, resistances,

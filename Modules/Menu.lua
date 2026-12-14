@@ -1060,7 +1060,7 @@ function Menu:RouteItems()
     ns:Log("menu", "route items: " .. tostring(items))
     if not Menu.warned then
         Menu.warned = true
-        ns:Print("|cffff6060a menu entry failed (logged for the diagnostics).|r")
+        ns:Debug("|cffff6060a menu entry failed (logged for the diagnostics).|r")
     end
     return { { title = true, text = "Route" },
              { text = "(something went wrong here: it's logged)", disabled = true } }

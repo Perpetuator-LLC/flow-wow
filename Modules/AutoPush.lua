@@ -88,7 +88,7 @@ ns:On("SPELL_PUSHED_TO_ACTIONBAR", function(spellID, slot)
     seen[#seen + 1] = { spell = name, slot = slot, when = date("%b %d") }
     while #seen > 40 do table.remove(seen, 1) end
     local _, barName, pos = where(slot)
-    ns:Print(string.format("the game put %s on %s, slot %d (hover the book icon on that bar for the list)", name, barName, pos))
+    ns:Debug(string.format("the game put %s on %s, slot %d (hover the book icon on that bar for the list)", name, barName, pos))
     AP:Refresh()
 end)
 

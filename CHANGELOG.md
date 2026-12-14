@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.1008
+
+- **Developer mode: a quieter chat for players** (not checked in game yet). "I see a lot of messages coming out in
+  chat ... useful for me and Z while we're building the mod, but not for other people. Have that off by default."
+  - A new tick at the bottom of Flow Settings (More): "Developer mode: chat lines and checks for people building
+    Flow". On by itself only on a developer install, off on a release; `/flow dev on`, `off`, `auto`.
+  - With it off, Flow no longer says in chat: errors caught in its event handlers (they stay on the problems list
+    for the diagnostics), a failed menu entry, failed self-tests, "the game put a spell on your bar", "learned: a
+    mob drops an item", "new in the setup table" (the table still opens), "hearthstone set to" (the game says so
+    already), and each death's findings (Flow Deaths keeps every death). Answers to what you type and things you
+    need to do stay.
+- **Gear set marks on your bags** (not checked in game yet). "If I need to keep a piece because it's for an
+  equipment set, show that equipment set's icon in the top left corner." A piece Flow keeps that's in one of your
+  gear sets (the game's equipment sets, Flow's own spec sets among them) shows that set's picture in the top-left
+  corner; in two sets, the first one's. Its tooltip names every set. An upgrade's arrow stays in the bottom row, so
+  both show; your current step's mark still comes first.
+
 ## 0.35.1007
 
 - **Flow Prices: what a dot was, right under the chart** (not checked in game yet). "The tooltip is in the top left
@@ -27,7 +44,6 @@
   - Each row shows the item's icon and its name in its quality's colour; pointing at it shows the game's own tooltip.
   - While you point at a row, every bag slot holding that item gets Flow's yellow frame (open your bags to see it).
   - Click the icon for its price chart and history, the same as Alt + click in your bags.
-
 ## 0.35.1004
 
 - **Flow Unit Frames: yours to control** (not checked in game yet). "I need to be able to control and edit these unit
