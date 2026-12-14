@@ -162,7 +162,11 @@ local function jobSteps(b, ctx, def)
     if mine("heal") then add("heal", X.HealStep(b)) end
     if mine("cures") then add("cures", self.cure) end
     if mine("rest") then add("rest", self.recover); add("rest", self.camp) end
-    if mine("buffs") then add("buffs", self.buffs); add("buffs", self.items) end
+    if mine("buffs") then
+        add("buffs", self.buffs)
+        for _, s in ipairs(type(self.buffsMore) == "table" and self.buffsMore or {}) do add("buffs", s) end   -- (0.35.956: every buff that's off)
+        add("buffs", self.items)
+    end
     if mine("buffs") and ctx and def then
         asking = true
         local okF, f = pcall(E.FriendTarget, E, ctx, def)

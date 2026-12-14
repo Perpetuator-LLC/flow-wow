@@ -23,6 +23,8 @@
 --            their greeting had none of it         (Quests/WhoGives.lua, 0.35.867)
 --   escortFoes  the strongest enemy that attacked an escort, by its level
 --            (Quests/EscortFoes.lua, 0.35.869)
+--   dungeonLevels  a dungeon's levels as the game's group finder lists them
+--            (Nav/DungeonLevels.lua, 0.35.957)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -232,7 +234,7 @@ end
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.first or {}) do
             shared.first[class] = shared.first[class] or {}
@@ -259,6 +261,8 @@ function F.Shared()
         F.SharedRep(shared, data)
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
+        -- (0.35.957) A dungeon's levels as the game listed them (Nav/DungeonLevels.lua).
+        if ns.dungeonLevels then ns.dungeonLevels.SharedInto(shared, data) end
         -- (0.35.869) The strongest enemy that attacked an escort (EscortFoes.lua): the highest level wins.
         for quest, e in pairs(data.escortFoes or {}) do
             if type(quest) == "number" and type(e) == "table" and tonumber(e.hi) then
@@ -340,6 +344,8 @@ end
 --   "G|questID|npcID|said|map|x|y"   where a giver who walks a path offered the quest (said 1) or had
 --                                     none of it on offer (said 0) (WhoGives.lua, 0.35.867)
 --   "A|questID|level|name"           the strongest enemy that attacked an escort (EscortFoes.lua, 0.35.869)
+--   "D|areaID|wing|lo|hi"            a dungeon's levels as the game's group finder listed them (the wing may be
+--                                     empty, hi 0 when the game gave no top) (Nav/DungeonLevels.lua, 0.35.957)
 function F.ShareLines(facts, spots)
     local lines = {}
     local function clean(s) return type(s) == "string" and not s:find("[|\n\"\\]") and #s <= 64 end
@@ -407,6 +413,10 @@ function F.ShareLines(facts, spots)
                 end
             end
         end
+    end
+    -- (0.35.957) A dungeon's levels as the game listed them: "D|area|wing|lo|hi" (Nav/DungeonLevels.lua).
+    if ns.dungeonLevels then
+        for _, l in ipairs(ns.dungeonLevels.ShareLines(facts and facts.dungeonLevels)) do lines[#lines + 1] = l end
     end
     table.sort(lines)
     return lines

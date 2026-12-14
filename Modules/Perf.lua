@@ -15,6 +15,28 @@ local clock = debugprofilestop
 -- update planning the route), the inner one's time and memory count for
 -- the inner one alone, so no time is counted twice and the total is true.
 local depth, childMs, childKb = 0, {}, {}
+-- (0.35.955) An error under a timed function keeps who called it. P.Wrap caught it with pcall and raised it
+-- again by its words alone, so by the time the game's error handler (or Flow's own catch) saw it, the
+-- stack began here in Perf.lua: on a developer install, where every OnUpdate, ticker and event is timed,
+-- "called through" (0.35.938) could name no caller at all. Now the handler runs where the error is, while
+-- the stack still stands (Problems.lua P.Handler keeps the chain for whoever records the error).
+-- Only where this client's xpcall hands arguments on (P.XARGS, tried once here): a closure a call
+-- would be garbage ten thousand times a second.
+local function onError(err)
+    local PR = ns.problems
+    if PR and PR.Handler then return PR.Handler(err) end
+    return err
+end
+P.XARGS = false
+do
+    local ok, got = pcall(function() return select(2, xpcall(function(a) return a end, function(e) return e end, 7)) end)
+    P.XARGS = ok and got == 7
+end
+-- fn(...) run protected, the chain kept on an error. -> ok, results or the error (as pcall)
+function P.Guard(fn, ...)
+    if P.XARGS then return xpcall(fn, onError, ...) end
+    return pcall(fn, ...)
+end
 function P.Wrap(name, fn)
     if not clock then return fn end
     local st = P.stats[name] or { calls = 0, total = 0, max = 0, kb = 0 }
@@ -24,7 +46,7 @@ function P.Wrap(name, fn)
         local lvl = depth
         childMs[lvl], childKb[lvl] = 0, 0
         local m0, t0 = collectgarbage("count"), clock()
-        local ok, a, b, c, d = pcall(fn, ...)
+        local ok, a, b, c, d = P.Guard(fn, ...)
         local ms, made = clock() - t0, collectgarbage("count") - m0
         depth = lvl - 1
         if depth > 0 then

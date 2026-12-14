@@ -73,9 +73,14 @@ end
 
 local current
 local function runOne(fn, ...)
-    local ok, err = pcall(fn, ...)
+    -- ({V}) Protected with the callers kept (Perf.lua P.Guard), and on Flow's problems list: an error in an
+    -- event's handler was printed here and nowhere else, so the diagnostics never had it.
+    local guard = ns.perf and ns.perf.Guard
+    local ok, err
+    if guard then ok, err = guard(fn, ...) else ok, err = pcall(fn, ...) end
     if not ok then
         print("|cffff5555Flow error|r (" .. tostring(current) .. "): " .. tostring(err))
+        if ns.problems and ns.problems.Caught and not (ns.tests and ns.tests.running) then pcall(ns.problems.Caught, err) end
     end
 end
 frame:SetScript("OnEvent", function(_, event, ...)

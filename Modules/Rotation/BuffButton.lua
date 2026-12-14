@@ -352,6 +352,7 @@ end
 -------------------------------------------------------------------------------
 
 local liveBuff, liveAt = nil, 0   -- the rotation's buff suggestion, and when it was worked out
+local liveBuffs = {}               -- (0.35.956) your other buffs that are off, after that one
 local liveRecover                 -- hurt after a fight: the bandage or food to use (same moment)
 local liveCure                    -- a poison, curse... on you that you can remove (the split, below)
 local liveRest                    -- (0.35.837) every way to heal up now, in your order, the drink among them
@@ -378,6 +379,74 @@ local function pickBuff(def, ctx)
     -- (Buffs for your group are Flow's key's: this button is for you, 0.35.244.)
 end
 BB._pickBuff = pickBuff  -- (tests)
+-- (0.35.956) Every buff of yours that's off, in the rotation's order: "button 4 (buffs) seems to switch to
+-- pow buff when it is down, but it doesn't switch to thorns ... it should show thorns when it is off."
+-- Only the first was handed on (pickBuff), so with Mark of the Wild and Thorns both off the plan knew of
+-- one; the next came up only once the first was cast, and then on whatever press was left. Every class
+-- alike: the list is the rotation's own rules of kind "buff".
+function BB.DueBuffs(def, ctx)
+    local list = (def.priorities and def.priorities[ctx.fightType]) or def.priority or {}
+    local out, seen = {}, {}
+    for _, rule in ipairs(list) do
+        if rule.kind == "buff" and rule.spell and not seen[rule.spell] and not BB.OnAction(rule) and ready(rule, ctx) then
+            seen[rule.spell] = true
+            out[#out + 1] = { spell = rule.spell, kind = "buff", reason = rule.reason or rule.spell }
+        end
+    end
+    return out
+end
+-- Pure: the due buffs after the one the button already has (first: the step shown, or nil).
+function BB.MoreBuffs(all, first)
+    local out = {}
+    for _, s in ipairs(all or {}) do
+        if not (first and first.spell == s.spell and (first.unit == nil or first.unit == "player")) then out[#out + 1] = s end
+    end
+    return out
+end
+-- For the diagnostics ("your buffs"): each buff rule of your rotation and what Flow reads of it.
+--   rows: { { spell, known, on, left, wanted, ready } }
+function BB.BuffRowText(r)
+    if not r.known then return string.format("  %s: you don't know it", tostring(r.spell)) end
+    local on = (r.on == nil and "the game won't say whether it's on")
+        or (r.on and string.format("on you (%s left)", (r.left and r.left < 1e6) and (math.floor(r.left) .. " s") or "no end"))
+        or "OFF"
+    local due = (r.wanted and r.ready and "due: the button offers it")
+        or (r.wanted and "wanted, but it can't be cast now (mana, a cooldown, your form)")
+        or "not wanted now (it's on, or its rule says not here)"
+    return string.format("  %s: %s; %s", tostring(r.spell), on, due)
+end
+function BB.BuffRows(def, ctx)
+    local rows, seen = {}, {}
+    local list = (def and ((def.priorities and ctx and def.priorities[ctx.fightType]) or def.priority)) or {}
+    for _, rule in ipairs(list) do
+        if rule.kind == "buff" and rule.spell and not seen[rule.spell] and not BB.OnAction(rule) then
+            seen[rule.spell] = true
+            local r = { spell = rule.spell, known = E:Knows(rule.spell) and true or false }
+            if r.known then
+                local okA, on, left = pcall(A.Buff, "player", rule.spell)
+                if okA then r.on, r.left = on and true or false, tonumber(left) else r.on = nil end
+                local okW, w = true, true
+                if rule.when and ctx then okW, w = pcall(rule.when, ctx) end
+                r.wanted = (okW and w) and true or false
+                local okR, rd = pcall(E.Ready, E, rule.spell, rule.target and "target" or nil)
+                r.ready = (okR and rd) and true or false
+            end
+            rows[#rows + 1] = r
+        end
+    end
+    return rows
+end
+function BB.BuffLines()
+    local out = { "Your buffs (each one that's off is due, the first on its button's key, the next after it's cast):" }
+    local def = E.Definition and E:Definition()
+    if not def then out[#out + 1] = "  no rotation in use: Flow knows no buffs for you"; return out end
+    local okR, rows = pcall(BB.BuffRows, def, E.lastCtx)
+    if not okR then out[#out + 1] = "  couldn't be read: " .. tostring(rows); return out end
+    if #rows == 0 then out[#out + 1] = "  your rotation has no buffs of your own" end
+    for _, r in ipairs(rows) do out[#out + 1] = BB.BuffRowText(r) end
+    if E.GroupReadLine then out[#out + 1] = "  " .. E.GroupReadLine() end
+    return out
+end
 
 -- Your buff spells that are on you now, each with its time left.
 local function onSpells(def, ctx)
@@ -452,7 +521,8 @@ end
 BB.OffMain = offMain
 local origChoose = E.Choose
 function E:Choose()
-    local def = BB.On() and self:Definition()
+    -- (0.35.956: with no rotation in use, an empty one: your rest is still this button's to work out.)
+    local def = BB.On() and (self:Definition() or E.NO_ROTATION)
     if not def then return origChoose(self) end
     local p, ps = def.priority, def.priorities
     local hs, dp = self.HealStep, self.Dispel
@@ -484,15 +554,17 @@ function E:Choose()
     if not ok then error(s, 0) end
     local ctx = self.lastCtx
     if ctx then
-        local okB, b
-        if buffs then okB, b = pcall(pickBuff, def, ctx) end
-        b = okB and b or nil
+        local okA, all
+        if buffs then okA, all = pcall(BB.DueBuffs, def, ctx) end
+        all = okA and all or {}
+        local b = all[1]
         -- (0.35.729) A friendly player targeted who lacks one of your buffs: it goes on them (Engine.lua).
         if buffs and not ctx.inCombat and E.BuffForTarget then
             local okT, t = pcall(E.BuffForTarget, E, b, def)
             if okT then b = t end
         end
         liveBuff, liveAt = b, GetTime()
+        liveBuffs = BB.MoreBuffs(all, b)   -- (0.35.956: the others that are off, for the plan)
         -- Hurt: this button's part of healing up. Yours altogether (the split):
         -- the whole order, heal spell included, and a drink.
         local okR, rec
@@ -1173,6 +1245,7 @@ function BB.JobSteps()
     local now = GetTime() - liveAt < 1
     return {
         buffs = fresh(),
+        buffsMore = now and liveBuffs or nil,
         items = pickItem(ctx),
         recover = now and liveRecover or nil,
         cure = now and liveCure or nil,

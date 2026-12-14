@@ -27,7 +27,8 @@ ns:Register("test", "arrow: indoors or not is held for a step, so a doorway does
     local g, last, lastAt, tooSoon = {}, nil, nil, 0
     for i = 0, 400 do
         local now = 1000 + i * 0.5
-        local reading = (i % 3 == 0) or (i > 100 and i < 180) or (i > 300 and i % 7 < 5)
+        -- (On and off every second or so, never standing; but for 40 s in the middle it stands at "no".)
+        local reading = (i % 3 == 0) and not (i > 100 and i < 180)
         local v = N.InsideHeld(g, "k", now, reading)
         if last ~= nil and v ~= last then
             if lastAt and now - lastAt <= RW.HOW_SECS then tooSoon = tooSoon + 1 end

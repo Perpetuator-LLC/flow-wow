@@ -47,7 +47,7 @@ ns:Register("test", "tests: a run says where its time went by area, and what for
     t:eq(list[1][3], 2, "and how many they are")
     t:eq(list[2][1], "banker", "then the next")
     t:eq(T.AreasText(list), "by area (tests in it): click 50 ms (2); banker 45 ms (1); route 5 ms (1)", "said in one line")
-    t:eq(T.Areas(times, 10)[5][1], "(no area)", "a name with no colon has an area too")
+    t:eq(T.Areas(times, 10)[4][1], "(no area)", "a name with no colon has an area too (the fourth of four areas)")
     t:eq(T.AreasText({}), nil, "none: nothing")
     t:eq(T.ForgotText(0, 0), nil, "no test forgot them: nothing said")
     t:eq(T.ForgotText(3, 412.4), "3 test(s) forgot the verdicts on your bags (put back after each), 412 ms together", "said with its cost")

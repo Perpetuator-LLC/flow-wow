@@ -4452,6 +4452,7 @@ function N.Landed(trip, elapsed)
         return
     end
     ns.db.flightTimes[trip.from .. ">" .. trip.to] = math.floor(elapsed + 0.5)
+    if ns.flightNet and ns.flightNet.Landed then ns.flightNet.Landed(trip.from, trip.to, elapsed) end   -- (0.35.958: one connection against a straight flight)
     N.flightGen = (N.flightGen or 0) + 1   -- (0.35.773: the groups of joined flight paths are worked out again, N.FlightJoined)
     if a and b and a.cont == b.cont and elapsed > N.FLIGHT_OVERHEAD then
         local rate = N.FlightYards(trip.from, trip.to) / (elapsed - N.FLIGHT_OVERHEAD)
@@ -5311,7 +5312,12 @@ local function choose(p)
         -- plans it and the rest take that order and those spots (PartyHelp.lua).
         local shared = ns.partyHelp and ns.partyHelp.SharedPlan and ns.partyHelp:SharedPlan(p, goals)
         local ok, result
-        if shared then ok, result = true, shared
+        N.planShared = shared and true or false
+        if shared then
+            ok, result = true, shared
+            -- (0.35.954) Your party's shared route asks the planner nothing: what was last asked first of a plan of
+            -- your own isn't this plan's to keep (RouteWatch.lua blamed the planner 125 times in one party).
+            if ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(nil) end
         else
             -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
             local opts = N:Options()
@@ -5590,6 +5596,12 @@ end
 -- you", direct and path).
 N.TRAIL_START, N.TRAIL_START_KEEP = 40, 80
 function N.TrailStart(had) return had and N.TRAIL_START_KEEP or N.TRAIL_START end
+-- (0.35.954) Pure: are you through the way in? was: you were a moment ago; d: yards from it.
+N.ENTRANCE_OUT = 60
+function N.PastEntrance(was, d, arrived, out)
+    return d <= (was and (out or N.ENTRANCE_OUT) or (arrived or ARRIVED))
+end
+local entrancePast
 local nearKey
 local function steerTo(p, pt, direct, key, inside)
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
@@ -5629,7 +5641,15 @@ local function steerTo(p, pt, direct, key, inside)
     end
     if not route then
         local e = inside and entranceNear(p.cont, pt.wx, pt.wy)
-        if e and dist(p.wx, p.wy, e.wx, e.wy) > ARRIVED then N.howWhy = "the way in" return e.wx, e.wy, "entrance", direct end
+        if e then
+            -- (0.35.954) Through the way in: straight on, and it stays so until you're well away from it again
+            -- (N.PastEntrance). At ARRIVED yards exactly the arrow swapped between the way in and the step
+            -- as you stood there ("entrance" and "direct", 13 Dec 10:59 and 12:04).
+            local past = N.PastEntrance(entrancePast == key, dist(p.wx, p.wy, e.wx, e.wy))
+            entrancePast = past and key or nil
+            if not past then N.howWhy = "the way in" return e.wx, e.wy, "entrance", direct end
+            N.howWhy = "past the way in"
+        end
         return pt.wx, pt.wy, "direct", direct
     end
 
@@ -5647,7 +5667,11 @@ local function steerTo(p, pt, direct, key, inside)
         route.idx = route.idx + 1
         n = route.nodes[route.idx]
     end
-    if route.idx >= #route.nodes and dist(p.wx, p.wy, g.x[n], g.y[n]) < ARRIVED then
+    -- (0.35.954) Once at the trail's end, straight in for as long as this trail is the one kept: at ARRIVED
+    -- yards from its last point the arrow swapped between the trail and the step with each step you took
+    -- ("direct: the trail ends here" and "path", three times in two seconds, 13 Dec 11:08 and 12:05).
+    if route.ended or (route.idx >= #route.nodes and dist(p.wx, p.wy, g.x[n], g.y[n]) < ARRIVED) then
+        route.ended = true
         N.howWhy = "the trail ends here"
         return pt.wx, pt.wy, "direct", direct   -- end of known trail: head straight in
     end

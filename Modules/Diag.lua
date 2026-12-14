@@ -234,6 +234,7 @@ function D:Snapshot(reason, spread)
         { "forms without a list", function() if ns.formsNoList then for _, l in ipairs(ns.formsNoList.Lines()) do print(l) end end end },   -- (0.35.881: FormsNoList.lua)
         { "after a fight", function() if ns.afterFight then print(ns.afterFight.Line()) end end },   -- (0.35.877: the buttons kept up after a fight, AfterFight.lua)
         { "rest after a fight", function() if ns.restWhy then for _, l in ipairs(ns.restWhy.Lines()) do print(l) end end end },   -- (0.35.948: was food offered, where, or why not: RestWhy.lua)
+        { "your buffs", function() if ns.buffButton and ns.buffButton.BuffLines then for _, l in ipairs(ns.buffButton.BuffLines()) do print(l) end end end },   -- (0.35.956: each buff of yours, on or off, due or why not; what was read of your group's)
         { "second key", function() if c.carekeys then c.carekeys("") end end },
         { "power bars", function() if c.powerbar then c.powerbar("") end end },
         { "stops", function() if c.stops then c.stops("") end end },
@@ -253,6 +254,8 @@ function D:Snapshot(reason, spread)
         { "buttons up", function() if ns.extraButtons and ns.extraButtons.UpLines then for _, l in ipairs(ns.extraButtons.UpLines()) do print(l) end end end },
         { "moving buttons", function() if ns.MoveLines then for _, l in ipairs(ns.MoveLines()) do print(l) end end end },
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
+        -- (0.35.957: each dungeon's levels as the game has them beside Flow's guess. Nav/DungeonLevels.lua)
+        { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },
         { "quest marks", function() if c.quest then c.quest("") end end },
         -- (Your quests, skills and the route, for tools\route-check.ps1.)
         { "export", function() if c.export then c.export("dump") end end },
@@ -322,13 +325,9 @@ local function hookErrors()
             -- (0.35.549: and kept, counted, in the problems list: Problems.lua.)
             local PR = ns.problems
             -- (0.35.938: with the lines of Flow's files it was called through, PR.ChainNow: the stack still stands here.)
-            if PR then pcall(function()
-                local where, what = PR.LuaParts(s)
-                if not where then return end
-                local e = PR.Note("lua error", where, what)
-                local chain = e and PR.ChainNow and PR.ChainNow(s)
-                if chain then e.chain = chain end
-            end) end
+            -- (0.35.955: PR.FromHandler, which goes by the chain kept where the error happened when a timed
+            -- function raised it again from Perf.lua.)
+            if PR and PR.FromHandler then pcall(PR.FromHandler, s) end
         end
         if previous then return previous(err, ...) end
     end)

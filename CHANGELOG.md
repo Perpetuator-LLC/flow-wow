@@ -1,81 +1,280 @@
 # Changelog
 
+## 0.35.975
+
+Fixes from the review of pull requests 62 to 77 (none of it checked in game yet). The entries
+below say how each one ships; this is what the review changed.
+
+- **Nothing new is on by itself.** Flow Info Bar, Flow Unit Frames, Your Buffs, the macro icon
+  search, the minimap frame's markers, the only-line pick at an NPC, the "Used in" tooltip lines and
+  the profession arrow's echo are each off until you tick or choose them, and say "not checked in
+  game yet". With them off Flow does nothing for them: no frames, no hooks, no timers.
+- **Your choices stay yours.** Flow Improvements stays on (a new tick turns it off); the faint needle
+  and the small profession arrow beside the main one are back as they were, the echo is one more
+  way; a job can still be on several buttons unless you tick "one button only"; the minimap's rim
+  arrow is as before unless you tick a marker.
+- **One of each.** The group finder's tab is one of Flow's tabs on the game's windows. Flow Dungeon
+  Quests takes its bosses and run times from the same record the chat line uses. "Almost" in Flow
+  Batch counts your bank and what you can smelt, as Flow Crafting Plan does. The only-line pick and
+  the shop pick are one decision. Flow Info Bar reads durability, bag room and experience from the
+  parts of Flow that already knew them, and its items are a registry (`infoBarItem`).
+- **Windows.** Flow Dungeon Map and Flow Dungeon Quests are on one layer through Flow's own window
+  stacking; Flow Buttons and Flow Feedback join it too.
+- **Safer.** Flow Info Bar no longer opens the game's windows from a click, and moves the game's
+  frames only under its own tick. The macro icon search never redraws the whole macro window, and
+  puts the game's list back when turned off. Flow Unit Frames leave the game's frames alone unless
+  you tick "hide the game's own". The only-line pick never picks a line saying unlearn, reset,
+  forget, bind or home. Settings import shows every change before Apply.
+- **Flow Look's key on button 3 or 4** keeps that button's other spells on the same presses in a
+  fight as out of one, and the key does nothing (not the game's own binding) when there is no name.
+- **Help lines that lost letters in chat** (`on|off|reset` read as "onoffeset") are written with
+  commas and "or", everywhere.
+- **Self-tests** that failed on a new level 1 character (a route test that went by your level, the
+  Lower level dungeons menu, two that needed the hearthstone's item loaded) no longer depend on it.
+
+## 0.35.974
+
+- **Flow Unit Frames** (off until you tick it in Flow Settings, On your screen; not checked in game
+  yet). Flow's own frames for you, your target, its target, your pet and your party: health and
+  power bars, buffs and debuffs, a cast bar. The game's own frames stay unless you tick "Flow Unit
+  Frames: hide the game's own", and come back exactly as they were. Move and size them in edit mode
+  (drag, mouse wheel). `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`.
+  (Thanks, BIMpossible: pull request 77.)
+
+## 0.35.973
+
+- **Flow Info Bar** (from Z-Flow; off until you tick it in Flow Settings, On your screen, or type
+  `/flow infobar on`; not checked in game yet). A full-width bar at the top or bottom, or one you
+  place yourself, with the items you pick: gold, bag room, durability, experience, the clock and
+  more. Click an item for its options; right-click the bar to choose items and where it sits. A
+  second tick, also off, moves the minimap and buffs down under a bar at the top.
+  (Thanks, BIMpossible: pull request 67.)
+
+## 0.35.972
+
+- **Flow Look's key can be a job of button 3 or 4** (not checked in game yet). Tick "Flow Look's
+  key" in the button's "Its jobs" menu and that button's key targets the mob your step names, as
+  Flow Look's own small button did; the button wears Flow Look's picture and its other spells are
+  on Shift, Ctrl and Alt. The key only: a mouse click on the button can't target.
+  (Thanks, BIMpossible: pull request 76.)
+
+## 0.35.971
+
+- **A class's own buffs belong to the Buffs job.** A button with Buffs and "Only these jobs" keeps a
+  paladin's blessings, seals, aura and Righteous Fury (forms and stealth are not buffs for this).
+- **A job on one button only, if you want it.** A new tick, off: with it on, ticking a job on a
+  second button moves it there. Off, a job can be on several buttons and its spells are dealt
+  across them, as before.
+  (Thanks, BIMpossible: pull request 63.)
+
+## 0.35.970
+
+- **Markers in the minimap frame's groove** (each off until ticked in Flow Settings, Finding your
+  way; not checked in game yet). With Flow's minimap frame on, a small marker toward your step,
+  your profession step, a party member, or the entrance of a dungeon you prepared in Flow Dungeon
+  Quests. A tick makes them small arrows instead of dots (`/flow nav markers dots` or `arrows`).
+  With a tick off, the ring and the rim arrow are exactly as before.
+  (Thanks, BIMpossible: pull request 66.)
+
+## 0.35.969
+
+- **The profession arrow can be an echo of the main arrow** (not checked in game yet). One more way
+  to show it: a violet, see-through copy behind the main arrow that tucks under it when the two
+  point nearly the same way and slides out below otherwise. Choose "Echo of the main arrow" in the
+  profession arrow's right-click menu, in the Flow menu under Route, Profession steps, or with
+  `/flow nav profarrow echo`. The faint needle and the small arrow beside the main one are as they
+  were.
+  (Thanks, BIMpossible: pull request 64.)
+
+## 0.35.968
+
+- **Your Buffs** (from Z-Flow; off until you tick "List my buffs and their time left" in Flow
+  Settings or type `/flow buffs on`; not checked in game yet). A plain list under your player frame:
+  the buffs on you with the time left, soonest first, at most 7 rows and then "+N more". In a fight,
+  while the game hides what a buff is called, the rows stay and keep counting down. Move it in edit
+  mode. What is due to be cast again is still the self button's job.
+  (Thanks, BIMpossible: pull request 68.)
+
+## 0.35.967
+
+- **What you're missing for recipes you know.** Flow Batch has a section under Make, "Almost: what
+  you're missing": recipes at most two kinds of material short, or short only of things a vendor
+  sells, with how many and who sells it. A tick (off; not checked in game yet) adds "Used in" lines
+  to a material's tooltip.
+  (Thanks, BIMpossible: pull request 73.)
+
+## 0.35.966
+
+- **Flow Dungeon Quests shows this visit and your runs** (from Z-Flow): the bosses you've beaten
+  this visit, your last run there and how long your runs take, each on its own line. A dungeon
+  you've never run shows nothing.
+  (Thanks, BIMpossible: pull request 70.)
+
+## 0.35.965
+
+- **An NPC with one line can have it picked** (off until ticked in Flow Settings, Loot and selling,
+  or `/flow onechoice on`; not checked in game yet). A banker, trainer, flight master or auctioneer
+  whose window holds exactly one line has it picked, so the service opens at once. Not with Ctrl or
+  Shift held, not with a quest there.
+  (Thanks, BIMpossible: pull request 75.)
+
+## 0.35.964
+
+- **Settings as a line of text** (from Z-Flow). `/flow export settings` shows your on/off ticks as
+  one line to copy; `/flow import settings` opens Flow Settings Import, where a pasted line lists
+  every tick it would change before you press Apply. On/off ticks only: not sliders, choices, keys
+  or where windows are.
+  (Thanks, BIMpossible: pull request 71.)
+
+## 0.35.963
+
+- **A search box on the macro icon window** (from Z-Flow; off until ticked in Flow Settings, On your
+  screen; not checked in game yet). Type part of the name of a spell you know or an item in your
+  bags; All, Spells and Items filter.
+  (Thanks, BIMpossible: pull request 69.)
+
+## 0.35.962
+
+- **A Flow Dungeon Map tab on the group finder.** Click it for Flow Dungeon Map. "Flow buttons on
+  WoW's windows" turns it off with the others.
+  (Thanks, BIMpossible: pull request 65.)
+
 ## 0.35.961
 
-- **Unit frames of Flow's own** (off until you switch them on; not checked in game yet). Your player, target, target's target, pet and party (up to four) as plain frames: a health bar coloured by class (players) or by how the unit feels about you (everything else), with the name, level and health on it, a power bar under it, a cast bar for you and your target, the target's buffs above and debuffs below (yours first), and your party's debuffs at the right. Dead, ghost and offline say so; a party member out of range fades; a raid marker shows on top. Left-click targets, right-click opens the unit's menu. They only read: nothing here casts or changes the game, and they are made out of combat (switched on in a fight, they appear when it ends). While they are on, the game's own player, target and party frames are made invisible and unclickable (untick "Unit frames: hide the game's own" to keep both). To switch on: tick "Unit frames" in Flow Settings, On your screen, or /flow frames on. To move them: tick "Unit frames: move them" (every frame shows as a green square to drag), then lock again. /flow frames also takes reset, scale 0.5 to 2, text both|percent|current|none and stock on|off.
-  (Thanks, BIMpossible: pull request 77.)
+- **Flow Improvements off means off.** With it off nothing is said in chat by itself either
+  (`/flow advice` still lists it). It stays on unless you turn it off: a new tick in Flow Settings
+  (On your screen) and in the ! button's menu, or `/flow advice off`.
+  (Thanks, BIMpossible: pull request 72.)
 
 ## 0.35.960
 
-- **An info bar** (from Z-Flow). On by default, unless Titan Panel, ElvUI or a similar bar add-on is loaded (then it starts off; `/flow infobar on` turns it on). A full-width bar docked at the top or bottom, or free-floating: gold, bags, durability, experience, location, clock and more, each with its own tooltip. Right-click the bar to pick its items, labels and position; right-click an item for its label, side or to remove it. `/flow infobar` for the rest. The bar sits on the lowest layer of the screen, behind the minimap and every other frame, so it never covers anything. `/flow infobar push on` makes a top bar move the minimap, buffs, player and target frames and quest trackers down by its height instead (frames another add-on moved are left alone; waits out of combat).
-  (Thanks, BIMpossible: pull request 67.)
+- **Flow Dungeon Map and Flow Dungeon Quests share one layer.** The map covered the quests window
+  with no way to raise it; now clicking either brings it to the front.
+  (Thanks, BIMpossible: pull request 74.)
+
+## 0.35.959
+
+- **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow
+  plays you as this", with the fastest levelling spec as a note, and where to see your talents
+  point by point.
+- **Self-tests no longer depend on your character** (your form, your heal spell, a flight you are
+  on, a saved "Upgrades only").
+  (Thanks, BIMpossible: pull request 62.)
 
 ## 0.35.958
 
-- **A target job for buttons 3 and 4: target the mob your quest names, from the button you pick.** Flow Look's "target the mob your quest step names" key was a button of its own; now it is a job in a button's right-click "Its jobs" menu ("Target the quest's named mob"), so you choose where it lives. Off unless you tick it, and only on buttons 3 and 4 (button 1 is Flow's cast key, button 2 the buff button); one button at a time, like the other one-button jobs. The button that has it runs Flow Look's macro on its own key and shows Flow Look's picture (dim with nothing to look for), and its Shift, Ctrl, Alt and Ctrl + Shift presses keep the button's other jobs. The button stays up while Flow Look has a name to look for. Flow's own set-ups never include it, and swapping it onto button 1 or 2 leaves it behind. Needs Flow Look's "The mob your step names" or a name you gave it. Not checked in game yet. Built on #63 (one-button jobs): until that merges, this PR's diff includes its commits.
+## 0.35.958
 
-- **A job other than Fight or Heal your group sits on one button only.** A set-up that had the same job on two buttons is moved to one and Flow says so. A class's own buffs (a paladin's blessings, seals, aura, Righteous Fury) now count as the Buffs job, so a button with Buffs and "Only these jobs" keeps them instead of showing only Purify.
-  (Thanks, BIMpossible: pull request 63.)
+- **Flight connections are checked, and the doubtful ones aren't flown over by guesswork.** A few
+  saved flight routes looked wrong ("Kargath to Undercity" and "Crossroads to Camp Mojache" as one
+  hop). Whether they are isn't known yet: Flow saved exactly what the game answered at the flight
+  map. So Flow now checks each answer two ways. The game says where every hop of a route starts
+  and where it ends: they have to join up. And when you fly one connection, it should take about
+  as long as a straight flight. A connection that fails either is unconfirmed: Flow still flies a
+  route its own flight map showed, but no longer chains other flights through that hop. Nothing
+  changes for connections that pass, or for ones saved earlier until their flight map is opened
+  again.
+- The diagnostics' "flight routes" now say when each of your flight maps was read and whether it's
+  fresh enough to say "no flight", how each connection was read, which are unconfirmed and why,
+  and each connection you've flown with its time against a straight flight. Not checked in game yet.
 
 ## 0.35.957
 
-- **Minimap frame markers.** With Flow's minimap frame on, the step, your profession step, a party member and a dungeon each get a marker in the frame's groove, toward where they are (red for your corpse while you run back). "Minimap markers: Dots / Small arrows" in Settings under Minimap frame, or `/flow nav markers dots|arrows`; each marker has its own tick. One marker per target: past the minimap's edge the groove marker replaces the rim arrow.
-  (Thanks, BIMpossible: pull request 66.)
+- **A dungeon's levels are the game's own now** (not checked in game yet). "Our dungeon levels don't align with
+  what the game shows." Flow had no level written down for any dungeon: it took the levels of the dungeon's
+  quests from Questie (and of its wings' bosses), so one level 1 quest made it "Blackrock Depths 1-60", and a
+  dungeon with no quests had no level at all.
+  - Flow now asks the game: the group finder's own list first, then the older dungeon list. It only reads them,
+    a few a frame after you log in, never in a fight.
+  - What the game said is kept, so a dungeon it doesn't list for you today still has the game's levels, and it
+    can be shared with every Flow player (`/flow places share`; game facts only).
+  - Only when the game has never listed a dungeon does Flow fall back to its guess from the quests, and the
+    row's tooltip says it's a guess.
+  - The Dungeons menu, Lower level and finished dungeons, and Flow Dungeon Quests' list all use the same answer.
+  - `/flow dungeonlevels` lists every dungeon with the game's levels, Flow's guess and which is used. The same
+    list is in the diagnostics, and a difference is noted as a problem. Which of the game's two pairs of numbers
+    (its limits or its suggestion) matches the list you see isn't known yet: the list prints both.
 
 ## 0.35.956
 
-- **The profession arrow is an echo of the main arrow.** The same arrow art, violet and see-through, behind the main arrow and pointing to your profession step. Close to the main arrow's heading it tucks under it; further off it slides out below with its own tooltip and click. It replaces both the needle under the main arrow and the small arrow beside it; a saved "beside" loads as the echo.
-  (Thanks, BIMpossible: pull request 64.)
-
-## 0.35.956
-
-- **Your Buffs** (from Z-Flow). A small strip under your player frame lists the buffs on you with the time left, soonest first, and names one of your own that ran out so you can cast it again. Drag it to move it (no snapping; it stays put by the corner it grows from); `/flow buffs down|up|right|left` picks which way the rows run. A tick in Flow Settings, and one in Flow Buttons beside how many buttons.
-  (Thanks, BIMpossible: pull request 68.)
+- **Every buff of yours that's off is on its button's key, one after another, and so is one your group
+  lacks** (not checked in game yet). "Button 4 (buffs) seems to switch to pow buff when it is down, but it
+  doesn't switch to thorns ... it should show thorns when it is off. It should also show me to buff my
+  party members when any one of them within casting range are missing my buff."
+  - Why Thorns didn't show: only the first buff that was off was handed to the buttons, so with Mark of
+    the Wild and Thorns both off they knew of one. And a buff that was due went back to its own press
+    (Ctrl, a small icon) while the key stayed Remove Curse. Now each buff that's off is due, the first
+    takes the key of the button with the Buffs job, and the next takes it once that one is cast. When
+    they're all on, the key's own spell is back. For every class.
+  - A cure for a poison or curse on you keeps the key; the buff shows on another press until it's gone.
+  - Out of a fight, a buff someone in your group near you lacks takes the key the same way, cast on
+    them (Flow already worked this out; it sat on a small icon). Someone with the group version (Gift of
+    the Wild) or a stronger one the game refused yours for is left alone. Where the game hides their
+    buffs, Flow goes by what you cast on them. Not in a city or inn, as before ("Target button buffs
+    your group" in Flow Settings, In a group, still turns it off).
+  - A buff nobody presses for half a minute still goes quiet, as any button does.
+- **Food and drink on a class whose rotation isn't in use.** Flow's own check ("food was offered but no
+  button on screen showed it") fired 56 times on a level 1 warlock. With a class's first rotation left
+  off nothing worked out healing up for the buttons at all, while the check worked it out on its own.
+  Now it's worked out with or without a rotation.
+- For the diagnostics: "your buffs" lists each buff, on or off, due or why not, and how often the game
+  showed or hid other people's buffs; "rest after a fight" says whether a rotation was in use and whether
+  the buttons were ever given the food.
+- Two self-tests that failed on a character who isn't a druid no longer depend on who is playing.
 
 ## 0.35.955
 
-- **Crafting: what you're missing for recipes you know.** Flow Batch lists, under Make, the recipes you're close to: each missing material with how many, and who sells it when a vendor does. A material's tooltip says which of your recipes use it: how many more you need, or how many you can make.
-  (Thanks, BIMpossible: pull request 73.)
+- **For the diagnostics: a Lua error in Flow really is kept with who called it now** (not checked in
+  game yet). An error in a small helper with 58 callers ("Nav.lua:32", twice on 0.35.935) named no
+  caller, so 0.35.938 made error records keep the lines they were called through. The error hasn't
+  come back. Checking whether the record would have worked found that on a developer install it
+  wouldn't: everything Flow runs often is timed there, and the timing caught the error and raised it
+  again from its own line, so the record would have read "called through" the timing and nothing else.
+  - The callers are now read where the error happens, before it's raised again.
+  - An error in one of Flow's event handlers was only printed in chat. It's on Flow's problems list
+    now too, with its callers.
+  - The cause of the Nav.lua:32 error itself is still not known. If it comes back, its record will
+    name the caller.
 
 ## 0.35.954
 
-- **Flow Dungeon Quests shows your runs** (from Z-Flow). Under the route choices: the bosses killed this visit (while you're inside), your last run's time there and your average.
-  (Thanks, BIMpossible: pull request 70.)
+- **In a party, Flow no longer blames its route planner for your party's shared route** (not checked
+  in game yet). On a new character in a party Flow noted "the route was asked to start with one step
+  (arrived) and started with another" 125 times in an hour. The check was wrong, not the route: with
+  a party the route shown is the shared one, which asks the planner nothing, and the check compared
+  it with the last thing asked of a plan of your own. All eight cases kept said the planner had put
+  the asked step first. It's now noted only when the planner itself didn't.
+- **The arrow has some give at a doorway and at the end of a trail** (not checked in game yet).
+  0.35.951 held "indoors or not", but the arrow still swapped back and forth in two places, both
+  decided at 12 yards exactly: at the end of a walked trail ("the trail ends here", then the trail
+  again, three times in two seconds) and at the way into a building. Once at a trail's end it now
+  points straight at the step for as long as that trail is kept; once through a way in, it stays
+  straight on until you're 60 yards away from it again.
+  - Two flips of 13 Dec aren't covered and are left as they are: a trail dropped for leading off at a
+    wide angle a moment after it was picked up, and a gate passed close by. One case each.
+- For developers: two self-tests added in 0.35.947 and 0.35.951 failed through their own fault (a
+  list of four asked for its fifth; made-up readings that never stood still). Fixed.
 
-## 0.35.953
+## 0.35.957
 
-- **An NPC with one line is picked for you** (bank, trainer, flight master, auction house). Talk to a banker, a trainer, a flight master or an auctioneer whose window holds a single line and Flow picks it, so the bank, the trainer's list, the flight map or the auction house opens at once. It leaves the window alone when you hold Ctrl or Shift as you click the NPC, when the NPC has a quest for you or one to hand in, when there is more than one line, and when the one line is anything else (an inn that would make it your home, a battlemaster, a petition, unlearning, plain talk); a shop's single line stays with the vendor helper. A window that opens again within 2 seconds isn't picked twice. On by default: untick "Pick the only line when an NPC offers just one" in Flow Settings, Loot and selling, or /flow onechoice off; /flow onechoice says what it did at the last greeting. Not checked in game yet.
-  (Thanks, BIMpossible: pull request 75.)
+- **Every feature in one list, and where to report a problem.** For players reading about Flow, not
+  a change to how it plays.
+  - [docs/FEATURES.md](docs/FEATURES.md) is new: every feature in one line, with where to click or
+    what to type and the version it came in, newest first in each group. It was read from the code:
+    255 features, 34 views, 167 commands, 149 settings.
+  - The README starts with the link to file a problem or an idea, then "New lately", newest first.
+    Its Commands section lists every command; it named `/flow nav northup`, which never existed.
+  - `/flow help` has a "More commands" topic for 46 commands it never named (`/flow zones`,
+    `/flow find`, `/flow accept`, `/flow market` and the rest), and two lines that had gone stale are
+    right again (holding a modifier rings its small icon; when the self-tests run).
+  - On CurseForge, each version's changelog now starts with the link to file an issue, and the page's
+    description is kept in the repository (docs/CURSEFORGE.md), with the link first and the newest
+    features on top.
+  - For developers: docs/RELEASE-CHECK.md is the list to walk through in game before a release (81
+    boxes, the risky ones first); docs/ARCHITECTURE.md's registry table gained the 13 kinds it lacked
+    and no longer names `/flow diag` (it is `/flow dump`); CLAUDE.md's list of views has Flow Buttons
+    and Flow Copy.
 
-## 0.35.952
-
-- **Settings export and import as a line of text** (from Z-Flow). `/flow export settings` shows Flow's ticks as one line in Flow Copy; `/flow import settings` opens a paste box with a preview (how many change, are skipped, stay the same) and Apply, refused in combat. The text is only read against a fixed format, never run.
-  (Thanks, BIMpossible: pull request 71.)
-
-## 0.35.951
-
-- **A search box on the macro icon window** (from Z-Flow). Type a spell or item name, or part of an icon's file name; All, Spells and Items filter. The matches show in the game's own grid, so a click picks the icon as usual. It never makes or edits a macro.
-  (Thanks, BIMpossible: pull request 69.)
-
-## 0.35.950
-
-- **A Dungeons tab on the group finder.** A side tab under the game's own: click opens Flow Dungeon Map, right-click picks a dungeon. On by default; a tick in Flow Settings turns it off.
-  (Thanks, BIMpossible: pull request 65.)
-
-## 0.35.949
-
-- **Advice is off by default, and off means off.** With advice off nothing is printed in chat by itself either (`/flow advice` still asks for it). Saves that took the old "on" default are switched off once; `/flow advice on` turns it back on.
-  (Thanks, BIMpossible: pull request 72.)
-
-## 0.35.948
-
-- **Dungeon Map and Dungeon Quests share one layer.** The map covered the quests window with no way to raise it; now clicking either brings it to the front.
-  (Thanks, BIMpossible: pull request 74.)
-
-## 0.35.947
-
-- **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow plays you as this", with the fastest levelling spec as a note after it. The self-tests no longer lean on your live character (map pin look, druid forms, boss tables, map paths), so `/flow test` gives the same answer on any character.
-  (Thanks, BIMpossible: pull request 62.)
 ## 0.35.952
 
 - **What you already hold comes first, and Flow stops hoarding for recipes you can't make** (not checked in game

@@ -118,7 +118,8 @@ ns:Register("test", "buttons: one with nothing to offer goes away (button 2's ke
     t:ok(#X.up[99].log <= X.UP_KEEP, "only the last few changes are kept")
     X.up[99] = was
     local lines = X.UpLines()
-    t:ok(type(lines) == "table" and lines[1]:find("Flow buttons up", 1, true) ~= nil and lines[#lines]:find("unlocked", 1, true) ~= nil, "the diagnostics' section is written")
+    -- (0.35.956: anywhere in it: since 0.35.948 the lines about going quiet follow the "unlocked" one.)
+    t:ok(type(lines) == "table" and lines[1]:find("Flow buttons up", 1, true) ~= nil and table.concat(lines, "\n"):find("unlocked", 1, true) ~= nil, "the diagnostics' section is written")
 end)
 
 ns:Register("test", "buttons 3 and 4: the time left on the button and on each small icon, for any spell or item", function(t)

@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 0.35.961
+## Version: 0.35.975
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -219,6 +219,7 @@ Modules\Nav\Follow.lua
 Modules\Quests\QuestShare.lua
 Modules\Nav\BossLootData.lua
 Modules\Nav\Dungeons.lua
+Modules\Nav\DungeonLevels.lua
 Modules\Nav\DungeonMap.lua
 Modules\Nav\DungeonArt.lua
 Modules\Nav\DungeonWalk.lua
@@ -377,6 +378,7 @@ Modules\Tests\SellReasons.lua
 Modules\Tests\AuctionsWindow.lua
 Modules\Tests\PricingData.lua
 Modules\Tests\DungeonsAtLevel.lua
+Modules\Tests\DungeonLevels.lua
 Modules\Tests\Hitches.lua
 Modules\Tests\FarmLog.lua
 Modules\Tests\MarketView.lua
@@ -390,6 +392,7 @@ Modules\Tests\KeysBound.lua
 Modules\Tests\OnwardWay.lua
 Modules\Tests\WhoFirst.lua
 Modules\Tests\QuickerCountdown.lua
+Modules\Tests\HelpCommands.lua
 Modules\Tests\WarmBank.lua
 Modules\Tests\MacroIconSearch.lua
 Modules\Tests\SettingsShare.lua
@@ -402,8 +405,12 @@ Modules\Tests\MinimapFrame.lua
 Modules\Tests\InfoBar.lua
 Modules\Tests\TestTimes.lua
 Modules\Tests\ButtonsStay.lua
+Modules\Tests\BuffsDue.lua
 Modules\Tests\HitchParts.lua
 Modules\Tests\Tidy.lua
 Modules\Tests\InsideHeld.lua
 Modules\Tests\HeldMats.lua
+Modules\Tests\AskedFirst.lua
+Modules\Tests\ErrorCallers.lua
+Modules\Tests\FlightDoubt.lua
 Modules\LoadEnd.lua

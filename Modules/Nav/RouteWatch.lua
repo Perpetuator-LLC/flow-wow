@@ -262,6 +262,13 @@ function RW.FlipWhy(how, why, wasHow, wasWhy, yards)
     if type(yards) == "number" then bits[#bits + 1] = string.format("about %d yd away", math.floor(yards / 100 + 0.5) * 100) end
     return #bits > 0 and (s .. " (" .. table.concat(bits, "; ") .. ")") or s
 end
+-- (0.35.954) Pure: did the planner ignore what it was asked to put first? at: where the asked step is in the
+-- planner's last plan (1: first, as asked; false: not on it; nil: not known); shared: the plan shown is
+-- your party's shared route, not the planner's.
+function RW.PlannerIgnored(at, shared)
+    if shared then return false end
+    return at ~= 1
+end
 function RW.NoteHow(key, text, how, now, why, target, yards)
     if not key then return nil end
     local c = RW.HowChange(lastHow, key, how, now, nil, target)
@@ -561,7 +568,11 @@ function RW.Changed(old, new, steps, why, now)
             -- (0.35.731) Where it went instead: step N of the plan, or not on it at all.
             local fa = PL and PL.firstAt
             if fa and fa.key == RW.forced.key then e.forcedAt = fa.at or false end
-            local mine = RW.Mine()
+            -- (0.35.954) Only when the planner didn't put it first. "it was step 1" on all eight kept cases of
+            -- 13 Dec: the planner had done as asked, and the plan shown was another (your party's shared
+            -- route, which asks the planner nothing). RW.PlannerIgnored is the rule.
+            local mine = RW.Mine() and RW.PlannerIgnored(e.forcedAt, ns.nav and ns.nav.planShared)
+            if not mine then e.ignored, e.elsewhere = nil, true end
             if mine and ns.problems and ns.problems.Note then
                 ns.problems.Note("route", "planner", "the route was asked to start with one step (" .. tostring(RW.forced.by) .. ") and started with another")
             end

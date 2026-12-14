@@ -32,6 +32,8 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
   Flow then puts that quest's Accept step where the giver gives it, for every player.
 - the strongest enemy that attacked an escort (0.35.869): the quest's number, its level and its name, so the
   escort waits until players are strong enough.
+- a dungeon's levels as the game's group finder lists them (0.35.957): the area's number, the wing, the lowest and
+  highest level, so a dungeon the game doesn't list for you still has the game's levels.
 
 These are facts about the game, the same for every player. Again nothing about you. `/flow facts`
 shows what your Flow has learned.

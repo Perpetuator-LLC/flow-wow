@@ -1083,9 +1083,23 @@ end
 -- (0.35.805) By part in /flow perf: choosing the spell was 3.3 ms/s and 204 KB/s of garbage, the most
 -- after buttons 3 and 4, and its row didn't say where.
 local chooseMark = ns.perf.Marker("rotation: choosing the spell")
+-- (0.35.956) No rotation in use (a class whose first rotation is still off): nothing to fight with, but
+-- healing up after a fight is nobody's class: food, a bandage and a drink are still worked out, from an
+-- empty rotation. "ON NO BUTTON though button 4 has the Rest job", 56 times on a level 1 warlock: the
+-- engine stopped at "no rotation", so the buttons were never told (BuffButton.lua reads it here).
+E.NO_ROTATION = {}
+E.bareRuns = 0
+function E:ChooseBare()
+    local ok, ctx = pcall(self.Context, self)
+    if not ok or type(ctx) ~= "table" then return nil end
+    self.lastCtx = ctx
+    E.bareRuns = E.bareRuns + 1
+    if ctx.inCombat then return nil end
+    return self:HealStep(ctx, E.NO_ROTATION)
+end
 function E:Choose()
     local def = self:Definition()
-    if not def then return nil end
+    if not def then return self:ChooseBare() end
 
     chooseMark()
     pcall(T.SampleTarget, T)
@@ -1322,6 +1336,17 @@ function E.Bounced(u, spell, now, store)
     return at ~= nil and (now - at) < E.BOUNCE_SECONDS
 end
 
+E.groupRead = { read = 0, hidden = 0 }
+-- Pure: the line for the diagnostics.
+function E.GroupReadText(r, bounces)
+    return string.format("buffs on others: read from the game %d time(s), hidden %d time(s) (then by what you cast on them); \"a more powerful spell\" remembered for %d person(s)",
+        r.read or 0, r.hidden or 0, bounces or 0)
+end
+function E.GroupReadLine()
+    local n = 0
+    for _ in pairs(E.bounced) do n = n + 1 end
+    return E.GroupReadText(E.groupRead, n)
+end
 -- Has this person got it, with more than `rebuff` seconds left?
 --   read(unit, names) -> up, left (or nil: unknown); defaults to the game.
 function E.GroupCovered(u, rule, now, read)
@@ -1332,7 +1357,14 @@ function E.GroupCovered(u, rule, now, read)
     for _, n in ipairs(rule.aura or { rule.spell }) do names[n] = true end
     local up, left = (read or auraOn)(u.unit, names)
     local rebuff = rule.rebuff or 30
-    if up ~= nil then return up and left > rebuff end
+    -- (0.35.956) What the answer went by, counted for the diagnostics ("your buffs"): their buffs as the
+    -- game showed them, or, where it won't say, what you cast on them yourself.
+    local R = not read and E.groupRead or nil
+    if up ~= nil then
+        if R then R.read = R.read + 1 end
+        return up and left > rebuff
+    end
+    if R then R.hidden = R.hidden + 1 end
     local m = u.guid and E.buffMemory[u.guid] and E.buffMemory[u.guid][rule.spell]
     return m ~= nil and (now - m) < ((rule.minutes or 5) * 60 - rebuff)
 end

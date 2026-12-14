@@ -6,7 +6,8 @@
   section since the release before it (-Since; the workflow finds it on
   GitHub, by hand it's read from your git tags), newest first: a release
   covers many versions, and CurseForge players only see this changelog. With
-  no earlier release known, just this version's section.
+  no earlier release known, just this version's section. Its first line links
+  to the GitHub issues page (where to file a problem or an idea).
 
   The GitHub Action .github/workflows/curseforge.yml runs this for every
   release, with the token stored as the repository secret CF_API_TOKEN.
@@ -65,7 +66,11 @@ if (-not $Since) {
 }
 $after = if ($Since) { ConvertTo-FlowVersion $Since } else { $null }
 $history = 'https://github.com/Perpetuator-LLC/flow-wow/blob/main/CHANGELOG.md'
-$MAX_CHARS = 30000   # (cut, oldest first, past this: the rest is in the link)
+# The first line of every upload's changelog: where to file a problem or an idea
+# (CurseForge players see this text and may never see GitHub).
+$issues = 'https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose'
+$issuesLine = "**Found a problem, or have an idea?** [Open an issue on GitHub]($issues). In game, ``/flow feedback`` makes the text to paste (your name is taken out)."
+$MAX_CHARS = 30000  # (cut, oldest first, past this: the rest is in the link)
 $lines = Get-Content (Join-Path $root 'CHANGELOG.md')
 $sections = New-Object System.Collections.ArrayList
 $current = $null
@@ -94,6 +99,7 @@ foreach ($s in $sections) {
 $changelog = ($parts -join "`n`n").Trim()
 if ($cut -gt 0) { $changelog += "`n`n$cut older version(s) in this release: see the full history, $history" }
 if ($sections.Count -eq 0) { $changelog = "Flow $version. Full history: $history" }
+$changelog = "$issuesLine`n`n$changelog"
 Write-Host ("changelog: {0} version(s){1}" -f $sections.Count, $(if ($Since) { " since $Since" } else { '' }))
 
 Write-Host ("Flow {0}: {1} -> CurseForge project {2}, game version {3}, {4}" -f $version, (Split-Path $Zip -Leaf), $ProjectId, $GameVersion, $ReleaseType)

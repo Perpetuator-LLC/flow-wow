@@ -2,6 +2,12 @@
 
 # Flow (unfettered) WoW Mod
 
+> **Found a problem, or have an idea?** [Open a GitHub issue](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose):
+> there's a short form for a **bug** and one for a **feature idea**. In game, `/flow feedback` makes the
+> text to paste from a few lines you type, and `/flow report` adds Flow's version, your class and level
+> and its own checks (never your name, realm or gold). Pull requests are welcome too: see
+> [CONTRIBUTING.md](CONTRIBUTING.md).
+
 A levelling companion addon for **World of Warcraft: Forever**. It suggests what to press, plans
 your route, judges your gear, sorts your bags, plans your professions and learns from how you
 play. It started with the paladin and the druid, read from the game, and is built so other classes can
@@ -11,10 +17,49 @@ class" in Flow Settings, Easy keys), each marked "not checked in game yet".
 
 Flow for WoW is a separate project from Flow Engine.
 
-> **Have an idea, or found a problem?** [Open a GitHub issue](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose):
-> there's a short form for a **feature idea** and one for a **bug**. In game, `/flow report` makes a
-> report you can copy into it (Flow's version, your class and level, its own checks; never your
-> name, realm or gold). Pull requests are welcome too: see [CONTRIBUTING.md](CONTRIBUTING.md).
+## New lately
+
+The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
+whole list, one line a feature with where to click and the version it came in, and
+[CHANGELOG.md](CHANGELOG.md) has every version.
+
+- **What you already hold is made first** (0.35.952): the profession plan cooks, smelts and crafts from
+  your bags and bank before it sends you for more, and Flow stops keeping materials for recipes you
+  can't make. `/flow held` lists them.
+- **Tidy up** (0.35.950): one list in Flow Quest Log (`/flow tidy`) of what to hand in, what you could
+  drop and every quest thing you hold. Quests your party shares are chosen, not all taken.
+- **Food is back on a button** (0.35.948): it takes the key of the button with the Rest job; a button
+  nobody presses goes away after half a minute, and any button can be set to always show.
+- **A quicker way is taken by itself after 5 seconds** (0.35.945): the bar under the Flow Tracker
+  counts down; Keep mine cancels.
+- **A step names the person first** (0.35.944): `Sovik: accept "Chief Engineer Scooty"`.
+- **Flights only where the game has shown one** (0.35.943), and a teleport is weighed by the way on
+  from where it lands.
+- **Move the Need / Greed roll window** (0.35.941): `/flow roll window`.
+- **Flow Auctions has a Market view** (0.35.940), after `/flow market` (what sells, and how fast),
+  `/flow posts` (each post and what became of it) and `/flow farming` (what an hour of farming
+  brings in).
+- **Flow Meters shows the whole dungeon run** and who took part (0.35.937).
+- **Flow Dungeon Quests shows how far you are with every dungeon** and puts one on your route
+  (0.35.933); **Flow Dungeon Map in one press**, on the quest you need next, with a key (0.35.928);
+  inside a dungeon the Flow Tracker shows that dungeon (0.35.916).
+- **The route keeps its word over a logout** (0.35.927) and over a `/reload` (0.35.862).
+- **A recipe book of 1,688 recipes** comes with Flow, and Flow learns from every profession
+  window you open (0.35.926).
+- **A spell for each form and situation on any press** (0.35.910), after **Choose what any press
+  casts** (0.35.879) and **Edit buttons** the way the game's Edit Mode works (0.35.858).
+- **`/flow feedback`** (0.35.896): a few lines from you become a text to paste into a GitHub issue.
+- **Every class**: a levelling spec, trainer spells, a talent build and a first rotation for
+  Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior (0.35.889 to 0.35.893; first guesses,
+  marked "not checked in game yet", the rotation off until you tick it).
+- **Flow Dungeon Map's loot as tables**, with a note for each boss (0.35.874).
+- **Later: hide a step for 30 minutes** (0.35.871).
+- **Escorts and walking quest givers** (0.35.860 to 0.35.873), **rival quests** (0.35.844), and
+  **what a kill does to your reputation** on the creature's tooltip (0.35.841).
+- **Search in Flow Settings**, and the page filed by subject if you like (0.35.850).
+- **Set up your buttons on the buttons themselves**: jobs, up to four buttons (0.35.843).
+- **Flow Quest Log** with its Zones tab ("am I done here?") and **Flow Quest Line** (0.35.786 to
+  0.35.811).
 
 ## Features
 
@@ -117,6 +162,10 @@ Flow for WoW is a separate project from Flow Engine.
   to do" (as it comes) or "Always show" on its right-click menu and in Flow Settings, On your screen
   (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
   which press, or why not ("rest after a fight", `Modules/Rotation/RestWhy.lua`).
+  A buff of yours that's off is on its button's key while it's off, each one in turn (Mark of the Wild, then
+  Thorns), and so is one that someone in your group near you lacks, cast on them; a cure for what's on you
+  keeps the key first (0.35.956; the diagnostics' "your buffs" say what was read). Food and drink are
+  offered on a class whose rotation isn't in use too.
 - **Buttons you can count on after a fight** (0.35.875 to 0.35.879): a click on any small icon casts its
   press (a heal on a friendly target, else you). A button whose job is healing or curing keeps its key in a
   form ("In a form, a heal button's key waits until your health is critical" brings back the wait). When a
@@ -179,6 +228,9 @@ Flow for WoW is a separate project from Flow Engine.
 - **Copy chat text**: `/flow chat copy [n]` puts the main chat window's last lines in Flow Copy. A Copy button on
   the chat window and clickable web addresses in chat are in Flow Settings, On your screen (off at first, not
   checked in game yet). From YourBIMpossible's pull request 61.
+- **Dungeon levels from the game** (0.35.957, not checked in game yet): a dungeon's level range is the one the
+  game's group finder lists, kept for when it doesn't list it and shared between players; Flow's guess from the
+  dungeon's quests only when the game never has. `/flow dungeonlevels` shows each with where it came from.
 - **Last run and bosses beaten** (dungeon entry): walking into a dungeon, Flow says how long your last run there
   took and, coming back mid-run, which bosses this visit has beaten. **Flow Boss Drops** (off at first, not
   tested yet: Loot and selling) shows a boss's drops during its fight. From YourBIMpossible's pull request 60.
@@ -1076,16 +1128,54 @@ Flow for WoW is a separate project from Flow Engine.
 - Optional: **Auctionator**, for auction house prices in sell decisions.
 
 ## Commands
-`/flow help` lists everything. The main ones: `/flow settings`, `/flow rot why`,
-`/flow action`, `/flow advice`, `/flow way` (`repair`, `vendor`, `clear`), `/flow map`,
-`/flow nav xp|distance|northup|unhide|sort|steps`, `/flow prof plan`, `/flow gear sets`, `/flow sell`,
-`/flow bind`, `/flow fights`, `/flow talents`, `/flow splash`, `/flow perf`, `/flow log auto`,
-`/flow test`, `/flow api`, `/flow copy` (what Flow said lately, ready to copy), `/flow nearfirst`,
-`/flow dungeons`, `/flow zones`, `/flow threat`, `/flow meters`, `/flow selfbutton`, `/flow selfkey`,
-`/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow tidy`, `/flow keepsets`,
-`/flow legs`, `/flow trader`, `/flow hop`, `/flow where`, `/flow price <item>`, `/flow combo`,
-`/flow goal`, `/flow cooldowns`, `/flow cleanmap`, `/flow height`, `/flow audioreset` (WoW silent after your
-speakers came back from a sleeping screen or Remote Desktop).
+`/flow help` lists them by topic, and Tab completes a command you've started (`/flow dun`, Tab).
+Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says where. All of them:
+
+- **Your buttons and keys:** `/flow settings`, `/flow jobs` (edit the buttons; `keys`, `swap 2 3`,
+  `default`), `/flow buttons` (`pull`, `pins`, `on|off` for Flow's tabs on the game's windows),
+  `/flow bind`, `/flow keys`, `/flow key test`, `/flow rot` (`why`, `guide`, `on|off`, `lock|unlock`),
+  `/flow action`, `/flow buffbutton` and `/flow buffkey`, `/flow buffkey2` (also `/flow selfbutton`,
+  `/flow selfkey`, `/flow selfkey2`), `/flow carekeys`, `/flow cooldowns`, `/flow ranks`, `/flow spec`,
+  `/flow seal`, `/flow blessing`, `/flow clicks` (`macros`), `/flow newspell`, `/flow autoplace`,
+  `/flow sheen`, `/flow healthfade`, `/flow adapt`, `/flow audit`, `/flow mark`, `/flow choices`.
+- **The route and the arrow:** `/flow nav` (`why`, `on|off`, `include`, `xp|distance`, `sort`,
+  `steps`, `hidden`, `unhide`, `arrow`, `arrowcolor`, `profarrow`, `professions`, `learn`, `forget`),
+  `/flow tracker`, `/flow way` (`repair`, `vendor`, `flight`, `inn`, `bank`, `auction`, `mail`,
+  `clear`; `/way` too), `/flow zones`, `/flow where`, `/flow hearth`, `/flow nearfirst`, `/flow hop`,
+  `/flow areas`, `/flow overlap`, `/flow legs`, `/flow gates`, `/flow crossings`, `/flow rides`,
+  `/flow focus` (your custom route), `/flow look`, `/flow follow`, `/flow tracking`, `/flow gamepin`,
+  `/flow splash` (also `/flow hello`, `/flow intro`).
+- **The map:** `/flow map` (`on|off`, `opacity`, `move`), `/flow paths`, `/flow cleanmap`,
+  `/flow nodes seen`.
+- **Quests:** `/flow questlog` (`left`, `zones`), `/flow questline <quest number>`, `/flow accept`,
+  `/flow turnin`, `/flow quest` (`plates`), `/flow missed`, `/flow leftovers`, `/flow questbags`,
+  `/flow tidy`, `/flow questitems`, `/flow questshare`, `/flow escorts`, `/flow repeatables`, `/flow classquests`,
+  `/flow rep`, `/flow boons`, `/flow journal`, `/flow spots`.
+- **Dungeons:** `/flow dungeonwindow` (Flow Dungeon Quests), `/flow dungeonmap`, `/flow dungeons`
+  (`leave`, `back`, `off`), `/flow dungeon`.
+- **Gear, bags and the bank:** `/flow gear` (`sets`, `set`, `save`, `forget`, `offspec`, `why`),
+  `/flow keepsets`, `/flow sets`, `/flow talents`, `/flow advice`, `/flow roll` (`window`),
+  `/flow upgrades`, `/flow bags`, `/flow bagborders`, `/flow inventory` (`/flow inv`), `/flow find`,
+  `/flow goal`, `/flow sell`, `/flow banker`, `/flow loot`, `/flow lootroom`, `/flow vendortalk`.
+- **Professions:** `/flow professions` (`/flow prof`; `plan`, `remind`), `/flow craftplan`,
+  `/flow batch`, `/flow gather`, `/flow held`.
+- **Auctions and gold:** `/flow auctions`, `/flow trader`, `/flow price <item>`, `/flow ah`,
+  `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`,
+  `/flow exp`, `/flow money`, `/flow materials`.
+- **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow combo`,
+  `/flow speed`, `/flow fights`, `/flow log`, `/flow party`, `/flow invites`.
+- **Your screen:** `/flow edit`, `/flow setup`, `/flow screen fix`, `/flow reveal`, `/flow errorband`,
+  `/flow zoom`, `/flow audioreset` (WoW silent after your speakers came back from a sleeping screen
+  or Remote Desktop), `/flow bonus`.
+- **Chat, sharing and feedback:** `/flow feedback`, `/flow report`, `/flow copy`, `/flow chat`
+  (`copy`, `stamps`, `live`), `/flow whispers`, `/si` (also `/ai`, `/claude`, `/flow ask`),
+  `/flow places share`, `/flow facts`, `/flow share`.
+- **For a report, and for developers:** `/flow problems`, `/flow dump`, `/flow test`, `/flow perf`,
+  `/flow export`, `/flow api`, `/flow skills`, `/flow under`, `/flow questdata`, `/flow questlevels`,
+  and a printout of one part each: `/flow bagroom`, `/flow comingback`, `/flow cultivation`,
+  `/flow drops`, `/flow dungeonquests`, `/flow dungeontracker`, `/flow forms`, `/flow height`,
+  `/flow hideeat`, `/flow menusections`, `/flow powerbar`, `/flow questicons`, `/flow setsicons`,
+  `/flow stops`, `/flow transit`.
 
 ## For developers
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) (it lists what review keeps finding, so your pull

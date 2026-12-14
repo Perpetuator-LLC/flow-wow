@@ -24,8 +24,25 @@ Every GitHub release uploads itself there (below). The first upload was done by 
    `dist\Flow-<version>.zip`.
 3. Upload the zip, choose the game version, and paste in the changelog section for that version
    (only the newest `## x.y.z` section of `CHANGELOG.md`; set the changelog type to Markdown).
-   The project **description** is where the feature list goes: adapt the README's Features.
+   The project **description** is [CURSEFORGE.md](CURSEFORGE.md): see "The project page" below.
 4. Copy the project ID into `Flow.toc` as `## X-Curse-Project-ID: <id>`.
+
+## The project page (the maintainer, on the site)
+The upload API sends files and changelogs only; the page itself is set by hand at
+authors.curseforge.com, in the project's settings.
+- **Description:** paste [CURSEFORGE.md](CURSEFORGE.md), everything under its line of dashes,
+  with the editor set to Markdown. It starts with the banner and the link to file an issue, then
+  "New lately" (newest first), the features by group, how to install and the `/flow` basics.
+  Paste it again at each release: a new feature goes at the top of its "New lately" in the same
+  change that adds it ([FEATURES.md](FEATURES.md) is the full index it is cut from).
+- **Issues link:** the project's source links have an **Issues** field. Set it to
+  `https://github.com/Perpetuator-LLC/flow-wow/issues`, so the page and the CurseForge app show an
+  Issues button. Not set as of 2026-12-13 (the app showed no link to file a ticket).
+- **Source link:** `https://github.com/Perpetuator-LLC/flow-wow` (below).
+- **Every upload's changelog** starts with a line linking to the issues page
+  (`tools\curseforge-upload.ps1`, `$issuesLine`), so the link is also the first thing on each
+  file's page whatever the settings say. `-DryRun` shows it.
+- **Before a release:** walk through [RELEASE-CHECK.md](RELEASE-CHECK.md) in game.
 
 ## Source code
 Public on GitHub: https://github.com/Perpetuator-LLC/flow-wow (`main`, remote `github`). Put
@@ -39,7 +56,8 @@ GitHub Action [`.github/workflows/curseforge.yml`](../.github/workflows/cursefor
 downloads that zip and runs `tools\curseforge-upload.ps1`, which uploads it to project 1790624:
 - tagged with the game version from `## Interface` (16001 -> 1.60.1, the Forever flavour);
 - with every `CHANGELOG.md` section since the release before it as the changelog (Markdown),
-  newest first: a step of the Action finds that release on GitHub and passes `-Since`. CurseForge
+  newest first, under a first line that links to the GitHub issues page: a step of the Action finds
+  that release on GitHub and passes `-Since`. CurseForge
   players see only this text, and a release spans many versions (it was this version's section
   alone until 0.35.321). Past 30,000 characters the oldest are cut, with a link to the full history;
 - the release before it, by hand: `-Since 0.35.294`, or the script reads your `v*` git tags;

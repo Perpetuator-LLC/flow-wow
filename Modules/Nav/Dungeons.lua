@@ -950,10 +950,56 @@ end
 -- its wings' bosses (D.WINGS). -> lo, hi or nil (Questie knows neither).
 -- (Forever's own dungeons have no creature levels in Questie: their quests
 -- are all there is.)
-local function dungeonRange(d)
+-- (0.35.957) That is Flow's own guess, and it's what read "Blackrock Depths
+-- 1-60". The game's own levels come first (DungeonLevels.lua): what its group
+-- finder lists now, else what it listed on an earlier day or for another
+-- player, and only then this guess. Every reader asks dungeonRange / D.Levels.
+local function guessRange(d)
     local lo, hi = d.minQ, d.maxQ
     for _, w in ipairs(wingsOf(d) or {}) do lo, hi = D.MergeRange(lo, hi, w.lo, w.hi) end
     return lo, hi
+end
+-- -> lo, hi, from ("game", "learned", "shared", "guess").
+local function resolved(key, wing, lo, hi)
+    local DL = ns.dungeonLevels
+    if DL and DL.Of then
+        local ok, l, h, from = pcall(DL.Of, key, wing, lo, hi)
+        if ok and l then return l, h, from end
+    end
+    if lo then return lo, hi or lo, "guess" end
+    return nil
+end
+local function dungeonRange(d)
+    local lo, hi = guessRange(d)
+    return resolved(d.key, nil, lo, hi)
+end
+-- A dungeon's levels (wing: one wing's), whoever asks. guessLo, guessHi: the
+-- asker's own guess (a run's quests); without one, Flow's for the dungeon.
+-- -> lo, hi, from, or nil when nothing is known.
+function D.Levels(key, wing, guessLo, guessHi)
+    local d = dungeons and dungeons[key]
+    if not guessLo and d then
+        if wing then
+            for _, w in ipairs(wingsOf(d) or {}) do if w.name == wing then guessLo, guessHi = w.lo, w.hi end end
+        else
+            guessLo, guessHi = guessRange(d)
+        end
+    end
+    return resolved(key, wing, guessLo, guessHi)
+end
+-- What Flow would say by itself, for DungeonLevels.lua to set beside the
+-- game's: { { key, name, lo, hi, quests, wings = { { name, title, lo, hi } } } }, or nil (no index yet).
+function D.LevelGuesses()
+    if not dungeons then return nil end
+    local out = {}
+    for key, d in pairs(dungeons) do
+        local lo, hi = guessRange(d)
+        local e = { key = key, name = d.name, lo = lo, hi = hi, quests = #d.ids, wings = {} }
+        for _, w in ipairs(wingsOf(d) or {}) do e.wings[#e.wings + 1] = { name = w.name, title = w.title, lo = w.lo, hi = w.hi } end
+        out[#out + 1] = e
+    end
+    table.sort(out, function(a, b) return tostring(a.name) < tostring(b.name) end)
+    return out
 end
 D._dungeonRange = function(key)   -- (tests)
     local d = dungeons and dungeons[key]
@@ -1062,8 +1108,11 @@ local function compute(low)
         local d = dungeons[run.dungeon]
         local wing
         for _, w in ipairs(run.wing and d and wingsOf(d) or {}) do if w.name == run.wing then wing = w end end
-        run.lo, run.hi = D.RunRange(run, wing and wing.lo, wing and wing.hi)
-        if not run.lo and d and not run.wing then run.lo, run.hi = dungeonRange(d) end
+        local glo, ghi = D.RunRange(run, wing and wing.lo, wing and wing.hi)
+        if not glo and d and not run.wing then glo, ghi = guessRange(d) end
+        -- (0.35.957) The game's levels for the dungeon or the wing when it gives them; the run's own
+        -- quests and bosses are the guess. run.levelsFrom says which.
+        run.lo, run.hi, run.levelsFrom = resolved(run.dungeon, run.wing, glo, ghi)
     end
     local fits = {}
     for _, list in ipairs({ out, finished, empty }) do for _, run in ipairs(list) do setRange(run) end end
@@ -1192,11 +1241,14 @@ function D:Catalog()
     local out = {}
     for key, d in pairs(dungeons) do
         if #d.ids > 0 then
-            out[#out + 1] = { key = key, name = d.name, minQ = d.minQ, maxQ = d.maxQ, quests = #d.ids }
+            -- (0.35.957) lo, hi: the dungeon's levels as the game has them (D.Levels): the list's order and
+            -- what it shows; minQ, maxQ stay its quests' levels.
+            local lo, hi, from = dungeonRange(d)
+            out[#out + 1] = { key = key, name = d.name, minQ = d.minQ, maxQ = d.maxQ, quests = #d.ids, lo = lo, hi = hi, levelsFrom = from }
         end
     end
     table.sort(out, function(a, b)
-        local la, lb = a.minQ, b.minQ
+        local la, lb = a.lo or a.minQ, b.lo or b.minQ
         if la and lb and la ~= lb then return la < lb end
         if la and not lb then return true end
         if lb and not la then return false end
@@ -2411,7 +2463,7 @@ function D.WhyLines()
     table.sort(keys, function(a, b) return tostring(dungeons[a].name) < tostring(dungeons[b].name) end)
     for _, key in ipairs(keys) do
         local d = dungeons[key]
-        local lo, hi = dungeonRange(d)
+        local lo, hi, from = dungeonRange(d)
         local text
         if where[key] then text = table.concat(where[key], "; ")
         elseif not lo then text = "left out: Questie has no quests or boss levels for it, so no level to go by"
@@ -2422,7 +2474,7 @@ function D.WhyLines()
                 or "left out: at your level but no run came of it (" .. #d.ids .. " quests)"
         end
         out[#out + 1] = string.format("  %s [%s] %s, %d quests: %s", tostring(d.name), tostring(key),
-            D.RangeText(lo, hi) or "level ?", #d.ids, text)
+            (D.RangeText(lo, hi) or "level ?") .. ((from and from ~= "game") and (" (" .. from .. ")") or ""), #d.ids, text)
     end
     return out
 end
@@ -2684,6 +2736,14 @@ function D.RowText(name, where, levels, count, dim)
     return string.format("%s%s: %s%s", tostring(name), levels and (" " .. dim(levels)) or "", tostring(count), where and dim(" (" .. where .. ")") or "")
 end
 
+-- Pure: where a level range came from, for a tooltip (0.35.957): nothing for the game's own.
+function D.FromWords(from)
+    if from == "guess" then return " (Flow's guess from its quests: the game hasn't listed it yet)" end
+    if from == "learned" then return " (as the game listed it before)" end
+    if from == "shared" then return " (as the game listed it for another player)" end
+    return ""
+end
+
 -- One dungeon's row (the Dungeons list and Lower level dungeons).
 local function runRow(run)
     local DQ = ns.dungeonQuests
@@ -2692,7 +2752,7 @@ local function runRow(run)
     local where = run.where or zone
     local lines = run.empty and { run.name, "- " .. D.EmptyWhy(run) } or D.CountLines(run)
     if not run.empty then lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour" end
-    if levels then table.insert(lines, 2, "- level " .. levels) end
+    if levels then table.insert(lines, 2, "- level " .. levels .. D.FromWords(run.lo and run.levelsFrom)) end
     if where then table.insert(lines, 2, "- its entrance: " .. where) end
     lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
         or (run.empty and "Click: its entrance, its map, and putting it on your route." or "Click: its quests, one by one, and putting it on your route.")
