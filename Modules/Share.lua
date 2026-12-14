@@ -199,6 +199,13 @@ function S.FactRecords(lines)
                 out[#out + 1] = line("fact", { { "type", "giverspot" }, { "quest", tonumber(quest) }, { "npc", tonumber(npc) },
                     { "said", tonumber(said) }, { "map", tonumber(map) }, { "x", S.Pct(x) }, { "y", S.Pct(y) } })
             end
+        elseif t == "D" then
+            -- (0.35.957) A dungeon's levels as the game listed them (Nav/DungeonLevels.lua).
+            local area, wing, lo, hi = l:match("^D|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if area then
+                out[#out + 1] = line("fact", { { "type", "dungeonlevels" }, { "area", tonumber(area) }, { "wing", wing ~= "" and wing or nil },
+                    { "lo", tonumber(lo) }, { "hi", tonumber(hi) } })
+            end
         end
     end
     return out

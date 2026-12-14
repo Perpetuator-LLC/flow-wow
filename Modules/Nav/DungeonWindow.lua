@@ -136,6 +136,7 @@ end
 function DW.RangeText(d)
     if type(d) ~= "table" then return nil end
     local lo, hi = d.minQ, d.maxQ
+    if d.lo then lo, hi = d.lo, d.hi end   -- (0.35.957) the dungeon's levels as the game has them (D:Catalog)
     if not lo then return nil end
     if not hi or hi == lo then return tostring(lo) end
     return lo .. "-" .. hi

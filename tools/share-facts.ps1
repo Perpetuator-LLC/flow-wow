@@ -12,6 +12,7 @@
     N  a creature seen to give no reputation in a number of kills
     G  where a quest giver who walks a path offered a quest, or had none on offer (quest, NPC number, map spot)
     A  the strongest enemy that attacked an escort (quest, its level, its name)
+    D  a dungeon's levels as the game's group finder listed them (area number, wing, lowest, highest)
   Nothing about the player.
 
 .USAGE
@@ -85,7 +86,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'S' -and $f.Count -eq 6) {
@@ -144,6 +145,13 @@ foreach ($l in $lines) {
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$lv) -or $lv -lt 1 -or $lv -gt 90 `
             -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
         if (-not $inFoes.ContainsKey("$quest") -or $inFoes["$quest"].hi -lt $lv) { $inFoes["$quest"] = @{ quest = $quest; hi = $lv; name = $f[3] } }
+    } elseif ($f[0] -eq 'D' -and $f.Count -eq 5) {
+        # A dungeon's levels as the game listed them (Flow 0.35.957, Nav/DungeonLevels.lua): hi 0 = no top given.
+        $area = 0; $lo = 0; $hi = 0
+        if (-not [int]::TryParse($f[1], [ref]$area) -or $area -le 0 -or ($f[2] -ne '' -and $f[2] -notmatch '^[A-Za-z][A-Za-z ''-]{0,39}$') `
+            -or -not [int]::TryParse($f[3], [ref]$lo) -or $lo -lt 1 -or $lo -gt 90 `
+            -or -not [int]::TryParse($f[4], [ref]$hi) -or $hi -lt 0 -or $hi -gt 90 -or ($hi -ne 0 -and $hi -lt $lo)) { $bad++; continue }
+        $inLevels["$area|$($f[2])"] = @{ area = $area; wing = $f[2]; lo = $lo; hi = $hi }
     } elseif ($f[0] -eq 'G' -and $f.Count -eq 7) {
         # Where a giver who walks a path offered a quest (said 1) or had none on offer (said 0) (Flow 0.35.867, WhoGives.lua).
         $quest = 0; $npc = 0; $map = 0
@@ -158,13 +166,19 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- R\|(\d+)\|([^|]+)\|(-?\d+)\|(-?\d+)\|([01])\|(.*?)\s*$')
         if ($m.Success) {
             $rep[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ npc = [int]$m.Groups[1].Value; faction = $m.Groups[2].Value
                 lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value; b = [int]$m.Groups[5].Value; name = $m.Groups[6].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- D\|(\d+)\|([^|]*)\|(\d+)\|(\d+)\s*$')
+        if ($m.Success) {
+            $levels[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ area = [int]$m.Groups[1].Value; wing = $m.Groups[2].Value
+                lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- A\|(\d+)\|(\d+)\|(.*?)\s*$')
@@ -284,6 +298,12 @@ foreach ($key in $inFoes.Keys) {
     if (-not $foes.ContainsKey($key)) { $foes[$key] = $n; $added++ }
     elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
 }
+# A dungeon's levels: the game's latest word wins.
+foreach ($key in $inLevels.Keys) {
+    $n = $inLevels[$key]
+    if (-not $levels.ContainsKey($key)) { $levels[$key] = $n; $added++ }
+    elseif ($n.lo -ne $levels[$key].lo -or $n.hi -ne $levels[$key].hi) { $levels[$key] = $n; $updated++ }
+}
 # A giver's spot: added unless one is already right there, at most four per quest and kind.
 foreach ($key in $inGivers.Keys) {
     if (-not $givers.ContainsKey($key)) { $givers[$key] = New-Object System.Collections.ArrayList }
@@ -320,6 +340,8 @@ foreach ($key in (Sorted $spots.Keys)) {
     $parts = $key -split '\|'
     foreach ($p in $spots[$key]) { [void]$sb.AppendLine(('-- Q|{0}|{1}|{2}|{3}|{4}' -f $parts[0], $parts[1], $p.map, (Format-Num $p.x), (Format-Num $p.y))) }
 }
+$levelKeys = @($levels.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|')[1] })
+foreach ($key in $levelKeys) { $e = $levels[$key]; [void]$sb.AppendLine(('-- D|{0}|{1}|{2}|{3}' -f $e.area, $e.wing, $e.lo, $e.hi)) }
 $offerKeys = @($offers.Keys | Sort-Object { [int]$_ })
 $repKeys = @($rep.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|', 2)[1] })
 foreach ($key in $repKeys) { $r = $rep[$key]; [void]$sb.AppendLine(('-- R|{0}|{1}|{2}|{3}|{4}|{5}' -f $r.npc, $r.faction, $r.lo, $r.hi, $r.b, $r.name)) }
@@ -419,6 +441,14 @@ foreach ($quest in $giverQuests) {
     $npc = @(@($yes) + @($no) | Where-Object { $_ } | ForEach-Object { $_.npc })[0]
     $fmt = { param($list) (@($list | Where-Object { $_ } | ForEach-Object { '{{ {0}, {1}, {2} }}' -f $_.map, (Format-Num $_.x), (Format-Num $_.y) }) -join ', ') }
     [void]$sb.AppendLine(('        [{0}] = {{ n = {1}, yes = {{ {2} }}, no = {{ {3} }} }},' -f $quest, $npc, (& $fmt $yes), (& $fmt $no)))
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    dungeonLevels = {')
+foreach ($key in $levelKeys) {
+    $e = $levels[$key]
+    $luaKey = $(if ($e.wing) { "$($e.area):$($e.wing)" } else { "$($e.area)" })
+    $hiPart = $(if ($e.hi -gt 0) { ", hi = $($e.hi)" } else { '' })
+    [void]$sb.AppendLine(('        ["{0}"] = {{ lo = {1}{2} }},' -f $luaKey, $e.lo, $hiPart))
 }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('})')

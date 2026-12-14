@@ -228,6 +228,9 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Copy chat text**: `/flow chat copy [n]` puts the main chat window's last lines in Flow Copy. A Copy button on
   the chat window and clickable web addresses in chat are in Flow Settings, On your screen (off at first, not
   checked in game yet). From YourBIMpossible's pull request 61.
+- **Dungeon levels from the game** (0.35.957, not checked in game yet): a dungeon's level range is the one the
+  game's group finder lists, kept for when it doesn't list it and shared between players; Flow's guess from the
+  dungeon's quests only when the game never has. `/flow dungeonlevels` shows each with where it came from.
 - **Last run and bosses beaten** (dungeon entry): walking into a dungeon, Flow says how long your last run there
   took and, coming back mid-run, which bosses this visit has beaten. **Flow Boss Drops** (off at first, not
   tested yet: Loot and selling) shows a boss's drops during its fight. From YourBIMpossible's pull request 60.

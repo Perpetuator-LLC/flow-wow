@@ -254,6 +254,8 @@ function D:Snapshot(reason, spread)
         { "buttons up", function() if ns.extraButtons and ns.extraButtons.UpLines then for _, l in ipairs(ns.extraButtons.UpLines()) do print(l) end end end },
         { "moving buttons", function() if ns.MoveLines then for _, l in ipairs(ns.MoveLines()) do print(l) end end end },
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
+        -- (0.35.957: each dungeon's levels as the game has them beside Flow's guess. Nav/DungeonLevels.lua)
+        { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },
         { "quest marks", function() if c.quest then c.quest("") end end },
         -- (Your quests, skills and the route, for tools\route-check.ps1.)
         { "export", function() if c.export then c.export("dump") end end },

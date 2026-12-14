@@ -1,4 +1,4 @@
--- Self-tests for /flow help's text (0.35.953, Help.lua). An index of every command against the
+-- Self-tests for /flow help's text (0.35.957, Help.lua). An index of every command against the
 -- help found none it names that doesn't exist, 46 a player may want that it never named, and two
 -- lines that had gone stale. These keep the first true and check the new "More commands" topic.
 

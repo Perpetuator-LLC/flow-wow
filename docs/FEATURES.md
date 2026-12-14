@@ -11,7 +11,7 @@ in game, `/flow feedback` makes the text to paste.
 
 How this file is kept: a new feature, command, setting or view gets its line here in the same
 change, at the top of its group. `README.md` tells the same things at length, and
-`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since for 0.35.946 to 0.35.953):
+`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since for 0.35.946 to 0.35.957):
 255 lines here, 34 views, 167 `/flow` command words (160 commands and 7 other names for one),
 149 settings in Flow Settings and 26 rows in Flow Setup, 67 registry kinds, 12 tabs on the
 game's windows, 347 files in `Flow.toc`.

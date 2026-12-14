@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.957
+
+- **A dungeon's levels are the game's own now** (not checked in game yet). "Our dungeon levels don't align with
+  what the game shows." Flow had no level written down for any dungeon: it took the levels of the dungeon's
+  quests from Questie (and of its wings' bosses), so one level 1 quest made it "Blackrock Depths 1-60", and a
+  dungeon with no quests had no level at all.
+  - Flow now asks the game: the group finder's own list first, then the older dungeon list. It only reads them,
+    a few a frame after you log in, never in a fight.
+  - What the game said is kept, so a dungeon it doesn't list for you today still has the game's levels, and it
+    can be shared with every Flow player (`/flow places share`; game facts only).
+  - Only when the game has never listed a dungeon does Flow fall back to its guess from the quests, and the
+    row's tooltip says it's a guess.
+  - The Dungeons menu, Lower level and finished dungeons, and Flow Dungeon Quests' list all use the same answer.
+  - `/flow dungeonlevels` lists every dungeon with the game's levels, Flow's guess and which is used. The same
+    list is in the diagnostics, and a difference is noted as a problem. Which of the game's two pairs of numbers
+    (its limits or its suggestion) matches the list you see isn't known yet: the list prints both.
+
 ## 0.35.956
 
 - **Every buff of yours that's off is on its button's key, one after another, and so is one your group
@@ -60,7 +77,7 @@
 - For developers: two self-tests added in 0.35.947 and 0.35.951 failed through their own fault (a
   list of four asked for its fifth; made-up readings that never stood still). Fixed.
 
-## 0.35.953
+## 0.35.957
 
 - **Every feature in one list, and where to report a problem.** For players reading about Flow, not
   a change to how it plays.

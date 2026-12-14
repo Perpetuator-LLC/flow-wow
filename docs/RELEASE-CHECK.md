@@ -1,7 +1,7 @@
 # Release check: what to try in game before the next release
 
 The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
-changed after it, 0.35.746 to 0.35.953: about 200 versions, 300 changelog entries. It is cut down to
+changed after it, 0.35.746 to 0.35.957: about 200 versions, 300 changelog entries. It is cut down to
 what one person can do in an evening: the risky things first (the secure buttons, the route's
 rules, saved data), then each new view once, then small fixes in groups. Every entry the
 changelog marks "not checked in game yet" is here, marked **(unchecked)**.

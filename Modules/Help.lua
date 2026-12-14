@@ -85,7 +85,7 @@ ns:Register("help", "words", { order = 4, title = "Steps, objectives, waypoints"
     "A waypoint: a spot you set yourself (Ctrl + click the map, /flow way). The arrow goes there first; it's not part of the route.",
 } })
 
--- Commands a player may want that no other topic names (0.35.953: an index of every
+-- Commands a player may want that no other topic names (0.35.957: an index of every
 -- command against this text found 46 of them unlisted). One line a subject; what each
 -- does is in docs/FEATURES.md. Printouts for a report (/flow problems, /flow perf and
 -- the like) stay out: they're in the README's Commands.

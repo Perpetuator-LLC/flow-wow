@@ -300,6 +300,17 @@ hour; it's timed in `/flow perf` as "dungeon runs". A prepared run is a `navGoal
 the entrance. Inside, `D:FilterInside` keeps only that dungeon's quests, your waypoint and the
 party route. A gold key badge atop your quest list (Questie's tracker, else the Flow Tracker) suggests the best run (`D.KeyStatus`).
 
+`Modules/Nav/DungeonLevels.lua` (`ns.dungeonLevels`, 0.35.957) is where a dungeon's levels come from. Flow has none written
+down: `DL.Of(key, wing, guessLo, guessHi)` gives the game's (`DL.Scan` asks `C_LFGList.GetActivityInfoTable` and
+`GetLFGDungeonInfo` by number, `DL.PER_FRAME` a frame, once a session, never in a fight; `DL.Match` sets the entries against
+Flow's dungeons by name, a wing by the words after the dungeon's), else what the game listed before
+(`ns.db.facts.dungeonLevels`, kept by `DL.Learn`, shared as "D" lines by `tools\share-facts.ps1`), else another player's
+(`Learned\Facts.lua`), else the guess from Questie's quest levels (`from` = game, learned, shared, guess: `DL.Resolve`).
+`D.Levels` / `dungeonRange` in Dungeons.lua are the only readers (`run.lo`, `run.hi`, `run.levelsFrom`, `D:Catalog`'s `lo`, `hi`).
+`/flow dungeonlevels` and the diagnostics' "dungeon levels" list every dungeon with each answer (`DL.Rows`, `DL.Lines`); a
+difference, or names that don't line up at all, is a problem of kind "data" (`DL.Check`). `DL.PREFER` says which of the game's
+two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOURCES.md lists what else is hand-written.
+
 ### UI helpers
 
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
