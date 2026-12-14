@@ -107,6 +107,16 @@ Flow for WoW is a separate project from Flow Engine.
   set-up": Flow's own for your count and role (a healer's second button heals the group). Each number
   of buttons keeps its own set-up. Also `/flow jobs` (edit mode), `/flow jobs swap 2 3`,
   `/flow jobs buffs 3 on`, `/flow jobs default`, `/flow jobs print`.
+- **Buttons that stay while you use them, and go when you don't** (0.35.948, not checked in game yet):
+  food, a bandage or a drink after a fight is on the key of the button with the Rest job (it was a small
+  Alt icon on a button that didn't come up for it; the key's own spell waits on a free press meanwhile).
+  A button up for something that's due goes away when it has been shown 30 seconds and you haven't pressed
+  it, and comes back at a fight, when you leave a city or inn, when something else is due, or when you press
+  its key ("A button nobody presses goes away after half a minute", On your screen). Every press of buttons
+  2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has "Hide when there's nothing
+  to do" (as it comes) or "Always show" on its right-click menu and in Flow Settings, On your screen
+  (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
+  which press, or why not ("rest after a fight", `Modules/Rotation/RestWhy.lua`).
 - **Buttons you can count on after a fight** (0.35.875 to 0.35.879): a click on any small icon casts its
   press (a heal on a friendly target, else you). A button whose job is healing or curing keeps its key in a
   form ("In a form, a heal button's key waits until your health is critical" brings back the wait). When a
@@ -517,6 +527,17 @@ Flow for WoW is a separate project from Flow Engine.
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
+- **Tidy up** (0.35.950): Flow Quest Log's Tidy up button, or `/flow tidy`: the quests ready to hand in
+  (who takes each, where, and what to take out of your bank first), the ones Flow can't place (with what
+  your quest log says), the ones you could drop (why, and what dropping frees: the log slot, and the bag
+  and bank slots its things hold) and every quest thing you hold in your bags and bank with the quest it
+  waits for. Flow Improvements carries a line while a finished quest isn't on your route or there's
+  something to drop. Flow never drops a quest by itself.
+- **Shared quests are chosen** (0.35.950): a quest your party shares is accepted when it's on your route,
+  or it's about your level (3 above to 5 below), your log keeps more than 5 slots free, and it's a dungeon's
+  quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,
+  and a chat line says which were left and why. "Accept everything my party shares" (Flow Settings, In
+  a group; `/flow questshare all`) takes them all, as before.
 - **Flow Quest Log**: every quest in your log with one word for what to do with it: Do now (on your
   route), Later (held until a level, on the other continent, outside your zones; the reason says),
   Run (a dungeon's or a battleground's), or Could drop (it stands on its own and is held for your level
@@ -773,6 +794,14 @@ Flow for WoW is a separate project from Flow Engine.
   remove <item>`. Each character has its own list.
 - **Your materials in one plan**: `/flow materials` lists every material in your bags and bank, how many Flow keeps
   and for which profession (one you've only ticked "Keep for" keeps enough to skill 75), and where the spare goes.
+- **What you hold comes first** (0.35.952): the skill plan makes what gives skill from the materials already in
+  your bags and bank before it buys or farms anything ("Cook 12 Soothing Turtle Bisque (Cooking 130 to 142)", the
+  bank fetch before it, the spices bought on the way), and has you learn at the trainer, at its price, the recipes
+  you hold the materials for. Flow reads a profession trainer's list when you talk to one; until it has, one step
+  asks you to. A material is no longer kept just because some recipe takes it: one you haven't learned keeps 20
+  crafts' worth while a trainer can teach it, and nothing when no trainer you've seen does or it would be grey;
+  the rest is sold or posted and the reason says why. `/flow held` lists each material, its recipes, whether you
+  know them or where to learn them, and what was decided.
 - **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
   Shipping Label, for a hand-in that pays Merchant's Favor.
   A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
@@ -1050,7 +1079,7 @@ Flow for WoW is a separate project from Flow Engine.
 `/flow bind`, `/flow fights`, `/flow talents`, `/flow splash`, `/flow perf`, `/flow log auto`,
 `/flow test`, `/flow api`, `/flow copy` (what Flow said lately, ready to copy), `/flow nearfirst`,
 `/flow dungeons`, `/flow zones`, `/flow threat`, `/flow meters`, `/flow selfbutton`, `/flow selfkey`,
-`/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow keepsets`,
+`/flow leftovers`, `/flow banker`, `/flow inventory`, `/flow questbags`, `/flow tidy`, `/flow keepsets`,
 `/flow legs`, `/flow trader`, `/flow hop`, `/flow where`, `/flow price <item>`, `/flow combo`,
 `/flow goal`, `/flow cooldowns`, `/flow cleanmap`, `/flow height`, `/flow audioreset` (WoW silent after your
 speakers came back from a sleeping screen or Remote Desktop).

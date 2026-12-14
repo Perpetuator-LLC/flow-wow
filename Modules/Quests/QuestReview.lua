@@ -39,6 +39,8 @@ local QR = {}
 ns.questReview = QR
 
 QR.HIGH = 4          -- levels above you that make a quest on its own one to drop
+QR.OLD = 5           -- (0.35.950) a dungeon's quest more than this many levels under you: could drop (Dungeons.lua's floor)
+QR.GREY = 10         -- (0.35.950) any quest on its own this many under you and off your route: could drop (QuestLevels.lua's grey)
 QR.ROWS = 16
 QR.ROW_H = 18
 QR.WORDS = { now = "Do now", later = "Later", run = "Run", drop = "Could drop" }
@@ -100,15 +102,35 @@ function QR.Verdict(i)
         return word, tostring(why) .. "; " .. RV.Words(i.rival, i.title, "log"), more
     end
     if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)", QR.PartOf(i) end
-    if i.dungeon then return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run" end
-    if i.battleground then return "run", "a battleground's quest" end
+    -- (0.35.950) A finished quest is one to hand in, a dungeon's too ("Run" hid Chief Engineer Scooty's and
+    -- Elder Knowledge's hand-ins). And a run you won't make isn't worth its slot: a dungeon's quest more
+    -- than QR.OLD levels under you, a battleground's while battlegrounds are off your route (i.bgOff).
+    local ready = i.complete or i.parked
+    local below = (i.level and i.myLevel) and (i.myLevel - i.level) or 0
+    if i.dungeon and not ready then
+        if below > QR.OLD then
+            return "drop", string.format("for %s, level %d: %d levels under you, next to no XP for the run", tostring(i.dungeon), i.level, below), QR.PartOf(i)
+        end
+        return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run"
+    end
+    if i.battleground and not ready then
+        if i.bgOff then return "drop", "a battleground's quest, and battlegrounds are off your route (Flow menu, Route)", QR.PartOf(i) end
+        return "run", "a battleground's quest"
+    end
     -- (0.35.813) parked: what it asks for waits in your bank for the hand-in across the sea (Flow
     -- Banker): the game calls it unfinished, but it's ready to hand in, and the reason says where it is.
     local banked = i.parked and " (its item is in your bank)" or ""
-    if i.onRoute then return "now", ((i.complete or i.parked) and "ready to hand in: on your route" or "on your route") .. banked end
+    if i.onRoute then return "now", ((i.complete or i.parked) and "ready to hand in: on your route" or "on your route") .. banked .. QR.ToWords(i) end
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
+    -- (0.35.950) A custom route in force sets every other step aside (Focus.lua): that's why it isn't on
+    -- your route, not your zones. "Your route is one step" with 29 quests in the log read as nothing to do.
+    local aside = i.aside and ("; your custom route (" .. tostring(i.aside) .. ") leaves it out") or ""
     if i.complete or i.parked then
-        return "later", (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked
+        return "later", (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked .. QR.ToWords(i) .. aside
+    end
+    -- (0.35.950) Far under you, on its own and not on your route: next to no XP now (QuestLevels.lua's grey).
+    if not i.chainAfter and below >= QR.GREY then
+        return "drop", string.format("on its own, level %d: %d levels under you, next to no XP", i.level, below), QR.PartOf(i) .. " " .. QR.Matters(i)
     end
     local high = i.level and i.myLevel and (i.level - i.myLevel) >= QR.HIGH
     if not i.chainAfter and (i.heldAt or high) then
@@ -120,7 +142,14 @@ function QR.Verdict(i)
     if i.heldAt then return "later", string.format("until level %d (or in a group)", i.heldAt) end
     if away then return "later", "in " .. contName(i.cont) end
     if i.held then return "later", tostring(i.held) end
+    if i.aside then return "later", "set aside by your custom route (" .. tostring(i.aside) .. "): clear it and it's back" end
+    if i.steps == 0 then return "later", "Flow can't place it: your quest log says how" end
     return "later", "not on your route now (outside your zones?)"
+end
+-- (0.35.950) Pure: who a finished quest is handed in to, and where: " (to Melisara, Hillsbrad Foothills)", or "".
+function QR.ToWords(i)
+    if not ((i.complete or i.parked) and type(i.handTo) == "string") then return "" end
+    return " (to " .. i.handTo .. (i.handZone and (", " .. tostring(i.handZone)) or "") .. ")"
 end
 
 -- Pure: rows sorted: Do now, Could drop, Later, Run; then by level.
@@ -196,16 +225,36 @@ function QR.Facts()
     end
     local planned = {}
     for _, s in ipairs(N and N.plan or {}) do planned[s.goal.key] = true end
-    local function look(list, isBlocked)
+    local bgOff = not (N and N.Includes and N:Includes("battlegrounds"))
+    for _, f in pairs(facts) do
+        f.steps = 0
+        local okB, bg = pcall(function() return Q.IsBattleground and Q.IsBattleground(Q:QuestieGet("GetQuest", f.id), nil) end)
+        if okB and bg then f.battleground = true end
+        f.bgOff = bgOff
+    end
+    local seen = {}
+    local function look(list, isBlocked, aside)
         for _, g in ipairs(list or {}) do
-            local f = facts[questOf(g.key) or -1]
+            local f = not seen[g.key] and facts[questOf(g.key) or -1] or nil
             if f then
+                seen[g.key] = true
+                f.steps = f.steps + 1
+                if aside then f.aside = f.aside or aside end
+                if type(g.key) == "string" and g.key:find(":done$") then
+                    local who, pt1 = g.npcs and g.npcs[1], g.points and g.points[1]
+                    if type(who) == "string" then f.handTo = f.handTo or who end
+                    if pt1 and pt1.map and not f.handMap then
+                        f.handMap = pt1.map
+                        f.handZone = ns.questBags and ns.questBags.MapName and ns.questBags.MapName(pt1.map) or nil
+                    end
+                end
+                if g.points and g.points[1] and g.points[1].map then f.placed = true end
                 if planned[g.key] then f.onRoute = true end
                 if g.parkedFor then f.parked = true end   -- (0.35.813: its hand-in's things are parked in your bank)
                 f.cont = f.cont or contOf(g)
                 local pt = g.points and g.points[1]
                 f.stepMap = f.stepMap or (pt and pt.map)
-                if isBlocked then
+                if isBlocked or (aside and g.blockedBy) then
                     if g.heldAt and (not f.heldAt or g.heldAt > f.heldAt) then f.heldAt = g.heldAt end
                     f.held = f.held or (N.ShortBlocked and N.ShortBlocked(g, 60)) or g.blockedShort
                 end
@@ -217,7 +266,15 @@ function QR.Facts()
         look(N:Goals(), false)
         look(N.blockedGoals, true)
         look(N.hiddenGoals, false)
+        -- (0.35.950) And the steps a custom route in force sets aside (Focus.lua, F.SetAside): each quest
+        -- still says where it stands and who takes it.
+        local F = ns.focus
+        if F and F.SetAside then
+            local okA, all, words = pcall(F.SetAside)
+            if okA and all then look(all, false, words or "yours") end
+        end
     end
+    for _, f in pairs(facts) do if f.onRoute then f.aside = nil end end
     -- Its chain: does a quest follow it? How far along its quest line are you?
     local QL = ns.questLine
     for id, f in pairs(facts) do
@@ -313,7 +370,10 @@ function QR.Rows()
         local badge = f.dungeon and "D" or ((f.chainN or 1) > 1 and string.format("%d/%d", f.chainAt, f.chainN)) or nil
         rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, more = more, level = f.level, cont = f.cont,
             badge = badge, line = f.line, lineFirst = f.lineFirst, complete = f.complete, inLog = true,
-            zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap }
+            zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap,
+            -- (0.35.950: for the tidy list, Tidy.lua)
+            parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
+            aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont }
     end
     return QR.Sort(rows)
 end
@@ -385,7 +445,8 @@ QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set =
 QR.zoneState = nil                       -- the Zones view's zones: { here = bool, set = { [zone] = true } }; nil: here
 QR.sortBy = { log = "what", zones = "what" }
 QR.WIDTH = 720
-QR.DETAILS_H = 84
+QR.DETAILS_H = 98    -- (0.35.950: a line more, what you hold of the quest)
+QR.onlyWords = nil   -- (0.35.950) the summary line while QR.only is set by another view (Tidy.lua); nil: the quests left behind
 QR.COLS = { "word", "log", "title", "zone", "badge", "level" }
 QR.HEADS = { word = "What", log = "Log", title = "Quest", zone = "Zone", badge = "Line", level = "Lv" }
 QR.HEAD_TIPS = {
@@ -706,7 +767,10 @@ function QR.DetailLines(r)
     local where = okP and place or (r.zoneName and ("In " .. tostring(r.zoneName) .. ".")) or nil
     local line = r.badge == "D" and "A dungeon's quest." or (r.line and QR.LineText(r.line, r.lineFirst)) or "On its own: no quest line."
     lines[3] = "|cff999999" .. (where and (where .. " ") or "") .. line .. "|r"
-    lines[4] = "|cff777777Click: Flow Quest Line." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
+    -- (0.35.950) What you hold of it, bags and bank, and what dropping it frees (Tidy.lua).
+    local okT, held = pcall(function() return ns.tidy and ns.tidy.RowLine and ns.tidy.RowLine(r) end)
+    if okT and held then lines[#lines + 1] = "|cffd0c080" .. held .. "|r" end
+    lines[#lines + 1] = "|cff777777Click: Flow Quest Line." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
     return lines
 end
 function QR.ShowDetails(lines)
@@ -925,9 +989,17 @@ local function build()
     f.detailPanel = d
     f.all = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.all:SetSize(140, 22)
-    f.all:SetPoint("BOTTOMLEFT", 10, 10)
     f.all:SetText("Show every quest")
-    f.all:SetScript("OnClick", function() QR.only = nil; QR.Refresh() end)
+    f.all:SetScript("OnClick", function() QR.only, QR.onlyWords = nil, nil; QR.Refresh() end)
+    -- (0.35.950) Tidy up: only the quests to hand in, to drop, and those Flow can't place (Tidy.lua).
+    f.tidy = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.tidy:SetSize(90, 22)
+    f.tidy:SetPoint("BOTTOMLEFT", 10, 10)
+    f.all:SetPoint("LEFT", f.tidy, "RIGHT", 6, 0)
+    f.tidy:SetText("Tidy up")
+    f.tidy:SetScript("OnClick", function() QR.TidyClick() end)
+    f.tidy:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffTidy up|r", QR.TIDY_TIP }) end)
+    f.tidy:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
     f.more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.more:SetPoint("BOTTOMRIGHT", -12, 16)
     f:Hide()
@@ -1005,12 +1077,13 @@ function QR.Paint()
     else
         local n = {}
         for _, r in ipairs(f.list or {}) do n[r.word] = (n[r.word] or 0) + 1 end
-        f.sum:SetText(QR.only and string.format("The quests you left behind that could be dropped: %d.", #rows)
+        f.sum:SetText(QR.only and (QR.onlyWords or string.format("The quests you left behind that could be dropped: %d.", #rows))
             or (string.format("%d quests: %d to do now, %d could drop, %d later, %d for a run.", #(f.list or {}),
                 n.now or 0, n.drop or 0, n.later or 0, n.run or 0)
                 .. (#rows < #(f.list or {}) and string.format("\n|cff888888Showing %d (the headers choose).|r", #rows) or "")))
     end
     f.all:SetShown(view == "log" and QR.only ~= nil)
+    f.tidy:SetShown(view == "log")
     QR.offset = math.max(0, math.min(QR.offset or 0, #rows - QR.ROWS))
     f.more:SetText(#rows > QR.ROWS and string.format("%d-%d of %d: scroll for more", QR.offset + 1, math.min(#rows, QR.offset + QR.ROWS), #rows) or "")
     for i = 1, QR.ROWS do
@@ -1064,9 +1137,16 @@ function QR.SetView(view)
     if QR.view == "zones" then QR.only = nil end
     pcall(QR.Refresh)
 end
-function QR:Show(only, view)
+-- (0.35.950) The Tidy up button: the quests to hand in, to drop and those Flow can't place.
+QR.TIDY_TIP = "Shows only the quests ready to hand in (and who takes them), the ones you could drop and the ones Flow can't place. Point at one: the panel says what you hold of it and what dropping it frees. Nothing is dropped by itself. /flow tidy prints the list, with every quest thing in your bags and bank."
+function QR.TidyClick()
+    if ns.tidy and ns.tidy.Open then return ns.tidy.Open() end
+end
+-- only: { [questID] = true } to show just those; words: the summary line over them (nil: "the quests you left behind").
+function QR:Show(only, view, words)
     frame = frame or build()
     QR.only, QR.offset = only, 0
+    QR.onlyWords = only and words or nil
     QR.view = (view == "zones") and "zones" or "log"
     frame:Show()
     QR.Refresh()

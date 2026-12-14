@@ -713,6 +713,16 @@ function J.MenuItems(b)
         tip = "Ticked: this button's heals go on the player your mouse is over (a party frame, or the player). Not ticked: on a friendly player you target, else you.",
         refresh = function(it) it.checked = J.Hover(b) end,
         func = function() if not InCombatLockdown() then J.SetHover(b, not J.Hover(b)) end end }
+    -- (0.35.948) Buttons 2 to 4: go away with nothing to do (as they come), or stay for good, showing what
+    -- the key casts (ButtonsStay.lua). Button 1 is the Flow key: it has its own rules.
+    local BS = ns.buttonsStay
+    if b >= 2 and BS then
+        for _, c in ipairs(BS.CHOICES) do
+            items[#items + 1] = { text = c.text, tip = c.tip, radio = true, checked = BS.Always(b) == c.always, stay = true, disabled = fight,
+                refresh = function(it) it.checked = BS.Always(b) == c.always end,
+                func = function() BS.SetAlways(b, c.always) end }
+        end
+    end
     for n = 1, 2 do
         local k = J.KeyOf(b, n)
         local C = ns.cast

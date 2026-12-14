@@ -299,6 +299,9 @@ function BB.IdleWhat(o)
     if o.fill and o.standby then return "standby" end
     local what = BB.WhenIdle(o.always, o.heal ~= nil and o.hostile)
     if what == "hide" and o.fill and o.heal then return "heal" end
+    -- (0.35.948) "Always show" with no heal on this button (it fights, or buffs): what its key casts by the
+    -- one plan (o.key), so the choice works whatever the button's jobs are.
+    if what == "hide" and o.fill and o.key then return "key" end
     return what
 end
 
@@ -1241,8 +1244,10 @@ local function tick(_, dt)
     local s = BB.Pick(live, itemBuff, recover, camp, fish, recover ~= nil and recover == liveCure)
     -- (0.35.843) Button 2's key is the one plan's (ButtonPlan.lua): its jobs, nothing twice. Nothing of
     -- its due now: it goes away, like buttons 3 and 4. Fishing stays its own while it fishes.
+    local planKey   -- (0.35.948: what its key casts by the plan, due or not: "Always show" shows it)
     if ns.buttonPlan then
         local okR, row, anyDue = pcall(ns.buttonPlan.RowDue, 2, false)
+        planKey = okR and row and row.key or nil
         s = okR and row and anyDue and row.key or nil
         if fish then s = fish end
     end
@@ -1269,6 +1274,16 @@ local function tick(_, dt)
         local okN, names = pcall(ns.buttonPlan.DueNames, 2, false)
         if okN and names and names ~= "" then BB.keyWhy = "due: " .. names end
     end
+    -- (0.35.948) Shown and not pressed for a while: it goes quiet until something changes (ButtonsStay.lua).
+    -- Not with an enemy targeted (a fight is near), nor while it fishes.
+    local BS = ns.buttonsStay
+    local gone
+    if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not fish then
+        local hostileNow = E.lastCtx ~= nil and E.lastCtx.hostile == true
+        local okI, ids = pcall(ns.buttonPlan.DueIds, 2, false)
+        local okQ, q = pcall(BS.Quiet, 2, (s and not hostileNow and okI) and ids or nil, GetTime(), hostileNow)
+        if s and okQ and q == true then gone = BS.QuietWords(BB.keyWhy); s = nil end
+    end
     if not s then
         local K = ns.careKeys
         local ctxR = E.lastCtx
@@ -1281,10 +1296,16 @@ local function tick(_, dt)
                 stealthed = BB.Stealthed(), knows = function(spell) return E:Knows(spell) end })
             standby = okS and st or nil
         end
-        local what = BB.IdleWhat({ fill = BB.FillKey(), always = cfg().always == true, standby = standby, heal = heal, hostile = hostile })
-        BB.keyWhy = "nothing due: " .. what .. (standby and (" (ready spell " .. standby.spell .. ")") or "")
+        local what = BB.IdleWhat({ fill = BB.FillKey(), always = cfg().always == true, standby = standby, heal = heal, hostile = hostile,
+            key = planKey and (planKey.spell or planKey.item) and planKey or nil })
+        BB.keyWhy = (gone or "nothing due") .. ": " .. what .. (standby and (" (ready spell " .. standby.spell .. ")") or "")
         if what == "standby" then
             s = standby
+        elseif what == "key" then
+            s = {}
+            for k, v in pairs(planKey) do s[k] = v end
+            s.standby, s.dim = true, true
+            s.reason = "Nothing due: what this key casts now (this button is set to always show)."
         elseif what == "next" then
             s = pickUpcoming(GetTime() - liveAt < 1 and liveNext or nil)
         elseif what == "heal" then
@@ -1321,8 +1342,12 @@ local function tick(_, dt)
                 paint(keep or BB.Idle(), false)
             end
             local keptUp = ns.buttonPreview and ns.buttonPreview.active
-            if btn:IsShown() and not keptUp then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
-            BB.NoteUp(keptUp and btn:IsShown() or false, keptUp and "edit mode shows every button" or "nothing due")
+            -- (0.35.948) You just pressed it: it stays a few seconds from each press (ButtonsStay.lua).
+            local okP, pressed = pcall(function() return BS and BS.PressedUp(2, GetTime()) end)
+            pressed = okP and pressed or false
+            if btn:IsShown() and not (keptUp or pressed) then btn:Hide() end   -- (0.35.577: not while Ctrl shows it to move)
+            BB.NoteUp((keptUp or pressed) and btn:IsShown() or false,
+                (keptUp and "edit mode shows every button") or (pressed and BS.PRESSED_WORDS) or gone or "nothing due")
             return
         end
     end

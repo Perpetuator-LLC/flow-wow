@@ -36,7 +36,14 @@ local function runOne(name, fn, acc)
     local t = setmetatable({ n = 0, fails = {} }, T)
     -- (0.35.825) While a test runs, what it sets off isn't the player's (RouteWatch.lua RW.Mine).
     if ns.tests then ns.tests.running = true end
+    -- (0.35.947) The verdicts on your bags as they stood, put back when the test forgot them (D.TestKeep).
+    local D = ns.disposition
+    if D and D.TestKeep and D.TestBack then pcall(D.TestKeep) else D = nil end
     local ok, err = pcall(fn, t)
+    if D then
+        local okB, forgot = pcall(D.TestBack)
+        if okB and forgot then acc.forgot = (acc.forgot or 0) + 1; acc.forgotNow = true end
+    end
     if ns.tests then ns.tests.running = nil end
     -- (0.35.803) When the tests last ran: a route change right after them may be theirs (RouteWatch.lua).
     if ns.tests then ns.tests.lastAt = time() end
@@ -66,19 +73,62 @@ function ns.tests.SlowestText(list)
     if not list or #list == 0 then return nil end
     local bits = {}
     for _, e in ipairs(list) do bits[#bits + 1] = string.format("%s %.0f ms", tostring(e[1]):sub(1, 60), e[2]) end
-    return "slowest tests: " .. table.concat(bits, "; ")
+    local text = "slowest tests: " .. table.concat(bits, "; ")
+    -- (0.35.947) Then by area, and what forgetting the verdicts cost.
+    local areas = ns.tests.AreasText and ns.tests.AreasText(list.areas)
+    if areas then text = text .. "\n  " .. areas end
+    local forgot = ns.tests.ForgotText and ns.tests.ForgotText(list.forgot, list.forgotMs)
+    if forgot then text = text .. "\n  " .. forgot end
+    return text
 end
+-- (0.35.947) Where a run's time went, beyond its slowest few: 12 tests were 3.5 s of 8.5 s on 0.35.945 and
+-- the other 5 s (1469 tests) had no name. By area (a test's name up to its first colon), and what the
+-- tests that forgot the verdicts on your bags cost together.
+-- Pure: times { [name] = ms } -> { { area, ms, tests }... } the most first, at most n
+function ns.tests.Areas(times, n)
+    local by, list = {}, {}
+    for name, ms in pairs(times or {}) do
+        local area = tostring(name):match("^([^:]+):") or "(no area)"
+        local e = by[area]
+        if not e then e = { area, 0, 0 }; by[area] = e; list[#list + 1] = e end
+        e[2], e[3] = e[2] + ms, e[3] + 1
+    end
+    table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+    for i = #list, (n or 10) + 1, -1 do list[i] = nil end
+    return list
+end
+-- Pure: "by area (tests in it): click 3100 ms (212); banker 900 ms (31)", or nil.
+function ns.tests.AreasText(list)
+    if not list or #list == 0 then return nil end
+    local bits = {}
+    for _, e in ipairs(list) do bits[#bits + 1] = string.format("%s %.0f ms (%d)", tostring(e[1]):sub(1, 24), e[2], e[3]) end
+    return "by area (tests in it): " .. table.concat(bits, "; ")
+end
+-- Pure: how the tests that forgot the verdicts did, or nil when none did.
+function ns.tests.ForgotText(n, ms)
+    if not n or n == 0 then return nil end
+    return string.format("%d test(s) forgot the verdicts on your bags (put back after each), %.0f ms together", n, ms or 0)
+end
+ns.tests.SLOWEST = 25
 local function run(filter)
     local acc = { passed = 0, failed = 0, checks = 0, out = {} }
     local clock, times = debugprofilestop, {}
+    local forgotMs = 0
     for name, fn in ns:Each("test") do
         if not filter or filter == "" or name:lower():find(filter:lower(), 1, true) then
             local t0 = clock and clock()
+            acc.forgotNow = nil
             runOne(name, fn, acc)
-            if t0 then times[name] = clock() - t0 end
+            if t0 then
+                times[name] = clock() - t0
+                if acc.forgotNow then forgotMs = forgotMs + times[name] end
+            end
         end
     end
-    acc.slowest = ns.tests.Slowest(times, 12)
+    acc.slowest = ns.tests.Slowest(times, ns.tests.SLOWEST)
+    -- (Carried on the list itself, so whoever keeps or prints the slowest has them too.)
+    acc.slowest.areas = ns.tests.Areas(times, 10)
+    acc.slowest.forgot, acc.slowest.forgotMs = acc.forgot or 0, forgotMs
     return acc.passed, acc.failed, acc.checks, acc.out, acc.slowest
 end
 
@@ -4613,7 +4663,8 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
     t:eq(v({ level = 37, heldAt = 35, chainAfter = true, cont = 0 }), "later", "Goblin Sponsorship: a chain goes on after it: later, not drop")
     t:eq(v({ level = 35, complete = true, cont = 0 }), "later", "Martek the Exiled, finished: never one to drop")
     t:eq(v({ level = 33, onRoute = true, cont = 0 }), "now", "a step on your route: do now")
-    t:eq(v({ level = 26, dungeon = "Shadowfang Keep", cont = 0 }), "run", "The Book of Ur: for a dungeon run")
+    t:eq(v({ level = 28, dungeon = "Shadowfang Keep", cont = 0 }), "run", "a dungeon's quest near your level: for a dungeon run")
+    t:eq(v({ level = 26, dungeon = "Shadowfang Keep", cont = 0 }), "drop", "The Book of Ur, 6 levels under you (0.35.950): could drop")
     t:eq(v({ level = 30, battleground = true }), "run", "a battleground's: for a run too")
     local w2, why2 = v({ level = 30, cont = 1 })
     t:eq(w2, "later", "your level, on the other continent: later")

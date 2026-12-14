@@ -1090,7 +1090,44 @@ function P.AskedWords(last, most)
         last.far or 0, last.air or 0, last.legs or 0, most.far or 0, most.air or 0, most.legs or 0)
 end
 -- Returns the trip: { { goal, point, leg, cum }, ..., dropped = { text } }
+-- (0.35.949) The slow plans, kept (the last P.SLOW_KEEP, in the saved data: the log rolls over). The ordering
+-- is one piece of work in one frame; spreading it over frames is a job of its own (the planner's answer
+-- is used the moment it's asked for), and what to cut first depends on which plans are the slow ones:
+-- how many steps made the cut, how many distances they asked and of what kind, and what was asked of it.
+P.SLOW_MS, P.SLOW_KEEP = 40, 8
+local planT0
+-- Pure: one slow plan in words. r: { ms, steps, visits, far, air, legs, first, asked, keep, tour, here, at }
+function P.SlowLine(r)
+    local asks = {}
+    if r.asked then asks[#asks + 1] = "asked first: " .. tostring(r.asked) end
+    if r.keep then asks[#asks + 1] = "kept first if close: " .. tostring(r.keep) end
+    if r.tour then asks[#asks + 1] = "a tour of " .. tostring(r.tour) end
+    if r.here then asks[#asks + 1] = tostring(r.here) .. " step(s) of this zone first" end
+    return string.format("%s: %.0f ms; %d step(s) in the cut, %d visit(s) planned; %d distances (%d asked the flights, %d your trips); first: %s%s",
+        tostring(r.at or "?"), r.ms or 0, r.steps or 0, r.visits or 0, r.far or 0, r.air or 0, r.legs or 0, tostring(r.first or "none"),
+        #asks > 0 and ("; " .. table.concat(asks, ", ")) or "")
+end
+local function countOf(t) local n = 0 for _ in pairs(type(t) == "table" and t or {}) do n = n + 1 end return n > 0 and n or nil end
+function P.NoteSlow(ms, steps, visits, ask, opt, first)
+    local nav = ns.db and ns.db.nav
+    if not nav or (ns.tests and ns.tests.running) then return nil end
+    nav.slowPlans = nav.slowPlans or {}
+    local r = { ms = ms, steps = steps, visits = visits, far = ask.far, air = ask.air, legs = ask.legs, first = first,
+                asked = opt.first, keep = opt.keep, tour = countOf(opt.tour), here = countOf(opt.here), at = date and date("%d %b %H:%M") or nil,
+                version = ns.tests and ns.tests.Version and ns.tests.Version() or nil }
+    table.insert(nav.slowPlans, 1, r)
+    for i = #nav.slowPlans, P.SLOW_KEEP + 1, -1 do nav.slowPlans[i] = nil end
+    return r
+end
+function P.SlowLines()
+    local list = ns.db and ns.db.nav and ns.db.nav.slowPlans or {}
+    local out = { string.format("Flow: plans that took %d ms or more (the last %d kept; ordering the steps is one frame's work): %s", P.SLOW_MS, P.SLOW_KEEP,
+        #list == 0 and "none kept" or tostring(#list)) }
+    for _, r in ipairs(list) do out[#out + 1] = "  " .. P.SlowLine(r) .. (r.version and (" (Flow " .. tostring(r.version) .. ")") or "") end
+    return out
+end
 function P:Plan(p, goals, opts)
+    planT0 = debugprofilestop and debugprofilestop() or nil
     asked.far, asked.air, asked.legs = 0, 0, 0
     planMark()
     P.firstRefused = nil   -- (this plan's own, below)
@@ -1296,6 +1333,9 @@ function P:Plan(p, goals, opts)
         pcall(ns.problems.Note, "perf", P.PERF, "one plan asked over " .. P.ASK_WARN .. " distances")
     end
     if ns.perf.PartsLabel then ns.perf.PartsLabel(P.PERF, P.AskedWords(asked, most), 7) end
+    -- (0.35.949) A slow plan says what it was: "one run took 50 ms or more" x21 named no plan.
+    local took = planT0 and debugprofilestop and (debugprofilestop() - planT0) or 0
+    if took >= P.SLOW_MS then pcall(P.NoteSlow, took, #stops, #plan, asked, OPT, plan[1] and plan[1].goal and plan[1].goal.key) end
     return plan
 end
 

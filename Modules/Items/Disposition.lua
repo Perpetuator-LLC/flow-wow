@@ -359,7 +359,7 @@ local function warmBank()
     end
 end
 local function warmStart()
-    -- (0.35.946) The bank's things again when they were in the queue being dropped: the verdicts forgotten
+    -- (0.35.952) The bank's things again when they were in the queue being dropped: the verdicts forgotten
     -- midway (a bag change, a price read) began again with your bags only, the functions left with
     -- D.WhenWarm(fn, true) ran with the bank undecided, and D.Warmed(true) then said no (the self-test
     -- of 13 Dec: "all decided, the bank's things too: got false", 59 left).
@@ -400,6 +400,32 @@ function D.WarmStep(budget, clock)
         warm.waiting = {}
         for _, fn in ipairs(list) do pcall(fn) end
     end
+    return true
+end
+-- (0.35.947) For the self-tests: the verdicts as they stand, and back. A test that forgets them (a setting
+-- flipped and put back, a click on a To sell line) left the next test that fills a list to decide every
+-- bag and bank item again, about 1 ms each: the Flow Banker click tests were the slowest of every run.
+-- The tests put back what they touch, so the verdicts from before one hold after it.
+--   D.TestKeep() before a test; D.TestBack() after -> true when the test had forgotten them
+local kept = { cache = {}, over = {} }
+function D.TestKeep()
+    wipe(kept.cache); wipe(kept.over)
+    for k, v in pairs(cache) do kept.cache[k] = v end
+    for k, v in pairs(overMemo) do kept.over[k] = v end
+    kept.gen, kept.done, kept.bank = D.gen, (not warm.pending) and warm.i > warm.n, warm.bank
+end
+function D.TestBack()
+    if kept.gen == nil or kept.gen == D.gen then kept.gen = nil return false end
+    wipe(cache); wipe(overMemo)
+    for k, v in pairs(kept.cache) do cache[k] = v end
+    for k, v in pairs(kept.over) do overMemo[k] = v end
+    -- (All decided before: all decided now. Still deciding before: from the start, as after any change.)
+    if kept.done then
+        warm.pending, warm.i, warm.bank = false, warm.n + 1, kept.bank
+    else
+        warm.pending = true
+    end
+    kept.gen = nil
     return true
 end
 do
@@ -657,6 +683,11 @@ end
 -- profession's window, otherwise by kind of material.
 reg("professionMaterial", 25, function(i)
     i.outgrown = nil
+    i.notKept = nil
+    -- (0.35.952, HeldMats.lua) more: how many a profession keeps for recipes you haven't learned yet;
+    -- notes: what's said after such a recipe's name.
+    local more, notes = {}, {}
+    local HM = ns.heldMats
     -- Every profession you have that uses it (recipes you've seen in a
     -- profession window, Flow's levelling guides, then by kind of material).
     local found, order, planned = {}, {}, {}
@@ -665,7 +696,7 @@ reg("professionMaterial", 25, function(i)
     -- nothing; one you mean to take up later keeps its materials.)
     local PR = ns.professions
     -- (0.35.600: "keep for", as many crafts as you like: PR.KeptFor.)
-    local function add(prof, what)
+    local function add(prof, what, fromGuide)
         -- Professions you have, and ones in your plan you haven't learned yet.
         if found[prof] then return end
         if PR and PR.Keeps then
@@ -677,7 +708,38 @@ reg("professionMaterial", 25, function(i)
             i.outgrown[prof] = past
             return
         end
+        if not fromGuide and type(what) == "string" then
+            local KAx = ns.keepAmount
+            if ns.api.Skill(prof) == nil then
+                -- (0.35.952) A profession you haven't learned (in your plan, or "keep for"): only what
+                -- its levelling guide takes in its first stretch is kept. A recipe off the guide was
+                -- "can't tell", so all of it was kept: Swiftthistle "for Alchemy: Fermenter".
+                -- (Where the guide does take it, the guide's loop below adds it, by the guide's recipe.)
+                if KAx and D.HasGuide(prof) then
+                    i.notKept = i.notKept or {}
+                    i.notKept[prof] = D.NotLearnedText(prof, what, KAx.LATER_TO)
+                    return
+                end
+            elseif HM and HM.Use and not (KAx and KAx.ODD[prof]) then
+                -- (0.35.952) A profession of yours: every recipe that takes it, judged (HeldMats.lua).
+                -- One you haven't learned keeps a bounded amount while it can be learned, and nothing
+                -- when no trainer you've seen teaches it or it would be grey.
+                local okU, use = pcall(HM.Use, prof, i.id)
+                if okU and type(use) == "table" then
+                    if use.drop then
+                        -- (A levelling guide's step that takes it still adds it, below.)
+                        i.notKept = i.notKept or {}
+                        i.notKept[prof] = use.sell
+                        return
+                    else
+                        what = use.recipe or what
+                        more[prof], notes[prof] = use.more, use.why
+                    end
+                end
+            end
+        end
         found[prof] = what or true
+        if i.notKept then i.notKept[prof] = nil end
         order[#order + 1] = prof
     end
     -- (0.35.457: only a use by the profession it's filed under: K.RealUse.)
@@ -696,7 +758,7 @@ reg("professionMaterial", 25, function(i)
     end
     for prof, g in ns:Each("profGuide") do
         for _, step in ipairs(g.steps or {}) do
-            if step.mats and step.mats[i.id] then add(prof, step.recipe) end
+            if step.mats and step.mats[i.id] then add(prof, step.recipe, true) end
         end
     end
     -- By kind (cloth, herbs, meat) only for a profession Flow has no levelling guide for (0.35.656): one
@@ -711,7 +773,8 @@ reg("professionMaterial", 25, function(i)
     local parts = {}
     for _, prof in ipairs(order) do
         local what = found[prof]
-        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you keep its materials for later: enough to skill %d)", KA and KA.LATER_TO or 75) or "")
+        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you don't have %s: kept because \"keep for %s\" is ticked in Flow Professions, enough to skill %d)", prof, prof, KA and KA.LATER_TO or 75) or "")
+            .. (notes[prof] and (" (" .. notes[prof] .. ")") or "")
     end
     -- How many those professions need, where Flow can tell (0.35.457,
     -- KeepAmount.lua): what's over it is sold (D:Decide, slot by slot).
@@ -723,7 +786,7 @@ reg("professionMaterial", 25, function(i)
             -- (0.35.654) Not learned, only kept for: its first stretch (KA.LATER_TO), not all of it.
             local upTo = (rank == nil) and KA.LATER_TO or nil
             local n = KA.Need(i.id, rank or 0, unsure, ns:Get("profGuide", prof), known[prof], D.IsMaterial, KA.ODD[prof],
-                UnitFactionGroup and UnitFactionGroup("player") or nil, upTo)
+                UnitFactionGroup and UnitFactionGroup("player") or nil, upTo, more[prof])
             if n == nil then cap = nil break end
             cap = cap + n
         end
@@ -747,6 +810,17 @@ function D.SkipExtra(prof, recipe, odd, guideOf, keepExtras)
     if keepExtras or not (odd and odd[prof]) then return false end
     if type(recipe) == "string" and guideOf and guideOf(recipe) == prof then return false end
     return true
+end
+-- Pure: why a profession you haven't learned doesn't keep a material.
+function D.NotLearnedText(prof, recipe, upTo)
+    return string.format("%s's %s takes it, but you don't have %s and its first %d points take none", prof, tostring(recipe), prof, upTo or 75)
+end
+-- Pure: "Cooking's Westfall Stew takes it, but ...; ..." (nil: nothing to say).
+function D.NotKeptText(notKept)
+    local parts = {}
+    for _, why in pairs(notKept or {}) do if type(why) == "string" then parts[#parts + 1] = why end end
+    table.sort(parts)
+    return #parts > 0 and table.concat(parts, "; ") or nil
 end
 function D.HasGuide(prof)
     local g = prof and ns:Get("profGuide", prof)
@@ -1046,7 +1120,9 @@ function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper)
 end
 reg("unusedMaterial", 27, function(i)
     if i.classID ~= 7 then return nil end
-    local what = D.OutgrownText(i.outgrown) or "crafting material none of your professions use"
+    -- (0.35.952) and why a recipe that takes it doesn't keep it (not learned, nowhere to learn it): D.NotKeptText.
+    local past, unlearned = D.OutgrownText(i.outgrown), D.NotKeptText(i.notKept)
+    local what = (past and unlearned and (past .. "; " .. unlearned)) or past or unlearned or "crafting material none of your professions use"
     local unsold
     local P = ns.posting
     if P and P.GaveUp and i.id then

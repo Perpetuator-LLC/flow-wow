@@ -144,12 +144,11 @@ FN.Pos = posNow
 
 -- The route between two flight paths you have, kept until Flow learns
 -- something (the planner asks for the same pairs many times a plan).
-local kept, keptGen = {}, nil
+local kept, keptBy = {}, {}
 function FN.Route(from, to)
     if not (from and to and ns.db) then return nil end
-    local gen = tostring(FN.gen) .. ":" .. tostring(ns.nav and ns.nav.flightGen or 0) .. ":" .. tostring(ns.db.flights)
-        .. ":" .. tostring(ns.db.flightRoutes) .. ":" .. tostring(ns.db.flightHops)
-    if keptGen ~= gen then kept, keptGen = {}, gen end
+    -- (0.35.949: told by what changed, FN.Learned below; it built a text of five parts on every ask.)
+    if FN.Learned(keptBy) then kept = {} end
     local k = from .. ">" .. to
     local c = kept[k]
     if c == nil then
@@ -228,7 +227,29 @@ function FN.Shown(from, to, o)
 end
 
 -- The same for you now, kept until Flow learns something (the planner asks for the same pairs many times a plan).
-local canKept, canKey, canAt = {}, nil, -100
+-- (0.35.949) Until then, and no shorter: every answer was dropped each 30 s whatever had happened, and
+-- whoever priced a way next worked a thousand pairs out again in one frame (the arrow's "the way there",
+-- 50 ms, x22 by 13 Dec: T.Hubs asks every pair of your flight paths). Everything an answer goes by
+-- counts a change (FN.gen, N.flightGen) or is another table (a character, a test's stand-in), so
+-- "learned something" is told exactly (FN.Learned). As a backstop an answer older than FN.CAN_KEEP is
+-- still worked out again when asked, but only FN.CAN_AGAIN of them in one frame.
+FN.CAN_KEEP = 300
+FN.CAN_AGAIN = 24
+local canKept = {}
+local seenBy = {}   -- what the kept answers went by
+-- Has anything the answers go by changed since the last ask? which: its own list of what was seen.
+function FN.Learned(which)
+    local db, N = ns.db, ns.nav
+    local a, b = FN.gen, N and N.flightGen or 0
+    if which[1] == a and which[2] == b and which[3] == db.flights and which[4] == db.flightRoutes and which[5] == db.flightHops
+        and which[6] == db.flightRead and which[7] == db.flightTimes then return false end
+    which[1], which[2], which[3], which[4], which[5], which[6], which[7] = a, b, db.flights, db.flightRoutes, db.flightHops, db.flightRead, db.flightTimes
+    return true
+end
+-- Pure: work a kept answer out again? age: seconds since it was; again: how many were this frame.
+function FN.CanStale(age, again, keep, most)
+    return age > (keep or FN.CAN_KEEP) and again < (most or FN.CAN_AGAIN)
+end
 local function canOpts()
     local db, N = ns.db, ns.nav
     local n = 0
@@ -239,19 +260,27 @@ local function canOpts()
              near = function(x, y) return N and N.FlightJoined and N.FlightJoined(x, y) or false end }
 end
 FN.Opts = canOpts
+FN.canStats = { asked = 0, worked = 0, dropped = 0, again = 0 }   -- (diagnostics: FN.Lines)
+local againAt, againN = nil, 0
 function FN.CanFly(from, to)
     if not (from and to and ns.db) then return false, "unseen" end
-    local db = ns.db
-    local key = table.concat({ tostring(FN.gen), tostring(ns.nav and ns.nav.flightGen or 0), tostring(db.flights), tostring(db.flightRoutes),
-        tostring(db.flightHops), tostring(db.flightRead), tostring(db.flightTimes) }, ":")
+    local st = FN.canStats
+    st.asked = st.asked + 1
+    if FN.Learned(seenBy) then canKept = {}; st.dropped = st.dropped + 1 end
     local now = GetTime and GetTime() or 0
-    if canKey ~= key or now - canAt > 30 then canKept, canKey, canAt = {}, key, now end
-    local k = from .. ">" .. to
-    local c = canKept[k]
+    if againAt ~= now then againAt, againN = now, 0 end
+    local row = canKept[from]
+    if not row then row = {}; canKept[from] = row end
+    local c = row[to]
+    if c and FN.CanStale(now - c.at, againN) then
+        c, againN = nil, againN + 1
+        st.again = st.again + 1
+    end
     if not c then
         local can, why = FN.Shown(from, to, canOpts())
-        c = { can = can, why = why }
-        canKept[k] = c
+        c = { can = can, why = why, at = now }
+        row[to] = c
+        st.worked = st.worked + 1
     end
     return c.can, c.why
 end
@@ -492,5 +521,9 @@ function FN.Lines()
     local alone = FN.Alone(names, function(a, b) return (FN.CanFly(a, b)) end, ns.db.flightRoutes, function(name) return posNow(name) ~= nil end)
     out[#out + 1] = "  flight paths of yours that nothing joins to the rest: " .. (#alone > 0 and table.concat(alone, "; ") or "none")
     if #no > 0 then out[#out + 1] = "  not flown, e.g.: " .. table.concat(no, "; ") end
+    -- (0.35.949) How the kept answers did this session: worked out afresh only when something was learned.
+    local st = FN.canStats
+    out[#out + 1] = string.format("  \"can you fly there\" this session: asked %d time(s), worked out %d; all dropped %d time(s) (something learned: a flight map read, a flight path, a flight flown); %d worked out again for age (over %d s, at most %d a frame)",
+        st.asked, st.worked, st.dropped, st.again, FN.CAN_KEEP, FN.CAN_AGAIN)
     return out
 end

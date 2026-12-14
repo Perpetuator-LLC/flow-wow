@@ -1,10 +1,10 @@
--- Self-test for 0.35.946 (the diagnostics of 13 Dec 2026, 09:43 on 0.35.945): the verdict queue keeps the
+-- Self-test for 0.35.951 (the diagnostics of 13 Dec 2026, 09:43 on 0.35.945): the verdict queue keeps the
 -- bank's things when the verdicts are forgotten midway. Same harness as Modules/Tests.lua; anything it
 -- touches is put back.
 
 local _, ns = ...
 
-ns:Register("test", "hitches: verdicts forgotten midway are decided again with the bank's things still asked for (0.35.946)", function(t)
+ns:Register("test", "hitches: verdicts forgotten midway are decided again with the bank's things still asked for (0.35.951)", function(t)
     local D = ns.disposition
     t:ok(D and D.WarmStep and D.Warmed and D.WhenWarm and D.WarmLeft, "the warm-up is there")
     if not (D and D.WarmStep and D.Warmed and D.WhenWarm and D.WarmLeft) then return end

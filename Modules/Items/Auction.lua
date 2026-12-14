@@ -256,6 +256,8 @@ local function catchUp(items)
 end
 -- Loads the history (the FlowPrices add-on), once a session, never while you log out. -> the store, or nil
 -- (0.35.919) Once loaded, the house you stand at picks which part of it: your faction's, or a neutral one's.
+AH.HISTORY_ROW = "prices: the game reading the price history (once a session)"
+AH.HISTORY_WHY = "one call into the game, which reads the FlowPrices add-on's saved file whole; only a smaller history makes it shorter"
 function AH.LoadHistory(why)
     local key, faction, home = realmKey()
     if AH.hist and AH.histKey == key then return AH.hist end
@@ -270,7 +272,16 @@ function AH.LoadHistory(why)
     local t0 = clock()
     local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
     local okL, loaded, reason = false, nil, nil
-    if load then okL, loaded, reason = pcall(load, AH.HISTORY_ADDON) end
+    -- (0.35.949) The game's own read of the file, on a row of its own: "event AUCTION_HOUSE_SHOW" was a hitch
+    -- of 100 ms and more once a session, and its row couldn't say whether that was this one call into the
+    -- game (which Flow can't spread over frames) or Flow's work on what came back (which it could).
+    if load then
+        if not AH.loadTimed then
+            AH.loadTimed = (ns.perf and ns.perf.Wrap) and ns.perf.Wrap(AH.HISTORY_ROW, load) or load
+            if ns.perf and ns.perf.Once then ns.perf.Once(AH.HISTORY_ROW, AH.HISTORY_WHY) end
+        end
+        okL, loaded, reason = pcall(AH.loadTimed, AH.HISTORY_ADDON)
+    end
     local root
     if okL and loaded then
         FlowPricesDB = FlowPricesDB or {}

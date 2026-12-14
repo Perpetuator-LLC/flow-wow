@@ -71,6 +71,137 @@
 
 - **`/flow spec` leads with your own spec.** A Protection paladin reads "your spec: Protection; Flow plays you as this", with the fastest levelling spec as a note after it. The self-tests no longer lean on your live character (map pin look, druid forms, boss tables, map paths), so `/flow test` gives the same answer on any character.
   (Thanks, BIMpossible: pull request 62.)
+## 0.35.952
+
+- **What you already hold comes first, and Flow stops hoarding for recipes you can't make** (not checked in game
+  yet). "I also have a lot of cooking stuff, and it's like, why have we not told me to go sit down and do cooking
+  stuff for a while?" Flow kept a material whenever some recipe in a profession's list took it, learned or not,
+  and the skill plan only made the levelling guide's recipes.
+  - The plan now makes what gives skill from your bags and bank first ("Cook 12 Soothing Turtle Bisque (Cooking
+    130 to 142)"), with the bank fetch before it and spices bought on the way, at a fire or trainer on your route.
+  - Recipes you hold the materials for and haven't learned: one step at the trainer, with the price. Flow reads a
+    profession trainer's list when you talk to one (it never kept one before); until then one step asks you to.
+  - A material for a recipe you haven't learned is kept for 20 crafts while a trainer can teach it, and not at all
+    when no trainer you've seen does or it would be grey: it's sold or posted, and the reason says why.
+  - A profession you haven't learned (ticked "keep for") keeps only what its guide's first 75 points take, the
+    reason names the tick, and Flow Improvements says what those materials would fetch.
+  - `/flow held` and the diagnostics list each material, its recipes, where to learn them and what was decided.
+
+## 0.35.951
+
+- **The arrow no longer goes back and forth between "straight" and "along your trail" in a doorway**
+  (not checked in game yet). Flow had noted "the arrow's way for one step flipped back and forth" 90
+  times. Every one kept since 0.35.936 was the same kind: the step under 50 yards away, the arrow
+  straight at it, then along a walked trail, then straight again within seconds (Sovik in Orgrimmar on
+  13 Dec; the Teleport: Moonglade step twice on 12 Dec).
+  - Why: a step indoors gets a trail in while you're outside (straight at a cave leads on top of it),
+    and a step that isn't gets the straight line once it's close. Which rule applies went by the
+    game's "are you indoors", and that answer changes back and forth in a doorway or under a half
+    roof.
+  - Now the answer for a step changes only once the new one has stood 12 seconds. Walking in, the
+    arrow follows the trail a few seconds longer before it points straight; it no longer swaps.
+  - For the diagnostics: a flip's record now says whether the step counted as indoors, and whether
+    the arrow was on a walking giver's path, so a flip of another kind can be told from this one.
+
+## 0.35.950
+
+- **Tidy up: one list for a full quest log and the quest things you hold** (not checked in game yet).
+  "I'm getting lots of quests and lots of zones, and it's just getting very messy." Flow Quest Log has
+  a **Tidy up** button, and `/flow tidy` prints the same list:
+  - **Ready to hand in**, with who takes each and where, and what to take out of your bank first.
+  - **Flow can't place**, with what your quest log says of each.
+  - **Could drop**, with the reason and what dropping frees: the quest log slot, and the bag and bank
+    slots its things hold. The Drop button still asks first. Flow never drops a quest by itself.
+  - **Every quest thing you hold**, in your bags and in your bank, with how many and the quest it
+    waits for. Point at a quest in Flow Quest Log and the panel says what you hold of it.
+  - Flow Improvements carries one line while a finished quest isn't on your route or there's
+    something to drop; clicking it opens the list.
+- **Quests your party shares are chosen, not all taken.** A whole quest log shared in a dungeon group
+  put 13 quests of five zones and levels 32 to 42 into one player's log in 21 minutes. Now a shared
+  quest is accepted when it's on your route, or it's about your level (up to 3 above, 5 below), your
+  log keeps more than 5 slots free, and it's a dungeon's quest or is done in a zone you've picked or
+  the one you're in. Any other stays on its window for you to accept or decline, and one chat line
+  says which were left and why. A quest that undoes one you're on is never taken. To take everything
+  as before: Flow Settings, In a group, **Accept everything my party shares** (or `/flow questshare all`).
+- **Flow Quest Log reads right in three more cases.**
+  - A finished dungeon quest said "Run"; it says "ready to hand in", with who takes it and where.
+  - With a custom route on (one dungeon run, say), every other quest said "not on your route now
+    (outside your zones?)". It says your custom route leaves it out, and that clearing it brings it back.
+  - A dungeon's quest more than 5 levels under you, a battleground's quest while battlegrounds are off
+    your route, and a quest on its own 10 or more levels under you now read "Could drop".
+- For developers: the diagnostics have "--- tidy" (the list) and "--- shared quests" (each quest
+  shared this session, taken or left, and why).
+
+## 0.35.949
+
+- **Fewer hitches while you travel** (not checked in game yet). Three were still on the list of
+  problems Flow notices by itself.
+  - **The arrow, about twice a minute.** To price a flight Flow asks "can you fly from this flight
+    path to that one?" for every pair of yours, about a thousand, and keeps the answers. Since
+    0.35.943 it threw them all away every 30 seconds, whatever had happened, and worked them all out
+    again in one frame. They're now kept until something is learned (a flight map read, a new flight
+    path, a flight flown). This is the likely cause of the 50 ms hitch, not a proven one: the arrow's
+    "way there" is now timed part by part, so the next diagnostics say if it was something else.
+  - **Opening the auction house, once a session.** That is the game reading the price history's file,
+    one call Flow can't spread over frames. It now has a line of its own in `/flow perf` that says
+    so, and isn't listed as a problem of Flow's each session. Only a smaller history would shorten it.
+  - **Planning the route** (50 ms and more, now and then): not fixed. Ordering the steps is one piece
+    of work in one frame. Flow now keeps the last slow plans with what they were (how many steps,
+    how many distances asked, what was asked first), in the diagnostics under "slow plans", so the
+    work to spread it starts from the plans that are slow.
+
+## 0.35.948
+
+- **Food is back on a button after a fight, and buttons stay while you use them and go when you
+  don't** (not checked in game yet). "I'm also not being told to do food anymore ... my fourth button
+  seems to always stay activated ... after a battle it would keep showing for a little while, and if I
+  start healing myself it keeps showing ... and some of the buttons we should be able to pick that
+  they're going to stay visible forever."
+  - **Food, a bandage or a drink is on the key of the button with the Rest job.** Two rules had hidden
+    it wherever Rest was on button 3 or 4. Those buttons took food for "a heal kept ready" and never came
+    up for it (since they learned to hide). And since each spell keeps its own press (0.35.878), food
+    arrived to find only the last press free: a small Alt icon, the big one still Remove Curse. Now what's
+    only there while it's wanted (food, a bandage, a drink, the campfire, a weapon stone, your route's
+    thing to use) takes the button's key for as long as it's wanted; the key's own spell waits on a free
+    press and is back the moment you've eaten. Button 1's key stays Flow's pick, and a key you gave a
+    spell stays yours.
+  - **A button nobody presses goes away after half a minute.** A button up for something that's due (Mark
+    of the Wild in Orgrimmar held button 4 up for the whole visit) goes away when it has been shown 30
+    seconds and you haven't pressed it. It comes back at a fight, when you leave a city or inn, when
+    something else is due, when the same thing is done and due again, or when you press its key. An enemy
+    targeted never counts as waiting. Flow Settings, On your screen: "A button nobody presses goes away
+    after half a minute" (on; untick it and a due thing holds its button as before).
+  - **Every press keeps the button.** After a fight the buttons stayed 7 seconds, and only a heal that
+    landed started that again. Now any press of buttons 2 to 4 does (a cure, a buff, food, a drink), and
+    a button you press at any other time stays 7 seconds from each press, so it's there while you keep
+    using it. The same tick as before turns both off ("Keep the buttons up after a fight while you heal").
+  - **Hide when there's nothing to do, or Always show**: on the right-click menu of buttons 2, 3 and 4,
+    and in Flow Settings, On your screen ("Button 2 always shows" and so on). An always-shown button with
+    nothing due shows what its key casts. Button 2's is the tick it had ("Button 2 always shows its
+    key"), which now also works when button 2 has no heal of its own. Buttons are only shown and hidden
+    out of a fight.
+  - **The diagnostics say why**: "rest after a fight" writes down after every fight whether food was
+    offered, on which button and press, or why not (not hurt by Flow's estimate, only a little hurt, a
+    bandage first in your order, an enemy targeted, no food, turned off), with the estimate; food offered
+    with no button on screen showing it goes on Flow's problems list. "buttons up" says when a button has
+    gone quiet, was kept by a press, or is set to always show.
+  - Not known from the saved data: whether, in your fights, Flow's estimate of how hurt you are reached
+    the mark for food at all (your health is hidden on this game, and the log lines that would say had
+    been pushed out). The new section will tell after the next few fights.
+
+## 0.35.947
+
+- **For developers: the self-tests at a reload should take less time, and say where it goes** (not
+  checked in game yet; players never run them). They took 8.5 s of a 9.4 s reload on 0.35.945.
+  - The slowest were the Flow Banker click tests, and what they share is this: a test that flips a
+    selling choice makes Flow forget what it decided for every item, and the next test that fills a
+    list decides your whole bags and bank again, about 1 ms an item. The answers from before a test
+    are now put back after it (the tests put back what they change, so those answers hold). Each test
+    still decides afresh whatever it changes itself, so nothing is checked less.
+  - Whether that was most of the 8.5 s isn't known yet: 12 tests were named, 3.5 s of it. The run now
+    names its 25 slowest tests, its time by area ("click 3100 ms (212)"), and how many tests forgot
+    the answers and what they took together, so the next cut is made from figures.
+  - Not changed: the tests still run once a version at a reload on a developer install.
 
 ## 0.35.946
 

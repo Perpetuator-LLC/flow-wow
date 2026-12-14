@@ -655,25 +655,38 @@ X.STANDBY = { damage = true, heal = true, utility = true, emergency = true, rez 
 -- up: X.DueWhy names it (the log and the diagnostics' "buttons up").
 X.PRESS_NAME = { "its key", "Shift", "Ctrl", "Alt", "Ctrl + Shift" }
 -- Pure: why the button shows out of a fight: words, or nil (nothing due).
+-- (0.35.948) Food, a bandage or a drink (s.rest, marked by the plan) is due too: they're items of kind
+-- "heal", which read as a heal kept ready, so a button with the Rest job never came up for them ("it's
+-- not suggesting food"). Second result: every due press's id ("spell:Mark of the Wild"), for the rule
+-- that lets a due thing go quiet (ButtonsStay.lua); nil with an enemy targeted (that isn't a job waiting).
 function X.DueWhy(list, hostile, deadFriend)
     if not list then return nil end
     if hostile then return next(list) ~= nil and "an enemy is targeted (a fight is near)" or nil end
+    local first, ids = nil, {}
     for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
         local s = list[i]
         if s and (s.spell or s.item) and not (s.idle or s.standby or s.faded or s.pinned) then
-            local what = string.format("%s on %s", tostring(s.spell or s.item), X.PRESS_NAME[i])
+            local what = string.format("%s on %s", tostring(s.spell or s.label or s.item), X.PRESS_NAME[i])
+            local why
             if s.kind == "rez" then
-                if deadFriend then return what .. ": a dead friend is targeted" end
+                if deadFriend then why = what .. ": a dead friend is targeted" end
             elseif s.kind == "dispel" then
                 -- (0.35.737) A poison or curse on you: the button with its cure shows, so you can press
                 -- it ("I had poison on me, and then I got out of combat and all of my buttons disappeared").
-                if s.onYou then return what .. ": it cures what's on you" end
+                if s.onYou then why = what .. ": it cures what's on you" end
+            elseif s.rest then
+                why = what .. " is due (rest)"
             elseif not X.STANDBY[s.kind or ""] then
-                return what .. " is due (" .. tostring(s.kind or "no kind") .. ")"
+                why = what .. " is due (" .. tostring(s.kind or "no kind") .. ")"
+            end
+            if why then
+                first = first or why
+                ids[#ids + 1] = s.spell and ("spell:" .. s.spell) or ("item:" .. (tostring(s.item):match("(%d+)") or tostring(s.item)))
             end
         end
     end
-    return nil
+    if not first then return nil end
+    return first, ids
 end
 function X.Due(list, hostile, deadFriend) return X.DueWhy(list, hostile, deadFriend) ~= nil end
 
@@ -707,6 +720,10 @@ function X.UpLines(now)
     end
     out[#out + 1] = "  buttons unlocked to move: " .. tostring(not (ns.db and ns.db.rotation and ns.db.rotation.locked))
         .. "; shown for edit mode now: " .. tostring(ns.buttonPreview and ns.buttonPreview.active or false)
+    -- (0.35.948: going quiet, staying after a press, always show.)
+    local BS = ns.buttonsStay
+    local okL, lines = pcall(function() return BS and BS.Lines and BS.Lines(now) end)
+    for _, l in ipairs(okL and lines or {}) do out[#out + 1] = l end
     return out
 end
 -- The button's show or hide out of a fight (pure: due, unlocked, previewing -> shown?).
@@ -753,12 +770,23 @@ local function refresh()
             mark("presses")
             show(b, list)
             mark("pictures")
-            local why = X.DueWhy(list, hostile, deadFriend)
-            -- (The target button is up while Flow Look has something to look for, as the small button was.)
+            local why, ids = X.DueWhy(list, hostile, deadFriend)
+            -- (The host button is up while Flow Look has something to look for, as the small button was.)
             if isHost and not why and ns.look and ns.look.HasName and ns.look.HasName() then why = "Flow Look has a name to look for" end
-            local want = X.Wanted(why ~= nil, unlocked, previewing)
+            -- (0.35.948) A due thing shown and not pressed for a while goes quiet; a press keeps the button a
+            -- few seconds; "Always show" keeps it for good, with its key's spell (ButtonsStay.lua).
+            local BS = ns.buttonsStay
+            local quiet, kept = false, nil
+            if BS then
+                local okQ, q = pcall(BS.Quiet, b, (why and not hostile) and ids or nil, GetTime(), hostile)
+                quiet = okQ and q == true
+                local okK, k = pcall(BS.KeptWhy, b, GetTime())
+                kept = okK and k or nil
+            end
+            local want = X.Wanted(why ~= nil and not quiet, unlocked, previewing or kept ~= nil)
             -- (0.35.935: which press, or what else, keeps it up.)
-            local words = why or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button") or "nothing due"
+            local words = (why and not quiet and why) or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button")
+                or kept or (quiet and BS.QuietWords(why)) or "nothing due"
             if X.NoteUp(b, want, words, GetTime(), date("%H:%M:%S")) or want ~= btn:IsShown() then
                 ns:Log("buttons", string.format("button %d %s: %s", b, want and "shown" or "hidden", words))
             end

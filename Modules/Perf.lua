@@ -209,11 +209,24 @@ function P.HitchStep(ms)
     for _, s in ipairs(P.HITCH) do if (ms or 0) >= s then step = s end end
     return step
 end
+-- (0.35.949) Pure: the part of a timed function whose worst run was the longest, and that run's ms (nil: no parts).
+function P.WorstPart(st)
+    local best, ms
+    for part, pt in pairs(st and st.parts or {}) do
+        if (pt.max or 0) > (ms or 0) then best, ms = part, pt.max end
+    end
+    return best, ms
+end
+-- (0.35.949) Rows whose one long run is known, happens once a session and isn't Flow's to spread: said in
+-- /flow perf with the reason, not put on the problems list again each session. A row goes here only with
+-- the evidence that its time is one call into the game (P.Once(name, why)).
+P.ONCE = {}
+function P.Once(name, why) P.ONCE[name] = why end
 function P.Watch(stats)
     if not (ns.problems and ns.problems.Note) then return end
     for name, st in pairs(stats or P.stats) do
         local step = P.HitchStep(st.max)
-        if step and (st.noted or 0) < step and not name:find("^test") then
+        if step and (st.noted or 0) < step and not name:find("^test") and not P.ONCE[name] then
             st.noted = step
             pcall(ns.problems.Note, "perf", name, "one run took " .. step .. " ms or more (a hitch you can see)")
         end
@@ -321,7 +334,12 @@ function P:Report(quick)
     -- One frame at 60 fps is ~16 ms: anything near that is a hitch you'd feel.
     for _, r in ipairs(rows) do
         if r.st.max > 16 then
-            out[#out + 1] = string.format("  ! %s once took %.0f ms (a visible hitch)", r.name, r.st.max)
+            -- (0.35.949) With the part that was slowest at its worst: the "most in" line goes by time in all,
+            -- and a part that is quick but for one run (the 50 ms of "the way there") wasn't on it.
+            local part, ms = P.WorstPart(r.st)
+            out[#out + 1] = string.format("  ! %s once took %.0f ms (a visible hitch%s)%s", r.name, r.st.max,
+                part and string.format("; its slowest part at worst: %s, %.0f ms", part, ms) or "",
+                P.ONCE[r.name] and (": " .. P.ONCE[r.name]) or "")
         end
     end
     return out

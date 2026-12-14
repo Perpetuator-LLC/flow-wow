@@ -44,6 +44,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | (perf) | `ns.perf.Every(secs, name, fn, { calm = true })` | a repeating background job, timed; `calm` waits out fights (`ns.InFight()`) | `/flow perf` |
 | (perf) | `ns.perf.Marker(name)` | `mark()` then `mark("part")`: a timed function's parts, time and memory | `/flow perf` "most in:" |
 | (perf) | `ns.perf.SetOnUpdate(frame, fn)`, `ns.perf.NewTicker(secs, fn)` | use these, not `frame:SetScript("OnUpdate", fn)` or `C_Timer.NewTicker`: timed by file and line while `/flow perf deep` is on (a developer install: always); game events (`ns:On`) are timed the same way | `/flow perf`, problems list (a run of 50 ms or more) |
+| (perf) | `ns.perf.Once(name, why)` | a row whose one long run is a single call into the game, once a session (the price history's file): said in `/flow perf` with the reason, not noted as a problem (0.35.949) | `/flow perf` "once took" |
 | (perf) | `ns.perf.Idle(name, changed)` | a job that ran three times in a row without changing anything goes on the problems list | `/flow problems` |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
 | `routeObjective` | e.g. `xp`, `distance` | `{ label, tip, color, weigh = fn(goal, ctx) -> multiplier, keep = fn(goal, ctx) -> bool }` | What the route optimises (`Modules/Nav/XpValue.lua`); `/flow nav sort <key>` |
@@ -109,6 +110,21 @@ Cooldowns in a row (`ns.cooldowns`, `Modules/Rotation/Cooldowns.lua`, the one co
 tooltip (`CD.Tip`) and takes the mouse's hover only. Why each of buttons 2-4 is up is kept by
 `X.NoteUp` (ExtraButton.lua; `X.DueWhy` names the press) and printed in the diagnostics' "buttons up";
 the row's history in "cooldowns row". A press you filled in yourself (`s.pinned`) never keeps a button up.
+(0.35.948) How long buttons 2 to 4 stay up out of a fight is `ns.buttonsStay` (`Modules/Rotation/ButtonsStay.lua`),
+asked by their own show and hide (ExtraButton.lua's `refresh`, BuffButton.lua's `tick`; never in a fight):
+`BS.Quiet(b, ids, now, hostile)` over the pure `BS.QuietStep` lets a due thing go quiet after `BS.QUIET_AFTER`
+(30) seconds unpressed (`X.DueWhy`'s second result and `BP.DueIds` say what's due; `BS.Wake` at a fight's
+start and end and on leaving a rest area, `BS.LeftRest`; `ns.db.buttonsQuiet == false` turns it off);
+`BS.Pressed(b)` from a PostClick hook on each button and its small icons keeps that button `AF.SECS` (7)
+seconds (`BS.PressedUp`) and, after a fight, restarts every button's time (`AF.Pressed`); `BS.Always(b)` /
+`BS.SetAlways` are the per-button "Always show" (button 2: `ns.db.buffButton.fillKey`, where `BB.IdleWhat`
+now also shows the plan's key; buttons 3 and 4: `ns.db.extraButtons[b].always`), on the menu
+(`BS.CHOICES` in `J.MenuItems`) and in Flow Settings. In the plan, a candidate that's only there while it's
+wanted (`BP.PASSING`: rest, camp, buffitem, route; `c.now`) takes the key of the first button with its job
+before the homes are placed (`BP.Allocate`, why "now", never homed), and the plan marks food, a bandage and a
+drink `s.rest` so `X.DueWhy` counts them (they're items of kind "heal"). `ns.restWhy`
+(`Modules/Rotation/RestWhy.lua`) writes down after each fight whether food was offered and where
+(`R.FoodWhy`, `R.Where`, pure; `R.Fault` notes a problem of kind "rest"): the diagnostics' "rest after a fight".
 
 1. Create `Classes/<Class>/` with:
    - `Data.lua`: `ns:Register("class", "<TOKEN>", {...})` with specs, levelling recommendation,
@@ -650,6 +666,23 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
 
+`Modules/Crafting/HeldMats.lua` (`ns.heldMats`, 0.35.952): what your professions can do with the materials you
+hold. Pure: `H.Index` (every recipe by the material it takes: your recipes, the account's book, the shared one),
+`H.Can` (crafts the held materials allow; what a vendor sells never limits), `H.LearnState` (a recipe you don't
+know, by the trainer's list: guide / known / trainer / later / far / greyLikely / nowhere / unseen; `H.GreySpan`
+estimates grey from the guide's own steps), `H.Uses` and `H.Opinion` (what the keep rule is told: the recipe to
+name, `more` = how many are kept for unlearned recipes, or `drop` with the sale reason), `H.HeldFirst` (make what
+gives skill from held materials, surest colour first, capped by `H.CAP`), `H.ToLearn` (unlearned recipes whose
+materials you hold). From the game: `H.Ctx(prof)`, `H.Use(prof, id)` (asked by the `professionMaterial` rule,
+which passes `more` to `K.Need` and sets `i.notKept` for `unusedMaterial`'s reason, `D.NotKeptText`), `H.Lines`
+(`/flow held`, diagnostics "held materials"). `planProfession` (SkillPlan.lua) runs the held pass before
+`simulate`, which starts from the skill it leaves: steps `craft:<prof>:<recipe>` (`held = true`), `learnheld:<prof>`
+(one step at the trainer, `cost` = the lessons' prices), `trainerlist:<prof>` (no list read yet) and
+`readwindow:<prof>` (a recipe learned since the window was read has no colour). A profession you haven't learned
+(planned, or "keep for") keeps only what its guide takes. `Modules/Crafting/RecipeSources.lua` reads the
+trainer's list (`RS.Service`: the "skill asked" call answers name then rank; `RS.ListState` read / partial /
+failed; `RS.Row`; `RS.Lines`). `R:MarkKnown` files a trainer-taught recipe by the recipe book (`R.BookProfession`).
+
 **Verdicts are decided again a few each frame (0.35.936).** Any bag, gear or skill change forgets every
 verdict (`D:Invalidate`), and a verdict costs about 1 ms, so whatever next asked for all of them paid for
 the whole bag or bank in one frame. Disposition.lua now works through the bag slots itself, `D.WARM_MS` a
@@ -670,6 +703,22 @@ in your log from the route's own steps (`QR.Facts`: on the plan, `blockedGoals` 
 dungeon, battleground, chain from QuestLine.lua) and gives it a word (`QR.Verdict`: now, later, run, drop). Drop asks
 in Flow's own menu (`QR.DropItems`) and abandons through `QR.GameAbandon` (stood in by the tests). `QR.CheckCrossed`
 names the droppable quests left on a continent when yours changes (`/flow questlog left`).
+(0.35.950) `QR.Verdict` puts a finished quest before its dungeon or battleground (a hand-in, never "run"), says who
+takes it (`QR.ToWords`, from the `:done` step's `npcs` and map), drops a dungeon's quest more than `QR.OLD` levels
+under you, a battleground's while that route kind is off (`bgOff`) and a quest on its own `QR.GREY` under you, and
+names a custom route in force: `F.SetAside` (Focus.lua) hands `QR.Facts` every step as it was before the custom
+route's cut (`F.all`), so those quests keep their place and reason (`aside`); a quest with no step at all reads
+"Flow can't place it". `QR:Show(only, view, words)` takes the summary line for a subset.
+`Modules/Quests/Tidy.lua` (`ns.tidy`, `/flow tidy`, the Tidy up button `QR.TidyClick`, diagnostics "tidy") is the
+tidy list, built from those rows: `T.Kind` (handin, drop, stuck), `T.Held` (every quest item of a quest in your log
+that you own: bags by `ns.api.Count`, bank by `ns.db.bank.items`; the Banker's "parked" list names items flagged,
+owned or not), `T.Frees`, `T.Build` / `T.TextLines` (pure), `T.RowLine` (Flow Quest Log's details panel), `T.Open`,
+and the advisor "tidy" (`T.Advice`). Nothing in it abandons or destroys.
+`Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
+`QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
+`QS.ROOM` log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`
+(`ns.db.quests.shareAll`, the In a group tick) and `rival` (never taken). One left to you is logged, noted for the
+diagnostics (`QS.Lines`, "shared quests") and said once in one line (`QS.Left`, `QS.LeftText`).
 Since 0.35.806 the window has two views (`QR.view`: "log", "zones") and a header a column (`QR.HEADS`; `QR.HeaderItems`
 builds each filter menu, `QR.filters[view][column]`, `QR.Passes`). The log's rows carry their zone (`QR.ZoneOf`: the
 dungeon, the quest data's zone as the route's zone map, or the first step's). `Modules/Quests/ZoneQuests.lua`

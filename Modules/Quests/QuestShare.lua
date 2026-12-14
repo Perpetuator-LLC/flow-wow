@@ -4,8 +4,9 @@
 --     doesn't have it yet (or someone without Flow could use it).
 --   * When a Flow player joins, or their quest list comes in, the quests
 --     you have and they don't are shared one at a time, a few seconds apart.
---   * Quests a party member shares with you are accepted for you (escort
---     quests they start too), unless your quest log is full.
+--   * Quests a party member shares with you are accepted for you when they
+--     fit you (0.35.950, QS.Fit below; everything, with "Accept everything my
+--     party shares"), escort quests they start too, unless your quest log is full.
 -- The game decides who can take a quest ("not eligible", "already has it");
 -- each quest is offered to each person once per group. Out of combat only.
 -- On by default; the box in /flow settings, or /flow questshare on|off (it was
@@ -149,7 +150,79 @@ end)
 
 -------------------------------------------------------------------------------
 -- Accepting what your party shares
+--
+-- (0.35.950) Chosen, not everything. "I'm getting lots of quests and lots of zones, and it's just
+-- getting very messy." The quest journal of 12 Dec showed why: in 21 minutes in a dungeon group Flow
+-- took 13 quests "by Flow (a party member's)", levels 32 to 42, in five zones; one was a rival of a
+-- quest already in the log and one was 8 levels above the player. Another Flow player's whole log had
+-- been shared, quest by quest (QS:ShareMissing above), and every one was accepted.
+--
+-- Now a shared quest is taken when it fits you (QS.Fit): it's a pickup on your route; or Flow's quest
+-- data has it, its level is yours (no more than QS.ABOVE above, QS.BELOW below), your log keeps more
+-- than QS.ROOM slots free, and it's a dungeon's quest or is done in a zone you've picked or the one
+-- you're in. Anything else stays on its window for you to accept or decline, and one line in chat
+-- says which were left and why. A rival of a quest you're on is never taken. "Accept everything my
+-- party shares" (In a group, off) is the old behaviour. Without quest data nothing is known of a
+-- quest, and it's taken as before.
 -------------------------------------------------------------------------------
+QS.ABOVE = 3     -- a shared quest this many levels above you is still taken (4 above: Flow Quest Log's "could drop")
+QS.BELOW = 5     -- and this many below (Dungeons.lua's floor: further down isn't worth the slot)
+QS.ROOM = 5      -- quest log slots kept free for your route's own quests
+
+function QS.AllOn() return ns.db.quests.shareAll == true end
+
+-- Pure: does a shared quest fit you? o: { onRoute (a pickup step of your route), known (the quest data
+-- has it), battleground, bgOn (battlegrounds are on your route), level, myLevel, free (log slots),
+-- dungeon (its name), zone (where it's done, nil: not known), zoneName, zoneOn (a zone you picked),
+-- here (the zone you're in) } -> fits, why
+function QS.Fit(o)
+    o = o or {}
+    if o.onRoute then return true, "a pickup on your route" end
+    if o.known == false then return false, "Flow's quest data doesn't have it, so Flow couldn't lead you through it" end
+    if o.battleground and not o.bgOn then return false, "a battleground's quest, and battlegrounds are off your route" end
+    local d = (type(o.level) == "number" and type(o.myLevel) == "number") and (o.level - o.myLevel) or nil
+    if d and d > QS.ABOVE then return false, string.format("a level %d quest, and you're %d", o.level, o.myLevel) end
+    if d and d < -QS.BELOW then return false, string.format("a level %d quest, well below you (%d)", o.level, o.myLevel) end
+    if o.free ~= nil and o.free <= QS.ROOM then
+        return false, string.format("only %d quest log slot(s) free: kept for your route's own quests", o.free)
+    end
+    if o.dungeon then return true, "for " .. tostring(o.dungeon) end
+    if o.zone == nil then return false, "Flow can't tell where it's done" end
+    if o.here then return true, "it's done where you are" end
+    local name = tostring(o.zoneName or "a zone")
+    if o.zoneOn then return true, "it's done in " .. name .. ", one of your zones" end
+    return false, "it's done in " .. name .. ", which isn't one of your zones"
+end
+
+-- The facts for QS.Fit, from the quest data and your route; nil when nothing can be known (no quest
+-- data, no quest number): then the quest is taken as before.
+function QS.Facts(id)
+    local Q, N = ns.quests, ns.nav
+    local src = Q and Q.Source and Q:Source()
+    if not (src and src.get and type(id) == "number" and id > 0) then return nil end
+    local ok, q = pcall(src.get, id)
+    q = ok and type(q) == "table" and q or nil
+    local AT = ns.autoTurnIn
+    local o = { known = q ~= nil, myLevel = UnitLevel("player"), free = Q.FreeSlots and Q:FreeSlots() or nil,
+                onRoute = AT and AT.PickupOnRoute and AT.PickupOnRoute(N and N.plan, id) or false }
+    if not q then return o end
+    local level = tonumber(q.level)
+    o.level = level and level > 0 and level or nil
+    o.dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(id) or nil
+    o.battleground = Q.IsBattleground and Q.IsBattleground(Q.QuestieGet and Q:QuestieGet("GetQuest", id) or nil, nil) or false
+    o.bgOn = N and N.Includes and N:Includes("battlegrounds") or false
+    local ZQ = ns.zoneQuests
+    if ZQ and ZQ.Places and ZQ.UiOf then
+        local okP, p = pcall(ZQ.Places, q)
+        local area = okP and type(p) == "table" and (p.work or (p.start and p.start.area) or p.filed) or nil
+        local zone = area and ZQ.UiOf(area) or nil
+        o.zone, o.zoneName = zone, zone and ZQ.NameOf(zone) or nil
+        o.zoneOn = zone ~= nil and N ~= nil and N.ZoneOn ~= nil and N.ZoneOn(zone) or false
+        local pos = N and N.PlayerPos and N:PlayerPos()
+        o.here = zone ~= nil and pos ~= nil and N.ZoneOf ~= nil and N.ZoneOf(pos.map) == zone or false
+    end
+    return o
+end
 
 local function fromParty(unit)
     return UnitExists(unit) and UnitIsPlayer(unit)
@@ -157,21 +230,88 @@ local function fromParty(unit)
 end
 
 -- (0.35.826) The same decision as every other offer (AutoTurnIn.lua, AT.Decide): so Ctrl or Shift held
--- leaves a shared quest to you too, as it does an NPC's.
-function QS.TakeShared(enabled, party, held, free)
+-- leaves a shared quest to you too, as it does an NPC's. (0.35.950) pick: { all (Accept everything my
+-- party shares), fit, why (QS.Fit's), rival (Rivals.lua's words) }; nil: taken as before.
+--   -> take, verdict, why
+function QS.TakeShared(enabled, party, held, free, pick)
     local AT = ns.autoTurnIn
     if not AT then return enabled and party and not held and (free == nil or free > 0) or false end
-    return AT.Decide({ fromPlayer = true, party = party, shared = enabled, held = held, free = free }) == "accept"
+    pick = pick or {}
+    local verdict, why = AT.Decide({ fromPlayer = true, party = party, shared = enabled, held = held, free = free,
+                                     sharedAll = pick.all, fit = pick.fit, fitWhy = pick.why, rival = pick.rival })
+    return verdict == "accept", verdict, why
 end
+
+-- What was decided for each shared quest this session, for the diagnostics.
+QS.seen = {}
+function QS.Note(id, title, who, verdict, why)
+    local s = QS.seen
+    s[#s + 1] = { at = time(), id = id, title = title, who = who, verdict = verdict, why = why }
+    if #s > 40 then table.remove(s, 1) end
+end
+function QS.Lines()
+    local out = { string.format("shared quests: sharing %s; accept everything my party shares: %s; otherwise taken when it fits (level %d below to %d above yours, more than %d log slots free, a dungeon's or in your zones)",
+        QS.Enabled() and "on" or "off", QS.AllOn() and "on" or "off", QS.BELOW, QS.ABOVE, QS.ROOM) }
+    if #QS.seen == 0 then out[#out + 1] = "  none shared with you this session" end
+    for _, e in ipairs(QS.seen) do
+        out[#out + 1] = string.format("  %s %s [%s] from %s: %s (%s)", date("%H:%M:%S", e.at), tostring(e.title), tostring(e.id),
+            tostring(e.who), tostring(e.verdict), tostring(e.why))
+    end
+    return out
+end
+
+-- The quests left to you, said once: in one line, after the sharing has gone quiet (a whole log
+-- shared is a quest every few seconds).
+QS.LEFT_WAIT = 6
+QS.left = {}
+-- Pure: the line. list: { { title, why } }
+function QS.LeftText(list)
+    local parts = {}
+    for i = 1, math.min(4, #list) do parts[#parts + 1] = string.format("%s (%s)", tostring(list[i].title), tostring(list[i].why)) end
+    local more = #list - #parts
+    return string.format("Flow left %d quest%s your party shared for you to decide: %s%s. Want one? Have it shared again and click Accept. Flow Settings, In a group: \"Accept everything my party shares\" takes them all.",
+        #list, #list == 1 and "" or "s", table.concat(parts, "; "), more > 0 and string.format(" and %d more", more) or "")
+end
+local leftTick = 0
+function QS.Left(title, why)
+    QS.left[#QS.left + 1] = { title = title, why = why }
+    leftTick = leftTick + 1
+    local mine = leftTick
+    C_Timer.After(QS.LEFT_WAIT, function()
+        if mine ~= leftTick or #QS.left == 0 then return end
+        ns:Print(QS.LeftText(QS.left))
+        QS.left = {}
+    end)
+end
+
 ns:On("QUEST_DETAIL", function()
     if not fromParty("npc") then return end
     local AT = ns.autoTurnIn
     local held = AT and AT.Paused and AT.Paused() or false
-    if not QS.TakeShared(QS.Enabled(), true, held, ns.quests.FreeSlots and ns.quests:FreeSlots()) then return end
     local title = GetTitleText and GetTitleText()
     local id = GetQuestID and GetQuestID()
+    local who = ns.api.Safe(UnitName("npc"))
+    local pick = { all = QS.AllOn() }
+    if not pick.all then
+        local okF, facts = pcall(QS.Facts, id)
+        if okF and facts then pick.fit, pick.why = QS.Fit(facts) end
+    end
+    if type(id) == "number" and ns.rivals and ns.rivals.OfferWords then
+        local okR, words = pcall(ns.rivals.OfferWords, id, title)
+        pick.rival = okR and words or nil
+    end
+    local take, verdict, why = QS.TakeShared(QS.Enabled(), true, held, ns.quests.FreeSlots and ns.quests:FreeSlots(), pick)
+    QS.Note(id, title, who, verdict, why)
+    if not take then
+        -- Left on its window: yours to accept or decline. (Sharing off, Ctrl held, a full log: no line.)
+        if verdict == "leave" or verdict == "rival" then
+            ns:Log("share", "left a shared quest from " .. tostring(who) .. " to you: " .. tostring(title) .. " (" .. tostring(why) .. ")")
+            QS.Left(title, why)
+        end
+        return
+    end
     if AT and AT.byParty and id then AT.byParty[id] = true end   -- (0.35.828: the journal says who took it)
-    ns:Log("share", "accepted a shared quest from " .. tostring(ns.api.Safe(UnitName("npc"))) .. ": " .. tostring(title))
+    ns:Log("share", "accepted a shared quest from " .. tostring(who) .. ": " .. tostring(title) .. " (" .. tostring(pick.why or why) .. ")")
     AcceptQuest()
 end)
 
@@ -193,6 +333,20 @@ end)
 ns.commands.questshare = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then ns.db.quests.share = (arg == "on") end
+    if arg == "all" or arg == "fit" then ns.db.quests.shareAll = (arg == "all") end
     ns:Print("quest sharing in a party (share yours, accept theirs): " .. (QS.Enabled() and "on" or "off")
-        .. "  (/flow questshare on|off)")
+        .. "; accepting " .. (QS.AllOn() and "everything shared" or "only what fits you")
+        .. "  (/flow questshare on|off|all|fit)")
+    if arg == "" then for _, l in ipairs(QS.Lines()) do print(l) end end
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "group", topic = "party", label = "Accept everything my party shares",
+        note = "(off: only the quests that fit you)",
+        tip = "Off: a quest your party shares is accepted when it's on your route, or it's about your level (up to 3 above, 5 below), your quest log keeps more than 5 slots free, "
+            .. "and it's a dungeon's quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you to accept or decline, and a line in chat says why. "
+            .. "On: every quest your party shares is accepted while your log has room, as before 0.35.950. A quest that undoes one you're on is never taken. Not checked in game yet.",
+        synonyms = { "shared quest", "share", "party quest", "quest log full", "auto accept" },
+        get = function() return QS.AllOn() end,
+        set = function(on) ns.db.quests.shareAll = on and true or false end }
 end

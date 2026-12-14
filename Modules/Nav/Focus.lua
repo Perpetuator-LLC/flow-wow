@@ -328,6 +328,16 @@ end
 
 function F.Custom() return ns.xpValue and ns.xpValue.IsCustom and ns.xpValue:IsCustom() or false end
 function F.Active() return #lines() > 0 and F.Custom() end
+-- (0.35.950) Every step as it was before your custom route's cut, while the custom route is in force
+-- (not waiting), and the route's words ("Gnomeregan + Cure Poison"); nil otherwise. Flow Quest Log and
+-- the tidy list (Quests/Tidy.lua) say from it where a quest the custom route leaves out stands: with
+-- one dungeon run as the whole route, 27 quests read "not on your route now (outside your zones?)".
+function F.SetAside()
+    if not (F.Active() and not F.idle and type(F.all) == "table") then return nil end
+    local titles = {}
+    for _, l in ipairs(lines()) do titles[#titles + 1] = tostring(l.title or "a step") end
+    return F.all, table.concat(titles, " + ")
+end
 -- Are the custom route's own ticks in force? (kindsPaused: the self-tests of the usual ticks.)
 function F.KindsOn() return not F.kindsPaused and ns.db ~= nil and ns.db.nav ~= nil and F.Active() end
 

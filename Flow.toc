@@ -133,6 +133,7 @@ Modules\Rotation\ButtonPins.lua
 Modules\Rotation\NoFight.lua
 Modules\Rotation\ButtonPreview.lua
 Modules\Rotation\AfterFight.lua
+Modules\Rotation\ButtonsStay.lua
 Modules\Rotation\ComingBack.lua
 Modules\Rotation\Adapt.lua
 Modules\Rotation\CareKeys.lua
@@ -145,6 +146,7 @@ Modules\Rotation\FormSpells.lua
 Modules\Rotation\FormsNoList.lua
 Modules\Rotation\HideToEat.lua
 Modules\Rotation\PullRecord.lua
+Modules\Rotation\RestWhy.lua
 Modules\Meters.lua
 Modules\MeterRuns.lua
 Modules\Deaths.lua
@@ -184,6 +186,7 @@ Modules\Crafting\CraftAim.lua
 Modules\Crafting\SkillPlan.lua
 Modules\Crafting\CraftPlan.lua
 Modules\Crafting\RecipeSources.lua
+Modules\Crafting\HeldMats.lua
 Modules\Quests\QuestBuy.lua
 Modules\Quests\DropLog.lua
 Modules\Quests\DropTip.lua
@@ -249,6 +252,7 @@ Modules\Nav\Focus.lua
 Modules\Nav\QuestLine.lua
 Modules\Quests\QuestReview.lua
 Modules\Quests\ZoneQuests.lua
+Modules\Quests\Tidy.lua
 Modules\Quests\QuestPlaces.lua
 Modules\Quests\QuestPick.lua
 Modules\Quests\Events.lua
@@ -394,4 +398,10 @@ Modules\Tests\YourBuffs.lua
 Modules\Tests\ArrowEcho.lua
 Modules\Tests\MinimapFrame.lua
 Modules\Tests\InfoBar.lua
+Modules\Tests\TestTimes.lua
+Modules\Tests\ButtonsStay.lua
+Modules\Tests\HitchParts.lua
+Modules\Tests\Tidy.lua
+Modules\Tests\InsideHeld.lua
+Modules\Tests\HeldMats.lua
 Modules\LoadEnd.lua

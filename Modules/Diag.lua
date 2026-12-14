@@ -128,6 +128,7 @@ function D:Snapshot(reason, spread)
         { "materials", function() if ns.materials then for _, l in ipairs((ns.materials.Lines())) do print(l) end end end },   -- (0.35.654: Materials.lua)
         { "crates", function() if ns.crates then for _, l in ipairs(ns.crates.Lines()) do print(l) end end end },   -- (0.35.654: Crates.lua)
         { "prof plan", function() c.professions("plan") end },
+        { "held materials", function() if ns.heldMats then for _, l in ipairs(ns.heldMats.Lines()) do print(l) end end end },   -- (0.35.952: HeldMats.lua)
         { "skills", function() if c.skills then c.skills("") end end },
         { "recipes read", function() if ns.recipes and ns.recipes.Lines then for _, l in ipairs(ns.recipes.Lines(nil, time())) do print(l) end end end },   -- (0.35.922: Recipes.lua)
         { "talents", function() c.talents("dump") end },
@@ -166,6 +167,7 @@ function D:Snapshot(reason, spread)
         { "flight paths to learn", function() if ns.flightPaths and ns.flightPaths.Lines then for _, l in ipairs(ns.flightPaths.Lines()) do print(l) end end end },   -- (0.35.764)
         { "flight step", function() if ns.flightStep and ns.flightStep.Lines then for _, l in ipairs(ns.flightStep.Lines()) do print(l) end end end },   -- (0.35.807: FlightStep.lua)
         { "route settling", function() if ns.routeSettle and ns.routeSettle.Lines then for _, l in ipairs(ns.routeSettle.Lines()) do print(l) end end end },   -- (0.35.852: RouteSettle.lua)
+        { "slow plans", function() if ns.planner and ns.planner.SlowLines then for _, l in ipairs(ns.planner.SlowLines()) do print(l) end end end },   -- (0.35.949: Planner.lua P.NoteSlow)
         { "custom route", function() if c.focus then c.focus("") end end },
         { "game pin", function() if c.gamepin then c.gamepin("") end end },
         { "menu sections", function() if c.menusections then c.menusections("") end end },
@@ -176,6 +178,8 @@ function D:Snapshot(reason, spread)
         { "events", function() if ns.events then for _, l in ipairs(ns.events.Lines()) do print(l) end end end },   -- (0.35.793: Events.lua)
         { "new quests", function() if ns.newQuests then for _, l in ipairs(ns.newQuests.Lines()) do print(l) end end end },   -- (0.35.793: NewQuests.lua)
         { "auto accept", function() if ns.autoTurnIn and ns.autoTurnIn.Lines then for _, l in ipairs(ns.autoTurnIn.Lines()) do print(l) end end end },   -- (0.35.826: AutoTurnIn.lua)
+        { "shared quests", function() if ns.questShare and ns.questShare.Lines then for _, l in ipairs(ns.questShare.Lines()) do print(l) end end end },   -- (0.35.950: QuestShare.lua)
+        { "tidy", function() if ns.tidy and ns.tidy.Lines then for _, l in ipairs(ns.tidy.Lines()) do print(l) end end end },   -- (0.35.950: Tidy.lua)
         { "rival quests", function() if ns.rivals and ns.rivals.Lines then for _, l in ipairs(ns.rivals.Lines()) do print(l) end end end },   -- (0.35.844: Rivals.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },
@@ -229,6 +233,7 @@ function D:Snapshot(reason, spread)
         { "no fight", function() if ns.noFight then for _, l in ipairs(ns.noFight.Lines()) do print(l) end end end },   -- (0.35.880: spells kept off a fight's presses, NoFight.lua)
         { "forms without a list", function() if ns.formsNoList then for _, l in ipairs(ns.formsNoList.Lines()) do print(l) end end end },   -- (0.35.881: FormsNoList.lua)
         { "after a fight", function() if ns.afterFight then print(ns.afterFight.Line()) end end },   -- (0.35.877: the buttons kept up after a fight, AfterFight.lua)
+        { "rest after a fight", function() if ns.restWhy then for _, l in ipairs(ns.restWhy.Lines()) do print(l) end end end },   -- (0.35.948: was food offered, where, or why not: RestWhy.lua)
         { "second key", function() if c.carekeys then c.carekeys("") end end },
         { "power bars", function() if c.powerbar then c.powerbar("") end end },
         { "stops", function() if c.stops then c.stops("") end end },

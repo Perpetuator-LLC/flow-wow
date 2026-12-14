@@ -92,7 +92,9 @@ end
 -- Pure: how many of an item one profession needs. nil: can't tell (keep all).
 --   rank, unsure: your skill (unsure: the game isn't reporting it)
 --   odd: the profession levels by gathering (K.ODD)
-function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction, upTo)
+--   more (0.35.952, HeldMats.lua): how many are kept for recipes you haven't learned yet (nil: nobody
+--   judged them). With one, a material only such recipes take has that amount instead of "all".
+function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction, upTo, more)
     local onGuide = {}
     for _, step in ipairs((guide and guide.steps) or {}) do
         if step.recipe then onGuide[step.recipe] = true end
@@ -102,10 +104,10 @@ function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction, 
     if odd then
         return (g or 0) + (used and r or K.ODD_KEEP)
     end
-    if g == nil and not used then return nil end   -- (kept by kind of material only)
+    if g == nil and not used then return more end   -- (nil: kept by kind of material only)
     if g ~= nil and unsure then return nil end
     if used and r == nil then return nil end
-    return (g or 0) + (r or 0)
+    return (g or 0) + (r or 0) + (more or 0)
 end
 
 -- Pure: is this a use by the profession it's filed under? Flow's reagent list

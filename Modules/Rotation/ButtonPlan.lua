@@ -112,7 +112,7 @@ BP.JOB_ONLY = { world = true }
 -- seen: { [id] = true } already on a key somewhere (added to).
 --   -> { [b] = { key = step, shift = step, ctrl = step, alt = step, more = step } },
 --      and why each press got its step (0.35.866, for the pull record, PullRecord.lua):
---      { [b] = { [slot] = "pin" | "class" | "yours" | "home" | "rare" | "deal" | "fill" | "up" } }
+--      { [b] = { [slot] = "pin" | "class" | "yours" | "now" | "home" | "rare" | "deal" | "fill" | "up" } }
 -- The best first, by score; a spell keeps its press from one moment to the next while the scores
 -- do (what's due now isn't moved ahead: "a press keeps its spell" beats a press that jumps).
 -- (0.35.878) A button's pinned presses may say why (btn.pinWhy[slot]: "class", your class's own press for
@@ -165,6 +165,20 @@ function BP.Allocate(cands, buttons, seen, homes)
             if id and (not seen[id] or (slot ~= "key" and id == keyId and btn.keyRepeat)) then
                 out[btn.b][slot] = s; seen[id] = true
                 why[btn.b][slot] = btn.pinWhy and btn.pinWhy[slot] or "pin"
+            end
+        end
+    end
+    -- (0.35.948) What's only there while it's wanted (c.now: food, a bandage or a drink after a fight, the
+    -- campfire, a weapon stone, your route's thing to use) has no press of its own to learn, so it takes the
+    -- key of the first button that does its job, while it's wanted; the key's own spell waits on a free
+    -- press and is back the moment it's done. "It's not suggesting food": since 0.35.878 every spell went
+    -- back to its own press first, so food arrived to find only Alt free (a small icon, the big one still
+    -- Remove Curse). Never button 1's key (Flow's pick), nor a key you gave a spell. The best first.
+    for _, e in ipairs(list) do
+        local c = e.c
+        if c.now and not c.rare and not c.drops and free(BP.Id(c.step)) then
+            for _, btn in ipairs(buttons) do
+                if btn.kinds and btn.kinds[c.kind] and open(btn, "key") then take(btn, "key", c, "now") break end
             end
         end
     end
@@ -229,7 +243,7 @@ function BP.Allocate(cands, buttons, seen, homes)
             for _, slot in ipairs(BP.SLOTS) do
                 local s, w = out[btn.b][slot], why[btn.b][slot]
                 local id = BP.Id(s)
-                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and not claimed[btn.b .. ":" .. slot] then
+                if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and w ~= "now" and not claimed[btn.b .. ":" .. slot] then
                     local kind
                     for _, e in ipairs(list) do if e.c.step == s then kind = e.c.kind break end end
                     if kind ~= "world" then
@@ -311,6 +325,9 @@ BP.UTILITY = {
     { spell = "Blessing of Protection", unit = "player", rare = true },   -- paladin
     { spell = "Divine Protection", unit = "player", rare = true },        -- paladin
 }
+-- (0.35.948) Where a candidate comes from that is only there while it's wanted, with no press of its own:
+-- healing up after a fight, the campfire, a buff item, your route's thing to use.
+BP.PASSING = { rest = true, camp = true, buffitem = true, route = true }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
 -- (0.35.845) Would a step drop the shapeshift you're in now? -> fn(spell, kind) -> true / false; nil when
@@ -373,7 +390,8 @@ function BP.Candidates(fight)
         if fight and step and step.spell and NF and NF.No(step.spell) then return end
         if step and (step.spell or step.item) then
             out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil,
-                drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from }
+                drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from,
+                now = (due and BP.PASSING[from or ""]) and true or nil }   -- (0.35.948: it takes its button's key, BP.Allocate)
         end
     end
     local ctx = E.lastCtx
@@ -436,6 +454,10 @@ function BP.Candidates(fight)
         local BB = ns.buffButton
         local okJ, js = pcall(function() return BB and BB.JobSteps and BB.JobSteps() end)
         if okJ and type(js) == "table" then
+            -- (0.35.948) Food, a bandage and a drink are items of kind "heal": marked as resting, so the
+            -- button they're on shows for them (ExtraButton.lua X.DueWhy took them for a heal kept ready).
+            if type(js.recover) == "table" then js.recover.rest = true end
+            if type(js.camp) == "table" then js.camp.rest = true end
             add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88, nil, true, "rest")
             add(js.camp, "food", 50, nil, true, "camp")
             add(js.buffs, "buff", 75, nil, js.buffs and not js.buffs.faded, "buff")
@@ -624,7 +646,8 @@ function BP.WithUnits(plan, unitOf)
         local unit = unitOf and unitOf(b)
         if unit then
             for slot, s in pairs(row) do
-                if s.kind == "heal" and s.unit ~= unit then
+                -- (0.35.948: a spell; food and a bandage are items of kind "heal" and keep their own unit.)
+                if s.kind == "heal" and s.spell and s.unit ~= unit then
                     local copy = {}
                     for k, v in pairs(s) do copy[k] = v end
                     copy.unit = unit
@@ -750,7 +773,7 @@ function BP.Plan(fight, keyStep)
     local cands = BP.Candidates(fight)
     if not fight then
         local okW, w = pcall(BP.WorldStep)
-        if okW and w then table.insert(cands, 1, { step = w, kind = "world", score = 200, due = true, from = "route" }) end
+        if okW and w then table.insert(cands, 1, { step = w, kind = "world", score = 200, due = true, from = "route", now = true }) end
     end
     local due = {}
     for _, c in ipairs(cands) do
@@ -832,6 +855,16 @@ function BP.DueWords(row, due)
     end
     return table.concat(out, ", ")
 end
+-- (0.35.948) The ids of button b's presses that are due now (ButtonsStay.lua: a due thing left unpressed).
+function BP.DueIds(b, fight)
+    local plan, due = BP.Plan(fight)
+    local out = {}
+    for _, slot in ipairs(BP.SLOTS) do
+        local id = BP.Id(plan and plan[b] and plan[b][slot])
+        if id and due and due[id] then out[#out + 1] = id end
+    end
+    return out
+end
 function BP.DueNames(b, fight)
     local plan, due = BP.Plan(fight)
     return BP.DueWords(plan and plan[b], due)
@@ -855,7 +888,7 @@ function BP.Lines()
             local s = row[slot]
             local star = (s and due and due[BP.Id(s)]) and "*" or ""
             local w = okP and cache.plan == plan and cache.why and cache.why[b] and cache.why[b][slot]   -- (0.35.879: yours, class, home)
-            if s and (w == "yours" or w == "class" or w == "home") then star = star .. " (" .. w .. ")" end
+            if s and (w == "yours" or w == "class" or w == "home" or w == "now") then star = star .. " (" .. w .. ")" end
             parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", star)
         end
         out[#out + 1] = string.format("  button %d (%s%s): %s", b, J.JobWords and J.JobWords(b) or "?", J.Only(b) and ", only these" or "", table.concat(parts, ", "))
