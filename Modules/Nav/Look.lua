@@ -147,13 +147,42 @@ function L.StepSpec(goal, quest, objectives, qdb)
     if type(npc) ~= "table" or type(npc.name) ~= "string" or npc.name == "" or npc.name:find("\n", 1, true) then return nil end
     return { name = npc.name, npc = ids[1], quest = qid, objective = oi }
 end
--- The spec for the step you're heading to now, or nil.
-local function stepSpecNow()
-    local N = ns.nav
-    local step = N and N.plan and N.plan[1]
-    local goal = step and step.goal
-    local qid = L.StepKey(goal)
-    if qid == nil then return nil end
+-- (The quest you picked) The quest selected in the game or in Questie's tracker: the game's tracked quest
+-- (what a click on the map or the quest list sets), else Questie's focus. A number, or nil.
+function L.SelectedQuest()
+    local ST = C_SuperTrack
+    if ST and ST.GetSuperTrackedQuestID then
+        local ok, id = pcall(ST.GetSuperTrackedQuestID)
+        id = ok and A.Safe(id) or nil
+        if type(id) == "number" and id > 0 then return id end
+    end
+    local Q = _G.Questie
+    local focus = type(Q) == "table" and type(Q.db) == "table" and type(Q.db.char) == "table" and Q.db.char.TrackerFocus or nil
+    if type(focus) == "number" and focus > 0 then return focus end
+    return nil
+end
+-- Pure: the mob a quest you picked asks for: its first objective still open that names exactly one npc.
+-- Any count: you chose the quest, so "kill 8 gnolls" targets a gnoll (a route step stays one-kill only).
+-- -> { name, npc, quest, objective, picked = true } or nil. Needs the game's numbers: no count, no guess.
+function L.SelectedSpec(qid, quest, objectives, qdb)
+    if type(qid) ~= "number" or type(quest) ~= "table" or type(quest.ObjectiveData) ~= "table" or type(objectives) ~= "table" then return nil end
+    for oi, od in ipairs(quest.ObjectiveData) do
+        local obj = objectives[oi]
+        if type(od) == "table" and od.Type == "monster" and type(obj) == "table" and not obj.finished then
+            local ids = idList(od.Id)
+            local have, need = countsOf(obj)
+            if #ids == 1 and need ~= nil and need >= 1 and have ~= nil and have < need then
+                local npc = questieCall(qdb, "GetNPC", ids[1])
+                if type(npc) == "table" and type(npc.name) == "string" and npc.name ~= "" and not npc.name:find("\n", 1, true) then
+                    return { name = npc.name, npc = ids[1], quest = qid, objective = oi, picked = true }
+                end
+            end
+        end
+    end
+    return nil
+end
+-- Questie's row for a quest, and the game's objectives for it: qdb, quest, objectives (nil: not readable).
+local function readQuest(qid)
     local qdb = ns.quests and ns.quests.QuestieDB and ns.quests.QuestieDB()
     local quest = qdb and questieCall(qdb, "GetQuest", qid)
     if not quest then return nil end
@@ -162,6 +191,23 @@ local function stepSpecNow()
         local ok, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
         if ok then objectives = objs end
     end
+    return qdb, quest, objectives
+end
+-- The spec: the quest you picked first (when it has a mob to kill), else the step you're heading to, or nil.
+local function stepSpecNow()
+    local sel = L.SelectedQuest()
+    if sel then
+        local qdb, quest, objectives = readQuest(sel)
+        local spec = quest and L.SelectedSpec(sel, quest, objectives, qdb)
+        if spec then return spec end
+    end
+    local N = ns.nav
+    local step = N and N.plan and N.plan[1]
+    local goal = step and step.goal
+    local qid = L.StepKey(goal)
+    if qid == nil then return nil end
+    local qdb, quest, objectives = readQuest(qid)
+    if not quest then return nil end
     return L.StepSpec(goal, quest, objectives, qdb)
 end
 -- The spec, read again when the step changes, when your quest log does (L.StepDirty), or once a second.
@@ -171,7 +217,7 @@ function L.StepDirty() stepAt = nil end
 function L.StepNow()
     local N = ns.nav
     local step = N and N.plan and N.plan[1]
-    local key = step and step.goal and step.goal.key
+    local key = (L.SelectedQuest() or 0) .. "/" .. tostring(step and step.goal and step.goal.key)
     local now = GetTime()
     if key ~= stepFor or not stepAt or now - stepAt >= L.STEP_SECS then
         stepFor, stepAt = key, now
@@ -1050,7 +1096,7 @@ function L.Lines()
         s.presses, s.inView or 0, L.ALERT_AGAIN, s.targeted, s.marked)
     local spec = L.StepNow()
     out[#out + 1] = string.format("  the mob your step names: %s; this step names %s%s", L.StepWatched() and "watched" or "not watched",
-        spec and spec.name or "none", (spec and #(d.names or {}) > 0) and " (your own names come first)" or "")
+        (spec and spec.name or "none") .. (spec and spec.picked and " (from the quest you selected)" or ""), (spec and #(d.names or {}) > 0) and " (your own names come first)" or "")
     if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
     out[#out + 1] = string.format("  its macro (\"%s\", the key runs it): %s%s", L.MACRO, L.macroOk and "made" or "not made", L.macroError and (" (" .. L.macroError .. ")") or "")
     if L.macroBody then out[#out + 1] = "  its lines: " .. (L.macroBody:gsub("\n", " | ")) end
@@ -1091,6 +1137,7 @@ function L.StepTick()
     if fromStep then pcall(vignettes); pcall(L.ScanPlates) end
 end
 ns:On("QUEST_LOG_UPDATE", function() L.StepDirty() end)
+ns:On("SUPER_TRACKING_CHANGED", function() L.StepDirty() end)   -- (you picked another quest in the game or the tracker)
 
 ns:OnLoad(function()
     -- (0.35.854) Pull request 48's own tick, "Target button for a named kill" (0.35.850), before the two

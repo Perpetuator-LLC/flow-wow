@@ -71,7 +71,7 @@ local JOBS = {
     -- note(b): more for its tip, from what Flow Look says now (no key yet, the macro couldn't be made).)
     { "target",     { order = 80, name = "Flow Look's key: target the mob your step names",
         kinds = { target = true }, single = true,
-        tip = "This button's key does what Flow Look's key does: it targets the mob your step names (or a name you gave Flow Look). "
+        tip = "This button's key does what Flow Look's key does: it targets the mob of the quest you selected in the game or Questie's tracker, else the mob your step names (or a name you gave Flow Look). "
             .. "The key only: a mouse click on the button does nothing (the game doesn't let an add-on's button run a macro). "
             .. "Flow keeps a macro of this character's named \"Flow Look\" for it, and that macro may also cast your tag spell on the mob, as Flow Look does. "
             .. "The button's other jobs stay on Shift, Ctrl, Alt and Ctrl + Shift. Nothing changes until the button has a key. (Not checked in game yet.)",
