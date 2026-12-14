@@ -64,20 +64,40 @@ local JOBS = {
     { "world",      { order = 70, name = "Out in the world",
         kinds = { world = true },
         tip = "Your route's steps: gathering, quest items, the things to use, fishing. (Talking to someone or picking something up stays on button 1: the game's interact key.)" } },
-    -- (Flow Look's target: not a spell, so it takes no plan step (kinds names nothing a candidate has). Ticked on
-    -- button 3 or 4 it makes that button the target button: its key runs Look's macro. Off unless ticked.)
-    { "target",     { order = 80, name = "Target the quest's named mob",
-        kinds = { target = true },
-        tip = "Button 3 or 4 becomes your target button: its key targets the mob your quest step names (or the names you gave Flow Look), as Flow Look's key does. "
-            .. "Its Shift, Ctrl and Alt presses keep the button's other jobs. Off unless you tick it. Needs Flow Look's \"The mob your step names\" or a name." } },
+    -- (Flow Look's key: not a spell, so it takes no plan step (kinds names nothing a candidate has). Ticked on
+    -- button 3 or 4, that button's key runs Flow Look's macro (Nav/Look.lua owns the macro and the key's
+    -- binding; "your target button" is button 1, so the job is never called that). Off unless ticked.
+    -- single: it can only ever be on one button (one key, one macro), whatever the one-button tick says.
+    -- note(b): more for its tip, from what Flow Look says now (no key yet, the macro couldn't be made).)
+    { "target",     { order = 80, name = "Flow Look's key: target the mob your step names",
+        kinds = { target = true }, single = true,
+        tip = "This button's key does what Flow Look's key does: it targets the mob your step names (or a name you gave Flow Look). "
+            .. "The key only: a mouse click on the button does nothing (the game doesn't let an add-on's button run a macro). "
+            .. "Flow keeps a macro of this character's named \"Flow Look\" for it, and that macro may also cast your tag spell on the mob, as Flow Look does. "
+            .. "The button's other jobs stay on Shift, Ctrl, Alt and Ctrl + Shift. Nothing changes until the button has a key. (Not checked in game yet.)",
+        note = function(b)
+            local L = ns.look
+            return L and L.JobNote and L.JobNote(J.LookHost() == b, L.macroError, L.macroOk) or nil
+        end } },
 }
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 
--- The jobs that belong on one button only: on two, the first button takes
--- every spell and the other shows none of them ("why would you want buffs on
--- both?"). Fight and Heal your group can be on several: more attacks or more
--- heals to press.
-J.ONE_BUTTON = { heal = true, cures = true, buffs = true, rest = true, world = true, target = true }
+-- (0.35.843) One job may be on several buttons: its spells are dealt press by press across them. A player
+-- who'd rather have a job other than Fight or Heal your group on one button only ("why would you want
+-- buffs on both?") ticks "A job is on one button only" (J.OneButton, off unless ticked): then ticking one
+-- of these on a button moves it there. Fight and Heal your group can always be on several: more attacks
+-- or more heals to press.
+J.ONE_BUTTON = { heal = true, cures = true, buffs = true, rest = true, world = true }
+function J.OneButton() return ns.db ~= nil and ns.db.buttonsOneJob == true end
+-- Pure when one is given (the tick; nil: read): is this job kept to one button? A job that can only be on
+-- one (def.single: Flow Look's key) always is.
+function J.OneOnly(job, one)
+    job = J.Job(job)
+    local def = ns:Get("buttonJob", job)
+    if def and def.single then return true end
+    if one == nil then one = J.OneButton() end
+    return (one and J.ONE_BUTTON[job]) and true or false
+end
 -- The jobs only buttons 3 and 4 can do (the extra buttons: button 1 is Flow's cast button and button 2 the
 -- buff button, other frames). Off for them even with one button, where every job is "on".
 J.EXTRA_ONLY = { target = true }
@@ -222,16 +242,17 @@ function J.OnlyOf(map, b)
     return (s and s.only) and true or false
 end
 
--- Pure: a map with job on or off on button b. Fight stays on button 1: it's the Flow key.
-function J.WithJobOn(map, b, job, on)
+-- Pure when one is given: a map with job on or off on button b. Fight stays on button 1: it's the Flow key.
+-- one: the tick "A job is on one button only" (nil: read).
+function J.WithJobOn(map, b, job, on, one)
     local out = copyMap(map)
     job = J.Job(job)
     if not (out.btn[b] and ns:Get("buttonJob", job)) then return out end
     if on and not J.CanTake(b, job) then return out end
     if b == 1 and job == "fight" then on = true end
     out.btn[b].jobs[job] = on and true or nil
-    -- A one-button job ticked here moves here: off every other button.
-    if on and J.ONE_BUTTON[job] and (out.count or 1) >= 2 then
+    -- A job kept to one button, ticked here, moves here: off every other button.
+    if on and (out.count or 1) >= 2 and J.OneOnly(job, one) then
         for o = 1, J.MAX do
             if o ~= b and out.btn[o] then out.btn[o].jobs[job] = nil end
         end
@@ -239,26 +260,39 @@ function J.WithJobOn(map, b, job, on)
     return out
 end
 
--- Pure: a map where each one-button job is on one button only: the last
+-- Pure when one is given: a map where each job kept to one button is on one button only: the last
 -- button that had it (button 1, the Flow key, is the catch-all, so a later
--- button's tick is the one you meant). -> map, { { job, from = { b... }, to = b } } (nil when nothing moved)
-function J.Tidy(map)
+-- button's tick is the one you meant). The jobs in Flow's own order, so what it says comes in the same
+-- order every time. -> map, { { job, from = { b... }, to = b } } (nil when nothing moved)
+function J.Tidy(map, one)
     if not (map and type(map.btn) == "table") or (map.count or 1) < 2 then return map, nil end
     local out, moved = nil, nil
-    for job in pairs(J.ONE_BUTTON) do
-        local on = {}
-        for b = 1, map.count do
-            if J.HasOf(map, b, job) then on[#on + 1] = b end
-        end
-        if #on > 1 then
-            out = out or copyMap(map)
-            local keep = on[#on]
-            for i = 1, #on - 1 do out.btn[on[i]].jobs[job] = nil end
-            moved = moved or {}
-            moved[#moved + 1] = { job = job, from = { unpack(on, 1, #on - 1) }, to = keep }
+    for _, j in ipairs(J.Jobs()) do
+        local job = j.key
+        if J.OneOnly(job, one) then
+            local on = {}
+            for b = 1, map.count do
+                if J.HasOf(map, b, job) then on[#on + 1] = b end
+            end
+            if #on > 1 then
+                out = out or copyMap(map)
+                local keep = on[#on]
+                for i = 1, #on - 1 do out.btn[on[i]].jobs[job] = nil end
+                moved = moved or {}
+                moved[#moved + 1] = { job = job, from = { unpack(on, 1, #on - 1) }, to = keep }
+            end
         end
     end
     return out or map, moved
+end
+-- Pure: what Flow says of one job a tidy moved: where it was, and the button it's on now (the one it keeps).
+function J.MovedWords(mv)
+    local def = ns:Get("buttonJob", mv.job)
+    local all = {}
+    for _, b in ipairs(mv.from or {}) do all[#all + 1] = tostring(b) end
+    all[#all + 1] = tostring(mv.to)
+    return string.format("%s was on buttons %s: it's on button %d only now (right-click a button to move it).",
+        def and def.name or tostring(mv.job), table.concat(all, " and "), mv.to)
 end
 function J.WithOnly(map, b, on)
     local out = copyMap(map)
@@ -348,20 +382,23 @@ function J.Map()
         m = J.FromFlags(ns.db.buffButton, ns.db.actions, ns.db.rotation, J.Role())
         ns.db[key] = m
     end
-    -- A set-up saved with a one-button job on two buttons: moved to the last one, once, and said.
-    local tidy, moved = J.Tidy(m)
-    if moved then
-        ns.db[key] = tidy
-        m = tidy
-        for _, mv in ipairs(moved) do
-            local def = ns:Get("buttonJob", mv.job)
-            local from = {}
-            for _, b in ipairs(mv.from) do from[#from + 1] = tostring(b) end
-            ns:Print(string.format("%s was ticked on more than one button, so button %s showed none of it: it's on button %d now (right-click a button to move it).",
-                def and def.name or mv.job, table.concat(from, ", "), mv.to))
-        end
-    end
+    -- (Read four times a second by the buttons: nothing is tidied or said here. J.Save does that.)
     return m
+end
+-- The button whose key is Flow Look's: the one with the job "Flow Look's key" that has a key (until it has
+-- one the job does nothing, and Flow Look's small button stays). Pure when the map and keyOf(b, n) are given.
+function J.LookHostOf(map, keyOf)
+    local b = J.ButtonsOfMap(map, "target")[1]
+    if not (b and keyOf) then return nil end
+    for n = 1, 2 do
+        local k = keyOf(b, n)
+        if type(k) == "string" and k ~= "" then return b end
+    end
+    return nil
+end
+function J.LookHost()
+    if not ns.db then return nil end
+    return J.LookHostOf(J.Map(), J.KeyOf)
 end
 function J.Count() return J.Map().count or 1 end
 function J.Has(b, job) return J.HasOf(J.Map(), b, job) end
@@ -396,10 +433,26 @@ function J.Mirror()
     if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
     if ns.buttonPreview and ns.buttonPreview.Relabel then pcall(ns.buttonPreview.Relabel) end
 end
+-- Saves a set-up. A job kept to one button (the tick "A job is on one button only", or a job that can only
+-- be on one) that the set-up has on several is moved to one first, and Flow says so; with the tick off and
+-- no such job, the set-up is saved as it is.
 function J.Save(map)
     if not ns.db then return end
+    local okT, tidy, moved = pcall(J.Tidy, map)
+    if okT and moved then
+        map = tidy
+        for _, mv in ipairs(moved) do ns:Print(J.MovedWords(mv)) end
+    end
     ns.db[J.Shared() and "buttonsAll" or "buttons"] = map
     J.Mirror()
+end
+-- The tick "A job is on one button only": on, the set-up you have is tidied now (and each later one as it's
+-- saved); off, nothing is changed. Out of a fight (the buttons can't change in one).
+function J.SetOneButton(on)
+    if not ns.db or InCombatLockdown() then return false end
+    ns.db.buttonsOneJob = on and true or nil
+    if on then J.Save(J.Map()) end
+    return true
 end
 function J.SetCount(n) J.Save(J.WithCountKept(J.Map(), n, J.Role())) end
 function J.SetJobOn(b, job, on) J.Save(J.WithJobOn(J.Map(), b, job, on)) end
@@ -432,13 +485,17 @@ function J.Noted(what, on)
         m = J.WithJobOn(m, 2, "world", on)
         if not on then m = J.WithJobOn(m, 1, "world", true) end
     elseif what == "groupBuffs" then
-        -- (On: Buffs stays where it is, else button 1. Off: off every button.)
-        if on then
+        if not J.OneButton() then
+            m = J.WithJobOn(m, 1, "buffs", on)
+        -- (A job on one button only. On: Buffs stays where it is, else button 1. Off: off every button.)
+        elseif on then
             if not J.ButtonsOfMap(m, "buffs")[1] then m = J.WithJobOn(m, 1, "buffs", true) end
         else
             for b = 1, J.MAX do m = J.WithJobOn(m, b, "buffs", false) end
         end
     else return end
+    -- (An old switch never takes a job off buttons 3 and 4 unless "A job is on one button only" is ticked:
+    -- J.WithJobOn moves a job only then.)
     ns.db[J.Shared() and "buttonsAll" or "buttons"] = m
     J.Mirror()   -- (the other settings that follow from it)
 end
@@ -447,6 +504,18 @@ ns:OnLoad(function()
     pcall(J.Map)      -- (a character with no map yet: from the settings it had; an old one: upgraded)
     pcall(J.Mirror)
 end)
+
+-- Two ways to have the jobs, both kept: one job on several buttons, its spells dealt across them (Flow's
+-- own, 0.35.843), or a job other than Fight and Heal your group on one button only (pull request 63).
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+        label = "A job is on one button only (ticking it on another moves it)",
+        tip = "Not ticked (as it comes): a job can be on several buttons, and its spells are dealt across them, press by press. "
+            .. "Ticked: Heal yourself, Cures, Buffs, Rest and Out in the world are each on one button; ticking one on another button moves it there, "
+            .. "and a set-up that has one on several is moved to the last of them (Flow says which). Fight and Heal your group can always be on several. Not changed in a fight.",
+        get = function() return J.OneButton() end,
+        set = function(on) J.SetOneButton(on) end }
+end
 
 -------------------------------------------------------------------------------
 -- Each button's keys (0.35.554): n = 1 (its key) or 2 (its second key)
@@ -691,9 +760,14 @@ function J.MenuItems(b)
         local why = (noTake and " (Buttons 3 and 4 only: add buttons to use it.)")
             or (count == 1 and " (One button does every job: add a button to split them.)")
             or ((b == 1 and j.key == "fight") and " (Button 1 is the Flow key: it always fights.)") or ""
-        if why == "" and J.ONE_BUTTON[j.key] and not J.Has(b, j.key) then
+        if why == "" and J.OneOnly(j.key) and not J.Has(b, j.key) then
             local other = J.ButtonsOf(j.key)[1]
             if other then why = string.format(" (One button only: ticking it here takes it off button %d.)", other) end
+        end
+        -- (A job may say more about now: Flow Look's key with no key yet, or its macro not made.)
+        if type(j.def.note) == "function" then
+            local okN, note = pcall(j.def.note, b)
+            if okN and type(note) == "string" and note ~= "" then why = why .. " " .. note end
         end
         items[#items + 1] = { text = j.def.name, tip = (j.def.tip or "") .. why, checked = J.Has(b, j.key), stay = true,
             disabled = fight or locked,
@@ -704,6 +778,13 @@ function J.MenuItems(b)
     -- button behaves ("so it's clear you're no longer adding things to the button"). A rule, not a
     -- separator: it stays inside the "Its jobs" pop-out (Menu.Fold).
     items[#items + 1] = { rule = true }
+    -- (The button with the job "Flow Look's key" stands in for Flow Look's small button, which is put away:
+    -- its menu (the names, Exact name only, its own key) is reached from here. Built safely: Flow Look
+    -- failing must not stop this menu.)
+    if J.Has(b, "target") then
+        local okL, row = pcall(function() return ns.look and ns.look.HostMenuItem and ns.look.HostMenuItem() end)
+        if okL and type(row) == "table" then items[#items + 1] = row end
+    end
     items[#items + 1] = { text = "Only these jobs", checked = J.Only(b), stay = true, disabled = fight,
         tip = "Ticked: this button casts its own jobs and nothing else; a press they don't fill stays empty. "
             .. "Not ticked: an empty press takes the next most useful spell of another job (never a fight spell, unless the button fights).",

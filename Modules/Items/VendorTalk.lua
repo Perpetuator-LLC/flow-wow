@@ -84,15 +84,49 @@ function VT.Read()
     return options, quests
 end
 
-VT.last = nil   -- what Flow did at the last greeting (for /flow vendortalk)
+-- Pure: Flow picked a line a moment ago. A window that opens again at once (a "back" line
+-- after a trainer's window, say) isn't picked a second time. now, last: seconds.
+VT.GAP = 2
+function VT.TooSoon(now, last)
+    if type(now) ~= "number" or type(last) ~= "number" then return false end
+    return now - last < VT.GAP and now >= last
+end
+
+-- Pure: the one decision for a greeting, for both helpers: the shop line first (as ever),
+-- else the only line when the other helper is on (OneChoice.lua, which loads after this
+-- file and takes its kinds from VT.IsOther). One read of the lines, the quests and the
+-- held keys serves both.
+--   shopOn, oneOn: the two settings; onePick: OneChoice's OC.Pick (nil: that file isn't there);
+--   now, last: seconds, when this greeting opened and when Flow last picked a line
+-- -> the line or nil, who ("shop" / "one"), why the shop wasn't picked, the only line's kind or why not
+function VT.Decide(options, quests, paused, shopOn, oneOn, onePick, now, last)
+    local pick, why = VT.Pick(options, quests, paused, shopOn)
+    if pick then return pick, "shop" end
+    if not (oneOn and onePick) then return nil, nil, why, "off" end
+    local one, kind = onePick(options, quests, paused, true)
+    if not one then return nil, nil, why, kind end
+    if VT.TooSoon(now, last) then return nil, nil, why, "it opened again just now" end
+    return one, "one", why, kind
+end
+
+VT.last = nil     -- what Flow did at the last greeting (for /flow vendortalk)
+VT.lastAt = nil   -- when Flow last picked a line, either helper's
 ns:On("GOSSIP_SHOW", function()
-    local AT = ns.autoTurnIn
+    local AT, OC = ns.autoTurnIn, ns.oneChoice
     local paused = AT and AT.Paused and AT.Paused() or false
     local options, quests = VT.Read()
-    local pick, why = VT.Pick(options, quests, paused, VT.On())
-    VT.last = pick and ("opened the shop: " .. tostring(pick.name)) or ("left alone: " .. tostring(why))
+    local oneOn = OC and OC.On and OC.On() or false
+    local now = GetTime and GetTime() or 0
+    local pick, who, why, kind = VT.Decide(options, quests, paused, VT.On(), oneOn, OC and OC.Pick, now, VT.lastAt)
+    VT.last = who == "shop" and ("opened the shop: " .. tostring(pick.name)) or ("left alone: " .. tostring(why))
+    if oneOn and OC.Note and who ~= "shop" then OC.Note(who == "one" and pick or nil, kind) end
     if not pick then return end
-    ns:Log("vendor", "talk: opening the shop (\"" .. tostring(pick.name) .. "\"); hold Ctrl to see the list instead")
+    VT.lastAt = now
+    if who == "shop" then
+        ns:Log("vendor", "talk: opening the shop (\"" .. tostring(pick.name) .. "\"); hold Ctrl to see the list instead")
+    else
+        ns:Log("onechoice", "talk: picking the only line (" .. tostring(kind) .. "); hold Ctrl to see the list instead")
+    end
     local G = C_GossipInfo
     if G and G.SelectOption and pick.id then
         G.SelectOption(pick.id)

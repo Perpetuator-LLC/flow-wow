@@ -11,7 +11,7 @@ in game, `/flow feedback` makes the text to paste.
 
 How this file is kept: a new feature, command, setting or view gets its line here in the same
 change, at the top of its group. `README.md` tells the same things at length, and
-`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since for 0.35.946 to 0.35.957):
+`docs/CURSEFORGE.md` is the short form for the CurseForge page. Counted on 0.35.945 (lines added since for 0.35.946 to 0.35.975):
 255 lines here, 34 views, 167 `/flow` command words (160 commands and 7 other names for one),
 149 settings in Flow Settings and 26 rows in Flow Setup, 67 registry kinds, 12 tabs on the
 game's windows, 347 files in `Flow.toc`.
@@ -22,6 +22,11 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.972** Flow Look's key as a job of button 3 or 4: that button's key targets the mob your step names; its other spells stay on Shift, Ctrl and Alt (not checked in game). *Right-click button 3 or 4, Its jobs: "Flow Look's key"*
+- **0.35.971** A job on one button only, if you want it: ticking it on a second button moves it there (off until you tick it). *Flow Settings, Easy keys: "A job is on one button only"*
+- **0.35.971** A class's own buffs belong to the Buffs job: a button with Buffs and "Only these jobs" keeps a paladin's blessings, seals, aura and Righteous Fury. *Right-click a Flow button, Its jobs*
+- **0.35.968** Your Buffs: a plain list under your player frame of the buffs on you and their time left, soonest first (off until you tick it; not checked in game). *Flow Settings, Easy keys: "List my buffs and their time left"; `/flow buffs on`, `off`, `reset`; move it in Flow Edit Mode*
+- **0.35.959** `/flow spec` leads with your own spec ("your spec: Protection; Flow plays you as this"), the fastest levelling spec as a note. *`/flow spec`*
 - **0.35.948** Food, a bandage or a drink takes the key of the button with the Rest job; a button nobody presses goes away after half a minute; any press keeps a button up; "Always show" for one button. *Right-click button 2, 3 or 4; Flow Settings, On your screen*
 - **0.35.942** Shift + key and Ctrl + Shift + key stay bound when you change form in a fight; the keys are checked at every pull. *Just happens; `/flow key test`*
 - **0.35.935** The buttons and the cooldowns row go away when they have nothing to say, and say how long is left when they do. *Just happens*
@@ -72,6 +77,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **0.35.969** The profession arrow as an echo of the main arrow: a violet, see-through copy behind it that slides out below when the two point different ways (not checked in game). *Right-click the profession arrow, "Echo of the main arrow"; the Flow menu, Route, Profession steps; `/flow nav profarrow echo`*
 - **0.35.951** The arrow no longer goes back and forth between straight and along your trail in a doorway. *Just happens*
 - **0.35.945** A quicker way is taken by itself after 5 seconds (Keep mine cancels). *The bar under the Flow Tracker; Flow Settings, Finding your way*
 - **0.35.944** A step that sends you to a person starts with that person: 'Sovik: accept "Chief Engineer Scooty"'. *Just happens*
@@ -124,6 +130,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **0.35.970** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame marker: ..."; `/flow nav markers dots` or `arrows`*
 - **0.35.885** An optional Dungeons button on the world map and on the minimap. *Flow Settings, Finding your way*
 - **0.35.882** The clean trail: still dashes, small numbered discs, a gold ring on the step you're heading to. *Flow Settings, Finding your way: "Clean trail on the world map"*
 - **0.35.856** Every mark Flow draws says what to do there (the minimap pin too). *Point at one*
@@ -175,6 +182,9 @@ list to walk through.
 
 ## Dungeons
 
+- **0.35.966** Flow Dungeon Quests shows this visit and your runs: the bosses beaten this visit, your last run there, how long your runs take. *`/flow dungeonwindow`, pick a dungeon*
+- **0.35.962** A Flow Dungeon Map tab on the group finder. *Click the tab on the game's group finder; "Flow buttons on WoW's windows" in Flow Settings turns it off with the others*
+- **0.35.960** Flow Dungeon Map and Flow Dungeon Quests share one layer: a click on either brings it to the front. *Just happens*
 - **0.35.937** Flow Meters can show the whole dungeon run and who took part. *`/flow meters run`, `/flow meters runs`*
 - **0.35.933** Flow Dungeon Quests shows how far you are with every dungeon, and puts one on your route. *`/flow dungeonwindow [name]`; the arrow menu's Dungeons; "Quests..." on Flow Dungeon Map*
 - **0.35.929** Every dungeon at your level is in the Dungeons menu, with its level and where its door is. *Right-click the Flow Tracker, Dungeons*
@@ -207,6 +217,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **0.35.965** An NPC with one line has it picked: a banker, trainer, flight master or auctioneer opens at once; not with Ctrl or Shift held, not with a quest there (off until you tick it; not checked in game). *Flow Settings, Loot and selling: "Pick the only line when an NPC offers just one"; `/flow onechoice on`, `off`*
 - **0.35.917** Vendor or auction house: Flow shows its numbers. *Point at the item*
 - **0.35.863** Flow Seller stands on top of the vendor window (or under it, your choice). *Flow Settings, Loot and selling*
 - **0.35.829** Items from a quest you dropped aren't kept forever; "Sell a quest item you chose to sell". *Flow Settings, Loot and selling*
@@ -227,6 +238,8 @@ list to walk through.
 
 ## Professions
 
+- **0.35.967** "Used in" lines on a material's tooltip: the recipes you know that use it (off until you tick it; not checked in game). *Flow Settings, Loot and selling: "Recipes that use it, on a material's tooltip"*
+- **0.35.967** Flow Batch, "Almost: what you're missing": recipes at most two kinds of material short, or short only of things a vendor sells, with how many and who sells it. *Flow Batch, under Make; `/flow batch`*
 - **0.35.952** What you already hold is made first ("Cook 12 Soothing Turtle Bisque"); recipes you hold the materials for get a trainer step; no hoarding for recipes you cannot make. *The route's profession steps; `/flow held`*
 - **0.35.926** A recipe book of 1,688 recipes and their materials comes with Flow. *Just happens*
 - **0.35.924** Flow learns recipes from every profession window you open (yours, unlearned ones, a linked one), for all your characters. *Open a profession window*
@@ -275,6 +288,11 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.974** Flow Unit Frames: Flow's own frames for you, your target, its target, your pet and your party; the game's own stay unless a second tick hides them (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Unit Frames", "Flow Unit Frames: hide the game's own"; `/flow frames on`, `off`, `reset`, `scale`, `text`, `game hide`, `game show`; move and size them in edit mode (right-click a Flow button, Edit buttons)*
+- **0.35.973** Flow Info Bar: a bar at the top or bottom, or where you put it, with the items you pick: gold, bag room, durability, experience, the clock and more; a second tick moves the minimap and buffs down under a bar at the top (off until you tick it; not checked in game). *Flow Settings, On your screen: "Flow Info Bar"; `/flow infobar on`; click an item, right-click the bar*
+- **0.35.964** Settings as a line of text: your on/off ticks as one line to copy, and Flow Settings Import lists every tick a pasted line would change before Apply. *`/flow export settings`, `/flow import settings`*
+- **0.35.963** A search box on the macro icon window: type part of the name of a spell you know or an item in your bags (off until you tick it; not checked in game). *Flow Settings, On your screen: "Search box on the macro icon window"*
+- **0.35.961** Flow Improvements off means off: nothing in chat by itself either; it stays on unless you turn it off. *Flow Settings, On your screen: "Flow Improvements: the ! button and its list in chat"; the ! button's menu; `/flow advice off`*
 - **0.35.850** Search in Flow Settings; file the page by when you use a setting or by subject. *`/flow settings`*
 - **0.35.834** Flow's tabs stand on top of the game's windows like folder tabs (talents, spellbook, professions, character, bags, bank, auction house, world map). *`/flow buttons [on|off]`*
 - **0.35.827** Flow has a logo, on its map and minimap buttons and title bars. *Just there*
@@ -347,8 +365,11 @@ Every Flow window, with the quickest way to open it.
 | Flow Meters | by itself in a group; `/flow meter` | 0.35.211 |
 | Flow Deaths | `/flow deaths` | 0.35.356 |
 | Flow Settings | `/flow settings` | 0.11.0 |
+| Flow Settings Import | `/flow import settings` | 0.35.964 |
 | Flow Setup | `/flow setup` | 0.18.0 |
 | Flow Edit Mode | `/flow edit` | 0.35.714 |
+| Flow Info Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.973 |
+| Flow Unit Frames | on screen, once ticked in Flow Settings; `/flow frames on` | 0.35.974 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |
 | Flow Copy | `/flow copy` | 0.35.127 |

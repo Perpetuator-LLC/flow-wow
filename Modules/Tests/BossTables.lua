@@ -201,7 +201,7 @@ ns:Register("test", "click: Flow Dungeon Map's boss tables: spec, Upgrades only,
         t:eq(#items, 4, "every drop listed")
         local first = items[1]
         local _, _, _, x = first.icon:GetPoint(1)
-        t:ok(math.abs((x or 0) - DB.INDENT) < 0.01, "a drop's icon is indented under its boss: " .. tostring(x))  -- (GetPoint can come back as 16.000001)
+        t:near(x, DB.INDENT, 0.01, "a drop's icon is indented under its boss")  --(GetPoint can come back as 16.000001)
         local boss = rowsOf(f, function(r) return r.lineKind == "boss" end)[1]
         local _, _, _, bx = boss.icon:GetPoint(1)
         t:ok(bx < DB.INDENT, "the boss's isn't")

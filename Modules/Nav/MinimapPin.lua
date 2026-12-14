@@ -657,11 +657,12 @@ function P:Update(p, pt, goal, col, here)
     if not Minimap then return end
     if not pin then build() end
     P.lastP, P.lastGoal = p, goal
+    P.markedPt = nil   -- (where the step's marker points, once one is drawn: MinimapFrame.lua, one marker per target)
     P.hereColor = (here and col) or nil
     pcall(P.UpdateAreas, P, p, goal)
     local MF = ns.minimapFrame
     if not (p and pt and pt.wx and pt.cont == p.cont) then
-        -- Arrived: the groove dot stays where it was, in the "here" colour (Z-Flow's rule).
+        -- Arrived: a groove marker (only there when its tick is on) stays where it was, in the "here" colour.
         if MF then
             if here and col then MF:ColourDot("step", col) else MF:HideDot("step") end
         end
@@ -674,14 +675,16 @@ function P:Update(p, pt, goal, col, here)
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - P.EDGE_INSET
     local pinOn = ns.db.nav.minimapPin ~= false
-    -- One marker per target (owner, 2026-12-11: the rim arrow and the groove dot both
-    -- pointed at the same step). With the frame on and "Step / waypoint" ticked, a spot
-    -- past the edge (or every spot, with the pin off) is the frame's groove marker, in the
-    -- arrow's colour (green: your waypoint, a party member you follow); in view, the pin.
+    -- One marker per target. Only with Flow's minimap frame on AND its "your step" marker
+    -- ticked (off by default: MinimapFrame.lua), a spot past the edge (or every spot, with the
+    -- pin off) is the frame's groove marker, in the arrow's colour (green: your waypoint, a
+    -- party member you follow). Otherwise all below is as it always was: the ring in view,
+    -- the rim arrow (P.MAIN_ARROW_SIZE) past the edge.
     if MF and MF.Placement then
         if MF.Placement(MF.Applied(), MF.KindOn("step", ns.db.nav), edge, pinOn) == "groove" then
             local dc = col or ((goal and (goal.key == "user:wp" or goal.key == "user:follow")) and ns.theme.waypoint or ns.theme.route)
             MF:SetDot("step", x, y, dc)
+            P.markedPt = pt
             pin:Hide()
             return
         end
@@ -710,6 +713,7 @@ function P:Update(p, pt, goal, col, here)
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", Minimap, "CENTER", x, y)
     pin.goal, pin.yards, pin.spot = goal, math.floor(math.sqrt(east * east + south * south)), pt
+    P.markedPt = pt
     pin:Show()
 end
 
@@ -753,9 +757,9 @@ function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.3
     local d = math.sqrt(x * x + y * y)
     local edge = d > radius - 6
     local pinOn = ns.db.nav.minimapPin ~= false
-    -- The frame's violet groove marker, while a profession arrow of your own is on (Z-Flow: the
-    -- marker goes with the profession arrow) and "Profession" is ticked: one marker per target,
-    -- as the step's (the groove past the edge, the pin in view).
+    -- The frame's violet groove marker, only while a profession arrow of your own is on and its
+    -- "profession step" marker is ticked (off by default): one marker per target, as the step's
+    -- (the groove past the edge, the pin in view). Unticked: the pin and its rim arrow as ever.
     if MF and MF.Placement then
         if MF.Placement(MF.Applied(), (not noArrow) and MF.KindOn("prof", ns.db.nav), edge, pinOn) == "groove" then
             MF:SetDot("prof", x, y, ns.theme.profPointer)
@@ -785,6 +789,7 @@ function P:Hide()
     if profPin then profPin:Hide() end
     if ns.minimapFrame then ns.minimapFrame:HideDot("step"); ns.minimapFrame:HideDot("prof") end
     P.hereColor = nil
+    P.markedPt = nil
     lastSig = nil   -- draw again next time
     for i = 1, nDiscs do discs[i]:Hide() end
     for _, b in ipairs(nodeIcons) do b:Hide() end   -- (0.35.619)

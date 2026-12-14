@@ -138,6 +138,26 @@ function V.Lines(name, total, now)
     return out
 end
 
+-- For Flow Dungeon Quests (DungeonWindow.lua, DW.VisitText): what's known of a dungeon by its name.
+-- -> the bosses beaten this visit, in order (nil unless this visit is to that dungeon), and the last run
+-- kept there { secs, kills, at } (nil with none). Names are compared plain ("The Deadmines", "Deadmines").
+-- (The visit ends when you're seen outside, V.Seen: no clock here, a long fight with no loot is still this visit.)
+function V.For(name)
+    local s = store()
+    local key = plain(name)
+    if key == "" then return nil, nil end
+    local cur = s.cur
+    local kills
+    if type(cur) == "table" and plain(cur.name) == key then kills = cur.kills or {} end
+    return kills, s.last[key]
+end
+
+-- How many bosses this visit has beaten so far (0 with no visit): a window showing them redraws when it moves.
+function V.Beaten()
+    local cur = ns.db and ns.db.dungeonVisits and ns.db.dungeonVisits.cur
+    return type(cur) == "table" and #(cur.kills or {}) or 0
+end
+
 local function here()
     local DM = ns.dungeonMap
     return DM and DM.Inside and DM.Inside() or nil

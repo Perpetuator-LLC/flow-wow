@@ -163,8 +163,6 @@ below say how each one ships; this is what the review changed.
 
 ## 0.35.958
 
-## 0.35.958
-
 - **Flight connections are checked, and the doubtful ones aren't flown over by guesswork.** A few
   saved flight routes looked wrong ("Kargath to Undercity" and "Crossroads to Camp Mojache" as one
   hop). Whether they are isn't known yet: Flow saved exactly what the game answered at the flight

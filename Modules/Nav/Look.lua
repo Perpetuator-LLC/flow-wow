@@ -182,18 +182,19 @@ function L.StepNow()
 end
 -- Is "Flow Look watches for the mob your step names" on (this character's)?
 function L.StepOn() local d = db(); return d ~= nil and d.step == true end
--- (The target job) The extra button (3 or 4) with "Target the quest's named mob" ticked in its jobs, or nil.
--- That button is the target button: its key runs this macro and it stands in for the small button.
+-- (The job "Flow Look's key", Rotation/Buttons.lua) The button 3 or 4 with that job ticked and a key of its
+-- own, or nil. Its key runs this macro and it stands in for the small button. One place decides which
+-- button that is (J.LookHost): until the button has a key nothing changes here.
 function L.Host()
     local J = ns.buttons
-    if not (J and J.ButtonsOf) then return nil end
-    local ok, list = pcall(J.ButtonsOf, "target")
-    return ok and list and list[1] or nil
+    if not (J and J.LookHost) then return nil end
+    local ok, b = pcall(J.LookHost)
+    return ok and b or nil
 end
--- Does Flow Look watch for the step's mob? Its own switch, or the target button's job being ticked (you
+-- Does Flow Look watch for the step's mob? Its own switch, or a button having the job (you
 -- chose it there: it works without a second tick in Flow Look's menu).
 function L.StepWatched() return L.StepOn() or L.Host() ~= nil end
--- The keys of the target button that run the macro (its two plain keys; its Shift/Ctrl/Alt presses stay
+-- The keys of the host button that run the macro (its two plain keys; its Shift/Ctrl/Alt presses stay
 -- the button's own). Pure when host and keyOf are given. -> { key }
 function L.HostKeys(host, keyOf)
     local out = {}
@@ -204,13 +205,26 @@ function L.HostKeys(host, keyOf)
     end
     return out
 end
--- Pure: this key list with the others' added, each once, in order. -> { key }
-function L.KeysJoined(first, more)
-    local out, seen = {}, {}
-    local function add(k) if k and k ~= "" and not seen[k] then seen[k] = true; out[#out + 1] = k end end
-    add(first)
-    for _, k in ipairs(more or {}) do add(k) end
-    return out
+-- Pure: what each key is bound to. own: Flow Look's own key; hostKeys: the host button's plain keys;
+-- hasNames: there's something to look for; macroOk: the macro is there to run.
+--   "macro": the key runs the macro; "click": it clicks Flow Look's button (the macro couldn't be made:
+--   the press is counted, as before); "idle": a host's key with nothing to look for, kept on the host
+--   button itself, whose plain key casts nothing, so it never falls through to whatever the game has on
+--   that key (your own bar's spell on a press you meant for Flow).
+-- Flow Look's own key with nothing to look for is free, as it always was. Each key once, its own first.
+-- -> { { key, how } }, and the same as one string (nil: no key)
+function L.KeyPlan(own, hostKeys, hasNames, macroOk)
+    local out, seen, parts = {}, {}, {}
+    local function add(k, how)
+        if type(k) ~= "string" or k == "" or seen[k] or not how then return end
+        seen[k] = true
+        out[#out + 1] = { key = k, how = how }
+        parts[#parts + 1] = k .. "=" .. how
+    end
+    local live = hasNames and (macroOk and "macro" or "click") or nil
+    add(own, live)
+    for _, k in ipairs(hostKeys or {}) do add(k, live or "idle") end
+    return out, #parts > 0 and table.concat(parts, ",") or nil
 end
 -- Pure: what Flow Look watches. d: its saved data; stepName: the step's one mob (nil: none, or off).
 -- -> names, exact, fromStep. What you typed always comes first; the step's mob is matched whole.
@@ -543,6 +557,25 @@ function L.SafeApply()
     end
     return ok
 end
+-- Binds the keys (L.KeyPlan), when what they should do changed. Out of a fight only: L.Apply's guard.
+local function setKeys(host, hasNames, macroOk)
+    if InCombatLockdown() or not btn then return end
+    local d = db()
+    local J, X = ns.buttons, ns.extraButtons
+    local plan, sig = L.KeyPlan(d and d.key, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk and SetOverrideBindingMacro ~= nil)
+    -- (An idle key is kept on the host button's own frame, once it's built; until then on this one.)
+    local hostName = host and X and X.FrameName and X.FrameName(host) or nil
+    if sig then sig = sig .. (host and ("@" .. tostring(hostName or host)) or "") end
+    if sig == btn.key then return end
+    btn.key = sig
+    ClearOverrideBindings(btn)
+    for _, e in ipairs(plan) do
+        if e.how == "macro" then SetOverrideBindingMacro(btn, true, e.key, L.MACRO)
+        elseif e.how == "idle" and hostName then SetOverrideBindingClick(btn, true, e.key, hostName, "LeftButton")
+        else SetOverrideBindingClick(btn, true, e.key, btn:GetName(), "LeftButton") end
+    end
+    if btn.keyText then btn.keyText:SetText(L.KeyText(d and d.key)) end
+end
 -- Sets what the button does (out of a fight only: it's a secure button).
 function L.Apply()
     if InCombatLockdown() then return end
@@ -551,16 +584,16 @@ function L.Apply()
     local d = db()
     local names, exact, fromStep = L.Names()
     L.watched = table.concat(names, ",") .. (fromStep and ":step" or "")
-    -- (The target job) With a button 3 or 4 that has it, that button stands in: this small one is put away
-    -- (its key and the macro stay), and the host's own keys run the macro too.
+    -- (The job "Flow Look's key") With a button 3 or 4 that has it and a key, that button stands in: this
+    -- small one is put away (its key and the macro stay), and the host's own keys run the macro too.
     local host = L.Host()
     if #names == 0 then
         -- (0.35.746) "/flow look should open it": shown with nothing to look for yet, it does nothing
         -- when pressed and says to right-click it; "/flow look off" puts it away.
         if not (d and d.shown) or host then
             if btn:IsShown() then btn:Hide() end
-            ClearOverrideBindings(btn)
-            btn.key = nil
+            -- (Flow Look's own key is free; a host's key stays Flow's, doing nothing: L.KeyPlan.)
+            setKeys(host, false, false)
             return
         end
         if btn.sig ~= "none" then
@@ -569,7 +602,7 @@ function L.Apply()
             btn.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
             btn.text:SetText("Right-click: look for a name")
         end
-        if btn.key then ClearOverrideBindings(btn); btn.key = nil end   -- (nothing to look for: the key is free)
+        setKeys(nil, false, false)   -- (nothing to look for: the key is free)
         if not btn:IsShown() then btn:Show() end
         return
     end
@@ -614,34 +647,39 @@ function L.Apply()
         end
     end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
-    local key = d.key
-    local keys = L.KeysJoined(key, L.HostKeys(host, ns.buttons and ns.buttons.KeyOf))
-    local want = (#keys > 0) and (table.concat(keys, ",") .. (macroOk and "|macro" or "|click")) or nil
-    if want ~= btn.key then
-        btn.key = want
-        ClearOverrideBindings(btn)
-        for _, k in ipairs(keys) do
-            if macroOk and SetOverrideBindingMacro then SetOverrideBindingMacro(btn, true, k, L.MACRO)
-            else SetOverrideBindingClick(btn, true, k, btn:GetName(), "LeftButton") end
-        end
-        if btn.keyText then btn.keyText:SetText(L.KeyText(key)) end
-    end
+    setKeys(host, true, macroOk)
     if host then
         if btn:IsShown() then btn:Hide() end
     elseif not btn:IsShown() then btn:Show() end
 end
--- (The target job) What the target button paints: this button's picture and, in words, what its key does.
--- -> texture, line
+-- (The job "Flow Look's key") What the host button paints: this button's picture and, in words, what its
+-- key does. -> texture, line
 function L.HostView()
     local names, _, fromStep = L.Names()
     local pic = (btn and btn.icon and btn.icon.GetTexture and btn.icon:GetTexture()) or L.ICON
     if #names == 0 then
-        return L.ICON, "Key: targets the mob your quest step names, or a name from /flow look. Nothing to look for now."
+        return L.ICON, "Key: targets the mob your step names, or a name from /flow look. Nothing to look for now, so the key does nothing."
     end
     return pic, "Key: target " .. table.concat(names, ", ") .. (fromStep and " (the mob your step names)." or ".")
 end
--- (The target job) Does it have something to look for now? (The target button shows only then, out of a fight.)
+-- (The job "Flow Look's key") Does it have something to look for now? (The host button stays up while it has.)
 function L.HasName() local names = L.Names(); return #names > 0 end
+-- Pure: what the job's tip adds about now. active: the button has the job and a key; macroError: why the
+-- macro couldn't be made (L.macroError); macroOk: it was made. -> text, or nil (nothing to add)
+function L.JobNote(active, macroError, macroOk)
+    if macroError and not macroOk then
+        return string.format("Flow couldn't make its \"%s\" macro (%s): until it can, the key targets nothing. Free one of this character's macros, then /reload.",
+            L.MACRO, tostring(macroError))
+    end
+    if not active then return "Give the button a key first: until then this does nothing, and Flow Look's small button stays." end
+    return nil
+end
+-- The host button's menu row that opens Flow Look's own menu (what it looks for, Exact name only, its key):
+-- the small button, where that menu was, is put away while a button stands in for it.
+function L.HostMenuItem()
+    return { text = "Flow Look...", tip = "What Flow Look looks for (a name of yours comes before your step's mob), Exact name only, and Flow Look's own key.",
+        func = function() L.Menu() end }
+end
 
 build = function()
     if btn then return btn end
@@ -735,7 +773,10 @@ function L.MenuItems(d)
         L.SafeApply()
     end }
     -- (0.35.854) The mob your step names, when you've typed none (pull request 48's target button).
-    items[#items + 1] = { text = "The mob your step names", checked = d.step == true, func = function() L.SetStep(not L.StepOn()) end }
+    -- (A button with the job "Flow Look's key" watches it too, whatever this tick says: the row says so.)
+    local host = L.Host()
+    items[#items + 1] = { text = "The mob your step names" .. (host and string.format(" (on: button %d has Flow Look's key)", host) or ""),
+        checked = d.step == true or host ~= nil, func = function() L.SetStep(not L.StepOn()) end }
     items[#items + 1] = { text = "Key: " .. ((d.key and d.key ~= "") and L.KeyText(d.key) or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
@@ -1032,6 +1073,11 @@ function L.SetStep(on)
     build()
     L.SafeApply()
     if on then pcall(vignettes); pcall(L.ScanPlates) end
+    -- (Turned off while a button has the job "Flow Look's key": it still watches, and says where to stop it.)
+    local host = L.Host()
+    if not on and host then
+        ns:Print(string.format("Flow Look still watches for the mob your step names: button %d has the job \"Flow Look's key\". Untick it in that button's right-click menu to stop.", host))
+    end
 end
 -- (0.35.854) A new step, or its mob killed: Flow Look changes what it watches, out of a fight (a fight's
 -- end picks it up: PLAYER_REGEN_ENABLED). Looked at once a second, only while it's on.
@@ -1069,8 +1115,10 @@ if ns.settings and ns.settings.AddCheck then
             .. "for exactly that one), Flow Look looks for it by its whole name, as if you'd typed it: its button "
             .. "under the arrow, and its key, target it and then tag it from range. A name you type yourself "
             .. "(/flow look Name, or right-click it) always comes first. Quiet: no sound or chat line for it, as "
-            .. "the route already takes you there. Kill-count steps never count. This character's; off: as before.",
-        get = function() return L.StepOn() end,
+            .. "the route already takes you there. Kill-count steps never count. This character's; off: as before. "
+            .. "Also on, whatever you set here, while one of buttons 3 and 4 has the job \"Flow Look's key\" and a key.",
+        -- (Reads on while a button's job has it on: the tick says what Flow Look does.)
+        get = function() return L.StepWatched() end,
         set = function(on) L.SetStep(on) end,
     })
 end

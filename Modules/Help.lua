@@ -17,7 +17,7 @@ local topics = {
         "Beside the icon: what Ctrl, Shift and Alt + your key cast (your second attack, your heal, your healthstone or the spell that holds your target). Hold one: its small icon is ringed green.",
         "In combat all four keep what they had at the pull; the one Flow advises pulses gold. Advice on none of them shows in the icon's corner (bar:).",
         "/flow rot guide - your rotation in plain words; /flow rot why - why each spell is or isn't suggested",
-        "/flow rot on|off|unlock|lock|stats|known|reset",
+        "/flow rot on, off, unlock, lock, stats, known or reset",
     } },
     { "advice", 30, "Advice (round spyglass button with a count)", {
         "Hover for a quick list; click to open it. Rows with an arrow route you there. /flow advice prints it.",
@@ -30,7 +30,7 @@ local topics = {
         "World map: numbered checkpoints with levels \"3 [9]\", quest pickups \"!2\". Hover to preview",
         "  (yellow), click to choose. Advice list rows with an arrow do the same. /flow map on|off",
         "Waypoint: Ctrl- or Alt-click the world map, or /flow way <x> <y> [note]; /flow way clear",
-        "/flow nav include all|none|<kind> on|off - what the route includes (the route menu's ticks); /flow nav quests|optimal|complete still work",
+        "/flow nav include all, none, or <kind> on / off - what the route includes (the route menu's ticks); /flow nav quests, optimal and complete still work",
         "/flow nav professions on|off - trainer and skill-up steps; /flow nav why - what the route is made of",
         "/flow prof plan - how Flow plans to raise your professions (what to make, materials, where from)",
         "/flow test [name] - run Flow's self-tests (a developer install also runs them at a /reload, once a version)",
@@ -59,6 +59,21 @@ local topics = {
 }
 for _, t in ipairs(topics) do
     ns:Register("help", t[1], { order = t[2], title = t[3], lines = t[4] })
+end
+
+-- Pure: the part of a line the chat window would garble, or nil. A "|" before c, r, h, t, n, T, A, K or H
+-- starts one of the game's codes (a colour, its end, a link, a picture, a line break), so
+-- "/flow spec dps|heal|tank" lost letters on screen. What's left once the real codes are taken out
+-- (a colour with its |r, a |T picture, a |A one, a |H link, a doubled ||) is a pipe meant as "or":
+-- write those with a comma, "/" or "or". (A |n line break counts too: a help line is one line.)
+function ns.HelpGarbled(s)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("||", ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|H.-|h(.-)|h", "%1")
+    local n = 1
+    while n > 0 do s, n = s:gsub("|c%x%x%x%x%x%x%x%x(.-)|r", "%1") end
+    local at = s:find("|[crhtnTAKH]")
+    if not at then return nil end
+    return s:sub(math.max(1, at - 8), at + 8)
 end
 
 local function version()

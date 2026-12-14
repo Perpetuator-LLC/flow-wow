@@ -123,6 +123,6 @@ ns.commands.reveal = function(arg)
     else
         local list = {}
         for _, s in ipairs(STAGES) do list[#list + 1] = s .. (R:Shown(s) and " (on)" or " (not yet)") end
-        ns:Print("on screen: " .. table.concat(list, ", ") .. "  (/flow reveal all|reset)")
+        ns:Print("on screen: " .. table.concat(list, ", ") .. "  (/flow reveal all, /flow reveal reset)")
     end
 end

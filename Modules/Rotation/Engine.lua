@@ -1961,7 +1961,7 @@ ns.commands.rot = function(arg)
             print(string.format("  %s hits for %.1f dps (%d fights)", name, m.dps, m.n))
         end
     else
-        ns:Print("/flow rot guide|why|on|off|lock|unlock|stats|known|debug|reset")
+        ns:Print("/flow rot guide, why, on, off, lock, unlock, stats, known, debug or reset")
     end
 end
 

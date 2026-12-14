@@ -480,5 +480,5 @@ ns.commands.fights = function(arg)
             print(string.format("  %s: %d usable fights, need %d to learn", ns.fight:Label(key), n, MIN_SAMPLES))
         end
     end
-    print("  /flow fights report|reset")
+    print("  /flow fights report, /flow fights reset")
 end

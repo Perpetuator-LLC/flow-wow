@@ -17,7 +17,8 @@
 --   * every Flow window you open lives in one strata, W.STRATA. Flow's on-screen
 --     pieces that sit under the game's own windows on purpose (Flow Tracker, MEDIUM,
 --     0.35.163) and full-screen overlays (Flow Edit Mode) keep theirs, and stack among
---     their own kind the same way;
+--     their own kind the same way. MEDIUM is kept only for the windows W.UNDER names:
+--     it's also what a window has when it set no strata at all;
 --   * SetToplevel(true), and raised when shown, clicked (anywhere on it, its rows
 --     too) or dragged;
 --   * raised means: the whole window (every child in its strata) goes above the top
@@ -32,7 +33,7 @@
 
 local _, ns = ...
 
-local W = { list = {}, known = {}, clickAt = -10 }
+local W = { list = {}, known = {}, clickAt = -10, asked = setmetatable({}, { __mode = "k" }) }
 ns.windows = W
 
 W.STRATA = "DIALOG"
@@ -43,6 +44,17 @@ W.CLICK_SECS = 0.5 -- a window shown again this soon after a click was opened by
 -- Stratas a window keeps (not moved to W.STRATA): under the game's windows on purpose,
 -- or above everything on purpose.
 W.KEEP = { BACKGROUND = true, LOW = true, MEDIUM = true, FULLSCREEN = true, FULLSCREEN_DIALOG = true, TOOLTIP = true }
+-- MEDIUM is also what a frame has when nobody set its strata, and the game can't say which it was. So
+-- MEDIUM is kept only for the windows named here, the ones under the game's windows on purpose; any
+-- other window found at MEDIUM never chose it and goes to W.STRATA with the rest. (Review of pull
+-- request 74: Flow Dungeon Quests set no strata, was "kept" at MEDIUM, and so lay under Flow Dungeon
+-- Map at DIALOG where no click could raise it. Flow Buttons and Flow Feedback were in the same state.)
+-- A new on-screen piece that belongs under the game's windows: its name here, or
+-- ns.windows.Register(f, { strata = "MEDIUM" }) before its title bar.
+W.UNDER = {
+    FlowTracker = true,     -- Flow Tracker: on screen all the time, under the game's windows (0.35.163)
+    FlowBossFight = true,   -- Flow Boss Drops: look only, up by itself in a boss fight; never over a window you opened
+}
 
 local function strataOf(f) return f.GetFrameStrata and f:GetFrameStrata() or nil end
 
@@ -312,9 +324,11 @@ function W.LiftBar(f)
 end
 
 -- The strata a window lives in: the one asked for, else its own when W.KEEP keeps it
--- (under the game's windows, or a full-screen overlay), else W.STRATA. Pure.
-function W.StrataFor(own, asked)
+-- (under the game's windows, or a full-screen overlay), else W.STRATA. MEDIUM, which is also "never
+-- set", is kept only for a window named in W.UNDER. name: the window's. Pure.
+function W.StrataFor(own, asked, name)
     if asked then return asked end
+    if own == "MEDIUM" then return (name and W.UNDER[name]) and own or W.STRATA end
     if own and W.KEEP[own] then return own end
     return W.STRATA
 end
@@ -331,7 +345,8 @@ W.HOOKED = { OnShow = shown, OnMouseDown = pressed, OnDragStart = shown, OnHide 
 function W.Register(f, opts)
     if not f or W.known[f] then return f end
     opts = opts or {}
-    local s = W.StrataFor(strataOf(f), opts.strata)
+    local s = W.StrataFor(strataOf(f), opts.strata, f.GetName and f:GetName() or nil)
+    if opts.strata then W.asked[f] = opts.strata end
     if s and strataOf(f) ~= s and canMove(f) then f:SetFrameStrata(s) end
     if f.SetToplevel then f:SetToplevel(true) end
     W.known[f] = true

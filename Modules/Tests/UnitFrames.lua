@@ -1,18 +1,42 @@
--- Self-tests for Flow's unit frames (Modules/UnitFrames.lua).
--- Same harness as Modules/Tests.lua (ns:Register("test", ...)). Only the pure parts are
--- tested: the frames themselves are secure buttons, made out of combat, and are not touched.
+-- Self-tests for Flow Unit Frames (Modules/UnitFrames.lua).
+-- Same harness as Modules/Tests.lua (ns:Register("test", ...)). The pure parts are tested with values
+-- passed in, and the tick and /flow frames with UF.Apply stood in for (Flow's own function), so no test
+-- makes or touches a frame: the frames themselves are secure buttons, made out of combat.
 -- Saved settings they change are put back.
 
 local _, ns = ...
 
-local function withScreen(fn)
-    local screen = ns.db.screen
-    local keys = { "unitFrames", "unitFrameLocked", "unitFrameStock", "unitFrameText", "unitFrameScale" }
-    local saved = {}
-    for _, k in ipairs(keys) do saved[k] = screen[k] end
-    local ok, err = pcall(fn, screen)
-    for _, k in ipairs(keys) do screen[k] = saved[k] end
+local function with(tbl, key, value, fn)
+    local old = tbl[key]
+    tbl[key] = value
+    local ok, err = pcall(fn)
+    tbl[key] = old
     if not ok then error(err, 0) end
+end
+
+local KEYS = { "unitFrames", "unitFrameHideGame", "unitFrameText", "unitFrameScale", "unitFramePlaces" }
+local function withScreen(fn)
+    local had = ns.db.screen
+    ns.db.screen = had or {}
+    local screen = ns.db.screen
+    local saved = {}
+    for _, k in ipairs(KEYS) do saved[k] = screen[k] end
+    local ok, err = pcall(fn, screen)
+    for _, k in ipairs(KEYS) do screen[k] = saved[k] end
+    ns.db.screen = had
+    if not ok then error(err, 0) end
+end
+-- fn(screen, applied) with UF.Apply and Flow's chat line stood in for: applied() is how often Apply was asked.
+local function quietly(fn)
+    local UF = ns.unitFrames
+    local n = 0
+    withScreen(function(screen)
+        with(UF, "Apply", function() n = n + 1 end, function()
+            with(ns, "Print", function() end, function()
+                fn(screen, function() return n end)
+            end)
+        end)
+    end)
 end
 
 ns:Register("test", "unitframes: numbers, fullness and the words on the bar", function(t)
@@ -28,12 +52,15 @@ ns:Register("test", "unitframes: numbers, fullness and the words on the bar", fu
     t:eq(UF.Frac(-5, 200), 0, "never less than empty")
     t:eq(UF.Frac(5, 0), nil, "no maximum: no fullness")
     t:eq(UF.Frac(nil, 10), nil, "hidden: no fullness")
+    t:eq(UF.Frac(10, nil), nil, "a hidden maximum: no fullness")
     t:eq(UF.HealthText(500, 2000, "both"), "500 / 2000", "both: current / maximum")
     t:eq(UF.HealthText(1500, 20000, "both"), "1.5k / 20k", "both, shortened")
     t:eq(UF.HealthText(500, 2000, "percent"), "25%", "percent")
     t:eq(UF.HealthText(1500, 2000, "current"), "1.5k", "current")
     t:eq(UF.HealthText(500, 2000, "none"), nil, "none: no text")
     t:eq(UF.HealthText(nil, nil, "both"), nil, "hidden numbers: no text")
+    t:eq(UF.HealthText(nil, 2000, "percent"), nil, "hidden health, known maximum: no text")
+    t:eq(UF.HealthText(nil, nil, "both", "Dead"), "Dead", "hidden numbers and a state: the state")
     t:eq(UF.HealthText(500, 2000, "both", "Dead"), "Dead", "a state replaces the numbers")
     t:eq(UF.StateText(false, false, true), "Offline", "offline first")
     t:eq(UF.StateText(true, true, false), "Ghost", "then a ghost")
@@ -58,6 +85,8 @@ ns:Register("test", "unitframes: colours by class, by reaction, by power", funct
     r, g, b = UF.NameColor(false, "PALADIN", 6)
     local fr, fg, fb = UF.ReactionColor(6)
     t:ok(r == fr and g == fg and b == fb, "not a player: by reaction, whatever the class")
+    r, g, b = UF.NameColor(true, nil, 6)
+    t:ok(r == fr and g == fg and b == fb, "a player whose class the game hides: by reaction")
     if RAID_CLASS_COLORS and RAID_CLASS_COLORS.PALADIN then
         r, g, b = UF.NameColor(true, "PALADIN", 1)
         local c = RAID_CLASS_COLORS.PALADIN
@@ -69,6 +98,8 @@ ns:Register("test", "unitframes: colours by class, by reaction, by power", funct
     t:ok(r > g and r > b, "rage is red")
     r, g, b = UF.PowerColor(99)
     t:ok(r and g and b, "a power it doesn't know still has a colour")
+    r, g, b = UF.PowerColor(nil)
+    t:ok(r and g and b, "a power the game hides still has a colour")
     local mr, _, mb = UF.DebuffColor("Magic")
     t:ok(mb > mr, "magic is blue")
     local dr, dg = UF.DebuffColor(nil)
@@ -89,17 +120,54 @@ ns:Register("test", "unitframes: which auras are drawn, and where each frame sta
     local p = UF.Place("player", nil)
     t:eq(p[1], "CENTER", "a frame with nothing saved: its first place")
     t:eq(p[3], UF.DEFAULTS.player[2], "its first x")
+    p = UF.Place("player", { point = { "TOPLEFT", "TOPLEFT", 10, -20 }, scale = 1.2 })
+    t:eq(p[1] .. p[2] .. p[3] .. p[4], "TOPLEFTTOPLEFT10-20", "what the handle saved")
     p = UF.Place("player", { "TOPLEFT", "TOPLEFT", 10, -20 })
-    t:eq(p[1] .. p[2] .. p[3] .. p[4], "TOPLEFTTOPLEFT10-20", "what was saved")
-    p = UF.Place("player", { "TOPLEFT", "TOPLEFT", "x", -20 })
+    t:eq(p[1] .. p[2] .. p[3] .. p[4], "TOPLEFTTOPLEFT10-20", "what was saved the first way")
+    p = UF.Place("player", { point = { "TOPLEFT", "TOPLEFT", "x", -20 } })
     t:eq(p[1], "CENTER", "a saved place that is damaged: the first place")
+    p = UF.Place("player", { scale = 1.5 })
+    t:eq(p[1], "CENTER", "only a size saved: the first place")
     t:eq(UF.Place("nobody", nil), nil, "a unit it has no frame for: no place")
+    t:eq(UF.ScaleFor(nil, 1.5), 1.5, "no size of its own: the one for all")
+    t:eq(UF.ScaleFor({ scale = 0.8 }, 1.5), 0.8, "its own size (the wheel) comes first")
+    t:eq(UF.ScaleFor({ scale = 9 }, 1), 2, "kept in range")
+    t:eq(UF.ScaleFor({ scale = "x" }, 1), 1, "a damaged size: the one for all")
     t:eq(UF.SizeKey("party3"), "party", "party members share a size")
     t:eq(UF.SizeKey("target"), "target", "the others each have their own")
     for _, unit in ipairs(UF.UNITS) do
         t:ok(UF.SIZE[UF.SizeKey(unit)] ~= nil, unit .. ": has a size")
         t:ok(UF.Place(unit, nil) ~= nil, unit .. ": has a first place")
+        t:ok(UF.LABELS[unit] ~= nil, unit .. ": has a name for its handle")
     end
+end)
+
+ns:Register("test", "unitframes: each frame listens for its own unit only", function(t)
+    local UF = ns.unitFrames
+    local function has(list, ev, unit, part)
+        for _, e in ipairs(list) do
+            if e[1] == ev and e[2] == unit and e[3] == part then return true end
+        end
+        return false
+    end
+    local player = UF.EventsFor("player", false)
+    t:ok(has(player, "UNIT_HEALTH", "player", "health"), "health: the health part")
+    t:ok(has(player, "UNIT_POWER_UPDATE", "player", "power"), "power: the power part")
+    t:ok(not has(player, "UNIT_AURA", "player", "auras"), "no aura rows: no aura event")
+    t:ok(has(UF.EventsFor("target", true), "UNIT_AURA", "target", "auras"), "aura rows: the aura event")
+    t:ok(has(UF.EventsFor("pet", false), "UNIT_PET", "player", "all"), "the pet: all of it when you get another")
+    local tot = UF.EventsFor("targettarget", false)
+    t:eq(#tot, 1, "the target's target: one event")
+    t:ok(has(tot, "UNIT_TARGET", "target", "all"), "when your target picks another")
+    for _, unit in ipairs(UF.UNITS) do
+        for _, e in ipairs(UF.EventsFor(unit, true)) do
+            t:ok(e[1] ~= "UNIT_POWER_FREQUENT", unit .. ": not the event that comes many times a second")
+        end
+    end
+    t:eq(UF.StockStep(true, false), "hide", "asked to hide, untouched: hide it")
+    t:eq(UF.StockStep(true, true), nil, "already hidden by Flow: left (what it was stays remembered)")
+    t:eq(UF.StockStep(false, true), "restore", "no longer asked: put back")
+    t:eq(UF.StockStep(false, false), nil, "never changed by Flow: never touched")
 end)
 
 ns:Register("test", "unitframes: off until switched on; the settings read back", function(t)
@@ -109,14 +177,10 @@ ns:Register("test", "unitframes: off until switched on; the settings read back",
         t:ok(not UF.Enabled(), "off until switched on")
         screen.unitFrames = true
         t:ok(UF.Enabled(), "on when switched on")
-        screen.unitFrameLocked = nil
-        t:ok(UF.Locked(), "locked unless unlocked")
-        screen.unitFrameLocked = false
-        t:ok(not UF.Locked(), "unlocked when asked")
-        screen.unitFrameStock = nil
-        t:ok(UF.StockHidden(), "the game's own frames hidden unless asked to stay")
-        screen.unitFrameStock = false
-        t:ok(not UF.StockHidden(), "they stay when asked")
+        screen.unitFrameHideGame = nil
+        t:ok(not UF.StockHidden(), "the game's own frames are left alone unless asked")
+        screen.unitFrameHideGame = true
+        t:ok(UF.StockHidden(), "hidden when asked")
         screen.unitFrameText = nil
         t:eq(UF.TextMode(), "both", "text: both by default")
         screen.unitFrameText = "percent"
@@ -127,5 +191,72 @@ ns:Register("test", "unitframes: off until switched on; the settings read back",
         t:eq(UF.Scale(), 2, "the scale is kept in range")
         screen.unitFrameScale = nil
         t:eq(UF.Scale(), 1, "the scale is 1 unless chosen")
+    end)
+end)
+
+ns:Register("test", "click: the Flow Unit Frames ticks switch them, and say they aren't checked in game", function(t)
+    local UF = ns.unitFrames
+    local main, game
+    for _, d in ipairs(ns.settings.extraChecks or {}) do
+        if d.label == "Flow Unit Frames" then main = d end
+        if d.label == "Flow Unit Frames: hide the game's own" then game = d end
+    end
+    t:ok(main ~= nil, "the tick is in Flow Settings")
+    t:ok(game ~= nil, "and the one for the game's own frames")
+    if not (main and game) then return end
+    for _, d in ipairs({ main, game }) do
+        t:eq(d.group, "screen", d.label .. ": under On your screen")
+        t:eq(d.topic, "general.windows", d.label .. ": by subject, with the windows")
+        t:ok(tostring(d.note):find("not checked in game yet", 1, true) ~= nil, d.label .. ": says it isn't checked in game")
+        t:eq(d.frame, nil, d.label .. ": Flow Edit Mode doesn't switch it on")
+    end
+    quietly(function(screen, applied)
+        screen.unitFrames, screen.unitFrameHideGame = nil, nil
+        t:ok(main.get() == false, "off at first")
+        t:ok(game.get() == false, "the game's frames left alone at first")
+        local ok = pcall(main.set, true)
+        t:ok(ok, "ticking it raises no error")
+        t:ok(main.get() == true and screen.unitFrames == true, "ticked: on")
+        t:eq(applied(), 1, "and the frames follow")
+        ok = pcall(main.set, false)
+        t:ok(ok and main.get() == false and screen.unitFrames == false, "unticked: off")
+        ok = pcall(game.set, true)
+        t:ok(ok and game.get() == true and UF.StockHidden(), "the second tick: the game's frames hidden")
+        ok = pcall(game.set, false)
+        t:ok(ok and not UF.StockHidden(), "unticked: left alone again")
+        t:eq(applied(), 4, "each click is followed")
+    end)
+end)
+
+ns:Register("test", "click: /flow frames switches, sizes and resets Flow Unit Frames", function(t)
+    local UF = ns.unitFrames
+    t:ok(type(ns.commands.frames) == "function", "/flow frames is there")
+    quietly(function(screen, applied)
+        screen.unitFrames, screen.unitFrameHideGame, screen.unitFramePlaces = nil, nil, nil
+        t:ok(pcall(ns.commands.frames, "on"), "on: no error")
+        t:ok(UF.Enabled(), "on")
+        t:ok(pcall(ns.commands.frames, "off"), "off: no error")
+        t:ok(not UF.Enabled(), "off")
+        t:ok(pcall(ns.commands.frames, "game hide"), "game hide: no error")
+        t:ok(UF.StockHidden(), "game hide: the game's frames are hidden (while Flow's are on)")
+        ns.commands.frames("game show")
+        t:ok(not UF.StockHidden(), "game show: they stay")
+        ns.commands.frames("text percent")
+        t:eq(UF.TextMode(), "percent", "text percent")
+        ns.commands.frames("text nonsense")
+        t:eq(UF.TextMode(), "percent", "a text mode it doesn't know changes nothing")
+        local own = { scale = 0.6, point = { "CENTER", "CENTER", 1, 2 } }
+        screen.unitFramePlaces = { player = own }
+        ns.commands.frames("scale 1.5")
+        t:eq(UF.Scale(), 1.5, "scale 1.5")
+        t:eq(UF.ScaleFor(screen.unitFramePlaces.player, UF.Scale()), 1.5, "one size for all: a frame's own is let go")
+        t:eq(own.point[3], 1, "its place stays")
+        ns.commands.frames("reset")
+        t:eq(screen.unitFramePlaces, nil, "reset: every place forgotten")
+        local before = applied()
+        t:ok(pcall(ns.commands.frames, ""), "no word: no error")
+        t:ok(pcall(ns.commands.frames, "unlock"), "a word it no longer has: no error")
+        t:eq(applied(), before, "and nothing changes: only the help line")
+        t:ok(UF.HELP:find("Edit buttons", 1, true) ~= nil, "the help says how to move them")
     end)
 end)

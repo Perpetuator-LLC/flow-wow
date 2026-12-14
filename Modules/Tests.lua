@@ -3459,6 +3459,10 @@ ns:Register("test", "click: Flow Look's step tick in Flow Settings and its menu,
     local d = ns.db.look
     local was = d and d.step
     if def and d and not InCombatLockdown() then
+        -- (No button with the job "Flow Look's key" for the test: with one the tick reads on whatever it's
+        -- set to, Tests/TargetJob.lua. Flow's own reader stood in for, and put back.)
+        local hostWas = L.Host
+        L.Host = function() return nil end
         local okOn = pcall(def.set, true)
         t:ok(okOn and def.get() == true, "click: on")
         local item
@@ -3467,6 +3471,7 @@ ns:Register("test", "click: Flow Look's step tick in Flow Settings and its menu,
         local okM = item and pcall(item.func)
         t:ok(okM and def.get() == false, "click in the menu: off")
         d.step = was
+        L.Host = hostWas
         pcall(L.SafeApply)
     end
     -- The step is read again only when it changes, or after L.STEP_SECS.
@@ -3728,7 +3733,7 @@ ns:Register("test", "faint profession arrow: which steps, and when it shows", fu
     if ns.focus then ns.focus.kindsPaused = paused end
     local c = ns.theme.profPointer
     local side = ns.theme.profSide
-    t:ok(c and side and c[1] == side[1] and c[2] == side[2] and c[3] == side[3], "the same violet as the profession echo (0.35.640)")
+    t:ok(c and side and c[1] == side[1] and c[2] == side[2] and c[3] == side[3], "the same violet as the small profession arrow (0.35.640)")
 end)
 
 ns:Register("test", "profession arrow: off at the main step, a faint ring at its own", function(t)
@@ -3750,26 +3755,51 @@ ns:Register("test", "profession arrow: off at the main step, a faint ring at its
     t:ok(f.prof.beam == nil and f.prof.icon == nil, "no beam, no bouncing icon")
 end)
 
--- (Unreleased: the echo replaced the needle: the main arrow's own art, at its size, behind it.)
-ns:Register("test", "profession arrow: the echo is the main arrow's art, behind it, and the main arrow keeps its size", function(t)
+ns:Register("test", "profession arrow: the main arrow's art, narrow and long, clear of the text", function(t)
     local N = ns.nav
     local f = N.arrowFrame
     if not (f and f.prof and f.arrow) then t:ok(true, "(no arrow yet)") return end
-    local side = f.prof.side
-    N.PlaceProf(f, true)
     local a = f.prof.arrow
-    t:ok(a ~= nil and a == f.prof.mini and a ~= f.prof.needle, "the echo, not the needle")
-    t:ok((a.body ~= nil) == (f.arrow.body ~= nil), "drawn the way the main arrow is")
-    local angle = a.angle
+    t:ok(a.body and a.shine and a.shadow, "body, shine and shadow, like the main arrow")
+    t:ok(a.shaft == nil, "not drawn from lines")
+    local mainW, mainL = N.MAIN_WID * N.ON_NEEDLE_SCALE, N.MAIN_LEN * N.ON_NEEDLE_SCALE
+    t:ok(math.abs(N.PROF_ARROW_W * N.ART0_W / 64 - mainW * N.PROF_WID_K) < 0.01 and N.PROF_WID_K < 0.66, "thinner than the main arrow you see")
+    t:ok(math.abs(N.PROF_ARROW_H * N.ART0_H / 64 - mainL * N.PROF_LEN_K) < 0.01 and N.PROF_LEN_K > 1.33, "longer than the main arrow you see")
+    if a.turns then
+        t:ok(math.abs(a.body:GetWidth() - N.PROF_ARROW_W) < 0.5 and math.abs(a.body:GetHeight() - N.PROF_ARROW_H) < 0.5,
+            "drawn narrow and long")
+    end
+    local angle, at = a.angle, a.at
     a:SetRotation(math.pi / 2)
-    t:ok(a.angle == nil or math.abs(a.angle - math.pi / 2) < 0.001, "turns to its own heading")
-    a:SetRotation(angle or 0)
+    t:ok(math.abs(a.angle - math.pi / 2) < 0.001, "remembers where it's heading")
+    a.at = math.pi / 2; a:Paint()
+    if a.turns and a.body.GetRotation then
+        t:ok(math.abs(a.body:GetRotation() - math.pi / 2) < 0.01, "a quarter turn: the art turns with it")
+    end
+    a:SetRotation(angle); a.at = at; a:Paint()
     local c = ns.theme.profPointer
     t:ok(c == ns.theme.profSide or (c[1] == ns.theme.profSide[1] and c[3] == ns.theme.profSide[3]), "the profession violet (0.35.640: was near black)")
     t:ok(f.prof:GetFrameLevel() < f.arrow:GetFrameLevel(), "under the main arrow")
-    t:ok(not f.arrow.overNeedle and math.abs(f.arrow:GetScale() - 1) < 0.01, "the main arrow keeps its size and look")
-    N.PlaceProf(f, side and true or false)
-    f.stackSig = nil
+    local clear = N.NeedleClearance(f)
+    t:ok(f:GetHeight() / 2 + clear > N.PROF_LEN / 2, "the texts sit past the arrow's tip")
+    local was = f.arrow.overNeedle
+    N.SetOverNeedle(f, true)
+    t:ok(math.abs(f.arrow:GetScale() - N.ON_NEEDLE_SCALE) < 0.01 and f.arrow:GetAlpha() < 1,
+        "arrow showing: the main arrow is smaller and see-through")
+    -- (0.35.489: only while the arrow is up. In a dungeon it's hidden, LayoutLines
+    -- does nothing, and this failed on what the last layout had left.)
+    if f:IsVisible() then
+        N.LayoutLines(f)
+        t:ok((f.stackFirst or 0) >= N.NeedleClearance(f) - 0.5, "the arrow's lines move clear of it")
+    end
+    N.SetOverNeedle(f, false)
+    t:ok(math.abs(f.arrow:GetScale() - 1) < 0.01 and math.abs(f.arrow:GetAlpha() - 1) < 0.01,
+        "no profession arrow: the main arrow back to full size")
+    if f:IsVisible() and not (f.prof and f.prof:IsShown()) then
+        N.LayoutLines(f)
+        t:ok((f.stackFirst or 99) < N.NeedleClearance(f) or N.NeedleClearance(f) <= 4, "and its lines back by the arrow")
+    end
+    N.SetOverNeedle(f, was)
 end)
 
 ns:Register("test", "travel by air: flight times, quicker by air, landing, the next zone", function(t)
@@ -3866,7 +3896,7 @@ ns:Register("test", "click: the faint profession arrow (menu switches, its text)
         if it.profMode == "under" then item = it end   -- (0.35.597: one choice of three)
     end
     t:ok(item, "menu: the faint profession arrow switch")
-    local saved, savedSide = ns.db.nav.profArrow, ns.db.nav.profArrowSide
+    local saved, savedSide, savedEcho = ns.db.nav.profArrow, ns.db.nav.profArrowSide, ns.db.nav.profArrowEcho
     local savedMini, savedKinds, savedProfs = ns.db.nav.profMinimap, ns.db.nav.kinds and ns.db.nav.kinds.professions, ns.db.nav.professions
     if item then
         -- (N.Collect stood in for: the switch rebuilds the route, and two
@@ -3877,7 +3907,7 @@ ns:Register("test", "click: the faint profession arrow (menu switches, its text)
             t:ok(ns.db.nav.profArrow == true and ns.nav.ProfMode() == "under", "the choice turns the faint arrow on, under the main one")
         end)
     end
-    ns.db.nav.profArrow, ns.db.nav.profArrowSide = saved, savedSide
+    ns.db.nav.profArrow, ns.db.nav.profArrowSide, ns.db.nav.profArrowEcho = saved, savedSide, savedEcho
     ns.db.nav.profMinimap, ns.db.nav.professions = savedMini, savedProfs
     if ns.db.nav.kinds then ns.db.nav.kinds.professions = savedKinds end
 end)
@@ -10262,6 +10292,8 @@ ns:Register("test", "target button: its key bind is written to the right of the 
     local C, E = ns.cast, ns.rotation
     local key = C._KeyText()
     if not (key and E.icon) then t:ok(true, "(the Flow key isn't built yet)") return end
+    -- (Laid out now, as Flow's display does it, so the test reads the places whenever it runs. Not in a fight.)
+    if not InCombatLockdown() then C.LayoutLabels(C.labelsDocked, C.labelsSide) end
     local point, rel, relPoint, x, y = key:GetPoint(1)
     -- (Docked or on its own, beside the icon's middle, 0.35.239 / 0.35.584: on its right for a button in
     -- the left half of the screen, mirrored on its left in the right half, C.LayoutLabels.)
@@ -10888,6 +10920,7 @@ ns:Register("test", "target button: modifier icons to its left, auto attack on i
     t:ok(sp == wantP and srel == icon and srp == wantRp and (sx or 0) * sign < 0, "the crossed swords are on the other side")
     t:eq(icon.swing:GetNumPoints(), 1, "and only there")
     -- (0.35.584: on its own line just above the key bind, docked or not; its own test below.)
+    if not InCombatLockdown() then ns.cast.LayoutLabels(ns.cast.labelsDocked, ns.cast.labelsSide) end   -- (laid out now)
     local tp, trel = icon.shiftTag:GetPoint(1)
     t:ok(tp ~= nil and trel == ns.cast._KeyText(), "the SHIFT+ tag sits by the key bind (on the line above it)")
 end)
@@ -11497,6 +11530,7 @@ ns:Register("test", "target button: the held-modifier tag is on the line above t
     local C, E = ns.cast, ns.rotation
     local key, icon = C._KeyText(), E.icon
     if not (key and icon and icon.shiftTag) then t:ok(true, "(the Flow key isn't built yet)") return end
+    if not InCombatLockdown() then C.LayoutLabels(C.labelsDocked, C.labelsSide) end   -- (laid out now)
     local p, rel, rp, x = icon.shiftTag:GetPoint(1)
     -- (0.35.584: docked or not, on its own line above the key's bind, lined up with its outer edge.)
     if C.labelsSide == "right" then
@@ -13542,8 +13576,8 @@ ns:Register("test", "route: a step spread all over the area comes after the exac
     }
     local goals = {}
     local none = function() return nil end
-    Q.QuestGoals(db, { id = 990001, title = "Flow Test Wide", complete = false, objectives = { { text = "Wide Mob slain: 0/8", finished = false } } }, goals, { waypoint = none })
-    Q.QuestGoals(db, { id = 990002, title = "Flow Test Exact", complete = false, objectives = { { text = "Exact Mob slain: 0/1", finished = false } } }, goals, { waypoint = none })
+    Q.QuestGoals(db, { id = 990001, title = "Flow Test Wide", complete = false, objectives = { { text = "Wide Mob slain: 0/8", finished = false } } }, goals, { waypoint = none, level = 12 })   -- (your level is passed in: at level 1 these level 12 quests were "hard", weight 1.6)
+    Q.QuestGoals(db, { id = 990002, title = "Flow Test Exact", complete = false, objectives = { { text = "Exact Mob slain: 0/1", finished = false } } }, goals, { waypoint = none, level = 12 })
     local wide, exact
     for _, g in ipairs(goals) do
         if g.key == "990001:1" then wide = g end
@@ -25160,7 +25194,9 @@ ns:Register("test", "click: Lower level dungeons opens the dungeons below your l
     for _, it in ipairs(okI and items or {}) do
         t:ok(type(it.text) == "string" and it.text ~= "", "a line has text")
     end
-    t:ok(okI and #items >= 3, "it never opens empty: a dungeon or a line saying why not")
+    -- (Its title and at least one line under it. It asked for 3, which a level 1 character with no dungeon
+    -- below them and none finished doesn't have: the title and "nothing ... or finished" are the whole menu.)
+    t:ok(okI and #items >= 2, "it never opens empty: a dungeon or a line saying why not")
     for _, run in ipairs(D:LowRuns() or {}) do
         t:ok(run.low == true and D:Run(run.key) == run, "a lower level run is found by its key: " .. tostring(run.name))
         for _, usual in ipairs(D:Runs() or {}) do t:ok(usual.dungeon ~= run.dungeon or usual.key ~= run.key, "and isn't in the usual list too") end
@@ -28250,7 +28286,7 @@ end)
 
 -- 0.35.586: "professions on but no arrow ... show the places ... on the minimap, but it will not impact the actual
 -- steps ... that should almost be the default mode ... maybe they show above the top focused item ... a side-by-side arrow".
-ns:Register("test", "professions: nodes only by default, the Nearby line above your top step, the echo under the main arrow", function(t)
+ns:Register("test", "professions: nodes only by default, the Nearby line above your top step, the faint arrow beside the main one", function(t)
     local N, RT = ns.nav, ns.routeTracker
     local def = ns:Get("routeKind", "professions")
     t:ok(def and def.default == false, "Professions isn't on the route unless you tick it")
@@ -28259,35 +28295,31 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
     t:eq(RT.NearbyTop(true, false), 0, "under the steps: they stay")
     t:eq(RT.NearbyTop(false, true), 0, "no Nearby line: nothing moves")
     with(ns.db.tracker, "nearbyBelow", nil, function() t:ok(RT.NearbyAbove(), "above unless you turn it off") end)
-    -- (Unreleased: the echo is the one arrow, whatever the old 'beside' tick saved.)
-    with(ns.db.nav, "profArrowSide", true, function() t:ok(N.ProfSide(), "the echo with the old 'beside' saved") end)
-    with(ns.db.nav, "profArrowSide", nil, function() t:ok(N.ProfSide(), "and without it") end)
+    with(ns.db.nav, "profArrowSide", true, function() t:ok(N.ProfSide(), "the side arrow when ticked") end)
+    with(ns.db.nav, "profArrowSide", nil, function() t:ok(not N.ProfSide(), "under the main arrow otherwise") end)
     local f = N.arrowFrame
     if f and f.prof and not InCombatLockdown() then
         local was = f.prof.side
         -- (0.35.612: Docked, its name under it: what this checks, whatever you chose.)
         local free, above = ns.db.nav.profFree, ns.db.nav.profTextAbove
         ns.db.nav.profFree, ns.db.nav.profTextAbove = nil, nil
-        t:ok(pcall(N.PlaceProf, f, true) and f.prof.side == true, "placed")
-        local p, rel, _, x = f.prof:GetPoint(1)
-        t:ok(p == "CENTER" and rel == f and math.abs(x or 1) < 0.5 and f.prof.mini and f.prof.arrow == f.prof.mini and math.abs(f.prof.mini:GetScale() - 1) < 0.01,
-            "straight under the main arrow: the main arrow, its size")
+        t:ok(pcall(N.PlaceProf, f, true) and f.prof.side == true, "placed beside")
+        local p, rel = f.prof:GetPoint(1)
+        t:ok(p == "CENTER" and rel == f and f.prof.mini and f.prof.arrow == f.prof.mini and math.abs(f.prof.mini:GetScale() - N.PROF_SIDE.scale) < 0.01,
+            "down and to the right of the main arrow: the main arrow, smaller (0.35.599)")
         local tp, trel = f.prof.text:GetPoint(1)
         t:ok(tp == "TOP" and trel == f.prof, "its words under it")
+        t:ok(pcall(N.PlaceProf, f, false) and not f.prof.side and f.prof:GetScale() == 1, "and back under the main arrow")
         ns.db.nav.profFree, ns.db.nav.profTextAbove = free, above
         if was then pcall(N.PlaceProf, f, was) end
         f.stackSig = nil
     end
-    local echo, side
+    local side
     for _, it in ipairs(ns.menu:RouteItems()) do
-        for _, sub in ipairs(it.sub or {}) do   -- (0.35.619: by what it is, not its words)
-            if sub.profMode == "under" then echo = sub end
-            if sub.profMode == "beside" then side = sub end
-        end
-        if it.profMode == "under" then echo = it end
+        for _, sub in ipairs(it.sub or {}) do if sub.profMode == "beside" then side = sub end end   -- (0.35.619: by what it is, not its words)
         if it.profMode == "beside" then side = it end
     end
-    t:ok(echo ~= nil and side == nil, "the Flow menu's Route includes has the echo, and no side arrow")
+    t:ok(side ~= nil, "the Flow menu's Route includes has the side arrow")
 end)
 
 -- 0.35.588: "if the well-fed is within 1 minute of expiring and we have another, then we can suggest that as the main option."
@@ -28943,16 +28975,19 @@ ns:Register("test", "professions: on the minimap only keeps them Flow's steps, n
     local N, M, RT = ns.nav, ns.menu, ns.routeTracker
     local cfg = ns.db.nav
     local keep = { cfg.profArrow, cfg.profArrowSide, cfg.profMinimap }
+    local echo = cfg.profArrowEcho   -- (0.35.961: the echo, when it's your way: put back below)
     with(N, "Collect", function() end, function()
         N:SetProfMode("minimap")
         t:ok(cfg.profArrow == true and cfg.profMinimap == true and N.ProfMode() == "minimap", "minimap: off the route, no arrow")
-        N:SetProfMode("under")
-        t:ok(cfg.profMinimap == nil and N.ProfMode() == "under", "an arrow: not the minimap only")
+        N:SetProfMode("beside")
+        t:ok(cfg.profMinimap == nil and N.ProfMode() == "beside", "an arrow: not the minimap only")
         N:SetProfMode("route")
         t:ok(cfg.profArrow == false and N.ProfMode() == "route", "on the route")
     end)
     cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = keep[1], keep[2], keep[3]
-    t:eq(#N.PROF_WAYS, 4, "four ways")
+    cfg.profArrowEcho = echo
+    t:eq(#N.PROF_WAYS, 5, "four ways, and the echo last (0.35.961: one more, not checked in game yet)")
+    t:eq(N.PROF_WAYS[5].mode, "echo", "the echo is the last way")
     t:eq(N.PROF_WAYS[1].mode, "minimap", "the minimap only first")
     t:eq(M.Indent({ indent = true }), M.INDENT, "indent: one step")
     t:eq(M.Indent({ indent = 30 }), 30, "or as far as asked")

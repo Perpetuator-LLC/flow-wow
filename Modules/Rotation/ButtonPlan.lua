@@ -87,21 +87,45 @@ function BP.OtherKind(role, harmful, classBuff)
 end
 -- Pure: your class's own buffs, from its rules of kind "buff" (def.priority, def.priorities) and
 -- def.buffs. -> { [spell] = true }
-function BP.ClassBuffs(def)
+-- Never a shapeshift, a stance or going hidden, for any class: a druid's Bear Form, Dire Bear Form and
+-- Prowl are rules of kind "buff" too, and a Buffs button filled with them would change your form on a
+-- press (BP.IsForm, and the roles "form", "stealth" and "hide" of SpellRoles.lua). roleOf(spell) -> role
+-- (nil: ns.spellRoles').
+BP.NOT_A_BUFF = { form = true, stealth = true, hide = true }
+function BP.ClassBuffs(def, roleOf)
     local out = {}
     if type(def) ~= "table" then return out end
+    roleOf = roleOf or (ns.spellRoles and ns.spellRoles.Of) or nil
+    local function take(spell)
+        if type(spell) ~= "string" or BP.IsForm(spell) then return end
+        local role = roleOf and roleOf(spell) or nil
+        if role and BP.NOT_A_BUFF[role] then return end
+        out[spell] = true
+    end
     local function scan(list)
         for _, r in ipairs(type(list) == "table" and list or {}) do
-            if type(r) == "table" and r.kind == "buff" and type(r.spell) == "string" then out[r.spell] = true end
+            if type(r) == "table" and r.kind == "buff" then take(r.spell) end
         end
     end
     scan(def.priority)
     for _, list in pairs(type(def.priorities) == "table" and def.priorities or {}) do scan(list) end
     for _, v in ipairs(type(def.buffs) == "table" and def.buffs or {}) do
-        local spell = type(v) == "table" and (v.spell or v[1]) or v
-        if type(spell) == "string" then out[spell] = true end
+        take(type(v) == "table" and (v.spell or v[1]) or v)
     end
     return out
+end
+-- The same, kept for each class plan (its rules don't change in a session): the plan asks four times a
+-- second, and reading every rule each time was work for nothing.
+local classBuffsOf = setmetatable({}, { __mode = "k" })
+local NO_BUFFS = {}
+function BP.ClassBuffsNow(def)
+    if type(def) ~= "table" then return NO_BUFFS end
+    local set = classBuffsOf[def]
+    if not set then
+        set = BP.ClassBuffs(def)
+        classBuffsOf[def] = set
+    end
+    return set
 end
 -- Never a filler on a button that hasn't the job: your route's steps go where "Out in the world" is.
 BP.JOB_ONLY = { world = true }
@@ -507,8 +531,8 @@ function BP.Candidates(fight)
     local have = {}
     for _, c in ipairs(out) do local id = BP.Id(c.step); if id then have[id] = true end end
     local okK, list, units = pcall(BP.OtherSpellsNow, def)
-    local okB, classBuffs = pcall(BP.ClassBuffs, def)
-    classBuffs = okB and classBuffs or {}
+    local okB, classBuffs = pcall(BP.ClassBuffsNow, def)
+    classBuffs = okB and classBuffs or NO_BUFFS
     for i, spell in ipairs(okK and list or {}) do
         if not have["spell:" .. spell] then
             -- (standby: a press to have, never a reason for the button to show by itself)
@@ -729,8 +753,13 @@ end
 -- keyStep: button 1's key (Flow's pick, kept off the other buttons); its key is never dealt.
 -- class: button 1's presses from your class (BP.ClassPresses); pins: { [b] = { [slot] = step } }, the
 -- presses you gave a spell in Flow Buttons (0.35.879); both are placed before anything is dealt.
+-- A button whose key is Flow Look's (the job "Flow Look's key", Buttons.lua J.LookHost) has its key held
+-- too: the key runs Flow Look's macro, so the plan never deals that press, in a fight or out of one, and
+-- the button's other jobs keep their own presses (Shift, Ctrl, Alt, Ctrl + Shift). btn.lookKey says so.
 function BP.Buttons(J, keyStep, class, pins)
     local out = {}
+    local okH, host = pcall(function() return J.LookHost and J.LookHost() or nil end)
+    host = okH and host or nil
     for b = 1, J.Count() do
         local jobs = J.JobsOf(b)
         local set = {}
@@ -739,10 +768,11 @@ function BP.Buttons(J, keyStep, class, pins)
         if b == 1 and BP.Id(keyStep) then pinned.key = keyStep end
         for slot, s in pairs(b == 1 and class or {}) do pinned[slot], pinWhy[slot] = s, "class" end
         for slot, s in pairs(pins and pins[b] or {}) do
-            if not (b == 1 and slot == "key") then pinned[slot], pinWhy[slot] = s, "yours" end
+            if not ((b == 1 or b == host) and slot == "key") then pinned[slot], pinWhy[slot] = s, "yours" end
         end
         out[#out + 1] = { b = b, kinds = BP.KindsOf(jobs), only = J.Only(b) or nil, fights = set.fight or nil,
-            keyHeld = b == 1 or nil, keyRepeat = b == 1 or nil, pinned = next(pinned) and pinned or nil, pinWhy = pinWhy }
+            keyHeld = (b == 1 or b == host) or nil, keyRepeat = b == 1 or nil, lookKey = (b ~= 1 and b == host) or nil,
+            pinned = next(pinned) and pinned or nil, pinWhy = pinWhy }
     end
     return out
 end
@@ -758,7 +788,9 @@ function BP.Sig(buttons)
             local w = btn.pinWhy and btn.pinWhy[slot]
             if w == "yours" then pins[#pins + 1] = slot .. "=" .. tostring(BP.Id(btn.pinned[slot])) end
         end
+        -- (A key that is Flow Look's: the spells' presses are learned again without it.)
         parts[#parts + 1] = string.format("%d:%s:%s:%s", btn.b, table.concat(kinds, ","), btn.only and "only" or "", table.concat(pins, ","))
+            .. (btn.lookKey and ":look" or "")
     end
     return table.concat(parts, "|")
 end

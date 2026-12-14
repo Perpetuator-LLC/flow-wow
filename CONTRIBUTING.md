@@ -89,6 +89,15 @@ fixes after the merge (the full list, with the version each one bit in, is in
   ticks, in the settings group where a player would look for it while doing that thing
   (`S:AddCheck{ group = "route", topic = "travel.map", ... }`: the topic is where it stands when
   the page is filed by subject; see `Modules/Settings.lua`).
+- **New things start off**: a feature nobody has run in the game is off until ticked, says
+  "(not checked in game yet)" on its tick, and does nothing at all while off (no hooks, events or
+  frames at load).
+- **Don't replace what's there; add a choice**: a default, a look or a rule that exists was
+  chosen. Yours comes as a tick or one more way, off, and nobody's saved choice is rewritten.
+- **Look for what Flow already works out** before writing it again (grep the feature's words):
+  one stock count, one record of boss kills, one gossip picker, the `gameButton` registry for a
+  tab on one of the game's windows.
+- **No bare `|` in printed text** (`on|off|reset`): chat eats the letters. Commas and "or".
 - **Tests don't depend on you**: not on being out of a fight, alive, on an English client, or
   on your own route ticks. Pass values in, and put back everything the test changes, including
   anything a module remembers between calls.

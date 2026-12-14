@@ -876,14 +876,14 @@ ns.commands.tracker = function(arg)
         RT:SetHere(arg == "here")
         ns:Print("steps on the map and in the Flow Tracker: " .. ns.nav:StopsShownLabel())
     else
-        ns:Print("/flow tracker on|off|flow|fold|dock|undock|here|next")
+        ns:Print("/flow tracker on, off, flow, fold, dock, undock, here or next")
     end
 end
 
 ns:Register("help", "tracker", { order = 42, title = "Flow Tracker", lines = {
     "Everything to do around you and your waypoint (or your next steps: right-click its title), docked under Questie's tracker. Either or both can be open.",
     "Click a step to open it (quest log or map); right-click a step or the title for a menu. Change the route on the world map.",
-    "Ctrl-drag its header to move it (undocks); drop it under Questie's tracker to dock again. /flow tracker on|off|flow|fold|dock|undock|here|next",
+    "Ctrl-drag its header to move it (undocks); drop it under Questie's tracker to dock again. /flow tracker on, off, flow, fold, dock, undock, here or next",
 } })
 
 -- Timed for /flow perf.

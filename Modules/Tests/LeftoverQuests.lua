@@ -161,8 +161,10 @@ ns:Register("test", "click: a leftover's Flow Improvements line opens the item w
         t:ok(ItemRefTooltip:IsShown() or Adv.itemWait ~= nil, "the fin's tooltip is up, or waits for the game to load it")
         Adv.itemWait = nil
         local hearth = { text = "|cffffffff|Hitem:6948::::::::|h[Hearthstone]|h|r: which you dropped" }
-        t:ok(pcall(Adv.Open, hearth), "clicking one the game has loaded")
-        t:ok(ItemRefTooltip:IsShown(), "the item's tooltip is up")
+        t:ok(pcall(Adv.Open, hearth), "clicking one the game has usually loaded")
+        -- (A new level 1 warlock's game hadn't loaded the hearthstone either at the reload: up, or waiting.)
+        t:ok(ItemRefTooltip:IsShown() or Adv.itemWait ~= nil, "the item's tooltip is up, or waits for the game to load it")
+        Adv.itemWait = nil
         if not shown then ItemRefTooltip:Hide() end
     end
     local adv = ns:Get("advisor", "leftovers")

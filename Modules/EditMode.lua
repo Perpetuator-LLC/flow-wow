@@ -41,7 +41,7 @@ E.MIN_BOX = 40   -- a smaller frame gets a box this size, so it can be found and
 -- Ticks drawn by Flow Settings itself (Settings.lua, rows.route): the same get and set.
 E.EXTRAS = {
     { label = "Minimap frame", place = "Minimap", frame = "Minimap",
-      tip = "Flow's own ring round the minimap, with the compass letters and dots for your step and profession step on its groove. Off: the game's own border.",
+      tip = "Flow's own ring round the minimap, with the compass letters. Off: the game's own border. Its groove can carry small markers (your step, profession step, a party member, a prepared dungeon): each has its own tick in Flow Settings, off until you set it.",
       get = function() return ns.db.nav.minimapFrame == true end,
       set = function(on)
           ns.db.nav.minimapFrame = on

@@ -190,12 +190,36 @@ end
 function Adv.SaidRecently(text, now) local at = saidAt[text]; return at ~= nil and at >= (now or GetTime()) - Adv.SAID_FOR end
 function Adv._ForgetSaid() wipe(saidAt) end   -- (tests)
 
+-- Flow Improvements on or off: the ! button, and its list in chat at login and at a level. On unless you
+-- turned it off (its tick in Flow Settings, the ! button's menu, /flow advice off).
+-- Pure: a save's advice section with what's missing filled in. On for a save that never chose; a
+-- choice already made stays. (offByDefault: pull request 72's one-time switch-off, never released.)
+function Adv.Defaults(a)
+    a = type(a) == "table" and a or {}
+    a.hidden = a.hidden or {}
+    if a.enabled == nil then a.enabled = true end
+    a.offByDefault = nil
+    return a
+end
+function Adv.Enabled()
+    return (ns.db and ns.db.advisor and ns.db.advisor.enabled) and true or false
+end
+-- The tick, the menu and /flow advice on, off all go through here.
+function Adv.SetEnabled(on)
+    ns.db.advisor = ns.db.advisor or {}
+    ns.db.advisor.enabled = on and true or false
+    Adv:Refresh()
+end
+
+-- A numbered line of the list in chat (Flow's own, so a test can listen in without touching print).
+function Adv.Say(text) print(text) end
+
 -- auto: a print Flow makes by itself (leaves out what was just said; says nothing when that's all).
 function Adv:Print(limit, auto)
     local shown, hidden = self:Shown()
     if auto then
         -- advice off: nothing said by itself in chat either (only /flow advice asks for it)
-        if not (ns.db.advisor and ns.db.advisor.enabled) then return end
+        if not Adv.Enabled() then return end
         shown = Adv.Unsaid(shown, saidAt, GetTime() - Adv.SAID_FOR)
         if #shown == 0 then return end
     end
@@ -204,7 +228,7 @@ function Adv:Print(limit, auto)
     ns:Print("ways to improve |cff888888(Flow v" .. (ns.Version and ns.Version() or "?") .. ")|r:" .. more)
     local texts = {}
     for i = 1, math.min(limit or #shown, #shown) do
-        print("  " .. i .. ". " .. line(shown[i]))
+        Adv.Say("  " .. i .. ". " .. line(shown[i]))
         texts[#texts + 1] = shown[i].text
     end
     Adv.NoteSaid(texts)
@@ -338,7 +362,7 @@ function Adv:Refresh()
     items = self:Collect()
     if not button then return end
     local shown = self:Shown()
-    if ns.db.advisor.enabled and #shown > 0 then
+    if Adv.Enabled() and #shown > 0 then
         button.text:SetText(#shown > 99 and "99+" or tostring(#shown))
         -- Pulse a few times when something important (an upgrade, training,
         -- a capped profession) shows up that wasn't there before.
@@ -368,15 +392,23 @@ local function schedule()
 end
 
 ns:OnLoad(function(saved)
-    saved.advisor = saved.advisor or {}
-    saved.advisor.hidden = saved.advisor.hidden or {}
-    -- off unless you turn it on (/flow advice on); one-time switch-off for saves that took the old on default
-    if not saved.advisor.offByDefault then
-        saved.advisor.enabled = false
-        saved.advisor.offByDefault = true
-    end
+    saved.advisor = Adv.Defaults(saved.advisor)   -- (on unless you turned it off)
     button = buildButton()
 end)
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows", window = "improvements",
+        label = "Flow Improvements: the ! button and its list in chat",
+        note = "(at login and at a level)",
+        tip = "The round ! button with a count lists what would make you better now (a spell to train, an upgrade in your bags, "
+            .. "talent points to spend), and Flow says the top ones in chat at login and when you level. Off: no button, and nothing "
+            .. "said by itself; /flow advice still prints the list when you ask. Also /flow advice on, /flow advice off.",
+        synonyms = { "advice", "improvements", "tips", "spyglass", "minimap button", "login" },
+        get = function() return Adv.Enabled() end,
+        set = function(on) Adv.SetEnabled(on) end,
+    })
+end
 ns:PerCharacter("advisor.hidden")   -- what you hid is about your character
 
 for _, ev in ipairs({ "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
@@ -400,9 +432,8 @@ end)
 ns.commands.advice = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then
-        ns.db.advisor.enabled = (arg == "on")
-        Adv:Refresh()
-        ns:Print("advice button " .. arg)
+        Adv.SetEnabled(arg == "on")   -- (the same switch as its tick in Flow Settings)
+        ns:Print("Flow Improvements " .. arg .. (arg == "off" and ": no ! button, nothing said by itself (/flow advice still prints the list)" or ""))
     else
         Adv:Refresh()
         Adv:Print()

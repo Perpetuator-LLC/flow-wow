@@ -69,15 +69,17 @@ ns:Register("test", "professions: on the minimap only (or an arrow of their own)
     t:ok(#q2 == 2 and #p2 == 0, "on the route: profession steps on the main route")
     -- The four ways: only "On the route" keeps them on the main route.
     local cfg = ns.db.nav
-    local arrow, side, mini = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap
+    local arrow, side, mini, echo = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.profArrowEcho
     with(N, "Includes", function(_, kind) return kind == "professions" end, function()
-        for _, way in ipairs({ { "minimap", true, nil, true }, { "under", true, false, nil }, { "under", true, true, nil }, { "route", false, false, nil } }) do
-            cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = way[2], way[3], way[4]
+        -- (0.35.961: the echo, a way of its own; a saved "beside" without it stays "beside".)
+        for _, way in ipairs({ { "minimap", true, nil, true }, { "under", true, false, nil }, { "beside", true, true, nil }, { "route", false, false, nil },
+            { "echo", true, false, nil, true }, { "minimap", true, nil, true, true }, { "route", false, false, nil, true } }) do
+            cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.profArrowEcho = way[2], way[3], way[4], way[5]
             t:eq(N.ProfMode(), way[1], way[1] .. ": the way read back")
             t:eq(N:ProfPointerOn(), way[2], way[1] .. (way[2] and ": profession steps split off the main route" or ": on the main route"))
         end
     end)
-    cfg.profArrow, cfg.profArrowSide, cfg.profMinimap = arrow, side, mini
+    cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.profArrowEcho = arrow, side, mini, echo
 end)
 
 ns:Register("test", "professions: a step you picked is read from the custom route's one-step lines and your ^", function(t)
@@ -101,6 +103,7 @@ ns:Register("test", "click: Route > Profession steps > On the minimap only, on a
     local N, M, F = ns.nav, ns.menu, ns.focus
     local cfg = ns.db.nav
     local arrow, side, mini, focusKinds, kinds = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.focusKinds, cfg.kinds
+    local echo = cfg.profArrowEcho
     cfg.focusKinds = { professions = false }
     local okRun, err = pcall(function()
         with(N, "Collect", function() end, function()
@@ -130,5 +133,6 @@ ns:Register("test", "click: Route > Profession steps > On the minimap only, on a
         end)
     end)
     cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.focusKinds, cfg.kinds = arrow, side, mini, focusKinds, kinds
+    cfg.profArrowEcho = echo
     if not okRun then error(err, 0) end
 end)

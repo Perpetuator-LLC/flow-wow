@@ -13,29 +13,51 @@
 --   * there is more than one line: you choose;
 --   * the one line is anything else: an inn (makes it your home), a battlemaster,
 --     a guild petition, a tabard, unlearning, a line of plain talk. Only the
---     four kinds above are picked.
--- A shop's single line is Flow's other helper's (VendorTalk.lua), not this one's.
--- Off: "Pick the only line when an NPC offers just one" (Flow Settings, Loot and
--- selling), or /flow onechoice off.
+--     four kinds above are picked;
+--   * the line's words say it could cost or undo something (unlearn, reset,
+--     forget, bind, home), whatever its icon says.
+-- A shop's single line is Flow's other helper's (VendorTalk.lua). That file
+-- also owns the one handler of the greeting, which asks its own pick first and
+-- then OC.Pick here (VT.Decide), and the kinds of line (VT.IsOther): this file
+-- only says which of those kinds it picks, and when.
+-- OFF unless you turn it on (nobody has run it in the game yet): "Pick the
+-- only line when an NPC offers just one" (Flow Settings, Loot and selling,
+-- beside the shop's tick), or /flow onechoice on.
 
 local _, ns = ...
 local OC = {}
 ns.oneChoice = OC
 
--- The game's icons for the lines of a greeting (file IDs), and their older type names.
-OC.ICONS = { [132050] = "bank", [132058] = "trainer", [132057] = "flight", [528409] = "auction" }
-OC.TYPES = { banker = "bank", trainer = "trainer", taxi = "flight", auctioneer = "auction" }
+-- The kinds of line (VendorTalk's VT.IsOther names) Flow picks when it is the only one.
+OC.PICKS = { bank = true, trainer = true, flight = true, auction = true }
+-- Words that mean the line could cost or undo something: never picked.
+OC.NEVER = { "unlearn", "reset", "forget", "bind", "home" }
 
-function OC.On() return not (ns.db and ns.db.oneChoice == false) end
+function OC.On() return (ns.db and ns.db.sell and ns.db.sell.oneChoice == true) or false end
+
+ns:OnLoad(function()
+    ns.db.sell = ns.db.sell or {}
+    if ns.db.sell.oneChoice == nil then ns.db.sell.oneChoice = false end
+end)
+
+-- Pure: do a line's words say it could cost or undo something?
+function OC.Risky(o)
+    local words = type(o) == "table" and type(o.name) == "string" and o.name:lower() or ""
+    for _, w in ipairs(OC.NEVER) do
+        if words:find(w, 1, true) then return w end
+    end
+    return nil
+end
 
 -- Pure: what kind of line is this, if it is one Flow picks? nil otherwise.
 -- o: { icon = fileID, type = "banker", name = its words }
 function OC.Kind(o)
-    if type(o) ~= "table" then return nil end
-    return OC.TYPES[o.type or ""] or OC.ICONS[o.icon or 0]
+    local VT = ns.vendorTalk
+    local kind = VT and VT.IsOther and VT.IsOther(o) or nil
+    return kind and OC.PICKS[kind] and kind or nil
 end
 
--- Pure: the line to pick, or nil and why not.
+-- Pure: the line to pick and its kind, or nil and why not.
 --   options: the greeting's lines; quests: how many quests it offers or takes;
 --   paused: Ctrl or Shift is held; on: the setting
 function OC.Pick(options, quests, paused, on)
@@ -47,58 +69,46 @@ function OC.Pick(options, quests, paused, on)
     local only = options[1]
     local kind = OC.Kind(only)
     if not kind then return nil, "the one line isn't a bank, trainer, flight or auction" end
+    local word = OC.Risky(only)
+    if word then return nil, "the one line says \"" .. word .. "\": yours to choose" end
     return only, kind
 end
 
--- Pure: Flow picked a line a moment ago. A window that opens again at once (a "back" line
--- after a trainer's window, say) isn't picked a second time. now, last: seconds.
-OC.GAP = 2
-function OC.TooSoon(now, last)
-    if type(now) ~= "number" or type(last) ~= "number" then return false end
-    return now - last < OC.GAP and now >= last
+-- What Flow did at the last greeting, kept in memory only (for /flow onechoice): the kind
+-- and the line's own words. VendorTalk's handler calls this. pick: the line, or nil with
+-- `kind` the reason it was left.
+OC.last = nil
+function OC.Note(pick, kind)
+    if pick then
+        OC.last = "picked the only line (" .. tostring(kind) .. "): " .. tostring(pick.name)
+    else
+        OC.last = "left alone: " .. tostring(kind)
+    end
+    return OC.last
 end
 
-OC.last = nil      -- what Flow did at the last greeting (for /flow onechoice)
-OC.lastAt = nil    -- when it last picked a line
-ns:On("GOSSIP_SHOW", function()
-    if not OC.On() then return end
-    local VT = ns.vendorTalk
-    local AT = ns.autoTurnIn
-    local paused = AT and AT.Paused and AT.Paused() or false
-    local options, quests
-    if VT and VT.Read then options, quests = VT.Read() else return end
-    local pick, kind = OC.Pick(options, quests, paused, true)
-    if not pick then OC.last = "left alone: " .. tostring(kind); return end
-    local now = GetTime and GetTime() or 0
-    if OC.TooSoon(now, OC.lastAt) then OC.last = "left alone: it opened again just now"; return end
-    OC.lastAt = now
-    OC.last = "picked the only line (" .. tostring(kind) .. "): " .. tostring(pick.name)
-    ns:Log("onechoice", "talk: picking the only line (\"" .. tostring(pick.name) .. "\"); hold Ctrl to see the list instead")
-    local G = C_GossipInfo
-    if G and G.SelectOption and pick.id then
-        G.SelectOption(pick.id)
-    elseif SelectGossipOption and pick.index then
-        SelectGossipOption(pick.index)
-    end
-end)
-
 ns.commands.onechoice = function(arg)
-    arg = (arg or ""):lower()
-    if arg == "on" or arg == "off" then
-        if ns.db then ns.db.oneChoice = (arg == "on") end
+    arg = (arg or ""):lower():match("^%s*(%S*)") or ""
+    if (arg == "on" or arg == "off") and ns.db then
+        ns.db.sell = ns.db.sell or {}
+        ns.db.sell.oneChoice = (arg == "on")
     end
-    ns:Print(string.format("pick the only line when an NPC offers just one (bank, trainer, flight, auction): %s (hold Ctrl as you click the NPC to see the list instead). Last greeting: %s",
+    ns:Print(string.format("pick the only line when an NPC offers just one (bank, trainer, flight, auction; not checked in game yet): %s (hold Ctrl as you click the NPC to see the list instead). Last greeting: %s",
         OC.On() and "on" or "off", tostring(OC.last or "none this session")))
 end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "loot", topic = "bags",
-        label = "Pick the only line when an NPC offers just one",
+        label = "Pick the only line when an NPC offers just one (not checked in game yet)",
         note = "(bank, trainer, flight master, auction house; hold Ctrl to see the list)",
-        tip = "A banker, trainer, flight master or auctioneer whose window holds a single line: Flow picks it, so the bank, the trainer's list, the flight map or the auction house opens at once. Not when there is more than one line, when the NPC has a quest for you, or when the one line is anything else (an inn, a battlemaster, a petition, unlearning). Hold Ctrl or Shift as you click the NPC and Flow leaves the window alone.",
+        tip = "A banker, trainer, flight master or auctioneer whose window holds a single line: Flow picks it, so the bank, the trainer's list, the flight map or the auction house opens at once. Not when there is more than one line, when the NPC has a quest for you, when the one line is anything else (an inn, a battlemaster, a petition), or when its words say unlearn, reset, forget, bind or home. Hold Ctrl or Shift as you click the NPC and Flow leaves the window alone. Off unless you tick it: nobody has run it in the game yet.",
         synonyms = { "gossip", "single option", "only option", "bank", "trainer", "auto select", "talk" },
         get = function() return OC.On() end,
-        set = function(on) if ns.db then ns.db.oneChoice = on and true or false end end,
+        set = function(on)
+            if not ns.db then return end
+            ns.db.sell = ns.db.sell or {}
+            ns.db.sell.oneChoice = on and true or false
+        end,
     })
 end

@@ -62,10 +62,31 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
      (0.35.850).
    - **A pull request based far back meets lint rules added since** (pull request 48: two untimed
      OnUpdates). Lint the merged tree, not their branch, and fix it in the merge.
+   - **`flow-0.10` moves while you merge** (pull requests 62 to 77: it went from 0.35.945 to
+     0.35.958 under sixteen merges). Don't chase it merge by merge. Merge the pull requests, then
+     `git merge flow-0.10` into the side branch (never rebase: the pull requests' head commits must
+     stay as they are for GitHub to close them), and only then number: write the top of the
+     changelog once, with every section one above the tip, just before landing. The merge commits'
+     messages keep the numbers they were given; the changelog is what counts. Set uncommitted fixes
+     aside with a named stash (`git stash push -u -m <tag>`, applied by its hash) while you merge.
+   - **A pull request opened after you started may be based on a newer `main`** (77 was): merging
+     it brings `flow-0.10` with it and mixes the two sets of conflicts. Merge `flow-0.10` first, as
+     its own commit, then the pull request.
+   - **A contributor's entry says how their version behaved** ("On by default"). After the fixes it
+     is wrong. Rewrite each section to say how it ships, keep the thanks line, and let the fixes'
+     own entry say what the review changed.
+   - **The same section number twice**: a second run of merges started from the wrong number and two
+     sections were both 0.35.956. After the merges, `grep "^## 0.35" CHANGELOG.md | sort | uniq -d`
+     must print nothing.
 6. **Review what came in** (the list below), as its own pass after everything is merged: a
    later pull request often fixes or changes an earlier one. Reviewing can be handed to
    sub-agents, one per pull request, each given the diff and this list; they report, the
    maintainer's session fixes.
+   Fixing can be handed out too (62 to 77: nine at once, in the one side worktree), if each is
+   given the files that are its own, the files it shares (small edits only there) and the ones
+   nobody but the maintainer's session touches: `CHANGELOG.md`, `Flow.toc`, `README.md`, `docs/`.
+   Each reports its new files, settings, commands and changelog sentences; the session lists the
+   files in `Flow.toc`, lints the whole tree and checks that every new default reads `== true`.
 7. **Fix on top**: one commit, the next version, a changelog entry "Fixes from the review of
    pull requests 18 to 22" that says what a player would notice. Add a test per fix. Lint.
 8. **Check the heads again** (step 1's command). New commits: fetch and merge them first.
@@ -115,6 +136,12 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | Something clickable with no click test | CLAUDE.md, "Every change": call its OnClick in a `pcall`. |
 | Skill numbers and item facts taken from memory | Check them (0.35.169: Thorium at 245, not 230). Wrong data sends the route to the wrong place. |
 | A view not named "Flow <Name>", or text that says "restart the game" | CLAUDE.md, "Style"; a `/reload` is always enough. |
+| Something new that is on by itself, or does work while off (a hook installed at load, events registered for everyone, the game's frames touched "to put them back") | Nobody has run it in the game. Off until ticked, "(not checked in game yet)" on the tick, and with it off nothing is made, hooked or timed (62 to 77: eight features arrived on by default). |
+| A default or a look the maintainer chose, changed or removed (advice off with a one-time switch of everyone's save; the needle and the small profession arrow replaced; a job no longer allowed on two buttons) | Both ways stay: theirs becomes a tick or one more choice, off, and nobody's saved choice is rewritten (0.35.975). |
+| A second copy of something Flow already works out (boss kills, what a recipe is short of, which gossip line is which, durability, a tab on a game window built by hand) | One of each: feed theirs from the existing one (`DungeonVisit`, `SP.Stock`, `VT.IsOther`, `R.Worst`, the `gameButton` registry) and delete the copy. Grep the feature's words before reading their code. |
+| The game's own windows opened from a click (`ToggleAllBags`, `ToggleCalendar`), or the game's frames moved, hidden or given new methods (`rawset` on a game table) | The usual taint. A Flow menu instead of the game's window; moving or hiding the game's frames is its own tick, out of a fight, and put back exactly; hand a game widget a list through its own call, never by replacing its methods. |
+| A bare `|` before c, r, h, t or n in printed text (`on|off|reset`, `dps|heal|tank`) | Chat reads it as a colour or link code and eats letters. Commas and "or" (`ns.HelpGarbled`, 0.35.975). |
+| Parallel tables keyed by the same ids (`METRICS`, `EVENTS`, `VALUE`, `DETAIL`...) | That is a registry: `ns:Register(kind, id, {...})`, so another file can add one (the info bar's `infoBarItem`). |
 
 None of this is special to contributors: the maintainer's own changes get the same pass.
 

@@ -329,6 +329,7 @@ Modules\Tests\Class.lua
 Modules\Tests\ClassRotations.lua
 Modules\Tests\Buttons.lua
 Modules\Tests\TargetJob.lua
+Modules\Tests\OneButtonJobs.lua
 Modules\Tests\UnitFrames.lua
 Modules\Tests\MapPaths.lua
 Modules\Tests\Flights.lua
@@ -413,4 +414,5 @@ Modules\Tests\HeldMats.lua
 Modules\Tests\AskedFirst.lua
 Modules\Tests\ErrorCallers.lua
 Modules\Tests\FlightDoubt.lua
+Modules\Tests\HelpAdvice.lua
 Modules\LoadEnd.lua

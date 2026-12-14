@@ -144,7 +144,11 @@ whole list, one line a feature with where to click and the version it came in, a
   fight), Heal yourself, Heal your group, Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
   (your route's things to use, gathering, fishing). Any job on any button; one job on two buttons splits
   its spells, the easiest press first: button 1's key, button 2's key, then each one's Shift, Ctrl,
-  Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two). "Only these jobs" keeps a
+  Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two). A tick, off at first, keeps a job
+  on one button instead ("A job is on one button only", 0.35.971: ticking it on another button moves it there;
+  Fight and Heal your group can always be on several). A class's own buffs (a paladin's blessings, seals,
+  aura, Righteous Fury) belong to the Buffs job. Button 3 or 4 can take "Flow Look's key" as a job (0.35.972,
+  not checked in game yet): its key targets the mob your step names, its other spells stay on Shift, Ctrl and Alt. "Only these jobs" keeps a
   button's empty presses empty; off, they take the next most useful spell of another job (never a
   fight spell on a button that doesn't fight). Button 1 is the Flow key: it always fights, and its key
   is always Flow's own pick. The same menu has hover heals, its keys, Swap with another button, how
@@ -273,6 +277,9 @@ whole list, one line a feature with where to click and the version it came in, a
   you pick says this run's count on its own line and has the three route choices (Off my route, With my
   questing, Clear custom route, add this dungeon). Show on map, and Flow Dungeon Map for its inside
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
+  It also shows this visit and your runs (0.35.966): the bosses you've beaten this visit, your last run there
+  and how long your runs take; nothing for a dungeon you've never run. A Flow Dungeon Map tab stands on the
+  game's group finder (0.35.962).
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, the world map's Flow button menu, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
@@ -286,6 +293,9 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Flow Batch**: a tab on any profession window (smelting, curing hides, bandages...) lists
   everything your bags hold the materials for, with how many you can make. Tick the ones you
   want, leave the count empty for all you can or type a number, and press Make once per recipe.
+  Under Make, "Almost: what you're missing" (0.35.967) lists recipes at most two kinds of material short, or
+  short only of things a vendor sells, with how many and who sells it. A tick (off; not checked in game yet)
+  adds "Used in" lines to a material's tooltip.
 - **Recipe book**: every profession window you open, your own or one another player linked in
   chat, teaches Flow what each recipe is made from, for all your characters. Someone else's
   window is never taken for your own recipes. Flow also comes with a shared book of what other
@@ -359,7 +369,9 @@ whole list, one line a feature with where to click and the version it came in, a
   on it and every objective in its tooltip. Profession trainers are read when you open
   them, so the next tier is only on the route once that trainer says you can learn it. Distances come with a travel time (by air when a
   flight is quicker; Flow learns flight masters as you fly). Optional, off by default: a faint
-  profession arrow (profession steps on a route of their own, behind the main arrow), and
+  profession arrow (profession steps on a route of their own, behind the main arrow; as a faint needle, a
+  small arrow beside the main one, or, 0.35.969 and not checked in game yet, a violet see-through echo of the
+  main arrow: `/flow nav profarrow echo`), and
   "Finish the area you're in first". Profession plans use what's in your bags and bank and smelt
   ore into bars. A step that needs something first goes after the
   step that provides it ("after Bear Form"), or waits with the reason: training Demoralizing
@@ -751,6 +763,10 @@ whole list, one line a feature with where to click and the version it came in, a
   can fly from it (green lines) and can't yet (red); point at a line, or near it, for that
   flight's time; click again to clear. Right-click one to point the arrow there, and again to
   take the waypoint off.
+- **Markers in the minimap frame's groove** (0.35.970; each off until you tick it: Flow Settings, Finding your
+  way; not checked in game yet): with Flow's minimap frame on, a small marker toward your step, your profession
+  step, a party member, or the entrance of a dungeon you prepared. Dots, or small arrows
+  (`/flow nav markers dots` or `arrows`).
 - **World map and minimap**: the route as a faint dotted trail, like a treasure map (the stretch
   to your next step, and that step's dot, in the arrow's colour). The dots drift slowly toward
   the next step, so you see which way the route goes, and "Path opacity" in the settings makes
@@ -941,7 +957,9 @@ whole list, one line a feature with where to click and the version it came in, a
 - **A form's new spells on that form's bar**: a spell the game drops on your bars that needs
   Bear Form, Cat Form or a stance is moved to that form's bar.
 - **Flow Improvements in colour**: white for worth doing, yellow for close to a limit or important,
-  red when you're losing something until it's done (a profession at its cap, full bags).
+  red when you're losing something until it's done (a profession at its cap, full bags). It stays on unless
+  you turn it off (0.35.961: a tick in Flow Settings, On your screen, and in the ! button's menu, or
+  `/flow advice off`); off, nothing is said in chat by itself either, and `/flow advice` still lists it.
 - **Quest items in your bags** (`/flow questbags`): what clears each one. With nearly full bags a
   finished quest's hand-in always stays on the route, comes early and says how many slots it frees;
   Flow Banker puts away what waits for another continent or another quest, and offers it back when
@@ -1047,7 +1065,8 @@ whole list, one line a feature with where to click and the version it came in, a
   you, the advice out of range...) and compares kill speed in fights with and without that
   choice. The rotation is tuned from this report: a pattern with a reason becomes a rule.
 - **Training and talents**: trainer reminders, profession targets for your level, and spec
-  advice (`/flow spec`).
+  advice (`/flow spec`, which leads with your own spec: "your spec: Protection; Flow plays you as this", the
+  fastest levelling spec as a note).
 - **Flow Talents** (`/flow talents`): your talent trees as the game has them, with Flow's
   levelling build over them: what to take with the points you have now (gold), what comes at
   each of your next levels, and where the build ends up (druid: 5 / 41 / 5). Hover a talent
@@ -1055,15 +1074,32 @@ whole list, one line a feature with where to click and the version it came in, a
   Every class has a build; all but the druid's were written from general knowledge and say
   "not checked in game yet" until they are. A build is one registration per class (`talentBuild`).
 - **Flow buttons on WoW's windows**: a Flow tab standing on top of the game's talent
-  window, spellbook, profession window and character window opens the Flow view that goes with
-  it (Flow Talents, Flow Key Bindings, Flow Professions, Flow Improvements). Nothing opens until
+  window, spellbook, profession window, character window and group finder opens the Flow view that goes with
+  it (Flow Talents, Flow Key Bindings, Flow Professions, Flow Improvements, Flow Dungeon Map). Nothing opens until
   you click. `/flow buttons`; one registration each (`gameButton`).
 
 ### Quality of life
-- **Unit frames** (off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
+- **Flow Unit Frames** (0.35.974; off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
   frames for you, your target, its target, your pet and your party: health and power bars, a cast bar, the
-  target's buffs and debuffs. Movable (`/flow frames unlock`); the game's own frames are made invisible while they
-  stand in for them.- **Each character keeps its own**: fights, trainer, recipes, profession plan, role, hidden
+  target's buffs and debuffs. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
+  mouse wheel). The game's own frames stay unless you tick "Flow Unit Frames: hide the game's own" (or
+  `/flow frames game hide`), and come back exactly as they were. Not checked in game yet.
+- **Flow Info Bar** (0.35.973; off until you tick it: Flow Settings, On your screen, or `/flow infobar on`; not
+  checked in game yet): a bar at the top or bottom, or one you place yourself, with the items you pick: gold,
+  bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
+  choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
+- **Your Buffs** (0.35.968; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not
+  checked in game yet): a plain list under your player frame of the buffs on you with the time left, soonest
+  first, at most 7 rows and then "+N more". Move it in Flow Edit Mode.
+- **A search box on the macro icon window** (0.35.963; off until you tick it: Flow Settings, On your screen; not
+  checked in game yet): type part of the name of a spell you know or an item in your bags.
+- **Settings as a line of text** (0.35.964): `/flow export settings` shows your on/off ticks as one line to copy;
+  `/flow import settings` opens Flow Settings Import, where a pasted line lists every tick it would change
+  before you press Apply. On/off ticks only: not sliders, choices, keys or where windows are.
+- **An NPC with one line has it picked** (0.35.965; off until you tick it: Flow Settings, Loot and selling, or
+  `/flow onechoice on`; not checked in game yet): a banker, trainer, flight master or auctioneer whose window
+  holds exactly one line opens at once. Not with Ctrl or Shift held, not with a quest there.
+- **Each character keeps its own**: fights, trainer, recipes, profession plan, role, hidden
   steps and the like are saved per character, so "Ways to improve" and the route are about the
   character you're on. Settings, learned trails and NPC places are shared by all of them.
 - **Options > AddOns > Flow**: Flow's options, with a search box, grouped by when you use them
@@ -1139,7 +1175,8 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow seal`, `/flow blessing`, `/flow clicks` (`macros`), `/flow newspell`, `/flow autoplace`,
   `/flow sheen`, `/flow healthfade`, `/flow adapt`, `/flow audit`, `/flow mark`, `/flow choices`.
 - **The route and the arrow:** `/flow nav` (`why`, `on|off`, `include`, `xp|distance`, `sort`,
-  `steps`, `hidden`, `unhide`, `arrow`, `arrowcolor`, `profarrow`, `professions`, `learn`, `forget`),
+  `steps`, `hidden`, `unhide`, `arrow`, `arrowcolor`, `profarrow` (`on`, `off`, `echo`), `markers` (`dots`,
+  `arrows`), `professions`, `learn`, `forget`),
   `/flow tracker`, `/flow way` (`repair`, `vendor`, `flight`, `inn`, `bank`, `auction`, `mail`,
   `clear`; `/way` too), `/flow zones`, `/flow where`, `/flow hearth`, `/flow nearfirst`, `/flow hop`,
   `/flow areas`, `/flow overlap`, `/flow legs`, `/flow gates`, `/flow crossings`, `/flow rides`,
@@ -1156,7 +1193,8 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
 - **Gear, bags and the bank:** `/flow gear` (`sets`, `set`, `save`, `forget`, `offspec`, `why`),
   `/flow keepsets`, `/flow sets`, `/flow talents`, `/flow advice`, `/flow roll` (`window`),
   `/flow upgrades`, `/flow bags`, `/flow bagborders`, `/flow inventory` (`/flow inv`), `/flow find`,
-  `/flow goal`, `/flow sell`, `/flow banker`, `/flow loot`, `/flow lootroom`, `/flow vendortalk`.
+  `/flow goal`, `/flow sell`, `/flow banker`, `/flow loot`, `/flow lootroom`, `/flow vendortalk`,
+  `/flow onechoice`.
 - **Professions:** `/flow professions` (`/flow prof`; `plan`, `remind`), `/flow craftplan`,
   `/flow batch`, `/flow gather`, `/flow held`.
 - **Auctions and gold:** `/flow auctions`, `/flow trader`, `/flow price <item>`, `/flow ah`,
@@ -1166,7 +1204,8 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow speed`, `/flow fights`, `/flow log`, `/flow party`, `/flow invites`.
 - **Your screen:** `/flow edit`, `/flow setup`, `/flow screen fix`, `/flow reveal`, `/flow errorband`,
   `/flow zoom`, `/flow audioreset` (WoW silent after your speakers came back from a sleeping screen
-  or Remote Desktop), `/flow bonus`.
+  or Remote Desktop), `/flow bonus`, `/flow infobar`, `/flow frames` (`on`, `off`, `reset`, `scale`, `text`,
+  `game hide`, `game show`), `/flow buffs`, `/flow export settings`, `/flow import settings`.
 - **Chat, sharing and feedback:** `/flow feedback`, `/flow report`, `/flow copy`, `/flow chat`
   (`copy`, `stamps`, `live`), `/flow whispers`, `/si` (also `/ai`, `/claude`, `/flow ask`),
   `/flow places share`, `/flow facts`, `/flow share`.

@@ -477,7 +477,7 @@ ns.commands.seal = function(arg)
         return
     end
     ns:Print("seal: " .. (ns.db.paladinSeal or "automatic")
-        .. ". /flow seal <righteousness|crusader|command|justice|light|wisdom|fury|auto>")
+        .. ". /flow seal <righteousness, crusader, command, justice, light, wisdom, fury or auto>")
 end
 
 -- /flow blessing [name|auto]: the blessing Flow keeps on you.

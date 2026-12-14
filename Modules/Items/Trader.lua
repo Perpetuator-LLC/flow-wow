@@ -1074,7 +1074,7 @@ ns.commands.trader = function(arg)
         return
     end
     for i, l in ipairs(T.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow trader show   /flow trader share <1-100>   /flow trader min vendor|resale <silver>   /flow trader on|off")
+    print("  /flow trader show   /flow trader share <1-100>   /flow trader min vendor/resale <silver>   /flow trader on|off")
 end
 ns:Register("help", "trader", { order = 61, title = "Flow Trader", lines = {
     "When Flow reads the auction house's listings it looks for two kinds of deal: listed under what a vendor pays (a certain, small gain), and listed at half an item's usual price or less (a guess: buy and post again).",

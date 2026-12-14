@@ -601,7 +601,7 @@ ns.commands.newspell = function(arg)
     if arg == "on" or arg == "off" then ns.db.spellbar.offer = (arg == "on") end
     if arg == "reset" then wipe(ns.db.spellbar.muted) end
     ns:Print("new spells: offer to place or bind them " .. (NS.Enabled() and "on" or "off")
-        .. "  (/flow newspell on|off|reset)")
+        .. "  (/flow newspell on, off or reset)")
 end
 
 -- /flow keys: the keys that cast a spell straight away, not from a bar (the

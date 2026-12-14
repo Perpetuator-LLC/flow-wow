@@ -407,14 +407,14 @@ function X.Lines()
         out[#out + 1] = string.format("%s%s, since %s%s: %s", name, e.ended and " (ended)" or "", date("%d %b %H:%M", e.started or 0),
             e.ended and (" to " .. date("%d %b", e.ended)) or "", tostring(e.hypothesis or "no hypothesis written"))
         local rows = X.Results(name)
-        if #rows == 0 then out[#out + 1] = "  no items yet: /flow exp add " .. name .. " test|control <item>" end
+        if #rows == 0 then out[#out + 1] = "  no items yet: /flow exp add " .. name .. " test/control <item>" end
         for _, r in ipairs(rows) do out[#out + 1] = X.ItemLine(r) end
     end
     if #names == 0 then out[#out + 1] = "  none yet" end
     for id, w in pairs(s.watch) do
         for _, l in ipairs(X.WatchLines(id, w)) do out[#out + 1] = l end
     end
-    out[#out + 1] = "  /flow exp add <name> test|control <item>   /flow exp watch|unwatch <item>   /flow exp end|forget <name>"
+    out[#out + 1] = "  /flow exp add <name> test/control <item>   /flow exp watch|unwatch <item>   /flow exp end|forget <name>"
     return out
 end
 
@@ -515,11 +515,11 @@ function X.Command(arg)
         s.list[name] = s.list[name] or { started = time(), hypothesis = hyp, items = {} }
         if hyp then s.list[name].hypothesis = hyp end
         s.list[name].ended = nil
-        return string.format("experiment %s started%s. Add its items: /flow exp add %s test|control <item>", name, hyp and (": " .. hyp) or "", name)
+        return string.format("experiment %s started%s. Add its items: /flow exp add %s test/control <item>", name, hyp and (": " .. hyp) or "", name)
     elseif cmd == "add" then
         local name, role, item = rest:match("^(%S+)%s+(%a+)%s+(.+)$")
         role = role and role:lower()
-        if not (name and s.list[name] and (role == "test" or role == "control")) then return "/flow exp add <name> test|control <item> [at <price>] (start the experiment first)" end
+        if not (name and s.list[name] and (role == "test" or role == "control")) then return "/flow exp add <name> test/control <item> [at <price>] (start the experiment first)" end
         local price
         item, price = X.SplitPrice(item, ns.posting and ns.posting.ParseMoney)
         local id, itemName = itemArg(item)
@@ -570,7 +570,7 @@ ns.commands.exp = function(arg)
     for i, l in ipairs(X.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
 ns:Register("help", "exp", { order = 61.5, title = "Auction experiments", lines = {
-    "/flow exp start <name> | <hypothesis> - an experiment; /flow exp add <name> test|control <item> [at <price>] its items.",
+    "/flow exp start <name> | <hypothesis> - an experiment; /flow exp add <name> test/control <item> [at <price>] its items.",
     "An experiment's items are held for the plan: never sold to a vendor or destroyed. With a price (at 49.99s, or /flow exp price <name> <price> <item>) Post next lists them at exactly that; without one, you post them.",
     "Every post of its items is kept (Flow Auctions' and the game's own window), as an anchor (3 times the cheapest post or more) or an offer, with what came of it: sold (and in how many hours), back unsold, still up.",
     "/flow exp watch <item> keeps an item's listings at each read: how many at each price, from how many sellers, and what went between reads. /flow exp lists it all (also in the diagnostics).",

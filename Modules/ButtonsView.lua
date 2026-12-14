@@ -210,15 +210,6 @@ local function build()
     f.bigMod:SetScript("OnClick", function(self) V.SetBigMod(self:GetChecked() and true or false) end)
     tip(f.bigMod, { "Show the modifier's spell on the big button", "Ticked: while you hold Shift, Ctrl, Alt or Ctrl + Shift, each button's big icon becomes what that press casts. "
         .. "Not ticked: the big icon stays on its key's own spell, and the small icon you'd cast is ringed green on every button." })
-    -- Your Buffs strip (BuffStrip.lua): the same tick as in Flow Settings, here beside the button count.
-    f.buffs = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.buffs:SetSize(24, 24)
-    f.buffs:SetPoint("TOPLEFT", 340, -156)
-    f.buffs.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.buffs.label:SetPoint("LEFT", f.buffs, "RIGHT", 2, 0)
-    f.buffs.label:SetText("Show my buffs and their time left")
-    f.buffs:SetScript("OnClick", function(self) V.SetBuffs(self:GetChecked() and true or false) end)
-    tip(f.buffs, { "Your buffs, with the time left", "A small strip under your player frame lists the buffs on you, soonest to run out first. Look only: it casts nothing. Drag it in edit mode." })
     f.keysLabel = heading("Keys", -186)
     f.castsLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.castsLabel:SetPoint("TOPLEFT", V.CELL_X, -186)
@@ -389,8 +380,6 @@ function V:Fill()
     end
     f.deck:SetChecked(ns.ShowDeck())
     f.bigMod:SetChecked(ns.heldRing.BigOn())
-    f.buffs:SetChecked(ns.buffStrip ~= nil and ns.buffStrip.Shown())
-    f.buffs:SetEnabled(ns.buffStrip ~= nil)
     for b = 1, 4 do
         local row, on = f.rows[b], b <= count
         row.title:SetShown(on)
@@ -607,11 +596,6 @@ function V.SetShowDeck(on)
     if busy() then return false end
     J().SetShowDeck(on)
     after()
-    return true
-end
-function V.SetBuffs(on)
-    if not ns.buffStrip then return false end
-    ns.buffStrip.Set(on)
     return true
 end
 function V.SetBigMod(on)

@@ -84,6 +84,7 @@ local function liveFrom(unit)
     if not x or not y or (x == 0 and y == 0) then return nil end
     return map, x, y
 end
+F.LiveFrom = liveFrom   -- (MinimapFrame.lua's party marker: one reader of where a member is)
 function F.Where(name)
     local map, x, y = liveFrom(F.UnitOf(name))
     if map then return map, x, y, "live" end

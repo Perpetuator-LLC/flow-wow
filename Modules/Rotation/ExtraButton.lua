@@ -373,19 +373,26 @@ local function show(b, list)
 end
 -- Pure: which edge "SHIFT +" keeps in line with the key: the one nearest the button.
 function X.ModTagPoint(side) return side == "right" and "RIGHT" or "LEFT" end
--- (The target job) The button 3 or 4 that is the target button (its jobs have "Target the quest's named mob"), or nil.
+-- (The job "Flow Look's key") The button 3 or 4 whose key is Flow Look's (the job ticked, and a key of its
+-- own: Buttons.lua J.LookHost, the one place that decides), or nil.
 function X.Host()
     local Jb = J()
-    local list = Jb and Jb.ButtonsOf and Jb.ButtonsOf("target")
-    local h = list and list[1]
+    local h = Jb and Jb.LookHost and Jb.LookHost() or nil
     return (h and shown[h]) and h or nil
 end
--- Pure: the target button's steps, moved down a press: its key runs Flow Look's macro, so what its other
--- jobs cast sits on Shift, Ctrl, Alt and Ctrl + Shift (the plan's fifth step has no press left).
-function X.HostList(list)
+-- Pure: the host button's steps: its key casts nothing (the key runs Flow Look's macro). The plan already
+-- keeps off that press, in a fight and out of one (ButtonPlan.lua BP.Buttons: keyHeld), so its other jobs
+-- are on Shift, Ctrl, Alt and Ctrl + Shift as on any button; this makes sure of it whatever built the list.
+-- -> the list (nil when nothing is left)
+function X.HostSteps(list)
     if not list then return nil end
-    local out = { nil, list[1], list[2], list[3], list[4] }
-    return next(out) ~= nil and out or nil
+    list[1] = nil
+    return next(list) ~= nil and list or nil
+end
+-- The name of button b's frame (Flow Look keeps a host's key on it while it has nothing to look for).
+function X.FrameName(b)
+    local btn = btns[b]
+    return btn and btn.GetName and btn:GetName() or nil
 end
 -- Lays out a button's small icons (side: "left" or "right", the way they run; mode: X.DeckMode).
 function X.PlaceDeck(btn, side, mode)
@@ -534,7 +541,10 @@ local function build(b)
             if btn.isHost and ns.look and ns.look.HostView then
                 local _, line = ns.look.HostView()
                 more[#more + 1] = line
-                more[#more + 1] = "Shift, Ctrl, Alt and Ctrl + Shift keep its other jobs (the fifth step has no press left)."
+                more[#more + 1] = "The key only: a mouse click on the button does nothing. Shift, Ctrl, Alt and Ctrl + Shift cast its other jobs."
+                local L = ns.look
+                local note = L.JobNote and L.JobNote(true, L.macroError, L.macroOk)
+                if note then more[#more + 1] = note end
             end
             if J().Has(b, "healOthers") or J().Has(b, "heal") then
                 more[#more + 1] = J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you."
@@ -730,6 +740,13 @@ function X.UpLines(now)
     for _, l in ipairs(okL and lines or {}) do out[#out + 1] = l end
     return out
 end
+-- Pure: the host button's reason to be up. looking: Flow Look has a name to look for; why, quiet: what its
+-- jobs say (X.DueWhy, ButtonsStay.lua). -> why, quiet
+X.LOOK_WHY = "Flow Look has a name to look for"
+function X.HostWhy(looking, why, quiet)
+    if looking and (not why or quiet) then return X.LOOK_WHY, false end
+    return why, quiet
+end
 -- The button's show or hide out of a fight (pure: due, unlocked, previewing -> shown?).
 function X.Wanted(due, unlocked, previewing) return (due or unlocked or previewing) and true or false end
 local function deadFriendTarget()
@@ -768,15 +785,13 @@ local function refresh()
                 list = ok and l or nil
             end
             local isHost = (b == host)
-            if isHost then list = X.HostList(list) end   -- (the key is Flow Look's: its other jobs start at Shift)
+            if isHost then list = X.HostSteps(list) end   -- (the key is Flow Look's: it casts nothing of the plan's)
             btn.heldPic = nil   -- (a key held at the pull is the fight's alone)
             setAction(b, list)
             mark("presses")
             show(b, list)
             mark("pictures")
             local why, ids = X.DueWhy(list, hostile, deadFriend)
-            -- (The host button is up while Flow Look has something to look for, as the small button was.)
-            if isHost and not why and ns.look and ns.look.HasName and ns.look.HasName() then why = "Flow Look has a name to look for" end
             -- (0.35.948) A due thing shown and not pressed for a while goes quiet; a press keeps the button a
             -- few seconds; "Always show" keeps it for good, with its key's spell (ButtonsStay.lua).
             local BS = ns.buttonsStay
@@ -787,6 +802,11 @@ local function refresh()
                 local okK, k = pcall(BS.KeptWhy, b, GetTime())
                 kept = okK and k or nil
             end
+            -- (The host button is up while Flow Look has something to look for, as the small button was: a
+            -- name to look for isn't a due job, so it never goes quiet, nor when another job of the button
+            -- has: its key is the way to target the mob. With nothing to look for it follows the button's
+            -- own rules: hidden, or "Always show" keeps it, dim, with Flow Look's picture.)
+            why, quiet = X.HostWhy(isHost and ns.look and ns.look.HasName and ns.look.HasName() or false, why, quiet)
             local want = X.Wanted(why ~= nil and not quiet, unlocked, previewing or kept ~= nil)
             -- (0.35.935: which press, or what else, keeps it up.)
             local words = (why and not quiet and why) or (unlocked and "the buttons are unlocked to move") or (previewing and "edit mode shows every button")
@@ -987,6 +1007,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
                 list = { (J().Has(b, "heal") or J().Has(b, "healOthers")) and X.HealStep(b) or nil }
                 list = X.FightSteps(X.Order({ x = list }, { { key = "x" } }))
             end
+            -- (The host's key is Flow Look's in a fight as out of one: the same list either way.)
+            if b == X.Host() then list = X.HostSteps(list) end
             setAction(b, list)
             show(b, list)
             -- (0.35.592) Hidden out of the fight with nothing due: back for the fight (the last moment

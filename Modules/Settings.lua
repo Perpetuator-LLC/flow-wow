@@ -1339,32 +1339,9 @@ local function build(parent, filing)
             function() return ns.db.nav.minimapAreas ~= false end,
             function(on) ns.db.nav.minimapAreas = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
         _, y = check(f, y, "Minimap frame", nil,
-            "Flow's own frame around the minimap: a two-grey metal ring with a gold pinstripe and the compass letters in the game's font, replacing the stock gold border. Markers ride a groove on its inner edge (dots or small arrows, ticked one by one below): the step or your waypoint in the arrow's colour (red: your corpse while you run back), violet for your profession step, pink for a party member, white for a dungeon entrance. The letters and markers turn with a rotating minimap. Off: the stock frame comes back exactly as it was.",
+            "Flow's own frame around the minimap: a two-grey metal ring with a gold pinstripe and the compass letters in the game's font, replacing the stock gold border. The letters turn with a rotating minimap. Off: the stock frame comes back exactly as it was. Its groove can carry small markers: the \"Minimap frame marker\" ticks further down, each off until you set it.",
             function() return ns.db.nav.minimapFrame == true end,
             function(on) ns.db.nav.minimapFrame = on; if ns.minimapFrame then ns.minimapFrame:Refresh() end end)
-        -- (owner, 2026-12-11) "Both versions, either dots or these small arrows, for whichever the user
-        -- prefers", and the four directions each with its own tick (MinimapFrame.lua's markers).
-        local function marksChanged() if ns.minimapFrame and ns.minimapFrame.MarkersChanged then ns.minimapFrame:MarkersChanged() end end
-        f.minimapMarkersRow, y = choices(f, y, "Minimap markers",
-            "How the frame's markers look on its groove: Dots, or Small arrows pointing out toward the target. One marker per target: past the minimap's edge the groove marker replaces Flow's rim arrow; a spot in view keeps its own pin. Also /flow nav markers dots|arrows. Needs \"Minimap frame\".",
-            { { "Dots", "dots", 60 }, { "Small arrows", "arrows", 100 } },
-            function() return ns.db.nav.minimapMarkers == "arrows" and "arrows" or "dots" end,
-            function(v) ns.db.nav.minimapMarkers = v; marksChanged() end)
-        local function markTick(kind, label, note, tip)
-            local key = ns.minimapFrame and ns.minimapFrame.TICK[kind]
-            if not key then return end
-            _, y = check(f, y, label, note, tip,
-                function() return ns.minimapFrame.KindOn(kind, ns.db.nav) end,
-                function(on) ns.db.nav[key] = on and true or false; marksChanged() end)
-        end
-        markTick("step", "Frame marker: step / waypoint", "(arrow's colour)",
-            "On the minimap frame's groove: the way to the step the arrow points at, or to your own waypoint, in the arrow's colour (green: your waypoint or a party member you follow; red: your corpse while you run back). Needs \"Minimap frame\".")
-        markTick("prof", "Frame marker: profession", "(violet)",
-            "On the minimap frame's groove: the way to your profession step, in violet, while a profession arrow is on (/flow nav profarrow on). Needs \"Minimap frame\".")
-        markTick("party", "Frame marker: party member", "(pink)",
-            "On the minimap frame's groove: the way to your group's leader, or to the nearest member when you lead. Only a member on your own map (the game tells add-ons nothing more). Needs \"Minimap frame\".")
-        markTick("dungeon", "Frame marker: dungeon", "(white)",
-            "On the minimap frame's groove: the way to the entrance of the dungeon you picked in the Dungeon Quests window (or the run you planned), else the nearest dungeon whose quests suit your level. Entrances are Questie's. Needs \"Minimap frame\".")
         _, y = check(f, y, "Profession nodes near you", "(minimap clouds, Flow Tracker line)",
             "Where ore and herbs your professions can gather spawn around you and your next step: tan (ore) and green (herb) clouds on the minimap, and \"Nearby: Iron Deposit x3\" under the Flow Tracker's steps (+skill when it still raises your skill).",
             function() return ns.db.nav.nearbyNodes ~= false end,

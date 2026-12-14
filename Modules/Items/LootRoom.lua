@@ -98,15 +98,19 @@ function R.Text(it, worth)
     return string.format("Make room: destroy %d x %s (worth %s)", it.count or 1, tostring(it.name or "junk"), R.Money(worth))
 end
 
--- Free slots in your bags.
-function R.Free()
+-- Free slots in your bags. ordinary = true (Flow Info Bar): only bags that take anything
+-- (a quiver, a soul bag or a herb bag has a family and is left out; one the game won't
+-- say the family of is counted, as before).
+function R.Free(ordinary)
     local get = C_Container and C_Container.GetContainerNumFreeSlots or GetContainerNumFreeSlots
     if not get then return nil end
     local n = 0
     for bag = 0, (NUM_BAG_SLOTS or 4) do
-        local ok, free = pcall(get, bag)
+        local ok, free, family = pcall(get, bag)
         free = ok and ns.api.Safe(free) or nil
-        if type(free) == "number" then n = n + free end
+        family = ok and ns.api.Safe(family) or nil
+        local special = ordinary and type(family) == "number" and family ~= 0
+        if type(free) == "number" and not special then n = n + free end
     end
     return n
 end

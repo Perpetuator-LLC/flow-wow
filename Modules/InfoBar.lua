@@ -1,110 +1,122 @@
 -------------------------------------------------------------------------------
 -- Flow - InfoBar.lua
--- The info bar: a full-width dark bar docked at the top of the screen (or the
+-- Flow Info Bar: a full-width dark bar docked at the top of the screen (or the
 -- bottom, or a free-floating bar you drag), in the spirit of Titan Panel. Each
 -- item is a small icon and a short value ("21.8g"), laid out left to right,
 -- measured so nothing overlaps, with a thin line between items. Some items
 -- sit at the right end (the clock, at first).
 --
--- You pick what it shows: right-click the bar for a tick per item, "Show
--- labels" and "Position"; right-click an item for its own options (label,
--- side, remove). Hover an item for its details. A click does a harmless UI
--- thing only (bags open, the clock's window, the friends list); the rest open
--- Flow Settings. A value the game won't give says "n/a", never a made-up zero.
+-- OFF unless you turn it on (Flow Settings, On your screen; /flow infobar on):
+-- nobody has checked it in the game yet. While it's off there is no frame, no
+-- event, no timer and nothing saved.
 --
--- Plain frames only (no secure template, nothing protected), and a hidden bar
--- reads nothing: its events and its timer stop with it.
+-- The items are a registry, so another file adds one without touching this one:
+--   ns:Register("infoBarItem", "gold", {
+--       name = "Gold", short = nil, icon = "Interface\\Icons\\...", order = 10,
+--       side = "right" (optional: where it sits at first), class = "HUNTER" (optional),
+--       alias = { "money" } (other words for it in /flow infobar),
+--       events = { "PLAYER_MONEY" }, timed = true (read again every second),
+--       ask = fn, askEvery = 15 (something to request now and then, while chosen),
+--       read = function() return <a plain value, nil = the game won't say> end,
+--       value = function(v, ctx) return "21.8g" end,       -- nil = "n/a"
+--       detail = function(v, ctx) return "Gold: 21.8g" end, -- the tip's main line
+--       extra = function(v, ctx) return { "more tip lines" } end })
+-- Every one of an item's functions runs in a pcall: one that fails says "n/a"
+-- and the rest of the bar carries on. A value the game hides (a secret) is
+-- unknown: "n/a", never a made-up zero.
+--
+-- Click an item (either button) for its options; right-click the bar for a tick
+-- per item, labels and where it sits. Hover an item for its details.
 -- /flow infobar [on|off|top|bottom|free|lock|unlock|reset|labels|nolabels|
---                font <8-24>|opacity <0-100>|show <items>|add <item>|remove <item>]
+--                push on|off|font <8-24>|opacity <0-100>|show <items>|add <item>|remove <item>]
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local IB = {}
 ns.infoBar = IB
 
+IB.NAME = "Flow Info Bar"
 IB.TICK = 1                       -- seconds between the timed reads (clock, coords, fps, ...)
-IB.SLOW = 15                      -- seconds between guild / friends refreshes
+IB.SLOW = 15                      -- the least seconds between two requests of one item (the guild list)
 IB.DEFAULT = "gold bags durability xp clock"
 IB.NOT_AVAILABLE = "n/a"
+IB.NOT_CHECKED = "(not checked in game yet)"
 IB.FONT, IB.OPACITY = 12, 85
 IB.ICON, IB.GAP, IB.PAD = 14, 4, 10   -- icon size, icon-to-text gap, room each side of a separator
 IB.DOCKS = { top = true, bottom = true, free = true }
+IB.DOCK_NAMES = { { "top", "Docked at the top" }, { "bottom", "Docked at the bottom" }, { "free", "Free (drag it)" } }
 
--- id, name (label, menu, tip), icon, side ("right" at first), class (only shown to that class).
-IB.METRICS = {
-    { id = "gold",       name = "Gold",           icon = "Interface\\Icons\\INV_Misc_Coin_01" },
-    { id = "bags",       name = "Free bag slots", short = "Free", icon = "Interface\\Icons\\INV_Misc_Bag_07" },
-    { id = "durability", name = "Durability",     icon = "Interface\\Icons\\Trade_BlackSmithing" },
-    { id = "xp",         name = "Experience",     short = "XP", icon = "Interface\\Icons\\INV_Misc_Star_01" },
-    { id = "rep",        name = "Reputation",     icon = "Interface\\Icons\\INV_Banner_01" },
-    { id = "location",   name = "Location",       icon = "Interface\\Icons\\INV_Misc_Map_01" },
-    { id = "hearth",     name = "Hearthstone",    icon = "Interface\\Icons\\INV_Misc_Rune_01" },
-    { id = "ammo",       name = "Ammo",           icon = "Interface\\Icons\\INV_Ammo_Arrow_02", class = "HUNTER" },
-    { id = "shards",     name = "Soul shards",    short = "Shards", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", class = "WARLOCK" },
-    { id = "guild",      name = "Guild online",   short = "Guild", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
-    { id = "friends",    name = "Friends online", short = "Friends", icon = "Interface\\Icons\\INV_Letter_15" },
-    { id = "fps",        name = "Frame rate",     short = "FPS", icon = "Interface\\Icons\\INV_Misc_Gear_01", side = "right" },
-    { id = "latency",    name = "Latency",        icon = "Interface\\Icons\\INV_Misc_Gear_02", side = "right" },
-    { id = "clock",      name = "Clock",          icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", side = "right" },
-}
-local BY_ID = {}
-for _, m in ipairs(IB.METRICS) do BY_ID[m.id] = m end
-IB.ALIAS = { experience = "xp", reputation = "rep", durab = "durability", bag = "bags", zone = "location",
-    coords = "location", hearthstone = "hearth", shard = "shards", time = "clock", ping = "latency" }
-
--- The game events each one is read on; IB.TIMED ones on the timer too.
-IB.EVENTS = {
-    gold = { "PLAYER_MONEY" },
-    bags = { "BAG_UPDATE_DELAYED" },
-    durability = { "UPDATE_INVENTORY_DURABILITY", "PLAYER_EQUIPMENT_CHANGED" },
-    xp = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" },
-    rep = { "UPDATE_FACTION" },
-    location = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" },
-    hearth = { "BAG_UPDATE_COOLDOWN", "HEARTHSTONE_BOUND" },
-    ammo = { "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED" },
-    shards = { "BAG_UPDATE_DELAYED" },
-    guild = { "GUILD_ROSTER_UPDATE" },
-    friends = { "FRIENDLIST_UPDATE" },
-}
-IB.TIMED = { clock = true, location = true, hearth = true, fps = true, latency = true }
-
+-- The saved choices, account-wide (ns.db.screen.infoBar*). saved(): to read, and never
+-- makes anything; db(): to write.
+local NONE = {}
+local function saved() return ns.db and ns.db.screen or NONE end
 local function db()
     ns.db.screen = ns.db.screen or {}
     return ns.db.screen
 end
--- Other add-ons that already draw an info bar or panel: with one loaded, ours starts off
--- (the player can still turn it on). A saved choice always wins.
-IB.OTHER_BARS = { "Titan", "TitanClassic", "ElvUI", "TukUI", "Bazooka", "ChocolateBar", "FuBar" }
--- Pure: isLoaded(name) says whether an add-on is loaded -> true when none of the others is.
-function IB.DefaultOn(isLoaded)
-    if type(isLoaded) ~= "function" then return true end
-    for _, name in ipairs(IB.OTHER_BARS) do
-        local ok, loaded = pcall(isLoaded, name)
-        if ok and loaded then return false end
-    end
-    return true
-end
-local function addonLoaded(name)
-    local CA = _G.C_AddOns
-    local fn = (CA and CA.IsAddOnLoaded) or _G.IsAddOnLoaded
-    return fn ~= nil and fn(name) and true or false
-end
-function IB.Shown()
-    local saved = ns.db and ns.db.screen and ns.db.screen.infoBar
-    if saved ~= nil then return saved == true end
-    return IB.DefaultOn(addonLoaded)
-end
-local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
+-- Shown only when you turned it on.
+function IB.Shown() return saved().infoBar == true end
 
--- Pure: one word -> an item id, or nil.
+-- What the game hides is unknown (nil), and so is anything that isn't a plain number or word.
+local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
+local function known(v) return ns.api.Safe(v) end
+local function num(v)
+    v = known(v)
+    if finite(v) then return v end
+    return nil
+end
+local function str(v)
+    v = known(v)
+    if type(v) == "string" and v ~= "" then return v end
+    return nil
+end
+local function hex(c)
+    return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
+-- (Tests) the colour codes the bar's words use, from Flow's theme.
+function IB.RestedColour() return hex(ns.theme.user) end
+function IB.QuietColour() return hex(ns.theme.muted) end
+
+-------------------------------------------------------------------------------
+-- The registry
+-------------------------------------------------------------------------------
+local function item(id)
+    if type(id) ~= "string" then return nil end
+    local def = ns:Get("infoBarItem", id)
+    return type(def) == "table" and def or nil
+end
+-- Every item, by its `order` (then as registered): { { id, def } }.
+function IB.Items()
+    local list = {}
+    for id, def in ns:Each("infoBarItem") do
+        if type(id) == "string" and type(def) == "table" then list[#list + 1] = { id = id, def = def, n = #list + 1 } end
+    end
+    table.sort(list, function(a, b)
+        local oa, ob = tonumber(a.def.order) or 1000, tonumber(b.def.order) or 1000
+        if oa ~= ob then return oa < ob end
+        return a.n < b.n
+    end)
+    return list
+end
+local function nameOf(id)
+    local def = item(id)
+    return def and type(def.name) == "string" and def.name or tostring(id)
+end
+
+-- One word -> an item id, or nil.
 function IB.Id(word)
     if type(word) ~= "string" then return nil end
     word = word:lower()
-    if BY_ID[word] then return word end
-    return IB.ALIAS[word]
+    if item(word) then return word end
+    for _, it in ipairs(IB.Items()) do
+        for _, a in ipairs(type(it.def.alias) == "table" and it.def.alias or {}) do
+            if a == word then return it.id end
+        end
+    end
+    return nil
 end
 
--- Pure: the chosen ids from a line of words, in the order given; unknown words and repeats left out.
+-- The chosen ids from a line of words, in the order given; unknown words and repeats left out.
 function IB.Parse(s)
     local out, seen = {}, {}
     if type(s) ~= "string" then return out end
@@ -117,275 +129,106 @@ function IB.Parse(s)
     end
     return out
 end
-function IB.Chosen() return IB.Parse(ns.db and ns.db.screen and ns.db.screen.infoBarMetrics or IB.DEFAULT) end
+function IB.Chosen() return IB.Parse(saved().infoBarMetrics or IB.DEFAULT) end
 
--- Pure: the items a class can pick (ammo for hunters, shards for warlocks).
+-- The items a class can pick (ammo for hunters, shards for warlocks).
 function IB.Available(class)
     local out = {}
-    for _, m in ipairs(IB.METRICS) do
-        if not m.class or m.class == class then out[#out + 1] = m.id end
+    for _, it in ipairs(IB.Items()) do
+        if not it.def.class or it.def.class == class then out[#out + 1] = it.id end
     end
     return out
 end
 
--- Pure: a list of ids with `id` added at the end or taken out; a new list.
+-- A list of ids with `id` added at the end or taken out; a new list.
 function IB.With(list, id, on)
     local out = {}
     for _, x in ipairs(list or {}) do if x ~= id then out[#out + 1] = x end end
-    if on and BY_ID[id] then out[#out + 1] = id end
+    if on and item(id) then out[#out + 1] = id end
     return out
 end
 
--- Pure: the saved settings brought up to this version (once). The old small
--- strip/box (moved or not) becomes a docked top bar; "box" becomes free-floating.
-function IB.Migrate(d)
-    if type(d) ~= "table" or d.infoBarDock then return d end
-    if d.infoBarLayout == "box" then d.infoBarDock = "free" else d.infoBarDock = "top" end
-    d.infoBarLayout, d.infoBarSize = nil, nil
-    if d.infoBarDock == "top" then d.infoBarPoint = nil end
-    -- The clock joined the first items; an old saved list gets it once, at the right end.
-    if type(d.infoBarMetrics) == "string" then
-        d.infoBarMetrics = table.concat(IB.With(IB.Parse(d.infoBarMetrics), "clock", true), " ")
-    end
-    return d
-end
-
--- Pure: which side an item sits on, from the saved choices and its default.
+-- Which side an item sits on, from the saved choices and its own.
 function IB.Side(id, sides)
     local s = type(sides) == "table" and sides[id]
     if s == "left" or s == "right" then return s end
-    return BY_ID[id] and BY_ID[id].side or "left"
+    local def = item(id)
+    return def and def.side == "right" and "right" or "left"
 end
-
--- Pure helpers on the reads (each read is a plain table or number, or nil when unknown).
-local function freeSlots(rows)
-    if type(rows) ~= "table" then return nil end
-    local free, total = 0, 0
-    for _, r in ipairs(rows) do
-        if type(r) == "table" and (r.family == nil or r.family == 0) then
-            if not finite(r.free) or not finite(r.total) then return nil end
-            free, total = free + r.free, total + r.total
-        end
-    end
-    return free, total
-end
-local function worst(slots)
-    if type(slots) ~= "table" then return nil end
-    local low, at
-    for slot, r in pairs(slots) do
-        if type(r) == "table" and finite(r.cur) and finite(r.max) and r.max > 0 then
-            local pct = math.floor(r.cur / r.max * 100)
-            if low == nil or pct < low then low, at = pct, slot end
-        end
-    end
-    return low, at
-end
-local function xpOk(v) return type(v) == "table" and finite(v.cur) and finite(v.max) and v.max > 0 end
-local function xpPct(v) return math.floor(v.cur / v.max * 100) end
-local function restPct(v)
-    if not (finite(v.rested) and v.rested > 0) then return 0 end
-    return math.floor(v.rested / v.max * 100)
-end
-local function repOk(v)
-    return type(v) == "table" and type(v.name) == "string" and finite(v.min) and finite(v.max) and finite(v.value)
-end
-local function repPct(v)
-    local width = v.max - v.min
-    if width <= 0 then return 0 end
-    return math.floor((v.value - v.min) / width * 100)
-end
-local function clockOk(v) return type(v) == "table" and finite(v.hour) and finite(v.minute) end
-local function clock(v) return string.format("%02d:%02d", v.hour, v.minute) end
-local function latencyOk(v) return type(v) == "table" and finite(v.home) and finite(v.world) end
--- The hearth read: { left = seconds, where = "Goldshire" }; a bare number is the time left.
-local function hearthLeft(v) if type(v) == "table" then return v.left end return v end
-local function hearthWhere(v) return type(v) == "table" and type(v.where) == "string" and v.where ~= "" and v.where or nil end
-local function countOk(v) return finite(v) and v >= 0 end
-local function onlineOk(v) return type(v) == "table" and finite(v.online) and finite(v.total) end
 
 -- Pure: x, y (0..1) as "45.2, 61.0".
 function IB.Coords(x, y)
-    if not (finite(x) and finite(y)) or (x == 0 and y == 0) then return nil end
+    x, y = num(x), num(y)
+    if not (x and y) or (x == 0 and y == 0) then return nil end
     return string.format("%.1f, %.1f", x * 100, y * 100)
 end
 
--- An item's short value.
-local VALUE = {
-    gold = function(v) if finite(v) and v >= 0 then return ns.Money(v) end end,
-    bags = function(v) local free = freeSlots(v); if free then return tostring(free) end end,
-    durability = function(v) local low = worst(v); if low then return low .. "%" end end,
-    xp = function(v)
-        if not xpOk(v) then return nil end
-        local r = restPct(v)
-        if r > 0 then return xpPct(v) .. "% |cff4fa0ff+" .. r .. "%|r" end
-        return xpPct(v) .. "%"
-    end,
-    rep = function(v)
-        if v == false then return "None" end
-        if repOk(v) then return v.name .. " " .. repPct(v) .. "%" end
-    end,
-    location = function(v)
-        if type(v) ~= "table" or type(v.zone) ~= "string" or v.zone == "" then return nil end
-        local c = IB.Coords(v.x, v.y)
-        if c then return v.zone .. " (" .. c .. ")" end
-        return v.zone
-    end,
-    clock = function(v) if clockOk(v) then return clock(v) end end,
-    hearth = function(v)
-        local left = hearthLeft(v)
-        if not finite(left) or left < 0 then return hearthWhere(v) end
-        if left == 0 then return hearthWhere(v) or "Ready" end
-        return math.ceil(left / 60) .. " min"
-    end,
-    ammo = function(v) if countOk(v) then return tostring(v) end end,
-    shards = function(v) if countOk(v) then return tostring(v) end end,
-    guild = function(v)
-        if v == false then return "No guild" end
-        if onlineOk(v) then return tostring(v.online) end
-    end,
-    friends = function(v) if onlineOk(v) then return v.online .. "/" .. v.total end end,
-    fps = function(v) if finite(v) and v >= 0 then return math.floor(v) .. " fps" end end,
-    latency = function(v) if latencyOk(v) then return v.world .. " ms" end end,
-}
-
--- The main line in an item's tip.
-local DETAIL = {
-    gold = function(v) if finite(v) and v >= 0 then return "Gold: " .. ns.Money(v) end end,
-    bags = function(v)
-        local free, total = freeSlots(v)
-        if free then return "Free bag slots: " .. free .. " of " .. total end
-    end,
-    durability = function(v)
-        local low = worst(v)
-        if low then return "Durability: " .. low .. "% on the most worn item" end
-    end,
-    xp = function(v)
-        if not xpOk(v) then return nil end
-        local rested = finite(v.rested) and v.rested > 0 and ("rested " .. v.rested) or "not rested"
-        return string.format("Experience: %d / %d (%d%%), %s", v.cur, v.max, xpPct(v), rested)
-    end,
-    rep = function(v)
-        if v == false then return "Reputation: No faction watched" end
-        if not repOk(v) then return nil end
-        local parts = { v.name }
-        if type(v.label) == "string" then parts[#parts + 1] = v.label end
-        parts[#parts + 1] = string.format("%d / %d", v.value - v.min, v.max - v.min)
-        return "Reputation: " .. table.concat(parts, ", ")
-    end,
-    location = function(v)
-        if type(v) ~= "table" or type(v.zone) ~= "string" or v.zone == "" then return nil end
-        local sub = type(v.sub) == "string" and v.sub ~= "" and v.sub ~= v.zone and (", " .. v.sub) or ""
-        return "Location: " .. v.zone .. sub
-    end,
-    clock = function(v)
-        if not clockOk(v) then return nil end
-        return (v.isLocal and "Local time: " or "Server time: ") .. clock(v)
-    end,
-    hearth = function(v)
-        local left = hearthLeft(v)
-        if not finite(left) or left < 0 then return nil end
-        if left == 0 then return "Hearthstone: ready" end
-        return "Hearthstone: " .. math.ceil(left / 60) .. " min"
-    end,
-    ammo = function(v) if countOk(v) then return "Ammo: " .. v end end,
-    shards = function(v) if countOk(v) then return "Soul shards: " .. v end end,
-    guild = function(v)
-        if v == false then return "Guild: not in a guild" end
-        if onlineOk(v) then return "Guild: " .. v.online .. " of " .. v.total .. " online" end
-    end,
-    friends = function(v) if onlineOk(v) then return "Friends: " .. v.online .. " of " .. v.total .. " online" end end,
-    fps = function(v) if finite(v) and v >= 0 then return "Frame rate: " .. math.floor(v) .. " fps" end end,
-    latency = function(v)
-        if latencyOk(v) then return "Latency: home " .. v.home .. " ms, world " .. v.world .. " ms" end
-    end,
-}
-
--- More lines in the tip (session change, the most worn item, xp to go, ...).
-local SLOT_NAMES = { [1] = "Head", [3] = "Shoulders", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
-    [9] = "Wrist", [10] = "Hands", [16] = "Main hand", [17] = "Off hand", [18] = "Ranged" }
-local EXTRA = {
-    gold = function(v, ctx)
-        if not (finite(v) and ctx and finite(ctx.goldStart)) then return {} end
-        local d = v - ctx.goldStart
-        return { "This session: " .. (d >= 0 and "+" or "") .. ns.Money(d) }
-    end,
-    durability = function(v)
-        local low, at = worst(v)
-        if not low then return {} end
-        return { "Most worn: " .. (SLOT_NAMES[at] or ("slot " .. tostring(at))) }
-    end,
-    xp = function(v)
-        if not xpOk(v) then return {} end
-        local out = { "To next level: " .. (v.max - v.cur) }
-        if restPct(v) > 0 then out[#out + 1] = "Rested: " .. restPct(v) .. "% of a level (double xp from kills)" end
-        return out
-    end,
-    location = function(v)
-        if type(v) ~= "table" then return {} end
-        local c = IB.Coords(v.x, v.y)
-        return { c and ("Coordinates: " .. c) or "Coordinates: not available here" }
-    end,
-    hearth = function(v)
-        local w = hearthWhere(v)
-        return w and { "Set to: " .. w } or {}
-    end,
-}
-
--- What a click does, said in the tip (only items with a harmless action).
-IB.CLICKS = { bags = "Click: open your bags", clock = "Click: the clock window",
-    friends = "Click: the friends list", guild = "Click: the guild list" }
-IB.CLICK = "Click: Flow Settings"
-IB.RIGHT_CLICK = "Right-click: this item's options"
-
--- Pure: the tip's main line for one item; "<name>: not available" when it can't be read.
-function IB.Detail(id, v)
-    local m, fn = BY_ID[id], DETAIL[id]
-    if not m then return nil end
-    local ok, s = pcall(fn, v)
+-- An item's short value, or nil when it can't be said (its function failed, or the game won't say).
+function IB.Text(id, v, ctx)
+    local def = item(id)
+    if not (def and type(def.value) == "function") then return nil end
+    local ok, s = pcall(def.value, v, ctx)
     if ok and type(s) == "string" then return s end
-    return m.name .. ": not available"
+    return nil
 end
 
--- Pure: an item's whole tip: { title, lines... }, the click lines last.
-function IB.ItemTip(id, v, ctx)
-    local m = BY_ID[id]
-    if not m then return {} end
-    local lines = { m.name, IB.Detail(id, v) }
-    local fn = EXTRA[id]
-    if fn then
-        local ok, more = pcall(fn, v, ctx)
-        if ok and type(more) == "table" then for _, s in ipairs(more) do lines[#lines + 1] = s end end
+-- The tip's main line for one item; "<name>: not available" when it can't be read.
+function IB.Detail(id, v, ctx)
+    local def = item(id)
+    if not def then return nil end
+    if type(def.detail) == "function" then
+        local ok, s = pcall(def.detail, v, ctx)
+        if ok and type(s) == "string" then return s end
     end
-    lines[#lines + 1] = IB.CLICKS[id] or IB.CLICK
-    lines[#lines + 1] = IB.RIGHT_CLICK
-    return lines
+    return nameOf(id) .. ": not available"
 end
 
--- Pure: the tips of several items, one after another (the old whole-bar tip).
-function IB.Tip(ids, values)
-    local lines = {}
-    if type(values) ~= "table" then values = {} end
-    for _, id in ipairs(ids or {}) do lines[#lines + 1] = IB.Detail(id, values[id]) end
+IB.CLICK = "Click: this item's options"
+
+-- An item's whole tip: { title, lines... }, the click line last.
+function IB.ItemTip(id, v, ctx)
+    local def = item(id)
+    if not def then return {} end
+    local lines = { nameOf(id), IB.Detail(id, v, ctx) }
+    if type(def.extra) == "function" then
+        local ok, more = pcall(def.extra, v, ctx)
+        if ok and type(more) == "table" then
+            for _, s in ipairs(more) do if type(s) == "string" then lines[#lines + 1] = s end end
+        end
+    end
     lines[#lines + 1] = IB.CLICK
     return lines
 end
 
--- Pure: one tile per chosen item, in order: { id, icon, label, text, available, side }.
--- One that can't be read keeps its tile and says "n/a", so nothing goes missing silently.
-function IB.Tiles(ids, values, sides)
+-- One tile per chosen item, in order: { id, icon, label, text, available, side }.
+-- One that can't be read keeps its tile and says "n/a", so nothing goes missing silently;
+-- a word that is no item (one that failed to register) is left out.
+function IB.Tiles(ids, values, sides, ctx)
     local out = {}
     if type(values) ~= "table" then values = {} end
     for _, id in ipairs(ids or {}) do
-        local m, fn = BY_ID[id], VALUE[id]
-        if m and fn then
-            local ok, s = pcall(fn, values[id])
-            local tile = { id = id, icon = m.icon, label = m.short or m.name, available = false,
-                text = IB.NOT_AVAILABLE, side = IB.Side(id, sides) }
-            if ok and type(s) == "string" then tile.text, tile.available = s, true end
-            out[#out + 1] = tile
+        local def = item(id)
+        if def then
+            local s = IB.Text(id, values[id], ctx)
+            out[#out + 1] = { id = id, icon = def.icon, label = def.short or nameOf(id), available = s ~= nil,
+                text = s or IB.NOT_AVAILABLE, side = IB.Side(id, sides) }
         end
     end
     return out
+end
+
+-- Pure: does any tile say something else than what the bar shows now? shown: { [id] = text }.
+function IB.TextsChanged(shown, tiles)
+    for _, tile in ipairs(tiles or {}) do
+        if (shown or NONE)[tile.id] ~= tile.text then return true end
+    end
+    return false
+end
+
+-- Pure: may an item ask the game again (the guild list)? Never more often than IB.SLOW.
+function IB.AskDue(last, now, every)
+    every = math.max(tonumber(every) or IB.SLOW, IB.SLOW)
+    return last == nil or (now - last) >= every
 end
 
 -- Pure: an item's width from its text's width: icon, gap, text.
@@ -398,10 +241,10 @@ end
 --   items: { { w = width, side = "left"|"right" }, ... } in the chosen order.
 --   -> spots (x of each item's left edge, or false when it doesn't fit), seps (x of each separator),
 --      used (the width the items take; a free bar is sized to it).
--- Left items run from the left edge, right items end at the right edge (the
--- first right item rightmost-but-last, so the chosen order reads left to
--- right); a separator stands halfway in each gap. A left item that would run
--- into the right ones is dropped (false), never drawn over them.
+-- Left items run from the left edge, right items end at the right edge (in the
+-- chosen order, so it reads left to right); a separator stands halfway in each
+-- gap. A left item that would run into the right ones is dropped (false), never
+-- drawn over them.
 function IB.Layout(items, barW, pad)
     pad = pad or IB.PAD
     local spots, seps = {}, {}
@@ -447,109 +290,301 @@ function IB.Clamp(v, lo, hi, default)
 end
 
 -------------------------------------------------------------------------------
--- The game reads. Each returns nil when the game won't say.
+-- Flow's own items. Each read hands back plain values (nil where the game won't
+-- say); each value / detail takes whatever it's given and says nil for unknown.
+-- What Flow already reads elsewhere is asked there: durability (Repair.lua),
+-- free bag slots (LootRoom.lua), experience (Projection.lua), latency and item
+-- counts (Compat.lua), the hearthstone (Hearth.lua).
 -------------------------------------------------------------------------------
-local A = function(v) return ns.api and ns.api.Safe and ns.api.Safe(v) or v end
-local SHARD_ITEM = 6265
-local READ = {
-    gold = function() return GetMoney and A(GetMoney()) end,
-    bags = function()
-        local get = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
-        local size = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
-        if not (get and size) then return nil end
-        local rows = {}
-        for bag = 0, 4 do
-            local free, family = get(bag)
-            rows[#rows + 1] = { free = A(free), family = A(family), total = A(size(bag)) }
-        end
-        return rows
+local ctx = {}   -- goldStart: the gold at the first read this session (in memory: it's this character's, this session's)
+local function reg(id, def) return ns:Register("infoBarItem", id, def) end
+local function tbl(v) return type(v) == "table" and v or NONE end
+
+reg("gold", { name = "Gold", icon = "Interface\\Icons\\INV_Misc_Coin_01", order = 10, alias = { "money" },
+    events = { "PLAYER_MONEY" },
+    read = function()
+        local g = num(GetMoney())
+        if g and ctx.goldStart == nil then ctx.goldStart = g end
+        return g
     end,
-    durability = function()
-        if not GetInventoryItemDurability then return nil end
-        local out = {}
-        for slot = 1, 19 do
-            local cur, max = GetInventoryItemDurability(slot)
-            if cur and max then out[slot] = { cur = A(cur), max = A(max) } end
-        end
+    value = function(v) v = num(v); if v and v >= 0 then return ns.Money(v) end end,
+    detail = function(v) v = num(v); if v and v >= 0 then return "Gold: " .. ns.Money(v) end end,
+    extra = function(v, c)
+        v = num(v)
+        local start = num(tbl(c).goldStart)
+        if not (v and start) then return {} end
+        local d = v - start
+        return { "This session: " .. (d >= 0 and "+" or "") .. ns.Money(d) }
+    end })
+
+reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\\INV_Misc_Bag_07", order = 20, alias = { "bag" },
+    events = { "BAG_UPDATE_DELAYED" },
+    read = function() return num(ns.lootRoom.Free(true)) end,   -- (true: ordinary bags only, not a quiver or a herb bag)
+    value = function(v) v = num(v); if v and v >= 0 then return tostring(v) end end,
+    detail = function(v) v = num(v); if v and v >= 0 then return "Free bag slots: " .. v .. " (bags that take anything)" end end })
+
+IB.SLOT_NAMES = { [1] = "Head", [3] = "Shoulders", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+    [9] = "Wrist", [10] = "Hands", [16] = "Main hand", [17] = "Off hand", [18] = "Ranged" }
+local function wornPct(v)
+    local pct = num(tbl(v).pct)
+    return pct and math.floor(pct * 100) or nil
+end
+reg("durability", { name = "Durability", icon = "Interface\\Icons\\Trade_BlackSmithing", order = 30, alias = { "durab", "repair" },
+    events = { "UPDATE_INVENTORY_DURABILITY", "PLAYER_EQUIPMENT_CHANGED" },
+    -- The most worn item, as the Repair step reads it: { pct = 0..1, slot }.
+    read = function()
+        local pct, slot = ns.repair.Worst(ns.repair.ReadSlot)
+        return { pct = num(pct), slot = num(slot) }
+    end,
+    value = function(v) local p = wornPct(v); if p then return p .. "%" end end,
+    detail = function(v) local p = wornPct(v); if p then return "Durability: " .. p .. "% on the most worn item" end end,
+    extra = function(v)
+        local slot = num(tbl(v).slot)
+        if not (wornPct(v) and slot) then return {} end
+        return { "Most worn: " .. (IB.SLOT_NAMES[slot] or ("slot " .. slot)) }
+    end })
+
+-- Experience: cur, max (both known, max over 0), rested (0 when unknown or none).
+local function xp(v)
+    local cur, max = num(tbl(v).cur), num(tbl(v).max)
+    if not (cur and max and max > 0) then return nil end
+    local rested = num(tbl(v).rested) or 0
+    return cur, max, math.max(0, rested)
+end
+reg("xp", { name = "Experience", short = "XP", icon = "Interface\\Icons\\INV_Misc_Star_01", order = 40, alias = { "experience" },
+    events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" },
+    read = function()
+        local cur, max = ns.projection.XP()
+        return { cur = num(cur), max = num(max), rested = GetXPExhaustion and num(GetXPExhaustion()) or nil }
+    end,
+    value = function(v)
+        local cur, max, rested = xp(v)
+        if not cur then return nil end
+        local r = math.floor(rested / max * 100)
+        local s = math.floor(cur / max * 100) .. "%"
+        if r > 0 then return s .. " " .. IB.RestedColour() .. "+" .. r .. "%|r" end
+        return s
+    end,
+    detail = function(v)
+        local cur, max, rested = xp(v)
+        if not cur then return nil end
+        return string.format("Experience: %d / %d (%d%%), %s", cur, max, math.floor(cur / max * 100),
+            rested > 0 and ("rested " .. rested) or "not rested")
+    end,
+    extra = function(v)
+        local cur, max, rested = xp(v)
+        if not cur then return {} end
+        local out = { "To next level: " .. (max - cur) }
+        local r = math.floor(rested / max * 100)
+        if r > 0 then out[#out + 1] = "Rested: " .. r .. "% of a level (double xp from kills)" end
         return out
-    end,
-    xp = function()
-        if not (UnitXP and UnitXPMax) then return nil end
-        return { cur = A(UnitXP("player")), max = A(UnitXPMax("player")), rested = GetXPExhaustion and A(GetXPExhaustion()) }
-    end,
-    rep = function()
+    end })
+
+-- Reputation: false = no faction watched; else name, min, max, value.
+local function rep(v)
+    local name, min, max, value = str(tbl(v).name), num(tbl(v).min), num(tbl(v).max), num(tbl(v).value)
+    if not (name and min and max and value) then return nil end
+    local width = max - min
+    return name, value - min, width, width > 0 and math.floor((value - min) / width * 100) or 0
+end
+reg("rep", { name = "Reputation", icon = "Interface\\Icons\\INV_Banner_01", order = 50, alias = { "reputation" },
+    events = { "UPDATE_FACTION" },
+    read = function()
         if not GetWatchedFactionInfo then return nil end
-        local name, standing, min, max, value = GetWatchedFactionInfo()
-        if not name then return false end
-        local label = standing and _G["FACTION_STANDING_LABEL" .. tostring(standing)]
-        return { name = name, label = type(label) == "string" and label or nil, min = A(min), max = A(max), value = A(value) }
+        local rawName, standing, min, max, value = GetWatchedFactionInfo()
+        local name = str(rawName)
+        if not name then
+            -- Hidden by the game: unknown. Really none: say so.
+            local hidden = _G.issecretvalue
+            if hidden and hidden(rawName) then return nil end
+            return false
+        end
+        standing = num(standing)
+        local label = standing and _G["FACTION_STANDING_LABEL" .. standing]
+        return { name = name, label = str(label), min = num(min), max = num(max), value = num(value) }
     end,
-    location = function()
+    value = function(v)
+        if v == false then return "None" end
+        local name, _, _, pct = rep(v)
+        if name then return name .. " " .. pct .. "%" end
+    end,
+    detail = function(v)
+        if v == false then return "Reputation: no faction watched" end
+        local name, have, width = rep(v)
+        if not name then return nil end
+        local parts = { name }
+        if str(v.label) then parts[#parts + 1] = v.label end
+        parts[#parts + 1] = string.format("%d / %d", have, width)
+        return "Reputation: " .. table.concat(parts, ", ")
+    end })
+
+reg("location", { name = "Location", icon = "Interface\\Icons\\INV_Misc_Map_01", order = 60, alias = { "zone", "coords" },
+    events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }, timed = true,
+    read = function()
         if not GetZoneText then return nil end
-        local v = { zone = GetZoneText(), sub = GetSubZoneText and GetSubZoneText() }
+        local v = { zone = str(GetZoneText()), sub = GetSubZoneText and str(GetSubZoneText()) or nil }
         if C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition then
-            local map = C_Map.GetBestMapForUnit("player")
+            local map = known(C_Map.GetBestMapForUnit("player"))
             local pos = map and C_Map.GetPlayerMapPosition(map, "player")
-            if pos and pos.GetXY then v.x, v.y = pos:GetXY() end
+            -- (On Forever a position can be a plain table, not a vector.)
+            if type(pos) == "table" then
+                if pos.GetXY then v.x, v.y = pos:GetXY() else v.x, v.y = pos.x, pos.y end
+                v.x, v.y = num(v.x), num(v.y)
+            end
         end
         return v
     end,
-    clock = function()
-        if db().infoBarClockLocal then
+    value = function(v)
+        local zone = str(tbl(v).zone)
+        if not zone then return nil end
+        local c = IB.Coords(v.x, v.y)
+        if c then return zone .. " (" .. c .. ")" end
+        return zone
+    end,
+    detail = function(v)
+        local zone, sub = str(tbl(v).zone), str(tbl(v).sub)
+        if not zone then return nil end
+        return "Location: " .. zone .. ((sub and sub ~= zone) and (", " .. sub) or "")
+    end,
+    extra = function(v)
+        if type(v) ~= "table" then return {} end
+        local c = IB.Coords(v.x, v.y)
+        return { c and ("Coordinates: " .. c) or "Coordinates: not available here" }
+    end })
+
+-- The hearthstone: { left = seconds, where = "Goldshire" }; a bare number is the time left.
+local function hearth(v)
+    if type(v) == "table" then return num(v.left), str(v.where) end
+    return num(v), nil
+end
+reg("hearth", { name = "Hearthstone", icon = "Interface\\Icons\\INV_Misc_Rune_01", order = 70, alias = { "hearthstone" },
+    events = { "BAG_UPDATE_COOLDOWN", "HEARTHSTONE_BOUND" }, timed = true,
+    read = function()
+        return { left = num(ns.hearth:CooldownLeft()), where = GetBindLocation and str(GetBindLocation()) or nil }
+    end,
+    value = function(v)
+        local left, where = hearth(v)
+        if not left or left < 0 then return where end
+        if left == 0 then return where or "Ready" end
+        return math.ceil(left / 60) .. " min"
+    end,
+    detail = function(v)
+        local left = hearth(v)
+        if not left or left < 0 then return nil end
+        if left == 0 then return "Hearthstone: ready" end
+        return "Hearthstone: " .. math.ceil(left / 60) .. " min"
+    end,
+    extra = function(v)
+        local _, where = hearth(v)
+        return where and { "Set to: " .. where } or {}
+    end })
+
+local function count(v) v = num(v); if v and v >= 0 then return v end end
+reg("ammo", { name = "Ammo", icon = "Interface\\Icons\\INV_Ammo_Arrow_02", order = 80, class = "HUNTER",
+    events = { "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED" },
+    read = function()
+        if not (GetInventorySlotInfo and GetInventoryItemCount) then return nil end
+        local slot = known(GetInventorySlotInfo("AmmoSlot"))
+        if not slot then return nil end
+        return num(GetInventoryItemCount("player", slot))
+    end,
+    value = function(v) v = count(v); if v then return tostring(v) end end,
+    detail = function(v) v = count(v); if v then return "Ammo: " .. v end end })
+
+-- By ID or by name: Forever's item IDs can differ from classic's.
+IB.SHARD_ID, IB.SHARD_NAME = 6265, "Soul Shard"
+reg("shards", { name = "Soul shards", short = "Shards", icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", order = 90,
+    class = "WARLOCK", alias = { "shard" },
+    events = { "BAG_UPDATE_DELAYED" },
+    read = function()
+        local n = num(ns.api.Count(IB.SHARD_ID))
+        if not n or n == 0 then n = num(ns.api.Count(IB.SHARD_NAME)) or n end
+        return n
+    end,
+    value = function(v) v = count(v); if v then return tostring(v) end end,
+    detail = function(v) v = count(v); if v then return "Soul shards: " .. v end end })
+
+local function online(v)
+    local on, total = num(tbl(v).online), num(tbl(v).total)
+    if on and total then return on, total end
+end
+reg("guild", { name = "Guild online", short = "Guild", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", order = 100,
+    events = { "GUILD_ROSTER_UPDATE" },
+    -- The guild list only updates when asked: asked while this item is chosen and the bar is up,
+    -- never more often than IB.SLOW (a plain request, nothing protected).
+    askEvery = IB.SLOW,
+    ask = function()
+        if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
+    end,
+    read = function()
+        if not (IsInGuild and GetNumGuildMembers) then return nil end
+        local inGuild = known(IsInGuild())
+        if inGuild == nil then return nil end
+        if not inGuild then return false end
+        local total, a, b = GetNumGuildMembers()
+        return { total = num(total), online = num(b) or num(a) }
+    end,
+    value = function(v)
+        if v == false then return "No guild" end
+        local on = online(v)
+        if on then return tostring(on) end
+    end,
+    detail = function(v)
+        if v == false then return "Guild: not in a guild" end
+        local on, total = online(v)
+        if on then return "Guild: " .. on .. " of " .. total .. " online" end
+    end })
+
+reg("friends", { name = "Friends online", short = "Friends", icon = "Interface\\Icons\\INV_Letter_15", order = 110,
+    events = { "FRIENDLIST_UPDATE" },
+    read = function()
+        if C_FriendList and C_FriendList.GetNumFriends then
+            return { total = num(C_FriendList.GetNumFriends()), online = num(C_FriendList.GetNumOnlineFriends()) }
+        end
+        if GetNumFriends then
+            local total, on = GetNumFriends()
+            return { total = num(total), online = num(on) }
+        end
+    end,
+    value = function(v) local on, total = online(v); if on then return on .. "/" .. total end end,
+    detail = function(v) local on, total = online(v); if on then return "Friends: " .. on .. " of " .. total .. " online" end end })
+
+reg("fps", { name = "Frame rate", short = "FPS", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 120, side = "right",
+    timed = true,
+    read = function() return GetFramerate and num(GetFramerate()) or nil end,
+    value = function(v) v = count(v); if v then return math.floor(v) .. " fps" end end,
+    detail = function(v) v = count(v); if v then return "Frame rate: " .. math.floor(v) .. " fps" end end })
+
+reg("latency", { name = "Latency", icon = "Interface\\Icons\\INV_Misc_Gear_02", order = 130, side = "right", alias = { "ping" },
+    timed = true,
+    -- Milliseconds, from the one reader Flow has (seconds; the world's, else home's).
+    read = function()
+        local s = num(ns.api.Latency())
+        return s and math.floor(s * 1000 + 0.5) or nil
+    end,
+    value = function(v) v = count(v); if v then return v .. " ms" end end,
+    detail = function(v) v = count(v); if v then return "Latency: " .. v .. " ms" end end })
+
+local function clock(v)
+    local h, m = num(tbl(v).hour), num(tbl(v).minute)
+    if h and m then return string.format("%02d:%02d", h, m) end
+end
+reg("clock", { name = "Clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", order = 140, side = "right", alias = { "time" },
+    timed = true,
+    read = function()
+        if saved().infoBarClockLocal then
             local t = date("*t")
             return { hour = t.hour, minute = t.min, isLocal = true }
         end
         if not GetGameTime then return nil end
         local h, m = GetGameTime()
-        return { hour = A(h), minute = A(m) }
+        return { hour = num(h), minute = num(m) }
     end,
-    hearth = function()
-        return { left = ns.hearth and ns.hearth.CooldownLeft and ns.hearth:CooldownLeft(),
-            where = GetBindLocation and GetBindLocation() }
-    end,
-    ammo = function()
-        if not (GetInventorySlotInfo and GetInventoryItemCount) then return nil end
-        local slot = GetInventorySlotInfo("AmmoSlot")
-        if not slot then return nil end
-        return A(GetInventoryItemCount("player", slot))
-    end,
-    shards = function() return GetItemCount and A(GetItemCount(SHARD_ITEM)) end,
-    guild = function()
-        if not (IsInGuild and GetNumGuildMembers) then return nil end
-        if not IsInGuild() then return false end
-        local total, a, b = GetNumGuildMembers()
-        return { total = A(total), online = A(b or a) }
-    end,
-    friends = function()
-        if C_FriendList and C_FriendList.GetNumFriends then
-            return { total = A(C_FriendList.GetNumFriends()), online = A(C_FriendList.GetNumOnlineFriends()) }
-        end
-        if GetNumFriends then
-            local total, online = GetNumFriends()
-            return { total = A(total), online = A(online) }
-        end
-    end,
-    fps = function() return GetFramerate and A(GetFramerate()) end,
-    latency = function()
-        if not GetNetStats then return nil end
-        local _, _, home, world = GetNetStats()
-        return { home = A(home), world = A(world) }
-    end,
-}
-
--- Harmless clicks: plain UI windows, none protected.
-local CLICK = {
-    bags = function()
-        if ToggleAllBags then ToggleAllBags() elseif OpenAllBags then OpenAllBags() end
-        return true
-    end,
-    clock = function()
-        if ToggleTimeManager then ToggleTimeManager(); return true end
-        if ToggleCalendar then ToggleCalendar(); return true end
-    end,
-    friends = function() if ToggleFriendsFrame then ToggleFriendsFrame(1); return true end end,
-    guild = function() if ToggleFriendsFrame then ToggleFriendsFrame(3); return true end end,
-}
+    value = clock,
+    detail = function(v)
+        local s = clock(v)
+        if s then return (v.isLocal and "Local time: " or "Server time: ") .. s end
+    end })
 
 -------------------------------------------------------------------------------
 -- The bar
@@ -557,25 +592,30 @@ local CLICK = {
 local bar
 local values, ids = {}, {}
 local items, sepTex = {}, {}
-local ctx = {}                     -- goldStart: the gold at the first read this session
-local QUIET = "|cffa8a8a8"
+local shownText = {}               -- id -> the text on the bar now (a tick lays it out again only when one changes)
+local asked = {}                   -- id -> when its `ask` last ran
+local ticker
+local render                       -- set below
 
 local function read(id)
-    local ok, v = pcall(READ[id])
+    local def = item(id)
+    local ok, v = false, nil
+    if def and type(def.read) == "function" then ok, v = pcall(def.read) end
     if ok then values[id] = v else values[id] = nil end
-    if id == "gold" and ctx.goldStart == nil and finite(values.gold) then ctx.goldStart = values.gold end
 end
 
 local function dock()
-    local d = db().infoBarDock
+    local d = saved().infoBarDock
     return IB.DOCKS[d] and d or "top"
 end
+IB.Dock = dock
 local function labelOn(id)
-    local d = db()
+    local d = saved()
     if type(d.infoBarLabel) == "table" and d.infoBarLabel[id] ~= nil then return d.infoBarLabel[id] end
     return d.infoBarLabels == true
 end
-local function fontSize() return IB.Clamp(db().infoBarFont, 8, 24, IB.FONT) end
+local function fontSize() return IB.Clamp(saved().infoBarFont, 8, 24, IB.FONT) end
+local function barHeight() return math.max(IB.ICON, fontSize()) + 8 end
 
 local function setFont(fs)
     local path, _, flags = fs:GetFont()
@@ -583,16 +623,10 @@ local function setFont(fs)
 end
 
 local function showTip(btn)
-    GameTooltip:SetOwner(btn, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
-    for i, line in ipairs(IB.ItemTip(btn.id, values[btn.id], ctx)) do
-        if i == 1 then GameTooltip:SetText(line, 1, 0.82, 0)
-        elseif line == IB.RIGHT_CLICK or line == IB.CLICK or line == IB.CLICKS[btn.id] then GameTooltip:AddLine(line, 0.5, 0.8, 1)
-        else GameTooltip:AddLine(line, 0.95, 0.95, 0.95) end
-    end
-    GameTooltip:Show()
+    local tt = ns.Tip(btn, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
+    ns.TipLines(tt, IB.ItemTip(btn.id, values[btn.id], ctx))
+    tt:Show()
 end
-
-local openItemMenu, openBarMenu   -- set below
 
 local function itemAt(i)
     local it = items[i]
@@ -606,18 +640,18 @@ local function itemAt(i)
     it.text = it:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     it.text:SetPoint("LEFT", it.icon, "RIGHT", IB.GAP, 0)
     it.text:SetJustifyH("LEFT")
-    it:SetScript("OnEnter", showTip)
+    it:SetScript("OnEnter", function(self) pcall(showTip, self) end)
     it:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    it:SetScript("OnClick", function(self, button)
+    -- Either button: this item's options. (No click opens one of the game's own windows:
+    -- an add-on that shows a game panel taints it.)
+    it:SetScript("OnClick", function(self)
         GameTooltip:Hide()
-        if button == "RightButton" then openItemMenu(self.id); return end
-        local fn = CLICK[self.id]
-        if not (fn and fn()) and ns.settings and ns.settings.Open then ns.settings:Open() end
+        IB.OpenItemMenu(self.id)
     end)
     -- Drag the free bar by its items too.
     it:RegisterForDrag("LeftButton")
-    it:SetScript("OnDragStart", function() if bar:GetScript("OnDragStart") then bar:GetScript("OnDragStart")(bar) end end)
-    it:SetScript("OnDragStop", function() if bar:GetScript("OnDragStop") then bar:GetScript("OnDragStop")(bar) end end)
+    it:SetScript("OnDragStart", function() bar:GetScript("OnDragStart")(bar) end)
+    it:SetScript("OnDragStop", function() bar:GetScript("OnDragStop")(bar) end)
     items[i] = it
     return it
 end
@@ -626,36 +660,43 @@ local function sepAt(i)
     local s = sepTex[i]
     if s then return s end
     s = bar:CreateTexture(nil, "BORDER")
-    s:SetColorTexture(1, 1, 1, 0.18)
+    local c = ns.theme.muted
+    s:SetColorTexture(c[1], c[2], c[3], 0.25)
     s:SetWidth(1)
     sepTex[i] = s
     return s
 end
 
-local function barHeight() return math.max(IB.ICON, fontSize()) + 8 end
-
-local function render()
+render = function()
     if not bar then return end
-    local list = IB.Tiles(ids, values, db().infoBarSide)
+    local list = IB.Tiles(ids, values, saved().infoBarSide, ctx)
     local specs = {}
+    local quiet, muted = IB.QuietColour(), ns.theme.muted
+    shownText = {}
     for i, tile in ipairs(list) do
         local it = itemAt(i)
         it.id = tile.id
+        shownText[tile.id] = tile.text
         setFont(it.text)
         local text = tile.text
-        if labelOn(tile.id) then text = text .. " " .. QUIET .. tile.label .. "|r" end
+        if labelOn(tile.id) then text = text .. " " .. quiet .. tostring(tile.label) .. "|r" end
         it.text:SetText(text)
-        if tile.available then it.text:SetTextColor(1, 1, 1, 1) else it.text:SetTextColor(0.6, 0.6, 0.6, 1) end
+        if tile.available then it.text:SetTextColor(1, 1, 1, 1) else it.text:SetTextColor(muted[1], muted[2], muted[3], 1) end
         it.icon:SetTexture(tile.icon)
         it.icon:SetDesaturated(not tile.available)
         specs[i] = { w = IB.ItemWidth(it.text:GetStringWidth()), side = tile.side }
     end
     local h = barHeight()
-    local free = dock() == "free"
     local _, _, used = IB.Layout(specs, nil)
-    if free then bar:SetWidth(math.max(60, used)) end
+    -- A docked bar is as wide as the screen (asked of UIParent: a frame held by two anchors
+    -- may not know its own width yet); a free one as wide as its items.
+    local width = UIParent:GetWidth()
+    if dock() == "free" then
+        width = math.max(60, used)
+        bar:SetWidth(width)
+    end
     bar:SetHeight(h)
-    local spots, seps = IB.Layout(specs, bar:GetWidth())
+    local spots, seps = IB.Layout(specs, width)
     for i, spec in ipairs(specs) do
         local it = items[i]
         it:ClearAllPoints()
@@ -678,57 +719,167 @@ local function render()
     for i = #seps + 1, #sepTex do sepTex[i]:Hide() end
 end
 
--- Docked at the top, the bar pushes the minimap and the buffs down by its height, the way Titan
--- Panel does ("The info bar is blocking the minimap zone title"). Only frames still on their own
--- place at the top of the screen are moved, never one another add-on has put somewhere else, and
--- never in a fight. Off by default now (the bar is behind everything); /flow infobar push on turns it on.
+-- The items in `list` were read again: lay the bar out again only if one of them says something new.
+local function renderIfChanged(list)
+    if IB.TextsChanged(shownText, IB.Tiles(list, values, saved().infoBarSide, ctx)) then
+        render()
+        return true
+    end
+    return false
+end
+
+-- Once a second while the bar is up and a chosen item wants it: the chosen timed items
+-- are read again (no others), and an item's request (the guild list) goes out when due.
+function IB.Tick(now)
+    if not (bar and bar:IsShown()) then return false end
+    local timed = {}
+    for _, id in ipairs(ids) do
+        local def = item(id)
+        if def then
+            if def.timed then
+                read(id)
+                timed[#timed + 1] = id
+            end
+            if type(def.ask) == "function" and IB.AskDue(asked[id], now, def.askEvery) then
+                asked[id] = now
+                pcall(def.ask)
+            end
+        end
+    end
+    return renderIfChanged(timed)
+end
+local function stopTicker()
+    if ticker then ticker:Cancel(); ticker = nil end
+end
+local function startTicker()
+    local need = false
+    for _, id in ipairs(ids) do
+        local def = item(id)
+        if def and (def.timed or def.ask) then need = true end
+    end
+    if not need then stopTicker() return end
+    if not ticker then ticker = ns.perf.NewTicker(IB.TICK, function() pcall(IB.Tick, GetTime()) end) end
+end
+-- (Tests) is the one-second timer running?
+function IB.Ticking() return ticker ~= nil end
+
+-------------------------------------------------------------------------------
+-- "Flow Info Bar at the top moves the game's frames down": its own tick, off unless
+-- you turn it on (the bar sits on the lowest layer, so the minimap and every other frame
+-- draw over it and nothing needs moving). With the tick off and nothing moved, none of
+-- this does anything: no frame is read, recorded or touched, and the hook on the game's
+-- own layout pass isn't even made. On: the frames below that still stand on their own
+-- place at the top of the screen move down by the bar's height, never in a fight
+-- (PlayerFrame and TargetFrame are protected). Off again: each goes back where the game
+-- had it, unless you've moved it since: then it's left where you put it.
+-------------------------------------------------------------------------------
 IB.PUSHED = { "MinimapCluster", "BuffFrame", "PlayerFrame", "TargetFrame", "QuestWatchFrame",
-    "ObjectiveTrackerFrame", "Questie_BaseFrame", "DurabilityFrame" }
-local pushedFrom = {}   -- name -> { point, rel, relPoint, x, y } as the game had it
-local pushWaiting
+    "ObjectiveTrackerFrame", "DurabilityFrame" }
+local pushedFrom = {}   -- name -> { point, relPoint, x, y (as the game had it), setY = where Flow put it }
+local leftAlone = {}    -- name -> true: moved by someone else while pushed; not taken again this session
+local pushWaiting, pushHooked, pushing
+
 -- Pure: the y a pushed frame gets. -> number
 function IB.PushedY(y, barH, on) return on and (y - barH) or y end
--- Off unless asked for: the bar sits on the lowest layer (BACKGROUND), so the minimap and every other
--- frame draw over it and nothing needs moving. (infoBarPushOn is a new key: an old saved push is dropped.)
-local function pushOn() return db().infoBarPushOn == true and IB.Shown() and dock() == "top" end
+
+-- Pure: is the push asked for? Its own tick, the bar shown, and docked at the top.
+function IB.PushWanted(tick, shown, where) return tick == true and shown == true and where == "top" end
+
+-- Pure: what to do with one of the game's frames.
+--   on: the push is wanted; was: what Flow recorded of it (nil: never moved it);
+--   cur: its one anchor now { point, ui (anchored to UIParent), x, y }, nil when it has none or several.
+--   -> "leave" (nothing), "move", y (record it if new, put it at y), "restore", y (back where the
+--      game had it, forget it), "forget" (someone moved it: forget it, don't touch it)
+function IB.PushStep(on, was, cur, barH)
+    local function near(a, b) return finite(a) and finite(b) and math.abs(a - b) < 0.5 end
+    local ok = type(cur) == "table" and cur.ui == true and type(cur.point) == "string" and finite(cur.x) and finite(cur.y)
+    if not on then
+        if not was then return "leave" end
+        if ok and cur.point == was[1] and near(cur.x, was[3]) and near(cur.y, was.setY) then return "restore", was[4] end
+        return "forget"
+    end
+    if not finite(barH) then return "leave" end
+    if not was then
+        if not ok or not cur.point:find("^TOP") then return "leave" end
+        return "move", IB.PushedY(cur.y, barH, true)
+    end
+    if not ok or cur.point ~= was[1] or not near(cur.x, was[3]) then return "forget" end
+    local y = IB.PushedY(was[4], barH, true)
+    if near(cur.y, y) then return "leave" end
+    -- Where Flow put it (the bar's height changed), or back where the game puts it (its own layout pass).
+    if near(cur.y, was.setY) or near(cur.y, was[4]) then return "move", y end
+    return "forget"
+end
+
+local function pushOn() return IB.PushWanted(saved().infoBarPushOn, IB.Shown(), dock()) end
 local applyPush
+local function pushOne(name, on, h)
+    local f = _G[name]
+    if not (f and f.GetPoint and f.GetNumPoints and f.ClearAllPoints and f.SetPoint) then return end
+    if on and leftAlone[name] then return end
+    local cur
+    if f:GetNumPoints() == 1 then
+        local p, rel, rp, x, y = f:GetPoint(1)
+        cur = { point = p, ui = rel == UIParent, relPoint = rp, x = num(x), y = num(y) }
+    end
+    local was = pushedFrom[name]
+    local action, y = IB.PushStep(on, was, cur, h)
+    if action == "move" then
+        was = was or { cur.point, cur.relPoint or cur.point, cur.x, cur.y }
+        was.setY = y
+        pushedFrom[name] = was
+        f:ClearAllPoints()
+        f:SetPoint(was[1], UIParent, was[2], was[3], y)
+    elseif action == "restore" then
+        pushedFrom[name] = nil
+        f:ClearAllPoints()
+        f:SetPoint(was[1], UIParent, was[2], was[3], y)
+    elseif action == "forget" then
+        pushedFrom[name] = nil
+        if on then leftAlone[name] = true end
+    end
+end
 applyPush = function()
-    if InCombatLockdown and InCombatLockdown() then
+    local on = pushOn()
+    if not on and next(pushedFrom) == nil then return end   -- (off, and nothing of ours out there: nothing at all)
+    if pushing then return end
+    if InCombatLockdown() then
+        -- Never in a fight: after it.
         if not pushWaiting then
             pushWaiting = CreateFrame("Frame")
             pushWaiting:SetScript("OnEvent", function(self)
-                self:UnregisterAllEvents(); applyPush() end)
+                self:UnregisterAllEvents()
+                IB.ApplyPush()
+            end)
         end
         pushWaiting:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
-    local on, h = pushOn(), barHeight()
-    for _, name in ipairs(IB.PUSHED) do
-        local f = _G[name]
-        if f and f.GetPoint and f:GetNumPoints() == 1 then
-            local p, rel, rp, x, y = f:GetPoint(1)
-            local was = pushedFrom[name]
-            if not was then
-                if rel == UIParent and type(p) == "string" and p:find("^TOP") and finite(x) and finite(y) then
-                    was = { p, rp, x, y }; pushedFrom[name] = was
-                end
-            elseif not (rel == UIParent and p == was[1]) then
-                was = nil; pushedFrom[name] = nil   -- (someone else moved it: leave it be)
-            end
-            if was then
-                f:ClearAllPoints()
-                f:SetPoint(was[1], UIParent, was[2], was[3], IB.PushedY(was[4], h, on))
-            end
-        end
+    -- The game lays these frames out again now and then: follow it, from the first time the push is on.
+    if on and not pushHooked and hooksecurefunc and type(UIParent_ManageFramePositions) == "function" then
+        pushHooked = true
+        hooksecurefunc("UIParent_ManageFramePositions", function() IB.ApplyPush() end)
     end
+    pushing = true
+    local h = barHeight()
+    for _, name in ipairs(IB.PUSHED) do
+        local ok, err = pcall(pushOne, name, on, h)
+        if not ok then ns:Log("infobar", "push " .. name .. ": " .. tostring(err)) end
+    end
+    pushing = false
 end
-IB._applyPush = function() applyPush() end   -- (tests)
-if hooksecurefunc and type(UIParent_ManageFramePositions) == "function" then
-    hooksecurefunc("UIParent_ManageFramePositions", function() if bar then applyPush() end end)
+-- Everything that moves the game's frames goes through this one name (the tests stand in for it,
+-- and never call the real one).
+function IB.ApplyPush() return applyPush() end
+-- (Tests, diagnostics) how many of the game's frames Flow has moved now.
+function IB.PushedCount()
+    local n = 0
+    for _ in pairs(pushedFrom) do n = n + 1 end
+    return n
 end
 
 local function place()
-    local d = db()
+    local d = saved()
     local where = dock()
     bar:ClearAllPoints()
     if where == "top" then
@@ -745,19 +896,22 @@ local function place()
             bar:SetPoint("TOP", UIParent, "TOP", 0, -20)
         end
     end
+    -- The same dark bar as Flow's title bars, as see-through as you set it.
     local a = IB.Clamp(d.infoBarOpacity, 0, 100, IB.OPACITY) / 100
-    bar.bg:SetColorTexture(0.06, 0.06, 0.08, a)
-    bar.shade:SetColorTexture(1, 1, 1, 0.04 * a)
-    -- The gold-ish edge sits on the side facing the screen.
+    local c = ns.theme.BAR
+    bar.bg:SetColorTexture(c[1], c[2], c[3], a)
+    -- Flow's accent on the edge facing the screen.
     bar.edgeTop:SetShown(where ~= "top")
     bar.edgeBottom:SetShown(where ~= "bottom")
-    applyPush()
 end
 
 local function build()
     if bar then return bar end
     bar = CreateFrame("Frame", "FlowInfoBar", UIParent)
-    bar:SetFrameStrata("BACKGROUND")   -- the lowest thing on screen: everything else draws over it
+    -- On purpose, and unlike every Flow window: a background bar is the lowest thing on screen, so
+    -- the minimap, the game's frames and every Flow window draw over it. It has no title bar and
+    -- isn't one of the windows that stack (ns.windows): it never comes forward.
+    bar:SetFrameStrata("BACKGROUND")
     bar:SetFrameLevel(0)
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
@@ -766,26 +920,26 @@ local function build()
     bar:SetHeight(barHeight())
     bar.bg = bar:CreateTexture(nil, "BACKGROUND")
     bar.bg:SetAllPoints(bar)
-    -- A faint lighter top half: a soft two-tone look without a gradient call.
-    bar.shade = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
-    bar.shade:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-    bar.shade:SetPoint("BOTTOMRIGHT", bar, "RIGHT", 0, 0)
     local function edge(a, b)
         local t = bar:CreateTexture(nil, "BORDER")
         t:SetPoint(a, bar, a, 0, 0)
         t:SetPoint(b, bar, b, 0, 0)
         t:SetHeight(1)
-        t:SetColorTexture(0.75, 0.6, 0.25, 0.7)
+        local o = ns.theme.arrow
+        t:SetColorTexture(o[1], o[2], o[3], 0.7)
         return t
     end
     bar.edgeTop = edge("TOPLEFT", "TOPRIGHT")
     bar.edgeBottom = edge("BOTTOMLEFT", "BOTTOMRIGHT")
 
     bar:SetScript("OnDragStart", function(self)
-        if dock() ~= "free" or db().infoBarLocked then return end
+        if dock() ~= "free" or saved().infoBarLocked then return end
+        self.moving = true
         self:StartMoving()
     end)
     bar:SetScript("OnDragStop", function(self)
+        if not self.moving then return end
+        self.moving = nil
         self:StopMovingOrSizing()
         if dock() ~= "free" then return end
         self:SetUserPlaced(false)
@@ -793,62 +947,53 @@ local function build()
         if a then db().infoBarPoint = { a, r or a, x, y } end
     end)
     bar:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" then openBarMenu() end
+        if button == "RightButton" then IB.OpenBarMenu() end
     end)
 
-    -- Each item on its own events; the timed ones on the timer, only while shown.
+    -- Each chosen item on its own events (registered in IB.Refresh, none while hidden).
     bar:SetScript("OnEvent", function(_, event)
+        local hit = {}
         for _, id in ipairs(ids) do
-            for _, ev in ipairs(IB.EVENTS[id] or {}) do
-                if ev == event then read(id) end
+            local def = item(id)
+            for _, ev in ipairs(def and type(def.events) == "table" and def.events or {}) do
+                if ev == event then
+                    read(id)
+                    hit[#hit + 1] = id
+                end
             end
         end
-        render()
-    end)
-    local acc, slow = 0, IB.SLOW
-    ns.perf.SetOnUpdate(bar, function(_, dt)
-        acc, slow = acc + (dt or 0), slow + (dt or 0)
-        if acc < IB.TICK then return end
-        acc = 0
-        local any = false
-        for _, id in ipairs(ids) do
-            if IB.TIMED[id] then read(id); any = true end
-            -- The guild list only updates when asked; ask now and then (a plain request).
-            if slow >= IB.SLOW and id == "guild" then
-                if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
-            end
-        end
-        if slow >= IB.SLOW then slow = 0 end
-        if any then render() end
+        renderIfChanged(hit)
     end)
     return bar
 end
+-- (Tests) the bar's frame and its item buttons, once it has been shown.
+function IB.Frame() return bar end
+function IB.Buttons() return items end
 
 -- Everything follows the saved choices: shown or not, which items, the look.
 function IB.Refresh()
     if not IB.Shown() then
+        stopTicker()
         if bar then
             bar:UnregisterAllEvents()
             bar:Hide()
-            applyPush()   -- (puts the minimap and buffs back)
         end
-        values = {}
+        values, ids, shownText = {}, {}, {}
+        IB.ApplyPush()   -- (puts back what the push moved; nothing at all when it moved nothing)
         return
     end
-    IB.Migrate(db())
     build()
-    ids = IB.Chosen()
     local _, class = UnitClass("player")
     local allowed = {}
     for _, id in ipairs(IB.Available(class)) do allowed[id] = true end
-    local kept = {}
-    for _, id in ipairs(ids) do if allowed[id] then kept[#kept + 1] = id end end
-    ids = kept
+    ids = {}
+    for _, id in ipairs(IB.Chosen()) do if allowed[id] then ids[#ids + 1] = id end end
     values = {}
     bar:UnregisterAllEvents()
     local seen = {}
     for _, id in ipairs(ids) do
-        for _, ev in ipairs(IB.EVENTS[id] or {}) do
+        local def = item(id)
+        for _, ev in ipairs(def and type(def.events) == "table" and def.events or {}) do
             if not seen[ev] then seen[ev] = true; pcall(bar.RegisterEvent, bar, ev) end
         end
         read(id)
@@ -856,139 +1001,209 @@ function IB.Refresh()
     place()
     render()
     bar:Show()
+    startTicker()
+    IB.ApplyPush()
 end
 
+function IB.SetShown(on)
+    db().infoBar = on and true or false
+    IB.Refresh()
+end
+function IB.SetPush(on)
+    db().infoBarPushOn = on and true or nil
+    IB.ApplyPush()
+end
+function IB.SetDock(where)
+    if not IB.DOCKS[where] then return false end
+    db().infoBarDock = where
+    IB.Refresh()
+    return true
+end
 local function setChosen(list)
     db().infoBarMetrics = table.concat(list, " ")
     IB.Refresh()
 end
 function IB.SetItem(id, on) setChosen(IB.With(IB.Chosen(), id, on)) end
-local function isChosen(id)
+function IB.IsChosen(id)
     for _, x in ipairs(IB.Chosen()) do if x == id then return true end end
     return false
 end
 
--- The bar's right-click menu: a tick per item, labels, position, lock.
-local function barRows()
-    local _, class = UnitClass("player")
-    local rows = { { title = true, text = "Info bar: items" } }
-    for _, id in ipairs(IB.Available(class)) do
-        rows[#rows + 1] = { text = BY_ID[id].name, checked = isChosen(id), stay = true,
-            func = function() IB.SetItem(id, not isChosen(id)) end }
+-------------------------------------------------------------------------------
+-- The menus. Every row is built by its own small function, in a pcall: one that
+-- fails is logged and left out, and the menu still opens. Each row says what it
+-- is (`kind`) for the tests.
+-------------------------------------------------------------------------------
+local function rowsFrom(parts)
+    local rows = {}
+    for _, fn in ipairs(parts) do
+        local ok, row = pcall(fn)
+        if ok and type(row) == "table" then rows[#rows + 1] = row
+        elseif not ok then ns:Log("infobar", "a menu row failed: " .. tostring(row)) end
     end
-    local d = db()
-    rows[#rows + 1] = { title = true, text = "Look" }
-    rows[#rows + 1] = { text = "Show labels", checked = d.infoBarLabels == true, stay = true,
-        func = function() d.infoBarLabels = not d.infoBarLabels; d.infoBarLabel = nil; IB.Refresh() end }
-    rows[#rows + 1] = { text = "Clock: local time", checked = d.infoBarClockLocal == true, stay = true,
-        func = function() d.infoBarClockLocal = not d.infoBarClockLocal; IB.Refresh() end }
-    rows[#rows + 1] = { title = true, text = "Position" }
-    for _, p in ipairs({ { "top", "Docked at the top" }, { "bottom", "Docked at the bottom" }, { "free", "Free (drag it)" } }) do
-        rows[#rows + 1] = { text = p[2], radio = true, checked = dock() == p[1], stay = true,
-            func = function() d.infoBarDock = p[1]; IB.Refresh() end }
-    end
-    rows[#rows + 1] = { text = "Lock the free bar", checked = d.infoBarLocked == true, stay = true,
-        func = function() d.infoBarLocked = not d.infoBarLocked end }
-    rows[#rows + 1] = { text = "Hide the info bar", func = function() d.infoBar = false; IB.Refresh() end }
     return rows
 end
-openBarMenu = function()
-    if ns.menu and ns.menu.Open then ns.menu:Open(barRows()) end
+IB._RowsFrom = rowsFrom   -- (tests)
+
+-- A tick that stays open: get() says whether it's on, set(on) changes it.
+local function tick(kind, text, get, set, more)
+    local row = { kind = kind, text = text, stay = true, checked = get() and true or false,
+        refresh = function(it) it.checked = get() and true or false end,
+        func = function() set(not get()) end }
+    for k, v in pairs(more or {}) do row[k] = v end
+    return row
 end
-openItemMenu = function(id)
-    if not (ns.menu and ns.menu.Open) then return end
-    local d = db()
-    local rows = { { title = true, text = BY_ID[id].name },
-        { text = "Show label", checked = labelOn(id), stay = true, func = function()
-            d.infoBarLabel = type(d.infoBarLabel) == "table" and d.infoBarLabel or {}
-            d.infoBarLabel[id] = not labelOn(id)
+
+-- The bar's right-click menu: a tick per item, the look, where it sits.
+function IB.BarRows()
+    local _, class = UnitClass("player")
+    local parts = { function() return { title = true, text = IB.NAME .. ": items" } end }
+    for _, id in ipairs(IB.Available(class)) do
+        parts[#parts + 1] = function()
+            return tick("item", nameOf(id), function() return IB.IsChosen(id) end, function(on) IB.SetItem(id, on) end, { id = id })
+        end
+    end
+    parts[#parts + 1] = function() return { title = true, text = "Look" } end
+    parts[#parts + 1] = function()
+        return tick("labels", "Show labels", function() return saved().infoBarLabels == true end, function(on)
+            local d = db()
+            d.infoBarLabels = on and true or nil
+            d.infoBarLabel = nil
             IB.Refresh()
-        end },
-        { text = "On the right side", checked = IB.Side(id, d.infoBarSide) == "right", stay = true, func = function()
-            d.infoBarSide = type(d.infoBarSide) == "table" and d.infoBarSide or {}
-            d.infoBarSide[id] = IB.Side(id, d.infoBarSide) == "right" and "left" or "right"
+        end, { tip = "\"21.8g Gold\" instead of \"21.8g\". Click an item to set it for that item alone." })
+    end
+    parts[#parts + 1] = function()
+        return tick("clock", "Clock: local time", function() return saved().infoBarClockLocal == true end, function(on)
+            db().infoBarClockLocal = on and true or nil
             IB.Refresh()
-        end },
-        { text = "Remove from the bar", func = function() IB.SetItem(id, false) end },
+        end)
+    end
+    parts[#parts + 1] = function() return { title = true, text = "Position" } end
+    for _, p in ipairs(IB.DOCK_NAMES) do
+        parts[#parts + 1] = function()
+            return { kind = "dock", dock = p[1], text = p[2], radio = true, stay = true, checked = dock() == p[1],
+                refresh = function(it) it.checked = dock() == p[1] end,
+                func = function() IB.SetDock(p[1]) end }
+        end
+    end
+    parts[#parts + 1] = function()
+        return tick("lock", "Lock the free bar", function() return saved().infoBarLocked == true end,
+            function(on) db().infoBarLocked = on and true or nil end, { minor = true })
+    end
+    parts[#parts + 1] = function()
+        return tick("push", "At the top: move the game's frames down", function() return saved().infoBarPushOn == true end,
+            IB.SetPush, { minor = true, tip = IB.PUSH_TIP })
+    end
+    parts[#parts + 1] = function() return { title = true, text = "More" } end
+    parts[#parts + 1] = function()
+        return { kind = "settings", text = "Flow Settings", disabled = InCombatLockdown() or nil,
+            func = function() ns.commands.settings() end }
+    end
+    parts[#parts + 1] = function()
+        return { kind = "hide", text = "Hide " .. IB.NAME, func = function()
+            IB.SetShown(false)
+            ns:Print(IB.NAME .. " is hidden. To show it again: Flow Settings, On your screen; or /flow infobar on.")
+        end }
+    end
+    return rowsFrom(parts)
+end
+
+-- One item's menu: its label, its side, off the bar; then the bar's own.
+function IB.ItemRows(id)
+    local parts = {
+        function() return { title = true, text = nameOf(id) } end,
+        function()
+            return tick("label", "Show label", function() return labelOn(id) end, function(on)
+                local d = db()
+                d.infoBarLabel = type(d.infoBarLabel) == "table" and d.infoBarLabel or {}
+                d.infoBarLabel[id] = on and true or false
+                IB.Refresh()
+            end, { id = id })
+        end,
+        function()
+            return tick("side", "On the right side", function() return IB.Side(id, saved().infoBarSide) == "right" end, function(on)
+                local d = db()
+                d.infoBarSide = type(d.infoBarSide) == "table" and d.infoBarSide or {}
+                d.infoBarSide[id] = on and "right" or "left"
+                IB.Refresh()
+            end, { id = id })
+        end,
+        function() return { kind = "remove", id = id, text = "Remove from the bar", func = function() IB.SetItem(id, false) end } end,
+        function() return { sep = true } end,
     }
-    for _, r in ipairs(barRows()) do rows[#rows + 1] = r end
-    ns.menu:Open(rows)
+    local rows = rowsFrom(parts)
+    local ok, more = pcall(IB.BarRows)
+    if ok and type(more) == "table" then
+        for _, r in ipairs(more) do rows[#rows + 1] = r end
+    elseif not ok then ns:Log("infobar", "the bar's rows failed: " .. tostring(more)) end
+    return rows
+end
+function IB.OpenBarMenu()
+    return ns.menu:Open(IB.BarRows(), { again = IB.BarRows })
+end
+function IB.OpenItemMenu(id)
+    if not item(id) then return IB.OpenBarMenu() end
+    return ns.menu:Open(IB.ItemRows(id), { again = function() return IB.ItemRows(id) end })
 end
 
 ns:On("PLAYER_LOGIN", function() pcall(IB.Refresh) end)
 
--- Flow Settings: the bar itself, its position, labels, the lock, and one tick per item.
+-------------------------------------------------------------------------------
+-- Flow Settings: two ticks, both off until you tick them. Everything else (which
+-- items, where it sits, labels) is in the bar's own menu and /flow infobar.
+-------------------------------------------------------------------------------
+IB.LABEL = IB.NAME
+IB.PUSH_LABEL = IB.NAME .. " at the top moves the game's frames down"
+IB.PUSH_TIP = "Only while " .. IB.NAME .. " is docked at the top: the minimap, your buffs, your own and your target's frame and the quest list move down by the bar's height, so the bar covers none of them (after a fight, if you're in one). Off: each goes back where the game had it; one you've moved since stays where you put it. " .. IB.NOT_CHECKED
 if ns.settings and ns.settings.AddCheck then
     local SYN = { "info", "bar", "titan", "panel", "gold", "bags", "durability", "experience", "xp", "reputation",
         "clock", "fps", "latency", "hearthstone", "location", "coordinates", "ammo", "shards", "guild", "friends" }
     ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = "Info bar", editMode = true, frame = "FlowInfoBar",
-        tip = "A dark bar across the top of the screen with the items you pick (gold, bag space, durability, experience, the clock at first). Right-click it to pick items and its position; hover an item for details.",
+        group = "screen", topic = "general.windows", label = IB.LABEL, note = IB.NOT_CHECKED,
+        editMode = true, frame = "FlowInfoBar",
+        tip = "A dark bar across the top of the screen with the items you pick: gold, free bag slots, durability, experience and the clock at first. Hover an item for details, click it for its options; right-click the bar to pick items and where it sits (top, bottom, or free to drag). Off unless you tick it. /flow infobar",
         synonyms = SYN,
         get = function() return IB.Shown() end,
-        set = function(on) db().infoBar = on and true or false; IB.Refresh() end,
+        set = function(on) IB.SetShown(on) end,
     })
     ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = "Info bar at the bottom", synonyms = SYN,
-        tip = "Docked along the bottom of the screen instead of the top.",
-        get = function() return dock() == "bottom" end,
-        set = function(on) db().infoBarDock = on and "bottom" or "top"; IB.Refresh() end,
+        group = "screen", topic = "general.windows", label = IB.PUSH_LABEL, note = IB.NOT_CHECKED,
+        tip = IB.PUSH_TIP,
+        synonyms = { "info", "bar", "minimap", "buffs", "push", "overlap" },
+        get = function() return saved().infoBarPushOn == true end,
+        set = function(on) IB.SetPush(on) end,
     })
-    ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = "Info bar free-floating", synonyms = SYN,
-        tip = "A short bar you drag where you like, instead of one docked across the screen.",
-        get = function() return dock() == "free" end,
-        set = function(on) db().infoBarDock = on and "free" or "top"; IB.Refresh() end,
-    })
-    ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = "Info bar: show labels", synonyms = SYN,
-        tip = "\"21.8g Gold\" instead of \"21.8g\". Right-click an item to set it for that item alone.",
-        get = function() return db().infoBarLabels == true end,
-        set = function(on) local d = db(); d.infoBarLabels = on and true or false; d.infoBarLabel = nil; IB.Refresh() end,
-    })
-    ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = "Lock the info bar", synonyms = SYN,
-        tip = "Locked, a free-floating bar isn't moved.",
-        get = function() return db().infoBarLocked == true end,
-        set = function(on) db().infoBarLocked = on and true or false end,
-    })
-    for _, m in ipairs(IB.METRICS) do
-        local id = m.id
-        ns.settings:AddCheck({
-            group = "screen", topic = "general.windows", label = "Info bar shows: " .. m.name, synonyms = SYN,
-            tip = m.class and ("Only for a " .. m.class:lower() .. ".") or nil,
-            get = function() return isChosen(id) end,
-            set = function(on) IB.SetItem(id, on) end,
-        })
-    end
 end
 
 ns.commands.infobar = function(arg)
     arg = (arg or ""):lower()
-    local d = db()
-    IB.Migrate(d)
     local word, rest = arg:match("^(%S*)%s*(.-)%s*$")
     local bad
-    if word == "on" or word == "off" then d.infoBar = (word == "on")
-    elseif IB.DOCKS[word] then d.infoBarDock = word
-    elseif word == "box" or word == "strip" then d.infoBarDock = (word == "box") and "free" or "top"
-    elseif word == "lock" or word == "unlock" then d.infoBarLocked = (word == "lock")
-    elseif word == "labels" or word == "nolabels" then d.infoBarLabels = (word == "labels"); d.infoBarLabel = nil
-    elseif word == "font" then d.infoBarFont = IB.Clamp(rest, 8, 24, IB.FONT)
-    elseif word == "opacity" then d.infoBarOpacity = IB.Clamp(rest, 0, 100, IB.OPACITY)
-    elseif word == "show" and #IB.Parse(rest) > 0 then d.infoBarMetrics = table.concat(IB.Parse(rest), " ")
+    if word == "on" or word == "off" then IB.SetShown(word == "on")
+    elseif IB.DOCKS[word] then db().infoBarDock = word
+    elseif word == "lock" or word == "unlock" then db().infoBarLocked = (word == "lock") or nil
+    elseif word == "labels" or word == "nolabels" then
+        local d = db()
+        d.infoBarLabels, d.infoBarLabel = (word == "labels") or nil, nil
+    elseif word == "font" then db().infoBarFont = IB.Clamp(rest, 8, 24, IB.FONT)
+    elseif word == "opacity" then db().infoBarOpacity = IB.Clamp(rest, 0, 100, IB.OPACITY)
+    elseif word == "show" and #IB.Parse(rest) > 0 then db().infoBarMetrics = table.concat(IB.Parse(rest), " ")
     elseif word == "add" or word == "remove" then
         local id = IB.Id(rest)
-        if id then d.infoBarMetrics = table.concat(IB.With(IB.Chosen(), id, word == "add"), " ") else bad = rest end
-    elseif word == "reset" then d.infoBarPoint, d.infoBarDock = nil, "top"
-    elseif word == "push" then d.infoBarPushOn = (rest == "on")
+        if id then db().infoBarMetrics = table.concat(IB.With(IB.Chosen(), id, word == "add"), " ") else bad = rest end
+    elseif word == "reset" then
+        local d = db()
+        d.infoBarPoint, d.infoBarDock = nil, "top"
+    elseif word == "push" and (rest == "on" or rest == "off") then db().infoBarPushOn = (rest == "on") or nil
     end
-    IB.Refresh()
-    local names = {}
-    for _, m in ipairs(IB.METRICS) do names[#names + 1] = m.id end
-    if bad then ns:Print("info bar: no item called \"" .. bad .. "\".") end
-    ns:Print(string.format("info bar: %s, %s%s, text %d, background %d%%, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
-        IB.Shown() and "on" or "off", dock(), d.infoBarLocked and ", locked" or "",
+    if word ~= "" then IB.Refresh() end
+    local _, class = UnitClass("player")
+    local names = IB.Available(class)   -- (what this class can pick: no ammo for a mage)
+    if bad then ns:Print(IB.NAME .. ": no item called \"" .. bad .. "\".") end
+    local d = saved()
+    ns:Print(string.format("%s %s: %s, %s%s, text %d, background %d%%, moves the game's frames down: %s, showing: %s. /flow infobar on, off, top, bottom, free, lock, unlock, reset, labels, nolabels, push on, push off, font <8-24>, opacity <0-100>, add <item>, remove <item>, show <items>. Items: %s",
+        IB.NAME, IB.NOT_CHECKED, IB.Shown() and "on" or "off", dock(), d.infoBarLocked and ", locked" or "",
         IB.Clamp(d.infoBarFont, 8, 24, IB.FONT), IB.Clamp(d.infoBarOpacity, 0, 100, IB.OPACITY),
+        d.infoBarPushOn == true and "on" or "off",
         table.concat(IB.Chosen(), " "), table.concat(names, " ")))
 end

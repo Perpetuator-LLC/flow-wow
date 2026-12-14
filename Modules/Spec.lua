@@ -224,28 +224,42 @@ function ns.SpecUntestedNote(d)
     return (type(d) == "table" and d.untested) and "  |cffff8080(not checked in game yet: written from general knowledge)|r" or ""
 end
 
-local function describe()
-    local d = ns:ClassData()
-    if not d then ns:Print("no spec advice for your class yet."); return end
+-- Pure: what /flow spec says, as lines (the first one goes out under Flow's name, the rest indented).
+--   d: the class's data; mine, source: the role Flow plays you as and where it came from
+--   (ns.ResolveRole); hasBuild: the class has a point-by-point talent build.
+-- Both cases end with the line about /flow talents (pull request 62's "your spec" case had lost it).
+function ns.SpecLines(d, mine, source, hasBuild)
+    if type(d) ~= "table" or type(d.leveling) ~= "table" or type(d.specs) ~= "table" then
+        return { "no spec advice for your class yet." }
+    end
     local rec = d.leveling.role
-    local mine, source = ns:LevelingRole(), ns:RoleSource()
+    local recSpec = d.specs[rec] or {}
+    local out = {}
     if mine ~= rec and d.specs[mine] then
         -- Your own spec leads: a Protection paladin is played as a tank,
         -- so Flow says so first and the levelling pick is only a note.
-        ns:Print(string.format("your spec: |cff%s%s|r (%s, %s); Flow plays you as this.",
-            ns.ROLE_COLOR[mine], d.specs[mine].name, ns.ROLE_LABEL[mine],
-            source == "chosen" and "your choice" or "your talents") .. ns.SpecUntestedNote(d))
-        print(string.format("  Fastest solo levelling would be %s (%s); keep yours if you like it.",
-            d.specs[rec].name, ns.ROLE_LABEL[rec]))
-        return
+        out[1] = string.format("your spec: |cff%s%s|r (%s, %s); Flow plays you as this.",
+            ns.ROLE_COLOR[mine] or "ffffff", tostring(d.specs[mine].name), ns.ROLE_LABEL[mine] or tostring(mine),
+            source == "chosen" and "your choice" or "your talents") .. ns.SpecUntestedNote(d)
+        out[2] = string.format("  Fastest solo levelling would be %s (%s); keep yours if you like it.",
+            tostring(recSpec.name), ns.ROLE_LABEL[rec] or tostring(rec))
+    else
+        out[1] = string.format("recommended levelling spec: |cff%s%s|r (%s)%s",
+            ns.ROLE_COLOR[rec] or "ffffff", tostring(recSpec.name), ns.ROLE_LABEL[rec] or tostring(rec), ns.SpecUntestedNote(d))
+        for _, line in ipairs(d.leveling.why or {}) do out[#out + 1] = "  - " .. line end
     end
-    ns:Print(string.format("recommended levelling spec: |cff%s%s|r (%s)%s",
-        ns.ROLE_COLOR[rec], d.specs[rec].name, ns.ROLE_LABEL[rec], ns.SpecUntestedNote(d)))
-    for _, line in ipairs(d.leveling.why) do print("  - " .. line) end
-    local _, class = UnitClass("player")
-    print(ns:Get("talentBuild", class or "")
+    out[#out + 1] = hasBuild
         and "  Point by point: /flow talents (Flow Talents: what to take now and at each level)."
-        or "  /flow talents shows your trees; there's no point-by-point build for your class yet.")
+        or "  /flow talents shows your trees; there's no point-by-point build for your class yet."
+    return out
+end
+
+local function describe()
+    local d = ns:ClassData()
+    local _, class = UnitClass("player")
+    local lines = ns.SpecLines(d, ns:LevelingRole(), ns:RoleSource(), ns:Get("talentBuild", class or "") ~= nil)
+    ns:Print(lines[1])
+    for i = 2, #lines do print(lines[i]) end
 end
 
 ns:OnLoad(function(saved) saved.spec = saved.spec or {} end)

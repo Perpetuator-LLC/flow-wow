@@ -1,40 +1,104 @@
--- Self-tests for the info bar (ported from Z-Flow). Same harness as Modules/Tests.lua (ns:Register("test", ...));
--- only the pure parts are tested, and anything touched is put back.
+-- Self-tests for Flow Info Bar (Modules/InfoBar.lua). Same harness as Modules/Tests.lua
+-- (ns:Register("test", ...)). The saved choices are swapped for an empty set while a test runs and
+-- put back after, and nothing here ever calls the function that moves the game's frames: it is
+-- stood in for (IB.ApplyPush), and the decision it makes is tested as a pure function.
 
 local _, ns = ...
 
-ns:Register("test", "info bar: chosen metrics read from a line of words", function(t)
+local function with(tbl, key, value, fn)
+    local old = tbl[key]
+    tbl[key] = value
+    local ok, err = pcall(fn)
+    tbl[key] = old
+    if not ok then error(err, 0) end
+end
+
+-- fn(d, calls) runs on empty saved choices (d), with the push stood in for (calls.push counts it)
+-- and Flow's chat lines kept (calls.said). After: the player's own choices and bar, as they were.
+local function sandbox(fn)
+    local IB = ns.infoBar
+    local had = ns.db.screen
+    local calls = { push = 0, said = {} }
+    ns.db.screen = {}
+    local ok, err = pcall(with, IB, "ApplyPush", function() calls.push = calls.push + 1 end, function()
+        with(ns, "Print", function(_, msg) calls.said[#calls.said + 1] = tostring(msg) end, function()
+            local okF, errF = pcall(fn, ns.db.screen, calls)
+            ns.db.screen = had
+            pcall(IB.Refresh)
+            if not okF then error(errF, 0) end
+        end)
+    end)
+    ns.db.screen = had
+    if not ok then error(err, 0) end
+end
+
+-- Two items no class can pick (so no menu or list shows them): one whose every function fails,
+-- one that works. Registered once, at file level.
+ns:Register("infoBarItem", "flowtestbroken", { name = "Broken (test)", order = 9001, class = "FLOWTEST",
+    read = function() error("read") end, value = function() error("value") end,
+    detail = function() error("detail") end, extra = function() error("extra") end })
+ns:Register("infoBarItem", "flowtestgood", { name = "Good (test)", order = 9002, class = "FLOWTEST", side = "right",
+    alias = { "flowtestalias" },
+    value = function(v) if type(v) == "number" then return v .. "!" end end })
+
+ns:Register("test", "info bar: chosen items read from a line of words", function(t)
     local IB = ns.infoBar
     t:eq(table.concat(IB.Parse(IB.DEFAULT), " "), "gold bags durability xp clock", "the first five")
     t:eq(table.concat(IB.Parse("FPS, latency fps nonsense"), " "), "fps latency", "order kept; repeats and unknown words dropped")
-    t:eq(table.concat(IB.Parse("Experience zone"), " "), "xp location", "other names for an item")
+    t:eq(table.concat(IB.Parse("Experience zone ping"), " "), "xp location latency", "other names for an item")
+    t:eq(IB.Id("flowtestalias"), "flowtestgood", "an item's own other names, from the registry")
     t:eq(#IB.Parse(nil), 0, "nothing saved: nothing parsed")
     t:eq(table.concat(IB.With({ "gold", "bags" }, "gold", true), " "), "bags gold", "added: at the end, once")
     t:eq(table.concat(IB.With({ "gold", "bags" }, "gold", false), " "), "bags", "removed")
     t:eq(#IB.With({}, "nonsense", true), 0, "an unknown item is never added")
-    local hunter, mage = table.concat(IB.Available("HUNTER"), " "), table.concat(IB.Available("MAGE"), " ")
-    t:ok(hunter:find("ammo") and not hunter:find("shards"), "a hunter gets ammo, not shards")
-    t:ok(not mage:find("ammo") and not mage:find("shards"), "a mage gets neither")
+    local hunter, mage = " " .. table.concat(IB.Available("HUNTER"), " ") .. " ", " " .. table.concat(IB.Available("MAGE"), " ") .. " "
+    t:ok(hunter:find(" ammo ", 1, true) and not hunter:find(" shards ", 1, true), "a hunter gets ammo, not shards")
+    t:ok(not mage:find(" ammo ", 1, true) and not mage:find(" shards ", 1, true), "a mage gets neither")
+    t:ok(not mage:find("flowtest", 1, true), "and nobody is offered the tests' items")
 end)
 
-ns:Register("test", "info bar: on by default, off when another bar add-on is loaded", function(t)
+ns:Register("test", "info bar: the items are a registry; one that fails is skipped, the rest show", function(t)
     local IB = ns.infoBar
-    t:ok(IB.DefaultOn(function() return false end), "no other bar add-on: on")
-    t:ok(not IB.DefaultOn(function(name) return name == "Titan" end), "Titan Panel loaded: off")
-    t:ok(not IB.DefaultOn(function(name) return name == "ElvUI" end), "ElvUI loaded: off")
-    t:ok(IB.DefaultOn(function() error("x") end), "a check that errors: on, no error")
-    t:ok(IB.DefaultOn(nil), "no way to check: on")
+    local last, seen = nil, {}
+    for _, it in ipairs(IB.Items()) do
+        local o = tonumber(it.def.order) or 1000
+        t:ok(last == nil or o >= last, it.id .. " comes in its order")
+        t:ok(not seen[it.id], it.id .. " is there once")
+        t:ok(type(it.def.name) == "string" and type(it.def.value) == "function", it.id .. " has a name and a value")
+        last, seen[it.id] = o, true
+    end
+    t:ok(seen.gold and seen.clock and seen.flowtestgood, "Flow's own and another file's are all there")
+    local ok, tiles = pcall(IB.Tiles, { "gold", "flowtestbroken", "nonsense", "flowtestgood" }, { gold = 12345, flowtestgood = 3 })
+    t:ok(ok, "an item whose functions fail doesn't stop the bar")
+    tiles = ok and tiles or {}
+    t:eq(#tiles, 3, "a word that is no item has no tile")
+    t:ok(tiles[1] and tiles[1].available and tiles[1].text == ns.Money(12345), "the one before it shows")
+    t:ok(tiles[2] and not tiles[2].available and tiles[2].text == IB.NOT_AVAILABLE, "the failing one says n/a")
+    t:ok(tiles[3] and tiles[3].text == "3!" and tiles[3].side == "right", "the one after it shows, on its own side")
+    t:eq(IB.Detail("flowtestbroken", 1), "Broken (test): not available", "its tip says so")
+    local okTip, tip = pcall(IB.ItemTip, "flowtestbroken", 1, {})
+    t:ok(okTip and tip[#tip] == IB.CLICK, "and its tip still opens")
+    t:eq(IB.Detail("flowtestgood", 1), "Good (test): not available", "an item with no detail of its own")
+    local rows = IB._RowsFrom({ function() error("x") end, function() return { text = "a" } end })
+    t:ok(#rows == 1 and rows[1].text == "a", "a menu row that fails is left out; the menu has the rest")
 end)
 
-ns:Register("test", "info bar: old settings migrate once", function(t)
+ns:Register("test", "info bar: off unless you turn it on, and off means nothing at all", function(t)
     local IB = ns.infoBar
-    local d = IB.Migrate({ infoBarLayout = "strip", infoBarPoint = { "TOP", "TOP", 5, -20 }, infoBarSize = { 320, 20 },
-        infoBarMetrics = "gold xp" })
-    t:eq(d.infoBarDock, "top", "the old strip: docked at the top")
-    t:eq(d.infoBarPoint, nil, "its old spot dropped"); t:eq(d.infoBarSize, nil, "and its size")
-    t:eq(d.infoBarMetrics, "gold xp clock", "the chosen items kept, the clock added")
-    t:eq(IB.Migrate({ infoBarLayout = "box" }).infoBarDock, "free", "the old box: free-floating")
-    t:eq(IB.Migrate({ infoBarDock = "bottom", infoBarMetrics = "gold" }).infoBarMetrics, "gold", "done once only")
+    sandbox(function(d, calls)
+        t:ok(not IB.Shown(), "nothing saved: off")
+        local ok = pcall(IB.Refresh)
+        t:ok(ok and not IB.Ticking(), "off: no timer")
+        local f = IB.Frame()
+        t:ok(f == nil or not f:IsShown(), "off: no bar on screen")
+        t:ok(pcall(ns.commands.infobar, ""), "/flow infobar says how it stands")
+        t:eq(next(d), nil, "and none of it saved anything")
+        t:ok(#calls.said == 1 and calls.said[1]:find(IB.NAME, 1, true), "named Flow Info Bar")
+        d.infoBar = false
+        t:ok(not IB.Shown(), "turned off: off")
+        d.infoBar = true
+        t:ok(IB.Shown(), "turned on: on")
+    end)
 end)
 
 ns:Register("test", "info bar: layout never overlaps", function(t)
@@ -54,40 +118,285 @@ ns:Register("test", "info bar: layout never overlaps", function(t)
     t:ok(spots[1] < spots[2], "right items keep the chosen order")
     t:eq(IB.Side("clock", nil), "right", "the clock sits right at first")
     t:eq(IB.Side("clock", { clock = "left" }), "left", "unless moved")
-end)
-
-ns:Register("test", "info bar: tiles and tip lines", function(t)
-    local IB = ns.infoBar
-    local tiles = IB.Tiles({ "bags", "xp", "hearth", "latency" }, {
-        bags = { { free = 3, total = 16, family = 0 }, { free = 5, total = 10, family = 0 }, { free = 9, total = 9, family = 8 } },
-        xp = { cur = 50, max = 200, rested = 0 },
-        hearth = 0,
-    })
-    t:eq(tiles[1].text, "8", "free slots in ordinary bags only")
-    t:eq(tiles[2].text, "25%", "experience as a share")
-    t:eq(tiles[3].text, "Ready", "hearth ready")
-    t:eq(tiles[4].text, IB.NOT_AVAILABLE, "an unread metric keeps its tile")
-    t:ok(not tiles[4].available, "and is marked as not available")
-    t:eq(IB.Detail("hearth", 125), "Hearthstone: 3 min", "minutes round up")
-    t:eq(IB.Detail("latency", { home = 40, world = 55 }), "Latency: home 40 ms, world 55 ms", "both latencies in the tip")
-    t:eq(IB.Detail("fps", nil), "Frame rate: not available", "unread: said so")
-    local tip = IB.Tip({ "gold" }, { gold = 12345 })
-    t:eq(tip[#tip], IB.CLICK, "the tip ends with the click line")
+    t:eq(IB.Side("gold", nil), "left", "the others left")
     t:eq(IB.Clamp("30", 8, 24, 12), 24, "font size clamped")
     t:eq(IB.Clamp("x", 8, 24, 12), 12, "not a number: the default")
-    t:eq(IB.PushedY(-13, 24, true), -37, "docked at the top: the buffs move down by the bar's height")
-    t:eq(IB.PushedY(-13, 24, false), -13, "not at the top: back where the game had them")
-    t:eq(IB.Tiles({ "xp" }, { xp = { cur = 50, max = 200, rested = 100 } })[1].text, "25% |cff4fa0ff+50%|r", "rested shown after the share")
-    t:eq(IB.Tiles({ "location" }, { location = { zone = "Elwynn Forest", x = 0.4123, y = 0.6 } })[1].text,
-        "Elwynn Forest (41.2, 60.0)", "zone and coordinates")
+end)
+
+ns:Register("test", "info bar: what each item says, and n/a for what the game won't say", function(t)
+    local IB = ns.infoBar
+    local function text(id, v) return IB.Tiles({ id }, { [id] = v })[1].text end
+    t:eq(text("bags", 8), "8", "free bag slots")
+    t:eq(text("durability", { pct = 0.109, slot = 16 }), "10%", "the most worn item, as a share")
+    t:eq(text("xp", { cur = 50, max = 200, rested = 0 }), "25%", "experience as a share")
+    t:eq(text("xp", { cur = 50, max = 200 }), "25%", "rested unknown: the share alone")
+    t:eq(text("xp", { cur = 50, max = 200, rested = 100 }), "25% " .. IB.RestedColour() .. "+50%|r", "rested shown after the share, in the theme's blue")
+    t:eq(text("hearth", 0), "Ready", "hearth ready")
+    t:eq(text("hearth", { left = 0, where = "Goldshire" }), "Goldshire", "ready: where it takes you")
+    t:eq(text("location", { zone = "Elwynn Forest", x = 0.4123, y = 0.6 }), "Elwynn Forest (41.2, 60.0)", "zone and coordinates")
+    t:eq(text("location", { zone = "Elwynn Forest" }), "Elwynn Forest", "no position: the zone alone")
     t:eq(IB.Coords(0, 0), nil, "no position (an instance): no coordinates")
-    t:eq(IB.Tiles({ "hearth" }, { hearth = { left = 0, where = "Goldshire" } })[1].text, "Goldshire", "ready: where it takes you")
-    t:eq(IB.Tiles({ "friends" }, { friends = { online = 2, total = 9 } })[1].text, "2/9", "friends online of all")
-    t:eq(IB.Tiles({ "guild" }, { guild = false })[1].text, "No guild", "not in a guild: said so")
+    t:eq(text("friends", { online = 2, total = 9 }), "2/9", "friends online of all")
+    t:eq(text("guild", false), "No guild", "not in a guild: said so")
+    t:eq(text("rep", false), "None", "no faction watched: said so")
+    t:eq(text("rep", { name = "Orgrimmar", min = 0, max = 3000, value = 1500 }), "Orgrimmar 50%", "the watched faction")
+    t:eq(text("latency", 55), "55 ms", "latency")
+    t:eq(text("clock", { hour = 7, minute = 5 }), "07:05", "the clock")
+    t:eq(IB.Detail("hearth", 125), "Hearthstone: 3 min", "minutes round up")
+    t:eq(IB.Detail("fps", nil), "Frame rate: not available", "unread: said so")
+    t:eq(IB.Detail("clock", { hour = 7, minute = 5, isLocal = true }), "Local time: 07:05", "whose clock it is")
+    -- Unknown (nil: what a hidden value becomes) and the wrong kind of value: n/a, never an error or a zero.
+    local all = {}
+    for _, it in ipairs(IB.Items()) do all[#all + 1] = it.id end
+    for _, bad in ipairs({ "nil", "word", "empty", "halves" }) do
+        local values = {}
+        for _, id in ipairs(all) do
+            if bad == "word" then values[id] = "x"
+            elseif bad == "empty" then values[id] = {}
+            elseif bad == "halves" then values[id] = { cur = 5, online = 1, hour = 3, name = "x", min = 0, zone = "", pct = "x" } end
+        end
+        local ok, tiles = pcall(IB.Tiles, all, values)
+        t:ok(ok, "values of the kind '" .. bad .. "' are no error")
+        for _, tile in ipairs(ok and tiles or {}) do
+            t:ok(tile.text == IB.NOT_AVAILABLE and not tile.available, tile.id .. " says n/a for '" .. bad .. "'")
+            t:ok(pcall(IB.ItemTip, tile.id, values[tile.id], { goldStart = "x" }), tile.id .. "'s tip opens for '" .. bad .. "'")
+        end
+    end
     local it = IB.ItemTip("gold", 30000, { goldStart = 10000 })
-    t:eq(it[3], "This session: +2g", "gold tip: the session's change")
-    t:eq(it[#it], IB.RIGHT_CLICK, "every item tip ends with the right-click line")
-    t:eq(IB.ItemTip("bags", nil)[#IB.ItemTip("bags", nil) - 1], IB.CLICKS.bags, "bags: the click opens them")
-    t:eq(IB.ItemTip("durability", { [16] = { cur = 10, max = 100 }, [1] = { cur = 90, max = 100 } })[3],
-        "Most worn: Main hand", "durability tip: the most worn item")
+    t:eq(it[1], "Gold", "the tip's title"); t:eq(it[3], "This session: +2g", "gold tip: the session's change")
+    t:eq(it[#it], IB.CLICK, "every item tip ends with the click line")
+    t:eq(#IB.ItemTip("gold", 30000, {}), 3, "no first read yet: no session line")
+    t:eq(IB.ItemTip("durability", { pct = 0.1, slot = 16 })[3], "Most worn: Main hand", "durability tip: the most worn item")
+    t:eq(IB.ItemTip("xp", { cur = 50, max = 200, rested = 0 })[3], "To next level: 150", "experience tip: what's left")
+end)
+
+ns:Register("test", "info bar: the bar is laid out again only when an item says something new", function(t)
+    local IB = ns.infoBar
+    t:ok(not IB.TextsChanged({ gold = "1g", clock = "07:05" }, { { id = "clock", text = "07:05" } }), "the same words: nothing to do")
+    t:ok(IB.TextsChanged({ gold = "1g", clock = "07:05" }, { { id = "clock", text = "07:06" } }), "a new minute: laid out again")
+    t:ok(IB.TextsChanged({}, { { id = "fps", text = "60 fps" } }), "an item not on the bar yet")
+    t:ok(not IB.TextsChanged({ gold = "1g" }, {}), "nothing read: nothing to do")
+    t:ok(IB.AskDue(nil, 100, 15), "the guild list: asked the first time")
+    t:ok(not IB.AskDue(95, 100, 1), "never more often than every " .. IB.SLOW .. " s, whatever an item asks for")
+    t:ok(IB.AskDue(100 - IB.SLOW, 100, nil), "and again when that long has passed")
+    t:ok(not IB.AskDue(80, 100, 60), "an item may ask for longer")
+end)
+
+ns:Register("test", "info bar: the game's frames are only moved with the push ticked, and never one you moved", function(t)
+    local IB = ns.infoBar
+    t:ok(not IB.PushWanted(nil, true, "top") and not IB.PushWanted(false, true, "top"), "the tick off: not wanted")
+    t:ok(not IB.PushWanted(true, false, "top"), "the bar hidden: not wanted")
+    t:ok(not IB.PushWanted(true, true, "bottom") and not IB.PushWanted(true, true, "free"), "not docked at the top: not wanted")
+    t:ok(IB.PushWanted(true, true, "top"), "ticked, shown, at the top: wanted")
+    t:eq(IB.PushedY(-13, 24, true), -37, "down by the bar's height")
+    t:eq(IB.PushedY(-13, 24, false), -13, "or where it was")
+    local home = { point = "TOPRIGHT", ui = true, x = -10, y = -13 }
+    t:eq(IB.PushStep(false, nil, home, 24), "leave", "push off: no frame is recorded or moved")
+    local act, y = IB.PushStep(true, nil, home, 24)
+    t:ok(act == "move" and y == -37, "push on: a frame on its own place at the top moves down")
+    t:eq(IB.PushStep(true, nil, { point = "BOTTOMLEFT", ui = true, x = 0, y = 50 }, 24), "leave", "one that isn't at the top: left")
+    t:eq(IB.PushStep(true, nil, { point = "TOPRIGHT", ui = false, x = -10, y = -13 }, 24), "leave", "one anchored to something else: left")
+    t:eq(IB.PushStep(true, nil, nil, 24), "leave", "one with several anchors: left")
+    t:eq(IB.PushStep(true, nil, { point = "TOPRIGHT", ui = true, y = -13 }, 24), "leave", "a place the game won't say: left")
+    local was = { "TOPRIGHT", "TOPRIGHT", -10, -13, setY = -37 }
+    t:eq(IB.PushStep(true, was, { point = "TOPRIGHT", ui = true, x = -10, y = -37 }, 24), "leave", "already down: nothing to do")
+    act, y = IB.PushStep(true, was, home, 24)
+    t:ok(act == "move" and y == -37, "the game put it back: down again")
+    act, y = IB.PushStep(true, was, { point = "TOPRIGHT", ui = true, x = -10, y = -37 }, 30)
+    t:ok(act == "move" and y == -43, "a taller bar: further down, from where the game had it")
+    t:eq(IB.PushStep(true, was, { point = "TOPRIGHT", ui = true, x = -200, y = -300 }, 24), "forget", "you moved it: left where you put it")
+    t:eq(IB.PushStep(true, was, { point = "CENTER", ui = true, x = 0, y = 0 }, 24), "forget", "anchored anew: left")
+    act, y = IB.PushStep(false, was, { point = "TOPRIGHT", ui = true, x = -10, y = -37 }, 24)
+    t:ok(act == "restore" and y == -13, "push off: back where the game had it")
+    t:eq(IB.PushStep(false, was, { point = "TOPRIGHT", ui = true, x = -200, y = -300 }, 24), "forget", "push off, and you moved it since: not snapped back")
+    t:eq(IB.PushStep(false, was, nil, 24), "forget", "push off, and it has other anchors now: not touched")
+    for _, name in ipairs(IB.PUSHED) do
+        t:ok(not name:find("Questie", 1, true), name .. " is one of the game's own frames")
+    end
+end)
+
+local function check(label)
+    for _, def in ipairs(ns.settings.extraChecks or {}) do
+        if def.label == label then return def end
+    end
+end
+
+ns:Register("test", "click: Flow Info Bar's two ticks in Flow Settings", function(t)
+    local IB = ns.infoBar
+    local S = ns.settings
+    local n = 0
+    for _, def in ipairs(S.extraChecks or {}) do
+        if type(def.label) == "string" and def.label:lower():find("info bar", 1, true) then n = n + 1 end
+    end
+    t:eq(n, 2, "two ticks, no more: the rest is in the bar's own menu")
+    local bar, push = check(IB.LABEL), check(IB.PUSH_LABEL)
+    t:ok(bar ~= nil and push ~= nil, "the bar, and moving the game's frames")
+    if not (bar and push) then return end
+    for _, def in ipairs({ bar, push }) do
+        t:eq(def.group, "screen", def.label .. ": under On your screen")
+        t:ok(S.PlaceKnown(def.topic), def.label .. ": filed under a subject")
+        t:ok(tostring(def.note):find("not checked in game yet", 1, true), def.label .. ": says nobody has checked it in game")
+        t:ok(def.label:find("Flow Info Bar", 1, true), def.label .. ": named Flow Info Bar")
+    end
+    sandbox(function(d, calls)
+        t:ok(not bar.get() and not push.get(), "both off at first")
+        t:ok(pcall(bar.set, true), "ticking the bar is no error")
+        local f = IB.Frame()
+        t:ok(bar.get() and d.infoBar == true and f ~= nil and f:IsShown(), "ticked: the bar is on screen")
+        t:ok(IB.Ticking(), "with the clock on it, the one-second timer runs")
+        t:ok(f ~= nil and f:GetFrameStrata() == "BACKGROUND", "behind everything, on purpose")
+        t:ok(pcall(bar.set, false), "unticking it is no error")
+        t:ok(not bar.get() and d.infoBar == false and f ~= nil and not f:IsShown(), "unticked: gone")
+        t:ok(not IB.Ticking(), "and its timer with it")
+        local before = calls.push
+        t:ok(pcall(push.set, true), "ticking the push is no error")
+        t:ok(push.get() and d.infoBarPushOn == true and calls.push == before + 1, "ticked: saved, and the frames are looked at once")
+        t:ok(pcall(push.set, false), "unticking the push is no error")
+        t:ok(not push.get() and d.infoBarPushOn == nil and calls.push == before + 2, "unticked: saved, and what was moved is put back")
+    end)
+end)
+
+ns:Register("test", "click: an item of Flow Info Bar opens its options; a right-click on the bar opens the bar's", function(t)
+    local IB = ns.infoBar
+    sandbox(function(d)
+        d.infoBar, d.infoBarMetrics = true, "gold clock"
+        t:ok(pcall(IB.Refresh), "the bar comes up")
+        local f = IB.Frame()
+        local btn
+        for _, b in ipairs(IB.Buttons()) do
+            if b.id == "gold" then btn = b end
+        end
+        t:ok(f ~= nil and btn ~= nil, "with a Gold item on it")
+        if not (f and btn) then return end
+        for _, button in ipairs({ "LeftButton", "RightButton" }) do
+            local got
+            with(IB, "OpenItemMenu", function(id) got = id; return true end, function()
+                t:ok(pcall(btn:GetScript("OnClick"), btn, button), button .. " on the item is no error")
+            end)
+            t:eq(got, "gold", button .. ": that item's options")
+        end
+        t:ok(pcall(btn:GetScript("OnEnter"), btn), "pointing at it is no error")
+        t:ok(pcall(btn:GetScript("OnLeave"), btn), "nor leaving it")
+        local opened = 0
+        with(IB, "OpenBarMenu", function() opened = opened + 1; return true end, function()
+            t:ok(pcall(f:GetScript("OnMouseUp"), f, "RightButton"), "a right-click on the bar is no error")
+            t:eq(opened, 1, "it opens the bar's menu")
+            t:ok(pcall(f:GetScript("OnMouseUp"), f, "LeftButton"), "a left click on the bar is no error")
+            t:eq(opened, 1, "and opens nothing")
+        end)
+        d.infoBarMetrics = "gold"
+        t:ok(pcall(IB.Refresh) and not IB.Ticking(), "no timed item chosen: no timer")
+        d.infoBarMetrics = "gold guild"
+        t:ok(pcall(IB.Refresh) and IB.Ticking(), "the guild item chosen: the timer that asks for the list")
+    end)
+end)
+
+ns:Register("test", "click: every kind of row in Flow Info Bar's menus does what it says", function(t)
+    local IB = ns.infoBar
+    local function row(rows, kind, key, value)
+        for _, r in ipairs(rows) do
+            if r.kind == kind and (key == nil or r[key] == value) then return r end
+        end
+    end
+    local function click(r, what)
+        t:ok(r ~= nil, what .. ": the row is there")
+        if not r then return false end
+        local ok, err = pcall(r.func)
+        t:ok(ok, what .. ": no error (" .. tostring(err) .. ")")
+        if r.refresh then t:ok(pcall(r.refresh, r), what .. ": its tick is brought up to date") end
+        return ok
+    end
+    sandbox(function(d, calls)
+        d.infoBar = true
+        t:ok(pcall(IB.Refresh), "the bar comes up")
+        local ok, rows = pcall(IB.BarRows)
+        t:ok(ok and type(rows) == "table" and #rows > 0, "the bar's menu builds")
+        if not ok then return end
+        t:ok(rows[1].title and tostring(rows[1].text):find("Flow Info Bar", 1, true), "its title names Flow Info Bar")
+
+        local fps = row(rows, "item", "id", "fps")
+        t:ok(fps ~= nil and fps.checked == false, "Frame rate isn't chosen at first")
+        click(fps, "an item's tick")
+        t:ok(IB.IsChosen("fps") and fps.checked == true, "ticked: on the bar")
+        click(fps, "an item's tick, again")
+        t:ok(not IB.IsChosen("fps") and fps.checked == false, "unticked: off it")
+
+        click(row(rows, "labels"), "Show labels")
+        t:eq(d.infoBarLabels, true, "labels on")
+        click(row(rows, "clock"), "Clock: local time")
+        t:eq(d.infoBarClockLocal, true, "the clock in local time")
+        click(row(rows, "lock"), "Lock the free bar")
+        t:eq(d.infoBarLocked, true, "locked")
+
+        local docks = 0
+        for _, r in ipairs(rows) do if r.kind == "dock" then docks = docks + 1; t:ok(r.radio, "a place is one of a few, not a tick") end end
+        t:eq(docks, 3, "top, bottom or free: one choice of three")
+        for _, where in ipairs({ "bottom", "free", "top" }) do
+            click(row(rows, "dock", "dock", where), "Position " .. where)
+            t:eq(IB.Dock(), where, "the bar is " .. where)
+            local on = 0
+            for _, r in ipairs(rows) do
+                if r.kind == "dock" then r.refresh(r); if r.checked then on = on + 1 end end
+            end
+            t:eq(on, 1, "and only that one is marked")
+        end
+
+        local before = calls.push
+        click(row(rows, "push"), "Move the game's frames down")
+        t:ok(d.infoBarPushOn == true and calls.push == before + 1, "the push is on, through the one function that moves frames")
+        click(row(rows, "push"), "Move the game's frames down, again")
+        t:eq(d.infoBarPushOn, nil, "and off again")
+
+        local opened = false
+        with(ns.commands, "settings", function() opened = true end, function()
+            click(row(rows, "settings"), "Flow Settings")
+        end)
+        t:ok(opened, "Flow Settings opens")
+
+        click(row(rows, "hide"), "Hide Flow Info Bar")
+        local f = IB.Frame()
+        t:ok(not IB.Shown() and f ~= nil and not f:IsShown(), "hidden")
+        t:ok(#calls.said > 0 and calls.said[#calls.said]:find("/flow infobar on", 1, true), "and it says how to bring it back")
+
+        d.infoBar = true
+        t:ok(pcall(IB.Refresh), "the bar comes up again")
+        local okI, irows = pcall(IB.ItemRows, "gold")
+        t:ok(okI and type(irows) == "table" and irows[1] and irows[1].title and irows[1].text == "Gold", "an item's menu builds, under its name")
+        if not okI then return end
+        t:ok(row(irows, "dock") ~= nil and row(irows, "item") ~= nil, "with the bar's own rows after it")
+        click(row(irows, "label"), "Show label")
+        t:eq(type(d.infoBarLabel) == "table" and d.infoBarLabel.gold, true, "this item's label on")
+        click(row(irows, "side"), "On the right side")
+        t:eq(type(d.infoBarSide) == "table" and d.infoBarSide.gold, "right", "this item on the right")
+        t:eq(IB.Side("gold", d.infoBarSide), "right", "and the bar reads it so")
+        click(row(irows, "remove"), "Remove from the bar")
+        t:ok(not IB.IsChosen("gold"), "off the bar")
+        t:ok(IB.IsChosen("clock"), "the others stay")
+    end)
+end)
+
+ns:Register("test", "click: /flow infobar on, off and its other words", function(t)
+    local IB = ns.infoBar
+    sandbox(function(d, calls)
+        t:ok(pcall(ns.commands.infobar, "on"), "/flow infobar on is no error")
+        local f = IB.Frame()
+        t:ok(IB.Shown() and f ~= nil and f:IsShown(), "on: the bar is on screen")
+        t:ok(pcall(ns.commands.infobar, "bottom") and IB.Dock() == "bottom", "bottom")
+        t:ok(pcall(ns.commands.infobar, "free") and IB.Dock() == "free", "free")
+        t:ok(pcall(ns.commands.infobar, "reset") and IB.Dock() == "top" and d.infoBarPoint == nil, "reset: back at the top")
+        t:ok(pcall(ns.commands.infobar, "add fps") and IB.IsChosen("fps"), "add an item")
+        t:ok(pcall(ns.commands.infobar, "remove fps") and not IB.IsChosen("fps"), "remove it")
+        t:ok(pcall(ns.commands.infobar, "show gold clock") and d.infoBarMetrics == "gold clock", "show: just these")
+        calls.said = {}
+        t:ok(pcall(ns.commands.infobar, "add nonsense") and d.infoBarMetrics == "gold clock", "an unknown item changes nothing")
+        t:ok(calls.said[1] ~= nil and calls.said[1]:find("no item called", 1, true), "and says so")
+        t:ok(pcall(ns.commands.infobar, "font 99") and d.infoBarFont == 24, "the text's size, clamped")
+        t:ok(pcall(ns.commands.infobar, "labels") and d.infoBarLabels == true, "labels")
+        t:ok(pcall(ns.commands.infobar, "lock") and d.infoBarLocked == true, "lock")
+        local before = calls.push
+        t:ok(pcall(ns.commands.infobar, "push on") and d.infoBarPushOn == true and calls.push > before, "push on")
+        t:ok(pcall(ns.commands.infobar, "push off") and d.infoBarPushOn == nil, "push off")
+        t:ok(pcall(ns.commands.infobar, "off"), "/flow infobar off is no error")
+        t:ok(not IB.Shown() and f ~= nil and not f:IsShown() and not IB.Ticking(), "off: gone, and its timer with it")
+    end)
 end)
