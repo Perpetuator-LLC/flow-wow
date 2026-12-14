@@ -1274,7 +1274,8 @@ ns:Register("test", "windows: each one's right-click has a section of its own se
     local rows = S.WindowRows({ { window = "arrow", label = "A test tick", get = function() return on end, set = function(v) on = v end },
         { window = "tracker", label = "Not this one", get = function() return true end, set = function() end } }, "arrow", "The arrow", { { text = "Its look" } })
     t:ok(rows[1].title and rows[1].text == "The arrow" and rows[2].text == "Its look", "the window's title, then its own rows")
-    t:ok(#rows == 3 and rows[3].text == "A test tick" and rows[3].checked == false, "then its settings, ticked as they are")
+    t:ok(rows[3].text == "A test tick" and rows[3].checked == false, "then its settings, ticked as they are")
+    t:eq(#rows, S.HOMES.arrow and 4 or 3, "and last the way to all its settings in Flow Settings (0.35.1019)")
     rows[3].func()
     t:ok(on, "a click sets it")
     local mine = 0

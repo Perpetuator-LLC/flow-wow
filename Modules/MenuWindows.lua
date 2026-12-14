@@ -94,6 +94,8 @@ end
 
 -- Views with a title bar that are left out of Windows on purpose, with why (the coverage self-test).
 MW.SKIP = {
+    ["Flow Edit Mode: what shows"] = "opens from Flow Edit Mode (0.35.1018)",
+    ["Flow Price Experiments"] = "developer only: opens from the Flow menu's Dev section (0.35.1013)",
     ["Flow"] = "the quest accept bar: it comes up with a quest giver",
     ["Flow Copy"] = "a box for text another view hands it",
     ["Flow Batch"] = "opens from a profession window",

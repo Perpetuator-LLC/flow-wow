@@ -8940,9 +8940,9 @@ ns:Register("test", "settings: options are grouped by when you use them; WoW's o
     t:eq(table.concat(keys, " "), "key group route quests loot learn screen fun more", "the groups, in the order they're shown")
     local n = 0
     local homed = 0
+    for _, g in ipairs(S.GROUPS) do n = n + #S.ExtrasFor(g.key, "use") end
     for _, x in ipairs(S.extraChecks) do if S.Home(x) then homed = homed + 1 end end
     t:eq(n + homed, #S.extraChecks, "every tick another file added is in exactly one group, or on its window (0.35.1019)")
-    t:eq(n, #S.extraChecks, "every tick another file added is in exactly one group")
     local function inGroup(label, key)
         for _, x in ipairs(S.ExtrasFor(key, "use")) do if x.label == label then return true end end
         return false
@@ -9034,7 +9034,7 @@ ns:Register("test", "settings: filed by subject, the other way to read the page"
     t:eq(S.PlaceOf({ group = "route", topic = "travel.map" }, "use"), "route", "and the group by use")
     settingsPage(t, "subject", function()
         local heads = table.concat(S:Headings(), " | ")
-        t:ok(heads:find("General and Appearance | Travel and Questing | Combat and Class | Buffs and Recovery | Gear and Loot | Bags, Vendors and Bank | Professions and Crafting | Auctions and Prices | Party and Dungeons | Advanced and Diagnostics", 1, true) ~= nil,
+        t:ok(heads:find("General and Appearance | Travel and Questing | Combat and Class | Buffs and Recovery | Gear and Loot | Bags, Vendors and Bank | Professions and Crafting | Party and Dungeons | Advanced and Diagnostics", 1, true) ~= nil,
             "headings by subject: " .. heads)
         local wow, last = heads:find("Suggested WoW settings", 1, true), heads:find("Advanced and Diagnostics", 1, true)
         t:ok(wow and last and wow > last, "WoW's own settings come last, under their own heading")
@@ -15327,7 +15327,7 @@ ns:Register("test", "words: Flow's two buttons are the target button and the sel
     t:ok(ns.commands.selfbutton == ns.commands.buffbutton and ns.commands.selfbutton ~= nil, "/flow selfbutton is /flow buffbutton")
     t:ok(ns.commands.selfkey == ns.commands.buffkey and ns.commands.selfkey2 == ns.commands.buffkey2, "/flow selfkey and selfkey2 too")
     local items = ns.menu.ButtonItems()
-    t:ok(items[1].text:find("Flow Buttons", 1, true) ~= nil, "the menu names the Flow Buttons window")
+    t:ok(items[1].text:find("Flow Edit Mode", 1, true) ~= nil, "the menu names Flow Edit Mode (0.35.1018: it opens Flow Buttons)")
     local said
     for _, x in ipairs(ns.settings.extraChecks) do
         if type(x.label) == "string" and x.label:lower():find("buff button", 1, true) then said = x.label end

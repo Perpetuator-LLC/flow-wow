@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.1024
+
+- The arrow's right-click lists "The arrow's text always above it" once, not twice. Five self-tests brought up to date with settings moving onto their windows and Flow Edit Mode.
+
+
 ## 0.35.1023
 
 - **Flow Buttons shows what your change moved, and fits its window** (not checked in game yet). "I put Faerie Fire on

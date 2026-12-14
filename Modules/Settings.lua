@@ -282,9 +282,15 @@ end
 --   defs: the ticks (S.extraChecks); extra: rows to put first (the window's own, like the arrow's look).
 function S.WindowRows(defs, window, title, extra)
     local items = { { title = true, text = title } }
-    for _, it in ipairs(extra or {}) do items[#items + 1] = it end
+    -- (0.35.1024) A setting the window's own rows already carry isn't listed again among its ticks
+    -- (the arrow's text above or below: in its look rows and, since 0.35.1019, homed on the arrow).
+    local have = {}
+    for _, it in ipairs(extra or {}) do
+        items[#items + 1] = it
+        if it.text then have[it.text] = true end
+    end
     for _, def in ipairs(defs or {}) do
-        if S.InWindow(def, window) and def.get and def.set then
+        if S.InWindow(def, window) and def.get and def.set and not have[def.label] then
             items[#items + 1] = { text = def.label, tip = def.tip, stay = true, setting = window,
                 checked = def.get() and true or false,
                 refresh = function(it) it.checked = def.get() and true or false end,
