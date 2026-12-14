@@ -424,6 +424,10 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   and sized in either edit mode (`ns:MoveHandle` with `editAlso`, `UF.EditingNow`: Edit buttons or Flow Edit Mode; the wheel: `UF.ScaleFor`); places in
   `ns.db.screen.unitFramePlaces[unit] = { point, scale }`. Pure helpers are covered by
   `Modules/Tests/UnitFrames.lua`.
+- `ns.fade.Set(key, names, on)` (`Modules/Fade.lua`, 0.35.1002): the one way Flow puts a game frame out of the way it
+  stands in for (Flow Top Bar's strips for the XP and reputation bars): alpha 0 and no mouse, out of a fight only
+  (waits for `PLAYER_REGEN_ENABLED`), never Hide(), moved or reparented; each put back as it was once no key asks
+  (`F.Step`, `F.Wanted`). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
 - Buttons edit mode (0.35.858, `Modules/ButtonsView.lua`, `ns.buttonEdit`): one switch, the Flow Buttons window open.
   `BE.Enter()` (refused in a fight, `BE.FIGHT_WORDS`), `BE.Leave()`; the window's OnHide calls `BE.Off`, and

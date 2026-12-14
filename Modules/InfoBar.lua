@@ -1085,6 +1085,154 @@ end)
 function IB.Frame() return bar end
 function IB.Buttons() return items end
 
+-------------------------------------------------------------------------------
+-- XP and reputation along the bar (0.35.1002: "we should consider integrating the XP bar and the
+-- reputation bar ... I wish it had more of a progress bar"). Two thin strips hang from the bar's
+-- edge facing the screen: experience (rested shown as a paler stretch ahead of it), then the watched
+-- faction's standing. Hover them for the numbers. On while the bar is (right-click: "XP and
+-- reputation strips"); a strip with nothing to show (top level, no faction watched) is left out.
+-- A second tick, off at first, fades the game's own XP and reputation bars while the strips stand
+-- in for them (ns.fade: see-through and not clickable, out of a fight, put back as they were).
+-------------------------------------------------------------------------------
+IB.STRIP = 3
+IB.GAME_BARS = { "MainMenuExpBar", "ReputationWatchBar", "MainMenuBarMaxLevelBar", "StatusTrackingBarManager" }
+IB.PROGRESS_LABEL = "XP and reputation strips"
+IB.HIDE_BARS_LABEL = "Hide the game's XP and reputation bars"
+
+-- Pure: the strips' fills from the xp and rep items' read values. -> { xp, rested, rep } (each 0..1 or nil)
+function IB.ProgressParts(xv, rv)
+    local out = {}
+    local cur, max, rested = xp(xv)
+    if cur then
+        out.xp = math.min(1, math.max(0, cur / max))
+        out.rested = math.min(1, (cur + rested) / max)
+    end
+    local name, have, width = rep(rv)
+    if name and width > 0 then out.rep = math.min(1, math.max(0, have / width)) end
+    return out
+end
+function IB.ProgressOn() return saved().infoBarProgress ~= false end
+function IB.HideBarsOn() return saved().infoBarHideBars == true end
+-- Pure: fade the game's bars? Only while the strips are there to stand in for them.
+function IB.FadeWanted(tick, shown, progress) return tick == true and shown == true and progress == true end
+-- Everything that fades the game's bars goes through this one name (the tests stand in for it).
+function IB.FadeGame(on) if ns.fade then return ns.fade.Set("infoBarXP", IB.GAME_BARS, on) end end
+local function applyFade() IB.FadeGame(IB.FadeWanted(IB.HideBarsOn(), IB.Shown(), IB.ProgressOn())) end
+
+local progVals = {}
+local function progTip(self)
+    local tt = ns.Tip(self, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
+    local lines = {}
+    for _, id in ipairs({ "xp", "rep" }) do
+        local d = IB.Detail(id, progVals[id], ctx)
+        if d then lines[#lines + 1] = d end
+        local def = item(id)
+        if def and def.extra then
+            local ok, more = pcall(def.extra, progVals[id], ctx)
+            if ok and type(more) == "table" then for _, l in ipairs(more) do lines[#lines + 1] = l end end
+        end
+    end
+    ns.TipLines(tt, lines)
+    tt:Show()
+end
+local function strip(parent, c, alpha)
+    local s = CreateFrame("StatusBar", nil, parent)
+    s:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    s:SetStatusBarColor(c[1], c[2], c[3], alpha or 1)
+    s:SetMinMaxValues(0, 1)
+    s:SetHeight(IB.STRIP)
+    return s
+end
+local function buildProgress()
+    if bar.prog then return bar.prog end
+    local p = CreateFrame("Frame", nil, bar)
+    p:SetFrameLevel(bar:GetFrameLevel() + 2)
+    p.bg = p:CreateTexture(nil, "BACKGROUND")
+    p.bg:SetAllPoints(p)
+    local xc = (ns.theme.modes and ns.theme.modes.xp) or ns.theme.arrow
+    p.rested = strip(p, ns.theme.user, 0.45)
+    p.xp = strip(p, xc)
+    p.xp:SetFrameLevel(p.rested:GetFrameLevel() + 1)
+    p.rep = strip(p, ns.theme.good)
+    p:EnableMouse(true)
+    p:SetScript("OnEnter", function(self) pcall(progTip, self) end)
+    p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then IB.OpenBarMenu() end end)
+    p:SetScript("OnEvent", function() pcall(IB.DrawProgress) end)
+    bar.prog = p
+    return p
+end
+-- Draws the strips again (read fresh), or puts them away.
+function IB.DrawProgress()
+    if not bar then return false end
+    local on = IB.Shown() and IB.ProgressOn()
+    if not on then
+        if bar.prog then bar.prog:UnregisterAllEvents(); bar.prog:Hide() end
+        return false
+    end
+    local p = buildProgress()
+    for _, ev in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "UPDATE_FACTION" }) do
+        pcall(p.RegisterEvent, p, ev)
+    end
+    for _, id in ipairs({ "xp", "rep" }) do
+        local def = item(id)
+        local ok, v = false, nil
+        if def then ok, v = pcall(def.read) end
+        progVals[id] = ok and v or nil
+    end
+    local parts = IB.ProgressParts(progVals.xp, progVals.rep)
+    local rows = {}
+    if parts.xp then rows[#rows + 1] = "xp" end
+    if parts.rep then rows[#rows + 1] = "rep" end
+    if #rows == 0 then p:Hide(); return false end
+    local below = dock() ~= "bottom"
+    p:ClearAllPoints()
+    if below then
+        p:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
+        p:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+    else
+        p:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 0)
+        p:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 0)
+    end
+    p:SetHeight(#rows * IB.STRIP + (#rows - 1))
+    local c = ns.theme.BAR
+    p.bg:SetColorTexture(c[1], c[2], c[3], 0.9)
+    local function put(s, i)
+        s:ClearAllPoints()
+        local off = (i - 1) * (IB.STRIP + 1)
+        if below then
+            s:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -off)
+            s:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -off)
+        else
+            s:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, off)
+            s:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, off)
+        end
+        s:Show()
+    end
+    p.xp:Hide(); p.rested:Hide(); p.rep:Hide()
+    for i, id in ipairs(rows) do
+        if id == "xp" then
+            put(p.xp, i); put(p.rested, i)
+            p.xp:SetValue(parts.xp)
+            p.rested:SetValue(parts.rested)
+        else
+            put(p.rep, i)
+            p.rep:SetValue(parts.rep)
+        end
+    end
+    p:Show()
+    return true
+end
+function IB.SetProgress(on)
+    if on then db().infoBarProgress = nil else db().infoBarProgress = false end
+    pcall(IB.DrawProgress)
+    applyFade()
+end
+function IB.SetHideBars(on)
+    db().infoBarHideBars = on and true or nil
+    applyFade()
+end
+
 -- Everything follows the saved choices: shown or not, which items, the look.
 function IB.Refresh()
     if not IB.Shown() then
@@ -1094,7 +1242,9 @@ function IB.Refresh()
             bar:Hide()
         end
         values, ids, shownText = {}, {}, {}
+        pcall(IB.DrawProgress)
         IB.ApplyPush()   -- (puts back what the push moved; nothing at all when it moved nothing)
+        applyFade()
         return
     end
     build()
@@ -1117,8 +1267,10 @@ function IB.Refresh()
     render()
     bar:Show()
     pcall(noteCovering)
+    pcall(IB.DrawProgress)
     startTicker()
     IB.ApplyPush()
+    applyFade()
 end
 
 function IB.SetShown(on)
@@ -1193,6 +1345,14 @@ function IB.BarRows()
             db().infoBarClockLocal = on and true or nil
             IB.Refresh()
         end)
+    end
+    parts[#parts + 1] = function()
+        return tick("progress", IB.PROGRESS_LABEL, IB.ProgressOn, IB.SetProgress,
+            { tip = "Two thin strips along the bar: your experience (rested paler, ahead of it) and the faction you watch. Hover them for the numbers." })
+    end
+    parts[#parts + 1] = function()
+        return tick("hidebars", IB.HIDE_BARS_LABEL, IB.HideBarsOn, IB.SetHideBars,
+            { minor = true, tip = "While the strips are on, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one); off: back as they were. " .. IB.NOT_CHECKED })
     end
     parts[#parts + 1] = function() return { title = true, text = "Position" } end
     for _, p in ipairs(IB.DOCK_NAMES) do
@@ -1289,6 +1449,13 @@ if ns.settings and ns.settings.AddCheck then
         synonyms = { "info", "bar", "top", "bottom", "position", "minimap" },
         get = function() return dock() == "bottom" end,
         set = function(on) IB.SetDock(on and "bottom" or "top") end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "general.windows", label = IB.HIDE_BARS_LABEL, note = IB.NOT_CHECKED,
+        tip = "While " .. IB.NAME .. " shows its XP and reputation strips, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one). Off: back as they were.",
+        synonyms = { "xp", "experience", "reputation", "rep", "bar", "hide" },
+        get = function() return IB.HideBarsOn() end,
+        set = function(on) IB.SetHideBars(on) end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.PUSH_LABEL, note = IB.NOT_CHECKED,

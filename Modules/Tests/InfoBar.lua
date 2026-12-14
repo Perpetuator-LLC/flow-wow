@@ -18,16 +18,16 @@ end
 local function sandbox(fn)
     local IB = ns.infoBar
     local had = ns.db.screen
-    local calls = { push = 0, said = {} }
+    local calls = { push = 0, said = {}, fade = {} }
     ns.db.screen = {}
-    local ok, err = pcall(with, IB, "ApplyPush", function() calls.push = calls.push + 1 end, function()
+    local ok, err = pcall(with, IB, "ApplyPush", function() calls.push = calls.push + 1 end, function() with(IB, "FadeGame", function(on) calls.fade[#calls.fade + 1] = on end, function()
         with(ns, "Print", function(_, msg) calls.said[#calls.said + 1] = tostring(msg) end, function()
             local okF, errF = pcall(fn, ns.db.screen, calls)
             ns.db.screen = had
             pcall(IB.Refresh)
             if not okF then error(errF, 0) end
         end)
-    end)
+    end) end)
     ns.db.screen = had
     if not ok then error(err, 0) end
 end
@@ -449,4 +449,69 @@ ns:Register("test", "click: Flow Top Bar at the bottom of the screen (Flow Setti
         t:ok(type(l) == "number" and type(w2) == "number" and w2 >= IB.MIN_W, "at the top it has a measured width")
         t:ok(pcall(IB.Fit), "fitting again is no error")
     end)
+end)
+
+ns:Register("test", "info bar: XP and reputation strips read the xp and rep items; the game's bars fade only while they stand in", function(t)
+    local IB = ns.infoBar
+    local p = IB.ProgressParts({ cur = 250, max = 1000, rested = 500 }, { name = "Stormwind", min = 3000, max = 9000, value = 6000 })
+    t:near(p.xp, 0.25, 0.001, "xp: a quarter")
+    t:near(p.rested, 0.75, 0.001, "rested reaches 500 further")
+    t:near(p.rep, 0.5, 0.001, "rep: half way through its standing")
+    p = IB.ProgressParts({ cur = 900, max = 1000, rested = 5000 }, false)
+    t:eq(p.rested, 1, "rested never past the end of the level")
+    t:ok(p.rep == nil, "no faction watched: no rep strip")
+    p = IB.ProgressParts(nil, nil)
+    t:ok(p.xp == nil and p.rep == nil, "nothing known (top level, hidden): no strips, no made-up zero")
+    t:ok(IB.FadeWanted(true, true, true), "fade: tick, bar and strips")
+    t:ok(not IB.FadeWanted(true, false, true) and not IB.FadeWanted(true, true, false) and not IB.FadeWanted(nil, true, true),
+        "never while the bar or its strips are off, nor unticked")
+end)
+
+ns:Register("test", "click: Flow Top Bar's XP strips and Hide the game's XP and reputation bars", function(t)
+    local IB = ns.infoBar
+    local def
+    for _, d in ipairs(ns.settings.extraChecks or {}) do if d.label == IB.HIDE_BARS_LABEL then def = d end end
+    t:ok(def ~= nil and def.group == "screen", "the tick is under On your screen")
+    if not def then return end
+    sandbox(function(d, calls)
+        t:ok(not def.get(), "off at first")
+        t:ok(pcall(IB.SetShown, true), "the bar on")
+        local f = IB.Frame()
+        t:ok(IB.ProgressOn(), "the strips are on with the bar")
+        t:ok(calls.fade[#calls.fade] == false, "the game's bars are left alone")
+        t:ok(pcall(def.set, true) and d.infoBarHideBars == true and calls.fade[#calls.fade] == true, "ticked: faded")
+        local rows = IB.BarRows()
+        local prog
+        for _, r in ipairs(rows) do if r.kind == "progress" then prog = r end end
+        t:ok(prog ~= nil and prog.checked, "the bar's menu has the strips, ticked")
+        t:ok(prog and pcall(prog.func), "clicking it is no error")
+        t:ok(not IB.ProgressOn() and calls.fade[#calls.fade] == false, "strips off: the game's bars come back")
+        t:ok(not (f and f.prog and f.prog:IsShown()), "and the strips are gone")
+        t:ok(pcall(IB.SetProgress, true) and IB.ProgressOn() and calls.fade[#calls.fade] == true, "strips on again: faded again")
+        t:ok(pcall(IB.SetShown, false) and calls.fade[#calls.fade] == false, "the bar off: the game's bars come back")
+        t:ok(pcall(def.set, false) and d.infoBarHideBars == nil, "unticked")
+    end)
+end)
+
+ns:Register("test", "fade: the game's frames are see-through and back exactly as they were", function(t)
+    local F = ns.fade
+    t:eq(F.Step(true, false), "fade", "asked, untouched: fade")
+    t:eq(F.Step(false, true), "restore", "no longer asked: put back")
+    t:ok(F.Step(true, true) == nil and F.Step(false, false) == nil, "else leave it")
+    t:ok(F.Wanted({ a = { names = { "X" }, on = false }, b = { names = { "X" }, on = true } }, "X"), "one asker is enough")
+    t:ok(not F.Wanted({ a = { names = { "X" }, on = false } }, "X"), "none: not wanted")
+    if InCombatLockdown() then return end
+    local fr = _G.FlowTestFadeFrame or CreateFrame("Frame", "FlowTestFadeFrame", UIParent)
+    fr:SetAlpha(0.7)
+    fr:EnableMouse(true)
+    F.Set("flowtest", { "FlowTestFadeFrame" }, true)
+    t:near(fr:GetAlpha(), 0, 0.01, "faded")
+    t:ok(not fr:IsMouseEnabled(), "not clickable")
+    F.Set("flowtest", { "FlowTestFadeFrame" }, false)
+    t:near(fr:GetAlpha(), 0.7, 0.01, "its own alpha back")
+    t:ok(fr:IsMouseEnabled(), "clickable again")
+    local left = false
+    for _, n in ipairs(F.Changed()) do if n == "FlowTestFadeFrame" then left = true end end
+    t:ok(not left, "nothing of it remembered")
+    fr:Hide()
 end)

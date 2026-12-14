@@ -1148,7 +1148,8 @@ whole list, one line a feature with where to click and the version it came in, a
   bag room, durability, experience, the clock and more. Click an item for its options; right-click the bar to
   choose items and where it sits. A second tick, also off, moves the minimap and buffs down under a bar at the top.
   At the top it stops short of the minimap and buffs; "Flow Top Bar at the bottom of the screen" puts it above the
-  action bars (0.35.1001).
+  action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
+  bars" fades the game's own while they do (0.35.1002).
 - **Flow Buffs** (0.35.974; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not
   checked in game yet): a plain list under your player frame of the buffs on you with the time left, soonest
   first, at most 7 rows and then "+N more". Move it in Flow Edit Mode.

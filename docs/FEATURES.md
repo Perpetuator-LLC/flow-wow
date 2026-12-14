@@ -315,6 +315,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.1002** Flow Top Bar shows thin XP (rested paler) and reputation strips; a tick hides the game's own XP and reputation bars while they're up. *Right-click the bar, "XP and reputation strips"; Flow Settings, On your screen, "Hide the game's XP and reputation bars"*
 - **0.35.1001** Flow Top Bar stops short of the minimap and your buffs at the top, or sits above the action bars at the bottom. *Flow Settings, On your screen, "Flow Top Bar at the bottom of the screen"; right-click the bar*
 - **0.35.994** The click-casting card (hold Shift, Ctrl or Alt over a unit frame) comes up over Flow Unit Frames too. *Hold a modifier over Flow's player, target or party frame*
 - **0.35.993** Flow Unit Frames hide the game's own player and target frames while they're on (untick "Hide the game's own player and target frames" to keep them), and stand up to be dragged in Flow Edit Mode too; the Flow menu's Windows says Cooldowns, Buffs and Top Bar (Flow Cooldowns, Flow Buffs, Flow Top Bar). *Flow Settings, On your screen; Flow menu, Windows*

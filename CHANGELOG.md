@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1002
+
+- **Experience and reputation on Flow Top Bar** (not checked in game yet). "We should consider integrating the XP bar
+  and the reputation bar ... I wish it had more of a progress bar."
+  - Two thin strips hang under the bar (over it at the bottom): your experience, with rested shown as a paler
+    stretch ahead of it, and the faction you watch. Hover them for the numbers; right-click the bar, "XP and
+    reputation strips", to turn them off.
+  - A new tick, "Hide the game's XP and reputation bars" (off at first; Flow Settings, On your screen, or the bar's
+    right-click): while the strips are up, the game's own bars are see-through and not clickable, never taken
+    apart, and back as they were when you untick it or hide the bar.
+
 ## 0.35.1001
 
 - **Flow Top Bar makes room for the minimap** (not checked in game yet). "My map is overlapping the Flow Top Bar;

@@ -179,6 +179,9 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0d. Also landed while this list was written (0.35.954 to 0.35.984; all unchecked)
 
+- [ ] D4. **(0.35.1002)** With Flow Top Bar on, gain some XP. **See:** the purple strip under the bar grows, rested paler
+  ahead of it; watch a faction: a green strip; hover: the numbers. Tick "Hide the game's XP and reputation bars", in a
+  fight and out. **See:** the game's bars go see-through after the fight, come back on untick; no blocked action.
 - [ ] D3. **(0.35.1001)** `/flow infobar on`. **See:** the bar ends just left of the minimap and buffs; take or lose a
   buff that widens the row: within a few seconds the bar follows. Change the UI scale: it fits again. Tick "Flow Top
   Bar at the bottom of the screen": it sits on top of the action bars, not under them.
