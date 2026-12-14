@@ -68,7 +68,7 @@ local JOBS = {
     -- button 3 or 4 it makes that button the target button: its key runs Look's macro. Off unless ticked.)
     { "target",     { order = 80, name = "Target the quest's named mob",
         kinds = { target = true },
-        tip = "Button 3 or 4 becomes your target button: its key targets the mob your quest step names (or the names you gave Flow Look), as Flow Look's key does. "
+        tip = "Button 3 or 4 becomes your target button: its key targets the mob of the quest you selected in the game or Questie's tracker (else the mob your route's step names, or the names you gave Flow Look), as Flow Look's key does. "
             .. "Its Shift, Ctrl and Alt presses keep the button's other jobs. Off unless you tick it. Needs Flow Look's \"The mob your step names\" or a name." } },
 }
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end

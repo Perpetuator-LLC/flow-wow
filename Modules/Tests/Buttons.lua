@@ -2861,3 +2861,41 @@ ns:Register("test", "press audit: another press of a button right after is its o
     press.refused = "failed"
     t:eq(Au.Judge(press, "Thorns"), "nothing", "refused, then Thorns from another press: nothing, not something else")
 end)
+
+-- The target job follows the quest you selected in the game or Questie's tracker first, then the route's step.
+ns:Register("test", "Flow Look: the quest you selected comes first, any count; none selected or no mob: the route's step", function(t)
+    local L = ns.look
+    local db = { GetNPC = function(id)
+        if id == 777 then return { name = "Hogger" } elseif id == 778 then return { name = "Gnoll" } end
+    end }
+    local quest = { ObjectiveData = { { Type = "item", Id = 5 }, { Type = "monster", Id = 778 }, { Type = "monster", Id = 777 } } }
+    local open = {
+        { text = "Gnoll slain: 0/8", finished = false, numFulfilled = 0, numRequired = 8 },
+        { text = "Gnoll slain: 0/8", finished = false, numFulfilled = 0, numRequired = 8 },
+        { text = "Hogger slain: 0/1", finished = false, numFulfilled = 0, numRequired = 1 },
+    }
+    local s = L.SelectedSpec(424, quest, open, db)
+    t:ok(s ~= nil and s.name == "Gnoll" and s.objective == 2 and s.picked == true, "eight to kill, one kind of mob: the quest you picked qualifies (the route's step would not)")
+    local partly = { open[1], { text = "Gnoll slain: 7/8", finished = false, numFulfilled = 7, numRequired = 8 }, open[3] }
+    local s2 = L.SelectedSpec(424, quest, partly, db)
+    t:ok(s2 ~= nil and s2.name == "Gnoll", "seven of eight: still the gnoll")
+    local done = { open[1], { text = "Gnoll slain: 8/8", finished = true, numFulfilled = 8, numRequired = 8 }, open[3] }
+    local s3 = L.SelectedSpec(424, quest, done, db)
+    t:ok(s3 ~= nil and s3.name == "Hogger" and s3.objective == 3, "that objective done: the next open one")
+    local allDone = { open[1], done[2], { text = "Hogger slain: 1/1", finished = true, numFulfilled = 1, numRequired = 1 } }
+    t:eq(L.SelectedSpec(424, quest, allDone, db), nil, "everything killed: nothing to target")
+    t:eq(L.SelectedSpec(424, { ObjectiveData = { { Type = "monster", Id = { 777, 778 } } } }, { open[3] }, db), nil, "two npcs named: not guessed")
+    t:eq(L.SelectedSpec(424, quest, { open[1], { text = "Gnoll slain", finished = false }, { text = "x", finished = true } }, db), nil, "no count in the data: not guessed")
+    t:eq(L.SelectedSpec(nil, quest, open, db), nil, "no quest picked: nothing")
+    t:eq(L.SelectedSpec(424, quest, nil, db), nil, "the game's objectives unreadable: nothing")
+    -- Which quest is the picked one: the game's tracked quest, else Questie's focus.
+    local oldST, oldQ = _G.C_SuperTrack, _G.Questie
+    _G.C_SuperTrack = { GetSuperTrackedQuestID = function() return 424 end }
+    _G.Questie = { db = { char = { TrackerFocus = 9 } } }
+    t:eq(L.SelectedQuest(), 424, "the game's tracked quest first")
+    _G.C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end }
+    t:eq(L.SelectedQuest(), 9, "none tracked in the game: Questie's focus")
+    _G.Questie = { db = { char = {} } }
+    t:eq(L.SelectedQuest(), nil, "neither: the route's step decides")
+    _G.C_SuperTrack, _G.Questie = oldST, oldQ
+end)
