@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.955
+
+- **For the diagnostics: a Lua error in Flow really is kept with who called it now** (not checked in
+  game yet). An error in a small helper with 58 callers ("Nav.lua:32", twice on 0.35.935) named no
+  caller, so 0.35.938 made error records keep the lines they were called through. The error hasn't
+  come back. Checking whether the record would have worked found that on a developer install it
+  wouldn't: everything Flow runs often is timed there, and the timing caught the error and raised it
+  again from its own line, so the record would have read "called through" the timing and nothing else.
+  - The callers are now read where the error happens, before it's raised again.
+  - An error in one of Flow's event handlers was only printed in chat. It's on Flow's problems list
+    now too, with its callers.
+  - The cause of the Nav.lua:32 error itself is still not known. If it comes back, its record will
+    name the caller.
+
 ## 0.35.954
 
 - **In a party, Flow no longer blames its route planner for your party's shared route** (not checked

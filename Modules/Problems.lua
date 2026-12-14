@@ -104,7 +104,7 @@ function P.Chain(stack, skip)
     for line in stack:gmatch("[^\n]+") do
         local file, n
         if line:find("Flow[/\\]") then file, n = line:match("([%w_]+)%.lua\"?%]?:(%d+)") end
-        if file and file ~= "Problems" then
+        if file and file ~= "Problems" and file ~= "Perf" then   -- (0.35.955: nor the timing's own lines)
             local at = file .. ".lua:" .. n
             if at == skip then from = from or (#all + 1) elseif at ~= all[#all] then all[#all + 1] = at end
         end
@@ -127,9 +127,29 @@ function P.ChainNow(err)
     return P.Chain(s, skip)
 end
 -- An xpcall handler: keeps the chain for P.Caught, and hands the error on as it is.
+-- (0.35.955) The first one to see an error keeps its chain: a timed function inside another raises it again
+-- (Perf.lua P.Wrap), and the outer one's handler would see only the stack from there up.
 function P.Handler(err)
-    P.lastChain, P.lastChainFor = P.ChainNow(err), tostring(err)
+    local s, now = tostring(err), GetTime and GetTime() or 0
+    if not (P.lastChainFor == s and P.lastChainAt == now and P.lastChain) then
+        P.lastChain, P.lastChainFor, P.lastChainAt = P.ChainNow(err), s, now
+    end
     return err
+end
+-- (0.35.955) The chain for an error being recorded now: the one kept where it happened (this frame), else the
+-- stack as it stands here.
+function P.ChainFor(s)
+    if P.lastChain and P.lastChainFor == s and P.lastChainAt == (GetTime and GetTime() or 0) then return P.lastChain end
+    return P.ChainNow(s)
+end
+-- (0.35.955) What the game's error handler does with an error of Flow's (Diag.lua): on the list, with its callers.
+function P.FromHandler(s)
+    local where, what = P.LuaParts(s)
+    if not where then return nil end
+    local e = P.Note("lua error", where, what)
+    local chain = e and P.ChainFor(s)
+    if chain then e.chain = chain end
+    return e
 end
 -- fn run as pcall would, with its callers kept when it errors. -> ok, err or fn's results
 function P.Call(fn)
