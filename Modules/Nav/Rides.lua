@@ -167,6 +167,20 @@ function R.Way(a, b, class, faction, spotOf, landOf, onward)
              onward = on, onFrom = onFrom, onTo = onTo }
 end
 
+-- (0.35.960) The rides that are yours (class and faction) and can be measured: each with where the one who
+-- takes you stands and where you land (Transit.lua T.Carries makes them ways of the travel graph).
+function R.Mine()
+    local class, faction = me()
+    local out = {}
+    for _, r in ipairs(all()) do
+        if (not r.class or r.class == class) and (not r.faction or r.faction == faction) then
+            local npc, land = R.Spot(r), R.Landing(r)
+            if npc and land then out[#out + 1] = { name = r.name, say = r.say, toName = r.toName, npc = npc, land = land } end
+        end
+    end
+    return out
+end
+
 -- The planner's answer for one plan: a leg out of a ride's zone costs the
 -- ride. nil when no ride is yours (then the planner needn't ask).
 function R.PlanRide()

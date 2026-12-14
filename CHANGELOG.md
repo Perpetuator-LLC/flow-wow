@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.960
+
+- **The arrow's "Quicker:" line can say "cast, ride, then fly".** The route already knew that a
+  druid can cast Teleport: Moonglade, take the druids' flight to Thunder Bluff (or Rut'theran
+  Village) and fly on from there, but the line beside the arrow couldn't offer it: someone who
+  carries you wasn't one of the ways it weighed. Now it is, priced the same way the route prices
+  it: "Quicker: cast Teleport: Moonglade, then talk to Bunthen Plainswind (the druids' flight to
+  Thunder Bluff), then fly from Thunder Bluff to Orgrimmar". `/flow transit` lists who carries
+  you. Not checked in game yet.
+
 ## 0.35.959
 
 - **A zone's level range is the game's own when the game gives one** (not checked in game yet). The level range
