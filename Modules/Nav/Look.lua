@@ -770,7 +770,7 @@ function L.Apply()
     -- out of range, and the game's search by name only when none is in sight. The tag spell (your quick
     -- tag, else the pull) goes with it in the same press.
     local tag = L.TagSpell() or pullSpell()
-    local pick = L.PickMob(L.Candidates(names, exact, tag))
+    local pick = L.PlateOff(L.PickMob(L.Candidates(names, exact, tag)), L.PlatesOn())
     L.lastPick = pick
     local body = L.PickBody(pick, names, exact, tag)
     local macroOk = L.EnsureMacro(body)
@@ -1276,3 +1276,25 @@ end)
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
 ns:Register("menuWindow", "look", { label = "Look", title = "Flow Look", order = 70,
     tip = ns.menu.WINDOW_TIPS.Look, open = function() ns.commands.look("") end })
+
+-- (0.35.1000) Targeting by nameplate from the macro (/target nameplateN) is not checked on Forever yet, so it
+-- is opt-in: off, a live free one in sight is looked for by name as before (L.PlateOff). Keeping your target
+-- and doing nothing when all in sight are taken don't depend on it.
+function L.PlatesOn() local d = db(); return d ~= nil and d.plates == true end
+-- Pure: the pick as the setting allows. plates: the setting.
+function L.PlateOff(pick, plates)
+    if pick and pick.how == "plate" and not plates then return { how = "look", skipped = pick.skipped } end
+    return pick
+end
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "route", topic = "combat",
+        label = "Flow Look targets the mob it picked by its nameplate",
+        note = "(not tested)",
+        tip = "Not tested in the game yet. On: Flow Look's key targets the live mob nobody else has that Flow picked "
+            .. "among those in sight, by its nameplate. Off: it looks for it by name, as before (the game's search may "
+            .. "find a dead one or someone else's). Either way your live target is kept and nothing is cast on a dead one.",
+        get = function() return L.PlatesOn() end,
+        set = function(on) local d = db(); if d then d.plates = on and true or nil end; if not InCombatLockdown() then L.SafeApply() end end,
+    })
+end

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.1000
+
+- **Flow Look by nameplate is a setting, off at first** (not tested in game). Off, a live free one in sight is
+  looked for by name as before; your live target is still kept and nothing is cast on a dead one. Flow Settings,
+  Finding your way: "Flow Look targets the mob it picked by its nameplate".
+
 ## 0.35.999
 
 - **Flow Look's key picks a live mob nobody else has** (not checked in game yet). "Every time I hit the button, it

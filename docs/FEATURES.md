@@ -35,6 +35,7 @@ list to walk through.
 - **0.35.983** Send your pet as you press button 1's key (warlock, hunter; off; not checked in game). *Flow Settings, Easy keys: "Send my pet as I press button 1's key"*; diagnostics "pet"
 - **0.35.983** First-time set-up offers 1 to 4 buttons, shows them all once set, and says what button 1's key casts. *Opens with your first enemy on a new install; `/flow jobs`*
 
+- **0.35.1000** Flow Look targets the mob it picked by its nameplate: off at first, not tested. *Flow Settings, Finding your way*
 - **0.35.999** Flow Look's key never targets a dead mob or one someone else tagged, never clears or flips your live target, and casts your tag spell only when it found one; "No live <name> in range" when all in sight are taken (not checked in game). *Flow Look's key, or the job "Flow Look's key"*
 - **0.35.978** Flow Look's key as a job of button 3 or 4: that button's key targets the mob your step names; its other spells stay on Shift, Ctrl and Alt (not checked in game). *Right-click button 3 or 4, Its jobs: "Flow Look's key"*
 - **0.35.977** A job on one button only, if you want it: ticking it on a second button moves it there (off until you tick it). *Flow Settings, Easy keys: "A job is on one button only"*

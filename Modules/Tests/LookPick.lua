@@ -51,3 +51,23 @@ ns:Register("test", "click: Flow Look's press records what it picked and skipped
     t:ok(c and L.PressLine(c):find("picked none", 1, true) ~= nil, "and said in its diagnostics line")
     L.lastPick, L.seen.presses, L.current, L.lastDown = keepPick, keepSeen, keepCur, keepDown
 end)
+
+ns:Register("test", "Flow Look: targeting by nameplate is opt-in; off, the name search as before", function(t)
+    local L = ns.look
+    local p = { how = "plate", unit = "nameplate3", skipped = { dead = 1, tapped = 0, range = 0 } }
+    t:eq(L.PlateOff(p, false).how, "look", "off: by name")
+    t:eq(L.PlateOff(p, false).skipped.dead, 1, "what was skipped is still said")
+    t:eq(L.PlateOff(p, true).unit, "nameplate3", "on: by its nameplate")
+    t:eq(L.PlateOff({ how = "keep" }, false).how, "keep", "your target is kept either way")
+    t:eq(L.PlateOff({ how = "none" }, false).how, "none", "all taken: nothing either way")
+    local def
+    for _, d in ipairs(ns.settings.extraChecks or {}) do if d.label == "Flow Look targets the mob it picked by its nameplate" then def = d end end
+    t:ok(def ~= nil, "a tick in Flow Settings")
+    if def then
+        local was = def.get()
+        local ok = pcall(def.set, not was)
+        t:ok(ok and def.get() == not was, "its click turns it")
+        pcall(def.set, was)
+        t:eq(def.get(), was, "put back")
+    end
+end)
