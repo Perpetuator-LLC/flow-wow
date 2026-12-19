@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1035
+
+- **Flow Look's presses tell more in the diagnostics** (not checked in game yet): whether a press left you
+  targeting a dead mob or someone else's ("your target after: dead"), and for how many mobs in sight the game
+  didn't say whether they were in range. These say whether the search by name lands on corpses on Forever, and
+  whether out-of-range mobs can be skipped there.
+
 ## 0.35.1034
 
 - **Diagnostics: whether drop chances are known** (not checked in game yet). Each item whose tooltip lists the
