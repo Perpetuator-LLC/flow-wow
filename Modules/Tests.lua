@@ -9118,7 +9118,7 @@ ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per
             t:eq(next(f.homeTop or {}) ~= nil, def.id == "windows", def.id .. ": the ticks on their windows stand on On their windows only")
         end
     end
-    -- (0.35.1035) Pure: a topic whose ticks have all gone to their windows has nothing; On their windows needs one.
+    -- (0.35.1043) Pure: a topic whose ticks have all gone to their windows has nothing; On their windows needs one.
     local auctions = { id = "auctions", topic = "auctions", keys = { auctions = true } }
     local homed = { label = "x", topic = "auctions", window = "auctions" }
     local stays = { label = "y", topic = "auctions", general = "far-reaching" }

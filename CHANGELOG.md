@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.35.1035
+## 0.35.1043
 
 - Fixes from the review of pull requests 78 and 79 (not checked in game yet):
   - **Flow Settings' sub-pages follow "settings on their windows" (0.35.1019).** The settings that live on one
@@ -11,7 +11,7 @@
     and Ctrl + Shift at all, rather than having them there with their icons hidden: hidden, they still cast when
     pressed. A spell you gave one of its presses in Flow Buttons stays, and shows.
 
-## 0.35.1034
+## 0.35.1042
 
 - **No small icons on a button whose only job is Flow Look's key** (not checked in game yet). "My 4th button
   that only has target as a job shows extra options though and they are in the way." With Flow Look's key its only
@@ -19,7 +19,7 @@
   you gave one of those presses yourself stays. With any other job ticked beside it, it's filled as before.
   (Thanks, YourBIMpossible: pull request 79.)
 
-## 0.35.1033
+## 0.35.1041
 
 - **Flow Settings: sub-menus under Flow in Options > AddOns** (not checked in game yet). "I do not see any
   sub-menus, it should follow the same format as the other mods here." The game's left tree now lists Flow with
