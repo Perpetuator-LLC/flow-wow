@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.1042
+
+- Two lines of the developer notes (the XP bonuses in docs/ARCHITECTURE.md and its release-check heading) said 0.35.1040
+  where they meant 0.35.1036: put back. Nothing in the game changes.
+
 ## 0.35.1041
 
 - **Developer mode and settings on their windows: the loose ends** (not checked in game yet).

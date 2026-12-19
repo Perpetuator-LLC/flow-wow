@@ -61,7 +61,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] Choose Level it as I go. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
 - [ ] Right-click the arrow (profession steps on). **See:** "What to do with Alchemy" and its choices, ticked as in Flow Professions.
 
-## 0t. Get my XP bonuses (0.35.1030, 0.35.1040; unchecked)
+## 0t. Get my XP bonuses (0.35.1030, 0.35.1036; unchecked)
 
 - [ ] No Well Fed dishes, no Cooking materials, a vendor's Well Fed food seen before: **See:** "Buy N ..." at that vendor, with its price; `/reload`, the diagnostics' "xp bonuses" list "to buy" and each chain quest's place ("picked up at the object ...").
 - [ ] Route menu: tick Get my XP bonuses (it says not checked in game yet). **See:** the next Cozy Sleeping Bag quest (Stepping Stones) as an Accept step at its object, with "For the Cozy Sleeping Bag: about +3% XP" and, for Horde in Westfall, "Alliance land".
