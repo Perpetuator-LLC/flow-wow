@@ -181,8 +181,10 @@ function P.Fill()
     if grow and not chosen then o.growAuto:LockHighlight() else o.growAuto:UnlockHighlight() end
     -- No pane of its own (EditFrames.lua): its size and Reset size.
     local plain = def == nil
-    o.size:SetShown(plain); o.reset:SetShown(plain)
-    if plain then
+    local fr = ns:Get("editFrame", key)
+    local sized = plain and not (fr and fr.noSize)   -- (0.35.1037: Flow Top Bar's height is its own setting)
+    o.size:SetShown(sized); o.reset:SetShown(sized)
+    if sized then
         local h = ns.editFrames and ns.editFrames.handles[key]
         local s = h and h.target and h.target:GetScale() or 1
         o.size:SetText(string.format("Size: %d%%", math.floor(s * 100 + 0.5)))

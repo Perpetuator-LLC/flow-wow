@@ -863,6 +863,7 @@ build = function()
     -- Ctrl + drag moves it, Ctrl + mouse wheel resizes it (MoveHandle.lua), as every Flow button.
     if ns.MoveHandle then
         btn.handle = ns:MoveHandle(btn, { name = "Flow Look", save = function() return db() end,
+            pane = "look", editAlso = function() return ns.FlowEditing ~= nil and ns.FlowEditing() end,   -- (0.35.1037: Flow Edit Mode too)
             tip = function(tt)
                 local dd = db() or {}
                 for i, r in ipairs(L.TipRows(dd.names, dd.key, "target", true)) do tt:AddLine(r, i == 1 and 1 or 0.8, i == 1 and 0.82 or 0.8, i == 1 and 0 or 0.8, i > 1) end

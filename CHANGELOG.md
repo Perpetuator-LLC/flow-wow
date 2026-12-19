@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.1037
+
+- **Flow Top Bar and Flow Look in Flow Edit Mode** (not checked in game yet).
+  - Flow Top Bar stands up with the rest when it's set free (right-click it: where it goes) and not locked: drag it;
+    docked at the top or bottom it spans the screen and stays put. Its height stays its own setting, so selecting it
+    shows no size.
+  - Flow Look stands up in Flow Edit Mode too (it needed Ctrl before); click it for its size and Reset size.
+  - The diagnostics have a "flow edit mode" section: each element, its handle, the size Flow Edit Mode keeps and the
+    size it has now, with "SIZE CLASH" where something else sizes it.
+
 ## 0.35.1036
 
 - **Get my XP bonuses buys Well Fed food** (not checked in game yet): with nothing to cook, a step "Buy 8 Vendor Bread"

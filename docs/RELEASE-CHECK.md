@@ -54,12 +54,18 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] Choose Level it as I go. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
 - [ ] Right-click the arrow (profession steps on). **See:** "What to do with Alchemy" and its choices, ticked as in Flow Professions.
 
-## 0t. Get my XP bonuses (0.35.1030, 0.35.1036; unchecked)
+## 0t. Get my XP bonuses (0.35.1030, 0.35.1037; unchecked)
 
 - [ ] No Well Fed dishes, no Cooking materials, a vendor's Well Fed food seen before: **See:** "Buy N ..." at that vendor, with its price; `/reload`, the diagnostics' "xp bonuses" list "to buy" and each chain quest's place ("picked up at the object ...").
 - [ ] Route menu: tick Get my XP bonuses (it says not checked in game yet). **See:** the next Cozy Sleeping Bag quest (Stepping Stones) as an Accept step at its object, with "For the Cozy Sleeping Bag: about +3% XP" and, for Horde in Westfall, "Alliance land".
 - [ ] With fewer than 5 Well Fed dishes and materials for a Well Fed recipe you know: **See:** "Cook N ..." on the route. Untick: the chain and the cooking step go.
 - [ ] Own the bag, buff gone, in a city: **See:** a bag icon above the key; out questing: none. Eat a Well Fed dish and lie in the bag, `/reload`: the diagnostics' "xp bonuses" say "read from the game here" and the steps lose "about".
+
+## 0t. Flow Top Bar and Flow Look in Flow Edit Mode (0.35.1037; unchecked)
+
+- [ ] Set Flow Top Bar free (its right-click), then Flow Edit Mode. **See:** an outline on it; drag it; /reload: it stays. Docked at the top: no outline.
+- [ ] Turn Flow Look on, Flow Edit Mode. **See:** an outline on it without Ctrl; click it: the window says Flow Look with its size.
+- [ ] `/reload`, `tools\read-diag.ps1`: a "flow edit mode" section with a line for each element and no SIZE CLASH.
 
 ## 0s. What a swap moved; the grid fits (0.35.1023; unchecked)
 

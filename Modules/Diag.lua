@@ -264,6 +264,7 @@ function D:Snapshot(reason, spread)
         { "roll window", function() if ns.rollWindow then for _, l in ipairs(ns.rollWindow.Lines()) do print(l) end end end },   -- (0.35.941: Gear/RollWindow.lua)
         { "buttons up", function() if ns.extraButtons and ns.extraButtons.UpLines then for _, l in ipairs(ns.extraButtons.UpLines()) do print(l) end end end },
         { "moving buttons", function() if ns.MoveLines then for _, l in ipairs(ns.MoveLines()) do print(l) end end end },
+        { "flow edit mode", function() if ns.editFrames and ns.editFrames.Lines then for _, l in ipairs(ns.editFrames.Lines()) do print(l) end end end },   -- (0.35.1037: EditFrames.lua)
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
         -- (0.35.957: each dungeon's levels as the game has them beside Flow's guess. Nav/DungeonLevels.lua)
         { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },

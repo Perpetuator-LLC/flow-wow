@@ -22,6 +22,17 @@ ns:OnLoad(function(db) db.editScale = db.editScale or {} end)
 ns:Register("editFrame", "tracker", { name = "Flow Tracker", frame = "FlowTracker" })
 ns:Register("editFrame", "arrow", { name = "the arrow", frame = "FlowNavArrow" })
 ns:Register("editFrame", "meters", { name = "Flow Meters", frame = "FlowMeters" })
+-- (0.35.1037) Flow Top Bar: a handle only while it's free (docked at the top or bottom it spans the screen and
+-- has nowhere to go) and not locked. Its own OnDragStop saves only a drag it began (self.moving), so that's set
+-- first. No size: its height is its own setting (right-click it).
+ns:Register("editFrame", "topbar", { name = "Flow Top Bar", frame = "FlowInfoBar", noSize = true, moving = true,
+    wanted = function()
+        local s = ns.db and ns.db.screen or {}
+        return s.infoBarDock == "free" and not s.infoBarLocked
+    end })
+-- (0.35.1037) Flow Look has a handle of its own (Ctrl, Nav/Look.lua); it stands in Flow Edit Mode too (editAlso)
+-- and is selected like the rest: listed here for its pane, its handle kept.
+ns:Register("editFrame", "look", { name = "Flow Look", frame = "FlowLookButton", own = true })
 
 function EF.Saved(key)
     ns.db.editScale = ns.db.editScale or {}
@@ -45,12 +56,18 @@ function EF.Ensure()
     local n = 0
     for key, def in ns:Each("editFrame") do
         local f = EF.FrameOf(def)
-        if f and not EF.handles[key] then
+        if f and not EF.handles[key] and def.own then
+            EF.handles[key] = f.handle   -- (its own: nil until that file made it)
+        elseif f and not EF.handles[key] then
+            local wanted = def.wanted
             EF.handles[key] = ns:MoveHandle(f, { name = def.name, edit = true, pane = key,
+                off = wanted and function() local ok, w = pcall(wanted); return not (ok and w) end or nil,
+                wheel = def.noSize and function() return true end or nil,
                 save = function() return EF.Saved(key) end,
                 -- (Its own save: the frame's own drag-stop keeps the place where it always did.)
                 onDone = function()
                     local stop = f:GetScript("OnDragStop")
+                    if def.moving then f.moving = true end
                     if stop then pcall(stop, f) end
                 end })
         end
@@ -65,7 +82,32 @@ function EF.ApplySizes()
     for key, def in ns:Each("editFrame") do
         local s = ns.db.editScale and ns.db.editScale[key]
         local f = EF.FrameOf(def)
-        if f and s and s.scale and f.SetScale then pcall(f.SetScale, f, ns.ClampScale(s.scale)) end
+        if f and s and s.scale and f.SetScale and not def.own and not def.noSize then pcall(f.SetScale, f, ns.ClampScale(s.scale)) end
     end
 end
 ns:On("PLAYER_LOGIN", function() C_Timer.After(3, function() EF.ApplySizes() end) end)
+
+-- (0.35.1037) For the diagnostics ("flow edit mode"): each element, its handle, the size kept here and the size it
+-- has now. A size here that differs from the frame's means something else sizes it too (its own setting): a
+-- conflict to fix, not to guess at.
+-- Pure: does the size kept here differ from the frame's own now (for one Flow sizes)?
+function EF.Clash(kept, now, def)
+    if not (kept and now) or (def and (def.own or def.noSize)) then return false end
+    return math.abs(kept - now) > 0.01
+end
+function EF.Lines()
+    local out = {}
+    for key, def in ns:Each("editFrame") do
+        local f = EF.FrameOf(def)
+        local s = ns.db and ns.db.editScale and ns.db.editScale[key]
+        local now = f and f.GetScale and f:GetScale() or nil
+        local kept = s and s.scale or nil
+        local clash = EF.Clash(kept, now, def)
+        out[#out + 1] = string.format("%s: %s, handle %s, size kept %s, now %s%s", key, f and "built" or "not built",
+            EF.handles[key] and "yes" or "no", kept and string.format("%.2f", kept) or "none",
+            now and string.format("%.2f", now) or "?", clash and "  SIZE CLASH: something else sizes it" or "")
+    end
+    local P = ns.editPanes
+    out[#out + 1] = "selected: " .. tostring(P and P.selected or "?") .. ", in Flow Edit Mode: " .. tostring(ns.FlowEditing and ns.FlowEditing() or false)
+    return out
+end
