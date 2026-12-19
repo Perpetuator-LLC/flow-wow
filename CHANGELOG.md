@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.1034
+
+- **Diagnostics: whether drop chances are known** (not checked in game yet). Each item whose tooltip lists the
+  creatures that drop it notes once, in the diagnostics log, how many droppers Flow found and how many came with a
+  drop chance, so a tooltip without percentages can be told apart from a missing chance in the quest data.
+
 ## 0.35.1033
 
 - **On a zeppelin or boat, the route is planned from where it arrives, and held** (not checked in game yet). The

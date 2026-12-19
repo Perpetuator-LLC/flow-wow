@@ -129,6 +129,17 @@ function IS.ListLines(info)
     return out
 end
 
+-- Pure (0.35.1034): the diagnostics line for an item's droppers, once per item a session (its sources are
+-- cached): how many the data lists, how many Flow could name, how many came with a drop chance. "0 with a
+-- chance" on every item means QuestieDB.GetItemDroprate gives nothing on this client, and the tooltip shows
+-- names without percentages.
+function IS.RateLine(id, npcIds, droppers)
+    local rated = 0
+    for _, m in ipairs(droppers or {}) do if tonumber(m.rate) then rated = rated + 1 end end
+    return string.format("item %s: %d droppers in the data, %d named, %d with a drop chance", tostring(id),
+        #(npcIds or {}), #(droppers or {}), rated)
+end
+
 -------------------------------------------------------------------------------
 -- What the data says about one item (kept: an item's sources don't change)
 -------------------------------------------------------------------------------
@@ -167,6 +178,8 @@ function IS.Info(id)
             local okD, droppers = pcall(Q and Q.DroppersOf or function() return {} end, id, drops)
             c.droppers = okD and type(droppers) == "table" and droppers or {}
             c.dropName = c.droppers[1] and c.droppers[1].name or nil
+            -- (0.35.1034) Whether this client's QuestieDB gives drop chances at all: unknown until read in game.
+            if #drops > 0 and ns.Log then pcall(ns.Log, ns, "itemsource", IS.RateLine(id, drops, c.droppers)) end
             local objs = type(item.objectDrops) == "table" and item.objectDrops or {}
             c.objects = #objs
             c.objectNames = {}
