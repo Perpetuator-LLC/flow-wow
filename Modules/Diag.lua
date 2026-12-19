@@ -133,6 +133,7 @@ function D:Snapshot(reason, spread)
         { "skills", function() if c.skills then c.skills("") end end },
         { "recipes read", function() if ns.recipes and ns.recipes.Lines then for _, l in ipairs(ns.recipes.Lines(nil, time())) do print(l) end end end },   -- (0.35.922: Recipes.lua)
         { "talents", function() c.talents("dump") end },
+        { "trainer", function() if ns.trainerAdvice and ns.trainerAdvice.Lines then for _, l in ipairs(ns.trainerAdvice.Lines()) do print(l) end end end },   -- (0.35.1032: Advisor/Builtins.lua)
         { "fights", function() c.fights("") end },
         { "choices", function() if c.choices then c.choices("") end end },
         { "press audit", function() if c.audit then c.audit("") end end },

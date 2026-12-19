@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1043
+
+- **A spell that needs a talent stays quiet until you take the talent** (not checked in game yet). "It says Insect
+  Swarm after you take its talent ... it should tell me that after I've done that." A spell your class trainer shows
+  red until you take its talent (Insect Swarm, Lacerate, and the same for every class) no longer shows in Flow
+  Improvements, and the class trainer step no longer lists it. Take the talent and "Train Insect Swarm at your class
+  trainer" shows up as usual. If you want to know before, hover the talent in Flow Talents: it says the trainer has
+  more ranks once you take it.
+- Flow now notes which trainer spells wait on a talent when you open your class trainer, and shares that with game
+  facts (`/flow places share`), so it stays quiet even where the game's talent sheet can't be read.
+
 ## 0.35.1042
 
 - Two lines of the developer notes (the XP bonuses in docs/ARCHITECTURE.md and its release-check heading) said 0.35.1040

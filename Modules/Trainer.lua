@@ -56,6 +56,42 @@ local function listAvailable()
     if not any then ns:Print("nothing new to learn here right now.") end
 end
 
+-- (0.35.1032) The spell a red line asks for first, as the trainer names it (the classic
+-- calls GetTrainerServiceNumAbilityReq / GetTrainerServiceAbilityReq: Insect Swarm's second
+-- rank asks for its first, which only the talent gives). nil when this client has no such
+-- call or names nothing missing.
+local function abilityNeed(i)
+    if not (GetTrainerServiceNumAbilityReq and GetTrainerServiceAbilityReq) then return nil end
+    local okN, n = pcall(GetTrainerServiceNumAbilityReq, i)
+    if not (okN and type(n) == "number") then return nil end
+    for j = 1, n do
+        local ok, name, has = pcall(GetTrainerServiceAbilityReq, i, j)
+        if ok and type(name) == "string" and name ~= "" and not has then
+            return (name:gsub("%s*%(.-%)$", ""))   -- ("Insect Swarm (Rank 1)": the spell's name)
+        end
+    end
+    return nil
+end
+
+-- Pure (0.35.1032): the red lines a talent you haven't taken stands behind, read at the
+-- trainer: red at your level, a spell you don't know, and either the spell itself or what
+-- the trainer says it needs first is one of your talents. Those are kept as game facts
+-- (Facts.lua NoteTalentSpell) so every character, and every Flow player who shares, knows
+-- to say nothing of them until the talent is taken, even where the talent sheet can't be read.
+--   services: the read lines ({ name, category, level, needs }); nodes: ns.talents.Read();
+--   level: yours now; known: your spells. -> { names }
+function TR.TalentGated(services, nodes, level, known)
+    local isTalent, out = {}, {}
+    for _, n in ipairs(nodes or {}) do if n.name then isTalent[n.name] = true end end
+    for _, s in ipairs(services or {}) do
+        if s.category == "unavailable" and (s.level or 0) <= (level or 0) and not (known and known[s.name])
+            and (isTalent[s.name] or (s.needs and isTalent[s.needs])) then
+            out[#out + 1] = s.name
+        end
+    end
+    return out
+end
+
 -- Remember what the trainer offers, so the advisor can say "you can train X
 -- now" later, using the real list for this game version.
 local function record()
@@ -69,6 +105,7 @@ local function record()
                 name = name, sub = sub or "", category = category, modern = modern,
                 level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0,
                 cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0,
+                needs = category == "unavailable" and abilityNeed(i) or nil,
             }
         end
     end
@@ -82,6 +119,17 @@ local function record()
     if ns.facts and ns.facts.TrainerRead then
         local _, class = UnitClass("player")
         pcall(ns.facts.TrainerRead, class, list, UnitLevel("player"), ns.rotation and ns.rotation:KnownSpells() or nil)
+    end
+    -- (0.35.1032) Red for a talent you haven't taken: kept as a fact, and said once in the log.
+    if ns.facts and ns.facts.NoteTalentSpell then
+        local _, class = UnitClass("player")
+        local okT, nodes = pcall(function() return ns.talents and ns.talents.Read and (ns.talents.Read()) end)
+        local known = ns.rotation and ns.rotation:KnownSpells() or {}
+        for _, name in ipairs(TR.TalentGated(list, okT and nodes or nil, UnitLevel("player"), known)) do
+            if ns.facts.NoteTalentSpell(ns.db.facts and ns.db.facts.talentSpells, class, name) then
+                ns:Log("facts", string.format("%s: %s is red at the trainer until you take its talent: not advised until then", class, name))
+            end
+        end
     end
 end
 

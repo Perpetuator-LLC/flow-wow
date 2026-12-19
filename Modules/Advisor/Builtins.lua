@@ -58,7 +58,9 @@ function T.TalentState(name, nodes)
 end
 -- (0.35.766) talent: "untaken" when the spell is a talent of yours you haven't taken (T.TalentState):
 -- "Insect Swarm: after something first (it was red at the trainer)" said nothing. It's a Balance
--- talent; the trainer shows it red until you take it.
+-- talent; the trainer shows it red until you take it. (0.35.1032: the advisor asks T.Gated
+-- first, so a talent's spell before its talent never reaches this; the words stay for a caller
+-- that passes "untaken" on purpose.)
 function T.WaitsFor(needs, known, category, level, seenAt, talent)
     if needs and not known[needs] then return needs end
     if needs then return nil end   -- (you have what it needs now)
@@ -67,6 +69,74 @@ function T.WaitsFor(needs, known, category, level, seenAt, talent)
         return "something Flow can't tell: it was red at the trainer at your level (a talent or a quest)"
     end
     return nil
+end
+
+-- Pure (0.35.1032): does a talent you haven't taken stand between you and this spell?
+-- "It says Insect Swarm after you take its talent. If I'm not ready to spec into it, it
+-- shouldn't be sitting there warning me the whole time." A spell a talent teaches (the trainer
+-- shows its ranks red until you take it) is nobody's errand until the talent is yours: no
+-- advice, no line in the trainer step, nothing.
+--   nodes: ns.talents.Read() (the game's talent sheet); known: your spells;
+--   factTalent: a trainer showed it red for its talent (Facts.lua, yours or shared);
+--   needs: the spell the trainer said it asks for first (Trainer.lua, s.needs).
+-- -> "untaken" | "taken" | nil (not a talent's spell, as far as Flow can tell)
+function T.TalentGate(name, nodes, known, factTalent, needs)
+    local st = T.TalentState(name, nodes)
+    if not st and needs and needs ~= name then st = T.TalentState(needs, nodes) end
+    if st then return st end
+    -- (The sheet can't be read, or doesn't name it: a talent teaches the spell itself, so
+    -- once it's in your spellbook the talent is yours.)
+    if factTalent then return (known and known[name]) and "taken" or "untaken" end
+    return nil
+end
+-- Pure: does that keep the spell off every list? Not once you know it (a talent of the same
+-- name as a spell you already have isn't what stands in its way).
+function T.Gated(name, nodes, known, factTalent, needs)
+    return not (known and known[name]) and T.TalentGate(name, nodes, known, factTalent, needs) == "untaken"
+end
+-- The spells kept quiet by the last check, for the diagnostics and Flow Talents' tooltips.
+T.quiet = {}
+
+local function factTalent(name)
+    return ns.facts and ns.facts.TalentSpell and ns.facts.TalentSpell(classToken(), name) or false
+end
+
+-- Pure: the words Flow Talents' tooltip adds for a talent whose spell your class trainer
+-- teaches more of (said there, where you choose to look, and nowhere else).
+--   trainerHas: the trainer listed it, or a trainer showed it red for this talent. -> text or nil
+function T.TalentTip(rank, trainerHas)
+    if not trainerHas then return nil end
+    if (rank or 0) > 0 then return "Your class trainer teaches its higher ranks: Flow tells you when one is yours to train." end
+    return "Take it, and your class trainer teaches its higher ranks (red there until then). Flow mentions them only after you take it."
+end
+function T.TrainerHas(name)
+    for _, s in ipairs(ns.db.trainer and ns.db.trainer.services or {}) do
+        if s.name == name then return true end
+    end
+    return factTalent(name)
+end
+
+-- "--- trainer" in the diagnostics: what the trainer read said, and why each red line is or
+-- isn't advised (a talent you haven't taken, one you have, or nothing Flow knows of).
+function T.Lines()
+    local tr = ns.db.trainer or {}
+    local okT, nodes = pcall(function() return ns.talents and ns.talents.Read and (ns.talents.Read()) end)
+    nodes = okT and type(nodes) == "table" and nodes or {}
+    local known = ns.rotation and ns.rotation:KnownSpells() or {}
+    local out = { string.format("Flow: class trainer %s read at level %s: %d line(s); talents read now: %d", tostring(tr.npc),
+        tostring(tr.seenAt), #(tr.services or {}), #nodes) }
+    for _, s in ipairs(tr.services or {}) do
+        if s.category == "unavailable" then
+            local fact = factTalent(s.name)
+            local gate = T.TalentGate(s.name, nodes, known, fact, s.needs)
+            out[#out + 1] = string.format("  red: %s%s (asks level %s%s): talent %s%s; %s", s.name,
+                (s.sub and s.sub ~= "") and (" " .. s.sub) or "", tostring(s.level),
+                s.needs and (", needs " .. s.needs) or "", tostring(gate or "none known"),
+                fact and " (a fact)" or "", known[s.name] and "you know it" or "you don't know it")
+        end
+    end
+    out[#out + 1] = "  kept quiet (a talent you haven't taken): " .. (#T.quiet > 0 and table.concat(T.quiet, ", ") or "none")
+    return out
 end
 
 local CATEGORY_WORDS = { available = true, unavailable = true, used = true }
@@ -78,6 +148,7 @@ ns:Register("advisor", "trainer", {
         local known = ns.rotation:KnownSpells()
         local okT, talentNodes = pcall(function() return ns.talents and ns.talents.Read and (ns.talents.Read()) end)
         talentNodes = okT and talentNodes or nil
+        local quiet = {}
 
         -- 1. The real list from your last class-trainer visit.
         for _, s in ipairs(ns.db.trainer.services or {}) do
@@ -95,10 +166,16 @@ ns:Register("advisor", "trainer", {
             if known[s.name] and firstRank then learnable = false end
             if s.category == "used" then learnable = false end
             local info = classSpellInfo(s.name)
+            -- (0.35.1032) A talent's spell before you take the talent: not a word (T.TalentGate).
+            local gated = T.Gated(s.name, talentNodes, known, factTalent(s.name), s.needs)
+            if gated then
+                learnable, listed[s.name] = false, true
+                quiet[#quiet + 1] = s.name
+            end
             -- Waits for another spell first (Demoralizing Roar: Bear Form, from
             -- a class quest), or was red at the trainer for something other
             -- than your level: listed as waiting, not "go train" (0.35.142).
-            local waitFor = T.WaitsFor(info and info.needs, known, s.category, s.level, ns.db.trainer.seenAt, T.TalentState(s.name, talentNodes))
+            local waitFor = not gated and T.WaitsFor(info and info.needs, known, s.category, s.level, ns.db.trainer.seenAt, T.TalentState(s.name, talentNodes)) or nil
             if learnable and waitFor and not known[s.name] then
                 out[#out + 1] = {
                     importance = 40,
@@ -125,7 +202,12 @@ ns:Register("advisor", "trainer", {
         -- 2. Guide data for spells you've never seen at a trainer yet.
         for _, s in ipairs(ns:Get("classSpells", classToken()) or {}) do
             local waitFor = s.needs and not known[s.needs] and s.needs or nil
-            if s.level <= level and not known[s.spell] and not listed[s.spell] and waitFor then
+            if s.level <= level and not known[s.spell] and not listed[s.spell]
+                and T.Gated(s.spell, talentNodes, known, factTalent(s.spell)) then
+                -- (0.35.1032) A talent's spell: quiet until the talent is yours.
+                listed[s.spell] = true
+                quiet[#quiet + 1] = s.spell
+            elseif s.level <= level and not known[s.spell] and not listed[s.spell] and waitFor then
                 out[#out + 1] = {
                     importance = 40,
                     text = string.format("%s: after %s", s.spell, waitFor),
@@ -165,6 +247,7 @@ ns:Register("advisor", "trainer", {
                 }
             end
         end
+        T.quiet = quiet
         return out
     end,
 })

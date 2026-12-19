@@ -384,6 +384,10 @@ local function showTip(self)
     else
         GameTooltip:AddLine("Not in Flow's build.", 0.6, 0.6, 0.6)
     end
+    -- (0.35.1032) A talent whose spell the trainer has more ranks of: said here, never as advice.
+    local TA = ns.trainerAdvice
+    local tip = TA and TA.TalentTip and TA.TalentTip(node.rank, TA.TrainerHas(node.name))
+    if tip then GameTooltip:AddLine(tip, 0.6, 0.8, 1, true) end
     GameTooltip:Show()
 end
 

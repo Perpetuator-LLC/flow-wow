@@ -7,6 +7,7 @@
   What's shared: game facts only.
     S  what a class trainer lists: class, spell, rank, the level it asks, its price
     L  a spell of Flow's class list that no trainer had up to a level
+    T  a spell a class trainer shows red until you take its talent (class, spell)
     Q  where a quest's objective was done or the quest handed in (quest number, map spot)
     R  what a creature's kill does to a faction's reputation (NPC number, faction, amount, name)
     N  a creature seen to give no reputation in a number of kills
@@ -86,10 +87,14 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
-    if ($f[0] -eq 'S' -and $f.Count -eq 6) {
+    if ($f[0] -eq 'T' -and $f.Count -eq 3) {
+        # A spell red at the trainer until you take its talent (Flow 0.35.1032, Trainer.lua TR.TalentGated).
+        if (-not (Test-Class $f[1]) -or -not (Test-Name $f[2])) { $bad++; continue }
+        $inTalent[$f[1] + '|' + $f[2]] = @{ class = $f[1]; name = $f[2] }
+    } elseif ($f[0] -eq 'S' -and $f.Count -eq 6) {
         $level = 0; $cost = 0
         if (-not (Test-Class $f[1]) -or -not (Test-Name $f[2]) -or ($f[3] -ne '' -and -not (Test-Name $f[3])) `
             -or -not [int]::TryParse($f[4], [ref]$level) -or -not [int]::TryParse($f[5], [ref]$cost) `
@@ -173,9 +178,14 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
+        $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
+        if ($m.Success) {
+            $talent[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ class = $m.Groups[1].Value; name = $m.Groups[2].Value }
+            continue
+        }
         $m = [regex]::Match($l, '^\s*-- R\|(\d+)\|([^|]+)\|(-?\d+)\|(-?\d+)\|([01])\|(.*?)\s*$')
         if ($m.Success) {
             $rep[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ npc = [int]$m.Groups[1].Value; faction = $m.Groups[2].Value
@@ -268,6 +278,7 @@ foreach ($key in $inLacks.Keys) {
     if (-not $lacks.ContainsKey($key)) { $lacks[$key] = $n; $added++ }
     elseif ($n.level -gt $lacks[$key].level) { $lacks[$key].level = $n.level; $updated++ }
 }
+foreach ($key in $inTalent.Keys) { if (-not $talent.ContainsKey($key)) { $talent[$key] = $inTalent[$key]; $added++ } }
 $taught = @{}
 foreach ($s in $spells.Values) { $taught[$s.class + '|' + $s.name] = $true }
 foreach ($key in @($lacks.Keys)) { if ($taught.ContainsKey($key)) { $lacks.Remove($key); $updated++ } }
@@ -354,6 +365,7 @@ $sb = New-Object System.Text.StringBuilder
 foreach ($key in (Sorted $spells.Keys)) { $s = $spells[$key]; [void]$sb.AppendLine(('-- S|{0}|{1}|{2}|{3}|{4}' -f $s.class, $s.name, $s.rank, $s.level, $s.cost)) }
 foreach ($key in (Sorted $lacks.Keys)) { $s = $lacks[$key]; [void]$sb.AppendLine(('-- L|{0}|{1}|{2}' -f $s.class, $s.name, $s.level)) }
 foreach ($key in (Sorted $first.Keys)) { $s = $first[$key]; [void]$sb.AppendLine(('-- F|{0}|{1}|{2}' -f $s.class, $s.name, $s.level)) }
+foreach ($key in (Sorted $talent.Keys)) { $s = $talent[$key]; [void]$sb.AppendLine(('-- T|{0}|{1}' -f $s.class, $s.name)) }
 foreach ($key in (Sorted $spots.Keys)) {
     $parts = $key -split '\|'
     foreach ($p in $spots[$key]) { [void]$sb.AppendLine(('-- Q|{0}|{1}|{2}|{3}|{4}' -f $parts[0], $parts[1], $p.map, (Format-Num $p.x), (Format-Num $p.y))) }
@@ -468,6 +480,16 @@ foreach ($key in $levelKeys) {
     $luaKey = $(if ($e.wing) { "$($e.area):$($e.wing)" } else { "$($e.area)" })
     $hiPart = $(if ($e.hi -gt 0) { ", hi = $($e.hi)" } else { '' })
     [void]$sb.AppendLine(('        ["{0}"] = {{ lo = {1}{2} }},' -f $luaKey, $e.lo, $hiPart))
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    talentSpells = {')
+$classes = Sorted (@($talent.Values | ForEach-Object { $_.class }) | Select-Object -Unique)
+foreach ($class in $classes) {
+    [void]$sb.AppendLine("        $class = {")
+    foreach ($key in (Sorted ($talent.Keys | Where-Object { $talent[$_].class -eq $class }))) {
+        [void]$sb.AppendLine(('            ["{0}"] = true,' -f $talent[$key].name))
+    }
+    [void]$sb.AppendLine('        },')
 }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    xpBuffs = {')

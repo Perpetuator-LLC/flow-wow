@@ -25,6 +25,9 @@
 --            (Quests/EscortFoes.lua, 0.35.869)
 --   dungeonLevels  a dungeon's levels as the game's group finder lists them
 --            (Nav/DungeonLevels.lua, 0.35.957)
+--   talentSpells  a spell a class trainer shows red until you take its talent
+--            (Trainer.lua TR.TalentGated, 0.35.1032): Flow says nothing of it
+--            until the talent is yours
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -48,7 +51,27 @@ ns:OnLoad(function(saved)
     saved.facts.lacks = saved.facts.lacks or {}
     saved.facts.first = saved.facts.first or {}
     saved.facts.givers = saved.facts.givers or {}
+    saved.facts.talentSpells = saved.facts.talentSpells or {}
 end)
+
+-- Pure (0.35.1032): a spell the trainer shows red until you take its talent. -> true when new
+function F.NoteTalentSpell(into, class, name)
+    if not (type(into) == "table" and type(class) == "string" and type(name) == "string" and name ~= "") then return false end
+    into[class] = into[class] or {}
+    if into[class][name] then return false end
+    into[class][name] = true
+    return true
+end
+-- Is this one of those? Yours first, then what came with Flow.
+function F.TalentSpell(class, name, own, sharedFacts)
+    own = own or (ns.db and ns.db.facts) or {}
+    sharedFacts = sharedFacts or F.Shared()
+    for _, src in ipairs({ own, sharedFacts }) do
+        local list = src.talentSpells and src.talentSpells[class]
+        if list and list[name] then return true end
+    end
+    return false
+end
 
 -- A spell's key: its name, with its rank where the game gives one.
 function F.SpellKey(name, rank)
@@ -234,8 +257,11 @@ end
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {} }
     for _, data in ns:Each("sharedFacts") do
+        for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
+            for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
+        end
         for class, list in pairs(data.first or {}) do
             shared.first[class] = shared.first[class] or {}
             for name, lv in pairs(list) do
@@ -336,6 +362,7 @@ end
 --   "S|CLASS|spell|rank|level|cost"   a trainer's line (rank may be empty)
 --   "L|CLASS|spell|level"             a class-list spell no trainer had up to that level
 --   "F|CLASS|spell|level"             the level a trainer first teaches a spell
+--   "T|CLASS|spell"                   a spell red at the trainer until you take its talent (0.35.1032)
 --   "Q|questID|index|map|x|y"         where an objective was done (index: a number, or "done")
 --   "O|questID|npcID|level|map|x|y|title"  a quest an NPC offers that the quest data doesn't have
 --                                     (NewQuests.lua; not one that's gone from its NPC)
@@ -365,6 +392,11 @@ function F.ShareLines(facts, spots)
     for class, list in pairs(facts and facts.first or {}) do
         for name, lv in pairs(list) do
             if clean(class) and clean(name) then lines[#lines + 1] = string.format("F|%s|%s|%d", class, name, lv) end
+        end
+    end
+    for class, list in pairs(facts and facts.talentSpells or {}) do   -- (0.35.1032)
+        for name in pairs(list) do
+            if clean(class) and clean(name) then lines[#lines + 1] = string.format("T|%s|%s", class, name) end
         end
     end
     for quest, by in pairs(spots or {}) do
