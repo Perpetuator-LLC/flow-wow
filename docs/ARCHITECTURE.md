@@ -611,12 +611,15 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   `synonyms` and `S.SYNONYMS` add other words for it); `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
-  Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`, and one for the
-  suggested WoW settings (`S.SUBPAGES`: `id`, `title`, `keys` the places it draws, `keyBlock`, `suggest`), registered
+  (0.35.1033, pull request 78) Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`, one
+  for "On their windows" and one for the suggested WoW settings (`S.SUBPAGES`: `id`, `title`, `keys` the places it draws,
+  `keyBlock`, `windows`, `suggest`; only those with something on them, `S.SubpagesInUse`: a topic whose ticks all went to their
+  windows is left out, and `S.ROW_TOPICS` names the topics the page's own rows are filed under), registered
   with `Settings.RegisterCanvasLayoutSubcategory` (the older `InterfaceOptions_AddCategory` with `parent = "Flow"`
   otherwise). Each is built the first time it's shown, out of a fight (`S.ShowSub`, `build(parent, "subject", only)`),
   from the same `addRow` builders, so a tick is the same row on the main page and its sub-page; the keys and the
   search belong to the main page and General and Appearance only. `S:Open(section)` takes a sub-page's id.
+  "On their windows" is drawn on its own sub-page only, and the developer-mode taps (`S.PageEnd`) on the main page only.
   (0.35.714) `editMode = true` lists a tick in Flow Edit Mode (`Modules/EditMode.lua`, `/flow edit`): every
   Flow feature on at once, a box over each (`frame`: a global name or a function returning the frame;
   `editPlace`: the panel section), Show or Hide each, Done keeps it, Put back returns it. Only ticks

@@ -1,23 +1,34 @@
 # Changelog
 
+## 0.35.1035
+
+- Fixes from the review of pull requests 78 and 79 (not checked in game yet):
+  - **Flow Settings' sub-pages follow "settings on their windows" (0.35.1019).** The settings that live on one
+    window had been drawn again at the end of every sub-page; they now have a sub-page of their own, "On their
+    windows", and a topic left with nothing (Auctions and Prices: its settings are on Flow Auctions) isn't listed.
+    The developer-mode button stays at the bottom of the main page only.
+  - **A button whose only job is Flow Look's key** no longer has the plan's spells put on its Shift, Ctrl, Alt
+    and Ctrl + Shift at all, rather than having them there with their icons hidden: hidden, they still cast when
+    pressed. A spell you gave one of its presses in Flow Buttons stays, and shows.
+
 ## 0.35.1034
 
 - **No small icons on a button whose only job is Flow Look's key** (not checked in game yet). "My 4th button
-  that only has target as a job shows extra options though and they are in the way." The small Shift, Ctrl,
-  Alt and Ctrl + Shift icons (with their names) beside a button are left off when Flow Look's key is its only
-  job; with any other job ticked beside it they show as before. `Rotation/Buttons.lua` `J.DeckWantedOf`,
-  `Rotation/ExtraButton.lua`; test in `Tests/TargetJob.lua`.
+  that only has target as a job shows extra options though and they are in the way." With Flow Look's key its only
+  job, nothing of Flow's goes on its Shift, Ctrl, Alt and Ctrl + Shift, so it wears no small icons beside it; a spell
+  you gave one of those presses yourself stays. With any other job ticked beside it, it's filled as before.
   (Thanks, YourBIMpossible: pull request 79.)
 
 ## 0.35.1033
 
 - **Flow Settings: sub-menus under Flow in Options > AddOns** (not checked in game yet). "I do not see any
   sub-menus, it should follow the same format as the other mods here." The game's left tree now lists Flow with
-  its own sub-entries, the way Auctionator and Prat do: General and Appearance, Travel and Questing, Combat and
-  Class, Buffs and Recovery, Gear and Loot, Bags Vendors and Bank, Professions and Crafting, Auctions and Prices,
-  Party and Dungeons, Advanced and Diagnostics, and Suggested WoW settings. Each is the same rows as the main page,
-  filed by subject, built the first time it's opened. The key buttons stand on General and Appearance. The main
-  Flow page is unchanged (search, "Settings filed"). `/flow settings suggest` (or a topics key, e.g. `travel`) opens that sub-page.
+  its own sub-entries, the way Auctionator and Prat do: one for each subject (General and Appearance, Travel and
+  Questing, Combat and Class, Buffs and Recovery, Gear and Loot, Bags Vendors and Bank, Professions and Crafting,
+  Party and Dungeons, Advanced and Diagnostics), On their windows, and Suggested WoW settings. Each is the same rows
+  as the main page, filed by subject, built the first time it's opened. The key buttons stand on General and
+  Appearance. The main Flow page is unchanged (search, "Settings filed"). `/flow settings suggest` (or a subject's
+  word, e.g. `travel`, or `windows`) opens that sub-page.
   (Thanks, YourBIMpossible: pull request 78.)
 
 ## 0.35.1032

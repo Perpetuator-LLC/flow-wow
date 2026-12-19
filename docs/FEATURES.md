@@ -22,6 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **0.35.1034** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*
 - **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
 - **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
 - **0.35.1020** Flow Edit Mode's options window follows what you click: Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames (a switcher on its title bar); Cooldowns and Buffs: Grow up, down, left or right. *Flow Edit Mode, click an element.*
@@ -333,6 +334,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **0.35.1033** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, On their windows, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `windows`, `suggest`)*
 - **0.35.1019** Each window's settings on that window: its right-click menu (or the cog beside its title) has its ticks and "All <window> settings in Flow Settings"; Flow Settings keeps the far-reaching ones in its groups and the rest under "On their windows". *Right-click a Flow window, or its title's cog*
 - **0.35.1013** Developer mode: five taps on the button at the very bottom of Flow Settings (or `/flow dev on|off|auto`); then a Dev section in the Flow menu with every developer-only view and switch. *Flow Settings, the bottom; the Flow menu, Dev*
 - **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release.

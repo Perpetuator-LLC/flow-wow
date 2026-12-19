@@ -143,15 +143,43 @@ end
 -- draws, `keyBlock` the buttons and their keys at its top, `suggest` the
 -- suggested WoW settings table. General and Appearance holds the keys,
 -- under Windows and buttons.
+-- (0.35.1035) Since 0.35.1019 a tick that belongs to one window stands under "On their windows" at the
+-- end of the main page, not in its topic: that list is a sub-page of its own (`windows`), drawn on no
+-- other. A topic whose ticks have all gone to their windows (Auctions and Prices: Flow Auctions) has
+-- nothing left: it isn't listed (S.SubpagesInUse).
 S.SUBPAGES = {}
 for _, t in ipairs(S.TOPICS) do
     local keys = { [t.key] = true }
     for _, s in ipairs(t.sections or {}) do keys[t.key .. "." .. s.key] = true end
     local withKeys = t.key == "general"
     if withKeys then keys["general.windows"] = nil end   -- (drawn under the keys, build's `first`)
-    S.SUBPAGES[#S.SUBPAGES + 1] = { id = t.key, title = t.title, keys = keys, keyBlock = withKeys }
+    S.SUBPAGES[#S.SUBPAGES + 1] = { id = t.key, title = t.title, keys = keys, keyBlock = withKeys, topic = t.key }
 end
+S.SUBPAGES[#S.SUBPAGES + 1] = { id = "windows", title = "On their windows", keys = {}, windows = true }
 S.SUBPAGES[#S.SUBPAGES + 1] = { id = "suggest", title = "Suggested WoW settings", keys = {}, suggest = true }
+-- The topics the page's own rows (build's addRow, not S:AddCheck) are filed under. The self-test
+-- "settings: sub-pages ..." fails when a built row names a topic missing here (the page's f.rowTopics).
+S.ROW_TOPICS = { general = true, travel = true, combat = true, buffs = true, gear = true, bags = true,
+    professions = true, party = true }
+-- Pure: does a sub-page have anything to show? extras: the ticks (S.extraChecks); homes: S.HomesInUse().
+function S.SubpageHas(def, extras, homes)
+    if def.suggest or def.keyBlock then return true end
+    if def.windows then return #(homes or {}) > 0 end
+    if S.ROW_TOPICS[def.topic or ""] then return true end
+    for _, x in ipairs(extras or {}) do
+        local p = S.PlaceOf(x, "subject")
+        if p and def.keys[p] and not S.Home(x) then return true end
+    end
+    return false
+end
+-- The sub-pages to list, in order.
+function S.SubpagesInUse()
+    local out, homes = {}, S.HomesInUse()
+    for _, def in ipairs(S.SUBPAGES) do
+        if S.SubpageHas(def, S.extraChecks, homes) then out[#out + 1] = def end
+    end
+    return out
+end
 
 -- A tick that names only one of the two: where it goes in the other. A
 -- group's usual subject, and a subject's usual group (a section first,
@@ -1553,6 +1581,12 @@ local function build(parent, filing, only)
         end, true)
     end
 
+    -- (Tests) the topics the page's own rows are filed under: S.ROW_TOPICS must name each.
+    f.rowTopics = {}
+    for _, r in ipairs(rows) do
+        local p = S.PlaceOf(r, "subject")
+        if p then f.rowTopics[p:match("^[^.]+")] = true end
+    end
     -- The first place, under the keys: Easy keys' rows by use, Windows and
     -- buttons' by subject.
     if hasKeys then drawPlace(first) end
@@ -1601,7 +1635,7 @@ local function build(parent, filing, only)
     -- Still on the page, so the search finds them; S:OpenFor(window) scrolls here.
     f.homeTop = {}
     local homes = S.HomesInUse()
-    if #homes > 0 then
+    if #homes > 0 and (not only or only.windows) then   -- (on a sub-page: only "On their windows"' own)
         y = y - 10
         buildingPlace = nil
         f.groupTop.onwindow = y
@@ -1989,7 +2023,7 @@ local function register()
     end
     -- The sub-pages, listed under Flow in the left tree (the older page
     -- list names Flow as their parent).
-    for _, def in ipairs(S.SUBPAGES) do
+    for _, def in ipairs(S.SubpagesInUse()) do   -- (0.35.1035: none with nothing to show)
         local sub = CreateFrame("Frame")
         sub.name = def.title
         sub.parent = "Flow"

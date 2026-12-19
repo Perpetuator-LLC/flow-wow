@@ -395,7 +395,7 @@ local function show(b, list)
         btn.deckSig = sig
         X.PlaceDeck(btn, side, mode)
     end
-    local on = (not ns.ShowDeck or ns.ShowDeck()) and J().DeckWanted(b)   -- (and not a button whose only job is Flow Look's key)
+    local on = not ns.ShowDeck or ns.ShowDeck()   -- (a button whose only job is Flow Look's key has none of the plan's: BP.Buttons)
     for i, p in ipairs(btn.presses or {}) do
         local ps = list and list[i + 1]
         if on and ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end

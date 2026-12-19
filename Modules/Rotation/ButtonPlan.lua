@@ -1010,7 +1010,10 @@ function BP.Buttons(J, keyStep, class, pins)
         for slot, s in pairs(pins and pins[b] or {}) do
             if not ((b == 1 or b == host) and slot == "key") then pinned[slot], pinWhy[slot] = s, "yours" end
         end
-        out[#out + 1] = { b = b, kinds = BP.KindsOf(jobs), only = J.Only(b) or nil, fights = set.fight or nil,
+        -- (0.35.1035, pull request 79) Flow Look's key as its only job: "Only these jobs", so nothing of the
+        -- plan's fills its presses and crowds it with small icons (a spell you gave a press stays).
+        local alone = ns.buttons and ns.buttons.LookAlone and ns.buttons.LookAlone(jobs) or false
+        out[#out + 1] = { b = b, kinds = BP.KindsOf(jobs), only = (J.Only(b) or alone) or nil, fights = set.fight or nil,
             keyHeld = (b == 1 or b == host) or nil, keyRepeat = b == 1 or nil, lookKey = (b ~= 1 and b == host) or nil,
             pinned = next(pinned) and pinned or nil, pinWhy = pinWhy }
     end

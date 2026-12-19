@@ -9093,7 +9093,7 @@ end)
 
 ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per topic and the suggested settings", function(t)
     local S = ns.settings
-    t:eq(#S.SUBPAGES, #S.TOPICS + 1, "one sub-page for each topic of the by-subject list, and the suggested settings")
+    t:eq(#S.SUBPAGES, #S.TOPICS + 2, "one sub-page for each topic of the by-subject list, On their windows and the suggested settings")
     local seen = {}
     for _, def in ipairs(S.SUBPAGES) do
         t:ok(not seen[def.id], "sub-page " .. tostring(def.id) .. " listed once")
@@ -9101,17 +9101,32 @@ ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per
         t:ok(type(def.title) == "string" and def.title ~= "", "sub-page " .. tostring(def.id) .. " has a title")
     end
     t:eq(S.SUBPAGES[#S.SUBPAGES].id, "suggest", "the suggested WoW settings come last")
-    for _, def in ipairs(S.SUBPAGES) do
+    local main = S._Build("subject")
+    for topic in pairs(main and main.rowTopics or {}) do
+        t:ok(S.ROW_TOPICS[topic] == true, "S.ROW_TOPICS names " .. topic .. ", which the page's own rows are filed under")
+    end
+    for _, def in ipairs(S.SubpagesInUse()) do
         local ok, f = pcall(S._BuildSub, def.id)
         t:ok(ok and f ~= nil, "sub-page " .. def.id .. " builds" .. (ok and "" or (": " .. tostring(f))))
         if ok and f then
+            local n = #(f.checks or {}) + #(f.choices or {}) + #(f.sliders or {})
+            t:ok(n > 0 or f.suggestTop ~= nil, def.id .. ": something to set on it (an empty one isn't listed)")
             t:ok(f.status ~= nil, def.id .. ": a line for what can't change in a fight (every tick uses it)")
             t:ok(f.search == nil, def.id .. ": no search box of its own (the main page searches them all)")
             t:eq(f.keyValue ~= nil, def.id == "general", def.id .. ": the keys stand on General and Appearance only")
             t:eq(f.suggestTop ~= nil, def.id == "suggest", def.id .. ": the suggested WoW settings stand on their own page only")
+            t:eq(next(f.homeTop or {}) ~= nil, def.id == "windows", def.id .. ": the ticks on their windows stand on On their windows only")
         end
     end
-    local main = S._Build()
+    -- (0.35.1035) Pure: a topic whose ticks have all gone to their windows has nothing; On their windows needs one.
+    local auctions = { id = "auctions", topic = "auctions", keys = { auctions = true } }
+    local homed = { label = "x", topic = "auctions", window = "auctions" }
+    local stays = { label = "y", topic = "auctions", general = "far-reaching" }
+    t:eq(S.SubpageHas(auctions, { homed }, {}), false, "every tick of the topic on its window: not listed")
+    t:eq(S.SubpageHas(auctions, { homed, stays }, {}), true, "one that stays in Flow Settings: listed")
+    t:eq(S.SubpageHas({ id = "windows", windows = true, keys = {} }, {}, {}), false, "no tick on a window: no On their windows")
+    t:eq(S.SubpageHas({ id = "windows", windows = true, keys = {} }, {}, { { key = "auctions" } }), true, "and with one, listed")
+    main = S._Build()
     t:ok(main and main.keyValue ~= nil and main.search ~= nil, "the main page keeps the keys and the search")
     t:eq(_G.FlowSettings, main, "and the global name stays the main page's")
 end)

@@ -24,6 +24,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0x. Settings sub-pages; Flow Look's key alone (0.35.1033 to 0.35.1035; unchecked)
+
+- [ ] Esc, Options, AddOns. **See:** Flow has sub-entries: the subjects (no Auctions and Prices), On their windows, Suggested WoW settings. Open each: the keys only on General and Appearance; the window settings only on On their windows; no error.
+- [ ] `/flow settings travel`, then `/flow settings windows`. **See:** each opens its sub-page.
+- [ ] Tick only "Flow Look's key" on button 4 (with a key of its own), `/reload`. **See:** no small icons beside button 4; give its Alt a spell in Flow Buttons: that one icon shows, and Alt + its key casts it.
+
 ## 0w. Button 1 opens a profession window (0.35.1029; unchecked)
 
 - [ ] Learn a Cooking recipe, close the window, `/reload`. **See:** the step "Open your Cooking window" first; button 1 shows the Cooking icon, its tooltip "Press to open Cooking". Press it: the window opens and button 1 goes back.

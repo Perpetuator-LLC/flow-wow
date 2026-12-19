@@ -65,13 +65,40 @@ ns:Register("test", "buttons: the job Flow Look's key is buttons 3 and 4 only, o
     t:eq(J.LookHostOf(on4, keys("F5", nil)), 4, "with a key: that button's key is Flow Look's")
     t:eq(J.LookHostOf(on4, keys(nil, "F6")), 4, "its second key counts")
     t:eq(J.LookHostOf(map, keys("F5", nil)), nil, "not ticked: no button")
-    -- Its small Shift, Ctrl, Alt icons: gone when Flow Look's key is the button's only job, kept with any other.
+    -- (Pull request 79) Flow Look's key as a button's only job, or beside others.
     local alone = J._copyMap(on4)
     alone.btn[4].jobs = { target = true }
-    t:eq(J.DeckWantedOf(alone, 4), false, "only Flow Look's key on button 4: no small icons")
-    t:eq(J.DeckWantedOf(on4, 4), true, "with its other jobs besides: the small icons stay")
-    t:eq(J.DeckWantedOf(map, 4), true, "a button without the job: the small icons stay")
-    t:eq(J.DeckWantedOf(alone, 3), true, "another button of the same map: the small icons stay")
+    t:eq(J.LookAloneOf(alone, 4), true, "only Flow Look's key on button 4: alone")
+    t:eq(J.LookAloneOf(on4, 4), false, "with its other jobs besides: not alone")
+    t:eq(J.LookAloneOf(map, 4), false, "a button without the job: not alone")
+    t:eq(J.LookAloneOf(alone, 3), false, "another button of the same map: not alone")
+    t:eq(J.LookAlone(nil), false, "no jobs: not alone")
+end)
+
+-- (Pull request 79, 0.35.1035) "My 4th button that only has target as a job shows extra options though and
+-- they are in the way." Nothing of the plan's fills such a button's Shift, Ctrl, Alt and Ctrl + Shift, so it
+-- wears no small icons; a spell you gave one of its presses still stays there (and shows).
+ns:Register("test", "button plan: a button whose only job is Flow Look's key takes no fillers, but keeps your own presses", function(t)
+    local BP = ns.buttonPlan
+    local jobs = { { "fight", "world" }, { "heal" }, { "target" } }
+    local stub = { Count = function() return 3 end, JobsOf = function(b) return jobs[b] end, Only = function() return false end,
+        LookHost = function() return 3 end }
+    local pin = { spell = "Thorns" }
+    local buttons = BP.Buttons(stub, { spell = "Claw" }, nil, { [3] = { alt = pin } })
+    t:ok(buttons[3].only == true, "Flow Look's key alone: the plan treats it as Only these jobs")
+    t:ok(not buttons[1].only and not buttons[2].only, "the other buttons as they were set")
+    local out = BP.Allocate({
+        { step = { spell = "Mark of the Wild" }, kind = "buff", score = 75, due = true },
+        { step = { spell = "Wrath", unit = "target" }, kind = "attack", score = 70 },
+        { step = { spell = "Hibernate" }, kind = "cc", score = 40, rare = true },
+    }, { buttons[3] }, {})
+    t:eq(out[3].alt, pin, "your own press stays")
+    for _, slot in ipairs({ "key", "shift", "ctrl", "more" }) do
+        t:eq(out[3][slot], nil, slot .. ": nothing of the plan's")
+    end
+    local mixed = BP.Buttons({ Count = function() return 3 end, JobsOf = function(b) return b == 3 and { "buffs", "target" } or { "fight" } end,
+        Only = function() return false end, LookHost = function() return 3 end }, nil, nil, nil)
+    t:ok(not mixed[3].only, "with another job beside it, the button is filled as before")
 end)
 
 -- The pull bug: out of a fight the button's steps were moved down a press by hand, and at the pull they
