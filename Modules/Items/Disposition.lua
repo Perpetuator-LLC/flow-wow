@@ -1244,6 +1244,39 @@ function D.OutgrownFoodText(kind, minLevel, better, name)
     return string.format("outgrown: %s for level %d; you carry %d %s (level %d%s)", kind, minLevel or 0, better.count or KEEP_BETTER,
         name or ("better " .. kind), better.level or 0, better.restore and (", restores " .. better.restore) or "")
 end
+-- (0.35.1031) Pure: what a food's Well Fed buff gives, in words ("+6 Stamina, +6 Spirit"), or nil when it
+-- has none. gain: BuffItems' WellFedGain ({ Stamina = 6, mp5 = 3 }).
+D.FED_NAMES = { AttackPower = "Attack Power", SpellDamage = "Spell Damage", mp5 = "mana every 5 sec", hp5 = "health every 5 sec" }
+function D.FedWords(gain)
+    if type(gain) ~= "table" then return nil end
+    local keys = {}
+    for k in pairs(gain) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local parts = {}
+    for _, k in ipairs(keys) do parts[#parts + 1] = string.format("+%s %s", tostring(gain[k]), D.FED_NAMES[k] or k) end
+    return #parts > 0 and table.concat(parts, ", ") or nil
+end
+-- Pure: the words added to a food's sell reason when it has a Well Fed buff. isFed: its tooltip says
+-- "well fed"; gain: what the buff gives (may be empty when Flow can't read the numbers).
+-- "I think the food buff is too low, but it's still a food buff, so why?" Flow keeps food for the healing:
+-- a buff doesn't keep it on its own, and the reason now says so.
+function D.FedNote(isFed, gain)
+    if not isFed then return "" end
+    local words = D.FedWords(gain)
+    return string.format("; its Well Fed buff%s doesn't keep it on its own", words and (" (" .. words .. ")") or "")
+end
+-- The note for an item link (its tooltip read through Flow's gear reader).
+function D.FedNoteOf(link)
+    local BI = ns.buffItems
+    if not (link and BI and ns.gear and ns.gear.TooltipLines) then return "" end
+    local ok, lines = pcall(ns.gear.TooltipLines, ns.gear, link)
+    if not (ok and type(lines) == "table") then return "" end
+    local text = {}
+    for _, l in ipairs(lines) do text[#text + 1] = type(l) == "table" and l.left or l end
+    local okF, fed = pcall(BI.IsBuffFood, text)
+    local okG, gain = pcall(BI.WellFedGain, text)
+    return D.FedNote(okF and fed, okG and gain or nil)
+end
 reg("outgrownConsumable", 22, function(i)
     if i.classID ~= 0 or not i.id then return nil end
     local kind = consumableKind(i.id)
@@ -1251,7 +1284,7 @@ reg("outgrownConsumable", 22, function(i)
     local _, better = D:BestConsumableTier(kind)
     if D.Outgrown(i.minLevel, D.RestoreOfLink(i.link, kind), better) then
         local okN, name = pcall(function() return (ns.api.ItemInfo(better.id)) end)
-        return { action = "sell", reason = D.OutgrownFoodText(kind, i.minLevel, better, okN and name or nil) }
+        return { action = "sell", reason = D.OutgrownFoodText(kind, i.minLevel, better, okN and name or nil) .. (kind == "food" and D.FedNoteOf(i.link) or "") }
     end
 end)
 
@@ -1322,7 +1355,7 @@ reg("weakConsumable", 25.5, function(i)
     local best = D:BestRestore(kind)
     local why = D.WeakConsumable(i.minLevel, level, restore, best, select(2, UnitClass("player")), kind)
     if not why then return nil end
-    return { action = "sell", reason = D.WeakText(why, kind, i.minLevel or 0, level, restore, best) }
+    return { action = "sell", reason = D.WeakText(why, kind, i.minLevel or 0, level, restore, best) .. (kind == "food" and D.FedNoteOf(i.link) or "") }
 end)
 
 -- Only another class can use it (0.35.270). "I have a ton of these mage

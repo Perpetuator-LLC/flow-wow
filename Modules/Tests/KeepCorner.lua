@@ -90,3 +90,18 @@ ns:Register("test", "bags: the Ctrl view's Flow Seller block says what and why, 
     local out = ns.bagIcons.SellerTip(tip, sold)
     t:ok(out and got[1] == "Flow Seller: sell at a vendor" and #got >= 2, "the tooltip gets the block")
 end)
+
+ns:Register("test", "bags: a food sold with a Well Fed buff says the buff doesn't keep it", function(t)
+    local D = ns.disposition
+    t:eq(D.FedWords({ Stamina = 6, Spirit = 6 }), "+6 Spirit, +6 Stamina", "the buff in words")
+    t:eq(D.FedWords({ mp5 = 3 }), "+3 mana every 5 sec", "mana every 5 seconds")
+    t:eq(D.FedWords({}), nil, "nothing read: no words")
+    t:eq(D.FedNote(false, { Stamina = 6 }), "", "no buff: nothing added")
+    local note = D.FedNote(true, { Stamina = 4, Spirit = 4 })
+    t:ok(note:find("Well Fed buff (+4 Spirit, +4 Stamina) doesn't keep it", 1, true) ~= nil, "with a buff: said, with its numbers: " .. note)
+    t:ok(D.FedNote(true, {}):find("its Well Fed buff doesn't keep it", 1, true) ~= nil, "numbers not read: still said")
+    local BI = ns.buffItems
+    local lines = { "Use: Restores 552 health over 21 sec. If you spend at least 10 seconds eating you will become well fed and gain 6 Stamina and Spirit for 15 min." }
+    t:eq(D.FedNote(BI.IsBuffFood(lines), BI.WellFedGain(lines)), "; its Well Fed buff (+6 Spirit, +6 Stamina) doesn't keep it on its own", "read from a tooltip's words")
+    t:eq(D.FedNoteOf(nil), "", "no link: nothing")
+end)

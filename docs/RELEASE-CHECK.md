@@ -34,6 +34,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] A piece in a gear set and nothing else. **See:** the set's picture top right. An upgrade for another spec: that spec's icon top right.
 - [ ] A BoE green Flow lists. **See:** the auctioneer's mark top left, green BoE top right.
 - [ ] Point at a food Flow sells and hold Ctrl. **See:** "Flow Seller: sell at a vendor", "Sold: ..." naming why (outgrown names the better food), "Would keep, overruled: food ...", and for food you cooked "Made with your Cooking (...)" and whether it still gives skill.
+- [ ] A Well Fed food Flow sells (0.35.1031), hold Ctrl. **See:** the reason ends "its Well Fed buff (+N ...) doesn't keep it on its own".
 - [ ] Point at kept gear and hold Ctrl. **See:** "Flow Seller: keep", "Kept: ..." then "Also: ..." for each other reason.
 
 ## 0u. Level it fast: the plan (0.35.1026; unchecked)

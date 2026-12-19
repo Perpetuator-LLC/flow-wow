@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1031
+
+- **A food Flow sells says its Well Fed buff doesn't keep it** (not checked in game yet). "I think the food buff is too low, but it's still a food buff, so why?" Food sold as outgrown or too weak now adds "its Well Fed buff (+6 Spirit, +6 Stamina) doesn't keep it on its own": Flow keeps food for its healing. Hold Ctrl over it to see it in the Flow Seller block.
+
 ## 0.35.1030
 
 - **Get my XP bonuses** (not checked in game yet): a new tick in the route menu, off as it comes.
