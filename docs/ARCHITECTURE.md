@@ -611,7 +611,7 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   `synonyms` and `S.SYNONYMS` add other words for it); `window` ("arrow", "tracker", "buttons", "improvements", or a list) puts it in that
   window's right-click menu too, in a section of its own (`ns.settings:WindowItems(window, title, extra)`).
   No Flow menu opens in a fight (`ns.menu.CanOpen`), and nothing moves in one.
-  (0.35.1042, pull request 78) Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`, one
+  (0.35.1045, pull request 78) Under Flow in Options > AddOns the left tree lists a sub-page for each topic of `S.TOPICS`, one
   for "On their windows" and one for the suggested WoW settings (`S.SUBPAGES`: `id`, `title`, `keys` the places it draws,
   `keyBlock`, `windows`, `suggest`; only those with something on them, `S.SubpagesInUse`: a topic whose ticks all went to their
   windows is left out, and `S.ROW_TOPICS` names the topics the page's own rows are filed under), registered
