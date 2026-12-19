@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.1034
+
+- **No small icons on a button whose only job is Flow Look's key** (not checked in game yet). "My 4th button
+  that only has target as a job shows extra options though and they are in the way." The small Shift, Ctrl,
+  Alt and Ctrl + Shift icons (with their names) beside a button are left off when Flow Look's key is its only
+  job; with any other job ticked beside it they show as before. `Rotation/Buttons.lua` `J.DeckWantedOf`,
+  `Rotation/ExtraButton.lua`; test in `Tests/TargetJob.lua`.
+  (Thanks, YourBIMpossible: pull request 79.)
+
 ## 0.35.1033
 
 - **Flow Settings: sub-menus under Flow in Options > AddOns** (not checked in game yet). "I do not see any

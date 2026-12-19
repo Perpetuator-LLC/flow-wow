@@ -236,6 +236,13 @@ function J.JobsOfMap(map, b)
     for _, j in ipairs(J.Jobs()) do if J.HasOf(map, b, j.key) then out[#out + 1] = j.key end end
     return out
 end
+-- Pure: does button b wear its small Shift, Ctrl, Alt and Ctrl + Shift icons? Not when Flow Look's key is
+-- its only job: there is nothing of its own for them to show, and they only crowd the button.
+function J.DeckWantedOf(map, b)
+    local jobs = J.JobsOfMap(map, b)
+    return not (#jobs == 1 and jobs[1] == "target")
+end
+function J.DeckWanted(b) return J.DeckWantedOf(J.Map(), b) end
 -- Pure: "Only these jobs" on button b?
 function J.OnlyOf(map, b)
     local s = map and map.btn and map.btn[b]
