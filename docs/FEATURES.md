@@ -23,6 +23,7 @@ list to walk through.
 ## The easy buttons (what to press)
 
 - **0.35.1046** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*
+- **0.35.1044** Buttons 2 to 4 change with your form in a fight, as button 1 does; and a swing timer along the top of every press. *Flow Settings, Your easy key: "Change the key with your form in a fight", "Swing timer on every press"* (not checked in game).
 - **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
 - **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
 - **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*

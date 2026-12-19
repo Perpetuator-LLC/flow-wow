@@ -10,6 +10,7 @@
   - **A button whose only job is Flow Look's key** no longer has the plan's spells put on its Shift, Ctrl, Alt
     and Ctrl + Shift at all, rather than having them there with their icons hidden: hidden, they still cast when
     pressed. A spell you gave one of its presses in Flow Buttons stays, and shows.
+  - README and the feature list lost the merge marks 0.35.1044 had left in them.
 
 ## 0.35.1046
 
@@ -30,6 +31,35 @@
   Appearance. The main Flow page is unchanged (search, "Settings filed"). `/flow settings suggest` (or a subject's
   word, e.g. `travel`, or `windows`) opens that sub-page.
   (Thanks, YourBIMpossible: pull request 78.)
+
+## 0.35.1044
+
+- **Buttons 2 to 4 follow your form in a fight** (not checked in game yet). Button 1 has changed with your form
+  since 0.35.326; the others kept the spells of the form you pulled in, so going Bear left Ferocious Bite on
+  button 2. Now every Fight button changes too: each form gets its own table (your choices for "Bear Form, in a
+  fight", else Flow's), and going back to the form you pulled in puts back what it had. Heal, cure and buff
+  buttons stay as they are. "Change the key with your form in a fight" turns it off with button 1's.
+- **The swing timer on every press** (not checked in game yet): while you auto-attack, a thin line along the top
+  of every Flow button and small icon fills until your weapon's next swing. "Swing timer on every press" in
+  Flow Settings (Your easy key) turns it off.
+- The diagnostics say whether Flow Buttons' View strip fits its window, what the game calls your form while
+  stealthed (a rogue's Stealth was never seen), how big the sparks are on each press, which swings the swing
+  timer read, and whether buttons 2 to 4 were set up to follow your form at the last pull.
+## 0.35.1043
+
+- **A spell that needs a talent stays quiet until you take the talent** (not checked in game yet). "It says Insect
+  Swarm after you take its talent ... it should tell me that after I've done that." A spell your class trainer shows
+  red until you take its talent (Insect Swarm, Lacerate, and the same for every class) no longer shows in Flow
+  Improvements, and the class trainer step no longer lists it. Take the talent and "Train Insect Swarm at your class
+  trainer" shows up as usual. If you want to know before, hover the talent in Flow Talents: it says the trainer has
+  more ranks once you take it.
+- Flow now notes which trainer spells wait on a talent when you open your class trainer, and shares that with game
+  facts (`/flow places share`), so it stays quiet even where the game's talent sheet can't be read.
+
+## 0.35.1042
+
+- Two lines of the developer notes (the XP bonuses in docs/ARCHITECTURE.md and its release-check heading) said 0.35.1040
+  where they meant 0.35.1036: put back. Nothing in the game changes.
 
 ## 0.35.1041
 

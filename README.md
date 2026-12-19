@@ -25,6 +25,8 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Flow's settings as sub-pages in the game's Options** (0.35.1045, not checked in game yet; thanks, YourBIMpossible):
   under Flow in Options > AddOns, a page for each subject, one for the settings that live on their windows, and the
   suggested WoW settings, the way other add-ons list theirs. `/flow settings travel` opens one.
+- **Buttons 2 to 4 change with your form in a fight** (0.35.1044, not checked in game yet), as button 1 does, and
+  a **swing timer** runs along the top of every press.
 - **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): where a bank and an auctioneer take
   turns on one spot (the Crossroads), bank steps go to the next real bank unless the bank was there lately, and seeing
   the auctioneer there moves the step on. Right-click a bank, trainer or repair step: "Not here: use another".

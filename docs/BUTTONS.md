@@ -229,6 +229,12 @@ still decides something after 0.35.990; the last column says what it is in the r
 Not found in the code that fills a button: mounted, swimming, on a flight, resting in an inn, indoors. Aquatic and
 Travel Form come through the form; the game greys out what it refuses.
 
+### The swing timer (0.35.1044)
+
+A seventh part of every face (`PF.PARTS`): a line along the top that fills to the next swing (`SwingEdge.lua`).
+Swings come from the combat log where the client lets add-ons read it, else they're counted from the start of
+the attack at the weapon's speed. "Swing timer on every press" turns it off. The diagnostics say which source.
+
 ### Before and after, counted
 
 - **Before:** a press's spell could turn on about 20 things: form, hidden, in a fight, enemy targeted, dead
@@ -240,8 +246,10 @@ Travel Form come through the form; the game greys out what it refuses.
 
 ## Not done yet (said plainly)
 
-- **Buttons 2 to 4 don't follow a change of form in a fight.** Only button 1 has the game's form handler. Until
-  they have one, what they hold in a fight is the table of the situation you pulled in.
+- **Buttons 2 to 4 follow a change of form in a fight** since 0.35.1044 (`Modules/Rotation/FormFollow.lua`): one secure
+  handler, armed at the pull with each form's table for every Fight button past button 1 (`S.Table("<form>|fight")`);
+  the form you pulled in gets what the buttons held then. Heal, cure and buff buttons don't follow (their
+  defaults for another form aren't exact: `S.Default`). Stealth isn't a state of its own there.
 - **Flow's default out of a fight is still dealt by score** (`BP.Candidates`, `BP.Allocate`), not read from a
   table written ahead. It gives the same answer for the same situation and the same due things, but the code that
   works it out was not reduced in 0.35.990: `ButtonPlan.lua`, `CareKeys.lua`, `Queue.lua` and button 2's idle
