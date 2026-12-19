@@ -208,8 +208,10 @@ function PC.Refresh()
 end
 
 -- Pure: the line that says what a choice does now.
---   n, worth: materials kept for it alone (Not now: those sold); plan: Fast's { total, buys } (nil: none yet)
-function PC.EffectText(prof, mode, n, worth, money, plan)
+--   n, worth: materials kept for it alone (Not now: those sold); plan: Fast's { total, buys } (nil: none yet);
+--   have: your gold (copper; nil: not known)
+-- (0.35.1040) Fast says whether you can pay: "you have 3g: 1g 20s short; the route waits for it".
+function PC.EffectText(prof, mode, n, worth, money, plan, have)
     money = money or ns.Money
     if mode == PC.NOTNOW then
         if PC.GATHER[prof] then return string.format("%s: not now: everything you gather with it is sold.", prof) end
@@ -220,13 +222,49 @@ function PC.EffectText(prof, mode, n, worth, money, plan)
         return string.format("%s: not now: nothing is kept for it, and no steps for it until you choose again.", prof)
     elseif mode == PC.FAST then
         if plan and (plan.total or 0) > 0 then
-            return string.format("%s: fast: about %s at the auction house to reach %d (%d thing%s to buy), on your route.", prof,
-                tostring(money(plan.total)), plan.target or 0, plan.buys or 0, (plan.buys or 0) == 1 and "" or "s")
+            return string.format("%s: fast: about %s at the auction house to reach %d (%d thing%s to buy), on your route%s.", prof,
+                tostring(money(plan.total)), plan.target or 0, plan.buys or 0, (plan.buys or 0) == 1 and "" or "s",
+                PC.GoldNote(plan.total, have, money))
         end
         return string.format("%s: fast: what it needs is bought at the auction house, as steps on your route.", prof)
     end
     if PC.GATHER[prof] then return string.format("%s: as you go: what you gather is kept for your crafts.", prof) end
     return string.format("%s: as you go: its materials are kept and gathered on your route; nothing is bought for it.", prof)
+end
+
+-- Pure (0.35.1040): the gold check, after a plan's cost. "" when your gold isn't known.
+function PC.GoldNote(total, have, money)
+    if type(have) ~= "number" or type(total) ~= "number" then return "" end
+    money = money or ns.Money
+    if have >= total then return string.format("; you have %s", tostring(money(have))) end
+    return string.format("; you have %s: %s short, so each buy waits until you can pay it", tostring(money(have)), tostring(money(total - have)))
+end
+
+-- (0.35.1040) What Not now sells, counted now: materials you hold (bags and bank) that the profession's
+-- recipes or levelling guide take and that Flow no longer keeps. After a reload the count taken when you
+-- chose (PC.sold) is gone; this is what the line says then.
+function PC.SellCount(prof)
+    local MT, R = ns.materials, ns.reagents
+    if not (MT and MT.Holdings) then return 0, 0 end
+    local ok, holdings = pcall(MT.Holdings)
+    if not ok or type(holdings) ~= "table" then return 0, 0 end
+    local guide = ns:Get("profGuide", prof)
+    local n, worth = 0, 0
+    for id, m in pairs(holdings) do
+        local uses = R and R.UsedBy and select(2, pcall(R.UsedBy, R, id))
+        local used = type(uses) == "table" and uses[prof] ~= nil
+        if not used then
+            for _, step in ipairs(guide and guide.steps or {}) do
+                if step.mats and step.mats[id] then used = true break end
+            end
+        end
+        if used and m.action ~= nil then
+            local hold = (m.bags or 0) + (m.bank or 0)
+            n = n + hold
+            worth = worth + hold * (m.each or 0)
+        end
+    end
+    return n, worth
 end
 
 -- The line for a profession now.
@@ -235,10 +273,15 @@ function PC.Effect(prof)
     local n, worth = 0, 0
     if mode == PC.NOTNOW then
         local s = PC.sold[prof]
-        if s then n, worth = s.n, s.worth end
+        if s then n, worth = s.n, s.worth
+        else
+            local okS, sn, sw = pcall(PC.SellCount, prof)
+            if okS then n, worth = sn or 0, sw or 0 end
+        end
     end
     local plan = mode == PC.FAST and PC.FastPlan and select(2, pcall(PC.FastPlan, prof)) or nil
-    return PC.EffectText(prof, mode, n, worth, ns.auction and ns.auction.Money or nil, type(plan) == "table" and plan or nil)
+    return PC.EffectText(prof, mode, n, worth, ns.auction and ns.auction.Money or nil, type(plan) == "table" and plan or nil,
+        GetMoney and GetMoney() or nil)
 end
 
 -- Pure: the plan without professions you chose Not now for.
@@ -297,7 +340,7 @@ ns.commands.profchoice = function(arg)
             if mode then PC.Set(name, mode) end
             if a:find("plan", 1, true) then
                 local okP, plan = pcall(PC.FastPlan, name)
-                local lines = okP and PC.FastLines(plan) or {}
+                local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}
                 if #lines == 0 then ns:Print(name .. ": no plan (no levelling guide, or the game isn't reporting your skill)") end
                 for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else print("  " .. l) end end
                 return
@@ -378,12 +421,13 @@ function PC.FastPlanOf(p, price, vendor, recipeCost, name, money)
 end
 
 -- Pure: its words, a head line and the steps.
-function PC.FastLines(plan, money)
+-- have (0.35.1040, optional): your gold, for the gold check after the cost.
+function PC.FastLines(plan, money, have)
     money = money or ns.Money
     if not plan then return {} end
     local out = { string.format("%s %d to %d: about %s%s", tostring(plan.prof), plan.rank or 0, plan.target or 0,
         tostring(money(plan.total or 0)), (plan.unpriced or 0) > 0 and string.format(" and %d thing%s with no price seen yet",
-            plan.unpriced, plan.unpriced == 1 and "" or "s") or "") }
+            plan.unpriced, plan.unpriced == 1 and "" or "s") or "") .. PC.GoldNote(plan.total or 0, have, money) }
     for i, l in ipairs(plan.lines or {}) do out[#out + 1] = string.format("%d. %s", i, l) end
     return out
 end
@@ -427,3 +471,34 @@ function PC.FastPlan(prof)
     return plan
 end
 function PC.ForgetPlans() fastCache = {} end
+
+-- (0.35.1040) For the diagnostics ("profession choices"): each profession's choice, whether you chose
+-- it or it was read from the old ticks (and from which), what it does now, and Fast's plan head. So a
+-- report like "it still keeps my herbs" can be read without asking what was ticked.
+function PC.DiagLines()
+    local out = {}
+    local pr = db() or {}
+    for _, prof in ipairs(PC.Names()) do
+        local saved = pr.choice and pr.choice[prof]
+        local how
+        if saved then how = "chosen"
+        else
+            local o = PC.Old(prof)
+            local gold = {}
+            for g, on in pairs(o.gold or {}) do if on then gold[#gold + 1] = g end end
+            table.sort(gold)
+            how = string.format("from the old ticks: has %s, planned %s, keep for %s, sell all %s", tostring(o.has), tostring(o.planned),
+                tostring(o.keepFor), #gold > 0 and table.concat(gold, "+") or "none")
+        end
+        local okE, effect = pcall(PC.Effect, prof)
+        out[#out + 1] = string.format("  %s: %s (%s); sold, not kept: %s; %s", prof, PC.Of(prof), how,
+            tostring(PC.IsNotNow(prof)), okE and tostring(effect) or ("effect failed: " .. tostring(effect)))
+        if PC.IsFast(prof) then
+            local okP, plan = pcall(PC.FastPlan, prof)
+            local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}
+            out[#out + 1] = "    fast plan: " .. (lines[1] or (okP and "none (no guide, or no skill reported)" or ("failed: " .. tostring(plan))))
+        end
+    end
+    if #out == 0 then out[1] = "  no professions" end
+    return out
+end

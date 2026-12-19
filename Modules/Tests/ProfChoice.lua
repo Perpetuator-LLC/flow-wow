@@ -181,3 +181,26 @@ ns:Register("test", "craft window: button 1's key opens the profession a step as
         t:eq(got, nil, "(no Cooking, or a window open: none)")
     end
 end)
+
+-- 0.35.1040: the gold check, what Not now sells after a reload, the diagnostics' lines.
+ns:Register("test", "profchoice: Fast says whether you can pay; Not now counts what it sells; the diagnostics list each choice", function(t)
+    local PC = ns.profChoice
+    local coin = function(c) return c .. "c" end
+    t:eq(PC.GoldNote(500, 800, coin), "; you have 800c", "enough gold")
+    t:eq(PC.GoldNote(500, 200, coin), "; you have 200c: 300c short, so each buy waits until you can pay it", "short: says by how much")
+    t:eq(PC.GoldNote(500, nil, coin), "", "gold not known: nothing said")
+    local plan = { prof = "Alchemy", rank = 60, target = 110, total = 500, buys = 2, lines = {} }
+    t:eq(PC.FastLines(plan, coin, 200)[1], "Alchemy 60 to 110: about 500c; you have 200c: 300c short, so each buy waits until you can pay it",
+        "the plan's head line has the gold check")
+    t:ok(PC.EffectText("Alchemy", "fast", 0, 0, coin, plan, 800):find("on your route; you have 800c.", 1, true) ~= nil, "and the choice's line")
+    local okS, n, worth = pcall(PC.SellCount, "Alchemy")
+    t:ok(okS and type(n) == "number" and type(worth) == "number", "what Not now sells is counted now (" .. tostring(n) .. ")")
+    local ok, err = pcall(function()
+        local lines = PC.DiagLines()
+        t:ok(#lines >= 1, "the diagnostics have a line")
+        local any = false
+        for _, l in ipairs(lines) do if l:find("(chosen)", 1, true) or l:find("from the old ticks", 1, true) or l:find("no professions", 1, true) then any = true end end
+        t:ok(any, "each says whether you chose it or it was read from the old ticks")
+    end)
+    t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
+end)

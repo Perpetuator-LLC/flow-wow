@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1040
+
+- **Your profession choice says more** (not checked in game yet).
+  - Level it fast says whether you can pay: "about 4g 20s at the auction house to reach 150 ...; you have 3g: 1g 20s
+    short, so each buy waits until you can pay it". The plan (point at the button, or `/flow profchoice alchemy plan`)
+    says the same at its top.
+  - Not now counts what it sells after a reload too (the materials its recipes and levelling guide take that Flow no
+    longer keeps), not only right after you choose.
+  - The diagnostics list each profession's choice, whether you chose it or it was read from your old ticks, and what
+    it does now; and the log says when button 1 was given "Press to open Cooking", so a report can be checked.
+
 ## 0.35.1039
 
 - The self-test "professions: gather to sell, and keep materials for a profession you'll take up later" checks the one

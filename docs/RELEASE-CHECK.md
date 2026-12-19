@@ -49,6 +49,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0u. Level it fast: the plan (0.35.1026; unchecked)
 
+- [ ] (0.35.1040) Alchemy on Level it fast with less gold than the plan's cost. **See:** the line says "you have ...: ... short". After `/reload`, `tools\read-diag.ps1` has "--- profession choices" with each profession's choice and "(chosen)" or "from the old ticks".
 - [ ] Flow Professions, Alchemy (or any craft you have): Level it fast. **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button lists Learn / Buy / Make in order.
 - [ ] `/flow profchoice alchemy plan`. **See:** the same steps in chat, numbered.
 - [ ] **See:** the route has "Buy N X at the auction house (about ...)" steps for the whole path, and Flow Auctions' Buy view lists them. Back to As I go: they're gone.
@@ -60,7 +61,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] Choose Level it as I go. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
 - [ ] Right-click the arrow (profession steps on). **See:** "What to do with Alchemy" and its choices, ticked as in Flow Professions.
 
-## 0t. Get my XP bonuses (0.35.1030, 0.35.1036; unchecked)
+## 0t. Get my XP bonuses (0.35.1030, 0.35.1040; unchecked)
 
 - [ ] No Well Fed dishes, no Cooking materials, a vendor's Well Fed food seen before: **See:** "Buy N ..." at that vendor, with its price; `/reload`, the diagnostics' "xp bonuses" list "to buy" and each chain quest's place ("picked up at the object ...").
 - [ ] Route menu: tick Get my XP bonuses (it says not checked in game yet). **See:** the next Cozy Sleeping Bag quest (Stepping Stones) as an Accept step at its object, with "For the Cozy Sleeping Bag: about +3% XP" and, for Horde in Westfall, "Alliance land".
