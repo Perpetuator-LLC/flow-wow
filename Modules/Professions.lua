@@ -158,7 +158,7 @@ local function build()
             -- (0.35.1026) Fast: the plan, in order (ProfChoice.lua, PC.FastPlan).
             if PC.Of(self.prof) == PC.FAST then
                 local okP, plan = pcall(PC.FastPlan, self.prof)
-                local lines = okP and PC.FastLines(plan) or {}
+                local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}
                 for i, l in ipairs(lines) do
                     if i > 14 then GameTooltip:AddLine(string.format("... and %d more (/flow profchoice %s plan)", #lines - 14, self.prof:lower()), 0.6, 0.6, 0.6) break end
                     GameTooltip:AddLine(l, i == 1 and 1 or 0.85, i == 1 and 0.82 or 0.85, i == 1 and 0 or 0.85, true)

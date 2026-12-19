@@ -525,9 +525,10 @@ end
 --   ctx = { level, max, foods = { { id, name, n } } Well Fed food in your bags,
 --           recipes = { { name, item, can, fed } } Cooking recipes you know (can: how many the materials you hold make;
 --                     fed: its dish makes you Well Fed, true / false / nil not known yet), want = how many to have }
--- -> { kind = "max" (no XP to gain) / "have" / "cook" / "none", food, recipe, count, short }
+-- -> { kind = "max" (no XP to gain) / "have" / "cook" / "buy" / "none", food, recipe, buy, count, cost, short }
 BN.FOOD_WANT = 5   -- fewer than this many: make more (about 75 minutes of killing, at 15 a dish)
 BN.COOK_MAX = 20
+BN.BUY_TO = 10    -- (0.35.1036) buying: up to this many in your bags
 function BN.FoodChoice(ctx)
     ctx = ctx or {}
     if ctx.max and ctx.level and ctx.level >= ctx.max then return { kind = "max" } end
@@ -544,6 +545,22 @@ function BN.FoodChoice(ctx)
     end
     if pick then
         return { kind = "cook", recipe = pick, count = math.min(pick.can, BN.COOK_MAX), short = want - have, food = best, have = have }
+    end
+    -- (0.35.1036) Nothing to cook: buy. ctx.buys = { { id, name, price (copper each), from = "vendor" / "ah", level } }:
+    -- only food you can eat at your level, a vendor before the auction house, then the cheapest; enough for BUY_TO.
+    local buy
+    for _, b in ipairs(ctx.buys or {}) do
+        local usable = not (b.level and ctx.level and b.level > ctx.level)
+        if usable and b.price and b.price > 0 then
+            local better = not buy
+                or (b.from == "vendor" and buy.from ~= "vendor")
+                or (b.from == buy.from and (b.price < buy.price or (b.price == buy.price and (b.id or 0) < (buy.id or 0))))
+            if better then buy = b end
+        end
+    end
+    if buy then
+        local count = math.max((ctx.buyTo or BN.BUY_TO) - have, 1)
+        return { kind = "buy", buy = buy, count = count, cost = count * buy.price, short = want - have, food = best, have = have }
     end
     return { kind = "none", food = best, have = have, short = want - have }
 end

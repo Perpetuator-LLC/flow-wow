@@ -161,10 +161,10 @@ S.SUBPAGES[#S.SUBPAGES + 1] = { id = "suggest", title = "Suggested WoW settings"
 -- "settings: sub-pages ..." fails when a built row names a topic missing here (the page's f.rowTopics).
 S.ROW_TOPICS = { general = true, travel = true, combat = true, buffs = true, gear = true, bags = true,
     professions = true, party = true }
--- Pure: does a sub-page have anything to show? extras: the ticks (S.extraChecks); homes: S.HomesInUse().
-function S.SubpageHas(def, extras, homes)
+-- Pure: does a sub-page have anything to show? extras: the ticks (S.extraChecks).
+function S.SubpageHas(def, extras)
     if def.suggest or def.keyBlock then return true end
-    if def.windows then return #(homes or {}) > 0 end
+    if def.windows then return true end   -- (the page's own arrow, map and seller rows live there: 0.35.1041)
     if S.ROW_TOPICS[def.topic or ""] then return true end
     for _, x in ipairs(extras or {}) do
         local p = S.PlaceOf(x, "subject")
@@ -174,9 +174,9 @@ function S.SubpageHas(def, extras, homes)
 end
 -- The sub-pages to list, in order.
 function S.SubpagesInUse()
-    local out, homes = {}, S.HomesInUse()
+    local out = {}
     for _, def in ipairs(S.SUBPAGES) do
-        if S.SubpageHas(def, S.extraChecks, homes) then out[#out + 1] = def end
+        if S.SubpageHas(def, S.extraChecks) then out[#out + 1] = def end
     end
     return out
 end
@@ -304,9 +304,10 @@ function S.HomeChecks(window)
     return out
 end
 -- The windows that have ticks, by their order.
-function S.HomesInUse()
+-- builtIn: { [key] = rows } of Flow Settings' own rows with a home (0.35.1041), which count too.
+function S.HomesInUse(builtIn)
     local out = {}
-    for key, h in pairs(S.HOMES) do if #S.HomeChecks(key) > 0 then out[#out + 1] = { key = key, title = h.title, order = h.order or 50 } end end
+    for key, h in pairs(S.HOMES) do if #S.HomeChecks(key) > 0 or #((builtIn or {})[key] or {}) > 0 then out[#out + 1] = { key = key, title = h.title, order = h.order or 50 } end end
     table.sort(out, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.title < b.title end)
     return out
 end
@@ -1067,12 +1068,17 @@ local function build(parent, filing, only)
     -- added with after = true comes after the place's added ticks.
     local rows = {}
     local function addRow(group, topic, draw, after)
+        -- (A row whose home is one window is drawn under "On their windows" instead: homeRow below.)
         rows[#rows + 1] = { group = group, topic = topic, draw = draw, after = after }
+    end
+    -- (0.35.1041) The row just added lives on one window (S.HOMES): drawn there, not in its group.
+    local function homeRow(home)
+        rows[#rows].home = home
     end
     local function rowsAt(key)
         local out = {}
         for _, r in ipairs(rows) do
-            if S.PlaceOf(r, filing) == key then out[#out + 1] = r end
+            if S.PlaceOf(r, filing) == key and not r.home then out[#out + 1] = r end
         end
         return out
     end
@@ -1426,6 +1432,7 @@ local function build(parent, filing, only)
             function() return ns.db.nav.arrowPaths ~= false end,
             function(on) ns.db.nav.arrowPaths = on end)
     end)
+    homeRow("arrow")
     addRow("route", "travel.route", function()
         _, y = check(f, y, "Finish a zone before leaving it", "(quests too low or high don't count)",
             "The route does this zone's quests before heading to the next zone. Quests too low (less XP) or 3+ levels above you don't hold you here, and a step just over the border or your class trainer can come any time. Waiting steps say \"(Westfall, after this zone)\".",
@@ -1476,6 +1483,7 @@ local function build(parent, filing, only)
             function() return ns.db.nav.nearbyNodes ~= false end,
             function(on) ns.db.nav.nearbyNodes = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
     end)
+    homeRow("map")
     addRow("route", "travel.arrow", function()
         _, y = check(f, y, "Colour-blind route colours", "(safer colours)",
             "The arrow (and the trail to your next step) is coloured by distance: grey = in another zone, orange to green = closing in, blue = you're in the area. The route's colour shows its state: blue = Shortest path, purple = Most XP first, orange = Custom route (you picked the next step), green = your own waypoint (the arrow too, with \"Arrow colour by distance\" off). On: the same roles in colours that stay apart for the common kinds of colour blindness.",
@@ -1521,6 +1529,7 @@ local function build(parent, filing, only)
             function() return ns.db.sell.autoCleanup ~= false end,
             function(on) ns.db.sell.autoCleanup = on end)
     end)
+    homeRow("seller")
 
     -- New spells and professions: when you learn something.
     addRow("learn", "combat.spells", function()
@@ -1585,7 +1594,7 @@ local function build(parent, filing, only)
     f.rowTopics = {}
     for _, r in ipairs(rows) do
         local p = S.PlaceOf(r, "subject")
-        if p then f.rowTopics[p:match("^[^.]+")] = true end
+        if p and not r.home then f.rowTopics[p:match("^[^.]+")] = true end   -- (a homed one stands on its window)
     end
     -- The first place, under the keys: Easy keys' rows by use, Windows and
     -- buttons' by subject.
@@ -1634,7 +1643,11 @@ local function build(parent, filing, only)
     -- (0.35.1019) The ticks that live on one window: last, by window, each also in that window's own menu.
     -- Still on the page, so the search finds them; S:OpenFor(window) scrolls here.
     f.homeTop = {}
-    local homes = S.HomesInUse()
+    -- (0.35.1041) The built-in rows with a home (homeRow) count too: a window with only those still has its part.
+    local builtIn = {}
+    for _, r in ipairs(rows) do if r.home then builtIn[r.home] = builtIn[r.home] or {}; table.insert(builtIn[r.home], r) end end
+    f.builtInHomes = builtIn
+    local homes = S.HomesInUse(builtIn)
     if #homes > 0 and (not only or only.windows) then   -- (on a sub-page: only "On their windows"' own)
         y = y - 10
         buildingPlace = nil
@@ -1643,6 +1656,8 @@ local function build(parent, filing, only)
         for _, h in ipairs(homes) do
             f.homeTop[h.key] = y
             y = subheading(f, y, h.title)
+            buildingPlace = nil
+            for _, r in ipairs(builtIn[h.key] or {}) do buildingAlso = nil; r.draw() end
             for _, x in ipairs(S.HomeChecks(h.key)) do
                 _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
             end

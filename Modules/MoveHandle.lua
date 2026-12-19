@@ -479,6 +479,13 @@ local function refreshAll()
 end
 -- (0.35.577: a button shown while Ctrl is down, by the Ctrl preview: its handle comes up too.)
 ns.RefreshMoveHandles = refreshAll
+-- (0.35.1037) A handle a self-test made, gone from the list (else it stays in it until the next reload).
+function ns.DropMoveHandle(h)
+    for i = #handles, 1, -1 do
+        if handles[i] == h then table.remove(handles, i); h:Hide(); return true end
+    end
+    return false
+end
 
 -- Pure: the name of what takes the mouse (the first of the game's list, or
 -- the one), for the diagnostics.

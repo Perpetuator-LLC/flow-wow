@@ -5,13 +5,15 @@ local _, ns = ...
 -- fn(said) with the developer-mode choice set to `choice` and Flow's chat lines kept (said), then put back.
 local function devSandbox(choice, fn)
     ns.db.dev = ns.db.dev or {}
-    local had, oldPrint = ns.db.dev.on, ns.Print
+    local had, oldPrint, hadCmd = ns.db.dev.on, ns.Print, ns.inCommand
+    ns.inCommand = 0   -- (/flow test runs inside a typed command: here, nothing is typed)
     ns.db.dev.on = choice
     local said = {}
     ns.Print = function(_, msg) said[#said + 1] = tostring(msg) end
     local ok, err = pcall(fn, said)
     ns.Print = oldPrint
     ns.db.dev.on = had
+    ns.inCommand = hadCmd
     if not ok then error(err, 0) end
 end
 
@@ -94,4 +96,46 @@ ns:Register("test", "bags: a piece kept for a gear set shows that set's picture 
     t:eq(ns:Get("bagMark", "set").group, "kind", "the set's picture sits top right")
     t:ok(ns:Get("bagMark", "set") ~= nil, "the mark is registered")
     t:ok(type(SM.For(nil)) == "table" and pcall(SM.Refresh), "the game's sets read without an error")
+end)
+
+-- 0.35.1041: what the self-test can't cover (every login handler) is counted as it happens.
+ns:Register("test", "dev: chat at login nobody asked for is counted for the diagnostics", function(t)
+    local DM = ns.devMode
+    t:ok(DM.Unasked(110, 100, 0), "10 s after login, nothing typed: unasked")
+    t:ok(not DM.Unasked(110, 100, 1), "while a typed command runs: an answer")
+    t:ok(not DM.Unasked(100 + DM.LOGIN_SECS + 1, 100, 0), "after the first minute: not counted")
+    t:ok(not DM.Unasked(110, nil, 0), "before login: not counted")
+    t:eq(DM.Head("|cffff0000the game put|r Moonfire on your bar"), "the game put", "only its first words, no colours")
+    local ok, lines = pcall(DM.Lines)
+    t:ok(ok and type(lines) == "table" and lines[1]:find("developer mode", 1, true) == 1, "its diagnostics section reads")
+    devSandbox(false, function(said)
+        ns.inCommand = 1
+        ns:Debug("progress of a typed command")
+        ns.inCommand = 0
+        t:eq(said[1], "progress of a typed command", "a developer line while a typed command runs answers it")
+    end)
+end)
+
+ns:Register("test", "bags: the gear set marks' diagnostics say what this client reads", function(t)
+    local ok, lines = pcall(ns.setMarks.Lines)
+    t:ok(ok and type(lines) == "table" and #lines == 2, "two lines" .. (ok and "" or (": " .. tostring(lines))))
+    t:ok(ok and lines[1]:find("GetItemIDs", 1, true) ~= nil, "it says whether GetItemIDs is there")
+end)
+
+ns:Register("test", "settings: Flow Settings' own arrow, map and Flow Seller rows stand on their windows", function(t)
+    if InCombatLockdown() then t:ok(true, "(not in a fight)") return end
+    local S = ns.settings
+    local ok, f = pcall(S._Build, "use")
+    t:ok(ok and f ~= nil, "the page builds")
+    if not (ok and f) then return end
+    local b = f.builtInHomes or {}
+    t:ok(#(b.arrow or {}) > 0, "the arrow's look: on the arrow")
+    t:ok(#(b.map or {}) > 0, "the route on the map and the minimap: on Flow Router")
+    t:ok(#(b.seller or {}) > 0, "auto-sell: on Flow Seller")
+    t:ok(f.homeTop and f.homeTop.arrow ~= nil and f.homeTop.map ~= nil and f.homeTop.seller ~= nil, "each has its part under On their windows")
+    local function has(label)
+        for _, c in ipairs(S:Checks()) do if (c.label:GetText() or ""):find(label, 1, true) == 1 then return true end end
+        return false
+    end
+    t:ok(has("Flow Seller: auto-sell at vendors") and has("Path moves along the route"), "still on the page, so the search finds them")
 end)

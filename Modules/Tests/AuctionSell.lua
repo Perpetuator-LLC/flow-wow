@@ -37,6 +37,10 @@ ns:Register("test", "click: Flow Auctions' Sell row lights the item in your bags
     t:ok(r.icon ~= nil and r.icon.tex ~= nil, "each row has the item's icon")
     local keep = r.row
     r.row = { id = 3356, name = "Kingsblood", count = 5, have = 5, each = 200, quality = 1 }
+    -- (0.35.1038) Shown, as a row you point at is: with no row of your own the row was hidden, and a tooltip
+    -- owned by a hidden frame never shows ("the game's item tooltip shows" failed on 0.35.1024).
+    local wasShown = r:IsShown()
+    pf:Show(); r:Show()
     local lit, shown = {}, nil
     swap(B, "Highlight", function(id) lit[#lit + 1] = id or false; return id and 2 or 0 end, function()
         local okE, errE = pcall(r:GetScript("OnEnter"), r)
@@ -53,6 +57,7 @@ ns:Register("test", "click: Flow Auctions' Sell row lights the item in your bags
         t:eq(shown, 3356, "clicking the icon opens Kingsblood's price chart")
     end)
     r.row = keep
+    if not wasShown then r:Hide() end
     GameTooltip:Hide()
     putBack()
 end)
@@ -274,4 +279,39 @@ ns:Register("test", "click: a Sell row's Ladder button opens Flow Price Ladder a
     r.row = keep
     pcall(P.Fill, P)
     putBack()
+end)
+
+-- (0.35.1038) Your own auctions as the house lists them: whether a post is still up, and when it sold, to within
+-- two reads (the sale notice is never heard and a letter's time is the mailbox's).
+ns:Register("test", "owned auctions: the house's list marks posts and ladder rungs still up or sold", function(t)
+    local OW = ns.ownedAuctions
+    local e = OW.Read({ itemKey = { itemID = 3356 }, quantity = 5, buyoutAmount = 169, status = 0, timeLeftSeconds = 3600 })
+    t:ok(e and e.id == 3356 and e.q == 5 and e.price == 169 and e.status == "up", "an entry read: Kingsblood x5 at 1.69s, up")
+    t:eq(OW.Read({ itemLink = "|Hitem:2447::|h", quantity = 20, buyoutAmount = 2000, status = 1 }).status, "sold", "status 1 is sold")
+    t:eq(OW.Read({ quantity = 1 }), nil, "no item: nothing")
+    t:ok(OW.Matches({ id = 1, price = 169, q = 5 }, 1, 169, 5), "a price each matches")
+    t:ok(OW.Matches({ id = 1, price = 845, q = 5 }, 1, 169, 5), "a whole auction's price matches too")
+    t:ok(not OW.Matches({ id = 1, price = 300, q = 5 }, 1, 169, 5), "another price doesn't")
+    local post = { t = 1000, each = 169, qty = 5 }
+    t:eq(OW.Mark(post, 3356, { { id = 3356, price = 169, q = 5, status = "up" } }, 1000 + 3600 * 9), "up", "still up at the first read")
+    t:eq(OW.Mark(post, 3356, { { id = 3356, price = 169, q = 5, status = "sold" } }, 1000 + 3600 * 12), "sold", "sold at the next")
+    t:eq(post.soldSeen, 1000 + 3600 * 12, "the read it was first seen sold")
+    t:ok(OW.Words(post):find("seen sold on the house 12.0 h after posting %(still up 9.0 h after%)") ~= nil, "worded: " .. OW.Words(post))
+    t:eq(OW.Mark({ t = 1000, p = 90, q = 20 }, 2447, { { id = 3356, price = 90, q = 20, status = "sold" } }, 2000), nil, "another item: nothing")
+    local rung = { t = 1000, p = 90, q = 20 }
+    OW.Mark(rung, 2447, { { id = 2447, price = 90, q = 20, status = "sold" } }, 1000 + 1800)
+    t:ok(ns.priceLadder.RungLine(1, rung, 20, function(c) return c .. "c" end):find("seen sold on the house 0.5 h") ~= nil, "a rung says it too")
+    local up, sold = OW.Counts({ { status = "up" }, { status = "sold" }, { status = "up" } })
+    t:ok(up == 2 and sold == 1, "counts")
+end)
+
+ns:Register("test", "price ladder: a rung seen sold on the house counts before its letter is read", function(t)
+    local LD = ns.priceLadder
+    local l = LD.Make("Mageroyal", 100, { n = 2, size = 20, lo = 1, hi = 1.5 }, 1000, 12)
+    l.rungs[1].t, l.rungs[2].t = 1001, 1002
+    l.rungs[1].soldSeen = 5000
+    t:ok(not LD.Settled(l), "one still up: not settled")
+    l.rungs[2].out = "expired"
+    t:ok(LD.Settled(l), "seen sold and back unsold: settled")
+    t:eq(LD.Learned(l), l.rungs[1].p, "the rung seen sold is what it learned")
 end)

@@ -156,6 +156,8 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | The game's own windows opened from a click (`ToggleAllBags`, `ToggleCalendar`), or the game's frames moved, hidden or given new methods (`rawset` on a game table) | The usual taint. A Flow menu instead of the game's window; moving or hiding the game's frames is its own tick, out of a fight, and put back exactly; hand a game widget a list through its own call, never by replacing its methods. |
 | A bare `|` before c, r, h, t or n in printed text (`on|off|reset`, `dps|heal|tank`) | Chat reads it as a colour or link code and eats letters. Commas and "or" (`ns.HelpGarbled`, 0.35.981). |
 | Parallel tables keyed by the same ids (`METRICS`, `EVENTS`, `VALUE`, `DETAIL`...) | That is a registry: `ns:Register(kind, id, {...})`, so another file can add one (the info bar's `infoBarItem`). |
+| Something only hidden that still acts (small icons hidden while their presses still cast) | The player loses sight of what a key does. Stop it at the source (a button whose only job is Flow Look's key takes nothing of the plan's, 0.35.1044). |
+| A pull request built on a design main has since changed (settings sub-pages cut before 0.35.1019 put settings on their windows) | Merge both: theirs follows ours (the window settings got a sub-page of their own, not a copy on every one, 0.35.1044). |
 
 None of this is special to contributors: the maintainer's own changes get the same pass.
 

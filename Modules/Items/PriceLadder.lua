@@ -101,7 +101,7 @@ end
 -- Settled: every rung posted and back, one way or the other.
 function LD.Settled(l)
     if not (l and #l.rungs > 0) then return false end
-    for _, r in ipairs(l.rungs) do if not r.out then return false end end
+    for _, r in ipairs(l.rungs) do if not (r.out or r.soldSeen) then return false end end   -- (0.35.1038: or seen sold on the house)
     return true
 end
 -- What it learned: the highest rung that sold (nil: nothing yet, or nothing sold). -> price, sold rungs
@@ -109,7 +109,7 @@ function LD.Learned(l)
     if not LD.Settled(l) then return nil end
     local best, n = nil, 0
     for _, r in ipairs(l.rungs) do
-        if r.out == "sold" then n = n + 1; if not best or r.p > best then best = r.p end end
+        if r.out == "sold" or r.soldSeen then n = n + 1; if not best or r.p > best then best = r.p end end
     end
     return best, n
 end
@@ -133,6 +133,9 @@ function LD.RungLine(i, r, size, coin)
     elseif r.out == "sold" then state = string.format("sold (letter read %.1f h after posting)", ((r.soldT or r.t) - r.t) / 3600)
     elseif r.out then state = r.out == "cancelled" and "cancelled" or "back unsold"
     else state = "up" end
+    local OWm = ns.ownedAuctions   -- (0.35.1038) the house's own list: a sale time to within two reads
+    local seenW = OWm and OWm.Words(r)
+    if seenW then state = state .. "; " .. seenW end
     return string.format("%d: %d at %s, %s", i, r.q or size or 1, coin(r.p), state)
 end
 

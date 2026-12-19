@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------
--- Flow - Nav/AloftPlan.lua (0.35.1016)
--- On a flight, the route is planned once from where you'll land, and held.
+-- Flow - Nav/AloftPlan.lua (0.35.1016; zeppelins, boats and a guessed landing: 0.35.1033)
+-- On a flight, a zeppelin or a boat, the route is planned once from where
+-- you'll arrive, and held.
 --
 -- "My Flow route seems to update while I'm flying. I want it to understand it
 -- should not keep updating the route as I fly, but jump to where I will be, do
@@ -19,79 +20,196 @@
 -- The Flow Tracker says "After you land at Thunder Bluff". On landing (or on the
 -- ground again by any means) it plans once more from where you stand, the step
 -- the flight was for kept first as before (N.Commit, FlightStep.lua).
--- A flight whose landing Flow doesn't know keeps the plan from before you took
--- off, and the Flow Tracker says "On a flight: route held until you land".
+-- A flight whose landing the game didn't say (a /reload in the air before 0.35.1016's
+-- trip was saved, a ride Flow doesn't know) takes the flight the arrow led you to
+-- as its guess ("Flow's guess"); with none, the plan from before you took off is
+-- held ("On a flight: route held until you land").
 --
--- Zeppelins and boats aren't covered: the game says nothing of your being aboard
--- one (no UnitOnTaxi), you walk on deck, so Flow can't tell a crossing from a
--- walk by the dock until you arrive.
+-- Zeppelins and boats (0.35.1033): the game has no "aboard" (no UnitOnTaxi); you
+-- stand on deck. What tells it: you are carried (your spot moves while you aren't
+-- moving yourself, AP.Carried) near a crossing's boarding place Flow knows
+-- (Crossings.lua C.List). Then the route is planned once from the other end and
+-- held until you stand still at it (or it's been AP.RIDE_MAX). Whether the game
+-- reports "not moving" while a ship carries you on Forever isn't known yet: the
+-- diagnostics' "on a flight" section counts the carried seconds and where, so the
+-- next snapshot after a crossing says.
 -------------------------------------------------------------------------------
 local _, ns = ...
 local AP = {}
 ns.aloftPlan = AP
 
-AP.state = nil   -- { trip = the N.taxiTrip planned for, planned = true once planned, to, held }
+AP.state = nil   -- { trip = what's planned for, planned = true once planned, to, held, guess, kind }
+AP.aboard = nil  -- { key, to = name, spot = { cont, wx, wy, map }, at = GetTime(), still = seconds standing still }
+AP.carry = { n = 0, near = 0, last = nil }   -- carried seconds this session, of them by a crossing; the last one's words
 
--- Pure: the spot a flight lands at, or nil. trip: N.taxiTrip; flights: ns.db.flights (name -> { cont, wx, wy, map, x, y }).
-function AP.Landing(trip, flights)
-    if type(trip) ~= "table" or not trip.to or type(flights) ~= "table" then return nil end
-    local n = flights[trip.to]
+AP.CARRY_MIN, AP.CARRY_MAX = 3, 80   -- yards a second you're carried at (slower: drift; faster: a teleport)
+AP.BOARD_NEAR = 500                  -- yards from a crossing's boarding place that count as aboard it once carried
+AP.ARRIVED = 300                     -- yards from where it lands: standing still here, you've arrived
+AP.STILL_ARRIVED, AP.STILL_OFF = 5, 30   -- seconds still at the landing (arrived), or anywhere else (got off)
+AP.RIDE_MAX = 900                    -- seconds a crossing may take
+
+local function dist(ax, ay, bx, by) local dx, dy = ax - bx, ay - by return math.sqrt(dx * dx + dy * dy) end
+
+-- Pure: the spot a trip arrives at, or nil. trip: N.taxiTrip or a crossing's AP.aboard (with its own spot);
+-- flights: ns.db.flights (name -> { cont, wx, wy, map, x, y }); guess: a flight master's name to use when
+-- the trip doesn't say where (the arrow's flight). -> spot, guessed
+function AP.Landing(trip, flights, guess)
+    if type(trip) ~= "table" then return nil end
+    if type(trip.spot) == "table" and trip.spot.wx then return trip.spot, false end
+    if type(flights) ~= "table" then return nil end
+    local name, guessed = trip.to, false
+    if not name and guess then name, guessed = guess, true end
+    local n = name and flights[name]
     if type(n) ~= "table" or not (n.cont and n.wx and n.wy) then return nil end
-    return { cont = n.cont, wx = n.wx, wy = n.wy, map = n.map, x = n.x, y = n.y, landing = trip.to }
+    return { cont = n.cont, wx = n.wx, wy = n.wy, map = n.map, x = n.x, y = n.y, landing = name }, guessed
 end
 
--- Pure: what the planner does now. onTaxi: in the air; trip: N.taxiTrip; flights; state: AP.state;
--- hasPlan: a plan is there already. Returns mode, spot, state:
+-- Pure: what the planner does now. onTaxi: carried (a flight, or aboard a crossing); trip: what carries you;
+-- flights; state: AP.state; hasPlan: a plan is there already; guess: see AP.Landing. Returns mode, spot, state:
 --   nil: on the ground, plan as always (and the state is dropped);
---   "landing": plan once now, from spot (the landing);
---   "hold": don't plan (planned already for this flight, or the landing isn't known and a plan is there);
+--   "landing": plan once now, from spot (where it arrives);
+--   "hold": don't plan (planned already for this trip, or the landing isn't known and a plan is there);
 --   "here": the landing isn't known and there's no plan at all: plan once from where you are.
-function AP.Mode(onTaxi, trip, flights, state, hasPlan)
+function AP.Mode(onTaxi, trip, flights, state, hasPlan, guess)
     if not onTaxi or type(trip) ~= "table" then return nil, nil, nil end
-    if not (state and state.trip == trip) then state = { trip = trip } end
+    if not (state and state.trip == trip) then state = { trip = trip, kind = trip.spot and "crossing" or "flight" } end
     if state.planned then return "hold", nil, state end
-    local spot = AP.Landing(trip, flights)
-    state.planned, state.to = true, spot and trip.to or nil
+    local spot, guessed = AP.Landing(trip, flights, guess)
+    state.planned = true
+    state.to = spot and (spot.landing or trip.to) or nil
+    state.guess = guessed or nil
     if spot then return "landing", spot, state end
     state.held = true
     if hasPlan then return "hold", nil, state end
     return "here", nil, state
 end
 
+-- Pure: are you carried? a, b: your spots a second or so apart ({ cont, wx, wy }); dt: seconds between;
+-- moving: you move yourself (IsPlayerMoving); falling: in the air (IsFalling).
+function AP.Carried(a, b, dt, moving, falling)
+    if moving or falling or not (a and b and a.wx and b.wx and a.cont == b.cont) or not dt or dt <= 0 then return false end
+    local speed = dist(a.wx, a.wy, b.wx, b.wy) / dt
+    return speed >= AP.CARRY_MIN and speed <= AP.CARRY_MAX
+end
+
+-- Pure: the crossing whose boarding place you're by, and where it lands. list: C.List(); p: you.
+-- -> { key, to = name, spot } or nil
+function AP.BoardOf(list, p, near)
+    if not (p and p.wx) then return nil end
+    local best, bestD
+    for _, e in ipairs(list or {}) do
+        for _, side in ipairs({ "a", "b" }) do
+            local s, o = e[side], e[side == "a" and "b" or "a"]
+            if s and o and s.cont == p.cont and s.wx then
+                local d = dist(p.wx, p.wy, s.wx, s.wy)
+                if d <= (near or AP.BOARD_NEAR) and (not bestD or d < bestD) then
+                    local def = e.cr and e.cr[side == "a" and "b" or "a"] or {}
+                    best, bestD = { key = e.key, to = def.name or e.key, spot = { cont = o.cont, wx = o.wx, wy = o.wy, map = o.map, landing = def.name } }, d
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- Pure: is a crossing over? ab: AP.aboard; p: you; now: GetTime(). -> "arrived", "off", "long" or nil.
+function AP.CrossingOver(ab, p, now)
+    if type(ab) ~= "table" then return nil end
+    if now - (ab.at or now) > AP.RIDE_MAX then return "long" end
+    local s = ab.spot
+    local atLand = p and p.wx and s and s.cont == p.cont and dist(p.wx, p.wy, s.wx, s.wy) <= AP.ARRIVED
+    if atLand and (ab.still or 0) >= AP.STILL_ARRIVED then return "arrived" end
+    if (ab.still or 0) >= AP.STILL_OFF then return "off" end
+    return nil
+end
+
+-- Once a second: carried by a crossing?
+local lastP, lastAt
+function AP.Tick()
+    local N = ns.nav
+    local p = N and N.PlayerPos and N:PlayerPos()
+    local now = GetTime()
+    if not (p and p.wx) then return end
+    local onTaxi = UnitOnTaxi and ns.rotation and ns.rotation.Yes(UnitOnTaxi("player"), false)
+    local moving = IsPlayerMoving and ns.rotation and ns.rotation.Yes(IsPlayerMoving(), false)
+    local falling = IsFalling and ns.rotation and ns.rotation.Yes(IsFalling(), false)
+    local carried = not onTaxi and AP.Carried(lastP, p, lastAt and now - lastAt, moving, falling)
+    lastP, lastAt = { cont = p.cont, wx = p.wx, wy = p.wy }, now
+    local C = ns.crossings
+    local by = carried and C and C.List and AP.BoardOf(C.List(), p) or nil
+    if carried then
+        AP.carry.n = AP.carry.n + 1
+        if by then AP.carry.near = AP.carry.near + 1 end
+        AP.carry.last = string.format("%s, %s", date and date("%H:%M:%S") or "?", by and ("by the " .. by.key .. " boarding place") or "by no crossing")
+    end
+    local ab = AP.aboard
+    if ab then
+        ab.still = carried and 0 or (ab.still or 0) + 1
+        local over = AP.CrossingOver(ab, p, now)
+        if over then
+            AP.aboard = nil
+            ns:Log("nav", string.format("crossing to %s: %s", tostring(ab.to),
+                over == "arrived" and "arrived" or over == "off" and "you got off (or it stopped) elsewhere" or "longer than a crossing takes"))
+        end
+    elseif by then
+        AP.aboard = { key = by.key, to = by.to, spot = by.spot, at = now, still = 0 }
+        ns:Log("nav", string.format("aboard the %s crossing (carried by its boarding place): the route is planned from %s", by.key, tostring(by.to)))
+    end
+end
+
 -- Called by Nav's choose before it would plan. p: where you are. Returns the spot to plan from
--- (nil: don't plan now), and whether it's a flight's (its records aren't yours on the ground).
-function AP.Before(p, hasPlan, onTaxi)   -- (onTaxi: tests pass it; nil: the game says)
+-- (nil: don't plan now), and whether it's a trip's (its records aren't yours on the ground).
+-- onTaxi: tests pass it (nil: the game says); aboard: tests pass it (nil: AP.aboard).
+function AP.Before(p, hasPlan, onTaxi, aboard)
     local N = ns.nav
     if onTaxi == nil then onTaxi = UnitOnTaxi and ns.rotation and ns.rotation.Yes(UnitOnTaxi("player"), false) or false end
-    local mode, spot, state = AP.Mode(onTaxi, N and N.taxiTrip, ns.db and ns.db.flights, AP.state, hasPlan)
+    if aboard == nil then aboard = AP.aboard end
+    local trip, carried = N and N.taxiTrip, onTaxi
+    if not onTaxi and aboard then trip, carried = aboard, true end
+    local guess = N and N.fly and N.fly.to or nil
+    local mode, spot, state = AP.Mode(carried, trip, ns.db and ns.db.flights, AP.state, hasPlan, guess)
     local was = AP.state
     AP.state = state
     if was and not state and N then
         -- On the ground again: one plan from where you stand.
         N.planDirty = true
-        ns:Log("nav", "flight over: the route is planned again from where you landed")
+        ns:Log("nav", string.format("%s over: the route is planned again from where you are", was.kind == "crossing" and "crossing" or "flight"))
     end
     if mode == nil then return p, false end
     if mode == "hold" then return nil, true end
     if mode == "landing" then
-        ns:Log("nav", string.format("on a flight to %s: the route is planned once from there and held until you land", tostring(state.to)))
+        ns:Log("nav", string.format("on a %s to %s%s: the route is planned once from there and held until you arrive",
+            state.kind == "crossing" and "crossing" or "flight", tostring(state.to), state.guess and " (Flow's guess: the flight the arrow led you to)" or ""))
         return spot, true
     end
     ns:Log("nav", "on a flight Flow can't tell the landing of: the route is held as it was until you land")
     return p, true
 end
 
--- The Flow Tracker's words while the route is a flight's, or nil.
+-- The Flow Tracker's words while the route is a trip's, or nil.
 function AP.Heading()
     local s = AP.state
     if not s then return nil end
-    if s.to then return "After you land at " .. s.to end
+    if s.to then
+        if s.kind == "crossing" then return "After you arrive at " .. s.to end
+        return "After you land at " .. s.to .. (s.guess and " (Flow's guess)" or "")
+    end
     return "On a flight: route held until you land"
 end
 
 -- What the diagnostics say of it.
 function AP.Lines()
     local s = AP.state
-    if not s then return { "Flow: on a flight: no (the route plans from where you are)" } end
-    return { "Flow: on a flight: " .. (AP.Heading() or "?") .. (s.to and " (planned once from the landing, held)" or "") }
+    local out = { s and ("Flow: on a flight or crossing: " .. (AP.Heading() or "?") .. (s.to and " (planned once from there, held)" or ""))
+        or "Flow: on a flight or crossing: no (the route plans from where you are)" }
+    -- (0.35.1033) Does the game say you're standing still while a ship carries you? Carried seconds tell.
+    out[#out + 1] = string.format("  carried while not moving yourself this session: %d s, %d of them by a crossing's boarding place (aboard it); last: %s%s",
+        AP.carry.n, AP.carry.near, AP.carry.last or "never",
+        AP.aboard and string.format("; aboard now: %s to %s", tostring(AP.aboard.key), tostring(AP.aboard.to)) or "")
+    out[#out + 1] = "  (0 after a zeppelin or boat ride: the game says you move while carried, and crossings plan from where you are)"
+    return out
 end
+
+ns:OnLoad(function()
+    if ns.perf and ns.perf.Every then ns.perf.Every(1, "aloft: aboard a crossing (1/s)", AP.Tick) end
+end)

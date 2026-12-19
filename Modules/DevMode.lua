@@ -149,3 +149,41 @@ ns:Register("devItem", "off", { label = "Turn developer mode off", order = 99,
 ns:Register("help", "dev", { order = 99, title = "Developer mode", lines = {
     "/flow dev on|off: Flow's chat lines and checks for people building Flow (off on a release). /flow dev auto: back to this install's own.",
 } })
+
+-------------------------------------------------------------------------------
+-- (0.35.1041) Did a release say anything nobody asked for? The self-test can't fire every login handler
+-- again, so the diagnostics count it as it happens: Flow's chat lines in the first minute after login,
+-- not said while a typed /flow command ran (Core.lua ns.inCommand). On a release (developer mode off) any
+-- such line is a problem record ("chatter"), with only its first words, so it can be moved behind ns:Debug.
+-------------------------------------------------------------------------------
+DM.LOGIN_SECS = 60
+DM.unasked = {}
+DM.loginAt = nil
+-- Pure: is a line said now one nobody asked for? now/loginAt: GetTime(); inCommand: a typed command runs.
+function DM.Unasked(now, loginAt, inCommand)
+    if not loginAt or (inCommand or 0) > 0 then return false end
+    return (now - loginAt) <= DM.LOGIN_SECS
+end
+-- Pure: a line's first words, without colour codes (what the record keeps).
+function DM.Head(msg)
+    local s = tostring(msg or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return (s:match("^(%S+%s*%S*%s*%S*)") or s):sub(1, 40)
+end
+-- Every line Flow says passes here (CopyBox.lua's ns:Print calls it).
+function DM.Saw(msg)
+    if GetTime and DM.Unasked(GetTime(), DM.loginAt, ns.inCommand) and not (ns.tests and ns.tests.running) then
+        local head = DM.Head(msg)
+        if #DM.unasked < 20 then DM.unasked[#DM.unasked + 1] = head end
+        if not ns.Dev() and ns.problems and ns.problems.Note then pcall(ns.problems.Note, "chatter", "login", "a chat line at login nobody asked for (the diagnostics' developer mode section names it)") end
+    end
+end
+ns:On("PLAYER_LOGIN", function() DM.loginAt = GetTime() end)
+
+function DM.Lines()
+    local chosen = ns.db and ns.db.dev and ns.db.dev.on
+    local out = { string.format("developer mode: %s (%s)", ns.Dev() and "on" or "off",
+        chosen ~= nil and "the player's choice" or (ns.DevInstall() and "a developer install" or "a release")) }
+    out[#out + 1] = string.format("  chat lines in the first %d s after login, not typed for: %d%s", DM.LOGIN_SECS, #DM.unasked,
+        #DM.unasked > 0 and (" (" .. table.concat(DM.unasked, " / ") .. ")") or "")
+    return out
+end

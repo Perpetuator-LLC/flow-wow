@@ -23,6 +23,7 @@ list to walk through.
 ## The easy buttons (what to press)
 
 - **0.35.1043** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*
+- **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
 - **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
 - **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
 - **0.35.1020** Flow Edit Mode's options window follows what you click: Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames (a switcher on its title bar); Cooldowns and Buffs: Grow up, down, left or right. *Flow Edit Mode, click an element.*
@@ -97,6 +98,8 @@ list to walk through.
 
 ## The route and the arrow
 
+- **0.35.1036** Get my XP bonuses buys Well Fed food when there's nothing to cook: a vendor who sells it, else the auction house, with its price (not checked in game). *Route menu: Get my XP bonuses*
+- **0.35.1033** On a zeppelin or boat the route is planned once from where it arrives and held ("After you arrive at Undercity"); a flight with no known landing takes the arrow's flight as Flow's guess. *Just happens*
 - **0.35.1030** Get my XP bonuses: the Cozy Sleeping Bag's chain on the route though low level, cooking Well Fed food when you run low, a quiet bag reminder; "about" until the buffs are read (not checked in game). *Route menu: Get my XP bonuses*
 - **0.35.1016** On a flight the route is planned once from where you land and held until you're down; the Flow Tracker says "After you land at ...". *Just happens*
 - **0.35.1012** A bank where an auctioneer sometimes stands isn't planned unless it was a bank lately; the step moves on when you see the auctioneer. *Just happens*
@@ -291,6 +294,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **0.35.1038** Flow reads your own auctions at each visit: posts and ladder rungs say still up or seen sold before the mail. *`/flow posts`; Flow Prices; `/flow ladder`*
 - **0.35.1027** Flow Price Ladder: post an item in stacks at stepped prices with one press a rung; the highest that sells becomes its price. *Flow Auctions, Sell, a row's Ladder button; `/flow ladder`*
 - **0.35.1015** Bind-on-equip greens worth listing (about 1.8x the vendor price, after the cut and deposit) are kept for the auction house, with a green "BoE" mark and a "list it" reason. *Your bags; Flow Auctions, Sell*
 - **0.35.1011** Flow Price Experiments (developer mode): are experiments running, each item's price and where it came from, the data behind it. *`/flow priceexp`*

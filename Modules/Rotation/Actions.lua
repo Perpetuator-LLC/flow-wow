@@ -454,8 +454,17 @@ function X.OpenWindowStep(g, at, open, knowsFn, icon)
     if not knowsFn(spell) then return nil end
     return { type = "spell", spell = spell, unit = "player", icon = icon and icon(prof) or nil, label = "Press to open " .. prof }
 end
+-- (0.35.1040) Logged once a step, with the spell the key was given: not checked in game yet, so the next
+-- diagnostics say whether button 1 was offered it (and the press audit whether it cast it).
+local windowLogged
 ns:Register("action", "craft:window", { order = 45, get = function(ctx)
-    return X.OpenWindowStep(ctx.goal, ctx.at, professionOpen(), knows, profIcon)
+    local s = X.OpenWindowStep(ctx.goal, ctx.at, professionOpen(), knows, profIcon)
+    local key = s and ctx.goal and ctx.goal.key
+    if key and key ~= windowLogged then
+        windowLogged = key
+        ns:Log("craft", string.format("button 1: %s (%s) for the step %s", tostring(s.label), tostring(s.spell), tostring(key)))
+    end
+    return s
 end })
 
 ns:Register("action", "craft:open", { order = 46, get = function(ctx)

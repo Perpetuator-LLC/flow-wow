@@ -220,7 +220,7 @@ go (or a buyer takes that many at once). The 8 at 1.47s are a fair test of that;
 
 1. **Hear sales.** Find which event carries "A buyer has been found" on Forever (the `[ah] notice` lines); without
    it there is no time-to-sell, only mailbox times.
-2. **See our own listings.** Read the game's owned auctions (`C_AuctionHouse.GetOwnedAuctions` or the owned-auction
+2. **See our own listings** (built in 0.35.1038, `Modules/Items/OwnedAuctions.lua`: read at each visit and after each post; posts and ladder rungs get `upAt` and `soldSeen`, a sale time to within two reads; what the Forever client's entries hold is logged as `[ah] owned: ...` to check the price matching). Read the game's owned auctions (`C_AuctionHouse.GetOwnedAuctions` or the owned-auction
    events) at each visit: which of ours are still up, so "unsold" is known before the letter.
 3. **Arms, chosen by Flow.** For an item with steady sales (the market view's gone-an-hour), post alternate
    batches at prices from a small set relative to the book (the cheapest -1%, the 10% price, the 25% price), one

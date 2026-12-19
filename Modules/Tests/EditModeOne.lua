@@ -17,7 +17,7 @@ ns:Register("test", "editmode: a handle's 'drag to move' note and size show only
     h:Notes()
     t:ok(not h.text:IsShown(), "let go: hidden again")
     t:ok(h.text:GetText():find("Ctrl + wheel", 1, true) ~= nil, "the note says Ctrl + wheel")
-    h:Hide(); f:Hide()
+    ns.DropMoveHandle(h); f:Hide()
 end)
 
 ns:Register("test", "editmode: the wheel sizes only with Ctrl held", function(t)
@@ -84,7 +84,7 @@ ns:Register("test", "click: in Flow Edit Mode a click on an element shows its op
     t:eq(f.head.text:GetText(), "Flow Buffs", "the switcher: Flow Buffs")
     pcall(f.switch.buttons:GetScript("OnClick"), f.switch.buttons)
     t:ok(not f.pane:IsShown() and f.head.text:GetText() == "Flow Buttons", "and back to Flow Buttons")
-    h:Hide(); dummy:Hide()
+    ns.DropMoveHandle(h); dummy:Hide()
     if not was then BE.Leave() end
 end)
 
@@ -147,4 +147,57 @@ ns:Register("test", "click: Flow Buttons draws a press a swap filled apart (blue
     pcall(V.FillCells)
     if not ok then t:ok(false, tostring(err)) end
     if not was then BE.Leave() end
+end)
+
+-- 0.35.1037: the rest of what Flow Edit Mode was asked for: Flow Top Bar (when it's free) and Flow Look stand in it,
+-- the diagnostics say each element's size, and a test's own handles leave the list.
+ns:Register("test", "editmode: Flow Top Bar stands only when free and unlocked; Flow Look keeps its own handle", function(t)
+    local top, look = ns:Get("editFrame", "topbar"), ns:Get("editFrame", "look")
+    t:ok(top and top.noSize and top.moving and look and look.own, "both listed: the bar without a size, Look with its own handle")
+    local was = ns.db.screen
+    ns.db.screen = { infoBarDock = "top" }
+    t:ok(not top.wanted(), "docked at the top: no handle (it spans the screen)")
+    ns.db.screen = { infoBarDock = "free" }
+    t:ok(top.wanted(), "free: it stands")
+    ns.db.screen = { infoBarDock = "free", infoBarLocked = true }
+    t:ok(not top.wanted(), "free but locked: no")
+    ns.db.screen = was
+    local h = _G.FlowLookButton and _G.FlowLookButton.handle
+    if h then
+        t:eq(ns.MoveKeyFor(h.opts), ns.MoveKeyDown() or ns.FlowEditing(), "Flow Look's handle stands in Flow Edit Mode (or with Ctrl)")
+        t:eq(h.opts.pane, "look", "and a click on it selects it")
+    end
+end)
+
+ns:Register("test", "editmode: the diagnostics name each element's size, and a size something else changed", function(t)
+    local EF = ns.editFrames
+    t:ok(EF.Clash(1.2, 1, {}), "kept 1.2, now 1.0: a clash")
+    t:ok(not EF.Clash(1.2, 1.2, {}), "the same: none")
+    t:ok(not EF.Clash(1.2, 1, { own = true }) and not EF.Clash(1.2, 1, { noSize = true }), "not one Flow Edit Mode sizes: none")
+    local lines = EF.Lines()
+    local text = table.concat(lines, "\n")
+    t:ok(text:find("tracker:", 1, true) and text:find("topbar:", 1, true) and text:find("selected:", 1, true), "a line each, and what's selected")
+end)
+
+ns:Register("test", "click: selecting Flow Top Bar shows no size row (its height is its own setting)", function(t)
+    if InCombatLockdown() then t:ok(true, "(in a fight)") return end
+    local BE, P, V = ns.buttonEdit, ns.editPanes, ns.buttonsView
+    local was = BE.active
+    if not was then BE.Enter() end
+    local f = V._Frame()
+    t:ok(P.Select("topbar"), "selected")
+    t:eq(f.head.text:GetText(), "Flow Top Bar", "the window is named for it")
+    t:ok(f.pane:IsShown() and not f.pane.size:IsShown() and not f.pane.reset:IsShown(), "no size, no Reset size")
+    t:ok(P.Select("tracker") and f.pane.size:IsShown(), "the Flow Tracker: its size")
+    pcall(f.switch.buttons:GetScript("OnClick"), f.switch.buttons)
+    if not was then BE.Leave() end
+end)
+
+ns:Register("test", "editmode: a handle a test made can leave the handle list", function(t)
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(10, 10); f:SetPoint("CENTER")
+    local h = ns:MoveHandle(f, { name = "a test frame (dropped)", save = {} })
+    t:ok(ns.DropMoveHandle(h), "dropped")
+    t:ok(not ns.DropMoveHandle(h), "once")
+    f:Hide()
 end)

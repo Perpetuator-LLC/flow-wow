@@ -224,3 +224,39 @@ ns:Register("test", "click: Get my XP bonuses in the route menu turns the choice
     local okL, lines = pcall(XB.Lines)
     t:ok(okL and #lines >= 3, "its diagnostics lines are made: " .. tostring(okL and #lines or lines))
 end)
+
+ns:Register("test", "xp bonuses: buying Well Fed food when there's nothing to cook", function(t)
+    local B, XB = ns.boons, ns.xpBonus
+    local buys = { { id = 3, name = "AH Steak", price = 50, from = "ah" }, { id = 2, name = "Vendor Bread", price = 80, from = "vendor" },
+                   { id = 1, name = "Big Vendor Fish", price = 40, from = "vendor", level = 45 }, { id = 4, name = "Free", price = 0, from = "vendor" } }
+    local c = B.FoodChoice({ level = 30, max = 60, foods = { { id = 9, n = 2 } }, recipes = {}, buys = buys })
+    t:eq(c.kind, "buy", "nothing to cook: buy")
+    t:eq(c.buy.name, "Vendor Bread", "a vendor before the auction house, and not food above your level or with no price")
+    t:eq(c.count, B.BUY_TO - 2, "enough to have BUY_TO")
+    t:eq(c.cost, (B.BUY_TO - 2) * 80, "and what it costs")
+    local ah = B.FoodChoice({ level = 30, max = 60, buys = { buys[1] } })
+    t:eq(ah.buy.from, "ah", "only the auction house has some: from there")
+    local cook = B.FoodChoice({ level = 30, max = 60, recipes = { { name = "X", can = 3, fed = true } }, buys = buys })
+    t:eq(cook.kind, "cook", "cooking what you hold comes before buying")
+    local e = B.Effect("wellFed", {}, nil, nil)
+    local g = XB.BuyGoal(c, e, { { map = 1, x = 0.4, y = 0.4 } }, { "A Baker" })
+    t:ok(g and g.text:find("Buy 8 Vendor Bread", 1, true), "the step: " .. tostring(g and g.text))
+    t:eq(g and g.cost, c.cost, "it carries its price, so the route waits until you can pay")
+    t:eq(g and g.kind, "buy", "a vendor's step")
+    t:ok(table.concat(g.details, " "):find("A Baker", 1, true), "it names who sells it")
+    local ga = XB.BuyGoal(ah, e, {}, nil)
+    t:ok(ga.blockedBy ~= nil, "no auctioneer known: it waits, and says why")
+    t:eq(XB.BuyGoal(cook, e, {}, nil), nil, "a cook choice: no buying step")
+    g.provider = "xpbonus"
+    t:eq(ns.nav.KindOf(g, 30), XB.KIND, "filed under Get my XP bonuses")
+end)
+
+ns:Register("test", "xp bonuses: the diagnostics say how a chain quest is placed", function(t)
+    local XB = ns.xpBonus
+    t:ok(XB.PlaceText({ starter = { name = "Giver", spawns = {} } }):find("from Giver", 1, true), "an NPC giver")
+    t:ok(XB.PlaceText({ objectStarter = { id = 7, name = "A Note", spawns = { [40] = { { 1, 2 }, { 3, 4 } } } } }):find("A Note [7], 2 spot", 1, true), "an object, with its spots")
+    t:ok(XB.PlaceText({ raw = { Starts = { GameObject = { 7 } } } }):find("no place", 1, true), "an object the data can't place says so")
+    t:ok(XB.PlaceText(nil):find("doesn't have", 1, true), "no quest: says so")
+    local okL, lines = pcall(XB.Lines)
+    t:ok(okL, "the lines are made: " .. tostring(lines))
+end)

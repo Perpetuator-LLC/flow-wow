@@ -128,6 +128,7 @@ function D:Snapshot(reason, spread)
         { "materials", function() if ns.materials then for _, l in ipairs((ns.materials.Lines())) do print(l) end end end },   -- (0.35.654: Materials.lua)
         { "crates", function() if ns.crates then for _, l in ipairs(ns.crates.Lines()) do print(l) end end end },   -- (0.35.654: Crates.lua)
         { "prof plan", function() c.professions("plan") end },
+        { "profession choices", function() if ns.profChoice and ns.profChoice.DiagLines then for _, l in ipairs(ns.profChoice.DiagLines()) do print(l) end end end },   -- (0.35.1040: ProfChoice.lua)
         { "held materials", function() if ns.heldMats then for _, l in ipairs(ns.heldMats.Lines()) do print(l) end end end },   -- (0.35.952: HeldMats.lua)
         { "skills", function() if c.skills then c.skills("") end end },
         { "recipes read", function() if ns.recipes and ns.recipes.Lines then for _, l in ipairs(ns.recipes.Lines(nil, time())) do print(l) end end end },   -- (0.35.922: Recipes.lua)
@@ -194,6 +195,8 @@ function D:Snapshot(reason, spread)
         { "walks", function() if ns.walks then for _, l in ipairs(ns.walks.Lines()) do print(l) end end end },   -- (0.35.630: Walks.lua)
         { "drops", function() if ns.drops then for _, l in ipairs(ns.drops.Lines()) do print(l) end end end },   -- (0.35.728: Drops.lua)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
+        { "developer mode", function() if ns.devMode and ns.devMode.Lines then for _, l in ipairs(ns.devMode.Lines()) do print(l) end end end },   -- (0.35.1041: DevMode.lua)
+        { "gear set marks", function() if ns.setMarks and ns.setMarks.Lines then for _, l in ipairs(ns.setMarks.Lines()) do print(l) end end end },   -- (0.35.1041: SetMarks.lua)
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
         -- (0.35.983: the fight's spells in priority order, the ring, the pet: FightOrder.lua, FightMark.lua, PetSend.lua)
         { "fight order", function()
@@ -264,6 +267,7 @@ function D:Snapshot(reason, spread)
         { "roll window", function() if ns.rollWindow then for _, l in ipairs(ns.rollWindow.Lines()) do print(l) end end end },   -- (0.35.941: Gear/RollWindow.lua)
         { "buttons up", function() if ns.extraButtons and ns.extraButtons.UpLines then for _, l in ipairs(ns.extraButtons.UpLines()) do print(l) end end end },
         { "moving buttons", function() if ns.MoveLines then for _, l in ipairs(ns.MoveLines()) do print(l) end end end },
+        { "flow edit mode", function() if ns.editFrames and ns.editFrames.Lines then for _, l in ipairs(ns.editFrames.Lines()) do print(l) end end end },   -- (0.35.1037: EditFrames.lua)
         { "dungeons", function() if c.dungeons then c.dungeons("") end end },
         -- (0.35.957: each dungeon's levels as the game has them beside Flow's guess. Nav/DungeonLevels.lua)
         { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },

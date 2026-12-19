@@ -494,6 +494,11 @@ whole list, one line a feature with where to click and the version it came in, a
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
   one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Flow Price Ladder** (Flow Auctions, Sell, a row's Ladder button; `/flow ladder`): post an item in stacks at
+  stepped prices, one press a rung; once all are back, the highest that sold becomes Flow's price for it. Flow
+  also reads your own auctions at each visit, so a post shows "still up" or "seen sold" before the mail comes.
+- **Bind-on-equip greens worth listing** are kept for the auction house (a green "BoE" mark, "list it") from
+  about 1.8 times their vendor price after the cut and deposit, instead of going to a vendor.
 - **Flow Price Experiments** (developer mode, `/flow priceexp`): whether Flow is running pricing experiments
   (only the ones you start), each item's price and where it came from, the data behind it, the latest posts.
 - **Each post and what became of it**: `/flow posts` lists your posts, each with how the listings
@@ -834,8 +839,8 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Get my XP bonuses** (route menu, off as it comes; not checked in game yet): the Cozy Sleeping Bag's quest chain
   is let onto the route though its quests are low level for you (that chain only; its object pickups placed from the
   quest data, and a leg in the other faction's land says so), a "Cook 7 Big Bear Steak" step when you have fewer
-  than 5 Well Fed dishes and hold the materials for a recipe whose dish makes you Well Fed (the Flow key still offers
-  one before a pull), and a status icon above the key to lie in your bag a minute when it's ready and you're in a
+  than 5 Well Fed dishes and hold the materials for a recipe whose dish makes you Well Fed, else "Buy 8 ..." from a
+  vendor who sells it or the auction house (0.35.1036; the Flow key still offers one before a pull), and a status icon above the key to lie in your bag a minute when it's ready and you're in a
   city or on a flight. Every line says "about" until Flow has read the buff's own text on you (`/flow boons`).
 - **Along the way**: optional farming (meat for Cooking) is never a detour; loot it as you go.
 - **Blocked steps**: steps you can't do yet stay listed, greyed, with the reason ("needs

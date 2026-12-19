@@ -305,6 +305,7 @@ Modules\Items\Ledger.lua
 Modules\Items\Experiments.lua
 Modules\Items\AuctionBook.lua
 Modules\Items\PostLog.lua
+Modules\Items\OwnedAuctions.lua
 Modules\Items\Market.lua
 Modules\Items\FarmLog.lua
 Modules\Boons.lua

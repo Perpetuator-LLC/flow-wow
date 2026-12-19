@@ -104,6 +104,8 @@ fixes after the merge (the full list, with the version each one bit in, is in
 - **Look for what Flow already works out** before writing it again (grep the feature's words):
   one stock count, one record of boss kills, one gossip picker, the `gameButton` registry for a
   tab on one of the game's windows.
+- **Don't hide what still acts**: if something shouldn't be there, stop it at the source; hiding
+  its icon while its key still casts leaves the player guessing.
 - **No bare `|` in printed text** (`on|off|reset`): chat eats the letters. Commas and "or".
 - **Tests don't depend on you**: not on being out of a fight, alive, on an English client, or
   on your own route ticks. Pass values in, and put back everything the test changes, including

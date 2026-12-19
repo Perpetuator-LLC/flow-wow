@@ -156,8 +156,94 @@ function XB.Recipes()
     return out
 end
 
+-- (0.35.1036) Well Fed food to buy: every food Flow has seen at a merchant (ns.db.prices, the price you saw)
+-- or at the auction house (its latest price), whose own tooltip says Well Fed. Only food and drink (class 0,
+-- sub 5) is looked at, and each item's tooltip once (fedMemo), so a long auction list stays cheap.
+local FOOD_SUB = 5
+local function isFood(id)
+    if not (C_Item and C_Item.GetItemInfoInstant) then return false end
+    local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
+    return ok and class == 0 and sub == FOOD_SUB
+end
+local function needLevel(id)
+    if not A.ItemInfo then return nil end
+    local ok, _, _, _, _, req = pcall(A.ItemInfo, id)
+    return ok and tonumber(req) or nil
+end
+local buyCache, buyAt = nil, -999
+function XB.Buys(now)
+    now = now or GetTime()
+    if buyCache and now - buyAt < 60 then return buyCache end
+    local out = {}
+    for id, price in pairs(ns.db.prices or {}) do
+        if type(id) == "number" and type(price) == "number" and isFood(id) and XB.Feeds(id) then
+            out[#out + 1] = { id = id, name = A.ItemInfo and A.ItemInfo(id) or nil, price = price, from = "vendor", level = needLevel(id) }
+        end
+    end
+    local AH = ns.auction
+    local okL, list = pcall(function() return AH and AH.LatestPrices and AH.LatestPrices() end)
+    for id, price in pairs(okL and type(list) == "table" and list or {}) do
+        if type(id) == "number" and type(price) == "number" and isFood(id) and XB.Feeds(id) then
+            out[#out + 1] = { id = id, name = A.ItemInfo and A.ItemInfo(id) or nil, price = price, from = "ah", level = needLevel(id) }
+        end
+    end
+    buyCache, buyAt = out, now
+    return out
+end
+
 function XB.Choice()
-    return BN.FoodChoice({ level = A.Safe(UnitLevel("player")), max = XB.MAX_LEVEL, foods = XB.Foods(), recipes = XB.Recipes() })
+    return BN.FoodChoice({ level = A.Safe(UnitLevel("player")), max = XB.MAX_LEVEL, foods = XB.Foods(), recipes = XB.Recipes(), buys = XB.Buys() })
+end
+
+-- Who sells an item, as the quest data has it (vendors who'll sell to you): points, names.
+local function vendorPoints(id)
+    local Q = ns.quests
+    local item = Q and Q.QuestieGet and Q:QuestieGet("GetItem", id)
+    local spawns, names = {}, {}
+    local mine = UnitFactionGroup and UnitFactionGroup("player")
+    local friendly = ns.places and ns.places.FriendlyTo
+    for _, npcId in ipairs(item and item.vendors or {}) do
+        local npc = Q:QuestieGet("GetNPC", npcId)
+        if npc and npc.spawns and not (friendly and not friendly(npc.friendlyToFaction, mine)) then
+            spawns[#spawns + 1] = npc.spawns; names[#names + 1] = npc.name
+        end
+    end
+    local pts = #spawns > 0 and Q.SpreadPoints and Q.SpreadPoints(spawns, 8, {}) or {}
+    return pts, names
+end
+local function auctionPoints()
+    local S = ns.services
+    local ok, list = pcall(function() return S and S.All and S:All("auction", 20) end)
+    local pts = {}
+    for _, a in ipairs(ok and list or {}) do pts[#pts + 1] = { map = a.map, x = a.x, y = a.y } end
+    return pts
+end
+
+-- Pure: the buying step for a choice (nil: none to buy). points, names: where and who (vendor or auctioneers).
+function XB.BuyGoal(choice, effect, points, names)
+    if type(choice) ~= "table" or choice.kind ~= "buy" then return nil end
+    local b = choice.buy
+    local name = tostring(b.name or ("item " .. tostring(b.id)))
+    local ah = b.from == "ah"
+    local details = {
+        string.format("Well Fed: %s%s.", BN.EffectText(effect), effect and effect.read and "" or " (guides say; not read in the game yet)"),
+        string.format("You have %d Well Fed dish%s in your bags and no Cooking recipe you hold the materials for.", choice.have or 0,
+            (choice.have or 0) == 1 and "" or "es"),
+        ah and "At the auction house: the price is the last one Flow saw there, and may have changed."
+            or "From a vendor: the price is the one you saw there.",
+        "Eat one before you pull: the Flow key offers it when you're about to fight and not Well Fed.",
+    }
+    if names and #names > 0 then details[#details + 1] = "Sold by " .. table.concat(names, ", ", 1, math.min(#names, 3)) .. "." end
+    local blocked
+    if not points or #points == 0 then
+        blocked = ah and "Flow doesn't know where an auctioneer is yet" or "Flow doesn't know who sells it (no quest data for it)"
+    end
+    return {
+        key = "xpbonus:buy:" .. tostring(b.id), kind = ah and "merchant" or "buy", weight = 0.6,
+        points = points or {}, npcs = names and #names > 0 and names or nil, cost = choice.cost, item = b.id,
+        title = "Well Fed", text = string.format("Buy %d %s (Well Fed: %s)", choice.count, name, BN.EffectText(effect)),
+        details = details, blockedBy = blocked,
+    }
 end
 
 -- Where to cook: a campfire where you stand when you can make one, else every fire Flow has seen work.
@@ -198,8 +284,15 @@ ns:Register("navGoal", "xpbonus", {
         if not XB.On() then return nil end
         local okC, choice = pcall(XB.Choice)
         if not okC then return nil end
+        local effect = BN.EffectNow("wellFed")
+        if choice.kind == "buy" then
+            local pts, names
+            if choice.buy.from == "ah" then pts = auctionPoints() else pts, names = vendorPoints(choice.buy.id) end
+            local b = XB.BuyGoal(choice, effect, pts, names)
+            return b and { b } or nil
+        end
         local pts, camp = firePoints()
-        local g = XB.CookGoal(choice, BN.EffectNow("wellFed"), pts, camp)
+        local g = XB.CookGoal(choice, effect, pts, camp)
         return g and { g } or nil
     end,
 })
@@ -235,6 +328,48 @@ end })
 -- The diagnostics ("--- xp bonuses", with Boons.lua's lines)
 -------------------------------------------------------------------------------
 
+-- (0.35.1036) What only the game can settle, said in the diagnostics instead of guessed:
+-- where a chain quest's pickup is placed (its giver, or the object QuestieDB names, or nothing).
+function XB.PlaceText(q)
+    if type(q) ~= "table" then return "the quest data doesn't have it" end
+    if q.starter and q.starter.spawns then return "picked up from " .. tostring(q.starter.name or "its giver") end
+    local o = q.objectStarter
+    if o and o.spawns then
+        local n = 0
+        for _, list in pairs(o.spawns) do n = n + (type(list) == "table" and #list or 0) end
+        return string.format("picked up at the object %s [%s], %d spot(s) from the quest data", tostring(o.name or "?"), tostring(o.id or "?"), n)
+    end
+    if type(q.raw) == "table" and q.raw.Starts and q.raw.Starts.GameObject then
+        return "started by an object the quest data gives no place for (QuestieDB GetObject said nothing usable)"
+    end
+    return "no giver or object in the quest data (started by an item, or by the part before it)"
+end
+function XB.PlaceLine(id)
+    local Q = ns.quests
+    local okS, src = pcall(function() return Q and Q.Source and Q:Source() end)
+    if not (okS and src and src.get) then return "no quest data" end
+    local okG, q = pcall(src.get, id)
+    return XB.PlaceText(okG and q or nil)
+end
+
+-- A buff's text read but not understood (no percent found): its words, so the reader can be fixed.
+function XB.UnreadLines()
+    local out = {}
+    local seen = ns.db.boons and ns.db.boons.seen or {}
+    for key in pairs(BN.GUIDE) do
+        local b = ns:Get("boon", key)
+        for _, s in pairs(seen) do
+            if type(s) == "table" and b and s.name == b.aura and s.text then
+                local e = BN.ReadEffect(s.text, s.dur)
+                if not (e and e.pct) then
+                    out[#out + 1] = string.format("    %s's text was read but Flow found no XP percent in it (still from guides): %s", tostring(b.aura), tostring(s.text))
+                end
+            end
+        end
+    end
+    return out
+end
+
 local function clock(s)
     if type(s) ~= "number" or s <= 0 then return "none" end
     if s == math.huge then return "no end" end
@@ -258,7 +393,7 @@ function XB.Lines()
     local n = 0
     for id, key in pairs(set) do
         n = n + 1
-        if n <= 8 then out[#out + 1] = string.format("    chain quest %d (%s): %s", id, key, XB.On() and "let onto the route past the low-level filter" or "would be let on with the choice ticked") end
+        if n <= 8 then out[#out + 1] = string.format("    chain quest %d (%s): %s; %s", id, key, XB.On() and "let onto the route past the low-level filter" or "would be let on with the choice ticked", XB.PlaceLine(id)) end
     end
     if n == 0 then out[#out + 1] = "    chain quests still to do: none (done, or Questie hasn't the chain)" end
     local okC, choice = pcall(XB.Choice)
@@ -273,6 +408,18 @@ function XB.Lines()
         table.sort(recipes)
         out[#out + 1] = "    Cooking recipes whose dish makes you Well Fed: " .. (#recipes > 0 and table.concat(recipes, "; ") or "none known")
         out[#out + 1] = "    food choice: " .. tostring(choice.kind) .. (choice.recipe and (": cook " .. tostring(choice.count) .. " " .. tostring(choice.recipe.name)) or "")
+        if choice.buy then
+            out[#out + 1] = string.format("    to buy: %d x %s [%d] from %s at %d copper each (%d in all)", choice.count, tostring(choice.buy.name), choice.buy.id,
+                choice.buy.from == "ah" and "the auction house" or "a vendor", choice.buy.price, choice.cost or 0)
+        end
+        local okY, buys = pcall(XB.Buys)
+        out[#out + 1] = string.format("    Well Fed food seen for sale (vendors' prices you saw, the auction house's latest): %d", okY and #buys or 0)
+        for _, l in ipairs(XB.UnreadLines()) do out[#out + 1] = l end
+        local def = ns:Get("navGoal", "xpbonus")
+        local okG, goals = pcall(def.collect)
+        local g = okG and type(goals) == "table" and goals[1] or nil
+        out[#out + 1] = "    its step on the route: " .. (g and string.format("%s (kind %s, %d place(s)%s)", tostring(g.text), tostring(g.kind), #(g.points or {}),
+            g.blockedBy and ("; waits: " .. g.blockedBy) or "") or "none")
     else
         out[#out + 1] = "    food choice failed: " .. tostring(choice)
     end

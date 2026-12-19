@@ -524,8 +524,20 @@ function L.FinishPress()
     L.current = nil
     local okT, tname = pcall(UnitName, "target")
     c.after = okT and A.Safe(tname) or nil
+    -- (0.35.1035) Whether the press left a dead one or someone else's targeted: tells if the game's search
+    -- by name (the setting off, or none in sight) lands on corpses or others' mobs on Forever.
+    local okD, dead = pcall(UnitIsDead, "target")
+    local okP, tapped = pcall(UnitIsTapDenied, "target")
+    c.afterState = L.AfterState(c.after ~= nil, okD and A.Safe(dead) == true, okP and A.Safe(tapped) == true)
     L.presses[#L.presses + 1] = c
     while #L.presses > L.KEEP_PRESSES do table.remove(L.presses, 1) end
+end
+-- Pure (0.35.1035): your target after a press, if it's one Flow Look should never have left you on. -> text or nil
+function L.AfterState(has, dead, tapped)
+    if not has then return nil end
+    if dead then return "dead" end
+    if tapped then return "someone else's" end
+    return nil
 end
 -- Pure: a press in words.
 function L.PressLine(c)
@@ -533,6 +545,7 @@ function L.PressLine(c)
         tostring(c.type or "nothing"), tostring(c.spell or c.unit or "-"), (c.spell and c.unit) and (" on " .. tostring(c.unit)) or "",
         c.combat and "in a fight" or "out of a fight", tostring(c.before or "none"), tostring(c.after or "none"),
         tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing") .. (c.pick and ("; picked " .. c.pick) or "")
+        .. (c.afterState and ("; your target after: " .. c.afterState) or "")
 end
 ns:On("UI_ERROR_MESSAGE", function(_, message)
     local c = L.current
@@ -602,6 +615,12 @@ function L.PickMob(cands)
         elseif c.tapped then skipped.tapped = skipped.tapped + 1
         elseif c.isTarget then return { how = "keep", unit = c.unit, skipped = skipped }
         elseif c.inRange == false then skipped.range = skipped.range + 1
+        elseif c.inRange == nil then
+            -- (0.35.1035) The game didn't say (no tag spell, or nameplates' range hidden): counted, so the
+            -- diagnostics tell whether "out of range" can ever be skipped on Forever.
+            skipped.unknown = (skipped.unknown or 0) + 1
+            local n = tonumber(tostring(c.unit):match("(%d+)$")) or 0
+            if not best or n < bestN then best, bestN = c.unit, n end
         else
             local n = tonumber(tostring(c.unit):match("(%d+)$")) or 0
             if not best or n < bestN then best, bestN = c.unit, n end
@@ -644,6 +663,7 @@ function L.PickLine(pick)
     local s = pick.skipped or {}
     return string.format("%s%s; skipped %d dead, %d someone else's, %d out of range", tostring(pick.how),
         pick.unit and (" " .. tostring(pick.unit)) or "", s.dead or 0, s.tapped or 0, s.range or 0)
+        .. ((s.unknown or 0) > 0 and string.format("; range not known for %d", s.unknown) or "")
 end
 -- The matching mobs Flow can see now: your target and the nameplates it has seen with one of the names.
 function L.Candidates(names, exact, tag)
@@ -843,6 +863,7 @@ build = function()
     -- Ctrl + drag moves it, Ctrl + mouse wheel resizes it (MoveHandle.lua), as every Flow button.
     if ns.MoveHandle then
         btn.handle = ns:MoveHandle(btn, { name = "Flow Look", save = function() return db() end,
+            pane = "look", editAlso = function() return ns.FlowEditing ~= nil and ns.FlowEditing() end,   -- (0.35.1037: Flow Edit Mode too)
             tip = function(tt)
                 local dd = db() or {}
                 for i, r in ipairs(L.TipRows(dd.names, dd.key, "target", true)) do tt:AddLine(r, i == 1 and 1 or 0.8, i == 1 and 0.82 or 0.8, i == 1 and 0 or 0.8, i > 1) end

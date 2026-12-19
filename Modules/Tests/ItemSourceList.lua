@@ -48,3 +48,11 @@ ns:Register("test", "tooltips: the short view keeps the source line, Ctrl shows 
     t:ok(not ok or (okR and r ~= nil), "Ctrl pressed over an item redraws it without an error")
     GameTooltip:Hide()
 end)
+
+-- 0.35.1034: whether this client's QuestieDB gives drop chances is read in game, a diagnostics line per item.
+ns:Register("test", "tooltips: the diagnostics say how many droppers came with a drop chance", function(t)
+    local IS = ns.itemSource
+    t:eq(IS.RateLine(20476, { 1, 2, 3, 4 }, { { name = "A", rate = 34 }, { name = "B" }, { name = "C", rate = 0.5 } }),
+        "item 20476: 4 droppers in the data, 3 named, 2 with a drop chance", "listed, named, with a chance")
+    t:eq(IS.RateLine(1, nil, nil), "item 1: 0 droppers in the data, 0 named, 0 with a drop chance", "nothing: no error")
+end)

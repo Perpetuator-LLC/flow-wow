@@ -31,6 +31,89 @@
   word, e.g. `travel`, or `windows`) opens that sub-page.
   (Thanks, YourBIMpossible: pull request 78.)
 
+## 0.35.1041
+
+- **Developer mode and settings on their windows: the loose ends** (not checked in game yet).
+  - The auction house's progress lines ("reading every listing", "looking up prices for 12 items", "read 4000
+    listings") are for developer mode only now. A typed `/flow` command still answers in chat.
+  - Flow Settings' own arrow rows (its look, colour by distance, following walked paths), the map and minimap rows
+    (route on the world map, path opacity, clean trail, step areas, minimap frame, profession nodes) and Flow
+    Seller's auto-sell rows now stand under "On their windows", at the arrow, Flow Router and Flow Seller.
+  - The diagnostics say whether developer mode is on and why, and list any chat line Flow said in the first
+    minute after login that nobody typed for. On a release each one is a problem record, so a chatty line
+    is found and moved. They also say whether this client reads the game's equipment sets for the gear set marks.
+
+## 0.35.1040
+
+- **Your profession choice says more** (not checked in game yet).
+  - Level it fast says whether you can pay: "about 4g 20s at the auction house to reach 150 ...; you have 3g: 1g 20s
+    short, so each buy waits until you can pay it". The plan (point at the button, or `/flow profchoice alchemy plan`)
+    says the same at its top.
+  - Not now counts what it sells after a reload too (the materials its recipes and levelling guide take that Flow no
+    longer keeps), not only right after you choose.
+  - The diagnostics list each profession's choice, whether you chose it or it was read from your old ticks, and what
+    it does now; and the log says when button 1 was given "Press to open Cooking", so a report can be checked.
+
+## 0.35.1039
+
+- The self-test "professions: gather to sell, and keep materials for a profession you'll take up later" checks the one
+  choice per profession (0.35.1025): sell all and keep for now set that choice, and the test puts your choices back
+  even if it fails. On 13 Dec a reload ran it without the new file loaded; it now says "/reload once more" instead of
+  failing with an error.
+
+## 0.35.1038
+
+- **Flow sees your own auctions** (not checked in game yet). At each visit to the auction house, and after each post,
+  Flow reads the house's list of your auctions: what's still up and what has sold and is waiting for the mail.
+  - `/flow posts`, Flow Prices' strip and each rung of a Flow Price Ladder now say "still up 9 h after posting" or
+    "seen sold on the house 12 h after posting": a sale time to within two visits, where before only the mailbox
+    said (and its time is when you read it).
+  - A Flow Price Ladder learns its price as soon as the house shows its rungs sold or back, without waiting for
+    the mail.
+  - Fixed a self-test of Flow Auctions' Sell rows that failed when you had nothing to post.
+
+## 0.35.1037
+
+- **Flow Top Bar and Flow Look in Flow Edit Mode** (not checked in game yet).
+  - Flow Top Bar stands up with the rest when it's set free (right-click it: where it goes) and not locked: drag it;
+    docked at the top or bottom it spans the screen and stays put. Its height stays its own setting, so selecting it
+    shows no size.
+  - Flow Look stands up in Flow Edit Mode too (it needed Ctrl before); click it for its size and Reset size.
+  - The diagnostics have a "flow edit mode" section: each element, its handle, the size Flow Edit Mode keeps and the
+    size it has now, with "SIZE CLASH" where something else sizes it.
+
+## 0.35.1036
+
+- **Get my XP bonuses buys Well Fed food** (not checked in game yet): with nothing to cook, a step "Buy 8 Vendor Bread"
+  at a vendor who sells it (a vendor first, then the auction house at the last price Flow saw there), only food you
+  can eat at your level, with its price so the route waits until you can pay. Flow knows a food is Well Fed from its
+  own tooltip, and only food it has seen for sale.
+- The diagnostics' "xp bonuses" now say how each of the bag's quests is placed (its giver, the object from the quest
+  data, or no place), a buff text Flow read but found no XP percent in, the food Flow could buy, and the step on the route.
+
+## 0.35.1035
+
+- **Flow Look's presses tell more in the diagnostics** (not checked in game yet): whether a press left you
+  targeting a dead mob or someone else's ("your target after: dead"), and for how many mobs in sight the game
+  didn't say whether they were in range. These say whether the search by name lands on corpses on Forever, and
+  whether out-of-range mobs can be skipped there.
+
+## 0.35.1034
+
+- **Diagnostics: whether drop chances are known** (not checked in game yet). Each item whose tooltip lists the
+  creatures that drop it notes once, in the diagnostics log, how many droppers Flow found and how many came with a
+  drop chance, so a tooltip without percentages can be told apart from a missing chance in the quest data.
+
+## 0.35.1033
+
+- **On a zeppelin or boat, the route is planned from where it arrives, and held** (not checked in game yet). The
+  flight fix of 0.35.1016 left crossings out, because the game doesn't say you're aboard one. Now Flow notices it
+  by itself: your spot moves while you stand still, next to a zeppelin tower or dock it knows. The route is then
+  planned once from the other end, the Flow Tracker says "After you arrive at Undercity", and it's planned again
+  when you stand at the landing. A flight whose landing the game didn't say now takes the flight the arrow led you
+  to as its guess ("After you land at Thunder Bluff (Flow's guess)"). The diagnostics' "on a flight or crossing"
+  counts the seconds you were carried, so one ride tells whether the game reports it this way.
+
 ## 0.35.1032
 
 - README and the CurseForge page now tell of the bank that's sometimes an auctioneer and "Not here: use another"

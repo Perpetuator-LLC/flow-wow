@@ -24,11 +24,21 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 0x. Settings sub-pages; Flow Look's key alone (0.35.1042 to 0.35.1044; unchecked)
+## 0z. Settings sub-pages; Flow Look's key alone (0.35.1042 to 0.35.1044; unchecked)
 
 - [ ] Esc, Options, AddOns. **See:** Flow has sub-entries: the subjects (no Auctions and Prices), On their windows, Suggested WoW settings. Open each: the keys only on General and Appearance; the window settings only on On their windows; no error.
 - [ ] `/flow settings travel`, then `/flow settings windows`. **See:** each opens its sub-page.
 - [ ] Tick only "Flow Look's key" on button 4 (with a key of its own), `/reload`. **See:** no small icons beside button 4; give its Alt a spell in Flow Buttons: that one icon shows, and Alt + its key casts it.
+
+## 0y. Flow Top Bar and Flow Look in Flow Edit Mode (0.35.1037; unchecked)
+
+- [ ] Set Flow Top Bar free (its right-click), then Flow Edit Mode. **See:** an outline on it; drag it; /reload: it stays. Docked at the top: no outline.
+- [ ] Turn Flow Look on, Flow Edit Mode. **See:** an outline on it without Ctrl; click it: the window says Flow Look with its size.
+- [ ] `/reload`, `tools\read-diag.ps1`: a "flow edit mode" section with a line for each element and no SIZE CLASH.
+
+## 0x. Zeppelins and boats: the route planned from where they arrive (0.35.1033; unchecked)
+
+- [ ] Ride a zeppelin or boat with steps on the route, standing still on deck. **See:** Flow Tracker title "After you arrive at <place>: N steps", its order unchanged until you stand at the landing. `/reload` after, `tools\read-diag.ps1`: "on a flight or crossing" says carried seconds "by a crossing's boarding place" above 0. If 0, the game says you move while a ship carries you: report it.
 
 ## 0w. Button 1 opens a profession window (0.35.1029; unchecked)
 
@@ -45,6 +55,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0u. Level it fast: the plan (0.35.1026; unchecked)
 
+- [ ] (0.35.1040) Alchemy on Level it fast with less gold than the plan's cost. **See:** the line says "you have ...: ... short". After `/reload`, `tools\read-diag.ps1` has "--- profession choices" with each profession's choice and "(chosen)" or "from the old ticks".
 - [ ] Flow Professions, Alchemy (or any craft you have): Level it fast. **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button lists Learn / Buy / Make in order.
 - [ ] `/flow profchoice alchemy plan`. **See:** the same steps in chat, numbered.
 - [ ] **See:** the route has "Buy N X at the auction house (about ...)" steps for the whole path, and Flow Auctions' Buy view lists them. Back to As I go: they're gone.
@@ -56,8 +67,9 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] Choose Level it as I go. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
 - [ ] Right-click the arrow (profession steps on). **See:** "What to do with Alchemy" and its choices, ticked as in Flow Professions.
 
-## 0t. Get my XP bonuses (0.35.1030; unchecked)
+## 0t. Get my XP bonuses (0.35.1030, 0.35.1040; unchecked)
 
+- [ ] No Well Fed dishes, no Cooking materials, a vendor's Well Fed food seen before: **See:** "Buy N ..." at that vendor, with its price; `/reload`, the diagnostics' "xp bonuses" list "to buy" and each chain quest's place ("picked up at the object ...").
 - [ ] Route menu: tick Get my XP bonuses (it says not checked in game yet). **See:** the next Cozy Sleeping Bag quest (Stepping Stones) as an Accept step at its object, with "For the Cozy Sleeping Bag: about +3% XP" and, for Horde in Westfall, "Alliance land".
 - [ ] With fewer than 5 Well Fed dishes and materials for a Well Fed recipe you know: **See:** "Cook N ..." on the route. Untick: the chain and the cooking step go.
 - [ ] Own the bag, buff gone, in a city: **See:** a bag icon above the key; out questing: none. Eat a Well Fed dish and lie in the bag, `/reload`: the diagnostics' "xp bonuses" say "read from the game here" and the steps lose "about".
@@ -90,6 +102,8 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
+- [ ] (0.35.1041) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets. Flow Settings: the arrow's look, the map rows and auto-sell stand under "On their windows".
+
 - [ ] (0.35.1019) Right-click the arrow, Flow Tracker and a Flow button. **See:** each menu has its settings and ends with "All <window> settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part. Open Flow Banker: a cog beside its title does the same. The cog doesn't cover anything on the title bar.
 
 - [ ] (0.35.1013) Flow Settings, scroll to the very bottom, tap "Tap 5 times for developer mode" five times. **See:** "4 more", "3 more", "2 more", "1 more", "Developer mode on"; the Flow menu has a Dev section (self-tests, problems, diagnostics...). Tap twice more: off, the Dev section gone.
@@ -103,6 +117,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (0.35.1006) Type your own price on a Sell row, Tab away. **See:** a round-arrow button left of the gold box; hover it: Flow's price, the cheapest seen and how long ago; click it: the boxes show Flow's price again and "(your price)" is gone; the count you set stays.
 - [ ] (0.35.1007) Alt + click an item you've posted (Kingsblood). Point at a price dot, then at a grey "you posted" mark. **See:** no tooltip; the strip under the dates says the price and when ("not a sale" for a dot), and for your post how many, at what, by whom, for how long and what became of it (sold, back unsold, not sold yet); moving off puts the hint back.
 - [ ] (0.35.1027) Flow Auctions, Sell, a herb you hold 100+ of: click Ladder. **See:** Flow Price Ladder offering stacks of 20, 8 prices from 90% to 160% of the cheapest; change one box, the list follows; Start: the row says "(ladder)" and its button "Rung 1/8"; each press posts the next rung at its price. After all come back and the mail is read: the row says "Learned: sells at up to ..." and Flow's price for it is that. `/flow ladder` lists each rung. Note whether one click could post more than one rung (it shouldn't).
+- [ ] (0.35.1038) Post something, leave and come back to the auction house later. **See:** `/flow posts` says "still up ... h after posting" or "seen sold on the house ... h after posting" for it; `/reload`, `tools\read-diag.ps1`: an `[ah] owned: N auction(s) read ...; the first as the game gave it: ...` line (if the price there is the whole auction's, not each, say so).
 - [ ] (0.35.1011) `/flow dev on`, then `/flow priceexp`. **See:** Flow Price Experiments, starting "Are pricing experiments running?", then your experiments, each item Flow would post with its price's source and data, the latest posts. `/flow dev off`: `/flow priceexp` says it's for developers. After a sale while online, `/reload` and look for `[ah] notice` lines in the diagnostics log: which event says "A buyer has been found".
 - [ ] (0.35.1015) A green bind-on-equip piece you don't need, with a price seen (Alt + click: its chart). **See:** at about twice its vendor price or more: a green "BoE" mark on its slot, its tooltip reason starts "list it: bind on equip" with the numbers, Flow Auctions' Sell lists it, the Flow Seller doesn't sell it; at about its vendor price: sold to the vendor as before.
 
@@ -110,6 +125,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 - [ ] At a contested spawn (Silithid Invader), target one someone else tagged, press Flow Look's key. **See:** your target is not cleared and put back; a live free one in sight is targeted and tagged in the same press, else "No live Silithid Invader in range" and no cast.
 - [ ] A dead one targeted: the press never tags it. A live free one targeted: the press only casts the tag spell (no target flicker).
+- [ ] (0.35.1035) Each press line may end "your target after: dead" (the name search found a corpse) or "range not known for N" (Forever hides range for nameplates): report either.
 - [ ] (0.35.1000) Tick Flow Settings, Finding your way, "Flow Look targets the mob it picked by its nameplate" first for the plate check.
 - [ ] `/reload`, `tools\read-diag.ps1`: each "press" line under Flow Look ends "picked keep / plate nameplateN / none; skipped N dead, N someone else's, N out of range". If "plate" presses never change your target, `/target nameplateN` doesn't work in a macro on Forever: report it.
 

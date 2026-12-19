@@ -406,6 +406,10 @@ function AH.Record(prices, id, unit, now)
     return e
 end
 
+-- (0.35.1036) Every item's latest price on this realm: { [itemID] = copper } (read only: don't change it).
+-- For "Get my XP bonuses" (Nav/XpBonuses.lua): which Well Fed food the auction house had.
+function AH.LatestPrices() return latest().p end
+
 function AH:Price(id)
     if not id then return nil end
     local l = latest()
@@ -626,7 +630,7 @@ local function readFull()
     full.i = last + 1
     if full.i < full.n then
         local line = AH.Progress(full.i, full.n, full.saidAt, GetTime())
-        if line then full.saidAt = GetTime(); ns:Print(line) end
+        if line then full.saidAt = GetTime(); ns:Debug(line) end
         C_Timer.After(0, readFull)
         return
     end
@@ -649,7 +653,7 @@ local function readFull()
         end
     end
     ns.db.ah.lastFull = time()
-    ns:Print(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
+    ns:Debug(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
     ns:Log("ah", string.format("full scan: %d listings, %d items, at the %s house", full.n, kept, AH.House()))
     if ns.trader then pcall(ns.trader.ReadDone) end
     for _, r in ns:Each("auctionRead") do
@@ -679,7 +683,7 @@ local function nextSearch()
     one.id = nil
     if not open or #queue == 0 then
         if open and AH.searched and AH.searched > 0 then
-            ns:Print(string.format("auction house: looked up %d item(s) from your bags, %d with a price.", AH.searched, AH.priced or 0))
+            ns:Debug(string.format("auction house: looked up %d item(s) from your bags, %d with a price.", AH.searched, AH.priced or 0))
             ns:Log("ah", string.format("searches: %d asked, %d priced", AH.searched, AH.priced or 0))
             AH.searched = nil
         end
@@ -826,12 +830,12 @@ function AH:ScanNew()
         local ok, err = pcall(CA.ReplicateItems)
         ns:Log("ah", "asked for the whole list: " .. (ok and "sent" or tostring(err)))
         full.asked = ok and true or false
-        if ok then ns:Print("auction house: reading every listing for prices (about half a minute; the bar above the auction house shows how far). Walk away whenever you like: Flow keeps what it has read and reads the rest next time.") end
+        if ok then ns:Debug("auction house: reading every listing for prices (about half a minute; the bar above the auction house shows how far). Walk away whenever you like: Flow keeps what it has read and reads the rest next time.") end
     end
     queue = AH:WantedAll()
     AH.searched, AH.priced, AH.toLook = 0, 0, #queue
     if #queue > 0 then
-        ns:Print(string.format("auction house: looking up prices for %d item(s) from your bags...", #queue))
+        ns:Debug(string.format("auction house: looking up prices for %d item(s) from your bags...", #queue))
         nextSearch()
     end
 end
@@ -840,7 +844,7 @@ function AH:Scan()
     if not classic() then return AH:ScanNew() end
     queue = AH:Wanted()
     if #queue > 0 then
-        ns:Print(string.format("checking auction house prices for %d item(s)...", #queue))
+        ns:Debug(string.format("checking auction house prices for %d item(s)...", #queue))
         step()
     end
 end

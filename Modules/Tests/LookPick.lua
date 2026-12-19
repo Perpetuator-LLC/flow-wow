@@ -71,3 +71,15 @@ ns:Register("test", "Flow Look: targeting by nameplate is opt-in; off, the name 
         t:eq(def.get(), was, "put back")
     end
 end)
+
+ns:Register("test", "Flow Look: each press says whether it left you on a dead one or someone else's, and how many in sight had no range", function(t)
+    local L = ns.look
+    t:eq(L.AfterState(true, true, false), "dead", "a corpse targeted after the press")
+    t:eq(L.AfterState(true, false, true), "someone else's", "someone else's targeted after the press")
+    t:eq(L.AfterState(true, false, false), nil, "a live free one: nothing to say")
+    t:eq(L.AfterState(false, true, true), nil, "no target: nothing to say")
+    local p = L.PickMob({ { unit = "nameplate2" }, { unit = "nameplate5", inRange = true }, { unit = "nameplate6", inRange = false } })
+    t:eq(p.unit, "nameplate2", "range not known still counts as a pick")
+    t:eq(L.PickLine(p), "plate nameplate2; skipped 0 dead, 0 someone else's, 1 out of range; range not known for 1", "said in the press line")
+    t:ok(L.PressLine({ at = "1", afterState = "dead" }):find("your target after: dead", 1, true) ~= nil, "in the press's diagnostics line")
+end)
