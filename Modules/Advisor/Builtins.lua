@@ -42,7 +42,9 @@ end
 -- Moonglade and they don't have Cure Poison", 0.35.219). services: what the
 -- trainer listed ({ name } each); seenAt: your level at that visit.
 function T.TrainerLacks(spell, services, seenAt, level)
-    if not (spell and type(services) == "table" and #services > 0 and seenAt and level and seenAt >= level) then return false end
+    -- (0.35.1049) An empty list counts: a trainer window that listed nothing was read (Trainer.lua
+    -- TR.Take keeps it with seenAt); a list never read is nil.
+    if not (spell and type(services) == "table" and seenAt and level and seenAt >= level) then return false end
     for _, s in ipairs(services) do
         if s.name == spell then return false end
     end

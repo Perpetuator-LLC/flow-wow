@@ -1393,6 +1393,20 @@ function SP.Stock(bagsOf, bankOf, smeltOf)
     return st
 end
 
+-- (0.35.1049) Pure: does the route ask you to talk to a profession trainer to see what you can learn?
+-- Only while recipes you hold the materials for can't be judged (ask) and no trainer's list of that
+-- profession stands (list: HeldMats' ctx.list, nil when none was read or it's out of date). Any read
+-- answers it, an empty window too.
+function SP.AskTrainer(ask, list)
+    return (ask or 0) > 0 and list == nil
+end
+-- Pure: recipe names as HeldMats.NameList takes them.
+function SP.Named(names)
+    local out = {}
+    for _, n in ipairs(names or {}) do out[#out + 1] = { recipe = n } end
+    return out
+end
+
 -- One line per material: "Copper Bar x8: 2 in your bags, 6 from your bank".
 function SP.SourceLine(name, r, oreName)
     local parts = {}
@@ -1854,7 +1868,7 @@ local function planProfession(prof, t, out)
         end
 
         -- The recipes you hold the materials for and haven't learned.
-        local learn, ask = HM.ToLearn(HM.RecipesOf(prof), ctx)
+        local learn, ask, _, asked = HM.ToLearn(HM.RecipesOf(prof), ctx)
         local trainers = ns.places:TrainersFor(prof)
         local tpts = npcPoints(trainers)
         if #learn > 0 then
@@ -1873,11 +1887,18 @@ local function planProfession(prof, t, out)
                   text = string.format("%s trainer: learn %s (you hold the materials)", prof, HM.NameList(learn)),
                   details = lines,
                   blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
-        elseif ask > 0 and ctx.list == nil then
+        elseif SP.AskTrainer(ask, ctx.list) then
+            -- (0.35.1049) The recipes are named, and the step goes the moment the trainer's window is
+            -- read, an empty one too (RecipeSources.lua RS.Take): it isn't asked again until your skill
+            -- or cap rises (RS.Stale), and a recipe a trainer's whole list didn't have isn't counted
+            -- (Facts.lua F.ProfNotTaught).
             add({ key = "trainerlist:" .. prof, kind = "proftrainer", points = tpts, npcs = trainers, held = true,
                   text = string.format("%s trainer: see what you can learn (you hold materials for %d recipe%s you don't know)", prof, ask, ask == 1 and "" or "s"),
-                  details = { "Flow hasn't read a " .. prof .. " trainer's list on this character, so it can't say which of them you can learn, or for how much.",
-                              "Talk to the trainer: Flow reads the list, then plans what to learn and make, and stops keeping materials for recipes nobody teaches." },
+                  details = { (ctx.stale and ("Your " .. prof .. " has risen since Flow last read a trainer's list")
+                                  or ("Flow hasn't read a " .. prof .. " trainer's list on this character"))
+                              .. ", so it can't say whether you can learn " .. HM.NameList(asked and #asked > 0 and SP.Named(asked) or {}, 4) .. ", or for how much.",
+                              "Talk to the trainer: Flow reads the list, even an empty one, then plans what to learn and make, and stops keeping materials for recipes the trainer doesn't teach." },
+                  asks = asked,
                   blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
         end
     end

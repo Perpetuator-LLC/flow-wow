@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.1049
+
+- **A trainer's window is the answer, an empty one too** (not checked in game yet). "Flow is telling me to stop at the
+  first aid trainer to see what I can learn ... I got there and there's nothing there for me." Flow kept a trainer's list only when
+  it listed at least one lesson, so an empty window changed nothing and the step stayed. Now:
+  - Opening a profession trainer whose window lists nothing clears "see what you can learn" at once. It comes back only once
+    your skill has risen 25 points since, or your skill cap has gone up.
+  - The step names the recipes it means ("... whether you can learn Clever Poultice, Strong Anti-Venom, Superior Poultice").
+  - A recipe a trainer's full list didn't have is remembered as a game fact. Flow stops keeping materials for it and doesn't
+    send you to ask again. It's shared with /flow places share, so other players aren't sent either.
+  - A class trainer whose window lists nothing counts as visited too: Flow stops advising spells it doesn't teach at your level.
+  - The diagnostics log says what each trainer window held and which step it cleared.
+
 ## 0.35.1048
 
 - Fixes from the review of pull requests 78 and 79 (not checked in game yet):

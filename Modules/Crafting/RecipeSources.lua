@@ -113,11 +113,26 @@ end
 -- can't learn yet too; "partial": the window hid the ones you can't learn yet, so a recipe
 -- missing from it may still be taught; "failed": the trainer listed lessons and Flow could
 -- file none; nil: no trainer of that profession seen.
+-- (0.35.1049) A window that listed nothing at all (total 0) is a read too: "nothing here for
+-- you" is the trainer's answer. Before, an empty window was never kept, so "see what you can
+-- learn" stayed on the route after you'd stood at the trainer and seen nothing.
 function RS.ListState(entry)
     if type(entry) ~= "table" then return nil end
-    if type(entry.rows) ~= "table" or #entry.rows == 0 then return "failed" end
+    if (type(entry.rows) ~= "table" or #entry.rows == 0) and entry.total ~= 0 then return "failed" end
     if entry.partial then return "partial" end
     return "read"
+end
+
+-- (0.35.1049) A trainer's list is asked for again only when something changed since it was
+-- read: your skill rose RS.RECHECK points past where it was read, or the profession's cap rose
+-- (a new tier). Pure: true when the saved list is out of date. A list saved before 0.35.1049
+-- has no skill or cap kept with it: it stands.
+RS.RECHECK = 25
+function RS.Stale(entry, rank, max)
+    if type(entry) ~= "table" then return false end
+    if type(entry.max) == "number" and type(max) == "number" and max > entry.max then return true end
+    if type(entry.rank) == "number" and type(rank) == "number" and rank >= entry.rank + RS.RECHECK then return true end
+    return false
 end
 
 -- Pure: the saved row for one recipe (the one you can learn now first), or nil.
@@ -147,16 +162,99 @@ function RS.Lines(lists, now)
             tostring(l.npc or "a trainer"), tostring(RS.ListState(l)),
             l.at and now and string.format("%d d ago", math.floor((now - l.at) / 86400)) or "before 0.35.952",
             n.available, n.unavailable, n.known,
-            l.total and string.format("; the window listed %d", l.total) or "")
+            (l.total and string.format("; the window listed %d", l.total) or "")
+            .. (l.rank and string.format("; read at skill %d%s, asked again at %d", l.rank,
+                l.max and ("/" .. l.max) or "", l.rank + RS.RECHECK) or ""))
     end
     if RS.last then out[#out + 1] = "last trainer window this session: " .. RS.last end
     return out
 end
 
--- Keep what an open profession trainer teaches. Replaces that profession's
--- saved list: the trainer's own window is the latest word.
-local function record()
-    if not (GetNumTrainerServices and GetTrainerServiceInfo and IsTradeskillTrainer and IsTradeskillTrainer()) then return end
+-- (0.35.1049) Pure, with the game's answers passed in: file what an open profession trainer's
+-- window shows. Replaces that profession's saved list: the trainer's own window is the latest word.
+--   w = { trade (a profession trainer), total (lessons listed), services (RS.Service each),
+--         partial (the window hides some lessons), fallback (the trainer's profession by its
+--         title), npc, skills = { [profession] = { rank, max } } (yours, where the game says) }
+-- A window that lists nothing is filed under the trainer's profession with no rows: "nothing
+-- here for you" is an answer, and the route stops sending you to ask.
+-- -> filed { [profession] = entry }, names (what was filed, for the log)
+function RS.Take(w, now)
+    if type(w) ~= "table" or not w.trade then return nil, {} end
+    local lists = RS.Lists(w.services)
+    local total = tonumber(w.total) or 0
+    local saved = ns.db.recipeSources or {}
+    ns.db.recipeSources = saved
+    local filed, names = {}, {}
+    local function skillOf(prof)
+        local s = type(w.skills) == "table" and w.skills[prof]
+        if type(s) == "table" then return s.rank, s.max end
+    end
+    for prof, l in pairs(lists) do
+        local rank, max = skillOf(prof)
+        filed[prof] = { npc = w.npc, rows = l.rows, at = now, partial = w.partial, total = total, rank = rank, max = max }
+        names[#names + 1] = string.format("%s %d", prof, #l.rows)
+    end
+    local fallback = type(w.fallback) == "string" and w.fallback ~= "" and w.fallback or nil
+    if next(lists) == nil and fallback then
+        local rank, max = skillOf(fallback)
+        if total == 0 then
+            filed[fallback] = { npc = w.npc, rows = {}, at = now, partial = w.partial, total = 0, rank = rank, max = max }
+            names[#names + 1] = fallback .. " 0 (the window listed nothing)"
+        elseif not saved[fallback] then
+            -- Lessons listed and none filed: said, so the route doesn't send you back to ask again.
+            filed[fallback] = { npc = w.npc, rows = {}, at = now, total = total, rank = rank, max = max }
+            names[#names + 1] = fallback .. " (none could be filed)"
+        end
+    end
+    for prof, e in pairs(filed) do saved[prof] = e end
+    table.sort(names)
+    return filed, names
+end
+
+-- Pure: the route's "see what you can learn" steps (key "trainerlist:<profession>") that a
+-- filed window answers. stops: SkillPlan's last plan.
+function RS.AskSteps(stops, filed)
+    local out = {}
+    for _, g in ipairs(type(stops) == "table" and stops or {}) do
+        local prof = type(g) == "table" and type(g.key) == "string" and g.key:match("^trainerlist:(.+)$")
+        if prof and filed and filed[prof] then out[#out + 1] = g.key end
+    end
+    table.sort(out)
+    return out
+end
+
+-- After a profession trainer's window was filed: the game's facts kept (Facts.lua: the recipes a
+-- whole list didn't have, shared with /flow places share), the keep rule and the route told at
+-- once, and one line in the log: "[trainer] opened First Aid trainer Pand Stonebinder: 0 lesson(s)
+-- listed, filed First Aid 0 (the window listed nothing); step trainerlist:First Aid cleared".
+-- -> the log line
+function RS.Filed(filed, names, w)
+    if not filed or next(filed) == nil then return nil end
+    local F, H = ns.facts, ns.heldMats
+    local lacks = 0
+    for prof, e in pairs(filed) do
+        if RS.ListState(e) == "read" and e.rank and F and F.ProfTrainerRead and H and H.RecipesOf then
+            local okK, known = pcall(function() return ns.recipes and ns.recipes:Known(prof) end)
+            local ok, n = pcall(F.ProfTrainerRead, prof, e.rows, e.rank, H.RecipesOf(prof), okK and known or nil)
+            if ok and type(n) == "number" then lacks = lacks + n end
+        end
+    end
+    local asked = RS.AskSteps(ns.skillPlan and ns.skillPlan.lastStops, filed)
+    local line = string.format("opened %s trainer %s: %d lesson(s) listed, filed %s%s%s",
+        tostring(w and w.fallback or "a profession"), tostring(w and w.npc or "?"), tonumber(w and w.total) or 0,
+        #(names or {}) > 0 and table.concat(names, ", ") or "none",
+        lacks > 0 and string.format("; %d recipe(s) it doesn't teach kept as game facts", lacks) or "",
+        #asked > 0 and ("; step " .. table.concat(asked, ", ") .. " cleared") or "")
+    ns:Log("trainer", line)
+    if H and H.Forget then H.Forget() end
+    if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
+    if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a profession trainer's list read") end
+    return line
+end
+
+-- The game's answers about the open trainer window (the only part here that asks the game).
+function RS.ReadWindow()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo and IsTradeskillTrainer and IsTradeskillTrainer()) then return nil end
     local okP, fallback = pcall(function() return ns.places and ns.places.TrainerProfession and ns.places.TrainerProfession() end)
     if not okP then fallback = nil end
     local services, total = {}, 0
@@ -173,43 +271,58 @@ local function record()
                 okC and cost or nil, fallback)
         end
     end
-    -- The window's own filter: with "unavailable" unticked, what you can't learn yet isn't listed.
-    local partial
+    -- The window's own filter: with "unavailable" unticked, what you can't learn yet isn't listed;
+    -- with "available" unticked, not even what you can learn now. Either way it isn't the whole list.
+    local partial, filter
     if GetTrainerServiceTypeFilter then
-        local okF, shown = pcall(GetTrainerServiceTypeFilter, "unavailable")
-        if okF and shown == false then partial = true end
+        for _, kind in ipairs({ "unavailable", "available" }) do
+            local okF, shown = pcall(GetTrainerServiceTypeFilter, kind)
+            if okF and shown == false then partial = true end
+        end
+        filter = partial and "hides some lessons" or "shows all"
     end
-    local lists = RS.Lists(services)
     local npc = ns.api and ns.api.Safe and ns.api.Safe(UnitName("npc")) or nil
     npc = type(npc) == "string" and npc or nil
-    ns.db.recipeSources = ns.db.recipeSources or {}
-    local filed = {}
-    for prof, l in pairs(lists) do
-        ns.db.recipeSources[prof] = { npc = npc, rows = l.rows, at = time(), partial = partial, total = total }
-        filed[#filed + 1] = string.format("%s %d", prof, #l.rows)
+    local w = { trade = true, total = total, services = services, partial = partial, fallback = fallback, npc = npc,
+                skills = {}, filter = filter }
+    local profs = {}
+    if type(fallback) == "string" then profs[fallback] = true end
+    for _, s in ipairs(services) do if s.profession then profs[s.profession] = true end end
+    for prof in pairs(profs) do
+        if ns.api and ns.api.Skill then
+            local rank, max, unsure = ns.api.Skill(prof)
+            if type(rank) == "number" and not unsure then w.skills[prof] = { rank = rank, max = max } end
+        end
     end
-    -- Lessons listed and none filed: said, so the route doesn't send you back to ask again.
-    if next(lists) == nil and total > 0 and type(fallback) == "string" and not ns.db.recipeSources[fallback] then
-        ns.db.recipeSources[fallback] = { npc = npc, rows = {}, at = time(), total = total }
-    end
-    table.sort(filed)
+    return w
+end
+
+-- Keep what an open profession trainer teaches.
+--   settled: the read a moment after the window opened (TRAINER_SHOW). A TRAINER_UPDATE can come
+--   while the list is still filling, so an empty window is filed only from the settled read.
+local function record(settled)
+    local w = RS.ReadWindow()
+    if not w then return end
+    if w.total == 0 and not settled then return end
+    local filed, names = RS.Take(w, time())
     RS.last = string.format("%s: %d lesson(s) listed, filed %s; calls: skill line %s, skill asked %s, filter %s; the trainer's profession by its title: %s",
-        tostring(npc or "?"), total, #filed > 0 and table.concat(filed, ", ") or "none",
+        tostring(w.npc or "?"), w.total, #names > 0 and table.concat(names, ", ") or "none",
         GetTrainerServiceSkillLine and "yes" or "no", GetTrainerServiceSkillReq and "yes" or "no",
-        GetTrainerServiceTypeFilter and (partial and "hides what you can't learn yet" or "shows all") or "no call",
-        tostring(fallback))
-    if total > 0 and next(lists) == nil and ns.problems and ns.problems.Note then
-        pcall(ns.problems.Note, "trainerList", "RecipeSources.lua",
-            string.format("a profession trainer listed %d lesson(s) and Flow could file none under a profession", total))
+        tostring(w.filter or "no call"), tostring(w.fallback))
+    if ns.problems and ns.problems.Note then
+        if w.total > 0 and next(RS.Lists(w.services)) == nil then
+            pcall(ns.problems.Note, "trainerList", "RecipeSources.lua",
+                string.format("a profession trainer listed %d lesson(s) and Flow could file none under a profession", w.total))
+        elseif w.total == 0 and not w.fallback then
+            -- (Nothing to file it under: the step stays until the title can be read.)
+            pcall(ns.problems.Note, "trainerList", "RecipeSources.lua",
+                "a profession trainer's window listed nothing and Flow couldn't tell its profession from its title")
+        end
     end
-    if total > 0 then
-        if ns.heldMats and ns.heldMats.Forget then ns.heldMats.Forget() end
-        if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
-        if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a profession trainer's list read") end
-    end
+    RS.Filed(filed, names, w)
 end
 
 ns:On("TRAINER_SHOW", function()
-    C_Timer.After(0.3, function() pcall(record) end)
+    C_Timer.After(0.3, function() pcall(record, true) end)
 end)
-ns:On("TRAINER_UPDATE", function() pcall(record) end)
+ns:On("TRAINER_UPDATE", function() pcall(record, false) end)

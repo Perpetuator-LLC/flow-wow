@@ -34,6 +34,8 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
   escort waits until players are strong enough.
 - a dungeon's levels as the game's group finder lists them (0.35.957): the area's number, the wing, the lowest and
   highest level, so a dungeon the game doesn't list for you still has the game's levels.
+- recipes a profession trainer's whole list didn't have (0.35.1049): the profession, the recipe and the skill the
+  list was read at, so no player is sent to a trainer to ask about a recipe it doesn't teach.
 
 These are facts about the game, the same for every player. Again nothing about you. `/flow facts`
 shows what your Flow has learned.

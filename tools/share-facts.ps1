@@ -87,7 +87,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -105,6 +105,11 @@ foreach ($l in $lines) {
         $level = 0
         if (-not (Test-Class $f[1]) -or -not (Test-Name $f[2]) -or -not [int]::TryParse($f[3], [ref]$level) -or $level -lt 1 -or $level -gt 80) { $bad++; continue }
         $inLacks[$f[1] + '|' + $f[2]] = @{ class = $f[1]; name = $f[2]; level = $level }
+    } elseif ($f[0] -eq 'P' -and $f.Count -eq 4) {
+        # A recipe a profession trainer's whole list, read at that skill, didn't have (Flow 0.35.1049, RecipeSources.lua).
+        $skill = 0
+        if (-not (Test-Name $f[1]) -or -not (Test-Name $f[2]) -or -not [int]::TryParse($f[3], [ref]$skill) -or $skill -lt 1 -or $skill -gt 450) { $bad++; continue }
+        $inProf[$f[1] + '|' + $f[2]] = @{ prof = $f[1]; name = $f[2]; skill = $skill }
     } elseif ($f[0] -eq 'F' -and $f.Count -eq 4) {
         # The level a trainer first teaches a spell (Flow 0.35.310).
         $level = 0
@@ -178,7 +183,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -228,6 +233,11 @@ if (Test-Path $Out) {
                 level = [int]$m.Groups[4].Value; cost = [int]$m.Groups[5].Value }
             continue
         }
+        $m = [regex]::Match($l, '^\s*-- P\|([^|]+)\|([^|]+)\|(\d+)\s*$')
+        if ($m.Success) {
+            $prof[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ prof = $m.Groups[1].Value; name = $m.Groups[2].Value; skill = [int]$m.Groups[3].Value }
+            continue
+        }
         $m = [regex]::Match($l, '^\s*-- L\|([A-Z]+)\|([^|]*)\|(\d+)\s*$')
         if ($m.Success) {
             $lacks[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ class = $m.Groups[1].Value; name = $m.Groups[2].Value; level = [int]$m.Groups[3].Value }
@@ -266,6 +276,12 @@ foreach ($key in $inSpells.Keys) {
     if ($n.level -gt 0 -and ($o.level -eq 0 -or $n.level -lt $o.level)) { $o.level = $n.level; $changed = $true }
     if ($n.cost -gt 0 -and ($o.cost -eq 0 -or $n.cost -lt $o.cost)) { $o.cost = $n.cost; $changed = $true }
     if ($changed) { $updated++ }
+}
+# A recipe a profession trainer doesn't teach: the highest skill a whole list was read at without it.
+foreach ($key in $inProf.Keys) {
+    $n = $inProf[$key]
+    if (-not $prof.ContainsKey($key)) { $prof[$key] = $n; $added++ }
+    elseif ($n.skill -gt $prof[$key].skill) { $prof[$key].skill = $n.skill; $updated++ }
 }
 # A first level: the lowest seen.
 foreach ($key in $inFirst.Keys) {
@@ -366,6 +382,7 @@ foreach ($key in (Sorted $spells.Keys)) { $s = $spells[$key]; [void]$sb.AppendLi
 foreach ($key in (Sorted $lacks.Keys)) { $s = $lacks[$key]; [void]$sb.AppendLine(('-- L|{0}|{1}|{2}' -f $s.class, $s.name, $s.level)) }
 foreach ($key in (Sorted $first.Keys)) { $s = $first[$key]; [void]$sb.AppendLine(('-- F|{0}|{1}|{2}' -f $s.class, $s.name, $s.level)) }
 foreach ($key in (Sorted $talent.Keys)) { $s = $talent[$key]; [void]$sb.AppendLine(('-- T|{0}|{1}' -f $s.class, $s.name)) }
+foreach ($key in (Sorted $prof.Keys)) { $s = $prof[$key]; [void]$sb.AppendLine(('-- P|{0}|{1}|{2}' -f $s.prof, $s.name, $s.skill)) }
 foreach ($key in (Sorted $spots.Keys)) {
     $parts = $key -split '\|'
     foreach ($p in $spots[$key]) { [void]$sb.AppendLine(('-- Q|{0}|{1}|{2}|{3}|{4}' -f $parts[0], $parts[1], $p.map, (Format-Num $p.x), (Format-Num $p.y))) }
@@ -419,6 +436,15 @@ foreach ($class in $classes) {
     foreach ($key in (Sorted ($first.Keys | Where-Object { $first[$_].class -eq $class }))) {
         $s = $first[$key]
         [void]$sb.AppendLine(('            ["{0}"] = {1},' -f $s.name, $s.level))
+    }
+    [void]$sb.AppendLine('        },')
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    profLacks = {')
+foreach ($pname in (Sorted (@($prof.Values | ForEach-Object { $_.prof }) | Select-Object -Unique))) {
+    [void]$sb.AppendLine(('        ["{0}"] = {{' -f $pname))
+    foreach ($key in (Sorted ($prof.Keys | Where-Object { $prof[$_].prof -eq $pname }))) {
+        [void]$sb.AppendLine(('            ["{0}"] = {1},' -f $prof[$key].name, $prof[$key].skill))
     }
     [void]$sb.AppendLine('        },')
 }

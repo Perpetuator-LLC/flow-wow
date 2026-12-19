@@ -28,6 +28,8 @@
 --   talentSpells  a spell a class trainer shows red until you take its talent
 --            (Trainer.lua TR.TalentGated, 0.35.1032): Flow says nothing of it
 --            until the talent is yours
+--   profLacks  a recipe a profession trainer's whole list didn't have, by the skill it
+--            was read at (Crafting/RecipeSources.lua, 0.35.1049)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -257,7 +259,8 @@ end
 local shared
 function F.Shared()
     if shared then return shared end
-    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {} }
+    shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {},
+               profLacks = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
             for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
@@ -275,6 +278,13 @@ function F.Shared()
         for class, list in pairs(data.lacks or {}) do
             shared.lacks[class] = shared.lacks[class] or {}
             for name, lv in pairs(list) do shared.lacks[class][name] = math.max(shared.lacks[class][name] or 0, lv) end
+        end
+        -- (0.35.1049) Recipes a profession trainer's whole list didn't have, by the skill it was read at.
+        for prof, list in pairs(type(data.profLacks) == "table" and data.profLacks or {}) do
+            shared.profLacks[prof] = shared.profLacks[prof] or {}
+            for name, lv in pairs(list) do
+                if type(lv) == "number" then shared.profLacks[prof][name] = math.max(shared.profLacks[prof][name] or 0, lv) end
+            end
         end
         -- (0.35.793) Quests NPCs offer that the quest data doesn't have (NewQuests.lua).
         for quest, o in pairs(data.offers or {}) do
@@ -356,6 +366,66 @@ function F.TrainerRead(class, services, level, known)
     return n
 end
 
+-- (0.35.1049) A profession trainer's whole list (RecipeSources.lua: every lesson, the ones you can't
+-- learn yet too, or nothing at all) and the recipes of that profession it didn't have. "Flow is
+-- telling me to stop at the first aid trainer ... you hold materials for 3 recipes you don't know.
+-- I got to the first aid trainer and there's nothing there for me." Kept as
+--   profLacks[profession][recipe] = the highest skill a whole list was read at without it,
+-- so no character (and, shared, no player) is sent to a trainer to ask about it again until their
+-- skill passes that by RecipeSources' RS.RECHECK. A list that has it again takes the fact back.
+-- Pure: rows: the list's rows ({ name }); recipes: { [name] = recipe } the profession's recipes
+-- Flow has seen whole; known: yours ({ [name] = ... }). -> how many facts are new.
+function F.NoteProfLacks(lacks, prof, rows, rank, recipes, known)
+    -- (Without your recipes read, a lesson you know and the window doesn't show would read as missing.)
+    if not (type(lacks) == "table" and type(prof) == "string" and type(rank) == "number" and type(known) == "table") then return 0 end
+    local listed, n = {}, 0
+    for _, r in ipairs(type(rows) == "table" and rows or {}) do
+        if type(r) == "table" and type(r.name) == "string" then listed[r.name] = true end
+    end
+    local mine = lacks[prof]
+    for name in pairs(listed) do
+        if mine and mine[name] then mine[name] = nil; n = n + 1 end
+    end
+    for name in pairs(type(recipes) == "table" and recipes or {}) do
+        if not listed[name] and not known[name] then
+            lacks[prof] = lacks[prof] or {}
+            if (lacks[prof][name] or -1) < rank then
+                lacks[prof][name] = rank
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+function F.ProfTrainerRead(prof, rows, rank, recipes, known)
+    if not (ns.db and ns.db.facts) then return 0 end
+    ns.db.facts.profLacks = ns.db.facts.profLacks or {}
+    local n = F.NoteProfLacks(ns.db.facts.profLacks, prof, rows, rank, recipes, known)
+    if n > 0 then ns:Log("facts", string.format("%s trainer read at skill %d: %d recipe fact(s) changed", prof, rank, n)) end
+    return n
+end
+
+-- Is a recipe known not to be taught by a profession trainer, for your skill? Yours first, then
+-- what came with Flow. A trainer's list this character saved that has it says it is taught.
+--   lists: ns.db.recipeSources (yours)
+function F.ProfNotTaught(prof, recipe, rank, own, sharedFacts, lists)
+    if not (prof and recipe) then return false end
+    lists = lists or (ns.db and ns.db.recipeSources)
+    local l = type(lists) == "table" and lists[prof]
+    for _, r in ipairs(type(l) == "table" and type(l.rows) == "table" and l.rows or {}) do
+        if type(r) == "table" and r.name == recipe then return false end
+    end
+    own = own or (ns.db and ns.db.facts) or {}
+    sharedFacts = sharedFacts or F.Shared()
+    local again = ns.recipeSources and ns.recipeSources.RECHECK or 25
+    for _, src in ipairs({ own, sharedFacts }) do
+        local lv = src.profLacks and src.profLacks[prof] and src.profLacks[prof][recipe]
+        if type(lv) == "number" and (type(rank) ~= "number" or rank < lv + again) then return true end
+    end
+    return false
+end
+
 -------------------------------------------------------------------------------
 -- Sharing (with /flow places share; tools\share-facts.ps1)
 -------------------------------------------------------------------------------
@@ -363,6 +433,7 @@ end
 --   "L|CLASS|spell|level"             a class-list spell no trainer had up to that level
 --   "F|CLASS|spell|level"             the level a trainer first teaches a spell
 --   "T|CLASS|spell"                   a spell red at the trainer until you take its talent (0.35.1032)
+--   "P|profession|recipe|skill"       a profession trainer's whole list, read at that skill, didn't have it (0.35.1049)
 --   "Q|questID|index|map|x|y"         where an objective was done (index: a number, or "done")
 --   "O|questID|npcID|level|map|x|y|title"  a quest an NPC offers that the quest data doesn't have
 --                                     (NewQuests.lua; not one that's gone from its NPC)
@@ -397,6 +468,12 @@ function F.ShareLines(facts, spots)
     for class, list in pairs(facts and facts.talentSpells or {}) do   -- (0.35.1032)
         for name in pairs(list) do
             if clean(class) and clean(name) then lines[#lines + 1] = string.format("T|%s|%s", class, name) end
+        end
+    end
+    -- (0.35.1049) "P|profession|recipe|skill": a profession trainer's whole list, read at that skill, didn't have it.
+    for prof, list in pairs(facts and facts.profLacks or {}) do
+        for name, lv in pairs(list) do
+            if clean(prof) and clean(name) and type(lv) == "number" then lines[#lines + 1] = string.format("P|%s|%s|%d", prof, name, lv) end
         end
     end
     for quest, by in pairs(spots or {}) do
@@ -476,6 +553,7 @@ function F.Lines()
     out[#out + 1] = string.format("  came with Flow (shared by players): %d trainer line(s), %d missing spell(s), %d quest(s) with spots",
         count(sh.spells), count(sh.lacks), (function() local n = 0; for _ in pairs(sh.spots) do n = n + 1 end; return n end)())
     out[#out + 1] = string.format("  first levels: %d of yours, %d came with Flow", count(own.first), count(sh.first))
+    out[#out + 1] = string.format("  recipes a profession trainer doesn't teach: %d of yours, %d came with Flow", count(own.profLacks), count(sh.profLacks))
     local function n(t) local c = 0; for _ in pairs(t or {}) do c = c + 1 end; return c end
     out[#out + 1] = string.format("  reputation a kill: %d creature(s) of yours, %d came with Flow (/flow rep)", n(own.rep), n(sh.rep))
     out[#out + 1] = string.format("  where givers who walk a path offer their quests: %d quest(s) of yours, %d came with Flow", n(own.givers), n(sh.givers))

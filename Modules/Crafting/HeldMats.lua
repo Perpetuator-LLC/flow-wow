@@ -134,6 +134,8 @@ end
 --   list: RecipeSources' RS.ListState of that profession's saved list;
 --   onGuide: the levelling guide makes it (the guide's own steps buy or learn it);
 --   span: H.GreySpan (nil: no estimate)
+--   lacked: (0.35.1049) a trainer's whole list, on any character or a player who shared, didn't have it
+--           (Facts.lua F.ProfNotTaught): not sent to a trainer to ask about it
 -- -> state, soon (true: worth keeping materials for)
 --   "guide"       the skill plan's own business
 --   "known"       the trainer says you know it: your window was read before you learned it
@@ -141,7 +143,7 @@ end
 --   "trainer"     learn it now      "later"  within H.SOON points      "far"  further off
 --   "nowhere"     a trainer's whole list was read and it isn't on it
 --   "unseen"      no trainer's list read (or it couldn't be read whole): Flow can't say
-function H.LearnState(rank, row, list, onGuide, span)
+function H.LearnState(rank, row, list, onGuide, span, lacked)
     if onGuide then return "guide", true end
     if type(row) == "table" then
         if row.state == "known" then return "known", true end
@@ -151,7 +153,7 @@ function H.LearnState(rank, row, list, onGuide, span)
         if need and rank and need - rank > H.SOON then return "far", false end
         return "later", true
     end
-    if list == "read" then return "nowhere", false end
+    if list == "read" or lacked then return "nowhere", false end
     return "unseen", true
 end
 
@@ -172,7 +174,8 @@ function H.Uses(prof, id, entries, ctx)
             u.verdict = (u.gives == nil and "colour") or (u.gives == 0 and "grey") or (u.can > 0 and "make") or "short"
         else
             u.row = ctx.rows and ctx.rows(name) or nil
-            u.state, u.soon = H.LearnState(ctx.rank, u.row, ctx.list, ctx.onGuide and ctx.onGuide(name) or false, ctx.span)
+            u.state, u.soon = H.LearnState(ctx.rank, u.row, ctx.list, ctx.onGuide and ctx.onGuide(name) or false, ctx.span,
+                ctx.lacks and ctx.lacks(name) or false)
             u.verdict = u.state
         end
         out[#out + 1] = u
@@ -300,21 +303,23 @@ end
 --   recipes: { [name] = { item, reagents } } (every recipe of the profession Flow has seen whole)
 --   ctx: as H.Uses
 -- -> learn = { { recipe, can, cost, skill, buy } } (a trainer teaches them now), ask (how many nobody
---    can judge until a trainer's list is read), wait = { ... } (taught within H.SOON points)
+--    can judge until a trainer's list is read), wait = { ... } (taught within H.SOON points),
+--    asked = { names of those "ask" counts }, sorted (0.35.1049: the step and the diagnostics name them)
 function H.ToLearn(recipes, ctx)
     ctx = ctx or {}
-    local learn, wait, ask = {}, {}, 0
+    local learn, wait, ask, asked = {}, {}, 0, {}
     for name, r in pairs(recipes or {}) do
         if not (ctx.known and ctx.known[name]) and type(r) == "table" and not r.partial then
             local can, buy = H.Can(r, ctx.have, ctx.vendor)
             if can > 0 then
                 local row = ctx.rows and ctx.rows(name) or nil
-                local state = H.LearnState(ctx.rank, row, ctx.list, ctx.onGuide and ctx.onGuide(name) or false, ctx.span)
+                local state = H.LearnState(ctx.rank, row, ctx.list, ctx.onGuide and ctx.onGuide(name) or false, ctx.span,
+                    ctx.lacks and ctx.lacks(name) or false)
                 local e = { recipe = name, can = can, buy = buy, cost = row and row.cost or nil, skill = row and row.skill or nil,
                             reagents = r.reagents, item = r.item }
                 if state == "trainer" then learn[#learn + 1] = e
                 elseif state == "later" then wait[#wait + 1] = e
-                elseif state == "unseen" then ask = ask + 1 end
+                elseif state == "unseen" then ask = ask + 1; asked[#asked + 1] = name end
             end
         end
     end
@@ -324,7 +329,8 @@ function H.ToLearn(recipes, ctx)
     end
     table.sort(learn, byCan)
     table.sort(wait, byCan)
-    return learn, ask, wait
+    table.sort(asked)
+    return learn, ask, wait, asked
 end
 
 -- Pure: "Goblin Deviled Clams, Carrion Surprise and 3 more".
@@ -417,20 +423,25 @@ H._held = held
 function H.Ctx(prof, have)
     local A, R, RS, D = ns.api, ns.recipes, ns.recipeSources, ns.disposition
     if not (A and R and prof) then return nil end
-    local rank, _, unsure = A.Skill(prof)
+    local rank, max, unsure = A.Skill(prof)
     if rank == nil or unsure then return nil end
     local known = R:Known(prof)
     if type(known) ~= "table" then return nil end
     local lists = ns.db and ns.db.recipeSources or nil
     local entry = type(lists) == "table" and lists[prof] or nil
     local g = ns:Get("profGuide", prof)
+    -- (0.35.1049) A list read before your skill or cap rose is asked for again (RS.Stale); until
+    -- then it's the trainer's answer, an empty one too.
+    local stale = RS and RS.Stale and RS.Stale(entry, rank, max) or false
+    local F = ns.facts
     return {
         prof = prof, rank = rank, known = known,
-        list = RS and RS.ListState and RS.ListState(entry) or nil,
+        list = (not stale) and RS and RS.ListState and RS.ListState(entry) or nil, stale = stale or nil,
         npc = type(entry) == "table" and entry.npc or nil,
         rows = function(name) return RS and RS.Row and RS.Row(prof, name, lists) or nil end,
         onGuide = function(name) return D and D.GuideOf and D.GuideOf(name) == prof end,
         span = H.GreySpan(g and g.steps),
+        lacks = function(name) return F and F.ProfNotTaught and F.ProfNotTaught(prof, name, rank) or false end,
         have = have or held, vendor = vendorSells,
     }
 end
@@ -519,9 +530,10 @@ function H.Lines()
             table.sort(rows, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.text < b.text end)
             for _, r in ipairs(rows) do out[#out + 1] = r.text end
             if #rows == 0 then out[#out + 1] = "    nothing you hold is taken by a recipe Flow has seen" end
-            local learn, ask, wait = H.ToLearn(H.RecipesOf(prof), ctx)
-            out[#out + 1] = string.format("    you hold the materials for: %d recipe(s) a trainer teaches now%s, %d taught soon, %d nobody can judge until a trainer's list is read",
-                #learn, #learn > 0 and (" (" .. H.NameList(learn, 4) .. ")") or "", #wait, ask)
+            local learn, ask, wait, asked = H.ToLearn(H.RecipesOf(prof), ctx)
+            out[#out + 1] = string.format("    you hold the materials for: %d recipe(s) a trainer teaches now%s, %d taught soon, %d nobody can judge until a trainer's list is read%s%s",
+                #learn, #learn > 0 and (" (" .. H.NameList(learn, 4) .. ")") or "", #wait, ask,
+                #asked > 0 and (" (" .. table.concat(asked, ", ") .. ")") or "", ctx.stale and "; the list read before was asked for again (your skill or cap rose since)" or "")
         end
     end
     -- A profession you keep materials for and haven't learned.

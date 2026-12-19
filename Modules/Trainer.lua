@@ -92,9 +92,43 @@ function TR.TalentGated(services, nodes, level, known)
     return out
 end
 
+-- (0.35.1049) Pure: is a trainer whose window lists nothing your class trainer? Nothing listed
+-- leaves no spell to tell it by, so by its title ("Druid Trainer", Places' TrainerProfession:
+-- "class:DRUID") or its name among your class's trainers. Not a profession trainer, and not a
+-- window that hides what you can learn now (then "nothing" isn't the trainer's answer).
+function TR.EmptyIsClass(name, titleKey, class, classTrainers, isTrade, availHidden)
+    if isTrade or availHidden or not class then return false end
+    if titleKey == "class:" .. class then return true end
+    for _, n in ipairs(classTrainers or {}) do if n == name then return true end end
+    return false
+end
+
+-- (0.35.1049) Keep what your class trainer listed, an empty list too: "nothing here for you" is
+-- its answer, so the route and the advice stop sending you to it for spells it doesn't teach
+-- (Builtins' T.TrainerLacks, Facts' lacks) until your next level.
+-- -> the line said in the log
+function TR.Take(npc, list, level, class, known)
+    ns.db.trainer.npc = npc
+    ns.db.trainer.services = list
+    ns.db.trainer.seenAt = level
+    -- What this trainer really teaches (and doesn't), kept for good: Facts.lua.
+    local n = 0
+    if ns.facts and ns.facts.TrainerRead then
+        local ok, facts = pcall(ns.facts.TrainerRead, class, list, level, known)
+        if ok and type(facts) == "number" then n = facts end
+    end
+    local line = string.format("opened class trainer %s at level %s: %d lesson(s) listed%s", tostring(npc), tostring(level), #list,
+        n > 0 and string.format("; %d game fact(s) kept", n) or "")
+    ns:Log("trainer", line)
+    if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a class trainer's list read") end
+    return line
+end
+
 -- Remember what the trainer offers, so the advisor can say "you can train X
 -- now" later, using the real list for this game version.
-local function record()
+--   settled: the read a moment after the window opened; an empty list is taken only from it
+--   (a TRAINER_UPDATE can come while the list is still filling).
+local function record(settled)
     if not GetNumTrainerServices then return end
     local list, names = {}, {}
     for i = 1, GetNumTrainerServices() do
@@ -111,18 +145,24 @@ local function record()
     end
     -- Class trainers only (where "go train" errands send you).
     local npc = ns.api.Safe(UnitName("npc"))
-    if #list == 0 or not classTrainerCheck(npc, names, IsTradeskillTrainer and IsTradeskillTrainer()) then return end
-    ns.db.trainer.npc = npc
-    ns.db.trainer.services = list
-    ns.db.trainer.seenAt = UnitLevel("player")
-    -- What this trainer really teaches (and doesn't), kept for good: Facts.lua.
-    if ns.facts and ns.facts.TrainerRead then
-        local _, class = UnitClass("player")
-        pcall(ns.facts.TrainerRead, class, list, UnitLevel("player"), ns.rotation and ns.rotation:KnownSpells() or nil)
+    local isTrade = IsTradeskillTrainer and IsTradeskillTrainer()
+    local _, class = UnitClass("player")
+    if #list == 0 then
+        if not settled then return end
+        local availHidden
+        if GetTrainerServiceTypeFilter then
+            local ok, shown = pcall(GetTrainerServiceTypeFilter, "available")
+            availHidden = ok and shown == false
+        end
+        local okT, title = pcall(function() return ns.places and ns.places.TrainerProfession and ns.places.TrainerProfession() end)
+        if not TR.EmptyIsClass(npc, okT and title or nil, class, ns.places and ns.places:TrainersFor("class:" .. tostring(class)) or {},
+            isTrade, availHidden) then return end
+    elseif not classTrainerCheck(npc, names, isTrade) then
+        return
     end
+    TR.Take(npc, list, UnitLevel("player"), class, ns.rotation and ns.rotation:KnownSpells() or nil)
     -- (0.35.1032) Red for a talent you haven't taken: kept as a fact, and said once in the log.
     if ns.facts and ns.facts.NoteTalentSpell then
-        local _, class = UnitClass("player")
         local okT, nodes = pcall(function() return ns.talents and ns.talents.Read and (ns.talents.Read()) end)
         local known = ns.rotation and ns.rotation:KnownSpells() or {}
         for _, name in ipairs(TR.TalentGated(list, okT and nodes or nil, UnitLevel("player"), known)) do
@@ -225,10 +265,10 @@ end
 
 ns:On("TRAINER_SHOW", function()
     -- Trainer list fills in a moment after the window opens.
-    C_Timer.After(0.2, function() pcall(listAvailable); pcall(record); pcall(TR.ReadTier) end)
+    C_Timer.After(0.2, function() pcall(listAvailable); pcall(record, true); pcall(TR.ReadTier) end)
 end)
 
-ns:On("TRAINER_UPDATE", function() pcall(record); pcall(TR.ReadTier) end)
+ns:On("TRAINER_UPDATE", function() pcall(record, false); pcall(TR.ReadTier) end)
 
 ns:On("PLAYER_LEVEL_UP", function(level)
     ns:Print(string.format("level %d! Visit your class trainer: you may have new spells or ranks to learn.", level))
