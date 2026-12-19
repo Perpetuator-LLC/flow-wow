@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1045
+
+- The README's "New lately" and docs/FEATURES.md lost two stray lines left over from merging 0.35.1044.
+
 ## 0.35.1044
 
 - **Buttons 2 to 4 follow your form in a fight** (not checked in game yet). Button 1 has changed with your form

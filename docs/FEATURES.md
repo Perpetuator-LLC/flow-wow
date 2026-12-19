@@ -22,11 +22,8 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
-<<<<<<< HEAD
-- **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
-=======
 - **0.35.1044** Buttons 2 to 4 change with your form in a fight, as button 1 does; and a swing timer along the top of every press. *Flow Settings, Your easy key: "Change the key with your form in a fight", "Swing timer on every press"* (not checked in game).
->>>>>>> c5d2fe28 (Flow 0.35.1044: buttons 2 to 4 follow a change of form in a fight (Modules/Rotation/FormFollow.lua: one secure handler armed at the pull with each form's table for every Fight button past button 1); the swing timer on every press's face (Modules/Rotation/SwingEdge.lua, PF.PARTS swing, setting "Swing timer on every press"); diagnostics lines for what needs the game: the View strip's fit (V.MeasureFit), the game's form while stealthed, the sparks' size and level, the swing source, form follow at the last pull; tests in Modules/Tests/FollowSwing.lua; not checked in game yet)
+- **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
 - **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
 - **0.35.1023** Flow Buttons: a press your swap moved (Dash to Ctrl when you put Faerie Fire on Alt) has a blue edge and the note "Moved here when you put ..."; the grid fits inside the window. *Flow Edit Mode, Flow Buttons.*
 - **0.35.1020** Flow Edit Mode's options window follows what you click: Flow Buttons, Flow Cooldowns, Flow Buffs, Flow Unit Frames (a switcher on its title bar); Cooldowns and Buffs: Grow up, down, left or right. *Flow Edit Mode, click an element.*
