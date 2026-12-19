@@ -24,7 +24,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 0z. Settings sub-pages; Flow Look's key alone (0.35.1045 to 0.35.1047; unchecked)
+## 0z. Settings sub-pages; Flow Look's key alone (0.35.1046 to 0.35.1048; unchecked)
 
 - [ ] Esc, Options, AddOns. **See:** Flow has sub-entries: the subjects (no Auctions and Prices), On their windows, Suggested WoW settings. Open each: the keys only on General and Appearance; the window settings only on On their windows; no error.
 - [ ] `/flow settings travel`, then `/flow settings windows`. **See:** each opens its sub-page.

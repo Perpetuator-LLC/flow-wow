@@ -135,7 +135,7 @@ local function placeKnown(key)
     return placeKnownSet[key] == true
 end
 
--- The sub-pages under Flow in Options > AddOns (0.35.1045), one per topic
+-- The sub-pages under Flow in Options > AddOns (0.35.1046), one per topic
 -- of the by-subject list, plus the suggested WoW settings: the left tree
 -- of the game's Options lists them the way other add-ons' sub-menus are
 -- (Auctionator, Prat). Each is built the first time it's shown, from the
@@ -143,7 +143,7 @@ end
 -- draws, `keyBlock` the buttons and their keys at its top, `suggest` the
 -- suggested WoW settings table. General and Appearance holds the keys,
 -- under Windows and buttons.
--- (0.35.1047) Since 0.35.1019 a tick that belongs to one window stands under "On their windows" at the
+-- (0.35.1048) Since 0.35.1019 a tick that belongs to one window stands under "On their windows" at the
 -- end of the main page, not in its topic: that list is a sub-page of its own (`windows`), drawn on no
 -- other. A topic whose ticks have all gone to their windows (Auctions and Prices: Flow Auctions) has
 -- nothing left: it isn't listed (S.SubpagesInUse).
@@ -2038,7 +2038,7 @@ local function register()
     end
     -- The sub-pages, listed under Flow in the left tree (the older page
     -- list names Flow as their parent).
-    for _, def in ipairs(S.SubpagesInUse()) do   -- (0.35.1047: none with nothing to show)
+    for _, def in ipairs(S.SubpagesInUse()) do   -- (0.35.1048: none with nothing to show)
         local sub = CreateFrame("Frame")
         sub.name = def.title
         sub.parent = "Flow"

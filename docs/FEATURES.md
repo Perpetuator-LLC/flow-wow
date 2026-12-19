@@ -22,7 +22,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
-- **0.35.1046** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*
+- **0.35.1047** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*
 - **0.35.1044** Buttons 2 to 4 change with your form in a fight, as button 1 does; and a swing timer along the top of every press. *Flow Settings, Your easy key: "Change the key with your form in a fight", "Swing timer on every press"* (not checked in game).
 - **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
 - **0.35.1029** A step that asks you to open a profession's window ("Open your Cooking window") puts it on button 1's key: "Press to open Cooking" (not checked in game). *Just happens, out of a fight*
@@ -339,7 +339,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
-- **0.35.1045** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, On their windows, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `windows`, `suggest`)*
+- **0.35.1046** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, On their windows, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `windows`, `suggest`)*
 - **0.35.1019** Each window's settings on that window: its right-click menu (or the cog beside its title) has its ticks and "All <window> settings in Flow Settings"; Flow Settings keeps the far-reaching ones in its groups and the rest under "On their windows". *Right-click a Flow window, or its title's cog*
 - **0.35.1013** Developer mode: five taps on the button at the very bottom of Flow Settings (or `/flow dev on|off|auto`); then a Dev section in the Flow menu with every developer-only view and switch. *Flow Settings, the bottom; the Flow menu, Dev*
 - **0.35.1008** Developer mode: Flow's chat lines and checks for people building Flow, off on a release.
