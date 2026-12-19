@@ -195,6 +195,8 @@ function D:Snapshot(reason, spread)
         { "walks", function() if ns.walks then for _, l in ipairs(ns.walks.Lines()) do print(l) end end end },   -- (0.35.630: Walks.lua)
         { "drops", function() if ns.drops then for _, l in ipairs(ns.drops.Lines()) do print(l) end end end },   -- (0.35.728: Drops.lua)
         { "button jobs", function() if c.jobs then c.jobs("print") end end },
+        { "developer mode", function() if ns.devMode and ns.devMode.Lines then for _, l in ipairs(ns.devMode.Lines()) do print(l) end end end },   -- (0.35.1041: DevMode.lua)
+        { "gear set marks", function() if ns.setMarks and ns.setMarks.Lines then for _, l in ipairs(ns.setMarks.Lines()) do print(l) end end end },   -- (0.35.1041: SetMarks.lua)
         { "button plan", function() if ns.buttonPlan then for _, l in ipairs(ns.buttonPlan.Lines()) do print(l) end end end },   -- (0.35.576)
         -- (0.35.983: the fight's spells in priority order, the ring, the pet: FightOrder.lua, FightMark.lua, PetSend.lua)
         { "fight order", function()

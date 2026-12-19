@@ -51,6 +51,7 @@ end
 local basePrint = ns.Print
 function ns:Print(msg)
     pcall(C.Add, msg)
+    if ns.devMode and ns.devMode.Saw then pcall(ns.devMode.Saw, msg) end   -- (0.35.1041: chat at login nobody asked for)
     return basePrint(self, msg)
 end
 

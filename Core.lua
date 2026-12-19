@@ -134,7 +134,8 @@ function ns.Dev()
 end
 -- A chat line only for people building Flow (progress, things learned, errors the problems list keeps anyway).
 function ns:Debug(msg)
-    if ns.Dev() then return ns:Print(msg) end
+    -- (0.35.1041) Also while a typed /flow command runs: then the line answers what was typed.
+    if ns.Dev() or (ns.inCommand or 0) > 0 then return ns:Print(msg) end
     return false
 end
 -- An error in an event handler: always on Flow's problems list (runOne); in chat only in developer mode.
@@ -659,7 +660,11 @@ SlashCmdList.FLOW = function(input)
     cmd = cmd:lower()
     local fn = ns.commands[cmd]
     if fn then
-        fn(rest)
+        -- (0.35.1041) A line said while a typed command runs is an answer, not chatter (DevMode.lua counts the rest).
+        ns.inCommand = (ns.inCommand or 0) + 1
+        local ok, err = pcall(fn, rest)
+        ns.inCommand = ns.inCommand - 1
+        if not ok then error(err, 0) end
     elseif ns.commands.help then
         ns.commands.help()
     else

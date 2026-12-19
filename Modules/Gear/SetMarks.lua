@@ -135,3 +135,30 @@ for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "EQUIPMENT_SETS_CHANGED", "PLAYER
         if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
     end)
 end
+
+-- (0.35.1041) For the diagnostics: whether this client reads the game's equipment sets and their items
+-- (C_EquipmentSet.GetItemIDs on Forever isn't checked yet), and how many pieces got a set's mark.
+function SM.Lines()
+    local CE = C_EquipmentSet
+    local api = string.format("GetEquipmentSetIDs %s, GetEquipmentSetInfo %s, GetItemIDs %s",
+        (CE and CE.GetEquipmentSetIDs) and "yes" or "no", (CE and CE.GetEquipmentSetInfo) and "yes" or "no",
+        (CE and CE.GetItemIDs) and "yes" or "no")
+    local okG, game = pcall(SM.GameSets)
+    game = okG and game or {}
+    local pieces, kinds = 0, {}
+    for _, s in ipairs(game) do
+        for _, it in pairs(s.items or {}) do
+            pieces = pieces + 1
+            kinds[type(it)] = true
+        end
+    end
+    local types = {}
+    for k in pairs(kinds) do types[#types + 1] = k end
+    table.sort(types)
+    local idx = SM.Refresh()
+    local n = 0
+    for _ in pairs(idx or {}) do n = n + 1 end
+    return { "gear set marks: " .. api,
+        string.format("  game sets read %d, their slots %d (values: %s); Flow's own sets %d; items with a set's mark %d",
+            #game, pieces, #types > 0 and table.concat(types, ", ") or "none", #SM.FlowSets(), n) }
+end

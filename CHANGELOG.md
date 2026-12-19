@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1041
+
+- **Developer mode and settings on their windows: the loose ends** (not checked in game yet).
+  - The auction house's progress lines ("reading every listing", "looking up prices for 12 items", "read 4000
+    listings") are for developer mode only now. A typed `/flow` command still answers in chat.
+  - Flow Settings' own arrow rows (its look, colour by distance, following walked paths), the map and minimap rows
+    (route on the world map, path opacity, clean trail, step areas, minimap frame, profession nodes) and Flow
+    Seller's auto-sell rows now stand under "On their windows", at the arrow, Flow Router and Flow Seller.
+  - The diagnostics say whether developer mode is on and why, and list any chat line Flow said in the first
+    minute after login that nobody typed for. On a release each one is a problem record, so a chatty line
+    is found and moved. They also say whether this client reads the game's equipment sets for the gear set marks.
+
 ## 0.35.1040
 
 - **Your profession choice says more** (not checked in game yet).

@@ -1037,6 +1037,9 @@ only for developers reads `ns.Dev()`. (Taint logging and the self-tests at a rel
 In developer mode the Flow menu has a Dev section (`ns.menu.DevItems`): each developer-only view or switch is one
 registration, `ns:Register("devItem", key, { label, tip, order, get/set or open })` (a tick or an opener). A new
 developer-only view (Flow Price Experiments has one) registers one there.
+A line said while a typed `/flow` command runs (`ns.inCommand`, Core.lua) is an answer: `ns:Debug` says it too. Lines said in the
+first minute after login that nobody typed for are counted (`DM.Saw`, from CopyBox.lua's `ns:Print`): the diagnostics'
+"developer mode" section names them, and on a release each is a problem record of kind `chatter` (0.35.1041).
 
 ## Where a setting lives (0.35.1019)
 
@@ -1047,8 +1050,9 @@ that window's menu (`S:WindowItems(window, title)`, which ends with `S.OpenRow(w
 Settings"), is left out of its group (`S.ExtrasFor`) and is drawn at the end of Flow Settings under "On their windows";
 `S:OpenFor(window)` opens the page there. A view whose title is a home's gets a cog beside its title (`ns.theme:TitleBar`,
 `S.HomeOfTitle`). Self-test "settings: every setting has a window or a reason to be general" fails on a tick with neither:
-add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). Flow Settings' built-in rows (in
-`build()`: the keys, the route, the suggestions) are not sorted this way yet.
+add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). Flow Settings' own rows (in
+`build()`, `addRow`) take a home with `homeRow(key)` right after them (0.35.1041: the arrow's look, the map and minimap rows,
+Flow Seller's auto-sell): drawn under "On their windows" too; the keys, the route rules and the suggestions stay.
 
 ## Placeholders to grow into
 

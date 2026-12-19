@@ -96,6 +96,8 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
+- [ ] (0.35.1041) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets. Flow Settings: the arrow's look, the map rows and auto-sell stand under "On their windows".
+
 - [ ] (0.35.1019) Right-click the arrow, Flow Tracker and a Flow button. **See:** each menu has its settings and ends with "All <window> settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part. Open Flow Banker: a cog beside its title does the same. The cog doesn't cover anything on the title bar.
 
 - [ ] (0.35.1013) Flow Settings, scroll to the very bottom, tap "Tap 5 times for developer mode" five times. **See:** "4 more", "3 more", "2 more", "1 more", "Developer mode on"; the Flow menu has a Dev section (self-tests, problems, diagnostics...). Tap twice more: off, the Dev section gone.
