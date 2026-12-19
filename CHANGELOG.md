@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.1033
+
+- **On a zeppelin or boat, the route is planned from where it arrives, and held** (not checked in game yet). The
+  flight fix of 0.35.1016 left crossings out, because the game doesn't say you're aboard one. Now Flow notices it
+  by itself: your spot moves while you stand still, next to a zeppelin tower or dock it knows. The route is then
+  planned once from the other end, the Flow Tracker says "After you arrive at Undercity", and it's planned again
+  when you stand at the landing. A flight whose landing the game didn't say now takes the flight the arrow led you
+  to as its guess ("After you land at Thunder Bluff (Flow's guess)"). The diagnostics' "on a flight or crossing"
+  counts the seconds you were carried, so one ride tells whether the game reports it this way.
+
 ## 0.35.1032
 
 - README and the CurseForge page now tell of the bank that's sometimes an auctioneer and "Not here: use another"

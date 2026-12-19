@@ -24,6 +24,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
+## 0x. Zeppelins and boats: the route planned from where they arrive (0.35.1033; unchecked)
+
+- [ ] Ride a zeppelin or boat with steps on the route, standing still on deck. **See:** Flow Tracker title "After you arrive at <place>: N steps", its order unchanged until you stand at the landing. `/reload` after, `tools\read-diag.ps1`: "on a flight or crossing" says carried seconds "by a crossing's boarding place" above 0. If 0, the game says you move while a ship carries you: report it.
+
 ## 0w. Button 1 opens a profession window (0.35.1029; unchecked)
 
 - [ ] Learn a Cooking recipe, close the window, `/reload`. **See:** the step "Open your Cooking window" first; button 1 shows the Cooking icon, its tooltip "Press to open Cooking". Press it: the window opens and button 1 goes back.
