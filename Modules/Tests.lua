@@ -22887,41 +22887,57 @@ end)
 -- later.
 -------------------------------------------------------------------------------
 
+-- (0.35.1039) Since 0.35.1025 "sell all" and "keep for" are one choice per profession (ProfChoice.lua):
+-- the old calls (/flow gather, P.SetGold, P.SetKeepFor) set that choice, and P.ForGold reads it.
 ns:Register("test", "professions: gather to sell, and keep materials for a profession you'll take up later", function(t)
-    local P = ns.professions
+    local P, PC = ns.professions, ns.profChoice
     t:ok(P.Keeps(true, false, false, false), "a profession you have: its materials are kept")
-    t:ok(not P.Keeps(true, false, false, true), "one you gather with to sell: not kept for it")
+    t:ok(not P.Keeps(true, false, false, true), "one on Not now: not kept for it, though you have it")
     t:ok(P.Keeps(false, false, true, false), "one you keep materials for: kept, though you don't have it")
     t:ok(P.Keeps(false, true, false, false), "one in your plan: kept, as before")
     t:ok(not P.Keeps(false, false, false, false), "a profession that's none of these: not kept")
-    -- (0.35.600) "Keep for", as many as you like, beside each gathering profession.
     t:ok(P.CRAFTS_FOR.Mining[1] == "Blacksmithing" and P.CRAFTS_FOR.Mining[2] == "Engineering" and P.CRAFTS_FOR.Herbalism[1] == "Alchemy"
         and P.CRAFTS_FOR.Skinning[1] == "Leatherworking", "what each gathering profession is kept for")
     t:eq(P.KeepForText({ Alchemy = true, Leatherworking = true }), "Alchemy and Leatherworking", "said in a line")
     t:eq(P.KeepForText({}), nil, "none")
-    -- Your choices are saved for this character, and put back here.
-    local gold, later, keep, choice = ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor, ns.db.prof.choice
-    local refresh = ns.profChoice.Refresh
-    ns.profChoice.Refresh = function() end
-    ns.db.prof.choice = nil
-    local changed = P.Changed
-    P.Changed = function() end   -- (Flow's own: nothing is worked out again for a test)
-    ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor = nil, "Alchemy", nil
-    t:ok(P.KeptFor("Alchemy") and ns.db.prof.later == nil, "the old Later profession moves into keep for")
-    t:ok(not P.ForGold("Skinning"), "nothing chosen: kept")
-    t:ok(P.SetGold("Skinning", true) and P.ForGold("Skinning"), "Skinning to sell")
-    t:ok(not P.SetGold("Alchemy", true), "only a gathering profession can be gathered to sell")
-    P.SetGold("Skinning", false)
-    t:ok(not P.ForGold("Skinning"), "and back")
-    P.SetKeepFor("Blacksmithing", true); P.SetKeepFor("Engineering", true)
-    t:ok(P.KeptFor("Blacksmithing") and P.KeptFor("Engineering") and P.KeptFor("Alchemy"), "two for Mining and one for Herbalism together")
-    P.SetGold("Mining", true)
-    t:ok(not P.KeptFor("Blacksmithing") and not P.KeptFor("Engineering") and P.KeptFor("Alchemy"), "sell all for Mining: its keeps go, Herbalism's stay")
-    ns.db.prof.gold, ns.db.prof.later, ns.db.prof.keepFor, ns.db.prof.choice = gold, later, keep, choice
-    ns.profChoice.Refresh = refresh
-    P.Changed = changed
     t:ok(type(ns.commands.gather) == "function", "/flow gather")
     t:ok(P.Height(40, 160) > 40 + 160, "the window is as tall as its words and its parts")
+    -- (13 Dec: a reload ran this test without ProfChoice.lua loaded. Say so, don't error.)
+    t:ok(PC ~= nil and PC.Set ~= nil, "ProfChoice.lua is loaded (if not: /reload once more)")
+    if not (PC and PC.Set) then return end
+    -- Your choices are saved for this character, and put back here whatever happens.
+    local pr = ns.db.prof
+    local function copy(x)
+        if type(x) ~= "table" then return x end
+        local o = {}
+        for k, v in pairs(x) do o[k] = v end
+        return o
+    end
+    local saved = { gold = copy(pr.gold), later = pr.later, keepFor = copy(pr.keepFor), choice = copy(pr.choice) }
+    local refresh, changed = PC.Refresh, P.Changed
+    PC.Refresh, P.Changed = function() end, function() end   -- (Flow's own: nothing is worked out again for a test)
+    local ok, err = pcall(function()
+        local has = function(n) return ns.api.Skill(n) ~= nil end
+        pr.choice, pr.gold, pr.later, pr.keepFor = nil, nil, "Alchemy", nil
+        t:ok(P.KeptFor("Alchemy") and pr.later == nil, "the old Later profession moves into keep for")
+        if not has("Alchemy") then t:eq(PC.Of("Alchemy"), "asgo", "and reads as Level it as I go") end
+        t:ok(not P.ForGold("Skinning"), "nothing chosen: kept")
+        t:ok(P.SetGold("Skinning", true) and P.ForGold("Skinning") and PC.Of("Skinning") == "notnow", "Skinning to sell: Not now")
+        t:ok(not P.SetGold("Alchemy", true), "only a gathering profession is set by sell all")
+        P.SetGold("Skinning", false)
+        t:ok(not P.ForGold("Skinning") and PC.Of("Skinning") == "asgo", "and back: As I go")
+        if not has("Blacksmithing") and not has("Engineering") then
+            P.SetKeepFor("Blacksmithing", true); P.SetKeepFor("Engineering", true)
+            t:ok(P.KeptFor("Blacksmithing") and P.KeptFor("Engineering") and P.KeptFor("Alchemy"), "two for Mining and one for Herbalism together")
+            P.SetGold("Mining", true)
+            t:ok(not P.KeptFor("Blacksmithing") and not P.KeptFor("Engineering") and P.KeptFor("Alchemy"),
+                "sell all for Mining: its crafts are Not now, Herbalism's stays")
+            t:ok(P.ForGold("Blacksmithing") and not P.ForGold("Alchemy"), "and read so by what keeps materials")
+        end
+    end)
+    pr.gold, pr.later, pr.keepFor, pr.choice = saved.gold, saved.later, saved.keepFor, saved.choice
+    PC.Refresh, P.Changed = refresh, changed
+    t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
 end)
 
 -------------------------------------------------------------------------------

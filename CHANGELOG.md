@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1039
+
+- The self-test "professions: gather to sell, and keep materials for a profession you'll take up later" checks the one
+  choice per profession (0.35.1025): sell all and keep for now set that choice, and the test puts your choices back
+  even if it fails. On 13 Dec a reload ran it without the new file loaded; it now says "/reload once more" instead of
+  failing with an error.
+
 ## 0.35.1038
 
 - **Flow sees your own auctions** (not checked in game yet). At each visit to the auction house, and after each post,
