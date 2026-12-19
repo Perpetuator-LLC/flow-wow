@@ -10,7 +10,6 @@
   - **A button whose only job is Flow Look's key** no longer has the plan's spells put on its Shift, Ctrl, Alt
     and Ctrl + Shift at all, rather than having them there with their icons hidden: hidden, they still cast when
     pressed. A spell you gave one of its presses in Flow Buttons stays, and shows.
-  - README and the feature list lost the merge marks 0.35.1044 had left in them.
 
 ## 0.35.1047
 
@@ -31,6 +30,10 @@
   Appearance. The main Flow page is unchanged (search, "Settings filed"). `/flow settings suggest` (or a subject's
   word, e.g. `travel`, or `windows`) opens that sub-page.
   (Thanks, YourBIMpossible: pull request 78.)
+
+## 0.35.1045
+
+- The README's "New lately" and docs/FEATURES.md lost two stray lines left over from merging 0.35.1044.
 
 ## 0.35.1044
 
