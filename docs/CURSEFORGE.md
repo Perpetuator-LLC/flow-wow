@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A bank that's sometimes an auctioneer:** where a bank and an auctioneer take turns (the Crossroads), bank steps go to the next real bank unless the bank was there lately; right-click a bank, trainer or repair step for "Not here: use another" (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, cooking Well Fed food
   and a quiet bag reminder on your route (not checked in game yet).
 - **One choice per profession:** Level it as I go, Level it fast (buy what's needed at the auction house) or Not now

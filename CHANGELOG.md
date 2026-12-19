@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.1032
+
+- README and the CurseForge page now tell of the bank that's sometimes an auctioneer and "Not here: use another"
+  (0.35.1012). Nothing else changes.
+
 ## 0.35.1031
 
 - **A food Flow sells says its Well Fed buff doesn't keep it** (not checked in game yet). "I think the food buff is too low, but it's still a food buff, so why?" Food sold as outgrown or too weak now adds "its Well Fed buff (+6 Spirit, +6 Stamina) doesn't keep it on its own": Flow keeps food for its healing. Hold Ctrl over it to see it in the Flow Seller block.
