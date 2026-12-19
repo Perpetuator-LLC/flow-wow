@@ -1608,6 +1608,54 @@ function IB.AddonRows()
     return rows
 end
 function IB.OpenAddonMenu() return ns.menu:Open(IB.AddonRows(), { again = IB.AddonRows }) end
+
+-------------------------------------------------------------------------------
+-- The diagnostics ("--- top bar", 0.35.1051). Flow Top Bar leans on game frames and functions that
+-- classic had and Forever may not: these lines say which are there, so a tick that does nothing
+-- (a bar that won't fade, a click that opens no bag) is told from the game, not guessed.
+-------------------------------------------------------------------------------
+IB.GAME_FUNCS = { "ToggleAllBags", "OpenAllBags", "ToggleBackpack", "ToggleKeyRing", "HasNewMail",
+    "GetLatestThreeSenders", "ChatFrame_OpenChat", "GetWatchedFactionInfo", "GetXPExhaustion" }
+-- Pure: "name yes, other no" for each of `names`, by has(name).
+function IB.Presence(names, has)
+    local out = {}
+    for _, n in ipairs(names or {}) do out[#out + 1] = n .. (has(n) and " yes" or " no") end
+    return table.concat(out, ", ")
+end
+local mouseDownOK
+function IB.Lines()
+    local d = saved()
+    local out = {}
+    out[#out + 1] = string.format("shown %s, dock %s, minimap %s, popped %s, pinned %s, strips %s, hide bars %s, fold bags %s, hide add-on buttons %s",
+        tostring(IB.Shown()), dock(), IB.MinimapMode(), tostring(IB.Popped()), tostring(IB.PinnedOn()), tostring(IB.ProgressOn()),
+        tostring(IB.HideBarsOn()), tostring(IB.FoldOn()), tostring(IB.HideAddonButtonsOn()))
+    out[#out + 1] = "items: " .. tostring(d.infoBarMetrics or IB.DEFAULT)
+    local frame = function(n) return type(_G[n]) == "table" end
+    out[#out + 1] = "xp bars: " .. IB.Presence(IB.GAME_BARS, frame)
+    out[#out + 1] = "bag buttons: " .. IB.Presence(IB.BAG_BUTTONS, frame)
+    out[#out + 1] = "minimap: " .. IB.Presence(IB.POP_NAMES, frame)
+    out[#out + 1] = "functions: " .. IB.Presence(IB.GAME_FUNCS, function(n) return type(_G[n]) == "function" end)
+    local cal = C_Calendar and type(C_Calendar.GetNumPendingInvites) == "function"
+    local lib = LibStub and LibStub("LibDBIcon-1.0", true)
+    if mouseDownOK == nil then
+        local probe = CreateFrame("Frame")
+        mouseDownOK = pcall(probe.RegisterEvent, probe, "GLOBAL_MOUSE_DOWN") and true or false
+        probe:UnregisterAllEvents()
+    end
+    local okA, list = pcall(IB.AddonButtons)
+    out[#out + 1] = string.format("calendar invites %s, LibDBIcon %s, add-on buttons found %s, GLOBAL_MOUSE_DOWN %s",
+        cal and "yes" or "no", lib and "yes" or "no", okA and tostring(#list) or "error", mouseDownOK and "yes" or "no")
+    local faded = ns.fade and ns.fade.Changed() or {}
+    out[#out + 1] = "faded now: " .. (#faded > 0 and table.concat(faded, ", ") or "none")
+    local uf = ns.unitFrames
+    if uf then
+        local shows = {}
+        for _, k in ipairs(uf.KINDS or {}) do shows[#shows + 1] = k[1] .. (uf.Shows(k[1]) and " on" or " off") end
+        out[#out + 1] = string.format("unit frames: on %s, locked %s, text %s, %s", tostring(uf.Enabled()), tostring(uf.Locked()),
+            uf.TextMode(), table.concat(shows, ", "))
+    end
+    return out
+end
 function IB.SetPush(on)
     db().infoBarPushOn = on and true or nil
     IB.ApplyPush()

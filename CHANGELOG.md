@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1051
+
+- **The diagnostics tell what Flow Top Bar finds in the game** (not checked in game yet): a "--- top bar" section
+  says which of the game's XP bars, bag and keyring buttons, minimap frames and functions (open all bags, the
+  keyring, new mail, the calendar's invitations, the chat box) this client has, how many add-on minimap buttons
+  were found, what Flow has faded now, and Flow Unit Frames' choices. A tick that seems to do nothing can be read
+  back from there instead of guessed.
+
 ## 0.35.1050
 
 - Bind-on-equip pieces worth listing show their green BoE mark in the bag again (the corner picked it but drew nothing). Flow Settings' search finds a setting that lives on a window by its group's and subject's words again ("map" finds Minimap frame). Four self-tests brought up to date (the XP bonuses tick in Route includes, a profession set to Not now, Flow Dungeon Quests while Questie is still being read).

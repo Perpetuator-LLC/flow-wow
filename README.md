@@ -30,6 +30,11 @@ whole list, one line a feature with where to click and the version it came in, a
 - **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): where a bank and an auctioneer take
   turns on one spot (the Crossroads), bank steps go to the next real bank unless the bank was there lately, and seeing
   the auctioneer there moves the step on. Right-click a bank, trainer or repair step: "Not here: use another".
+- **Flow Top Bar grew up** (0.35.1010 to 0.35.1022, not checked in game yet): it spans the screen or sits above
+  the action bars; thin XP and reputation strips; click its free-slots item for every bag; the minimap can live in
+  the bar, popping out from the location item, with Mail, Calendar, Add-on buttons (one menu) and Coordinates you
+  click into chat. Flow Unit Frames: right-click a handle in Flow Edit Mode for which frames, numbers or percent,
+  size and lock, kept per character (0.35.1004).
 - **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping
   Bag's quest chain on your route (though it's low level for you), a step to cook Well Fed food when you run low, and a
   quiet reminder to lie in the bag when it costs nothing.

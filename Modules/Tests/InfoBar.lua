@@ -636,3 +636,15 @@ ns:Register("test", "click: the coordinates item puts them in the chat box, Shif
         t:eq(IB.CoordsHint(), nil, "the hint is given once")
     end)
 end)
+
+ns:Register("test", "info bar: the diagnostics say which of the game's frames and functions Forever has", function(t)
+    local IB = ns.infoBar
+    t:eq(IB.Presence({ "A", "B" }, function(n) return n == "A" end), "A yes, B no", "each name with yes or no")
+    t:eq(IB.Presence({}, function() return true end), "", "none: nothing")
+    local ok, lines = pcall(IB.Lines)
+    t:ok(ok and type(lines) == "table" and #lines >= 7, "the lines build")
+    local all = ok and table.concat(lines, "\n") or ""
+    t:ok(all:find("bag buttons: ", 1, true) and all:find("functions: ", 1, true) and all:find("GLOBAL_MOUSE_DOWN", 1, true),
+        "bag buttons, functions and the mouse event are told")
+    t:ok(all:find("unit frames: ", 1, true), "and Flow Unit Frames' choices")
+end)
