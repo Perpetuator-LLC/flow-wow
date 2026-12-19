@@ -406,6 +406,10 @@ function AH.Record(prices, id, unit, now)
     return e
 end
 
+-- (0.35.1036) Every item's latest price on this realm: { [itemID] = copper } (read only: don't change it).
+-- For "Get my XP bonuses" (Nav/XpBonuses.lua): which Well Fed food the auction house had.
+function AH.LatestPrices() return latest().p end
+
 function AH:Price(id)
     if not id then return nil end
     local l = latest()

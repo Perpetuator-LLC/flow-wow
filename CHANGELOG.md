@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.1036
+
+- **Get my XP bonuses buys Well Fed food** (not checked in game yet): with nothing to cook, a step "Buy 8 Vendor Bread"
+  at a vendor who sells it (a vendor first, then the auction house at the last price Flow saw there), only food you
+  can eat at your level, with its price so the route waits until you can pay. Flow knows a food is Well Fed from its
+  own tooltip, and only food it has seen for sale.
+- The diagnostics' "xp bonuses" now say how each of the bag's quests is placed (its giver, the object from the quest
+  data, or no place), a buff text Flow read but found no XP percent in, the food Flow could buy, and the step on the route.
+
 ## 0.35.1035
 
 - **Flow Look's presses tell more in the diagnostics** (not checked in game yet): whether a press left you

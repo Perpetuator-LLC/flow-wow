@@ -96,6 +96,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **0.35.1036** Get my XP bonuses buys Well Fed food when there's nothing to cook: a vendor who sells it, else the auction house, with its price (not checked in game). *Route menu: Get my XP bonuses*
 - **0.35.1033** On a zeppelin or boat the route is planned once from where it arrives and held ("After you arrive at Undercity"); a flight with no known landing takes the arrow's flight as Flow's guess. *Just happens*
 - **0.35.1030** Get my XP bonuses: the Cozy Sleeping Bag's chain on the route though low level, cooking Well Fed food when you run low, a quiet bag reminder; "about" until the buffs are read (not checked in game). *Route menu: Get my XP bonuses*
 - **0.35.1016** On a flight the route is planned once from where you land and held until you're down; the Flow Tracker says "After you land at ...". *Just happens*

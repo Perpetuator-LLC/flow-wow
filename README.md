@@ -831,8 +831,8 @@ whole list, one line a feature with where to click and the version it came in, a
 - **Get my XP bonuses** (route menu, off as it comes; not checked in game yet): the Cozy Sleeping Bag's quest chain
   is let onto the route though its quests are low level for you (that chain only; its object pickups placed from the
   quest data, and a leg in the other faction's land says so), a "Cook 7 Big Bear Steak" step when you have fewer
-  than 5 Well Fed dishes and hold the materials for a recipe whose dish makes you Well Fed (the Flow key still offers
-  one before a pull), and a status icon above the key to lie in your bag a minute when it's ready and you're in a
+  than 5 Well Fed dishes and hold the materials for a recipe whose dish makes you Well Fed, else "Buy 8 ..." from a
+  vendor who sells it or the auction house (0.35.1036; the Flow key still offers one before a pull), and a status icon above the key to lie in your bag a minute when it's ready and you're in a
   city or on a flight. Every line says "about" until Flow has read the buff's own text on you (`/flow boons`).
 - **Along the way**: optional farming (meat for Cooking) is never a detour; loot it as you go.
 - **Blocked steps**: steps you can't do yet stay listed, greyed, with the reason ("needs
