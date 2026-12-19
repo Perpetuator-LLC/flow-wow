@@ -399,6 +399,12 @@ function S.Lines()
     local P = ns.buttonPins
     local store = P and P.Store and P.Store() or {}
     local out = { "situation now: " .. S.Name(S.Now()) .. "  (a press casts your choice for it, else Flow's default)" }
+    -- (0.35.1044) What the game itself says: a rogue's Stealth was never seen (is it a form, a stance, or neither?).
+    local okR, form, hidden = pcall(S.Read)
+    local okF, raw = pcall(function() return ns.api.Form() end)
+    local okB, bar = pcall(function() return GetShapeshiftForm and GetShapeshiftForm() end)
+    out[#out + 1] = string.format("  the game says: form %s, stealthed %s, form bar %s (read as %s)", tostring(okF and raw), tostring(okR and hidden),
+        tostring(okB and ns.api.Safe(bar)), tostring(okR and form))
     for _, key in ipairs(S.Keys()) do
         local n = S.Count(store, key)
         if n > 0 then out[#out + 1] = string.format("  %s: %d press(es) of yours", S.Name(key), n) end

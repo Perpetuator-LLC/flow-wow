@@ -17,21 +17,21 @@
 --   cast      your cast's progress along its bottom edge (CastEdge.lua), on the faces that hold the
 --             spell being cast, as the game draws it on its own action buttons
 --   sparks    "press this now, it will cast" (Fuse.lua, placed by FightMark.lua)
+--   swing     (0.35.1044) a thin line along its top edge filling until your next swing (SwingEdge.lua)
 -- The faces were built by four files (Display.lua, BuffButton.lua, CareKeys.lua, ExtraButton.lua), each
 -- with the parts it happened to have. This file doesn't rebuild them: it names the parts, makes the ones
 -- a face lacks ahead of a fight (a secure button's can't be made in one), and records what each shows
 -- (frame.faceSpell) so the cast bar knows where to go. A self-test fails on a face without a part.
 --
--- Not here, and why: the swing timer. A swing isn't a spell's: it's your weapon's, one for all of them,
--- and the game doesn't draw it on its action buttons either. Drawn on 20 faces it would say the same
--- thing 20 times. It stays the one icon beside button 1 (Display.lua).
+-- (0.35.1044) The swing timer is a part too. 0.35.992 left it out (one weapon, the same line on every face);
+-- the maintainer asked for it again, so it's on every face with a tick to turn it off (SwingEdge.lua).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local PF = {}
 ns.pressFace = PF
 
-PF.PARTS = { "picture", "timer", "sweep", "power", "cast", "sparks" }
+PF.PARTS = { "picture", "timer", "sweep", "power", "cast", "sparks", "swing" }
 PF.EVERY = 2   -- seconds between looks for a face that lacks a part (out of a fight)
 
 -- Every face: { ["2:key"] = frame, ["1:shift"] = frame, ... } (FightMark.lua keeps the list).
@@ -49,6 +49,7 @@ function PF.PartsOf(frame, bars)
         power = frame.flowPower,
         cast = bars and bars[frame] or nil,
         sparks = frame.fuse,
+        swing = frame.flowSwing,
     }
 end
 -- Pure: the parts a face lacks. -> { "power", ... }
@@ -62,12 +63,13 @@ end
 -- Makes the parts a face lacks that can be made here (the bar of what it waits for, the cast bar, the
 -- sparks). Out of a fight only. -> what it still lacks
 function PF.Ensure(frame)
-    local CE, F = ns.castEdge, ns.fuse
+    local CE, F, SW = ns.castEdge, ns.fuse, ns.swingEdge
     if not frame then return PF.PARTS end
     if not InCombatLockdown() then
         if ns.EnsurePower and not frame.flowPower then pcall(ns.EnsurePower, frame) end
         if CE and CE.BarFor and not CE._bars[frame] then pcall(CE.BarFor, frame) end
         if F and F.Ensure and not frame.fuse then pcall(F.Ensure, frame) end
+        if SW and SW.LineFor and not frame.flowSwing then pcall(SW.LineFor, frame) end
     end
     return PF.Missing(PF.PartsOf(frame, CE and CE._bars))
 end
@@ -114,6 +116,21 @@ function PF.Lines()
     local parts = {}
     for id, miss in pairs(lacking) do parts[#parts + 1] = id .. " lacks " .. table.concat(miss, "/") end
     table.sort(parts)
-    return { string.format("press faces: %d (each: %s); %s", n, table.concat(PF.PARTS, ", "),
+    local out = { string.format("press faces: %d (each: %s); %s", n, table.concat(PF.PARTS, ", "),
         #parts > 0 and table.concat(parts, "; ") or "every one whole") }
+    -- (0.35.1044) The sparks on a small icon: their size and layer were guessed (0.35.992). Each face's size, the
+    -- sparks' scale, and their level against the face's own, so a look at one line says whether they sit on top.
+    local sizes = {}
+    for id, frame in pairs(PF.Faces()) do
+        local fu = frame and frame.fuse
+        if fu and frame.GetWidth then
+            local okW, w = pcall(frame.GetWidth, frame)
+            local okL, lv = pcall(function() return fu:GetFrameLevel() - frame:GetFrameLevel() end)
+            local okS, sc = pcall(fu.GetScale, fu)
+            sizes[#sizes + 1] = string.format("%s %dpx x%.2f %+d", id, okW and math.floor((w or 0) + 0.5) or -1, okS and sc or -1, okL and lv or 0)
+        end
+    end
+    table.sort(sizes)
+    if #sizes > 0 then out[#out + 1] = "  sparks (face size, scale, level over the face): " .. table.concat(sizes, "; ") end
+    return out
 end

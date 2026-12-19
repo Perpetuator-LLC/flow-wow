@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.1044
+
+- **Buttons 2 to 4 follow your form in a fight** (not checked in game yet). Button 1 has changed with your form
+  since 0.35.326; the others kept the spells of the form you pulled in, so going Bear left Ferocious Bite on
+  button 2. Now every Fight button changes too: each form gets its own table (your choices for "Bear Form, in a
+  fight", else Flow's), and going back to the form you pulled in puts back what it had. Heal, cure and buff
+  buttons stay as they are. "Change the key with your form in a fight" turns it off with button 1's.
+- **The swing timer on every press** (not checked in game yet): while you auto-attack, a thin line along the top
+  of every Flow button and small icon fills until your weapon's next swing. "Swing timer on every press" in
+  Flow Settings (Your easy key) turns it off.
+- The diagnostics say whether Flow Buttons' View strip fits its window, what the game calls your form while
+  stealthed (a rogue's Stealth was never seen), how big the sparks are on each press, which swings the swing
+  timer read, and whether buttons 2 to 4 were set up to follow your form at the last pull.
 ## 0.35.1043
 
 - **A spell that needs a talent stays quiet until you take the talent** (not checked in game yet). "It says Insect

@@ -327,6 +327,44 @@ function V.SetAll(on)
     return V.allOn
 end
 -- The strip's words and place; the window made taller for it.
+-- (0.35.1044) Does the strip fit inside Flow Buttons? 0.35.996 placed the View picker where "Casts (click to
+-- choose)" was and widened the row under the grid, both unseen. Pure: lefts and rights of the window and each
+-- control. -> how many pixels the furthest one sticks out past the window's right edge (0 or less: it fits), and
+-- its name
+function V.Overflow(winRight, parts)
+    local worst, name = nil, nil
+    for n, right in pairs(parts or {}) do
+        if type(right) == "number" and (worst == nil or right > worst) then worst, name = right, n end
+    end
+    if not (worst and type(winRight) == "number") then return nil, nil end
+    return worst - winRight, name
+end
+V.fit = nil   -- the last measure: { over, name, at }
+function V.MeasureFit()
+    local f = frameOf()
+    local s = f and f.sitStrip
+    if not (s and f:IsShown() and f.GetRight) then return nil end
+    local parts = {}
+    for _, n in ipairs({ "pick", "use", "copy", "reset", "all" }) do
+        local c = s[n]
+        if c and c.IsShown and c:IsShown() and c.GetRight then parts[n] = c:GetRight() end
+    end
+    local over, name = V.Overflow(f:GetRight(), parts)
+    if over == nil then return nil end
+    V.fit = { over = over, name = name, at = GetTime() }
+    -- (A control past the edge is a fault of ours: once, in Flow Problems.)
+    if over > 1 and ns.problems and ns.problems.Note then
+        pcall(ns.problems.Note, "overlap", "Flow Buttons", string.format("Flow Buttons' %s sticks out %d px past the window", name, math.floor(over + 0.5)))
+    end
+    return over, name
+end
+function V.FitLines()
+    local v = V.fit
+    if not v then return { "Flow Buttons' View strip: not measured (not opened since the reload)" } end
+    return { string.format("Flow Buttons' View strip: %s (furthest: %s, %+d px from the right edge)",
+        v.over > 1 and "sticks out" or "fits", tostring(v.name), math.floor(v.over + 0.5)) }
+end
+
 function V.FillSit()
     local f = frameOf()
     local Sm = S()
@@ -336,6 +374,7 @@ function V.FillSit()
     local s = f.sitStrip
     local count = ns.buttons.Count()
     f:SetHeight(V.Height(count) + V.SIT_H)
+    if C_Timer and C_Timer.After then C_Timer.After(0.1, function() pcall(V.MeasureFit) end) end
     -- (0.35.996) The mode picker stands where "Casts (click to choose)" was: "View: Cat Form, in a fight".
     s.label:ClearAllPoints()
     if f.castsLabel then

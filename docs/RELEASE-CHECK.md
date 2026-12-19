@@ -96,7 +96,7 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
 
-- [ ] (0.35.1041) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets. Flow Settings: the arrow's look, the map rows and auto-sell stand under "On their windows".
+- [ ] (0.35.1044) `/flow dev off`, `/reload`, wait a minute, `/reload`, `tools\read-diag.ps1`. **See:** "developer mode: off", "chat lines in the first 60 s after login, not typed for: 0" (each one named is a line to move behind developer mode); "gear set marks: ... GetItemIDs yes" with a count of game sets. Flow Settings: the arrow's look, the map rows and auto-sell stand under "On their windows".
 
 - [ ] (0.35.1019) Right-click the arrow, Flow Tracker and a Flow button. **See:** each menu has its settings and ends with "All <window> settings in Flow Settings"; click it: Flow Settings opens at "On their windows", that window's part. Open Flow Banker: a cog beside its title does the same. The cog doesn't cover anything on the title bar.
 
@@ -128,6 +128,13 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] Point at Silithid Talon (or any quest drop). **See:** "Drops from N creatures: <name> NN%, <name> NN% ..." and no stack count on that line.
 - [ ] Hold Ctrl over it. **See:** at once, "Stacks of 20" on its own line, then "Dropped by:" and every mob a line, best chance first, with elite or rare and level; a long list ends "and N more". Let go: short again.
 - [ ] An item several vendors sell, held with Ctrl: "Sold by:" and each vendor.
+
+## 0k. Buttons 2 to 4 follow your form; the swing timer (0.35.1044; unchecked)
+
+- [ ] A druid with button 2 a Fight button: pull in Cat Form (button 2's key Ferocious Bite), go Bear in the fight. **See:** button 2's key and presses change to Bear's spells; back to Cat: Ferocious Bite again.
+- [ ] Untick "Change the key with your form in a fight": neither button 1 nor 2 changes with the form.
+- [ ] Auto-attack a mob. **See:** a thin light line along the top of every Flow button and small icon, filling and starting again with each swing. Untick "Swing timer on every press": gone.
+- [ ] After a reload, the diagnostics: "form follow (buttons 2 to 4)", "swing timer:", "the game says: form", "sparks (face size", "Flow Buttons' View strip".
 
 ## 0j. The editor: swap, View, no special button (0.35.996; unchecked)
 

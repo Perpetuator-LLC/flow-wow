@@ -22,9 +22,14 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+<<<<<<< HEAD
 - **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): where a bank and an auctioneer take
   turns on one spot (the Crossroads), bank steps go to the next real bank unless the bank was there lately, and seeing
   the auctioneer there moves the step on. Right-click a bank, trainer or repair step: "Not here: use another".
+=======
+- **Buttons 2 to 4 change with your form in a fight** (0.35.1044, not checked in game yet), as button 1 does, and
+  a **swing timer** runs along the top of every press.
+>>>>>>> c5d2fe28 (Flow 0.35.1044: buttons 2 to 4 follow a change of form in a fight (Modules/Rotation/FormFollow.lua: one secure handler armed at the pull with each form's table for every Fight button past button 1); the swing timer on every press's face (Modules/Rotation/SwingEdge.lua, PF.PARTS swing, setting "Swing timer on every press"); diagnostics lines for what needs the game: the View strip's fit (V.MeasureFit), the game's form while stealthed, the sparks' size and level, the swing source, form follow at the last pull; tests in Modules/Tests/FollowSwing.lua; not checked in game yet)
 - **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping
   Bag's quest chain on your route (though it's low level for you), a step to cook Well Fed food when you run low, and a
   quiet reminder to lie in the bag when it costs nothing.

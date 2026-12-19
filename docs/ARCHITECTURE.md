@@ -165,6 +165,10 @@ situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `
 `S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
 that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
 
+(0.35.1044) **Form follow and the swing timer** (`Modules/Rotation/FormFollow.lua`, `ns.formFollow`: `FF.Arm` at the pull, `FF.TargetsOf`,
+`FF.Entry`, `FF.Cond`, `FF.Lines`; `Modules/Rotation/SwingEdge.lua`, `ns.swingEdge`: `SW.Progress`, `SW.LineFor`, `SW.Paint`, the setting
+`ns.db.rotation.swingEdge`; `ButtonsSituations.lua` `V.Overflow`, `V.MeasureFit`, `V.FitLines`).
+
 (0.35.996) **The editor's rules** (`Situations.lua`, `ButtonPins.lua`): a choice is a spell, an item or `{ pick = true }` (follow Flow's pick);
 `S.IdOf`, `S.Swap(tab, b, slot, pin)` and `P.Choose` (a swap), `S.MineOn` / `S.SetMine` (Flow's choices or yours, per mode), `P.Pinnable` is true
 for every press, `P.PickByDefault` (button 1's key), `P.KeyStep(fight)` (the key's spell of yours: `Display.lua`, `Cast.lua`), `BP.PinsNow(cands, fight, keyStep)`.
@@ -1039,7 +1043,7 @@ registration, `ns:Register("devItem", key, { label, tip, order, get/set or open 
 developer-only view (Flow Price Experiments has one) registers one there.
 A line said while a typed `/flow` command runs (`ns.inCommand`, Core.lua) is an answer: `ns:Debug` says it too. Lines said in the
 first minute after login that nobody typed for are counted (`DM.Saw`, from CopyBox.lua's `ns:Print`): the diagnostics'
-"developer mode" section names them, and on a release each is a problem record of kind `chatter` (0.35.1041).
+"developer mode" section names them, and on a release each is a problem record of kind `chatter` (0.35.1044).
 
 ## Where a setting lives (0.35.1019)
 
@@ -1051,7 +1055,7 @@ Settings"), is left out of its group (`S.ExtrasFor`) and is drawn at the end of 
 `S:OpenFor(window)` opens the page there. A view whose title is a home's gets a cog beside its title (`ns.theme:TitleBar`,
 `S.HomeOfTitle`). Self-test "settings: every setting has a window or a reason to be general" fails on a tick with neither:
 add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). Flow Settings' own rows (in
-`build()`, `addRow`) take a home with `homeRow(key)` right after them (0.35.1041: the arrow's look, the map and minimap rows,
+`build()`, `addRow`) take a home with `homeRow(key)` right after them (0.35.1044: the arrow's look, the map and minimap rows,
 Flow Seller's auto-sell): drawn under "On their windows" too; the keys, the route rules and the suggestions stay.
 
 ## Placeholders to grow into
