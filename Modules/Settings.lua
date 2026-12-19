@@ -135,6 +135,24 @@ local function placeKnown(key)
     return placeKnownSet[key] == true
 end
 
+-- The sub-pages under Flow in Options > AddOns (0.35.1009), one per topic
+-- of the by-subject list, plus the suggested WoW settings: the left tree
+-- of the game's Options lists them the way other add-ons' sub-menus are
+-- (Auctionator, Prat). Each is built the first time it's shown, from the
+-- same rows as the main page (build's `only`): `keys` the places it
+-- draws, `keyBlock` the buttons and their keys at its top, `suggest` the
+-- suggested WoW settings table. General and Appearance holds the keys,
+-- under Windows and buttons.
+S.SUBPAGES = {}
+for _, t in ipairs(S.TOPICS) do
+    local keys = { [t.key] = true }
+    for _, s in ipairs(t.sections or {}) do keys[t.key .. "." .. s.key] = true end
+    local withKeys = t.key == "general"
+    if withKeys then keys["general.windows"] = nil end   -- (drawn under the keys, build's `first`)
+    S.SUBPAGES[#S.SUBPAGES + 1] = { id = t.key, title = t.title, keys = keys, keyBlock = withKeys }
+end
+S.SUBPAGES[#S.SUBPAGES + 1] = { id = "suggest", title = "Suggested WoW settings", keys = {}, suggest = true }
+
 -- A tick that names only one of the two: where it goes in the other. A
 -- group's usual subject, and a subject's usual group (a section first,
 -- then its topic).
@@ -556,16 +574,18 @@ end
 -- Every tick box and value on the page shows the current state.
 local function refresh()
     if not frame then return end
-    frame.keyValue:SetText(label(ns.db.cast.key))
-    frame.clear:SetEnabled(ns.db.cast.key ~= nil)
-    frame.key2Value:SetText(label(ns.db.cast.key2))
-    frame.clear2:SetEnabled(ns.db.cast.key2 ~= nil)
-    local buffKey = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key() or nil
-    frame.key3Value:SetText(label(buffKey) .. ((buffKey and ns.buffButton and not ns.buffButton.On()) and "  |cff888888(self button off)|r" or ""))
-    frame.clear3:SetEnabled(buffKey ~= nil)
-    local buffKey2 = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key(2) or nil
-    frame.key4Value:SetText(label(buffKey2))
-    frame.clear4:SetEnabled(buffKey2 ~= nil)
+    if frame.keyValue then   -- (only the page that has the keys)
+        frame.keyValue:SetText(label(ns.db.cast.key))
+        frame.clear:SetEnabled(ns.db.cast.key ~= nil)
+        frame.key2Value:SetText(label(ns.db.cast.key2))
+        frame.clear2:SetEnabled(ns.db.cast.key2 ~= nil)
+        local buffKey = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key() or nil
+        frame.key3Value:SetText(label(buffKey) .. ((buffKey and ns.buffButton and not ns.buffButton.On()) and "  |cff888888(self button off)|r" or ""))
+        frame.clear3:SetEnabled(buffKey ~= nil)
+        local buffKey2 = ns.buffButton and ns.buffButton.Key and ns.buffButton.Key(2) or nil
+        frame.key4Value:SetText(label(buffKey2))
+        frame.clear4:SetEnabled(buffKey2 ~= nil)
+    end
     -- (0.35.563) Buttons 3 and 4, and how many there are.
     local J = ns.buttons
     local count = J and J.Count() or 2
@@ -912,19 +932,22 @@ end
 -- S.Filing). Each way is built once, the first time it's wanted, and kept:
 -- switching shows the other (S.ShowPage). `frame` is the page in use.
 local pages = {}
-local function build(parent, filing)
-    filing = filing == "subject" and "subject" or "use"
+-- The sub-pages (S.SUBPAGES), by id: each its own scrolling page on its own
+-- canvas; `only` (build's third argument) is the sub-page's entry.
+local subPages = {}
+local function build(parent, filing, only)
+    filing = (only or filing == "subject") and "subject" or "use"
     local other = filing == "subject" and "use" or "subject"   -- (the search finds a row by both: buildingAlso)
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 0, -4)
     scroll:SetPoint("BOTTOMRIGHT", -28, 4)
-    local f = CreateFrame("Frame", "FlowSettings", scroll)
+    local f = CreateFrame("Frame", (not only) and "FlowSettings" or nil, scroll)   -- (the global name is the main page's)
     f:SetSize(WIDTH, 900)
     scroll:SetScrollChild(f)
     f.scroll = scroll
     f.filing = filing
     f.onParent = { scroll }   -- (what hangs on the canvas itself: shown and hidden with the page)
-    pages[filing] = f
+    if only then subPages[only.id] = f else pages[filing] = f end
     frame = f
     f.checks = {}
     f.choices = {}
@@ -933,6 +956,8 @@ local function build(parent, filing)
     f.searchRows = searchRows
     buildingPlace = nil
 
+    local y = -12   -- (a sub-page starts at the top: its own heading follows)
+    if not only then
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     f.title:SetPoint("TOPLEFT", 16, -12)
     f.title:SetText("Flow Settings  |cff888888v" .. (ns.Version and ns.Version() or "?") .. "|r")
@@ -940,7 +965,6 @@ local function build(parent, filing)
     -- How the page is filed (0.35.850): by when you use them (the usual) or
     -- by subject (pull request 48). Both stay: which reads better is a
     -- matter of taste.
-    local y
     f.filingRow, y = choices(f, -58, "Settings filed",
         "By when you use them (the usual): Easy keys, In a group, Finding your way, Quests, Loot and selling, New spells and professions, On your screen. "
             .. "By subject: General and Appearance, Travel and Questing, Combat and Class, Buffs and Recovery, Gear and Loot, Bags, Vendors and Bank, "
@@ -948,6 +972,7 @@ local function build(parent, filing)
         { { "By when you use them", "use", 150 }, { "By subject", "subject", 90 } },
         function() return S.Filing() end,
         function(v) S.SetFiling(v) end)
+    end   -- (not only)
 
     -- The places' rows are drawn by the loop further down, from the
     -- built-in rows (`rows`, each filed both ways) and the ticks other files
@@ -1040,7 +1065,10 @@ local function build(parent, filing)
     -- General and Appearance, Windows and buttons by subject. The rest of
     -- that place follows them.
     f.groupTop = {}
+    local hasKeys = not only or only.keyBlock
+    local set, set2   -- (the keys' Set buttons, wired below: only a page with the keys has them)
     local first = filing == "subject" and "general.windows" or "key"
+    if hasKeys then   -- (to the end of the keys block: the buttons and their keys)
     if filing == "subject" then
         f.groupTop["general"] = y
         y = heading(f, y, S.TOPICS[1].title, S.TOPICS[1].note)
@@ -1059,7 +1087,7 @@ local function build(parent, filing)
     f.keyValue:SetWidth(S.KEY_BUTTON_X - S.KEY_VALUE_X - 8)
     f.keyValue:SetJustifyH("LEFT")
     f.keyValue:SetWordWrap(false)
-    local set = button(f, "Set key", 90)
+    set = button(f, "Set key", 90)
     set:SetPoint("TOPLEFT", S.KEY_BUTTON_X, y)
     f.clear = button(f, "Clear", 80)
     f.clear:SetPoint("LEFT", set, "RIGHT", 8, 0)
@@ -1073,7 +1101,7 @@ local function build(parent, filing)
     f.key2Value:SetWidth(S.KEY_BUTTON_X - S.KEY_VALUE_X - 8)
     f.key2Value:SetJustifyH("LEFT")
     f.key2Value:SetWordWrap(false)
-    local set2 = button(f, "Set key", 90)
+    set2 = button(f, "Set key", 90)
     set2:SetPoint("TOPLEFT", S.KEY_BUTTON_X, y - S.KEY_ROW)
     f.clear2 = button(f, "Clear", 80)
     f.clear2:SetPoint("LEFT", set2, "RIGHT", 8, 0)
@@ -1244,6 +1272,14 @@ local function build(parent, filing)
     shownHelp:SetJustifyH("LEFT")
     shownHelp:SetText("Lists them in chat: keys that cast a spell at once, set from the Flow Spells list.")
     y = y - 32
+    end   -- (hasKeys)
+    if not hasKeys then
+        -- (Every tick says "can't change in combat" here: a quiet line at the top right.)
+        f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.status:SetPoint("TOPRIGHT", -16, -16)
+        f.status:SetWidth(220)
+        f.status:SetJustifyH("RIGHT")
+    end
 
     -- Flow's own options: each place's built-in rows (below), then the
     -- ticks other files added to it with S:AddCheck. Every row says where
@@ -1519,18 +1555,19 @@ local function build(parent, filing)
 
     -- The first place, under the keys: Easy keys' rows by use, Windows and
     -- buttons' by subject.
-    drawPlace(first)
+    if hasKeys then drawPlace(first) end
 
     -- Every other place, in order, under its heading.
     local function has(key)
         return #rowsAt(key) > 0 or #S.ExtrasFor(key, filing) > 0 or #sectionsAt(key) > 0
     end
+    local function wanted(key) return not only or only.keys[key] == true end   -- (a sub-page draws only its own places)
     if filing == "subject" then
         -- Each topic's heading, then its sections'. (General and
         -- Appearance's heading is at the top of the page; its own rows
         -- follow Windows and buttons with no second heading.)
         for _, p in ipairs(S.PLACES) do
-            if p.key ~= first and has(p.key) then
+            if p.key ~= first and wanted(p.key) and has(p.key) then
                 y = y - 10
                 if p.key ~= "general" then
                     f.groupTop[p.key] = y
@@ -1543,7 +1580,7 @@ local function build(parent, filing)
         -- and the settings self-test fails while any stand here.
         buildingPlace = nil
         local unfiled = S.ExtrasUnfiled()
-        if #unfiled > 0 then
+        if not only and #unfiled > 0 then
             y = y - 10
             y = heading(f, y, "Not filed yet", "added without a topic: file each under one")
             for _, x in ipairs(unfiled) do
@@ -1580,6 +1617,7 @@ local function build(parent, filing)
     y = y - 10
 
     -- Suggested WoW settings (Setup.lua rows)
+    if not only or only.suggest then
     buildingPlace = "suggest"
     f.suggestTop = y
     y = heading(f, y, "Suggested WoW settings", "the game's own settings, kept apart from Flow's")
@@ -1669,8 +1707,10 @@ local function build(parent, filing)
         all:SetEnabled(#list > 0)
     end
     y = y - 64
-    -- (0.35.1013) The very bottom: whatever another file puts there (the developer-mode button, DevMode.lua).
-    if S.PageEnd then local okE, yE = pcall(S.PageEnd, f, y); if okE and type(yE) == "number" then y = yE end end
+    end   -- (the suggested settings)
+    -- (0.35.1013) The very bottom of the main page: whatever another file puts there (the developer-mode button,
+    -- DevMode.lua). Not on a sub-page: the five taps belong to the main page's own end.
+    if not only and S.PageEnd then local okE, yE = pcall(S.PageEnd, f, y); if okE and type(yE) == "number" then y = yE end end
     f:SetHeight(-y + 20)
 
     -- The search box, top right, over the title's line. Typing lights the
@@ -1681,6 +1721,7 @@ local function build(parent, filing)
     -- The box hangs on the page itself, not the scrolling child, so it
     -- stays in reach after a jump; -40 puts its right edge over the
     -- child's (the scroll bar's 28 and the child's spare 12).
+    if not only then   -- (a sub-page is short: no search; the main page searches them all)
     local search = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
     search:SetSize(170, 20)
     search:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -40, -18)
@@ -1754,7 +1795,9 @@ local function build(parent, filing)
         GameTooltip:Show()
     end)
     search:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end   -- (not only)
 
+    if not hasKeys then return f end
     -- Key capture overlay (over the visible page).
     local cap = CreateFrame("Button", nil, parent)
     cap:SetAllPoints(parent)
@@ -1870,6 +1913,27 @@ S._build = build
 -------------------------------------------------------------------------------
 
 local canvas, category
+local subCanvas, subCategory = {}, {}   -- (S.SUBPAGES, by id)
+
+-- Shows a sub-page (built the first time), by its id. Out of a fight only.
+-- -> the page, or nil.
+function S.ShowSub(id)
+    local sub = subCanvas[id]
+    if not sub then return nil end
+    if not subPages[id] then
+        if InCombatLockdown() then return frame end
+        for _, def in ipairs(S.SUBPAGES) do
+            if def.id == id then build(sub, "subject", def) end
+        end
+    end
+    frame = subPages[id] or frame
+    return subPages[id]
+end
+
+-- (Tests) builds a sub-page without opening it. -> the page.
+function S._BuildSub(id)
+    return S.ShowSub(id)
+end
 
 -- Shows the page filed by `filing` (built the first time), and hides the
 -- other. Out of a fight only: it makes frames. -> the page, or nil.
@@ -1923,6 +1987,25 @@ local function register()
     elseif InterfaceOptions_AddCategory then
         InterfaceOptions_AddCategory(canvas)
     end
+    -- The sub-pages, listed under Flow in the left tree (the older page
+    -- list names Flow as their parent).
+    for _, def in ipairs(S.SUBPAGES) do
+        local sub = CreateFrame("Frame")
+        sub.name = def.title
+        sub.parent = "Flow"
+        sub:SetSize(WIDTH + 40, 600)
+        sub:SetScript("OnShow", function()
+            S.ShowSub(def.id)
+            refresh()
+        end)
+        subCanvas[def.id] = sub
+        if category and Settings and Settings.RegisterCanvasLayoutSubcategory then
+            local ok, subcategory = pcall(Settings.RegisterCanvasLayoutSubcategory, category, sub, def.title)
+            if ok then subCategory[def.id] = subcategory end
+        elseif not category and InterfaceOptions_AddCategory then
+            pcall(InterfaceOptions_AddCategory, sub)
+        end
+    end
 end
 
 -- Opens Flow's page in the game's Options. `section` "suggest" scrolls to
@@ -1930,16 +2013,18 @@ end
 function S:Open(section)
     if InCombatLockdown() then ns:Print("Options can't open in combat.") return true end
     local opened = false
+    local target = section and subCategory[section] or nil   -- (a sub-page: "suggest", or a topic's key)
     if category and Settings and Settings.OpenToCategory then
-        opened = pcall(Settings.OpenToCategory, (category.GetID and category:GetID()) or category)
+        local at = target or category
+        opened = pcall(Settings.OpenToCategory, (at.GetID and at:GetID()) or at)
     elseif canvas and InterfaceOptionsFrame_OpenToCategory then
         opened = pcall(InterfaceOptionsFrame_OpenToCategory, canvas)
         pcall(InterfaceOptionsFrame_OpenToCategory, canvas)  -- (older clients need it twice)
     end
     if not opened then return false end
-    if canvas then S.ShowPage(S.Filing()) end
+    if target then S.ShowSub(section) elseif canvas then S.ShowPage(S.Filing()) end
     refresh()
-    if section == "suggest" and frame and frame.scroll and frame.suggestTop then
+    if section == "suggest" and not target and frame and frame.scroll and frame.suggestTop then
         C_Timer.After(0, function() frame.scroll:SetVerticalScroll(math.max(0, -frame.suggestTop - 10)) end)
     end
     return true
@@ -1983,7 +2068,10 @@ end)
 -- appears: ButtonsView.lua, 0.35.557. The page that used to open here never did:
 -- Setup.lua marked it asked on every install.)
 
-ns.commands.settings = function() if not S:Open() then ns:Print("this client has no add-on options page") end end
+ns.commands.settings = function(arg)
+    local at = (arg or ""):lower():match("%S+")   -- (a sub-page's id: "suggest", or a topic's key)
+    if not S:Open(at) then ns:Print("this client has no add-on options page") end
+end
 ns.commands.key = function(arg)
     if (arg or ""):lower():match("^%s*test") then ns.cast:Test() else ns.commands.settings() end
 end
