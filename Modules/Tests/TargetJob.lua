@@ -75,7 +75,7 @@ ns:Register("test", "buttons: the job Flow Look's key is buttons 3 and 4 only, o
     t:eq(J.LookAlone(nil), false, "no jobs: not alone")
 end)
 
--- (Pull request 79, 0.35.1043) "My 4th button that only has target as a job shows extra options though and
+-- (Pull request 79, 0.35.1044) "My 4th button that only has target as a job shows extra options though and
 -- they are in the way." Nothing of the plan's fills such a button's Shift, Ctrl, Alt and Ctrl + Shift, so it
 -- wears no small icons; a spell you gave one of its presses still stays there (and shows).
 ns:Register("test", "button plan: a button whose only job is Flow Look's key takes no fillers, but keeps your own presses", function(t)

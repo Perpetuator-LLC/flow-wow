@@ -22,7 +22,7 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
-- **Flow's settings as sub-pages in the game's Options** (0.35.1041, not checked in game yet; thanks, YourBIMpossible):
+- **Flow's settings as sub-pages in the game's Options** (0.35.1042, not checked in game yet; thanks, YourBIMpossible):
   under Flow in Options > AddOns, a page for each subject, one for the settings that live on their windows, and the
   suggested WoW settings, the way other add-ons list theirs. `/flow settings travel` opens one.
 - **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): where a bank and an auctioneer take
@@ -1210,7 +1210,7 @@ whole list, one line a feature with where to click and the version it came in, a
   steps and the like are saved per character, so "Ways to improve" and the route are about the
   character you're on. Settings, learned trails and NPC places are shared by all of them.
 - **Options > AddOns > Flow**, and under it a sub-page for each subject, On their windows and Suggested WoW settings
-  (0.35.1041; `/flow settings travel` opens one): Flow's options, with a search box, grouped by when you use them
+  (0.35.1042; `/flow settings travel` opens one): Flow's options, with a search box, grouped by when you use them
   (or, picked at the top of the page, filed by subject in ten topics) (easy keys: the
   target and self buttons' four keys, hover-to-bind and the keys bound to spells; in
   a group, finding your way, quests, loot and selling, new spells and professions, what's on

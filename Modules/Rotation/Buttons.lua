@@ -236,7 +236,7 @@ function J.JobsOfMap(map, b)
     for _, j in ipairs(J.Jobs()) do if J.HasOf(map, b, j.key) then out[#out + 1] = j.key end end
     return out
 end
--- (0.35.1043, pull request 79) Pure: is Flow Look's key a button's only job? jobs: J.JobsOfMap's list.
+-- (0.35.1044, pull request 79) Pure: is Flow Look's key a button's only job? jobs: J.JobsOfMap's list.
 -- "My 4th button that only has target as a job shows extra options though and they are in the way."
 -- Such a button takes nothing of the plan's on its Shift, Ctrl, Alt and Ctrl + Shift, as if "Only these
 -- jobs" were ticked (ButtonPlan.lua BP.Buttons): no fillers, so no small icons, but a spell you gave
