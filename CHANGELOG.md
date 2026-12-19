@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1038
+
+- **Flow sees your own auctions** (not checked in game yet). At each visit to the auction house, and after each post,
+  Flow reads the house's list of your auctions: what's still up and what has sold and is waiting for the mail.
+  - `/flow posts`, Flow Prices' strip and each rung of a Flow Price Ladder now say "still up 9 h after posting" or
+    "seen sold on the house 12 h after posting": a sale time to within two visits, where before only the mailbox
+    said (and its time is when you read it).
+  - A Flow Price Ladder learns its price as soon as the house shows its rungs sold or back, without waiting for
+    the mail.
+  - Fixed a self-test of Flow Auctions' Sell rows that failed when you had nothing to post.
+
 ## 0.35.1037
 
 - **Flow Top Bar and Flow Look in Flow Edit Mode** (not checked in game yet).

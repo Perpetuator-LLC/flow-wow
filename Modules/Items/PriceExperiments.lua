@@ -126,6 +126,10 @@ function PX.Lines()
         for _, l in ipairs(PX.ItemLines(row, book, okS and st or nil, now, money)) do out[#out + 1] = "  " .. l end
     end
     out[#out + 1] = " "
+    out[#out + 1] = "|cffffd100Your auctions, as the house lists them|r (read at each visit: up, or sold and waiting for the mail)"
+    local okO, ol = pcall(function() return ns.ownedAuctions and ns.ownedAuctions.Lines() end)
+    for _, l in ipairs(okO and ol or {}) do out[#out + 1] = l end
+    out[#out + 1] = " "
     out[#out + 1] = "|cffffd100Flow Price Ladders|r (/flow ladder): each rung and what came of it"
     local okD, dl = pcall(function() return ns.priceLadder and ns.priceLadder.Lines() end)
     for _, l in ipairs(okD and dl or {}) do out[#out + 1] = l end

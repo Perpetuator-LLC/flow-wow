@@ -186,6 +186,9 @@ function PL.Line(p, coin, date)
         parts[#parts + 1] = "no book"
     end
     local out = {}
+    local OWm = ns.ownedAuctions   -- (0.35.1038) what the auction house's list of your auctions said
+    local seenW = OWm and OWm.Words(p)
+    if seenW then out[#out + 1] = seenW end
     if p.heard then out[#out + 1] = string.format("first sale %.1f h after posting (chat%s)", (p.heard - (p.t or 0)) / 3600, (p.lines or 0) > 1 and (", " .. p.lines .. " lines") or "") end
     if p.cut then out[#out + 1] = string.format("undercut after %d min", math.floor(p.cut / 60))
     elseif p.ok then out[#out + 1] = string.format("still the cheapest %d min after", math.floor(p.ok / 60)) end
@@ -311,6 +314,9 @@ function PL.Outcome(p)
     local up = (p.qty or 1) - (p.sold or 0) - (p.back or 0)
     if up > 0 then out[#out + 1] = string.format("%d not sold yet", up) end
     if p.heard then out[#out + 1] = string.format("first buyer %.1f h after posting", (p.heard - (p.t or 0)) / 3600) end
+    local OWm = ns.ownedAuctions
+    local seenW = OWm and OWm.Words(p)
+    if seenW then out[#out + 1] = seenW end
     if p.cut then out[#out + 1] = string.format("undercut after %d min", math.floor(p.cut / 60)) end
     return table.concat(out, ", ")
 end
