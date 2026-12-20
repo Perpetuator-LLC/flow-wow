@@ -4,6 +4,7 @@
 ## Author: Sooth
 ## Version: 1
 ## X-License: GPL-3.0
+## X-Website: https://github.com/Perpetuator-LLC/flow-wow
 ## Dependencies: Flow
 ## LoadOnDemand: 1
 ## SavedVariables: FlowPricesDB

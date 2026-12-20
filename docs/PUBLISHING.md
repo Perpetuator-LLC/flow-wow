@@ -11,7 +11,9 @@ Every GitHub release uploads itself there (below). The first upload was done by 
 - [x] **Public name.** "Flow" is taken on CurseForge (an unlisted Forever project, checked
   2026-11-07), and names must be unique. Use **"Flow (unfettered)"**, the TOC title. Leave
   "Forever"/"WoW" out of the name: CurseForge's rules say no game names.
-- [ ] **Author name** in `Flow.toc` (`## Author:`).
+- [ ] **Author name** in `Flow.toc` and `FlowPrices.toc` (`## Author:`): a personal handle today, shown in
+  the game's AddOns list. The maintainer's call: keep it, or put the organisation's name (as the GitHub
+  repository does). The same goes for the copyright line in README.md's Licence.
 - [x] **Forever on CurseForge.** It is a flavour there: tag uploads with game version
   **1.60.1 (Forever)**.
 - [x] **Graphics.** Avatar `docs/flow-logo.png` (400x400, CurseForge's size) and description
@@ -39,14 +41,29 @@ authors.curseforge.com, in the project's settings.
   "New lately" (newest first), the features by group, how to install and the `/flow` basics.
   Paste it again at each release: a new feature goes at the top of its "New lately" in the same
   change that adds it ([FEATURES.md](FEATURES.md) is the full index it is cut from).
-- **Issues link:** the project's source links have an **Issues** field. Set it to
-  `https://github.com/Perpetuator-LLC/flow-wow/issues`, so the page and the CurseForge app show an
-  Issues button. Not set as of 2026-12-13 (the app showed no link to file a ticket).
+- [ ] **Issues link (to do, the maintainer):** the project's source links have an **Issues** field. Set it to
+  `https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose` (the bug and idea forms), so the page and the
+  CurseForge app show an Issues button that lands on them. Not set as of 2026-12-13 (the app showed no link to
+  file a ticket), and nothing since says it was. Only the site can set it: the upload API can't.
 - **Source link:** `https://github.com/Perpetuator-LLC/flow-wow` (below).
 - **Every upload's changelog** starts with a line linking to the issues page
   (`tools\curseforge-upload.ps1`, `$issuesLine`), so the link is also the first thing on each
   file's page whatever the settings say. `-DryRun` shows it.
 - **Before a release:** walk through [RELEASE-CHECK.md](RELEASE-CHECK.md) in game.
+
+## Cutting a release (each time)
+1. Walk through [RELEASE-CHECK.md](RELEASE-CHECK.md) in game; fix or note what fails.
+2. The version is whatever `## Version:` in `Flow.toc` says now: YY.WW.patch (`26.51.4`), loosely, the
+   year, the ISO week and a count within the week (CLAUDE.md, "Every change"). Don't renumber for a release.
+3. **Release notes:** [RELEASE-NOTES.md](RELEASE-NOTES.md) gets a section `## Since <the last release>`
+   (for this one `## Since 0.35.745`): a short summary for players, grouped by theme, saying what isn't
+   checked in game yet. The CHANGELOG keeps every version; the notes are what a player reads.
+4. `powershell -ExecutionPolicy Bypass -File tools\package.ps1` builds `dist\Flow-<version>.zip`.
+5. On GitHub, publish a release tagged `v<version>` with that zip, its description the section from step 3:
+   `gh release create v26.51.4 dist\Flow-26.51.4.zip --repo Perpetuator-LLC/flow-wow --title "Flow 26.51.4" --notes-file <the section, saved to a file>`.
+6. The Action uploads it to CurseForge by itself (below), its changelog the same summary followed by every
+   version's entry. Check the file's page on CurseForge, then paste [CURSEFORGE.md](CURSEFORGE.md) into the
+   description if its "New lately" changed.
 
 ## Source code
 Public on GitHub: https://github.com/Perpetuator-LLC/flow-wow (`main`, remote `github`). Put
@@ -55,13 +72,14 @@ this in the CurseForge project's Source link. Push with the GitHub CLI's credent
 Commits use the GitHub no-reply address (repo-local `user.email`), never a personal email.
 
 ## Automatic releases (every GitHub release goes to CurseForge)
-Each release published on GitHub (`v0.35.97`, with its `Flow-<version>.zip`) starts the
+Each release published on GitHub (`v26.51.4`, with its `Flow-<version>.zip`) starts the
 GitHub Action [`.github/workflows/curseforge.yml`](../.github/workflows/curseforge.yml). It
 downloads that zip and runs `tools\curseforge-upload.ps1`, which uploads it to project 1790624:
 - tagged with the game version from `## Interface` (16001 -> 1.60.1, the Forever flavour);
 - with every `CHANGELOG.md` section since the release before it as the changelog (Markdown),
   newest first, under a first line that links to the GitHub issues page: a step of the Action finds
-  that release on GitHub and passes `-Since`. CurseForge
+  that release on GitHub and passes `-Since`. When [RELEASE-NOTES.md](RELEASE-NOTES.md) has a
+  `## Since <that release>` section, its summary goes first, then the versions (26.51.4). CurseForge
   players see only this text, and a release spans many versions (it was this version's section
   alone until 0.35.321). Past 30,000 characters the oldest are cut, with a link to the full history;
 - the release before it, by hand: `-Since 0.35.294`, or the script reads your `v*` git tags;

@@ -203,7 +203,7 @@ From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the 
 
 ## Crafting to sell (measured 2026-12-11)
 
-Sooth's 41 known recipes (`Recipes.lua`) against the latest Horde prices (what it makes x 0.95, less the
+One character's 41 known recipes (`Recipes.lua`) against the latest Horde prices (what it makes x 0.95, less the
 reagents at their own prices):
 - Best: Herb Baked Egg +3.18s, Camp Chair +2.22s, Fish Bowl +1.31s, Silk Bandage +0.90s; everything else
   under +0.5s.
@@ -241,7 +241,7 @@ reagents at their own prices):
 
 ### Kingsblood: why 5 at 1.69s "never sold" when 2 at 1.69s had
 
-From the saved data (account `Flow.lua` and Sooth's own, saved 13 Dec 22:06; the post log, ledger and FlowPrices):
+From the saved data (account `Flow.lua` and the character's own, saved 13 Dec 22:06; the post log, ledger and FlowPrices):
 - **Every Kingsblood post but the last was at exactly 1.69s**: 1 Dec (4), 2 Dec (20, 38), 4 Dec (10, 1), 5 Dec (8),
   7 Dec (2), 13 Dec 09:14 (5), all by Flow Auctions (`src = "flow"`). Flow's own price follows the cheapest seen
   and was never 1.69s after 1 Dec (reads 2.00s to 6.69s). With no experiment holding Kingsblood and no purchase of

@@ -1,14 +1,17 @@
 # Release check: what to try in game before the next release
 
 The last release on GitHub and CurseForge is **0.35.745** (5 December 2026). This list covers what
-changed after it, 0.35.746 to 0.35.984: about 240 versions, 340 changelog entries. It is cut down to
+changed after it, 0.35.746 to 26.51.4 (versions are YY.WW.patch from 26.51.1, which followed 0.35.1053):
+about 310 versions. Parts 00 to 0z are the latest landings, newest first. It is cut down to
 what one person can do in an evening: the risky things first (the secure buttons, the route's
 rules, saved data), then each new view once, then small fixes in groups. Every entry the
 changelog marks "not checked in game yet" is here, marked **(unchecked)**.
 
 Each box says what to do, then what you should see. Tick it, or write what you saw instead.
 A thing that fails: `/flow feedback` (or note the box number), then `/reload` so the diagnostics
-hold it. The full index of features, with versions, is [FEATURES.md](FEATURES.md).
+hold it, and open an issue ([the forms](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose)) with what
+`/flow feedback` made. The full index of features, with versions, is [FEATURES.md](FEATURES.md); the summary for
+players is [RELEASE-NOTES.md](RELEASE-NOTES.md).
 
 **It needs:** a druid (forms) at a level with quests in the log, a second class if you have one
 for part 9, a dungeon at your level for part 5, a vendor, a bank, an auction house and a flight
@@ -23,6 +26,31 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 2. `/console scriptErrors 1` and leave it on for the evening. **See:** no error window
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
+
+## 00. Landed last (0.35.1041 to 26.51.4; unchecked)
+
+- [ ] (26.51.4) `/flow report`. **See:** its last line says to paste it into a new issue at
+  https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose, and chat names github.com/Perpetuator-LLC/flow-wow/issues.
+  `/flow feedback`: a line under the text box names the same place; after Make the text, chat says it too.
+- [ ] (26.51.4) Esc, Options, AddOns, Flow (and `/flow settings`). **See:** at the very end of the main page, above the
+  developer-mode button, "Found a problem, or have an idea? File it at github.com/Perpetuator-LLC/flow-wow/issues ...".
+  `/flow help`: More commands and Report a problem end with it.
+- [ ] (26.51.2) At the auction house, Flow Auctions' Sell view with more than ten rows. **See:** "Rows 1-10 of N";
+  the mouse wheel scrolls it. A material that barely beats a vendor (within a tenth) is marked for the vendor in your
+  bags, its tooltip giving the numbers; one with no price yet says "no auction price known yet" and is looked up first.
+- [ ] (0.35.1053) Click Post on a row whose price is days old. **See:** "looking it up now"; a second click waits
+  ("still looking up"), then posts at the price that came back, never the old one. `/reload`, `tools\read-diag.ps1`:
+  "auction visit" lists each search, its answer and each post with its price's age.
+- [ ] (0.35.1052, 0.35.1051) Flow Top Bar on: click the clock. **See:** server time (S), local time (L), both, round
+  again; the tooltip names both. `/reload`: the diagnostics' "--- top bar" has a "clock:" line and what the bar found.
+- [ ] (0.35.1049) A profession trainer whose window lists nothing for you, on a "see what you can learn" step. **See:**
+  the step clears at once and stays gone until your skill rises 25 points or your cap goes up.
+- [ ] (0.35.1043) A druid before the Insect Swarm talent (or any class's talent spell). **See:** it isn't in Flow
+  Improvements or on the class trainer step; take the talent: "Train Insect Swarm at your class trainer" shows.
+- [ ] (0.35.1041) Developer mode off at the auction house. **See:** no "reading every listing" lines in chat. The arrow,
+  map and Flow Seller rows of Flow Settings stand under "On their windows".
+- [ ] (0.35.1009, 0.35.998) Flow Top Bar's "hide the game's XP, reputation and bag buttons" ticks. **See:** they hide
+  them. Flow menu, Windows: Meters unticked while set to "in combat only"; one tick shows them always.
 
 ## 0z. Settings sub-pages; Flow Look's key alone (0.35.1046 to 0.35.1048; unchecked)
 
@@ -571,10 +599,15 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 73. `powershell -ExecutionPolicy Bypass -File tools\package.ps1`. **See:**
   `dist\Flow-<version>.zip` holding `Flow\` and `FlowPrices\`.
 - [ ] 74. `powershell -ExecutionPolicy Bypass -File tools\curseforge-upload.ps1 -Since 0.35.745 -DryRun`.
-  **See:** the changelog starts with the line linking to the GitHub issues page, then the
-  versions newest first (the oldest are cut past 30,000 characters, with a link to the rest).
-- [ ] 75. On CurseForge: paste [CURSEFORGE.md](CURSEFORGE.md) as the description and set the
-  project's Issues link ([PUBLISHING.md](PUBLISHING.md), "The project page"). **See:** the page
-  and the CurseForge app show an Issues button and the ticket link first.
-- [ ] 76. Publish the release on GitHub (tag `v<version>`, the zip attached). **See:** the
-  CurseForge Action goes green and the file appears on CurseForge.
+  **See:** the changelog starts with the summary from [RELEASE-NOTES.md](RELEASE-NOTES.md) ("## Since 0.35.745",
+  its first line the link to the issue forms), then "Every version in this release", newest first (the oldest
+  are cut past 30,000 characters, with a link to the rest).
+- [ ] 75. **(the maintainer, on the site)** On CurseForge: paste [CURSEFORGE.md](CURSEFORGE.md) as the description
+  and set the project's **Issues** link to `https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose`
+  ([PUBLISHING.md](PUBLISHING.md), "The project page"; not set as of 2026-12-13). **See:** the page and the
+  CurseForge app show an Issues button that opens the bug and idea forms, and the ticket link first.
+- [ ] 76. Publish the release on GitHub (tag `v<version>`, the zip attached, the description the "Since 0.35.745"
+  section of [RELEASE-NOTES.md](RELEASE-NOTES.md)). **See:** the CurseForge Action goes green and the file appears
+  on CurseForge with the same summary on top.
+- [ ] 77. Open https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose signed out and signed in. **See:** two
+  forms, "Something is wrong" and "I have an idea", and the links under them.

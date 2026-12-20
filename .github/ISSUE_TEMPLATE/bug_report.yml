@@ -1,0 +1,57 @@
+name: Something is wrong
+description: Flow did the wrong thing, showed an error, or got in your way.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time: every report here is read. Nothing about who you are is needed
+        (no character name, realm or account). In game, `/flow feedback` writes most of this for you,
+        and `/flow report` adds Flow's own checks: paste what they make below.
+  - type: input
+    id: version
+    attributes:
+      label: Flow's version
+      description: The second line of `/flow report`, or Flow's line in the game's AddOns list (for example 26.51.4).
+      placeholder: "26.51.4"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What Flow did or showed. An error's text, if there was one (`/console scriptErrors 1` shows them).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: doing
+    attributes:
+      label: What you were doing
+      description: Your class and level, the zone, and what you clicked or pressed just before.
+      placeholder: "Druid 24 in Cat Form, Stonetalon Mountains, pressed button 1 after a kill"
+  - type: textarea
+    id: report
+    attributes:
+      label: "`/flow report` or `/flow feedback` text"
+      description: Type `/flow report` in game, press Ctrl+C in the window that opens, and paste it here. Your name and realm are already taken out.
+      render: text
+  - type: dropdown
+    id: install
+    attributes:
+      label: Where you got Flow
+      options:
+        - The CurseForge app or site
+        - A zip from GitHub's releases
+        - A copy of the repository (developer install)
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (developer installs only)
+      description: After a `/reload`, `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`, and the part about the problem.
+      render: text

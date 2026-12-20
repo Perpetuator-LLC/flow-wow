@@ -306,6 +306,10 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 - Comments explain *why* and what the player sees, in plain English.
 - Player-facing text is short, plain and specific ("Loot Stringy Wolf Meat 9/66"), never
   jargon.
+- **Where to send a problem** is always GitHub's issue forms, https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose
+  (`.github/ISSUE_TEMPLATE/`: a bug form, an idea form). In the game take it from `ns.report.ISSUES` (the link) or
+  `ns.report.PLACE` (said shortly), never a second address; in the docs, link the forms. No email addresses and no
+  person's or character's name in a doc or a player-facing line.
 - Keep features optional and quiet: nothing should nag; the route should just be right.
 - Every Flow panel gets its title bar from `ns.theme:TitleBar(parent, title, icon)`
   (`Modules/Theme.lua`): the same dark bar, orange accent and gold title as the Flow Tracker,
@@ -322,12 +326,12 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
-  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy, Flow Top Bar, Flow Buffs, Flow Cooldowns, Flow Unit Frames, Flow Settings Import, Flow Price Experiments (developer mode), Flow Price Ladder. Use that name in its title and wherever text mentions it ("Buy it back in the Flow
+  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy, Flow Top Bar, Flow Buffs, Flow Cooldowns, Flow Unit Frames, Flow Settings Import, Flow Price Experiments (developer mode), Flow Price Ladder, Flow Arrow (the arrow, as Flow Edit Mode names it). Use that name in its title and wherever text mentions it ("Buy it back in the Flow
   Seller"), and give any new view one the same way.
 
 ## Every change
 
-1. Code + a test in `Modules/Tests.lua`. For anything the player clicks (a button, a menu, a
+1. Code + a test in `Modules/Tests.lua`, or in its area's file under `Modules/Tests/` (listed in `Flow.toc`). For anything the player clicks (a button, a menu, a
    dropdown), add a **click test**: call its OnClick script in a `pcall` the way a click would,
    and check what should appear did (see "click:" tests). Self-tests run at a `/reload` and
    logout on a developer install once a version (0.35.770) (with the diagnostics), never by themselves on a release, and
@@ -354,6 +358,9 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    the README feature list, and `docs/FEATURES.md` (one line at the top of its group, with where to
    click and the version). A feature a player would want to hear of also goes at the top of the
    README's "New lately" and of `docs/CURSEFORGE.md` (the CurseForge page, pasted by the maintainer).
+   Something not yet tried in the game also gets a box in `docs/RELEASE-CHECK.md` (what to do, what to
+   see), at the top; a new `/flow` command, a line in `Modules/Help.lua`. The release's summary for
+   players, `docs/RELEASE-NOTES.md`, is written when a release is cut (`docs/PUBLISHING.md`).
 5. One commit per change, message `Flow x.y.z: what changed`.
 6. **A new option** goes in the settings group where a player would look for it while doing
    that thing (`S.GROUPS` in `Modules/Settings.lua`: Your easy key, In a group, Finding your

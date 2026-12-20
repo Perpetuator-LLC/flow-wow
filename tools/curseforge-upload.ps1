@@ -7,7 +7,9 @@
   GitHub, by hand it's read from your git tags), newest first: a release
   covers many versions, and CurseForge players only see this changelog. With
   no earlier release known, just this version's section. Its first line links
-  to the GitHub issues page (where to file a problem or an idea).
+  to the GitHub issues page (where to file a problem or an idea). When
+  docs\RELEASE-NOTES.md has a "## Since <-Since>" section, that summary goes
+  first (it starts with the same link), then every version's own entry.
 
   The GitHub Action .github/workflows/curseforge.yml runs this for every
   release, with the token stored as the repository secret CF_API_TOKEN.
@@ -88,8 +90,25 @@ foreach ($l in $lines) {
     }
     if ($null -ne $current) { [void]$current.Add($l) }
 }
+# The release's own summary (26.51.4): docs\RELEASE-NOTES.md's "## Since <the release before>" section, when
+# there is one, goes first: a release spans hundreds of versions, and the summary is what a player reads.
+$notes = ''
+$notesFile = Join-Path $root 'docs\RELEASE-NOTES.md'
+if ($Since -and (Test-Path $notesFile)) {
+    $in = $false
+    $kept = New-Object System.Collections.ArrayList
+    foreach ($l in (Get-Content $notesFile -Encoding UTF8)) {
+        if ($l -match '^## Since v?(\S+)\s*$') {
+            if ($in) { break }
+            $in = ((ConvertTo-FlowVersion $Matches[1]) -eq (ConvertTo-FlowVersion $Since))
+            continue
+        }
+        if ($in) { [void]$kept.Add($l) }
+    }
+    $notes = ($kept -join "`n").Trim()
+}
 $parts = New-Object System.Collections.ArrayList
-$length, $cut = 0, 0
+$length, $cut = $notes.Length, 0
 foreach ($s in $sections) {
     $text = ("## Flow {0}`n{1}" -f $s.version, (($s.lines -join "`n").Trim()))
     if ($length + $text.Length -gt $MAX_CHARS -and $parts.Count -gt 0) { $cut++; continue }
@@ -99,8 +118,14 @@ foreach ($s in $sections) {
 $changelog = ($parts -join "`n`n").Trim()
 if ($cut -gt 0) { $changelog += "`n`n$cut older version(s) in this release: see the full history, $history" }
 if ($sections.Count -eq 0) { $changelog = "Flow $version. Full history: $history" }
-$changelog = "$issuesLine`n`n$changelog"
-Write-Host ("changelog: {0} version(s){1}" -f $sections.Count, $(if ($Since) { " since $Since" } else { '' }))
+if ($notes) {
+    # (the summary starts with the line to file an issue itself; then every version's own entry)
+    $lead = if ($notes -match 'issues/new/choose') { $notes } else { "$issuesLine`n`n$notes" }
+    $changelog = "$lead`n`n---`n`n# Every version in this release`n`n$changelog"
+} else {
+    $changelog = "$issuesLine`n`n$changelog"
+}
+Write-Host ("changelog: {0} version(s){1}{2}" -f $sections.Count, $(if ($Since) { " since $Since" } else { '' }), $(if ($notes) { ', under the summary from docs\RELEASE-NOTES.md' } else { '' }))
 
 Write-Host ("Flow {0}: {1} -> CurseForge project {2}, game version {3}, {4}" -f $version, (Split-Path $Zip -Leaf), $ProjectId, $GameVersion, $ReleaseType)
 if ($DryRun) {

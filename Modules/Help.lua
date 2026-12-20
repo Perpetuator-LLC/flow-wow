@@ -135,5 +135,5 @@ ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Fights: /flow threat on|off (solo on|off), /flow combo on|off, /flow invites on|off",
     "Screen: /flow screen fix, /flow reveal all or reset, /flow errorband on|off, /flow bonus on|off",
     "Professions: /flow professions (the same as /flow prof), /flow professions remind",
-    "Found a problem, or have an idea? /flow feedback makes a text to paste into a GitHub issue.",
+    "Found a problem, or have an idea? File it at github.com/Perpetuator-LLC/flow-wow/issues: /flow feedback makes the text to paste, /flow report adds Flow's own checks.",
 } })

@@ -20,7 +20,16 @@ local _, ns = ...
 local R = {}
 ns.report = R
 
-R.ISSUES = "https://github.com/Perpetuator-LLC/flow-wow/issues/new"
+-- Where a player files a problem or an idea: GitHub's issue forms (one for a bug, one for an idea), the one
+-- place reports are read (26.51.4: it was /issues/new, a blank page with no form). R.PLACE is the same place
+-- said shortly, for a line in chat or a window.
+R.ISSUES = "https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose"
+R.PLACE = "github.com/Perpetuator-LLC/flow-wow/issues"
+
+-- Pure: the one line that says where to file it. what: what to paste ("it" when nil).
+function R.WhereLine(what)
+    return "Paste " .. (what or "it") .. " into a new issue on GitHub: " .. R.ISSUES .. " (a form for a bug, one for an idea)."
+end
 
 -- Every check, run now. -> { { key, title, problems = { text }, error = text or nil } }
 function R.Checks()
@@ -91,7 +100,7 @@ function R.Lines(info, checks, tests, names)
         add("Self-tests: not run this session (type /flow test, then /flow report again, for a fuller report)")
     end
     add("")
-    add("Nothing here was sent anywhere. To send it: paste it into a new issue at " .. R.ISSUES)
+    add("Nothing here was sent anywhere. To send it: " .. R.WhereLine("this, with what you saw,"))
     return out, wrong
 end
 
@@ -122,15 +131,16 @@ function R:Show()
     local run = ns.lastTestRun
     local lines, wrong = R.Lines(R.Info(), R.Checks(), run and { passed = run.passed, failed = run.failed, out = run.out } or nil, R.Names())
     if ns.copyBox then ns.copyBox:Show("report", lines) end
-    ns:Print(string.format("Flow report: %s. It's in the copy window: Ctrl+C copies it. Nothing was sent anywhere.",
-        wrong > 0 and (wrong .. " of Flow's checks on itself found something") or "Flow's checks on itself found nothing wrong"))
+    ns:Print(string.format("Flow report: %s. It's in the copy window: Ctrl+C copies it, then paste it into a new issue at %s. Nothing was sent anywhere.",
+        wrong > 0 and (wrong .. " of Flow's checks on itself found something") or "Flow's checks on itself found nothing wrong", R.PLACE))
     return lines, wrong
 end
 
 ns.commands.report = function() R:Show() end
 
 ns:Register("help", "report", { order = 90, title = "Report a problem", lines = {
-    "/flow report: a short report you can copy out of the game (Flow's version, your class and level, Flow's checks on itself, failed self-tests). Nothing is sent: paste it into an issue on Flow's GitHub page if you want to.",
+    "/flow report: a short report you can copy out of the game (Flow's version, your class and level, Flow's checks on itself, failed self-tests). Nothing is sent: paste it into a new issue at " .. R.PLACE .. ", where problems are read.",
+    "/flow feedback: a few lines of your own (something wrong, a change, an idea) become the text to paste there.",
 } })
 
 -------------------------------------------------------------------------------

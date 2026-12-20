@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.51.4
+
+- **Every place Flow tells you where to send a problem now names it: GitHub's issue forms** (not checked in game yet):
+  github.com/Perpetuator-LLC/flow-wow/issues. That's where reports are read. `/flow report` and Flow Feedback
+  (`/flow feedback`) end with the link to the forms (a short one for a bug, one for an idea) instead of a blank
+  issue page; Flow Feedback says it under the text box, `/flow help` says it under More commands and Report a
+  problem, and the end of Flow Settings' main page (also under Flow in the game's Options > AddOns) says it too.
+  The bug form asks for Flow's version, what happened, what you expected and the text `/flow report` makes.
+- For players reading about Flow: the release notes since 0.35.745 in one short page
+  ([docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md)), the feature list and the README's "New lately" brought up to
+  date, and two changelog headings put right (0.35.953 was headed 0.35.957; 0.35.818 had no heading).
+
 ## 26.51.3
 
 - **Flow Top Bar's calendar, guild, reputation and minimap-buttons items do what you'd expect** (not checked in game yet).
@@ -1181,7 +1193,7 @@ below say how each one ships; this is what the review changed.
 - For developers: two self-tests added in 0.35.947 and 0.35.951 failed through their own fault (a
   list of four asked for its fifth; made-up readings that never stood still). Fixed.
 
-## 0.35.957
+## 0.35.953
 
 - **Every feature in one list, and where to report a problem.** For players reading about Flow, not
   a change to how it plays.
@@ -2837,6 +2849,8 @@ Fixes from the review of pull request 48:
 - **The drops that fit you come first.** Each one has the same spec marks as your bags: an arrow for each spec, up if it's better than what that spec wears, down if worse. Upgrades for the spec you level as come first. Next come things a quest of yours needs, marked Quest, then the rest. A drop also says how many you carry.
 - **The bosses are in the order you beat them.** The game doesn't say where a boss stands, so bosses aren't marked on the picture. Until you've beaten them, they're listed in the loot list's order, which isn't the way through: in The Deadmines it puts Cookie after VanCleef. Each run, Flow learns the order from your target dying and the bosses you loot. A boss's name comes from what the game showed when you targeted it or pointed at it. Before that, it comes from the game's Dungeon Journal or Questie.
 - When a boss drops something Flow's list doesn't have for it, Flow keeps that and shows it under the boss as "dropped for you".
+
+## 0.35.818
 
 - **Flow learns the paths you walk in Kalimdor again.** Flow keeps up to 6,000 points of walked trail on each continent. Kalimdor had filled up, and joining nearby tracks freed nothing, so since 11:14 this morning nothing new was learned there. When a continent is full now, Flow forgets what it knows least: first the ends of tracks you walked only once, oldest first, then the least-walked points anywhere. That frees a tenth of the room. Roads you use often stay. It happens at the next `/reload`.
 - **Flow Dungeon Map shows every floor of a dungeon's picture.** Flow only looked for floors 1 to 6, so Shadowfang Keep, Blackrock Spire, Dire Maul, Naxxramas, Karazhan and others all showed exactly six. Flow now keeps looking until three floors in a row are missing, up to floor 20. A floor counts only if all twelve parts of its picture load, not just the first. With many floors, the buttons get narrower and show only the number; point at one to see its name. A dungeon wing such as Scarlet Monastery Graveyard shows its dungeon's picture. Flow also tries a few more file names, such as CoTStratholme for The Culling of Stratholme and Ahnkahet for Ahn'kahet. Flow looks again once after this update.

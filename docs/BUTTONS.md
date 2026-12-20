@@ -1,6 +1,8 @@
 # Flow buttons: what a press casts, and when it changes
 
-Written for 0.35.990 (13 Dec 2026). Nothing here is checked in game yet. The code is in
+Written for 0.35.990 (13 Dec 2026), brought up to date to 26.51.4 (the editor of 0.35.996, the keys by condition of
+0.35.995, the swing timer and form-following of 0.35.1044, a button whose only job is Flow Look's key, 0.35.1047, which gets
+nothing on its Shift, Ctrl, Alt and Ctrl + Shift). Nothing here is checked in game yet. The code is in
 `Modules/Rotation/`; [ARCHITECTURE.md](ARCHITECTURE.md) has the modules, this file has the rules.
 
 ## The rule
@@ -65,7 +67,8 @@ A secure button can't change what it casts in combat. So:
 - At the pull, every button is written from the table for the situation you pull in.
 - A change of form in a fight swaps **button 1** (its key and presses) to that form's table, through the
   game's own form handler (`Cast.lua` `C.SetFormKeys`): each form's table is written before the fight.
-  **Buttons 2 to 4 keep what they had at the pull** until the fight ends: there's no handler on them yet.
+  **Buttons 2 to 4 follow too** since 0.35.1044 (Flow Settings, Your easy key: "Change the key with your form in a
+  fight"; `FormFollow.lua`, below under "Not done yet"); before it they kept what they had at the pull.
 - A button's picture is read from what its key is set to cast (0.35.989), so it can't show a spell the
   key won't cast. A mismatch is the problem kind "press".
 

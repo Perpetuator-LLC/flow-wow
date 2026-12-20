@@ -83,7 +83,8 @@ asking them to split it is never the answer.
      0.35.958 under sixteen merges). Don't chase it merge by merge. Merge the pull requests, then
      `git merge flow-0.10` into the side branch (never rebase: the pull requests' head commits must
      stay as they are for GitHub to close them), and only then number: write the top of the
-     changelog once, with every section one above the tip, just before landing. The merge commits'
+     changelog once, each section the next number after the tip (YY.WW.patch: 26.51.4, 26.51.5, and from a new
+     week 26.52.1), just before landing. The merge commits'
      messages keep the numbers they were given; the changelog is what counts. Set uncommitted fixes
      aside with a named stash (`git stash push -u -m <tag>`, applied by its hash) while you merge.
    - **A pull request opened after you started may be based on a newer `main`** (77 was): merging
@@ -93,7 +94,8 @@ asking them to split it is never the answer.
      is wrong. Rewrite each section to say how it ships, keep the thanks line, and let the fixes'
      own entry say what the review changed.
    - **The same section number twice**: a second run of merges started from the wrong number and two
-     sections were both 0.35.956. After the merges, `grep "^## 0.35" CHANGELOG.md | sort | uniq -d`
+     sections were both 0.35.956 (and 0.35.953 was headed 0.35.957 until 26.51.4). After the merges,
+     `grep "^## [0-9]" CHANGELOG.md | sort | uniq -d`
      must print nothing.
 6. **Review what came in** (the list below), as its own pass after everything is merged: a
    later pull request often fixes or changes an earlier one. Reviewing can be handed to

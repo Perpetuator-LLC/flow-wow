@@ -91,7 +91,7 @@ function FB.Build(kind, text, info, names, checks)
         for _, l in ipairs(wrong) do add(l) end
     end
     add("")
-    add("Nothing here was sent anywhere. Paste it into a new issue at " .. (ns.report and ns.report.ISSUES or "Flow's GitHub page") .. " if you want to.")
+    add("Nothing here was sent anywhere. " .. (ns.report and ns.report.WhereLine and ns.report.WhereLine() or "Paste it into a new issue on Flow's GitHub page."))
     local joined = table.concat(out, "\n")
     if #joined > FB.MAX_BYTES then
         joined = joined:sub(1, FB.MAX_BYTES) .. "\n(cut)"
@@ -110,7 +110,7 @@ local function build()
     -- (0.35.898, review of pull request 61) A Flow window like the others: the theme's ground and title bar
     -- (which makes it a Flow window: Windows.lua sets its strata), named Flow Feedback.
     local f = CreateFrame("Frame", "FlowFeedbackFrame", UIParent)
-    f:SetSize(460, 300)
+    f:SetSize(460, 320)
     f:SetPoint("CENTER")
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.95)
     f:EnableMouse(true)
@@ -147,7 +147,7 @@ local function build()
 
     local scroll = CreateFrame("ScrollFrame", "FlowFeedbackScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -96)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 44)
+    scroll:SetPoint("BOTTOMRIGHT", -32, 64)
     local edit = CreateFrame("EditBox", nil, scroll)
     edit:SetMultiLine(true)
     edit:SetAutoFocus(false)
@@ -159,6 +159,14 @@ local function build()
     scroll:EnableMouse(true)
     scroll:SetScript("OnMouseDown", function() edit:SetFocus() end)
     f.edit = edit
+
+    -- (26.51.4) Where the text goes, said in the window itself: "drive people who have issues ... to file
+    -- tickets at a place where we'll actually get them."
+    local where = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    where:SetPoint("BOTTOMLEFT", 12, 44)
+    where:SetWidth(436); where:SetJustifyH("LEFT")
+    where:SetText("Then paste it into a new issue at " .. (ns.report and ns.report.PLACE or "Flow's GitHub page") .. ": that's where we read them.")
+    f.where = where
 
     local make = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     make:SetSize(130, 24)
@@ -185,7 +193,8 @@ function FB.Make()
     local lines, why = FB.Build(win.kind, win.edit:GetText(), info, names, checks)
     if not lines then ns:Print("Flow feedback: " .. why .. ".") return false, why end
     if ns.copyBox then ns.copyBox:Show("feedback", lines) end
-    ns:Print("Flow feedback: the text is in the copy window. Ctrl+C copies it. Nothing was sent anywhere.")
+    ns:Print("Flow feedback: the text is in the copy window. Ctrl+C copies it, then paste it into a new issue at "
+        .. (ns.report and ns.report.PLACE or "Flow's GitHub page") .. ". Nothing was sent anywhere.")
     return true
 end
 

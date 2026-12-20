@@ -19,121 +19,49 @@ Flow for WoW is a separate project from Flow Engine.
 
 ## New lately
 
-The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
-whole list, one line a feature with where to click and the version it came in, and
-[CHANGELOG.md](CHANGELOG.md) has every version.
-- **New version numbers** (26.51.1): Flow's version is now the year and the week it was built (26.51 is
-  2026's 51st week); the last number counts the changes within the week. It follows 0.35.1053.
-- **Flow's settings as sub-pages in the game's Options** (0.35.1046, not checked in game yet; thanks, YourBIMpossible):
-  under Flow in Options > AddOns, a page for each subject, one for the settings that live on their windows, and the
-  suggested WoW settings, the way other add-ons list theirs. `/flow settings travel` opens one.
-- **Buttons 2 to 4 change with your form in a fight** (0.35.1044, not checked in game yet), as button 1 does, and
-  a **swing timer** runs along the top of every press.
-- **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): where a bank and an auctioneer take
-  turns on one spot (the Crossroads), bank steps go to the next real bank unless the bank was there lately, and seeing
-  the auctioneer there moves the step on. Right-click a bank, trainer or repair step: "Not here: use another".
-- **Flow Top Bar grew up** (0.35.1010 to 0.35.1022, not checked in game yet): it spans the screen or sits above
-  the action bars; thin XP and reputation strips; click its free-slots item for every bag; the minimap can live in
-  the bar, popping out from the location item, with Mail, Calendar, Add-on buttons (one menu) and Coordinates you
-  click into chat. Flow Unit Frames: right-click a handle in Flow Edit Mode for which frames, numbers or percent,
-  size and lock, kept per character (0.35.1004).
-- **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping
-  Bag's quest chain on your route (though it's low level for you), a step to cook Well Fed food when you run low, and a
-  quiet reminder to lie in the bag when it costs nothing.
-- **Button 1 opens your Cooking window** (0.35.1029, not checked in game yet): when the route asks you to open a
-  profession's window, button 1 says "Press to open Cooking" and does it.
-- **Level it fast shows the plan** (0.35.1026, not checked in game yet): point at a profession's Fast button in Flow
-  Professions: which recipes to learn, what to buy and where it's cheaper, what to make, and the total.
-- **One choice per profession** (0.35.1025, not checked in game yet): Level it as I go, Level it fast (buy at the
-  auction house) or Not now (sell its materials), on each row of Flow Professions. No more "sell all" and "keep for"
-  ticked against each other.
-- **Flow Buttons shows what your change moved** (0.35.1023, not checked in game yet): put Faerie Fire on Alt and the
-  Dash it sent to Ctrl gets a blue edge and "Moved here when you put Faerie Fire on Alt". The grid fits the window.
-- **Click an element in Flow Edit Mode for its options** (0.35.1020, not checked in game yet): the window switches
-  between Flow Buttons, Flow Cooldowns, Flow Buffs and Flow Unit Frames. The cooldowns and your buffs can grow up,
-  down, left or right (by default up from the bottom half of the screen).
-- **One Flow Edit Mode** (0.35.1018, not checked in game yet): right-click a Flow button, Flow Edit Mode. The buttons,
-  cooldowns, buffs, unit frames, Flow Tracker, arrow and Flow Meters all stand with a quiet outline: drag to move,
-  Ctrl + mouse wheel to size. The "drag to move" note shows only on the one under the mouse.
-- **Bind-on-equip greens go to the auction house when it pays, and Flow Auctions shows items you can find** (0.35.1005 to
-  0.35.1015, not checked in game yet): a green "BoE" mark and "list it" from about 1.8x the vendor price; Sell rows
-  with icons that light the item in your bags; a reset back to Flow's price; Flow Prices says what a dot was under the chart.
-- **Flow Unit Frames hide the game's own player and target frames** (0.35.993, not checked in game yet) while
-  they're on (untick "Hide the game's own player and target frames" to keep them), and Flow Meters' Taking part
-  is a right-click choice, "(4/6)" after each name, instead of a wide column.
-- **Your fight presses stay put, each kind in its place** (0.35.988, not checked in game yet): opener then
-  builder on button 1's key, the debuffs you keep up on its Shift and Ctrl, finishers on button 2, getting
-  away and staying alive on Alt and Ctrl + Shift. A spell you learn takes a free press; prowling changes only
-  button 1's key. Flow Settings, Easy keys: "Keep my fight presses where they are".
-- **Every Flow window and bar in the Flow menu's Windows** (0.35.987, not checked in game yet): right-click the
-  Flow Tracker (or any Flow menu), Windows: the windows (Settings, Improvements, Professions, Quest Log, Talents,
-  Banker, Seller overrides, Buttons, Look, Deaths, Whispers, Feedback), a line, then a tick for each bar (Tracker,
-  Meters, Cooldowns, Buffs, Top Bar, Unit Frames). A tick is the same switch as Flow Settings and
-  the bar's own right-click, and the bar comes up at once.
+The newest first; "not checked in game yet" means written and self-tested but not yet tried in the game. Each is
+told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the whole list, one line a feature with
+where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
+release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
-- **Every place a quest's mob can be, and the path it walks** (0.35.986, not checked in game yet): the
-  world map and minimap show every spot of the step you're on or point at (the ones you've checked greyed),
-  a patrolling mob's path with the way it walks, and the arrow goes to the nearest point of that path
-  ("On its path: 120 yd"). `/flow mob <npc id>` says what the quest data has.
-- **A collect step names who drops it** (0.35.984): `Kill Rok'Alim the Pounder (elite) for Fragments of
-  Rok'Alim 0/1`, and the arrow, minimap dot and world map point at the same spot; a named mob that isn't
-  where it's seen sends the arrow on ("Not here: the next place it's seen").
-- **Sixteen pull requests from BIMpossible** (0.35.965 to 0.35.981), each off until you tick it and
-  not checked in game yet unless it says so: Flow Top Bar (`/flow infobar on`), Flow Unit Frames
-  (`/flow frames on`), Flow Buffs (`/flow buffs on`), a search box on the macro icon window, markers
-  in the minimap frame's groove, the profession arrow as an echo of the main arrow
-  (`/flow nav profarrow echo`), Flow Look's key on button 3 or 4, "a job on one button only",
-  the only line at a banker or flight master picked (`/flow onechoice on`), and your settings as a
-  line of text (`/flow export settings`, `/flow import settings`).
-- **On by itself from them**: Flow Dungeon Quests shows the bosses beaten this visit and your run
-  times; Flow Batch's "Almost: what you're missing" counts your bank and the ore you can smelt; a
-  Flow Dungeon Map tab on the group finder; Flow Dungeon Map and Flow Dungeon Quests raise over each
-  other; `/flow spec` leads with your own spec; help lines no longer lose letters in chat.
-- **What you already hold is made first** (0.35.952): the profession plan cooks, smelts and crafts from
-  your bags and bank before it sends you for more, and Flow stops keeping materials for recipes you
-  can't make. `/flow held` lists them.
-- **Tidy up** (0.35.950): one list in Flow Quest Log (`/flow tidy`) of what to hand in, what you could
-  drop and every quest thing you hold. Quests your party shares are chosen, not all taken.
-- **Food is back on a button** (0.35.948): it takes the key of the button with the Rest job; a button
-  nobody presses goes away after half a minute, and any button can be set to always show.
-- **A quicker way is taken by itself after 5 seconds** (0.35.945): the bar under the Flow Tracker
-  counts down; Keep mine cancels.
-- **A step names the person first** (0.35.944): `Sovik: accept "Chief Engineer Scooty"`.
-- **Flights only where the game has shown one** (0.35.943), and a teleport is weighed by the way on
-  from where it lands.
-- **Move the Need / Greed roll window** (0.35.941): `/flow roll window`.
-- **Flow Auctions has a Market view** (0.35.940), after `/flow market` (what sells, and how fast),
-  `/flow posts` (each post and what became of it) and `/flow farming` (what an hour of farming
-  brings in).
-- **Flow Meters shows the whole dungeon run** and who took part (0.35.937).
-- **Flow Dungeon Quests shows how far you are with every dungeon** and puts one on your route
-  (0.35.933); **Flow Dungeon Map in one press**, on the quest you need next, with a key (0.35.928);
-  inside a dungeon the Flow Tracker shows that dungeon (0.35.916).
-- **The route keeps its word over a logout** (0.35.927) and over a `/reload` (0.35.862).
-- **A recipe book of 1,688 recipes** comes with Flow, and Flow learns from every profession
-  window you open (0.35.926).
-- **One mark that means "press this now"** (0.35.992): sparks run round the one fight spell to press next,
-  only when it will cast; every press shows its time left, what it's waiting for and your cast.
-- **Change any press, button 1's key too** (0.35.996): Flow Buttons has a View picker for the mode, a chosen
-  spell swaps with what the press had, and each mode can use Flow's choices or your changes.
-- **Every button for any situation, in one place** (0.35.991): Flow Buttons has a Situation line: pick
-  "Cat Form, in a fight", see and change every press, copy it to Bear Form, reset it.
-- **One rule for every press** (0.35.990): your choice for the situation you're in (your form, in a fight
-  or out), else Flow's default; [docs/BUTTONS.md](docs/BUTTONS.md) lists them all.
-- **A spell for each form and situation on any press** (0.35.910), after **Choose what any press
-  casts** (0.35.879) and **Edit buttons** the way the game's Edit Mode works (0.35.858).
-- **`/flow feedback`** (0.35.896): a few lines from you become a text to paste into a GitHub issue.
-- **Every class**: a levelling spec, trainer spells, a talent build and a first rotation for
-  Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior (0.35.889 to 0.35.893; first guesses,
-  marked "not checked in game yet", the rotation off until you tick it).
-- **Flow Dungeon Map's loot as tables**, with a note for each boss (0.35.874).
-- **Later: hide a step for 30 minutes** (0.35.871).
-- **Escorts and walking quest givers** (0.35.860 to 0.35.873), **rival quests** (0.35.844), and
-  **what a kill does to your reputation** on the creature's tooltip (0.35.841).
-- **Search in Flow Settings**, and the page filed by subject if you like (0.35.850).
-- **Set up your buttons on the buttons themselves**: jobs, up to four buttons (0.35.843).
-- **Flow Quest Log** with its Zones tab ("am I done here?") and **Flow Quest Line** (0.35.786 to
-  0.35.811).
+- **Where to send a problem, everywhere** (26.51.4, not checked in game yet): `/flow report`, Flow Feedback,
+  `/flow help` and the end of Flow Settings all point at [the issue forms](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).
+- **Your bag marks and Flow Auctions' Sell list agree on what to post** (26.51.2, not checked in game yet): one rule,
+  what one sold leaves after the cut and the deposit must beat a vendor by a tenth; the Sell list scrolls. Post waits
+  for a fresh price before it posts (0.35.1053).
+- **New version numbers** (26.51.1): the year, the week and a count within the week. 26.51.1 follows 0.35.1053.
+- **Flow Top Bar's clock** shows server time, local time or both (0.35.1052, not checked in game yet).
+- **Flow's settings as sub-pages in the game's Options** (0.35.1046, not checked in game yet; thanks, YourBIMpossible):
+  under Flow in Options > AddOns, a page for each subject. `/flow settings travel` opens one.
+- **Buttons 2 to 4 change with your form in a fight**, and a **swing timer** runs along every press (0.35.1044, not
+  checked in game yet).
+- **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping Bag's
+  quest chain, Well Fed food to cook or buy, and a quiet reminder to lie in the bag on your route.
+- **One choice per profession, and Level it fast** (0.35.1025, 0.35.1026, not checked in game yet): Level it as I go,
+  Level it fast (Flow plans what to learn, buy and make, and the cost) or Not now (sell its materials), on each row
+  of Flow Professions. Button 1 opens your Cooking window when the route asks (0.35.1029).
+- **Flow Price Ladder** (0.35.1027, not checked in game yet): post a herb in stacks at stepped prices, one press a
+  rung, and Flow learns the price it sells at. Bind-on-equip greens go to the auction house when it pays (0.35.1015).
+- **One Flow Edit Mode** (0.35.1018 to 0.35.1023, not checked in game yet): right-click a Flow button, Flow Edit
+  Mode, and drag anything Flow shows; Ctrl + wheel sizes it; click one for its options.
+- **Flow Top Bar and Flow Unit Frames** (0.35.979 to 0.35.1022, each off until you tick it, not checked in game yet):
+  XP and reputation strips, one bag button, the minimap in the bar with mail, calendar and add-on buttons; unit
+  frames you set up from Flow Edit Mode.
+- **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): bank steps go on to a real bank;
+  right-click a bank, trainer or repair step for "Not here: use another".
+- **Choose what any press casts, for any situation** (0.35.990 to 0.35.996, not checked in game yet): Flow Buttons
+  shows every press for Cat Form in a fight, Bear Form out of one and the rest; a chosen spell swaps with what the
+  press had. Your fight spells stand in order, each kind in its place (0.35.983, 0.35.988).
+- **Every place a quest's mob can be, and the path it walks** (0.35.986, not checked in game yet), and a collect
+  step names who drops it (0.35.984).
+- **Dungeons** (0.35.928 to 0.35.972): Flow Dungeon Quests shows how far you are with every dungeon and puts one on
+  your route; Flow Dungeon Map opens in one press on the quest you need next; levels are the game's own.
+- **The route keeps its word** over a flight, a crossing, a `/reload` and a logout; a quicker way is taken by itself
+  after a 5-second countdown you can cancel (0.35.852 to 0.35.1033).
+
+Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recipe book, Flow Auctions' Market view,
+`/flow feedback`, a first rotation for every class, and the rest) is under Features below and in
+[docs/FEATURES.md](docs/FEATURES.md), each with its version.
 
 ## Features
 
@@ -254,8 +182,8 @@ whole list, one line a feature with where to click and the version it came in, a
   you want for the situation you're in: your form (the game's own: Cat Form, Bear Form, a stance, No form; hidden by
   Prowl or Stealth is its own) and in a fight or out of one. A press casts your choice for that situation, else
   Flow's default, nothing else (0.35.990; docs/BUTTONS.md); right-click for Flow's default again (per character;
-  /flow buttons pins, /flow buttons situations). A change of form in a fight swaps button 1's presses to yours; buttons 2 to 4 keep what they
-  had at the pull (0.35.910). In a fight no press holds
+  /flow buttons pins, /flow buttons situations). A change of form in a fight swaps button 1's presses to yours, and since 0.35.1044 buttons 2 to 4's too ("Change the key with your form in a fight"; before, they kept what they
+  had at the pull, 0.35.910). A **swing timer** runs along the top of every press (Flow Settings, Your easy key: "Swing timer on every press", 0.35.1044). In a fight no press holds
   a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua). In a form
   Flow has no spell list for (Aquatic Form, Travel Form, Ghost Wolf) no press holds a spell that would take you
   out of it, unless it's that button's own heal or cure or you pinned it (FormsNoList.lua).
@@ -657,6 +585,14 @@ whole list, one line a feature with where to click and the version it came in, a
 - **The route keeps its word over a logout**: holds count only time in game, so a step you hearthed for
   is still first when you log in the next day, and the step first when you logged out stays first at login
   unless another is clearly quicker (the same rule as while you play) or something urgent comes up.
+- **A bank that's sometimes an auctioneer** (0.35.1012, not checked in game yet): where a bank and an auctioneer take
+  turns on one spot (the Crossroads), bank steps go to the next real bank unless the bank was there lately, and seeing the
+  auctioneer there moves the step on. Right-click a bank, trainer or repair step for "Not here: use another": the next
+  one is planned for this session.
+- **A trainer's empty window is an answer** (0.35.1049, not checked in game yet): a profession trainer with nothing to
+  teach you clears "see what you can learn" until your skill rises 25 points or your cap goes up, and the step names the
+  recipes it means. A class spell that needs a talent (Insect Swarm, Lacerate) stays off the class trainer step and Flow
+  Improvements until you take the talent (0.35.1043).
 - **The minimap shows what your next step needs**: while it's at a banker, auctioneer, trainer, flight
   master, repairer, innkeeper or mailbox, Flow ticks that kind in the game's minimap tracking and unticks it
   after. A kind you ticked yourself stays on. The tick to turn it off is at the bottom of the game's
@@ -1381,6 +1317,13 @@ talk to Claude from inside the game and get updates by themselves:
   plan: nothing is uploaded anywhere.
 - **Price history:** `tools/save-prices.ps1` saves the day's public auction prices
   (TradeSkillMaster's public data) into a folder beside the repository, a day a folder.
+
+## Problems and ideas
+
+Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose):
+a short form for a bug (it asks for Flow's version, what happened and what you expected) and one for an idea. That's
+where reports are read. In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's own checks;
+your name and realm are taken out of both. Want to fix it yourself? [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 Copyright (C) 2026 Sooth. Flow is free software: you can redistribute it and/or modify it

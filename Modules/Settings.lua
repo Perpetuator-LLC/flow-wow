@@ -784,6 +784,12 @@ end
 function S.SuggestMark(same)
     return same and S.MATCH or "|cffffb000differs|r"
 end
+-- The line at the end of the main page (26.51.4): where a problem or an idea is filed and read.
+function S.IssuesText()
+    local place = ns.report and ns.report.PLACE or "github.com/Perpetuator-LLC/flow-wow/issues"
+    return "Found a problem, or have an idea? File it at " .. place
+        .. " (a form for a bug, one for an idea). /flow feedback makes the text to paste; /flow report adds Flow's own checks."
+end
 -- Pure: what "Use Flow's suggestions" would change: { { label, to = "on" | "off" } }.
 S.WILL_MAX = 3
 function S.SuggestWill(list)
@@ -1763,6 +1769,16 @@ local function build(parent, filing, only)
     end
     y = y - 64
     end   -- (the suggested settings)
+    -- (26.51.4) Where to file a problem or an idea, at the end of the main page (the game's Options > AddOns,
+    -- Flow, too): the one place reports are read.
+    if not only then
+        local issues = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        issues:SetPoint("TOPLEFT", 16, y - 10)
+        issues:SetWidth(WIDTH - 40); issues:SetJustifyH("LEFT")
+        issues:SetText(S.IssuesText())
+        f.issuesLine = issues
+        y = y - 40
+    end
     -- (0.35.1013) The very bottom of the main page: whatever another file puts there (the developer-mode button,
     -- DevMode.lua). Not on a sub-page: the five taps belong to the main page's own end.
     if not only and S.PageEnd then local okE, yE = pcall(S.PageEnd, f, y); if okE and type(yE) == "number" then y = yE end end

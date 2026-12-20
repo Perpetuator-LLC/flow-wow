@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 0.35.985.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.51.4.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,65 +26,38 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
-- **Settings as sub-pages:** under Flow in the game's Options > AddOns, a page for each subject, the way other add-ons list theirs (not checked in game yet).
-- **A bank that's sometimes an auctioneer:** where a bank and an auctioneer take turns (the Crossroads), bank steps go to the next real bank unless the bank was there lately; right-click a bank, trainer or repair step for "Not here: use another" (not checked in game yet).
-- **Flow Top Bar:** XP and reputation strips, one bag button, the minimap in the bar with mail, calendar, add-on
-  buttons and coordinates; Flow Unit Frames you set up from Flow Edit Mode (not checked in game yet).
-- **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, cooking Well Fed food
-  and a quiet bag reminder on your route (not checked in game yet).
-- **One choice per profession:** Level it as I go, Level it fast (buy what's needed at the auction house) or Not now
-  (sell its materials), on each profession's row in Flow Professions.
-- **Click it, get its options:** in Flow Edit Mode the options window follows what you click; the cooldowns and
-  your buffs grow up, down, left or right.
-- **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,
-  cooldowns, buffs, unit frames, tracker, arrow, meters); Ctrl + wheel sizes it.
+- **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
+  or buy, and a quiet bag reminder on your route (not checked in game yet).
+- **One choice per profession:** Level it as I go, Level it fast (Flow plans what to learn, buy and make, and the
+  cost) or Not now (sell its materials), on each profession's row in Flow Professions (not checked in game yet).
+- **Flow Auctions posts at a fresh price,** and your bag marks and its Sell list agree on what's worth posting: what
+  one sold leaves after the cut and the deposit must beat a vendor (not checked in game yet).
 - **Flow Price Ladder:** post a herb in stacks at stepped prices, one press each, and Flow learns the price it
-  sells at.
-- **Bind-on-equip greens go to the auction house when it pays,** marked "BoE" in your bags; Flow Auctions'
-  rows show the item and light it up in your bags, with a reset back to Flow's price.
-- **Your fight presses stay put,** each kind of spell in its place: opener and builder on button 1,
-  debuffs on its Shift and Ctrl, finishers on button 2, escapes on Alt.
-- **A collect step names who drops it,** and the arrow, minimap dot and world map point at the
-  same spot.
-- **Your fight spells in order across your buttons,** easiest presses first, the next one ringed
-  in orange; button 1 always casts, for every class; a first-time set-up of 1 to 4 buttons.
-- **Every spec's upgrade mark** on your bags has a picture, for every class.
-- **New to switch on** (each off until you tick it): Flow Top Bar, Flow Unit Frames, Flow Buffs,
-  markers round the minimap, an echo of the main arrow for professions, your settings as a line
-  of text to share.
-- **Dungeons:** levels as the game gives them, drops judged for every spec you play, the bosses
-  beaten this visit and your run times, a Flow Dungeon Map tab on the group finder.
-- **Flow Meters can be hidden,** and Flow Batch says what you're missing for recipes you know.
-- **What you already hold is made first:** the profession plan cooks and crafts from your bags
-  and bank before it sends you for more.
-- **Tidy up:** one list in Flow Quest Log of what to hand in, what you could drop and every
-  quest thing you hold. Quests your party shares are chosen, not all taken.
-- **Food is back on a button** after a fight; a button nobody presses goes away after half a
-  minute, and any button can be set to always show.
-- **A quicker way is taken by itself after 5 seconds.** The bar under the Flow Tracker counts
-  down; Keep mine cancels.
-- **A step names the person first:** `Sovik: accept "Chief Engineer Scooty"`.
-- **Flights only where the game has shown one,** and a teleport is weighed by the way on from
-  where it lands.
-- **Move the Need / Greed roll window:** `/flow roll window`.
-- **Flow Auctions has a Market view,** with `/flow market` (what sells, and how fast),
-  `/flow posts` (each post and what became of it) and `/flow farming` (what an hour brings in).
-- **Flow Meters shows the whole dungeon run** and who took part.
-- **Dungeons:** Flow Dungeon Quests shows how far you are with every dungeon and puts one on
-  your route; Flow Dungeon Map opens in one press on the quest you need next, with each boss's
-  drops as a table and a note on the fight; inside, the Flow Tracker shows that dungeon.
-- **The route keeps its word** over a logout and a `/reload`.
-- **A recipe book of 1,688 recipes** comes with Flow, and it learns from every profession window
-  you open.
-- **Your buttons, your way:** up to four Flow buttons, each with jobs (Fight, Heal, Cures, Buffs,
-  Rest); choose what any press casts, for each form and in or out of a fight; move and size them
-  like the game's Edit Mode.
-- **Every class** has a levelling spec, trainer spells, a talent build and a first rotation.
-- **Later:** hide a step for 30 minutes. **Escorts** wait until you're strong enough. **Rival
-  quests** are told apart. A creature's tooltip says **what a kill does to your reputation**.
-- **Search in Flow Settings,** and file the page by subject if you like.
-- **Flow Quest Log** (what to do with every quest in your log, and "am I done in this zone?")
-  and **Flow Quest Line** (a quest's whole chain).
+  sells at. Bind-on-equip greens go to the auction house when it pays (not checked in game yet).
+- **Buttons 2 to 4 change with your form in a fight,** and a swing timer runs along every press (not checked in
+  game yet).
+- **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,
+  cooldowns, buffs, unit frames, tracker, arrow, meters); Ctrl + wheel sizes it; click one for its options.
+- **Flow Top Bar:** XP and reputation strips, one bag button, the minimap in the bar with mail, calendar, add-on
+  buttons and coordinates, a clock in server or local time; Flow Unit Frames you set up from Flow Edit Mode (each off
+  until you tick it; not checked in game yet).
+- **Settings as sub-pages:** under Flow in the game's Options > AddOns, a page for each subject (not checked in game yet).
+- **A bank that's sometimes an auctioneer:** bank steps go on to a real bank; right-click a bank, trainer or repair
+  step for "Not here: use another" (not checked in game yet).
+- **Your fight spells in order across your buttons,** each kind in its place, the next one ringed; choose what any
+  press casts for any form and situation.
+- **A collect step names who drops it,** and the arrow, minimap and world map show every place its mob can be.
+- **Dungeons:** levels as the game gives them, Flow Dungeon Quests (how far you are with every dungeon), Flow
+  Dungeon Map in one press with each boss's drops judged for every spec you play.
+- **The route keeps its word** over a flight, a crossing, a `/reload` and a logout; a quicker way is taken by itself
+  after a 5-second countdown you can cancel.
+- **Tidy up:** one list in Flow Quest Log of what to hand in, what you could drop and every quest thing you hold.
+- **What you already hold is made first:** the profession plan cooks and crafts from your bags and bank before it
+  sends you for more. A recipe book of 1,688 recipes comes with Flow.
+- **Every class** has a levelling spec, trainer spells, a talent build and a first rotation (first guesses, the
+  rotation off until you tick it).
+
+The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 
 ## What it does
 
@@ -149,6 +122,10 @@ reads their quest data while you play. **Auctionator** is optional, for prices.
 - `/flow setup`: the game settings Flow suggests.
 - `/flow edit`: show, hide and move what's on your screen.
 - Right-click the arrow, the Flow Tracker or a Flow button for its menu.
-- `/flow feedback`: tell us what went wrong or what you'd like.
+- `/flow feedback`: tell us what went wrong or what you'd like; it makes the text to paste into an issue.
+- `/flow report`: Flow's version and its own checks, to paste with it.
+
+**Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose)**:
+a short form for a bug, one for an idea. That's where we read reports, so please file them there.
 
 Free and open source (GPLv3): [source, full feature list and changelog on GitHub](https://github.com/Perpetuator-LLC/flow-wow).

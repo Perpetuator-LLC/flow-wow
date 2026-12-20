@@ -1090,6 +1090,23 @@ add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). F
 `build()`, `addRow`) take a home with `homeRow(key)` right after them (0.35.1044: the arrow's look, the map and minimap rows,
 Flow Seller's auto-sell): drawn under "On their windows" too; the keys, the route rules and the suggestions stay.
 
+## Versions, problem reports and releases (26.51.1, 26.51.4)
+
+- **Versions** are YY.WW.patch from 26.51.1 (it followed 0.35.1053): the year, the ISO week, and a count of changes
+  within the week, loosely (CLAUDE.md, "Every change"). Nothing compares them as text: `ns.VersionParts(v)` splits one
+  into numbers and `ns.VersionAfter(a, b)` compares number by number (Modules/Help.lua); the once-a-version checks
+  (the self-tests at a reload, the dungeon pictures) only ask whether it changed. The release scripts use
+  PowerShell's `[version]`, which orders the same way. Old `0.35.x` numbers in comments and the changelog stay.
+- **Where a problem goes**: GitHub's issue forms, `.github/ISSUE_TEMPLATE/` (`bug_report.yml`, `feature_request.yml`,
+  `config.yml`). In the game, `ns.report.ISSUES` is the link (`/issues/new/choose`) and `ns.report.PLACE` the same place
+  said shortly; `R.WhereLine(what)` is the one sentence that says where to paste. `/flow report` (`R.Lines`),
+  Flow Feedback (`FB.Build`, the `where` line under its box), `/flow help` (the "more" and "report" topics) and the
+  end of Flow Settings' main page (`S.IssuesText`, `f.issuesLine`) all take it from there; self-test "report: every
+  in-game pointer names GitHub's issue forms" checks them.
+- **A release**: [PUBLISHING.md](PUBLISHING.md), "Cutting a release". [RELEASE-CHECK.md](RELEASE-CHECK.md) is walked
+  in game first; [RELEASE-NOTES.md](RELEASE-NOTES.md) gets a `## Since <last release>` summary for players, which is
+  the GitHub release's description and, through `tools\curseforge-upload.ps1`, the top of the CurseForge changelog.
+
 ## Placeholders to grow into
 
 - `gearAnalyzer`s: sockets, set bonuses, equip effects, enchants, armor type, resistances,

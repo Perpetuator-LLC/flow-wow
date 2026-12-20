@@ -168,3 +168,36 @@ ns:Register("test", "click: Flow Feedback's kind buttons, Make the text, Clear a
     t:ok(not f:IsShown(), "the X closes it")
     if had then f:Hide() end
 end)
+
+-- 26.51.4: "drive people who have issues ... to file tickets at a place where we'll actually get them." Every
+-- place in game that tells a player where to send a problem names the same one: GitHub's issue forms.
+ns:Register("test", "report: every in-game pointer names GitHub's issue forms", function(t)
+    local R, FB, S = ns.report, ns.feedback, ns.settings
+    t:eq(R.ISSUES, "https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose", "the forms' page, not a blank issue")
+    t:ok(R.ISSUES:find(R.PLACE, 1, true) ~= nil, "the short name is the same place")
+    t:ok(R.WhereLine():find(R.ISSUES, 1, true) ~= nil and R.WhereLine("this"):find("^Paste this "), "the line says what to paste and where")
+    local lines = R.Lines({ version = "1" }, {}, nil, {})
+    t:ok(lines[#lines]:find(R.ISSUES, 1, true) ~= nil, "/flow report ends with where to paste it")
+    local block = FB.Build("idea", "a better map", { version = "1" }, {}, nil)
+    t:ok(block and block[#block]:find(R.ISSUES, 1, true) ~= nil, "Flow Feedback's text ends with where to paste it")
+    t:ok(S.IssuesText():find(R.PLACE, 1, true) ~= nil and S.IssuesText():find("/flow feedback", 1, true) ~= nil,
+        "Flow Settings' page names the place and /flow feedback")
+    local named = {}
+    for _, key in ipairs({ "more", "report" }) do
+        local topic = ns:Get("help", key)
+        for _, l in ipairs(topic and topic.lines or {}) do if l:find(R.PLACE, 1, true) then named[key] = true end end
+    end
+    t:ok(named.more and named.report, "/flow help names it, under More commands and Report a problem")
+    -- The window says it too, under the text box.
+    local had = FB.Window() and FB.Window():IsShown()
+    FB.Open()
+    local f = FB.Window()
+    if f then f.edit:ClearFocus() end
+    t:ok(f and f.where and (f.where:GetText() or ""):find(R.PLACE, 1, true) ~= nil, "Flow Feedback says where to paste it")
+    if f and not had then f:Hide() end
+    -- Flow Settings' main page, when it has been built.
+    local page = _G.FlowSettings
+    if page and page.issuesLine then
+        t:ok((page.issuesLine:GetText() or ""):find(R.PLACE, 1, true) ~= nil, "the line is at the end of the page")
+    end
+end)

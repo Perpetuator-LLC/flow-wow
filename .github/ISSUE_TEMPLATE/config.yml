@@ -1,0 +1,11 @@
+# The page https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose: the two forms above, then these
+# links. Flow's own pointers (README, docs/CURSEFORGE.md, /flow feedback, /flow report, Flow Settings) send
+# players to that page.
+blank_issues_enabled: true
+contact_links:
+  - name: Every feature, with where to click
+    url: https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md
+    about: Check whether Flow already does it, and how to turn it on.
+  - name: Send a change yourself
+    url: https://github.com/Perpetuator-LLC/flow-wow/blob/main/CONTRIBUTING.md
+    about: How to fork Flow and open a pull request.

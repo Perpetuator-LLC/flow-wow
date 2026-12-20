@@ -1,6 +1,7 @@
 # Contributing to Flow
 
-Thanks for helping! Flow is built to be extended without touching its core, so most
+Thanks for helping! Found a problem, or have an idea, and don't want to change code? [Open an issue](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose)
+(see "Reporting a bug or an idea" below). Flow is built to be extended without touching its core, so most
 contributions are a new file or a new registration.
 
 **One pull request for all your work.** Don't split it by feature: the maintainer prefers one
@@ -62,7 +63,7 @@ Once your pull request is merged or closed, before starting new work, bring your
 `git fetch upstream` and `git rebase upstream/main` (fix any conflicts, lint again, then
 `git push --force-with-lease`).
 
-- One PR for everything, however big; every change in it has a test in `Modules/Tests.lua`.
+- One PR for everything, however big; every change in it has a test in `Modules/Tests.lua` (or a file of its area in `Modules/Tests/`).
 - `powershell -ExecutionPolicy Bypass -File tools\lint.ps1` must say "lint OK" (needs
   [luacheck.exe](https://github.com/lunarmodules/luacheck/releases); the script says where to
   put it).
@@ -119,7 +120,11 @@ fixes after the merge (the full list, with the version each one bit in, is in
 - **Skill numbers and item facts are checked**, not remembered: wrong data sends the route to
   the wrong place.
 
-## Reporting a bug
+## Reporting a bug or an idea
 
-Open an issue with what you did, what you expected, what happened, and the output of
-`tools\read-diag.ps1` after a `/reload` (it has the error log and test results).
+Open an issue from [the issue forms](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose): "Something
+is wrong" for a bug, "I have an idea" for a feature. That's where reports are read. In game, `/flow feedback`
+makes the text to paste and `/flow report` adds Flow's version and its own checks (your name and realm are
+taken out). The bug form asks for the version, what happened, what you expected and what you were doing.
+On a developer install, add the part of `tools\read-diag.ps1` (after a `/reload`) that shows the problem: it
+has the error log, the problems list and the test results.

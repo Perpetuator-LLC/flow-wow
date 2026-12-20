@@ -35,7 +35,7 @@ game closes.) So:
 2. `tools\claude-bridge.ps1` is woken by Windows when `Flow.lua` changes, or a screenshot appears
    (it doesn't poll). It decodes a Flow screenshot and deletes it (your own screenshots are left
    alone), and prints one line per new message:
-   `ASK 3 | Sooth (DRUID 5, Mulgore) | make the arrow green`
+   `ASK 3 | Mychar (DRUID 5, Mulgore) | make the arrow green`
 3. Your Claude session watches those lines (its Monitor tool), does what's asked in the Flow
    folder, and answers with
    `powershell -ExecutionPolicy Bypass -File tools\claude-bridge.ps1 -Reply 3 -Text "Done. Press Reload."`

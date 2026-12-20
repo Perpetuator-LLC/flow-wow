@@ -1,0 +1,28 @@
+name: I have an idea
+description: Something Flow should do, or do differently.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Say it in game terms: what you were doing, and what Flow would do for you.
+        `/flow feedback` in game (choose "I have an idea") makes text you can paste here.
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want Flow to do
+      placeholder: "When my bags are full, send me to the nearest vendor before the next quest"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How it helps you level or play
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Flow's version, if you know it
+      description: The second line of `/flow report`.
+      placeholder: "26.51.4"
