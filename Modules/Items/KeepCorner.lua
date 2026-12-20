@@ -46,7 +46,8 @@ KC.RULE_KIND = {
 -- -> { kind, icons = { mark... }, reason } or nil (nothing there).
 function KC.Pick(v, sets, roleIcon)
     if type(v) ~= "table" then return nil end
-    if v.action == "ah" and v.boe == true then return { kind = "boe", icons = {}, reason = v.reason } end
+    -- (0.35.1050: with its mark; it returned without one, so the corner drew no BoE mark.)
+    if v.action == "ah" and v.boe == true then return { kind = "boe", mark = "boe", icons = {}, reason = v.reason } end
     if v.action ~= "keep" then
         -- Sold or listed: the old "what it is" icon, when its rule gave one (a profession's spare material).
         if v.icon then return { kind = "icon", icons = (type(v.icons) == "table" and #v.icons > 0) and v.icons or { v.icon }, reason = v.reason } end

@@ -74,7 +74,18 @@ ns:Register("test", "click: Flow Dungeon Quests shows this visit's lines whole a
         t:ok(f.visit:CanWordWrap(), "the lines wrap: a long list of bosses isn't cut off")
         t:ok((f.visit:GetWidth() or 0) > 300, "across the right side")
         -- A dungeon picked, as a click on its row does: with nothing known the quests stand where they always did.
-        if DW.run and DW.run.name then
+        -- (0.35.1050) The dungeon and its quests are stood in for (the last one shown): with Questie's index still
+        -- being read at a reload, the window rightly says "Reading..." and draws no lines, and this failed.
+        local run, D = DW.run, ns.dungeons
+        if run and run.name and D then
+            local key = DW.selected or run.dungeon or "flowtest"
+            local function pinned(fn)
+                with(D, "Available", function() return true end, function()
+                with(D, "Catalog", function() return { { key = key, name = run.name } } end, function()
+                with(D, "QuestList", function() return run end, function()
+                with(DW, "selected", key, fn) end) end) end)
+            end
+            pinned(function()
             with(V, "For", function() return nil, nil end, function()
                 with(ns.db.nav, "dungeonTimes", {}, function()
                     DW:Refresh()
@@ -90,6 +101,7 @@ ns:Register("test", "click: Flow Dungeon Quests shows this visit's lines whole a
                 t:ok(text:find("Last run here: 30 minutes", 1, true) ~= nil, "and the last run")
                 local y = topOf(f.questScroll)
                 t:ok((y or 0) <= -(DW.QUESTS_Y + 20), "the quests start under both lines (" .. tostring(y) .. ")")
+            end)
             end)
             DW:Refresh()
         end

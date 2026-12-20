@@ -1656,11 +1656,17 @@ local function build(parent, filing, only)
         for _, h in ipairs(homes) do
             f.homeTop[h.key] = y
             y = subheading(f, y, h.title)
-            buildingPlace = nil
-            for _, r in ipairs(builtIn[h.key] or {}) do buildingAlso = nil; r.draw() end
+            -- (0.35.1050) A row here is still found by the words of the group and the subject it would
+            -- stand under: since 0.35.1041 "map" no longer found the Minimap frame, drawn here with none.
+            for _, r in ipairs(builtIn[h.key] or {}) do
+                buildingPlace, buildingAlso = S.PlaceOf(r, filing), S.PlaceOf(r, other)
+                r.draw()
+            end
             for _, x in ipairs(S.HomeChecks(h.key)) do
+                buildingPlace, buildingAlso = S.PlaceOf(x, filing), S.PlaceOf(x, other)
                 _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
             end
+            buildingPlace, buildingAlso = nil, nil
         end
     end
     y = y - 10

@@ -8677,7 +8677,7 @@ ns:Register("test", "route kinds: one tick per kind of step", function(t)
     local N = ns.nav
     local keys = {}
     for _, k in ipairs(N.Kinds()) do keys[#keys + 1] = k.key end
-    t:ok(table.concat(keys, ","):find("^quests,newQuests,lowQuests,training,professions,town") ~= nil, "the kinds, in menu order (later ones, the bank and flight paths, after them)")
+    t:ok(table.concat(keys, ","):find("^quests,xpBonuses,newQuests,lowQuests,training,professions,town") ~= nil, "the kinds, in menu order (0.35.1030: XP bonuses after Quests; the bank and flight paths later)")
     -- Which kind a step is (you're level 20 here).
     t:eq(N.KindOf({ key = "748:2", provider = "questie" }, 20), "quests", "a quest objective: current quests")
     t:eq(N.KindOf({ key = "748:done" }, 20), "quests", "its turn-in too")
@@ -14358,6 +14358,11 @@ ns:Register("test", "professions: a herb here that's beyond you sets Herbalism's
     ok, list = pcall(SP.NodesHere, "Fishing")
     t:ok(ok and #list == 0, "a profession with no nodes: nothing")
     -- The target it gives is a real one: not optional, and it names the herb.
+    -- (0.35.1050) The profession's choice (0.35.1025) is stood in for: the character's own "Not now" made this fail.
+    local PC = ns.profChoice
+    local choice = PC and PC.ASGO
+    local function chosen(fn) if PC then with(PC, "Of", function() return choice end, fn) else fn() end end
+    chosen(function()
     with(SP, "NodesHere", function(prof) return prof == "Herbalism" and barrens or {} end, function()
     with(ns, "ProfessionPlan", function() return { { name = "Herbalism" } } end, function()
     with(ns.api, "Skill", function(name) if name == "Herbalism" then return 35, 75 end end, function()
@@ -14368,8 +14373,14 @@ ns:Register("test", "professions: a herb here that's beyond you sets Herbalism's
             t:eq(h and h.target, 50, "of 50")
             t:eq(h and h.zone, "Mageroyal", "because of Mageroyal")
             t:ok(h and h.optional == true, "for this zone it's optional: taken in on the way, behind your quests")
+            if PC then
+                choice = PC.NOTNOW
+                local okN, none = pcall(SP.Targets, SP)
+                t:ok(okN and none.Herbalism == nil, "Not now: no target for it")
+                choice = PC.ASGO
+            end
         end
-    end) end) end)
+    end) end) end) end)
 end)
 
 -------------------------------------------------------------------------------
@@ -22151,7 +22162,7 @@ ns:Register("test", "route: the plan keeps to your zones (nearer steps outside t
     -- The Repeatable hand-ins tick sits after the errands, not among the quest kinds.
     local keys = {}
     for _, k in ipairs(N.Kinds()) do keys[#keys + 1] = k.key end
-    t:ok(table.concat(keys, ","):find("^quests,newQuests,lowQuests,training,professions,town,repeatables") ~= nil, "Route includes: " .. table.concat(keys, ","))
+    t:ok(table.concat(keys, ","):find("^quests,xpBonuses,newQuests,lowQuests,training,professions,town,repeatables") ~= nil, "Route includes: " .. table.concat(keys, ","))
 end)
 
 -------------------------------------------------------------------------------

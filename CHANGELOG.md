@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1050
+
+- Bind-on-equip pieces worth listing show their green BoE mark in the bag again (the corner picked it but drew nothing). Flow Settings' search finds a setting that lives on a window by its group's and subject's words again ("map" finds Minimap frame). Four self-tests brought up to date (the XP bonuses tick in Route includes, a profession set to Not now, Flow Dungeon Quests while Questie is still being read).
+
 ## 0.35.1049
 
 - **A trainer's window is the answer, an empty one too** (not checked in game yet). "Flow is telling me to stop at the
