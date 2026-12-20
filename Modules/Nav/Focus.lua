@@ -26,7 +26,8 @@
 -- step to pick up as soon as it can be, even where Flow wouldn't have offered
 -- it. A line leaves by itself when its quests are done.
 --
--- Picking: "Go here next" on any step (and its ^ in the Flow Router), or the
+-- Picking: "Go here next" on any step (and Ctrl+click on its ^ in the Flow Router;
+-- a plain click only puts the step first, 26.51.8, Nav.lua N:PutFirst), or the
 -- link button of a line in Flow Improvements. Each pick adds a line.
 -- Removing: right-click a step: "Remove this step and what follows it"
 -- (the line now ends before that quest) or "Remove its whole quest line".
@@ -635,6 +636,17 @@ function F.RemoveDungeon(key)
     return false
 end
 
+-- Pure: the custom route's steps `out`, with the step `key` from all of them (`list`) when it isn't
+-- among them: the step put first (26.51.8). The same list when there's none or it's there already.
+function F.WithPick(out, list, key)
+    if type(key) ~= "string" then return out end
+    for _, g in ipairs(out or {}) do if g.key == key then return out end end
+    for _, g in ipairs(list or {}) do
+        if g.key == key then out[#out + 1] = g; return out end
+    end
+    return out
+end
+
 -- The menu entries for a step of your custom route (right-click it).
 function F.MenuItems(goal)
     local out = {}
@@ -705,6 +717,9 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     local quests, keys = F.Sets()
     F.all = list   -- (every step, before the cut: Flow Improvements still links to them)
     local out = F.FilterBy(list, quests, keys)
+    -- (26.51.8) A step you put first with a plain click on its ^ (N:PutFirst) goes first without joining
+    -- your lines: it's on the route until it's done, then your custom route carries on as it was.
+    out = F.WithPick(out, list, ns.nav and ns.nav.selection and ns.nav.selection.first)
     -- The next quest of a line, where the route wasn't offering it.
     local Q = ns.quests
     if get and Q and Q.ChainNow and Q.AddClassQuests and Q.SpawnPoints then

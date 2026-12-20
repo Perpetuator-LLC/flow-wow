@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.51.8
+
+- **The ^ in Flow Router puts a step first and keeps your route** (not checked in game yet). "If I send Cork
+  Gizelton back to the top, it just clears everything, which I really do like for certain cases. But other cases ...
+  I just want to do that one because I'm here and I'm going to wait for them." Since 0.35.358 a click on a step's ^
+  made your custom route that step's quest line and nothing else.
+  - A click on the ^ now puts that step first, and the route you were on carries on after it: Most XP, Shortest, or
+    your custom route with its lines as they were. The order doesn't change and nothing is added. Once the step is
+    done, your route is exactly what it was before.
+  - Ctrl+click on the ^ does what the click used to do: it clears the route down to that step (a Custom route of its
+    quest line, in orange).
+  - The ^'s tooltip says both: "Click: do this first, then carry on with your route (Most XP) ... Ctrl+click: clear
+    the route and do only this".
+  - The right-click menus of a step in Flow Router and Flow Tracker have the click's choice too: "Do this first (then
+    your route as it was)", above "Add to custom route".
+  - A step you put first is your pick, so the route keeps it first and the change never counts as a broken promise.
+
 ## 26.51.7
 
 - **A caravan or other group that walks back and forth: each quest's step says which end it's offered at, and tells

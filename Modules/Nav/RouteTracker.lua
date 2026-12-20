@@ -420,6 +420,7 @@ local function build()
                     { title = true, text = g.text or g.title or "This step" },
                     { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
                     { text = "Point the arrow here (your waypoint)", func = function() if ns.mapOverlay then ns.mapOverlay.PointHere(g) end end },
+                    ns.nav.FirstItem(g, self.blocked ~= nil),   -- (26.51.8: as a plain click on the Flow Router's ^)
                     -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
                     { text = "Add to custom route (its quest line; go here next)",
                       disabled = self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g)),
@@ -432,7 +433,7 @@ local function build()
                 if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.
                 local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-                if lineItem then table.insert(items, 5, lineItem) end
+                if lineItem then table.insert(items, 6, lineItem) end
                 local badge = ns.questLine and ns.questLine.Badge(g)
                 if badge then
                     items[#items + 1] = { text = badge.kind == "dungeon" and "Its dungeon's quests" or ("Its quest line (" .. badge.text .. ")"),

@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The ^ in Flow Router puts a step first and keeps your route** (26.51.8, not checked in game yet): click it and
+  that step goes first, then your route carries on as it was (Most XP, Shortest or your custom route); once it's
+  done, nothing is left over. Ctrl+click clears the route down to that step, as a click used to.
 - **Caravans and other walking quest givers: the right end, said plainly** (26.51.7, not checked in game yet): each
   quest's step names which end of the path it's offered at. If you find the group at the other end, the step says so
   and what's offered there. Once Flow has seen them go round, it says when they're next at your end. Two escorts on
@@ -429,8 +432,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   away waits until you've set your home. `/flow hearth on|off`.
 - **The route's colour tells you its state** (arrow, route and waypoints): **Shortest path**
   (rare blue, the default) and **Most XP first** (epic purple) are optimised; **Custom route**
-  (legendary orange) means you picked the next step yourself with its ^ in the Flow Router (or
-  "Go here next"). It goes there first and stays orange until you choose Most XP or Shortest
+  (legendary orange) means you made a step your route: Ctrl+click its ^ in the Flow Router (or
+  "Add to custom route"). It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
 - **Trade ledger**: Flow keeps what Flow Trader buys and what Flow Auctions posts, and reads the
@@ -677,7 +680,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow Improvements say to drop the other, or that it can't be finished once one side is handed in. Worked
   out from the quest data and what the game says when you kill, not from a list.
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
-  one step, nothing else on the route or the map. Add more with a ^, or right-click a step for "Add
+  one step, nothing else on the route or the map. Add more with Ctrl+click on a ^, or right-click a step for "Add
   its quest line to your custom route", which adds what's left of its line without making it next.
 - **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click
   opens the dungeon's quests), or 2/10 for where it stands in its chain (a click opens Flow Quest

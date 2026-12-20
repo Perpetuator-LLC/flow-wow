@@ -4736,10 +4736,11 @@ end
 
 -------------------------------------------------------------------------------
 -- Choosing the route. N.selection = { first = goal key, tour = { [key] = true } }
---   first : the next step you picked (its ^ in the Flow Router, "Go here
---           first"). That makes it a Custom route (orange): this step first,
---           with the (o), the rest planned after it. It stays Custom until you
---           pick Most XP or Shortest again (or click the (o) of your pick).
+--   first : the next step you picked (its ^ in the Flow Router). A plain click
+--           (N:PutFirst, 26.51.8) puts it first and leaves the order as it was;
+--           Ctrl+click or "Add to custom route" (N:Select) makes it a Custom route
+--           (orange): this step first, with the (o), the rest planned after it,
+--           Custom until you pick Most XP or Shortest again (or click the (o)).
 --   tour  : steps that must all come before anything else (picking one of the
 --           "!" quest pickups puts all pickups first: !3 -> the other pickups
 --           -> then the normal plan)
@@ -4855,6 +4856,61 @@ function N:Select(key)
 end
 
 function N:ClearSelection() self:Select(nil) end
+
+-- (26.51.8) The ^ in the Flow Router: "If I click the up arrow, just that one goes to the top ... and then
+-- when it clears, I want to go back to the default route ... if you hold control and you click it, then it
+-- clears the route and moves it." Since 0.35.358 the ^ made your custom route that step's quest line and
+-- nothing else (N:Select, Focus.lua), which is right for some trips and wrong for "I'm here, I'll wait for
+-- them". Now:
+--   a click       this step first, and the route you were on carries on after it in its own order (Most
+--                 XP, Shortest, or your custom route, its lines kept). It's your pick for the first step
+--                 only: the order isn't changed, nothing is added to a custom route, and once the step is
+--                 done (N.PickDone) the route is as it was. Kept first like any pick ("you picked it": a
+--                 pick, never a broken promise, RouteWatch.lua).
+--   Ctrl+click    as before: N:Select, your custom route becomes this step's quest line.
+-- Every place that sends a step to the top calls this. -> "first" or "custom" (what it did), nil: no step.
+function N.CtrlHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
+function N:PutFirst(key, clear, text)
+    if type(key) ~= "string" then return nil end
+    -- (On a shared party route the pick edits the shared route: N:Select does that either way.)
+    if clear or (ns.party and ns.party.Following and ns.party:Following()) then
+        self:Select(key)
+        return "custom"
+    end
+    local tour
+    if key:find("^pickup:") then tour = self:PickupKeys() end   -- (as any pick: this hub's pickups with it)
+    self.selection = { first = key, tour = tour }
+    ns.db.nav.selectedKey = key  -- kept across /reload, like any pick
+    self.planDirty = true
+    pinnedKey = nil
+    -- (On a custom route the pick may be a step outside its lines: Focus.lua F.WithPick keeps it, at the
+    -- next gathering.)
+    if ns.focus and ns.focus.Active and ns.focus.Active() then N.RequestCollect("a step put first") end
+    if text then ns:Print(string.format("%s first, then %s as it was.", tostring(text), N.OrderWords())) end
+    return "first"
+end
+-- The same as a right-click menu entry (the Flow Router's and the Flow Tracker's step menus), beside
+-- "Add to custom route", which is the Ctrl+click. blocked: the step is held back (nothing to put first).
+function N.FirstItem(g, blocked)
+    return { text = "Do this first (then your route as it was)", disabled = blocked and true or nil,
+        tip = "This step goes to the top; the route you're on carries on after it, and is as it was once it's done.",
+        func = function() N:PutFirst(g and g.key, false, g and (g.text or g.title) or nil) end }
+end
+-- Pure but for the saved order: what the route goes back to, in words ("Most XP", "your custom route").
+function N.OrderWords(mode, custom)
+    local X = ns.xpValue
+    mode = mode or (X and X.Mode and X:Mode()) or "distance"
+    if custom == nil then custom = ns.focus and ns.focus.Active and ns.focus.Active() or false end
+    if mode == "custom" then return custom and "your custom route" or "your route" end
+    local def = ns:Get("routeObjective", mode)
+    return "your route (" .. tostring(def and def.label or mode) .. ")"
+end
+-- Pure: is your pick done, so the route carries on without it? first: the step N:Options puts first
+-- for it (nil: it's gone), tour: its pickups left, picked: there is a pick, sinceLoad: seconds since the
+-- load (not in the first 20: quest data may not be in yet, and the pick would be dropped too early).
+function N.PickDone(first, tour, picked, sinceLoad)
+    return (not first and not tour and picked and (sinceLoad or 0) > 20) and true or false
+end
 
 -- Open what a step is about, without changing the route (tracker clicks,
 -- arrow menu): a quest in your log opens in the quest log; anything else
@@ -5154,9 +5210,9 @@ function N:Options(sel)
     end
     -- (Not in the first seconds after login: quest data may not be in yet, and
     -- a step chosen before the reload would be dropped too early.)
-    -- Your pick is done: the route carries on from here, still a Custom route
-    -- (orange) until you choose Most XP or Shortest again.
-    if not first and not tour and self.selection and GetTime() - (N.loadedAt or 0) > 20 then
+    -- Your pick is done: the route carries on from here in the order it had (a ^ clicked plainly left it
+    -- as it was, 26.51.8; a pick that made a Custom route stays Custom until you choose Most XP or Shortest).
+    if N.PickDone(first, tour, self.selection ~= nil, GetTime() - (N.loadedAt or 0)) then
         self.selection = nil
         ns.db.nav.selectedKey = nil
     end

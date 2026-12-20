@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.7; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.8; unchecked)
 
+- [ ] (26.51.8) Open Flow Router on Most XP and point at the ^ of a step that isn't first. **See:** the tooltip says
+  "Click: do this first, then carry on with your route (Most XP)" and "Ctrl+click: clear the route and do only this".
+  Click it. **See:** that step is the top row with the (o); every other step is still listed after it, the route is
+  still purple (Most XP, not orange), and no "Custom route" bar under Flow Tracker. Do the step (or hand it in).
+  **See:** the route is Most XP as before, with no custom route. Then Ctrl+click another step's ^. **See:** a Custom
+  route (orange) of that step's quest line, as a click did before. On a custom route, a click on the ^ of a step
+  outside it puts that step first and keeps the custom route's lines. `/reload`: "--- broken promises" has nothing
+  from these clicks.
 - [ ] (26.51.7) Desolace, with Bodyguard for Hire on the route: find the Gizelton caravan at its south end (by the
   goblin vendor east of Shadowprey) and point at Cork or Rigger. **See:** the step reads "... (escort, at the north end
   of their path)", and its card starts ""Bodyguard for Hire" is offered only at the north end of their path ...:
