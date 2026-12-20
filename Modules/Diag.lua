@@ -237,6 +237,7 @@ function D:Snapshot(reason, spread)
         { "facts", function() if c.facts then c.facts("") end end },
         { "leftovers", function() if c.leftovers then c.leftovers("") end end },
         { "auctions", function() if c.auctions then c.auctions("") end end },
+        { "auction visit", function() if ns.auction and ns.auction.VisitLines then for _, l in ipairs(ns.auction.VisitLines()) do print(l) end end end },   -- (0.35.1053: each search of the last visits and what came of it, Auction.lua AH.Note)
         { "money mode", function() if ns.moneyMode then for _, l in ipairs(ns.moneyMode.Lines()) do print(l) end end end },   -- (0.35.657: MoneyMode.lua)
         { "clean map", function() if ns.cleanMap then for _, l in ipairs(ns.cleanMap.Lines()) do print(l) end end end },   -- (0.35.682: CleanMap.lua)
         { "health fade", function() if c.healthfade then c.healthfade("") end end },

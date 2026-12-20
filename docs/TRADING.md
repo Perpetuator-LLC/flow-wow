@@ -117,6 +117,35 @@ between sessions. (Started 2026-12-02.)
   Favor. Favor buys recipes (30-45), bags, later a mount; it isn't tradeable. Blizzard said on
   2026-11-19 they're looking at changing it.
 
+## How a visit looks prices up, and the "6 days ago" Post (20 Dec 2026, 0.35.1053)
+
+"As I got there ... it said that it scanned the whole auction house. Normally it would scan the things in my bag first
+... every time I click post, it says Flow's price for it is from 6 days ago. Looking it up now. Click again in a moment."
+- **What the saved data showed**: nothing of the visit. The save read was 15:41 on 0.35.1049, before it (every bag item's
+  price "seen 6 days ago", the route's next step the auction house). The log keeps 400 lines and a reload's self-tests fill
+  most of them, so a visit's `[ah]` lines can be gone by the next save anyway. Each visit now keeps its own lines
+  (`ns.db.ah.visits`, the last two; the diagnostics' **"--- auction visit"**): every search with its kind (`sell`: a bag
+  item Flow would post; `bag`, `watch`, `post`: a Post click's look-up, `market`), each answer with the price and seconds,
+  each wait for the game's search slot (2 s and more), each search asked again or counted as nothing listed, each Post held
+  (with the price's age) or posted (with whose price and its age), your own auctions' read, the whole list asked and read,
+  and a closing line with the counts.
+- **A fault the code shows, enough on its own to give the report** (read from the code, not seen in a log): one search
+  at a time was a chain that anyone who found it "idle" started again (the scan, each Post click, the Market view's round),
+  and "idle" was `one.id == nil`, also true while the chain waited for the slot (`IsThrottledMessageSystemReady`). A
+  Post click during a wait started a second chain. Each waiting chain cleared `one.id` every 0.3 s, so the search in
+  flight was forgotten: its answer was dropped ("not the item Flow asked for") and its time-out never marked it, so it
+  left the queue unpriced and not looked at. The next click found nothing pending and nothing looked at: "looking it up
+  now" again, for ever. The slot is often busy at the start of a visit (the whole list asked at the same moment, and
+  since 0.35.1038 your own auctions' read at 3 s), which is when you click Post.
+- **The order**: the whole list (`ReplicateItems`) was asked for first, beside the bag searches. Whether it holds the
+  search slot while the game sends it isn't known (the progress bar's own note from 0.35.663 says the bag searches "follow"
+  the whole read, so it seems to). Now the bag items Flow would post go first, then the rest of your bags and the watch
+  list, then your own auctions' read and the whole list.
+- **Not known yet**: whether the whole read finished on that visit (its prices would have made Post's price fresh, so it
+  most likely didn't, or was left), and whether the game drops a search's answer when another query goes out meanwhile.
+  The next visit's "auction visit" section says both: "the whole list came" / "full scan", and "no answer in 4 s ... asked
+  again".
+
 ## Where we price, against what sold (measured 2026-12-11)
 
 From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the mail letters, 24 whole reads):

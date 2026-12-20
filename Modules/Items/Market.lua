@@ -83,7 +83,7 @@ function M.Round(now)
     end
     local ids = M.Pick(openIds(now), held, function(id) return AH:Price(id) ~= nil end, M.MAX)
     -- (LookNow puts each at the front: backwards, so the first asked is looked at first.)
-    for i = #ids, 1, -1 do AH.LookNow(ids[i]) end
+    for i = #ids, 1, -1 do AH.LookNow(ids[i], nil, "market") end
     M.last = now
     if #ids > 0 then ns:Log("ah", string.format("looking again at %d item(s) you sell (to see what went)", #ids)) end
     return ids

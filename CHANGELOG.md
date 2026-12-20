@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.1053
+
+- **At the auction house, Post gets a fresh price again** (not checked in game yet). "Every time I click post, it says
+  Flow's price for it is from 6 days ago. Looking it up now. Click again in a moment." Flow looks prices up one search at a
+  time, and a click on Post while it waited for the game's search slot started a second round of searches beside the
+  first. The two kept wiping out each other's search, so the price that came back was thrown away and the next click
+  asked all over again. Now there is only ever one round:
+  - The click after "looking it up now" waits for that answer ("still looking up"), then posts at the price that came
+    back. A row still showing the old price is priced again before it goes up.
+  - The items in your bags Flow would post are looked up first, then the rest of your bags, and only then the whole
+    auction house and your own auctions.
+  - A search with no answer is asked once more before Flow posts at the price it has.
+  - The diagnostics keep each auction house visit on its own (the last two): every search, what kind it was, its answer,
+    any wait for the game, and the price each post went up at with how old it was.
+
 ## 0.35.1052
 
 - **Flow Top Bar's clock: server time, local time or both** (not checked in game yet). "It'd be nice if I could say

@@ -27,6 +27,12 @@ OW.LOG_MAX = 3
 
 ns:OnLoad(function(saved) saved.owned = saved.owned or {} end)
 ns:PerCharacter("owned")
+-- A line for the log and this visit's own record (Auction.lua AH.Note, 0.35.1053).
+local function note(line)
+    local AH = ns.auction
+    if AH and AH.Note then return AH.Note(line) end
+    ns:Log("ah", line)
+end
 local function store()
     ns.db.owned = ns.db.owned or {}
     return ns.db.owned
@@ -128,21 +134,29 @@ function OW.ReadNow()
         OW.LOGGED = OW.LOGGED + 1
         line = line .. "; the first as the game gave it: " .. fields(first)
     end
-    ns:Log("ah", line)
+    note(line)
     return #list
 end
 -- Asks the game for the list (it answers with OWNED_AUCTIONS_UPDATED).
 function OW.Ask()
     if not (CA and CA.QueryOwnedAuctions) then
-        if not OW.toldNoQuery then OW.toldNoQuery = true; ns:Log("ah", "owned: this client has no QueryOwnedAuctions; reading what it holds") end
+        if not OW.toldNoQuery then OW.toldNoQuery = true; note("owned: this client has no QueryOwnedAuctions; reading what it holds") end
         return OW.ReadNow()
     end
     local ok, err = pcall(CA.QueryOwnedAuctions, {})
-    if not ok then ns:Log("ah", "owned: the query failed: " .. tostring(err)) end
+    note(ok and "owned: asked the game for your own auctions" or ("owned: the query failed: " .. tostring(err)))
     return ok
 end
-ns:On("AUCTION_HOUSE_SHOW", function() if C_Timer then C_Timer.After(3, OW.Ask) end end)
-ns:On("AUCTION_HOUSE_AUCTION_CREATED", function() if C_Timer then C_Timer.After(1, OW.Ask) end end)
+-- (0.35.1053) Asked once the searches of what you post are done (Auction.lua AH.WhenIdle): it asks for the
+-- game's search slot too, and a Post's look-up must not wait behind it ("every time I click post, it says
+-- Flow's price for it is from 6 days ago. Looking it up now").
+function OW.AskWhenFree()
+    local AH = ns.auction
+    if AH and AH.WhenIdle then return AH.WhenIdle("your own auctions' read", OW.Ask) end
+    return OW.Ask()
+end
+ns:On("AUCTION_HOUSE_SHOW", function() if C_Timer then C_Timer.After(3, OW.AskWhenFree) end end)
+ns:On("AUCTION_HOUSE_AUCTION_CREATED", function() if C_Timer then C_Timer.After(1, OW.AskWhenFree) end end)
 ns:On("OWNED_AUCTIONS_UPDATED", function() pcall(OW.ReadNow) end)
 
 -- Lines for Flow Price Experiments.

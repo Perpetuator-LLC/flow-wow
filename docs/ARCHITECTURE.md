@@ -742,6 +742,18 @@ still holds (`AH.Fold`: older copies of your faction merged into the realm the g
 histories thinned to `AH.HIST_MAX`). Without the FlowPrices add-on the history stays in `ns.db.ah.prices`, as before.
 The diagnostics' "loading" section times Flow's files, the saved data and setting up, and says where the history is.
 
+How a visit's prices are looked up (0.35.1053, `Modules/Items/Auction.lua`): one chain of searches, one at a time
+(`nextSearch`; its state `nil` / "wait" / "asked" and a number every step carries, so a step from before is void and only
+an idle chain is started: `startChain`). The scan queues the bag items Flow would post first (`AH.PostFirst`,
+`AH.PostIds`: kinds "sell", "bag", "watch"); a Post's look-up (`AH.LookNow(id, name, "post")`) goes to the front; the
+whole list (`ReplicateItems`) and anything waiting on `AH.WhenIdle(name, fn)` (your own auctions' read,
+`OwnedAuctions.lua` `OW.AskWhenFree`) go only once the queue is empty. The game's parts are Flow functions the
+self-tests stand in for: `AH.IsOpen`, `AH.Ready` (the search slot), `AH.Send`, `AH.Keep`, and on Flow Auctions'
+side `P.AtHouse` and `P.PostNow`; `P.Hold` is Post's gate (`P.Fresh`, the row priced again by `P.RowNow` when the
+answer came after it was made). `AH.Answer(id, row)` takes an answer for the search in flight or for any item still
+queued. Each visit keeps its own lines (`AH.Note`, `ns.db.ah.visits`, the last `AH.VISITS`): every search with its kind,
+each answer, wait, retry and hold, each post with the age of its price; the diagnostics' "auction visit" section.
+
 `Modules/Items/Trader.lua` (`ns.trader`, the Flow Trader view): Auction.lua's full read hands it every listing
 (`T.ReadStart` / `T.ReadListing` / `T.ReadDone`); `T.Listing` and `T.Deals` (pure) find listings under the vendor's
 price or at half the item's usual price (`T.Usual`, from the price history). A purchase is a job of clicks:
