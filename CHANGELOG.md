@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.51.6
+
+- **A window's cog opens its own settings** (not checked in game yet). "Can we actually have it go to the specific
+  setting that we are clicking on?" The cog beside a Flow window's title (and "All ...
+  settings" at the end of its right-click menu) now opens Options > AddOns > Flow > On their windows, scrolled to that
+  window's settings, which glow for a few seconds. It used to open the main Flow page at the top. Every window with
+  settings of its own works the same way; a window with none has no cog. `/flow settings suggest` scrolls the same
+  surer way on a client without sub-pages.
+
 ## 26.51.5
 
 - **Flow Top Bar's items each have options of their own, and do more on a click** (not checked in game yet). "Each of

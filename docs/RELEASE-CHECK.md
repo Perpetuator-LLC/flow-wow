@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.4; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.6; unchecked)
 
+- [ ] (26.51.6) Open Flow Router (the world map) and click the cog beside its title; then Flow Seller's and Flow
+  Tracker's. **See:** Options opens at Flow > On their windows, scrolled so that window's settings are at the top,
+  glowing orange for a few seconds; not the main Flow page. `/reload`, `tools\read-diag.ps1`: "--- settings cog" names
+  the window, "asked windows (as a sub-page yes ...)", "shown: On their windows" and a scroll "got" equal to "wanted"
+  (or the range, near the end). A window with no settings of its own (Flow Copy) has no cog.
 - [ ] (26.51.4) `/flow report`. **See:** its last line says to paste it into a new issue at
   https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose, and chat names github.com/Perpetuator-LLC/flow-wow/issues.
   `/flow feedback`: a line under the text box names the same place; after Make the text, chat says it too.

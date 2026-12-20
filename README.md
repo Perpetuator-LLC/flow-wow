@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A window's cog opens its own settings** (26.51.6, not checked in game yet): the cog beside Flow Router's title
+  opens Options at Flow > On their windows, scrolled to Flow Router's settings and lighting them; every window's cog alike.
 - **Flow Top Bar items with options of their own** (26.51.5, not checked in game yet): right-click any item. Bag slots
   to drag bags on and off, and the game's bag bar hidden; click the hearthstone's icon to hearth; durability lists
   each item with a repair estimate; click Friends online or Guild online for those windows.

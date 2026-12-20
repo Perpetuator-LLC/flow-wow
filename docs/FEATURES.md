@@ -346,6 +346,8 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.51.6** A window's cog (beside its title) opens Options > AddOns > Flow > On their windows at that window's own settings, scrolled to them and glowing for a moment; Flow Router's opens Flow Router's (not checked in game). *The cog on a Flow window's title bar, or "All ... settings" in its right-click menu*
+
 - **26.51.5** Flow Top Bar: right-click any item for its own options; bag slots to drag bags on and off and "Hide the game's bag bar"; click the hearthstone's icon to use it; durability lists each item and a repair estimate, and sets when to warn; click Friends online for the friends list. *Right-click an item; click the hearthstone's icon*
 - **26.51.3** Flow Top Bar: a click on the calendar opens the game's calendar, on Guild online the guild window; "Other add-ons' minimap buttons" lists only real ones, by name and icon; reputation reads newer clients too. *Click the item*
 - **0.35.1052** Flow Top Bar's clock shows server time, local time or both, marked S or L; a click goes to the next. *Click the clock; right-click the bar, Clock*
@@ -405,6 +407,8 @@ list to walk through.
 - **0.35.90** Share what your Flow learned with every player: NPC places, game facts, recipes. *`/flow places share`, then tools\share-places.ps1; `/flow facts`*
 
 ## Diagnostics (for a report, and for developers)
+
+- **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 
 - **0.35.1035** Flow Look's presses in the diagnostics: your target after, and "range not known" where the game hides it. *`tools\read-diag.ps1`*
 - **0.35.1034** Whether drop chances are known: how many droppers an item's tooltip found and how many came with a chance. *The diagnostics log*

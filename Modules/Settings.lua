@@ -322,7 +322,7 @@ end
 function S.OpenRow(window)
     local h = S.HOMES[window]
     return { text = "All " .. (h and h.title or "its") .. " settings in Flow Settings", openFor = window,
-        tip = "Flow Settings, scrolled to this window's settings (they're also in this menu).",
+        tip = "Options > AddOns > Flow > On their windows, at this window's settings (they're also in this menu).",
         func = function() S:OpenFor(window) end }
 end
 -- Pure (but for the ticks' own get and set): a window's settings as menu rows, under `title`.
@@ -1647,8 +1647,9 @@ local function build(parent, filing, only)
         end
     end
     -- (0.35.1019) The ticks that live on one window: last, by window, each also in that window's own menu.
-    -- Still on the page, so the search finds them; S:OpenFor(window) scrolls here.
-    f.homeTop = {}
+    -- Still on the page, so the search finds them; S:OpenFor(window) scrolls here (26.51.6: on the sub-page
+    -- "On their windows", drawn by this same code).
+    f.homeTop, f.homeEnd = {}, {}
     -- (0.35.1041) The built-in rows with a home (homeRow) count too: a window with only those still has its part.
     local builtIn = {}
     for _, r in ipairs(rows) do if r.home then builtIn[r.home] = builtIn[r.home] or {}; table.insert(builtIn[r.home], r) end end
@@ -1673,6 +1674,7 @@ local function build(parent, filing, only)
                 _, y = check(f, y, x.label, x.note, x.tip, x.get, x.set)
             end
             buildingPlace, buildingAlso = nil, nil
+            f.homeEnd[h.key] = y   -- (26.51.6: where its part ends, for the glow its cog lights: S.Glow)
         end
     end
     y = y - 10
@@ -2085,30 +2087,158 @@ function S:Open(section)
     if InCombatLockdown() then ns:Print("Options can't open in combat.") return true end
     local opened = false
     local target = section and subCategory[section] or nil   -- (a sub-page: "suggest", or a topic's key)
+    local how, id = "none", nil
     if category and Settings and Settings.OpenToCategory then
         local at = target or category
-        opened = pcall(Settings.OpenToCategory, (at.GetID and at:GetID()) or at)
+        id = (at.GetID and at:GetID()) or at
+        how = "Settings.OpenToCategory"
+        opened = pcall(Settings.OpenToCategory, id)
     elseif canvas and InterfaceOptionsFrame_OpenToCategory then
+        how = "InterfaceOptionsFrame_OpenToCategory"
         opened = pcall(InterfaceOptionsFrame_OpenToCategory, canvas)
         pcall(InterfaceOptionsFrame_OpenToCategory, canvas)  -- (older clients need it twice)
     end
+    -- (26.51.6) What was asked of the game, for the diagnostics' "settings cog" lines (S.CogLines).
+    S.lastOpen = { section = section, sub = target ~= nil, how = how, id = id, ok = opened and true or false }
     if not opened then return false end
     if target then S.ShowSub(section) elseif canvas then S.ShowPage(S.Filing()) end
     refresh()
     if section == "suggest" and not target and frame and frame.scroll and frame.suggestTop then
-        C_Timer.After(0, function() frame.scroll:SetVerticalScroll(math.max(0, -frame.suggestTop - 10)) end)
+        S.ScrollPageTo(frame, frame.suggestTop)   -- (26.51.6: again until the page is laid out, as a cog's)
     end
     return true
 end
 
--- (0.35.1019) Flow Settings at one window's settings (from that window's menu or its title bar's cog).
-function S:OpenFor(window)
-    if not self:Open() then ns:Print("this client has no add-on options page") return false end
-    local top = frame and frame.homeTop and frame.homeTop[window]
-    if top and frame.scroll then
-        C_Timer.After(0, function() frame.scroll:SetVerticalScroll(math.max(0, -top - 10)) end)
+-- (26.51.6) Flow Settings at one window's settings, from that window's menu or its title bar's cog. "Can it
+-- actually go to the specific setting we're clicking on? Flow Router's cog opens the Flow Router settings."
+-- Until now it opened the main Flow page and asked for a scroll one frame later, before the game had laid the
+-- page out (its scroll range still 0), so the page stayed at its top: the general settings.
+-- Now: the game's Options at Flow's "On their windows" sub-page (S.COG_PAGE: only the windows' settings, by
+-- window), through Settings.OpenToCategory with the sub-category's ID (S:Open; never ShowUIPanel), scrolled
+-- to the window's part (S.ScrollPageTo, again each moment until the page is laid out), that part glowing
+-- for a few seconds (S.Glow). Driven by the window's settings home (its S.HOMES key) alone, never by which
+-- window it is. A client with no sub-pages opens the main page, which has the same part at its end.
+-- What was asked and what showed is kept for the diagnostics ("--- settings cog", S.CogLines).
+S.COG_PAGE = "windows"
+-- Pure: the scroll that brings a part whose top is `top` (a page's y, 0 or below) to the top of the page.
+function S.ScrollFor(top)
+    return math.max(0, -(tonumber(top) or 0) - 10)
+end
+-- Pure: has a scroll of `now` reached `want`, on a page whose scroll range is `range`? (A part in the last
+-- screenful can't come to the top: the end of the page is as far as it goes.)
+function S.ScrolledTo(now, want, range)
+    now, want, range = tonumber(now) or 0, tonumber(want) or 0, tonumber(range) or 0
+    if now >= want - 1 then return true end
+    return range > 0 and range < want and now >= range - 1
+end
+S.SCROLL_TRIES = 10
+-- Scrolls `page` to the part at `top`: now, and again every tenth of a second until it's there (the game lays
+-- a page out only once it's shown: until then its scroll range is 0 and a scroll is undone). rec: a record
+-- for the diagnostics, given the scroll asked for and what it got.
+function S.ScrollPageTo(page, top, rec)
+    local sc = page and page.scroll
+    if not sc then return false end
+    local want = S.ScrollFor(top)
+    local tries = 0
+    local function try()
+        tries = tries + 1
+        local range = sc:GetVerticalScrollRange() or 0
+        sc:SetVerticalScroll(math.min(want, range))
+        local now = sc:GetVerticalScroll() or 0
+        if rec then rec.want, rec.scrolled, rec.range, rec.tries = want, now, range, tries end
+        if S.ScrolledTo(now, want, range) or tries >= S.SCROLL_TRIES then return end
+        C_Timer.After(0.1, try)
     end
-    return top ~= nil
+    try()
+    return true
+end
+S.GLOW_SECS = 3
+-- Lights a window's part of `page` (its heading and its ticks) in Flow's accent, fading after a few seconds,
+-- so the eye lands on it. -> true when the page has that part.
+function S.Glow(page, window)
+    local top = page and page.homeTop and page.homeTop[window]
+    if not top then return false end
+    local bottom = (page.homeEnd and page.homeEnd[window]) or (top - 26)
+    local g = page.homeGlow
+    if not g then
+        g = page:CreateTexture(nil, "BACKGROUND")
+        local a = ns.theme and ns.theme.arrow or { 1, 0.6, 0 }
+        g:SetColorTexture(a[1], a[2], a[3], 0.16)
+        local ag = g:CreateAnimationGroup()
+        local fade = ag:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1); fade:SetToAlpha(0)
+        fade:SetStartDelay(S.GLOW_SECS); fade:SetDuration(1.5)
+        ag:SetScript("OnFinished", function() g:Hide(); g:SetAlpha(1) end)
+        g.fade = ag
+        page.homeGlow = g
+    end
+    g:ClearAllPoints()
+    g:SetPoint("TOPLEFT", page, "TOPLEFT", 8, top + 4)
+    g:SetSize(WIDTH - 24, math.max(22, top - bottom))
+    g:SetAlpha(1)
+    g:Show()
+    page.homeGlowKey = window
+    g.fade:Stop(); g.fade:Play()
+    return true
+end
+-- The page a window's settings open on: the "On their windows" sub-page where this client lists sub-pages,
+-- else the main page. -> the page and its name. Out of a fight only (it may build the page).
+function S.CogPage()
+    if subCanvas[S.COG_PAGE] and subCategory[S.COG_PAGE] then
+        return S.ShowSub(S.COG_PAGE), "On their windows"
+    end
+    if canvas then return S.ShowPage(S.Filing()), "the main page" end
+    return nil, "none"
+end
+function S:OpenFor(window)
+    local h = S.HOMES[window]
+    local rec = { window = window, title = h and h.title or tostring(window), at = time() }
+    ns.db.settings = ns.db.settings or {}
+    ns.db.settings.cogLast = rec
+    if InCombatLockdown() then
+        rec.shown = "nothing: in a fight"
+        ns:Print("Options can't open in combat.")
+        return false
+    end
+    S.lastOpen = nil
+    if not self:Open(S.COG_PAGE) then
+        rec.shown = "nothing: this client has no add-on options page"
+        ns:Print("this client has no add-on options page")
+        return false
+    end
+    local lo = S.lastOpen or {}
+    rec.asked, rec.how, rec.sub, rec.ok = S.COG_PAGE, lo.how, lo.sub, lo.ok
+    rec.id = lo.id ~= nil and tostring(lo.id) or nil
+    local page, name = S.CogPage()
+    rec.shown = name
+    local top = page and page.homeTop and page.homeTop[window]
+    rec.top = top
+    if not top then rec.shown = name .. ", which has no part for it" return false end
+    rec.glow = S.Glow(page, window)
+    S.ScrollPageTo(page, top, rec)
+    return true
+end
+-- (Diagnostics, "--- settings cog") the last cog or "All ... settings" row clicked: what it asked the game for
+-- and what showed; and what this client has to open a sub-page with.
+function S.CogLines()
+    local out = {}
+    local function has(t, k) return (type(t) == "table" and t[k]) and "yes" or "no" end
+    out[#out + 1] = string.format("this client: Settings.OpenToCategory %s, RegisterCanvasLayoutSubcategory %s; sub-page %q registered %s",
+        has(Settings, "OpenToCategory"), has(Settings, "RegisterCanvasLayoutSubcategory"), S.COG_PAGE,
+        subCategory[S.COG_PAGE] and "yes" or "no")
+    local r = ns.db and ns.db.settings and ns.db.settings.cogLast
+    if type(r) ~= "table" then
+        out[#out + 1] = "no cog clicked yet"
+        return out
+    end
+    out[#out + 1] = string.format("last: %s (%s) at %s: asked %s (as a sub-page %s, by %s, id %s, opened %s); shown: %s",
+        tostring(r.title), tostring(r.window), r.at and date("%Y-%m-%d %H:%M", r.at) or "?", tostring(r.asked),
+        r.sub and "yes" or "no", tostring(r.how), tostring(r.id), r.ok and "yes" or "no", tostring(r.shown))
+    if r.top then
+        out[#out + 1] = string.format("  its part at y %d: scroll wanted %d, got %d of range %d after %d tries; glow %s",
+            r.top, r.want or -1, r.scrolled or -1, r.range or -1, r.tries or 0, r.glow and "on" or "off")
+    end
+    return out
 end
 
 -- (Tests) the page's rows: Flow options and suggested WoW settings.

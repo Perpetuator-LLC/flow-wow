@@ -53,3 +53,67 @@ ns:Register("test", "click: a window's menu opens Flow Settings at its own setti
     end
     f:Hide()
 end)
+
+-- (26.51.6) A cog opens the game's Options at Flow's "On their windows" sub-page, scrolled to that window's
+-- part and the part glowing: "Flow Router's cog opens the Flow Router settings", not the general page.
+-- S.Open (Flow's own) is stood in for, so a test never opens the game's Options; the rest is the real code.
+ns:Register("test", "click: a title bar's cog opens Flow Settings at that window's part, scrolled and lit", function(t)
+    local S = ns.settings
+    if InCombatLockdown() then t:ok(true, "(in a fight: Options don't open; runs again out of one)") return end
+    t:eq(S.ScrollFor(-340), 330, "a part at y -340 comes to the top with a scroll of 330")
+    t:eq(S.ScrollFor(5), 0, "a part at the very top needs no scroll")
+    t:ok(not S.ScrolledTo(0, 330, 0), "a page not laid out yet (range 0) hasn't scrolled: try again")
+    t:ok(S.ScrolledTo(330, 330, 900), "there")
+    t:ok(S.ScrolledTo(200, 330, 200), "a part in the last screenful: the end of the page is as far as it goes")
+    ns.db.settings = ns.db.settings or {}
+    local keep = ns.db.settings.cogLast
+    local oldOpen = S.Open
+    for _, w in ipairs({ { "map", "Flow Router" }, { "seller", "Flow Seller" }, { "tracker", "Flow Tracker" } }) do
+        local key, title = w[1], w[2]
+        local f = CreateFrame("Frame")
+        local bar = ns.theme:TitleBar(f, title)
+        t:ok(bar.settingsCog ~= nil and bar.settingsHome == key, title .. "'s title bar has the cog, for its home " .. key)
+        if bar.settingsCog then
+            local asked
+            S.Open = function(_, section) asked = section S.lastOpen = { section = section, sub = true, how = "test", ok = true } return true end
+            local ok, err = pcall(bar.settingsCog:GetScript("OnClick"), bar.settingsCog)
+            S.Open = oldOpen
+            t:ok(ok, title .. ": the click runs (" .. tostring(err) .. ")")
+            t:eq(asked, S.COG_PAGE, title .. ": asks the game for the \"On their windows\" sub-page")
+            local rec = ns.db.settings.cogLast or {}
+            t:eq(rec.window, key, title .. ": the click is recorded for the diagnostics, by its home")
+            t:ok(rec.top ~= nil, title .. ": the page shown has its part (" .. tostring(rec.shown) .. ")")
+            local page = S.CogPage()
+            if page and rec.top then
+                t:eq(page.homeTop[key], rec.top, title .. ": the part asked for is its own, on the page shown")
+                t:ok(page.homeGlow and page.homeGlow:IsShown() and page.homeGlowKey == key, title .. ": its part glows")
+                local _, _, _, _, gy = page.homeGlow:GetPoint(1)
+                t:eq(gy, rec.top + 4, title .. ": the glow lies over its part")
+                t:eq(rec.want, S.ScrollFor(rec.top), title .. ": the scroll asked for brings its part to the top")
+                local range = page.scroll:GetVerticalScrollRange() or 0
+                t:near(page.scroll:GetVerticalScroll() or 0, math.min(rec.want, range), 1,
+                    title .. ": scrolled to it as far as the page lets it now (range " .. range .. ")")
+                page.homeGlow:Hide()
+            end
+        end
+        f:Hide()
+    end
+    S.Open = oldOpen
+    ns.db.settings.cogLast = keep
+    t:eq(S.HomeOfTitle("Flow Copy"), nil, "a window with no settings of its own has no cog")
+    local lines = S.CogLines()
+    t:ok(#lines >= 2 and lines[1]:find("OpenToCategory", 1, true) ~= nil, "the diagnostics say what this client has and the last cog")
+end)
+
+ns:Register("test", "taint: a cog opens the game's Options without touching the game's own", function(t)
+    local function secure(tbl, name)
+        if not issecurevariable then return true end
+        if tbl then return tbl[name] == nil or (issecurevariable(tbl, name) and true or false) end
+        return _G[name] == nil or (issecurevariable(name) and true or false)
+    end
+    t:ok(secure(nil, "Settings") and secure(nil, "SettingsPanel") and secure(nil, "ShowUIPanel") and secure(nil, "HideUIPanel"),
+        "Flow assigns none of the game's Options globals")
+    t:ok(Settings == nil or (secure(Settings, "OpenToCategory") and secure(Settings, "RegisterCanvasLayoutSubcategory")),
+        "Settings.OpenToCategory and RegisterCanvasLayoutSubcategory are still the game's own")
+    t:ok(secure(nil, "InterfaceOptionsFrame_OpenToCategory"), "the older client's opener too")
+end)
