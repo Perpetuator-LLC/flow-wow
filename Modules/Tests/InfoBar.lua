@@ -148,10 +148,10 @@ ns:Register("test", "info bar: what each item says, and n/a for what the game wo
     t:eq(text("rep", false), "None", "no faction watched: said so")
     t:eq(text("rep", { name = "Orgrimmar", min = 0, max = 3000, value = 1500 }), "Orgrimmar 50%", "the watched faction")
     t:eq(text("latency", 55), "55 ms", "latency")
-    t:eq(text("clock", { hour = 7, minute = 5 }), "07:05", "the clock")
+    t:ok(tostring(text("clock", { server = { hour = 7, minute = 5 }, mode = "server" })):find("^07:05 "), "the clock")
     t:eq(IB.Detail("hearth", 125), "Hearthstone: 3 min", "minutes round up")
     t:eq(IB.Detail("fps", nil), "Frame rate: not available", "unread: said so")
-    t:eq(IB.Detail("clock", { hour = 7, minute = 5, isLocal = true }), "Local time: 07:05", "whose clock it is")
+    t:eq(IB.Detail("clock", { localTime = { hour = 7, minute = 5 }, mode = "local" }), "Local time (L): 07:05", "whose clock it is")
     -- Unknown (nil: what a hidden value becomes) and the wrong kind of value: n/a, never an error or a zero.
     local all = {}
     for _, it in ipairs(IB.Items()) do all[#all + 1] = it.id end
@@ -330,8 +330,8 @@ ns:Register("test", "click: every kind of row in Flow Top Bar's menus does what 
 
         click(row(rows, "labels"), "Show labels")
         t:eq(d.infoBarLabels, true, "labels on")
-        click(row(rows, "clock"), "Clock: local time")
-        t:eq(d.infoBarClockLocal, true, "the clock in local time")
+        click(row(rows, "clockmode", "mode", "local"), "Clock: Local time")
+        t:eq(d.infoBarClock, "local", "the clock in local time")
         click(row(rows, "lock"), "Lock the free bar")
         t:eq(d.infoBarLocked, true, "locked")
 
@@ -647,4 +647,52 @@ ns:Register("test", "info bar: the diagnostics say which of the game's frames an
     t:ok(all:find("bag buttons: ", 1, true) and all:find("functions: ", 1, true) and all:find("GLOBAL_MOUSE_DOWN", 1, true),
         "bag buttons, functions and the mouse event are told")
     t:ok(all:find("unit frames: ", 1, true), "and Flow Unit Frames' choices")
+end)
+
+ns:Register("test", "info bar: the clock shows server time, local time or both, each marked S or L", function(t)
+    local IB = ns.infoBar
+    local v = { server = { hour = 18, minute = 5 }, localTime = { hour = 19, minute = 7 } }
+    v.mode = "server"; t:eq(IB.ClockText(v), "18:05 S", "server: marked S")
+    v.mode = "local"; t:eq(IB.ClockText(v), "19:07 L", "local: marked L")
+    v.mode = "both"; t:eq(IB.ClockText(v), "18:05 S  19:07 L", "both, each marked")
+    t:eq(IB.ClockText({ localTime = { hour = 1, minute = 2 }, mode = "both" }), "01:02 L", "both, the game won't say its time: local alone")
+    t:eq(IB.ClockText({ localTime = { hour = 1, minute = 2 }, mode = "server" }), nil, "server time unknown: n/a, never a made-up time")
+    t:eq(IB.NextClockMode("server"), "local", "a click: server to local")
+    t:eq(IB.NextClockMode("local"), "both", "local to both")
+    t:eq(IB.NextClockMode("both"), "server", "both back to server")
+    t:eq(IB.NextClockMode("nonsense"), "server", "anything else: server")
+    local tip = IB.ItemTip("clock", v)
+    local all = table.concat(tip, "\n")
+    t:ok(all:find("Server time (S): 18:05", 1, true) and all:find("Local time (L): 19:07", 1, true), "the tip names whose time is which")
+    t:ok(all:find("Click: server time", 1, true), "and what a click does")
+end)
+
+ns:Register("test", "click: a click on Flow Top Bar's clock goes server, local, both; the old tick carries over", function(t)
+    local IB = ns.infoBar
+    sandbox(function(d)
+        d.infoBarClockLocal = true
+        t:eq(IB.ClockMode(), "local", "the old \"Clock: local time\" tick reads as local")
+        d.infoBarClockLocal = nil
+        d.infoBarMetrics = "gold clock"
+        t:ok(pcall(IB.SetShown, true), "the bar on")
+        t:eq(IB.ClockMode(), "server", "server time at first")
+        local f
+        for _, b in ipairs(IB.Buttons()) do if b.id == "clock" and b:IsShown() then f = b end end
+        t:ok(f ~= nil, "the clock is on the bar")
+        if not f then return end
+        t:ok(f.text:GetText():find(" S", 1, true), "marked S")
+        t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton") and IB.ClockMode() == "local" and d.infoBarClock == "local", "a click: local, saved")
+        for _, b in ipairs(IB.Buttons()) do if b.id == "clock" and b:IsShown() then f = b end end
+        t:ok(f.text:GetText():find(" L", 1, true), "marked L")
+        t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton") and IB.ClockMode() == "both", "again: both")
+        t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton") and IB.ClockMode() == "server", "again: server")
+        t:ok(pcall(f:GetScript("OnClick"), f, "RightButton") and IB.ClockMode() == "server", "a right-click is its options, not the next time")
+        pcall(ns.menu.Close, ns.menu)
+        local rows, modes = IB.BarRows(), {}
+        for _, r in ipairs(rows) do if r.kind == "clockmode" then modes[r.mode] = r end end
+        t:ok(modes.server and modes["local"] and modes.both and modes.server.checked, "the bar's menu has all three, server ticked")
+        t:ok(modes.both and pcall(modes.both.func) and IB.ClockMode() == "both", "Both from the menu")
+        local okL, lines = pcall(IB.Lines)
+        t:ok(okL and table.concat(lines, "\n"):find("clock: mode both", 1, true), "the diagnostics tell the clock")
+    end)
 end)

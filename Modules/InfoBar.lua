@@ -760,26 +760,84 @@ reg("latency", { name = "Latency", icon = "Interface\\Icons\\INV_Misc_Gear_02", 
     value = function(v) v = count(v); if v then return v .. " ms" end end,
     detail = function(v) v = count(v); if v then return "Latency: " .. v .. " ms" end end })
 
-local function clock(v)
-    local h, m = num(tbl(v).hour), num(tbl(v).minute)
+-- The clock (0.35.1052: "it'd be nice if I could say show both server and local time, and or pick one ...
+-- with the single click option on there"). It shows the server's time, your computer's, or both
+-- (infoBarClock: "server" at first, "local", "both"; the bar's right-click, Clock). A click goes on to the
+-- next: server, local, both. With one shown, a small S or L after it says whose it is.
+-- read -> { server = { hour, minute } or nil (the game won't say), localTime = { hour, minute }, mode }
+IB.CLOCK_MODES = { { "server", "Server time" }, { "local", "Local time" }, { "both", "Both" } }
+function IB.ClockMode()
+    local d = saved()
+    for _, m in ipairs(IB.CLOCK_MODES) do if d.infoBarClock == m[1] then return m[1] end end
+    if d.infoBarClockLocal == true then return "local" end   -- (before 0.35.1052: one tick, "Clock: local time")
+    return "server"
+end
+-- Pure: the mode a click goes on to.
+function IB.NextClockMode(mode)
+    for i, m in ipairs(IB.CLOCK_MODES) do
+        if m[1] == mode then return IB.CLOCK_MODES[i % #IB.CLOCK_MODES + 1][1] end
+    end
+    return "server"
+end
+function IB.SetClockMode(mode)
+    for _, m in ipairs(IB.CLOCK_MODES) do
+        if m[1] == mode then
+            local d = db()
+            d.infoBarClock, d.infoBarClockLocal = mode, nil
+            IB.Refresh()
+            return true
+        end
+    end
+    return false
+end
+local function hm(t)
+    local h, m = num(tbl(t).hour), num(tbl(t).minute)
     if h and m then return string.format("%02d:%02d", h, m) end
+end
+-- Pure: the bar's words for a clock reading. -> "18:05 S", "19:05 L", "18:05 S 19:05 L" or nil
+function IB.ClockText(v, quiet)
+    quiet = quiet or ""
+    local s, l = hm(tbl(v).server), hm(tbl(v).localTime)
+    local mode = tbl(v).mode or "server"
+    local function tag(t, letter) return t .. " " .. quiet .. letter .. (quiet ~= "" and "|r" or "") end
+    if mode == "local" then return l and tag(l, "L") end
+    if mode == "both" then
+        if s and l then return tag(s, "S") .. "  " .. tag(l, "L") end
+        return (s and tag(s, "S")) or (l and tag(l, "L"))
+    end
+    return s and tag(s, "S")
 end
 reg("clock", { name = "Clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", order = 140, side = "right", alias = { "time" },
     timed = true,
     read = function()
-        if saved().infoBarClockLocal then
-            local t = date("*t")
-            return { hour = t.hour, minute = t.min, isLocal = true }
+        local t = date("*t")
+        local v = { localTime = { hour = t.hour, minute = t.min }, mode = IB.ClockMode() }
+        if GetGameTime then
+            local h, m = GetGameTime()
+            if num(h) and num(m) then v.server = { hour = num(h), minute = num(m) } end
         end
-        if not GetGameTime then return nil end
-        local h, m = GetGameTime()
-        return { hour = num(h), minute = num(m) }
+        return v
     end,
-    value = clock,
+    value = function(v) return IB.ClockText(v, IB.QuietColour()) end,
     detail = function(v)
-        local s = clock(v)
-        if s then return (v.isLocal and "Local time: " or "Server time: ") .. s end
-    end })
+        local s, l = hm(tbl(v).server), hm(tbl(v).localTime)
+        if not (s or l) then return nil end
+        local out = {}
+        if s then out[#out + 1] = "Server time (S): " .. s end
+        if l then out[#out + 1] = "Local time (L): " .. l end
+        return table.concat(out, ", ")
+    end,
+    extra = function(v)
+        local mode = tbl(v).mode or "server"
+        local name = "Server time"
+        for _, m in ipairs(IB.CLOCK_MODES) do if m[1] == mode then name = m[2] end end
+        local nxt = IB.NextClockMode(mode)
+        local nextName = nxt
+        for _, m in ipairs(IB.CLOCK_MODES) do if m[1] == nxt then nextName = m[2] end end
+        return { "On the bar: " .. name, "Click: " .. nextName:lower() .. " instead" }
+    end,
+    click = function() IB.SetClockMode(IB.NextClockMode(IB.ClockMode())) end,
+    clickTip = "Click: server time, local time, both, in turn. Right-click: this item's options" })
 
 -------------------------------------------------------------------------------
 -- The bar
@@ -1630,6 +1688,15 @@ function IB.Lines()
         tostring(IB.Shown()), dock(), IB.MinimapMode(), tostring(IB.Popped()), tostring(IB.PinnedOn()), tostring(IB.ProgressOn()),
         tostring(IB.HideBarsOn()), tostring(IB.FoldOn()), tostring(IB.HideAddonButtonsOn()))
     out[#out + 1] = "items: " .. tostring(d.infoBarMetrics or IB.DEFAULT)
+    -- (0.35.1052) The clock as the game gives it beside what the bar shows: "the tip says server time but the
+    -- bar doesn't show it" is told here (a tile left out for room, a server time the game won't give).
+    local gh, gm
+    if GetGameTime then gh, gm = GetGameTime() end
+    local clockShown = false
+    for _, b in ipairs(items) do if b.id == "clock" and b:IsShown() then clockShown = true end end
+    out[#out + 1] = string.format("clock: mode %s, GetGameTime %s:%s, local %s, on the bar %s (%s)", IB.ClockMode(),
+        tostring(num(gh)), tostring(num(gm)), date("%H:%M"), clockShown and "shown" or "not shown",
+        tostring(shownText.clock or "no text"):gsub("|", "!"))
     local frame = function(n) return type(_G[n]) == "table" end
     out[#out + 1] = "xp bars: " .. IB.Presence(IB.GAME_BARS, frame)
     out[#out + 1] = "bag buttons: " .. IB.Presence(IB.BAG_BUTTONS, frame)
@@ -1722,11 +1789,13 @@ function IB.BarRows()
             IB.Refresh()
         end, { tip = "\"21.8g Gold\" instead of \"21.8g\". Click an item to set it for that item alone." })
     end
-    parts[#parts + 1] = function()
-        return tick("clock", "Clock: local time", function() return saved().infoBarClockLocal == true end, function(on)
-            db().infoBarClockLocal = on and true or nil
-            IB.Refresh()
-        end)
+    parts[#parts + 1] = function() return { title = true, text = "Clock" } end
+    for _, m in ipairs(IB.CLOCK_MODES) do
+        parts[#parts + 1] = function()
+            return { kind = "clockmode", mode = m[1], text = m[2], radio = true, stay = true, checked = IB.ClockMode() == m[1],
+                refresh = function(it) it.checked = IB.ClockMode() == m[1] end,
+                func = function() IB.SetClockMode(m[1]) end }
+        end
     end
     parts[#parts + 1] = function()
         return tick("progress", IB.PROGRESS_LABEL, IB.ProgressOn, IB.SetProgress,

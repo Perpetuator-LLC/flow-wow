@@ -440,6 +440,7 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   (0.35.1014) The minimap with Flow Top Bar: `IB.MinimapMode` (game, at first: untouched; popup: faded by
   `IB.PopFadeGame` and moved under the location item by `IB.PopMove`, out of a fight, closed on `GLOBAL_MOUSE_DOWN`
   elsewhere unless pinned; game: untouched). Items may carry `click` (return "menu" for the options) and `clickTip`.
+  (0.35.1052) The clock: `IB.ClockMode` (`infoBarClock`: server, local, both), `IB.ClockText`, `IB.NextClockMode`; its "clock:" diagnostics line.
   (0.35.1051) `IB.Lines()` is the diagnostics' "--- top bar" (Diag.lua): which game frames and functions exist (`IB.Presence`).
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
 - Buttons edit mode (0.35.858, `Modules/ButtonsView.lua`, `ns.buttonEdit`): one switch, the Flow Buttons window open.

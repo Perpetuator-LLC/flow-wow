@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.1052
+
+- **Flow Top Bar's clock: server time, local time or both** (not checked in game yet). "It'd be nice if I could say
+  show both server and local time, and or pick one ... with the single click option on there."
+  - Click the clock to go from server time to local time to both, and round again. Right-click the bar, Clock, to pick
+    one. Your choice is kept; if you had ticked "Clock: local time" before, it starts on local.
+  - A small S or L after the time says whose it is; the tooltip names both ("Server time (S): 18:05, Local time (L):
+    19:07") and what a click does.
+  - Why the tooltip said server time while the bar seemed not to show it isn't known yet: the diagnostics' "--- top
+    bar" now has a "clock:" line with the game's server time, your local time and what the bar shows (or that the clock
+    was left off for room). A `/reload` puts it there.
+
 ## 0.35.1051
 
 - **The diagnostics tell what Flow Top Bar finds in the game** (not checked in game yet): a "--- top bar" section

@@ -1205,7 +1205,7 @@ whole list, one line a feature with where to click and the version it came in, a
   a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
   bars" fades the game's own while they do (0.35.1002).
-  Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the
+  Its clock shows server time, local time or both, marked S or L; click it for the next (0.35.1052). Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the
   game's bag and keyring buttons into it (0.35.1003).
 - **Flow Buffs** (0.35.974; off until you tick "List my buffs and their time left" or type `/flow buffs on`; not
   checked in game yet): a plain list under your player frame of the buffs on you with the time left, soonest

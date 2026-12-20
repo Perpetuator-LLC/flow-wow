@@ -300,6 +300,9 @@ master. Parts 1 to 4 are the ones that must pass.
   Add-on buttons on the bar; the location item has a magnifier. Click it: the minimap opens under it; click the map:
   stays; click elsewhere: closes. Pin it (right-click the location): stays. Click Add-on buttons: one menu, each row
   works. Get mail: "New". No blocked action, and nothing moves in a fight.
+- [ ] D9. **(0.35.1052)** Flow Top Bar with the clock. **See:** the time with a small S; hover: both times named. Click it:
+  local with L; again: both; again: server. Right-click the bar, Clock: the same three. `/reload`, then the diagnostics'
+  "clock:" line: the game's time and the bar's agree.
 - [ ] D3. **(0.35.1001, 0.35.1022)** `/flow infobar on`. **See:** the bar spans the screen; the minimap stays where the game
   (or its Edit Mode) put it; move it there yourself. Tick "Flow Top Bar at the bottom of the screen": it sits on top of
   the action bars.
