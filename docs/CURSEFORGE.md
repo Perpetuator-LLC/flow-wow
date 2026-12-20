@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Caravans and other walking quest givers:** each quest's step names its end of the path, says when you've found the group at the other end and what's offered there, and when they're next back once Flow has seen them go round (not checked in game yet).
 - **Flow Top Bar items with options of their own:** right-click any item; bag slots to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet bag reminder on your route (not checked in game yet).

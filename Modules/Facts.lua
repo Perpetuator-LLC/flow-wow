@@ -23,6 +23,8 @@
 --            their greeting had none of it         (Quests/WhoGives.lua, 0.35.867)
 --   escortFoes  the strongest enemy that attacked an escort, by its level
 --            (Quests/EscortFoes.lua, 0.35.869)
+--   walkers  a group that walks a path (a caravan): when it was at each end, a new spawn of it there,
+--            and how long it takes to come round (Quests/GiverEnds.lua, 26.51.7; only the times round are shared)
 --   dungeonLevels  a dungeon's levels as the game's group finder lists them
 --            (Nav/DungeonLevels.lua, 0.35.957)
 --   talentSpells  a spell a class trainer shows red until you take its talent
@@ -260,7 +262,7 @@ local shared
 function F.Shared()
     if shared then return shared end
     shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {},
-               profLacks = {} }
+               profLacks = {}, walkers = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
             for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
@@ -297,6 +299,8 @@ function F.Shared()
         F.SharedRep(shared, data)
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
+        -- (26.51.7) How long a walking group takes to come round (GiverEnds.lua).
+        if ns.giverEnds then ns.giverEnds.SharedInto(shared, data) end
         -- (0.35.957) A dungeon's levels as the game listed them (Nav/DungeonLevels.lua).
         if ns.dungeonLevels then ns.dungeonLevels.SharedInto(shared, data) end
         if ns.boons and ns.boons.SharedInto then ns.boons.SharedInto(shared, data) end   -- (0.35.1030)
@@ -443,6 +447,8 @@ end
 --   "G|questID|npcID|said|map|x|y"   where a giver who walks a path offered the quest (said 1) or had
 --                                     none of it on offer (said 0) (WhoGives.lua, 0.35.867)
 --   "A|questID|level|name"           the strongest enemy that attacked an escort (EscortFoes.lua, 0.35.869)
+--   "W|npcID|lap|half"               how long a walking group (known by its lowest NPC id) takes to come round to an end,
+--                                     and from one end to the other, in seconds, 0 = not known (GiverEnds.lua, 26.51.7)
 --   "D|areaID|wing|lo|hi"            a dungeon's levels as the game's group finder listed them (the wing may be
 --                                     empty, hi 0 when the game gave no top) (Nav/DungeonLevels.lua, 0.35.957)
 function F.ShareLines(facts, spots)
@@ -528,6 +534,10 @@ function F.ShareLines(facts, spots)
     if ns.dungeonLevels then
         for _, l in ipairs(ns.dungeonLevels.ShareLines(facts and facts.dungeonLevels)) do lines[#lines + 1] = l end
     end
+    -- (26.51.7) A walking group's times round: "W|npc|lap|half" (GiverEnds.lua).
+    if ns.giverEnds then
+        for _, l in ipairs(ns.giverEnds.ShareLines(facts and facts.walkers)) do lines[#lines + 1] = l end
+    end
     -- (0.35.1030) What an XP buff's own text said: "X|boon|pct|on|secs" (Boons.lua BN.ShareLines).
     if ns.boons and ns.boons.ShareLines and ns.db and ns.db.boons then
         for _, l in ipairs(ns.boons.ShareLines(ns.db.boons.seen)) do lines[#lines + 1] = l end
@@ -557,6 +567,7 @@ function F.Lines()
     local function n(t) local c = 0; for _ in pairs(t or {}) do c = c + 1 end; return c end
     out[#out + 1] = string.format("  reputation a kill: %d creature(s) of yours, %d came with Flow (/flow rep)", n(own.rep), n(sh.rep))
     out[#out + 1] = string.format("  where givers who walk a path offer their quests: %d quest(s) of yours, %d came with Flow", n(own.givers), n(sh.givers))
+    out[#out + 1] = string.format("  walking groups' times round: %d of yours, %d came with Flow", n(own.walkers), n(sh.walkers))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do
             out[#out + 1] = string.format("  %s: no trainer had %s up to level %d", class, name, lv)

@@ -287,7 +287,8 @@ end
 -- q: the quest source's entry ({ id, starter = { id, name, spawns, waypoints }, raw });
 -- points(spawnTables) -> map points; seen, talk: the records, or nil; now: time().
 -- (0.35.867) opts: { why = what the quest data says you lack (or nil), toWorld, own, shared
--- (tests: the facts and the map stand-in), companions (WG.Companions, 0.35.870) }.
+-- (tests: the facts and the map stand-in), companions (WG.Companions, 0.35.870), here (your spot), walkers and
+-- sharedWalk (tests: GiverEnds' records, 26.51.7) }.
 -- A giver who walks a path has the step where they were seen to offer it, else where their
 -- path starts (an escort's, or once they had nothing out on it: WG.OfferPlace), else along it.
 function WG.Decorate(g, q, points, seen, talk, now, opts)
@@ -300,7 +301,7 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
     local path = WG.PathSpawns(st.waypoints)
     local starts = points and st.spawns and points({ st.spawns }) or nil
     local ctx = { why = opts.why }
-    local said, quiet
+    local said, quiet, tag
     if path then
         local yes, no = WG.OfferSpots(q.id, opts.own, opts.shared)
         local kind, spots, away = WG.OfferPlace(starts, yes, no, talk, opts.toWorld, escort)
@@ -316,7 +317,7 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
             g.points = spots
             g.offerAt = "start"
             WG.offerAt[q.id] = "start"
-            g.text = WG.Tag(g.text, "where their path starts")
+            tag = "where their path starts"   -- (26.51.7: "at the north end of their path" once its ends are known, below)
             -- Talked to at the start since, and still nothing: the reason is elsewhere (the talk line says it).
             local here = type(talk) == "table" and (talk.n or 0) == 0 and talk.map and WG.AwayYards(talk, spots, opts.toWorld)
             if not (here and here <= WG.START_YARDS) then said = WG.StartLine(st.name, spots[1], away and talk or nil, away, escort) end
@@ -347,6 +348,17 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
         g.details = g.details or {}
         table.insert(g.details, 1, said)
     end
+    -- (26.51.7) Which end of the path it's offered at, where the group was seen, when it's next there
+    -- (GiverEnds.lua): first on its card. "If I need to run up there, it'd be great to know that now."
+    local side
+    if path and (g.offerAt == "start" or g.offerAt == "seen") and ns.giverEnds then
+        local okE, s = pcall(ns.giverEnds.Decorate, g, q, points, path, { companions = opts.companions, toWorld = opts.toWorld,
+            here = opts.here, now = now, store = opts.walkers, shared = opts.sharedWalk,
+            seenOf = opts.seenOf or function(id) if id == st.id and type(seen) == "table" then return seen end return WG.Seen(id) end,
+            talkOf = opts.talkOf or function(id) if id == st.id and type(talk) == "table" then return talk end return WG.Talk(id) end })
+        if okE then side = s end
+    end
+    if tag then g.text = WG.Tag(g.text, side and ("at the " .. side .. " end of their path") or tag) end
     if escort or path then WG.interest[q.id] = true end
     return g
 end
@@ -446,7 +458,10 @@ local function sighting(unit)
     local id = npcIdOf(unit)
     if not (id and WG.watch[id]) then return end
     local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
-    if pos then WG.NoteSeen(id, pos, GetSubZoneText and GetSubZoneText() or nil, time()) end
+    local sub = GetSubZoneText and ns.api.Safe(GetSubZoneText()) or nil
+    if pos then WG.NoteSeen(id, pos, sub, time()) end
+    -- (26.51.7) Which end of their path the group is at, and a new spawn of them (GiverEnds.lua).
+    if pos and ns.giverEnds then ns.giverEnds.Sighted(id, pos, sub, UnitGUID and ns.api.Safe(UnitGUID(unit)) or nil, time()) end
     -- (0.35.872) A giver you waited for and moved on from is back: their step comes back now.
     for _, rec in pairs(ns.db.quests.giverAway or {}) do
         if type(rec) == "table" and rec.npc == id and ns.nav and ns.nav.RequestCollect then

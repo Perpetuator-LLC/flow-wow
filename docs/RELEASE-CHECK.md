@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.6; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.7; unchecked)
 
+- [ ] (26.51.7) Desolace, with Bodyguard for Hire on the route: find the Gizelton caravan at its south end (by the
+  goblin vendor east of Shadowprey) and point at Cork or Rigger. **See:** the step reads "... (escort, at the north end
+  of their path)", and its card starts ""Bodyguard for Hire" is offered only at the north end of their path ...:
+  the arrow points there. Here at the south end (seen hh:mm), Rigger Gizelton offers "Gizelton Caravan"."
+  Gizelton Caravan (level 38) has its own step at the south end, and both steps say "both in one trip". After seeing
+  them at both ends (or one end twice), the step says "Next at the north end in about N min". `/reload`: the
+  diagnostics' "escorts and givers" lists "walking group of npc ...", each end's arrivals and any "came back (a new
+  spawn)".
 - [ ] (26.51.6) Open Flow Router (the world map) and click the cog beside its title; then Flow Seller's and Flow
   Tracker's. **See:** Options opens at Flow > On their windows, scrolled so that window's settings are at the top,
   glowing orange for a few seconds; not the main Flow page. `/reload`, `tools\read-diag.ps1`: "--- settings cog" names

@@ -308,7 +308,15 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    (`quests.giverAway`, per character) until they're seen (mouseover, target, nameplate) (0.35.872).
    On the way, the arrow leads along the giver's path when it's within `WG.LEAD_DETOUR` of the straight line
    (`g.leadPath`, `WG.LeadPoint`, `WG.LeadFor` from Nav.lua's steer, 0.35.873).
-   `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
+   The path's ends (`Modules/Quests/GiverEnds.lua`, 26.51.7): every giver's start on the path (`WG.Companions`), or
+   the start and the path's farthest point, each named by its side (`GE.Ends`, `GE.Side`); an end reaches
+   `GE.END_SHARE` of the distance between them. A step at its giver's end says which (`g.walkSide`), and a sighting
+   or talk of anyone in the group (`WG.watch` takes them all) elsewhere in the last `GE.HERE_SECS` puts
+   `GE.WrongEndLine` first on its card. Sightings and talks at an end are visits (`ns.db.facts.walkers`, by the
+   group's lowest NPC id; a new GUID for the same NPC is a reset): two at one end make a lap, one at each end half
+   of one, and `GE.Next` says when they're next at the step's end; the laps are shared as `W` lines. An escort
+   one level past the Quest levels limit on the same path as one on the route joins it (`GE.CycleMates`), and
+   `GE.OneTrip` tells both steps to go in one trip.   `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one
    row of the Flow Tracker, the Flow Router and the map's labels (`AR.FoldOf(plan)`: rows, `leadOf`,

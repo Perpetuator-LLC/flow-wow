@@ -414,7 +414,7 @@ function ES.Lines()
     end
     for id, kind in pairs(WG and WG.offerAt or {}) do
         out[#out + 1] = string.format("  quest %s's step: %s", tostring(id), kind == "seen" and "where its giver was seen to offer it"
-            or "where its giver's path starts (they had nothing out on it)")
+            or "where its giver's path starts (an escort's, or nothing on offer out on it)")
     end
     -- (0.35.872) Givers waited for where their path starts, and the route moved on.
     for quest, rec in pairs(ns.db.quests and ns.db.quests.giverAway or {}) do
@@ -422,6 +422,11 @@ function ES.Lines()
             out[#out + 1] = string.format("  quest %s: waited for its giver (npc %s) at %s, not seen: held until %s", tostring(quest), tostring(rec.npc),
                 date("%H:%M", rec.t or 0), date("%H:%M", (rec.t or 0) + (WG and WG.AWAY_SECS or 0)))
         end
+    end
+    -- (26.51.7) The ends of walking groups' paths: when they were at each end, a new spawn, the time round (GiverEnds.lua).
+    if ns.giverEnds then
+        local okG, lines = pcall(ns.giverEnds.Lines)
+        for _, l in ipairs(okG and lines or { "  walking groups' ends: " .. tostring(lines) }) do out[#out + 1] = l end
     end
     -- (0.35.869) What attacked each escort, and the level it's planned from (EscortFoes.lua).
     if ns.escortFoes then

@@ -14,6 +14,7 @@
     G  where a quest giver who walks a path offered a quest, or had none on offer (quest, NPC number, map spot)
     A  the strongest enemy that attacked an escort (quest, its level, its name)
     D  a dungeon's levels as the game's group finder listed them (area number, wing, lowest, highest)
+    W  how long a group that walks a path takes to come round, and from one end to the other (NPC number, seconds)
   Nothing about the player.
 
 .USAGE
@@ -87,7 +88,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -155,6 +156,12 @@ foreach ($l in $lines) {
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$lv) -or $lv -lt 1 -or $lv -gt 90 `
             -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
         if (-not $inFoes.ContainsKey("$quest") -or $inFoes["$quest"].hi -lt $lv) { $inFoes["$quest"] = @{ quest = $quest; hi = $lv; name = $f[3] } }
+    } elseif ($f[0] -eq 'W' -and $f.Count -eq 4) {
+        # How long a walking group takes to come round, and from one end to the other, in seconds; 0 = not known (Flow 26.51.7, GiverEnds.lua).
+        $npc = 0; $lap = 0; $half = 0
+        if (-not [int]::TryParse($f[1], [ref]$npc) -or $npc -le 0 -or -not [int]::TryParse($f[2], [ref]$lap) -or $lap -lt 0 -or $lap -gt 14400 `
+            -or -not [int]::TryParse($f[3], [ref]$half) -or $half -lt 0 -or $half -gt 7200 -or ($lap -eq 0 -and $half -eq 0)) { $bad++; continue }
+        $inWalk["$npc"] = @{ npc = $npc; lap = $lap; half = $half }
     } elseif ($f[0] -eq 'D' -and $f.Count -eq 5) {
         # A dungeon's levels as the game listed them (Flow 0.35.957, Nav/DungeonLevels.lua): hi 0 = no top given.
         $area = 0; $lo = 0; $hi = 0
@@ -183,7 +190,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -195,6 +202,11 @@ if (Test-Path $Out) {
         if ($m.Success) {
             $rep[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ npc = [int]$m.Groups[1].Value; faction = $m.Groups[2].Value
                 lo = [int]$m.Groups[3].Value; hi = [int]$m.Groups[4].Value; b = [int]$m.Groups[5].Value; name = $m.Groups[6].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- W\|(\d+)\|(\d+)\|(\d+)\s*$')
+        if ($m.Success) {
+            $walk[$m.Groups[1].Value] = @{ npc = [int]$m.Groups[1].Value; lap = [int]$m.Groups[2].Value; half = [int]$m.Groups[3].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- D\|(\d+)\|([^|]*)\|(\d+)\|(\d+)\s*$')
@@ -343,6 +355,15 @@ foreach ($key in $inXp.Keys) {
     if (-not $xp.ContainsKey($key)) { $xp[$key] = $x; $added++ }
     elseif ($x.pct -ne $xp[$key].pct -or $x.on -ne $xp[$key].on -or $x.secs -ne $xp[$key].secs) { $xp[$key] = $x; $updated++ }
 }
+# A walking group's times round: the latest word wins, a time not known (0) kept from before.
+foreach ($key in $inWalk.Keys) {
+    $n = $inWalk[$key]
+    if (-not $walk.ContainsKey($key)) { $walk[$key] = $n; $added++; continue }
+    $o = $walk[$key]; $changed = $false
+    if ($n.lap -gt 0 -and $n.lap -ne $o.lap) { $o.lap = $n.lap; $changed = $true }
+    if ($n.half -gt 0 -and $n.half -ne $o.half) { $o.half = $n.half; $changed = $true }
+    if ($changed) { $updated++ }
+}
 # A dungeon's levels: the game's latest word wins.
 foreach ($key in $inLevels.Keys) {
     $n = $inLevels[$key]
@@ -397,6 +418,8 @@ $noneKeys = @($none.Keys | Sort-Object { [int]$_ })
 foreach ($key in $noneKeys) { $r = $none[$key]; [void]$sb.AppendLine(('-- N|{0}|{1}|{2}' -f $r.npc, $r.kills, $r.name)) }
 $foeKeys = @($foes.Keys | Sort-Object { [int]$_ })
 foreach ($key in $foeKeys) { $e = $foes[$key]; [void]$sb.AppendLine(('-- A|{0}|{1}|{2}' -f $e.quest, $e.hi, $e.name)) }
+$walkKeys = @($walk.Keys | Sort-Object { [int]$_ })
+foreach ($key in $walkKeys) { $e = $walk[$key]; [void]$sb.AppendLine(('-- W|{0}|{1}|{2}' -f $e.npc, $e.lap, $e.half)) }
 $giverKeys = @($givers.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { ($_ -split '\|')[1] })
 foreach ($key in $giverKeys) {
     $parts = $key -split '\|'
@@ -490,6 +513,9 @@ foreach ($key in $foeKeys) {
     $namePart = $(if ($e.name) { ", name = `"$($e.name)`"" } else { '' })
     [void]$sb.AppendLine(('        [{0}] = {{ hi = {1}{2} }},' -f $e.quest, $e.hi, $namePart))
 }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    walkers = {')
+foreach ($key in $walkKeys) { $e = $walk[$key]; [void]$sb.AppendLine(('        [{0}] = {{ period = {1}, half = {2} }},' -f $e.npc, $e.lap, $e.half)) }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    givers = {')
 $giverQuests = @($givers.Keys | ForEach-Object { [int](($_ -split '\|')[0]) } | Sort-Object -Unique)

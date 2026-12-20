@@ -1728,7 +1728,7 @@ ns:Register("navGoal", "pickups", {
             return chainOf[q.id]
         end
         local function boonOf(q) return XB and XB.AllowsIn(boons ~= nil, boons, q.id) or nil end
-        local function wanted(q)
+        local function wantedBase(q)
             if boonOf(q) and q.starter and q.starter.spawns and (q.level or 0) <= ceiling then return true end
             return (new or low) and ((q.level or 0) >= floor or continues(q)) and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
@@ -1736,11 +1736,25 @@ ns:Register("navGoal", "pickups", {
         end
         local WG = ns.whoGives
         if WG then WG.watch, WG.interest, WG.offerAt = {}, {}, {} end
+        if ns.giverEnds then ns.giverEnds.groups, ns.giverEnds.last = {}, {} end
         -- (0.35.870) Who walks each path, every level included: a caravan's other givers are named on its step.
         local companions
         if WG and WG.Companions then
             local okC, c = pcall(WG.Companions, ordinary)
             companions = okC and c or nil
+        end
+        -- (26.51.7) An escort walked on the same path as one on your route, from its other end, comes onto the route
+        -- one level past the limit: you're there with the group anyway (GiverEnds.lua GE.CycleMates).
+        local mates = {}
+        if (new or low) and ns.giverEnds and ns.quests.IsEscortQuest then
+            local okM, m = pcall(ns.giverEnds.CycleMates, ordinary, wantedBase, ceiling, ns.quests.IsEscortQuest)
+            if okM and type(m) == "table" then mates = m end
+        end
+        local function wanted(q)
+            if wantedBase(q) then return true end
+            return mates[q.id] ~= nil and q.starter and q.starter.spawns
+                and not (ns.dungeons and ns.dungeons:Claims(q.id))
+                and not (ns.quests.handOver and ns.quests.handOver[q.id])
         end
         local herePos = ns.nav.PlayerPos and ns.nav:PlayerPos() or nil   -- (0.35.872: waiting where a giver's path starts)
         -- (0.35.867) What the quest data says you lack for a quest, in words (nil: nothing),
@@ -1767,6 +1781,10 @@ ns:Register("navGoal", "pickups", {
                 g.ahead = true
                 g.details[2] = ns.projection.Line(q.id) or g.details[2]
             end
+            if mates[q.id] and not wantedBase(q) then
+                g.cycleMate = mates[q.id]
+                g.details[2] = ns.giverEnds.MateLine(q.level, ceiling, mates[q.id])
+            end
             if boonOf(q) then XB.Decorate(g, boonOf(q), q.zoneId) end
             if (q.level or 0) < floor and continues(q) then
                 g.chain = continues(q)   -- (not the "low-level" kind: low(), below)
@@ -1784,7 +1802,8 @@ ns:Register("navGoal", "pickups", {
                 local id = q.starter.id
                 local talk = WG.Talk(id)
                 local why = talk and (talk.n or 0) == 0 and lacking(q) or nil
-                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(), { why = why, companions = companions })
+                pcall(WG.Decorate, g, q, function(tables) return (pointsFrom(tables)) end, WG.Seen(id), talk, time(),
+                    { why = why, companions = companions, here = herePos })
                 -- (0.35.872) Waited where their path starts and they didn't come: on to other steps for a while.
                 if WG.Away then pcall(WG.Away, g, q, herePos, time()) end
             end
@@ -1818,6 +1837,8 @@ ns:Register("navGoal", "pickups", {
                 end
             end
         end
+        -- (26.51.7) Two escorts on one path, one at each end, both on the route: take them in one trip.
+        if ns.giverEnds then pcall(ns.giverEnds.OneTrip, goals) end
         if RP then RP.last, RP.skipped = {}, {} end
         if RP and reps then
             local role = ns:LevelingRole()

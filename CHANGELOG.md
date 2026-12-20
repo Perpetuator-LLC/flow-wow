@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.51.7
+
+- **A caravan or other group that walks back and forth: each quest's step says which end it's offered at, and tells
+  you when you've found them at the other end** (not checked in game yet). "Flow just keeps pointing me to the
+  beginning of the escort, not down here at the bottom of the trail where they're sitting ... if I need to run up
+  there, it'd be great to know that now." Flow was pointing at the right end, but nothing on the step said so where you
+  stood.
+  - A walking giver's step names its end: "Cork Gizelton: accept "Bodyguard for Hire" (escort, at the north end of
+    their path)". Each giver on the path has their own end, and each quest's step goes to its own giver's end.
+  - When you've just seen the group (pointed at, targeted, its nameplate, or talked to) where the quest isn't
+    offered, the step says so first: ""Bodyguard for Hire" is offered only at the north end of their path (66.5,
+    37.5), by Cork Gizelton: the arrow points there. Here at the south end (seen 16:36), Rigger Gizelton offers
+    "Gizelton Caravan"." Out on the road between the ends, it says they don't offer it on the way.
+  - Flow keeps when it saw the group at each end, and a new spawn of them there (they vanish and come back). Once it
+    has seen them go round, the step says "Next at the north end in about 25 min". Until then it says nothing about
+    time. The time round is shared with `/flow places share`, as other game facts are.
+  - Two escorts on one path, one from each end, both on your route: both steps say to take them in one trip. The
+    other end's escort comes onto your route even when it's one level past the quests Flow usually gives you, since
+    you're there with the caravan anyway: Gizelton Caravan (level 38) for a level 35 now shows at the south end.
+
 ## 26.51.6
 
 - **A window's cog opens its own settings** (not checked in game yet). "Can we actually have it go to the specific

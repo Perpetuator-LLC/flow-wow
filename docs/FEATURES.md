@@ -181,6 +181,7 @@ list to walk through.
 
 ## Quests
 
+- **26.51.7** Walking groups (a caravan): each quest's step names its end of the path, says when you've found them at the other end and what's offered there, and when they're next at its end once Flow has seen them go round; two escorts on one path in one trip. *Just happens; diagnostics "escorts and givers"*
 - **0.35.950** Tidy up: one list of what is ready to hand in, what Flow cannot place, what you could drop and every quest thing you hold. *The Tidy up button in Flow Quest Log; `/flow tidy`*
 - **0.35.950** Quests your party shares are chosen, not all taken. *Flow Settings, In a group: "Accept everything my party shares"; `/flow questshare all`*
 - **0.35.939** The bonuses worth a detour, as the game itself states them. *`/flow boons`*

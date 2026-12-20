@@ -582,6 +582,11 @@ local function checkOffers(event)
         if event == "GOSSIP_SHOW" and C_GossipInfo and C_GossipInfo.GetText then say = ns.api.Safe(C_GossipInfo.GetText())
         elseif event == "QUEST_GREETING" and GetGreetingText then say = ns.api.Safe(GetGreetingText()) end
         pcall(WG.NoteTalk, npcId, npc.name, event, offered, time(), pos, type(say) == "string" and say or nil)
+        -- (26.51.7) A talk is a sighting too: which end of their path a walking group is at, and whether it offered quests there.
+        if ns.giverEnds and pos then
+            pcall(ns.giverEnds.Sighted, npcId, pos, GetSubZoneText and ns.api.Safe(GetSubZoneText()) or nil, guid, time(),
+                type(offered) == "table" and next(offered) ~= nil)
+        end
         local detail = event == "QUEST_DETAIL" and GetQuestID and ns.api.Safe(GetQuestID()) or nil
         pcall(WG.NoteOffers, npcId, npc, event, offered, detail, pos, function(qid)
             local qd = Q:QuestieGet("GetQuest", qid)

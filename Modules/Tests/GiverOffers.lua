@@ -14,6 +14,11 @@ local _, ns = ...
 local function toWorld(_, x, y) return 1, x * 1000, y * 1000 end
 local START = { map = 1, x = 0.665, y = 0.375 }
 local ROAD = { map = 1, x = 0.41, y = 0.79 }
+-- (26.51.7) The line of a step's card that has these words (the ends of the path may come first: GiverEnds.lua).
+local function any(details, words)
+    for _, d in ipairs(details or {}) do if type(d) == "string" and d:find(words, 1, true) then return d end end
+    return nil
+end
 
 -- Saved tables these tests write, put back after.
 local function keep(fn)
@@ -23,9 +28,13 @@ local function keep(fn)
     local WG = ns.whoGives
     local watch, interest, offerAt = WG.watch, WG.interest, WG.offerAt
     WG.watch, WG.interest, WG.offerAt = {}, {}, {}
+    local GE = ns.giverEnds   -- (26.51.7: the ends of the path a step is told about)
+    local groups, shown, last = GE.groups, GE.shown, GE.last
+    GE.groups, GE.shown, GE.last = {}, {}, {}
     local ok, err = pcall(fn)
     q.giverTalk, q.giverSeen, q.notOffered, f.givers = was.talk, was.seen, was.no, was.givers
     WG.watch, WG.interest, WG.offerAt = watch, interest, offerAt
+    GE.groups, GE.shown, GE.last = groups, shown, last
     if not ok then error(err, 0) end
 end
 
@@ -93,18 +102,20 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
         t:ok(#g.points == 1 and g.points[1] == START, "the step is where the path starts, not along it")
         t:ok(not g.patrol and not g.area, "not an area along the road")
         t:eq(g.offerAt, "start", "marked so (diagnostics)")
-        t:eq(g.text, "Accept: Test Bodyguard (escort, where their path starts)", "its words say so")
-        t:ok(g.details[1]:find("out on their path 487 yd from where it starts", 1, true)
-            and g.details[1]:find("Cork Tester gives it where the escort's path starts (66.5, 37.5), once they've walked back there and reset", 1, true),
-            "its card says why: " .. tostring(g.details[1]))
+        t:eq(g.text, "Accept: Test Bodyguard (escort, at the north end of their path)", "its words say so, and which end (26.51.7)")
+        local why = any(g.details, "out on their path 487 yd from where it starts")
+        t:ok(why and why:find("Cork Tester gives it where the escort's path starts (66.5, 37.5), once they've walked back there and reset", 1, true),
+            "its card says why: " .. tostring(why))
+        t:ok(g.details[1]:find('"Test Bodyguard" is offered only at the north end of their path (66.5, 37.5)', 1, true) ~= nil,
+            "and first, that the talk was at the other end (26.51.7): " .. tostring(g.details[1]))
         t:eq(g.escortQuest, 987654834, "the escort is marked for the planner")
-        t:ok(not g.details[1]:find("another player", 1, true), "and doesn't guess someone else is on it")
+        t:ok(not any(g.details, "another player"), "and doesn't guess someone else is on it")
         -- Seen offering it (your fact or a shared one): there.
         local own = { [987654834] = { n = 987654835, yes = { { map = 1, x = 0.6, y = 0.4 } }, no = {} } }
         local s = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
         WG.Decorate(s, q, points, nil, talk, 5060, { toWorld = toWorld, own = own, shared = {} })
         t:ok(#s.points == 1 and s.points[1].x == 0.6 and s.offerAt == "seen", "where they were seen to offer it")
-        t:ok(s.details[1]:find("has offered this quest here before", 1, true) ~= nil, "and says so")
+        t:ok(any(s.details, "has offered this quest here before") ~= nil, "and says so")
         -- (0.35.868) Nothing known yet: an escort's giver still has it where the path starts ("the caravan walked
         -- to 45.4, 75.3, disappeared and reappeared, and then had the quest"), with where they were last seen.
         local p = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
@@ -121,13 +132,13 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
         t:ok(w.patrol and #w.points == 3 and w.text:find("walks a path", 1, true), "a wanderer, nothing known: along the path")
         local w2 = { key = "pickup:987654839", title = "Wander", text = "Accept: Wander", details = {} }
         WG.Decorate(w2, wq, points, nil, talk, 5060, { toWorld = toWorld, own = {}, shared = {} })
-        t:ok(w2.offerAt == "start" and w2.details[1]:find("They give it where their path starts (66.5, 37.5)", 1, true) ~= nil,
+        t:ok(w2.offerAt == "start" and any(w2.details, "They give it where their path starts (66.5, 37.5)") ~= nil,
             "a wanderer with nothing out on the path: where it starts: " .. tostring(w2.details[1]))
         -- Nothing on the road before (a fact), and nothing right at the start since: the talk line says that.
         local again = { name = "Cork Tester", w = "GOSSIP_SHOW", n = 0, t = 5000, map = 1, x = 0.666, y = 0.376 }
         local r = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
         WG.Decorate(r, q, points, nil, again, 5060, { toWorld = toWorld, own = { [987654834] = { n = 1, yes = {}, no = { ROAD } } }, shared = {} })
-        t:ok(r.offerAt == "start" and r.details[1]:find("The game didn't say why", 1, true) ~= nil,
+        t:ok(r.offerAt == "start" and any(r.details, "The game didn't say why") ~= nil,
             "at the start with nothing too: the step stays there and says the game didn't say why: " .. tostring(r.details[1]))
     end)
 end)

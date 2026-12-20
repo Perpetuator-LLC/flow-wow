@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Caravans and other walking quest givers: the right end, said plainly** (26.51.7, not checked in game yet): each
+  quest's step names which end of the path it's offered at. If you find the group at the other end, the step says so
+  and what's offered there. Once Flow has seen them go round, it says when they're next at your end. Two escorts on
+  one road come in one trip.
 - **A window's cog opens its own settings** (26.51.6, not checked in game yet): the cog beside Flow Router's title
   opens Options at Flow > On their windows, scrolled to Flow Router's settings and lighting them; every window's cog alike.
 - **Flow Top Bar items with options of their own** (26.51.5, not checked in game yet): right-click any item. Bag slots
