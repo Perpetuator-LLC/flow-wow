@@ -328,6 +328,11 @@ master. Parts 1 to 4 are the ones that must pass.
   Add-on buttons on the bar; the location item has a magnifier. Click it: the minimap opens under it; click the map:
   stays; click elsewhere: closes. Pin it (right-click the location): stays. Click Add-on buttons: one menu, each row
   works. Get mail: "New". No blocked action, and nothing moves in a fight.
+- [ ] D11. **(26.51.5)** Flow Top Bar with Bags, Hearthstone, Durability and Friends online. Right-click each. **See:** its own
+  options first. Bags, Show bag slots: a strip under it; drag a bag onto an empty slot: it goes on; drag one off: it
+  comes off; in a fight a line says after it. Hide the game's bag bar: the game's bag buttons gone, back when unticked.
+  Click the hearthstone's icon: you hearth (no blocked action, also after a fight). Durability's tooltip: every item,
+  worst first; after a repairer, "Repair: about ...". Click Friends online: the friends list.
 - [ ] D10. **(26.51.3)** Flow Top Bar with Calendar, Guild online, Reputation and Other add-ons' minimap buttons. **See:** a click
   on the calendar opens the game's calendar, on Guild online the guild window (in a fight: a line saying after it); the
   reputation item names the faction you watch; the minimap-buttons menu lists your add-ons by name and icon, no Questie

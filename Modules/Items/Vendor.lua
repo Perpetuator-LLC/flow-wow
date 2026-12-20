@@ -924,6 +924,7 @@ function V:AutoRepair(final)
     local d = V.RepairDecision(CanMerchantRepair() and needed ~= false, cost, have, ns.db.sell.autoRepair ~= false)
     lastRepair = d
     if d == "repair" then
+        if ns.repair and ns.repair.NoteCost then pcall(ns.repair.NoteCost, cost) end   -- (26.51.5: Flow Top Bar's estimate)
         RepairAllItems()
         ns:Print("repaired your gear for " .. money(cost))
         ns:Log("repair", "repaired for " .. tostring(cost))

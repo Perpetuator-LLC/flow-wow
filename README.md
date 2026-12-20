@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Top Bar items with options of their own** (26.51.5, not checked in game yet): right-click any item. Bag slots
+  to drag bags on and off, and the game's bag bar hidden; click the hearthstone's icon to hearth; durability lists
+  each item with a repair estimate; click Friends online or Guild online for those windows.
 - **Where to send a problem, everywhere** (26.51.4, not checked in game yet): `/flow report`, Flow Feedback,
   `/flow help` and the end of Flow Settings all point at [the issue forms](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).
 - **Your bag marks and Flow Auctions' Sell list agree on what to post** (26.51.2, not checked in game yet): one rule,
@@ -1144,6 +1147,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
   bars" fades the game's own while they do (0.35.1002).
+  Right-click any item for its own options: the bags' slots strip (drag bags on and off) and "Hide the game's bag bar", which hearth to use, when durability warns; click the hearthstone's icon to use it, Friends online for the friends list; durability's tooltip lists each item and a repair estimate (26.51.5).
   Click the calendar for the game's calendar, Guild online for the guild window; "Other add-ons' minimap buttons" gathers only real ones, by name and icon (26.51.3).
   Its clock shows server time, local time or both, marked S or L; click it for the next (0.35.1052). Click its free-slots item to open every bag (Shift: the keyring); "Fold the game's bag buttons into one" folds the
   game's bag and keyring buttons into it (0.35.1003).

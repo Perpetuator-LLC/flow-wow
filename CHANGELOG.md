@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.51.5
+
+- **Flow Top Bar's items each have options of their own, and do more on a click** (not checked in game yet). "Each of
+  those little sections has further options."
+  - Right-click any item: its own options come first, then its label and place, then the bar's options, each group
+    in its own pop-out.
+  - **Bags:** "Show bag slots" puts a strip under the item with your backpack, your four bag slots and the keyring.
+    Click a slot to open that bag. Drag a bag onto a slot to put it on, or drag one off to swap it (not in a fight).
+    "Hide the game's bag bar" makes the game's bag buttons see-through and unclickable while the item is on the
+    bar.
+  - **Hearthstone:** a click on its icon uses it. The tooltip says where it takes you and when it's ready. If you have
+    more than one (a shaman's Astral Recall), its options choose which.
+  - **Durability:** the tooltip lists every item you wear, the most worn first. It gives a repair cost worked out from
+    what your last repairer asked (the game only tells the cost at a repairer). Its options set when Flow warns
+    (under 10, 20, 30 or 50%) or turn the warning off.
+  - **Friends online:** a click opens the game's friends list; the tooltip names who's online and where.
 ## 26.51.4
 
 - **Every place Flow tells you where to send a problem now names it: GitHub's issue forms** (not checked in game yet):

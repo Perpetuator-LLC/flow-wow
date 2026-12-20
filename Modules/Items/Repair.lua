@@ -52,12 +52,77 @@ local function readSlot(slot)
 end
 R.ReadSlot = readSlot   -- (Flow Top Bar reads the most worn item now, not R:State's two-second copy)
 
+-- (26.51.5) When to warn, chosen on Flow Top Bar's durability item ("Warn under 30%"): ns.db.sell.repairAt,
+-- a share; none saved, R.THRESHOLD. R.Worst and R.Low keep R.THRESHOLD when not told (their tests); R:State
+-- passes this.
+R.WARN_AT = { 0.10, 0.20, 0.30, 0.50 }
+function R.Threshold()
+    local v = ns.db and ns.db.sell and tonumber(ns.db.sell.repairAt)
+    if v and v > 0 and v < 1 then return v end
+    return R.THRESHOLD
+end
+
+-- (26.51.5: "the durability one could probably show you details") Pure: every worn item with durability,
+-- worst first: { { slot, pct, cur, max } }. read(slot) -> cur, max, as R.Worst.
+function R.Slots(read)
+    local out = {}
+    for _, s in ipairs(SLOTS) do
+        local cur, max = read(s)
+        if type(cur) == "number" and type(max) == "number" and max > 0 then
+            out[#out + 1] = { slot = s, pct = cur / max, cur = cur, max = max }
+        end
+    end
+    table.sort(out, function(a, b) if a.pct ~= b.pct then return a.pct < b.pct end return a.slot < b.slot end)
+    return out
+end
+-- Pure: the durability points missing on everything you wear.
+function R.Missing(read)
+    local n = 0
+    for _, x in ipairs(R.Slots(read)) do n = n + (x.max - x.cur) end
+    return n
+end
+-- Pure: a repair's cost per missing point, from what a repairer asked (nil: nothing to learn from).
+function R.Rate(cost, missing)
+    if type(cost) ~= "number" or type(missing) ~= "number" or cost <= 0 or missing <= 0 then return nil end
+    return cost / missing
+end
+-- Pure: the copper a repair would cost now at that rate.
+function R.Estimate(rate, missing)
+    if type(rate) ~= "number" or type(missing) ~= "number" then return nil end
+    return math.floor(rate * missing + 0.5)
+end
+-- The game tells a repair's cost only at a repairer (GetRepairAllCost): what one asked, per missing point,
+-- is kept for this character, so Flow Top Bar can say "about 1g 20s" anywhere. Learned at each repairer
+-- (and by auto-repair, Vendor.lua, just before it repairs).
+ns:PerCharacter("repairCost")
+ns:OnLoad(function() ns.db.repairCost = type(ns.db.repairCost) == "table" and ns.db.repairCost or {} end)
+function R.NoteCost(cost)
+    local rate = R.Rate(tonumber(cost), R.Missing(readSlot))
+    if rate and ns.db and type(ns.db.repairCost) == "table" then
+        ns.db.repairCost.rate, ns.db.repairCost.at = rate, time()
+    end
+    return rate
+end
+-- -> copper (0: nothing worn), or nil (no repairer seen yet)
+function R.CostGuess()
+    local rate = ns.db and type(ns.db.repairCost) == "table" and ns.db.repairCost.rate or nil
+    return R.Estimate(rate, R.Missing(readSlot))
+end
+ns:On("MERCHANT_SHOW", function()
+    if not (CanMerchantRepair and GetRepairAllCost) then return end
+    local ok, can = pcall(CanMerchantRepair)
+    if not (ok and A.Safe(can)) then return end
+    local okC, cost = pcall(GetRepairAllCost)
+    if okC then R.NoteCost(A.Safe(cost)) end
+end)
+
 local cache, cacheAt = nil, -999
 function R:State()
     local now = GetTime()
     if cache and now - cacheAt < 2 then return cache end
-    local pct, slot, low = R.Worst(readSlot)
-    cache, cacheAt = { pct = pct, slot = slot, low = low, warn = R.Low(pct) }, now
+    local th = R.Threshold()
+    local pct, slot, low = R.Worst(readSlot, th)
+    cache, cacheAt = { pct = pct, slot = slot, low = low, warn = R.Low(pct, th) }, now
     return cache
 end
 
@@ -68,7 +133,7 @@ function R:On() return not (ns.db.sell and ns.db.sell.repairWarn == false) end
 -- vendor list is still loading; hearth = the hearthstone estimate line or nil.
 function R.Lines(st, item, near, scanning, hearth, autoRepair)
     local out = { string.format("%s is at %d%% durability%s.", item or "An item you wear", math.floor(st.pct * 100 + 0.5),
-        (st.low or 0) > 1 and string.format(" (%d items under %d%%)", st.low, R.THRESHOLD * 100) or "") }
+        (st.low or 0) > 1 and string.format(" (%d items under %d%%)", st.low, math.floor(R.Threshold() * 100 + 0.5)) or "") }
     if near then
         out[#out + 1] = string.format("Nearest repair Flow knows: %s, about %d yd.", near.name, near.yards)
     elseif scanning then
@@ -159,7 +224,22 @@ ns:On("PLAYER_LOGIN", function() if C_Timer then C_Timer.After(8, check) end end
 
 ns:Register("setupItem", "repairWarn", {
     order = 17.5, label = "Warn early when gear wears out",
-    why = "When anything you wear drops under 20% durability, an anvil shows above Flow's key and the route gets a step at the nearest repair vendor Flow knows.",
+    why = "When anything you wear drops under 20% durability (or what you chose on Flow Top Bar's durability item), an anvil shows above Flow's key and the route gets a step at the nearest repair vendor Flow knows.",
     isOn = function() return R:On() end,
     set = function(on) ns.db.sell.repairWarn = on; wasLow = nil; check() end,
 })
+
+-- (26.51.5) From Flow Top Bar's durability item: warn under this share (a choice of R.WARN_AT), or not at all.
+function R.SetThreshold(v)
+    if not (ns.db and ns.db.sell) then return end
+    ns.db.sell.repairAt = (type(v) == "number" and v ~= R.THRESHOLD) and v or nil
+    ns.db.sell.repairWarn = nil
+    wasLow = nil
+    check()
+end
+function R.SetWarn(on)
+    if not (ns.db and ns.db.sell) then return end
+    if on then ns.db.sell.repairWarn = nil else ns.db.sell.repairWarn = false end
+    wasLow = nil
+    check()
+end

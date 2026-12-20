@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Top Bar items with options of their own:** right-click any item; bag slots to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet bag reminder on your route (not checked in game yet).
 - **One choice per profession:** Level it as I go, Level it fast (Flow plans what to learn, buy and make, and the

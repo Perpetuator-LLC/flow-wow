@@ -346,6 +346,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.51.5** Flow Top Bar: right-click any item for its own options; bag slots to drag bags on and off and "Hide the game's bag bar"; click the hearthstone's icon to use it; durability lists each item and a repair estimate, and sets when to warn; click Friends online for the friends list. *Right-click an item; click the hearthstone's icon*
 - **26.51.3** Flow Top Bar: a click on the calendar opens the game's calendar, on Guild online the guild window; "Other add-ons' minimap buttons" lists only real ones, by name and icon; reputation reads newer clients too. *Click the item*
 - **0.35.1052** Flow Top Bar's clock shows server time, local time or both, marked S or L; a click goes to the next. *Click the clock; right-click the bar, Clock*
 - **0.35.1051** The diagnostics' "--- top bar" says which game frames and functions Flow Top Bar finds and what it faded. *`tools\read-diag.ps1`*

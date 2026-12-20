@@ -47,6 +47,9 @@ ns:Register("infoBarItem", "flowtestbroken", { name = "Broken (test)", order = 9
 ns:Register("infoBarItem", "flowtestgood", { name = "Good (test)", order = 9002, class = "FLOWTEST", side = "right",
     alias = { "flowtestalias" },
     value = function(v) if type(v) == "number" then return v .. "!" end end })
+-- (26.51.5) One with its own options: a row that fails, one that works.
+ns:Register("infoBarItem", "flowtestmenu", { name = "Menu (test)", order = 9003, class = "FLOWTEST",
+    menu = { function() error("row") end, function() return { kind = "own", text = "Own option" } end } })
 
 ns:Register("test", "info bar: chosen items read from a line of words", function(t)
     local IB = ns.infoBar
@@ -774,4 +777,178 @@ ns:Register("test", "click: Flow Top Bar's calendar and guild items open the gam
         pcall(ns.menu.Close, ns.menu)
     end)
     t:ok(secure("ToggleCalendar") and secure("ToggleGuildFrame") and secure("GameTimeFrame"), "still the game's own after the clicks")
+end)
+
+-- 26.51.5: "each of those little sections has further options".
+ns:Register("test", "info bar: an item's own options come first in its menu, then its place, then the bar's", function(t)
+    local IB = ns.infoBar
+    local rows = IB.ItemRows("flowtestmenu")
+    t:ok(rows[1] and rows[1].title and rows[1].text == "Menu (test)", "under the item's name")
+    t:ok(rows[2] and rows[2].kind == "own", "its own option first; the one that failed is left out")
+    local kinds = {}
+    for _, r in ipairs(rows) do if r.kind then kinds[r.kind] = true end end
+    t:ok(kinds.label and kinds.remove and kinds.dock and kinds.clockmode, "then its label and place, then the bar's own options")
+    local function has(id, kind)
+        for _, r in ipairs(IB.ItemRows(id)) do if r.kind == kind then return true end end
+        return false
+    end
+    t:ok(has("bags", "bagSlots") and has("bags", "fold"), "the bags: bag slots and the game's bag bar")
+    t:ok(has("hearth", "hearthNone") or has("hearth", "hearthPick"), "the hearthstone: which to use")
+    t:ok(has("durability", "warnAt"), "durability: when to warn")
+end)
+
+ns:Register("test", "info bar: the bag slots strip: the backpack, four slots, the keyring; a click puts a bag on or opens it", function(t)
+    local IB = ns.infoBar
+    t:eq(table.concat(IB.StripBags(true), " "), "0 1 2 3 4 " .. IB.KEYRING, "with a keyring")
+    t:eq(#IB.StripBags(false), 5, "without one")
+    t:eq(IB.SlotClick(2, true), "put", "a bag on the cursor goes into the slot")
+    t:eq(IB.SlotClick(2, false), "open", "else the bag opens")
+    t:eq(IB.SlotClick(0, true), "open", "the backpack can't be swapped")
+    t:ok(type(IB.BagInvSlot(1)) == "number", "a bag slot's equipment slot")
+    local icon, lines = IB.SlotLook(0)
+    t:ok(icon and lines and lines[1] == "Backpack", "the backpack says what it is")
+end)
+
+ns:Register("test", "click: the bag item's Show bag slots and Hide the game's bag bar; swaps only out of a fight; nothing tainted", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    local function secure(name)
+        if _G[name] == nil or not issecurevariable then return true end
+        return issecurevariable(name) and true or false
+    end
+    sandbox(function(d, calls)
+        local done = {}
+        with(IB, "BagCall", function(kind, bag) done[#done + 1] = kind .. " " .. tostring(bag); return true end, function()
+            t:eq(IB.BagAction("put", 2, true), nil, "no swap in a fight")
+            t:ok(calls.said[#calls.said]:find("after the fight", 1, true), "and says so")
+            t:eq(IB.BagAction("open", 2, true), "open", "a bag still opens in one")
+            t:eq(IB.BagAction("pick", 3, false), "pick", "out of a fight: the bag onto the cursor")
+            done = {}
+            d.infoBar, d.infoBarMetrics = true, "bags clock"
+            t:ok(pcall(IB.Refresh), "the bar with the bag item")
+            local row
+            for _, r in ipairs(IB.ItemRows("bags")) do if r.kind == "bagSlots" then row = r end end
+            t:ok(row and not row.checked and pcall(row.func) and IB.BagSlotsOn(), "Show bag slots: on")
+            local strip = IB.BagSlotStrip()
+            t:ok(strip and strip:IsShown(), "the strip is up")
+            local b1
+            for _, b in ipairs(strip and strip.buttons or {}) do if b:IsShown() and b.bag == 1 then b1 = b end end
+            t:ok(b1 ~= nil, "with bag slot 1")
+            if b1 then
+                t:ok(pcall(b1:GetScript("OnClick"), b1, "LeftButton") and done[#done] == "open 1", "a click opens that bag")
+                t:ok(pcall(b1:GetScript("OnReceiveDrag"), b1) and done[#done] == "put 1", "a bag dropped on it goes on")
+                t:ok(pcall(b1:GetScript("OnDragStart"), b1) and done[#done] == "pick 1", "dragged off: onto the cursor")
+                t:ok(pcall(b1:GetScript("OnEnter"), b1) and pcall(b1:GetScript("OnLeave"), b1), "its tooltip")
+            end
+            t:ok(row and pcall(row.func) and not IB.BagSlotsOn() and not strip:IsShown(), "off: the strip goes")
+            local fold
+            for _, r in ipairs(IB.ItemRows("bags")) do if r.kind == "fold" then fold = r end end
+            t:ok(fold and pcall(fold.func) and IB.FoldOn() and calls.fold[#calls.fold] == true, "Hide the game's bag bar: faded")
+            t:ok(fold and pcall(fold.func) and not IB.FoldOn() and calls.fold[#calls.fold] == false, "off: back")
+        end)
+    end)
+    t:ok(secure("PutItemInBag") and secure("PickupBagFromSlot") and secure("ToggleBag") and secure("MainMenuBarBackpackButton")
+        and secure("CharacterBag0Slot") and secure("BagsBar"), "the game's bag functions and buttons are still its own")
+end)
+
+ns:Register("test", "info bar: the hearth item's icon is a secure button of its own, set out of a fight only", function(t)
+    local IB = ns.infoBar
+    t:eq(IB.HearthPick({ "item:6948", "spell:556" }, "spell:556"), "spell:556", "the one you chose")
+    t:eq(IB.HearthPick({ "item:6948" }, "spell:556"), "item:6948", "chosen but not yours: the first you have")
+    t:eq(IB.HearthPick({}, "item:6948"), nil, "none: nothing")
+    local a = IB.HearthAttrs("item:6948")
+    t:ok(a and a.type1 == "item" and a.item == "item:6948" and a.type == nil, "the left button uses the item, never a macro")
+    t:eq(IB.HearthAttrs("item:6948", true).item, "Hearthstone", "by name when Flow found it by name")
+    t:eq(IB.HearthAttrs("spell:556").type1, "spell", "a hearth spell is cast")
+    t:eq(IB.PlaceHearth(true), "later", "never moved in a fight")
+end)
+
+ns:Register("test", "click: the hearth item's icon: its button sits over it; a right-click gives the options", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    sandbox(function(d)
+        d.infoBar, d.infoBarMetrics = true, "hearth clock"
+        t:ok(pcall(IB.Refresh), "the bar with the hearth item")
+        local placed = IB.PlaceHearth(false)
+        local hb = IB.HearthButton()
+        if IB.HearthChoice() then
+            t:ok(placed == true and hb and hb:IsShown(), "you carry one: the button is over its icon")
+            t:ok(hb and hb:IsProtected(), "a secure button (only it may use an item)")
+            t:ok(hb and hb:GetAttribute("type1") ~= nil and hb:GetAttribute("type") == nil, "its left button only")
+            local opened
+            with(IB, "OpenItemMenu", function(id) opened = id end, function()
+                t:ok(hb and pcall(hb:GetScript("PostClick"), hb, "RightButton", false), "a right-click is no error")
+            end)
+            t:eq(opened, "hearth", "it opens the item's options")
+            t:ok(hb and pcall(hb:GetScript("OnEnter"), hb) and pcall(hb:GetScript("OnLeave"), hb), "its tooltip")
+        else
+            t:ok(placed == false and not (hb and hb:IsShown()), "none in your bags: no button")
+        end
+        local row
+        for _, r in ipairs(IB.ItemRows("hearth")) do if r.kind == "hearthPick" or r.kind == "hearthNone" then row = r end end
+        t:ok(row ~= nil, "its options say which it uses")
+        if row and row.kind == "hearthPick" then t:ok(pcall(row.func) and d.infoBarHearth == row.key, "a choice is kept") end
+        d.infoBar = false
+        pcall(IB.Refresh)
+        t:ok(not (hb and hb:IsShown()), "the bar off: the button goes")
+    end)
+end)
+
+ns:Register("test", "info bar: durability lists every worn item worst first, a repair estimate and when Flow warns", function(t)
+    local IB, R = ns.infoBar, ns.repair
+    local gear = { [1] = { 50, 100 }, [5] = { 19, 100 }, [16] = { 60, 60 }, [7] = { 0, 0 } }
+    local read = function(s) local g = gear[s]; if g then return g[1], g[2] end end
+    local slots = R.Slots(read)
+    t:eq(#slots, 3, "only items with durability")
+    t:ok(slots[1].slot == 5 and slots[2].slot == 1 and slots[3].slot == 16, "worst first")
+    t:eq(R.Missing(read), 131, "the points missing")
+    t:eq(R.Rate(2620, 131), 20, "what a repairer asked, per point")
+    t:eq(R.Rate(0, 131), nil, "nothing asked: nothing learned")
+    t:eq(R.Estimate(20, 10), 200, "the estimate now")
+    t:eq(R.Estimate(nil, 10), nil, "no repairer seen yet: none")
+    local lines = IB.DurabilityLines(slots, 2620, 0.2)
+    t:eq(lines[1], "Chest: 19%", "the worst first, by slot name")
+    t:ok(table.concat(lines, "\n"):find("Repair: about", 1, true), "the estimate")
+    t:eq(lines[#lines], "Flow warns under 20%", "when Flow warns")
+    lines = IB.DurabilityLines(slots, nil, nil)
+    t:ok(table.concat(lines, "\n"):find("shown at a repairer", 1, true) and lines[#lines] == "Flow doesn't warn",
+        "no repairer seen: said where; warning off: said so")
+end)
+
+ns:Register("test", "click: the durability item's Warn under and Don't warn", function(t)
+    local IB, R = ns.infoBar, ns.repair
+    if not (ns.db and ns.db.sell) then return end
+    local at, warn = ns.db.sell.repairAt, ns.db.sell.repairWarn
+    local ok, err = pcall(function()
+        local rows = {}
+        for _, r in ipairs(IB.ItemRows("durability")) do if r.kind == "warnAt" then rows[#rows + 1] = r end end
+        t:eq(#rows, #R.WARN_AT + 1, "a choice a share, and Don't warn")
+        local thirty
+        for _, r in ipairs(rows) do if r.share == 0.3 then thirty = r end end
+        t:ok(thirty and pcall(thirty.func) and math.abs(R.Threshold() - 0.3) < 0.001 and R:On(), "Warn under 30%")
+        t:ok(pcall(rows[#rows].func) and not R:On(), "Don't warn")
+    end)
+    ns.db.sell.repairAt, ns.db.sell.repairWarn = at, warn
+    pcall(R.SetWarn, warn ~= false)
+    ns.db.sell.repairAt, ns.db.sell.repairWarn = at, warn
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "click: Flow Top Bar's friends item opens the friends list and names who is online; nothing tainted", function(t)
+    local IB = ns.infoBar
+    t:eq(IB.FriendLine("Ann", 35, "Druid", "Ashenvale"), "Ann (35 Druid), Ashenvale", "name, level, class, where")
+    t:eq(IB.FriendLine("Bo"), "Bo", "just a name")
+    t:eq(IB.FriendLine(nil), nil, "no name: no line")
+    t:ok(pcall(IB.OnlineFriends), "this client's list reads")
+    if InCombatLockdown() then return end
+    sandbox(function()
+        local asked = {}
+        with(IB, "CallGame", function(kind, name) asked[#asked + 1] = kind .. " " .. name; return true end, function()
+            t:eq(IB.OpenGameWindow("friends", false), "ToggleFriendsFrame", "the game's own toggle")
+            asked = {}
+            t:ok(pcall(IB.ClickItem, "friends", "LeftButton") and asked[1] == "func ToggleFriendsFrame", "a click on the item opens it")
+        end)
+        pcall(ns.menu.Close, ns.menu)
+    end)
+    t:ok(not issecurevariable or _G.ToggleFriendsFrame == nil or issecurevariable("ToggleFriendsFrame"), "still the game's own")
 end)

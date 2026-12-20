@@ -324,7 +324,7 @@ reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\
     detail = function(v) v = num(v); if v and v >= 0 then return "Free bag slots: " .. v .. " (bags that take anything)" end end,
     -- (0.35.1003: "collapse all the bags and the keyring into one button, and integrate that with the bar")
     click = function() return IB.OpenBags(IsShiftKeyDown and IsShiftKeyDown()) end,
-    clickTip = "Click: open or close all your bags; Shift-click: the keyring. Right-click: this item's options" })
+    clickTip = "Click: open or close all your bags; Shift-click: the keyring. Right-click: bag slots, the game's bag bar and this item's options" })
 
 -- Every bag at once (the backpack's own toggle when the game has no all-bags one); `keys`: the keyring.
 -- Bag windows aren't UI panels, so opening them from here taints nothing. -> what was called, or nil
@@ -338,7 +338,7 @@ function IB.OpenBags(keys)
 end
 -- The game's bag buttons and the keyring, folded into this one while asked (ns.fade, as the XP bars).
 IB.BAG_BUTTONS = { "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot",
-    "CharacterBag3Slot", "KeyRingButton", "BagBarExpandToggle" }
+    "CharacterBag3Slot", "KeyRingButton", "BagBarExpandToggle", "CharacterReagentBag0Slot", "BagsBar" }
 IB.FOLD_LABEL = "Fold the game's bag buttons into one"
 
 IB.SLOT_NAMES = { [1] = "Head", [3] = "Shoulders", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
@@ -356,11 +356,25 @@ reg("durability", { name = "Durability", icon = "Interface\\Icons\\Trade_BlackSm
     end,
     value = function(v) local p = wornPct(v); if p then return p .. "%" end end,
     detail = function(v) local p = wornPct(v); if p then return "Durability: " .. p .. "% on the most worn item" end end,
+    -- (26.51.5: "the durability one could probably show you details") Every worn item, worst first; the repair
+    -- cost from what your last repairer asked (the game says it only at one); when Flow warns.
     extra = function(v)
-        local slot = num(tbl(v).slot)
-        if not (wornPct(v) and slot) then return {} end
-        return { "Most worn: " .. (IB.SLOT_NAMES[slot] or ("slot " .. slot)) }
-    end })
+        if not wornPct(v) then return {} end
+        return IB.DurabilityLines(ns.repair.Slots(ns.repair.ReadSlot), ns.repair.CostGuess(), ns.repair:On() and ns.repair.Threshold() or nil)
+    end,
+    clickTip = "Click: when to warn, and this item's options" })
+-- Pure: the durability tooltip's lines. slots: R.Slots; cost: copper or nil (no repairer seen); warnAt: a share or nil (off).
+function IB.DurabilityLines(slots, cost, warnAt)
+    local out = {}
+    for _, x in ipairs(slots or {}) do
+        out[#out + 1] = string.format("%s: %d%%", IB.SLOT_NAMES[x.slot] or ("slot " .. tostring(x.slot)), math.floor(x.pct * 100 + 0.5))
+    end
+    if cost and cost > 0 then out[#out + 1] = "Repair: about " .. ns.Money(cost) .. " (from what your last repairer asked)"
+    elseif cost == 0 then out[#out + 1] = "Nothing to repair"
+    elseif #out > 0 then out[#out + 1] = "Repair cost: shown at a repairer" end
+    out[#out + 1] = warnAt and string.format("Flow warns under %d%%", math.floor(warnAt * 100 + 0.5)) or "Flow doesn't warn"
+    return out
+end
 
 -- Experience: cur, max (both known, max over 0), rested (0 when unknown or none).
 local function xp(v)
@@ -613,6 +627,8 @@ IB.OPEN = {
     calendar = { label = "calendar", { "click", "GameTimeFrame" }, { "func", "ToggleCalendar" } },
     guild = { label = "guild window", { "func", "ToggleGuildFrame" }, { "click", "GuildMicroButton" },
         { "click", "SocialsMicroButton" } },
+    friends = { label = "friends list", { "func", "ToggleFriendsFrame" }, { "click", "FriendsMicroButton" },
+        { "click", "SocialsMicroButton" }, { "click", "QuickJoinToastButton" } },
 }
 -- The one place that touches the game (tests stand in for this, never for a game function). -> true when it ran
 function IB.CallGame(kind, name)
@@ -778,9 +794,15 @@ reg("hearth", { name = "Hearthstone", icon = "Interface\\Icons\\INV_Misc_Rune_01
         return "Hearthstone: " .. math.ceil(left / 60) .. " min"
     end,
     extra = function(v)
-        local _, where = hearth(v)
-        return where and { "Set to: " .. where } or {}
-    end })
+        local left, where = hearth(v)
+        local out = {}
+        if where then out[#out + 1] = "Set to: " .. where end
+        if left and left > 0 then out[#out + 1] = "Ready in " .. math.ceil(left / 60) .. " min" end
+        return out
+    end,
+    -- (26.51.5: "the Hearthstone one could actually hearth you if you click on the icon") The icon is a secure
+    -- button of its own (IB.PlaceHearth); this tip is shown by it and by the rest of the item.
+    clickTip = "Click the icon: use it (the item you chose: right-click). Right-click: this item's options" })
 
 local function count(v) v = num(v); if v and v >= 0 then return v end end
 reg("ammo", { name = "Ammo", icon = "Interface\\Icons\\INV_Ammo_Arrow_02", order = 80, class = "HUNTER",
@@ -852,7 +874,17 @@ reg("friends", { name = "Friends online", short = "Friends", icon = "Interface\\
         end
     end,
     value = function(v) local on, total = online(v); if on then return on .. "/" .. total end end,
-    detail = function(v) local on, total = online(v); if on then return "Friends: " .. on .. " of " .. total .. " online" end end })
+    detail = function(v) local on, total = online(v); if on then return "Friends: " .. on .. " of " .. total .. " online" end end,
+    -- (26.51.5: "Friends online would be nice if it opened up the social") Who, and a click opens the friends list.
+    extra = function()
+        local list = IB.OnlineFriends()
+        local out = {}
+        for i = 1, math.min(#list, IB.FRIENDS_SHOWN) do out[#out + 1] = list[i] end
+        if #list > IB.FRIENDS_SHOWN then out[#out + 1] = "+" .. (#list - IB.FRIENDS_SHOWN) .. " more" end
+        return out
+    end,
+    click = function() IB.OpenGameWindow("friends") end,
+    clickTip = "Click: the game's friends list; right-click: this item's options" })
 
 reg("fps", { name = "Frame rate", short = "FPS", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 120, side = "right",
     timed = true,
@@ -1083,6 +1115,7 @@ render = function()
         s:Show()
     end
     for i = #seps + 1, #sepTex do sepTex[i]:Hide() end
+    if IB.AfterLayout then pcall(IB.AfterLayout) end
 end
 
 -- The items in `list` were read again: lay the bar out again only if one of them says something new.
@@ -1116,7 +1149,9 @@ function IB.Tick(now)
             end
         end
     end
-    return renderIfChanged(timed)
+    local changed = renderIfChanged(timed)
+    if IB.AfterLayout then pcall(IB.AfterLayout) end   -- (26.51.5: the hearth button follows a bar you dragged)
+    return changed
 end
 local function stopTicker()
     if ticker then ticker:Cancel(); ticker = nil end
@@ -1615,6 +1650,7 @@ function IB.Refresh()
         pcall(IB.DrawProgress)
         IB.ApplyPush()   -- (puts back what the push moved; nothing at all when it moved nothing)
         applyFade()
+        pcall(IB.AfterLayout)
         return
     end
     build()
@@ -1641,6 +1677,7 @@ function IB.Refresh()
     startTicker()
     IB.ApplyPush()
     applyFade()
+    pcall(IB.AfterLayout)
 end
 
 function IB.SetShown(on)
@@ -1786,7 +1823,8 @@ function IB.OpenAddonMenu() return ns.menu:Open(IB.AddonRows(), { again = IB.Add
 -------------------------------------------------------------------------------
 IB.GAME_FUNCS = { "ToggleAllBags", "OpenAllBags", "ToggleBackpack", "ToggleKeyRing", "HasNewMail",
     "GetLatestThreeSenders", "ChatFrame_OpenChat", "GetWatchedFactionInfo", "GetXPExhaustion", "ToggleCalendar",
-    "ToggleGuildFrame" }
+    "ToggleGuildFrame", "ToggleFriendsFrame", "ToggleBag", "PutItemInBag", "PickupBagFromSlot", "CursorHasItem",
+    "ContainerIDToInventoryID", "IsPlayerSpell" }
 -- Pure: "name yes, other no" for each of `names`, by has(name).
 function IB.Presence(names, has)
     local out = {}
@@ -1841,6 +1879,11 @@ function IB.Lines()
     out[#out + 1] = "functions: " .. IB.Presence(IB.GAME_FUNCS, function(n) return type(_G[n]) == "function" end)
     out[#out + 1] = "game buttons: " .. IB.Presence({ "GameTimeFrame", "GuildMicroButton", "SocialsMicroButton" }, frame)
     out[#out + 1] = IB.RepLine()
+    local hb, strip = IB.HearthButton(), IB.BagSlotStrip()
+    out[#out + 1] = string.format("bag slots %s (strip %s), hearth button %s (%s, %s), repair rate %s",
+        tostring(IB.BagSlotsOn()), strip and strip:IsShown() and "shown" or "not shown", hb and (hb:IsShown() and "shown" or "hidden") or "none",
+        tostring(IB.HearthChoice()), hb and tostring(hb:GetAttribute("item") or hb:GetAttribute("spell")) or "-",
+        tostring(ns.db and type(ns.db.repairCost) == "table" and ns.db.repairCost.rate or "unknown"))
     local cal = C_Calendar and type(C_Calendar.GetNumPendingInvites) == "function"
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if mouseDownOK == nil then
@@ -1986,10 +2029,21 @@ function IB.BarRows()
     return rowsFrom(parts)
 end
 
--- One item's menu: its label, its side, off the bar; then the bar's own.
+-- One item's menu: its own options first (the item's `menu`, 26.51.5: "each of those little sections has further
+-- options"), then its label, its side, off the bar; then the bar's own, each section a pop-out (Menu.Fold).
+-- An item's `menu` is a list of functions, each returning one row (or nil): each is built on its own, so one
+-- that fails is left out and the menu still opens. Its rows carry no title (a title would start a pop-out).
 function IB.ItemRows(id)
+    local def = item(id)
+    local own = {}
+    if def and type(def.menu) == "table" then
+        for _, fn in ipairs(def.menu) do if type(fn) == "function" then own[#own + 1] = fn end end
+    end
     local parts = {
         function() return { title = true, text = nameOf(id) } end,
+    }
+    for _, fn in ipairs(own) do parts[#parts + 1] = fn end
+    local general = {
         function()
             return tick("label", "Show label", function() return labelOn(id) end, function(on)
                 local d = db()
@@ -2013,6 +2067,7 @@ function IB.ItemRows(id)
         function() return { kind = "remove", id = id, text = "Remove from the bar", func = function() IB.SetItem(id, false) end } end,
         function() return { sep = true } end,
     }
+    for _, fn in ipairs(general) do parts[#parts + 1] = fn end
     local rows = rowsFrom(parts)
     local ok, more = pcall(IB.BarRows)
     if ok and type(more) == "table" then
@@ -2039,6 +2094,355 @@ function IB.OpenItemMenu(id)
     return ns.menu:Open(IB.ItemRows(id), { again = function() return IB.ItemRows(id) end })
 end
 
+
+-------------------------------------------------------------------------------
+-- Each item's own options and actions (26.51.5: "each of those little sections has further options").
+-- An item's own rows are its `menu` (see IB.ItemRows); the built-in items get theirs here, below `tick`.
+-------------------------------------------------------------------------------
+local function addMenu(id, list)
+    local def = item(id)
+    if def then def.menu = list end
+end
+
+-- The bags: the bag slots on a strip under the item, and the game's bag bar folded away.
+-- (26.51.5: "say show all bags or something like that, so that the user could now drag and drop bags into the
+-- bars and the keychain and their profession bag ... And then we could actually hide the entire bag bar")
+IB.BAG_SLOTS_LABEL = "Show bag slots"
+IB.HIDE_BAG_BAR_LABEL = "Hide the game's bag bar"
+IB.SLOT_SIZE = 28
+IB.KEYRING = -2   -- the keyring's container number, as the game numbers it
+function IB.BagSlotsOn() return saved().infoBarBagSlots == true end
+function IB.SetBagSlots(on)
+    db().infoBarBagSlots = on and true or nil
+    if on and not IB.IsChosen("bags") then IB.SetItem("bags", true) return end
+    pcall(IB.AfterLayout)
+end
+-- Pure: the strip's slots: the backpack, the four bag slots, then the keyring when this game has one.
+function IB.StripBags(hasKeyring)
+    local out = { 0, 1, 2, 3, 4 }
+    if hasKeyring then out[#out + 1] = IB.KEYRING end
+    return out
+end
+-- The equipment slot that holds bag n (1-4), asked of the game, else classic's (20-23).
+function IB.BagInvSlot(bag)
+    local f = (C_Container and C_Container.ContainerIDToInventoryID) or _G.ContainerIDToInventoryID
+    if type(f) == "function" then
+        local ok, s = pcall(f, bag)
+        s = ok and num(s) or nil
+        if s then return s end
+    end
+    return 19 + bag
+end
+-- Pure: what a left-click on a bag slot does: with a bag on the cursor, put it there; else open that bag.
+function IB.SlotClick(bag, hasCursor)
+    if hasCursor and bag and bag >= 1 and bag <= 4 then return "put" end
+    return "open"
+end
+-- The one place that touches the game's bags (tests stand in for this, never for a game function).
+-- kind: "put" (the bag on the cursor into slot `bag`), "pick" (the bag in slot `bag` onto the cursor), "open".
+-- Bags aren't protected and bag windows aren't UI panels: nothing here taints.
+function IB.BagCall(kind, bag)
+    if kind == "open" then
+        if bag == 0 then return IB.OpenBags(false) ~= nil end
+        if bag == IB.KEYRING then return IB.OpenBags(true) ~= nil end
+        local fn = _G.ToggleBag
+        return type(fn) == "function" and pcall(fn, bag) and true or false
+    end
+    local inv = IB.BagInvSlot(bag)
+    local fn
+    if kind == "put" then fn = (C_Container and C_Container.PutItemInBag) or _G.PutItemInBag
+    elseif kind == "pick" then fn = (C_Container and C_Container.PickupBagFromSlot) or _G.PickupBagFromSlot end
+    return type(fn) == "function" and pcall(fn, inv) and true or false
+end
+-- Swapping bags only out of a fight (opening one is fine any time). -> what was done, or nil
+function IB.BagAction(kind, bag, combat)
+    if combat == nil then combat = InCombatLockdown() end
+    if combat and kind ~= "open" then
+        ns:Print(IB.NAME .. ": bags can be swapped after the fight.")
+        return nil
+    end
+    return IB.BagCall(kind, bag) and kind or nil
+end
+local function cursorHasItem()
+    local f = _G.CursorHasItem
+    return type(f) == "function" and known(f()) == true
+end
+IB.EMPTY_BAG = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+IB.BACKPACK_ICON = "Interface\\Buttons\\Button-Backpack-Up"
+IB.KEYRING_ICON = "Interface\\Icons\\INV_Misc_Key_03"
+-- -> icon, tooltip lines for one slot of the strip
+function IB.SlotLook(bag)
+    if bag == 0 then return IB.BACKPACK_ICON, { "Backpack", "Click: open or close it" } end
+    if bag == IB.KEYRING then return IB.KEYRING_ICON, { "Keyring", "Click: open or close it" } end
+    local inv = IB.BagInvSlot(bag)
+    local tex = GetInventoryItemTexture and known(GetInventoryItemTexture("player", inv)) or nil
+    if tex then return tex, nil end
+    return IB.EMPTY_BAG, { "Empty bag slot " .. bag, "Drop a bag here to put it on." }
+end
+local slotStrip
+local function slotTip(self)
+    local tt = ns.Tip(self, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
+    local _, lines = IB.SlotLook(self.bag)
+    if lines then
+        ns.TipLines(tt, lines)
+    else
+        pcall(tt.SetInventoryItem, tt, "player", IB.BagInvSlot(self.bag))
+        tt:AddLine("Click: open it. Drag it off to swap it; drop a bag here to put it on (not in a fight).", 1, 0.82, 0, true)
+    end
+    tt:Show()
+end
+local function buildSlotStrip()
+    if slotStrip or not bar then return slotStrip end
+    slotStrip = CreateFrame("Frame", "FlowInfoBarBagSlots", bar)
+    slotStrip:SetFrameLevel(bar:GetFrameLevel() + 5)
+    slotStrip.bg = slotStrip:CreateTexture(nil, "BACKGROUND")
+    slotStrip.bg:SetAllPoints()
+    local c = ns.theme.BAR
+    slotStrip.bg:SetColorTexture(c[1], c[2], c[3], 0.9)
+    slotStrip.buttons = {}
+    slotStrip:SetScript("OnEvent", function() pcall(IB.DrawBagSlots) end)
+    return slotStrip
+end
+local function slotButton(i)
+    local b = slotStrip.buttons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, slotStrip)
+    b:SetSize(IB.SLOT_SIZE, IB.SLOT_SIZE)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 1, 1, 0.25)
+    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnClick", function(self)
+        GameTooltip:Hide()
+        IB.BagAction(IB.SlotClick(self.bag, cursorHasItem()), self.bag)
+    end)
+    b:SetScript("OnDragStart", function(self) if self.bag >= 1 and self.bag <= 4 then IB.BagAction("pick", self.bag) end end)
+    b:SetScript("OnReceiveDrag", function(self) if self.bag >= 1 and self.bag <= 4 then IB.BagAction("put", self.bag) end end)
+    b:SetScript("OnEnter", function(self) pcall(slotTip, self) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    slotStrip.buttons[i] = b
+    return b
+end
+-- Lays the strip out under (or, docked at the bottom, over) the bag item. Not secure: any time.
+function IB.DrawBagSlots()
+    local tile
+    for _, b in ipairs(items) do if b.id == "bags" and b:IsShown() then tile = b end end
+    local want = bar and bar:IsShown() and IB.BagSlotsOn() and tile ~= nil
+    if not want then
+        if slotStrip then slotStrip:Hide(); slotStrip:UnregisterAllEvents() end
+        return false
+    end
+    buildSlotStrip()
+    local list = IB.StripBags(type(_G.ToggleKeyRing) == "function")
+    local pad = 3
+    for i, bag in ipairs(list) do
+        local b = slotButton(i)
+        b.bag = bag
+        local icon = IB.SlotLook(bag)
+        b.icon:SetTexture(icon)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", slotStrip, "LEFT", pad + (i - 1) * (IB.SLOT_SIZE + pad), 0)
+        b:Show()
+    end
+    for i = #list + 1, #slotStrip.buttons do slotStrip.buttons[i]:Hide() end
+    slotStrip:SetSize(pad + #list * (IB.SLOT_SIZE + pad), IB.SLOT_SIZE + 2 * pad)
+    slotStrip:ClearAllPoints()
+    if dock() == "bottom" then slotStrip:SetPoint("BOTTOMLEFT", tile, "TOPLEFT", 0, 2)
+    else slotStrip:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", 0, -2) end
+    for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED" }) do
+        pcall(slotStrip.RegisterEvent, slotStrip, ev)
+    end
+    slotStrip:Show()
+    return true
+end
+function IB.BagSlotStrip() return slotStrip end
+
+-- The hearthstone: a click on the item's icon uses it. Using an item needs a secure button: one of its own,
+-- on UIParent (never on the bar, which would make the bar protected in a fight), laid over the icon out of
+-- a fight only; in one it stays where it was, and moves after. Its left button uses the hearth item
+-- ("type1", never a macro: Forever ignores those); its right one gives the item's options.
+-- Which item: the first you carry of IB.HEARTHS, or the one you chose (right-click).
+IB.HEARTHS = {
+    { key = "item:6948", kind = "item", id = 6948, name = "Hearthstone" },
+    { key = "spell:556", kind = "spell", id = 556, name = "Astral Recall", class = "SHAMAN" },
+}
+-- Pure: which of `owned` (keys, in IB.HEARTHS's order) to use: the chosen one if you have it, else the first.
+function IB.HearthPick(owned, chosen)
+    for _, k in ipairs(owned or {}) do if k == chosen then return k end end
+    return owned and owned[1] or nil
+end
+local function hearthDef(key)
+    for _, h in ipairs(IB.HEARTHS) do if h.key == key then return h end end
+end
+-- Yours: carried (an item) or known (a spell).
+function IB.HearthOwned()
+    local out = {}
+    local _, class = UnitClass("player")
+    for _, h in ipairs(IB.HEARTHS) do
+        local have = false
+        if h.kind == "item" then
+            have = (num(ns.api.Count(h.id)) or 0) > 0 or (num(ns.api.Count(h.name)) or 0) > 0
+        elseif not h.class or h.class == class then
+            local f = _G.IsPlayerSpell or _G.IsSpellKnown
+            have = type(f) == "function" and known(f(h.id)) == true
+        end
+        if have then out[#out + 1] = h.key end
+    end
+    return out
+end
+function IB.HearthChoice() return IB.HearthPick(IB.HearthOwned(), saved().infoBarHearth) end
+-- Pure: the secure attributes for one hearth: what the left button does. byName: the item by its name (an ID
+-- that differs on Forever: Flow found it by name).
+function IB.HearthAttrs(key, byName)
+    local h = hearthDef(key)
+    if not h then return nil end
+    if h.kind == "spell" then return { type1 = "spell", spell = h.name } end
+    return { type1 = "item", item = byName and h.name or ("item:" .. h.id) }
+end
+local hearthBtn, hearthAt
+local function buildHearth()
+    if hearthBtn then return hearthBtn end
+    hearthBtn = CreateFrame("Button", "FlowInfoBarHearth", UIParent, "SecureActionButtonTemplate")
+    hearthBtn:SetFrameStrata("BACKGROUND")
+    hearthBtn:RegisterForClicks("AnyUp", "AnyDown")
+    hearthBtn.id = "hearth"
+    hearthBtn:SetScript("OnEnter", function(self) pcall(showTip, self) end)
+    hearthBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (After the secure part: the right button has no type, so it uses nothing; it opens the options.)
+    hearthBtn:SetScript("PostClick", function(_, button, down)
+        if button == "RightButton" and not down then GameTooltip:Hide(); IB.OpenItemMenu("hearth") end
+    end)
+    hearthBtn:Hide()
+    return hearthBtn
+end
+-- Lays the hearth button over the hearth item's icon, out of a fight. -> "later" (in a fight), true, false
+function IB.PlaceHearth(combat)
+    if combat == nil then combat = InCombatLockdown() end
+    if combat then return "later" end
+    local tile
+    for _, b in ipairs(items) do if b.id == "hearth" and b:IsShown() then tile = b end end
+    local key = tile and bar and bar:IsShown() and IB.HearthChoice() or nil
+    if not key then
+        if hearthBtn then hearthBtn:Hide() end
+        hearthAt = nil
+        return false
+    end
+    local left, bottom = tile.icon:GetLeft(), tile.icon:GetBottom()
+    if not (left and bottom) then return false end
+    local s = tile.icon:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local spot = string.format("%s %.1f %.1f %.2f", key, left * s, bottom * s, s)
+    buildHearth()
+    if hearthAt ~= spot then
+        hearthAt = spot
+        hearthBtn:ClearAllPoints()
+        hearthBtn:SetSize(IB.ICON * s, IB.ICON * s)
+        hearthBtn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * s, bottom * s)
+        hearthBtn:SetFrameLevel(bar:GetFrameLevel() + 20)
+        for _, k in ipairs({ "type", "type1", "item", "spell" }) do hearthBtn:SetAttribute(k, nil) end
+        local h = hearthDef(key)
+        local byName = h and h.kind == "item" and (num(ns.api.Count(h.id)) or 0) == 0
+        for k, v in pairs(IB.HearthAttrs(key, byName) or {}) do hearthBtn:SetAttribute(k, v) end
+    end
+    hearthBtn:Show()
+    return true
+end
+function IB.HearthButton() return hearthBtn end
+local hearthWait = CreateFrame("Frame")
+hearthWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+hearthWait:SetScript("OnEvent", function() hearthAt = nil; pcall(IB.PlaceHearth) end)
+
+-- Everything that follows the items' places: the bag strip, the hearth button.
+function IB.AfterLayout()
+    pcall(IB.DrawBagSlots)
+    pcall(IB.PlaceHearth)
+end
+
+-- Friends online: who, for the tooltip. -> { "Name (35 Druid), Ashenvale", ... }
+-- Pure: one friend's line.
+function IB.FriendLine(name, level, class, area)
+    if not name then return nil end
+    local who = {}
+    if level then who[#who + 1] = tostring(level) end
+    if class then who[#who + 1] = class end
+    local s = name .. (#who > 0 and (" (" .. table.concat(who, " ") .. ")") or "")
+    return area and (s .. ", " .. area) or s
+end
+IB.FRIENDS_SHOWN = 10
+function IB.OnlineFriends()
+    local out = {}
+    if C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
+        local n = num(C_FriendList.GetNumFriends()) or 0
+        for i = 1, n do
+            local ok, f = pcall(C_FriendList.GetFriendInfoByIndex, i)
+            if ok and type(f) == "table" and known(f.connected) == true then
+                out[#out + 1] = IB.FriendLine(str(f.name), num(f.level), str(f.className), str(f.area))
+            end
+        end
+    elseif GetNumFriends and GetFriendInfo then
+        local n = num(GetNumFriends()) or 0
+        for i = 1, n do
+            local ok, name, level, class, area, connected = pcall(GetFriendInfo, i)
+            if ok and known(connected) then out[#out + 1] = IB.FriendLine(str(name), num(level), str(class), str(area)) end
+        end
+    end
+    return out
+end
+
+-- The menus.
+addMenu("bags", {
+    function()
+        return tick("bagSlots", IB.BAG_SLOTS_LABEL, IB.BagSlotsOn, IB.SetBagSlots,
+            { tip = "A strip under this item with your backpack, your four bag slots and the keyring: click one to open it, drag a bag off a slot or onto one to swap it (not in a fight). " .. IB.NOT_CHECKED })
+    end,
+    function()
+        return tick("fold", IB.HIDE_BAG_BAR_LABEL, IB.FoldOn, IB.SetFold,
+            { tip = "The game's backpack, bag and keyring buttons go see-through and not clickable while this item is on the bar (after a fight, if you're in one); this item and its bag slots stand in. Off: back as they were. " .. IB.NOT_CHECKED })
+    end,
+})
+-- The hearth item: which to use when you have more than one.
+local hearthMenu = {
+    function()
+        local owned = IB.HearthOwned()
+        if #owned >= 2 then return nil end
+        return { kind = "hearthNone", disabled = true,
+            text = #owned == 1 and ("Click the icon: " .. hearthDef(owned[1]).name) or "No hearthstone in your bags" }
+    end,
+}
+for i = 1, #IB.HEARTHS do
+    hearthMenu[#hearthMenu + 1] = function()
+        local owned = IB.HearthOwned()
+        local key = #owned >= 2 and owned[i] or nil
+        if not key then return nil end
+        local on = function() return IB.HearthChoice() == key end
+        return { kind = "hearthPick", key = key, text = "Use " .. hearthDef(key).name, radio = true, stay = true,
+            checked = on(), refresh = function(it) it.checked = on() end,
+            func = function() db().infoBarHearth = key; hearthAt = nil; pcall(IB.PlaceHearth) end }
+    end
+end
+addMenu("hearth", hearthMenu)
+-- The durability item: when to warn (ns.repair.WARN_AT, read when the menu opens: Repair.lua loads later).
+local durMenu = {}
+for i = 1, 4 do
+    durMenu[#durMenu + 1] = function()
+        local R = ns.repair
+        local share = R and R.WARN_AT and R.WARN_AT[i]
+        if not share then return nil end
+        local on = function() return R:On() and math.abs(R.Threshold() - share) < 0.001 end
+        return { kind = "warnAt", share = share, text = string.format("Warn under %d%%", math.floor(share * 100 + 0.5)),
+            radio = true, stay = true, checked = on(), refresh = function(it) it.checked = on() end,
+            func = function() R.SetThreshold(share) end }
+    end
+end
+durMenu[#durMenu + 1] = function()
+    local R = ns.repair
+    return { kind = "warnAt", share = 0, text = "Don't warn", radio = true, stay = true, checked = not R:On(),
+        refresh = function(it) it.checked = not R:On() end, func = function() R.SetWarn(false) end }
+end
+addMenu("durability", durMenu)
 ns:On("PLAYER_LOGIN", function() pcall(IB.Refresh) end)
 
 -------------------------------------------------------------------------------
