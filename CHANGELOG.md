@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.51.3
+
+- **Flow Top Bar's calendar, guild, reputation and minimap-buttons items do what you'd expect** (not checked in game yet).
+  "Clicks on the calendar ... it should open the calendar"; "add-on buttons ... shows like hundreds of questy frame";
+  "the reputation one just says NA, even though I am tracking a reputation"; "clicking on the guild online, open the
+  guild pane."
+  - A click on the calendar opens the game's calendar, as the minimap's calendar button does; a click on Guild online
+    opens the guild window. Both use the game's own button or toggle; in a fight they ask you to click again after it.
+  - "Add-on buttons" is now "Other add-ons' minimap buttons", and it lists only real minimap buttons: each add-on by
+    its name and icon, a click on a row opening that add-on's own button. Map pins (Questie's, HandyNotes', Flow's)
+    and the game's own buttons no longer count. With none, it says "None".
+  - Reputation also asks for the watched faction the way newer game clients answer it; it asked only the classic way,
+    and said n/a when that gave nothing. Which one this game answers isn't confirmed yet: the diagnostics' new "rep:"
+    line shows both answers, so if it still says n/a we'll see why.
+
 ## 26.51.2
 
 - **Your bag marks and Flow Auctions' Sell list agree on what to post** (not checked in game yet). "It looks like it

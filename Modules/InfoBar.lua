@@ -405,22 +405,61 @@ local function rep(v)
     local width = max - min
     return name, value - min, width, width > 0 and math.floor((value - min) / width * 100) or 0
 end
+-- The faction you watch (26.51.3: "the reputation one just says NA, even though I am tracking a reputation").
+-- Read from whichever the client has: C_Reputation.GetWatchedFactionData (newer clients: a table, or nil
+-- with none watched) first, else GetWatchedFactionInfo (classic: name, standing, min, max, value). Until
+-- 26.51.3 only the second was read, and a client without it said n/a. The diagnostics' "rep:" line
+-- says which this client has and what it answered.
+-- Pure: the bar's reading from C_Reputation's table. -> { name, label, min, max, value }, false (none), or nil
+function IB.RepFromData(t, labelOf)
+    if t == nil then return false end
+    if type(t) ~= "table" then return nil end
+    local name = str(t.name)
+    if not name then return false end
+    local reaction = num(t.reaction)
+    return { name = name, label = reaction and labelOf and str(labelOf(reaction)) or nil,
+        min = num(t.currentReactionThreshold), max = num(t.nextReactionThreshold), value = num(t.currentStanding) }
+end
+local function standingLabel(n) return _G["FACTION_STANDING_LABEL" .. n] end
+-- Which of the two this client has, newest first (the diagnostics' "rep:" line names them).
+function IB.RepApis()
+    local out = {}
+    if C_Reputation and type(C_Reputation.GetWatchedFactionData) == "function" then out[#out + 1] = "C_Reputation.GetWatchedFactionData" end
+    if type(GetWatchedFactionInfo) == "function" then out[#out + 1] = "GetWatchedFactionInfo" end
+    return out
+end
+local function readClassic()
+    local rawName, standing, min, max, value = GetWatchedFactionInfo()
+    local name = str(rawName)
+    if not name then
+        -- Hidden by the game: unknown. Really none: say so.
+        local hidden = _G.issecretvalue
+        if hidden and hidden(rawName) then return nil end
+        return false
+    end
+    standing = num(standing)
+    local label = standing and standingLabel(standing)
+    return { name = name, label = str(label), min = num(min), max = num(max), value = num(value) }
+end
+-- The first API that names a faction wins; with none naming one, false if any said "none", else nil.
+function IB.WatchedFaction()
+    local best = nil
+    for _, api in ipairs(IB.RepApis()) do
+        local ok, v
+        if api == "GetWatchedFactionInfo" then ok, v = pcall(readClassic)
+        else
+            local t
+            ok, t = pcall(C_Reputation.GetWatchedFactionData)
+            if ok then v = IB.RepFromData(t, standingLabel) end
+        end
+        if ok and type(v) == "table" then return v end
+        if ok and v == false then best = false end
+    end
+    return best
+end
 reg("rep", { name = "Reputation", icon = "Interface\\Icons\\INV_Banner_01", order = 50, alias = { "reputation" },
     events = { "UPDATE_FACTION" },
-    read = function()
-        if not GetWatchedFactionInfo then return nil end
-        local rawName, standing, min, max, value = GetWatchedFactionInfo()
-        local name = str(rawName)
-        if not name then
-            -- Hidden by the game: unknown. Really none: say so.
-            local hidden = _G.issecretvalue
-            if hidden and hidden(rawName) then return nil end
-            return false
-        end
-        standing = num(standing)
-        local label = standing and _G["FACTION_STANDING_LABEL" .. standing]
-        return { name = name, label = str(label), min = num(min), max = num(max), value = num(value) }
-    end,
+    read = function() return IB.WatchedFaction() end,
     value = function(v)
         if v == false then return "None" end
         local name, _, _, pct = rep(v)
@@ -566,8 +605,41 @@ reg("mail", { name = "Mail", icon = "Interface\\Icons\\INV_Letter_15", order = 6
         return out
     end })
 
--- The calendar (0.35.1014): today's date and invitations waiting. (Opening the game's calendar would show
--- one of its UI panels from Flow, which taints it: the item only tells.)
+-- Open one of the game's own windows (26.51.3: "if I left click [the calendar] it should open the calendar, just like
+-- if you click on the [minimap's]"; "clicking on the guild online, open the guild pane"). Each way is the game's
+-- own: its button's Click() (what a click on it does) or its own toggle function, in that order. Never ShowUIPanel
+-- on a Blizzard frame from here, and never in a fight (a UI panel shown then can be blocked).
+IB.OPEN = {
+    calendar = { label = "calendar", { "click", "GameTimeFrame" }, { "func", "ToggleCalendar" } },
+    guild = { label = "guild window", { "func", "ToggleGuildFrame" }, { "click", "GuildMicroButton" },
+        { "click", "SocialsMicroButton" } },
+}
+-- The one place that touches the game (tests stand in for this, never for a game function). -> true when it ran
+function IB.CallGame(kind, name)
+    local x = _G[name]
+    if kind == "func" then
+        return type(x) == "function" and pcall(x) and true or false
+    end
+    if type(x) ~= "table" or type(x.Click) ~= "function" then return false end
+    return pcall(x.Click, x) and true or false
+end
+-- -> the name of what opened it, or nil (in a fight, or this game has none of them)
+function IB.OpenGameWindow(what, combat)
+    local ways = IB.OPEN[what]
+    if not ways then return nil end
+    if combat == nil then combat = InCombatLockdown() end
+    if combat then
+        ns:Print(IB.NAME .. ": the " .. ways.label .. " can't be opened in a fight; click again after it.")
+        return nil
+    end
+    for _, way in ipairs(ways) do
+        if IB.CallGame(way[1], way[2]) then return way[2] end
+    end
+    ns:Print(IB.NAME .. ": this game has no " .. ways.label .. " to open.")
+    return nil
+end
+
+-- The calendar (0.35.1014): today's date and invitations waiting; a click opens the game's calendar (26.51.3).
 reg("calendar", { name = "Calendar", icon = "Interface\\Icons\\INV_Misc_Note_05", order = 66, alias = { "date", "invites" },
     events = { "CALENDAR_UPDATE_PENDING_INVITES" }, timed = true,
     read = function()
@@ -591,61 +663,97 @@ reg("calendar", { name = "Calendar", icon = "Interface\\Icons\\INV_Misc_Note_05"
         local inv = num(tbl(v).invites)
         if inv == nil then return "Calendar: " .. date("%A %d %B") end
         return "Calendar: " .. date("%A %d %B") .. ", " .. (inv == 0 and "no invitations" or (inv .. " invitation" .. (inv == 1 and "" or "s") .. " waiting"))
-    end })
+    end,
+    click = function() IB.OpenGameWindow("calendar") end,
+    clickTip = "Click: the game's calendar; right-click: this item's options" })
 IB.MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 
--- Add-on minimap buttons (0.35.1014), collected into one menu as MinimapButtonButton and Titan Panel do:
--- every LibDBIcon button, then any other named button on the minimap that isn't the game's own. A row
--- clicks that button for you. A tick in the menu fades them off the minimap (ns.fade), off at first.
+-- Other add-ons' minimap buttons (0.35.1014; 26.51.3: "it shows like hundreds of questy frame, and then it has
+-- numbers after it"), collected into one menu as MinimapButtonButton and Titan Panel do. Only real launcher
+-- buttons count: every LibDBIcon button, by its add-on's name and icon; then a named button sitting right on
+-- the minimap (Minimap or MinimapBackdrop) that has a click script and an icon of its own. Map and minimap
+-- pins never count: a name ending in a number (QuestieFrame123), or naming a pin, a note or a node, or Flow's,
+-- or the game's own buttons. A row clicks that button for you. A tick in the menu fades them off the
+-- minimap (ns.fade), off at first.
 IB.GAME_MINIMAP = { "^MiniMap", "^Minimap", "^GameTime", "^TimeManager", "^Queue", "^GarrisonLandingPage",
-    "^ExpansionLandingPage", "^MinimapZoom", "^LFG", "^Flow" }
--- Pure: of the minimap's children (names), the add-ons' buttons: named, not the game's, not Flow's. -> { names }
-function IB.AddonButtonNames(names, lib)
-    local out, seen = {}, {}
-    for _, n in ipairs(lib or {}) do if not seen[n] then seen[n] = true; out[#out + 1] = n end end
-    for _, n in ipairs(names or {}) do
-        local game = false
-        for _, p in ipairs(IB.GAME_MINIMAP) do if tostring(n):find(p) then game = true end end
-        if type(n) == "string" and not game and not seen[n] then seen[n] = true; out[#out + 1] = n end
-    end
-    table.sort(out)
-    return out
+    "^ExpansionLandingPage", "^LFG", "^Flow", "^LibDBIcon10_" }
+IB.PIN_WORDS = { "%d$", "[Pp]in", "[Nn]ote", "[Nn]ode", "Questie", "HandyNotes", "GatherMate", "TomTom", "Waypoint" }
+-- Pure: is a minimap child by this name a launcher button? hasClick, hasIcon: what the frame has.
+function IB.IsLauncher(name, hasClick, hasIcon)
+    if type(name) ~= "string" or name == "" or not hasClick or not hasIcon then return false end
+    for _, p in ipairs(IB.GAME_MINIMAP) do if name:find(p) then return false end end
+    for _, p in ipairs(IB.PIN_WORDS) do if name:find(p) then return false end end
+    return true
 end
--- The buttons as frames: { { name, frame } }.
-function IB.AddonButtons()
-    local libNames = {}
-    local lib = LibStub and LibStub("LibDBIcon-1.0", true)
-    if lib and lib.objects then
-        for _, b in pairs(lib.objects) do
-            local n = b.GetName and b:GetName()
-            if n then libNames[#libNames + 1] = n end
-        end
-    end
-    local kids = {}
-    if Minimap and Minimap.GetChildren then
-        for _, c in ipairs({ Minimap:GetChildren() }) do
-            local n = c.GetName and c:GetName()
-            if n and c.GetObjectType and c:GetObjectType() == "Button" and c:GetScript("OnClick") then kids[#kids + 1] = n end
-        end
-    end
-    local out = {}
-    for _, n in ipairs(IB.AddonButtonNames(kids, libNames)) do
-        if _G[n] then out[#out + 1] = { name = n, frame = _G[n] } end
-    end
-    return out
-end
--- Pure: a button's name as a player reads it: "LibDBIcon10_Questie" -> "Questie".
+-- Pure: a button's name as a player reads it: "AtlasMinimapButton" -> "Atlas", "LibDBIcon10_Questie" -> "Questie".
 function IB.ButtonLabel(name)
-    local s = tostring(name):gsub("^LibDBIcon10_", ""):gsub("MinimapButton$", ""):gsub("_?[Mm]inimap[Bb]utton", "")
+    local s = tostring(name):gsub("^LibDBIcon10_", ""):gsub("_?[Mm]ini[Mm]ap[Bb]utton", ""):gsub("_?[Bb]utton$", "")
     return s ~= "" and s or tostring(name)
 end
-reg("addons", { name = "Add-on buttons", short = "Add-ons", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 67,
-    alias = { "buttons", "minimapbuttons" }, events = { "PLAYER_ENTERING_WORLD" },
+local function iconOf(fr)
+    if fr.icon and fr.icon.GetTexture then
+        local ok, tex = pcall(fr.icon.GetTexture, fr.icon)
+        if ok and tex then return tex end
+    end
+    if fr.GetRegions then
+        for _, r in ipairs({ fr:GetRegions() }) do
+            if r.GetObjectType and r:GetObjectType() == "Texture" and r.GetTexture then
+                local layer = r.GetDrawLayer and r:GetDrawLayer()
+                local ok, tex = pcall(r.GetTexture, r)
+                if ok and tex and layer ~= "HIGHLIGHT" and layer ~= "OVERLAY" then return tex end
+            end
+        end
+    end
+    return nil
+end
+-- The launchers: { { name = frame's global name, label = what a player calls it, icon, frame } }, by label.
+function IB.AddonButtons()
+    local out, seen = {}, {}
+    local lib = LibStub and LibStub("LibDBIcon-1.0", true)
+    if lib and type(lib.objects) == "table" then
+        for addon, b in pairs(lib.objects) do
+            local n = b.GetName and b:GetName()
+            if n and not seen[n] then
+                seen[n] = true
+                local obj = b.dataObject
+                out[#out + 1] = { name = n, label = tostring(addon), icon = (type(obj) == "table" and obj.icon) or iconOf(b), frame = b }
+            end
+        end
+    end
+    for _, parent in ipairs({ _G.Minimap, _G.MinimapBackdrop }) do
+        if parent and parent.GetChildren then
+            for _, c in ipairs({ parent:GetChildren() }) do
+                local n = c.GetName and c:GetName()
+                local isButton = c.GetObjectType and c:GetObjectType() == "Button"
+                local click = isButton and c.GetScript and c:GetScript("OnClick") ~= nil
+                local icon = isButton and iconOf(c)
+                if n and not seen[n] and IB.IsLauncher(n, click, icon ~= nil) then
+                    seen[n] = true
+                    out[#out + 1] = { name = n, label = IB.ButtonLabel(n), icon = icon, frame = c }
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.label:lower() < b.label:lower() end)
+    return out
+end
+reg("addons", { name = "Other add-ons' minimap buttons", short = "Minimap buttons", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 67,
+    alias = { "buttons", "minimapbuttons", "addonbuttons" }, events = { "PLAYER_ENTERING_WORLD" },
     read = function() return #IB.AddonButtons() end,
-    value = function(v) v = num(v); if v then return tostring(v) end end,
-    detail = function(v) v = num(v); if v then return "Add-on minimap buttons: " .. v end end,
+    value = function(v) v = num(v); if v then return v == 0 and "None" or tostring(v) end end,
+    detail = function(v)
+        v = num(v)
+        if not v then return nil end
+        if v == 0 then return "Other add-ons' minimap buttons: none of your add-ons has one" end
+        return "Other add-ons' minimap buttons: " .. v .. ", in one menu"
+    end,
+    extra = function()
+        local out = {}
+        for _, b in ipairs(IB.AddonButtons()) do out[#out + 1] = b.label end
+        return #out > 0 and { table.concat(out, ", ") } or {}
+    end,
     click = function() IB.OpenAddonMenu() end,
-    clickTip = "Click: every add-on's minimap button in one menu; right-click: this item's options" })
+    clickTip = "Click: a menu of your other add-ons' minimap buttons (each opens that add-on's own button); right-click: this item's options" })
 
 -- The hearthstone: { left = seconds, where = "Goldshire" }; a bare number is the time left.
 local function hearth(v)
@@ -728,7 +836,9 @@ reg("guild", { name = "Guild online", short = "Guild", icon = "Interface\\Icons\
         if v == false then return "Guild: not in a guild" end
         local on, total = online(v)
         if on then return "Guild: " .. on .. " of " .. total .. " online" end
-    end })
+    end,
+    click = function() IB.OpenGameWindow("guild") end,
+    clickTip = "Click: the game's guild window; right-click: this item's options" })
 
 reg("friends", { name = "Friends online", short = "Friends", icon = "Interface\\Icons\\INV_Letter_15", order = 110,
     events = { "FRIENDLIST_UPDATE" },
@@ -1643,10 +1753,12 @@ function IB.FadeAddonButtons(on)
     return ns.fade.Set("infoBarAddonButtons", names, on)
 end
 function IB.AddonRows()
-    local rows = { { title = true, text = "Add-on buttons" } }
+    local rows = { { title = true, text = "Other add-ons' minimap buttons" } }
     local list = IB.AddonButtons()
     for _, b in ipairs(list) do
-        rows[#rows + 1] = { kind = "addonButton", name = b.name, text = IB.ButtonLabel(b.name), func = function()
+        local pic = b.icon and ("|T" .. tostring(b.icon) .. ":14:14|t ") or ""
+        rows[#rows + 1] = { kind = "addonButton", name = b.name, text = pic .. b.label,
+            tip = "Opens " .. b.label .. "'s own button, as a click on it on the minimap would.", func = function()
             local fn = b.frame.GetScript and b.frame:GetScript("OnClick")
             if fn then
                 local ok, err = pcall(fn, b.frame, "LeftButton")
@@ -1654,7 +1766,7 @@ function IB.AddonRows()
             end
         end }
     end
-    if #list == 0 then rows[#rows + 1] = { text = "No add-on has a minimap button", disabled = true } end
+    if #list == 0 then rows[#rows + 1] = { text = "None of your other add-ons has a minimap button", disabled = true } end
     rows[#rows + 1] = { sep = true }
     rows[#rows + 1] = { kind = "hideAddonButtons", text = "Hide them on the minimap", stay = true,
         checked = IB.HideAddonButtonsOn(), tip = "See-through and not clickable there; here they still work. " .. IB.NOT_CHECKED,
@@ -1673,12 +1785,37 @@ function IB.OpenAddonMenu() return ns.menu:Open(IB.AddonRows(), { again = IB.Add
 -- (a bar that won't fade, a click that opens no bag) is told from the game, not guessed.
 -------------------------------------------------------------------------------
 IB.GAME_FUNCS = { "ToggleAllBags", "OpenAllBags", "ToggleBackpack", "ToggleKeyRing", "HasNewMail",
-    "GetLatestThreeSenders", "ChatFrame_OpenChat", "GetWatchedFactionInfo", "GetXPExhaustion" }
+    "GetLatestThreeSenders", "ChatFrame_OpenChat", "GetWatchedFactionInfo", "GetXPExhaustion", "ToggleCalendar",
+    "ToggleGuildFrame" }
 -- Pure: "name yes, other no" for each of `names`, by has(name).
 function IB.Presence(names, has)
     local out = {}
     for _, n in ipairs(names or {}) do out[#out + 1] = n .. (has(n) and " yes" or " no") end
     return table.concat(out, ", ")
+end
+-- (26.51.3) The watched faction as each API this client has answers it, raw: "rep says n/a while I watch one"
+-- is told here (which API, nil or a table and its fields), not guessed.
+function IB.RawText(x)
+    if type(x) ~= "table" then return tostring(x) end
+    local keys = {}
+    for k in pairs(x) do keys[#keys + 1] = tostring(k) end
+    table.sort(keys)
+    local out = {}
+    for _, k in ipairs(keys) do out[#out + 1] = k .. "=" .. tostring(x[k]) end
+    return "{" .. table.concat(out, " ") .. "}"
+end
+function IB.RepLine()
+    local parts = {}
+    for _, api in ipairs(IB.RepApis()) do
+        local res
+        if api == "GetWatchedFactionInfo" then res = { pcall(GetWatchedFactionInfo) }
+        else res = { pcall(C_Reputation.GetWatchedFactionData) } end
+        local said = {}
+        for i = 2, math.max(table.maxn(res), 2) do said[#said + 1] = IB.RawText(res[i]) end
+        parts[#parts + 1] = api .. (res[1] and " -> " or " error ") .. table.concat(said, ", ")
+    end
+    local bar = tostring(shownText.rep or "no text"):gsub("|", "!")
+    return "rep: " .. (#parts > 0 and table.concat(parts, "; ") or "no API for the watched faction") .. "; on the bar " .. bar
 end
 local mouseDownOK
 function IB.Lines()
@@ -1702,6 +1839,8 @@ function IB.Lines()
     out[#out + 1] = "bag buttons: " .. IB.Presence(IB.BAG_BUTTONS, frame)
     out[#out + 1] = "minimap: " .. IB.Presence(IB.POP_NAMES, frame)
     out[#out + 1] = "functions: " .. IB.Presence(IB.GAME_FUNCS, function(n) return type(_G[n]) == "function" end)
+    out[#out + 1] = "game buttons: " .. IB.Presence({ "GameTimeFrame", "GuildMicroButton", "SocialsMicroButton" }, frame)
+    out[#out + 1] = IB.RepLine()
     local cal = C_Calendar and type(C_Calendar.GetNumPendingInvites) == "function"
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if mouseDownOK == nil then

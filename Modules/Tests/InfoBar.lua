@@ -562,10 +562,18 @@ ns:Register("test", "info bar: mail, calendar and add-on buttons read and say wh
     t:eq(IB.Text("mail", false), "None", "none says None")
     t:eq(IB.Text("calendar", { day = 13, month = 12, invites = 0 }), "Dec 13", "the date")
     t:ok(IB.Text("calendar", { day = 13, month = 12, invites = 2 }):find("(2)", 1, true), "invitations waiting")
-    local names = IB.AddonButtonNames({ "MiniMapTracking", "GameTimeFrame", "MinimapZoomIn", "FlowMinimapButton", "AtlasButton" },
-        { "LibDBIcon10_Questie", "LibDBIcon10_Questie" })
-    t:eq(table.concat(names, " "), "AtlasButton LibDBIcon10_Questie", "add-ons' buttons only, once each: not the game's, not Flow's")
+    -- (26.51.3: "it shows like hundreds of questy frame, and then it has numbers after it") Launchers only.
+    t:ok(not IB.IsLauncher("QuestieFrame123", true, true), "a Questie map pin is not a button")
+    t:ok(not IB.IsLauncher("HandyNotesPin", true, true) and not IB.IsLauncher("GatherMateNode", true, true), "nor another add-on's pin")
+    t:ok(not IB.IsLauncher("GameTimeFrame", true, true) and not IB.IsLauncher("MiniMapTracking", true, true), "nor the game's own")
+    t:ok(not IB.IsLauncher("FlowMinimapButton", true, true), "nor Flow's")
+    t:ok(not IB.IsLauncher("LibDBIcon10_Questie", true, true), "a LibDBIcon button is read from LibDBIcon, by its add-on's name")
+    t:ok(not IB.IsLauncher("AtlasButton", false, true) and not IB.IsLauncher("AtlasButton", true, false), "no click or no icon: not a button")
+    t:ok(not IB.IsLauncher(nil, true, true), "a frame without a name: not one a player knows")
+    t:ok(IB.IsLauncher("AtlasButton", true, true), "a named button with a click and an icon is")
     t:eq(IB.ButtonLabel("LibDBIcon10_Questie"), "Questie", "a LibDBIcon button by its add-on's name")
+    t:eq(IB.ButtonLabel("AtlasMinimapButton"), "Atlas", "a button by its add-on's name")
+    t:eq(IB.Text("addons", 0), "None", "none found: said so")
     t:ok(IB.PopFade("popup", true, false) and not IB.PopFade("popup", true, true) and not IB.PopFade("game", true, false),
         "the minimap is faded only in the bar, and not while popped out")
 end)
@@ -695,4 +703,75 @@ ns:Register("test", "click: a click on Flow Top Bar's clock goes server, local, 
         local okL, lines = pcall(IB.Lines)
         t:ok(okL and table.concat(lines, "\n"):find("clock: mode both", 1, true), "the diagnostics tell the clock")
     end)
+end)
+
+-- 26.51.3: "the reputation one just says NA, even though I am tracking a reputation". Newer clients give the
+-- watched faction as a table (C_Reputation.GetWatchedFactionData); the bar read only the classic function.
+ns:Register("test", "info bar: the watched faction read from C_Reputation's table as from the classic function", function(t)
+    local IB = ns.infoBar
+    local label = function(n) return n == 5 and "Friendly" or nil end
+    local v = IB.RepFromData({ name = "Darnassus", reaction = 5, currentReactionThreshold = 3000,
+        nextReactionThreshold = 9000, currentStanding = 4500 }, label)
+    t:ok(type(v) == "table" and v.name == "Darnassus" and v.label == "Friendly", "name and standing")
+    t:eq(IB.Text("rep", v), "Darnassus 25%", "the share of this standing, as the classic reading")
+    t:eq(IB.RepFromData(nil, label), false, "nothing watched: None, not n/a")
+    t:eq(IB.RepFromData({}, label), false, "a table without a name: nothing watched")
+    t:eq(IB.RepFromData("odd", label), nil, "an answer it can't read: unknown")
+    local ok, w = pcall(IB.WatchedFaction)
+    t:ok(ok and (w == nil or w == false or type(w) == "table"), "this client's own answer reads")
+    t:eq(IB.RawText({ b = 1, a = "x" }), "{a=x b=1}", "a raw answer for the diagnostics, its fields in order")
+    local okL, line = pcall(IB.RepLine)
+    t:ok(okL and line:find("^rep: ") and line:find("on the bar", 1, true), "the diagnostics' rep line")
+end)
+
+ns:Register("test", "click: the minimap buttons' menu: each add-on by name and icon, a row clicks its own button", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    local clicked = {}
+    local frame = { GetScript = function(_, s) if s == "OnClick" then return function(_, b) clicked[#clicked + 1] = b end end end }
+    with(IB, "AddonButtons", function() return { { name = "AtlasButton", label = "Atlas", icon = "Interface\\Icons\\INV_Misc_Map_01", frame = frame } } end, function()
+        local rows = IB.AddonRows()
+        local r
+        for _, x in ipairs(rows) do if x.kind == "addonButton" then r = x end end
+        t:ok(r and r.text:find("Atlas", 1, true) and r.text:find("|T", 1, true), "by name, with its icon")
+        t:ok(r and r.tip:find("Opens Atlas's own button", 1, true), "says what a click does")
+        t:ok(r and pcall(r.func) and clicked[1] == "LeftButton", "a click on the row clicks that button")
+    end)
+    with(IB, "AddonButtons", function() return {} end, function()
+        local none
+        for _, x in ipairs(IB.AddonRows()) do if x.text and x.text:find("None of your", 1, true) then none = x end end
+        t:ok(none ~= nil, "none found: the menu says so")
+    end)
+end)
+
+ns:Register("test", "click: Flow Top Bar's calendar and guild items open the game's own windows; nothing tainted", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    local function secure(name)
+        if _G[name] == nil or not issecurevariable then return true end
+        return issecurevariable(name) and true or false
+    end
+    t:ok(secure("ToggleCalendar") and secure("ToggleGuildFrame") and secure("GameTimeFrame") and secure("GuildMicroButton"),
+        "Flow assigns none of the game's calendar or guild functions and buttons")
+    sandbox(function(_, calls)
+        local asked = {}
+        with(IB, "CallGame", function(kind, name) asked[#asked + 1] = kind .. " " .. name; return name ~= "GameTimeFrame" end, function()
+            t:eq(IB.OpenGameWindow("calendar", false), "ToggleCalendar", "the calendar: its minimap button first, then its toggle")
+            t:eq(table.concat(asked, ", "), "click GameTimeFrame, func ToggleCalendar", "in that order")
+            asked = {}
+            t:eq(IB.OpenGameWindow("guild", false), "ToggleGuildFrame", "the guild window: the game's own toggle")
+            t:eq(IB.OpenGameWindow("guild", true), nil, "never in a fight")
+            t:ok(calls.said[#calls.said]:find("in a fight", 1, true), "and says so")
+            asked = {}
+            t:ok(pcall(IB.ClickItem, "calendar", "LeftButton") and asked[1] == "click GameTimeFrame", "a click on the calendar item opens it")
+            asked = {}
+            t:ok(pcall(IB.ClickItem, "guild", "LeftButton") and asked[1] == "func ToggleGuildFrame", "a click on the guild item opens it")
+        end)
+        with(IB, "CallGame", function() return false end, function()
+            t:eq(IB.OpenGameWindow("guild", false), nil, "none of them here: nothing opened")
+            t:ok(calls.said[#calls.said]:find("no guild window", 1, true), "and says so")
+        end)
+        pcall(ns.menu.Close, ns.menu)
+    end)
+    t:ok(secure("ToggleCalendar") and secure("ToggleGuildFrame") and secure("GameTimeFrame"), "still the game's own after the clicks")
 end)

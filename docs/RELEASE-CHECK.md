@@ -300,6 +300,10 @@ master. Parts 1 to 4 are the ones that must pass.
   Add-on buttons on the bar; the location item has a magnifier. Click it: the minimap opens under it; click the map:
   stays; click elsewhere: closes. Pin it (right-click the location): stays. Click Add-on buttons: one menu, each row
   works. Get mail: "New". No blocked action, and nothing moves in a fight.
+- [ ] D10. **(26.51.3)** Flow Top Bar with Calendar, Guild online, Reputation and Other add-ons' minimap buttons. **See:** a click
+  on the calendar opens the game's calendar, on Guild online the guild window (in a fight: a line saying after it); the
+  reputation item names the faction you watch; the minimap-buttons menu lists your add-ons by name and icon, no Questie
+  pins, and a row opens that add-on. No blocked action.
 - [ ] D9. **(0.35.1052)** Flow Top Bar with the clock. **See:** the time with a small S; hover: both times named. Click it:
   local with L; again: both; again: server. Right-click the bar, Clock: the same three. `/reload`, then the diagnostics'
   "clock:" line: the game's time and the bar's agree.

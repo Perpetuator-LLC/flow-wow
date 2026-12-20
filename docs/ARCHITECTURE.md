@@ -442,6 +442,7 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   elsewhere unless pinned; game: untouched). Items may carry `click` (return "menu" for the options) and `clickTip`.
   (0.35.1052) The clock: `IB.ClockMode` (`infoBarClock`: server, local, both), `IB.ClockText`, `IB.NextClockMode`; its "clock:" diagnostics line.
   (0.35.1051) `IB.Lines()` is the diagnostics' "--- top bar" (Diag.lua): which game frames and functions exist (`IB.Presence`).
+  (26.51.3) The game's own windows: `IB.OpenGameWindow(what)` tries `IB.OPEN[what]` in order through `IB.CallGame` (a button's `Click()` or the game's toggle; never ShowUIPanel; refused in a fight). Minimap launchers: LibDBIcon's objects, then named buttons on the minimap passing `IB.IsLauncher` (never pins: `IB.PIN_WORDS`). Reputation: `IB.WatchedFaction` reads `C_Reputation.GetWatchedFactionData` (`IB.RepFromData`) or `GetWatchedFactionInfo`; the "rep:" line (`IB.RepLine`) has both raw answers.
 - `ns:MakeMovable(frame, save)` (`Core.lua`): Ctrl-drag for ordinary panels (`ns.MoveKeyDown`: the one place that says which key moves things).
 - Buttons edit mode (0.35.858, `Modules/ButtonsView.lua`, `ns.buttonEdit`): one switch, the Flow Buttons window open.
   `BE.Enter()` (refused in a fight, `BE.FIGHT_WORDS`), `BE.Leave()`; the window's OnHide calls `BE.Off`, and

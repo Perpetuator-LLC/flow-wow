@@ -339,6 +339,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.51.3** Flow Top Bar: a click on the calendar opens the game's calendar, on Guild online the guild window; "Other add-ons' minimap buttons" lists only real ones, by name and icon; reputation reads newer clients too. *Click the item*
 - **0.35.1052** Flow Top Bar's clock shows server time, local time or both, marked S or L; a click goes to the next. *Click the clock; right-click the bar, Clock*
 - **0.35.1046** Flow's settings as sub-pages under Flow in the game's Options > AddOns: one a subject, On their windows, and Suggested WoW settings (not checked in game yet). *Options, AddOns, Flow; or `/flow settings travel` (any subject's word, `windows`, `suggest`)*
 - **0.35.1051** The diagnostics' "--- top bar" says which game frames and functions Flow Top Bar finds and what it faded. *`tools\read-diag.ps1`*
