@@ -1167,7 +1167,7 @@ ns:Register("test", "bags: sell decisions", function(t)
     v = ns.disposition.MaterialVerdict("crafting material none of your professions use", 400, nil, money)
     t:ok(v.action == "ah" and v.reason:find("400c", 1, true) ~= nil, "a price seen: given in the reason")
     v = ns.disposition.MaterialVerdict("crafting material none of your professions use", nil, nil, money)
-    t:ok(v.action == "ah" and v.reason:find("never a vendor", 1, true) ~= nil, "none seen: still the auction house")
+    t:ok(v.action == "ah" and v.reason:find("no auction price known yet", 1, true) ~= nil, "none seen: still the auction house, looked up there first (26.51.2: no price made up)")
     t:eq(rule("unusedMaterial", { classID = 4, quality = 1, sellPrice = 10 }), nil, "not a material: not this rule's")
 end)
 
@@ -26637,7 +26637,8 @@ ns:Register("test", "auctions: nothing is posted that a vendor would pay more fo
     t:eq(P.Gain(500, 100, 10, 0.05), 3750, "10 at 5s, vendor 1s, a 5% cut: 37s 50c over the vendor")
     t:eq(P.Gain(500, 100, 10, 0.15), 3250, "at 15%: 32s 50c")
     -- Long Tail Feather: Flow asked 1s 90c, a vendor pays 1s 70c.
-    t:ok(P.Beats(190, 170, 5, 0.05), "with the 5% Flow assumed, it looked worth it")
+    t:ok(P.Beats(400, 170, 5, 0.05), "well over a vendor: worth posting")
+    t:ok(not P.Beats(190, 170, 5, 0.05), "even at the 5% Flow assumed, the deposit eats it (26.51.2: the deposit counted)")
     t:ok(not P.Beats(190, 170, 5, 0.15), "with the cut your letters show, a vendor pays more: left for a vendor")
     t:ok(not P.Beats(100, 100, 1, 0), "the same as a vendor: not worth a deposit")
     local skipped = {}

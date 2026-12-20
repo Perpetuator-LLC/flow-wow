@@ -1103,7 +1103,8 @@ whole list, one line a feature with where to click and the version it came in, a
   A step that has you fetch something ("Get from your bank: 5 Mild Spices") is in the Take out
   list too, and the window opens on it at the bank. Flow never moves a thing one way and then
   back: what's parked for a quest across the sea stays parked until you're there.
-- **Materials go to the auction house, never a vendor**; an item bought back from the vendor's own
+- **Materials go to the auction house, unless a vendor pays about as much** (after the house's cut and the
+  deposit, the same rule as Flow Auctions' Sell list; with no price yet they're looked up there first); an item bought back from the vendor's own
   Buyback tab isn't sold again.
 - **Paladin seal and blessing**: your pick in Settings (`/flow seal`, `/flow blessing`); in Auto,
   the one you last cast on yourself for your role, else your role's own. Your role is the one you

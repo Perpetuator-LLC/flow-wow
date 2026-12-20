@@ -217,3 +217,101 @@ ns:Register("test", "auction lookups: each visit keeps its own lines, with what 
     ns.db.ah.visits, AH.visit, AH.stats = was, visit, stats
     t:ok(ok, "the visit's record works" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+-- (26.51.2) "I have a few things in my bags ... they say auction house, crafting materials, none of your professions
+-- use ... but then it doesn't give me the option when I'm at the auction house. So there's Silverleaf, but it is showing
+-- me that the auction price is the same as the vendor price ... Same as going with Raptor Hide."
+ns:Register("test", "auction rule: worth posting is the price less the cut and the deposit, a tenth over the vendor", function(t)
+    local P = ns.posting
+    -- Raptor Hide: 2.28s seen, Flow asks 2.25s, a vendor pays 2.08s.
+    t:eq(math.floor(P.Net(225, 208, 0.05, 24) + 0.5), 172, "2.25s less 5% and a day's deposit (20% of 2.08s): about 1.72s")
+    t:ok(not P.Pays(225, 208, 0.05, 24), "under a vendor's 2.08s: the vendor's")
+    t:ok(not P.Pays(10, 10, 0.05, 24), "the same as a vendor: the vendor's")
+    t:ok(P.Pays(17, 10, 0.05, 24), "Silverleaf at 17c against a vendor's 10c: worth posting")
+    t:ok(not P.Pays(17, 10, 0.05, 48), "for 48 h the deposit doubles: not any more")
+    t:ok(P.Pays(500, 0, 0.05, 24), "no vendor price: anything that leaves a copper")
+    t:ok(not P.Pays(nil, 10, 0.05, 24), "no price: nothing to post")
+    t:eq(P.PaysNeed(100), 111, "it has to leave a tenth and a copper over the vendor")
+end)
+
+ns:Register("test", "auction rule: the bag mark and Flow Auctions' list agree, by the one rule", function(t)
+    local P, D = ns.posting, ns.disposition
+    local money = function(c) return c .. "c" end
+    local id = 990010   -- (no posts of it, so no raise)
+    for _, case in ipairs({ { 228, 208 }, { 18, 10 }, { 10, 10 }, { 11, 10 }, { 400, 100 }, { 2500, 300 }, { 150, 140 } }) do
+        local seen, vendor = case[1], case[2]
+        local v = D.MaterialVerdict("crafting material none of your professions use", seen, nil, money, D.NoCopper(), D.CheckOf(id, seen, vendor))
+        local ask = P.Price(seen, nil, nil, P.AllowCopper(), P.Raise(id))
+        local listed = ask ~= nil and P.Beats(ask, vendor, 1, P.Cut())
+        t:eq(v.action == "ah", listed, string.format("seen %dc, vendor %dc: the mark (%s) and the list (%s) agree", seen, vendor, v.action, tostring(listed)))
+    end
+    local v = D.MaterialVerdict("crafting material none of your professions use", 10, nil, money, false, { pays = false, ask = 9, net = 6.55, need = 12, vendor = 10 })
+    t:eq(v.action, "sell", "Silverleaf at the vendor's price: the vendor's")
+    t:ok(v.reason:find("a vendor pays 10c", 1, true) ~= nil and v.reason:find("to a vendor", 1, true) ~= nil, "and it says the numbers: " .. v.reason)
+    t:ok(v.ahCandidate, "still looked up at the auction house (a better price turns it back)")
+    v = D.MaterialVerdict("crafting material none of your professions use", nil, nil, money, false, nil)
+    t:ok(v.action == "ah" and v.reason:find("no auction price known yet", 1, true) ~= nil, "no price: held for the auction house, looked up there first")
+    t:ok(v.reason:find("%dc") == nil, "and no price made up: " .. v.reason)
+end)
+
+ns:Register("test", "auction sell: rows past the first ten scroll, and what has no price yet is said and looked up first", function(t)
+    local P = ns.posting
+    t:eq(P.Offset(20, 18), 8, "scrolled past the end: the last ten")
+    t:eq(P.Offset(-3, 18), 0, "before the start: the first")
+    t:eq(P.Offset(5, 4), 0, "a short list: from the top")
+    t:eq(P.MoreText(0, 18, 10), " Rows 1-10 of 18: scroll for the rest.", "says there are more")
+    t:eq(P.MoreText(0, 9, 10), "", "all shown: nothing")
+    local one = P.UnpricedText({ { id = 765, name = "Silverleaf" } })
+    t:ok(one:find("1 marked for the auction house has no price yet (Silverleaf)", 1, true) ~= nil, "one with no price: " .. one)
+    t:eq(P.UnpricedText({}), "", "none: nothing")
+    local AH = ns.auction
+    local asked = {}
+    swaps({
+        { AH, "CanLook", function() return true end },
+        { AH, "Pending", function(i) return i == 2 end },
+        { AH, "LookedAt", function(i) return i == 3 and 1 or nil end },
+        { AH, "LookNow", function(i, _, kind) asked[#asked + 1] = { i, kind } return true end },
+    }, function()
+        t:eq(P.LookUnpriced({ { id = 1, name = "A" }, { id = 2, name = "B" }, { id = 3, name = "C" } }), 1, "only the one not asked yet this visit")
+    end)
+    t:ok(#asked == 1 and asked[1][1] == 1 and asked[1][2] == "sell", "looked up as something you'd sell, first")
+end)
+
+ns:Register("test", "click: the Sell page's wheel shows the rows past the first ten (Silverleaf was 13th of 18)", function(t)
+    if InCombatLockdown() then return end
+    local P, H = ns.posting, ns.auctionHub
+    local putBack = H.Keep and H.Keep() or function() end
+    local rows = {}
+    for i = 1, 18 do rows[i] = { id = 990100 + i, name = (i == 13 and "Silverleaf" or ("Test Herb " .. i)), count = 1, have = 1, each = 2000 - i, vendor = 1, gain = 100 } end
+    local wasOffset = P.offset
+    swaps({
+        { P, "List", function(_, unpriced) if unpriced then unpriced[1] = { id = 990200, name = "Raptor Hide" } end return rows end },
+        { P, "LookUnpriced", function() return 0 end },
+    }, function()
+        P.offset = 0
+        local okS = pcall(H.Show, H, "sell")
+        local pf = P._Frame()
+        t:ok(okS and pf ~= nil, "Flow Auctions opens on Sell")
+        if not pf then return end
+        pcall(P.Fill, P)
+        t:eq(pf.rows[1].row and pf.rows[1].row.id, 990101, "the first row first")
+        local note = pf.note:GetText() or ""
+        t:ok(note:find("Rows 1-10 of 18", 1, true) ~= nil, "the note says there are more: " .. note)
+        t:ok(note:find("has no price yet (Raptor Hide)", 1, true) ~= nil, "and what has no price yet")
+        local wheel = pf:GetScript("OnMouseWheel")
+        t:ok(wheel ~= nil, "the page takes the mouse wheel")
+        if not wheel then return end
+        local okW = pcall(wheel, pf, -1)
+        okW = pcall(wheel, pf, -1) and okW
+        t:ok(okW, "turning the wheel works")
+        local seen = false
+        for i = 1, P.ROWS do if pf.rows[i]:IsShown() and pf.rows[i].row and pf.rows[i].row.name == "Silverleaf" then seen = true end end
+        t:ok(seen, "Silverleaf shows after scrolling down")
+        t:eq(P.offset, 6, "two turns down: from row 7")
+        pcall(wheel, pf, 5)
+        t:eq(P.offset, 0, "back up: the top")
+    end)
+    P.offset = wasOffset or 0
+    pcall(P.Fill, P)
+    putBack()
+end)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.51.2
+
+- **Your bag marks and Flow Auctions' Sell list agree on what to post** (not checked in game yet). "It looks like it
+  wants me to sell them, but then it doesn't give me the option when I'm at the auction house. So there's Silverleaf ...
+  Same as going with Raptor Hide." The two used different rules: your bags said "auction house" for every material none of
+  your professions use, while the Sell list left out what barely beat a vendor. Now both use one rule:
+  - A thing is worth posting when what it leaves after the house's cut and the deposit beats a vendor by a tenth. If it
+    doesn't, it's marked for the vendor, and its tooltip gives the numbers.
+  - With no auction price yet it stays marked for the auction house and says "no auction price known yet"; Flow looks
+    it up at the auction house first and never shows a guessed price. The Sell page names those it's looking up.
+  - The Sell page showed only its first ten rows and couldn't scroll: Silverleaf was 13th of 18. Scroll it with the
+    mouse wheel now; it says "Rows 1-10 of 18".
+
 ## 26.51.1
 
 - **Flow's version is now the year and the week it was built**: 26.51 is 2026's 51st week, and the last number counts

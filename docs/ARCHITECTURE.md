@@ -754,6 +754,14 @@ answer came after it was made). `AH.Answer(id, row)` takes an answer for the sea
 queued. Each visit keeps its own lines (`AH.Note`, `ns.db.ah.visits`, the last `AH.VISITS`): every search with its kind,
 each answer, wait, retry and hold, each post with the age of its price; the diagnostics' "auction visit" section.
 
+Whether a thing is worth posting is one rule (26.51.2, `Modules/Items/Posting.lua`): `P.Pays(each, vendor, cut, hours)`,
+what one sold leaves after the house's cut (`P.Net`) less the deposit (`P.DEPOSIT_DAY` of the vendor price a day, for
+`P.Hours()`), against `P.PaysNeed(vendor)` (a tenth more than a vendor, and a copper). Flow Auctions' Sell list reads it
+through `P.Beats`; the bag marks through `P.Check(id, seen, vendor)` (the ask Post would use), which Disposition.lua's
+`D.CheckOf` passes to `D.MaterialVerdict` and `D.SurplusVerdict`: a material that fails is the vendor's, with the
+numbers in its reason, and one with no price says so and is looked up (`P.List`'s `unpriced`, `P.LookUnpriced`). The
+Sell page scrolls with the wheel (`P.offset`, `P.Scroll`, `P.MoreText`).
+
 `Modules/Items/Trader.lua` (`ns.trader`, the Flow Trader view): Auction.lua's full read hands it every listing
 (`T.ReadStart` / `T.ReadListing` / `T.ReadDone`); `T.Listing` and `T.Deals` (pure) find listings under the vendor's
 price or at half the item's usual price (`T.Usual`, from the price history). A purchase is a job of clicks:

@@ -198,8 +198,40 @@ end
 -- Hide, Small Lustrous Pearl, Flask of Oil, Sharp Claw and Flint and Tinder
 -- were posted at a loss: the price Flow saw beat the vendor, but not the
 -- silver under it Flow asked, after a cut three times what Flow reckoned).
-function P.Beats(each, vendor, count, cut)
-    return P.Gain(each, vendor, count, cut) > 0
+-- (26.51.2) One rule for "the auction house or a vendor", read by this list and by the bag marks
+-- (Disposition.lua D.MaterialVerdict, through P.Check): "it looks like it wants me to sell them, but then it
+-- doesn't give me the option when I'm at the auction house ... the auction price is the same as the vendor price,
+-- so ... why it's not just saying the vendor". Materials were marked for the auction house whatever they were
+-- worth, while this list left out what didn't beat a vendor: Raptor Hide (2.28s seen, a vendor pays 2.08s)
+-- beat one by under 6c each, so any fresher price a little lower took it off the list and left the mark. Now
+-- one sold leaves its price less the house's cut and the deposit (counted as lost, P.DEPOSIT_DAY of the
+-- vendor's price a day: Bristlebark Boots 1.59s on 7.95s for 24 h), and that has to beat the vendor by a tenth
+-- and a copper (P.PAYS_X, P.PAYS_MORE). Anything less is the vendor's, in both places.
+P.DEPOSIT_DAY, P.PAYS_X, P.PAYS_MORE = 0.20, 1.10, 1
+function P.Hours() return ({ 12, 24, 48 })[P.Duration()] or 24 end
+-- Pure: what one sold at `each` leaves after the cut and the deposit.
+function P.Net(each, vendor, cut, hours)
+    return (tonumber(each) or 0) * (1 - (cut or P.CUT)) - math.max(0, tonumber(vendor) or 0) * P.DEPOSIT_DAY * ((hours or 24) / 24)
+end
+-- Pure: what it has to leave to be worth posting.
+function P.PaysNeed(vendor) return math.max(0, tonumber(vendor) or 0) * P.PAYS_X + P.PAYS_MORE end
+-- Pure: worth posting at `each`?
+function P.Pays(each, vendor, cut, hours)
+    if not (tonumber(each) and each > 0) then return false end
+    return P.Net(each, vendor, cut, hours) >= P.PaysNeed(vendor)
+end
+function P.Beats(each, vendor, _, cut)
+    return P.Pays(each, vendor, cut, P.Hours())
+end
+-- The rule for an item from the cheapest listing Flow saw (seen) and a vendor's price: the price Flow would ask
+-- (as this list asks it) and whether that pays. -> { pays, ask, net, need, vendor }, or nil with no price to ask from.
+function P.Check(id, seen, vendor)
+    local ask = P.Price(seen, nil, nil, P.AllowCopper(), P.Raise(id))
+    if not ask then return nil end
+    local cut, hours = P.Cut(), P.Hours()
+    local net = P.Net(ask, vendor, cut, hours)
+    local need = P.PaysNeed(vendor)
+    return { pays = net >= need, ask = ask, net = net, need = need, vendor = math.max(0, tonumber(vendor) or 0) }
 end
 
 -- Pure: the price to ask for something you hold from a Flow Trader resale buy
@@ -343,7 +375,8 @@ end
 
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
-function P.List(skipped)
+-- unpriced (26.51.2): when given, filled with what's marked for the auction house with no price to ask yet ({ id, name }).
+function P.List(skipped, unpriced)
     local D = ns.disposition
     if not (D and D.Inventory) then return {} end
     local ok, rows = pcall(D.Inventory, D)
@@ -388,6 +421,7 @@ function P.List(skipped)
             if ladder and not rung then learnedText = LDm.LearnedText(ladder) end
             if rung then each, mine = rung.p, nil end
         end
+        if unpriced and not each and r.action == "ah" and r.id and not r.bound then unpriced[#unpriced + 1] = { id = r.id, name = r.name } end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil, quality = r.quality, link = r.link,
@@ -644,6 +678,10 @@ local function build(parent)
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
     f:EnableMouse(true)
+    -- (26.51.2) The wheel goes down the list: it showed its first P.ROWS rows only, so Silverleaf, 13th of 18, never
+    -- showed at the auction house though its bag mark said "auction house".
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta) P.Scroll(-delta * 3) end)
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.note:SetPoint("TOPLEFT", 10, -4)
     f.note:SetPoint("TOPRIGHT", -10, -4)
@@ -822,7 +860,12 @@ local function build(parent)
         b:SetSize(46, 20)
         b:SetPoint("BOTTOMLEFT", 10 + (i - 1) * 50, 10)
         b:SetText(d[2])
-        b:SetScript("OnClick", function() ns.db.ah.duration = d[1]; P:Fill() end)
+        b:SetScript("OnClick", function()
+            ns.db.ah.duration = d[1]
+            -- (26.51.2: the deposit counted in "worth posting" follows the length: the bag marks too.)
+            if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+            P:Fill()
+        end)
         f.durations[i] = b
     end
     f.next = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -844,16 +887,21 @@ end
 function P:Fill()
     local f = frame
     if not f then return end
-    local skipped = {}
-    local list = P.List(skipped)
-    f.note:SetText(#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut)."
+    local skipped, unpriced = {}, {}
+    local list = P.List(skipped, unpriced)
+    P.offset = P.Offset(P.offset, #list)
+    -- (26.51.2) What's marked for the auction house with no price yet: said, and looked up first here.
+    P.LookUnpriced(unpriced)
+    f.note:SetText((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
             .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
-        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s", #list,
+        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s", #list,
             math.floor(P.Cut() * 100 + 0.5),
             #skipped > 0 and string.format(" %d left for a vendor (it pays more).", #skipped) or "",
-            P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or ""))
+            P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or "",
+            P.MoreText(P.offset, #list, P.ROWS)))
+        .. P.UnpricedText(unpriced))
     for i = 1, P.ROWS do
-        local r, row = f.rows[i], list[i]
+        local r, row = f.rows[i], list[P.offset + i]
         r.row = row
         if row then
             local rec = posts()[row.id]
@@ -889,6 +937,45 @@ function P:Fill()
     end
     f.next:SetEnabled(open and #list > 0)
     f.next:SetText(open and "Post next" or "At an auction house")
+end
+
+-- (26.51.2) The Sell page past its first P.ROWS rows: the mouse wheel moves it (P.Scroll).
+P.offset = 0
+-- Pure: the first row shown, kept within the list. offset: wanted; n: rows in the list.
+function P.Offset(offset, n)
+    return math.max(0, math.min(tonumber(offset) or 0, (n or 0) - P.ROWS))
+end
+-- Pure: " Rows 1-10 of 18: scroll for the rest.", or "" when they all show.
+function P.MoreText(offset, n, rows)
+    if (n or 0) <= rows then return "" end
+    return string.format(" Rows %d-%d of %d: scroll for the rest.", offset + 1, math.min(n, offset + rows), n)
+end
+function P.Scroll(by)
+    P.offset = (P.offset or 0) + (by or 0)
+    if frame and frame:IsShown() then P:Fill() else P.offset = math.max(0, P.offset) end
+end
+-- Pure: what's marked for the auction house with no price yet, said: " 2 marked for the auction house have no price
+-- yet (Silverleaf, Raptor Hide): Flow looks them up first, and they show here once it has one." ("" for none)
+function P.UnpricedText(unpriced)
+    if not (unpriced and #unpriced > 0) then return "" end
+    local names = {}
+    for i, u in ipairs(unpriced) do
+        if i > 3 then names[#names + 1] = "..." break end
+        names[#names + 1] = tostring(u.name)
+    end
+    return string.format(" %d marked for the auction house %s no price yet (%s): Flow looks %s up first, and %s here once it has one.",
+        #unpriced, #unpriced == 1 and "has" or "have", table.concat(names, ", "), #unpriced == 1 and "it" or "them", #unpriced == 1 and "it shows" or "they show")
+end
+-- At an auction house: each of those looked up first (once a visit; Auction.lua AH.LookNow, kind "sell").
+function P.LookUnpriced(unpriced)
+    local AH = ns.auction
+    if not (unpriced and #unpriced > 0 and AH and AH.CanLook and AH.CanLook()) then return 0 end
+    local n = 0
+    for i = #unpriced, 1, -1 do
+        local u = unpriced[i]
+        if not (AH.Pending(u.id) or AH.LookedAt(u.id)) then AH.LookNow(u.id, u.name, "sell"); n = n + 1 end
+    end
+    return n
 end
 
 -- (0.35.1011) Pure: where a row's price came from: "exp" (an experiment's plan), "yours" (typed in the row), "flow".

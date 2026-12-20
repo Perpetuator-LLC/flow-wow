@@ -95,7 +95,7 @@ between sessions. (Started 2026-12-02.)
   deposit lost. Flow's
   vendor-or-auction rule for gear, recipes and other tradeable leftovers (`D.WorthAuction`) asks for
   about 2.4x the vendor price (what's left after the cut and a 30% fee at least twice the vendor
-  price, and 1s more); trade goods always go to the auction house. Its price is the cheapest of the
+  price, and 1s more); trade goods go to the auction house unless they fail Flow Auctions' own rule (26.51.2, below). Its price is the cheapest of the
   item ID, **any suffix**: "of Intellect" can't be priced on its own yet. Since 0.35.917 the reason
   says the numbers (`D.AuctionNeed` gives the rule and its words one threshold): "Vendor 25.2s. Cheapest
   listing 28s (any suffix, seen 1 day ago). Flow auctions it from about 61s."
@@ -145,6 +145,29 @@ between sessions. (Started 2026-12-02.)
   most likely didn't, or was left), and whether the game drops a search's answer when another query goes out meanwhile.
   The next visit's "auction visit" section says both: "the whole list came" / "full scan", and "no answer in 4 s ... asked
   again".
+
+## The bag mark said auction house, Flow Auctions didn't list it (20 Dec 2026, 26.51.2)
+
+"There's Silverleaf, but it is showing me that the auction price is the same as the vendor price, so ... why it's not
+just saying the vendor and it's showing the auction house icon. Same as going with Raptor Hide."
+- **Two rules.** The bag mark for a material none of your professions use (`D.MaterialVerdict`) said "auction house"
+  whatever it was worth (0.35.471's "materials go to the auction house, never a vendor"); Flow Auctions' Sell list left
+  out anything whose ask didn't beat a vendor after the cut (`P.Beats`). In the last save (15:41, before that visit):
+  Raptor Hide seen 2.28s, asked 2.25s, a vendor pays 2.08s: 5.75c each over a vendor after a 5% cut, before any deposit;
+  a fresher price a little lower drops it off the list and leaves the mark.
+- **Ten rows.** The Sell page drew its first `P.ROWS` (10) rows and had no scrolling. The save listed 18 things to post,
+  sorted by what all of each would fetch; Silverleaf (12 at 17c) was 13th, so it never showed.
+- **No fallback made the auction price equal the vendor's**: none in the code (`D:AuctionQuote` is Flow's own price or
+  Auctionator's). "The same as the vendor price" reads as Raptor Hide's 2.28s against 2.08s, or a fresh look-up at about
+  the vendor's price; the visit isn't in the save, so which isn't known. The next save's "auction visit" says each answer.
+- **Now one rule** (`P.Pays`, through `P.Check` for the marks): what one sold leaves after the house's cut and the
+  deposit (counted as lost, 20% of the vendor price a day for the length chosen) has to beat the vendor by a tenth and a
+  copper. Both the marks and the Sell list read it, so they agree. A material that fails it is the vendor's, with the
+  numbers in the reason; with no price it stays marked for the auction house and says "no auction price known yet", the
+  Sell page names those and looks them up first. The page scrolls with the wheel ("Rows 1-10 of 18").
+- What this costs: Raptor Hide-like items (within ~10% of the vendor) now go to a vendor. The deposit share is from one
+  measurement (Bristlebark Boots, 24 h); a commodity's deposit on Forever isn't measured. Read `P.Deposit`'s answers in
+  the post log (each post keeps its deposit) to check it.
 
 ## Where we price, against what sold (measured 2026-12-11)
 

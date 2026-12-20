@@ -277,7 +277,8 @@ decideNew = function(self, bag, slot, link, key)
                 local gave, why = P.GaveUp(item.id)
                 if gave then unsold = why end
             end
-            local w = D.SurplusVerdict(v.keepCount, v.reason, self:AuctionPrice(link), unsold, ns.auction and ns.auction.Money or nil, D.NoCopper())
+            local ah = self:AuctionPrice(link)
+            local w = D.SurplusVerdict(v.keepCount, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice))
             w.item = item
             cache[key] = w
             return w
@@ -918,9 +919,9 @@ end
 
 -- Pure: the verdict for what's over the amount your professions need.
 function D.NoCopper() return ns.db ~= nil and ns.db.ah ~= nil and ns.db.ah.copper == false end
-function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money, noCopper)
+function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money, noCopper, check)
     local v = D.MaterialVerdict(string.format("more than your professions need (%d kept, %s)", keepCount or 0, tostring(keepReason or "")),
-        ahPrice, unsold, money, noCopper)
+        ahPrice, unsold, money, noCopper, check)
     v.rule = "surplusMaterial"
     return v
 end
@@ -1103,8 +1104,8 @@ if ns.settings and ns.settings.AddCheck then
         tip = "Green gear you have no use for goes to the auction house only when Flow has seen a "
             .. "price there that beats the vendor after the house's cut and the listing fee (a listing that doesn't "
             .. "sell costs you the fee). With no price known they're sold to a vendor. Off: they're held with the "
-            .. "auction house mark until you've looked, as Flow used to do. Crafting materials always go to the auction house, "
-            .. "never a vendor.",
+            .. "auction house mark until you've looked, as Flow used to do. Crafting materials go to the auction house unless "
+            .. "a vendor pays about as much (after the house's cut and the deposit); with no price yet they're looked up there first.",
         get = function() return D.VendorUnpriced() end,
         set = function(on) ns.db.sell.vendorUnpriced = on and true or false; D:Invalidate() end,
     })
@@ -1129,17 +1130,35 @@ end
 --   noCopper (0.35.471): this auction house has refused a price under a
 --   silver (Posting.lua): what's worth less than one each can't be listed
 --   there, so it goes to a vendor and says so.
-function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper)
+-- (26.51.2) check: Flow Auctions' one rule for it (Posting.lua P.Check: { pays, ask, net, need }; nil: not
+-- asked, or no price to ask from). One that doesn't pay is the vendor's, here as in Flow Auctions' list: "it
+-- looks like it wants me to sell them, but then it doesn't give me the option when I'm at the auction house".
+-- With no price seen, it's held for the auction house and says it's looked up there first (no price made up).
+function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper, check)
+    money = money or ns.Money
     if noCopper and type(ahPrice) == "number" and ahPrice > 0 and ahPrice < 100 then
         return { action = "sell", reason = string.format("%s; worth %s each, and this auction house takes no price under a silver: to a vendor",
-            what, (money or ns.Money)(math.floor(ahPrice))) }
+            what, money(math.floor(ahPrice))) }
     end
-    local reason = what .. "; materials go to the auction house, never a vendor"
+    if type(check) == "table" and check.pays == false then
+        return { action = "sell", ahCandidate = true, reason = string.format(
+            "%s; cheapest listing %s, a vendor pays %s: posted at %s it would leave about %s after the house's cut and the deposit, and Flow wants %s (a tenth more than a vendor): to a vendor",
+            what, money(math.floor(ahPrice or 0)), money(math.floor(check.vendor or 0)), money(math.floor(check.ask or 0)),
+            money(math.max(0, math.floor(check.net or 0))), money(math.ceil(check.need or 0))) }
+    end
+    local reason = what .. "; no auction price known yet: Flow looks it up at the auction house before it's posted"
     if type(ahPrice) == "number" and ahPrice > 0 then
-        reason = string.format("%s; about %s each at the auction house", what, (money or ns.Money)(math.floor(ahPrice)))
+        reason = string.format("%s; about %s each at the auction house", what, money(math.floor(ahPrice)))
     end
     if unsold then reason = reason .. " (" .. unsold .. ")" end
     return { action = "ah", ahCandidate = true, reason = reason }
+end
+-- Flow Auctions' rule for an item (Posting.lua P.Check), or nil (no price, or Flow Auctions not loaded).
+function D.CheckOf(id, ahPrice, vendor)
+    local P = ns.posting
+    if not (P and P.Check and id and type(ahPrice) == "number" and ahPrice > 0) then return nil end
+    local ok, c = pcall(P.Check, id, ahPrice, vendor)
+    return ok and c or nil
 end
 reg("unusedMaterial", 27, function(i)
     if i.classID ~= 7 then return nil end
@@ -1152,7 +1171,8 @@ reg("unusedMaterial", 27, function(i)
         local gave, why = P.GaveUp(i.id)
         if gave then unsold = why end
     end
-    return D.MaterialVerdict(what, D:AuctionPrice(i.link), unsold, ns.auction and ns.auction.Money or nil, D.NoCopper())
+    local ah = D:AuctionPrice(i.link)
+    return D.MaterialVerdict(what, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(i.id, ah, i.sellPrice))
 end)
 
 -- Gear you should wear now.
