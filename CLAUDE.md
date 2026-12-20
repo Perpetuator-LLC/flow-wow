@@ -341,8 +341,13 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    Fix the code rather than widening `.luacheckrc`; use `_` for values you don't need.
    Lint can't see game values that differ on Forever (vectors that are plain tables, globals
    moved into `C_*`): those need an in-game test.
-3. Bump `## Version:` in `Flow.toc` (patch number) and add a `CHANGELOG.md` entry at the top,
-   written for players. **Contributors sending a pull request** (anyone but the maintainer):
+3. Bump `## Version:` in `Flow.toc` and add a `CHANGELOG.md` entry at the top, written for players.
+   **Versions are YY.WW.patch** (from 2026-12-20, after 0.35.1053): the year, the ISO week, and a
+   count of changes within the week that starts again at 1 in a new week (`26.51.1`, `26.51.2`, then
+   `26.52.1`). It's a target to steer toward, not a hard rule: take the next free number after the
+   newest one on `flow-0.10`, and if that one is from an earlier week, start this week at 1. Never go
+   back down, and never renumber history (old `0.35.x` headings and comments stay). Anything that
+   compares versions goes through `ns.VersionAfter` (number by number, never as text). **Contributors sending a pull request** (anyone but the maintainer):
    don't bump the version; put the entry under `## Unreleased` at the top of `CHANGELOG.md`.
    The maintainer numbers it when merging. See CONTRIBUTING.md for the fork / branch / PR steps.
 4. If you add a registry kind, a command, a setting, a view or a feature, update `docs/ARCHITECTURE.md`,

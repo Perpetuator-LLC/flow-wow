@@ -3,7 +3,10 @@
 # merged (docs/MERGING.md, step 5): their "## Unreleased" block goes on top,
 # numbered, with a thanks line; ours (the numbered entries) follow.
 #
-#   tools/pr-changelog.sh CHANGELOG.md 0.35.164 18 BIMpossible
+#   tools/pr-changelog.sh CHANGELOG.md 26.51.3 18 BIMpossible
+#
+# VERSION is the merge's own number, year.week.patch (CLAUDE.md, "Every
+# change"); it isn't worked out here.
 #
 # Run it in Git Bash while the merge is stopped on the conflict, then look at
 # the top of the file before `git add`.

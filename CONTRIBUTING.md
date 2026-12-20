@@ -69,7 +69,8 @@ Once your pull request is merged or closed, before starting new work, bring your
 - **Don't bump the version** in `Flow.toc`. Add a player-facing line under `## Unreleased` at
   the top of `CHANGELOG.md` (add that heading if it isn't there), one line for each change in
   the pull request. The maintainer gives it a version number when merging, so PRs don't collide
-  over the version line.
+  over the version line. (Flow's versions are the year, the week and a count within the week:
+  26.51.1 is the first change of 2026's 51st week.)
 - **Don't stack pull requests.** If you have one open, add new work to it as more commits.
 - Say how you tested it in game (class, level, zone) and paste the `/flow test` result.
 - Don't commit `Learned/CombatLog.lua` changes (it's generated from your own combat logs),

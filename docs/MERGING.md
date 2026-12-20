@@ -12,6 +12,9 @@ rediscovery. Contributors: your side is [CONTRIBUTING.md](../CONTRIBUTING.md).
   itself when its head commit arrives on `main`; nobody clicks Merge on the website.
 - Every merge gets its own version number and a thanks line in the changelog. Fixes found in
   review go in **one more commit and version on top**, not into the contributor's commits.
+  Numbers are **YY.WW.patch** (year, ISO week, a count within the week; 26.51.1 came after
+  0.35.1053): the next free one after the newest on `flow-0.10`, starting at 1 in a new week. A
+  guide to converge to, not a hard rule (CLAUDE.md, "Every change").
 - **Contributors send one pull request for all their work** (the maintainer's call, 13 Dec 2026:
   one large pull request beats several small ones; CONTRIBUTING.md says so). Steps 3 and 5's
   stacked-merge notes are for pull requests already open from before; new ones come as one.
@@ -49,11 +52,11 @@ asking them to split it is never the answer.
    `/reload` (it happened: five tests failed on a reload that landed mid-edit).
    ```
    git worktree add <scratch>/merge -b merge-prs flow-0.10
-   git merge --no-ff refs/pr/18 -m "Merge PR #18 (Name) as 0.35.164: what it adds"
+   git merge --no-ff refs/pr/18 -m "Merge PR #18 (Name) as 26.51.3: what it adds"
    ```
 5. **The usual conflicts**, each merge:
    - `CHANGELOG.md`: their `## Unreleased` block against our numbered entries.
-     `tools/pr-changelog.sh CHANGELOG.md 0.35.164 18 Name` settles it: their block goes on top,
+     `tools/pr-changelog.sh CHANGELOG.md 26.51.3 18 Name` settles it: their block goes on top,
      numbered, with "(Thanks, Name: pull request 18.)".
    - `Flow.toc`: keep both sides' new files; set `## Version:` to this merge's number.
    - `Modules/Tests.lua`: both sides append tests at the end; keep both.

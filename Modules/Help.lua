@@ -82,6 +82,26 @@ local function version()
 end
 ns.Version = version
 
+-- (26.51.1) Versions are year.week.patch from 2026-12-20 (26.51.1 came after 0.35.1053). Nothing in Flow
+-- orders versions yet (every "once a version" check asks only whether it changed), but anything that ever
+-- asks "is this one newer" must go through here: number by number, never as text ("0.35.1053" > "26.51.1"
+-- as text, and "26.51.10" < "26.51.9"). A missing part counts as 0; a word ("?", "dev") reads as nothing.
+function ns.VersionParts(v)
+    local parts = {}
+    for n in tostring(v or ""):gmatch("%d+") do parts[#parts + 1] = tonumber(n) end
+    return parts
+end
+-- Is version a later than version b? Unknown on either side (no numbers at all): not later.
+function ns.VersionAfter(a, b)
+    local x, y = ns.VersionParts(a), ns.VersionParts(b)
+    if #x == 0 or #y == 0 then return false end
+    for i = 1, math.max(#x, #y) do
+        local p, q = x[i] or 0, y[i] or 0
+        if p ~= q then return p > q end
+    end
+    return false
+end
+
 ns.commands.help = function()
     local list = {}
     for _, t in ns:Each("help") do list[#list + 1] = t end

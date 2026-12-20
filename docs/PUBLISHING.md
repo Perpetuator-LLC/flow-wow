@@ -24,6 +24,10 @@ Every GitHub release uploads itself there (below). The first upload was done by 
    `dist\Flow-<version>.zip`.
 3. Upload the zip, choose the game version, and paste in the changelog section for that version
    (only the newest `## x.y.z` section of `CHANGELOG.md`; set the changelog type to Markdown).
+   Versions are year.week.patch from 26.51.1 (2026-12-20; before it, 0.35.x), so a release is
+   tagged `v26.51.4` and the like. The release scripts (`tools\curseforge-upload.ps1` and the
+   Action) compare versions with PowerShell's `[version]`, number by number: 26.51.1 comes after
+   every 0.35.x.
    The project **description** is [CURSEFORGE.md](CURSEFORGE.md): see "The project page" below.
 4. Copy the project ID into `Flow.toc` as `## X-Curse-Project-ID: <id>`.
 

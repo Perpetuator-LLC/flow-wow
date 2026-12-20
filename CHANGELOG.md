@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.51.1
+
+- **Flow's version is now the year and the week it was built**: 26.51 is 2026's 51st week, and the last number counts
+  the changes within that week (26.51.1, 26.51.2, then 26.52.1 next week). It comes straight after 0.35.1053; nothing
+  else changes.
+
 ## 0.35.1053
 
 - **At the auction house, Post gets a fresh price again** (not checked in game yet). "Every time I click post, it says

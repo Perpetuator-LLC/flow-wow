@@ -22,6 +22,8 @@ Flow for WoW is a separate project from Flow Engine.
 The newest first. Each is told in full further down; [docs/FEATURES.md](docs/FEATURES.md) is the
 whole list, one line a feature with where to click and the version it came in, and
 [CHANGELOG.md](CHANGELOG.md) has every version.
+- **New version numbers** (26.51.1): Flow's version is now the year and the week it was built (26.51 is
+  2026's 51st week); the last number counts the changes within the week. It follows 0.35.1053.
 - **Flow's settings as sub-pages in the game's Options** (0.35.1046, not checked in game yet; thanks, YourBIMpossible):
   under Flow in Options > AddOns, a page for each subject, one for the settings that live on their windows, and the
   suggested WoW settings, the way other add-ons list theirs. `/flow settings travel` opens one.
