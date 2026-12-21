@@ -41,6 +41,13 @@ Most of the bigger new things are off until you tick them. If one misbehaves, pl
   mob or one someone else tagged. It can be a job of button 3 or 4.
 - **Every class**: Hunter, Mage, Priest, Rogue, Shaman, Warlock and Warrior get a levelling spec, trainer spells, a
   talent build and a first rotation. First guesses, each marked untested; the rotation is off until you tick it.
+- **A spell you give a press stays there in every situation of that form** (in a fight, out of one, hidden), and
+  Flow keeps its own spells on the same keys from the opener into the fight. *(new, not checked in game)*
+- **Click-cast macros kept up to date**: Flow makes an "F <spell>" macro for each heal, cure and buff you know and
+  keeps it current; bind each one once in the game's Click Casting and it always casts your best rank. The
+  click-casting card lists left, middle, right, then the side buttons. *(new, not checked in game)*
+- **Flow Look sets up its own macro and key** (`/flow look`) and targets a mob by its whole name.
+  *(new, not checked in game)*
 
 ### The route keeps its word
 - **Once the route sends you somewhere and you go, it stays with that step**: over a flight, a zeppelin or a boat
@@ -51,12 +58,18 @@ Most of the bigger new things are off until you tick them. If one misbehaves, pl
 - **Steps say who and where**: a step names the person first (`Sovik: accept "Chief Engineer Scooty"`); a collect
   step names who drops it, and the arrow, minimap and world map show every place its mob can be, and the path it
   walks. *(the mob's places: new, not checked in game)*
-- **Escorts and givers who walk** wait until you're strong enough and meet you where the path starts. **Rival
+- **Escorts and givers who walk** wait until you're strong enough. **Rival
   quests** are told apart. **Later** hides a step for 30 minutes. **Pick up quests I'll grow into** (off at first).
 - **Get my XP bonuses**: one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet reminder on your route. *(new, not checked in game)*
 - **A bank that's sometimes an auctioneer** (the Crossroads) sends bank steps on to a real bank; right-click a bank,
   trainer or repair step for "Not here: use another". *(new, not checked in game)*
+- **Your custom route**: every "Add to my custom route" adds beside what's there; hold Ctrl and it reads "Set as my
+  custom route (clears it first)". The ^ in Flow Router puts one step first and keeps your route. **Later: hide for 2
+  levels** sits under the 30-minute one. *(new, not checked in game)*
+- **Picked zones you've finished drop out of focus**: the Flow Tracker names only the zones you're still working
+  ("Finishing Desolace, Thousand Needles and The Barrens first"); a done zone comes back when there's something at
+  your level there. *(new, not checked in game)*
 
 ### Quests
 - **Flow Quest Log**: what to do with every quest in your log, a Zones tab ("am I done here?"), and Tidy up: one
@@ -81,6 +94,8 @@ Most of the bigger new things are off until you tick them. If one misbehaves, pl
 - **Crafting materials are never sent to the vendor by Flow itself**, and Flow Seller shows its numbers: vendor or
   auction house.
 - **Bind-on-equip greens go to the auction house when it pays**, marked "BoE" in your bags. *(new, not checked in game)*
+- **Waylaid Crates weighed in numbers**: kept for a quest that wants them or for Merchant's Favor you'd spend, else
+  sold empty; things worth selling that you keep show in Flow Improvements. *(new, not checked in game)*
 
 ### Professions
 - **One choice per profession** in Flow Professions: Level it as I go, Level it fast (Flow plans what to learn, buy
@@ -104,12 +119,16 @@ Most of the bigger new things are off until you tick them. If one misbehaves, pl
   cooldowns, buffs, unit frames, Flow Tracker, arrow, Flow Meters); Ctrl + wheel sizes it; click one for its
   options. *(new, not checked in game)*
 - **New to switch on**, each off until you tick it: **Flow Top Bar** (XP and reputation strips, one bag button, the
-  minimap with mail, calendar and add-on buttons, a clock in server or local time), **Flow Unit Frames**, **Flow
+  minimap with mail, calendar and add-on buttons, a clock in server or local time; each item has its own right-click
+  menu, the XP and reputation strips are marked every 5% and 10%, and the game's own XP, reputation and bag bars can
+  be hidden), **Flow Unit Frames**, **Flow
   Buffs**, markers round the minimap, your settings as a line of text to share. *(new, not checked in game)*
-- **Flow Settings**: search, file the page by subject, each window's settings on that window, and a sub-page for
+- **Flow Settings**: search, file the page by subject, each window's settings on that window, a window's cog opens its
+  own settings, and a sub-page for
   each subject under Flow in the game's Options > AddOns. *(sub-pages: new, not checked in game)*
 - **Flow windows stack whole** and come to the front when clicked; every Flow window and bar is in the Flow menu's
-  Windows. Move the Need / Greed roll window (`/flow roll window`). Flow Meters shows a whole dungeon run.
+  Windows. Move the Need / Greed roll window (`/flow roll window`). Every Flow tab on the game's windows has its view's
+  icon. Flow Meters shows a whole dungeon run.
 - **Fewer hitches**: Flow does much less while you play and waits out your fights; reloads are quicker.
 
 ### Telling us
