@@ -318,6 +318,39 @@ ns:Register("test", "click: the click-casting card comes up over Flow Unit Frame
     t:ok(okP, "and painted without an error")
 end)
 
+-- 26.51.22: "The tooltip that shows for the click casting shows left, right, and then middle ... The middle
+-- should be in between the left and right mouse buttons." The buttons as they sit on the mouse, one order
+-- for the card and /flow clicks; a button past 5 is kept, after the others.
+ns:Register("test", "clicks: the card and /flow clicks list the buttons as they sit on the mouse (middle between left and right)", function(t)
+    local CH, CC = ns.clickHint, ns.clickCheck
+    local function spell(button, id) return { button = button, modifiers = 1, type = 1, actionID = id } end
+    local names = { [1] = "Left", [2] = "Right", [3] = "Middle", [4] = "Four", [6] = "Six" }
+    local binds = { spell("BUTTON2", 2), spell("BUTTON6", 6), spell("BUTTON4", 4), spell("BUTTON3", 3), spell("BUTTON1", 1) }
+    local ok, rows = pcall(CH.Rows, binds, { SHIFT = true }, function() return { SHIFT = true } end,
+        function(id) return names[id] end, function() return nil end, function() return nil end)
+    t:ok(ok and type(rows) == "table", "the rows build: " .. tostring(rows))
+    local got = {}
+    for i, r in ipairs(ok and rows or {}) do got[i] = r.button .. "=" .. r.text end
+    t:eq(table.concat(got, " "), "LMB=Left MMB=Middle RMB=Right MB4=Four MB6=Six", "left, middle, right, 4, then 6 (kept)")
+    -- The game's own spelling sorts the same.
+    local okG, rowsG = pcall(CH.Rows, { spell("RightButton", 2), spell("MiddleButton", 3), spell("LeftButton", 1) }, { SHIFT = true },
+        function() return { SHIFT = true } end, function(id) return names[id] end, function() return nil end, function() return nil end)
+    t:ok(okG and rowsG[1] and rowsG[1].button == "LMB" and rowsG[2].button == "MMB" and rowsG[3].button == "RMB", "LeftButton, MiddleButton, RightButton: same order")
+    t:eq(table.concat(CC.SortButtons({ "BUTTON5", "BUTTON10", "BUTTON2", "BUTTON6", "BUTTON3", "BUTTON1", "BUTTON4" }), " "),
+        "BUTTON1 BUTTON3 BUTTON2 BUTTON4 BUTTON5 BUTTON6 BUTTON10", "the shared order: higher buttons by number, 10 after 6")
+    t:eq(table.concat(CH.ORDER, " "), "BUTTON1 BUTTON3 BUTTON2 BUTTON4 BUTTON5", "the card's own list agrees")
+    -- /flow clicks: the plain clicks first, then each set of keys, the buttons in the same order within each.
+    local report = CC.Report({ spell("BUTTON2", 2), { type = 3, actionID = 2, button = "BUTTON2", modifiers = 0 }, spell("BUTTON6", 6),
+            spell("BUTTON3", 3), { type = 3, actionID = 1, button = "BUTTON1", modifiers = 0 }, spell("BUTTON1", 1) },
+        function(id) return names[id] end, function(m) return m == 0 and "" or "Shift + " end)
+    t:eq(report[1], "Left button: Target", "plain left first")
+    t:eq(report[2], "Right button: Open menu", "then plain right")
+    t:eq(report[3], "Shift + Left button: casts Left", "Shift: left")
+    t:eq(report[4], "Shift + Middle button: casts Middle", "then middle")
+    t:eq(report[5], "Shift + Right button: casts Right", "then right")
+    t:eq(report[6], "Shift + Button 6: casts Six", "then button 6, named")
+end)
+
 ns:Register("test", "unitframes: which frames stand, numbers or percent, size, lock", function(t)
     local UF = ns.unitFrames
     t:ok(UF.ShowsIn(nil, "party2") and UF.ShowsIn({}, "target"), "nothing saved: every frame stands")

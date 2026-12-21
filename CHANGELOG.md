@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.51.22
+
+- **The click-casting card lists the mouse buttons as they sit on the mouse**: left, middle, right, then the side
+  buttons (it was left, right, middle). "The middle should be in between the left and right mouse buttons." Hold
+  Shift, Ctrl or Alt over a unit frame and the card reads LMB, MMB, RMB, MB4, MB5; a mouse with more buttons gets
+  its extra ones after those (MB6, MB7...), where before they weren't shown at all. `/flow clicks` lists the same
+  way: the plain clicks first, then each set of keys, the buttons in that order within each.
+
 ## 26.51.21
 
 - **Your picked zones say when they're done for now** (not checked in game yet). "flow keeps saying finishing your 9

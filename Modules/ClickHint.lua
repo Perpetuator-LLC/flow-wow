@@ -20,9 +20,19 @@ local CH = {}
 ns.clickHint = CH
 
 CH.SHORT = { BUTTON1 = "LMB", BUTTON2 = "RMB", BUTTON3 = "MMB", BUTTON4 = "MB4", BUTTON5 = "MB5" }
-CH.ORDER = { "BUTTON1", "BUTTON2", "BUTTON3", "BUTTON4", "BUTTON5" }
+-- (26.51.22) As the buttons sit on the mouse: left, middle, right, then the side buttons (it was left,
+-- right, middle: the game's numbers). CH.Rows sorts by ClickCheck's CC.ButtonBefore, the one order every
+-- list of mouse buttons uses; this is the same order, kept for anything that reads it.
+CH.ORDER = { "BUTTON1", "BUTTON3", "BUTTON2", "BUTTON4", "BUTTON5" }
 CH.TICK = 0.05
 CH.OFFSET = 18   -- pixels right of and below the cursor
+
+-- Pure: a button's short name on the card ("BUTTON3" -> "MMB", "BUTTON6" -> "MB6").
+function CH.Short(button)
+    if CH.SHORT[button] then return CH.SHORT[button] end
+    local n = type(button) == "string" and button:match("^BUTTON(%d+)$")
+    return n and ("MB" .. n) or tostring(button)
+end
 
 function CH.On() return not (ns.db and ns.db.clickHint == false) end
 
@@ -86,10 +96,20 @@ function CH.Rows(bindings, held, modsOf, spellName, spellIcon, macroOf)
             end
         end
     end
+    -- (26.51.22) Every button with a row, as they sit on the mouse; one past CH.ORDER (BUTTON6) is kept,
+    -- after the others, never dropped.
+    local buttons = {}
+    for button in pairs(by) do buttons[#buttons + 1] = button end
+    local CC = ns.clickCheck
+    if CC and CC.SortButtons then
+        buttons = CC.SortButtons(buttons)
+    else
+        table.sort(buttons, function(a, b) return tostring(a) < tostring(b) end)
+    end
     local out = {}
-    for _, button in ipairs(CH.ORDER) do
+    for _, button in ipairs(buttons) do
         local r = by[button]
-        if r then out[#out + 1] = { button = CH.SHORT[button] or button, text = r.text, icon = r.icon } end
+        out[#out + 1] = { button = CH.Short(button), text = r.text, icon = r.icon }
     end
     return out
 end

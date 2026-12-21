@@ -33,6 +33,32 @@ function CC.Button(name)
     if type(name) ~= "string" then return name end
     return BUTTON_ID[name] or name:upper()
 end
+-- (26.51.22) The buttons in the order they sit on the mouse: left, middle, right, then the side buttons.
+-- "It shows left, right, and then middle ... The middle should be in between the left and right." The
+-- game numbers them left 1, right 2, middle 3, so number order put the middle last. Every list of mouse
+-- buttons (the click card, /flow clicks) sorts by this, so they can't drift apart.
+CC.BUTTON_PLACE = { BUTTON1 = 1, BUTTON3 = 2, BUTTON2 = 3, BUTTON4 = 4, BUTTON5 = 5 }
+-- Pure: where a button stands in that order. Any other the game reports (BUTTON6 and up) comes after, in
+-- its number's order; one with no number at all after those.
+function CC.ButtonPlace(name)
+    local id = CC.Button(name)
+    if CC.BUTTON_PLACE[id] then return CC.BUTTON_PLACE[id] end
+    local n = type(id) == "string" and tonumber(id:match("^BUTTON(%d+)$"))
+    return n or 1000
+end
+-- Pure: a before b, as they sit on the mouse (by name when two share a place).
+function CC.ButtonBefore(a, b)
+    local pa, pb = CC.ButtonPlace(a), CC.ButtonPlace(b)
+    if pa ~= pb then return pa < pb end
+    return tostring(a) < tostring(b)
+end
+-- Pure: a list of button names, sorted that way (a new list; the given one is left as it is).
+function CC.SortButtons(list)
+    local out = {}
+    for i, v in ipairs(list or {}) do out[i] = v end
+    table.sort(out, CC.ButtonBefore)
+    return out
+end
 -- (The game's own numbers: Enum.ClickBindingType and Enum.ClickBindingInteraction.)
 local TYPE = { SPELL = 1, MACRO = 2, INTERACTION = 3, PET = 4 }
 local INTERACTION = { [1] = "Target", [2] = "Open menu" }
@@ -108,6 +134,22 @@ CC.RANK_FIX ="A click binding keeps the rank it was given. In Click Bindings dra
     .. "(the spellbook's Rank line says which is which). If it won't take, make a macro that casts the spell by name, "
     .. "/cast [@mouseover] Healing Touch, and bind the macro there instead: a name always casts your best rank."
 
+-- Pure (26.51.22): the bindings for the report, the plain clicks first, then each set of keys; within
+-- one, the buttons as they sit on the mouse (CC.ButtonBefore). A new list; the game's order breaks ties.
+function CC.SortBindings(bindings)
+    local out = {}
+    for i, b in ipairs(bindings or {}) do out[i] = { b = b, i = i } end
+    table.sort(out, function(x, y)
+        local mx, my = tonumber(x.b.modifiers) or 0, tonumber(y.b.modifiers) or 0
+        if mx ~= my then return mx < my end
+        local px, py = CC.ButtonPlace(x.b.button), CC.ButtonPlace(y.b.button)
+        if px ~= py then return px < py end
+        return x.i < y.i
+    end)
+    for i, e in ipairs(out) do out[i] = e.b end
+    return out
+end
+
 -- The report, as lines. modText(modifiers) -> "Shift + " (or ""); rankOf(spellID) -> rank number;
 -- bestOf(name) -> the best rank you know (both optional).
 function CC.Report(bindings, spellName, modText, rankOf, bestOf)
@@ -121,8 +163,10 @@ function CC.Report(bindings, spellName, modText, rankOf, bestOf)
         return out
     end
     local lower = {}
-    for _, b in ipairs(bindings) do
-        local press = string.format("%s%s", modText and modText(b.modifiers or 0) or "", BUTTON_NAME[CC.Button(b.button)] or tostring(b.button))
+    for _, b in ipairs(CC.SortBindings(bindings)) do
+        local id = CC.Button(b.button)
+        local n = type(id) == "string" and id:match("^BUTTON(%d+)$")
+        local press = string.format("%s%s", modText and modText(b.modifiers or 0) or "", BUTTON_NAME[id] or (n and ("Button " .. n)) or tostring(b.button))
         local note = ""
         if b.type == TYPE.SPELL and rankOf then
             local cast = rankOf(b.actionID)
