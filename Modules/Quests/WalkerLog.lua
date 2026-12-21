@@ -64,7 +64,7 @@ WL.last = {}            -- quest id -> { who, k } what the last gather learned (
 WL.deaths = {}          -- friendly NPCs seen to die during an escort this session: { t, npc, name }
 WL.lastTalk = nil       -- { npc, name, t, walks }: the last talk with a quest giver
 
-local function clock(t) return date and date("%H:%M", t) or tostring(t) end
+local clock = ns.whoGives.Clock
 local function yards(a, b, toWorld)
     local WG = ns.whoGives
     if not (WG and WG.Yards) then return nil end
@@ -456,9 +456,7 @@ end
 -- Seen in the game
 -------------------------------------------------------------------------------
 
-local function npcOf(guid)
-    return type(guid) == "string" and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
-end
+local npcOf = ns.whoGives.NpcIdOfGuid
 
 -- Pointed at, targeted or a nameplate of a walking giver (WhoGives.lua's sighting): you at `pos`.
 function WL.Seen(npc, unit, pos, now)
@@ -608,16 +606,7 @@ local function scanLog()
     watchDeaths()
 end
 
-local function acceptedId(a, b)
-    if tonumber(b) then return tonumber(b) end
-    local n = tonumber(a)
-    if n and n > 100 then return n end
-    if n and GetQuestLogTitle then
-        local ok, _, _, _, _, _, _, _, id = pcall(GetQuestLogTitle, n)
-        return ok and tonumber(id) or nil
-    end
-    return nil
-end
+local acceptedId = ns.hearth.AcceptedId
 
 -- A quest taken: from a walking giver you just talked to, kept as where they offer it; an escort, watched.
 local function accepted(a, b)

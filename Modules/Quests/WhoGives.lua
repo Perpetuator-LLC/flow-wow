@@ -42,7 +42,9 @@ WG.watch = {}         -- npc id -> name: givers of quests on your route who walk
 WG.interest = {}      -- quest id -> true: escorts and moving givers seen by the last gather (diagnostics)
 WG.offerAt = {}        -- (0.35.867) quest id -> "seen" | "start": where the last gather put a walking giver's step
 
-local function clock(t) return date and date("%H:%M", t) or tostring(t) end
+-- A time of day, "14:05" (26.51.36: one for WhoGives, GiverEnds and WalkerLog, which each had a copy).
+function WG.Clock(t) return date and date("%H:%M", t) or tostring(t) end
+local clock = WG.Clock
 
 -------------------------------------------------------------------------------
 -- Names on the steps
@@ -450,10 +452,13 @@ function WG.LeadFor(g, p, pt, toWorld)
     return lead, words
 end
 
--- The NPC ID in a unit's GUID ("Creature-0-...-11625-..."), or nil.
-local function npcIdOf(unit)
-    local guid = UnitGUID and ns.api.Safe(UnitGUID(unit))
+-- The NPC ID in a GUID ("Creature-0-...-11625-...", a vehicle's too), or nil (also WalkerLog's).
+function WG.NpcIdOfGuid(guid)
     return type(guid) == "string" and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+end
+-- The NPC ID in a unit's GUID, or nil.
+local function npcIdOf(unit)
+    return WG.NpcIdOfGuid(UnitGUID and ns.api.Safe(UnitGUID(unit)))
 end
 WG.NpcIdOf = npcIdOf
 
@@ -617,10 +622,12 @@ end
 WG.START_YARDS = 60   -- a talk this near a spot where the giver starts is "where they start"
 WG.SPOT_KEEP = 4      -- spots kept per quest, of each kind (offered there / nothing there)
 
-local function toWorldDefault(map, x, y)
+-- A map spot as a world spot, through the route's own conversion (also GiverEnds'). -> cont, wx, wy
+function WG.MapToWorld(map, x, y)
     if ns.nav and ns.nav.ToWorld then return ns.nav:ToWorld(map, x, y) end
     return nil
 end
+local toWorldDefault = WG.MapToWorld
 
 -- Pure: yards between two map spots ({ map, x, y }, 0-1), nil when they can't be compared.
 -- toWorld(map, x, y) -> cont, wx, wy (Nav's N:ToWorld; tests pass their own).

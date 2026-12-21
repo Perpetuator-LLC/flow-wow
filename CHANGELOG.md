@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.36
+
+- No change you'll see: the walking quest giver files share their time of day, NPC number and "which quest was
+  just accepted" helpers instead of each keeping a copy.
+
 ## 26.51.35
 
 - No change you'll see: one reader of the unit a tooltip is about (it had five copies) and one way of comparing

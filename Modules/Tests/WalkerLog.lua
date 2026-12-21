@@ -221,3 +221,18 @@ ns:Register("test", "walker log: the time back and the way are shared (W lines);
     GE.NoteVisit(store, 7, n, nil, nil, 1, nil, 1000 + 12780 + 4560 + 6000)
     t:eq(store[7].period, 4560, "a longer one doesn't")
 end)
+
+-- 26.51.36: the walking-giver files share their small helpers (time of day, NPC id from a GUID, the quest a
+-- QUEST_ACCEPTED is about) instead of each keeping a copy.
+ns:Register("test", "walker log: the shared small helpers answer as each file's own did", function(t)
+    local WG, H = ns.whoGives, ns.hearth
+    t:eq(WG.Clock(0) == date("%H:%M", 0), true, "a time of day")
+    t:eq(WG.NpcIdOfGuid("Creature-0-4372-1-1-11625-0000ABCDEF"), 11625, "a creature's id")
+    t:eq(WG.NpcIdOfGuid("Vehicle-0-4372-1-1-3439-0000ABCDEF"), 3439, "a vehicle's id (an escort's cart)")
+    t:eq(WG.NpcIdOfGuid("Player-4372-0ABC"), nil, "a player: none")
+    t:eq(WG.NpcIdOfGuid(nil), nil, "nil")
+    t:eq(H.AcceptedId(3, 4567), 4567, "the quest number given second")
+    t:eq(H.AcceptedId(4567), 4567, "a number over 100 alone is the quest")
+    t:eq(H.AcceptedId(nil, nil), nil, "nothing given")
+    t:eq(H.AcceptedId("x"), nil, "not a number")
+end)

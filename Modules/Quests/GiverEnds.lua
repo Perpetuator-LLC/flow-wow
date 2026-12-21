@@ -53,11 +53,8 @@ GE.groups = {}          -- npc id -> { gid, ends } (the last gather)
 GE.shown = {}           -- group id -> where the last gather thought the group was ("road", an end's key, "none")
 GE.last = {}            -- quest id -> what the last gather said (diagnostics)
 
-local function clock(t) return date and date("%H:%M", t) or tostring(t) end
-local function toWorldDefault(map, x, y)
-    if ns.nav and ns.nav.ToWorld then return ns.nav:ToWorld(map, x, y) end
-    return nil
-end
+local clock = ns.whoGives.Clock
+local toWorldDefault = ns.whoGives.MapToWorld
 local function yards(a, b, toWorld)
     if ns.whoGives and ns.whoGives.Yards then return ns.whoGives.Yards(a, b, toWorld or toWorldDefault) end
     return nil
