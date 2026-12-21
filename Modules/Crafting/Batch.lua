@@ -16,6 +16,8 @@ local _, ns = ...
 local A = ns.api
 local B = {}
 ns.craftBatch = B
+-- Flow Batch's icon: its title bar and its tab on the profession window.
+B.ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
 B.MAX_ROWS = 18     -- rows shown; more than that are counted under the list
 local WIDTH, ROW_H = 300, 20
@@ -214,7 +216,7 @@ local function build()
         local o = ns.theme.arrow
         f:SetBackdropBorderColor(o[1], o[2], o[3], 1)
     end
-    f.title = ns.theme:TitleBar(f, "Flow Batch", "Interface\\Icons\\Trade_BlackSmithing")
+    f.title = ns.theme:TitleBar(f, "Flow Batch", B.ICON)
     f.close = CreateFrame("Button", nil, f.title, "UIPanelCloseButton")
     f.close:SetSize(20, 20); f.close:SetPoint("RIGHT", -2, 0)
     f.close:SetScript("OnClick", function() f:Hide() end)
@@ -334,7 +336,9 @@ ns:Register("gameButton", "batch", {
     order = 31,
     frames = { "ProfessionsFrame", "TradeSkillFrame" },
     label = "Flow Batch",
-    x = -180,
+    icon = B.ICON,
+    x = -200,
+    beside = "professions",   -- (left of Flow Professions' tab, which grew by its icon: 26.51.16)
     tip = "Make several things at once: tick the recipes you want (smelting, curing hides, anything your bags have the materials for), set a count or leave it for all you can, and press Make for each.",
     isOpen = function() return frame and frame:IsShown() end,
     needsWindow = true,   -- (it lists the open profession window's recipes: shut without one)

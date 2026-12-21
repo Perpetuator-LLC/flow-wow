@@ -12,6 +12,8 @@
 local _, ns = ...
 local B = {}
 ns.bind = B
+-- Flow Key Bindings' icon, on its tab on the spellbook (Modules/GameButtons.lua): a key, as Flow Top Bar's keyring.
+B.ICON = "Interface\\Icons\\INV_Misc_Key_03"
 
 local BARS = {
     { "ActionButton", "ACTIONBUTTON", "Action Bar 1" },

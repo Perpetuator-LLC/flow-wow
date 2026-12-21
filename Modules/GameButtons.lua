@@ -14,7 +14,9 @@
 --       tip = "...",
 --       click = function() ... end,          -- opens the view (or closes it)
 --       isOpen = function() return ... end,  -- optional: lit while it's open
+--       icon = T.ICON,                       -- its view's title-bar icon (none: Flow's logo; a test fails)
 --       x = -52,                             -- optional: from the window's top right corner
+--       beside = "professions",              -- optional: left of that tab on the same window
 --       above = true,                        -- optional: one strata above the window when the tab
 --                                            -- has to drop inside it (the world map, maximized)
 --   })
@@ -393,6 +395,39 @@ function GB.OnTop(b, win, above)
     end)
 end
 
+-- Its view's own icon, as on that view's title bar (0.35.466: "they have the icon when the window's
+-- open, but not when they're just that little tab"). 26.51.16: every tab has one ("I don't see an icon
+-- next to the Flow Professions or the Flow Batch tabs"): a tab registered without one gets Flow's logo,
+-- and the self-test names it, so the view's own icon goes on it. So does one whose picture this client
+-- doesn't have (26.51.15: Flow Top Bar's star wasn't, and its slot stood empty): has(path) -> false.
+-- Only the game's own icons are asked about: a picture Flow brings (the Dungeon Map's key) may have no
+-- file number for the game to give.
+function GB.GameIcon(path)
+    return type(path) == "string" and path:lower():find("^interface\\icons\\") ~= nil
+end
+function GB.IconOf(def, has)
+    local icon = def and def.icon
+    if has == nil then has = ns.infoBar and ns.infoBar.GameHasIcon end
+    if type(icon) ~= "string" or icon == "" then return ns.theme.LOGO end
+    if has and GB.GameIcon(icon) and has(icon) == false then return ns.theme.LOGO end
+    return icon
+end
+
+-- Puts the icon left of the tab's words and widens the tab for it. b: a tab with its b.text. Returns
+-- false when the game couldn't load the picture (the tests check every tab's).
+function GB.AddIcon(b, icon)
+    b.icon = b.icon or b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(GB.ICON, GB.ICON)
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("LEFT", 7, 0)
+    local ok = b.icon:SetTexture(icon)
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+    b:SetWidth(GB.Width(b.text:GetStringWidth(), true))
+    return ok ~= false
+end
+
 local function make(key, def, frame)
     local win = GB.Window(frame)
     local b = CreateFrame("Button", "FlowGameButton_" .. key, frame)
@@ -407,19 +442,7 @@ local function make(key, def, frame)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.text:SetPoint("CENTER", 2, 0)
     b.text:SetText(def.label)
-    b:SetWidth(math.max(70, (b.text:GetStringWidth() or 70) + 22))
-    -- Its view's own icon, as on that view's title bar (0.35.466: "they have
-    -- the icon when the window's open, but not when they're just that little tab").
-    if def.icon then
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetSize(GB.ICON, GB.ICON)
-        b.icon:SetPoint("LEFT", 7, 0)
-        b.icon:SetTexture(def.icon)
-        b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        b.text:ClearAllPoints()
-        b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
-        b:SetWidth(GB.Width(b.text:GetStringWidth(), true))
-    end
+    GB.AddIcon(b, GB.IconOf(def))
     b.hover = b:CreateTexture(nil, "HIGHLIGHT")
     b.hover:SetAllPoints()
     b.hover:SetColorTexture(1, 1, 1, 0.12)
@@ -456,7 +479,13 @@ local function make(key, def, frame)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Its bottom on the window's top edge, near its right end: a tab standing on it (0.35.834).
     -- (After its OnShow is set: PlaceTab hooks it.)
-    GB.PlaceTab(b, win, { x = def.x, lift = true, above = def.above })
+    -- (26.51.16) beside = another tab's key on the same window: it stands left of that one, so a tab that
+    -- grows (an icon, longer words) never runs into it. Without that tab, at its own x.
+    local beside = def.beside and function()
+        local o = buttons[def.beside]
+        return o and o:IsShown() and o:GetParent() == b:GetParent() and o or nil
+    end
+    GB.PlaceTab(b, win, { x = def.x, lift = true, above = def.above, beside = beside })
     paint(b, def)
     return b
 end
@@ -515,6 +544,7 @@ for i, frames in ipairs({
     alt = i > 1 or nil,
     frames = frames,
     label = "Flow Talents",
+    icon = ns.talents.ICON,
     tip = "Your talent trees with Flow's levelling build over them: what to take now, what comes at each level, and where it ends up.",
     isOpen = function() local f = ns.talents and ns.talents._Frame(); return f and f:IsShown() end,
     click = function()
@@ -529,6 +559,7 @@ ns:Register("gameButton", "spellbook", {
     order = 20,
     frames = { "PlayerSpellsFrame.SpellBookFrame", "SpellBookFrame" },
     label = "Flow Key Bindings",
+    icon = ns.bind.ICON,
     tip = "Hover any action button and press a key to bind it. Nothing changes until you click Save.",
     isOpen = function() return ns.bind and ns.bind.Active and ns.bind:Active() end,
     click = function()
@@ -541,6 +572,7 @@ ns:Register("gameButton", "professions", {
     order = 30,
     frames = { "ProfessionsFrame", "TradeSkillFrame" },
     label = "Flow Professions",
+    icon = ns.professions.ICON,
     tip = "Which professions Flow plans for you: tick the ones you want, and the route takes you to their trainers and skill-ups.",
     isOpen = function() local f = ns.professions and ns.professions._Frame and ns.professions._Frame(); return f and f:IsShown() end,
     click = function()
@@ -554,6 +586,7 @@ ns:Register("gameButton", "character", {
     order = 40,
     frames = { "CharacterFrame" },
     label = "Flow Improvements",
+    icon = ns.advisor.ICON,
     tip = "What would make your character stronger right now: spells to train, gear to put on, things to set up.",
     click = function() ns.advisor:TogglePanel() end,
 })

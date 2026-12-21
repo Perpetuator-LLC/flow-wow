@@ -1023,6 +1023,7 @@ ns:Register("gameButton", "auctiontrader", {
     order = 61,
     frames = { "AuctionHouseFrame", "AuctionFrame" },
     label = "Flow Trader",
+    icon = "Interface\\Icons\\INV_Misc_Coin_01",   -- (Flow Auctions' own, AuctionHub.lua's H.ICON: that file loads after this one)
     x = -170,
     -- (0.35.470: its tab is folded into Flow Auctions' one tab (AuctionHub.lua,
     -- the Buy view), so this one never shows. It stays registered: its click

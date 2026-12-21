@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.15; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.16; unchecked)
 
+- [ ] (26.51.16) Open a profession (the game's profession window). **See:** the Flow Professions tab with a gear-and-tools
+  icon and the Flow Batch tab with an anvil-and-hammer icon left of its words, Flow Batch standing just left of Flow
+  Professions without overlapping it. Open the talent window, the spellbook and the character window. **See:** Flow Talents
+  with a book, Flow Key Bindings with a key, Flow Improvements with Flow's logo; none with an empty square.
 - [ ] (26.51.15) Flow Top Bar with the XP item on. **See:** the XP item has a picture (a golden glow, or a book),
   not an empty slot. `/reload`, then the diagnostics' "xp icon:" line says which picture the game has.
 - [ ] (26.51.15) The strips on, a faction watched (the game's Reputation window, "Show as Experience Bar").

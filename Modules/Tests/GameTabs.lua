@@ -298,3 +298,67 @@ ns:Register("test", "taint: a game window's art with values the game hides isn't
     A.Safe = safe
     t:ok(ok, "no error: " .. tostring(err))
 end)
+
+-- 26.51.16: "When I open up the professions, I don't see an icon next to the flow professions or the flow
+-- batch tabs. It'd be nice to have an icon next to those." Every tab is registered with its view's own
+-- icon (the one on that view's title bar), and the game draws each one. The tab drawn here is the test's
+-- own, hidden; the tabs already on the game's windows are read as they are.
+local iconProbe
+ns:Register("test", "game tabs: every Flow tab has its view's icon, and it draws (26.51.16)", function(t)
+    local GB = ns.gameButtons
+    if not (GB and GB.IconOf and GB.AddIcon) then t:ok(false, "the helpers are there") return end
+    t:eq(GB.IconOf({}), ns.theme.LOGO, "a tab registered without one: Flow's logo")
+    t:eq(GB.IconOf({ icon = "" }), ns.theme.LOGO, "nor with an empty one")
+    local yes, no = function() return true end, function() return false end
+    local GAME = "Interface\\Icons\\INV_Test_Icon"
+    t:eq(GB.IconOf({ icon = GAME }, yes), GAME, "its own when it has one")
+    t:eq(GB.IconOf({ icon = GAME }, no), ns.theme.LOGO, "one this client hasn't got: Flow's logo, not an empty square")
+    t:eq(GB.IconOf({ icon = GAME }, function() return nil end), GAME, "the game can't say: its own")
+    t:eq(GB.IconOf({ icon = "Interface\\AddOns\\Flow\\X" }, no), "Interface\\AddOns\\Flow\\X",
+        "a picture Flow brings isn't asked about (it may have no file number)")
+    local has = ns.infoBar and ns.infoBar.GameHasIcon
+    -- A view's title bar and its tab share one icon.
+    local same = {
+        professions = ns.professions.ICON, batch = ns.craftBatch.ICON, talents = ns.talents.ICON,
+        spellbook = ns.bind.ICON, character = ns.advisor.ICON,
+    }
+    for key, icon in pairs(same) do
+        local def = ns:Get("gameButton", key)
+        t:ok(def ~= nil and icon ~= nil and def.icon == icon, key .. ": its view's own icon")
+    end
+    if not iconProbe then
+        local b = CreateFrame("Button", nil, UIParent)
+        b:SetSize(70, GB.HEIGHT)
+        b:Hide()
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        iconProbe = b
+    end
+    local b = iconProbe
+    local count = 0
+    for _, e in ipairs(GB.List()) do
+        local def = e.def
+        local name = tostring(def.label) .. " (" .. e.key .. ")"
+        t:ok(type(def.icon) == "string" and def.icon ~= "", name .. ": registered with an icon")
+        if has and GB.GameIcon(def.icon) then
+            t:ok(has(def.icon) ~= false, name .. ": this client has its icon (" .. tostring(def.icon) .. ")")
+        end
+        b.text:SetText(def.label)
+        local okA, drew = pcall(GB.AddIcon, b, GB.IconOf(def))
+        t:ok(okA and drew, name .. ": the game loads its icon" .. (okA and "" or (": " .. tostring(drew))))
+        t:ok(b.icon ~= nil and b.icon:GetTexture() ~= nil, name .. ": the tab shows it")
+        t:ok(b:GetWidth() >= GB.Width(b.text:GetStringWidth(), true) - 0.5, name .. ": the tab is wide enough for it")
+        local built = GB._Buttons()[e.key]
+        if built then
+            t:ok(built.icon ~= nil and built.icon:GetTexture() ~= nil, name .. ": its tab on the game's window shows it")
+        end
+        count = count + 1
+    end
+    t:ok(count > 0, "(" .. count .. " tab(s) looked at)")
+    -- Flow Batch stands left of Flow Professions on the profession window, however wide that one grew.
+    local batch = ns:Get("gameButton", "batch")
+    t:eq(batch and batch.beside, "professions", "Flow Batch's tab stands beside Flow Professions'")
+    local pb, bb = GB._Buttons().professions, GB._Buttons().batch
+    if pb and bb and pb:IsVisible() and bb:IsVisible() and pb:GetLeft() and bb:GetRight() then
+        t:ok(bb:GetRight() <= pb:GetLeft() + 0.5, "the two tabs don't overlap")
+    end
+end)

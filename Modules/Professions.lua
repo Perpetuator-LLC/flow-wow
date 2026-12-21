@@ -9,6 +9,8 @@
 local _, ns = ...
 local P = {}
 ns.professions = P
+-- Flow Professions' icon: its title bar and its tab on the profession window (Modules/GameButtons.lua).
+P.ICON = "Interface\\Icons\\Trade_Engineering"
 
 local PRIMARY = { "Mining", "Herbalism", "Skinning", "Blacksmithing", "Engineering", "Alchemy",
                   "Leatherworking", "Tailoring", "Enchanting" }
@@ -60,7 +62,7 @@ local function build()
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.95)
-    f.head = ns.theme:TitleBar(f, "Flow Professions", "Interface\\Icons\\Trade_Engineering")
+    f.head = ns.theme:TitleBar(f, "Flow Professions", P.ICON)
     ns:MakeMovable(f, ns.db.prof, true)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)

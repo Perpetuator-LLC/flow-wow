@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.51.16
+
+- **Every Flow tab on the game's windows has an icon.** Flow Professions and Flow Batch on the profession window
+  and Flow Talents on the talent window show the same icon as their own title bar; Flow Key Bindings on the
+  spellbook shows a key, and Flow Improvements on the character window Flow's logo, as on the ! button. Flow Batch's
+  tab now stands beside Flow Professions', so the wider tab doesn't run into it. A tab whose picture the game
+  lacks shows Flow's logo, never an empty square.
+
 ## 26.51.15
 
 - **Flow Top Bar: the XP item has a picture.** Its star wasn't one of the game's pictures, so the slot stood

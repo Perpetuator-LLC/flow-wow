@@ -15,6 +15,8 @@
 local _, ns = ...
 local T = {}
 ns.talents = T
+-- Flow Talents' icon: its title bar and its tabs on the talent window (Modules/GameButtons.lua).
+T.ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 T.FIRST_LEVEL = 10     -- the level of your first talent point
 T.TIER_POINTS = 5      -- points in a tree before its next row opens
@@ -398,7 +400,7 @@ local function build()
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); ns.theme:PaintGround(f.bg, 0.95)
-    f.head = ns.theme:TitleBar(f, "Flow Talents", "Interface\\Icons\\INV_Misc_Book_09")
+    f.head = ns.theme:TitleBar(f, "Flow Talents", T.ICON)
     ns:MakeMovable(f, {}, true)   -- (Ctrl-drag)
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", 2, 2)

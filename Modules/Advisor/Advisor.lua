@@ -10,6 +10,9 @@
 local _, ns = ...
 local Adv = {}
 ns.advisor = Adv
+-- Flow Improvements' icon, on its tab on the character window (Modules/GameButtons.lua): Flow's logo, as
+-- on the ! button that opens it.
+Adv.ICON = ns.theme.LOGO
 
 local items = {}
 local button
