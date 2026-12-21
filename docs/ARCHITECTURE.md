@@ -987,6 +987,18 @@ What a hand-in of the family takes (QUEST_PROGRESS's required items) is kept by 
 down after it (`CS.Confirm`; `ns.db.crates.handIn`, account), and such items in your bags count as ready. A crate a quest
 wants is filled from everything in your bags (`CR.wanted`, `e.forQuest`), not only what's spare. The crate's list is read
 from its bag slot (`C_TooltipInfo.GetBagItem`); what can't be read is printed word for word in the diagnostics' "--- crates".
+`Modules/Items/CrateValue.lua` (`ns.crateValue`, 26.51.10) weighs each crate to fill: `CV.Apply` (inside `CR.Now`) gives each entry
+its sale empty (`CV.SaleOf`: Flow Auctions' `P.Check`), its cheapest bundle (`CV.FillCost`, materials valued by `CV.ValueOf`),
+what a hand-in pays (`CV.PayOf`: learned, or a crate of the same tier, quality and kind) and `CV.Plan`'s act: "quest" (the
+cheapest crates for what a quest still wants, `ns.db.crateValue.need`, per character, set by `CS.Apply` through
+`CV.SetQuestNeed`), "favor" (cheapest Favor first up to `CV.Wanted`: the Favor vendors' recipes for your professions up to
+`CV.TIER_AHEAD` past your cap, unknown to you, less the Favor held), "sell", "lookup", "keep", or "spare" (the setting
+`ns.db.crates.fillSpare`). `CR.PickFor` fills only quest, Favor and spare crates. The disposition rule `waylaidCrate` (order
+1.95) keeps or lists a crate with `CV.Reason`'s words; Flow Auctions' Sell rows carry it for `P.WHY_RULES`. Learned from the
+game (account): `ns.db.crates.shop` (MERCHANT_SHOW, what costs Merchant's Favor and its "Requires" lines), `.pay` (the
+quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (the bags before and after a fill), `.info`,
+`.favorId`. `Modules/Items/KeptWorth.lua` (`ns.keptWorth`) is the advisor `keptWorthSelling`: kept-for-what-it-is items
+(`KW.RULES`) the auction house pays at least `KW.TIMES` a vendor for; never a sale.
 `Modules/Nav/DungeonArt.lua` (`ns.dungeonArt`, 0.35.793) looks for each dungeon's picture in the game's files by name
 (`DA.Bases`, `DA.Path`: `Interface\WorldMap\<Name>\<Name><floor>_<tile>`), once a version, after working out how a missing
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them

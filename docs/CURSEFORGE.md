@@ -26,6 +26,8 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Waylaid Crates, weighed in numbers:** sold empty unless a quest wants them or you'd spend the Merchant's Favor on recipes for your professions; then the cheapest are filled first, and the reason says what each costs (not checked in game yet).
+- **Kept things worth selling:** Flow Improvements names food and other things Flow keeps that the auction house pays well for, such as Deviate Fish; Flow never sells them for you (not checked in game yet).
 - **Caravans and other walking quest givers:** each quest's step names its end of the path, says when you've found the group at the other end and what's offered there, and when they're next back once Flow has seen them go round (not checked in game yet).
 - **Flow Top Bar items with options of their own:** right-click any item; bag slots to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
@@ -53,9 +55,6 @@ each marked "not checked in game yet": reports are very welcome.
   Dungeon Map in one press with each boss's drops judged for every spec you play.
 - **The route keeps its word** over a flight, a crossing, a `/reload` and a logout; a quicker way is taken by itself
   after a 5-second countdown you can cancel.
-- **Tidy up:** one list in Flow Quest Log of what to hand in, what you could drop and every quest thing you hold.
-- **What you already hold is made first:** the profession plan cooks and crafts from your bags and bank before it
-  sends you for more. A recipe book of 1,688 recipes comes with Flow.
 - **Every class** has a levelling spec, trainer spells, a talent build and a first rotation (first guesses, the
   rotation off until you tick it).
 

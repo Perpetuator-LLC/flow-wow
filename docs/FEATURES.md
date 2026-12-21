@@ -259,6 +259,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.51.10** A Waylaid Crate is sold empty unless a quest wants it or you'd spend its Merchant's Favor on recipes for your professions; then the cheapest crates are filled first. The reason gives the numbers: what it fetches empty, what filling it costs and what a Favor costs (not checked in game). *Hold Ctrl over a crate; Flow Improvements; Flow Settings, Loot and selling, "Fill every Waylaid Crate you have spare materials for"*
 - **26.51.2** One rule for "worth posting", in your bags and in Flow Auctions' Sell list: what one sold leaves after the cut and the deposit beats a vendor by a tenth; else marked for the vendor with the numbers; no price yet: "no auction price known yet", looked up first (not checked in game). *Your bags; Flow Auctions, Sell*
 - **0.35.1031** A food Flow sells says its Well Fed buff doesn't keep it on its own (not checked in game). *Hold Ctrl over it*
 - **0.35.1028** The top-right corner of a bag slot shows the one strongest reason Flow keeps it (profession, material, quest, gear set, spec, BoE); the top left only what Flow will do. Hold Ctrl over an item: the Flow Seller block says sell, list, keep or disenchant and every reason, the deciding one first. *Point at the item, hold Ctrl*
@@ -302,6 +303,8 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.51.10** Flow Improvements names things Flow keeps (food, potions, things vendors won't buy) that the auction house pays well for, such as Deviate Fish. It never sells them for you (not checked in game). *Flow Improvements, Gold*
+- **26.51.10** A crate's row in Flow Auctions' Sell list says why it's listed (not checked in game). *Flow Auctions, Sell, point at a row*
 - **26.51.2** Flow Auctions' Sell list scrolls with the mouse wheel ("Rows 1-10 of 18") (not checked in game). *Flow Auctions, Sell*
 - **0.35.1053** Post waits for a fresh price: one search at a time, the items Flow would post looked up first, a search with no answer asked once more; the diagnostics keep each visit (not checked in game). *Flow Auctions, Sell, Post; `tools\read-diag.ps1` "auction visit"*
 - **0.35.1038** Flow reads your own auctions at each visit: posts and ladder rungs say still up or seen sold before the mail. *`/flow posts`; Flow Prices; `/flow ladder`*

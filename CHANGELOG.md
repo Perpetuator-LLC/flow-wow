@@ -1,5 +1,35 @@
 # Changelog
 
+## 26.51.10
+
+- **Waylaid Crates: sell them empty, unless you'd use what a hand-in pays, and the reason in numbers** (not checked in
+  game yet). "We have these waylaid crates that keep coming in ... Should we be turning those in?" A hand-in pays
+  Merchant's Favor and a little silver, and Favor never turns back into gold; a crate you haven't filled sells at the
+  auction house. So Flow now weighs each crate:
+  - What it fetches empty (Flow Auctions' one rule: the price Flow would ask, after the house's cut), against what
+    filling it costs: its cheapest list of materials, valued at what they'd fetch, less the silver a hand-in pays. That
+    gives a price for each Favor.
+  - A quest that wants crates delivered ("You're Hired!") takes the cheapest crates to fill, only as many as it still
+    wants. Then the Favor you'd spend: the cheapest Favor first, until it's covered. Every other crate is sold empty
+    when it fetches something, or kept when it's worth nothing empty.
+  - The Favor you want is worked out, never asked: the recipes a Merchant's Favor vendor sells for your professions,
+    up to the next tier above your skill, that you don't know yet, less the Favor you hold. Flow reads a vendor's list
+    when you open it; until then it wants none, and the diagnostics say so.
+  - What a hand-in pays is learned at your first hand-in (the quest window's reward), and what filling a crate makes
+    from your bags. Nothing about crates is written into Flow by hand. Until a hand-in is learned the reason says it
+    isn't known yet.
+  - The reason shows in the crate's tooltip, in the Flow Seller block (hold Ctrl), in Flow Improvements and on its row
+    in Flow Auctions' Sell list ("Why it's listed: ...").
+  - Collectors who fill every crate anyway: Flow Settings, Loot and selling, "Fill every Waylaid Crate you have spare
+    materials for" keeps the old way.
+- **Things Flow keeps that the auction house pays well for** (not checked in game yet): a line in Flow Improvements
+  when food, a potion or something vendors won't buy would fetch at least five times a vendor's price and 20s for all
+  you carry ("12 Deviate Fish: Flow keeps them (food), but the auction house pays about 3.34s each (a vendor pays
+  4c): about 38s for all 12 after the house's cut"). Flow never sells them for you.
+- The diagnostics' "--- crates" now has the Merchant's Favor you hold, your standing with the supply faction, the
+  Favor wanted and the recipes behind it, the crates a quest wants, what hand-ins paid, and each crate's numbers; a new
+  "--- kept worth selling" lists the lines above.
+
 ## 26.51.8
 
 - **The ^ in Flow Router puts a step first and keeps your route** (not checked in game yet). "If I send Cork

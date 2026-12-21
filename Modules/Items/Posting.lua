@@ -425,7 +425,8 @@ function P.List(skipped, unpriced)
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil, quality = r.quality, link = r.link,
-                          flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil }
+                          flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil,
+                          why = P.WHY_RULES[r.rule or ""] and r.reason or nil }
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
             -- so changing your count or price never moves it to another line.
@@ -1006,13 +1007,17 @@ function P.LightRow(row)
     local ok, n = pcall(B.Highlight, row and row.id or nil)
     return ok and n or 0
 end
--- Pure: the lines under the game's tooltip. lit: slots lit in the bags.
-function P.HoverLines(lit)
-    return {
-        (lit or 0) > 0 and string.format("Lit up in your bags (%d slot%s).", lit, lit == 1 and "" or "s")
-            or "Open your bags: Flow lights up each slot that holds it while you point here.",
-        "Click the icon: its price chart and history (Alt + click in your bags does the same).",
-    }
+-- (26.51.10) Rules whose reason a Sell row's tooltip says, word for word: a Waylaid Crate's (CrateValue.lua),
+-- what it fetches empty against what filling it would cost.
+P.WHY_RULES = { waylaidCrate = true }
+-- Pure: the lines under the game's tooltip. lit: slots lit in the bags; why: the row's reason (P.WHY_RULES), or nil.
+function P.HoverLines(lit, why)
+    local out = {}
+    if type(why) == "string" and why ~= "" then out[#out + 1] = "Why it's listed: " .. why end
+    out[#out + 1] = (lit or 0) > 0 and string.format("Lit up in your bags (%d slot%s).", lit, lit == 1 and "" or "s")
+        or "Open your bags: Flow lights up each slot that holds it while you point here."
+    out[#out + 1] = "Click the icon: its price chart and history (Alt + click in your bags does the same)."
+    return out
 end
 function P.HoverRow(r)
     local row = r and r.row
@@ -1023,7 +1028,7 @@ function P.HoverRow(r)
         if row.link then GameTooltip:SetHyperlink(row.link) else GameTooltip:SetItemByID(row.id) end
     end)
     if not ok then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
-    for _, l in ipairs(P.HoverLines(lit)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
+    for _, l in ipairs(P.HoverLines(lit, row.why)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
     GameTooltip:Show()
     r.flowLit = lit
 end

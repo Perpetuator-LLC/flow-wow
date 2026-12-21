@@ -157,9 +157,10 @@ end)
 
 ns:Register("test", "crates: the plan pass adds the steps and the objective waits for them", function(t)
     local CS, CR = ns.crateSteps, ns.crates
-    local savedCrates = ns.db.crates
+    local savedCrates, savedValue = ns.db.crates, ns.db.crateValue   -- (26.51.10: the plan pass keeps what quests want there)
     local oldWanted, oldLast, oldWatch, oldConfirm = CR.wanted, CS.last, CS.watch, CS.toConfirm
     ns.db.crates = { handIn = {}, families = {} }
+    ns.db.crateValue = { need = {} }
     local list = { objective(), { key = "100361:done", text = "Dokimi: turn in \"You're Hired!\"", deps = { "100361:1" } } }
     local ok, err = pcall(function()
         with(CR, "Cached", function() return { herbs(), flower() } end, function()
@@ -169,10 +170,13 @@ ns:Register("test", "crates: the plan pass adds the steps and the objective wait
         end)
     end)
     local fams = ns.db.crates.families
-    ns.db.crates = savedCrates
+    local need = ns.db.crateValue.need
+    ns.db.crates, ns.db.crateValue = savedCrates, savedValue
     local wanted = CR.wanted
     CR.wanted, CS.last, CS.watch, CS.toConfirm = oldWanted, oldLast, oldWatch, oldConfirm
     t:ok(ok, "the pass runs: " .. tostring(err))
+    local q = need["waylaid crate"]
+    t:ok(q and q.n == 2 and q.title == "You're Hired!", "the quest's 2 crates still to deliver are kept for it (crate values)")
     local s = byKey(list)
     t:ok(s["crate:mats:" .. HERBS] and s["crate:fill:" .. HERBS] and s["crate:fill:" .. FLOWER], "its steps are added to the route's list")
     t:eq(s["crate:fill:" .. HERBS] and s["crate:fill:" .. HERBS].provider, "crates", "as Flow's crate steps")

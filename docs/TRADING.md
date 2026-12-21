@@ -557,25 +557,33 @@ back unsold, 2.15g of deposits lost, 1.05g of it on Hi-Explosive Bombs) [game: t
 - **Scarce drops**: per node kind and skill in the farming log; Legacy perks in the diagnostics.
 - **What the Centaur Totems buy**: the vendor that takes them (Flow notes every vendor's list it sees).
 
-### Proposal (not built; for the maintainer to pick from)
+### Proposal (1, 2, 3 and 6 built in 26.51.10; 4, 5 and 7 still proposed)
 
 1. **A crate verdict with numbers** (`Crates.lua`, read by `Disposition.lua` and Flow Auctions): for each crate, sell
    empty (its price after the cut) against fill and turn in (the cheapest bundle, valued at what its materials fetch,
    less the turn-in's silver), as a cost per Favor. Fill the cheapest crates until the Favor you still want is reached;
    sell the rest empty, with the reason in numbers ("Sells for 34s empty; filling it costs 32s for 10 Favor, which you
    don't need"). A crate a quest wants (You're Hired!) still counts, but the cheapest one goes, not the first.
+   **Built in 26.51.10** (`Modules/Items/CrateValue.lua`, `CV.Plan`): the bag rule `waylaidCrate`, the Flow Seller block,
+   Flow Improvements and Flow Auctions' Sell rows carry the reason. What a hand-in pays is learned at the quest window,
+   what filling a crate makes from the bags; nothing about crates is written in by hand.
 2. **"Favor you want"**, worked out, never asked: the Favor recipes for your professions you can learn now or within
    the next tier (here the smoothies), and the one-time quests' crates. Zero when there's nothing to buy: then every
    crate is for sale. A setting can keep the old behaviour (fill when spare) for players who collect.
+   **Built in 26.51.10** (`CV.Wanted`): the Favor vendor's list is read when it's opened (none seen: none wanted, and
+   the diagnostics say so); the quests' crates come from Flow's crate steps (`CV.SetQuestNeed`). The setting is "Fill
+   every Waylaid Crate you have spare materials for" (Loot and selling).
 3. **Read Favor and the supply faction** into the diagnostics and the crates section (above).
-4. **Route steps** only when they pay: "Turn in 2 crates at Dokimi (You're Hired!: Friendly, 25 Favor)" when the crates
+   **Built in 26.51.10** (`CV.Lines`, in "--- crates"); a client that doesn't give one says so there.
+4. *(Still proposed.)* **Route steps** only when they pay: "Turn in 2 crates at Dokimi (You're Hired!: Friendly, 25 Favor)" when the crates
    are cheap ones, and "Buy Recipe: Slimy Smoothie from Aza'bek (30 Favor)" through Flow's XP bonuses list once the
    Favor is there.
-5. **Count Scarce materials** in the farming log, and the Legacy perks in the diagnostics; then rank herbing zones by
+5. *(Still proposed.)* **Count Scarce materials** in the farming log, and the Legacy perks in the diagnostics; then rank herbing zones by
    gold an hour including Lichen.
 6. **Kept things worth selling**: food or "vendors won't buy it" items whose auction price is many times their use
    (Deviate Fish) get a line in Flow Improvements, not an automatic sale.
-7. **Two experiments, small**: (a) one hour of the herbing loop with the farming log on, against an hour of questing;
+   **Built in 26.51.10** (`Modules/Items/KeptWorth.lua`, advisor `keptWorthSelling`, "--- kept worth selling").
+7. *(Still proposed.)* **Two experiments, small**: (a) one hour of the herbing loop with the farming log on, against an hour of questing;
    (b) post the Journeyman Herbs crate at the house's price and see that it sells within a day (a crate sale is one
    unit: the post log will say).
 

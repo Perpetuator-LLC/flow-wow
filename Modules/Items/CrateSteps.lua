@@ -282,17 +282,30 @@ function CS.Apply(list)
     local present = {}
     for _, g in ipairs(list) do if type(g.key) == "string" then present[g.key] = true end end
     local added = {}
+    -- (26.51.10) How many crates each quest still wants, for CrateValue.lua: the cheapest crates are kept for it and
+    -- the rest sold empty, so the quest plans for the ones kept (CV.QuestCrates).
+    local CV, needSeen, needChanged = ns.crateValue, {}, false
     for _, g in ipairs(list) do
         if type(g.key) == "string" and g.key:match("^%d+:%d+$") and not g.helping then
             local fams = CS.FamiliesIn(CS.Words(g), families)
             if #fams > 0 then
                 local family = fams[1]
                 wanted[lower(family)] = g.title or true
+                local ready = readyOf(family)
+                if CV and CV.SetQuestNeed then
+                    needSeen[lower(family)] = true
+                    if CV.SetQuestNeed(family, CS.Left(g) - ready, g.title) then
+                        needChanged = true
+                        CR.Forget()
+                        crates = CR.Cached()
+                    end
+                end
                 local mine = {}
                 for _, e in ipairs(crates) do if e.family == family and (e.kind == "fill" or e.kind == "unread") then mine[#mine + 1] = e end end
+                if CV and CV.QuestCrates then mine = CV.QuestCrates(mine, CS.Left(g) - ready) end
                 CS.Confirm(family, CS.Left(g))
-                local plan = CS.Plan(g, mine, readyOf(family), CS.Stock)
-                last[#last + 1] = { text = g.text, family = family, plan = plan }
+                local plan = CS.Plan(g, mine, ready, CS.Stock)
+                last[#last + 1] = { text = g.text, title = g.title, family = family, plan = plan }
                 if #plan.deps > 0 then
                     local deps = {}
                     for _, d in ipairs(g.deps or {}) do deps[#deps + 1] = d end
@@ -314,6 +327,12 @@ function CS.Apply(list)
         end
     end
     CR.wanted, CS.last = wanted, last
+    -- (26.51.10) A quest done or dropped wants no crates: they're sold again. The bag marks follow either change.
+    if CV and CV.KeepOnly and CV.KeepOnly(needSeen) then needChanged = true end
+    if needChanged then
+        CR.Forget()
+        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    end
     -- What to watch in your bags for a re-plan: the crates and the materials their steps name.
     local watch = {}
     for _, l in ipairs(last) do

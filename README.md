@@ -24,6 +24,11 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Waylaid Crates, weighed in numbers** (26.51.10, not checked in game yet): a crate is sold empty unless a quest
+  wants it or you'd spend its Merchant's Favor on recipes for your professions, and then the cheapest crates are filled
+  first. Its reason says what it fetches empty, what filling it costs and what each Favor costs.
+- **Kept things worth selling** (26.51.10, not checked in game yet): Flow Improvements names food, potions and things
+  vendors won't buy that the auction house pays well for (Deviate Fish). You decide; Flow never sells them.
 - **The ^ in Flow Router puts a step first and keeps your route** (26.51.8, not checked in game yet): click it and
   that step goes first, then your route carries on as it was (Most XP, Shortest or your custom route); once it's
   done, nothing is left over. Ctrl+click clears the route down to that step, as a click used to.
@@ -929,8 +934,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   crafts' worth while a trainer can teach it, and nothing when no trainer you've seen does or it would be grey;
   the rest is sold or posted and the reason says why. `/flow held` lists each material, its recipes, whether you
   know them or where to learn them, and what was decided.
-- **Waylaid Crates**: the Flow key reads a crate's label, fills it with materials you have spare, and reads its
-  Shipping Label, for a hand-in that pays Merchant's Favor.
+- **Waylaid Crates**: the Flow key reads a crate's label, fills it, and reads its Shipping Label, for a hand-in that
+  pays Merchant's Favor. Flow weighs each crate (26.51.10): sold empty at the auction house unless a quest wants it
+  or you'd spend its Favor on recipes for your professions (worked out from the Favor vendor's list and the Favor you
+  hold), and then the cheapest crates are filled first, with the numbers in its reason. "Fill every Waylaid Crate you
+  have spare materials for" (Flow Settings, Loot and selling) keeps the old way.
+- **Kept things worth selling**: Flow Improvements names food, potions and things vendors won't buy that Flow keeps
+  but the auction house pays well for, with what they'd fetch. Flow never sells them for you.
   A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
   first; delivering it and handing the quest in wait until they're filled.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot

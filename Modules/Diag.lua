@@ -127,6 +127,7 @@ function D:Snapshot(reason, spread)
         { "bag room", function() if c.bagroom then c.bagroom() end end },   -- (0.35.639: BagRoom.lua)
         { "materials", function() if ns.materials then for _, l in ipairs((ns.materials.Lines())) do print(l) end end end },   -- (0.35.654: Materials.lua)
         { "crates", function() if ns.crates then for _, l in ipairs(ns.crates.Lines()) do print(l) end end end },   -- (0.35.654: Crates.lua)
+        { "kept worth selling", function() if ns.keptWorth then for _, l in ipairs(ns.keptWorth.Lines()) do print(l) end end end },   -- (26.51.10: KeptWorth.lua)
         { "prof plan", function() c.professions("plan") end },
         { "profession choices", function() if ns.profChoice and ns.profChoice.DiagLines then for _, l in ipairs(ns.profChoice.DiagLines()) do print(l) end end end },   -- (0.35.1040: ProfChoice.lua)
         { "held materials", function() if ns.heldMats then for _, l in ipairs(ns.heldMats.Lines()) do print(l) end end end },   -- (0.35.952: HeldMats.lua)

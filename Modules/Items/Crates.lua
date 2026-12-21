@@ -172,21 +172,43 @@ function CR.Now()
         local info = C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
         local n = (type(info) == "table" and info.stackCount) or 1
         if seen[id] then seen[id].count = seen[id].count + n return end
-        local e = { id = id, name = name, kind = kind, count = n, family = CR.Family(name) }
+        local e = { id = id, name = name, kind = kind, count = n, family = CR.Family(name), link = link }
         seen[id] = e
         if kind == "fill" then
             local lines = linesOf(id, bag, slot, link)
             e.bundles = CR.Bundles(lines)
             if #e.bundles == 0 then e.words = CR.Words(lines) end
-            e.pick, e.spare = CR.Pick(e.bundles, CR.SpareOf)
-            if not e.pick and CR.wanted[(e.family or ""):lower()] then
-                e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
-                e.forQuest = e.pick and true or nil
-            end
         end
         out[#out + 1] = e
     end)
+    -- (26.51.10) Which crates to fill at all: sold empty, or filled for a quest or for Favor you'd spend
+    -- (CrateValue.lua). Without it (or with the setting "Fill every Waylaid Crate ..."), the old way.
+    local CV = ns.crateValue
+    if CV and CV.Apply then pcall(CV.Apply, out) end
+    for _, e in ipairs(out) do
+        if e.kind == "fill" then CR.PickFor(e) end
+    end
     return out
+end
+
+-- The bundle a crate is filled with now, by its plan (CrateValue.lua's e.value.act): a quest's crate from
+-- everything in your bags, a crate for Favor or for the setting from what's spare, a crate to sell not at all.
+function CR.PickFor(e)
+    local act = e.value and e.value.act
+    if act == nil or act == "spare" then
+        e.pick, e.spare = CR.Pick(e.bundles, CR.SpareOf)
+        if not e.pick and CR.wanted[(e.family or ""):lower()] then
+            e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
+            e.forQuest = e.pick and true or nil
+        end
+    elseif act == "quest" then
+        e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
+        e.forQuest = e.pick and true or nil
+    elseif act == "favor" then
+        e.pick, e.spare = CR.Pick(e.bundles, CR.SpareOf)
+    else
+        e.pick, e.spare = nil, nil
+    end
 end
 
 local cache, cacheAt = nil, -10
@@ -228,7 +250,12 @@ ns:Register("advisor", "crates", {
     check = function()
         local out = {}
         for _, e in ipairs(now()) do
-            if e.kind == "fill" then
+            local act = e.value and e.value.act
+            if e.kind == "fill" and (act == "sell" or act == "lookup" or act == "keep") then
+                -- (26.51.10) Not filled: what it fetches empty against what filling it would cost, in numbers.
+                out[#out + 1] = { importance = act == "sell" and 40 or 20, improves = { "Bags" },
+                    text = string.format("%s: %s", e.name, tostring(e.reason)) }
+            elseif e.kind == "fill" then
                 local list = {}
                 for i, b in ipairs(e.bundles or {}) do if i <= 5 then list[#list + 1] = b.n .. " " .. b.name end end
                 out[#out + 1] = { importance = e.pick and 55 or 30, improves = { "Bags" },
@@ -260,6 +287,12 @@ function CR.Lines()
         end
     end
     if #out == 1 then out[#out + 1] = "  none" end
+    -- (26.51.10) Merchant's Favor, the supply faction, and each crate's numbers (CrateValue.lua).
+    local CV = ns.crateValue
+    if CV and CV.Lines then
+        local ok, lines = pcall(CV.Lines)
+        for _, l in ipairs(ok and lines or { "  crate values: " .. tostring(lines) }) do out[#out + 1] = l end
+    end
     local CS = ns.crateSteps
     if CS and CS.Lines then for _, l in ipairs(CS.Lines()) do out[#out + 1] = l end end
     return out

@@ -27,8 +27,23 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.8; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.10; unchecked)
 
+- [ ] (26.51.10) With a Waylaid Crate in your bags and "You're Hired!" in the log, `/reload` twice, then hold Ctrl over
+  the crate. **See:** the Flow Seller block reads "Fill it for You're Hired!: one of your cheapest crates for it. It
+  sells for about ... empty ...; filling it with 10 Bruiseweed (...)", with a price for each part. Hand in the quest's
+  crates, then `/reload`. **See:** any crate left says "It sells for about ... empty" and is listed in Flow Auctions'
+  Sell list. Point at its row there. **See:** "Why it's listed: ..." first in the tooltip. A crate that fetches
+  nothing empty says "Worth nothing empty here" and stays in your bags.
+- [ ] (26.51.10) Open the Merchant's Favor vendor at the supply camp, and hand in a filled crate there. `/reload`, then
+  read the diagnostics. **See:** "--- crates" has the Favor you hold, your supply faction standing, "sold for
+  Merchant's Favor, read from vendors: N thing(s)", the Favor wanted with the recipes for your professions, and "a
+  hand-in of Sealed ... paid ...". No line says "not read" for something the game shows you.
+- [ ] (26.51.10) Flow Settings, Loot and selling: tick "Fill every Waylaid Crate you have spare materials for".
+  **See:** every crate says "Fill it with spare materials and hand it in"; untick it and they're weighed again.
+- [ ] (26.51.10) Carry Deviate Fish (or another food or potion the auction house pays well for). Open Flow
+  Improvements. **See:** "12 Deviate Fish: Flow keeps them (food), but the auction house pays about ... each (a
+  vendor pays 4c) ... Flow won't." They're still kept in your bags.
 - [ ] (26.51.8) Open Flow Router on Most XP and point at the ^ of a step that isn't first. **See:** the tooltip says
   "Click: do this first, then carry on with your route (Most XP)" and "Ctrl+click: clear the route and do only this".
   Click it. **See:** that step is the top row with the (o); every other step is still listed after it, the route is
