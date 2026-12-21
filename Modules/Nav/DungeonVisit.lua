@@ -30,7 +30,7 @@ local function store()
     return s
 end
 
-local function plain(s) return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", "")) end
+local plain = ns.dungeons.Plain
 V.Plain = plain
 
 -------------------------------------------------------------------------------

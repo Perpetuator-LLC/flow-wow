@@ -37,7 +37,7 @@ DT.REBUILD = 30   -- seconds before the boss list is read again (sooner after a 
 
 function DT.On() return not (ns.db and ns.db.tracker and ns.db.tracker.dungeonGroup == false) end
 
-local function plain(s) return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", "")) end
+local plain = ns.dungeons.Plain
 DT.Plain = plain
 
 -------------------------------------------------------------------------------

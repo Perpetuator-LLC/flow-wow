@@ -426,6 +426,16 @@ function ns.TipOwn(tooltip, owner)
     tooltip:HookScript("OnHide", function(self) owned[self] = nil end)
 end
 
+-- The unit a unit tooltip is about ("mouseover", "target", ...), or nil: one the game hides is nil.
+-- 26.51.35: one for the five tooltip lines (quest marks, drops, held items, reputation, group) that
+-- each had a copy.
+function ns.TipUnit(tt)
+    if not tt.GetUnit then return nil end
+    local ok, _, unit = pcall(tt.GetUnit, tt)
+    unit = ok and ns.api.Safe(unit) or nil
+    return type(unit) == "string" and unit or nil
+end
+
 function ns.Tip(owner, anchor, tooltip)
     tooltip = tooltip or GameTooltip
     pcall(ns.WidenTip, tooltip)

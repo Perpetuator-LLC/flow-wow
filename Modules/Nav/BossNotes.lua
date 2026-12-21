@@ -41,9 +41,7 @@ BN.Store = store
 -------------------------------------------------------------------------------
 -- Pure parts
 -------------------------------------------------------------------------------
-local function plain(s)
-    return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", ""))
-end
+local plain = ns.dungeons.Plain
 
 -- Pure: a boss's note. boss: the loot data's entry ({ npcs = { ... } }); name: what Flow calls the boss
 -- (nil: not known); notes(npc) -> { name, text } (Flow's, from the registry); edits: { [npc] = text }.

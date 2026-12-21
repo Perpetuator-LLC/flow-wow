@@ -586,12 +586,7 @@ ns:Register("stepNote", "repKill", { order = 30, lines = function(goal, more)
     return RK.StepLines(goal, RK.Of, RK.Standing, RK.Label, more)
 end })
 
-local function unitOf(tt)
-    if not tt.GetUnit then return nil end
-    local ok, _, unit = pcall(tt.GetUnit, tt)
-    unit = ok and A.Safe(unit) or nil
-    return type(unit) == "string" and unit or nil
-end
+local unitOf = ns.TipUnit
 function RK.AddTip(tt)
     local unit = unitOf(tt)
     if not unit or A.Safe(UnitIsPlayer(unit)) then return false end

@@ -126,12 +126,7 @@ local function tally(itemId, droppers)
 end
 local function nameOf(id) return A.ItemInfo and (A.ItemInfo(id)) or nil end
 
-local function unitOf(tt)
-    if not tt.GetUnit then return nil end
-    local ok, _, unit = pcall(tt.GetUnit, tt)
-    unit = ok and A.Safe(unit) or nil
-    return type(unit) == "string" and unit or nil
-end
+local unitOf = ns.TipUnit
 function DT.Add(tt)
     local unit = unitOf(tt)
     if not unit or A.Safe(UnitIsPlayer(unit)) then return false end

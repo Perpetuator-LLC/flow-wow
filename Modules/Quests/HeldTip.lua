@@ -65,12 +65,7 @@ function HT.Line(g, mobLevel, myLevel)
         why and (": " .. why) or "", g.heldAt)
 end
 
-local function unitOf(tt)
-    if not tt.GetUnit then return nil end
-    local ok, _, unit = pcall(tt.GetUnit, tt)
-    unit = ok and A.Safe(unit) or nil
-    return type(unit) == "string" and unit or nil
-end
+local unitOf = ns.TipUnit
 -- The line for a mob: npcId and its level; lists: the steps to look in (N.blockedGoals). -> line or nil
 function HT.LineFor(lists, npcId, mobLevel, myLevel)
     local steps = HT.StepsFor(lists, npcId)

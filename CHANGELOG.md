@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.35
+
+- No change you'll see: one reader of the unit a tooltip is about (it had five copies) and one way of comparing
+  dungeon names (it had six).
+
 ## 26.51.34
 
 - No change you'll see: one straight-line distance for the 17 route and map files that each had their own copy.

@@ -28,6 +28,12 @@ local _, ns = ...
 local D = {}
 ns.dungeons = D
 
+-- Pure: a dungeon's name to compare by: lower case, no leading "the ", letters and digits only
+-- ("The Deadmines" and "Deadmines" match). 26.51.35: one for the six dungeon files that each had a copy.
+function D.Plain(s)
+    return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", ""))
+end
+
 D.LEVEL_ABOVE = 2      -- quests up to 2 levels above you count for this run
 D.FLOOR = 5            -- quests more than 5 levels below you aren't worth it
 D.MAX_STEPS = 3        -- lead-in quests allowed before "too long"

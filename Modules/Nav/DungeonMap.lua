@@ -74,9 +74,7 @@ function DM.Spot(x, y, w, h)
     return (tonumber(x) or 0) * w, (tonumber(y) or 0) * h
 end
 
-local function plain(s)
-    return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", ""))
-end
+local plain = ns.dungeons.Plain
 -- The maps the game has for a dungeon's name: { mapID }, the lowest first.
 --   infoOf(id) -> { name, mapType } or nil
 function DM.FindByName(name, infoOf, upTo, kind)

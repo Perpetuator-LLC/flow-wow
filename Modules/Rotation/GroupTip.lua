@@ -96,12 +96,7 @@ local function addLines(tt, unit)
 end
 T._addLines = addLines   -- (tests)
 
-local function unitOf(tt)
-    if not tt.GetUnit then return nil end
-    local ok, _, unit = pcall(tt.GetUnit, tt)
-    unit = ok and A.Safe(unit) or nil
-    return type(unit) == "string" and unit or nil
-end
+local unitOf = ns.TipUnit
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
         if tt ~= GameTooltip then return end

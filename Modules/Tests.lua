@@ -325,6 +325,25 @@ ns:Register("test", "api: one straight-line distance, as each file's own dist wa
     t:ok(not pcall(A.Dist, nil, 0, 1, 1), "nil still errors")
 end)
 
+ns:Register("test", "tooltips: one reader of the unit a tooltip is about", function(t)
+    local function tip(fn) return { GetUnit = fn } end
+    t:eq(ns.TipUnit(tip(function() return "Kobold", "mouseover" end)), "mouseover", "the unit")
+    t:eq(ns.TipUnit({}), nil, "a tooltip with no GetUnit")
+    t:eq(ns.TipUnit(tip(function() error("no") end)), nil, "GetUnit failing")
+    t:eq(ns.TipUnit(tip(function() return "Kobold", nil end)), nil, "no unit")
+    t:eq(ns.TipUnit(tip(function() return "Kobold", 12 end)), nil, "not a unit name")
+end)
+
+ns:Register("test", "dungeons: one name to compare by", function(t)
+    local P = ns.dungeons.Plain
+    t:eq(P("The Deadmines"), "deadmines", "no leading the")
+    t:eq(P("Razorfen Kraul"), "razorfenkraul", "letters only")
+    t:eq(P("Scarlet Monastery: Library"), "scarletmonasterylibrary", "no punctuation")
+    t:eq(P(nil), "", "nil")
+    t:eq(P(P("The Stockade")), P("Stockade"), "the same either way")
+    t:ok(ns.dungeonTracker.Plain == P and ns.dungeonVisit.Plain == P, "the tracker's and the visit's are the same one")
+end)
+
 ns:Register("test", "core: each character has its own data", function(t)
     -- Old shared data, as saved before the split: a druid's trainer, fights
     -- from both characters, recipes, a hidden step and shared settings.

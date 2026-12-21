@@ -31,7 +31,7 @@ DF.BINDING = "CLICK FlowDungeonMapKey:LeftButton"
 DF.ICON = "Interface\\Icons\\INV_Misc_Map_01"
 DF.LIT = { 1, 0.45, 0.1 }    -- your next quest's marks and boss
 
-local function plain(s) return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", "")) end
+local plain = ns.dungeons.Plain
 
 -------------------------------------------------------------------------------
 -- Pure parts

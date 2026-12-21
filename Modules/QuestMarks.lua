@@ -649,12 +649,7 @@ ns.questMarks._targetOf = targetOf   -- (tests)
 
 -- Their tooltip: a Flow line under the game's own ("the tooltip normally
 -- doesn't show for these kinds of things, it only shows the quest mobs").
-local function unitOf(tt)
-    if not tt.GetUnit then return nil end
-    local ok, _, unit = pcall(tt.GetUnit, tt)
-    unit = ok and ns.api.Safe(unit) or nil
-    return type(unit) == "string" and unit or nil
-end
+local unitOf = ns.TipUnit
 local function addProfLine(tt)
     if not db().enabled then return end
     local unit = unitOf(tt)

@@ -75,9 +75,7 @@ local function runNow() ns.db.bossRun = ns.db.bossRun or {}; return ns.db.bossRu
 -- Pure parts
 -------------------------------------------------------------------------------
 
-local function plain(s)
-    return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", ""))
-end
+local plain = ns.dungeons.Plain
 DB.Plain = plain
 
 -- Pure: a creature's number from its GUID ("Creature-0-1-2-3-4887-0000ABCD" -> 4887), nil for players,
