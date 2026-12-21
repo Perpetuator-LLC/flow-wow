@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.17; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.18; unchecked)
 
+- [ ] (26.51.18) As a cat, press button 2's key (Ferocious Bite) with no combo points, then at once button 1's key.
+  **See:** `/flow audit` keeps no new "button 2 ... cast Claw" line, and Flow Problems gets no new "press" entry.
+- [ ] (26.51.18) Cast Thorns from button 4's Alt, then `/reload`. **See:** if a lower rank went off, Flow Problems'
+  "spell rank" line says "a Flow press: button 4's Alt" (or "not a Flow press" when you used your action bars), and
+  the diagnostics' "--- spell ranks" lists it.
 - [ ] (26.51.17) A druid in Cat Form, with button 1's Alt given Faerie Fire for "Cat Form, in a fight" (as it was).
   `/reload`. Open Flow Buttons out of a fight in Cat Form. **See:** button 1: Alt Faerie Fire, Ctrl Feral Charge,
   Ctrl + Shift Dash, each with your colour; click Alt: "Yours: Faerie Fire (from Cat Form, in a fight)". Prowl and

@@ -138,6 +138,7 @@ function D:Snapshot(reason, spread)
         { "fights", function() c.fights("") end },
         { "choices", function() if c.choices then c.choices("") end end },
         { "press audit", function() if c.audit then c.audit("") end end },
+        { "spell ranks", function() if ns.ranks and ns.ranks.Lines then for _, l in ipairs(ns.ranks.Lines()) do print(l) end end end },   -- (26.51.18: which press a lower rank came from)
         { "game buttons", function() if c.buttons then c.buttons("") end end },
         { "world map", function()
             local M = ns.mapOverlay

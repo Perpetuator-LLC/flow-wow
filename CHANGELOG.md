@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.51.18
+
+- **The press audit no longer gives one button's cast to another's press** (not checked in game yet). "button 2:
+  it showed one thing and cast another", x22: Ferocious Bite on button 2 was refused (no combo points), then a
+  press of button 1 or 3 sent Claw, Rake or Rejuvenation, and the audit put that cast down to button 2. A press of
+  any of Flow's four buttons now settles the one before it first, so Flow Problems only counts a real mismatch.
+- **A lower spell rank says which press it came from.** "Thorns: a lower rank went off: Rank 3, you know Rank 4"
+  now says "a Flow press: button 4's Alt", or that it wasn't Flow's (a spell on your action bars or a click
+  binding keeps the rank it was put there with). Before, every press of Flow's own buttons counted as "not a Flow
+  press". The diagnostics now carry the spell ranks list too.
+- The pull's press check marks a move seen only in pulls of an older Flow as "(an older Flow)" and says how many
+  are this version's, so a fixed move doesn't read as still there.
+- A self-test from 26.51.17 failed by itself ("invalid key to 'next'"): fixed. The game was never affected.
+
 ## 26.51.17
 
 - **A press you give a spell holds in every situation of its form, and a spell stays on one key** (not checked in

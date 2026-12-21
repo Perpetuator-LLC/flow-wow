@@ -254,13 +254,58 @@ local function onClick(btn, button)
     if sent and now - sent.t <= Au.REPEAT then settleOther(sent.spell) end
 end
 
-local hooked = {}
+-- (26.51.18) The start of a press, before the game sends its cast. "button 2 (key): icon Ferocious Bite, key set
+-- to Ferocious Bite on target, cast Claw / Rake / Rejuvenation; in a fight", x22 on 26.51.14: Ferocious Bite was
+-- refused (no combo points: no cast at all), then a press of button 1 or 3 sent Claw or Rejuvenation, and as a
+-- button's cast comes before its own PostClick, the press of button 2 still waiting took it. Now a press of any
+-- of Flow's four buttons settles the one waiting (with no cast) before its own cast is sent, and tells the spell
+-- rank check (Ranks.lua) which Flow press this was, so a lower rank from it isn't put down to a click binding.
+Au.PRESSES = { FlowCastButton = 1, FlowBuffButton = 2, FlowButton3 = 3, FlowButton4 = 4 }
+-- Button 1's presses are clicks of their own names (Cast.lua: "heal" is Shift + key).
+local B1 = { LeftButton = "key", ctrl = "Ctrl", heal = "Shift", emerg = "Alt", more = "Ctrl + Shift" }
+-- Pure: a press now (button b, press id, at now) ends the one waiting (prev) when it's another press.
+function Au.Ends(prev, b, id, now)
+    return prev ~= nil and not Au.SamePress(prev, b, id, now)
+end
+-- Pure: a press's words for the rank check ("button 4's Alt", "button 1's key").
+function Au.PressWords(b, id)
+    local name = (b == 1 and B1[id]) or Au.PressName(id)
+    return "button " .. tostring(b) .. "'s " .. tostring(name)
+end
+local function preClick(btn, button)
+    local b = Au.PRESSES[btn:GetName() or ""]
+    if not b or button == "RightButton" then return end
+    local id
+    if b == 1 then id = tostring(button or "LeftButton")
+    else
+        local okM, mod = pcall(function() return ns.heldRing and ns.heldRing.Mod() or nil end)
+        id = Au.PressId(button, okM and mod or nil)
+    end
+    if Au.Ends(other, b, id, GetTime()) then settleOther(nil) end
+    -- (A cast sent before a new press began was an earlier press's: its PostClick mustn't take it. The key's
+    -- second click, key up, is the same press: what its key down sent stays.)
+    if not other then sent = nil end
+    if ns.ranks and ns.ranks.Clicked then
+        local get = SecureButton_GetModifiedAttribute
+        local okS, set = pcall(function() return get and get(btn, "spell", button) or btn:GetAttribute("spell") end)
+        ns.ranks.Clicked(Au.PressWords(b, id), okS and set or nil)
+    end
+end
+
+local hooked, preHooked = {}, {}
 local function hookAll()
     for name in pairs(Au.OTHERS) do
         local btn = _G[name]
         if btn and not hooked[name] and btn.HookScript then
             hooked[name] = true
             btn:HookScript("PostClick", onClick)
+        end
+    end
+    for name in pairs(Au.PRESSES) do
+        local btn = _G[name]
+        if btn and not preHooked[name] and btn.HookScript then
+            preHooked[name] = true
+            btn:HookScript("PreClick", function(self, button) pcall(preClick, self, button) end)
         end
     end
 end

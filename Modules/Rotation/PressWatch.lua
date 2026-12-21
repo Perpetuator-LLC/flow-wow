@@ -192,10 +192,19 @@ function PW.Lines(list)
         end
     end
     local moves = PW.Moves(list, isHiding)
+    -- (26.51.18) A move in pulls of an older Flow is history, not news: it's marked so, and the count says how
+    -- many are this version's, so a fix isn't read as broken by the pulls kept from before it.
+    local now = ns.Version and ns.Version() or nil
+    local mine = 0
     for i, m in ipairs(moves) do
-        if i <= 8 then out[#out + 1] = string.format("  v%s: %s", tostring(m.v), PW.MoveText(m)) end
+        local old = now and m.v ~= now
+        if not old then mine = mine + 1 end
+        if i <= 8 then
+            out[#out + 1] = string.format("  v%s%s: %s", tostring(m.v), old and " (an older Flow)" or "", PW.MoveText(m))
+        end
     end
-    table.insert(out, 1, string.format("presses kept (%d pulls): %s on two presses of one button, %s of Flow's moved between the pulls of one form",
-        #(list or {}), twice == 0 and "no spell" or (twice .. " time(s) a spell"), #moves == 0 and "none" or (#moves .. " spell(s)")))
+    table.insert(out, 1, string.format("presses kept (%d pulls): %s on two presses of one button, %s of Flow's moved between the pulls of one form%s",
+        #(list or {}), twice == 0 and "no spell" or (twice .. " time(s) a spell"), #moves == 0 and "none" or (#moves .. " spell(s)"),
+        (#moves > 0 and now) and string.format(" (%d in this version, %s)", mine, tostring(now)) or ""))
     return out
 end

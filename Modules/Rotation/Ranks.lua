@@ -115,6 +115,16 @@ function R.Read()
     return R.book
 end
 
+-- (26.51.18) Pure: what a lower rank is put down to, in the problem's words. from: R.from's words, or nil.
+-- Every press of Flow's four buttons tells R.Clicked (Audit.lua), so no "from" means the cast came from
+-- outside Flow: a spell on your action bars, or a click binding, keeps the rank it was put there with
+-- (0.35.742 said only "a click binding?", which a player with none set read as wrong).
+function R.FromWords(from)
+    if from then return " (a Flow press: " .. from .. ")" end
+    return " (not a Flow press: a spell on your action bars or a click binding keeps the rank it was put there with;"
+        .. " drag the top rank from your spellbook onto it, or /flow clicks macros for click bindings)"
+end
+
 -- A Flow button was clicked (ClickSlots.lua and others): what it was set to.
 function R.Clicked(what, set)
     R.from = { what = what, set = set, at = GetTime() }
@@ -139,8 +149,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     while #R.casts > R.KEEP do table.remove(R.casts, 1) end
     ns:Log("cast", R.Words(name, n, b.n, from))
     if ns.problems and ns.problems.Note then
-        -- (0.35.742: not a Flow press: most likely a click binding, which keeps the rank it was given.)
-        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, from and " (a Flow click)" or " (not a Flow press: a click binding? /flow clicks macros makes macros that cast your best rank)"))
+        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, R.FromWords(from)))
     end
 end)
 
