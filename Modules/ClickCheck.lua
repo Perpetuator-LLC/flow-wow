@@ -200,7 +200,7 @@ end
 CC._rankOf = rankOf   -- (tests)
 
 -------------------------------------------------------------------------------
--- Macros for your click bindings: your best rank always (0.35.748)
+-- Macros for your click bindings: your best rank always (0.35.748; kept by themselves, 26.51.20)
 -------------------------------------------------------------------------------
 -- "We absolutely have to get this fixed ... I couldn't heal my teammates correctly because it kept
 -- casting the lower one." A click binding keeps the rank it was given, and on Forever the game's list
@@ -209,59 +209,429 @@ CC._rankOf = rankOf   -- (tests)
 -- you learn new ones. So Flow makes one for each of your heals and cures (per character: "F Healing
 -- Touch", on whoever your mouse is over, else your target, else you), and you put them in the game's
 -- Click Bindings in place of the spells, once.
--- Pure: a macro's name (the game takes 16 letters) and its words.
-function CC.MacroName(spell) return ("F " .. tostring(spell)):sub(1, 16) end
-function CC.MacroBody(spell)
+--
+-- (26.51.20) "can we have flow keep my click cast spells up-to-date and the latest at all times?" Now
+-- Flow keeps them by itself ("Keep click-cast macros up to date", Flow Settings, In a group; on): out
+-- of a fight, after login, when you learn a spell, and after a fight that was in the way. It makes the
+-- ones you lack and fixes one whose words or icon changed; one that's already right is never written
+-- again (a rewrite makes the game's macro window jump), and one you deleted stays deleted (/flow
+-- clicks macros brings it back). Your heals and cures first, then the buffs you give others (the
+-- class's group buffs, and any buff of its rotation that reaches another player), then your
+-- resurrection. A character has few macros of its own (18 on classic clients): what doesn't fit is
+-- named, best first. Each new one is told once in chat.
+ns:PerCharacter("clickMacros")
+ns:OnLoad(function(db) db.clickMacros = db.clickMacros or {} end)
+
+CC.NAME_MAX = 16          -- letters the game keeps of a macro's name
+CC.ROOM_FALLBACK = 18     -- a character's own macros on classic clients, when the game doesn't say
+CC.DELAY = 3              -- seconds after the last spell change before Flow looks (they come in bursts)
+CC.BUSY_AGAIN = 30        -- the macro window open: look again this much later
+CC.ICON = "INV_Misc_QuestionMark"   -- only when the game names no icon for the spell
+CC.KIND_WORDS = { heal = "heal", cure = "cure", buff = "buff", rez = "resurrection" }
+
+-- Pure: a macro's name (the game takes 16 letters) and its words. kind "rez": only on the dead;
+-- anything else on whoever your mouse is over (alive), else your target, else you.
+function CC.MacroName(spell) return ("F " .. tostring(spell)):sub(1, CC.NAME_MAX) end
+function CC.MacroBody(spell, kind)
+    if kind == "rez" then return "#showtooltip " .. spell .. "\n/cast [@mouseover,help,dead][help,dead] " .. spell end
     return "#showtooltip " .. spell .. "\n/cast [@mouseover,help,nodead][help,nodead][@player] " .. spell
 end
--- Pure: the spells to make them for: your class's heals, heals over time and cures that you know, once each.
-function CC.MacroSpells(def, knows)
-    local out, seen = {}, {}
-    local function add(spell)
-        if type(spell) == "string" and not seen[spell] and knows(spell) then seen[spell] = true; out[#out + 1] = spell end
-    end
-    for _, field in ipairs({ "heals", "hots" }) do
-        for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do add(type(v) == "table" and (v.spell or v[1]) or v) end
-    end
-    for _, d in ipairs(type(def) == "table" and type(def.dispels) == "table" and def.dispels or {}) do add(type(d) == "table" and d.spell or nil) end
-    return out
+-- Pure: are two macro texts the same (the game may give back a line break more or less at the end)?
+function CC.SameBody(a, b)
+    local function norm(s) return (tostring(s or ""):gsub("\r", ""):gsub("%s+$", "")) end
+    return norm(a) == norm(b)
 end
--- Makes (or brings up to date) the macros. -> made, updated, failed (lists of names), why (or nil)
-function CC.MakeMacros()
-    if InCombatLockdown() then return {}, {}, {}, "after this fight" end
-    if not (CreateMacro and EditMacro and GetMacroIndexByName) then return {}, {}, {}, "this client can't make macros" end
-    local E = ns.rotation
-    local def = E and E.Definition and E:Definition()
-    local made, updated, failed = {}, {}, {}
-    for _, spell in ipairs(CC.MacroSpells(def, function(s) return E and E.Knows and E:Knows(s) or false end)) do
-        local name, body = CC.MacroName(spell), CC.MacroBody(spell)
-        local okI, idx = pcall(GetMacroIndexByName, name)
-        idx = okI and tonumber(idx) or 0
-        if idx > 0 then
-            if pcall(EditMacro, idx, name, "INV_Misc_QuestionMark", body) then updated[#updated + 1] = name else failed[#failed + 1] = name end
-        else
-            local okC, newIdx = pcall(CreateMacro, name, "INV_Misc_QuestionMark", body, true)
-            if okC and newIdx then made[#made + 1] = name else failed[#failed + 1] = name end
+
+local function spellOf(v) if type(v) == "table" then return v.spell or v[1] end return v end
+local function listOf(t, field) return type(t) == "table" and type(t[field]) == "table" and t[field] or {} end
+
+-- Pure: the spells to make macros for, most useful first, once each, only those you know:
+--   heals (def.heals, def.hots), cures (def.dispels), buffs for others (def.groupBuffs, then each
+--   kind = "buff" rule of def.priority and def.priorities that reaches another player:
+--   opts.reaches(spell) == true; a self buff such as a form or an armor has no range), then
+--   resurrections (def.rez, opts.rez).
+-- -> list of spell names, and [spell] = "heal" | "cure" | "buff" | "rez"
+function CC.MacroSpells(def, knows, opts)
+    opts = opts or {}
+    local out, kindOf = {}, {}
+    local function add(spell, kind)
+        if type(spell) == "string" and spell ~= "" and not kindOf[spell] and knows(spell) then
+            kindOf[spell] = kind
+            out[#out + 1] = spell
         end
     end
-    return made, updated, failed, nil
+    for _, field in ipairs({ "heals", "hots" }) do
+        for _, v in ipairs(listOf(def, field)) do add(spellOf(v), "heal") end
+    end
+    for _, d in ipairs(listOf(def, "dispels")) do add(type(d) == "table" and d.spell or nil, "cure") end
+    for _, b in ipairs(listOf(def, "groupBuffs")) do add(spellOf(b), "buff") end
+    if type(opts.reaches) == "function" then
+        local lists = { listOf(def, "priority") }
+        local keys = {}
+        for k in pairs(listOf(def, "priorities")) do keys[#keys + 1] = tostring(k) end
+        table.sort(keys)
+        for _, k in ipairs(keys) do lists[#lists + 1] = def.priorities[k] end
+        for _, list in ipairs(lists) do
+            for _, rule in ipairs(type(list) == "table" and list or {}) do
+                local spell = type(rule) == "table" and rule.kind == "buff" and rule.spell
+                if type(spell) == "string" and not kindOf[spell] and knows(spell) and opts.reaches(spell) == true then add(spell, "buff") end
+            end
+        end
+    end
+    for _, r in ipairs(listOf(def, "rez")) do add(spellOf(r), "rez") end
+    for _, r in ipairs(type(opts.rez) == "table" and opts.rez or {}) do add(r, "rez") end
+    return out, kindOf
 end
+
+-- Pure: each spell's macro name. Two cut to the same 16 letters: the later one ends in a number.
+function CC.MacroNames(spells)
+    local names, used = {}, {}
+    for _, spell in ipairs(spells or {}) do
+        local base = CC.MacroName(spell)
+        local name, n = base, 2
+        while used[name] do
+            local tail = tostring(n)
+            name = base:sub(1, CC.NAME_MAX - #tail) .. tail
+            n = n + 1
+        end
+        used[name] = true
+        names[spell] = name
+    end
+    return names
+end
+
+-- Pure: free places among this character's own macros. perChar: how many it has; max: the game's
+-- limit (nil: 18). -> room, max
+function CC.Room(perChar, max)
+    max = tonumber(max) or CC.ROOM_FALLBACK
+    return math.max(0, max - (tonumber(perChar) or 0)), max
+end
+
+-- Pure: what to do with each macro, in the order of `spells` (so what doesn't fit is the least useful).
+--   have(name) -> nil (no such macro) or { body, icon };  room: free places;
+--   gone: [name] = true for ones Flow made before (one missing now was deleted by you: left alone);
+--   iconOf(spell) -> the spell's icon (nil: not known).
+-- -> { make, edit, keep, full, gone = lists of { name, spell, kind, body, icon }, room = places left }
+function CC.MacroPlan(spells, kindOf, have, room, gone, iconOf)
+    local plan = { make = {}, edit = {}, keep = {}, full = {}, gone = {} }
+    local names = CC.MacroNames(spells)
+    room = tonumber(room) or 0
+    for _, spell in ipairs(spells or {}) do
+        local kind = kindOf and kindOf[spell] or "heal"
+        local e = { name = names[spell], spell = spell, kind = kind, body = CC.MacroBody(spell, kind),
+                    icon = iconOf and iconOf(spell) or nil }
+        local h = have(e.name)
+        if h then
+            -- Icons are compared only as numbers: a client that gives back a path never gets a rewrite for it.
+            local iconSame = not (type(h.icon) == "number" and type(e.icon) == "number") or h.icon == e.icon
+            if CC.SameBody(h.body, e.body) and iconSame then table.insert(plan.keep, e) else table.insert(plan.edit, e) end
+        elseif gone and gone[e.name] then table.insert(plan.gone, e)
+        elseif room > 0 then
+            room = room - 1
+            table.insert(plan.make, e)
+        else table.insert(plan.full, e) end
+    end
+    plan.room = room
+    return plan
+end
+
+-- The game's side, one table the tests stand in for (never the game's own functions).
+function CC.GameIO()
+    local io = {}
+    function io.can() return (CreateMacro and EditMacro and GetMacroIndexByName and GetMacroInfo and GetNumMacros) and true or false end
+    function io.find(name)
+        local okI, idx = pcall(GetMacroIndexByName, name)
+        idx = okI and tonumber(idx) or 0
+        if idx <= 0 then return nil end
+        local okM, _, icon, body = pcall(GetMacroInfo, idx)
+        if not okM then return { idx = idx } end
+        return { idx = idx, icon = icon, body = body }
+    end
+    function io.count()
+        local ok, _, perChar = pcall(GetNumMacros)
+        return ok and tonumber(perChar) or nil
+    end
+    function io.max() return tonumber(_G.MAX_CHARACTER_MACROS) end
+    function io.create(name, icon, body)
+        local ok, idx = pcall(CreateMacro, name, icon, body, true)
+        return (ok and idx) and true or false
+    end
+    function io.edit(idx, name, icon, body) return (pcall(EditMacro, idx, name, icon, body)) end
+    -- The game's macro window open: Flow waits rather than change the list under your hands.
+    function io.busy()
+        local ok, shown = pcall(function() return _G.MacroFrame and _G.MacroFrame:IsShown() end)
+        return ok and shown and true or false
+    end
+    function io.icon(spell)
+        local _, icon = ns.api.SpellInfo(spell)
+        return icon
+    end
+    -- Does the spell reach another player (it has a range)? nil: the game doesn't say.
+    function io.reaches(spell)
+        local f = (C_Spell and C_Spell.SpellHasRange) or _G.SpellHasRange
+        if not f then return nil end
+        local ok, r = pcall(f, spell)
+        if not ok then return nil end
+        if ns.api.Safe then r = ns.api.Safe(r) end
+        if r == nil then return nil end
+        return r == true or r == 1
+    end
+    return io
+end
+
+-- Flow's own combat check (the tests stand in for this, never for the game's).
+function CC.InCombat() return InCombatLockdown() and true or false end
+-- "Keep click-cast macros up to date" (Flow Settings, In a group): on unless turned off.
+function CC.Auto() return not (ns.db and ns.db.clickMacrosAuto == false) end
+
+local function classDef()
+    local _, class = UnitClass("player")
+    return ns:Get("rotation", class), class
+end
+
+-- Makes the macros you lack and brings the others up to date.
+-- opts: { manual (/flow clicks macros: brings back ones you deleted, and runs with the macro window
+-- open), dry (only says what it would do), io, store (this character's saved list), def, class,
+-- knows, rez }.  -> plan (nil when nothing was done), why (the reason, then)
+function CC.Sync(opts)
+    opts = opts or {}
+    if not opts.dry and CC.InCombat() then CC.pending = true; return nil, "after this fight" end
+    local io = opts.io or CC.GameIO()
+    if not io.can() then return nil, "this client can't make macros" end
+    if not opts.dry and not opts.manual and io.busy() then CC.pending = true; return nil, "once the macro window is closed" end
+    local store = opts.store or (ns.db and ns.db.clickMacros) or {}
+    store.made = store.made or {}
+    local def, class = opts.def, opts.class
+    if not def then def, class = classDef() end
+    local E = ns.rotation
+    local knows = opts.knows or function(s) return E and E.Knows and E:Knows(s) or false end
+    local rez = opts.rez or (ns.actions and ns.actions.RES_SPELLS and ns.actions.RES_SPELLS[class or ""])
+    local spells, kindOf = CC.MacroSpells(def, knows, { reaches = io.reaches, rez = rez })
+    local perChar = io.count()
+    -- Just logged in: none listed where Flow made some before means the game hasn't loaded them yet.
+    if perChar == nil or (perChar == 0 and next(store.made) ~= nil and not opts.manual and not opts.dry) then
+        CC.pending = true
+        return nil, "your macros aren't loaded yet"
+    end
+    local found = {}
+    local function have(name) local h = io.find(name); found[name] = h; return h end
+    local room, max = CC.Room(perChar, io.max())
+    local plan = CC.MacroPlan(spells, kindOf, have, room, (not opts.manual) and store.made or nil, io.icon)
+    plan.max, plan.failed = max, {}
+    if opts.dry then return plan, nil end
+    CC.written = CC.written or {}
+    -- What Flow wrote this session, and what the game gave back right after: when the game keeps it a little
+    -- differently, the same thing isn't written again at every look (one you changed since is).
+    local function state(h) return h and (tostring(h.body) .. "|" .. tostring(h.icon)) or nil end
+    local function wrote(e, key) CC.written[e.name] = { want = key, back = state(io.find(e.name)) } end
+    -- Edits first: making one may move the others' places in the list.
+    for _, e in ipairs(plan.edit) do
+        local key = e.body .. "|" .. tostring(e.icon)
+        local h, w = found[e.name], CC.written[e.name]
+        if w and w.want == key and w.back ~= nil and w.back == state(h) then
+            e.odd = true
+        elseif h and h.idx and io.edit(h.idx, e.name, e.icon or CC.ICON, e.body) then
+            wrote(e, key)
+        else
+            table.insert(plan.failed, e)
+        end
+    end
+    for _, e in ipairs(plan.make) do
+        if io.create(e.name, e.icon or CC.ICON, e.body) then
+            wrote(e, e.body .. "|" .. tostring(e.icon))
+            store.made[e.name] = true
+        else
+            table.insert(plan.failed, e)
+        end
+    end
+    for _, list in ipairs({ plan.keep, plan.edit }) do
+        for _, e in ipairs(list) do store.made[e.name] = true end
+    end
+    CC.pending = nil
+    CC.last, CC.lastAt = plan, time()
+    return plan, nil
+end
+
 CC.MACRO_HOW = "Open the game's Key Bindings, Click Casting, and drag each \"F ...\" macro (the macro window's character tab, /macro) "
     .. "onto the click it replaces. They cast your best rank, on whoever your mouse is over."
 
+-- Pure: the one chat line about macros not told of before (told: [name] = true, and "full:"..name). -> text or nil
+function CC.TellWords(plan, told)
+    told = told or {}
+    local new, full = {}, {}
+    for _, e in ipairs(plan and plan.make or {}) do if not told[e.name] then new[#new + 1] = "'" .. e.name .. "'" end end
+    for _, e in ipairs(plan and plan.full or {}) do if not told["full:" .. e.name] then full[#full + 1] = e.spell end end
+    if #new == 0 and #full == 0 then return nil end
+    local parts = {}
+    if #new > 0 then
+        parts[#parts + 1] = "Flow made " .. table.concat(new, ", ") .. ": drag each onto its click in Key Bindings > Click Casting, once;"
+            .. " they always cast your best rank."
+    end
+    if #full > 0 then
+        parts[#parts + 1] = "No room among your character's macros for " .. table.concat(full, ", ")
+            .. " (delete one you don't use, then /flow clicks macros)."
+    end
+    return table.concat(parts, " ")
+end
+function CC.MarkTold(plan, told)
+    for _, e in ipairs(plan and plan.make or {}) do told[e.name] = true end
+    for _, e in ipairs(plan and plan.full or {}) do told["full:" .. e.name] = true end
+end
+
+-- By itself (the setting on): makes and updates them, and tells of new ones once.
+-- opts as CC.Sync's, plus quiet (nothing printed). -> plan, why, text (what was said)
+function CC.AutoSync(opts)
+    opts = opts or {}
+    if not CC.Auto() then return nil, "turned off" end
+    local plan, why = CC.Sync(opts)
+    local text
+    if plan then
+        local store = opts.store or (ns.db and ns.db.clickMacros) or {}
+        store.told = store.told or {}
+        text = CC.TellWords(plan, store.told)
+        if text and not opts.quiet then ns:Print(text) end
+        CC.MarkTold(plan, store.told)
+    end
+    return plan, why, text
+end
+
+-- Waits until spells stop changing for CC.DELAY seconds, then looks once.
+CC.gen = 0
+function CC.Schedule(secs)
+    if not CC.Auto() or not (C_Timer and C_Timer.After) then return end
+    CC.gen = CC.gen + 1
+    local mine = CC.gen
+    C_Timer.After(secs or CC.DELAY, function()
+        if mine ~= CC.gen then return end
+        local ok, plan, why = pcall(CC.AutoSync)
+        if not ok then
+            ns:Log("clicks", "click macros: " .. tostring(plan))
+        elseif not plan and why == "once the macro window is closed" then
+            CC.Schedule(CC.BUSY_AGAIN)
+        end
+    end)
+end
+ns:On("PLAYER_ENTERING_WORLD", function()
+    if CC.started then return end
+    CC.started = true
+    CC.Schedule(5)   -- (the game lists your macros a moment after you come in)
+end)
+ns:On("SPELLS_CHANGED", function() if CC.started then CC.Schedule() end end)
+ns:On("LEARNED_SPELL_IN_TAB", function() if CC.started then CC.Schedule() end end)
+ns:On("PLAYER_REGEN_ENABLED", function() if CC.pending then CC.Schedule() end end)
+
+-- The name of the macro for a spell (the one Flow keeps, else the one it would make).
+function CC.NameFor(spell)
+    for _, field in ipairs({ "keep", "edit", "make", "full", "gone" }) do
+        for _, e in ipairs(CC.last and CC.last[field] or {}) do if e.spell == spell then return e.name end end
+    end
+    return CC.MacroName(spell)
+end
+
+-- Pure: what to say when a lower rank of a spell went off and it wasn't a Flow press (Ranks.lua).
+-- made: the macro exists.
+function CC.RankWords(spell, cast, top, name, made)
+    name = name or CC.MacroName(spell)
+    local head = string.format("%s went off at Rank %s (you know Rank %s).", tostring(spell), tostring(cast), tostring(top))
+    if made then
+        return head .. " From a click binding? Bind '" .. name .. "' in Click Casting instead: it always casts your best rank."
+    end
+    return head .. " From a click binding? /flow clicks macros makes '" .. name .. "'; bind that in Click Casting instead:"
+        .. " it always casts your best rank."
+end
+-- Said once a session for each spell. -> the words (nil: said already)
+CC.rankTold = {}
+function CC.TellRank(spell, cast, top)
+    if not spell or CC.rankTold[spell] then return nil end
+    CC.rankTold[spell] = true
+    local name = CC.NameFor(spell)
+    local made = false
+    if GetMacroIndexByName then
+        local ok, idx = pcall(GetMacroIndexByName, name)
+        made = ok and (tonumber(idx) or 0) > 0
+    end
+    local text = CC.RankWords(spell, cast, top, name, made)
+    ns:Print(text)
+    return text
+end
+
+-- Pure: the diagnostics' lines about the macros. plan: CC.Sync's (nil: not looked at); auto: the
+-- setting; setProfile: whether this client has C_ClickBindings.SetProfileByInfo (only reported).
+function CC.MacroLines(plan, auto, setProfile)
+    local out = {}
+    out[1] = string.format("click macros, kept by Flow by itself: %s; C_ClickBindings.SetProfileByInfo %s (Flow doesn't call it)",
+        auto and "on" or "off", setProfile and "is on this client" or "isn't on this client")
+    if not plan then
+        out[2] = "click macros: not looked at yet"
+        return out
+    end
+    local failed = {}
+    for _, e in ipairs(plan.failed or {}) do failed[e.name] = true end
+    local each = {}
+    for _, row in ipairs({ { "keep", "up to date" }, { "edit", "brought up to date" }, { "make", "made" } }) do
+        for _, e in ipairs(plan[row[1]] or {}) do
+            local state = failed[e.name] and "couldn't be written" or (e.odd and "the game keeps it differently") or row[2]
+            each[#each + 1] = string.format("%s (%s) %s", e.name, CC.KIND_WORDS[e.kind] or e.kind, state)
+        end
+    end
+    out[#out + 1] = string.format("click macros: %d kept; %s of %s character macro places left",
+        #each, tostring(plan.room or "?"), tostring(plan.max or "?"))
+    if #each > 0 then out[#out + 1] = "  " .. table.concat(each, ", ") end
+    local function names(list, field)
+        local t = {}
+        for _, e in ipairs(list or {}) do t[#t + 1] = e[field] end
+        return table.concat(t, ", ")
+    end
+    if #(plan.full or {}) > 0 then out[#out + 1] = "  no room for: " .. names(plan.full, "spell") end
+    if #(plan.gone or {}) > 0 then out[#out + 1] = "  deleted by you, left alone (/flow clicks macros brings them back): " .. names(plan.gone, "name") end
+    return out
+end
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "group", topic = "party", label = "Keep click-cast macros up to date",
+        note = "(an \"F <spell>\" macro for each heal, cure and buff)",
+        tip = "Out of a fight, Flow makes and keeps one character macro for each of your heals, cures, buffs for others and "
+            .. "resurrection (\"F Thorns\"), casting it by name on whoever your mouse is over, so it always casts your best rank. "
+            .. "Drag each onto its click in the game's Key Bindings > Click Casting, once. One you delete stays deleted.",
+        synonyms = { "click casting", "click bindings", "macros", "best rank", "highest rank" },
+        get = function() return CC.Auto() end,
+        set = function(on)
+            ns.db.clickMacrosAuto = on and true or false
+            if on then CC.Schedule() end
+        end }
+end
+
 ns.commands.clicks = function(arg)
     if tostring(arg or ""):lower():match("^macros?$") then
-        local made, updated, failed, why = CC.MakeMacros()
-        if why then ns:Print("Flow: no macros made: " .. why .. ".") return end
-        ns:Print(string.format("Flow: click macros: %d made, %d brought up to date%s.", #made, #updated,
-            #failed > 0 and (", " .. #failed .. " couldn't be made (your character's macros full?): " .. table.concat(failed, ", ")) or ""))
-        for _, n in ipairs(made) do print("  " .. n) end
+        local plan, why = CC.Sync({ manual = true })
+        if not plan then ns:Print("Flow: no macros made: " .. tostring(why) .. ".") return end
+        local bad = {}
+        for _, e in ipairs(plan.failed) do bad[e] = true end
+        local made, edited = 0, 0
+        for _, e in ipairs(plan.make) do if not bad[e] then made = made + 1 end end
+        for _, e in ipairs(plan.edit) do if not bad[e] then edited = edited + 1 end end
+        ns:Print(string.format("Flow: click macros: %d made, %d brought up to date, %d already right%s.",
+            made, edited, #plan.keep,
+            #plan.failed > 0 and (", " .. #plan.failed .. " couldn't be written") or ""))
+        for _, e in ipairs(plan.make) do print("  " .. e.name) end
+        if #plan.full > 0 then
+            local t = {}
+            for _, e in ipairs(plan.full) do t[#t + 1] = e.spell end
+            print("  No room among your character's macros for: " .. table.concat(t, ", ") .. " (delete one you don't use, and type this again).")
+        end
         print("  " .. CC.MACRO_HOW)
+        if ns.db and ns.db.clickMacros then
+            ns.db.clickMacros.told = ns.db.clickMacros.told or {}
+            CC.MarkTold(plan, ns.db.clickMacros.told)
+        end
         return
     end
     ns:Print("clicks on unit frames (party, player, target):")
     for _, line in ipairs(CC.Report(CC.Read(), spellName, modText, rankOf, bestOf)) do print("  " .. line) end
-    print("  Click bindings cast a lower rank? /flow clicks macros makes macros that always cast your best rank.")
+    local okP, plan = pcall(CC.Sync, { dry = true })
+    for _, line in ipairs(CC.MacroLines(okP and plan or CC.last, CC.Auto(),
+        C_ClickBindings and C_ClickBindings.SetProfileByInfo ~= nil)) do print("  " .. line) end
+    print("  Click bindings cast a lower rank? Bind Flow's \"F ...\" macros there instead (/flow clicks macros makes them now).")
 end
 
 -- What's under the mouse right now, the frame that would get the click
@@ -304,5 +674,6 @@ ns:Register("advisor", "clickBindings", {
 
 ns:Register("help", "clicks", { order = 49, title = "Clicks on unit frames", lines = {
     "/flow clicks: what each mouse button does on a party or player frame (the game's Click Bindings), and whether a plain click still targets.",
+    "/flow clicks macros: make your click-cast macros now (\"F Thorns\": one per heal, cure, buff for others and resurrection, cast by name so always your best rank), and bring back any you deleted. Flow keeps them up to date by itself out of a fight (Flow Settings, In a group: Keep click-cast macros up to date); drag each onto its click in Key Bindings > Click Casting, once.",
     "/flow under: what is under the mouse right now (hover a frame that ignores your clicks first).",
 } })

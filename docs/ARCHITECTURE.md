@@ -236,7 +236,7 @@ round a big icon. **The pet** is `ns.petSend` (`PetSend.lua`, opt-in `ns.db.petS
 itself (a protected action); with the tick and a pet out, button 1's plain key is bound (`Cast.lua C.PetCommand`,
 a key command `MACRO Flow Pet` through `SetOverrideBindingMacro`) to a character macro written out of a fight
 (`PS.Ensure`) for the key's spell. `PS.Judge` / `PS.Verdict` measure each pull's pet start (per character,
-`ns.db.petSend.log`); the advisor `petSend` says it once when late. **First-time set-up** (`ButtonsView.lua`
+`ns.db.petSend.log`); the advisor `petSend` says it once when late. **Click-cast macros** are `ns.clickCheck` (`Modules/ClickCheck.lua`, 26.51.20): Flow can't read or change the game's click bindings on Forever, so `CC.Sync` keeps one character macro per spell ("F Thorns", cast by name: the best rank) for `CC.MacroSpells` (the class definition's `heals`, `hots`, `dispels`, `groupBuffs`, its rotation's `kind = "buff"` rules with a range, `def.rez` and `ns.actions.RES_SPELLS`), best first while room lasts (`CC.MacroPlan`, `CC.Room`), out of a fight (`CC.InCombat`), debounced after login and spell changes (`CC.Schedule`); a macro already right is never written, and one the player deleted stays deleted (per character, `ns.db.clickMacros.made` / `.told`). `ns.db.clickMacrosAuto == false` turns it off; the game's side is `CC.GameIO()`, which tests replace. **First-time set-up** (`ButtonsView.lua`
 `V.CHOICES`, one per count up to `J.MAX`; `V.GuideDone`): once done every picked button shows until the first
 fight ends (`ButtonPreview.lua PV.SetFresh` / `PV.Fresh`) and `V.FirstKeyWords` says what button 1's key casts.
 

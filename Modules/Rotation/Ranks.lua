@@ -119,10 +119,12 @@ end
 -- Every press of Flow's four buttons tells R.Clicked (Audit.lua), so no "from" means the cast came from
 -- outside Flow: a spell on your action bars, or a click binding, keeps the rank it was put there with
 -- (0.35.742 said only "a click binding?", which a player with none set read as wrong).
-function R.FromWords(from)
+-- (26.51.20) macro: the name of Flow's click-cast macro for the spell ("F Thorns"), to bind instead.
+function R.FromWords(from, macro)
     if from then return " (a Flow press: " .. from .. ")" end
     return " (not a Flow press: a spell on your action bars or a click binding keeps the rank it was put there with;"
-        .. " drag the top rank from your spellbook onto it, or /flow clicks macros for click bindings)"
+        .. " drag the top rank from your spellbook onto it, or bind Flow's macro '" .. tostring(macro or "F ...")
+        .. "' in Click Casting instead: it casts your best rank)"
 end
 
 -- A Flow button was clicked (ClickSlots.lua and others): what it was set to.
@@ -149,8 +151,12 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     while #R.casts > R.KEEP do table.remove(R.casts, 1) end
     ns:Log("cast", R.Words(name, n, b.n, from))
     if ns.problems and ns.problems.Note then
-        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, R.FromWords(from)))
+        local CC = ns.clickCheck
+        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, R.FromWords(from, CC and CC.NameFor and CC.NameFor(name) or nil)))
     end
+    -- (26.51.20) Not a Flow press: say once this session which of Flow's macros to bind instead ("Thorns went
+    -- off at Rank 3 ... Bind 'F Thorns' in Click Casting instead"). ClickCheck.lua words it.
+    if not from and ns.clickCheck and ns.clickCheck.TellRank then pcall(ns.clickCheck.TellRank, name, n, b.n) end
 end)
 
 local function reread() C_Timer.After(1, function() pcall(R.Read) end) end

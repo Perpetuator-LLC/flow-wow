@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Click-cast macros kept up to date** (26.51.20, not checked in game yet): Flow makes one character macro per heal,
+  cure, buff you give others and resurrection ("F Thorns"), cast by name so it always casts your best rank, and keeps
+  them right by itself out of a fight. Drag each onto its click in Key Bindings > Click Casting once; Flow tells you
+  of each new one. Flow Settings, In a group: "Keep click-cast macros up to date".
 - **"Add to my custom route" everywhere, and Ctrl to start over** (26.51.19, not checked in game yet): every place
   that adds to your custom route (a step's right-click menu, the step card, Flow Improvements, a dungeon's menu, Flow
   Quest Line) says "Add to my custom route" and adds beside what's there. Hold Ctrl and it reads "Set as my custom
@@ -358,7 +362,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   heal when they're hurt or in a fight, with mana to spare.
   Click healing (the game's Click Bindings): hold Shift, Ctrl or Alt over a party frame and a
   card by the cursor says what each mouse button casts ("LMB Regrowth", "RMB Rejuvenation"). A click binding keeps
-  the rank it was given: `/flow clicks macros` makes macros ("F Healing Touch") that always cast your best rank, to put there.
+  the rank it was given, so Flow keeps a macro for each heal, cure, buff for others and resurrection ("F Healing Touch")
+  that always casts your best rank, to put there once (made and kept up to date by itself out of a fight; `/flow clicks
+  macros` makes them now).
   Crafting: campfire, open the profession, make exactly enough; by an anvil, forge or cooking
   fire with something to make, it opens Blacksmithing, Smelting or Cooking. Things to learn in your bags
   (recipes, scrolls): it learns them. About to fight (a kill step, or just

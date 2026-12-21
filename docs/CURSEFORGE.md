@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Click-cast macros that always cast your best rank:** Flow makes an "F Thorns" macro for each heal, cure, buff for others and resurrection, keeps them up to date by itself, and you drag each onto its click in Click Casting once (not checked in game yet).
 - **"Add to my custom route" everywhere, Ctrl to start over:** every place that adds to your custom route says so and adds beside what's there; hold Ctrl and it reads "Set as my custom route (clears it first)". And "Later: hide for 2 levels" puts a step away until you've grown into it (not checked in game yet).
 - **Flow Look sets up its own macro and key:** `/flow look` picks the mob (by its whole name, learned when Flow sees it), the spell and the key, then makes the macro and binds the key in two steps; spam it and it targets and tags the rare the moment it's in reach. A Look item on Flow Top Bar
 - **Waylaid Crates, weighed in numbers:** sold empty unless a quest wants them or you'd spend the Merchant's Favor on recipes for your professions; then the cheapest are filled first, and the reason says what each costs (not checked in game yet).

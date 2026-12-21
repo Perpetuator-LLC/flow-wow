@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.19; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.20; unchecked)
 
+- [ ] (26.51.20) Out of a fight, `/reload`, wait 10 seconds. **See:** one chat line "Flow made 'F Regrowth', ... drag each
+  onto its click in Key Bindings > Click Casting"; `/macro`, character tab: an "F ..." macro per heal, cure and buff for
+  others (a druid: Regrowth, Healing Touch, Rejuvenation, Remove Curse, the poison cures, Mark of the Wild, Thorns),
+  each with its spell's icon. `/reload` again. **See:** no chat line, and the macro window doesn't jump.
+- [ ] (26.51.20) Drag "F Thorns" onto a click in Key Bindings > Click Casting; click a party member's frame with it.
+  **See:** Thorns at your best rank on them (its tooltip on them, or `/flow ranks`: no lower rank went off). Delete one
+  F macro and `/reload`. **See:** it isn't made again; `/flow clicks` lists it as deleted by you; `/flow clicks macros`
+  makes it again.
+- [ ] (26.51.20) `/flow clicks`. **See:** "click macros, kept by Flow by itself: on", each macro "up to date", the
+  character macro places left, and whether this client has C_ClickBindings.SetProfileByInfo.
 - [ ] (26.51.19) Have a custom route of one step (right-click a step in the Flow Router: "Add to my custom route").
   Right-click another step. **See:** "Add to my custom route"; hold Ctrl with the menu open: it reads "Set as my custom
   route (clears it first)", and back when you let go. Click it without Ctrl. **See:** the bar under the Flow Tracker

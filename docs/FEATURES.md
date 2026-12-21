@@ -346,6 +346,7 @@ list to walk through.
 
 ## In a group
 
+- **26.51.20** Click-cast macros kept up to date by themselves: one "F <spell>" macro per heal, cure, buff for others and resurrection, cast by name (your best rank); drag each onto its click once (not checked in game). *Flow Settings, In a group: Keep click-cast macros up to date; `/flow clicks macros`*
 - **0.35.272** Your buffs on a player's tooltip. *Flow Settings, In a group*
 - **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow Settings, In a group*
 - **0.35.73** The arrow follows a party member. *`/flow follow <name>`, `/flow follow off`*

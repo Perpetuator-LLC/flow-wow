@@ -1,5 +1,26 @@
 # Changelog
 
+## 26.51.20
+
+- **Flow keeps your click-cast macros up to date by itself** (not checked in game yet). "Can we have Flow keep my
+  click cast spells up-to-date and the latest at all times?" A spell in the game's Click Casting keeps the rank it
+  was given, and Flow can't read or change those bindings. A macro that casts a spell by its name always casts your
+  best rank, so Flow now makes one per spell and keeps it right:
+  - One character macro for each of your heals, cures, buffs you give others (Mark of the Wild, Thorns, Fortitude,
+    Arcane Intellect, the Blessings: whatever your class gives others) and your resurrection: "F Thorns", cast on
+    whoever your mouse is over, else your target, else you.
+  - Made out of a fight, after login, when you learn a spell, and after a fight that was in the way. A macro that's
+    already right is never written again; one you delete stays deleted (`/flow clicks macros` brings it back).
+  - A character has few macros of its own (18). When there isn't room, heals come first, then cures, then buffs,
+    and Flow names what didn't fit.
+  - Each new one is told once in chat. **Drag each onto its click in Key Bindings > Click Casting, once**; from
+    then on it casts your best rank, also after you learn the next one.
+  - When a lower rank goes off that wasn't a Flow press, Flow says once which macro to bind instead: "Thorns went off
+    at Rank 3 (you know Rank 4). From a click binding? Bind 'F Thorns' in Click Casting instead". The note in Flow
+    Problems names the macro too.
+  - Turn it off in Flow Settings, In a group: "Keep click-cast macros up to date". `/flow clicks` and the diagnostics
+    list each macro, whether it's up to date, and the room left.
+
 ## 26.51.19
 
 - **"Add to my custom route" everywhere, and hold Ctrl to start over** (not checked in game yet). "Every where we
