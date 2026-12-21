@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.51.13
+
+- **Waylaid Crates: a Merchant's Favor recipe two steps away is no longer counted in the Favor you want.** With your
+  profession's cap at 225, a recipe that asks for 300 needs the next tier and then its last point; recipes up to
+  299 still count. Fewer crates are kept for Favor you couldn't spend yet.
+- Self-tests: 12 that failed on 26.51.11 are fixed. The tests no longer read your own gear, talks, nameplates or saved
+  givers; the auction rule's 48-hour case uses numbers that show it; floating-point offsets are compared with a
+  tolerance. The tick "Fill every Waylaid Crate ..." now says why it stays in Flow Settings (it changes every bag).
+  A test no longer reads a meter row's name the game may hide (taint.log, 12/20 17:59).
+
 ## 26.51.12
 
 - **Flow Top Bar: hide the game's XP and reputation bars from the XP and reputation items, and marks on the strips

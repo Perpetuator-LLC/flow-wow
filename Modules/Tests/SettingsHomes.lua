@@ -88,7 +88,7 @@ ns:Register("test", "click: a title bar's cog opens Flow Settings at that window
                 t:eq(page.homeTop[key], rec.top, title .. ": the part asked for is its own, on the page shown")
                 t:ok(page.homeGlow and page.homeGlow:IsShown() and page.homeGlowKey == key, title .. ": its part glows")
                 local _, _, _, _, gy = page.homeGlow:GetPoint(1)
-                t:eq(gy, rec.top + 4, title .. ": the glow lies over its part")
+                t:near(gy or 0, rec.top + 4, 0.01, title .. ": the glow lies over its part")   -- (the game keeps points as floats)
                 t:eq(rec.want, S.ScrollFor(rec.top), title .. ": the scroll asked for brings its part to the top")
                 local range = page.scroll:GetVerticalScrollRange() or 0
                 t:near(page.scroll:GetVerticalScroll() or 0, math.min(rec.want, range), 1,

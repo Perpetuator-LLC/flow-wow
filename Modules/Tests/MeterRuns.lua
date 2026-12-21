@@ -197,7 +197,8 @@ ns:Register("test", "click: Flow Meters' Fight / All / Run switch, and the run's
         local burst
         for _, r in ipairs(f.part.rows) do
             local okT, txt = pcall(r.name.GetText, r.name)
-            if okT and type(txt) == "string" and txt:find("^Burst") then burst = txt end
+            txt = okT and ns.api.Safe(txt) or nil   -- (a real name may be a value the game hides: never index it)
+            if type(txt) == "string" and txt:find("^Burst") then burst = txt end
         end
         t:eq(burst, "Burst (1/4)", "in the name: in 1 of the 4 fights")
         for n = #M.Meters() + 1, #f.lists do t:ok(not f.lists[n]:IsShown(), "no extra list shown") end

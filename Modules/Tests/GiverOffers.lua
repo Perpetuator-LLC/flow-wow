@@ -97,8 +97,14 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
             if #tables == 1 then return { START } end
             return { START, { map = 1, x = 0.5, y = 0.6 }, ROAD }
         end
+        -- (26.51.7) The path on its own, as map spots, gives the ends of the path (GiverEnds.lua): its far
+        -- point is where the talk was. (points above gives it as the start alone, for the steps below.)
+        local function withPath(tables)
+            if #tables == 1 and tables[1] ~= q.starter.spawns then return { START, { map = 1, x = 0.5, y = 0.6 }, ROAD } end
+            return points(tables)
+        end
         local g = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard (escort)", details = { "Level 35 quest." } }
-        WG.Decorate(g, q, points, nil, talk, 5060, { toWorld = toWorld, own = {}, shared = {} })
+        WG.Decorate(g, q, withPath, nil, talk, 5060, { toWorld = toWorld, own = {}, shared = {} })
         t:ok(#g.points == 1 and g.points[1] == START, "the step is where the path starts, not along it")
         t:ok(not g.patrol and not g.area, "not an area along the road")
         t:eq(g.offerAt, "start", "marked so (diagnostics)")

@@ -49,6 +49,7 @@ ns:Register("infoBarItem", "flowtestgood", { name = "Good (test)", order = 9002,
     value = function(v) if type(v) == "number" then return v .. "!" end end })
 -- (26.51.5) One with its own options: a row that fails, one that works.
 ns:Register("infoBarItem", "flowtestmenu", { name = "Menu (test)", order = 9003, class = "FLOWTEST",
+    value = function() return nil end,   -- (every item has a name and a value: the registry test checks it)
     menu = { function() error("row") end, function() return { kind = "own", text = "Own option" } end } })
 
 ns:Register("test", "info bar: chosen items read from a line of words", function(t)
@@ -176,7 +177,15 @@ ns:Register("test", "info bar: what each item says, and n/a for what the game wo
     t:eq(it[1], "Gold", "the tip's title"); t:eq(it[3], "This session: +2g", "gold tip: the session's change")
     t:eq(it[#it], IB.CLICK, "every item tip ends with the click line")
     t:eq(#IB.ItemTip("gold", 30000, {}), 3, "no first read yet: no session line")
-    t:eq(IB.ItemTip("durability", { pct = 0.1, slot = 16 })[3], "Most worn: Main hand", "durability tip: the most worn item")
+    -- (26.51.5) The tip lists every worn item, worst first, from Flow's own reader (stood in for: not your gear).
+    local R = ns.repair
+    with(R, "Slots", function() return { { slot = 16, pct = 0.1 }, { slot = 8, pct = 0.85 } } end, function()
+        with(R, "CostGuess", function() return nil end, function()
+            local tip = IB.ItemTip("durability", { pct = 0.1, slot = 16 })
+            t:eq(tip[3], "Main hand: 10%", "durability tip: the most worn item first")
+            t:eq(tip[4], "Feet: 85%", "then the next")
+        end)
+    end)
     t:eq(IB.ItemTip("xp", { cur = 50, max = 200, rested = 0 })[3], "To next level: 150", "experience tip: what's left")
 end)
 
@@ -753,10 +762,12 @@ ns:Register("test", "click: a click on Flow Top Bar's clock goes server, local, 
         for _, b in ipairs(IB.Buttons()) do if b.id == "clock" and b:IsShown() then f = b end end
         t:ok(f ~= nil, "the clock is on the bar")
         if not f then return end
-        t:ok(f.text:GetText():find(" S", 1, true), "marked S")
+        -- (The letter is in the quiet colour: read the words without the colour codes.)
+        local function plain(b) return (tostring(b.text:GetText()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        t:ok(plain(f):find(" S", 1, true), "marked S: " .. plain(f))
         t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton") and IB.ClockMode() == "local" and d.infoBarClock == "local", "a click: local, saved")
         for _, b in ipairs(IB.Buttons()) do if b.id == "clock" and b:IsShown() then f = b end end
-        t:ok(f.text:GetText():find(" L", 1, true), "marked L")
+        t:ok(plain(f):find(" L", 1, true), "marked L: " .. plain(f))
         t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton") and IB.ClockMode() == "both", "again: both")
         t:ok(pcall(f:GetScript("OnClick"), f, "LeftButton") and IB.ClockMode() == "server", "again: server")
         t:ok(pcall(f:GetScript("OnClick"), f, "RightButton") and IB.ClockMode() == "server", "a right-click is its options, not the next time")

@@ -69,7 +69,8 @@ for _, p in ipairs({ "Lead me from group to group", "Do everything in an area", 
     "Hold hard and elite quests", "Accept everything my party", "Pick the only line" }) do general(p, ROUTE) end
 local ITEMS = "every item tooltip and every bag, not one window"
 for _, p in ipairs({ "Short item tooltips", "How many you have", "Where an item comes from", "Recipes that use it",
-    "Offer to destroy a grey", "Roll hints", "Gear sets keep up", "Your buffs on a player's tooltip" }) do general(p, ITEMS) end
+    "Offer to destroy a grey", "Roll hints", "Gear sets keep up", "Your buffs on a player's tooltip",
+    "Fill every Waylaid Crate" }) do general(p, ITEMS) end
 local GAME = "on the game's own windows, chat or nameplates"
 for _, p in ipairs({ "A Copy button on the chat", "Clickable web addresses", "Keep what you typed", "Your whispers back",
     "Flow buttons on WoW's windows", "Search box on the macro", "A dark band behind the game's red",

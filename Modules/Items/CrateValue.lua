@@ -39,7 +39,8 @@ ns.crateValue = CV
 CV.FAVOR = "Merchant's Favor"   -- the currency's name, as the game writes it
 -- The supply factions crates are handed in to (the game's names; Horde, Alliance).
 CV.FACTIONS = { "Durotar Supply and Logistics", "Azeroth Commerce Authority" }
--- How far above your skill cap a Favor recipe still counts as wanted: the next tier (75 points a tier).
+-- How far above your skill cap a Favor recipe still counts as wanted: within the next tier (75 points a tier),
+-- short of its own cap (a recipe at 300 with your cap at 225 is two steps off: the next tier, then its last point).
 CV.TIER_AHEAD = 75
 
 ns:OnLoad(function(saved)
@@ -245,7 +246,7 @@ function CV.WantedRecipes(shop, skillOf, known)
     for id, e in pairs(shop or {}) do
         if type(e) == "table" and e.prof and tonumber(e.cost) then
             local _, max = skillOf(e.prof)
-            if max and (tonumber(e.skill) or 0) <= max + CV.TIER_AHEAD and not known(id, e) then
+            if max and (tonumber(e.skill) or 0) < max + CV.TIER_AHEAD and not known(id, e) then
                 list[#list + 1] = { id = id, name = e.name, cost = e.cost, prof = e.prof, skill = e.skill, standing = e.standing }
                 total = total + e.cost
             end

@@ -228,10 +228,11 @@ ns:Register("test", "auction rule: worth posting is the price less the cut and t
     t:ok(not P.Pays(225, 208, 0.05, 24), "under a vendor's 2.08s: the vendor's")
     t:ok(not P.Pays(10, 10, 0.05, 24), "the same as a vendor: the vendor's")
     t:ok(P.Pays(17, 10, 0.05, 24), "Silverleaf at 17c against a vendor's 10c: worth posting")
-    t:ok(not P.Pays(17, 10, 0.05, 48), "for 48 h the deposit doubles: not any more")
+    -- 16c against 10c: 15.2c after the cut, less a 2c deposit for 24 h (13.2c, over the 12c needed) or 4c for 48 h (11.2c).
+    t:ok(P.Pays(16, 10, 0.05, 24) and not P.Pays(16, 10, 0.05, 48), "16c: worth it for 24 h; for 48 h the deposit doubles: not any more")
     t:ok(P.Pays(500, 0, 0.05, 24), "no vendor price: anything that leaves a copper")
     t:ok(not P.Pays(nil, 10, 0.05, 24), "no price: nothing to post")
-    t:eq(P.PaysNeed(100), 111, "it has to leave a tenth and a copper over the vendor")
+    t:near(P.PaysNeed(100), 111, 1e-6, "it has to leave a tenth and a copper over the vendor")
 end)
 
 ns:Register("test", "auction rule: the bag mark and Flow Auctions' list agree, by the one rule", function(t)

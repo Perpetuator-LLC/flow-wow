@@ -81,7 +81,7 @@ ns:Register("test", "giver ends: a caravan's two givers, each quest at its own e
         t:eq(c.text, "Accept: Test Caravan (escort, at the south end of their path)", "and the other's")
         -- Walking alone: the start and the path's far point.
         local lone = { id = 987655003, name = "Loner", spawns = { [405] = { { 66.5, 37.5 } } }, waypoints = ROAD }
-        local le = GE.Ends(lone, 987655013, "Lone", nil, startOf, points({ WG.PathSpawns(ROAD) }), toWorld)
+        local le = GE.Ends(lone, 987655013, "Lone", nil, startOf, points({ (WG.PathSpawns(ROAD)) }), toWorld)   -- (one value: it also returns a count)
         t:ok(le and #le == 2 and math.abs(le[2].spot.x - 0.406) < 1e-6 and le[1].side == "north", "one who walks alone: the far end of the path is the other end")
         t:eq(GE.Side({ map = 1, x = 0.2, y = 0.5 }, { map = 1, x = 0.6, y = 0.55 }, toWorld), "west", "a side can be east or west too")
     end)

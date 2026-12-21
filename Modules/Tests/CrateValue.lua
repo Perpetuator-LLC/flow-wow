@@ -74,7 +74,9 @@ ns:Register("test", "crate value: with nothing wanted, a crate that fetches some
     t:eq(plan[JOURNEY].act, "sell", "Journeyman Herbs (34s empty): sell")
     t:eq(plan[FLOWER].act, "keep", "Flowering Expert (worth nothing empty): kept")
     t:eq(plan[JOURNEY].cost, 3419 + 280, "filling it costs the sale given up plus the herbs")
-    local none = CV.Plan({ journey({ sale = nil }) }, {})
+    local unpriced = journey()
+    unpriced.sale = nil   -- (journey{ sale = nil } changes nothing: pairs skips a nil)
+    local none = CV.Plan({ unpriced }, {})
     t:eq(none[JOURNEY].act, "lookup", "no price known: looked up first")
 end)
 

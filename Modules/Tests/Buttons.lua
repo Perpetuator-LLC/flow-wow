@@ -2272,7 +2272,7 @@ ns:Register("test", "rest: mana the game hides counted by casts; low mana rests 
                    band = BI.BandageStep, food = BI.FoodStep, hurt = E.hurt, can = E.CannibalizeStep, now = E.RecoverNow,
                    order = r.recoverOrder, smart = r.recoverSmart, b = r.recoverBandage, f = r.recoverFood, h = r.recoverHeal,
                    eat = E.EatingNow, drinking = E.Drinking, share = E.ManaShare, cant = E.CantAfford, spent = E.spent,
-                   drink = BI.DrinkStep, rd = r.recoverDrink }
+                   drink = BI.DrinkStep, rd = r.recoverDrink, hte = ns.hideToEat and ns.hideToEat.Before }
     local ok, err = pcall(function()
         E.RecoverBusy = function() return false end
         E.Mounted = function() return false end
@@ -2292,6 +2292,8 @@ ns:Register("test", "rest: mana the game hides counted by casts; low mana rests 
         t:eq(pick(), "Food", "mana low: rest (the food), cheaper than the heal")
         -- The drink on its own, where the game hides your mana.
         BI.DrinkStep = function() return { label = "Drink: Sweet Nectar" } end
+        -- (Hiding first goes by the enemies on screen: not this test's business.)
+        if ns.hideToEat then ns.hideToEat.Before = function(s0) return s0 end end
         E.Drinking = function() return false end
         E.EatingNow = function() return false end
         E.ManaShare = function() return nil end
@@ -2309,6 +2311,7 @@ ns:Register("test", "rest: mana the game hides counted by casts; low mana rests 
     r.recoverOrder, r.recoverSmart, r.recoverBandage, r.recoverFood, r.recoverHeal = keep.order, keep.smart, keep.b, keep.f, keep.h
     E.EatingNow, E.Drinking, E.ManaShare, E.CantAfford, E.spent = keep.eat, keep.drinking, keep.share, keep.cant, keep.spent
     BI.DrinkStep, r.recoverDrink = keep.drink, keep.rd
+    if ns.hideToEat then ns.hideToEat.Before = keep.hte end
 end)
 
 ns:Register("test", "click: Button 1 rests you after a fight, in the buttons' menu; the diagnostics say where its key came from", function(t)

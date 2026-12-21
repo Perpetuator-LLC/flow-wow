@@ -18,7 +18,8 @@ local function keepQuests(fn)
     for _, k in ipairs({ "giverTalk", "giverSeen", "notOffered", "timed" }) do
         was[k] = q[k]
         local copy = {}
-        for id, v in pairs(q[k] or {}) do copy[id] = v end
+        -- (Empty, not a copy of yours: with WG.MAX_KEPT talks kept, a test's talk at an early time is the
+        -- oldest and trimmed at once.)
         q[k] = copy
     end
     local WG = ns.whoGives
