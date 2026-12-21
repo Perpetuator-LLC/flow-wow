@@ -266,18 +266,37 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             -- leaving moves no other. c.cell false: none (the builder after the opener, Prowl, no room).
             local byNum = {}
             for _, btn in ipairs(buttons) do byNum[btn.b] = btn end
+            local function takes(btn, slot) return not (FO and FO.Takes and not FO.Takes(slot, btn.kinds and btn.kinds.heal and true or false)) end
+            local waiting = {}
             for _, c in ipairs(ordered) do
                 local id = BP.Id(c.step)
                 local cell = c.cell
                 local btn = type(cell) == "table" and byNum[cell.b]
-                if btn and btn.fights and not c.drops and not placed[id] and (not seen[id] or id == keyId) and open(btn, cell.slot)
-                    and not (FO and FO.Takes and not FO.Takes(cell.slot, btn.kinds and btn.kinds.heal and true or false)) then
+                local can = btn and btn.fights and not c.drops and not placed[id] and (not seen[id] or id == keyId) and takes(btn, cell.slot)
+                if can and open(btn, cell.slot) then
                     take(btn, cell.slot, c, "order"); placed[id] = true
+                elseif can then
+                    waiting[#waiting + 1] = { c = c, by = BP.Id(out[btn.b][cell.slot]) }
                 elseif cell == false then
                     -- (0.35.995) And no later pass deals it one either: Claw, the builder on button 1's key after
                     -- the opener, was "dealt" to button 2's Ctrl + Shift (pull #294). Button 1's key may still show it.
                     placed[id] = true
                     if id ~= keyId then seen[id] = true end
+                end
+            end
+            -- (26.51.17) A swap, as Flow Buttons makes one: a spell whose press holds a spell of yours goes to the press
+            -- Flow gave yours, when that's free. "Faerie Fire on Alt" left Ctrl to whatever came next in the order
+            -- (Ravage one pull, Dash the next) and Dash, Alt's, went to button 2's Ctrl + Shift: each fight different.
+            local cellOfId = {}
+            for _, c in ipairs(ordered) do
+                if type(c.cell) == "table" then cellOfId[BP.Id(c.step)] = c.cell end
+            end
+            for _, w in ipairs(waiting) do
+                local id = BP.Id(w.c.step)
+                local to = w.by and cellOfId[w.by]
+                local btn = to and byNum[to.b]
+                if btn and btn.fights and not placed[id] and open(btn, to.slot) and takes(btn, to.slot) then
+                    take(btn, to.slot, w.c, "order"); placed[id] = true
                 end
             end
             local at = 1

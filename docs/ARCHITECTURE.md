@@ -164,6 +164,16 @@ situations the first time the bar shows it (`S.Adopt`, `ns.db.buttonSit.seen`; `
 `PLAYER_ENTERING_WORLD` and `SPELLS_CHANGED`). `S.Copy(store, from, to, pinnable)` and `S.Reset(store, key)` are pure;
 `S.FightDefault(form)` is FightOrder's layout for any form, `S.Default(key)` the plan for the situation you're in and
 that layout on the Fight buttons for another. `/flow buttons situations`, diagnostics section "situations".
+(26.51.17) A choice holds across its form: `S.Kin(key, base)` (the situations a choice comes from, nearest first),
+`S.Effective(store, key, opts)` (every press's choice in a situation and where it's from; `opts.base`, `inherits`,
+`castable`), `S.Opts(key)` / `S.Held(key)` (the game's options), `{ flow = true }` ("Flow's default" chosen there,
+written by `P.Set(b, slot, nil, cond)` when a choice would be held); used by `BP.PinsNow`, `S.TableOf`, `P.Overlay`
+(its eighth argument `castable(pin, key)`), `P.Held(b, slot, cond)`, `P.Now` (a third value, where it's from) and
+`P.MenuItems`. The swap of a displaced spell into the press yours left: `BP.Allocate` (the order pass's `waiting`),
+`S.TableOf`, `P.Overlay`. One-time changes per character: `P.RunOnce(store, ns.db.buttonsOnce)` (`P.CatPresses`).
+`Modules/Rotation/PressWatch.lua`, `ns.pressWatch`: `PW.Twice(rec)`, `PW.MovedNow(list, rec)`, `PW.Moves(list)`,
+`PW.PinSig(store)` (kept on each pull as `rec.pins`), `PW.Check` at the pull (Flow Problems kind `press`), `PW.Lines`
+under "--- pull".
 
 (0.35.1044) **Form follow and the swing timer** (`Modules/Rotation/FormFollow.lua`, `ns.formFollow`: `FF.Arm` at the pull, `FF.TargetsOf`,
 `FF.Entry`, `FF.Cond`, `FF.Lines`; `Modules/Rotation/SwingEdge.lua`, `ns.swingEdge`: `SW.Progress`, `SW.LineFor`, `SW.Paint`, the setting

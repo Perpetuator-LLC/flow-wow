@@ -519,14 +519,16 @@ function V.CellTip(b, slot)
     local lines = { string.format("%s, %s: %s", V.Title(b), P and P.NAMES[slot] or slot, s and name or "nothing now") }
     -- (0.35.996) No special button: button 1's key follows Flow's pick unless you give it a spell, as any press can.
     local byDefault = P and P.PickByDefault and P.PickByDefault(b, slot)
-    local pin, nowKey
-    if P and P.Now then pin, nowKey = P.Now(b, slot, InCombatLockdown()) end
+    local pin, nowKey, heldFrom
+    if P and P.Now then pin, nowKey, heldFrom = P.Now(b, slot, InCombatLockdown()) end
     if V.SitCell then
         local picked, sc, pk = V.SitCell(b, slot)
-        if picked then pin, nowKey = (sc and sc.mine and sc.step) or nil, pk end
+        if picked then pin, nowKey, heldFrom = (sc and sc.mine and sc.step) or nil, pk, sc and sc.from or nil end
     end
     if pin then
         lines[#lines + 1] = string.format("Yours (%s): %s.", P.CondName(nowKey), P.Name(pin))
+        -- (26.51.17) Held from another situation of the form: where you chose it.
+        if heldFrom then lines[#lines + 1] = "Chosen for " .. P.CondName(heldFrom) .. ": it holds in every situation of that form unless you choose otherwise here." end
         local note = P.MovedNote and P.MovedNote(P.MovedOf(b, slot, nowKey), b, P.NAMES, function(n) return V.Title(n) end)
         if note then lines[#lines + 1] = "|cff66ccff" .. note .. ".|r" end
     else
@@ -563,7 +565,8 @@ function V.CellClick(b, slot, mb)
         if P.Now then pin, key = P.Now(b, slot, InCombatLockdown()) end
         if V.SitCell then
             local picked, _, pk = V.SitCell(b, slot)
-            if picked then pin, key = P.Of(b, slot, pk), pk end
+            -- (26.51.17: a choice held from another situation of the form too: the right-click makes it Flow's here)
+            if picked then pin, key = (P.Held and P.Held(b, slot, pk) or P.Of(b, slot, pk)), pk end
         end
         if pin and P.Set(b, slot, nil, key) then
             say(string.format("%s's %s (%s): Flow's choice again.", V.Title(b), P.NAMES[slot], P.CondName(key)))

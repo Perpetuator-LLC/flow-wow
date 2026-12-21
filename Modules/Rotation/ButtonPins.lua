@@ -110,6 +110,43 @@ function P.Migrate(s)
     return n
 end
 
+-- (26.51.17) One time, a player's own layout, asked for in words: "I'd like to see Dash move to Ctrl + Shift in my
+-- button 1, and then my Feral Charge should move to Ctrl. And Alt for Faerie Fire is pretty good." Only where this
+-- character already gave button 1's Alt Faerie Fire for Cat Form in a fight (that player's own choice), and only
+-- on a press with nothing of theirs for it; written as their choices, so Flow Buttons shows and changes them.
+-- Each holds in all of Cat Form's situations (S.Effective). -> how many presses it set
+P.ONCE_CAT = "26.51.17 cat presses"
+P.CAT_PRESSES = { { slot = "ctrl", spell = "Feral Charge (Cat)" }, { slot = "more", spell = "Dash" } }
+function P.CatPresses(s)
+    local key = "Cat Form|fight"
+    local row = type(s) == "table" and s[1] or nil
+    local alt = type(row) == "table" and type(row.alt) == "table" and row.alt[key] or nil
+    if not (type(alt) == "table" and alt.spell == "Faerie Fire") then return 0 end
+    local n = 0
+    for _, e in ipairs(P.CAT_PRESSES) do
+        row[e.slot] = type(row[e.slot]) == "table" and row[e.slot] or {}
+        if not P.IsPin(row[e.slot][key]) then
+            -- (One press per spell in a situation: off any other press of yours for it, as P.Set does.)
+            for _, r in pairs(s) do
+                for _, conds in pairs(type(r) == "table" and r or {}) do
+                    local p = type(conds) == "table" and conds[key]
+                    if type(p) == "table" and p.spell == e.spell then conds[key] = nil end
+                end
+            end
+            row[e.slot][key] = { spell = e.spell }
+            n = n + 1
+        end
+    end
+    return n
+end
+-- Runs the one-time changes not yet run for this character. done: its { [name] = true }, marked. -> how many presses
+function P.RunOnce(s, done)
+    if type(done) ~= "table" or done[P.ONCE_CAT] then return 0 end
+    done[P.ONCE_CAT] = true
+    return P.CatPresses(s)
+end
+ns:PerCharacter("buttonsOnce")
+
 local migrated
 local function store()
     if not ns.db then return {} end
@@ -121,6 +158,16 @@ local function store()
         migrated = s
         -- (0.35.990) Then every wider pin is written into the situations it covered, once (Situations.lua).
         if ns.situations then pcall(ns.situations.Upgrade, s) end
+    end
+    -- (26.51.17) The one-time changes, on the character's own presses (never on a self-test's: they wait for its end).
+    local once = ns.db.buttonsOnce
+    if not (type(once) == "table" and once[P.ONCE_CAT]) and not (ns.tests and ns.tests.running) then
+        if type(once) ~= "table" then once = {}; ns.db.buttonsOnce = once end
+        local okO, m = pcall(P.RunOnce, s, once)
+        if okO and (m or 0) > 0 then
+            if BP.Invalidate then BP.Invalidate() end
+            ns:Log("buttons", string.format("pins: %d press(es) set once, as asked (button 1 in Cat Form: Ctrl Feral Charge, Ctrl + Shift Dash)", m))
+        end
     end
     return s
 end
@@ -199,6 +246,11 @@ function P.Set(b, slot, pin, cond)
         end
     else
         s[b][slot][cond] = nil
+        -- (26.51.17) A choice for this press in another situation of the form would hold here (S.Effective):
+        -- "Flow's default" chosen here is kept as such, so it stays Flow's here.
+        local S = ns.situations
+        local okH, eff = pcall(function() return S and S.Held and (S.Held(cond, s)) end)
+        if okH and type(eff) == "table" and eff[b] and eff[b][slot] then s[b][slot][cond] = { flow = true } end
     end
     -- (Empty ones go: a press with nothing of yours is Flow's.)
     for ob, row in pairs(s) do
@@ -355,12 +407,21 @@ function BP.PinsNow(cands, fight, keyStep)
         local f, hidden = S.Read()
         sitForm = S.FormKey(f, hidden)
     end
+    -- (26.51.17) Each press's choice for the situation, yours there or held from the form's others (S.Held).
+    local eff
+    if S and S.Held then eff = S.Held(S.Key(sitForm, sit), s) end
     local out = {}
-    for b, row in pairs(s) do
+    for b, row in pairs(eff or s) do
         if type(b) == "number" and b <= count and type(row) == "table" then
             for slot, conds in pairs(row) do
                 -- (0.35.996: button 1's key is set where the key is: P.KeyStep, Display.lua and the pull.)
-                local pin = not P.PickByDefault(b, slot) and P.Resolve(conds, sitForm, sit, usable) or nil
+                local pin
+                if eff then
+                    pin = conds
+                    if P.PickByDefault(b, slot) or not (pin.pick or usable(pin)) then pin = nil end
+                else
+                    pin = not P.PickByDefault(b, slot) and P.Resolve(conds, sitForm, sit, usable) or nil
+                end
                 if pin and pin.pick then
                     -- This press follows Flow's pick: what button 1's key would cast now.
                     if type(keyStep) == "table" and (keyStep.spell or keyStep.item) then
@@ -386,22 +447,31 @@ end
 -- slots: the presses the handler may set; usable(pin, form); maxState: the last form number it's given;
 -- stealthState: the state for stealthed in plan.stealthForm (nil: none). Spells only (the handler casts a
 -- spell; an item of yours stays as it was at the pull). A spell of yours leaves any other press of that
--- state that the class's list gave it. -> how many presses it set
-function P.Overlay(plan, forms, row, slots, usable, maxState, stealthState)
+-- state that the class's list gave it, and (26.51.17) what that press had takes the press your spell left: a swap,
+-- as the pull makes it. A press's choice holds in every situation of its form (Situations.lua S.Effective): hidden
+-- in Cat Form takes Cat Form's, unless you chose for hidden yourself. castable(pin, key): can a choice held from
+-- another situation be cast in this one (nil: any). -> how many presses it set
+function P.Overlay(plan, forms, row, slots, usable, maxState, stealthState, castable)
     if type(plan) ~= "table" or type(row) ~= "table" then return 0 end
-    local states = { { i = 0 } }
+    local S = ns.situations
+    local states, base = { { i = 0 } }, nil
     for _, f in ipairs(forms or {}) do
         if f.index and f.index <= (maxState or 8) then
             states[#states + 1] = { i = f.index, form = f.name }
             -- (0.35.990: hidden in that form is its own situation, "stealth")
-            if stealthState and plan.stealthForm == f.index then states[#states + 1] = { i = stealthState, form = f.name, key = "stealth" } end
+            if stealthState and plan.stealthForm == f.index then
+                states[#states + 1] = { i = stealthState, form = f.name, key = "stealth" }
+                base = f.name
+            end
         end
     end
     local n = 0
     for _, st in ipairs(states) do
         local mine = {}
-        -- (0.35.996) The key itself, when you gave it a spell for that form in a fight.
-        local kp = P.Resolve(row.key, st.key or st.form, "fight", function(p) return usable == nil or usable(p, st.form) end)
+        local function can(p) return usable == nil or usable(p, st.form) end
+        local key = P.Key(st.key or st.form or "none", "fight")
+        -- (0.35.996) The key itself, when you gave it a spell for that form in a fight (its own situation only).
+        local kp = P.Resolve(row.key, st.key or st.form, "fight", can)
         if kp and kp.spell then
             local e = plan[st.i] or {}
             plan[st.i] = e
@@ -409,15 +479,31 @@ function P.Overlay(plan, forms, row, slots, usable, maxState, stealthState)
             e.key = kp.spell
             n = n + 1
         end
+        local eff = S and S.Effective({ [1] = row }, key, { base = base,
+            inherits = function(_, slot) return slot ~= "key" end,
+            castable = castable and function(p) return castable(p, key) end or nil })
         for _, slot in ipairs(slots or {}) do
-            local pin = P.Resolve(row[slot], st.key or st.form, "fight", function(p) return usable == nil or usable(p, st.form) end)
+            local pin
+            if eff then
+                pin = eff[1] and eff[1][slot] or nil
+                if pin and not can(pin) then pin = nil end
+            else
+                pin = P.Resolve(row[slot], st.key or st.form, "fight", can)
+            end
             if pin and pin.spell then
                 local e = plan[st.i] or {}
                 plan[st.i] = e
+                local had, left = e[slot], nil
                 for _, o in ipairs(slots) do
-                    if o ~= slot and not mine[o] and e[o] == pin.spell then e[o] = nil end
+                    if o ~= slot and not mine[o] and e[o] == pin.spell then e[o], left = nil, o end
                 end
                 e[slot], mine[slot] = pin.spell, true
+                -- (26.51.17) The swap: Dash, the class's on Alt, goes to Ctrl where Faerie Fire was, not away.
+                if had and had ~= pin.spell and left and e[left] == nil and e.key ~= had then
+                    local elsewhere = false
+                    for _, o in ipairs(slots) do if e[o] == had then elsewhere = true end end
+                    if not elsewhere then e[left] = had end
+                end
                 n = n + 1
             elseif pin and pin.item and plan[st.i] then
                 plan[st.i][slot], mine[slot] = nil, true   -- (your item stays: the class's spell doesn't go over it)
@@ -505,7 +591,9 @@ function P.MenuItems(b, slot, now, cond)
     cond = cond or here
     local title = pressTitle(b, slot)
     local items = { { title = true, text = title .. ": " .. P.CondName(cond) } }
-    local pin = P.Of(b, slot, cond)
+    -- (26.51.17) Yours here, or held from another situation of the form (from: where you chose it).
+    local pin, from = P.Held(b, slot, cond)
+    if from == cond then from = nil end
     local fight = InCombatLockdown()
     local byDefault = P.PickByDefault(b, slot)
     local PICK_TIP = "This press casts whatever Flow would have you press next: your rotation's spell, your route's thing to use, resting after a kill. "
@@ -521,8 +609,10 @@ function P.MenuItems(b, slot, now, cond)
         tip = PICK_TIP, func = function() P.Set(b, slot, { pick = true }, cond); P.Changed() end }
     end
     if pin and not pin.pick then
-        items[#items + 1] = { text = "Yours: " .. P.Name(pin), radio = true, checked = true, disabled = fight,
-            tip = "You gave this press it for " .. P.CondName(cond) .. ". If it can't be cast there (a spell you forgot, an item you ran out of), Flow's default stands in." }
+        items[#items + 1] = { text = "Yours: " .. P.Name(pin) .. (from and (" (from " .. P.CondName(from) .. ")") or ""), radio = true, checked = true, disabled = fight,
+            tip = (from and ("You gave this press it for " .. P.CondName(from) .. "; a press you give a spell holds in every situation of that form "
+                .. "unless you choose otherwise here. ") or ("You gave this press it for " .. P.CondName(cond) .. ". "))
+                .. "If it can't be cast there (a spell you forgot, an item you ran out of), Flow's default stands in." }
     end
     local okC, cands = pcall(BP.Candidates, false)
     local choices = P.Choices(okC and cands or nil)
@@ -564,17 +654,29 @@ function P.Forms(b, slot)
     return out
 end
 -- The situation that holds now for button b's press, and its pin (out of a fight in Flow Buttons).
+-- (26.51.17) A third answer: the situation the choice is from, when it's held from another of the form.
 function P.Now(b, slot, fight)
     local key = nowKey(fight and true or false)
-    local conds = P.Conds(b, slot)
-    if not conds then return nil, key end
-    local form = P.FormNow()
-    local can = P.UsableNow()
-    local pin = conds[key]
-    local S = ns.situations
-    if S and S.MineOn and not S.MineOn(key) then pin = nil end   -- (0.35.996: "Use Flow's choices" there)
-    if P.IsPin(pin) and can(pin, form) then return pin, key end
+    local pin, from = P.Held(b, slot, key)
+    if not pin then return nil, key end
+    if pin.pick or P.UsableNow()(pin, P.FormNow()) then return pin, key, from ~= key and from or nil end
     return nil, key
+end
+-- (26.51.17) The choice that holds for button b's press in a situation (nil: the one you're in): yours there, or
+-- held from another situation of its form (Situations.lua S.Held; button 1's key: its own only). -> pin, the
+-- situation's key it's from; nil: Flow's default
+function P.Held(b, slot, cond)
+    cond = cond or nowKey()
+    local S = ns.situations
+    if not (S and S.Held) then
+        local p = P.Of(b, slot, cond)
+        if p and S and S.MineOn and not S.MineOn(cond) then p = nil end
+        return p, p and cond or nil
+    end
+    if not P.Conds(b, slot) then return nil end
+    local eff, from = S.Held(cond, store())
+    local p = eff[b] and eff[b][slot]
+    return p, p and from[b][slot] or nil
 end
 -- Pure-ish: the other conditions with a pin of their own (not the one in effect, nowKey). -> n
 function P.Others(b, slot, nowKey)
@@ -601,11 +703,13 @@ function P.Lines()
             local conds = type(s[b]) == "table" and s[b][slot]
             if type(conds) == "table" then
                 local keys = {}
-                for key, p in pairs(conds) do if P.IsPin(p) then keys[#keys + 1] = key end end
+                -- (26.51.17: "Flow's default" chosen in one situation, so the form's choice isn't held there, is listed too.)
+                for key, p in pairs(conds) do if P.IsPin(p) or (type(p) == "table" and p.flow) then keys[#keys + 1] = key end end
                 table.sort(keys)
                 for _, key in ipairs(keys) do
                     local where = " (" .. P.CondName(key) .. ")"
-                    parts[#parts + 1] = string.format("button %d %s%s: %s", b, P.NAMES[slot], where, P.Name(conds[key]))
+                    local p = conds[key]
+                    parts[#parts + 1] = string.format("button %d %s%s: %s", b, P.NAMES[slot], where, p.flow and "Flow's default (chosen there)" or P.Name(p))
                 end
             end
         end

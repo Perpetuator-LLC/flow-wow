@@ -11,18 +11,19 @@ local _, ns = ...
 local function withPins(pins, form, knows, abil, fn, hidden)
     local E, A, FS, BP, S = ns.rotation, ns.api, ns.formSpells, ns.buttonPlan, ns.situations
     local saved, oldForm, oldKnows = ns.db.buttonPins, A.Form, E.Knows
-    local savedSit, oldRead = ns.db.buttonSit, S.Read
+    local savedSit, oldRead, oldBase = ns.db.buttonSit, S.Read, S.StealthBase
     local oldAbil = FS and FS.FormAbilities
     ns.db.buttonPins = pins
     ns.db.buttonSit = {}
     A.Form = function() return form end
     S.Read = function() return form, hidden == true end
+    S.StealthBase = function() return "Cat Form" end   -- (26.51.17: a druid's, whatever class runs the tests)
     E.Knows = function(_, s) return knows[s] == true end
     if FS then FS.FormAbilities = function() return abil or {} end end
     BP.Invalidate()
     local ok, err = pcall(fn)
     ns.db.buttonPins, A.Form, E.Knows = saved, oldForm, oldKnows
-    ns.db.buttonSit, S.Read = savedSit, oldRead
+    ns.db.buttonSit, S.Read, S.StealthBase = savedSit, oldRead, oldBase
     if FS then FS.FormAbilities = oldAbil end
     BP.Invalidate()
     return ok, err
@@ -90,7 +91,7 @@ ns:Register("test", "buttons: the plan casts your choice for the situation, else
     t:ok(ctrl("Bear Form", true) == nil, "Claw for Bear Form can't be cast there: Flow's default")
     t:ok(ctrl("Travel Form", false) == nil, "a form with nothing of yours: Flow's default")
     t:eq(ctrl("Cat Form", true, true), "Rake", "prowling in Cat Form is its own situation")
-    t:ok(ctrl("Cat Form", false, true) == nil, "and out of a fight, hidden, nothing of yours")
+    t:eq(ctrl("Cat Form", false, true), "Rake", "and out of a fight, hidden: hidden in a fight's choice holds (26.51.17)")
 end)
 
 ns:Register("test", "buttons: a change of form in a fight swaps button 1's presses to yours (the form handler)", function(t)
@@ -102,11 +103,11 @@ ns:Register("test", "buttons: a change of form in a fight swaps button 1's press
     local n = P.Overlay(plan, forms, row, { "ctrl", "shift", "alt", "more" }, nil, 8, 9)
     t:ok(n >= 3, "set " .. tostring(n))
     t:eq(plan[3].ctrl, "Rip", "Cat Form: Rip on Ctrl")
-    t:ok(plan[3].more == nil, "and off Ctrl + Shift, where the class's list had it")
+    t:ok(plan[3].more == "Rake", "and off Ctrl + Shift, where the class's list had it: Rake, Ctrl's, goes there (26.51.17: a swap)")
     t:eq(plan[3].key, "Claw", "the key stays the class's")
     t:eq(plan[9] and plan[9].ctrl, "Pounce", "prowling: its own situation's spell")
     t:eq(plan[1] and plan[1].alt, "Bash", "Bear Form: Bash on Alt (a form with no class list gets one)")
-    t:eq(plan[0].ctrl, "Moonfire", "no form: an out-of-a-fight choice isn't for a fight")
+    t:eq(plan[0].ctrl, "Thorns", "no form: the choice out of a fight holds in one too (26.51.17: a choice holds across its form)")
     t:ok(plan[0].shift == nil, "an item: the handler leaves the press as the pull set it")
     t:eq(P.Overlay({}, forms, nil, { "ctrl" }), 0, "nothing of yours: nothing")
     t:ok(C and C._FormSnippet and C._FormSnippet():find("u-", 1, true) ~= nil, "the handler reads who each press goes on")

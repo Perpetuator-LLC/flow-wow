@@ -262,6 +262,8 @@ function PR.Take(frames, ctx, count)
     -- "no list" line under the test's own pull.
     rec.noList = ctx and ctx.noList or nil
     rec.keys = ctx and ctx.keys or nil
+    -- (26.51.17) Your saved choices as one number: PressWatch.lua compares only pulls with the same ones.
+    if ns.pressWatch and ns.pressWatch.PinSig and ns.db then rec.pins = ns.pressWatch.PinSig(ns.db.buttonPins) end
     for b = 1, math.min(count, #PR.FRAMES) do
         local f = frames(b)
         local entry = { presses = {} }
@@ -353,6 +355,11 @@ function PR.Lines()
     local list = st and st.list or {}
     if #list == 0 then out[#out + 1] = "no pull recorded yet (one is kept at the start of each fight)" end
     for _, rec in ipairs(list) do out[#out + 1] = "[pull] " .. PR.Line(rec) end
+    -- (26.51.17) What they show: a spell on two presses, a spell of Flow's that moved (PressWatch.lua).
+    if ns.pressWatch and ns.pressWatch.Lines and #list > 0 then
+        local okW, lines = pcall(ns.pressWatch.Lines, list)
+        for _, l in ipairs(okW and lines or {}) do out[#out + 1] = l end
+    end
     return out
 end
 
@@ -389,6 +396,8 @@ function PR.OnPull()
     local ok, rec = pcall(PR.Take)
     if not ok then ns:Log("pull", "couldn't record the pull: " .. tostring(rec)) return nil end
     PR.Push(st, rec, PR.MAX)
+    -- (26.51.17) A spell on two presses of a button, or one of Flow's moved between pulls of a form: Flow Problems.
+    if ns.pressWatch and ns.pressWatch.Check then pcall(ns.pressWatch.Check, rec, st.list) end
     ns:Log("pull", PR.Line(rec))
     return rec
 end

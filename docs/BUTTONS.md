@@ -16,10 +16,28 @@ of them casts is decided by exactly two things:
    - mode: **in a fight** or **out of a fight**.
 2. **Your choice for that situation, else Flow's default for it.** Nothing else: no "any form", no
    "any situation", no falling through to a wider choice.
+3. **(26.51.17) A choice holds across its form.** A press you gave a spell in one situation of a form
+   holds in that form's others: the other mode, and hidden or not (hidden in Cat Form is Cat Form's; a
+   rogue's hidden is No form's). Nearest first (`S.Kin`): the situation itself, the same form in the
+   other mode, then the hidden / not hidden twin. A choice you made there yourself wins, and "Flow's
+   default" chosen there is kept as `{ flow = true }` so nothing is held. Button 1's key keeps to its
+   own situation (hidden, it's the opener). A spell held from elsewhere goes only where it can be cast
+   (`S.Castable`) and never onto a second press of the situation. "Faerie Fire on Alt for Cat Form, in a
+   fight" had left the opener and out of a fight to Flow's order, which put it on Ctrl there.
 
 `ns.situations` (`Situations.lua`): `S.Now(fight)` is the situation's key (`"Cat Form|fight"`),
-`S.Resolve(conds, key, default, usable)` is the rule. Your choices are kept per character in
-`ns.db.buttonPins[button][press][key]`.
+`S.Effective(store, key, opts)` (26.51.17; `S.Held(key)` reads the game for its options) gives every
+press's choice in a situation, with where each is from; `S.Resolve(conds, key, default, usable)` is one
+press's own. Your choices are kept per character in `ns.db.buttonPins[button][press][key]`.
+
+**Flow's own presses stay put (26.51.17).** When a choice of yours takes the press Flow's layout gave
+another spell, that spell goes to the press Flow's layout gave yours, if free: a swap, the same at the
+pull (`BP.Allocate`), in Flow Buttons' table (`S.TableOf`) and in the form handler (`P.Overlay`). It used
+to go to whatever press was left in the order, so Dash sat on button 1's Ctrl one fight and button 2's
+Ctrl + Shift the next. An opener (Ravage, Ambush) never has a press of its own (`FO.CellOf`), even when
+the layout was read while you were still hidden. `PressWatch.lua` checks each pull: a spell on two
+presses of one button, or one of Flow's on another press than in an earlier pull of the same form,
+version and choices, is a Flow Problems entry of kind `press` and a line under the diagnostics' "--- pull".
 
 | Class | Situations |
 |---|---|

@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.51.17
+
+- **A press you give a spell holds in every situation of its form, and a spell stays on one key** (not checked in
+  game yet). "Faerie Fire shows both for Alt and Control ... on the opening it's for Control, but then when I'm in
+  battle it switches to Alt."
+  - A spell you put on a press in Flow Buttons for one situation (say Cat Form, in a fight) now holds in that form's
+    others too: out of a fight, and hidden (Prowl) in a fight or out. Another form (Bear Form) keeps its own. Where
+    you chose something else for that press yourself, yours there wins; "Flow's default" chosen there keeps Flow's.
+    Button 1's key keeps to its own situation (hidden, it opens with Ravage). Flow Buttons says where a choice comes
+    from: "Yours: Faerie Fire (from Cat Form, in a fight)".
+  - When a spell of yours takes the press Flow had another on, that one goes to the press Flow had yours on (a swap),
+    the same every fight: Dash, which Flow had on Alt, goes to Ctrl when Faerie Fire takes Alt. It used to go to
+    whatever press was left (button 1's Ctrl one fight, button 2's Ctrl + Shift the next), and Ravage, the opener,
+    sometimes took Ctrl in a fight. An opener now never takes a press of its own.
+  - **One time, for one layout asked for:** a character whose button 1 Alt was given Faerie Fire for Cat Form now has
+    Feral Charge on button 1's Ctrl and Dash on its Ctrl + Shift in Cat Form (all its situations), unless that press
+    already had a choice of theirs. They're your choices in Flow Buttons: change them there like any other.
+  - The diagnostics' "--- pull" ends with a line saying whether any spell sat on two presses of one button or one of
+    Flow's moved between the pulls of one form, and each one found goes into Flow Problems (kind "press").
 ## 26.51.16
 
 - **Every Flow tab on the game's windows has an icon.** Flow Professions and Flow Batch on the profession window

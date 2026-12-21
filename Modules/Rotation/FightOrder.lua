@@ -387,6 +387,9 @@ function FO.Forget() memo.at, memo.order = -1, nil end
 function FO.CellOf(spell)
     FO.Now()
     if spell == memo.mate and spell ~= memo.lock then return false end
+    -- (26.51.17) An opener has no press of its own (FO.PressKind), lock or not: a layout read while you were still
+    -- hidden leaves Ravage out (it was the lock), and the pull, after you came out, dealt it Ctrl (pulls #346, #347).
+    if FO.PressKind(FO.KindOf(spell)) == "none" then return false end
     local id = memo.layout and memo.layout[spell]
     if id == nil then return nil end
     if id == false then return false end

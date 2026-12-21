@@ -1062,7 +1062,10 @@ function C.SetFormKeys()
     -- (0.35.910) Your own spells for button 1's presses, per form, in a fight: over the class's.
     local okO, mine = pcall(function()
         if not (P and P.Overlay and P.Store) then return 0 end
-        return P.Overlay(plan, stances, P.Store()[1], C.FORM_SLOTS, P.UsableNow(), C.FORM_STATES, C.STEALTH_STATE)
+        -- (26.51.17: a choice held from another situation of the form only where it can be cast.)
+        local S = ns.situations
+        local castable = S and S.Castable and function(p, key) return p.spell == nil or S.Castable(p.spell, key) end or nil
+        return P.Overlay(plan, stances, P.Store()[1], C.FORM_SLOTS, P.UsableNow(), C.FORM_STATES, C.STEALTH_STATE, castable)
     end)
     mine = okO and tonumber(mine) or 0
     if not okO then ns:Log("rotation", "form key: your presses per form: " .. tostring(mine)) end

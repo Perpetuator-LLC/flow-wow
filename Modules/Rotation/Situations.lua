@@ -136,6 +136,83 @@ function S.Resolve(conds, key, default, usable)
 end
 
 -------------------------------------------------------------------------------
+-- (26.51.17) Pure: a choice holds across its form
+-- "Faerie Fire shows both for Alt and Control ... on the opening it's for Control, but then when I'm in
+-- battle it switches to Alt." The player gave button 1's Alt Faerie Fire for "Cat Form, in a fight" only;
+-- prowling ("Hidden") and out of a fight were other situations, so Flow's own order put it on Ctrl there.
+-- Now a press you give a spell in one situation holds in every situation of that form (in a fight or out,
+-- hidden or not: being hidden is its form's), unless you chose something for that press there yourself
+-- ({ flow = true }: "Flow's default", chosen there). Another form (Bear Form) is another layout.
+-------------------------------------------------------------------------------
+-- The situations a choice for `key` comes from, nearest first: the situation itself, the same form in the
+-- other mode, then its hidden / not hidden twin in the same mode and the other. base: the form a hidden
+-- character is in (Cat Form for Prowl; nil: none, a rogue's). -> { key, ... }
+function S.Kin(key, base)
+    local f, m = S.Split(key)
+    if not f then return { key } end
+    local other = m == "fight" and "calm" or "fight"
+    local out = { key, S.Key(f, other) }
+    local home = base or S.NONE
+    local twin = (f == S.STEALTH and home) or (f == home and S.STEALTH) or nil
+    if twin then
+        out[#out + 1] = S.Key(twin, m)
+        out[#out + 1] = S.Key(twin, other)
+    end
+    return out
+end
+S.SLOT_ORDER = { "key", "shift", "ctrl", "alt", "more" }
+local function slotsOf(row)
+    local out, seen, extra = {}, {}, {}
+    for _, s in ipairs(S.SLOT_ORDER) do if row[s] ~= nil then out[#out + 1] = s; seen[s] = true end end
+    for s in pairs(row) do if not seen[s] then extra[#extra + 1] = s end end
+    table.sort(extra, function(x, y) return tostring(x) < tostring(y) end)
+    for _, s in ipairs(extra) do out[#out + 1] = s end
+    return out
+end
+-- Every press's choice in a situation, yours there or held from its form's others. store: { [b] = { [slot] =
+-- { [key] = pin } } }; opts: base (S.Kin's); inherits(b, slot): may this press take one from another situation
+-- (nil: every press); castable(pin): can one from another situation be cast here (nil: any). A spell already
+-- on a press here (yours here, or nearer) isn't taken onto a second. Nothing while the situation uses Flow's
+-- choices (S.MineOn), and none from a situation that does.
+--   -> { [b] = { [slot] = pin } }, { [b] = { [slot] = the situation's key it's from } }
+function S.Effective(store, key, opts)
+    local eff, from = {}, {}
+    if type(store) ~= "table" or not S.IsKey(key) or not S.MineOn(key) then return eff, from end
+    opts = opts or {}
+    local bs = {}
+    for b, row in pairs(store) do if type(b) == "number" and type(row) == "table" then bs[#bs + 1] = b end end
+    table.sort(bs)
+    local used = {}
+    for i, k in ipairs(S.Kin(key, opts.base)) do
+        if i == 1 or S.MineOn(k) then
+            for _, b in ipairs(bs) do
+                local row = store[b]
+                for _, slot in ipairs(slotsOf(row)) do
+                    local conds = row[slot]
+                    local p = type(conds) == "table" and conds[k] or nil
+                    local taken = eff[b] and eff[b][slot] ~= nil
+                    if i > 1 then
+                        local here = type(conds) == "table" and conds[key] or nil
+                        if type(here) == "table" and here.flow then taken = true end   -- (Flow's default, chosen here)
+                        if opts.inherits and not opts.inherits(b, slot) then taken = true end
+                    end
+                    if not taken and isPin(p) then
+                        local id = S.IdOf(p)
+                        local twice = i > 1 and id ~= nil and id ~= "pick" and used[id]
+                        if not twice and (i == 1 or not opts.castable or opts.castable(p)) then
+                            eff[b], from[b] = eff[b] or {}, from[b] or {}
+                            eff[b][slot], from[b][slot] = p, k
+                            if id then used[id] = true end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return eff, from
+end
+
+-------------------------------------------------------------------------------
 -- Pure: the old pins, written out (0.35.910: "*|*" Always, "Cat Form|*", "*|fight")
 -------------------------------------------------------------------------------
 -- The old pin that held for a form and mode: form and mode, the form, the mode, always. base: the form
@@ -310,6 +387,27 @@ function S.Now(fight)
     return S.Key(S.FormKey(form, hidden), fight and "fight" or "calm")
 end
 
+-- (26.51.17) S.Effective's options for a situation in this game: the hidden form's base, button 1's key kept to
+-- its own situation (it follows Flow's pick, and opens from hiding: a key spell of yours doesn't cross), and a
+-- spell held from another situation only where it can be cast (Prowl chosen out of a fight isn't put on a press
+-- in one).
+function S.Opts(key)
+    local P = ns.buttonPins
+    return {
+        base = S.StealthBase(),
+        inherits = function(b, slot) return not (P and P.PickByDefault and P.PickByDefault(b, slot)) end,
+        castable = function(p) return p.spell == nil or S.Castable(p.spell, key) end,
+    }
+end
+-- Every press's choice in a situation (S.Effective) from the saved ones. -> eff, from
+function S.Held(key, store)
+    if store == nil then
+        local P = ns.buttonPins
+        store = P and P.Store and P.Store() or {}
+    end
+    return S.Effective(store, key, S.Opts(key))
+end
+
 -- The pins from before, written out for every form the bar has now (a form learned later is done when
 -- it first shows). store: ButtonPins.lua's. -> how many presses were written
 function S.Upgrade(store)
@@ -466,17 +564,24 @@ function S.CastableFirst(list, castable)
     return yes, #yes - #no
 end
 -- Pure: a situation's table. def: Flow's default { [b] = { [slot] = step } }; store: your choices; slots;
--- count: how many buttons; pinnable(b, slot); usable(pin). -> { [b] = { [slot] = { step, mine } } }
-function S.TableOf(key, def, store, slots, count, pinnable, usable)
+-- count: how many buttons; pinnable(b, slot); usable(pin); opts: S.Effective's (26.51.17: a choice held from
+-- another situation of the form counts as yours, with from = that situation's key).
+--   -> { [b] = { [slot] = { step, mine, pick, from } } }
+function S.TableOf(key, def, store, slots, count, pinnable, usable, opts)
     local out = {}
+    local eff, whence = S.Effective(store, key, opts)
     for b = 1, count or 1 do
         out[b] = {}
         for _, slot in ipairs(slots or {}) do
-            local conds = type(store) == "table" and type(store[b]) == "table" and store[b][slot] or nil
+            local pin = eff[b] and eff[b][slot] or nil
             local flow = def and def[b] and def[b][slot] or nil
-            if pinnable and not pinnable(b, slot) then conds = nil end
-            local got, whose = S.Resolve(conds, key, flow, usable)
-            if got then out[b][slot] = { step = got, mine = whose == "yours", pick = got.pick or nil } end
+            if pinnable and not pinnable(b, slot) then pin = nil end
+            if pin and (pin.pick or not usable or usable(pin)) then
+                local k = whence[b][slot]
+                out[b][slot] = { step = pin, mine = true, pick = pin.pick or nil, from = k ~= key and k or nil }
+            elseif flow ~= nil then
+                out[b][slot] = { step = flow, mine = false }
+            end
         end
     end
     -- (0.35.996) In one situation a spell sits on one press only: one you put somewhere leaves the press
@@ -488,6 +593,30 @@ function S.TableOf(key, def, store, slots, count, pinnable, usable)
     for _, row in pairs(out) do
         for slot, c in pairs(row) do
             if not c.mine and mine[S.IdOf(c.step) or "?"] then row[slot] = nil end
+        end
+    end
+    -- (26.51.17) And a swap, as the pull makes it (ButtonPlan.lua BP.Allocate): what Flow had on a press you gave
+    -- a spell goes to the press Flow had your spell on, when that one is free. Dash, Flow's on Alt, went to Ctrl
+    -- in one situation and button 2's Ctrl + Shift in another when Faerie Fire took Alt.
+    local defAt, shown = {}, {}
+    for b = 1, count or 1 do
+        for _, slot in ipairs(slots or {}) do
+            local id = S.IdOf(def and def[b] and def[b][slot])
+            if id and not defAt[id] then defAt[id] = { b = b, slot = slot } end
+            local c = out[b][slot]
+            if c then shown[S.IdOf(c.step) or ""] = true end
+        end
+    end
+    for b = 1, count or 1 do
+        for _, slot in ipairs(slots or {}) do
+            local c = out[b][slot]
+            local had = c and c.mine and def and def[b] and def[b][slot] or nil
+            local hid = S.IdOf(had)
+            local at = c and defAt[S.IdOf(c.step) or ""]
+            if hid and not shown[hid] and at and out[at.b] and out[at.b][at.slot] == nil and not (pinnable and not pinnable(at.b, at.slot)) then
+                out[at.b][at.slot] = { step = had, mine = false, swapped = true }
+                shown[hid] = true
+            end
         end
     end
     return out
@@ -525,5 +654,5 @@ function S.Table(key)
     local real = S.RealForm(form)
     local can = P.UsableNow()
     local def = S.Default(key)
-    return S.TableOf(key, def, P.Store(), P.SLOTS, J.Count(), P.Pinnable, function(pin) return can(pin, real) end)
+    return S.TableOf(key, def, P.Store(), P.SLOTS, J.Count(), P.Pinnable, function(pin) return can(pin, real) end, S.Opts(key))
 end

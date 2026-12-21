@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.16; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.17; unchecked)
 
+- [ ] (26.51.17) A druid in Cat Form, with button 1's Alt given Faerie Fire for "Cat Form, in a fight" (as it was).
+  `/reload`. Open Flow Buttons out of a fight in Cat Form. **See:** button 1: Alt Faerie Fire, Ctrl Feral Charge,
+  Ctrl + Shift Dash, each with your colour; click Alt: "Yours: Faerie Fire (from Cat Form, in a fight)". Prowl and
+  look again (or View: "Hidden, in a fight"). **See:** the same three presses; the key Ravage.
+- [ ] (26.51.17) Fight a few mobs, some opened from Prowl, some not. **See:** Faerie Fire only ever on Alt, Dash only
+  on Ctrl + Shift, Feral Charge on Ctrl, never Ravage on a modifier. `/reload` and read the diagnostics' "--- pull":
+  the "presses kept" line after the pulls (and the lines under it) list no v26.51.17 move and no spell on two presses; "--- problems" has no new "press" entry.
+- [ ] (26.51.17) In Flow Buttons, click button 1's Alt for "Cat Form, out of a fight" and choose "Flow's default".
+  **See:** Faerie Fire leaves Alt out of a fight only; in a fight and hidden it stays. Put it back with
+  "Yours"/Faerie Fire.
 - [ ] (26.51.16) Open a profession (the game's profession window). **See:** the Flow Professions tab with a gear-and-tools
   icon and the Flow Batch tab with an anvil-and-hammer icon left of its words, Flow Batch standing just left of Flow
   Professions without overlapping it. Open the talent window, the spellbook and the character window. **See:** Flow Talents
