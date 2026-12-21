@@ -29,6 +29,16 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 00. Landed last (0.35.1041 to 26.51.26; unchecked)
 
+- [ ] (26.51.27) Away from the auction house, with a material in your bags that you've sold at the auction house for more
+  than a vendor pays (Wild Steelbloom, Heavy Leather), hover it, then `/flow inventory`. **See:** if its cheapest
+  listing is under a vendor's price, it's still marked for the auction house: "... but you sold N for X each after the
+  cut in the last 30 days: kept for the auction house ... (Flow went by: cheapest ... seen ... ago; ...)". At a vendor,
+  Flow Seller doesn't list it. At the auction house, Flow Auctions' Sell page names it under "no price yet", looks it
+  up, then lists it at about the market, or marks it for a vendor if the fresh price, many units deep, is under what a
+  vendor pays.
+- [ ] (26.51.27) After a whole read where an item's cheapest is one odd unit far under the rest, `/flow inventory`.
+  **See:** "the cheapest (Xc) is only a few units, the price past them pays", and Flow Auctions asks just under that
+  price, not under the odd one.
 - [ ] (26.51.26) With Bodyguard for Hire (or any quest from a giver who walks a road) on the route, wait where it's
   offered and target the giver each time they come by (and talk to them once while they head the way that had nothing).
   Take the quest. **See:** the step's card says where they offer it and which way they were heading ("offers it at

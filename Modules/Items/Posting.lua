@@ -225,13 +225,23 @@ function P.Beats(each, vendor, _, cut)
 end
 -- The rule for an item from the cheapest listing Flow saw (seen) and a vendor's price: the price Flow would ask
 -- (as this list asks it) and whether that pays. -> { pays, ask, net, need, vendor }, or nil with no price to ask from.
-function P.Check(id, seen, vendor)
+-- (26.51.27) ev: what else Flow knows of it (SellEvidence.lua SE.Gather: when the price was seen, its book, your
+-- own sales, a week's median); then SE.Weigh decides, and may hold it for the auction house (hold) or ask from
+-- the price past a thin cheapest (basis). Without ev, the cheapest alone, as before.
+function P.Check(id, seen, vendor, ev)
+    if not (tonumber(seen) and seen > 0) then return nil end
+    local SE = ns.sellEvidence
+    if SE and SE.Weigh then
+        ev = ev or {}
+        return SE.Weigh({ seen = seen, at = ev.at, now = ev.now or time(), vendor = vendor, cut = P.Cut(), hours = P.Hours(),
+            allowCopper = P.AllowCopper(), raise = P.Raise(id), book = ev.book, ours = ev.ours, median = ev.median, rate = ev.rate })
+    end
     local ask = P.Price(seen, nil, nil, P.AllowCopper(), P.Raise(id))
     if not ask then return nil end
     local cut, hours = P.Cut(), P.Hours()
     local net = P.Net(ask, vendor, cut, hours)
     local need = P.PaysNeed(vendor)
-    return { pays = net >= need, ask = ask, net = net, need = need, vendor = math.max(0, tonumber(vendor) or 0) }
+    return { pays = net >= need, ask = ask, net = net, need = need, vendor = math.max(0, tonumber(vendor) or 0), basis = seen }
 end
 
 -- Pure: the price to ask for something you hold from a Flow Trader resale buy
@@ -373,6 +383,15 @@ function P.VendorCap(each, buyBack)
     return math.min(each, math.floor(buyBack * P.VENDOR_X))
 end
 
+-- (26.51.27) Pure: the price Flow Auctions asks from, given the cheapest it saw (ah) and the bag rule's check
+-- (SellEvidence.lua SE.Weigh's): the price past a thin cheapest when that's what paid; nil when it's held on your
+-- own sales with no current price (then it's looked up first, never posted at an old price).
+function P.BasisOf(ah, check)
+    if type(check) ~= "table" then return ah end
+    if check.hold then return nil end
+    return check.basis or ah
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 -- unpriced (26.51.2): when given, filled with what's marked for the auction house with no price to ask yet ({ id, name }).
@@ -383,7 +402,10 @@ function P.List(skipped, unpriced)
     if not ok or type(rows) ~= "table" then return {} end
     local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
-        local each = (r.action == "ah") and P.Price(r.ah, nil, nil, P.AllowCopper(), P.Raise(r.id)) or nil   -- (0.35.653: and more for what sold at once)
+        -- (26.51.27) The price the bag rule went by (SellEvidence.lua): past a thin cheapest when that's what paid;
+        -- none when it's held on your own sales with no current price (looked up first, never posted at an old one).
+        local basis = P.BasisOf(r.ah, r.check)
+        local each = (r.action == "ah" and basis) and P.Price(basis, nil, nil, P.AllowCopper(), P.Raise(r.id)) or nil   -- (0.35.653: and more for what sold at once)
         -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
         local raised
         if r.action == "ah" and ns.ledger and ns.ledger.Holding then

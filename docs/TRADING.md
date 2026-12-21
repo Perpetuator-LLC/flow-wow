@@ -170,6 +170,51 @@ just saying the vendor and it's showing the auction house icon. Same as going wi
   measurement (Bristlebark Boots, 24 h); a commodity's deposit on Forever isn't measured. Read `P.Deposit`'s answers in
   the post log (each post keeps its deposit) to check it.
 
+## One dumped listing sent Heavy Leather and Wild Steelbloom to a vendor (20 Dec 2026, 26.51.27)
+
+"Flow just sold Wild Steel Bloom and Heavy Leather, and I figured those would be better to sell in the auction house."
+Read from the save of 20 Dec 21:19 (26.51.24), the price history (FlowPrices, 16:12) and the character's ledger:
+- **Heavy Leather [4234]**: the 16:05 whole read's cheapest was **50c, one unit of 1,439 listed** (5% of the units at
+  4.45s or under, the median 5.68s; thirty whole reads since 21 Nov at 1.80-3.50s). A vendor pays 1.50s. Flow had sold
+  90 for 2.01g after the cut (2.23s each), 9 of them that same afternoon at 2.43s. Its verdict line wasn't in the save
+  (already sold), but the rule gives it: posted at 49c it leaves about 17c after the cut and a 30c deposit; Flow wanted
+  1.66s: "to a vendor".
+- **Wild Steelbloom [3355]**: the same read's cheapest was **50c, the vendor's own price** (4,960 listed, up from 833;
+  no book kept: none were in the bags at that read). Three weeks of reads at 63c-1.05s, the last three before it 94c-2.21s.
+  Flow had sold 25 for 17.3s (69c each after the cut), **15 to 17 days before**. The verdict: "posted at 49c it would
+  leave about 36c ... Flow wants 57c: to a vendor".
+- **Why**: the one rule (26.51.2, `P.Check`) judged the cheapest listing Flow last saw, alone: no age limit (5 hours here;
+  "seen 6 days ago" happens), no depth (one unit), and nothing of what Flow itself had sold it for. Flow Seller sells
+  what the bag rules mark "sell", so it sold them. The last read before a session often has one odd unit at the bottom:
+  a commodity house shows every seller's cheapest, and anyone can list one unit at any price.
+- **Now** (`Modules/Items/SellEvidence.lua`, `SE.Weigh`), in order:
+  1. the cheapest pays: the auction house, as before;
+  2. the cheapest is a **thin few** (fewer units than the book's deep price skips, max(5, 3% of the units)) and the
+     **price past them** pays: the auction house, and Flow Auctions asks 1% under that price, not under the dump.
+     How the cheapest stood (its units, the units listed, the deep price) is now kept in Flow's own data at every look
+     (`ns.db.ah.cheap`), so a reload doesn't lose it;
+  3. a **current** price (under an hour old) with its book, and neither of the above paid: the vendor. A market that
+     really fell is believed;
+  4. otherwise (an old price, or none, or no book), **your own sales** in the last 30 days at enough over a vendor (what
+     each paid after the cut, less the deposit, against the same tenth-and-a-copper) keep it for the auction house; so
+     does a week's median of the cheapest, for something that has sold over a vendor for you before. It isn't posted
+     at the old price: Flow Auctions lists it under "no price yet", looks it up first, and the rule runs again on the
+     fresh price and its book;
+  5. otherwise the vendor (a true junk material, never sold over a vendor).
+  The same weighing guards Flow Seller for any other rule that would vendor a tradeable crafting material
+  (`D.KeepSold`), except your own "sell" choice, what this house can't take (under a silver where copper prices are
+  refused), and what Flow Auctions gave up on (its unsold deposits ate the gain). Every such reason ends "Flow went by:
+  cheapest 50c seen 5 h ago; 1 of 1439 listed at it; past the cheapest few 4.50s; you sold 90 for 2.23s each after the
+  cut in 30 days; 2774 gone an hour", so the diagnostics' bag lines show the inputs.
+- **Why 30 days**: Wild Steelbloom's sales were 15-17 days old, so 14 would have missed them all; sessions are 20-80 h
+  apart; and Flow already follows an item's book for 30 days after a post (`B.DAYS`). A wrong hold costs a bag slot until
+  the next look at the house, and is never posted without that look; a wrong vendor sale loses the difference for good.
+- **Why under an hour is "current"**: the price comes from the last whole read or search; a visit's searches refresh
+  every bag item, and Flow Auctions looks again before posting anything older than 15 minutes (`AH.FRESH`). An hour
+  covers walking from the auction house to a vendor; five hours (this case) does not.
+- **Not known yet**: how often a read's cheapest is one odd unit; whether 3% (the deep price's share) is the right depth
+  for a thin market (Steelbloom's 4,960 units: 149 skipped). The next saves' bag lines say what each verdict went by.
+
 ## Where we price, against what sold (measured 2026-12-11)
 
 From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the mail letters, 24 whole reads):

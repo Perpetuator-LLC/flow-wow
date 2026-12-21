@@ -250,6 +250,7 @@ end
 D.PERF = "bags: deciding an item"
 local decideMark = ns.perf.Marker(D.PERF)
 local decideNew
+local guardSold   -- (26.51.27: Flow Seller's guard, defined with the material rule below)
 
 -- Verdict for the item in a bag slot (cached per link + bound state).
 function D:Decide(bag, slot, link)
@@ -277,13 +278,14 @@ decideNew = function(self, bag, slot, link, key)
                 local gave, why = P.GaveUp(item.id)
                 if gave then unsold = why end
             end
-            local ah = self:AuctionPrice(link)
-            local w = D.SurplusVerdict(v.keepCount, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice))
+            local ah, ahAt = self:AuctionQuote(link)
+            local w = D.SurplusVerdict(v.keepCount, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice, item.name, ahAt))
             w.item = item
             cache[key] = w
             return w
         end
     end
+    if guardSold then v = guardSold(self, v, item, link) end
     return v
 end
 decideNew = ns.perf.Wrap(D.PERF, decideNew)
@@ -1105,7 +1107,9 @@ if ns.settings and ns.settings.AddCheck then
             .. "price there that beats the vendor after the house's cut and the listing fee (a listing that doesn't "
             .. "sell costs you the fee). With no price known they're sold to a vendor. Off: they're held with the "
             .. "auction house mark until you've looked, as Flow used to do. Crafting materials go to the auction house unless "
-            .. "a vendor pays about as much (after the house's cut and the deposit); with no price yet they're looked up there first.",
+            .. "a vendor pays about as much (after the house's cut and the deposit); with no price yet they're looked up there first. "
+            .. "One cheap listing doesn't send a material to a vendor when it was a few odd units, or old, and you've sold it for more "
+            .. "in the last 30 days: it's kept and looked up again at the auction house.",
         get = function() return D.VendorUnpriced() end,
         set = function(on) ns.db.sell.vendorUnpriced = on and true or false; D:Invalidate() end,
     })
@@ -1137,28 +1141,90 @@ end
 function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper, check)
     money = money or ns.Money
     if noCopper and type(ahPrice) == "number" and ahPrice > 0 and ahPrice < 100 then
-        return { action = "sell", reason = string.format("%s; worth %s each, and this auction house takes no price under a silver: to a vendor",
+        return { action = "sell", noPost = true, reason = string.format("%s; worth %s each, and this auction house takes no price under a silver: to a vendor",
             what, money(math.floor(ahPrice))) }
     end
+    -- (26.51.27) What the rule went by, said in the reason (SellEvidence.lua): Wild Steelbloom and Heavy Leather
+    -- went to a vendor on one cheapest listing five hours old, while Flow had sold them for more.
+    local SE = ns.sellEvidence
+    local ago = ns.auction and ns.auction.Ago or nil
+    local went = (type(check) == "table" and SE and SE.Words and check.need and check.seen) and (" (" .. SE.Words(check, money, ago) .. ")") or ""
+    if type(check) == "table" and check.hold then
+        local v = { action = "ah", ahCandidate = true, check = check, reason = string.format(
+            "%s; the cheapest listing Flow saw (%s) is under what a vendor pays (%s), but %s: kept for the auction house, where Flow looks its price up again before posting%s",
+            what, ahPrice and money(math.floor(ahPrice)) or "none", money(math.floor(check.vendor or 0)),
+            SE and SE.WhyHeld and SE.WhyHeld(check, money) or "it sold for more", went) }
+        if unsold then v.reason = v.reason .. " (" .. unsold .. ")" end
+        return v
+    end
     if type(check) == "table" and check.pays == false then
-        return { action = "sell", ahCandidate = true, reason = string.format(
-            "%s; cheapest listing %s, a vendor pays %s: posted at %s it would leave about %s after the house's cut and the deposit, and Flow wants %s (a tenth more than a vendor): to a vendor",
+        return { action = "sell", ahCandidate = true, check = check, reason = string.format(
+            "%s; cheapest listing %s, a vendor pays %s: posted at %s it would leave about %s after the house's cut and the deposit, and Flow wants %s (a tenth more than a vendor): to a vendor%s",
             what, money(math.floor(ahPrice or 0)), money(math.floor(check.vendor or 0)), money(math.floor(check.ask or 0)),
-            money(math.max(0, math.floor(check.net or 0))), money(math.ceil(check.need or 0))) }
+            money(math.max(0, math.floor(check.net or 0))), money(math.ceil(check.need or 0)), went) }
     end
     local reason = what .. "; no auction price known yet: Flow looks it up at the auction house before it's posted"
-    if type(ahPrice) == "number" and ahPrice > 0 then
+    if type(check) == "table" and check.from == "past" and check.past then
+        reason = string.format("%s; about %s each at the auction house: the cheapest (%s) is only a few units, the price past them pays%s",
+            what, money(math.floor(check.past)), money(math.floor(ahPrice or 0)), went)
+    elseif type(ahPrice) == "number" and ahPrice > 0 then
         reason = string.format("%s; about %s each at the auction house", what, money(math.floor(ahPrice)))
     end
     if unsold then reason = reason .. " (" .. unsold .. ")" end
-    return { action = "ah", ahCandidate = true, reason = reason }
+    return { action = "ah", ahCandidate = true, reason = reason, check = type(check) == "table" and check or nil }
 end
 -- Flow Auctions' rule for an item (Posting.lua P.Check), or nil (no price, or Flow Auctions not loaded).
-function D.CheckOf(id, ahPrice, vendor)
+-- (26.51.27) name, at: the item's name and when its price was seen. When the cheapest alone doesn't pay, what
+-- else Flow knows is gathered (SellEvidence.lua SE.Gather: its book, your sales, a week's median) and weighed.
+function D.CheckOf(id, ahPrice, vendor, name, at)
     local P = ns.posting
     if not (P and P.Check and id and type(ahPrice) == "number" and ahPrice > 0) then return nil end
-    local ok, c = pcall(P.Check, id, ahPrice, vendor)
-    return ok and c or nil
+    local ok, c = pcall(P.Check, id, ahPrice, vendor, { at = at })
+    if not ok then return nil end
+    local SE = ns.sellEvidence
+    if type(c) == "table" and not c.pays and SE and SE.Gather then
+        local okE, ev = pcall(SE.Gather, id, name, at)
+        if okE and type(ev) == "table" then
+            local ok2, c2 = pcall(P.Check, id, ahPrice, vendor, ev)
+            if ok2 and type(c2) == "table" then c = c2 end
+        end
+    end
+    return c
+end
+
+-- (26.51.27) Flow Seller's guard: a tradeable crafting material that another rule would send to a vendor stays
+-- for the auction house when you sold it for enough over a vendor in the last SE.DAYS days and no current price
+-- says otherwise (SE.Weigh's "hold"). Not for your own choice, what can't be posted here (v.noPost), what Flow
+-- Auctions gave up on (its unsold deposits ate the gain), or a verdict the one rule already weighed (v.check).
+-- Pure: item: D:Describe's; check: SE.Weigh's for it (nil: none). -> the verdict, changed or not.
+D.GUARD_SKIP = { yourChoice = true, experiment = true }
+function D.GuardApplies(v, item)
+    return type(v) == "table" and v.action == "sell" and type(item) == "table" and item.classID == 7 and not item.bound
+        and (item.sellPrice or 0) > 0 and not v.check and not v.noPost and not D.GUARD_SKIP[v.rule or ""]
+end
+function D.KeepSold(v, item, check, money)
+    if not (D.GuardApplies(v, item) and type(check) == "table" and check.hold) then return v end
+    local SE = ns.sellEvidence
+    money = money or ns.Money
+    v.action, v.ahCandidate, v.check, v.guarded = "ah", true, check, v.rule
+    v.reason = string.format("%s; but %s: kept for the auction house, where Flow looks its price up again before posting (%s)",
+        tostring(v.reason), SE.WhyHeld(check, money), SE.Words(check, money, ns.auction and ns.auction.Ago or nil))
+    if type(v.whys) == "table" and type(v.whys[1]) == "table" then v.whys[1].action, v.whys[1].reason = v.action, v.reason end
+    return v
+end
+guardSold = function(self, v, item, link)
+    if not D.GuardApplies(v, item) then return v end
+    local P, SE = ns.posting, ns.sellEvidence
+    if not (P and SE and SE.Gather and SE.Weigh) then return v end
+    if P.GaveUp and P.GaveUp(item.id) then return v end
+    local ah, at = self:AuctionQuote(link)
+    local ok, check = pcall(function()
+        local ev = SE.Gather(item.id, item.name, at)
+        return SE.Weigh({ seen = ah, at = at, now = ev.now, vendor = item.sellPrice, cut = P.Cut(), hours = P.Hours(),
+            allowCopper = P.AllowCopper(), raise = P.Raise(item.id), book = ev.book, ours = ev.ours, median = ev.median, rate = ev.rate })
+    end)
+    if not ok then return v end
+    return D.KeepSold(v, item, check, ns.auction and ns.auction.Money or nil)
 end
 reg("unusedMaterial", 27, function(i)
     if i.classID ~= 7 then return nil end
@@ -1171,8 +1237,8 @@ reg("unusedMaterial", 27, function(i)
         local gave, why = P.GaveUp(i.id)
         if gave then unsold = why end
     end
-    local ah = D:AuctionPrice(i.link)
-    return D.MaterialVerdict(what, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(i.id, ah, i.sellPrice))
+    local ah, ahAt = D:AuctionQuote(i.link)
+    return D.MaterialVerdict(what, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(i.id, ah, i.sellPrice, i.name, ahAt))
 end)
 
 -- Gear you should wear now.
@@ -1579,7 +1645,7 @@ function D.InventoryRows(slots)
         if not r then
             r = { id = s.id, name = s.name, action = s.action, reason = s.reason, rule = s.rule, sell = s.sell,
                   quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, ahAt = s.ahAt, destroy = s.destroy, count = 0, stacks = 0,
-                  link = s.link }
+                  link = s.link, check = s.check }
             byKey[key] = r
             rows[#rows + 1] = r
         end
@@ -1675,6 +1741,7 @@ function D:Inventory()
             action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
             sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
             link = link,   -- (0.35.1005: Flow Auctions' Sell rows show the item as the game does)
+            check = v and v.check or nil,   -- (26.51.27: what the one rule went by, SellEvidence.lua; Flow Auctions asks from it)
         }
         slots[#slots].ah, slots[#slots].ahAt = self:AuctionQuote(link)
     end)

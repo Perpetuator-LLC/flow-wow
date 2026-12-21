@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.51.27
+
+- **One cheap listing no longer sends a material to a vendor** (not checked in game yet). "Flow just sold Wild Steel
+  Bloom and Heavy Leather, and I figured those would be better to sell in the auction house." It did, on one listing
+  five hours old: Heavy Leather's cheapest was a single unit at 50c among 1,439 listed (the rest from about 4.45s;
+  a vendor pays 1.50s, and Flow had sold 90 of yours for 2.23s each), and Wild Steelbloom's was 50c, the vendor's own
+  price (Flow had sold 25 of yours for 69c each). Now, when the cheapest listing doesn't beat a vendor:
+  - a cheapest that is only a few odd units doesn't count: the price past them does, and Flow Auctions asks just under
+    that price, never under the odd ones;
+  - if the price is old (over an hour) or Flow can't tell how deep it is, and you sold that material for more than a
+    vendor pays in the last 30 days, it's **kept for the auction house**. Flow Auctions lists it under "no price yet"
+    and looks it up before posting, then decides on the fresh price;
+  - a fresh price, a market that really fell, still sends it to a vendor, and so does a material you've never sold for
+    more than a vendor pays.
+  - Flow Seller follows the same rule for any crafting material it would sell, unless you chose to sell it yourself.
+  - The bag tooltip and `/flow inventory` say what Flow went by: the cheapest and its age, how many were listed at
+    it, the price past it, what you sold it for, and how many go an hour.
+
 ## 26.51.26
 
 - **Caravans and other quest givers who walk a road: Flow says only what it saw** (not checked in game yet). "I was

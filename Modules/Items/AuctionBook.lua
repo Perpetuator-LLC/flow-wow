@@ -186,6 +186,35 @@ end
 -------------------------------------------------------------------------------
 -- Following the reads
 -------------------------------------------------------------------------------
+-- (26.51.27) How the cheapest stood at the last look of each followed item, in Flow's own data (the book itself
+-- is in the price history, loaded only at the auction house): { [itemID] = { t, mn, am, u, dp } }. The bag rule
+-- (SellEvidence.lua) reads it to tell one dumped unit from a market: Heavy Leather's 50c was 1 unit of 1,439.
+function B.Cheapest(key)
+    if not (ns.db and ns.db.ah) then return nil end
+    local AH = ns.auction
+    key = key or (AH and AH.RealmKey and AH.RealmKey()) or "?"
+    ns.db.ah.cheap = ns.db.ah.cheap or {}
+    ns.db.ah.cheap[key] = ns.db.ah.cheap[key] or {}
+    return ns.db.ah.cheap[key]
+end
+-- Pure: the few numbers kept of a summary (nil: nothing listed).
+function B.CheapOf(s, t)
+    if type(s) ~= "table" or not tonumber(s.mn) or (tonumber(s.u) or 0) <= 0 then return nil end
+    return { t = t or s.t, mn = s.mn, am = s.am, u = s.u, dp = s.dp }
+end
+-- Pure: drops what's older than `days` from such a list.
+function B.PruneCheap(list, now, days)
+    local since = (now or 0) - (days or B.DAYS) * 86400
+    for id, c in pairs(list or {}) do
+        if type(c) ~= "table" or (tonumber(c.t) or 0) < since then list[id] = nil end
+    end
+    return list
+end
+local function noteCheap(id, s, t)
+    local list = B.Cheapest()
+    if list and id then list[id] = B.CheapOf(s, t) end
+end
+
 B.live = {}   -- [itemID] = { at, levels, s, complete, house }: this session's searches
 local reading
 local function me()
@@ -223,6 +252,7 @@ ns:Register("auctionRead", "book", {
             s.t, s.ours = at, bk.ours > 0 and bk.ours or nil
             s.sm, s.s5 = B.Sellers(bk.rows, s.mn)
             local e = prices[id]
+            noteCheap(id, s, at)
             -- (An item the history has never seen and nobody lists: nothing to keep.)
             if type(e) == "table" or s.u > 0 then
                 if type(e) ~= "table" then e = {}; prices[id] = e end
@@ -231,6 +261,7 @@ ns:Register("auctionRead", "book", {
                 kept = kept + 1
             end
         end
+        B.PruneCheap(B.Cheapest(), at, B.DAYS)
         ns:Log("ah", string.format("books kept for %d item(s) at the %s house", kept, tostring(house)))
         reading = nil
     end,
@@ -248,6 +279,7 @@ ns:Register("auctionRead", "book", {
         local AH = ns.auction
         local house = AH and AH.House and AH.House() or nil
         B.live[id] = { at = s.t, levels = levels, s = s, complete = complete, house = house }
+        if complete ~= false then noteCheap(id, s, s.t) end
         -- (A search Flow didn't ask for is yours, in the game's window: Flow's own looks wait a while.)
         if not (AH and AH.Pending and AH.Pending(id)) then B.playerAt = s.t end
         local prices = AH and AH.Prices and AH:Prices(true)

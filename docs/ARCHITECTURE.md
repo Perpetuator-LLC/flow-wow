@@ -798,6 +798,18 @@ through `P.Beats`; the bag marks through `P.Check(id, seen, vendor)` (the ask Po
 numbers in its reason, and one with no price says so and is looked up (`P.List`'s `unpriced`, `P.LookUnpriced`). The
 Sell page scrolls with the wheel (`P.offset`, `P.Scroll`, `P.MoreText`).
 
+(26.51.27) The cheapest listing alone no longer decides: `Modules/Items/SellEvidence.lua` (`ns.sellEvidence`) weighs it
+(`SE.Weigh`, pure) with what else Flow knows (`SE.Gather`): when it was seen, how deep it is (the last look's
+cheapest, units at it, units listed and deep price, kept in Flow's own data by `AuctionBook.lua` `B.Cheapest`, and
+this session's search), your own sales in the ledger (`SE.Ours`, the last `SE.DAYS` = 30 days), a week's median of
+the cheapest (`SE.Median`, when the history is loaded) and units gone an hour. Its answer is `P.Check`'s: `pays` (from
+the cheapest, or `from = "past"`: the deep price past a thin cheapest, in `basis`), `current` (a fresh price with its
+book says the vendor), or `hold` (no current price, but your sales say it sells over a vendor: kept for the auction
+house and posted only after a fresh look, since `P.BasisOf` gives Flow Auctions no price and it lands in `unpriced`).
+The verdict keeps it as `v.check`, the inventory rows as `r.check`, and its reason ends "Flow went by: ..."
+(`SE.Words`). `D.KeepSold` (Disposition.lua, run on every verdict by `guardSold`) is Flow Seller's guard: a tradeable
+crafting material that any other rule would vendor is held the same way.
+
 `Modules/Items/Trader.lua` (`ns.trader`, the Flow Trader view): Auction.lua's full read hands it every listing
 (`T.ReadStart` / `T.ReadListing` / `T.ReadDone`); `T.Listing` and `T.Deals` (pure) find listings under the vendor's
 price or at half the item's usual price (`T.Usual`, from the price history). A purchase is a job of clicks:
