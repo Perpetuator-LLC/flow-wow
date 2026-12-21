@@ -130,9 +130,7 @@ function R.Landing(r)
 end
 function R._Forget() spots, lands, missAt, list = {}, {}, {}, nil end   -- (tests)
 
-local function dist(a, b)
-    return math.sqrt((a.wx - b.wx) ^ 2 + (a.wy - b.wy) ^ 2)
-end
+local dist = ns.api.DistPt
 
 -- From spot a toward spot b: the ride, when one is yours here and it beats
 -- going straight: { name, how, toName, point = where they stand, toNpc,

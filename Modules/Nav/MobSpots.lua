@@ -35,10 +35,7 @@ MS.MAX_POINTS = 240    -- path points read (a mob can have many patrols)
 MS.SIZE_OTHER = 7      -- map pin sizes (the lead keeps the route's own pin)
 MS.SIZE_BEEN = 6
 
-local function dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.Dist
 local function same(a, b) return a ~= nil and b ~= nil and (a == b or (a.wx ~= nil and a.wx == b.wx and a.wy == b.wy)) end
 
 -------------------------------------------------------------------------------

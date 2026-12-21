@@ -48,7 +48,7 @@ AP.ARRIVED = 300                     -- yards from where it lands: standing stil
 AP.STILL_ARRIVED, AP.STILL_OFF = 5, 30   -- seconds still at the landing (arrived), or anywhere else (got off)
 AP.RIDE_MAX = 900                    -- seconds a crossing may take
 
-local function dist(ax, ay, bx, by) local dx, dy = ax - bx, ay - by return math.sqrt(dx * dx + dy * dy) end
+local dist = ns.api.Dist
 
 -- Pure: the spot a trip arrives at, or nil. trip: N.taxiTrip or a crossing's AP.aboard (with its own spot);
 -- flights: ns.db.flights (name -> { cont, wx, wy, map, x, y }); guess: a flight master's name to use when

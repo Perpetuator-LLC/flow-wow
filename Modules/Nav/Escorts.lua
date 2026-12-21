@@ -43,10 +43,7 @@ ES.MAX_POINTS = 12   -- spots of a step looked at
 
 function ES.On() return not (ns.db and ns.db.nav and ns.db.nav.escortFirst == false) end
 
-local function dist(a, b)
-    local dx, dy = a.wx - b.wx, a.wy - b.wy
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.DistPt
 
 -- Pure: the least distance from p to the segment a-b (world points, one continent).
 function ES.SegDist(p, a, b)

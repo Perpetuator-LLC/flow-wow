@@ -18,6 +18,20 @@ function A.Safe(v)
     return v
 end
 
+-- Pure: the straight line between two world spots, in yards (26.51.34: one for
+-- the 16 files that each had their own `dist`). A file takes it as a local
+-- (`local dist = ns.api.Dist`), so a hot loop pays no more than before.
+-- DistPt takes two { wx, wy } spots.
+local sqrt = math.sqrt
+function A.Dist(ax, ay, bx, by)
+    local dx, dy = ax - bx, ay - by
+    return sqrt(dx * dx + dy * dy)
+end
+function A.DistPt(a, b)
+    local dx, dy = a.wx - b.wx, a.wy - b.wy
+    return sqrt(dx * dx + dy * dy)
+end
+
 -- Item functions: WoW: Forever moved some of the old globals into C_Item
 -- (GetItemCount is gone as a global). One place that finds each wherever
 -- this client has it; nil if neither exists. (Before this, Flow counted 0

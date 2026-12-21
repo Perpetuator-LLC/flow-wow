@@ -29,7 +29,7 @@ ns:PerCharacter("flightRoutes")
 
 FN.gen = 0   -- bumped when Flow learns something: the kept answers are worked out again
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 -- Pure: remember what one flight map said. hops, routes: the saved tables;
 -- from: the flight master whose map it is; list: { [to] = { from, ..., to } }.

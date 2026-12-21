@@ -44,10 +44,7 @@ O.MAX_LINKS = 6     -- in one plan
 
 function O.On() return not (ns.db and ns.db.nav and ns.db.nav.overlapFirst == false) end
 
-local function dist(a, b)
-    local dx, dy = a.wx - b.wx, a.wy - b.wy
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.DistPt
 
 -- Pure: the least distance between two lists of spots ({ cont, wx, wy }), or nil.
 function O.Least(a, b, max)

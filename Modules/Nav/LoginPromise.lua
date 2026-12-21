@@ -35,7 +35,7 @@ ns.loginPromise = LP
 LP.WAIT = 90    -- seconds after a load in which the step first at logout is weighed (quest data comes in late)
 LP.KEEP = 6     -- logins kept in the record (per character)
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 -- What a hold reason makes the step at login: a trip you spent something on needs the costly margin.
 LP.COSTLY = {

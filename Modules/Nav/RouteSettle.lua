@@ -40,7 +40,7 @@ RS.FREEZE_YARDS = 40   -- this near a travel step's flight master or tower, it's
 RS.LONG_WALK = 1500    -- yards: a first step this far off, in another zone, is a long walk out of the zone
 RS.ALSO_YARDS = 600    -- a step this near you, put off by a travel step, is named on its card
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 
 -- Pure: what makes a first step costly to start, or nil. goal: the step; yards: you to it; travel:

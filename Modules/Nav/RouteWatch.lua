@@ -29,7 +29,7 @@ RW.KEEP = 40         -- changes kept
 RW.history = RW.history or {}
 RW.flips = RW.flips or 0
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 -- Pure: the step that stays first because you've arrived at it, or nil.
 --   cur: { key, cont, wx, wy }: the step first now; held: the key held already (nil: none);

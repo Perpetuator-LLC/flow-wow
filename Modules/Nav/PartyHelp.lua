@@ -512,7 +512,7 @@ ns.party.handlers.O = function(sender, body)
     if ns.nav then ns.nav.planDirty = true end
 end
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 -- A step on the leader's route that isn't one of your goals (their own
 -- quest you can't help with): still on your route, so you stay together.

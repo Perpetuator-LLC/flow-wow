@@ -102,7 +102,7 @@ function MK.AlsoLines(list, cap, all)
     return out, #list > shown
 end
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 -- Yards from you to a spot, or nil (not known, or another continent).
 function MK.Yards(spot)
     local N = ns.nav

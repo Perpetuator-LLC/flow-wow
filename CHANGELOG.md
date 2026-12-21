@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.51.34
+
+- No change you'll see: one straight-line distance for the 17 route and map files that each had their own copy.
+
 ## 26.51.33
 
 - No change you'll see: the self-tests share one helper for standing a value in while a test runs (it had been

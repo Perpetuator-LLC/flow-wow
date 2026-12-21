@@ -57,10 +57,7 @@ ns:Register("routeKind", "flights", { order = 65.5, default = true, group = "fli
         .. "Off: the arrow still leads to the flight master and the step's card says where to fly from; getting there is up to you.",
     match = function(g) return g.provider == "flight" end })
 
-local function dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.Dist
 
 -- Pure: a flight point's name without its zone ("Freewind Post, Thousand Needles" -> "Freewind Post").
 function FS.Short(name)

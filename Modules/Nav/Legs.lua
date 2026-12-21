@@ -58,10 +58,7 @@ L.MAX = 3000         -- legs kept a continent
 function L.On() return not (ns.db and ns.db.nav and ns.db.nav.learnLegs == false) end
 
 local floor = math.floor
-local function dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.Dist
 
 -------------------------------------------------------------------------------
 -- Pure parts

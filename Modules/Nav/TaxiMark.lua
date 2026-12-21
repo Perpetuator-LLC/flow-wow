@@ -25,7 +25,7 @@ TM.LABEL_MAX = 34      -- characters of the step's name under the ring
 
 function TM.On() return not (ns.db and ns.db.nav and ns.db.nav.taxiMark == false) end
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 -- Pure: the flight master to ring. nodes: the ones on the open map you can
 -- fly to, in world yards ({ name, cont, wx, wy }); here: the one you're at;

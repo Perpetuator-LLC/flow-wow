@@ -73,10 +73,7 @@ ns:Register("crossing", "gromgol-uc", { how = "zeppelin", faction = "Horde", sec
 
 function C.On() return not (ns.db and ns.db.nav and ns.db.nav.crossings == false) end
 
-local function dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.Dist
 
 -------------------------------------------------------------------------------
 -- Pure parts

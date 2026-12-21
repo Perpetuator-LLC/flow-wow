@@ -45,7 +45,7 @@ function MF.On() return ns.db and ns.db.nav and ns.db.nav.mapFlights == true end
 -- Drawn now: ticked, and the Flow button on the map on (MapButton.lua, 0.35.810).
 function MF.Showing() return MF.On() and ns.mapButton.AllOn() end
 
-local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local dist = ns.api.Dist
 
 -- Pure: the pins, drawn in this order (the ones of your next step's flight
 -- last, on top).

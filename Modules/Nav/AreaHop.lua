@@ -39,10 +39,7 @@ H.STAY = 20         -- seconds in a group with no fight and no loot: worked
 H.REST = 300        -- seconds a worked group is left alone
 H.MAX_SPOTS = 600   -- spots looked at (a step can have hundreds)
 
-local function dist(ax, ay, bx, by)
-    local dx, dy = ax - bx, ay - by
-    return math.sqrt(dx * dx + dy * dy)
-end
+local dist = ns.api.Dist
 
 function H.On() return not (ns.db and ns.db.nav and ns.db.nav.areaHop == false) end
 

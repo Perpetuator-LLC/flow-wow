@@ -315,6 +315,16 @@ ns:Register("test", "tests: with stands a value in and puts it back, even after 
     t:ok(ns.tests.With == with, "one helper, shared by every test file")
 end)
 
+ns:Register("test", "api: one straight-line distance, as each file's own dist was", function(t)
+    local A = ns.api
+    t:eq(A.Dist(0, 0, 3, 4), 5, "a 3-4-5 triangle")
+    t:eq(A.Dist(10, -2, 10, -2), 0, "the same spot")
+    t:near(A.Dist(-100.5, 20, 30, -40.25), math.sqrt(130.5 ^ 2 + 60.25 ^ 2), 1e-9, "the old ^2 form gives the same")
+    t:eq(A.DistPt({ wx = 1, wy = 1 }, { wx = 4, wy = 5 }), 5, "two { wx, wy } spots")
+    -- A wrong argument still errors, as every copy did (no nil turned into 0 yards).
+    t:ok(not pcall(A.Dist, nil, 0, 1, 1), "nil still errors")
+end)
+
 ns:Register("test", "core: each character has its own data", function(t)
     -- Old shared data, as saved before the split: a druid's trainer, fights
     -- from both characters, recipes, a hidden step and shared settings.
