@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.24
+
+- Self-test: the Flow Top Bar location test no longer reads your own bar (with the Coordinates item on it, the
+  location rightly leaves the coordinates out).
+
 ## 26.51.23
 
 - The two self-tests that failed on 26.51.21 are fixed; the game was never affected.

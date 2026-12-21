@@ -144,7 +144,16 @@ ns:Register("test", "info bar: what each item says, and n/a for what the game wo
     t:eq(text("xp", { cur = 50, max = 200, rested = 100 }), "25% " .. IB.RestedColour() .. "+50%|r", "rested shown after the share, in the theme's blue")
     t:eq(text("hearth", 0), "Ready", "hearth ready")
     t:eq(text("hearth", { left = 0, where = "Goldshire" }), "Goldshire", "ready: where it takes you")
-    t:eq(text("location", { zone = "Elwynn Forest", x = 0.4123, y = 0.6 }), "Elwynn Forest (41.2, 60.0)", "zone and coordinates")
+    -- (26.51.24) The player's own bar no longer decides these: with the Coordinates item on it, the location
+    -- leaves them to that item, and with the minimap in the bar a magnifier goes before the zone.
+    with(IB, "MinimapMode", function() return "off" end, function()
+        with(IB, "IsChosen", function(id) return id ~= "coords" end, function()
+            t:eq(text("location", { zone = "Elwynn Forest", x = 0.4123, y = 0.6 }), "Elwynn Forest (41.2, 60.0)", "zone and coordinates")
+        end)
+        with(IB, "IsChosen", function(id) return id == "coords" end, function()
+            t:eq(text("location", { zone = "Elwynn Forest", x = 0.4123, y = 0.6 }), "Elwynn Forest", "the Coordinates item on the bar: the zone alone")
+        end)
+    end)
     t:eq(text("location", { zone = "Elwynn Forest" }), "Elwynn Forest", "no position: the zone alone")
     t:eq(IB.Coords(0, 0), nil, "no position (an instance): no coordinates")
     t:eq(text("friends", { online = 2, total = 9 }), "2/9", "friends online of all")
